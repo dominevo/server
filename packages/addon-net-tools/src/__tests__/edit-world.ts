@@ -10,13 +10,14 @@ import type { AddonDataPlaneServeOptions, CapCaller, IScopedLogger } from '@domi
 import { EDIT_PREFIX, serveFilePlanes } from '../hub/files-data-plane.js'
 import { type NetReachClient, type ReachPort, createReachPort } from '../reach-port.js'
 import { createReachProvider } from '../reach/reach-provider.js'
-import { createShareBackendRegistry, sftpShareBackend } from '../reach/share-backend.js'
+import { createSftpShareBackend, createShareBackendRegistry } from '../reach/share-backend.js'
 import { createSmbShareBackend } from '../reach/smb.js'
 import { createSmbWorker } from '../reach/smb-worker.js'
-import { fakeSmb } from './fake-smb-worker.js'
+import { type FakeSmbOptions, fakeSmb } from './fake-smb-worker.js'
 import { ALICE, hostInput, hubFixture, shareInput, silentLogger } from './hub-fixture.js'
 import { nodeStreamsPair } from './node-streams-fixture.js'
 import { loopbackPeerBytes } from './peer-bytes-fixture.js'
+import type { RealNodeStreams } from './real-node-streams.js'
 import { type FixtureNode, type SshFixtureOptions, startSshFixture } from './ssh-server-fixture.js'
 
 export interface EditWorldOptions extends SshFixtureOptions {
@@ -26,6 +27,12 @@ export interface EditWorldOptions extends SshFixtureOptions {
   readonly files?: readonly FixtureNode[]
   /** What the SMB share holds, under `/share`. */
   readonly smbFiles?: Readonly<Record<string, string>>
+  readonly smb?: FakeSmbOptions
+  /** How long one SMB operation, and one SFTP save or listing, may take. */
+  readonly smbTimeoutMs?: number
+  readonly sftpDeadlineMs?: number
+  /** Node streams over real sockets, in place of the in-memory pair. */
+  readonly streams?: Pick<RealNodeStreams, 'node' | 'hub'>
 }
 
 /** A log line as a spec reads it. */
@@ -40,9 +47,9 @@ export async function editWorld(options: EditWorldOptions = {}) {
     [{ path: '/' }, { path: '/share' }, ...(options.files ?? [])],
     options,
   )
-  const smb = fakeSmb(options.smbFiles)
+  const smb = fakeSmb(options.smbFiles, options.smb)
   const bytes = await loopbackPeerBytes()
-  const streams = nodeStreamsPair('node-02')
+  const streams = options.streams ?? nodeStreamsPair('node-02')
   const lines: WorldLine[] = []
   const record = (msg: string, context?: unknown): void => {
     lines.push({ msg, context })
@@ -60,9 +67,14 @@ export async function editWorld(options: EditWorldOptions = {}) {
     peerBytes: from === 'hub' ? bytes.peerBytes : undefined,
     nodeStreams: from === 'hub' ? undefined : streams.node,
     backends: createShareBackendRegistry([
-      sftpShareBackend,
+      createSftpShareBackend(options.sftpDeadlineMs),
       createSmbShareBackend(
-        createSmbWorker({ pythonPath: 'p', scriptPath: 's', spawnWorker: smb.spawn }),
+        createSmbWorker({
+          pythonPath: 'p',
+          scriptPath: 's',
+          spawnWorker: smb.spawn,
+          ...(options.smbTimeoutMs === undefined ? {} : { shortOpTimeoutMs: options.smbTimeoutMs }),
+        }),
       ),
     ]),
   })

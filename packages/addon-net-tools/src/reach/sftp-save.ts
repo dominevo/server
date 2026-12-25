@@ -9,19 +9,24 @@ import {
 import type { SFTPWrapper, Stats } from 'ssh2'
 import { sha256Of } from '../shared/editable-text.js'
 import { savePartPathOf } from './save-part.js'
+import { type SaveProgress, alsoLeft, createSaveProgress, outcomeUnknown } from './save-progress.js'
 import type { SaveTextRequest } from './share-backend.js'
 import {
   commitCreate,
   isStats,
   modifiedAtOf,
-  openPinnedSftp,
+  isRefusal,
+  openSftp,
   pathExists,
   renameOver,
   sftpLstat,
   sftpRefusal,
   sftpStat,
   sftpUnlink,
+  tryOpen,
 } from './sftp.js'
+import { SFTP_DEADLINE_MS, withinDeadline } from './sftp-bounded.js'
+import { openPinnedSsh } from './ssh-connect.js'
 
 /** As many links as a kernel follows before it calls the chain a loop. */
 const MAX_LINKS = 40
@@ -132,57 +137,80 @@ async function carryIdentity(
 const detailOf = (refusal: NetReachRefusal): string =>
   refusal.reason === 'host-key-changed' ? 'host key changed' : refusal.detail
 
+/** One save under way: its connection, what it has done so far, and where a temporary copy left behind is told. */
+interface Run {
+  readonly sftp: SFTPWrapper
+  readonly progress: SaveProgress
+  readonly onLeftover: (path: string) => void
+}
+
+/** Remove our temporary copy; its path when it could not be. */
+async function dropPart(run: Run, part: string): Promise<string | null> {
+  const kept = await sftpUnlink(run.sftp, part)
+  if (kept !== null && kept.reason !== 'not-found') {
+    run.onLeftover(part)
+    return part
+  }
+  run.progress.cleared()
+  return null
+}
+
 /** Write a temporary copy beside `target`. A failure removes it. */
 async function stage(
-  sftp: SFTPWrapper,
+  run: Run,
   target: string,
   content: Buffer,
   like: Identity | null,
 ): Promise<{ readonly part: string; readonly ownerKept: boolean | null } | NetReachRefusal> {
+  const { sftp, progress } = run
   const part = savePartPathOf(target)
+  progress.staging(part)
   // Private until it carries the mode of the file it stands for; a new file takes the server's default.
   const handle = await new Promise<Buffer | NetReachRefusal>((resolve) =>
     sftp.open(part, 'wx', like === null ? {} : { mode: 0o600 }, (err, opened) =>
       resolve(err !== undefined && err !== null ? sftpRefusal(err) : opened),
     ),
   )
-  if (!Buffer.isBuffer(handle)) return handle
+  if (!Buffer.isBuffer(handle)) {
+    progress.cleared()
+    return handle
+  }
   const wrote = await attempt((done) => sftp.write(handle, content, 0, content.length, 0, done))
   const carried = wrote ?? (like === null ? null : await carryIdentity(sftp, handle, like))
   const closed = await attempt((done) => sftp.close(handle, done))
   const failure = carried !== null && 'kind' in carried ? carried : closed
-  if (failure !== null) {
-    await sftpUnlink(sftp, part)
-    return failure
-  }
+  if (failure !== null) return alsoLeft(failure, await dropPart(run, part))
   return { part, ownerKept: carried !== null && 'ownerKept' in carried ? carried.ownerKept : null }
 }
 
+/** The text is in place: that stands, whatever happens to the look at its time. */
 async function savedAt(
-  sftp: SFTPWrapper,
+  { sftp, progress }: Run,
   path: string,
   name: string,
   content: Buffer,
   ownerKept: boolean | null,
 ): Promise<NetReachSaveResult> {
-  const stats = await sftpStat(sftp, path)
-  return {
+  const saved = {
     kind: 'saved',
     name,
     sha256: sha256Of(content),
     size: content.length,
-    modifiedAt: isStats(stats) ? modifiedAtOf(stats) : null,
+    modifiedAt: null,
     ownerKept,
-  }
+  } as const
+  progress.placed(saved)
+  const stats = await sftpStat(sftp, path)
+  return isStats(stats) ? { ...saved, modifiedAt: modifiedAtOf(stats) } : saved
 }
 
 async function replaceText(
-  sftp: SFTPWrapper,
+  run: Run,
   path: string,
   content: Buffer,
   expectSha256: string,
-  onLeftover: (path: string) => void,
 ): Promise<NetReachSaveResult> {
+  const { sftp, progress } = run
   const target = await followLinks(sftp, path)
   if (typeof target !== 'string') return target
   const name = posix.basename(path)
@@ -190,31 +218,38 @@ async function replaceText(
   if (before.kind === 'refused') return before
   if (before.kind !== 'content') return changed(before)
   // The same save again, after an answer that was lost: it is already done.
-  if (before.sha256 === sha256Of(content)) return savedAt(sftp, target, name, content, true)
+  if (before.sha256 === sha256Of(content)) return savedAt(run, target, name, content, true)
   if (before.sha256 !== expectSha256) return changed(before)
-  const staged = await stage(sftp, target, content, before.stats)
+  // A rename asks only the folder: a file this account may not write would be replaced all the same.
+  const locked = await tryOpen(sftp, target, 'r+')
+  if (locked !== null) return locked
+  const staged = await stage(run, target, content, before.stats)
   if ('kind' in staged) return staged
   // Asked again right before the swap: what is left of the window is one rename.
   const now = await readCurrent(sftp, target)
   if (now.kind !== 'content' || now.sha256 !== expectSha256) {
-    await sftpUnlink(sftp, staged.part)
-    return now.kind === 'refused' ? now : changed(now)
+    const left = await dropPart(run, staged.part)
+    return now.kind === 'refused' ? alsoLeft(now, left) : changed(now)
   }
+  progress.placing()
   const swap = await renameOver(sftp, staged.part, target)
-  if (swap.leftover !== undefined) onLeftover(swap.leftover)
+  if (swap.leftover !== undefined) run.onLeftover(swap.leftover)
   if (swap.result.kind === 'refused') {
-    if (!swap.bothCopiesKept) await sftpUnlink(sftp, staged.part)
-    return swap.result
+    // The name stands for nothing now: the file was not kept, and both texts are where the detail says.
+    if (swap.bothCopiesKept) return outcomeUnknown(detailOf(swap.result))
+    progress.refused()
+    return alsoLeft(swap.result, await dropPart(run, staged.part))
   }
-  return savedAt(sftp, target, name, content, staged.ownerKept)
+  return savedAt(run, target, name, content, staged.ownerKept)
 }
 
 async function createText(
-  sftp: SFTPWrapper,
+  run: Run,
   path: string,
   content: Buffer,
   likePath: string | undefined,
 ): Promise<NetReachSaveResult> {
+  const { sftp, progress } = run
   const taken = await pathExists(sftp, path)
   if (taken !== false)
     return taken === true
@@ -222,14 +257,15 @@ async function createText(
       : taken
   // A copy is as private as the file it copies.
   const like = likePath === undefined ? null : await sftpStat(sftp, likePath)
-  const staged = await stage(sftp, path, content, like !== null && isStats(like) ? like : null)
+  const staged = await stage(run, path, content, like !== null && isStats(like) ? like : null)
   if ('kind' in staged) return staged
+  progress.placing()
   const placed = await commitCreate(sftp, staged.part, path)
   if (placed.kind === 'refused') {
-    await sftpUnlink(sftp, staged.part)
-    return placed
+    progress.refused()
+    return alsoLeft(placed, await dropPart(run, staged.part))
   }
-  return savedAt(sftp, path, posix.basename(path), content, null)
+  return savedAt(run, path, posix.basename(path), content, null)
 }
 
 /** Save a text over SFTP: see `ShareBackend.saveText` for what each guard promises. */
@@ -237,17 +273,24 @@ export async function sftpSaveText(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
-  request: SaveTextRequest,
+  { content, guard, onLeftover }: SaveTextRequest,
+  deadlineMs: number = SFTP_DEADLINE_MS,
 ): Promise<NetReachSaveResult> {
-  const session = await openPinnedSftp(target, signIn)
-  if ('kind' in session) return session
-  const { sftp, client } = session
-  try {
-    const { content, guard } = request
-    return guard.mode === 'replace'
-      ? await replaceText(sftp, path, content, guard.expectSha256, request.onLeftover)
-      : await createText(sftp, path, content, guard.likePath)
-  } finally {
-    client.end()
-  }
+  const open = await openPinnedSsh(target, signIn)
+  if (open.kind !== 'ready') return open
+  const { client } = open
+  const progress = createSaveProgress()
+  return withinDeadline<NetReachSaveResult>(client, {
+    deadlineMs,
+    run: async (watch) => {
+      const sftp = await openSftp(client)
+      if (isRefusal(sftp)) return sftp
+      watch(sftp)
+      const run: Run = { sftp, progress, onLeftover }
+      return guard.mode === 'replace'
+        ? replaceText(run, path, content, guard.expectSha256)
+        : createText(run, path, content, guard.likePath)
+    },
+    lost: progress.lost,
+  })
 }

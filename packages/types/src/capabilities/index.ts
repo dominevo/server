@@ -1472,6 +1472,8 @@ export {
   NetSha256Schema,
   type NetSaveGuard,
   NetSaveGuardSchema,
+  type NetSaveContent,
+  NetSaveContentSchema,
   NetSaveChangedSchema,
   NetSaveContentRefusalSchema,
   type NetReachSaveResult,

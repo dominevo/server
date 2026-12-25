@@ -6,6 +6,7 @@
  *   PUT …/edit/…?path=<relative>&mode=copy | &mode=create               → writes a new file
  *
  * A text is bounded by the edit limit, so it is held whole here: a body that breaks off reaches no machine.
+ * Its length and hash go ahead of it, so one that is cut between here and the node is not written either.
  * Nothing overwrites content the person was not told about; a mismatch answers `changed` (409).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -16,6 +17,7 @@ import {
   NET_EDIT_MAX_BYTES,
   type NetReachSaveResult,
   NetReachSaveResultSchema,
+  type NetSaveContent,
   type NetSaveGuard,
   NetSaveGuardSchema,
 } from '@dominevo/types'
@@ -110,6 +112,9 @@ async function readText(
 const plain = (result: NetFilesSaveResult): Saved | Refused =>
   result.kind === 'refused' ? refusalOf(result) : result
 
+const unknownOutcome = (detail: string): Refused =>
+  refused('outcome-unknown', `${detail}: look at the file before you save again`)
+
 /** The node's one JSON line. Anything else means it is not known whether the text was written. */
 function parseSaveAnswer(text: string): Saved | Refused {
   try {
@@ -118,7 +123,7 @@ function parseSaveAnswer(text: string): Saved | Refused {
   } catch {
     // Falls through: not JSON.
   }
-  return refused('failed', 'the node did not say whether the text was saved')
+  return unknownOutcome('the node did not say whether the text was saved')
 }
 
 interface SaveInput {
@@ -128,6 +133,11 @@ interface SaveInput {
   readonly path: string
   readonly guard: NetSaveGuard
 }
+
+const announced = (content: Buffer): NetSaveContent => ({
+  bytes: content.length,
+  sha256: sha256Of(content),
+})
 
 async function saveByTicket(
   deps: FilesDataPlaneDeps,
@@ -146,7 +156,15 @@ async function saveByTicket(
     },
   })
   if (offer.kind !== 'ticket') return refused('failed', offer.code)
-  return plain(await deps.files.saveFromTicket({ ...input, ticket: offer.ticket }))
+  const result = await deps.files.saveFromTicket({
+    ...input,
+    content: announced(content),
+    ticket: offer.ticket,
+  })
+  // The node may have been lost while it was writing.
+  if (result.kind === 'refused' && result.reason === 'node-unreachable')
+    return unknownOutcome(`the node was lost (${result.detail})`)
+  return plain(result)
 }
 
 async function saveByStream(
@@ -156,7 +174,7 @@ async function saveByStream(
 ): Promise<Saved | Refused> {
   if (deps.nodeStreams === undefined)
     return refused('no-node-streams', 'this hub has no node-streams facility')
-  const offer = await deps.files.offerSaveStream(input)
+  const offer = await deps.files.offerSaveStream({ ...input, content: announced(content) })
   if (offer.kind !== 'offer') return refusalOf(offer)
   const opened = await deps.nodeStreams.open(offer.offer)
   if (opened.kind !== 'session') return refused(opened.code, opened.detail)

@@ -35,6 +35,8 @@ export const EN: NetCatalog = {
     'net.refusal.signInFailed': 'The machine refused the sign-in',
     'net.refusal.notFound': 'Not found',
     'net.refusal.denied': 'The machine does not let this account do that',
+    'net.refusal.outcomeUnknown':
+      'It is not known whether the file was saved. Look at it before you save again.',
     'net.refusal.notAFile': 'That is not a file',
     'net.refusal.exists': 'A file with that name already exists',
     'net.refusal.readOnly': 'This share is read-only',

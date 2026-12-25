@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue knows the Net tools calls for file info, reading a part of a file and saving a text
+
 ## [0.1.82] - 2026-12-25
 
 ### Changed

@@ -290,6 +290,13 @@ export const NET_EDIT_MAX_BYTES = 256 * 1024
 
 export const NetSha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
 
+/** The text a save sends, so that one cut on the way is told from a whole one before a file is touched. */
+export const NetSaveContentSchema = z.object({
+  bytes: z.number().int().nonnegative(),
+  sha256: NetSha256Schema,
+})
+export type NetSaveContent = z.infer<typeof NetSaveContentSchema>
+
 /** What a save may do to the name it is given. No arm overwrites content nobody was told about. */
 export const NetSaveGuardSchema = z.discriminatedUnion('mode', [
   /** Write only when the file still has exactly this content. */
@@ -321,6 +328,13 @@ export const NetSaveContentRefusalSchema = z.object({
   detail: z.string(),
 })
 
+/** The one refusal of a save that does not mean "nothing was written": look at the file. */
+export const NetSaveOutcomeUnknownSchema = z.object({
+  kind: z.literal('refused'),
+  reason: z.literal('outcome-unknown'),
+  detail: z.string(),
+})
+
 export const NetReachSaveResultSchema = z.union([
   z.object({
     kind: z.literal('saved'),
@@ -334,6 +348,7 @@ export const NetReachSaveResultSchema = z.union([
   }),
   NetSaveChangedSchema,
   NetSaveContentRefusalSchema,
+  NetSaveOutcomeUnknownSchema,
   NetReachRefusalSchema,
 ])
 export type NetReachSaveResult = z.infer<typeof NetReachSaveResultSchema>
@@ -586,6 +601,7 @@ export const netReachCapability = {
         route: NetShareRouteSchema,
         path: z.string().min(1),
         guard: NetSaveGuardSchema,
+        content: NetSaveContentSchema,
         ticket: PeerBytesTicketSchema,
       }),
       NetReachSaveResultSchema,
@@ -601,6 +617,7 @@ export const netReachCapability = {
         route: NetShareRouteSchema,
         path: z.string().min(1),
         guard: NetSaveGuardSchema,
+        content: NetSaveContentSchema,
       }),
       NetReachStreamOfferResultSchema,
       { kind: 'mutation', auth: 'admin' },

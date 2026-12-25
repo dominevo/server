@@ -122,7 +122,13 @@ describe('reach port against a node that predates the share methods', () => {
     expect(calls).toEqual([])
   })
 
-  const save = { hostId: 'h', route, path: '/f', guard: { mode: 'create' } } as const
+  const save = {
+    hostId: 'h',
+    route,
+    path: '/f',
+    guard: { mode: 'create' },
+    content: { bytes: 0, sha256: '0'.repeat(64) },
+  } as const
   const ticket = { url: 'http://127.0.0.1:1/t', hostNodeId: 'n1', expiresAtMs: 1, declaredBytes: 1 }
   it.each([
     ['file info', (p: ReturnType<typeof createReachPort>) => p.shareStat('n1', route, '/f', true)],

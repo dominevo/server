@@ -4663,7 +4663,7 @@
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:370`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:385`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`
@@ -4689,8 +4689,8 @@
 | shareOfferUploadStream | `netReach.shareOfferUploadStream` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; mode?: NetShareWriteModeSchema = "create" }` | `NetReachStreamOfferResultSchema` |
 | shareWriteFromTicket | `netReach.shareWriteFromTicket` | mutation | admin | `{ route: NetShareRouteSchema; path: string; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null }; mode?: NetShareWriteModeSchema = "create" }` | `NetReachWrittenResultSchema` |
 | shareOfferRead | `netReach.shareOfferRead` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; range: NetReadRangeSchema \| null; onlyIfStamp: string \| null; transport: NetReadTransportSchema }` | `NetReachReadOfferResultSchema` |
-| shareSaveFromTicket | `netReach.shareSaveFromTicket` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; guard: NetSaveGuardSchema; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }` | `NetReachSaveResultSchema` |
-| shareOfferSaveStream | `netReach.shareOfferSaveStream` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; guard: NetSaveGuardSchema }` | `NetReachStreamOfferResultSchema` |
+| shareSaveFromTicket | `netReach.shareSaveFromTicket` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; guard: NetSaveGuardSchema; content: NetSaveContentSchema; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }` | `NetReachSaveResultSchema` |
+| shareOfferSaveStream | `netReach.shareOfferSaveStream` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; guard: NetSaveGuardSchema; content: NetSaveContentSchema }` | `NetReachStreamOfferResultSchema` |
 | shareProbe | `netReach.shareProbe` | mutation | admin | `{ route: NetShareRouteSchema }` | `NetReachProbeResultSchema` |
 | shareBackends | `netReach.shareBackends` | query | admin | `{}` | `NetShareBackendSchema[]` |
 | retryShareBackend | `netReach.retryShareBackend` | mutation | admin | `{ protocol: NetRoutableProtocolSchema }` | `NetShareBackendSchema[]` |

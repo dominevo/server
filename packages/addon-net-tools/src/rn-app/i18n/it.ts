@@ -35,6 +35,8 @@ export const IT: NetCatalog = {
     'net.refusal.signInFailed': "La macchina ha rifiutato l'accesso",
     'net.refusal.notFound': 'Non trovato',
     'net.refusal.denied': 'La macchina non lo permette a questo account',
+    'net.refusal.outcomeUnknown':
+      'Non si sa se il file è stato salvato. Controllalo prima di salvare di nuovo.',
     'net.refusal.notAFile': 'Non è un file',
     'net.refusal.exists': 'Esiste già un file con quel nome',
     'net.refusal.readOnly': 'Questa condivisione è in sola lettura',

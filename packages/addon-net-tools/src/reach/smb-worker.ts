@@ -78,6 +78,8 @@ export interface WorkerRefusal {
   readonly reason: WorkerRefusalReason
   readonly detail: string
   readonly status?: string
+  /** The last stage a save told. */
+  readonly stage?: SaveStage
 }
 
 const EventSchema = z.union([
@@ -89,6 +91,13 @@ const EventSchema = z.union([
   RefusalBodySchema,
 ])
 type WorkerEvent = z.infer<typeof EventSchema>
+
+/**
+ * How far a save got, told while it runs: a temporary copy may exist (`staging`), it is whole and the file is
+ * being written (`staged`), or neither any more (`clear`).
+ */
+const StageEventSchema = z.object({ event: z.enum(['staging', 'staged', 'clear']) })
+export type SaveStage = z.infer<typeof StageEventSchema>['event']
 
 /** What a request asks; every field beyond the connection is the operation's own. */
 export type SmbRequest =
@@ -217,6 +226,7 @@ interface Launched {
   /** The first event the worker reported, or `null` when it closed without one. */
   readonly first: Promise<WorkerEvent | null>
   readonly closed: Promise<Closed>
+  readonly stage: () => SaveStage | undefined
 }
 
 /** SMB needs a user name and a password; a key-only identity is refused before anything starts. */
@@ -239,6 +249,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     let outcome: WorkerEvent | null = null
     let resolveFirst: (event: WorkerEvent | null) => void = () => undefined
     let firstSeen = false
+    let stage: SaveStage | undefined
     const first = new Promise<WorkerEvent | null>((resolve) => {
       resolveFirst = resolve
     })
@@ -256,6 +267,11 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       try {
         json = JSON.parse(line.slice(EVENT_PREFIX.length))
       } catch {
+        return
+      }
+      const staged = StageEventSchema.safeParse(json)
+      if (staged.success) {
+        stage = staged.data.event
         return
       }
       const parsed = EventSchema.safeParse(json)
@@ -301,7 +317,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
         minDialect: rest.minDialect,
       })}\n`,
     )
-    return { child, first, closed, scrub }
+    return { child, first, closed, scrub, stage: () => stage }
   }
 
   const exitedWithout = (closed: Closed): WorkerRefusal => {
@@ -335,7 +351,11 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     call: async (conn, request, body) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
-      const { child, closed, scrub } = launch(conn, request)
+      const { child, closed, scrub, stage } = launch(conn, request)
+      const staged = (r: WorkerRefusal): WorkerRefusal => {
+        const reached = stage()
+        return reached === undefined ? r : { ...r, stage: reached }
+      }
       let stdout = ''
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8')
@@ -351,28 +371,34 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       const done = await closed
       clearTimeout(timer)
       if (timedOut)
-        return refusal('unreachable', `the SMB server did not answer within ${timeoutMs / 1000}s`)
+        return staged(
+          refusal('unreachable', `the SMB server did not answer within ${timeoutMs / 1000}s`),
+        )
       const line = stdout.split('\n').find((l) => l.trim() !== '')
-      if (line === undefined) return exitedWithout(done)
+      if (line === undefined) return staged(exitedWithout(done))
       let json: unknown
       try {
         json = JSON.parse(line)
       } catch {
-        return refusal(
-          'failed',
-          `the SMB worker answered something that is not JSON: ${scrub(line).slice(0, 120)}`,
-          WORKER_STATUS.protocol,
+        return staged(
+          refusal(
+            'failed',
+            `the SMB worker answered something that is not JSON: ${scrub(line).slice(0, 120)}`,
+            WORKER_STATUS.protocol,
+          ),
         )
       }
       const failed = RefusalBodySchema.safeParse(json)
       if (failed.success)
-        return refusal(failed.data.reason, scrub(failed.data.detail), failed.data.status)
+        return staged(refusal(failed.data.reason, scrub(failed.data.detail), failed.data.status))
       const answered = z.looseObject({ ok: z.literal(true) }).safeParse(json)
       if (!answered.success)
-        return refusal(
-          'failed',
-          `the SMB worker answered an unknown shape: ${scrub(line).slice(0, 120)}`,
-          WORKER_STATUS.protocol,
+        return staged(
+          refusal(
+            'failed',
+            `the SMB worker answered an unknown shape: ${scrub(line).slice(0, 120)}`,
+            WORKER_STATUS.protocol,
+          ),
         )
       return { kind: 'answer', body: answered.data }
     },

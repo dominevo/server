@@ -10,6 +10,8 @@ covers:
   - packages/addon-net-tools/src/reach/save-offers.ts
   - packages/addon-net-tools/src/reach/save-text.ts
   - packages/addon-net-tools/src/reach/sftp-save.ts
+  - packages/addon-net-tools/src/reach/sftp-bounded.ts
+  - packages/addon-net-tools/src/reach/save-progress.ts
   - packages/addon-net-tools/src/hub/download-plane.ts
   - packages/addon-net-tools/src/hub/edit-plane.ts
   - packages/addon-net-tools/python/**
@@ -75,11 +77,23 @@ that holds anything else is answered `changed` and left alone.
 
 - **SFTP** (`reach/sftp-save.ts`): links are followed first. The text goes to a private temporary copy
   with a random name beside the target, takes the target's owner and mode, the content is compared once
-  more, and the copy is renamed over. What is left of the race is one rename. Access lists and extended
-  attributes are not carried.
+  more, and the copy is renamed over. What is left of the race is one rename. A file the account may not
+  write is `denied`, although the rename would work. Access lists and extended attributes are not carried,
+  and a hard link is detached: the other names keep the old text. A save and a listing have 60 seconds
+  (`SFTP_DEADLINE_MS`) after the sign-in, because the next save of that file waits for it.
 - **SMB** (`op_save` in the worker): the file is held so that nobody else can open it, compared, and
   written in place. The complete text is put beside it first; if the write breaks and the old text
-  cannot be put back, that copy is kept and the refusal names it.
+  cannot be put back, that copy is kept and the refusal names it. The worker tells its stages on stderr
+  (`staging`, `staged`, `clear`), so the copy is named also when the worker is killed. A new file, a copy
+  included, takes the access list of its folder: a copy can be more readable than the original.
+
+The hub announces the length and the SHA-256 of the text, and the node compares them before it reaches the
+machine: a node stream that is cut ends its reader like a whole one.
+
+Every refusal means that the file is as it was, except `outcome-unknown`: the machine, the worker or the
+node was lost while the file could be changing, and `detail` names where the texts may be. A temporary copy
+that could not be removed is named in the answer and logged. Nobody removes it later, because after a torn
+write it can be the only whole copy.
 
 Both need permission to create a file in the folder.
 

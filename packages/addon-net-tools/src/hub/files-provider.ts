@@ -17,6 +17,7 @@ import type {
   NetReachWrittenResult,
   NetReadRange,
   NetReadTransport,
+  NetSaveContent,
   NetSaveGuard,
   NetShareRoute,
   NodeStreamOffer,
@@ -61,6 +62,7 @@ export interface OfferReadInput extends OwnedFile {
 
 export interface SaveInput extends OwnedFile {
   readonly guard: NetSaveGuard
+  readonly content: NetSaveContent
 }
 
 export interface ShareRoute {
@@ -372,15 +374,20 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
         })
         return offer.kind === 'offered' ? { ...offer, reachNodeId: r.reachNodeId } : offer
       }),
-    saveFromTicket: ({ guard, ticket, ...file }) =>
+    saveFromTicket: ({ guard, content, ticket, ...file }) =>
       onReachNode('saveText', file, 'write', (r) =>
-        reach.shareSaveFromTicket(r.reachNodeId, { ...requestOf(file.hostId, r), guard }, ticket),
+        reach.shareSaveFromTicket(
+          r.reachNodeId,
+          { ...requestOf(file.hostId, r), guard, content },
+          ticket,
+        ),
       ),
-    offerSaveStream: ({ guard, ...file }) =>
+    offerSaveStream: ({ guard, content, ...file }) =>
       onReachNode('offerSaveStream', file, 'write', async (r) => {
         const offer = await reach.shareOfferSaveStream(r.reachNodeId, {
           ...requestOf(file.hostId, r),
           guard,
+          content,
         })
         return offer.kind === 'refused' ? offer : { ...offer, reachNodeId: r.reachNodeId }
       }),

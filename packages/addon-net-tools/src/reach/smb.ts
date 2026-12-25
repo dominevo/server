@@ -15,6 +15,7 @@ import {
 } from '@dominevo/types'
 import { z } from 'zod'
 import { savePartPathOf } from './save-part.js'
+import { alsoLeft, outcomeUnknown } from './save-progress.js'
 import {
   type ShareBackend,
   type ShareConnection,
@@ -40,11 +41,11 @@ import { swapOver } from './swap-over.js'
 const toRefusal = (refusal: WorkerRefusal): NetReachRefusal => ({
   kind: 'refused',
   reason: refusal.reason,
-  detail:
-    refusal.status === undefined || refusal.detail.includes(refusal.status)
-      ? refusal.detail
-      : `${refusal.detail} [${refusal.status}]`,
+  detail: detailOf(refusal),
 })
+
+const detailOf = ({ detail, status }: WorkerRefusal): string =>
+  status === undefined || detail.includes(status) ? detail : `${detail} [${status}]`
 
 /** The server states for which a rename-over is retried as the aside dance. */
 const REPLACE_FALLBACK_STATUSES: ReadonlySet<string> = new Set([
@@ -71,6 +72,21 @@ const SaveAnswerSchema = z.discriminatedUnion('outcome', [
   }),
   NetSaveChangedSchema.pick({ current: true }).extend({ outcome: z.literal('changed') }),
 ])
+/**
+ * A save that was refused, or whose worker died: the stage it had reached decides whether the file is as it
+ * was. The worker names the copy itself when it still can.
+ */
+function refusedSave(refusal: WorkerRefusal, part: string): NetReachSaveResult {
+  const named = refusal.detail.includes(part)
+  if (refusal.stage === 'staged') {
+    const why = detailOf(refusal)
+    return outcomeUnknown(
+      named ? why : `${why}; the file may be cut, and the whole new text may be at ${part}`,
+    )
+  }
+  return alsoLeft(toRefusal(refusal), refusal.stage === 'staging' && !named ? part : null)
+}
+
 const ExistsAnswerSchema = z.object({ exists: z.boolean() })
 
 /** The temporary name a staged write fills before it is committed. */
@@ -152,32 +168,29 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
   /**
    * One worker does the whole save. It writes INSIDE the existing file, held so that nobody else can open
    * it: that keeps the owner, the access list and a link the server resolves by itself, none of which a
-   * rename over the file would.
+   * rename over the file would. A NEW file takes the access list of its folder, also when it is the copy of a
+   * more private one (`likePath` is not used): the client can not set one.
    */
   const saveText: ShareBackend['saveText'] = (c, path, request) =>
     onSmb(c, async (_smb, wc): Promise<NetReachSaveResult> => {
       const { content, guard, onLeftover } = request
       const name = posix.basename(path)
+      const part = savePartPathOf(path)
       const result = await worker.call(
         wc,
         {
           op: 'save',
           path,
-          part: savePartPathOf(path),
+          part,
           bytes: content.length,
           expectSha256: guard.mode === 'replace' ? guard.expectSha256 : null,
           maxBytes: NET_EDIT_MAX_BYTES,
         },
         content,
       )
-      if (result.kind === 'refused') return toRefusal(result)
+      if (result.kind === 'refused') return refusedSave(result, part)
       const parsed = SaveAnswerSchema.safeParse(result.body)
-      if (!parsed.success)
-        return {
-          kind: 'refused',
-          reason: 'failed',
-          detail: 'the SMB worker answered an unknown shape',
-        }
+      if (!parsed.success) return outcomeUnknown('the SMB worker answered an unknown shape')
       const answer = parsed.data
       if (answer.outcome === 'changed') return { kind: 'changed', current: answer.current }
       if (answer.leftover !== null) onLeftover(answer.leftover)

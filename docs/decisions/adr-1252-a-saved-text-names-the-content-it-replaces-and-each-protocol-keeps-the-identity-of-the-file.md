@@ -6,6 +6,7 @@ date: 2026-12-25
 supersedes:
 applies-to:
   - packages/addon-net-tools/src/hub/edit-plane.ts
+  - packages/addon-net-tools/src/reach/save-offers.ts
   - packages/addon-net-tools/src/reach/save-text.ts
   - packages/addon-net-tools/src/reach/sftp-save.ts
   - packages/addon-net-tools/python/smb_worker.py
@@ -30,15 +31,25 @@ the file is written in place while it is held exclusively, with the complete tex
 write is done, because a rename there would lose the owner, the access list and a link that only the
 server sees.
 
+The save also carries the length and the hash of the text it sends, and the node writes nothing when what
+arrived is something else: a stream between nodes that is cut looks like one that ended. A file the
+account may not write is refused, although its folder would let another file take its place. A refusal
+means the file is as it was, with one exception that has its own name, `outcome-unknown`: the machine or
+the worker was lost while the file could be changing. Then the answer names where the whole texts may be.
+Every save ends in bounded time.
+
 ## Consequences
 
 Over SFTP one rename is left in which another writer can still lose; the protocol has no compare and
-swap. Access lists and extended attributes are not carried over SFTP. A torn SMB write can leave a cut
-file, and then the refusal names the complete copy. A file can be writable and still not be savable,
+swap. Access lists and extended attributes are not carried over SFTP, and a file
+with several hard links is detached from them: the other names keep the old text. A copy made over SMB
+takes the access list of its folder and can be more readable than the original. A torn SMB write can leave a cut
+file, and then the refusal names the complete copy. A temporary copy that could not be removed stays: it
+is named and logged, and nothing cleans it, because it can be the only whole text. A file can be writable and still not be savable,
 when its folder takes no new file. A protocol added later must say which way it keeps these promises,
 or refuse.
 
 ## Enforcement
 
-`text-saving.spec.ts` (over a real SSH server) and `Saves` in `test_smb_worker.py`. How a real SMB
+`text-saving.spec.ts` and `save-interrupted.spec.ts` (over a real SSH server and real node streams) and `Saves` in `test_smb_worker.py`. How a real SMB
 server treats the exclusive handle is checked by hand with `scripts/net-tools/smb-live-check.ts`.

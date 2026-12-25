@@ -325,18 +325,6 @@ def op_probe(s: Session, req: Dict[str, Any]) -> Dict[str, Any]:
     return {}
 
 
-def write_part(s: Session, part: str, body: bytes) -> None:
-    handle = s.smbclient.open_file(part, mode="xb", **s.opts())
-    try:
-        try:
-            handle.write(body)
-        finally:
-            handle.close()
-    except BaseException:
-        drop(s, part)
-        raise
-
-
 def drop(s: Session, path: str) -> bool:
     try:
         s.smbclient.remove(path, **s.opts())
@@ -368,7 +356,41 @@ def overwrite(handle: Any, body: bytes) -> None:
     handle.flush()
 
 
-def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO) -> Dict[str, Any]:
+def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO, stderr: BinaryIO) -> Dict[str, Any]:
+    # The stages are told as they pass, because a worker that is killed names nothing: "staging", a
+    # temporary copy may exist and the file is untouched; "staged", that copy is whole and the file may be
+    # changing; "clear", neither. A failure that leaves as an answer closes with the stage that is true.
+    def tell(stage: str) -> None:
+        event(stderr, {"event": stage})
+
+    def undone(failure: Refusal) -> Refusal:
+        """The file is as it was: remove our copy, or name it."""
+        if drop(s, part):
+            tell("clear")
+            return failure
+        tell("staging")
+        return Refusal(
+            failure.reason,
+            "%s; a temporary copy is left at %s" % (failure.detail, req["part"]),
+            failure.status,
+        )
+
+    def write_part() -> None:
+        tell("staging")
+        try:
+            handle = s.smbclient.open_file(part, mode="xb", **s.opts())
+        except Exception:
+            tell("clear")
+            raise
+        try:
+            try:
+                handle.write(body)
+            finally:
+                handle.close()
+        except Exception as exc:  # noqa: BLE001
+            raise undone(classify(exc, "op"))
+        tell("staged")
+
     body = stdin.read(int(req["bytes"]) + 1)
     if len(body) != int(req["bytes"]):
         raise Refusal("failed", "the text did not arrive whole; nothing was written")
@@ -377,12 +399,20 @@ def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO) -> Dict[str, Any]:
     if expected is None:
         if exists(s, path):
             raise Refusal("exists", "%s already exists" % req["path"].rsplit("/", 1)[-1])
-        write_part(s, part, body)
+        write_part()
         try:
             s.smbclient.rename(part, path, **s.opts())
-        except BaseException:
-            drop(s, part)
-            raise
+        except Exception as exc:  # noqa: BLE001
+            failure = classify(exc, "op")
+            if drop(s, part):
+                tell("clear")
+                raise failure
+            # The copy is gone or out of reach, so the rename may have happened: still "staged".
+            raise Refusal(
+                failure.reason,
+                "%s; the new file may be there, or its text at %s" % (failure.detail, req["part"]),
+                failure.status,
+            )
         return saved(s, path, body, True, None)
     limit = int(req["maxBytes"])
     try:
@@ -414,7 +444,7 @@ def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO) -> Dict[str, Any]:
             }
         if original != body:
             # The new text is whole on the server before one byte of the file changes.
-            write_part(s, part, body)
+            write_part()
             try:
                 overwrite(handle, body)
             except Exception as exc:  # noqa: BLE001
@@ -428,8 +458,7 @@ def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO) -> Dict[str, Any]:
                         % (failure.detail, req["part"]),
                         failure.status,
                     )
-                drop(s, part)
-                raise failure
+                raise undone(failure)
             if not drop(s, part):
                 leftover = req["part"]
     finally:
@@ -561,7 +590,7 @@ def main(
         elif op == "save" or op in SHORT_OPS:
             body = {"ok": True}
             body.update(
-                op_save(session, req, stdin) if op == "save" else SHORT_OPS[op](session, req)
+                op_save(session, req, stdin, stderr) if op == "save" else SHORT_OPS[op](session, req)
             )
             stdout.write((json.dumps(body) + "\n").encode("utf-8"))
             stdout.flush()

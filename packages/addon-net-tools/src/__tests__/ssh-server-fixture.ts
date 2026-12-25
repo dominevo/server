@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
-import { Server, utils } from 'ssh2'
+import { Client, Server, utils } from 'ssh2'
 
 /** One entry of the fixture's flat tree: a folder (no bytes), a file or a symbolic link. */
 export interface FixtureNode {
@@ -25,6 +25,17 @@ export interface SshFixtureOptions {
   readonly refuseChmod?: boolean
   /** How long the server takes to answer the closing of a file that was read. */
   readonly slowCloseMs?: number
+  /** The server has the rename that replaces, as OpenSSH does (`offerPosixRename` tells the client). */
+  readonly posixRename?: boolean
+}
+
+/**
+ * How a server treats one request: `stall` never answers it, `cut` does it and ends the connection, `deny`
+ * refuses it, `pass` serves it as always (to reach a later one of the same kind).
+ */
+export interface FixtureStop {
+  readonly at: 'WRITE' | 'RENAME' | 'READDIR' | 'REMOVE'
+  readonly how: 'stall' | 'cut' | 'deny' | 'pass'
 }
 
 export interface SshFixture {
@@ -49,6 +60,10 @@ export interface SshFixture {
   raceNextWriteOpen(bytes: Buffer): void
   /** Another writer wins the race for the FINAL name: `bytes` appear at the target of the NEXT rename, just before it. */
   raceNextRename(bytes: Buffer): void
+  /** What happens to the next requests of those kinds, in order; after them the server answers as always. */
+  stopNext(...stops: readonly FixtureStop[]): void
+  /** How often a file was put over another in one step. */
+  replacedInOneStep(): number
   close(): Promise<void>
 }
 
@@ -56,6 +71,7 @@ const S_IFDIR = 0o040000
 const S_IFREG = 0o100000
 const S_IFLNK = 0o120000
 const { STATUS_CODE } = utils.sftp
+const POSIX_RENAME = 'posix-rename@openssh.com'
 
 /**
  * Test-only ed25519 host key, fixed. It is NOT generated per run: ssh2's parser strips leading
@@ -78,6 +94,27 @@ export function fixtureHostKeyPem(): string {
 }
 
 /**
+ * Make every client see the rename that replaces: the server library cannot announce it, so the client is told
+ * as its version exchange would. Answers how to undo it.
+ */
+export function offerPosixRename(): () => void {
+  const open = Client.prototype.sftp
+  Client.prototype.sftp = function sftp(this: Client, ...args) {
+    const last = args.at(-1)
+    const done: SftpCallback = (err, channel) => {
+      const known: unknown = channel === undefined ? null : Reflect.get(channel, '_extensions')
+      if (typeof known === 'object' && known !== null) Reflect.set(known, POSIX_RENAME, '1')
+      if (typeof last === 'function') last(err, channel)
+    }
+    return open.call(this, done)
+  }
+  return () => {
+    Client.prototype.sftp = open
+  }
+}
+type SftpCallback = Parameters<Client['sftp']>[0]
+
+/**
  * A real SSH server on loopback with a fixed test-only ed25519 host key and a
  * SFTP subsystem over an in-memory tree (the fixture's own copy). Real key exchange, real
  * host-key verification, real SFTP packets.
@@ -94,6 +131,8 @@ export async function startSshFixture(
   let racing: Buffer | null = null
   let racingRename: Buffer | null = null
   let afterWrite: (() => void) | null = null
+  let stops: readonly FixtureStop[] = []
+  let oneStep = 0
   const usernames: string[] = []
 
   const find = (path: string): FixtureNode | undefined => tree.find((n) => n.path === path)
@@ -154,6 +193,20 @@ export async function startSshFixture(
           const handles = new Map<number, { node: FixtureNode; listed: boolean }>()
           const writing = new Map<number, { path: string; chunks: Buffer[] }>()
           let nextHandle = 0
+          /** `true` when the request was stopped; `act` is what a cut connection had already asked for. */
+          const stopped = (at: FixtureStop['at'], reqid: number, act: () => void): boolean => {
+            const [stop, ...later] = stops
+            if (stop?.at !== at) return false
+            const { how } = stop
+            stops = later
+            if (how === 'pass') return false
+            if (how === 'deny') sftp.status(reqid, STATUS_CODE.PERMISSION_DENIED)
+            if (how === 'cut') {
+              act()
+              client.end()
+            }
+            return true
+          }
           const open = (reqid: number, asked: string, wantDir: boolean): void => {
             const path = resolvePath(asked, true)
             const node = find(path)
@@ -200,6 +253,7 @@ export async function startSshFixture(
             sftp.handle(reqid, handle)
           })
           sftp.on('WRITE', (reqid, handle, _offset, data) => {
+            if (stopped('WRITE', reqid, () => undefined)) return
             const entry = writing.get(handle.readUInt32BE(0))
             if (entry === undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
             entry.chunks.push(Buffer.from(data))
@@ -214,21 +268,38 @@ export async function startSshFixture(
           })
           sftp.on('RENAME', (reqid, askedFrom, askedTo) => {
             const [from, to] = [resolvePath(askedFrom, false), resolvePath(askedTo, false)]
+            const move = (): void => {
+              tree = tree.map((n) =>
+                n.path === from || n.path.startsWith(`${from}/`)
+                  ? { ...n, path: `${to}${n.path.slice(from.length)}` }
+                  : n,
+              )
+            }
+            if (stopped('RENAME', reqid, move)) return
             if (racingRename !== null) {
               tree = [...tree, { path: to, bytes: racingRename }]
               racingRename = null
             }
             if (find(from) === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
-            // Plain SFTP rename never overwrites (no posix-rename extension is offered here).
+            // Plain SFTP rename never overwrites.
             if (find(to) !== undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
-            tree = tree.map((n) =>
-              n.path === from || n.path.startsWith(`${from}/`)
-                ? { ...n, path: `${to}${n.path.slice(from.length)}` }
-                : n,
-            )
+            move()
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
+          sftp.on('EXTENDED', (reqid, name, data) => {
+            if (options.posixRename !== true || name !== POSIX_RENAME)
+              return sftp.status(reqid, STATUS_CODE.OP_UNSUPPORTED)
+            const length = data.readUInt32BE(0)
+            const from = data.subarray(4, 4 + length).toString()
+            const to = data.subarray(8 + length).toString()
+            const node = find(from)
+            if (node === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
+            tree = [...tree.filter((n) => n.path !== from && n.path !== to), { ...node, path: to }]
+            oneStep += 1
             sftp.status(reqid, STATUS_CODE.OK)
           })
           sftp.on('REMOVE', (reqid, asked) => {
+            if (stopped('REMOVE', reqid, () => undefined)) return
             const path = resolvePath(asked, false)
             const node = find(path)
             if (node?.bytes === undefined && node?.link === undefined)
@@ -274,6 +345,7 @@ export async function startSshFixture(
             sftp.attrs(reqid, attrsOf(node))
           })
           sftp.on('READDIR', (reqid, handle) => {
+            if (stopped('READDIR', reqid, () => undefined)) return
             const entry = handles.get(handle.readUInt32BE(0))
             if (entry === undefined) return sftp.status(reqid, STATUS_CODE.FAILURE)
             if (entry.listed) return sftp.status(reqid, STATUS_CODE.EOF)
@@ -341,6 +413,10 @@ export async function startSshFixture(
     raceNextRename: (bytes) => {
       racingRename = bytes
     },
+    stopNext: (...next) => {
+      stops = next
+    },
+    replacedInOneStep: () => oneStep,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

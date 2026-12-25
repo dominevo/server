@@ -24,6 +24,8 @@ export interface FakeSmbOptions {
   /** A write child that exits without the final event, after this many bytes. */
   readonly crashWriteAfter?: number
   readonly chunk?: number
+  /** A save child stops at this stage, with its temporary copy written: it answers nothing, or its process ends. */
+  readonly stopSaveAt?: { readonly stage: 'staging' | 'staged'; readonly how: 'hang' | 'exit' }
 }
 
 export interface FakeRefusal {
@@ -281,6 +283,15 @@ export function fakeSmb(
         answer({ ok: true, outcome: 'changed', current })
         return close(0)
       }
+      const part = norm(String(req['part']))
+      for (const stage of ['staging', 'staged'] as const) {
+        event({ event: stage })
+        files.set(part, body)
+        if (options.stopSaveAt?.stage !== stage) continue
+        if (options.stopSaveAt.how === 'exit') close(1)
+        return
+      }
+      files.delete(part)
       files.set(path, body)
       answer({
         ok: true,

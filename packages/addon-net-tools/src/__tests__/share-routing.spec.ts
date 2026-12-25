@@ -60,6 +60,7 @@ describe('share routing by protocol', () => {
         route: sftpRoute,
         path: '/a',
         guard: { mode: 'create' },
+        content: { bytes: 0, sha256: '0'.repeat(64) },
       }),
     ).toMatchObject(refused)
     expect(await reach.sftpList({ ...sftpRoute.connection, path: '/' })).toMatchObject({

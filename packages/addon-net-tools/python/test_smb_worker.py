@@ -99,6 +99,8 @@ class FakeClient:
         self.denied: set = set()
         # How many writes to a path break after one byte.
         self.tear_writes: Dict[str, int] = {}
+        # Paths that cannot be removed.
+        self.stuck: set = set()
         self.opens: List[Any] = []
 
     def put(self, path: str, data: bytes = b"", directory: bool = False) -> None:
@@ -155,6 +157,8 @@ class FakeClient:
         self.nodes[dst] = self.nodes.pop(src)
 
     def remove(self, path: str, **_: Any) -> None:
+        if path in self.stuck:
+            raise FakeSmbError("ACCESS_DENIED")
         self.calls.append("remove " + path)
         self._node(path)
         del self.nodes[path]
@@ -440,7 +444,24 @@ class Saves(unittest.TestCase):
             expectSha256=None if expect is None else sha(expect),
             maxBytes=64,
         )
-        return answer(run(self.c, req, body if sent is None else sent))
+        result = run(self.c, req, body if sent is None else sent)
+        self.stages = [e["event"] for e in result.events]
+        return answer(result)
+
+    def test_the_stages_are_told_before_each_step(self) -> None:
+        self.save(b"new", b"something else")
+        self.assertEqual(self.stages, [])
+        self.save(b"new", b"old text")
+        self.assertEqual(self.stages, ["staging", "staged"])
+
+    def test_a_copy_that_cannot_be_removed_is_named(self) -> None:
+        part = ROOT + "\\a.txt.0f.part"
+        self.c.tear_writes = {part: 1}
+        self.c.stuck = {part}
+        a = self.save(b"new", b"old text")
+        self.assertIn("a temporary copy is left at /a.txt.0f.part", a["detail"])
+        self.assertEqual(self.stages, ["staging", "staging"])
+        self.assertEqual(self.c.data("/a.txt"), b"old text")
 
     def test_replace_writes_inside_the_file_nobody_else_can_open(self) -> None:
         a = self.save(b"new", b"old text")
@@ -493,12 +514,15 @@ class Saves(unittest.TestCase):
         self.assertEqual(self.save(b"new", b"old text")["reason"], "failed")
         self.assertEqual(self.c.data("/a.txt"), b"old text")
         self.assertFalse(self.c.has("/a.txt.0f.part"))
+        self.assertEqual(self.stages[-1], "clear")
 
     def test_when_the_old_text_cannot_be_put_back_the_new_one_is_kept_and_named(self) -> None:
         self.c.tear_writes = {self.FILE: 2}
         a = self.save(b"new", b"old text")
         self.assertIn("/a.txt.0f.part", a["detail"])
         self.assertEqual(self.c.data("/a.txt.0f.part"), b"new")
+        # The file may be cut, and the node must know it.
+        self.assertEqual(self.stages[-1], "staged")
 
 
 if __name__ == "__main__":

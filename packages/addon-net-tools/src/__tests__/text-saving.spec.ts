@@ -228,6 +228,11 @@ describe('a text opened and saved', () => {
 
   it.each([
     ['the file', [{ path: '/share/etc' }, { ...FILES[1], path: CONF, denies: ['read'] }]],
+    // The folder would let a new file take its place, under this account's name.
+    [
+      'the file for writing',
+      [{ path: '/share/etc' }, { ...FILES[1], path: CONF, uid: 33, denies: ['write'] }],
+    ],
     [
       'its folder',
       [
@@ -240,7 +245,8 @@ describe('a text opened and saved', () => {
     const query = { mode: 'replace', expect: hash(OLD) }
     const refused = await answerOf(await w.save('sftp', 'etc/app.conf', query, NEW))
     expect(refused).toMatchObject({ status: 403, body: { kind: 'refused', reason: 'denied' } })
-    expect(w.ssh.bytesAt(CONF)?.toString()).toBe(OLD)
+    expect(w.ssh.nodeAt(CONF)).toEqual(files[1])
+    expect(parts(w)).toEqual([])
   })
 
   describe('a file that was deleted', () => {
@@ -331,7 +337,13 @@ describe('a text opened and saved', () => {
           backend: { ...backend, saveText: async () => ({ kind: 'changed', current: null }) },
           save: createTextSaver(),
         },
-        { hostId: 'h', conn: CONN, path: '/f', guard: { mode: 'create' } },
+        {
+          hostId: 'h',
+          conn: CONN,
+          path: '/f',
+          guard: { mode: 'create' },
+          content: { bytes: body.length, sha256: sha256Of(body) },
+        },
         offer.ticket,
       )
       await offer.close()

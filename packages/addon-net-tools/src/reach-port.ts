@@ -20,6 +20,7 @@ import {
   type NetShareRoute,
   type NetReadRange,
   type NetReadTransport,
+  type NetSaveContent,
   type NetSaveGuard,
   type NetShareWriteMode,
   type PeerBytesTicket,
@@ -43,6 +44,7 @@ export interface SaveRequest {
   readonly route: NetShareRoute
   readonly path: string
   readonly guard: NetSaveGuard
+  readonly content: NetSaveContent
 }
 
 /**

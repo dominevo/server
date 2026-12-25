@@ -2,7 +2,8 @@ import type { Readable } from 'node:stream'
 
 /**
  * A whole body in memory, or `null` when it is over `maxBytes` (it is still read to its end, and dropped).
- * Rejects when it breaks off. Listeners and not an iterator: an iterator destroys a duplex at its end, and
+ * Rejects when it breaks off, where the stream says so: a node stream that is cut ENDS like a whole one, so
+ * whoever reads one compares it with what was announced. Listeners and not an iterator: an iterator destroys a duplex at its end, and
  * the answer of a save goes back on the same one.
  */
 export function collectBody(stream: Readable, maxBytes: number): Promise<Buffer | null> {

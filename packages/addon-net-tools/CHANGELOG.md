@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Files: when a machine does not let the account use a file, the message says so instead of a generic failure
 
+### Fixed
+
+- Files: replacing a file on a machine by an upload keeps its permissions
+
 ## [0.1.18] - 2026-12-25
 
 ### Changed

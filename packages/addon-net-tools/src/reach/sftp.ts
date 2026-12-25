@@ -13,6 +13,7 @@ import type {
 } from '@dominevo/types'
 import type { Client, SFTPWrapper, Stats } from 'ssh2'
 import { permissionsOfMode } from './permissions.js'
+import { SFTP_DEADLINE_MS, withinDeadline } from './sftp-bounded.js'
 import { openPinnedSsh } from './ssh-connect.js'
 import { type SwapOutcome, swapOver } from './swap-over.js'
 
@@ -47,13 +48,13 @@ export function sftpRefusal(err: Error): NetReachRefusal {
   }
 }
 
-function openSftp(client: Client): Promise<SFTPWrapper | NetReachRefusal> {
+export function openSftp(client: Client): Promise<SFTPWrapper | NetReachRefusal> {
   return new Promise((resolve) => {
     client.sftp((err, sftp) => resolve(err !== undefined && err !== null ? sftpRefusal(err) : sftp))
   })
 }
 
-const isRefusal = (value: SFTPWrapper | NetReachRefusal): value is NetReachRefusal =>
+export const isRefusal = (value: SFTPWrapper | NetReachRefusal): value is NetReachRefusal =>
   'kind' in value && value.kind === 'refused'
 
 /** An SFTP session over a pinned connection, or the refusal; the caller ends `client`. */
@@ -75,12 +76,19 @@ export async function sftpList(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
+  deadlineMs: number = SFTP_DEADLINE_MS,
 ): Promise<NetReachListResult> {
-  const session = await openPinnedSftp(target, signIn)
-  if ('kind' in session) return session
-  try {
-    return await new Promise<NetReachListResult>((resolve) => {
-      session.sftp.readdir(path, (err, list) => {
+  const open = await openPinnedSsh(target, signIn)
+  if (open.kind !== 'ready') return open
+  const { client } = open
+  const list = async (
+    watch: (sftp: Pick<SFTPWrapper, 'once'>) => void,
+  ): Promise<NetReachListResult> => {
+    const sftp = await openSftp(client)
+    if (isRefusal(sftp)) return sftp
+    watch(sftp)
+    return new Promise<NetReachListResult>((resolve) => {
+      sftp.readdir(path, (err, list) => {
         if (err !== undefined && err !== null) return resolve(sftpRefusal(err))
         const entries: NetFileEntry[] = list.map((item) => ({
           name: item.filename,
@@ -92,9 +100,12 @@ export async function sftpList(
         resolve({ kind: 'listed', path, entries })
       })
     })
-  } finally {
-    session.client.end()
   }
+  return withinDeadline(client, {
+    deadlineMs,
+    run: list,
+    lost: (detail) => ({ kind: 'refused', reason: 'unreachable', detail }),
+  })
 }
 
 /** What a look at a file also asks the server; each is one open and close, nothing is read or written. */
@@ -121,7 +132,7 @@ export const modifiedAtOf = (stats: Stats): number | null =>
   typeof stats.mtime === 'number' ? stats.mtime * 1000 : null
 
 /** Open and close `path`; `null` when the server let it be opened. */
-function tryOpen(
+export function tryOpen(
   sftp: Pick<SFTPWrapper, 'open' | 'close'>,
   path: string,
   flags: 'r' | 'r+',
