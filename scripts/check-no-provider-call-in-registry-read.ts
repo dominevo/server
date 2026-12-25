@@ -3,7 +3,7 @@
  * An integrations read never calls an addon (D1066).
  *
  * The hub registry row is the only stored switch of an instance, so `integrations.list`, `get`,
- * `getByAddonId`, `listByAddon` and `getAvailableTypes` are pure registry reads. A read that awaited
+ * `getByAddonId`, `listByAddon`, `listRegistered` and `getAvailableTypes` are pure registry reads. A read that awaited
  * an addon made every integration read depend on every addon: a slow owner stalled the hub, and the
  * hub calling back into the owner closed a call cycle (a 23-32 s hub-main stall and an OOM'd runner).
  *
@@ -28,6 +28,7 @@ const READ_BODIES: readonly string[] = [
   'get',
   'getByAddonId',
   'listByAddon',
+  'listRegistered',
   'getAvailableTypes',
   'hidesFromIntegrations',
   'describedInstancesOf',

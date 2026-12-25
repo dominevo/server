@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the search for TVs on the network
+### Changed
+
+- The method catalogue has the device ownership report and repair, and the list of every registered integration
 
 ## [0.1.85] - 2026-12-25
 

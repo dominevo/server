@@ -19,7 +19,7 @@ export interface Arrival extends ArrivalBody {
 
 export class ReadyArrivals {
   /** Files the store did not take: kept here and written at the next pass. */
-  private readonly unstored = new Map<string, Arrival>()
+  private readonly waiting = new Map<string, Arrival>()
   /** Item id → until when a scan still works on it. In memory: a scan does not survive a restart. */
   private readonly held = new Map<string, number>()
 
@@ -44,7 +44,7 @@ export class ReadyArrivals {
   /** What is to be looked at now, the oldest first. */
   async due(): Promise<readonly Arrival[]> {
     const now = this.now()
-    for (const arrival of [...this.unstored.values()]) await this.put(arrival)
+    for (const arrival of [...this.waiting.values()]) await this.put(arrival)
     for (const [id, until] of [...this.held]) if (until <= now) this.held.delete(id)
     const out: Arrival[] = []
     let cursor: string | undefined
@@ -86,14 +86,14 @@ export class ReadyArrivals {
     const { id, appearedAt, ...data } = arrival
     try {
       await this.kind.put({ id, at: appearedAt, data })
-      this.unstored.delete(id)
+      this.waiting.delete(id)
     } catch (error: unknown) {
-      if (!this.unstored.has(id)) {
+      if (!this.waiting.has(id)) {
         this.logger.warn('ready notification: the new file is not stored yet; tried again', {
           meta: { kind: arrival.file.kind, error: String(error) },
         })
       }
-      this.unstored.set(id, arrival)
+      this.waiting.set(id, arrival)
     }
   }
 }

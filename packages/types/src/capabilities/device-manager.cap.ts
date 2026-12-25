@@ -606,6 +606,80 @@ export const DeviceOwnerPreviewSchema = z.discriminatedUnion('kind', [
 ])
 export type DeviceOwnerPreview = z.infer<typeof DeviceOwnerPreviewSchema>
 
+/** Why the hub does not give a device its integration by itself. */
+export const DeviceOwnerLeftReasonSchema = z.enum([
+  /** The addon has several integrations and nothing says which one the device came from. */
+  'several-integrations',
+  /** The addon holds connections and single devices: it could be of either. */
+  'connection-or-single',
+  /** The integration it had is gone and may have been a connection: another one is not its. */
+  'connection-gone',
+  /** The addon needs an address or an account first: only the operator can make its integration. */
+  'needs-integration',
+  /** The integration it has belongs to another addon. */
+  'other-addon',
+  /** The integration it had is gone, and its addon declares no integration for its devices. */
+  'no-integrations',
+  /** Unknown for now: the addon has not started, or did not answer. */
+  'addon-not-ready',
+  /** Unknown: the addon is not installed on this hub. */
+  'addon-not-installed',
+  /** The device is being added right now. */
+  'being-added',
+])
+export type DeviceOwnerLeftReason = z.infer<typeof DeviceOwnerLeftReasonSchema>
+
+/** What the hub does about a device without a valid integration. */
+export const DeviceOwnerRepairSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('assign'), integrationId: z.string(), name: z.string() }),
+  /** The addon has none: the hub creates its default one, with this name. */
+  z.object({ kind: z.literal('create'), name: z.string() }),
+  z.object({ kind: z.literal('none'), reason: DeviceOwnerLeftReasonSchema }),
+])
+export type DeviceOwnerRepair = z.infer<typeof DeviceOwnerRepairSchema>
+
+/** One top-level device without a valid integration. */
+export const DeviceOwnerIssueSchema = z.object({
+  deviceId: z.number(),
+  name: z.string(),
+  addonId: z.string(),
+  /** `unowned`: it has none. `gone`: the one it names no longer exists. `foreign`: it names one of another addon. */
+  problem: z.enum(['unowned', 'gone', 'foreign']),
+  /** The integration its row names now. */
+  integrationId: z.string().nullable(),
+  repair: DeviceOwnerRepairSchema,
+})
+export type DeviceOwnerIssue = z.infer<typeof DeviceOwnerIssueSchema>
+
+/** Which top-level devices have no valid integration, and what the hub would do. Reading it writes nothing. */
+export const DeviceOwnershipReportSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('answered'),
+    /** When the hub starts repairing by itself (epoch ms); null until its first report is on record. */
+    repairsFrom: z.number().nullable(),
+    checked: z.number(),
+    owned: z.number(),
+    /** Addons that declare no integration for their devices (phones): not a fault. */
+    byDeclaration: z.array(z.object({ addonId: z.string(), devices: z.number() })),
+    issues: z.array(DeviceOwnerIssueSchema),
+  }),
+  /** The integrations or the devices could not be read: nothing is known, and nothing is written. */
+  z.object({ status: z.literal('unreadable'), reason: z.string() }),
+])
+export type DeviceOwnershipReport = z.infer<typeof DeviceOwnershipReportSchema>
+
+export const DeviceOwnershipRepairResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('answered'),
+    assigned: z.array(z.object({ deviceId: z.number(), integrationId: z.string() })),
+    failed: z.array(z.object({ deviceId: z.number(), error: z.string() })),
+    /** The devices left as they were, each with its reason. */
+    left: z.array(DeviceOwnerIssueSchema),
+  }),
+  z.object({ status: z.literal('unreadable'), reason: z.string() }),
+])
+export type DeviceOwnershipRepairResult = z.infer<typeof DeviceOwnershipRepairResultSchema>
+
 /** The integration a device was added to. */
 export const DeviceOwnerSchema = z.object({
   id: z.string(),
@@ -1237,6 +1311,27 @@ export const deviceManagerCapability = {
       z.object({ addonId: z.string(), integrationId: z.string().min(1).optional() }),
       DeviceOwnerPreviewSchema,
       { auth: 'admin' },
+    ),
+
+    /** The top-level devices without a valid integration, and what the hub would do about each.
+     *  Writes nothing.
+     *
+     *  See D1259. */
+    ownershipReport: method(z.void(), DeviceOwnershipReportSchema, { auth: 'admin' }),
+
+    /** Give every device without a valid integration the one it can only belong to; of one addon when
+     *  named. A device that could belong to several is left as it is. For the whole hub it also ends
+     *  the wait before the hub repairs by itself. `unownedOnly`: leave the devices whose row names an
+     *  integration, even one that is gone (the delete of an integration claims with it).
+     *
+     *  See D1259. */
+    repairOwnership: method(
+      z.object({
+        addonId: z.string().min(1).optional(),
+        unownedOnly: z.boolean().optional(),
+      }),
+      DeviceOwnershipRepairResultSchema,
+      { kind: 'mutation', auth: 'admin' },
     ),
 
     /** Stamp (or update) the soft-link device id on the device's meta
@@ -2142,10 +2237,14 @@ export const deviceManagerCapability = {
     /** Cascade-delete every top-level device whose `integrationId` matches.
      *  Children cascade automatically via the per-parent remove path.
      *  Idempotent: a device whose `integrationId` was never set never matches.
-     *  Returns the count of top-level parents actually removed. */
+     *  Returns the count of top-level parents actually removed, and the ones that could not be:
+     *  one that fails never stops the others. */
     removeByIntegration: method(
       z.object({ integrationId: z.string() }),
-      z.object({ removed: z.number() }),
+      z.object({
+        removed: z.number(),
+        failed: z.array(z.object({ deviceId: z.number(), name: z.string(), error: z.string() })),
+      }),
       { kind: 'mutation', auth: 'admin' },
     ),
 

@@ -48,6 +48,7 @@ import {
 } from './device-projection.js'
 import { refuseUnknownForms } from './adoption-forms.js'
 import { persistedOnlineFallback } from './device-online-fallback.js'
+import { isTopOfAddon } from './device-meta-types.js'
 import { secretConfigPathsField } from './secret-config-paths.js'
 import type { OwningIntegration } from './device-owner.js'
 import { adoptOwned, createOwned, type OwnedCreationDeps } from './owned-creation.js'
@@ -1078,18 +1079,31 @@ export async function removeByIntegration(
   // `integrationId` is an indexed column. The snapshot is taken BEFORE the
   // first removal so a cascade that deletes children mid-iteration cannot make
   // this loop visit or skip a parent unexpectedly.
-  const parents = (await pctx.metaStore.rows.listByIntegration(integrationId)).filter(
-    (row) => row.meta.parentDeviceId === null,
-  )
+  const { rows } = pctx.metaStore
+  const parents: DeviceRow[] = []
+  for (const row of await rows.listByIntegration(integrationId)) {
+    const { parentDeviceId } = row.meta
+    const parent = parentDeviceId === null ? null : await rows.get(parentDeviceId)
+    if (isTopOfAddon(row.meta, parent?.meta)) parents.push(row)
+  }
   let removed = 0
-  for (const parent of parents) {
+  const failed: Awaited<ReturnType<IDeviceManagerProvider['removeByIntegration']>>['failed'] = []
+  for (const { meta } of parents) {
     // Use `remove` so the full cascade (children + live device teardown +
     // persistence cleanup + events) happens exactly once per parent. A parent
     // a concurrent remove already took is a no-op inside it.
-    await pctx.provider.remove({ deviceId: parent.meta.id })
-    removed++
+    try {
+      await pctx.provider.remove({ deviceId: meta.id })
+      removed++
+    } catch (err) {
+      failed.push({ deviceId: meta.id, name: meta.name, error: errMsg(err) })
+      pctx.host.ctx.logger.warn('a device of a deleted integration could not be removed', {
+        tags: { deviceId: meta.id, integrationId },
+        meta: { error: errMsg(err) },
+      })
+    }
   }
-  return { removed }
+  return { removed, failed }
 }
 
 export async function getStreamProfileMap(

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1704 shared schemas.**
+**1706 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2743,6 +2743,16 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `{ kind: "create"; name: string }`
 - `{ kind: "none" }`
 
+### `DeviceOwnershipRepairResultSchema`
+
+- `{ status: "answered"; assigned: ({ deviceId: number; integrationId: string })[]; failed: ({ deviceId: number; error: string })[]; left: ({ deviceId: number; name: string; addonId: string; problem: "unowned" \| "gone" \| "foreign"; integrationId: string \| null; repair: { kind: "assign"; integrationId: string; name: string } \| { kind: "create"; name: string } \| { kind: "none"; reason: "several-integrations" \| "connection-or-single" \| "connection-gone" \| "needs-integration" \| "other-addon" \| "no-integrations" \| "addon-not-ready" \| "addon-not-installed" \| "being-added" } })[] }`
+- `{ status: "unreadable"; reason: string }`
+
+### `DeviceOwnershipReportSchema`
+
+- `{ status: "answered"; repairsFrom: number \| null; checked: number; owned: number; byDeclaration: ({ addonId: string; devices: number })[]; issues: ({ deviceId: number; name: string; addonId: string; problem: "unowned" \| "gone" \| "foreign"; integrationId: string \| null; repair: { kind: "assign"; integrationId: string; name: string } \| { kind: "create"; name: string } \| { kind: "none"; reason: "several-integrations" \| "connection-or-single" \| "connection-gone" \| "needs-integration" \| "other-addon" \| "no-integrations" \| "addon-not-ready" \| "addon-not-installed" \| "being-added" } })[] }`
+- `{ status: "unreadable"; reason: string }`
+
 ### `DeviceReferenceSchema`
 
 - `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
@@ -4656,6 +4666,7 @@ Enum: `"scan" \| "children" \| "none"`
 - `role?`: `IntegrationInstanceRoleSchema`
 - `canTest?`: `boolean`
 - `creatable?`: `boolean`
+- `addDevice?`: `IntegrationInstanceAddDeviceSchema`
 - `signIn?`: `{ basePath: string; methods?: ("device-code" \| "proxy")[] }`
 - `connectPath?`: `string`
 - `disconnectPath?`: `string`

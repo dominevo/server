@@ -81,7 +81,7 @@ function answered(result: RuleEditResult, locale: Locale, tokenOf: TokenOf): Rul
 }
 
 export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSourceProvider {
-  const { store } = deps
+  const { store: readyRules } = deps
 
   async function personalRule(userId: string): Promise<{
     readonly rules: readonly StoredRule[]
@@ -89,7 +89,7 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
   }> {
     const id = personalRuleId(userId)
     try {
-      const rule = await store.get(id)
+      const rule = await readyRules.get(id)
       return { rules: rule === null ? [] : [rule], unreadable: [] }
     } catch (error: unknown) {
       if (!(error instanceof RuleUnreadableError)) throw error
@@ -138,7 +138,7 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
       ownerUserId === null
         ? id === undefined
           ? null
-          : await store.get(id)
+          : await readyRules.get(id)
         : ((await personalRule(ownerUserId)).rules[0] ?? null)
     const offered = await deps.titles(ownerUserId ?? undefined, locale)
     const keyOf = new Map(
@@ -179,10 +179,10 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
     if (!parsed.success || issues.length > 0) return { status: 'invalid', issues }
     const edit = { name, enabled, config: parsed.data }
     if (id === undefined) {
-      const created = await store.create(`${HOUSE_PREFIX}${deps.newId()}`, edit)
+      const created = await readyRules.create(`${HOUSE_PREFIX}${deps.newId()}`, edit)
       return { status: 'saved', rule: viewOf(created, locale, tokenOf) }
     }
-    return answered(await store.change(id, ifRev, () => edit), locale, tokenOf)
+    return answered(await readyRules.change(id, ifRev, () => edit), locale, tokenOf)
   }
 
   return {
@@ -190,7 +190,7 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
       const tokenOf = await deps.tokens()
       const offered = await deps.titles(ownerUserId, locale)
       const own = ownerUserId === undefined ? [] : (await personalRule(ownerUserId)).rules
-      const house = (await store.list()).rules.filter((rule) => rule.ownerUserId === null)
+      const house = (await readyRules.list()).rules.filter((rule) => rule.ownerUserId === null)
       return readyKinds(locale, {
         personal: optionsOf(offered, own, locale, tokenOf),
         house: optionsOf(offered, house, locale, tokenOf),
@@ -200,7 +200,7 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
     listRules: async ({ kindId, ownerUserId, locale = 'en' }) => {
       const tokenOf = await deps.tokens()
       const read =
-        typeof ownerUserId === 'string' ? await personalRule(ownerUserId) : await store.list()
+        typeof ownerUserId === 'string' ? await personalRule(ownerUserId) : await readyRules.list()
       const kindOf = (id: string): string =>
         id.startsWith(HOUSE_PREFIX) ? HOUSE_KIND_ID : PERSONAL_KIND_ID
       const wanted = ({ id }: { readonly id: string }): boolean =>
@@ -222,13 +222,13 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
     setRuleEnabled: async ({ id, enabled, locale = 'en' }) => {
       const tokenOf = await deps.tokens()
       return answered(
-        await store.change(id, undefined, ({ name, config }) => ({ name, config, enabled })),
+        await readyRules.change(id, undefined, ({ name, config }) => ({ name, config, enabled })),
         locale,
         tokenOf,
       )
     },
 
-    deleteRule: async ({ id }) => ((await store.remove(id)) ? { status: 'done' } : NOT_FOUND),
+    deleteRule: async ({ id }) => ((await readyRules.remove(id)) ? { status: 'done' } : NOT_FOUND),
 
     testRule: async ({ locale = 'en' }) => ({
       status: 'refused',
@@ -237,7 +237,7 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
     }),
 
     removeUser: async ({ userId }) => {
-      const had = await store.remove(personalRuleId(userId))
+      const had = await readyRules.remove(personalRuleId(userId))
       deps.logger.info('ready notifications: the rule of a removed person is gone', {
         meta: { userId, had },
       })

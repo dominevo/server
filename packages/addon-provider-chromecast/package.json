@@ -44,7 +44,7 @@
         "entry": "./dist/addon.js",
         "icon": "assets/icon.svg",
         "color": "#4285f4",
-        "instanceMode": "multiple",
+        "instanceMode": "unique",
         "mode": "standalone",
         "execution": {
           "placement": "hub-only"

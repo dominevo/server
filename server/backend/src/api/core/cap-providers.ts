@@ -1180,6 +1180,7 @@ export function buildIntegrationsProvider(
       const bare = bareAddonId(input.addonId)
       return rows.filter((i) => i.addonId === bare)
     },
+    listRegistered: async () => [...(await requireIntegrationRegistry(ar).listIntegrations())],
     adoptInstanceRows: async (input) => {
       const reg = requireIntegrationRegistry(ar)
       const addonId = bareAddonId(input.addonId)

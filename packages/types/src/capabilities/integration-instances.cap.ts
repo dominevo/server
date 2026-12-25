@@ -54,6 +54,14 @@ export const IntegrationInstanceRoleSchema = z.enum(['devices', 'services'])
 export type IntegrationInstanceRole = z.infer<typeof IntegrationInstanceRoleSchema>
 
 /**
+ * What "Add device" inside ONE instance offers, decided per instance by its provider. `scan`: the
+ * LAN scan finds devices this instance holds; `children`: only the instance's own children, via
+ * adoption (a scan would offer other hosts, which are new integrations); `none`: manual add only.
+ */
+export const IntegrationInstanceAddDeviceSchema = z.enum(['scan', 'children', 'none'])
+export type IntegrationInstanceAddDevice = z.infer<typeof IntegrationInstanceAddDeviceSchema>
+
+/**
  * One kind of instance a provider can create (an adapter, an account type). The sign-in and
  * connect fields follow the `broker` contract (`broker.cap.ts`): `signIn.basePath` is a
  * hub-relative route set speaking the sign-in contract, `connectPath` / `disconnectPath` open an
@@ -95,6 +103,13 @@ export const IntegrationInstanceKindSchema = z.object({
   canTest: z.boolean().optional(),
   /** `false`: Add never offers this kind (the system creates its one instance, e.g. a default integration). Absent = creatable. */
   creatable: z.boolean().optional(),
+  /**
+   * How a device gets under an instance of this kind. `scan` / `none`: the addon reaches each device
+   * by itself, and the hub may make the kind's one integration; `children`: the instance is a
+   * connection that brings its devices, and only the operator makes one. Absent: the hub infers it
+   * (D1256).
+   */
+  addDevice: IntegrationInstanceAddDeviceSchema.optional(),
   /** The kind signs in through a server-held interactive session. */
   signIn: z
     .object({
@@ -192,14 +207,6 @@ export const IntegrationInstanceStatusSchema = z.object({
   /** A short human word for the state ("Signed in", "Token expired"); shown instead of `state`. */
   label: z.string().optional(),
 })
-
-/**
- * What "Add device" inside ONE instance offers, decided per instance by its provider. `scan`: the
- * LAN scan finds devices this instance holds; `children`: only the instance's own children, via
- * adoption (a scan would offer other hosts, which are new integrations); `none`: manual add only.
- */
-export const IntegrationInstanceAddDeviceSchema = z.enum(['scan', 'children', 'none'])
-export type IntegrationInstanceAddDevice = z.infer<typeof IntegrationInstanceAddDeviceSchema>
 
 /**
  * What the provider will REFUSE for one instance, so a client never offers an action the server

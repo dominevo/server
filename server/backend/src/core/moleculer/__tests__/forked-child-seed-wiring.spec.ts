@@ -107,7 +107,10 @@ async function wire(): Promise<Wiring> {
   const wrapped = withInstanceLifecycle(SEEDER, raw, {
     logger: silentLogger(),
     integrations: () => integrations,
-    deviceManager: () => ({ removeByIntegration: async () => ({ removed: 0 }) }),
+    deviceManager: () => ({
+      repairOwnership: async () => ({ status: 'answered', assigned: [], failed: [], left: [] }),
+      removeByIntegration: async () => ({ removed: 0, failed: [] }),
+    }),
     eventBus: { emit: vi.fn() },
     providerFor: () => raw,
     holders: () => [],

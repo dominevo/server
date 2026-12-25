@@ -16,6 +16,11 @@ interface Entry {
 export class OpenAdds {
   private readonly byAddon = new Map<string, Set<Entry>>()
 
+  /** An add of the addon runs now: its device may not carry its integration yet. */
+  isOpen(addonId: string): boolean {
+    return this.byAddon.has(addonId)
+  }
+
   open(addonId: string): OpenAdd {
     const running = this.byAddon.get(addonId) ?? new Set<Entry>()
     const entry: Entry = { overlapped: running.size > 0 }

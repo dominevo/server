@@ -12,6 +12,7 @@
 import type {
   AddonContext,
   AddonStoreRead,
+  Alert,
   ClaimOutcome,
   ClaimsListing,
   DeviceDataEntry,
@@ -34,6 +35,7 @@ import { CAMERA_SWITCH_ORDER, type CameraSwitchId, type RecordsAccess } from '@d
 import { vi } from 'vitest'
 import { DeviceRegistry } from '../../../kernel/device-registry.js'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
+import type { RegisteredIntegration } from '../ownership-survey.js'
 import { DeviceManagerAddon } from '../device-manager.addon.js'
 import { makeFakeTagsApi } from './fake-tags-api.js'
 import { type FakeSettingsStore, makeSettingsStoreApi } from './settings-store-api.js'
@@ -240,8 +242,14 @@ export interface SetupOptions {
   readonly installedAddons?: readonly string[]
   /** The hub's integrations (`integrations.list`); omitted = none. Throw to make them unreadable. */
   readonly integrations?: () => Promise<readonly HarnessIntegration[]>
+  /** Every row of the registry (`integrations.listRegistered`); omitted = none. */
+  readonly registeredIntegrations?: () => Promise<readonly RegisteredIntegration[]>
   /** Display names `addons.list` answers, by addon id. */
   readonly addonNames?: Readonly<Record<string, string>>
+  /** The manifest capabilities `addons.list` answers, by addon id; omitted = the roster has none. */
+  readonly addonCapabilities?: Readonly<Record<string, readonly string[]>>
+  /** The alerts of the hub, by id: what the addon raises lands here. */
+  readonly alerts?: Map<string, Alert>
   /** A fake provider's `reloadDevice` throws while this is set. */
   readonly reloadFails?: { current: boolean }
   /** The persisted state of a PREVIOUS addon instance: a restart reads it back. */
@@ -389,6 +397,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
   )
 
   const jobsLedgerCalls: string[] = []
+  const alerts = opts.alerts ?? new Map<string, Alert>()
   const ctx = {
     api: {
       jobs: {
@@ -407,6 +416,20 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
       },
       integrations: {
         list: { query: async () => (opts.integrations === undefined ? [] : opts.integrations()) },
+        listRegistered: {
+          query: async () =>
+            opts.registeredIntegrations === undefined ? [] : opts.registeredIntegrations(),
+        },
+      },
+      alerts: {
+        list: { query: async () => [...alerts.values()] },
+        emit: { mutate: async (alert: Alert) => void alerts.set(alert.id, alert) },
+        update: {
+          mutate: async ({ alertId, patch }: { alertId: string; patch: Partial<Alert> }) => {
+            const now = alerts.get(alertId)
+            if (now !== undefined) alerts.set(alertId, { ...now, ...patch })
+          },
+        },
       },
       settingsStore: settingsStoreApi,
       tags: makeFakeTagsApi(),
@@ -523,7 +546,13 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
               ...(opts.hooks ?? []).map((h) => h.addonId),
               ...(opts.installedAddons ?? []),
               ...Object.keys(opts.addonNames ?? {}),
-            ].map((id) => ({ manifest: { id, name: opts.addonNames?.[id] ?? id } })),
+            ].map((id) => ({
+              manifest: {
+                id,
+                name: opts.addonNames?.[id] ?? id,
+                capabilities: opts.addonCapabilities?.[id],
+              },
+            })),
         },
         restartAddon: {
           mutate: async (input: { addonId: string }) => {

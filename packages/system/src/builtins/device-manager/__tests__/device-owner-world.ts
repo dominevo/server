@@ -14,18 +14,26 @@ import {
   type DiscoveryCandidate,
   type IDeviceManagerProvider,
   type IIntegrationInstancesProvider,
+  type IIntegrationsProvider,
   type IntegrationInstance,
   type IntegrationInstanceDescription,
   integrationInstancesCapability,
   type IScopedLogger,
   type OwnedDeviceSummary,
+  type RecordsAccess,
 } from '@dominevo/types'
 import { vi } from 'vitest'
 import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { integrationRegistryRecordKinds } from '../../sqlite-storage/integration-record-kinds.js'
 import { IntegrationRegistry } from '../../sqlite-storage/integration-registry.js'
-import { asDevice, FakeDevice, type Harness, setup } from './device-manager-harness.js'
+import {
+  asDevice,
+  FakeDevice,
+  type Harness,
+  type SetupOptions,
+  setup,
+} from './device-manager-harness.js'
 import { readDeviceRow } from './settings-store-api.js'
 
 /** A cast-like addon as published today: found on the network, nothing to test, several allowed. */
@@ -80,6 +88,10 @@ export interface FakeAddon {
   afterCreate: () => Promise<void>
 }
 
+interface KeptRecords {
+  records: RecordsAccess | null
+}
+
 export interface OwnerWorld {
   readonly h: Harness
   readonly integrations: IntegrationRegistry
@@ -87,8 +99,12 @@ export interface OwnerWorld {
   readonly logger: IScopedLogger
   addon(addonId: string, description: IntegrationInstanceDescription): FakeAddon
   adopt(addonId: string, stableId: string, integrationId?: string): Promise<OwnedDeviceSummary>
+  /** A device an addon registers by itself, naming no integration. */
+  register(addonId: string, stableId: string, parentDeviceId?: number): Promise<number>
   ownerOf(deviceId: number): Promise<string | undefined>
   deviceIds(): Promise<readonly number[]>
+  /** The device manager's records, for a restart. */
+  readonly kept: KeptRecords
   /** Make the next reads of the integration registry fail. */
   readonly unreadable: { current: boolean }
 }
@@ -158,23 +174,46 @@ export type HubHalf = (
   hub: { readonly registry: CapabilityRegistry; readonly integrations: IntegrationRegistry },
 ) => unknown
 
+export interface OwnerWorldOptions extends Pick<SetupOptions, 'addonCapabilities' | 'alerts'> {
+  /** The hub starts again on what this one stored. */
+  readonly restartOf?: OwnerWorld
+  /** What the hub's `integrations` provider answers over the registry; default = every row. */
+  readonly listed?: (
+    integrations: IntegrationRegistry,
+  ) => Pick<IIntegrationsProvider, 'list' | 'listRegistered'>
+}
+
 export async function makeOwnerWorld(
   names: Readonly<Record<string, string>> = {},
   hubHalf?: HubHalf,
+  { restartOf, listed, ...more }: OwnerWorldOptions = {},
 ): Promise<OwnerWorld> {
   const logger = silentLogger()
   const registry = new CapabilityRegistry(logger)
   registry.ready()
   registry.declareCapability(deviceProviderCapability)
   registry.declareCapability(integrationInstancesCapability)
-  const integrations = await makeIntegrations()
+  const integrations = restartOf?.integrations ?? (await makeIntegrations())
+  const answers = listed?.(integrations) ?? {
+    list: () => integrations.listIntegrations(),
+    listRegistered: () => integrations.listIntegrations(),
+  }
   const unreadable = { current: false }
+  const kept: KeptRecords = { records: null }
   const h = await setup({
+    ...more,
     capabilityRegistry: registry,
     addonNames: names,
+    ...(restartOf === undefined ? {} : { persisted: restartOf.h }),
+    // The harness makes new records at every start: a restart reads the ones there were.
+    wrapRecords: (fresh) => (kept.records = restartOf?.kept.records ?? fresh),
     integrations: async () => {
       if (unreadable.current) throw new Error('registry down')
-      return integrations.listIntegrations()
+      return answers.list()
+    },
+    registeredIntegrations: async () => {
+      if (unreadable.current) throw new Error('registry down')
+      return answers.listRegistered()
     },
   })
 
@@ -285,6 +324,7 @@ export async function makeOwnerWorld(
     logger: h.logger,
     addon,
     unreadable,
+    kept,
     adopt: (addonId, stableId, integrationId) =>
       h.provider.adoptDevice({
         addonId,
@@ -295,6 +335,12 @@ export async function makeOwnerWorld(
           prefilledConfig: {},
         },
         ...(integrationId === undefined ? {} : { integrationId }),
+      }),
+    register: (addonId, stableId, parentDeviceId) =>
+      kernelCreate(h.provider, h, {
+        addonId,
+        stableId,
+        ...(parentDeviceId === undefined ? {} : { parentDeviceId }),
       }),
     ownerOf: async (deviceId) => {
       const id = (await readDeviceRow(h.settingsStore, deviceId))['integrationId']

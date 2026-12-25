@@ -55,6 +55,16 @@ describe('the default kind the hub may create', () => {
       described({ instanceMode: 'single', discovery: { mode: 'none', scopedToInstance: false } }),
       'default',
     ],
+    [
+      'a kind that says it scans, whatever the rest suggests',
+      described({ canTest: true, kinds: [kind('default', { addDevice: 'scan' })] }),
+      'default',
+    ],
+    [
+      'a kind that says it brings its own children, whatever the rest suggests',
+      described({ discovery: LAN, kinds: [kind('default', { addDevice: 'children' })] }),
+      null,
+    ],
     ['recorders and single cameras: the cameras', NVR_AND_CAMERAS, 'default'],
     [
       'an account',

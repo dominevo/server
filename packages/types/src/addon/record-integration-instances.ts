@@ -103,8 +103,9 @@ export interface RecordIntegrationInstancesHooks<TBody extends InstanceBody> {
   /** The addon's own rule for "this instance can work". */
   configured(body: TBody): boolean
   /**
-   * What "Add device" inside this instance offers (`scan`, `children`, `none`). Absent: the default
-   * from `description.discovery` ({@link defaultAddDeviceMode}).
+   * What "Add device" inside this instance offers (`scan`, `children`, `none`). Absent: what
+   * the instance's kind declares (`kinds[].addDevice`), else the default from
+   * `description.discovery` ({@link defaultAddDeviceMode}).
    */
   addDevice?(body: TBody): IntegrationInstanceAddDevice
   /**
@@ -318,7 +319,9 @@ export class RecordIntegrationInstances<TBody extends InstanceBody> {
       formValues: shown,
       kind,
       addDevice:
-        this.hooks.addDevice?.(record.data) ?? defaultAddDeviceMode(this.hooks.description),
+        this.hooks.addDevice?.(record.data) ??
+        this.hooks.description.kinds.find((declared) => declared.id === kind)?.addDevice ??
+        defaultAddDeviceMode(this.hooks.description),
       ...(health?.status !== undefined ? { status: health.status } : {}),
       ...(health?.lastCheckedAt !== undefined ? { lastCheckedAt: health.lastCheckedAt } : {}),
     }

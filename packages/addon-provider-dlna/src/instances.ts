@@ -38,12 +38,12 @@ export function buildDlnaInstances(
           label: 'DLNA',
           functionCap: 'device-provider',
           role: 'devices',
+          addDevice: 'scan',
         },
       ],
     },
     formSchema: () => ({ sections: [] }),
     initialBody: (name): DlnaConnectionBody => ({ name }),
-    addDevice: () => 'scan',
     configured: () => true,
     onChanged: () => undefined,
   })

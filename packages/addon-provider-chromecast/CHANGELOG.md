@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A found receiver says its model and whether it has a screen
+### Changed
+
+- All cast devices belong to one integration, so deleting it removes them
 
 ## [0.1.5] - 2026-12-25
 

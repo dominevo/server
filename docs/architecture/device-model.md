@@ -1252,6 +1252,22 @@ one used in the answer (`integration: { id, name, created }`) and shows a refusa
 A child always has its parent's integration: registering it corrects its row. A failed add removes only a device
 it made itself; when another add of the addon overlapped, the device stays and an error names it. Only `DeviceOwners` writes the column: never patch it on the row.
 
+### Devices without one: the report and the repair (D1259)
+
+`deviceManager.ownershipReport` lists each top-level device without a valid integration (`unowned`, `gone`, or
+`foreign`: of another addon), with what the repair would do (`assign`, `create`, or `none` and the reason). It writes
+nothing. Addons that declare no integration are in `byDeclaration`, not in the issues.
+
+`OwnershipRepair` (`packages/system/src/builtins/device-manager/ownership-repair.ts`) acts on the same survey, and only
+where the device can belong to one integration. A device whose integration is gone is repaired only when the addon
+reaches its devices one by one; where an integration can be a connection it stays (`connection-gone`). The first pass on a hub only reports; it repairs by itself from
+`repairsFrom` (a day later), on the next boot, addon start, integration change or device registered without an
+integration. `repairOwnership` (administrators) repairs at once. What is left raises one alert per addon; the
+administrator settles it with `moveToIntegration`.
+
+The delete of an integration claims with `unownedOnly`: never a device that names another integration.
+`removeByIntegration` answers `{ removed, failed }`. An integration with a device in `failed` is not deleted.
+
 ## A machine an integration talks to is a Host (D1064)
 
 A Gateway exists only when necessary: a bridge box (D976). An account-only integration whose account has no machine to stand for (VeSync) creates none: its connection state is the integration's status.
