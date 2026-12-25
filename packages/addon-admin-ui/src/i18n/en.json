@@ -16263,7 +16263,8 @@
       "sensor-chart": "Chart",
       "scene-button": "Scene",
       "media-player": "Media player",
-      "notReady": "Not ready yet, try again"
+      "notReady": "Not ready yet, try again",
+      "starting": "Not ready yet"
     },
     "tile": {
       "device": "Device",
@@ -16294,7 +16295,8 @@
         "unavailable": "Not possible now"
       },
       "notConnected": "Not sent: the hub is not connected",
-      "outcomeUnknown": "No answer: it may have run"
+      "outcomeUnknown": "No answer: it may have run",
+      "notRead": "Not read"
     },
     "edit": {
       "dragHere": "Drag a tile here",

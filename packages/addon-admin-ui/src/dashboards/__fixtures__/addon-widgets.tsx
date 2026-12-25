@@ -33,11 +33,18 @@ export const registryOf = (
   listState: WidgetRegistry['listState'] = 'answered',
 ): WidgetRegistry => ({
   listState,
+  listReadAt: Number.MAX_SAFE_INTEGER,
   reload: () => undefined,
   resolve: () => undefined,
   metadata: (widgetId) => entries.find((one) => one.widgetId === widgetId),
   listAll: () => entries,
   entryUrlFor: () => undefined,
+})
+
+/** Its row in the list of addons; without a state, as the hub answers for one it cannot place. */
+export const demoAddon = (state?: string) => ({
+  manifest: { id: 'demo', name: 'Demo' },
+  ...(state !== undefined && { process: { mode: 'forked', state } }),
 })
 
 /** A page where every device reads the same. */

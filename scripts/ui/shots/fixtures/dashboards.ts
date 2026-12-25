@@ -170,9 +170,11 @@ const listedOf = (addonId: string, texts: Texts, widgets: readonly WidgetMetadat
 
 const ANALYTICS = await createAnalyticsWidgetsProvider().listWidgets()
 
-/** `?widgets=none`, `failed` or `pending`: the answers without a list; `starting`: an addon not up yet. */
+const widgetsAsked = () => new URLSearchParams(window.location.search).get('widgets')
+
+/** `?widgets=none`, `failed` or `pending`: the answers without a list; `starting`, `stopped`: an addon that is not up. */
 function listWidgets(): unknown {
-  const wanted = new URLSearchParams(window.location.search).get('widgets')
+  const wanted = widgetsAsked()
   switch (wanted) {
     case 'none':
       return []
@@ -182,7 +184,7 @@ function listWidgets(): unknown {
       return { __hang: true }
     default:
       return [
-        ...(wanted === 'starting' ? [] : ADDON_WIDGETS),
+        ...(wanted === 'starting' || wanted === 'stopped' ? [] : ADDON_WIDGETS),
         ...listedOf('pipeline-analytics', textsIn(analyticsEn, analyticsIt), ANALYTICS),
         ...listedOf('stream-broker', textsIn(brokerEn, brokerIt), streamBrokerWidgets),
       ]
@@ -194,7 +196,11 @@ const addonNames = () =>
     ['demo', 'Demo'],
     ['pipeline-analytics', textsIn(analyticsEn, analyticsIt)['manifest.pipeline-analytics.name']],
     ['stream-broker', textsIn(brokerEn, brokerIt)['manifest.stream-broker.name']],
-  ].map(([id, name]) => ({ manifest: { id, name }, source: 'installed' }))
+  ].map(([id, name]) => ({
+    manifest: { id, name },
+    source: 'installed',
+    process: { mode: 'forked', state: (id === 'demo' && widgetsAsked()) || 'running' },
+  }))
 
 export default defineFixtures({
   area: 'dashboards',

@@ -19,7 +19,9 @@ export type AddonWidgetRead =
   | { readonly status: 'failed' }
   /** The list has nothing of its addon, which may be gone or still starting. */
   | { readonly status: 'missing' }
-  /** Its addon has no such widget, or it is not made for a dashboard. */
+  /** Its addon is up and has no such widget. */
+  | { readonly status: 'gone' }
+  /** It is not made for a dashboard. */
   | { readonly status: 'not-here' }
   | { readonly status: 'newer'; readonly entry: WidgetMetadataEntry; readonly hostApi: number }
   | { readonly status: 'ok'; readonly entry: WidgetMetadataEntry }
@@ -37,7 +39,7 @@ export function readAddonWidget(
     if (registry.listState !== 'answered') return { status: registry.listState }
     const addonId = addonOf(widgetId)
     const addonAnswered = registry.listAll().some((one) => one.addonId === addonId)
-    return { status: addonAnswered ? 'not-here' : 'missing' }
+    return { status: addonAnswered ? 'gone' : 'missing' }
   }
   const { hostApi = 1, integrationContext } = entry.requires
   // A dashboard belongs to no integration, and is not the sign-in page.

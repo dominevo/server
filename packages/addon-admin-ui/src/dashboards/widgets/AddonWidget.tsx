@@ -3,6 +3,7 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import {
   useOptionalWidgetRegistry,
   type WidgetMetadataEntry,
+  type WidgetRegistry,
   WidgetSlot,
 } from '@dominevo/ui-library'
 import { ArrowUpCircle, Hourglass, Puzzle, RefreshCw } from 'lucide-react'
@@ -10,8 +11,9 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useInstalledAddons } from '../data/use-installed-addons'
 import type { GridSize } from '../model/layout'
+import { useBundleRetry } from './bundle-retry'
 import { CrashedTile } from './CrashedTile'
-import { MissingTile, TileLink, TileOfDevice, Waiting } from './TileCard'
+import { MissingTile, NotReadLink, TileLink, TileOfDevice, Waiting } from './TileCard'
 import { addonOf, DASHBOARD_HOST_API, readAddonWidget } from './use-addon-widgets'
 import { textSetting } from './widget-props'
 
@@ -35,33 +37,52 @@ function NewerWidget({ widgetId, name, hostApi }: NewerWidgetProps): ReactNode {
 interface MissingWidgetProps {
   readonly widgetId: string
   readonly name: string
-  readonly lookAgain: () => void
+  readonly registry: WidgetRegistry
 }
 
-/** The hub lists nothing of its addon: gone only when the addon is, else it is still starting. */
-function MissingWidget({ widgetId, name, lookAgain }: MissingWidgetProps): ReactNode {
+/** The hub lists nothing of its addon: what the addon is doing says why. */
+function MissingWidget({ widgetId, name, registry }: MissingWidgetProps): ReactNode {
   const { t } = useTranslation()
   const installed = useInstalledAddons({ watch: true })
-  if (installed.status === 'pending') return <Waiting />
-  if (installed.status === 'failed') {
-    return (
-      <MissingTile
-        icon={RefreshCw}
-        name={name}
-        line={<TileLink onPress={installed.reload}>{t('dashboards.tile.readFailed')}</TileLink>}
-      />
-    )
+  const addon = installed.addons.find(({ id }) => id === addonOf(widgetId))
+  const running = addon?.state === 'running'
+  const [runningSince, setRunningSince] = useState<number | null>(null)
+  if (running !== (runningSince !== null)) setRunningSince(running ? installed.readAt : null)
+  // A list from before its addon was up says nothing of its widgets.
+  const listTooOld = runningSince !== null && registry.listReadAt < runningSince
+  const { reload } = registry
+  useEffect(() => {
+    if (listTooOld) reload()
+    // Once: the page reads the list again by itself while a widget is missing.
+  }, [listTooOld])
+  const readBoth = (): void => {
+    installed.reload()
+    reload()
   }
-  if (installed.addons.some(({ id }) => id === addonOf(widgetId))) {
-    return (
-      <MissingTile
-        icon={Hourglass}
-        name={name}
-        line={<TileLink onPress={lookAgain}>{t('dashboards.widget.notReady')}</TileLink>}
-      />
-    )
+
+  if (installed.status === 'pending' || listTooOld) return <Waiting />
+  if (installed.status === 'answered' && !addon) {
+    return <MissingTile icon={Puzzle} name={name} line={t('dashboards.widget.notDrawn')} />
   }
-  return <MissingTile icon={Puzzle} name={name} line={t('dashboards.widget.notDrawn')} />
+  switch (addon?.state) {
+    case 'starting':
+      return (
+        <MissingTile
+          icon={Hourglass}
+          name={name}
+          line={
+            <TileLink onPress={readBoth} inPicture={t('dashboards.widget.starting')}>
+              {t('dashboards.widget.notReady')}
+            </TileLink>
+          }
+        />
+      )
+    case 'running':
+    case 'stopped':
+      return <MissingTile name={name} line={t('dashboards.tile.unavailable')} />
+    default:
+      return <MissingTile icon={RefreshCw} name={name} line={<NotReadLink onPress={readBoth} />} />
+  }
 }
 
 export interface AddonWidgetProps {
@@ -73,6 +94,17 @@ export interface AddonWidgetProps {
 interface MountedWidgetProps extends AddonWidgetProps {
   readonly entry: WidgetMetadataEntry
   readonly name: string
+}
+
+interface UnloadedWidgetProps {
+  readonly entry: WidgetMetadataEntry
+  readonly name: string
+  readonly retry: () => void
+}
+
+function UnloadedWidget({ entry, name, retry }: UnloadedWidgetProps): ReactNode {
+  useBundleRetry(entry.remote.remoteName, retry)
+  return <CrashedTile name={name} retry={retry} />
 }
 
 function MountedWidget({ widget, size, entry, name }: MountedWidgetProps): ReactNode {
@@ -90,7 +122,9 @@ function MountedWidget({ widget, size, entry, name }: MountedWidgetProps): React
         deviceId={deviceId}
         columns={size.w}
         rows={size.h}
-        renderProblem={() => <CrashedTile name={name} retry={() => setMount((n) => n + 1)} />}
+        renderProblem={() => (
+          <UnloadedWidget entry={entry} name={name} retry={() => setMount((n) => n + 1)} />
+        )}
       />
     </div>
   )
@@ -116,19 +150,24 @@ export function AddonWidget({ widget, size }: AddonWidgetProps): ReactNode {
         <MissingTile
           icon={RefreshCw}
           name={title ?? t('dashboards.widget.unknown')}
-          line={
-            <TileLink onPress={() => registry?.reload()}>
-              {t('dashboards.tile.readFailed')}
-            </TileLink>
-          }
+          line={<NotReadLink onPress={() => registry?.reload()} />}
         />
       )
     case 'missing':
       return (
-        <MissingWidget
-          widgetId={widget.widgetId}
+        registry && (
+          <MissingWidget
+            widgetId={widget.widgetId}
+            name={title ?? t('dashboards.widget.unknown')}
+            registry={registry}
+          />
+        )
+      )
+    case 'gone':
+      return (
+        <MissingTile
           name={title ?? t('dashboards.widget.unknown')}
-          lookAgain={() => registry?.reload()}
+          line={t('dashboards.tile.unavailable')}
         />
       )
     case 'not-here':

@@ -35,24 +35,24 @@
  * Cache resilience — same `staleTime: 0` + `refetchOnMount` + boot-
  * window poll fallback as `AppLayout`'s addon-pages query.
  */
+
+import type { ConfigUISchema, EnrichedWidgetMetadata, UiContributionRemote } from '@dominevo/types'
+import { loadRemote, registerRemotes } from '@module-federation/runtime'
+import { useQueryClient } from '@tanstack/react-query'
 import {
+  type ComponentType,
+  type JSX,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ComponentType,
-  type ReactNode,
-  type JSX,
 } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { registerRemotes, loadRemote } from '@module-federation/runtime'
-import type { ConfigUISchema, UiContributionRemote, EnrichedWidgetMetadata } from '@dominevo/types'
-
-import { createSharedContext } from '../lib/shared-context'
-import { ensureMfHostInit } from '../lib/mf-runtime-init'
 import { useAddonWidgetsListWidgets } from '../generated/system-hooks.js'
 import { useLiveEvent } from '../hooks/use-live-event.js'
 import { hubPath } from '../lib/hub-mount'
+import { ensureMfHostInit } from '../lib/mf-runtime-init'
+import { createSharedContext } from '../lib/shared-context'
 
 /** Standard props every addon-contributed widget receives. */
 export interface WidgetProps {
@@ -81,6 +81,8 @@ export type WidgetListState = 'pending' | 'failed' | 'answered'
 /** Public registry surface. */
 export interface WidgetRegistry {
   readonly listState: WidgetListState
+  /** When the list was last answered (epoch ms); 0 before the first answer. */
+  readonly listReadAt: number
   /** Read the list again. */
   reload(): void
   /**
@@ -341,7 +343,11 @@ export function WidgetRegistryProvider({
   const queryClient = useQueryClient()
   const mountedAtRef = useRef(Date.now())
 
-  const { data: rawWidgets, isError } = useAddonWidgetsListWidgets(undefined, {
+  const {
+    data: rawWidgets,
+    isError,
+    dataUpdatedAt: listReadAt,
+  } = useAddonWidgetsListWidgets(undefined, {
     // Same boot-time race protection as AppLayout's addon-pages
     // query — see the extensive note there for the bug a long
     // staleTime introduces.
@@ -446,6 +452,7 @@ export function WidgetRegistryProvider({
     })
     return {
       listState,
+      listReadAt,
       reload: () => {
         void queryClient.invalidateQueries({ queryKey: LIST_QUERY_KEY })
       },
@@ -474,7 +481,7 @@ export function WidgetRegistryProvider({
     }
     // resolvedTick is intentionally in deps — flips re-memo when a bundle
     // finishes loading so `resolve()` returns the component instead of `null`.
-  }, [widgets, resolvedTick, listState, queryClient])
+  }, [widgets, resolvedTick, listState, listReadAt, queryClient])
 
   return (
     <WidgetRegistryContext.Provider value={registry}>{children}</WidgetRegistryContext.Provider>
@@ -611,8 +618,8 @@ export function useOptionalWidgetRegistry(): WidgetRegistry | null {
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-import { useContext } from 'react'
 import type { Context } from 'react'
+import { useContext } from 'react'
 
 function useContextSafe<T>(ctx: Context<T>): T {
   return useContext(ctx)

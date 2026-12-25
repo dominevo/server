@@ -177,15 +177,24 @@ largest of `allowedSizes`, at any height. `defaultColumns` is not read. A widget
 
 A widget that cannot be drawn keeps its cell and its settings. The list holds only the addons that
 are up, so a widget missing from it is called absent only when the list has other widgets of its
-addon, or `addons.list` answered without the addon; an installed addon that listed nothing reads "Not
-ready yet". While a placed widget is missing the list is read again every 30 s
-(`useAddonWidgetsReread`). The devices of addon widgets are read with the tiles of the page, and a
+addon, or `addons.list` answered. That answer carries the state of the addon's process: `starting`
+reads "Not ready yet"; stopped, failed or refused reads "Not available"; `running` reads the same once
+the list was read after the addon was seen running (`listReadAt`); `unknown`, or no state, is not
+judged and offers to read again. While a placed widget is missing the list is read again every 30 s
+(`useAddonWidgetsReread`), in the editor too. The devices of addon widgets are read with the tiles of the page, and a
 widget of a device the person may not see is not mounted.
 
 A bundle that did not load is asked for again by "Try again" (`loadRemoteBundle`). Two memories are in
 the way: the federation runtime keeps the failed remote until it is registered with `force`, and the
 browser keeps a failed module address until the page is reloaded. So each new try also asks another
 version in the path (`v<hash><n>`), which the hub ignores and everything the entry imports inherits.
+The browser keeps each of those copies, so what asks without a person (`widgets/bundle-retry.ts`) is
+rare: after 1 minute, then twice as long each time up to 30, and when the page is seen again or the
+network or the hub returns, never less than 30 s after the last failure, and never while the page is
+hidden or the hub is away. The widgets of one remote are asked for in one try.
+
+In the editor a widget is an inert picture, so a tile there says what is wrong without the link to try
+again (`TileLink`, `PictureOnly`).
 
 ## An addon page's strings: JSON bundles, one helper, the host's language
 

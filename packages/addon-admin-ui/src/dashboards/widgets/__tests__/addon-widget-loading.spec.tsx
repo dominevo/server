@@ -1,4 +1,4 @@
-/** "Try again" on a widget whose code did not load: the real slot, registry and federation runtime. */
+/** A widget whose code did not load is tried again: the real slot, registry and federation runtime. */
 import { type WidgetProps, WidgetRegistryProvider } from '@dominevo/ui-library'
 import { init, registerPlugins } from '@module-federation/runtime'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -33,12 +33,16 @@ registerPlugins([
 
 afterEach(() => {
   cleanup()
+  hub.up = false
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
-it('draws the widget once the hub is back, without reloading the page', async () => {
+function show(remoteName: string): void {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  LISTED.data = [listed()]
+  LISTED.data = [
+    listed({ remote: { remoteName, exposedModule: './widgets', componentKey: 'clock' } }),
+  ]
   render(
     <QueryClientProvider client={new QueryClient()}>
       <WidgetRegistryProvider>
@@ -48,10 +52,23 @@ it('draws the widget once the hub is back, without reloading the page', async ()
       </WidgetRegistryProvider>
     </QueryClientProvider>,
   )
+}
+
+it('draws the widget once the hub is back, without reloading the page', async () => {
+  show('pressed_widgets')
   const again = await screen.findByRole('button', { name: 'Try again' })
   fireEvent.click(again)
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
   hub.up = true
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Ten past nine in clock001')).toBeTruthy()
+})
+
+it('draws it by itself when nobody is there to press', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  show('unattended_widgets')
+  await screen.findByRole('button', { name: 'Try again' })
+  hub.up = true
+  await vi.advanceTimersByTimeAsync(60_000)
   expect(await screen.findByText('Ten past nine in clock001')).toBeTruthy()
 })
