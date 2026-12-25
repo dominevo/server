@@ -2,11 +2,20 @@
  * A response body, written as fast as the peer takes it (D447): nothing is read from the disk that
  * the socket has not made room for, and a peer that takes nothing for the deadline is cut.
  */
-import type { FileHandle } from 'node:fs/promises'
 import type { ServerResponse } from 'node:http'
 
 /** `cut`: the peer stopped taking bytes. `closed`: it went away. */
 export type SendOutcome = 'sent' | 'cut' | 'closed'
+
+/** What is read here of an open file. */
+export interface ReadableFile {
+  read(
+    buffer: Buffer,
+    offset: number,
+    length: number,
+    position: number,
+  ): Promise<{ readonly bytesRead: number }>
+}
 
 const CHUNK_BYTES = 256 * 1024
 
@@ -37,7 +46,7 @@ function waitFor(
 /** `file` is read and not closed; `bytes` is how much of it the headers promised. */
 export async function sendFile(
   res: ServerResponse,
-  file: Pick<FileHandle, 'read'>,
+  file: ReadableFile,
   bytes: number,
   deadlineMs: number,
 ): Promise<SendOutcome> {

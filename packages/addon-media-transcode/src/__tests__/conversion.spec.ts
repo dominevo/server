@@ -201,10 +201,11 @@ describe('a conversion, with the real ffmpeg', () => {
   })
 
   it('a player that asks for the next segment too gets both', async () => {
-    const { conversion } = open(long)
+    // Backwards: the child that runs never comes past them by itself.
+    const { conversion } = open(long, { startSec: long.starts[60] })
     conversion.begin()
-    await conversion.segment(0, stay)
-    const both = [conversion.segment(50, stay), conversion.segment(51, stay)]
+    await conversion.segment(60, stay)
+    const both = [conversion.segment(10, stay), conversion.segment(11, stay)]
     expect(await Promise.all(both)).toEqual(['ready', 'ready'])
     expect(children.started).toBe(2)
   })
