@@ -16257,7 +16257,8 @@
       "notAllowed": "Non hai il permesso di creare dashboard.",
       "notVisible": "Contiene dispositivi non disponibili per te.",
       "deviceNotAllowed": "Contiene dispositivi che non hai il permesso di usare.",
-      "notSent": "L'hub non è connesso: non è stato creato nulla. Riprova quando torna."
+      "notSent": "L'hub non è connesso: non è stato creato nulla. Riprova quando torna.",
+      "adminOnly": "Contiene elenchi automatici o valori calcolati. Solo un amministratore può crearli."
     },
     "camera": {
       "noStill": "Nessuna immagine",
@@ -16512,7 +16513,8 @@
         "tooLarge": "La dashboard è troppo grande: {{size}} KB, e il massimo è {{max}} KB. Togli widget o pagine, poi salva.",
         "notSent": "L'hub non è connesso: non è stato inviato nulla. Le modifiche sono qui: salva di nuovo quando torna.",
         "noAccess": "Il tuo ruolo non comprende più le dashboard. Le modifiche sono qui, non salvate.",
-        "hubError": "Le modifiche sono qui, non salvate. L'hub ha risposto con un errore: {{message}}"
+        "hubError": "Le modifiche sono qui, non salvate. L'hub ha risposto con un errore: {{message}}",
+        "adminOnly": "Solo un amministratore può aggiungere o cambiare cosa cerca un elenco automatico o come si calcola un valore. Annulla quella modifica, poi salva."
       },
       "leaveSaving": {
         "title": "La dashboard è in fase di salvataggio",

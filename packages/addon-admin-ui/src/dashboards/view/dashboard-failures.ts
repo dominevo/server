@@ -27,6 +27,8 @@ export function refusalText(refused: DashboardRefused, full: boolean, t: TFuncti
       return t('dashboards.new.notVisible')
     case 'device-not-allowed':
       return t('dashboards.new.deviceNotAllowed')
+    case 'admin-only':
+      return t('dashboards.new.adminOnly')
   }
 }
 

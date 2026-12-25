@@ -10,12 +10,13 @@ import {
   type DashboardPage,
   type DashboardWidget,
   devicesOfDashboard,
+  newAutoWidgets,
   PageLayoutSchema,
 } from '@dominevo/types/client'
 import {
   type Dashboard,
   type DashboardAccess,
-  type DashboardDevicesRefused,
+  type DashboardRefused,
   type DashboardGrant,
   type DashboardInvalid,
   type DashboardPerson,
@@ -100,8 +101,6 @@ function documentRefusal(content: DashboardContent): DashboardInvalid | null {
   return { status: 'refused', code: 'invalid', message }
 }
 
-const NOTHING_OPEN: ReadonlyMap<number, DashboardDeviceUse> = new Map()
-
 /** A device the document opens further than before, and what is new about it. */
 interface DeviceRise {
   readonly device: number
@@ -136,14 +135,16 @@ const allows = (own: DashboardDeviceUse | undefined, rise: DeviceRise): boolean 
  * Judged on what the person reaches on their own. An owner needs only to see the device, since what
  * the dashboard opens never goes past the owner's reach; an editor needs the very right that is new.
  */
-function devicesRefusal(
+function rightsRefusal(
   person: FakePerson,
   access: DashboardAccess,
-  before: ReadonlyMap<number, DashboardDeviceUse>,
+  stored: DashboardContent | null,
   next: DashboardContent,
-): DashboardDevicesRefused | null {
+): DashboardRefused | null {
   if (person.admin) return null
-  const rises = risesOf(before, next)
+  const widgetIds = newAutoWidgets(stored, next)
+  if (widgetIds.length > 0) return { status: 'refused', code: 'admin-only', widgetIds }
+  const rises = risesOf(stored === null ? new Map() : devicesOfDashboard(stored), next)
   const hidden = rises.filter(({ device }) => !person.reach?.has(device))
   if (hidden.length > 0) {
     const deviceIds = hidden.map(({ device }) => device)
@@ -282,7 +283,7 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       const refusal =
         documentRefusal(content) ??
         limitRefusal() ??
-        devicesRefusal(caller, 'owner', NOTHING_OPEN, content)
+        rightsRefusal(caller, 'owner', null, content)
       return refusal ?? { status: 'saved', dashboard: add(content) }
     },
 
@@ -294,8 +295,7 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       if (baseRevision !== stored.revision) {
         return { status: 'conflict', current: answered(stored, access) }
       }
-      const opens = devicesOfDashboard(stored.content)
-      const refusal = documentRefusal(content) ?? devicesRefusal(caller, access, opens, content)
+      const refusal = documentRefusal(content) ?? rightsRefusal(caller, access, stored.content, content)
       if (refusal) return refusal
       const saved = memory.put({
         ...stored,

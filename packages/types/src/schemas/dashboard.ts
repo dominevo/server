@@ -6,6 +6,7 @@
  * kept as it came, never stripped and never refused.
  */
 import { z } from 'zod'
+import { autoWidgetInputs, autoWidgetKey, autoWidgetProblem } from './dashboard-auto-widgets.js'
 import { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard-breakpoint.js'
 import { placementProblems } from './dashboard-placement.js'
 import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
@@ -152,6 +153,8 @@ export const CoreWidgetIdSchema = z.enum([
   'agenda',
   'clock',
   'note',
+  'auto-list',
+  'computed-value',
 ])
 export type CoreWidgetId = z.infer<typeof CoreWidgetIdSchema>
 
@@ -215,6 +218,8 @@ export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
     if (badId !== null) refuse(badId)
     for (const problem of deviceProblems(widget.devices)) refuse(problem)
     if (!survivesJson(widget.config)) refuse('has a config that JSON does not carry unchanged')
+    const notWorkedOut = autoWidgetProblem(widget)
+    if (notWorkedOut !== null) refuse(notWorkedOut)
     for (const problem of widgetOptionProblems(widget)) refuse(problem)
   })
 export type DashboardWidget = z.infer<typeof DashboardWidgetSchema>
@@ -440,6 +445,8 @@ export const CORE_WIDGET_ACCESS: Readonly<Record<CoreWidgetId, DashboardAccessLe
   agenda: 'view',
   clock: 'view',
   note: 'view',
+  'auto-list': 'view',
+  'computed-value': 'view',
 }
 
 export interface DashboardDeviceUse {
@@ -496,4 +503,24 @@ export function conditionDevicesOf(content: DashboardContent): ReadonlySet<numbe
       visible?.when === undefined ? [] : [...conditionDevices(visible.when)],
     ),
   )
+}
+
+/** The devices the computed values read. Like a condition, reading one here opens nothing. */
+export function computedDevicesOf(content: DashboardContent): ReadonlySet<number> {
+  return new Set(widgetsOf(content.pages).flatMap(autoWidgetInputs))
+}
+
+/**
+ * The widgets that work out something `stored` does not: what only an administrator may save. By
+ * what is worked out, not by widget, so moving or repeating one is no change.
+ */
+export function newAutoWidgets(
+  stored: DashboardContent | null,
+  next: DashboardContent,
+): readonly string[] {
+  const known = new Set(stored === null ? [] : widgetsOf(stored.pages).map(autoWidgetKey))
+  return widgetsOf(next.pages).flatMap((widget) => {
+    const key = autoWidgetKey(widget)
+    return key === null || known.has(key) ? [] : [widget.id]
+  })
 }

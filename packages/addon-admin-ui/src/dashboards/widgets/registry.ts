@@ -1,5 +1,5 @@
 /** The core widgets this version draws, and what each accepts. */
-import { type CoreWidgetId, CoreWidgetIdSchema, type DashboardWidget } from '@dominevo/types/client'
+import { CoreWidgetIdSchema, type DashboardWidget } from '@dominevo/types/client'
 import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
@@ -34,7 +34,11 @@ const TITLE = { title: z.string().max(120).optional() }
 
 const size = (w: number, h: number): GridSize => ({ w, h })
 
-export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> = {
+/** The two the hub works out are kept as they came until this page draws them. */
+export const DrawnWidgetIdSchema = CoreWidgetIdSchema.exclude(['auto-list', 'computed-value'])
+export type DrawnWidgetId = z.infer<typeof DrawnWidgetIdSchema>
+
+export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
     devices: 'one',
@@ -131,7 +135,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
 /** `null` for a widget this version does not draw: from an addon, or from a newer hub. */
 export function coreWidgetOf(widget: DashboardWidget): CoreWidgetDefinition | null {
   if (widget.source !== 'core') return null
-  const id = CoreWidgetIdSchema.safeParse(widget.widgetId)
+  const id = DrawnWidgetIdSchema.safeParse(widget.widgetId)
   if (!id.success) return null
   return CORE_WIDGETS[id.data]
 }
