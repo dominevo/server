@@ -1,95 +1,137 @@
 /**
- * Which of the chosen destinations may still be used for a person NOW, for reminders and digests
- * alike: one that was deleted or disabled, or that belongs to somebody else while the person is
- * not an administrator, is left out and logged. A read that failed, or did not reach every addon
- * that holds targets, drops nothing it did not see: those are named in `unseen`, and the send door
- * calling one unknown is then no proof that it is gone.
+ * Which of the chosen destinations may be used for a person NOW, for reminders and digests alike.
+ *
+ * Only a destination that was looked at is `ready`. One that is switched off, was deleted, or
+ * belongs to somebody else while the person is not an administrator is `leftOut`. One that could
+ * not be looked at (its addon is not running or did not answer), or whose owner could not be
+ * checked, is `unchecked`: it stays owed and is never handed to the send door, which knows nothing
+ * of who may use a target. It is never called gone either.
  */
-import type { IScopedLogger, NotificationTargetsRead } from '@dominevo/types'
+import type {
+  IScopedLogger,
+  NotificationRaiseRefusedReason,
+  NotificationTargetsRead,
+} from '@dominevo/types'
 import { messageOf } from './calendars-write-access.js'
+
+/** Why a chosen destination did not get what was sent. */
+export type DestinationMissReason =
+  /** Its operator switched it off. */
+  | 'switched-off'
+  /** Every target was read and it is not among them. */
+  | 'deleted'
+  /** It belongs to somebody else, and the person is not an administrator. */
+  | 'not-allowed'
+  /** It could not be looked at: `detail` names the addons that did not answer. */
+  | 'not-seen'
+  /** It belongs to somebody else, and whether the person is an administrator cannot be read. */
+  | 'owner-not-checked'
+  /** The send door could not keep it, or gave no answer. */
+  | 'not-stored'
+  /** It is not known any more, or it was never its turn: `detail` says which. */
+  | 'not-known'
+  | Exclude<NotificationRaiseRefusedReason, 'target-disabled'>
+
+export interface DestinationMiss {
+  readonly targetId: string
+  readonly reason: DestinationMissReason
+  readonly detail?: string
+}
 
 export interface CalendarDestinationDeps {
   /** Every notification target as it is NOW, with the holders that could not answer. */
   readonly targets: () => Promise<NotificationTargetsRead>
   /** Whether that person is an administrator NOW. A read that failed throws. */
   readonly isAdmin: (userId: string) => Promise<boolean>
-  readonly logger: IScopedLogger
-}
-
-export interface CalendarDestinationsAsk {
-  /** What is being sent, for the log: `calendar reminder`, `calendar digest`. */
-  readonly what: string
-  readonly userId: string
-  readonly chosen: readonly string[]
-  /** What names this send in the log. */
-  readonly meta: Readonly<Record<string, unknown>>
 }
 
 export interface UsableDestinations {
-  readonly ids: readonly string[]
-  /** Those of `ids` that could not be looked at. */
-  readonly unseen: ReadonlySet<string>
-  /** Why they could not; empty while there are none. */
-  readonly unseenWhy: string
+  readonly ready: readonly string[]
+  /** To be asked again later. */
+  readonly unchecked: readonly DestinationMiss[]
+  readonly leftOut: readonly DestinationMiss[]
+}
+
+/** What the send door's word is called here. */
+export function refusalReason(reason: NotificationRaiseRefusedReason): DestinationMissReason {
+  return reason === 'target-disabled' ? 'switched-off' : reason
 }
 
 export async function usableDestinations(
   deps: CalendarDestinationDeps,
-  ask: CalendarDestinationsAsk,
+  userId: string,
+  chosen: readonly string[],
 ): Promise<UsableDestinations> {
-  const { what, userId, chosen, meta } = ask
-  if (chosen.length === 0) return { ids: [], unseen: new Set(), unseenWhy: '' }
+  if (chosen.length === 0) return { ready: [], unchecked: [], leftOut: [] }
   let read: NotificationTargetsRead
   try {
     read = await deps.targets()
   } catch (err: unknown) {
-    deps.logger.warn(`${what} destinations not checked: the targets cannot be read`, {
-      meta: { ...meta, userId, error: messageOf(err) },
-    })
+    const detail = `the targets cannot be read: ${messageOf(err)}`
     return {
-      ids: [...chosen],
-      unseen: new Set(chosen),
-      unseenWhy: `the targets cannot be read: ${messageOf(err)}`,
+      ready: [],
+      unchecked: chosen.map((targetId) => ({ targetId, reason: 'not-seen', detail })),
+      leftOut: [],
     }
   }
   const byId = new Map(read.targets.map((target) => [target.id, target]))
-  const ofOthers = chosen.some((id) => {
+  const ofAnother = (id: string): boolean => {
     const owner = byId.get(id)?.ownerUserId
     return owner !== undefined && owner !== userId
-  })
-  let admin: boolean | null = null
-  if (ofOthers) {
+  }
+  // Asked only when it decides something, and after the targets: a person who stopped being an
+  // administrator while this was prepared is not one any more.
+  let admin = false
+  let adminError: string | null = null
+  if (chosen.some(ofAnother)) {
     try {
       admin = await deps.isAdmin(userId)
     } catch (err: unknown) {
-      deps.logger.warn(`${what} destinations not checked against their owner`, {
-        meta: { ...meta, userId, error: messageOf(err) },
-      })
+      adminError = messageOf(err)
     }
   }
-  const kept: string[] = []
-  for (const id of chosen) {
-    const target = byId.get(id)
-    const why =
-      target === undefined
-        ? read.unreadable.length === 0
-          ? 'deleted'
-          : null
-        : !target.enabled
-          ? 'disabled'
-          : target.ownerUserId !== undefined && target.ownerUserId !== userId && admin === false
-            ? 'not-allowed'
-            : null
-    if (why === null) {
-      kept.push(id)
-      continue
+  const unread = read.unreadable
+    .map((holder) => `${holder.addonId}: ${holder.error}`)
+    .toSorted()
+    .join('; ')
+  const ready: string[] = []
+  const unchecked: DestinationMiss[] = []
+  const leftOut: DestinationMiss[] = []
+  for (const targetId of chosen) {
+    const target = byId.get(targetId)
+    if (target === undefined) {
+      if (read.unreadable.length === 0) leftOut.push({ targetId, reason: 'deleted' })
+      else unchecked.push({ targetId, reason: 'not-seen', detail: unread })
+    } else if (!target.enabled) {
+      leftOut.push({ targetId, reason: 'switched-off' })
+    } else if (!ofAnother(targetId) || admin) {
+      ready.push(targetId)
+    } else if (adminError !== null) {
+      unchecked.push({ targetId, reason: 'owner-not-checked', detail: adminError })
+    } else {
+      leftOut.push({ targetId, reason: 'not-allowed' })
     }
-    deps.logger.warn(`${what}: a chosen destination is not used`, {
-      meta: { ...meta, userId, targetId: id, reason: why },
+  }
+  return { ready, unchecked, leftOut }
+}
+
+/** Says each destination that is not used, but not one that was already said for that reason. */
+export function logLeftOut(
+  logger: IScopedLogger,
+  what: 'calendar reminder' | 'calendar digest',
+  meta: Readonly<Record<string, unknown>>,
+  leftOut: readonly DestinationMiss[],
+  known: readonly DestinationMiss[],
+): void {
+  for (const { targetId, reason } of leftOut) {
+    if (known.some((miss) => miss.targetId === targetId && miss.reason === reason)) continue
+    logger.warn(`${what}: a chosen destination is not used`, {
+      meta: { ...meta, targetId, reason },
     })
   }
-  const unseen = new Set(kept.filter((id) => !byId.has(id)))
-  const unseenWhy =
-    unseen.size === 0 ? '' : read.unreadable.map((u) => `${u.addonId}: ${u.error}`).join('; ')
-  return { ids: kept, unseen, unseenWhy }
+}
+
+/** Whether two notes of who is owed say the same. */
+export function sameMisses(a: readonly DestinationMiss[], b: readonly DestinationMiss[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
 }

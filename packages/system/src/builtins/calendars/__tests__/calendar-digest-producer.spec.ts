@@ -18,6 +18,8 @@ import {
   W0,
 } from './support/digest-world.js'
 
+type Producer = ReturnType<DigestWorld['producer']>
+
 describe('one digest per window', () => {
   it('sends the window that closed once, and the next day the next one', async () => {
     const w = await digestWorld()
@@ -74,7 +76,7 @@ describe('one digest per window', () => {
     )
     await w.producer().tick()
     expect(w.raised).toEqual([])
-    expect(w.logger.lines.join()).toMatch(/not used.*phone.*disabled/)
+    expect(w.logger.lines.join()).toMatch(/not used.*phone.*switched-off/)
     expect(w.logger.lines.join()).toMatch(/not used.*deleted.*deleted/)
     expect((await w.store.get('r1'))?.generatedAt).toBe(W0)
   })
@@ -297,7 +299,7 @@ describe('a destination whose addon is installed and not running', () => {
     w.events = w.events.map((e) => ({ ...e, startMs: e.startMs + DAY, endMs: e.endMs + DAY }))
     await producer.tick()
     expect(w.logger.lines.join('\n')).toMatch(
-      /never completed.*"dropped":\["chat"\].*the addon is not running/,
+      /never completed.*"missed":\[\{"targetId":"chat","reason":"not-seen".*the addon is not running/,
     )
   })
 
@@ -309,11 +311,182 @@ describe('a destination whose addon is installed and not running', () => {
     w.now = W0 + 37 * HOUR
     await producer.tick()
     await producer.tick()
-    expect(w.logger.lines.filter((l) => l.includes('"dropped":["chat"]'))).toEqual([
+    expect(w.logger.lines.filter((l) => l.includes('"missed":[{"targetId":"chat"'))).toEqual([
       expect.stringMatching(/given up.*the addon is not running/),
     ])
     expect(await w.store.get('r1')).toMatchObject({ generatedAt: W0 })
     expect((await w.store.get('r1'))?.progress).toBeUndefined()
+  })
+
+  const linesOf = (w: DigestWorld, what: string): string[] =>
+    w.logger.lines.filter((line) => line.includes(what))
+
+  async function tries(w: DigestWorld, producer: Producer, count: number): Promise<void> {
+    for (let i = 0; i < count; i += 1) {
+      w.now += 6 * MIN
+      await producer.tick()
+    }
+  }
+
+  it('is logged when it becomes owed, when the reason changes and when it is settled, not at every try', async () => {
+    const w = await withStoppedChat()
+    const row = await w.store.get('r1')
+    await w.store.update('r1', (r) => ({
+      ...r,
+      config: { ...row?.config, targetIds: ['phone', 'chat', 'bobs'] },
+    }))
+    const producer = w.producer()
+    await producer.tick()
+    await tries(w, producer, 5)
+    expect(linesOf(w, 'stays owed')).toHaveLength(1)
+    expect(linesOf(w, 'is not used')).toEqual([expect.stringContaining('"bobs"')])
+    w.hub.stopped = []
+    w.hub.silent = ['chats']
+    await tries(w, producer, 3)
+    expect(linesOf(w, 'stays owed')).toHaveLength(2)
+    w.hub.silent = []
+    w.hub.stopped = ['chats']
+    await tries(w, producer, 3)
+    expect(linesOf(w, 'stays owed')).toHaveLength(3)
+    w.hub.stopped = []
+    await tries(w, producer, 2)
+    expect(linesOf(w, 'it was owed to')).toEqual([expect.stringContaining('"targetId":"chat"')])
+    expect(linesOf(w, 'stays owed')).toHaveLength(3)
+    expect(linesOf(w, 'is not used')).toHaveLength(1)
+  })
+
+  it('targets that cannot be read at all are said once, and nothing is sent unseen', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    w.failTargets = true
+    const producer = w.producer()
+    await producer.tick()
+    await tries(w, producer, 4)
+    expect(w.logger.lines).toEqual([expect.stringContaining('targets are down')])
+    expect(w.raised).toEqual([])
+    w.failTargets = false
+    await tries(w, producer, 2)
+    expect(sentTo(w)).toEqual(['phone'])
+  })
+
+  it('the last event passes meanwhile: the log names who missed the digest and why', async () => {
+    const w = await withStoppedChat()
+    const producer = w.producer()
+    await producer.tick()
+    w.now = W0 + 5 * HOUR
+    await producer.tick()
+    expect(linesOf(w, 'given up: nothing planned')).toEqual([
+      expect.stringMatching(
+        /^warn .*"missed":\[\{"targetId":"chat","reason":"not-seen","detail":"chats: the addon is not running"\}\]/,
+      ),
+    ])
+    expect(linesOf(w, 'not sent: nothing planned')).toEqual([])
+    expect((await w.store.get('r1'))?.generatedAt).toBe(W0)
+  })
+
+  it('the last event passes after a restart: who missed it is still named', async () => {
+    const w = await withStoppedChat()
+    await w.producer().tick()
+    w.now = W0 + 5 * HOUR
+    await w.producer().tick()
+    expect(linesOf(w, 'given up: nothing planned')).toEqual([
+      expect.stringContaining('"missed":[{"targetId":"chat","reason":"not-known"'),
+    ])
+  })
+
+  it('a digest that only waited for its calendars missed nobody when they turn out empty', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    const producer = w.producer()
+    w.source = 'down'
+    await producer.tick()
+    w.source = 'up'
+    w.events = []
+    await tries(w, producer, 1)
+    expect(linesOf(w, 'given up')).toEqual([])
+    expect(linesOf(w, 'not sent: nothing planned')).toHaveLength(1)
+  })
+
+  it('its owner loses the calendars meanwhile: who missed the digest is named', async () => {
+    const w = await withStoppedChat()
+    const producer = w.producer()
+    await producer.tick()
+    w.users = [person('ann', 'not-allowed')]
+    await tries(w, producer, 1)
+    expect(linesOf(w, 'given up: its owner may not see')).toEqual([
+      expect.stringContaining('"missed":[{"targetId":"chat"'),
+    ])
+  })
+
+  it('one that is switched off beside it keeps its own reason to the end', async () => {
+    const w = await withStoppedChat()
+    w.hub.targets = w.hub.targets.map((t) => (t.id === 'phone' ? { ...t, enabled: false } : t))
+    const producer = w.producer()
+    await producer.tick()
+    w.now = W0 + 37 * HOUR
+    await producer.tick()
+    const [line] = linesOf(w, '"missed"')
+    expect(line).toContain('{"targetId":"phone","reason":"switched-off"}')
+    expect(line).toContain('{"targetId":"chat","reason":"not-seen"')
+  })
+
+  it('one the send door calls switched off is logged as that', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    w.answer = () => ({ recipient: 0, status: 'refused', reason: 'target-disabled' })
+    await w.producer().tick()
+    expect(linesOf(w, 'cannot be used')).toEqual([
+      expect.stringContaining('"reason":"switched-off"'),
+    ])
+  })
+})
+
+describe('the destination of another person, stored by a former administrator', () => {
+  async function withBobs(isAdmin: boolean): Promise<DigestWorld> {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow({ config: { ...CONFIG, targetIds: ['bobs'] } }))
+    w.users = [{ ...person('ann'), isAdmin }]
+    return w
+  }
+
+  it('an addon that starts between the check and the send does not let it through', async () => {
+    const w = await withBobs(false)
+    // Our read finds the addon stopped, so nobody can say whose target it is. The send door reads
+    // a moment later, finds it running, and would queue: it does not know who may use a target.
+    w.hub.stopped = ['x']
+    const producer = w.producer()
+    await producer.tick()
+    expect(sentTo(w)).toEqual([])
+    w.hub.stopped = []
+    w.now += 6 * MIN
+    await producer.tick()
+    expect(sentTo(w)).toEqual([])
+    expect(w.logger.lines.join()).toMatch(/not used.*bobs.*not-allowed/)
+  })
+
+  it('an administrator demoted while the calendars are read is not one when it is sent', async () => {
+    const w = await withBobs(true)
+    w.duringRead = async () => {
+      w.users = [person('ann')]
+    }
+    await w.producer().tick()
+    expect(sentTo(w)).toEqual([])
+  })
+
+  it('while it cannot be read whether the owner is an administrator it stays owed', async () => {
+    const w = await withBobs(true)
+    w.duringRead = async () => {
+      w.failUsers = true
+    }
+    const producer = w.producer()
+    await producer.tick()
+    expect(sentTo(w)).toEqual([])
+    expect(w.logger.lines.join()).toMatch(/stays owed.*owner-not-checked/)
+    w.failUsers = false
+    w.duringRead = async () => {}
+    w.now += 6 * MIN
+    await producer.tick()
+    expect(sentTo(w)).toEqual(['bobs'])
   })
 })
 
