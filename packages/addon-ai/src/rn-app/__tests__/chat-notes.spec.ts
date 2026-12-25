@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import en from '../../../i18n/en.json'
 import it_ from '../../../i18n/it.json'
 import { answererOf } from '../chat-answerer.js'
-import { FOLLOWING, nextFollow } from '../chat-follow.js'
+import { FOLLOWING, nextFollow, shiftFollow } from '../chat-follow.js'
 import { failureNote, limitNote, type Note, noticeNote, unavailableNote } from '../chat-notes.js'
 
 const REASONS: Readonly<Record<AiUnavailableReason, true>> = {
@@ -127,5 +127,13 @@ describe('following the growing answer', () => {
     const up = nextFollow(end, spot(200))
     expect(nextFollow(up, spot(580)).following).toBe(true)
     expect(nextFollow(nextFollow(end, spot(640)), spot(600)).following).toBe(true)
+  })
+  it('text that came in above moves the view by as much, and changes nothing else', () => {
+    const up = nextFollow(end, spot(20))
+    expect(shiftFollow(up, 500)).toEqual({ following: false, offset: 520 })
+    expect(shiftFollow(end, 500)).toEqual({ following: true, offset: 1100 })
+    expect(shiftFollow(up, -80).offset).toBe(0)
+    // Its own scroll event is not a scroll up.
+    expect(nextFollow(shiftFollow(end, 500), spot(1100, 1500)).following).toBe(true)
   })
 })

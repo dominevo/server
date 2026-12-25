@@ -1,7 +1,7 @@
 /** Transcript — the messages and their answers, oldest first. */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { memo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { memo, useLayoutEffect, useRef, useState } from 'react'
+import { Pressable, StyleSheet, Text, View, type ViewHandle } from 'react-native'
 import { Answer } from './Answer.js'
 import type { Exchange } from './chat-model.js'
 import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
@@ -64,12 +64,15 @@ export interface TranscriptProps extends Actions {
   readonly exchanges: readonly Exchange[]
   /** The last answer may be written again. */
   readonly redoable: boolean
+  /** Earlier messages came in above, this much of them: what the person reads must stay where it is. */
+  readonly onEarlier: (height: number) => void
 }
 
 /** Mounted once per chat: what the person opened of it is forgotten with it. */
 export const Transcript = memo(function Transcript({
   exchanges,
   redoable,
+  onEarlier,
   ...actions
 }: TranscriptProps): React.JSX.Element {
   const { colors } = useKitTheme()
@@ -78,15 +81,30 @@ export const Transcript = memo(function Transcript({
   const [opened, setOpened] = useState<number | null>(null)
   const first = opened ?? Math.max(0, exchanges.length - PAGE)
   const last = exchanges.at(-1)
+
+  // The messages already there end where they ended, or lower by what came in above them.
+  const root = useRef<ViewHandle | null>(null)
+  const endedAt = useRef<number | null>(null)
+  const openEarlier = (): void => {
+    endedAt.current = root.current?.getBoundingClientRect().bottom ?? null
+    setOpened(Math.max(0, first - PAGE))
+  }
+  useLayoutEffect(() => {
+    const before = endedAt.current
+    endedAt.current = null
+    if (before === null || root.current === null) return
+    onEarlier(root.current.getBoundingClientRect().bottom - before)
+  }, [opened, onEarlier])
+
   return (
-    <View style={styles.root}>
+    <View ref={root} style={styles.root}>
       {first === 0 ? null : (
         <Pressable
           testID="chat-earlier"
           accessibilityRole="button"
           hitSlop={SPACING.lg}
           style={styles.earlier}
-          onPress={() => setOpened(Math.max(0, first - PAGE))}
+          onPress={openEarlier}
         >
           <Text style={[styles.earlierText, { color: colors.primary }]}>
             {text('chat.earlier')}

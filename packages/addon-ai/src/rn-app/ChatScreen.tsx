@@ -100,6 +100,7 @@ export function ChatScreen(): React.JSX.Element {
             key={state.chatId}
             exchanges={state.exchanges}
             redoable={canRedo(state)}
+            onEarlier={follow.shift}
             onRedo={redo}
             onSettings={openSettings}
             onMenu={openMenu}

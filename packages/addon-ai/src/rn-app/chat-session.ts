@@ -100,7 +100,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     // The chat that asked is gone: an agreement given to it sends nothing of another one.
     if (state.chatId !== chatId) return
     apply({ type: 'asking', asking: false })
-    if (answer === 'granted') start(ask, reach)
+    if (answer !== 'granted') return
+    // Who answers may have changed while the person decided.
+    const now = deps.ai().availability(requirement)
+    start(ask, now.state === 'available' ? now.reach : reach)
   }
 
   const ask = (what: Ask): void => {
