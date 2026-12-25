@@ -18,6 +18,7 @@ import {
   haptics,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { ageLabel, hiddenLine, isAgeStep, isUnreadableLimit } from './media-age.js'
 import { useMediaFrame } from './media-frame.js'
 import { FILTER_COLUMN_WIDTH, MediaFilterColumn } from './components/MediaFilterColumn.js'
 import { MediaFilterSheet } from './components/MediaFilterSheet.js'
@@ -53,6 +54,7 @@ import type { MediaPerson } from './media-model.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
+import { useMyAge } from './use-age-limits.js'
 import { useBrowseChoice, useBrowsePages } from './use-media-browse.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -77,8 +79,9 @@ const EMPTY_KEY: Readonly<Record<MediaBrowseSection, string>> = {
 
 const GENRE_PILL = 'genre'
 const YEAR_PILL = 'year'
+const AGE_PILL = 'age'
 const LETTER_PILL = 'letter'
-type OpenSheet = 'genre' | 'year' | 'sort' | null
+type OpenSheet = 'genre' | 'year' | 'age' | 'sort' | null
 
 const SORT_ICON = 16
 
@@ -108,6 +111,7 @@ export function MediaBrowseScreen({
   const [picked, setFrom] = useState<BrowseStart | null>(null)
   // The letters are a phone's: a wide window has no rail, and no letter to be stuck behind.
   const from = wide ? null : picked
+  const { mine } = useMyAge()
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const pages = useBrowsePages({
     section,
@@ -138,8 +142,13 @@ export function MediaBrowseScreen({
     if (known === null || pages.isPlaceholderData) return
     const genres = choice.genres.filter((genre) => known.genres.some((e) => e.value === genre))
     const decades = choice.decades.filter((decade) => known.decades.some((e) => e.value === decade))
-    if (genres.length !== choice.genres.length || decades.length !== choice.decades.length) {
-      change({ ...choice, genres, decades })
+    const ages = choice.ages.filter((age) => known.ages.some((e) => e.value === age))
+    if (
+      genres.length !== choice.genres.length ||
+      decades.length !== choice.decades.length ||
+      ages.length !== choice.ages.length
+    ) {
+      change({ ...choice, genres, decades, ages })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [known])
@@ -148,7 +157,9 @@ export function MediaBrowseScreen({
     if (pages.isError) {
       return (
         <MediaErrorState
-          title={t('media.browse.loadFailed')}
+          title={t(
+            isUnreadableLimit(pages.error) ? 'media.age.mineUnreadable' : 'media.browse.loadFailed',
+          )}
           onRetry={() => void pages.refetch()}
         />
       )
@@ -160,7 +171,17 @@ export function MediaBrowseScreen({
     )
   }
   if (first.sectionTotal === 0) {
-    return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[section])} />
+    // Under an age limit, or while it is not known, an empty list says nothing of the library.
+    if (mine.kind === 'none')
+      return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[section])} />
+    const hidden = hiddenLine(t, mine)
+    return (
+      <EmptyState
+        icon="clapperboard"
+        title={t('media.age.nothingShown')}
+        {...(hidden === null ? {} : { body: hidden })}
+      />
+    )
   }
   const items = mergedItems(pages.data?.pages ?? [])
   const more = (): void => {
@@ -308,12 +329,24 @@ export function MediaBrowseScreen({
           },
         ]
       : []),
+    ...(facets.ages.length > 0
+      ? [
+          {
+            id: AGE_PILL,
+            label:
+              choice.ages.length > 0
+                ? `${t('media.browse.filter.age')} · ${choice.ages.length}`
+                : t('media.browse.filter.age'),
+          },
+        ]
+      : []),
   ]
   const pillsOn = [
     ...(from !== null ? [LETTER_PILL] : []),
     ...choice.states.map((state) => `${STATE_ID}${state}`),
     ...(choice.genres.length > 0 ? [GENRE_PILL] : []),
     ...(choice.decades.length > 0 ? [YEAR_PILL] : []),
+    ...(choice.ages.length > 0 ? [AGE_PILL] : []),
   ]
   const pressPill = (next: readonly string[]): void => {
     const pressed =
@@ -323,7 +356,7 @@ export function MediaBrowseScreen({
       setFrom(null)
       return
     }
-    if (pressed === GENRE_PILL || pressed === YEAR_PILL) {
+    if (pressed === GENRE_PILL || pressed === YEAR_PILL || pressed === AGE_PILL) {
       setSheet(pressed)
       return
     }
@@ -395,6 +428,20 @@ export function MediaBrowseScreen({
         }))}
         selected={choice.decades.map(String)}
         onChange={(decades) => change({ ...choice, decades: decades.map(Number) })}
+        showLabel={showLine(t, section, first.total)}
+        onClose={() => setSheet(null)}
+      />
+      <MediaFilterSheet
+        testID="media-age-filter"
+        visible={sheet === 'age'}
+        title={t('media.browse.filter.age')}
+        options={facets.ages.map((entry) => ({
+          id: String(entry.value),
+          label: ageLabel(t, entry.value),
+          count: entry.count,
+        }))}
+        selected={choice.ages.map(String)}
+        onChange={(ages) => change({ ...choice, ages: ages.map(Number).filter(isAgeStep) })}
         showLabel={showLine(t, section, first.total)}
         onClose={() => setSheet(null)}
       />

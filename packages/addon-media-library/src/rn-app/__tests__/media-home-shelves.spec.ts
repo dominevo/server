@@ -34,7 +34,7 @@ const page = (items: readonly Input[], over: Input = {}): Input => ({
   nextCursor: null,
   total: items.length,
   sectionTotal: 50,
-  facets: { states: [], genres: [], decades: [] },
+  facets: { states: [], genres: [], decades: [], ages: [] },
   letters: [],
   person: null,
   ...over,
@@ -42,6 +42,7 @@ const page = (items: readonly Input[], over: Input = {}): Input => ({
 const GENRES = {
   states: [{ value: 'watched', count: 1 }],
   decades: [],
+  ages: [],
   genres: [
     { value: 'Dramma', count: 9 },
     { value: 'Commedia', count: 4 },

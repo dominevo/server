@@ -200,7 +200,10 @@ export const SheetHeader = (p: { readonly title?: string }): ReturnType<typeof c
 export const SheetModal = (
   p: Kids & { readonly visible?: boolean },
 ): ReturnType<typeof createElement> | null => (p.visible === false ? null : div(p))
-export const PickerSheet = SheetModal
+export const PickerSheet = (
+  p: Kids & { readonly headerRight?: ReactNode },
+): ReturnType<typeof createElement> =>
+  createElement('div', { 'data-testid': p.testID }, p.headerRight, p.children)
 export const StatusPill = (p: {
   readonly status: string
   readonly label?: string
@@ -253,8 +256,26 @@ export const EmptyState = (p: {
       : createElement('button', { type: 'button', onClick: p.action.onPress }, p.action.label),
   )
 
+/** The kit's settings row (host API 21). */
+export const Row = (p: {
+  readonly label: string
+  readonly description?: string
+  readonly value?: string
+  readonly onPress?: () => void
+  readonly testID?: string
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'button',
+    { type: 'button', 'data-testid': p.testID, onClick: p.onPress },
+    createElement('b', null, p.label),
+    createElement('small', null, p.description),
+    createElement('span', null, p.value),
+  )
+
 export const MenuRow = (p: {
   readonly label: string
+  readonly selected?: boolean
+  readonly disabled?: boolean
   readonly onPress: () => void
   readonly testID?: string
   readonly leading?: ReactNode
@@ -262,7 +283,13 @@ export const MenuRow = (p: {
 }): ReturnType<typeof createElement> =>
   createElement(
     'button',
-    { type: 'button', 'data-testid': p.testID, onClick: p.onPress },
+    {
+      type: 'button',
+      'data-testid': p.testID,
+      'aria-selected': p.selected,
+      disabled: p.disabled,
+      onClick: p.onPress,
+    },
     p.leading,
     p.label,
     p.trailing,
@@ -270,6 +297,7 @@ export const MenuRow = (p: {
 
 export const ToggleRow = (p: {
   readonly label: string
+  readonly description?: string
   readonly value: boolean
   readonly onValueChange: (v: boolean) => void
 }): ReturnType<typeof createElement> =>
@@ -279,9 +307,11 @@ export const ToggleRow = (p: {
       type: 'button',
       role: 'switch',
       'aria-checked': p.value,
+      'aria-label': p.label,
       onClick: () => p.onValueChange(!p.value),
     },
-    p.label,
+    createElement('span', null, p.label),
+    createElement('small', null, p.description),
   )
 export const SelectRow = (p: {
   readonly label: string

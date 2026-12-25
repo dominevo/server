@@ -5,7 +5,8 @@
  * and search methods and the screen then shows the list without its controls.
  */
 import type {
-  MediaBrowseFacets,
+  MediaAgeStep,
+  MediaBrowseFacets as HubFacets,
   MediaBrowseLetter,
   MediaBrowseSection,
   MediaBrowseSort,
@@ -14,6 +15,7 @@ import type {
   MediaPersonHit,
   MediaWatchState,
 } from '@dominevo/types'
+import { isAgeStep } from './media-age.js'
 import {
   parseSummary,
   type MediaItemSummary,
@@ -22,7 +24,6 @@ import {
 } from './media-model.js'
 
 export type {
-  MediaBrowseFacets,
   MediaBrowseLetter,
   MediaBrowseSection,
   MediaBrowseSort,
@@ -31,6 +32,9 @@ export type {
   MediaPersonHit,
   MediaWatchState,
 }
+
+/** The hub's facets; `ages` is empty from a hub that does not count them. */
+export type MediaBrowseFacets = Required<HubFacets>
 
 export const WATCH_STATES = [
   'unwatched',
@@ -69,6 +73,7 @@ export interface BrowseChoice {
   readonly states: readonly MediaWatchState[]
   readonly genres: readonly string[]
   readonly decades: readonly number[]
+  readonly ages: readonly MediaAgeStep[]
 }
 
 export const DEFAULT_CHOICE: BrowseChoice = {
@@ -76,6 +81,7 @@ export const DEFAULT_CHOICE: BrowseChoice = {
   states: [],
   genres: [],
   decades: [],
+  ages: [],
 }
 
 /** The direction a sort starts in: a title from A, everything else from the most recent. */
@@ -84,11 +90,11 @@ export function defaultDirection(by: MediaBrowseSortBy): SortDirection {
 }
 
 export function filterCount(choice: BrowseChoice): number {
-  return choice.states.length + choice.genres.length + choice.decades.length
+  return choice.states.length + choice.genres.length + choice.decades.length + choice.ages.length
 }
 
 export function withoutFilters(choice: BrowseChoice): BrowseChoice {
-  return { sort: choice.sort, states: [], genres: [], decades: [] }
+  return { sort: choice.sort, states: [], genres: [], decades: [], ages: [] }
 }
 
 /** `value` added to the list, or taken out of it when it is there. */
@@ -120,6 +126,7 @@ export function serializeChoice(choice: BrowseChoice): string {
     states: [...choice.states].sort(),
     genres: [...choice.genres].sort(),
     decades: [...choice.decades].sort((a, b) => a - b),
+    ages: [...choice.ages].sort((a, b) => a - b),
   })
 }
 
@@ -146,6 +153,7 @@ export function parseChoice(raw: string | null): BrowseChoice {
     decades: list(parsed.decades).filter(
       (decade): decade is number => typeof decade === 'number' && Number.isInteger(decade),
     ),
+    ages: list(parsed.ages).filter(isAgeStep),
   }
 }
 
@@ -176,6 +184,7 @@ export function browseInput(ask: BrowseAsk): Record<string, unknown> {
     ...(choice.states.length > 0 ? { states: choice.states } : {}),
     ...(choice.genres.length > 0 ? { genres: choice.genres } : {}),
     ...(choice.decades.length > 0 ? { decades: choice.decades } : {}),
+    ...(choice.ages.length > 0 ? { ages: choice.ages } : {}),
     ...(ask.personId !== null ? { personId: ask.personId } : {}),
   }
   return {
@@ -202,7 +211,7 @@ export interface BrowsePage {
   readonly legacy: boolean
 }
 
-const NO_FACETS: MediaBrowseFacets = { states: [], genres: [], decades: [] }
+const NO_FACETS: MediaBrowseFacets = { states: [], genres: [], decades: [], ages: [] }
 
 function summaries(value: unknown): readonly MediaSummaryRow[] {
   return list(value).flatMap((row) => parseSummary(row) ?? [])
@@ -223,6 +232,11 @@ function parseFacets(raw: unknown): MediaBrowseFacets {
     }),
     decades: list(raw.decades).flatMap((entry) => {
       if (!isWire(entry) || typeof entry.value !== 'number') return []
+      const n = count(entry.count)
+      return n === null ? [] : [{ value: entry.value, count: n }]
+    }),
+    ages: list(raw.ages).flatMap((entry) => {
+      if (!isWire(entry) || !isAgeStep(entry.value)) return []
       const n = count(entry.count)
       return n === null ? [] : [{ value: entry.value, count: n }]
     }),

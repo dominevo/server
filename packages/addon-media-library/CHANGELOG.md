@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Media app: Settings are in the bottom bar, after the Catalogue, instead of a button at the top (with a viewer that has room for six; an older one keeps the button)
+- Media app: in Settings an administrator sets the highest age each person may see, and whether titles without a rating are shown to them; a person with a limit reads there, and on an empty list, that titles are hidden
+- Media app: the library lists have an age filter, next to genre and year
 
 ## [0.1.51] - 2026-12-25
 

@@ -29,6 +29,7 @@ import {
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { MediaAdminSection } from './MediaAdminSection.js'
+import { MediaMyAgeLimit } from './components/MediaMyAgeLimit.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { useMediaDevice } from './use-media-device.js'
 import { useMediaHeader } from './use-media-nav.js'
@@ -189,6 +190,7 @@ export function MediaSettingsBody(): React.JSX.Element {
           last
         />
       </Section>
+      <MediaMyAgeLimit />
       <MediaAdminSection />
     </View>
   )

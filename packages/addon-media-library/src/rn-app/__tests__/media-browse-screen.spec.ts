@@ -220,6 +220,49 @@ describe('filters and order', () => {
   })
 })
 
+describe('the age filter', () => {
+  const AGES = {
+    ...FACETS,
+    ages: [
+      { value: 0, count: 41 },
+      { value: 12, count: 58 },
+    ],
+  }
+
+  it('on a phone is a pill with its sheet, and asks the hub for the ages chosen', async () => {
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')], { facets: AGES }))
+    const view = mountScreen(movies, hub.answers)
+    fireEvent.click(await view.findByTestId('media-browse-pills-age'))
+    expect(view.getByLabelText('For everyone, 41')).toBeTruthy()
+    fireEvent.click(view.getByTestId('media-age-filter-value-12'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toEqual({ ages: [12] }))
+    await waitFor(() =>
+      expect(view.getByTestId('media-browse-pills-age').textContent).toBe('Age · 1'),
+    )
+    expect(fakeHost.kitStorage.get('media-browse/movies')).toContain('"ages":[12]')
+  })
+
+  it('in a wide window is a group of the column, and an active filter that can be taken off', async () => {
+    windowSize.width = 1440
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')], { facets: AGES }))
+    const view = mountScreen(movies, hub.answers)
+    fireEvent.click(await view.findByTestId('media-filter-age-0'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toEqual({ ages: [0] }))
+    fireEvent.click(await view.findByTestId('media-browse-active-age:0'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toBeUndefined())
+  })
+
+  it('is not offered by a hub that does not count ages, and a stored age is dropped', async () => {
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')]))
+    const view = mountScreen(movies, hub.answers, (host) => {
+      host.kitStorage.set('media-browse/movies', JSON.stringify({ ages: [12] }))
+    })
+    await view.findByText('Amber Road')
+    expect(view.queryByTestId('media-browse-pills-age')).toBeNull()
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toBeUndefined())
+  })
+})
+
 describe('paging', () => {
   it('reads the next page at the end of the list, once, and draws no title twice', async () => {
     const hub = hubWith((input) =>
