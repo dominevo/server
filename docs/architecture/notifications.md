@@ -3326,7 +3326,7 @@ are what a phone notification should be.
 | `image` | the picture ([D897](../decisions/adr-0897-a-notification-picture-is-one-mode-rendered-once-from-the-clean-frame.md), [D1249](../decisions/adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md)): `clean` · `crop` · `none`; absent = `clean`, whatever the kind. A sound has no `crop`; a system event ships no picture at all, an alarm its source rule's |
 | `wakeSleepingCamera` | sensor rules only: may the rule wake a sleeping battery camera for its linked still ([D998](../decisions/adr-0998-a-notification-that-needs-a-sleeping-battery-camera-wakes-it-once-by-the-rules-leave-and-waits-bounded.md)); absent = yes, `false` opts out |
 | `gif` / `clip` | also attach a GIF / MP4 around the event |
-| `clipPreRollSec` / `clipPostRollSec` | the window; absent = **4 s / 6 s**, `NC_CLIP_PRE_ROLL_DEFAULT_SEC` / `NC_CLIP_POST_ROLL_DEFAULT_SEC` in `@dominevo/types` — ONE owner, resolved by the NC at dispatch and by the clip-ring retention ask (D654); the viewer editor still keeps its own 3 / 7 until its follow-up imports these. The schema declares NO Zod default, so a rule that never chose follows the hub's |
+| `clipPreRollSec` / `clipPostRollSec` | the window; absent = **4 s / 6 s**, `NC_CLIP_PRE_ROLL_DEFAULT_SEC` / `NC_CLIP_POST_ROLL_DEFAULT_SEC` in `@dominevo/types` — ONE owner, resolved by the NC at dispatch and by the clip-ring retention ask (D654), and shown by the phone's rule editor, which stores an equal value as absent. The schema declares NO Zod default, so a rule that never chose follows the hub's |
 | `profile` | stream profile the footage is cut from; absent = the cheapest |
 
 ### One picture, one stage, rendered from the clean frame (D897, 2026-10-21)

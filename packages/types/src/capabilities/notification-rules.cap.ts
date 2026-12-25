@@ -1480,11 +1480,10 @@ export type NcLinkedCameraMode = z.infer<typeof NcLinkedCameraModeSchema>
  *
  * THE one owner. The Notification Center resolves an absent roll to these at
  * dispatch and sizes the broker's clip ring from them (`clip-retention-ask`).
- * The admin editor does not author the roll; the viewer editor still keeps its
- * own 3 / 7 until it imports these (viewer follow-up). A second copy is how the
- * viewer came to display 3 / 7 — copied from a stale comment on the schema
- * below — while the hub cut 4 / 6, and to prune a typed 3 back to "absent",
- * which the hub then read as 4.
+ * The admin editor does not author the roll; the phone's rule editor shows
+ * these and stores a value equal to them as absent, so it must read them from
+ * here. A copy of its own (3 / 7, until planning#1579) showed one clip while the
+ * hub cut another, and dropped a typed 3, which the hub then read as 4.
  *
  * A product decision of the notification, not the broker's history window
  * (D381/D382): the clip is cut from the broker's per-camera clip ring, which

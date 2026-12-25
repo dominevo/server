@@ -544,9 +544,9 @@ describe('media policy — absence IS the default', () => {
     expect(pruneMediaPolicy({ image: 'crop', gif: false, clip: false }, detection)).toEqual({
       image: 'crop',
     })
-    // 3 / 7 are the roll defaults; 2x the speed default.
+    // The hub's own roll defaults, 4 / 6; 2x the speed default.
     expect(
-      pruneMediaPolicy({ gif: true, clipPreRollSec: 3, clipPostRollSec: 7 }, detection),
+      pruneMediaPolicy({ gif: true, clipPreRollSec: 4, clipPostRollSec: 6 }, detection),
     ).toEqual({
       image: 'clean',
       gif: true,
@@ -555,6 +555,11 @@ describe('media policy — absence IS the default', () => {
       image: 'clean',
       clip: true,
     })
+  })
+
+  it('keeps 3 / 7 seconds: the hub reads an absent roll as 4 / 6, so dropping them would change the clip', () => {
+    const chosen = { image: 'clean' as const, clip: true, clipPreRollSec: 3, clipPostRollSec: 7 }
+    expect(pruneMediaPolicy(chosen, detection)).toEqual(chosen)
   })
 
   it('keeps a value the operator actually moved off its default', () => {

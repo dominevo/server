@@ -5,6 +5,7 @@
 import { SelectOption, SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
+import { NC_CLIP_POST_ROLL_DEFAULT_SEC, NC_CLIP_PRE_ROLL_DEFAULT_SEC } from '@dominevo/types/client'
 import type { NcRuleKind } from '@dominevo/types'
 
 import { StepperRow } from '../../ui/StepperRow.js'
@@ -12,8 +13,6 @@ import { StepperRow } from '../../ui/StepperRow.js'
 import { ChipMultiselect, type ChipOption } from '../../ui/ChipMultiselect.js'
 import { NC_CLIP_SPEED_CHOICES, linkedCamerasApplies } from '../../form/rule-field-choices.js'
 import {
-  NC_CLIP_POST_ROLL_DEFAULT_SEC,
-  NC_CLIP_PRE_ROLL_DEFAULT_SEC,
   NC_CLIP_ROLL_MAX_SEC,
   NC_CLIP_ROLL_MIN_SEC,
   NC_CLIP_SPEED_DEFAULT,

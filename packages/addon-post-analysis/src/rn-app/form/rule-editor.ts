@@ -23,6 +23,8 @@ import {
   conditionVisibleForKind,
   DeviceType,
   droppedConditionsForKind,
+  NC_CLIP_POST_ROLL_DEFAULT_SEC,
+  NC_CLIP_PRE_ROLL_DEFAULT_SEC,
   NC_GROUPING_DEFAULT_SEC,
   NC_GROUPING_MAX_SEC,
   NC_GROUPING_MIN_SEC,
@@ -925,9 +927,6 @@ export function parseMediaProfile(value: string): NcCamProfile | undefined {
   return value === 'high' || value === 'mid' || value === 'low' ? value : undefined
 }
 
-/** Roll defaults the hub applies when the field is absent (cap docblock). */
-export const NC_CLIP_PRE_ROLL_DEFAULT_SEC = 3
-export const NC_CLIP_POST_ROLL_DEFAULT_SEC = 7
 /** Bounds the cap enforces on both roll fields. */
 export const NC_CLIP_ROLL_MIN_SEC = 0
 export const NC_CLIP_ROLL_MAX_SEC = 30
@@ -937,7 +936,7 @@ export const NC_CLIP_SPEED_DEFAULT = 2
 /**
  * The media policy as it is SAVED: the picture mode resolved for the kind,
  * and every other field dropped when it equals its absent-means-default. Without the pruning the
- * editor would stamp `gif: false` and `clipPreRollSec: 3` onto every rule it
+ * editor would stamp `gif: false` and the hub's own roll seconds onto every rule it
  * ever saved, turning "unset" into "explicitly the default".
  */
 export function pruneMediaPolicy(media: NcMediaPolicy, kind: NcRuleKind): NcMediaPolicy {
