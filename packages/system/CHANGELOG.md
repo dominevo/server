@@ -295,6 +295,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A calendar reminder rule with no device chosen is shown as sending to nobody, no longer to all of the person's devices
 - A rule of an add-on says which of its destinations are switched off or gone, only to a person who may see all of them
 - The hub proxy drops every caller and share header a client sends to an addon and writes its own, on HTTP as on WebSocket
+- Network discovery: asking the hosts of a saved subnet for several device types is spread out instead of sent all at once, and one search that fails no longer loses what the others found
 
 ### Removed
 

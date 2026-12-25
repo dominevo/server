@@ -387,13 +387,12 @@ function xmlText(xml: string, tag: string): string[] {
   return out
 }
 
-async function exchangeEverywhere(
+/** One question to a multicast group, on each of the hub's own links in turn. */
+async function askGroup(
   deps: ScanEngineDeps,
   kind: ModeKind,
   payload: Buffer,
   multicast: { readonly host: string; readonly port: number },
-  unicastPort: number,
-  subnets: ResolvedSubnets,
   c: Collector,
 ): Promise<readonly UdpReply[]> {
   const replies: UdpReply[] = []
@@ -409,19 +408,27 @@ async function exchangeEverywhere(
       })),
     )
   }
+  return replies
+}
+
+/** The same question to every host of the extra subnets, which multicast does not reach. */
+async function askExtraHosts(
+  deps: ScanEngineDeps,
+  kind: ModeKind,
+  payload: Buffer,
+  port: number,
+  subnets: ResolvedSubnets,
+  c: Collector,
+): Promise<readonly UdpReply[]> {
   const extraHosts = extraHostsOf(subnets)
-  if (extraHosts.length > 0) {
-    bucket(c, kind).probed += extraHosts.length
-    replies.push(
-      ...(await deps.io.udpExchange({
-        payload,
-        targets: extraHosts.map((host) => ({ host, port: unicastPort })),
-        resendAtMs: UNICAST_RESEND_AT_MS,
-        listenMs: UNICAST_LISTEN_MS,
-      })),
-    )
-  }
-  return dedupeReplies(replies)
+  if (extraHosts.length === 0) return []
+  bucket(c, kind).probed += extraHosts.length
+  return deps.io.udpExchange({
+    payload,
+    targets: extraHosts.map((host) => ({ host, port })),
+    resendAtMs: UNICAST_RESEND_AT_MS,
+    listenMs: UNICAST_LISTEN_MS,
+  })
 }
 
 async function runWsDiscovery(
@@ -431,15 +438,12 @@ async function runWsDiscovery(
   c: Collector,
 ): Promise<void> {
   if (entries.length === 0) return
-  const replies = await exchangeEverywhere(
-    deps,
-    'ws-discovery',
-    wsdProbe(),
-    { host: WSD_GROUP, port: WSD_PORT },
-    WSD_PORT,
-    subnets,
-    c,
-  )
+  const probe = wsdProbe()
+  const group = { host: WSD_GROUP, port: WSD_PORT }
+  const replies = dedupeReplies([
+    ...(await askGroup(deps, 'ws-discovery', probe, group, c)),
+    ...(await askExtraHosts(deps, 'ws-discovery', probe, WSD_PORT, subnets, c)),
+  ])
   for (const reply of replies) {
     const xml = reply.data.toString('utf8')
     const xaddrs = xmlText(xml, 'XAddrs')
@@ -490,20 +494,29 @@ async function runSsdp(
   subnets: ResolvedSubnets,
   c: Collector,
 ): Promise<void> {
-  // Side by side: a listen is seconds long, and one provider may ask for a type in several versions.
+  const targets = [...new Set(entries.map((e) => e.mode.searchTarget))]
+  const group = { host: WSD_GROUP, port: SSDP_PORT }
+  // The group is asked for every target side by side: a listen is seconds long, and one provider may
+  // ask for a type in several versions. The hosts of a saved subnet are asked for one target at a
+  // time: that is a packet to each of them, and all targets at once would be a burst at all of them.
+  let hostsAsked: Promise<unknown> = Promise.resolve()
   const search = async (target: string): Promise<void> => {
     const payload = Buffer.from(
       `M-SEARCH * HTTP/1.1\r\nHOST: ${WSD_GROUP}:${SSDP_PORT}\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: ${target}\r\n\r\n`,
     )
-    const replies = await exchangeEverywhere(
-      deps,
-      'ssdp',
-      payload,
-      { host: WSD_GROUP, port: SSDP_PORT },
-      SSDP_PORT,
-      subnets,
-      c,
-    )
+    const hosts = hostsAsked.then(() => askExtraHosts(deps, 'ssdp', payload, SSDP_PORT, subnets, c))
+    hostsAsked = hosts.catch(() => undefined)
+    // Each part stands alone: one that fails is reported and the answers of the others are kept.
+    const parts = await Promise.allSettled([askGroup(deps, 'ssdp', payload, group, c), hosts])
+    for (const part of parts) {
+      if (part.status === 'fulfilled') continue
+      const message = part.reason instanceof Error ? part.reason.message : String(part.reason)
+      c.errors.push({
+        mode: 'ssdp',
+        message: targets.length > 1 ? `${target}: ${message}` : message,
+      })
+    }
+    const replies = dedupeReplies(parts.flatMap((p) => (p.status === 'fulfilled' ? p.value : [])))
     for (const reply of replies) {
       const parsed = parseSsdp(reply.data)
       if (parsed === null) continue
@@ -521,7 +534,7 @@ async function runSsdp(
       }
     }
   }
-  await Promise.all([...new Set(entries.map((e) => e.mode.searchTarget))].map(search))
+  await Promise.all(targets.map(search))
 }
 
 // ── UDP broadcast ───────────────────────────────────────────────────────────
