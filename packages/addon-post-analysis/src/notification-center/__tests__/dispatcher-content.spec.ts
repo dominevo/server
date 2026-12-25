@@ -285,3 +285,87 @@ describe('a slow store never holds the push (planning#1550)', () => {
     }
   })
 })
+
+describe('the closed text of a row that draws a list (planning#1607)', () => {
+  const WHOLE = 'Main:\n• P → 1.1'
+  const CLOSED = { total: 5, body: 'One\nTwo\nThree\nand 2 more' }
+  /** A row of the centre's own list: no template, a catalog body that is the list alone. */
+  const listed = (
+    template?: { readonly title?: string; readonly body?: string },
+    bodyKey = 'system.addon-updated.body',
+  ): NcOutboxEntry => {
+    const base = entry(judged())
+    const { template: _own, ...payload } = base.payload
+    return {
+      ...base,
+      payload: {
+        ...payload,
+        closed: CLOSED,
+        ...(template === undefined ? {} : { template }),
+        subject: {
+          ...payload.subject,
+          systemEvent: {
+            kind: 'addon-updated',
+            subject: 'x',
+            titleKey: 'system.server-updated.title',
+            bodyKey,
+            textParams: { packageName: 'P', nodeName: 'N' },
+            updates: [
+              {
+                nodeId: 'hub',
+                nodeName: 'Main',
+                part: 'addon',
+                packageName: 'P',
+                toVersion: '1.1',
+                outcome: 'installed',
+              },
+            ],
+            data: {},
+          },
+        },
+      },
+    }
+  }
+
+  it('rides beside the whole text, under the title with the total', async () => {
+    const h = harness()
+    const result = await h.dispatcher.deliver(listed())
+    expect(h.sends[0]?.notification).toMatchObject({
+      body: WHOLE,
+      closed: { title: 'Server updated · 5', body: CLOSED.body },
+    })
+    // History keeps what was sent whole.
+    expect(result).toMatchObject({
+      renderedTitle: 'Server updated',
+      renderedBody: WHOLE,
+    })
+  })
+
+  it('takes the title an operator wrote', async () => {
+    const h = harness()
+    await h.dispatcher.deliver(listed({ title: 'New versions' }))
+    expect(h.sends[0]?.notification.closed?.title).toBe('New versions · 5')
+  })
+
+  it.each([
+    ['a body an operator wrote', listed({ body: 'Look at the updates' })],
+    ['a sentence of the catalog', listed(undefined, 'system.node-updating.body.plain')],
+  ])('is left out beside %s', async (_what, row) => {
+    const h = harness()
+    await h.dispatcher.deliver(row)
+    expect(h.sends[0]?.notification).not.toHaveProperty('closed')
+  })
+
+  it('reaches a group for its phones, and no destination that draws nothing', async () => {
+    const group = harness(
+      { ...app, id: 'tgt-1', kind: 'group', liveGrant: false, memberIds: ['m-1'] },
+      [{ ...app, id: 'm-1' }],
+    )
+    await group.dispatcher.deliver(listed())
+    expect(group.sends[0]?.notification.closed?.body).toBe(CLOSED.body)
+    const other = harness({ ...app, kind: 'ntfy', liveGrant: false })
+    await other.dispatcher.deliver(listed())
+    expect(other.sends[0]?.notification).not.toHaveProperty('closed')
+    expect(other.sends[0]?.notification.body).toBe(WHOLE)
+  })
+})

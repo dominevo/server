@@ -215,6 +215,7 @@ export function makeAskWorld(
       catalogue: async () => ({ targets: world.targets, unreadable: [] }),
       language: () => 'en',
       more: (left) => `and ${left} more`,
+      closedMore: (left) => `plus ${left}`,
       describeArtifact: async () => null,
       content: { index, contents: store },
       addonState: new NcRaiseAddonState({

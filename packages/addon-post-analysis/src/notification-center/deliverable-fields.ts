@@ -14,6 +14,7 @@
 import {
   DOMINEVO_APP_TARGET_KIND,
   NC_TEMPLATE_TITLE_MAX_CHARS,
+  NOTIFIER_GROUP_KIND,
   type NotificationField,
   targetAttachmentAllows,
 } from '@dominevo/types'
@@ -72,8 +73,10 @@ export function deliverableNotification(
   // `open` is read by the personal app's push alone, and only where it carries a link: every
   // other kind, and a target set to carry none, never sees it.
   const isApp = kind === DOMINEVO_APP_TARGET_KIND
-  const { open, ...withoutOpen } = narrowedBuilt.notification
-  const notification: NcNotificationInput = withoutOpen
+  const { open, closed, ...others } = narrowedBuilt.notification
+  // The closed text is for a phone that draws: the app, reached directly or through a group.
+  const notification: NcNotificationInput =
+    closed !== undefined && (isApp || kind === NOTIFIER_GROUP_KIND) ? { ...others, closed } : others
   if (fields === undefined) {
     return {
       notification: isApp && open !== undefined ? { ...notification, open } : notification,

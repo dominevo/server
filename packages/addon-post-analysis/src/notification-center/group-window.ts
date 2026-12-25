@@ -273,13 +273,13 @@ export class NcDeliveryGroupWindow {
       for (const entry of entries) await this.releaseOne(entry, key)
       return
     }
-    const content = drawnContent({
+    const drawn = drawnContent({
       logger: this.deps.logger,
       texts: this.deps.texts,
       meta: { ruleId: rule.id, targetId: first.targetId, recordId: worded.recordId },
       blocks: () => groupWindowBlocks(burst),
     })
-    const subject = content === undefined ? worded : { ...worded, content }
+    const subject = { ...worded, ...drawn }
     const inputs = await this.deps.summaryEntries(rule, subject, first.targetId)
     const summaryId = await this.deps.outbox.commitGrouped(
       inputs,

@@ -229,7 +229,15 @@ export function buildEntries(
     subject.deviceId,
     host.scheduleSite?.(),
   )
-  const given = extras?.content ?? subject.content
+  const given: Pick<NcOutboxPayload, 'content' | 'closed'> | undefined =
+    extras?.content !== undefined
+      ? { content: extras.content }
+      : subject.content !== undefined
+        ? {
+            content: subject.content,
+            ...(subject.closed !== undefined ? { closed: subject.closed } : {}),
+          }
+        : undefined
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
@@ -250,7 +258,7 @@ export function buildEntries(
         ? { ...rule.template, ...own.texts }
         : undefined
     // The centre's own drawing says what its body says: a body the operator wrote stands alone.
-    const content = given ?? (template?.body === undefined ? extras?.drawing : undefined)
+    const drawn = given ?? (template?.body === undefined ? extras?.drawing : undefined)
     const base: NcOutboxPayload = {
       ruleName: rule.name,
       delivery: rule.delivery,
@@ -277,7 +285,7 @@ export function buildEntries(
       // the record read it; the dispatcher treats a group of one as a plain row.
       ...(groupV2 !== undefined ? { group: groupV2 } : {}),
       ...(extras?.alarmIntrusion !== undefined ? { alarmIntrusion: extras.alarmIntrusion } : {}),
-      ...(content !== undefined ? { content } : {}),
+      ...drawn,
       ...(own.params !== undefined ? { params: own.params } : {}),
       subject: {
         deviceId: subject.deviceId,

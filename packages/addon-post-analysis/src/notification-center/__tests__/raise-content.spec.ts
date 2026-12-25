@@ -251,6 +251,36 @@ describe('blocks on raise (planning#1607)', () => {
     ])
   })
 
+  const LONG = [
+    {
+      kind: 'list',
+      sections: [
+        {
+          rows: Array.from({ length: 5 }, (_, i) => ({ title: `Lamp ${i + 1}`, value: '9%' })),
+        },
+      ],
+    },
+  ]
+  const CLOSED = { title: 'Batteries · 5', body: 'Lamp 1 9%\nLamp 2 9%\nLamp 3 9%\nplus 2' }
+
+  it('say their first rows on a closed phone when the hub words the body', async () => {
+    const world = makeAskWorld()
+    await raise(world, { body: '', blocks: LONG })
+    const sent = await sendOf(world)
+    expect(sent?.closed).toEqual(CLOSED)
+    // The whole text still travels, for whoever draws nothing.
+    expect(sent?.body.split('\n')).toHaveLength(5)
+  })
+
+  it('leave a body the addon wrote alone, unless it says it is the list again', async () => {
+    const own = makeAskWorld()
+    await raise(own, { body: 'Buy five batteries', blocks: LONG })
+    expect(await sendOf(own)).not.toHaveProperty('closed')
+    const again = makeAskWorld()
+    await raise(again, { body: 'Lamp 1 to 5', blocks: LONG, bodySaysBlocks: true })
+    expect(await sendOf(again)).toMatchObject({ body: 'Lamp 1 to 5', closed: CLOSED })
+  })
+
   it('are said as text when the raise wrote no body, in the entry of the hub language too', async () => {
     const plain = makeAskWorld()
     await raise(plain, { body: '', blocks: BLOCKS })

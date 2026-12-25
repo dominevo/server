@@ -154,13 +154,18 @@ function rowOf(
       : saysOutcome
         ? texts.text({ key: `update.outcome.${fact.outcome}` })
         : undefined
+  const title =
+    fact.part === 'addon'
+      ? (fact.displayName ?? fact.packageName)
+      : texts.text({ key: `update.part.${fact.part}` })
   return {
-    title:
-      fact.part === 'addon'
-        ? (fact.displayName ?? fact.packageName)
-        : texts.text({ key: `update.part.${fact.part}` }),
+    title,
     ...(detail !== undefined ? { detail } : {}),
     ...(value !== undefined ? { value } : {}),
+    // Its versions alone would read as an update that landed.
+    ...(fact.outcome === 'failed'
+      ? { closed: texts.text({ key: 'update.closed.failed', vars: { name: title } }) }
+      : {}),
     tone: TONES[fact.outcome],
   }
 }

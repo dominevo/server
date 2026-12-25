@@ -9,12 +9,26 @@ import {
   type JudgedNotificationContent,
   judgeNotificationBlocks,
   type NotificationBlocks,
+  notificationBlocksClosed,
+  type NotificationClosedLines,
 } from '@dominevo/types'
 import type { NcTextCatalog } from './text-catalog.js'
 
 /** The closing line of a list that was cut, in the language of the catalog. */
 export function moreRowsWords(texts: NcTextCatalog): (left: number) => string {
   return (left) => texts.text({ key: 'blocks.more', vars: { count: String(left) } })
+}
+
+/** How the closed notification counts the rows it does not say. */
+export function closedMoreWords(texts: NcTextCatalog): (left: number) => string {
+  return (left) =>
+    texts.text({ key: 'blocks.closedMore', count: left, vars: { count: String(left) } })
+}
+
+/** A message of the centre drawn: its content, and the lines a phone shows before it is opened. */
+export interface NcDrawnMessage {
+  readonly content: JudgedNotificationContent
+  readonly closed: NotificationClosedLines
 }
 
 export interface DrawnContentInput {
@@ -26,7 +40,7 @@ export interface DrawnContentInput {
   readonly meta: Readonly<Record<string, unknown>>
 }
 
-export function drawnContent(input: DrawnContentInput): JudgedNotificationContent | undefined {
+export function drawnContent(input: DrawnContentInput): NcDrawnMessage | undefined {
   const { logger, texts, meta } = input
   const refused = (reason: string, detail: string | undefined): undefined => {
     logger.warn('notification drawing refused: the message goes with its words alone', {
@@ -38,7 +52,11 @@ export function drawnContent(input: DrawnContentInput): JudgedNotificationConten
     const blocks = input.blocks()
     if (blocks === undefined) return undefined
     const verdict = judgeNotificationBlocks(blocks, moreRowsWords(texts))
-    return verdict.ok ? verdict.content : refused(verdict.reason, verdict.detail)
+    if (!verdict.ok) return refused(verdict.reason, verdict.detail)
+    return {
+      content: verdict.content,
+      closed: notificationBlocksClosed(verdict.blocks, closedMoreWords(texts)),
+    }
   } catch (err) {
     return refused('build-failed', errMsg(err))
   }

@@ -248,6 +248,7 @@ describe('a single message about updates', () => {
             title: 'Server',
             detail: 'failed: came back on 1.9.0',
             value: '1.9.0 → 2.0.0',
+            closed: 'Failed: Server',
             tone: 'danger',
           },
         ],

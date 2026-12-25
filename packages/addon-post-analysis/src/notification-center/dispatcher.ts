@@ -40,6 +40,8 @@ import {
   type NcHistoryAttachment,
   type NcLiveOmittedReason,
   NOTIFIER_GROUP_KIND,
+  closedNotificationText,
+  type ClosedNotificationText,
   type NotificationAction,
   type NotificationCategory,
   type NotificationFace,
@@ -428,6 +430,8 @@ export interface NcNotificationInput {
   readonly review?: string
   /** The content exchange of this delivery, `content/<dlv>`: set only when content was frozen for it. */
   readonly content?: string
+  /** What a phone that draws the content shows while the notification is closed (planning#1607). */
+  readonly closed?: ClosedNotificationText
   /**
    * Tap-through buttons, each already carrying a minted single-use callback.
    *
@@ -3380,6 +3384,7 @@ export class NcDispatcher {
     const notification: NcNotificationInput = {
       body,
       title,
+      ...(this.bodyIsTheList(entry) ? closedField(entry, title) : {}),
       priority: clampPriority(
         paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority,
       ),
@@ -3426,8 +3431,23 @@ export class NcDispatcher {
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
-      withAiText: (aiText) => ({ ...notification, body: renderBody(aiText) }),
+      // What the AI wrote is the body, closed or not.
+      withAiText: (aiText) => {
+        const { closed: _closed, ...rest } = notification
+        return { ...rest, body: renderBody(aiText) }
+      },
     }
+  }
+
+  /**
+   * Whether the body is the hub's own list and nothing else: no template, and a catalog text that
+   * is one placeholder. A sentence of the catalog, and a text an operator changed, are shown whole.
+   */
+  private bodyIsTheList(entry: NcOutboxEntry): boolean {
+    return (
+      entry.payload.template?.body === undefined &&
+      LONE_PLACEHOLDER.test(this.texts.raw(bodyKeyFor(entry)) ?? '')
+    )
   }
 
   /** Only a definite answer drops a file: a read that failed keeps it (D49). */
@@ -3480,6 +3500,7 @@ export class NcDispatcher {
       ...(open !== undefined ? { open } : {}),
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       metadata: contentMetadataOf(entry),
+      ...closedField(entry, raise.title),
       ...(face !== undefined ? { face } : {}),
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(actions.length > 0 ? { actions } : {}),
@@ -5683,6 +5704,18 @@ function alarmChangesText(
  * catalog stays a flat list of finished sentences). Everything else is
  * occupancy, a closed visit, or a plain detection.
  */
+const LONE_PLACEHOLDER = /^\s*\{\{\s*[\w.-]+\s*\}\}\s*$/
+
+/** The closed text of a row that froze one, under the title it is sent with. */
+function closedField(
+  { payload }: NcOutboxEntry,
+  title: string | undefined,
+): Pick<NcNotificationInput, 'closed'> {
+  return payload.closed === undefined
+    ? {}
+    : { closed: closedNotificationText(title, payload.closed) }
+}
+
 function bodyKeyFor(entry: NcOutboxEntry): string {
   const subject = entry.payload.subject
   if (subject.sensorDwell !== undefined) {

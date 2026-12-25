@@ -122,6 +122,8 @@ export interface NcRaiseRowInput {
   readonly artifacts?: NcOutboxPayload['artifacts']
   /** The content the addon sent, as the judge answered it: frozen when the notification is made. */
   readonly content?: NcOutboxPayload['content']
+  /** The closed lines of its blocks, when the body only says those over again. */
+  readonly closed?: NcOutboxPayload['closed']
 }
 
 /** The enqueue input of one raised row: one per (addon, occurrence key, target). */
@@ -146,6 +148,7 @@ export function raiseRowInput(input: NcRaiseRowInput): NcOutboxEnqueueInput {
         ? { artifacts: input.artifacts }
         : {}),
       ...(input.content !== undefined ? { content: input.content } : {}),
+      ...(input.closed !== undefined ? { closed: input.closed } : {}),
       subject: {
         deviceId: NC_SYSTEM_DEVICE_ID,
         className: RAISE_CLASS_NAME,

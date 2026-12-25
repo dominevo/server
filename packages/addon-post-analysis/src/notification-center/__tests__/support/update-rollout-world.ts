@@ -202,6 +202,16 @@ export class RolloutWorld {
     })
   }
 
+  /** What a phone shows of each queued message while it is closed; `undefined` = its words. */
+  closed(): readonly unknown[] {
+    return [...ncTable(this.records, 'outbox').values()].map((row) => {
+      const payload = row['payload']
+      return typeof payload === 'object' && payload !== null && 'closed' in payload
+        ? payload.closed
+        : undefined
+    })
+  }
+
   /** What each queued message is drawn with, as text; `undefined` = its words alone. */
   drawings(): readonly (string | undefined)[] {
     return [...ncTable(this.records, 'outbox').values()].map((row) => {

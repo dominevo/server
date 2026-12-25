@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link EvaluateAndEnqueueHost}.
  */
 
+import type { NcDrawnMessage } from './drawn-content.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { unresolvableButtons } from './action-buttons.js'
 import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-policy.js'
@@ -74,7 +75,7 @@ export interface NcBuildEntriesExtras {
   /** The judged content the event came with (planning#1550). */
   readonly content?: JudgedNotificationContent
   /** The centre's own drawing of the message, left out beside a body the operator wrote. */
-  readonly drawing?: JudgedNotificationContent
+  readonly drawing?: NcDrawnMessage
 }
 /**
  * D692: the in-process outcome of a grouped admission (the tester report and the specs

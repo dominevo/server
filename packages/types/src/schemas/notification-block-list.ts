@@ -9,7 +9,13 @@
  * The item template holds only what the rows of the list use, so a plain list is a plain tree.
  */
 import { z } from 'zod'
-import type { DrawnBlock, NotificationBlockKind, SpokenLine } from './notification-block.js'
+import type {
+  ClosedBlock,
+  ClosedRow,
+  DrawnBlock,
+  NotificationBlockKind,
+  SpokenLine,
+} from './notification-block.js'
 import {
   type BlockPages,
   closingFields,
@@ -50,6 +56,11 @@ export const NotificationListRowSchema = z.strictObject({
   detail: words.optional(),
   /** At the end of the row: a time, a percentage, a state. */
   value: words.optional(),
+  /**
+   * What a closed notification says of the row, in place of its title and value: for a row those two
+   * alone would misstate ("Failed: Media", not "Media 1.0 → 1.1").
+   */
+  closed: words.optional(),
   /** The ink of `value`. Absent = quiet: the mark says it already. */
   valueTone: NotificationListToneSchema.optional(),
   /** The mark in front of the row. Neither `tone` nor `color` = no mark; `color` wins. */
@@ -72,6 +83,11 @@ export type NotificationListSection = z.infer<typeof NotificationListSectionSche
 export const NotificationListBlockSchema = z
   .strictObject({
     kind: z.literal('list'),
+    /**
+     * What the rows are, in the plural ("events"): the closed notification counts with it. Absent =
+     * the number alone.
+     */
+    noun: words.max(NOTIFICATION_LIST_MAX_VALUE).optional(),
     sections: z.array(NotificationListSectionSchema).min(1).max(NOTIFICATION_LIST_MAX_ROWS),
   })
   .refine((list) => rowsOf(list) > 0, { path: ['sections'], message: 'a list needs a row' })
@@ -122,7 +138,7 @@ export function fitNotificationList(
     const { title: _title, ...rest } = section
     return [{ ...rest, ...(title !== undefined ? { title } : {}), rows }]
   })
-  return sections.length === 0 ? undefined : trimList({ kind: 'list', sections })
+  return sections.length === 0 ? undefined : trimList({ ...list, sections })
 }
 
 /** The list with its texts cut to what is shown of them. */
@@ -142,6 +158,9 @@ function trimList(list: NotificationListBlock): NotificationListBlock {
           : {}),
         ...(row.value !== undefined
           ? { value: cutText(row.value, NOTIFICATION_LIST_MAX_VALUE) }
+          : {}),
+        ...(row.closed !== undefined
+          ? { closed: cutText(row.closed, NOTIFICATION_LIST_MAX_TEXT) }
           : {}),
       })),
     })),
@@ -397,9 +416,43 @@ function sayList(block: NotificationListBlock): readonly SpokenLine[] {
   })
 }
 
+/** A value that is an hour, or a span of hours, of which the closed line says where it begins. */
+const HOUR = /^[\u2013-]?\d{1,2}:\d{2}(?:\s?[ap]\.?m\b\.?)?/i
+
+/** "Tomorrow" of a heading "Tomorrow — Fri 25 Dec". */
+const headOf = (title: string): string => title.split(' \u2014 ')[0] ?? title
+
+function closedRow(row: NotificationListRow, section: string | undefined): ClosedRow {
+  const value = row.closed === undefined ? row.value : undefined
+  const hour = value === undefined ? undefined : HOUR.exec(value)?.[0]
+  return {
+    title: row.closed ?? row.title,
+    ...(hour !== undefined ? { before: hour } : value !== undefined ? { after: value } : {}),
+    ...(section === undefined ? {} : { section: headOf(section) }),
+    ...(row.tone === 'danger' || row.tone === 'warning' ? { urgency: row.tone } : {}),
+  }
+}
+
+function closeList(block: NotificationListBlock, leads: boolean): ClosedBlock {
+  const sections = block.sections.filter(({ rows }) => rows.length > 0)
+  return {
+    // A sender that left rows out may say so in a section's count.
+    total: sections.reduce(
+      (sum, { count, rows }) =>
+        sum + (typeof count === 'number' ? Math.max(count, rows.length) : rows.length),
+      0,
+    ),
+    ...(block.noun === undefined ? {} : { noun: block.noun }),
+    rows: sections.flatMap(({ title, rows }, at) =>
+      rows.map((row) => closedRow(row, leads && at === 0 ? undefined : title)),
+    ),
+  }
+}
+
 export const notificationListBlockKind: NotificationBlockKind<NotificationListBlock> = {
   trim: trimList,
   rows: rowsOf,
   draw: drawList,
   say: sayList,
+  close: closeList,
 }

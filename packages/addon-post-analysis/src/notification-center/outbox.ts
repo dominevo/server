@@ -46,6 +46,7 @@ import {
   RECORD_QUERY_MAX,
   type RecordKindHandle,
   type JudgedNotificationContent,
+  type NotificationClosedLines,
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
@@ -387,6 +388,11 @@ export interface NcOutboxPayload {
    * again when it freezes the content (`content-freeze.ts`) and does not judge the tree twice.
    */
   readonly content?: JudgedNotificationContent
+  /**
+   * What a phone that draws `content` shows while the notification is closed. Used only when the
+   * body it is sent with is the hub's own list of the same things (`bodyIsTheList`).
+   */
+  readonly closed?: NotificationClosedLines
   /** Written by a failed attempt that left members to retry; read by the next delivery. */
   readonly memberRetry?: NcMemberRetry
   readonly ruleName: string

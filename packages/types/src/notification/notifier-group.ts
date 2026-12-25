@@ -311,6 +311,17 @@ export function renderMemberTemplate(template: string, notification: Notificatio
   })
 }
 
+/** The closed text for this member: gone with a body of its own, without a title of its own. */
+function closedForMember(
+  member: GroupMember,
+  closed: Notification['closed'],
+  title: boolean,
+  body: boolean,
+): Notification['closed'] {
+  if (closed === undefined || !body || member.templates?.body !== undefined) return undefined
+  return title && member.templates?.title === undefined ? closed : { body: closed.body }
+}
+
 /** The notification as this member should receive it: its templates applied, its fields kept. */
 export function shapeForMember(member: GroupMember, notification: Notification): Notification {
   const keep = (field: NotificationField): boolean =>
@@ -323,9 +334,11 @@ export function shapeForMember(member: GroupMember, notification: Notification):
     member.templates?.body !== undefined
       ? renderMemberTemplate(member.templates.body, notification)
       : notification.body
-  const { attachments, actions, sound, clickUrl, ...rest } = notification
+  const { attachments, actions, sound, clickUrl, closed, ...rest } = notification
+  const closedOwn = closedForMember(member, closed, keep('title'), keep('body'))
   return {
     ...rest,
+    ...(closedOwn === undefined ? {} : { closed: closedOwn }),
     body: keep('body') ? body : '',
     ...(keep('title') && title !== undefined ? { title } : { title: undefined }),
     priority: keep('priority') ? notification.priority : 3,

@@ -192,6 +192,7 @@ describe('the state sections as rows', () => {
             title: 'Server',
             detail: expect.stringMatching(/^failed since \d/),
             value: versions,
+            closed: 'Failed: Server',
             tone: 'danger',
           },
           { title: 'pkg', value: versions, tone: 'info' },
@@ -315,6 +316,9 @@ describe('a summary sent with its drawing', () => {
     expect(items.length).toBeGreaterThan(50)
     expect(items.at(-1)?.['rest']).toEqual({ t: 'text', v: `\u2026and ${301 - items.length} more` })
     expect(items[0]?.['count']).toEqual({ t: 'text', v: '300' })
+    expect(sent[0]?.closed?.total).toBe(301)
+    expect(sent[0]?.closed?.body.split('\n')).toHaveLength(4)
+    expect(sent[0]?.closed?.body).toMatch(/\nand 298 more$/)
     expect(sent[0]?.systemEvent?.textParams?.['summaryText']).toContain(
       'Offline or off:\n\u2022 1 ',
     )

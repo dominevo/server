@@ -133,6 +133,13 @@ export const NotificationRaiseInputSchema = z.object({
    */
   blocks: NotificationBlocksFieldSchema.optional(),
   /**
+   * The body only says the blocks over again (a digest and its list). A phone that draws them then
+   * shows their first rows and the total while the notification is closed, as it does for an empty
+   * `body`; every other destination gets the body. Absent = the body is a text of its own and is
+   * always shown as it is.
+   */
+  bodySaysBlocks: z.boolean().optional(),
+  /**
    * Buttons under the notification, frozen now. Only the person's own app shows them; every other
    * target, and a group, gets the notification without them, so `title` and `body` must stand
    * alone here too. One choice per person and occurrence stands: the first one tapped. It reaches
