@@ -8,6 +8,9 @@
  *
  * The occurrence key names the title and what arrived, never the rule, so the send door drops a
  * second raise of the same thing to the same target.
+ *
+ * The log names an occurrence by its random row id, and a file that has none yet by its kind only: a
+ * library id can be a hash of the title.
  */
 import {
   type IScopedLogger,
@@ -83,7 +86,7 @@ export interface ReadySenderDeps {
 
 interface Audience {
   readonly seen: ReadonlySet<string>
-  /** Judged, and may not. Somebody who could not be judged is in neither. */
+  /** May not: hidden from them, or they may not use Media. Who could not be judged is in neither. */
   readonly barred: ReadonlySet<string>
   /** Every person of the hub may see it: what a target that belongs to nobody needs. */
   readonly everyone: boolean
@@ -165,16 +168,15 @@ export class ReadySender {
 
   private async lookAtArrivals(): Promise<void> {
     for (const arrival of await this.deps.arrivals.due()) {
-      const tags = { itemId: arrival.id }
+      const { kind } = arrival.file
       try {
         if (await this.noteArrival(arrival)) await this.deps.arrivals.done(arrival.id)
         else await this.waitForMatch(arrival)
       } catch (error: unknown) {
         const now = this.deps.now()
-        const meta = { error: String(error) }
+        const meta = { kind, error: String(error) }
         if (now - arrival.appearedAt >= READY_GIVE_UP_MS) {
           this.deps.logger.error('ready notification given up: the new file could not be read', {
-            tags,
             meta,
           })
           await this.deps.arrivals.done(arrival.id)
@@ -184,7 +186,7 @@ export class ReadySender {
           `arrival:${arrival.id}`,
           'warn',
           'ready notification: a new file is asked about again',
-          { itemId: arrival.id, ...meta },
+          meta,
         )
         await this.deps.arrivals.retryAt(arrival.id, now + RETRY_MS)
       }
@@ -192,7 +194,7 @@ export class ReadySender {
   }
 
   /** A title TMDB has not matched cannot be told from one nobody follows: asked again for a day. */
-  private async waitForMatch({ id, appearedAt }: Arrival): Promise<void> {
+  private async waitForMatch({ id, appearedAt, file }: Arrival): Promise<void> {
     const now = this.deps.now()
     const over = now - appearedAt >= READY_GIVE_UP_MS
     this.logOnce(
@@ -201,7 +203,7 @@ export class ReadySender {
       over
         ? 'ready notification given up: no TMDB match in a day'
         : 'ready notification waits: the title has no TMDB match yet',
-      { itemId: id },
+      { kind: file.kind },
     )
     if (over) await this.deps.arrivals.done(id)
     else await this.deps.arrivals.retryAt(id, now + UNMATCHED_RETRY_MS)
@@ -213,7 +215,7 @@ export class ReadySender {
    */
   private async noteArrival({ id, appearedAt, file }: Arrival): Promise<boolean> {
     const { logger, occurrences } = this.deps
-    const tags = { itemId: id }
+    const meta = { kind: file.kind }
     const titleId = file.kind === 'movie' ? id : file.parentId
     // Read before the question: a match that lands in between is then asked about again, not lost.
     const title = titleId === null ? undefined : await this.deps.itemOf(titleId)
@@ -226,7 +228,7 @@ export class ReadySender {
     if (!subject.followed) return title === undefined || title.tmdbId !== null
     const { seasonNumber: season, episodeNumber: episode } = file
     if (subject.kind === 'series' && (season === null || episode === null)) {
-      logger.info('ready notification not sent: the file has no season or episode number', { tags })
+      logger.info('ready notification not sent: the file has no season or episode number', { meta })
       return true
     }
     const part =
@@ -242,13 +244,11 @@ export class ReadySender {
       file.heldBefore,
     )
     if (noted === 'already-announced') {
-      logger.info('ready notification not repeated: already announced', { tags })
+      logger.info('ready notification not repeated: already announced', { meta })
     } else if (noted === 'held-before') {
       logger.info(
         'ready notification not sent: the library already held it, this is another file',
-        {
-          tags,
-        },
+        { meta },
       )
     }
     return true
@@ -296,7 +296,7 @@ export class ReadySender {
         `${occurrence.id}:${miss.ruleId}:${miss.targetId ?? ''}:${miss.reason}`,
         'info',
         'ready notification: not sent there',
-        { itemId: occurrence.titleId, ...miss },
+        { occurrenceId: occurrence.id, ...miss },
       )
     }
     const owedTo = ready.filter(({ targetId }) => !occurrence.settledTargetIds.includes(targetId))
@@ -310,7 +310,12 @@ export class ReadySender {
           )
     }
     const title = await deps.readTitle(occurrence)
-    if (title === null) return this.finish(occurrence, GONE)
+    if (title === null) {
+      // Whoever was told is not told again when it returns, so the others stay owed under this key.
+      return occurrence.settledTargetIds.length === 0
+        ? this.finish(occurrence, GONE)
+        : this.owe(occurrence, [...unchecked.map((miss) => miss.reason), 'title-away'], RETRY_MS)
+    }
     const message = readyMessage(title, deps.language())
     const present = await this.withoutAbsent(occurrence, partsOf(title))
     const audience = await this.audienceOf(present, message.subject.ids, people)
@@ -341,7 +346,7 @@ export class ReadySender {
       if (outcome.kind === 'sent') await this.noteSent(ruleIds)
       else {
         deps.logger.warn('ready notification refused', {
-          tags: { itemId: occurrence.titleId },
+          tags: { occurrenceId: occurrence.id },
           meta: { targetId, reason: outcome.why },
         })
       }
@@ -350,11 +355,15 @@ export class ReadySender {
     return this.finish(current, 'sent')
   }
 
-  /** An episode that went away is not told, so it is not kept as told: when it returns it is new. */
+  /**
+   * An episode that went away before anybody was told is new when it returns. Once somebody was, it
+   * stays: it counts as told, and one that returns while a target is still owed is told to that one.
+   */
   private async withoutAbsent(
     occurrence: Occurrence,
     present: ReadonlySet<string>,
   ): Promise<Occurrence> {
+    if (occurrence.settledTargetIds.length > 0) return occurrence
     const items = occurrence.items.filter(({ part }) => present.has(part))
     if (items.length === occurrence.items.length) return occurrence
     const kept = { ...occurrence, items }
@@ -363,15 +372,17 @@ export class ReadySender {
   }
 
   /**
-   * Who may be a reader of the picture: the send door judges the words, not what they are attached
-   * to. `null`: could not be read, so nobody is added and nobody is taken off.
+   * Who may be a reader of the picture: who may use Media and see what it is about. The send door
+   * judges the words, not what they are attached to. `null`: could not be read, so nobody is added and
+   * nobody is taken off.
    */
   private async audienceOf(
     occurrence: Occurrence,
     ids: readonly string[],
     people: readonly MediaPerson[],
   ): Promise<Audience | null> {
-    const everybody = people.map(({ id }) => id)
+    const accessOf = new Map(people.map(({ id, access }) => [id, access]))
+    const everybody = [...accessOf.keys()]
     const asked = [
       ...new Set([...everybody, ...occurrence.posters.flatMap(({ readers }) => readers ?? [])]),
     ]
@@ -380,20 +391,36 @@ export class ReadySender {
         `${occurrence.id}:audience`,
         'warn',
         'ready notification: who may see its poster could not be read; nobody is added',
-        { itemId: occurrence.titleId, ...(error !== undefined ? { error: String(error) } : {}) },
+        { occurrenceId: occurrence.id, ...(error !== undefined ? { error: String(error) } : {}) },
       )
     try {
+      // A hub has at least one account: an empty list was not read.
+      if (everybody.length === 0) throw new Error('the list of people is empty')
       const answer = await this.deps.audienceOf(ids, asked)
-      const seen = new Set(answer.seen)
-      const unjudged = new Set(answer.unread)
-      const barred = new Set(asked.filter((id) => !seen.has(id) && !unjudged.has(id)))
+      const maySee = new Set(answer.seen)
+      const notRead = new Set(answer.unread)
+      const hiddenFrom = (id: string): boolean => !maySee.has(id) && !notRead.has(id)
+      const barred = new Set(
+        asked.filter((id) => {
+          const access = accessOf.get(id) ?? 'gone'
+          return hiddenFrom(id) || (access !== 'allowed' && access !== 'unknown')
+        }),
+      )
+      const unjudged = new Set(
+        asked.filter(
+          (id) => !barred.has(id) && (notRead.has(id) || accessOf.get(id) === 'unknown'),
+        ),
+      )
+      const seen = new Set(asked.filter((id) => !barred.has(id) && !unjudged.has(id)))
+      // Who is disabled cannot sign in, so they bar the others only from what is hidden from them.
+      const signsIn = everybody.filter((id) => accessOf.get(id) !== 'disabled' || !maySee.has(id))
       if (unjudged.size > 0) unread()
       else this.logged.delete(`${occurrence.id}:audience`)
       return {
         seen,
         barred,
-        everyone: everybody.length > 0 && everybody.every((id) => seen.has(id)),
-        someoneBarred: everybody.some((id) => barred.has(id)),
+        everyone: signsIn.length > 0 && signsIn.every((id) => seen.has(id)),
+        someoneBarred: signsIn.some((id) => hiddenFrom(id) || accessOf.get(id) === 'not-allowed'),
         partial: unjudged.size > 0,
       }
     } catch (error: unknown) {
@@ -429,8 +456,9 @@ export class ReadySender {
   /**
    * Every poster that is still there is judged again for as long as it is: the hub's store knows its
    * readers, not what they may see. At the start, when what somebody may see was changed, and every
-   * `POSTER_JUDGE_MS` for what nobody tells (a new rating). A failed read takes nothing back and is
-   * asked again soon. Never throws: the notifications do not wait for it.
+   * `POSTER_JUDGE_MS` for what nobody tells (a new rating, a permission or an account that went). A
+   * failed read takes nothing back and is asked again soon. Never throws: the notifications do not
+   * wait for it.
    */
   private async judgePosters(): Promise<void> {
     const now = this.deps.now()
@@ -480,7 +508,7 @@ export class ReadySender {
       this.deps.logger.info(
         'ready notification: its poster was taken back, a reader may not see it',
         {
-          tags: { itemId: occurrence.titleId },
+          tags: { occurrenceId: occurrence.id },
           meta: { taken },
         },
       )
@@ -537,7 +565,7 @@ export class ReadySender {
       `${occurrence.id}:${what}:${reason}`,
       'warn',
       `ready notification goes without its ${what}`,
-      { itemId: occurrence.titleId, reason, ...(detail !== undefined ? { detail } : {}) },
+      { occurrenceId: occurrence.id, reason, ...(detail !== undefined ? { detail } : {}) },
     )
   }
 
@@ -618,7 +646,7 @@ export class ReadySender {
     const reasons = [...new Set(why)].toSorted()
     if (now - (occurrence.closedAt ?? now) >= READY_GIVE_UP_MS) {
       this.deps.logger.warn('ready notification given up: too late to send it', {
-        tags: { itemId: occurrence.titleId },
+        tags: { occurrenceId: occurrence.id },
         meta: { reasons, sentTo: occurrence.settledTargetIds.length },
       })
       return this.finish(occurrence, 'given-up')
@@ -627,7 +655,7 @@ export class ReadySender {
       `${occurrence.id}:owed:${reasons.join(',')}`,
       'warn',
       'ready notification not sent yet; it stays owed',
-      { itemId: occurrence.titleId, reasons, ...(detail !== undefined ? { detail } : {}) },
+      { occurrenceId: occurrence.id, reasons, ...(detail !== undefined ? { detail } : {}) },
     )
     await this.deps.occurrences.patch(occurrence.id, { dueAt: now + retryMs })
   }
@@ -635,7 +663,7 @@ export class ReadySender {
   private async finish(occurrence: Occurrence, outcome: string): Promise<void> {
     await this.deps.occurrences.close(occurrence, outcome)
     this.deps.logger.info('ready notification closed', {
-      tags: { itemId: occurrence.titleId },
+      tags: { occurrenceId: occurrence.id },
       meta: {
         outcome,
         items: occurrence.items.length,

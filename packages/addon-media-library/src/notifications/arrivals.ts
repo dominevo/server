@@ -58,9 +58,7 @@ export class ReadyArrivals {
         const parsed = ArrivalBodySchema.safeParse(data)
         if (parsed.success) out.push({ id, appearedAt: at ?? 0, ...parsed.data })
         else {
-          this.logger.warn('ready notification lost: its stored file cannot be read', {
-            tags: { itemId: id },
-          })
+          this.logger.warn('ready notification lost: its stored file cannot be read')
           await this.kind.delete(id)
         }
       }
@@ -92,8 +90,7 @@ export class ReadyArrivals {
     } catch (error: unknown) {
       if (!this.unstored.has(id)) {
         this.logger.warn('ready notification: the new file is not stored yet; tried again', {
-          tags: { itemId: id },
-          meta: { error: String(error) },
+          meta: { kind: arrival.file.kind, error: String(error) },
         })
       }
       this.unstored.set(id, arrival)

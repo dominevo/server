@@ -6284,8 +6284,9 @@ chosen ones; no recipient means nothing is sent.
   episode, and not of rules or files: a person reached by their own rule and by one for everyone gets
   one notification, and a better file, or the same film in two sources, is told once. What was told is
   remembered for three years (`ready-announced`, one small row per part); the occurrence with its
-  posters goes after 30 days. A file that was away when its turn came was not told, and is new when it
-  returns.
+  posters goes after 30 days. A file that was away before anybody was told is new when it returns. When
+  some targets were told and others are owed, the occurrence stays owed for its day under the same key:
+  a file that returns in it is told to the others only, and after it to nobody.
 - **A new file is written down before its item is stored** (`ready-arrivals`): the scan names it in
   `onFilesExpected`, and looks at it only when it is done measuring, so a restart in between loses
   nothing. Whether its title is followed is asked by the send pass, again for a day if a read fails
@@ -6300,6 +6301,8 @@ chosen ones; no recipient means nothing is sent.
   emitted for another file of a held title.
 - **A window and what is owed are stored too** (`ready-occurrences`). What is owed is tried again for a
   day; then the log names it.
+- **The log names an occurrence by its random id** (`occurrenceId`), and a new file that has none yet by
+  its kind only: a library id can be a hash of the title, so a guessed title could be confirmed.
 - **Everybody who gets one may use Media now**: the owner of the rule and the owner of each target,
   whoever wrote the rule. "Not known" is asked again, never taken for yes.
 - **A rule takes only titles its person may see**, as its form offers them; one already in the rule may
@@ -6312,13 +6315,15 @@ chosen ones; no recipient means nothing is sent.
   may see it nothing leaves: it stays owed like any other failure, for a day, and is told when the
   centre is updated.
 - **The poster** is an artifact of the media library (`/addon/artifacts/a/<id>`): one body readable by
-  the owners of the targets who may see the title (`audienceOf`, the rule the centre asks too), and a
-  second one for any signed-in person only when a target belongs to nobody and everybody may see it.
+  the owners of the targets who may use Media and see the title (`audienceOf`, the rule the centre asks
+  too), and a second one for any signed-in person only when a target belongs to nobody and everybody
+  may use Media and see it. A disabled account cannot sign in, and counts there only for what is hidden
+  from it.
   When who may see it cannot be read, there is no picture.
   The hub's store judges a reader by that list alone, so the addon judges every poster again for as
   long as it exists (`judgePosters`): at the start, within 15 seconds of a changed age limit or hidden
-  title, and every 10 minutes. When a reader may not see the title any more the picture is taken back
-  from all its readers. A failed read takes nothing back and is asked again after 2 minutes.
+  title, and every 10 minutes, which is when a lost permission or a disabled or removed account is seen.
+  When a reader may not see the title any more the picture is taken back from all its readers. A failed read takes nothing back and is asked again after 2 minutes.
   It is released 7 days after the send. Without a poster the notification goes all the same.
 - **"Stop for this series"** adds the series to `exceptTitles` of the rule of the person who tapped.
   That list also counts for the rules for everyone, and while the person's own rule is off. The hub

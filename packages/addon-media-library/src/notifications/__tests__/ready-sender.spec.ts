@@ -458,6 +458,18 @@ describe('who may read the poster', () => {
     expect(pictures()).toEqual({ 'boss-phone': true, group: false })
   })
 
+  it.each([
+    'not-allowed',
+    'unknown',
+  ] as const)('none for everybody while somebody is %s to use Media', async (access) => {
+    await saveRule('house:1', { targetIds: ['boss-phone', 'group'] })
+    people = [person('boss', { isAdmin: true }), person('anna', { access })]
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(filed).toEqual([['boss']])
+    expect(pictures()).toEqual({ 'boss-phone': true, group: false })
+  })
+
   it('nobody, when that cannot be read; the message goes without it', async () => {
     await saveRule('house:1', { targetIds: ['anna-phone', 'group'] })
     barred = new Error('store busy')
@@ -577,6 +589,42 @@ describe('a poster that was sent is judged for as long as it is there', () => {
     barred = ['anna']
     unread = []
     people = [person('anna'), person('boss', { isAdmin: true })]
+    await later(2 * MIN)
+    expect(await stored()).toBe(0)
+  })
+
+  const boss = person('boss', { isAdmin: true })
+  it.each([
+    ['lost the permission', [boss, person('anna', { access: 'not-allowed' })]],
+    ['was disabled', [boss, person('anna', { access: 'disabled' })]],
+    ['was removed', [boss]],
+  ])('a reader who %s loses it, though no title is hidden', async (_name, left) => {
+    await send(['anna-phone'])
+    people = left
+    await later(POSTER_JUDGE_MS)
+    expect(released).toHaveLength(1)
+    expect(await stored()).toBe(0)
+  })
+
+  it.each([
+    ['who may not use Media takes back', 'not-allowed', 0],
+    ['who is disabled, and cannot sign in, leaves', 'disabled', 1],
+  ] as const)('a person %s the one any signed-in person may read', async (_name, access, left) => {
+    await send(['group'])
+    people = [boss, person('anna', { access })]
+    await later(POSTER_JUDGE_MS)
+    expect(await stored()).toBe(left)
+  })
+
+  it.each([
+    ['whether they may use Media', [boss, person('anna', { access: 'unknown' })]],
+    ['anybody', []],
+  ])('it stays while nobody can say %s, and is asked about again soon', async (_name, unsure) => {
+    await send(['anna-phone', 'group'])
+    people = unsure
+    await later(POSTER_JUDGE_MS)
+    expect(await stored()).toBe(2)
+    people = [boss, person('anna', { access: 'not-allowed' })]
     await later(2 * MIN)
     expect(await stored()).toBe(0)
   })
@@ -891,6 +939,143 @@ describe('a file that was away when its turn came, and returns', () => {
       [SERIES_ID, 'folder:e:2x4'],
       [SERIES_ID, 'folder:e:2x5'],
     ])
+  })
+})
+
+describe('a file that goes away after some were told', () => {
+  const FIRST_RETRY = 1_000_000 + 11 * MIN
+  /** The one of the administrator cannot be sent until the first retry. */
+  const bossWaits = (): void => {
+    answer = (input) =>
+      JSON.stringify(input.recipients).includes('boss') && now < FIRST_RETRY
+        ? new Error('hub busy')
+        : queued
+  }
+  const arrive = async (...files: readonly ItemRow[]): Promise<void> => {
+    await sender.note(files.map((file) => appeared(file)))
+    now += 10 * MIN
+    await sender.tick()
+  }
+
+  it.each([
+    ['a film', film],
+    ['the only episode', episodeRow(2, 4, 'A')],
+  ])('%s: when it returns only the others are told, under the same key', async (_name, file) => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    bossWaits()
+    await arrive(file)
+    expect(sentTo()).toEqual(['anna-phone'])
+    rows = [series]
+    now += 2 * MIN
+    await sender.tick()
+    rows = [series, file]
+    await arrive(file)
+    now += 20 * MIN
+    await sender.tick()
+    expect(sentTo()).toEqual(['anna-phone', 'boss-phone'])
+    expect(new Set(raised.map((r) => r.occurrenceKey)).size).toBe(1)
+  })
+
+  it('one that returns after a day is not told again', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    bossWaits()
+    await arrive(film)
+    rows = [series]
+    now += 2 * MIN
+    await sender.tick()
+    now += READY_GIVE_UP_MS
+    await sender.tick()
+    rows = [film, series]
+    await arrive(film)
+    expect(sentTo()).toEqual(['anna-phone'])
+  })
+
+  it('one episode of several: nobody who was told of it is told again', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    bossWaits()
+    const all = rows
+    await arrive(episodeRow(2, 4, 'A'), episodeRow(2, 5, 'B'))
+    rows = rows.filter((row) => row.id !== 'folder:e:2x5')
+    now += 2 * MIN
+    await sender.tick()
+    rows = all
+    await arrive(episodeRow(2, 5, 'B'))
+    now += 20 * MIN
+    await sender.tick()
+    expect(sentTo()).toEqual(['anna-phone', 'boss-phone'])
+    expect(raised.map((r) => r.subject?.ids.length)).toEqual([3, 2])
+  })
+})
+
+describe('the log lines', () => {
+  it('name the occurrence by its random id, and nothing of the library', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone', 'lost-phone'] })
+    const unnumbered = { ...episodeRow(2, 9, 'X'), episodeNumber: null }
+    rows = [...rows, unnumbered]
+    poster = false
+    answer = (input) =>
+      JSON.stringify(input.recipients).includes('boss')
+        ? new Error('hub busy')
+        : { recipient: 0, status: 'refused', reason: 'target-disabled' }
+    const files = [film, episodeRow(2, 4, 'A'), unnumbered]
+    await sender.note(files.map((file) => appeared(file)))
+    library = 'down'
+    await sender.tick()
+    library = 'up'
+    now += 10 * MIN
+    await sender.tick()
+    barred = new Error('store busy')
+    now += 10 * MIN
+    await sender.tick()
+    now += READY_GIVE_UP_MS
+    await sender.tick()
+    await sender.note(files.map((file) => appeared(file)))
+    await sender.note([appeared({ ...episodeRow(2, 5, 'B') }, true)])
+    await sender.tick()
+    followedById = false
+    rows = rows.map((row) => ({ ...row, tmdbId: null }))
+    await sender.note([appeared(episodeRow(2, 6, 'C'))])
+    await sender.tick()
+    now += READY_GIVE_UP_MS
+    await sender.tick()
+    const said = logger.lines.map(({ message }) => message).join('\n')
+    for (const part of [
+      'asked about again',
+      'no season or episode number',
+      'not sent there',
+      'goes without its poster',
+      'refused',
+      'stays owed',
+      'who may see its poster',
+      'too late to send it',
+      'closed',
+      'already announced',
+      'already held it',
+      'no TMDB match yet',
+      'no TMDB match in a day',
+    ]) {
+      expect(said).toContain(part)
+    }
+    expect(JSON.stringify(logger.lines)).not.toMatch(/itemId|folder:|movie:20|series:10/)
+    const { records } = await world.records
+      .kind(readyRecordKinds['ready-occurrences'])
+      .query({ limit: 10 })
+    const closed = logger.lines.filter(({ message }) => message.endsWith('closed'))
+    expect(closed.map(({ tags }) => tags['occurrenceId']).toSorted()).toEqual(
+      records.map(({ id }) => id).toSorted(),
+    )
+  })
+
+  it('of a poster that was taken back too', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    barred = ['anna']
+    accessVersion = '1'
+    await sender.tick()
+    const line = logger.lines.find(({ message }) => message.includes('taken back'))
+    expect(raised[0]?.occurrenceKey).toBe(`ready:v1:${String(line?.tags['occurrenceId'])}`)
+    expect(JSON.stringify(logger.lines)).not.toMatch(/itemId|folder:/)
   })
 })
 
