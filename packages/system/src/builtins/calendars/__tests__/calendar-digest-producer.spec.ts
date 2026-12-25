@@ -64,6 +64,20 @@ describe('one digest per window', () => {
     expect(w.logger.lines.join()).toMatch(/not sent: its stored settings.*targetIds/)
   })
 
+  it('a digest whose chosen targets are all switched off or gone is sent to nobody else', async () => {
+    const w = await digestWorld()
+    w.targets = w.targets.map((t) => (t.id === 'phone' ? { ...t, enabled: false } : t))
+    await w.store.create(
+      'r1',
+      digestBodyRow({ config: { ...CONFIG, targetIds: ['phone', 'deleted'] } }),
+    )
+    await w.producer().tick()
+    expect(w.raised).toEqual([])
+    expect(w.logger.lines.join()).toMatch(/not used.*phone.*disabled/)
+    expect(w.logger.lines.join()).toMatch(/not used.*deleted.*deleted/)
+    expect((await w.store.get('r1'))?.generatedAt).toBe(W0)
+  })
+
   it('after a restart in the middle only the targets still owed are asked', async () => {
     const w = await digestWorld()
     await w.store.create(

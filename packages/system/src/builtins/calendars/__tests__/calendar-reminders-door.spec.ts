@@ -19,11 +19,26 @@ import { digestWorld } from './support/digest-world.js'
 const ANN: CapCaller = { userId: 'ann', isAdmin: false, features: [CALENDARS_VIEW_FEATURE] }
 const BOB: CapCaller = { userId: 'bob', isAdmin: false, features: [CALENDARS_VIEW_FEATURE] }
 
-function target(id: string, ownerUserId: string): NotificationTargetRef {
-  return { id, name: id, kind: 'app', addonId: 'x', enabled: true, ownerUserId }
+const ROOT: CapCaller = { userId: 'root', isAdmin: true }
+
+function target(id: string, ownerUserId?: string): NotificationTargetRef {
+  return {
+    id,
+    name: id,
+    kind: 'app',
+    addonId: 'x',
+    enabled: true,
+    ...(ownerUserId !== undefined ? { ownerUserId } : {}),
+  }
 }
 
-async function doorWorld() {
+/** `t-hall` belongs to nobody: only an administrator may choose it for a person. */
+const TARGETS = [target('t-ann', 'ann'), target('t-bob', 'bob'), target('t-hall')]
+
+async function doorWorld(
+  targets: readonly NotificationTargetRef[] = TARGETS,
+  allTargetsRead = true,
+) {
   const w = await digestWorld()
   const provider = createCalendarRuleSource({
     reminders: w.reminders,
@@ -38,12 +53,13 @@ async function doorWorld() {
     logger: w.logger,
     sources: async () => [{ addonId: 'calendars', provider }],
     targets: async () => ({
-      targets: [target('t-ann', 'ann'), target('t-bob', 'bob')],
-      unreadable: [],
+      targets: [...targets],
+      unreadable: allTargetsRead ? [] : [{ addonId: 'y', error: 'down' }],
     }),
     users: async () => [
       { id: 'ann', name: 'Ann', isAdmin: false },
       { id: 'bob', name: 'Bob', isAdmin: false },
+      { id: 'root', name: 'Root', isAdmin: true },
     ],
     whoSeesDevice: async () => [],
   })
@@ -58,6 +74,7 @@ async function doorWorld() {
     rule: SourceRule | AppRule,
     config: Record<string, unknown>,
     enabled = rule.enabled,
+    ownerUserId?: string,
   ): Promise<RuleChangeResult> =>
     door.save({
       addonId: 'calendars',
@@ -68,6 +85,7 @@ async function doorWorld() {
       enabled,
       config,
       caller,
+      ...(ownerUserId !== undefined ? { ownerUserId } : {}),
     })
   return { w, door, mine, change }
 }
@@ -132,5 +150,60 @@ describe('the Calendar app through the door', () => {
     expect(rules).toEqual([])
     expect(sources).toEqual([{ addonId: 'calendars', status: 'partial', skipped: 1 }])
     expect(await change(ANN, rule, {})).toMatchObject({ code: 'rule-unreadable' })
+  })
+})
+
+describe('where the reminders of a person may go', () => {
+  it('a person may not choose a device that belongs to nobody, an administrator is offered every one', async () => {
+    const { w, door, mine, change } = await doorWorld()
+    const offered = async (caller: CapCaller, ownerUserId?: string) => {
+      const input = ownerUserId === undefined ? { caller } : { caller, ownerUserId }
+      return (await door.listSources(input)).targetOptions?.map((option) => option.id)
+    }
+    expect(await offered(ANN)).toEqual(['t-ann'])
+    expect(await offered(ROOT)).toEqual(['t-ann', 't-bob', 't-hall'])
+    expect(await offered(ROOT, 'ann')).toEqual(['t-ann', 't-hall'])
+    const refused = await change(ANN, await mine(ANN), { destinationIds: ['t-hall'] })
+    expect(refused).toMatchObject({ status: 'refused', code: 'target-not-allowed' })
+    expect((await w.reminders.load('ann')).destinationIds).toEqual([])
+  })
+
+  it('a device of nobody an administrator chose for a person stays while she changes the rest; let go, it is not hers to choose again', async () => {
+    const { mine, change } = await doorWorld()
+    saved(await change(ROOT, await mine(ANN), { destinationIds: ['t-hall'] }, true, 'ann'))
+    const both = saved(await change(ANN, await mine(ANN), { destinationIds: ['t-hall', 't-ann'] }))
+    expect(both.targets).toEqual({ kind: 'ids', ids: ['t-hall', 't-ann'] })
+    const own = saved(await change(ANN, both, { destinationIds: ['t-ann'] }))
+    expect(await change(ANN, own, { destinationIds: ['t-hall'] })).toMatchObject({
+      status: 'refused',
+      code: 'target-not-allowed',
+    })
+  })
+
+  it("an administrator cannot give a person somebody else's own device: a reminder would not use it", async () => {
+    const { mine, change } = await doorWorld()
+    const given = await change(ROOT, await mine(ANN), { destinationIds: ['t-bob'] }, true, 'ann')
+    expect(given).toMatchObject({ status: 'refused', code: 'target-not-allowed' })
+    // For a person who is an administrator any device may be chosen.
+    const own = saved(await change(ROOT, await mine(ROOT), { destinationIds: ['t-bob'] }))
+    expect(own.targets).toEqual({ kind: 'ids', ids: ['t-bob'] })
+  })
+
+  it('while the devices could not all be read the answer says so, and one that cannot be checked is not called forbidden', async () => {
+    const { w, door, mine, change } = await doorWorld([target('t-ann', 'ann')], false)
+    await w.reminders.save(
+      'ann',
+      { ...defaultCalendarNotifications(), destinationIds: ['t-away', 't-ann'] },
+      1,
+    )
+    expect((await door.listSources({ caller: ANN })).targetOptions).toBeNull()
+    const rule = await mine(ANN)
+    expect(await change(ANN, rule, { destinationIds: ['t-away', 't-other'] })).toMatchObject({
+      status: 'refused',
+      code: 'targets-unreadable',
+    })
+    // What she already chose can still be kept, and taken away.
+    const fewer = saved(await change(ANN, rule, { destinationIds: ['t-away'] }))
+    expect(fewer.targets).toEqual({ kind: 'ids', ids: ['t-away'] })
   })
 })
