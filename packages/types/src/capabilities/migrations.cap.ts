@@ -80,11 +80,13 @@ export const migrationsCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * An ADDON offers its catalogue at its own boot (D987 M3). The engine checks it
-     * together with every other owner's, takes the pre-migration snapshot of each
-     * file a pending migration touches, and answers the owner's steps in the order
-     * the framework decides. A catalogue the engine refuses (a cycle, a foreign
-     * owner, a body kind the owner cannot run) is refused whole and writes nothing.
+     * An ADDON offers its catalogue at its own boot. The engine checks it together with every other
+     * owner's, takes the pre-migration snapshot of each file a pending migration touches, and
+     * answers the owner's steps in the order the framework decides. A catalogue the engine refuses
+     * (a cycle, a foreign owner, a body kind the owner cannot run) is refused whole and writes
+     * nothing.
+     *
+     * See D987.
      */
     declareOwner: method(
       z.object({

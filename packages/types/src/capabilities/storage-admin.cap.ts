@@ -118,7 +118,11 @@ export const storageAdminCapability = {
       z.object({ tables: z.array(StorageTableSchema) }),
       { auth: 'admin' },
     ),
-    /** Every record kind of both files with rows, a size estimate, class and retention (D881). */
+    /**
+     * Every record kind of both files with rows, a size estimate, class and retention.
+     *
+     * See D881.
+     */
     listKinds: method(
       z.object({
         owner: z.string().min(1).optional(),

@@ -3,7 +3,7 @@
  * JSDoc paragraph above its property, as plain text.
  */
 import { describe, expect, it } from 'vitest'
-import { firstParagraph, jsdocByMethod } from '../generate-method-descriptions.ts'
+import { firstParagraph, jsdocByMethod, plainLinks } from '../generate-method-descriptions.ts'
 
 const SOURCE = `
 export const demoCapability = {
@@ -19,6 +19,11 @@ export const demoCapability = {
     list: method(a, b),
     // a line comment is not a description
     plain: method(a, b),
+    /**
+     * Reads one, like {@link list}; see {@link
+     * WidgetSchema | the widget}.
+     */
+    read: method(a, b),
     /** Wipes one widget. */
     'wipe-one': method(a, b),
   },
@@ -38,5 +43,22 @@ describe('jsdocByMethod', () => {
   })
   it('firstParagraph of blank text is null', () => {
     expect(firstParagraph('  \n\n ')).toBeNull()
+  })
+})
+
+describe('a description is read outside this repository', () => {
+  it('a link in a comment is plain text, also one that wraps', () => {
+    expect(jsdocByMethod(SOURCE, 'demo.cap.ts').get('demo-cap')?.get('read')).toBe(
+      'Reads one, like list; see the widget.',
+    )
+  })
+
+  it.each([
+    ['See {@link getThing}.', 'See getThing.'],
+    ['See {@link Shape.field | the field} now', 'See the field now'],
+    ['See {@linkcode Shape the shape}', 'See the shape'],
+    ['no link { at } all', 'no link { at } all'],
+  ])('%s', (from, to) => {
+    expect(plainLinks(from)).toBe(to)
   })
 })

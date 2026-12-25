@@ -173,9 +173,11 @@ export const remoteCapability = {
       },
     ),
     /**
-     * The button grid of a device's remote: the layout template linked to it, else a
-     * DEFAULT layout derived from the roles that resolve on the device (planning#1340);
-     * null when no role resolves or the linked template is gone.
+     * The button grid of a device's remote: the layout template linked to it, else a DEFAULT layout
+     * made of the buttons the device supports; null when it supports none or the linked template is
+     * gone.
+     *
+     * See planning#1340.
      */
     getLayout: method(deviceInput, RemoteLayoutPayloadSchema.nullable(), {
       auth: 'protected',
@@ -217,9 +219,10 @@ export const remoteCapability = {
      * exporter); `repeat` is the caller's count where it has one.
      */
     /**
-     * The state the remote ASSUMES for the device (what it last sent), or null
-     * when it knows none. Power is NOT read here from a plug: that is the
-     * media-player status's own composition (D967 amendment).
+     * The state the remote ASSUMES for the device (what it last sent), or null when it knows none.
+     * Power is NOT read here from a plug: that is the media-player status's own composition.
+     *
+     * See D967.
      */
     getAssumedStatus: method(deviceInput, MediaPlayerStatusSchema.nullable(), {
       auth: 'protected',

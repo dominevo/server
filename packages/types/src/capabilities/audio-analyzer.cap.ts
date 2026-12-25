@@ -164,21 +164,26 @@ export const audioAnalyzerCapability = {
       timeoutMs: 30_000,
     }),
     /**
-     * Start pulling this camera's audio from the broker, in THIS process.
-     * Returns as soon as the attachment exists — the first
-     * `subscribeAudioChunks` retries with backoff behind it, because the
-     * broker for a camStream may not be registered yet (that tolerance moved
-     * with the poller, D461). Replaces any live attachment for the device.
+     * Start pulling this camera's audio from the broker, in THIS process. Returns as soon as the
+     * attachment exists — the first `subscribeAudioChunks` retries with backoff behind it, because
+     * the broker for a camStream may not be registered yet. Replaces any live attachment for the
+     * device.
+     *
+     * See D461.
      */
     attachDevice: method(AudioAttachDeviceInputSchema, AudioAttachDeviceResultSchema, {
       kind: 'mutation',
     }),
 
     /**
-     * Stop pulling this camera's audio and release the broker subscription.
-     * Idempotent. A detach that never arrives is the one failure mode this
-     * split adds, which is why `AudioChunkPlane` reaps a subscription nobody
-     * drains rather than trusting it (D461).
+     * Stop analysing this camera's audio and release its stream. Calling it again is harmless; a
+     * stream nobody reads any more is also released on its own.
+     *
+     * Stop pulling this camera's audio and release the broker subscription. Idempotent. A detach
+     * that never arrives is the one failure mode this split adds, which is why `AudioChunkPlane`
+     * reaps a subscription nobody drains rather than trusting it.
+     *
+     * See D461.
      */
     detachDevice: method(z.object({ deviceId: z.number() }), AudioDetachDeviceResultSchema, {
       kind: 'mutation',
@@ -190,6 +195,9 @@ export const audioAnalyzerCapability = {
     dispose: method(z.void(), z.void(), { kind: 'mutation' }),
 
     /**
+     * Detect again which audio analysis backend suits this machine best and store the result as the
+     * suggested one. A backend chosen by the operator is not changed.
+     *
      * Re-run the host platform-probe for the audio backend and persist
      * the detected value into `probedBestAudioBackend`. Replaces the
      * orchestrator's legacy `AgentPipelineSettings.audio.engine` —

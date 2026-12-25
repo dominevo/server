@@ -97,11 +97,13 @@ export const deviceTransitionsCapability = {
       }),
     ),
     /**
-     * The users a lock has been seen to name, newest first (planning#1234): the rule editor's
-     * picker. Read from the lock-operations ledger device-history keeps for every provider, so it
-     * answers for a lock that was never asked for its user table and never wakes one. `complete`
-     * is false when the scan stopped at its bound with older rows unread. An answered empty list
-     * means no one has operated this lock yet; a failed read is an error, never an empty list.
+     * The users a lock has been seen to name, newest first, for a rule editor to pick from. Read
+     * from the lock operations the hub records for every integration, so it answers for a lock that
+     * was never asked for its user table and never wakes one. `complete` is false when the scan
+     * stopped at its limit with older rows unread. An answered empty list means no one has operated
+     * this lock yet; a failed read is an error, never an empty list.
+     *
+     * See planning#1234.
      */
     listLockPrincipals: method(
       z.object({ deviceId: z.number().int() }),

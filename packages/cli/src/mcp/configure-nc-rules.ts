@@ -997,7 +997,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIST_RULES_TOOL,
-    'List the notification rules that exist, of every kind (event, summary, timelapse, device-report, app = offered by an add-on such as the calendar digest, calendar-events = a digest not moved to the calendars yet): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets (0 = no destination, nothing is sent); `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
+    'List the notification rules that exist, of every kind (event, summary, timelapse, device-report, app = offered by an add-on such as the calendar digest), and any calendar digest that has not moved to the calendars yet: name, id, kind, enabled, delivery, conditions, schedule in words, number of targets (0 = no destination, nothing is sent); `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
     {},
     async (): Promise<ToolTextResult> =>
       text(await withHub(ctx, ({ client }) => listRules(client))),

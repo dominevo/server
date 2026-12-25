@@ -160,9 +160,11 @@ export const motionCapability = {
   deviceTypes: [DeviceType.Camera, DeviceType.Sensor],
   methods: {
     /**
-     * Pull the current motion state synchronously. Convenience shortcut
-     * for consumers that don't need the full status object. A composed
-     * group answers from its slice (D944): unknown throws, it is not off.
+     * Pull the current motion state synchronously. Convenience shortcut for consumers that don't
+     * need the full status object. A composed group answers from its slice: unknown throws, it is
+     * not off.
+     *
+     * See D944.
      */
     isDetected: method(z.object({ deviceId: z.number() }), z.boolean()),
   },

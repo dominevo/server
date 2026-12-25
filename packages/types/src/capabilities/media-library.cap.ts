@@ -885,11 +885,13 @@ export const mediaLibraryCapability = {
       { caller: 'required' },
     ),
     /**
-     * Signed, expiring links to the bytes of one item, for a `<video>` that cannot send a credential
-     * (a web page on another origin than the hub, D707). `video` and every `subtitles` value are
-     * hub-relative URLs that carry their own proof and name exactly this item: they need no
+     * Signed, expiring links to the bytes of one item, for a `<video>` that cannot send a
+     * credential (a web page on another origin than the hub). `video` and every `subtitles` value
+     * are hub-relative URLs that carry their own proof and name exactly this item: they need no
      * `Authorization`, and `expiresAt` (epoch ms) is when they stop working. `null` when the id is
      * unknown, blocked for the caller, or has no file.
+     *
+     * See D707.
      */
     getPlaybackLinks: method(
       z.object({ itemId: z.string().min(1) }),

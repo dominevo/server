@@ -899,8 +899,9 @@ export const videoclipsCapability = {
       { kind: 'query', auth: 'protected' },
     ),
     /**
-     * This clip's BYTES, base64, bounded — the by-handle read a clip EXPORT
-     * pulls once (D558).
+     * This clip's BYTES, base64, bounded — the by-handle read a clip EXPORT pulls once.
+     *
+     * See D558.
      *
      * `getClipPlayback` is the right answer for a player: it hands back a URL
      * on a plane the hub serves `access:'viewer'`, which a browser and a
@@ -983,8 +984,10 @@ export const videoclipsCapability = {
       { kind: 'query', auth: 'protected' },
     ),
     /**
-     * Where this clip's finished bytes can be TAKEN — the by-handle read a
-     * clip EXPORT pulls, over the addon→addon byte transport (D613).
+     * Where this clip's finished bytes can be TAKEN — the by-handle read a clip EXPORT pulls, over
+     * the addon→addon byte transport.
+     *
+     * See D613.
      *
      * This is {@link readClipBytes} with the envelope removed. Same gates,
      * same vocabulary, same completion rules, same `served` contract — the
@@ -1043,10 +1046,11 @@ export const videoclipsCapability = {
       { kind: 'query', auth: 'protected' },
     ),
     /**
-     * Where this clip's STREAM can be dialled (D597) — the forward-only
-     * fMP4 the provider writes from the first muxed byte, for the broker to
-     * play through the same WebRTC session as recorded footage, with the
-     * first frame at the first fragment instead of after the last byte.
+     * Where this clip's STREAM can be dialled — the forward-only fMP4 the provider writes from the
+     * first muxed byte, for the broker to play through the same WebRTC session as recorded footage,
+     * with the first frame at the first fragment instead of after the last byte.
+     *
+     * See D597.
      *
      * Nothing is fetched here: the answer is a one-shot URL on the
      * provider's own listener, and the camera is touched when it is dialled.
@@ -1093,9 +1097,11 @@ export const videoclipsCapability = {
       { kind: 'query', auth: 'protected' },
     ),
     /**
-     * What a surface may DRAW for this provider's clips: the rates it can be
-     * played at, whether scrub is served, how far a position may be moved,
-     * and whether a backward frame-step means anything (D612).
+     * What a surface may DRAW for this provider's clips: the rates it can be played at, whether
+     * scrub is served, how far a position may be moved, and whether a backward frame-step means
+     * anything.
+     *
+     * See D612.
      *
      * **The only authority.** The per-clip `clipTransport` server message
      * that used to carry the same answer was removed: the broker's transport

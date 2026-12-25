@@ -622,7 +622,9 @@ export const webrtcSessionCapability = {
       }),
     ),
     /**
-     * The viewer's downlink probe, for ONE live session (D733).
+     * The viewer's downlink probe, for ONE live session.
+     *
+     * See D733.
      *
      * The player measures `/adaptive-probe` after the session's first decoded
      * frame (D635). It used to act on the reading itself, by opening a SECOND

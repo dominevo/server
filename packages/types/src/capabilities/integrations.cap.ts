@@ -179,19 +179,23 @@ export const integrationsCapability = {
     /** The devices-role row of an addon; a services instance row never answers for its addon. */
     getByAddonId: method(z.object({ addonId: z.string() }), IntegrationLiteSchema.nullable()),
     /**
-     * Every registry row of one addon, services instances included: the addon reads its own switches
-     * with it at boot (D1066). A pure registry read; the Integrations list (`list`) hides the rows of
-     * a services instance, this does not.
+     * Every registry row of one addon, services instances included: the addon reads its own
+     * switches with it at boot. A pure registry read; the Integrations list (`list`) hides the rows
+     * of a services instance, this does not.
+     *
+     * See D1066.
      */
     listByAddon: method(z.object({ addonId: z.string() }), z.array(IntegrationLiteSchema)),
     /**
-     * The one-time move of an addon's switches into the registry (D1066): for each instance record
-     * the addon holds, an absent row is created as a services row under the addon-minted id, and a
-     * row that disagrees with a STATED body switch is corrected (a body that states nothing never
-     * moves an existing row). A row
-     * that belongs to another addon is left alone and returned in `conflicts` (the caller keeps its
-     * own copy of that state), and an addon naming another addon's id is refused FORBIDDEN.
-     * Idempotent: a rerun changes nothing. It never notifies the addon.
+     * The one-time move of an addon's switches into the registry: for each instance record the
+     * addon holds, an absent row is created as a services row under the addon-minted id, and a row
+     * that disagrees with a STATED body switch is corrected (a body that states nothing never moves
+     * an existing row). A row that belongs to another addon is left alone and returned in
+     * `conflicts` (the caller keeps its own copy of that state), and an addon naming another
+     * addon's id is refused FORBIDDEN. Idempotent: a rerun changes nothing. It never notifies the
+     * addon.
+     *
+     * See D1066.
      */
     adoptInstanceRows: method(
       z.object({

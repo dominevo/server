@@ -150,6 +150,9 @@ export const oauthIntegrationCapability = {
   internal: true,
   methods: {
     /**
+     * How one add-on describes itself as an application that can be linked to the hub by OAuth: its
+     * id and name, the permissions it asks for and the addresses it may be sent back to.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — `getDescriptor` was reachable on the AppRouter
      * by ANY authenticated session at the default `auth: 'protected'`. The

@@ -110,6 +110,10 @@ export const ssoBridgeCapability = {
   internal: true,
   methods: {
     /**
+     * Sign the token that carries a completed external sign-in (the user, whether they are an
+     * administrator, the provider) back to the hub, which accepts only a signed one. The claims are
+     * taken as given, so only the hub and its sign-in add-ons should call it.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — `signBridgeToken` was reachable on the
      * AppRouter by ANY authenticated session at the default

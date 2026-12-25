@@ -21,6 +21,7 @@
  *   `message: '…'`) — settings schemas, `getSchema` contributions, notification texts,
  *   `TRPCError({ message })`.
  * - The argument of a zod `.describe('…')`.
+ * - Every string literal of the public MCP (`packages/cli/src/mcp`).
  * - The first argument of `new <Anything>Error('…')` — an error message can reach a toast.
  *
  * A "value" is followed through string literals, templates, `+`, `?:`, `??`, `||`,
@@ -44,8 +45,8 @@ import ts from 'typescript'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-/** `D2`, `D550`, `ADR-0550`, `adr-12`, `ADR 12`. */
-const DECISION_ID = /\bD\d{1,4}\b|\badr[- ]?\d+\b/i
+/** `D2`, `D550`, `ADR-0550`, `adr-12`, `ADR 12`; and a ticket, `planning#1582`. */
+const DECISION_ID = /\bD\d{1,4}\b|\badr[- ]?\d+\b|\bplanning#\d+/i
 
 const UI_KEYS: ReadonlySet<string> = new Set([
   'label',
@@ -85,6 +86,11 @@ const UI_KEYS: ReadonlySet<string> = new Set([
  * Exempt in that mode: module specifiers, literal TYPES, and the arguments of a logger call.
  */
 const UI_PACKAGES: ReadonlySet<string> = new Set(['addon-admin-ui', 'ui-library', 'addon-agent-ui'])
+/**
+ * The public MCP is read by people and assistants outside this repository, and its steps, problems
+ * and refusals are plain strings in arrays and calls: every string literal is judged there too.
+ */
+const MCP_TEXTS = path.join('packages', 'cli', 'src', 'mcp') + path.sep
 const LOGGER_CALL = /(^|\.)(log|logger|console)\??\.(trace|debug|info|warn|error|log)$/
 
 interface AllowEntry {
@@ -202,7 +208,10 @@ export function scanSource(rel: string, src: string): Finding[] {
   const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true, kind)
   const findings: Finding[] = []
   const seen = new Set<number>()
-  const wholeFile = rel.endsWith('.tsx') || UI_PACKAGES.has(rel.split(path.sep)[1] ?? '')
+  const wholeFile =
+    rel.endsWith('.tsx') ||
+    UI_PACKAGES.has(rel.split(path.sep)[1] ?? '') ||
+    rel.startsWith(MCP_TEXTS)
   const judge = (node: ts.Node, where: string): void => {
     if (seen.has(node.getStart(sf))) return
     seen.add(node.getStart(sf))
@@ -333,7 +342,7 @@ function main(): void {
   for (const a of stale)
     console.error(`stale ALLOWLIST entry (matches nothing): ${a.file} — ${a.text}`)
   console.error(
-    `\n${findings.length} user-facing string(s) cite an internal decision id. Say what the thing does and\n` +
+    `\n${findings.length} user-facing string(s) cite an internal decision id or ticket. Say what the thing does and\n` +
       'what the operator should do; keep the id in a code comment if the link matters to developers.',
   )
   process.exit(1)

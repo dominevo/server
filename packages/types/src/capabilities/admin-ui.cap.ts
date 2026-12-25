@@ -12,6 +12,9 @@ export const adminUiCapability = {
   internal: true,
   methods: {
     /**
+     * The folder on the hub that holds the admin UI build. For the hub's own use, to serve those
+     * files.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — both methods were reachable on the AppRouter
      * by ANY authenticated session at the default `auth: 'protected'`, and

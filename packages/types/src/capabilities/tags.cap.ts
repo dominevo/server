@@ -59,8 +59,12 @@ export const tagsCapability = {
   scope: 'system',
   mode: 'singleton',
   methods: {
-    /** Create the tag named `name`, or return the one that has it (trimmed,
-     *  case-insensitive). A new tag gets a random id (D1089). */
+    /**
+     * Create the tag named `name`, or return the one that has it (trimmed, case-insensitive). A new
+     * tag gets a random id.
+     *
+     * See D1089.
+     */
     ensureTag: method(z.object({ name: TagNameSchema }), TagRecordSchema, {
       kind: 'mutation',
       auth: 'admin',

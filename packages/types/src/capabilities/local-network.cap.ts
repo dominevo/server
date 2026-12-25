@@ -493,13 +493,14 @@ export const localNetworkCapability = {
     ),
 
     /**
-     * The `notificationTaps` role (D734): where TAPPING a notification opens.
-     * `baseUrl: null` means AUTO, which is the Dominevo app link (D709): taps
-     * go through `https://viewer.dominevo.app/…?hub=<appLinkHub>` and open the
-     * app. Any hub address the palette lists can be flagged instead; then a
-     * tap opens that address. Only the tap: action buttons, attachment /
-     * media links and admin links follow the `publicEndpoint` role
+     * The `notificationTaps` role: where TAPPING a notification opens. `baseUrl: null` means AUTO,
+     * which is the Dominevo app link: taps go through
+     * `https://viewer.dominevo.app/…?hub=<appLinkHub>` and open the app. Any hub address the
+     * palette lists can be flagged instead; then a tap opens that address. Only the tap: action
+     * buttons, attachment / media links and admin links follow the `publicEndpoint` role
      * (`getAddresses().roles.publicEndpoint`), never this one.
+     *
+     * See D734, D709.
      *
      * Why an explicit marker: the automatic ranking cannot know which of
      * several reachable addresses the RECIPIENT can actually open. A link is
@@ -600,9 +601,11 @@ export const localNetworkCapability = {
 
     /**
      * Flag (`enabled: true`) or unflag an address for a role an addon declared through
-     * `address-role-source` (D1124). Refused when no provider declares `roleId` now. For a
-     * `single` role flagging moves the flag; `baseUrl: null` returns the role to automatic.
-     * The address is checked like any role address (never loopback, never the app link).
+     * `address-role-source`. Refused when no provider declares `roleId` now. For a `single` role
+     * flagging moves the flag; `baseUrl: null` returns the role to automatic. The address is
+     * checked like any role address (never loopback, never the app link).
+     *
+     * See D1124.
      */
     setDeclaredAddressRole: method(
       z.object({
@@ -679,9 +682,11 @@ export const localNetworkCapability = {
     }),
 
     /**
-     * Replace the local ROOT on the operator's request (D1110): a new root named after the
-     * hub, the leaf reissued under it and served at once, the old root kept aside. Every
-     * device that trusted the old root must trust the new one. Refused in uploaded mode.
+     * Replace the local ROOT on the operator's request: a new root named after the hub, the leaf
+     * reissued under it and served at once, the old root kept aside. Every device that trusted the
+     * old root must trust the new one. Refused in uploaded mode.
+     *
+     * See D1110.
      */
     rotateLocalCa: method(z.object({}), TlsStatusSchema, {
       kind: 'mutation',
@@ -689,8 +694,10 @@ export const localNetworkCapability = {
     }),
 
     /**
-     * Replace the served material with operator-supplied PEMs. A certificate that does not lead
-     * to a public CA must come with its CA certificate, validated and kept for Download CA (D873).
+     * Replace the served material with operator-supplied PEMs. A certificate that does not lead to
+     * a public CA must come with its CA certificate, validated and kept for Download CA.
+     *
+     * See D873.
      */
     uploadCertificate: method(
       z.object({
@@ -706,7 +713,9 @@ export const localNetworkCapability = {
     downloadCa: method(z.void(), z.object({ pem: z.string() })),
 
     /**
-     * Serve the kept upload again after "Revert to generated" (D873). Refused when none is kept.
+     * Serve the kept upload again after "Revert to generated". Refused when none is kept.
+     *
+     * See D873.
      */
     useStoredUploadedCertificate: method(z.void(), TlsStatusSchema, {
       kind: 'mutation',
@@ -747,7 +756,11 @@ export const localNetworkCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Return to the generated local CA. The uploaded certificate stays stored (D873). */
+    /**
+     * Return to the generated local CA. The uploaded certificate stays stored.
+     *
+     * See D873.
+     */
     revertToGeneratedCertificate: method(z.void(), TlsStatusSchema, {
       kind: 'mutation',
       auth: 'admin',

@@ -207,6 +207,9 @@ export const embeddingEncoderCapability = {
   internal: true,
   methods: {
     /**
+     * Compute the embedding of an image crop (`width` x `height`): the vector used to search by
+     * similarity, and how long the inference took.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — every method below was reachable on the
      * AppRouter by ANY authenticated session at the default
@@ -223,9 +226,11 @@ export const embeddingEncoderCapability = {
       { auth: 'admin' },
     ),
     /**
-     * `modelId` (a CLIP IMAGE model id, whose catalog `clip.textModelId` names
-     * the text tower) encodes in that model's space; absent, the cluster row's
-     * `clip-embedding` model — the space every writer is in (D649).
+     * `modelId` (a CLIP IMAGE model id, whose catalog `clip.textModelId` names the text tower)
+     * encodes in that model's space; absent, the cluster row's `clip-embedding` model — the space
+     * every writer is in.
+     *
+     * See D649.
      */
     encodeText: method(
       z.object({ text: z.string(), modelId: z.string().min(1).optional() }),

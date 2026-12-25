@@ -452,7 +452,7 @@ export function checkPatch(
   for (const [key, after] of Object.entries(patch)) {
     if (FLOOR_KEY.test(key)) {
       problems.push(
-        `${key}: confidence floors are per accelerator and node, not per camera (D927) — change it in Settings > Object detection`,
+        `${key}: confidence floors are per accelerator and node, not per camera — change it in Settings > Object detection`,
       )
       continue
     }

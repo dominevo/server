@@ -146,6 +146,9 @@ export const addonWidgetsSourceCapability = {
   internal: true,
   methods: {
     /**
+     * The widgets one add-on contributes, as the add-on declares them. For the hub's own use: the
+     * complete list, ready to load, is `addonWidgets.listWidgets`.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — this was reachable on the AppRouter by ANY
      * authenticated session at the default `auth: 'protected'`. The only

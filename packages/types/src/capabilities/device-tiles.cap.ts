@@ -405,11 +405,13 @@ export const deviceTilesCapability = {
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**
-     * What a picker needs to choose a device's primary value and controls (planning#1420): the stored
-     * choice (and its stale keys), the candidate values (label + what each reads now), the candidate
-     * controls (label + kind toggle / stepper / modes, and which slot each may take) and what the
-     * automatic rules pick now. A container drawn as its primary child answers from that child.
-     * Operator-only.
+     * What a picker needs to choose a device's primary value and controls: the stored choice (and
+     * which of its keys no longer exist), the candidate values (label + what each reads now), the
+     * candidate controls (label + kind toggle / stepper / modes, and which slot each may take) and
+     * what the automatic rules pick now. A container shown as its primary child answers from that
+     * child. Administrators only.
+     *
+     * See planning#1420.
      */
     getTileChoice: method(
       z.object({ deviceId: DeviceIdSchema, locale: localeField }),
@@ -417,13 +419,16 @@ export const deviceTilesCapability = {
       { auth: 'admin', kind: 'query', caller: 'required' },
     ),
     /**
-     * The candidates a person picks their OWN value and controls from (planning#1543): the answer of
-     * `getTileChoice` at the caller's own level, for any device they may see, `null` otherwise. Every
-     * value is listed; a control only when the caller may run it, and none when the tile is view-only
-     * for them, also in `automatic`. What applies WITHOUT an own choice is, per field, `stored` unless
-     * its key is in `stale`, else `automatic`; the labels are in `values` and `controls`. `stored` is the
-     * household's, so it may name a control that is not in `controls`: one this caller may not run. The
-     * person's choice is kept by the app and sent on each read; the hub stores nothing.
+     * The candidates a person picks their OWN value and controls from: the answer of
+     * `getTileChoice` at the caller's own level, for any device they may see, `null` otherwise.
+     * Every value is listed; a control only when the caller may run it, and none when the tile is
+     * view-only for them, also in `automatic`. What applies WITHOUT an own choice is, per field,
+     * `stored` unless its key is in `stale`, else `automatic`; the labels are in `values` and
+     * `controls`. `stored` is the household's, so it may name a control that is not in `controls`:
+     * one this caller may not run. The person's choice is kept by the app and sent on each read;
+     * the hub stores nothing.
+     *
+     * See planning#1543.
      */
     getOwnTileChoiceOptions: method(
       z.object({ deviceId: DeviceIdSchema, locale: localeField }),
@@ -521,9 +526,11 @@ export const deviceTilesCapability = {
       { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
     ),
     /**
-     * The designs users shared with the system (a hub-wide library, planning#1388): data only,
-     * newest first. Importing one is a COPY the recipient saves into its own `viewer.widgets`;
-     * the bindings are then read with the recipient's credential, as for any design.
+     * The widget designs users shared with everyone on this hub, newest first: data only. Importing
+     * one makes a COPY among the recipient's own widgets; the devices it names are then read with
+     * the recipient's own access, as for any design.
+     *
+     * See planning#1388.
      */
     listSharedDesigns: method(z.object({}), WidgetLibraryListResultSchema, {
       role: 'baseline',
@@ -532,10 +539,12 @@ export const deviceTilesCapability = {
       caller: 'required',
     }),
     /**
-     * The hub's built-in designs a user starts a widget from (planning#1399): ordinary v2
-     * designs, each stamped with its `presetId` and named in `locale` (English when the language
-     * has none). Presets that read the cluster (`node-metric`, `pipeline`) are offered to
-     * administrators only. Placeholder devices (id 0) are for the editor to fill.
+     * The hub's built-in designs a user starts a widget from: ordinary widget designs, each with
+     * its `presetId` and named in `locale` (English when the language has none). Presets that read
+     * the cluster (`node-metric`, `pipeline`) are offered to administrators only. A device with id
+     * 0 is a placeholder for the editor to fill.
+     *
+     * See planning#1399.
      */
     listPresets: method(
       z.object({ locale: localeField }),
@@ -558,7 +567,11 @@ export const deviceTilesCapability = {
       WidgetLibraryResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
     ),
-    /** The caller's own grid presets (planning#1431); another user's are never listed. */
+    /**
+     * The caller's own grid presets; another user's are never listed.
+     *
+     * See planning#1431.
+     */
     listGridPresets: method(z.object({}), GridPresetListResultSchema, {
       role: 'baseline',
       auth: 'protected',

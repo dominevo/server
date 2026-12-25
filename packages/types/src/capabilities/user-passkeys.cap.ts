@@ -122,6 +122,10 @@ export const userPasskeysCapability = {
       { kind: 'mutation', auth: 'admin', access: 'create' },
     ),
     /**
+     * Start a passkey sign-in and return the options the browser needs. With `userId` only that
+     * user's passkeys are accepted; without it the browser offers every passkey it has for this
+     * hub.
+     *
      * The four methods below had NO `auth` override — `internal: true` did
      * not gate the mount (see the 2026-08-26 note on `data-store-provider`),
      * so they were reachable on the AppRouter at the default

@@ -555,9 +555,9 @@ export const serverManagementCapability = {
       auth: 'admin',
     }),
     /**
-     * The node's persisted launch override (ADR 0970): the heap ceiling the node's
-     * `node` process is started with, or `null` when none is set (the closure's
-     * computed default applies). Read from the node's own data dir.
+     * The node's persisted launch override: the heap ceiling the node's `node` process is started
+     * with, or `null` when none is set (the closure's computed default applies). Read from the
+     * node's own data dir.
      */
     getLaunchOverrides: method(z.void(), LaunchOverridesSchema, {
       auth: 'admin',

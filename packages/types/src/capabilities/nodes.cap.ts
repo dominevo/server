@@ -237,9 +237,10 @@ export const nodesCapability = {
       auth: 'admin',
     }),
     /**
-     * The cheap node list for pickers (D637): the hub's in-memory registry plus
-     * the durable node history, no per-node RPC. `complete: false` when the
-     * history could not be read.
+     * The cheap node list for pickers: the hub's in-memory registry plus the durable node history,
+     * no per-node RPC. `complete: false` when the history could not be read.
+     *
+     * See D637.
      */
     directory: method(z.void(), NodeDirectorySchema, { auth: 'admin' }),
     /** Deploy an addon onto a node. */
@@ -305,8 +306,10 @@ export const nodesCapability = {
       { auth: 'admin' },
     ),
     /**
-     * Every event kind an addon declared now, from the hub's node registry (planning#855).
-     * The picker of the event views and of a notification rule reads it.
+     * Every kind of event the add-ons declare right now. It fills the picker of the event views and
+     * of a notification rule.
+     *
+     * See planning#855.
      */
     listAddonEventKinds: method(z.void(), z.array(ListedAddonEventKindSchema).readonly(), {
       auth: 'protected',

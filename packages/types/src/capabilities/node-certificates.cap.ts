@@ -107,10 +107,11 @@ export const nodeCertificatesCapability = {
     ),
 
     /**
-     * The hub unpairs this node (D857): it erases its mesh material, goes back to the
-     * unpaired state and advertises itself again. The call is answered first; the wire
-     * goes down right after, so the hub revokes the node's certificates BEFORE this
-     * connection drops, never after.
+     * The hub unpairs this node: it erases its mesh material, goes back to the unpaired state and
+     * advertises itself again. The call is answered first; the wire goes down right after, so the
+     * hub revokes the node's certificates BEFORE this connection drops, never after.
+     *
+     * See D857.
      */
     forgetHub: method(z.object({}), z.object({ ok: z.literal(true) }), {
       kind: 'mutation',

@@ -576,9 +576,12 @@ export const recordingArchiveCapability = {
       ReadSegmentBytesResultSchema,
       { kind: 'query', auth: 'admin' },
     ),
-    /** Read the single GOP of segment `startMs` covering `epochMs`, by mfra
-     *  byte range — the scrub-granular read (D31 letter on the feeder path).
-     *  See {@link ReadGopBytesResultSchema} for the degradation contract. */
+    /**
+     * Read the single GOP of segment `startMs` covering `epochMs`, by mfra byte range — the
+     * scrub-granular read. See {@link ReadGopBytesResultSchema} for the degradation contract.
+     *
+     * See D31.
+     */
     readGopBytes: method(
       z.object({
         deviceId: z.number(),
@@ -784,7 +787,9 @@ export const recordingArchiveCapability = {
       auth: 'admin',
     }),
     /**
-     * Does this location's LEDGER tell the truth about its disk? (D319)
+     * Does this location's LEDGER tell the truth about its disk?
+     *
+     * See D319.
      *
      * One `readdir` per claimed hour, diffed both ways: durable rows whose file
      * is not there, and files no durable row names. `apply` defaults to FALSE —

@@ -130,10 +130,11 @@ export const databaseSnapshotCapability = {
   internal: true,
   methods: {
     /**
-     * EVERY database file this owner has open, with its id. Answered from
-     * memory — no file is touched — so a backup can ask it before deciding
-     * anything. A file created at runtime is listed from the moment it opens,
-     * so no backup can leave it out (D693).
+     * EVERY database file this owner has open, with its id. Answered from memory — no file is
+     * touched — so a backup can ask it before deciding anything. A file created at runtime is
+     * listed from the moment it opens, so no backup can leave it out.
+     *
+     * See D693.
      */
     listDatabases: method(z.object({}), DatabaseSnapshotTargetsSchema, {
       auth: 'admin',

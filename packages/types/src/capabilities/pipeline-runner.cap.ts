@@ -1571,8 +1571,9 @@ export const pipelineRunnerCapability = {
     ),
 
     /**
-     * PARK a frame for a track at the instant it is judged to matter
-     * ([D422](../../../docs/decisions/adr-0422-a-relevant-frame-is-parked-when-it-becomes-relevant.md)).
+     * PARK a frame for a track at the instant it is judged to matter.
+     *
+     * See D422.
      *
      * The hub's `BestDetectionTracker` — the single "best per track" policy —
      * concludes a frame is a track's best and calls this on the node that
@@ -1643,13 +1644,14 @@ export const pipelineRunnerCapability = {
 
     // ── Node benchmark measurement (D791) ─────────────────────────────
     /**
-     * Start measuring THIS node for the orchestrator's node benchmark: the
-     * bench clip decoded once into RAM, each device × candidate detector on an
-     * open-loop ramp (`device`), then the chosen pipeline with the requested
-     * detail steps (`pipeline`). Everything runs in-process with the executor
-     * — no frame crosses a node (D9) — and writes nothing: no track, event,
-     * media or notification. Reached by `nodePin(nodeId)`. Answers at once;
-     * one run per node; the run stops itself at `deadlineAtMs`.
+     * Start measuring THIS node for the orchestrator's node benchmark: the bench clip decoded once
+     * into RAM, each device × candidate detector on an open-loop ramp (`device`), then the chosen
+     * pipeline with the requested detail steps (`pipeline`). Everything runs in-process with the
+     * executor — no frame crosses a node — and writes nothing: no track, event, media or
+     * notification. Reached by `nodePin(nodeId)`. Answers at once; one run per node; the run stops
+     * itself at `deadlineAtMs`.
+     *
+     * See D9.
      */
     startNodeBench: method(
       NodeBenchRunnerInputSchema,

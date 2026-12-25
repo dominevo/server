@@ -192,7 +192,7 @@ const DiscoveredAgentsSchema = z.object({
 export type DiscoveredAgents = z.infer<typeof DiscoveredAgentsSchema>['agents']
 
 export const PAIRING_STEPS: readonly string[] = [
-  'Pairing is started from the HUB (D857): admin UI, Cluster > Nodes > Agents found on the network. Pick the agent, or add it by address (host and port 4444).',
+  'Pairing is started from the HUB: admin UI, Cluster > Nodes > Agents found on the network. Pick the agent, or add it by address (host and port 4444).',
   'Both screens now show six digits. Type the digits shown on the OTHER screen, on BOTH sides: the hub operator types the code the agent shows, and the agent operator confirms on the agent.',
   'The agent installs its certificate only after its own operator confirmed. Nothing here (and no tool of this MCP) confirms a pairing for you.',
   'The agent then appears under Cluster > Nodes.',

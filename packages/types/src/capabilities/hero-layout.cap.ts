@@ -108,8 +108,11 @@ export const heroLayoutCapability = {
       role: 'baseline',
     }),
     /**
-     * The tiles of many devices in ONE call, projected from the same model as the hero (planning#1282).
-     * One entry per request, in order; `null` = the registry does not know the device or reading it failed.
+     * The tiles of many devices in ONE call, built from the same data as the top section of the
+     * device page. One entry per request, in order; `null` = the device is unknown or reading it
+     * failed.
+     *
+     * See planning#1282.
      */
     getTiles: method(tilesInput, z.array(DeviceTileSchema.nullable()), {
       auth: 'protected',
@@ -176,7 +179,11 @@ export const heroLayoutCapability = {
       HeroTileChoiceOptionsSchema.nullable(),
       { auth: 'admin', internal: true },
     ),
-    /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
+    /**
+     * The fixed rows of a kind: the type, refined by the role (a heater is a switch).
+     *
+     * See D1033.
+     */
     getLayout: method(
       z.object({
         deviceType: z.string(),

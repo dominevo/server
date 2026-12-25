@@ -427,16 +427,19 @@ export const deviceHistoryCapability = {
     ),
 
     /**
-     * Backfill a CAPABILITY field's trail at the times it was observed (planning#1317): a device
-     * that was out of reach delivers fixes it took earlier, and the history must hold them at
-     * THEIR time, not at the delivery. Each sample is a cap slice and goes through the same capture
-     * rules as a live change (deadband, change-only; NOT the capture floor); the refusal key is the series key.
-     * Admin tier, like `record`: an addon's `ctx.api` call bypasses the tier, and nothing checks that
-     * the caller owns the device. A sample dated ahead of the hub clock is `out-of-range`; one older
-     * than the newest point already recorded or pending for its series is `out-of-order` (a series
-     * never goes back). An unknown cap is `unknown-cap`, a slice with no catalogued field
-     * `no-history-field`, and a series whose newest stored point cannot be read `unverifiable`:
-     * the batch is refused, never accepted blindly.
+     * Add samples of a capability's state to a device's history at the times they were observed: a
+     * device that was out of reach delivers older readings later, and the history must hold them at
+     * THEIR time, not at the delivery. Each sample is a state of that capability and goes through
+     * the same recording rules as a live change (a change too small to matter or no change is not
+     * recorded), except the minimum interval between two points; a refusal is reported per series.
+     * Administrators and add-ons only; nothing checks that the caller owns the device. A sample
+     * dated ahead of the hub clock is `out-of-range`; one older than the newest point already
+     * recorded or pending for its series is `out-of-order` (a series never goes back). An unknown
+     * capability is `unknown-cap`, a state with no field that keeps history `no-history-field`, and
+     * a series whose newest stored point cannot be read `unverifiable`: the batch is refused, never
+     * accepted blindly.
+     *
+     * See planning#1317.
      */
     recordCapSamples: method(
       z.object({
@@ -480,7 +483,11 @@ export const deviceHistoryCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Per-device opt-out. This addon IS the authority: the switch stores nothing elsewhere (D62). */
+    /**
+     * Per-device opt-out. This addon IS the authority: the switch stores nothing elsewhere.
+     *
+     * See D62.
+     */
     getDeviceEnabled: method(
       z.object({ deviceId: z.number().int() }),
       z.object({ enabled: z.boolean() }),
@@ -498,10 +505,11 @@ export const deviceHistoryCapability = {
     }),
 
     /**
-     * Device series no longer linked to a device (D917): the device is absent
-     * from the listings, or the key is declared by no capability. REPORTED,
-     * never purged by this judgement; each entry counts its rows per tier
-     * (a primary-key range per series). Ordered by device, key, scope.
+     * Device series no longer linked to a device: the device is absent from the listings, or the
+     * key is declared by no capability. REPORTED, never purged by this judgement; each entry counts
+     * its rows per tier (a primary-key range per series). Ordered by device, key, scope.
+     *
+     * See D917.
      */
     listOrphanSeries: method(z.object({}), OrphanListSchema, { auth: 'admin' }),
 

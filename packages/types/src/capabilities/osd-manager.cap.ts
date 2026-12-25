@@ -326,12 +326,14 @@ export const osdManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * The rendered virtual lines of a camera: what a viewer draws over the live
-     * picture. `auth: 'protected'` (the viewer tier, `access: 'view'`) and
-     * `role: 'device'` (a read of ONE camera, which a system cap would otherwise
-     * label admin): the hub's scope matcher reads `input.deviceId`, so a person
-     * sees only the lines of a camera their grant covers. Viewers refetch on the `osd.virtual-changed`
-     * event and on a slow timer, because an event may be dropped (D8).
+     * The rendered virtual lines of a camera: what a viewer draws over the live picture. `auth:
+     * 'protected'` (the viewer tier, `access: 'view'`) and `role: 'device'` (a read of ONE camera,
+     * which a system cap would otherwise label admin): the hub's scope matcher reads
+     * `input.deviceId`, so a person sees only the lines of a camera their grant covers. Viewers
+     * refetch on the `osd.virtual-changed` event and on a slow timer, because an event may be
+     * dropped.
+     *
+     * See D8.
      */
     getVirtualOsd: method(
       z.object({ deviceId: z.number().int() }),

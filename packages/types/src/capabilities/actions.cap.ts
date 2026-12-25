@@ -128,13 +128,14 @@ export const actionsCapability = {
       auth: 'admin',
     }),
     /**
-     * Internal actions only; a read-only (addon) entry is refused with `[read-only]`.
-     * Create an internal action. A cap step arg that is a physical quantity may
-     * be sent as `{ value, unit }` ("value expressed in unit"); the server
-     * converts it to the unit the method's input declares, stores the bare
-     * number plus the picked unit in `argUnits`, and refuses a unit of another
-     * dimension (`[invalid-steps]`). A bare number is taken as the declared
-     * unit and answered as a `warnings` entry (D972).
+     * Internal actions only; a read-only (addon) entry is refused with `[read-only]`. Create an
+     * internal action. A cap step arg that is a physical quantity may be sent as `{ value, unit }`
+     * ("value expressed in unit"); the server converts it to the unit the method's input declares,
+     * stores the bare number plus the picked unit in `argUnits`, and refuses a unit of another
+     * dimension (`[invalid-steps]`). A bare number is taken as the declared unit and answered as a
+     * `warnings` entry.
+     *
+     * See D972.
      */
     create: method(
       z.object({ action: ActionInputSchema }),

@@ -312,7 +312,12 @@ export const recordsCapability = {
       }),
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** The D865 hook body: every kind of this addon declared `deviceRemoval: 'delete'`. */
+    /**
+     * The body of the device-removal hook: every kind of this addon declared `deviceRemoval:
+     * 'delete'`.
+     *
+     * See D865.
+     */
     deleteDevice: method(
       z.object({
         deviceId: z.number().int(),
