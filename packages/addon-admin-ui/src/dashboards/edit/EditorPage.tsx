@@ -15,6 +15,7 @@ import type { Dashboard } from '../data/port'
 import { useDashboardToEdit } from '../data/use-dashboards'
 import type { GridCanvasHandle } from '../grid/GridCanvas'
 import { breakpointOf } from '../model/breakpoints'
+import { conditionsOf, devicesRead } from '../model/visibility'
 import { type DashboardBase, dashboardPath } from '../view/dashboard-path'
 import { StaleNotice } from '../view/PageCanvas'
 import { devicesOf } from '../view/page-parts'
@@ -147,7 +148,8 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const questions = useQuestions(editor)
   const { question, ask } = questions
   const openSettings = useCallback((widgetId: string) => ask({ kind: 'settings', widgetId }), [ask])
-  const deviceIds = useMemo(() => devicesOf(page), [page])
+  // The editor says of a condition how its device is now.
+  const deviceIds = useMemo(() => [...devicesOf(page), ...devicesRead(conditionsOf(page))], [page])
   const tiles = usePageTiles(callerId, deviceIds)
   useAddonWidgetsReread(page)
   const beside = width >= CATALOGUE_BESIDE_PX
@@ -209,6 +211,8 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
             <EditorCanvas
               key={page.id}
               ref={grid}
+              callerId={callerId}
+              isAdmin={isAdmin}
               editor={editor}
               breakpoint={breakpoint}
               additions={additions}

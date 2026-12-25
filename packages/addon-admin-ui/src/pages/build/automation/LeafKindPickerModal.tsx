@@ -9,9 +9,12 @@ import type {
   AutomationLeafContext,
   AutomationLeafKind,
 } from '@dominevo/types'
+import { leafCatalogEntry } from '@dominevo/types'
 import { ConditionKindPicker, type KindDisabledReason, type KindTexts } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { leafKindDescription, leafKindExample, leafKindLabel } from './recipe-parts'
+import i18n from '../../../i18n/index'
+import { useConditionLimits } from './condition-limits'
+import { LEAF_KINDS, leafKindDescription, leafKindExample, leafKindLabel } from './recipe-parts'
 import { useInsideAutomation } from './trigger-rows-context'
 
 /** Kinds that read the run's trigger: meaningless where no trigger exists. */
@@ -37,6 +40,17 @@ function textsOf(kind: AutomationLeafKind): KindTexts {
   }
 }
 
+/** Where a value cannot be asked to have held, its texts do not speak of a duration. */
+function textsOfNow(kind: AutomationLeafKind): KindTexts {
+  if (kind !== 'device-is') return textsOf(kind)
+  const { i18nKey } = leafCatalogEntry(kind)
+  return {
+    label: leafKindLabel(kind),
+    description: i18n.t(`${i18nKey}.descriptionNow`),
+    example: i18n.t(`${i18nKey}.exampleNow`),
+  }
+}
+
 export function LeafKindPickerModal({
   open,
   onOpenChange,
@@ -49,6 +63,11 @@ export function LeafKindPickerModal({
 }: LeafKindPickerModalProps) {
   const { t } = useTranslation()
   const insideAutomation = useInsideAutomation()
+  const { kinds, holds } = useConditionLimits()
+  const hidden = [
+    ...(insideAutomation ? [] : NEEDS_A_TRIGGER),
+    ...(kinds ? LEAF_KINDS.filter((kind) => !kinds.includes(kind)) : []),
+  ]
   return (
     <ConditionKindPicker
       open={open}
@@ -62,9 +81,9 @@ export function LeafKindPickerModal({
       underNot={underNot}
       treeFull={treeFull}
       {...(mode === 'change' && current !== undefined ? { current } : {})}
-      {...(insideAutomation ? {} : { hidden: NEEDS_A_TRIGGER })}
+      hidden={hidden}
       recentKey={`automation-${context}`}
-      textsOf={textsOf}
+      textsOf={holds ? textsOf : textsOfNow}
       categoryLabelOf={(category: AutomationLeafCategory) =>
         t(`automation.leafPicker.category.${category}`)
       }

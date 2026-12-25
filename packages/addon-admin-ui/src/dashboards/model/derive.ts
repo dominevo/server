@@ -72,7 +72,10 @@ export function atItems(
  * resize may have left on purpose. A section that grew pushes down the ones under it, and none of
  * them passes another.
  */
-function settleSections(sections: readonly SectionPos[], columns: number): readonly SectionPos[] {
+export function settleSections(
+  sections: readonly SectionPos[],
+  columns: number,
+): readonly SectionPos[] {
   const items = sections.toSorted(readingOrder).map(sectionItem)
   return atItems(sections, stack(items, columns))
 }

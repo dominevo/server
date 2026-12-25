@@ -18,8 +18,10 @@ import { SectionTitle } from '../widgets/SectionHeader'
 import { ControlsHidden, PictureOnly } from '../widgets/TileCard'
 import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
+import { HiddenNow, RuleMark } from './RuleMark'
 import type { Additions } from './use-additions'
 import type { Editor } from './use-editor'
+import { useHiddenNow } from './use-hidden-now'
 import { WidgetActions } from './WidgetActions'
 
 /** Read inside the cell, so selecting another widget draws two of them again and not the page. */
@@ -84,6 +86,8 @@ function EditedHeader({ section, onRename, onDelete }: EditedHeaderProps): React
 
 export interface EditorCanvasProps {
   readonly ref: Ref<GridCanvasHandle>
+  readonly callerId: string
+  readonly isAdmin: boolean
   readonly editor: Editor
   readonly breakpoint: DashboardBreakpoint
   readonly additions: Additions
@@ -93,7 +97,9 @@ export interface EditorCanvasProps {
 
 export function EditorCanvas(props: EditorCanvasProps): ReactNode {
   const { ref, editor, breakpoint, additions, onRenameSection, onOpenSettings } = props
-  const { page, edit, select, selectedId } = editor
+  const { draft, page, edit, select, selectedId } = editor
+  const { callerId, isAdmin } = props
+  const hiddenNow = useHiddenNow(page, { callerId, dashboardId: draft.id, isAdmin, breakpoint })
   const { t } = useTranslation()
   const confirm = useConfirm()
   const tiles = usePageTilesContext()
@@ -130,7 +136,9 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
         widget &&
         size && (
           <EditedCell id={id}>
-            <WidgetCell widget={widget} size={size} />
+            <RuleMark widget={widget}>
+              <WidgetCell widget={widget} size={size} />
+            </RuleMark>
           </EditedCell>
         )
       )
@@ -205,29 +213,31 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
           description={t('dashboards.edit.emptyPage')}
         />
       )}
-      <GridCanvas
-        ref={ref}
-        sections={layout.sections}
-        breakpoint={breakpoint}
-        editing
-        selectedId={selectedId}
-        onSelect={select}
-        onMoveWidget={(id, sectionId, to) =>
-          edit({ type: 'move', breakpoint, target: { kind: 'widget', id, sectionId }, to })
-        }
-        onResizeWidget={resize('widget')}
-        onMoveSection={(id, to) =>
-          edit({ type: 'move', breakpoint, target: { kind: 'section', id }, to })
-        }
-        onResizeSection={resize('section')}
-        widgetName={nameOf}
-        sectionTitle={(id) => sections.get(id)?.title ?? ''}
-        renderWidget={renderWidget}
-        renderSectionHeader={renderSectionHeader}
-        renderWidgetActions={renderWidgetActions}
-        additions={gridAdditions}
-        widthsOf={widthsOf}
-      />
+      <HiddenNow.Provider value={hiddenNow}>
+        <GridCanvas
+          ref={ref}
+          sections={layout.sections}
+          breakpoint={breakpoint}
+          editing
+          selectedId={selectedId}
+          onSelect={select}
+          onMoveWidget={(id, sectionId, to) =>
+            edit({ type: 'move', breakpoint, target: { kind: 'widget', id, sectionId }, to })
+          }
+          onResizeWidget={resize('widget')}
+          onMoveSection={(id, to) =>
+            edit({ type: 'move', breakpoint, target: { kind: 'section', id }, to })
+          }
+          onResizeSection={resize('section')}
+          widgetName={nameOf}
+          sectionTitle={(id) => sections.get(id)?.title ?? ''}
+          renderWidget={renderWidget}
+          renderSectionHeader={renderSectionHeader}
+          renderWidgetActions={renderWidgetActions}
+          additions={gridAdditions}
+          widthsOf={widthsOf}
+        />
+      </HiddenNow.Provider>
     </SelectedWidget.Provider>
   )
 }

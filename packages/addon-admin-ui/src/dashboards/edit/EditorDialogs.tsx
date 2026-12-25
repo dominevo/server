@@ -65,7 +65,7 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
 type SettingsProps = EditorDialogsProps & { readonly widgetId: string }
 
 function WidgetSettingsDialog(props: SettingsProps): ReactNode {
-  const { widgetId, editor, breakpoint, isAdmin, onClose } = props
+  const { widgetId, callerId, editor, breakpoint, isAdmin, onClose } = props
   const labelOf = useWidgetLabel(usePageTilesContext())
   const registry = useOptionalWidgetRegistry()
   const { draft, page, edit } = editor
@@ -79,7 +79,7 @@ function WidgetSettingsDialog(props: SettingsProps): ReactNode {
     name: labelOf(widget),
     ownName: labelOf({ ...widget, config: withSetting(widget.config, 'title', '') }),
     pages: draft.content.pages.filter(({ id }) => id !== page.id),
-    isAdmin,
+    editing: { callerId, dashboardId: draft.id, isAdmin, breakpoint },
     onClose,
   }
   if (widget.source === 'addon') {

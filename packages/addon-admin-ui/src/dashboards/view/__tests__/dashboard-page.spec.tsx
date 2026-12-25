@@ -1,6 +1,6 @@
 /** The page in view mode: what it shows with and without dashboards, and what its widgets do. */
 
-import type { DeviceTile } from '@dominevo/types'
+import type { AutomationWhen, DeviceTile } from '@dominevo/types'
 import type { DashboardContent, DashboardWidget } from '@dominevo/types/client'
 import type { WidgetRegistry } from '@dominevo/ui-library'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -9,7 +9,7 @@ import { addonWidget, listed, registryOf } from '../../__fixtures__/addon-widget
 import { at, pos, widget } from '../../__fixtures__/documents'
 import { lampOff, lampOn, lockLocked, lockUnknown, offline, tile } from '../../__fixtures__/tiles'
 import { createFakePort } from '../../data/fake-port'
-import type { DashboardsPort } from '../../data/port'
+import type { DashboardsPort, DashboardVerdict } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
 import { openAt } from './view-host'
 
@@ -287,5 +287,54 @@ describe('widgets of addons', () => {
     const run = every.mock.calls.filter(([, ms]) => ms === 30_000).map(([tick]) => tick)
     for (const tick of run) if (typeof tick === 'function') tick()
     expect(reload).toHaveBeenCalled()
+  })
+})
+
+describe('what a rule hides', () => {
+  const ruled = (deviceId: number, visible: DashboardWidget['visible']): DashboardWidget => ({
+    ...tileWidget(deviceId),
+    visible,
+  })
+  const when: AutomationWhen = { kind: 'device-fault-is', deviceId: 101, codes: [] }
+  const TILES = [lampOn(101, 'Lamp'), lampOn(102, 'Fan'), lampOn(103, 'Door')]
+
+  async function openJudged(judge: () => DashboardVerdict, widgets: readonly DashboardWidget[]) {
+    answerTiles(TILES)
+    const people = [{ id: 'alice', admin: true }]
+    const port = createFakePort({ caller: 'alice', people, judge })
+    await port.create(pageOf(widgets))
+    openAt('/dashboard/dash1', port)
+  }
+
+  it('is not drawn: another screen, other people, a condition that is not true', async () => {
+    await openJudged(
+      () => 'hidden',
+      [
+        ruled(101, { screens: ['phone'] }),
+        ruled(102, { when }),
+        ruled(103, { people: { mode: 'except', userIds: ['bob'] } }),
+      ],
+    )
+    expect(await screen.findByText('Door')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Fan')).toBeNull())
+    expect(screen.queryByText('Lamp')).toBeNull()
+  })
+
+  it('still counts in what is said of its room', async () => {
+    const rules = [ruled(101, { screens: ['phone'] }), tileWidget(102)]
+    await openJudged(() => 'shown', rules)
+    expect((await screen.findByTitle('Lights on')).textContent).toMatch(/2$/)
+    expect(screen.queryByText('Lamp')).toBeNull()
+  })
+
+  it('is drawn when the hub cannot tell', async () => {
+    await openJudged(() => 'unknown', [ruled(101, { when })])
+    expect(await screen.findByText('Lamp')).toBeTruthy()
+  })
+
+  it('takes its section with it, and a page with nothing left says so', async () => {
+    await openJudged(() => 'hidden', [ruled(101, { when })])
+    expect(await screen.findByText('Nothing to show now')).toBeTruthy()
+    expect(screen.queryByText('Kitchen')).toBeNull()
   })
 })

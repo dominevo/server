@@ -1,12 +1,18 @@
 /** One page of a dashboard, to look at and to use: its grid, over the tiles of its devices. */
-import type { DashboardBreakpoint, DashboardPage } from '@dominevo/types/client'
+import {
+  DASHBOARD_COLUMNS,
+  type DashboardBreakpoint,
+  type DashboardPage,
+} from '@dominevo/types/client'
 import { Button, EmptyState } from '@dominevo/ui-library'
-import { LayoutGrid, TriangleAlert } from 'lucide-react'
+import { EyeOff, LayoutGrid, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-tiles'
+import { useVerdicts } from '../data/use-verdicts'
 import { GridCanvas } from '../grid/GridCanvas'
 import { layoutFor } from '../model/derive'
+import { conditionsOf, hiddenOn, shownLayout } from '../model/visibility'
 import { SectionHeader } from '../widgets/SectionHeader'
 import { useAddonWidgetsReread, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
@@ -41,7 +47,14 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
   const deviceIds = useMemo(() => devicesOf(page), [page])
   const tiles = usePageTiles(callerId, deviceIds)
   useAddonWidgetsReread(page)
-  const { layout } = useMemo(() => layoutFor(page, breakpoint), [page, breakpoint])
+  const conditions = useMemo(() => conditionsOf(page), [page])
+  const verdictOf = useVerdicts(callerId, conditions)
+  const layout = useMemo(() => {
+    const hidden = hiddenOn(page, { breakpoint, callerId, verdictOf })
+    const stored = layoutFor(page, breakpoint).layout
+    return shownLayout(stored, hidden, DASHBOARD_COLUMNS[breakpoint])
+  }, [page, breakpoint, callerId, verdictOf])
+  // What is said of a room counts what is hidden in it too.
   const { widgets, sections } = usePageParts(page)
   const sizes = useWidgetSizes(layout)
   const labelOf = useWidgetLabel(tiles)
@@ -73,6 +86,15 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
         icon={LayoutGrid}
         title={t('dashboards.emptyPage.title')}
         description={t('dashboards.emptyPage.description')}
+      />
+    )
+  }
+  if (layout.sections.length === 0) {
+    return (
+      <EmptyState
+        icon={EyeOff}
+        title={t('dashboards.allHidden.title')}
+        description={t('dashboards.allHidden.description')}
       />
     )
   }

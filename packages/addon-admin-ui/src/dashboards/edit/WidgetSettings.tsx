@@ -1,5 +1,5 @@
 /** The settings of one widget. They reach the draft together, with "Done". */
-import type { DashboardPage, DashboardWidget } from '@dominevo/types/client'
+import type { DashboardWidget } from '@dominevo/types/client'
 import { DeviceValuePicker, FormField, Select, useDeviceSeriesList } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,10 +7,10 @@ import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
 import { textSetting } from '../widgets/widget-props'
-import { LookFields } from './LookFields'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
-import { lookDraftOf, withLook, withSetting } from './widget-options'
+import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
+import { withSetting } from './widget-options'
 
 export interface WidgetContent {
   readonly config: DashboardWidget['config']
@@ -53,25 +53,20 @@ function SeriesField({ deviceId, value, onChange }: SeriesFieldProps): ReactNode
   )
 }
 
-export interface WidgetSettingsProps {
-  readonly widget: DashboardWidget
+export interface WidgetSettingsProps extends OptionTabsProps {
   readonly name: string
-  /** What it is called without a name of its own. */
-  readonly ownName: string
-  /** The other pages of the dashboard. */
-  readonly pages: readonly DashboardPage[]
   readonly size: GridSize
   /** The columns of its section: a wider size does not fit. */
   readonly columns: number
-  readonly isAdmin: boolean
   readonly onDone: (change: WidgetChange) => void
   readonly onClose: () => void
 }
 
 export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
-  const { widget, name, ownName, pages, size, columns, isAdmin, onDone, onClose } = props
+  const { widget, name, size, columns, editing, onDone, onClose } = props
+  const { isAdmin } = editing
   const { t } = useTranslation()
-  const [look, setLook] = useState(() => lookDraftOf(widget))
+  const { title, options, unfinished, tabs } = useOptionTabs(props)
   const [picked, setPicked] = useState(size)
   const [deviceId, setDeviceId] = useState(widget.devices[0])
   const [fit, setFit] = useState(textSetting(widget, 'fit') ?? 'cover')
@@ -91,7 +86,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   }
 
   const submit = (): void => {
-    const named = withSetting(widget.config, 'title', look.title.trim())
+    const named = withSetting(widget.config, 'title', title.trim())
     const fitted =
       widget.widgetId === 'camera' ? withSetting(named, 'fit', fit === 'cover' ? '' : fit) : named
     const config =
@@ -99,7 +94,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     onDone({
       config,
       devices: deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)],
-      options: withLook(widget, look),
+      options,
       size: picked,
     })
   }
@@ -152,23 +147,16 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       name={name}
       onDone={submit}
       onClose={onClose}
+      unfinished={unfinished}
       tabs={{
         content,
-        look: (
-          <LookFields
-            draft={look}
-            onChange={setLook}
-            name={ownName}
-            pages={pages}
-            can={{
-              hideTitle: true,
-              title: true,
-              icon: hasIcon,
-              accent: hasIcon,
-              device: isAdmin && deviceId !== undefined,
-            }}
-          />
-        ),
+        ...tabs({
+          hideTitle: true,
+          title: true,
+          icon: hasIcon,
+          accent: hasIcon,
+          device: isAdmin && deviceId !== undefined,
+        }),
       }}
     />
   )

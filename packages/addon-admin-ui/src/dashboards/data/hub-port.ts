@@ -1,5 +1,5 @@
 /**
- * The dashboards of the hub: the caps `dashboards` and `sharing` behind the port of the app.
+ * The dashboards of the hub: the caps `dashboards` and `sharing`, and its users, behind the port of the app.
  *
  * What changes something is sent now or not at all: a save asked while the hub is away must not run
  * when it is back, over what somebody else saved meanwhile.
@@ -9,7 +9,7 @@ import type { ShareResource } from '@dominevo/types'
 import type { DashboardGrant, DashboardsPort } from './port'
 import { sendNow } from './send-now'
 
-export type HubClient = Pick<System['trpcClient'], 'dashboards' | 'sharing'>
+export type HubClient = Pick<System['trpcClient'], 'dashboards' | 'sharing' | 'userManagement'>
 
 const shared = (id: string): ShareResource => ({ kind: 'dashboard', id })
 
@@ -50,6 +50,20 @@ export function createHubPort(client: () => HubClient): DashboardsPort {
       return grants.flatMap(({ userId, level, grantedBy, grantedAt }): DashboardGrant[] =>
         level === undefined ? [] : [{ userId, level, grantedBy, grantedAt }],
       )
+    },
+
+    judgeConditions: (conditions) =>
+      client().dashboards.judgeConditions.query({ conditions: [...conditions] }),
+
+    listPeople: (id) => client().dashboards.listPeople.query({ id }),
+
+    listEverybody: async () => {
+      const users = await client().userManagement.listUsers.query()
+      return users.map(({ id, username, displayName }) => ({
+        userId: id,
+        displayName: displayName?.trim() || username,
+        isOwner: false,
+      }))
     },
   }
 }
