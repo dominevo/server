@@ -4,8 +4,18 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BacklogVerdict } from '../analysis-gate.js'
 import { BACKLOG_RECHECK_MS } from '../analysis-lanes.js'
-import { FOLLOW_REFRESH_MS, FollowService, type FollowDeps } from '../follow-service.js'
-import type { MetadataProvider, ProviderEpisode, ProviderMatch } from '../metadata.js'
+import {
+  FOLLOW_REFRESH_MS,
+  FollowService,
+  type FollowDeps,
+  type SeesTitle,
+} from '../follow-service.js'
+import type {
+  MetadataProvider,
+  ProviderEpisode,
+  ProviderMatch,
+  SeriesOutlook,
+} from '../metadata.js'
 import { COLLECTIONS, FOLLOWED, FOLLOWED_EPISODES, ITEMS } from '../rows.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
@@ -79,6 +89,7 @@ interface World {
   rescans: number
   episodeCalls: number
   readonly tmdbEpisodes: Map<number, ProviderEpisode[] | Error>
+  outlook: SeriesOutlook | Error
 }
 
 describe('followed series', () => {
@@ -102,6 +113,7 @@ describe('followed series', () => {
       rescans: 0,
       episodeCalls: 0,
       tmdbEpisodes: new Map(),
+      outlook: { ended: null, poster: null },
     }
     const provider: MetadataProvider = {
       id: 'tmdb',
@@ -131,6 +143,10 @@ describe('followed series', () => {
         const answer = world.tmdbEpisodes.get(Number(match.remoteId))
         if (answer instanceof Error) throw answer
         return answer ?? []
+      },
+      seriesOutlook: async () => {
+        if (world.outlook instanceof Error) throw world.outlook
+        return world.outlook
       },
     }
     const deps: FollowDeps = {
@@ -593,6 +609,85 @@ describe('followed series', () => {
     expect((await calendarEpisodes({ days: 10 })).map((entry) => entry.episode)).toEqual([2, 3])
   })
 
+  it("calendar adds today's when asked, and says what the library holds already", async () => {
+    await library([
+      seriesRow(SERIES, 'Alpha', 1399, 2011),
+      episodeRow(SERIES, 1, 1, '/library/tv/Alpha/S01E01.mkv'),
+    ])
+    world.tmdbEpisodes.set(1399, [
+      ep(1, 0, day(-1)),
+      ep(1, 1, day(0)),
+      ep(1, 2, day(0)),
+      ep(1, 3, day(2)),
+    ])
+    await service.follow({ seriesId: SERIES })
+    const asked = await service.calendar({ days: 7, includeToday: true })
+    expect(asked.map((entry) => [entry.kind === 'series' && entry.episode, entry.hasFile])).toEqual(
+      [
+        [1, true],
+        [2, false],
+        [3, false],
+      ],
+    )
+    expect(await service.calendar({ days: 7 })).toHaveLength(1)
+  })
+
+  describe('what is known of a series beyond its episodes', () => {
+    it('a series with no episode yet was checked: it waits, it is not unread', async () => {
+      await service.follow({ tmdbId: 1399 })
+      const [waiting] = await followedSeries()
+      expect(waiting).toMatchObject({
+        airedCount: 0,
+        seasonCount: 0,
+        missingCount: 0,
+        nextAirDate: null,
+        catalogRefreshedAt: NOW,
+      })
+      world.tmdbEpisodes.set(1400, new Error('upstream 503'))
+      await service.follow({ tmdbId: 1400 })
+      const unread = (await followedSeries()).find((entry) => entry.tmdbId === 1400)
+      expect(unread?.catalogRefreshedAt).toBeNull()
+    })
+
+    it('following again keeps when it was checked, and a new key starts unread', async () => {
+      await service.follow({ tmdbId: 1399 })
+      world.tmdbEpisodes.set(1399, new Error('upstream 503'))
+      expect((await service.follow({ tmdbId: 1399, fromSeason: 2 })).catalogRefreshedAt).toBe(NOW)
+      await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+      expect((await service.follow({ seriesId: SERIES })).catalogRefreshedAt).toBeNull()
+    })
+
+    it('counts the seasons and the aired episodes of the wanted ones', async () => {
+      world.tmdbEpisodes.set(1399, [
+        ep(0, 1, day(-90)),
+        ep(1, 1, day(-60)),
+        ep(2, 1, day(-2)),
+        ep(2, 2, day(0)),
+        ep(3, 1, day(30)),
+      ])
+      expect(await service.follow({ tmdbId: 1399, fromSeason: 2 })).toMatchObject({
+        seasonCount: 3,
+        airedCount: 2,
+        missingCount: 2,
+      })
+    })
+
+    it('says whether it ended and its poster, and a status that is not read keeps the held one', async () => {
+      world.outlook = { ended: true, poster: 'https://img/p.jpg' }
+      expect(await service.follow({ tmdbId: 1399 })).toMatchObject({
+        ended: true,
+        onlinePosterUrl: 'https://img/p.jpg',
+        posterPath: null,
+      })
+      world.outlook = new Error('upstream 503')
+      expect(await service.refresh('tmdb:1399')).toBe(true)
+      expect((await followedSeries())[0]).toMatchObject({
+        ended: true,
+        onlinePosterUrl: 'https://img/p.jpg',
+      })
+    })
+  })
+
   it('unfollow drops the follow and its catalog, and is idempotent', async () => {
     world.tmdbEpisodes.set(1399, [ep(1, 1, day(-1))])
     await service.follow({ tmdbId: 1399 })
@@ -655,6 +750,51 @@ describe('followed series', () => {
       await service.settled()
       expect(world.episodeCalls).toBe(2)
     })
+  })
+
+  it('a series with no episode yet is read again once a day, like any other, not at every sweep', async () => {
+    await service.follow({ tmdbId: 1399 })
+    world.episodeCalls = 0
+    const sweepAt = async (clock: number): Promise<number> => {
+      world.clock = clock
+      await service.sweep()
+      await service.settled()
+      return world.episodeCalls
+    }
+    expect(await sweepAt(NOW + FOLLOW_REFRESH_MS - 1)).toBe(0)
+    expect(await sweepAt(NOW + FOLLOW_REFRESH_MS)).toBe(1)
+    expect(await sweepAt(NOW + FOLLOW_REFRESH_MS + 3_600_000)).toBe(1)
+  })
+
+  it('a series with one hidden copy is hidden from every read, whichever copy the follow is linked to', async () => {
+    const copy = 'arr:s:bbb'
+    world.tmdbEpisodes.set(1399, [ep(1, 1, day(-2)), ep(1, 2, day(2))])
+    await library([seriesRow(SERIES, 'Alpha', 1399, 2011), seriesRow(copy, 'Alpha', 1399, 2011)])
+    await service.follow({ seriesId: SERIES })
+    const reads = async (sees?: SeesTitle) => [
+      (await service.listFollowed(sees)).length,
+      (await service.wanted({}, sees)).length,
+      (await service.calendar({ days: 5 }, sees)).length,
+    ]
+    for (const hidden of [SERIES, copy]) {
+      const sees: SeesTitle = (copies) => copies.every((row) => row.id !== hidden)
+      expect(await reads(sees)).toEqual([0, 0, 0])
+      const refused = await service.followEpisodes(SERIES, sees).catch(String)
+      const unknown = await service.followEpisodes('nobody', sees).catch(String)
+      expect(refused).toBe(String(unknown).replace('nobody', SERIES))
+    }
+    expect(await reads(() => true)).toEqual([1, 1, 1])
+    expect(await reads()).toEqual([1, 1, 1])
+    expect(await service.followEpisodes(SERIES)).toHaveLength(2)
+  })
+
+  it('a series whose library item got another number stays hidden by that item', async () => {
+    await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+    await service.follow({ seriesId: SERIES })
+    await library([seriesRow(SERIES, 'Alpha', 1400, 2011)])
+    expect(
+      await service.listFollowed((copies) => copies.every((row) => row.id !== SERIES)),
+    ).toEqual([])
   })
 
   describe('destination', () => {

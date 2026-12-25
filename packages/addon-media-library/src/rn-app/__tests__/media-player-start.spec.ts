@@ -199,6 +199,7 @@ const plays = async (from: number, to: number): Promise<void> => {
 }
 const positions = () => written().map((m) => m.input.positionMs)
 const forward = (view: View) => fireEvent.click(view.getByLabelText('Forward 10 seconds'))
+const back = (view: View) => fireEvent.click(view.getByLabelText('Back 10 seconds'))
 const refuse = async (): Promise<void> => {
   act(() => fakeHost.video?.onError?.(new Error('network')))
   await pass(10)
@@ -254,6 +255,31 @@ describe('a film that ignores its start and plays from the top', () => {
     view.unmount()
     await pass(100)
     expect(written()).toEqual([])
+  })
+
+  it('is written from a landing off the place the person chose', async () => {
+    const view = await mount()
+    load()
+    await plays(0, 4)
+    for (let tap = 0; tap < 6; tap += 1) forward(view)
+    expect(fakeHost.seeks.at(-1)).toBe(64)
+    // the file has a place to start from 12 seconds before it
+    await plays(52, 58)
+    view.unmount()
+    await pass(100)
+    expect(positions().at(-1)).toBe(58_000)
+  })
+
+  it('is written from such a landing before the picture first ran, and nobody is told', async () => {
+    const view = await mount()
+    load()
+    for (let tap = 0; tap < 6; tap += 1) back(view)
+    expect(fakeHost.seeks.at(-1)).toBe(540)
+    await plays(528, 534)
+    view.unmount()
+    await pass(100)
+    expect(positions().at(-1)).toBe(534_000)
+    expect(fakeHost.notices).toEqual([])
   })
 
   it('counts as watched when it really ends', async () => {

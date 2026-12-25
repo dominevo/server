@@ -104,6 +104,13 @@ export const MEDIA_METHODS = [
   'searchSubtitles',
   'fetchSubtitle',
   'subtitleQuota',
+  'listFollowed',
+  'wanted',
+  'calendar',
+  'searchSeries',
+  'lookupMovies',
+  'follow',
+  'unfollow',
 ] as const
 /** The plugin's own cache namespace: the host's QueryClient is shared with the viewer's own screens. */
 export const MEDIA_KEY = ['plugin', 'media'] as const

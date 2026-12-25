@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mediaLibrary.browse: filter by age, with a count for each (ages)
 - mediaLibrary: an age limit has a switch for what has no rating (showUnrated), set with the limit or alone
 - maskUrlCredentials also hides the signature of an expiring link (sig), and addressWithoutSecrets gives a media address without its query and login
+- mediaLibrary: followed titles carry their online poster, seasons and whether they ended; the calendar can include today and says what is already in the library; the follow lists and the episodes of a followed series apply hidden titles and the age limit of the administrator who asks
 
 ## [0.1.143] - 2026-12-25
 

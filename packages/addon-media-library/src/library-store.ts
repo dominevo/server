@@ -77,7 +77,7 @@ import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.
 import type { TrickplayService, TrickplaySource } from './trickplay.js'
 import { genresIn, resolveItemText, sortByShownTitle } from './item-text.js'
 import { type AgeOf, createAgeOf } from './title-age.js'
-import { maySee, type PersonRule } from './visibility.js'
+import { maySee, NOT_HELD, type PersonRule } from './visibility.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -313,6 +313,20 @@ export class LibraryStore {
   async ruleFor(userId: string): Promise<PersonRule> {
     const [hidden, limit] = await Promise.all([this.blocks.of(userId), this.ageLimits.of(userId)])
     return { hidden, ...limit }
+  }
+
+  /**
+   * Whether `userId` may see a title, given every copy of it the library holds: with one copy out of
+   * their reach the title is. A title with none (a follow, a search hit) has no age anybody knows.
+   */
+  async titleRuleFor(userId: string): Promise<(copies: readonly ItemRow[]) => boolean> {
+    const rule = await this.ruleFor(userId)
+    return (copies) =>
+      copies.length === 0
+        ? maySee(rule, NOT_HELD)
+        : copies.every((row) =>
+            maySee(rule, { id: row.id, parentId: row.parentId, age: this.ageOf(row.details) }),
+          )
   }
 
   /** `rows` without what the caller may not see. */

@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person with an age limit does not see titles without a rating, home videos and albums, unless an administrator turns that on for them (showUnrated in the same call)
 - Subtitles can no longer be searched or fetched for a title hidden from the person who asks
 - A title hidden from a person stays hidden when its stored row is damaged
+- Media app: after a video that did not resume, a place you choose is kept as your position even when the video lands a little off it
+- Media app: a new Catalogue section, for administrators: search a series or a movie and follow it, also before its first episode is out, and see what is missing and what comes out next (needs a viewer with room for five sections)
+- An administrator with an age limit no longer finds what is above it in the followed titles, in what is missing or coming out, and when searching for something to follow
 
 ## [0.1.49] - 2026-12-24
 

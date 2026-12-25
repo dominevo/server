@@ -60,3 +60,26 @@ describe('tmdb movieReleaseDate: the date a movie counts as released', () => {
     expect(await tmdb.movieReleaseDate?.(MATCH)).toBeNull()
   })
 })
+
+describe('tmdb seriesOutlook: whether more episodes may come', () => {
+  const outlook = async (show: Record<string, unknown>) =>
+    createTmdbProvider({
+      token: 'tok',
+      fetch: async (url) => {
+        if (new URL(url).pathname !== '/3/tv/700') throw new Error('HTTP 404')
+        return Buffer.from(JSON.stringify({ id: 700, name: 'Sample', ...show }))
+      },
+    }).seriesOutlook?.(MATCH)
+
+  it('ended and cancelled are over, any other status is not, no status is not known', async () => {
+    expect((await outlook({ status: 'Ended' }))?.ended).toBe(true)
+    expect((await outlook({ status: 'Canceled' }))?.ended).toBe(true)
+    expect((await outlook({ status: 'In Production' }))?.ended).toBe(false)
+    expect((await outlook({}))?.ended).toBeNull()
+  })
+
+  it('carries the poster as a full address', async () => {
+    expect((await outlook({ poster_path: '/p.jpg' }))?.poster).toMatch(/^https:.*\/p\.jpg$/)
+    expect((await outlook({}))?.poster).toBeNull()
+  })
+})

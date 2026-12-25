@@ -115,6 +115,8 @@ const DetailsSchema = z.object({
   name: z.string().nullish(),
   release_date: z.string().nullish(),
   first_air_date: z.string().nullish(),
+  /** A series: `Returning Series`, `In Production`, `Ended`, `Canceled`… */
+  status: z.string().nullish(),
   overview: z.string().nullish(),
   poster_path: z.string().nullish(),
   backdrop_path: z.string().nullish(),
@@ -330,6 +332,8 @@ function castOf(
   return out
 }
 
+/** The series statuses after which no episode comes. */
+const ENDED_STATUSES = ['Ended', 'Canceled']
 const DIRECTOR_JOBS = ['Director']
 const WRITER_JOBS = ['Writer', 'Screenplay', 'Story', 'Teleplay']
 
@@ -695,6 +699,14 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       return id === undefined ? null : detailsOf(kind, id)
     },
     movieReleaseDate: movieReleaseDateOf,
+    async seriesOutlook(match) {
+      const show = DetailsSchema.parse(await call(`/tv/${encodeURIComponent(match.remoteId)}`))
+      const status = text(show.status)
+      return {
+        ended: status === null ? null : ENDED_STATUSES.includes(status),
+        poster: image('w500', show.poster_path),
+      }
+    },
     async episodes(match) {
       // Asked in the server's default language only: a season answer carries no per-episode translations.
       const base = `/tv/${encodeURIComponent(match.remoteId)}`
