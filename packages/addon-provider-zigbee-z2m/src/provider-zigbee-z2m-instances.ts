@@ -102,7 +102,8 @@ function managementSection(params: ActionParams): ConfigSection {
         key: '__remove-device',
         label: 'Remove a device',
         labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.label',
-        description: 'Removes the device from the network. It has to be paired again to come back.',
+        description:
+          'Removes the device from the network and deletes it from Dominevo, with its history. If you pair it again, it is a new device.',
         descriptionKey:
           'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.description',
         buttonLabel: 'Remove…',
@@ -125,7 +126,7 @@ function managementSection(params: ActionParams): ConfigSection {
         labelKey:
           'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.label',
         description:
-          'For a device that no longer answers: it is dropped from the server even though the device did not confirm.',
+          'For a device that no longer answers: it is dropped from the server even though the device did not confirm. It is deleted from Dominevo too.',
         descriptionKey:
           'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.description',
         buttonLabel: 'Force remove…',

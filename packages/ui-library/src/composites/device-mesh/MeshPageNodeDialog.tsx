@@ -36,6 +36,8 @@ export interface MeshPageNodeDialogProps {
   readonly node: MeshNode
   readonly topology: MeshTopology
   readonly features: MeshFeatures
+  /** Replaces the default removal warning (the addon's own, already translated). */
+  readonly removeMessage?: string
   readonly onClose: () => void
   /** The network changed (a node was removed): read the snapshot again. */
   readonly onChanged: () => void
@@ -47,6 +49,7 @@ export function MeshPageNodeDialog({
   node,
   topology,
   features,
+  removeMessage,
   onClose,
   onChanged,
 }: MeshPageNodeDialogProps): ReactNode {
@@ -114,10 +117,12 @@ export function MeshPageNodeDialog({
   const remove = async (): Promise<void> => {
     await confirm({
       title: t('uiLibrary.deviceMesh.removeTitle', 'Remove {{label}}?', { label: node.label }),
-      message: t(
-        'uiLibrary.deviceMesh.removeMessage',
-        'The node leaves the network. It has to be paired again to come back.',
-      ),
+      message:
+        removeMessage ??
+        t(
+          'uiLibrary.deviceMesh.removeMessage',
+          'The node leaves the network. It has to be paired again to come back.',
+        ),
       confirmLabel: t('uiLibrary.deviceMesh.removeNode', 'Remove node'),
       variant: 'danger',
       action: async () => {
@@ -130,6 +135,8 @@ export function MeshPageNodeDialog({
             result.error ?? t('uiLibrary.deviceMesh.removeRefused', 'The network refused.'),
           )
         }
+        // Off the network, but its addon could not finish: said here, and the same button retries.
+        if (result.error !== undefined) throw new Error(result.error)
         onChanged()
         onClose()
       },

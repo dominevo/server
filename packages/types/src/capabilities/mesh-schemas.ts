@@ -328,7 +328,9 @@ export const MeshRemoveNodeInputSchema = z.object({
   block: z.boolean().optional(),
 })
 export const MeshRemoveNodeResultSchema = z.object({
+  /** The node is off the network. */
   removed: z.boolean(),
+  /** With `removed: false` why it was refused; with `removed: true` what could not be finished after it. */
   error: z.string().optional(),
 })
 export type MeshRemoveNodeResult = z.infer<typeof MeshRemoveNodeResultSchema>

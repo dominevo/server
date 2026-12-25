@@ -54,6 +54,7 @@ import { Z2mManagement, zigbeeZ2mActions } from './z2m-actions.js'
 import { ZigbeeSelectDevice } from './z2m-select-device.js'
 import { ZigbeeUpdateDevice } from './z2m-update-device.js'
 import { z2mHub } from './z2m-hub.js'
+import { dominevoDevicesOf, stableIdOf, Z2mNodeRemoval } from './z2m-remove.js'
 import { buildZ2mMeshPageHandlers } from './z2m-mesh-page-actions.js'
 import { Z2M_PAGES } from './mesh-page.js'
 import { buildApp } from './app-source.js'
@@ -169,9 +170,23 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     )
     void this.reconcile()
     await this.serveDeviceImages()
+    const removal = new Z2mNodeRemoval(
+      z2mHub,
+      this.ctx.logger,
+      dominevoDevicesOf({
+        listPersisted: () =>
+          this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
+        remove: async (deviceId) => {
+          const devices = this.ctx.kernel.devices
+          if (!devices) throw new Error('the device registry is not available')
+          await devices.remove(deviceId)
+        },
+      }),
+    )
     const management = new Z2mManagement(
       z2mHub,
       this.ctx.logger,
+      removal,
       undefined,
       Date.now,
       this.ctx.peerBytes,
@@ -207,6 +222,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
       actionHandlers: {
         ...buildZ2mMeshPageHandlers({
           hub: z2mHub,
+          removal,
           integrations: async () =>
             (await instances.listResolved()).map((read) => ({
               id: read.id,
@@ -451,7 +467,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     if (typeof equipment !== 'string' || equipment.length === 0) {
       throw new Error('provider-zigbee-z2m generateStableId: equipment required')
     }
-    return 'provider-zigbee-z2m:' + integrationId + ':' + equipment
+    return stableIdOf(integrationId, equipment)
   }
 
   override async supportsManualCreation(): Promise<boolean> {

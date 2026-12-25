@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Z2M_JOIN_EVENTS_MAX, Z2mHub } from '../z2m-hub.js'
 import { z2mNetworkSource } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload } from './fixtures/z2m-fixtures.js'
+import { dominevoDevicesOf, Z2mNodeRemoval } from '../z2m-remove.js'
 import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js'
 
 const COORD = '0x00124b0000000000'
@@ -38,7 +39,12 @@ function harness() {
   hub.bindDevice('z2m-1', DOOR, 2)
   hub.bindDevice('z2m-1', WEATHER, 3)
   hub.bindDevice('z2m-1', PLUG, 4)
-  const mesh = z2mNetworkSource(hub, 'z2m-1', () => NOW)
+  const removal = new Z2mNodeRemoval(
+    hub,
+    recordingLogger(),
+    dominevoDevicesOf({ listPersisted: async () => [], remove: async () => {} }),
+  )
+  const mesh = z2mNetworkSource(hub, 'z2m-1', removal, () => NOW)
   const sent = (topic: string) =>
     net.last.sentEnvelopes().filter((e) => e.topic === `bridge/request/${topic}`)
   const answer = (topic: string, status: 'ok' | 'error', error?: string): void => {
@@ -228,6 +234,7 @@ describe('removing a node over Zigbee2MQTT', () => {
   it('sends the remove with force and block as asked and reports removed', async () => {
     const h = harness()
     const done = h.mesh.remove(DOOR, true, true)
+    await vi.waitFor(() => expect(h.sent('device/remove')).toHaveLength(1))
     expect(h.sent('device/remove')[0]?.payload).toMatchObject({
       id: DOOR,
       force: true,
@@ -240,6 +247,7 @@ describe('removing a node over Zigbee2MQTT', () => {
   it('a refusal is removed:false with the reason, never a fake success', async () => {
     const h = harness()
     const done = h.mesh.remove(DOOR, false, false)
+    await vi.waitFor(() => expect(h.sent('device/remove')).toHaveLength(1))
     expect(h.sent('device/remove')[0]?.payload).toMatchObject({ force: false, block: false })
     h.answer('device/remove', 'error', 'device did not answer')
     expect(await done).toEqual({ removed: false, error: 'device did not answer' })

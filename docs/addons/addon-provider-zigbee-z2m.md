@@ -71,11 +71,26 @@ custom actions that act on that integration:
 | --- | --- | --- |
 | Allow new devices | `bridge/request/permit_join` | seconds, 1 to 254 (default 60); `0` closes it |
 | Rename a device | `bridge/request/device/rename` | `current name -> new name` |
-| Remove / Force remove | `bridge/request/device/remove` | name or IEEE address; force drops a device that does not answer |
+| Remove / Force remove | `bridge/request/device/remove` | name or IEEE address; force drops a device that does not answer; the Dominevo device is deleted with it |
 | Restart Zigbee2MQTT | `bridge/request/restart` | none |
 
 A refusal from the server reaches the button as the server's own reason. Without an `instanceId` an
 action acts on the only open integration and refuses when there are several.
+
+### Removing a device
+
+The network page, the app and the two buttons share one removal (`z2m-remove.ts`). The network goes
+first; once the server accepted, the Dominevo device is deleted with its children through the normal
+device removal, and the confirmation says so before. Pairing it again makes a new device.
+
+- A refusal deletes nothing. Where force was off, the app offers **Remove anyway**.
+- If the network removal succeeded and the deletion failed, the answer says exactly that. Asking
+  again (by IEEE address) deletes the Dominevo device: the server no longer lists the node, so only a
+  connected server with a non-empty table is believed.
+- A node never adopted only leaves the network.
+- A device the server stops listing without a request is never deleted: it goes offline, and its
+  firmware child with it (D49, D865).
+- Each step (asked, accepted, refused with the reason, deleted) is one log line tagged with the device.
 
 ### Firmware (OTA)
 
@@ -98,7 +113,7 @@ adoption candidate: the picker lists it as a preview child of the device. A devi
 gains it on its next start, once the server lists it (the flag is stored in the device's config, so a
 boot before the first listing never reads as "no firmware any more", D49). Its status is the pushed
 `update` block (installed and latest version, updating or scheduled as in progress); `installUpdate`
-starts the over-the-air update. A flat `<ieee>#update` device adopted earlier, as a sibling, is kept
+starts the over-the-air update. It is offline when the server no longer lists the device. A flat `<ieee>#update` device adopted earlier, as a sibling, is kept
 as it is and no second child is declared beside it (D1145). The integration actions stay.
 
 ## Teardown

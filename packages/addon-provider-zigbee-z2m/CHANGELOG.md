@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Removing a device from the Zigbee network also deletes it from Dominevo, and the confirmation says so before; a refusal offers Remove anyway in the app.
+
+### Fixed
+
+- Every removal of a Zigbee device is logged with its outcome and reason, and a firmware device goes offline when its device leaves the network.
+
 ## [0.1.28] - 2026-12-23
 
 ### Changed

@@ -1,20 +1,12 @@
 /**
  * NodeSheet — one node: product, parent, link quality, firmware, power source, address, when it was
- * last seen and its links; and removing it from the network (optionally even if it does not answer,
+ * last seen and its links; and removing it from the network and from Dominevo (optionally even if it does not answer,
  * optionally keeping it from joining again), confirmed first.
  */
 import React, { useCallback, useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { MeshFeatures, MeshNode, MeshNodeDiagnostics, MeshTopology } from '@dominevo/types'
-import {
-  Icon,
-  PickerSheet,
-  ToggleRow,
-  useConfirm,
-  useKitLanguage,
-  useKitTheme,
-  useNotice,
-} from '@dominevo/viewer-kit'
+import { Icon, PickerSheet, ToggleRow, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import type { MeshApi } from './mesh-client.js'
 import {
   linksOfNode,
@@ -25,6 +17,7 @@ import {
   whenText,
 } from './mesh-model.js'
 import { errorText } from './use-mesh.js'
+import { useRemoveNode } from './use-remove-node.js'
 import { DeviceDetail } from './DeviceDetail.js'
 import { RenameForm } from './RenameForm.js'
 import { ActionButton, Fact, NodeStateDot } from './Z2mUi.js'
@@ -53,8 +46,7 @@ export function NodeSheet({
   const t = useZ2mT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
-  const confirm = useConfirm()
-  const notice = useNotice()
+  const removeNode = useRemoveNode({ api, networkId, features })
   const [report, setReport] = useState<MeshNodeDiagnostics | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
@@ -87,30 +79,15 @@ export function NodeSheet({
   const links = linksOfNode(topology, node.nodeKey)
 
   const remove = async (): Promise<void> => {
-    const ok = await confirm({
-      title: t('z2m.remove.title', { label: node.label }),
-      message: t('z2m.remove.message'),
-      confirmLabel: t('z2m.remove.action'),
-      destructive: true,
-    })
-    if (!ok) return
     setBusy(true)
     try {
-      const result = await api.removeNode(networkId, node.nodeKey, {
+      const removed = await removeNode(node, {
         force: features.supportsForceRemove && force,
         block: features.supportsBlock && block,
       })
-      if (!result.removed) {
-        notice({
-          title: t('z2m.remove.failedTitle'),
-          message: result.error ?? t('z2m.remove.refused'),
-        })
-        return
-      }
+      if (!removed) return
       onChanged()
       onClose()
-    } catch (err) {
-      notice({ title: t('z2m.remove.failedTitle'), message: errorText(err) })
     } finally {
       setBusy(false)
     }

@@ -183,6 +183,26 @@ describe('Update device', () => {
   })
 })
 
+describe('a firmware child follows the server listing', () => {
+  it('goes offline when the server no longer lists its device, and back when it does', async () => {
+    const net = openServer()
+    const b = build(21, DeviceType.Update, {
+      equipment: `${DOOR}#update`,
+      integrationId: INTEGRATION,
+    })
+    const device = new ZigbeeUpdateDevice(b.ctx)
+    await device.onActivate()
+    expect(device.online).toBe(true)
+    net.last.push(
+      'bridge/devices',
+      bridgeDevicesPayload.filter((d) => d.ieee_address !== DOOR),
+    )
+    expect(device.online).toBe(false)
+    net.last.push('bridge/devices', bridgeDevicesPayload)
+    expect(device.online).toBe(true)
+  })
+})
+
 describe('teardown', () => {
   it('a removed device drops its binding and stops following the server', async () => {
     const net = openServer()

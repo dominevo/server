@@ -1,5 +1,6 @@
 {
   "page": {
-    "title": "Rete Zigbee"
+    "title": "Rete Zigbee",
+    "removeMessage": "Il dispositivo lascia la rete Zigbee e viene eliminato anche da Dominevo, con la sua cronologia. Se lo abbini di nuovo, sarà un nuovo dispositivo. Le regole che lo usano smettono di funzionare."
   }
 }

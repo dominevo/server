@@ -26,6 +26,8 @@ export class ZigbeeUpdateDevice extends BaseDevice<typeof zigbeeUpdateSchema> {
   private entry: Z2mDevice | null = null
   private linkOnline = false
   private bridgeOnline: boolean | null = null
+  /** False once the server no longer lists the device this firmware belongs to. */
+  private listed = true
   private unsubs: Array<() => void> = []
 
   constructor(ctx: DeviceContext) {
@@ -69,6 +71,8 @@ export class ZigbeeUpdateDevice extends BaseDevice<typeof zigbeeUpdateSchema> {
       z2mHub.subscribeDevice(this.integrationId, this.ieee, {
         device: (entry) => {
           this.entry = entry
+          this.listed = entry !== null
+          this.syncOnline()
         },
         state: (state: Z2mState) => {
           this.setCapSlice(updateCapability, updateStatusOf(state['update']))
@@ -79,7 +83,7 @@ export class ZigbeeUpdateDevice extends BaseDevice<typeof zigbeeUpdateSchema> {
   }
 
   private syncOnline(): void {
-    this.markOnline(this.linkOnline && this.bridgeOnline !== false)
+    this.markOnline(this.linkOnline && this.bridgeOnline !== false && this.listed)
   }
 
   override async removeDevice(): Promise<void> {

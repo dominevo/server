@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildProviderZigbeeZ2mConnectionForm } from '../provider-zigbee-z2m-instances.js'
 import { Z2mManagement, parsePermitJoinSeconds, parseRename } from '../z2m-actions.js'
 import { Z2mHub } from '../z2m-hub.js'
 import { bridgeDevicesPayload } from './fixtures/z2m-fixtures.js'
+import { dominevoDevicesOf, Z2mNodeRemoval } from '../z2m-remove.js'
 import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js'
 
 const DOOR = '0x00158d0001a2b3c4'
@@ -27,7 +28,12 @@ function harness(ids: readonly string[] = ['z2m-1']) {
     nets.get(id)?.last.push('bridge/devices', bridgeDevicesPayload)
     hub.bindDevice(id, DOOR, 7)
   }
-  const management = new Z2mManagement(hub, recordingLogger(lines), delay)
+  const removal = new Z2mNodeRemoval(
+    hub,
+    recordingLogger(),
+    dominevoDevicesOf({ listPersisted: async () => [], remove: async () => {} }),
+  )
+  const management = new Z2mManagement(hub, recordingLogger(lines), removal, delay)
   /** The server answers the last request on `topic` with `status`. */
   const answer = (id: string, topic: string, status: 'ok' | 'error', error?: string): void => {
     const net = nets.get(id)
@@ -94,6 +100,7 @@ describe('Zigbee2MQTT management actions', () => {
   it('remove carries the force flag only when asked, and a refusal reaches the caller with the reason', async () => {
     const h = harness()
     const plain = h.management.removeDevice({ device: 'door_front' })
+    await vi.waitFor(() => expect(h.sentOn('z2m-1', 'device/remove')).toHaveLength(1))
     expect(h.sentOn('z2m-1', 'device/remove')[0]?.payload).toMatchObject({
       id: 'door_front',
       force: false,
@@ -101,6 +108,7 @@ describe('Zigbee2MQTT management actions', () => {
     h.answer('z2m-1', 'device/remove', 'ok')
     await plain
     const forced = h.management.removeDevice({ device: 'door_front', force: true })
+    await vi.waitFor(() => expect(h.sentOn('z2m-1', 'device/remove')).toHaveLength(2))
     expect(h.sentOn('z2m-1', 'device/remove')[1]?.payload).toMatchObject({ force: true })
     h.answer('z2m-1', 'device/remove', 'error', 'device did not respond')
     await expect(forced).rejects.toThrow(/did not respond/)

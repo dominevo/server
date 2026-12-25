@@ -3,6 +3,7 @@ import { MeshNodeNotFoundError } from '../z2m-mesh.js'
 import { Z2mHub } from '../z2m-hub.js'
 import { z2mNetworkSource } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload, networkMapData } from './fixtures/z2m-fixtures.js'
+import { dominevoDevicesOf, Z2mNodeRemoval } from '../z2m-remove.js'
 import { FakeNet, ManualTimers, recordingLogger } from './fakes.js'
 
 const COORD = '0x00124b0000000000'
@@ -39,7 +40,12 @@ function harness() {
   hub.bindDevice('z2m-1', DOOR, 2)
   hub.bindDevice('z2m-1', WEATHER, 3)
   hub.bindDevice('z2m-1', PLUG, 4)
-  const mesh = z2mNetworkSource(hub, 'z2m-1', () => 1_000)
+  const removal = new Z2mNodeRemoval(
+    hub,
+    recordingLogger(),
+    dominevoDevicesOf({ listPersisted: async () => [], remove: async () => {} }),
+  )
+  const mesh = z2mNetworkSource(hub, 'z2m-1', removal, () => 1_000)
   const answerScan = (): void => {
     const sent = net.last.sentEnvelopes().filter((e) => e.topic === 'bridge/request/networkmap')
     const last = sent[sent.length - 1]

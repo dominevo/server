@@ -22,12 +22,12 @@ import type {
 } from '@dominevo/types'
 import type { Z2mBridgeInfo, Z2mDevice, Z2mNetworkMap, Z2mState } from './z2m-protocol.js'
 import type { Z2mHub } from './z2m-hub.js'
+import type { Z2mNodeRemoval } from './z2m-remove.js'
 import { z2mImages, type Z2mImageCache } from './z2m-images.js'
 import { Z2mNetworkMapSchema } from './z2m-protocol.js'
 import {
   joinStateOf,
   requestPermitJoin,
-  requestRemove,
   requestRename,
   Z2M_CREDENTIAL_KINDS,
   Z2M_PERMIT_JOIN_MAX_S,
@@ -285,7 +285,10 @@ export interface MeshSource {
   ieeeOf(deviceId: number): string | null
   openJoin(input: MeshOpenJoinInput): Promise<MeshJoinState>
   joinState(): MeshJoinState
-  /** Remove the node `ieee` (an address); `null` = this network does not list it. */
+  /**
+   * Remove the node `ieee` (an address) from the network and its device from Dominevo; `null` =
+   * neither has it. `removed: true` with an `error` = off the network, not deleted from Dominevo.
+   */
   remove(ieee: string, force: boolean, block: boolean): Promise<MeshRemoveNodeResult | null>
   /** Rename the node `ieee`; `null` = this network does not list it. */
   rename(
@@ -315,6 +318,7 @@ const inFlight = new Map<string, Promise<HeldMap>>()
 export function meshSourceFor(
   hub: Z2mHub,
   integrationId: string,
+  removal: Z2mNodeRemoval,
   now: () => number = Date.now,
   images: Z2mImageCache = z2mImages,
 ): MeshSource {
@@ -350,8 +354,12 @@ export function meshSourceFor(
     remove: async (ieee, force, block) => {
       const session = hub.session(integrationId)
       if (session === null) return { removed: false, error: 'the Zigbee2MQTT session is not open' }
-      if (session.deviceOf(ieee) === null) return null
-      return requestRemove(session, { id: ieee, force, block })
+      const outcome = await removal.remove(session, { id: ieee, force, block })
+      if (outcome.kind === 'unknown') return null
+      if (outcome.kind === 'refused') return { removed: false, error: outcome.error }
+      return outcome.kind === 'removed'
+        ? { removed: true }
+        : { removed: true, error: outcome.error }
     },
     rename: async (ieee, name, alsoHomeAssistant) => {
       const session = hub.session(integrationId)

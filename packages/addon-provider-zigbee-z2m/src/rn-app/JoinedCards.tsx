@@ -6,12 +6,12 @@
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { MeshFeatures } from '@dominevo/types'
-import { DataListRow, Section, useConfirm, useKitTheme, useNotice } from '@dominevo/viewer-kit'
+import { DataListRow, Section, useKitTheme } from '@dominevo/viewer-kit'
 import type { MeshApi } from './mesh-client.js'
 import { joinStageKey, productText, stageTone, type JoinedCard } from './mesh-model.js'
 import { HAS_DATA_LIST } from './NodeTable.js'
 import { RenameForm } from './RenameForm.js'
-import { errorText } from './use-mesh.js'
+import { useRemoveNode } from './use-remove-node.js'
 import { useThumbnail } from './use-thumbnail.js'
 import { ActionButton } from './Z2mUi.js'
 import { SPACING, TYPOGRAPHY } from './z2m-tokens.js'
@@ -34,35 +34,12 @@ export function JoinedCards({
 }: JoinedCardsProps): React.JSX.Element | null {
   const t = useZ2mT()
   const { colors } = useKitTheme()
-  const confirm = useConfirm()
-  const notice = useNotice()
+  const removeNode = useRemoveNode({ api, networkId, features })
   const thumbnailFor = useThumbnail()
   if (cards.length === 0) return null
 
   const remove = async (card: JoinedCard): Promise<void> => {
-    const ok = await confirm({
-      title: t('z2m.remove.title', { label: card.label }),
-      message: t('z2m.remove.message'),
-      confirmLabel: t('z2m.remove.action'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      const result = await api.removeNode(networkId, card.nodeKey, {
-        force: false,
-        block: false,
-      })
-      if (!result.removed) {
-        notice({
-          title: t('z2m.remove.failedTitle'),
-          message: result.error ?? t('z2m.remove.refused'),
-        })
-        return
-      }
-      onChanged()
-    } catch (err) {
-      notice({ title: t('z2m.remove.failedTitle'), message: errorText(err) })
-    }
+    if (await removeNode(card, { force: false, block: false })) onChanged()
   }
 
   return (

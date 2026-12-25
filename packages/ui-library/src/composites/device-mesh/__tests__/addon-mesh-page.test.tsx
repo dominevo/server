@@ -229,4 +229,37 @@ describe('AddonMeshPage', () => {
       alsoExternal: false,
     })
   })
+
+  it("shows the addon's own removal warning, and a node its addon could not delete stays open to retry", async () => {
+    const answers = [
+      { removed: true, error: 'left the network, not deleted from Dominevo' },
+      { removed: true },
+    ]
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () => snapshot(),
+      other: ({ action }) => (action === 'meshRemoveNode' ? answers.shift() : {}),
+    })
+    render(
+      <ConfirmDialogProvider>
+        <AddonMeshPage
+          trpc={trpc}
+          addonId="provider-zigbee-z2m"
+          title="Zigbee network"
+          removeMessage="It is also deleted from Dominevo."
+        />
+      </ConfirmDialogProvider>,
+    )
+    fireEvent.click(await screen.findByText('Door sensor'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove node' }))
+    expect(await screen.findByText('It is also deleted from Dominevo.')).toBeTruthy()
+    const press = (): void => {
+      const buttons = screen.getAllByRole('button', { name: 'Remove node' })
+      fireEvent.click(buttons[buttons.length - 1]!)
+    }
+    press()
+    expect(await screen.findByText(/not deleted from Dominevo/)).toBeTruthy()
+    press()
+    await waitFor(() => expect(calls.filter((c) => c.action === 'meshRemoveNode')).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByText('It is also deleted from Dominevo.')).toBeNull())
+  })
 })

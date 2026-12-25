@@ -1060,6 +1060,12 @@
           "type": "string",
           "optional": false,
           "doc": "Page title: the radio's own name, e.g. \"Matter network\"."
+        },
+        {
+          "name": "removeMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "What removing a node does here, when it is more than leaving the network; already translated."
         }
       ]
     },
