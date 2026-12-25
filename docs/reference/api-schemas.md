@@ -10068,6 +10068,7 @@ Enum: `"person" \| "vehicle" \| "animal" \| "package" \| "face" \| "plate"`
 
 - `bbox`: `{ x: number; y: number; w: number; h: number }`
 - `macroClass`: `RetrainMacroClassSchema`
+- `macroUnknown?`: `boolean`
 - `label?`: `string`
 - `subLabel?`: `string`
 - `score?`: `number`
@@ -10120,6 +10121,8 @@ Enum: `"none" \| "staging" \| "trained"`
 - `suggestedMacroClass?`: `RetrainMacroClassSchema`
 - `suggestedLabel?`: `string`
 - `trackId`: `string`
+- `boxOff?`: `boolean`
+- `untouched?`: `boolean`
 - `at?`: `number`
 
 ### `RetrainVerdictValueSchema`

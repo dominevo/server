@@ -3,10 +3,10 @@
  * the frame opens: the mapping verdict -> review state. Nothing is saved by it —
  * the operator confirms by saving, so a pre-answered box makes the editor dirty.
  */
-import type { RetrainPipelineBox, RetrainVerdict } from '@dominevo/types'
+import { type RetrainPipelineBox, type RetrainVerdict, RetrainVerdictSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { editorSignature } from '../lib/retrain-dirty.js'
-import { seedEditor } from '../lib/retrain-editor.js'
+import { seedEditor, toSavePayload } from '../lib/retrain-editor.js'
 import { liveReview } from '../lib/retrain-live-review.js'
 import { originalClassText } from '../lib/retrain-original-class.js'
 
@@ -131,5 +131,56 @@ describe('a verdict on the frame opens its subject in a review state', () => {
     expect(cat?.draft).toBe(true)
     expect(cat?.flag?.verdict).toBe('box-imprecise')
     expect(state.boxes.find((b) => b.origin?.ref === 'pipeline:trk-walker')?.flag).toBeUndefined()
+  })
+
+  it('wrong with a class AND an imprecise box: the new class, on a flagged draft', () => {
+    // Through the wire schema: a field it does not name never reaches the page.
+    const v = RetrainVerdictSchema.parse({
+      verdict: 'wrong',
+      trackId: 'trk-cat',
+      suggestedClass: 'dog',
+      suggestedMacroClass: 'animal',
+      suggestedLabel: 'dog',
+      boxOff: true,
+    })
+    const box = subject(v)
+    expect(box).toMatchObject({ draft: true, macroClass: 'animal', label: 'dog' })
+    expect(box?.flag).toMatchObject({ verdict: 'box-imprecise', suggestedClass: 'animal' })
+    expect(box?.flag?.reason).toContain('dog')
+    expect(toSavePayload(seed(v))).toEqual([])
+  })
+
+  it('one box of five corrected: the four nobody touched open as plain drafts', () => {
+    const ids = ['t1', 't2', 't3', 't4', 't5']
+    const boxes = ids.map((trackId, i) => ({
+      ...BOX,
+      trackId,
+      bbox: { x: i * 0.2, y: 0.1, w: 0.1, h: 0.4 },
+    }))
+    const verdicts = ids.map((trackId, i) =>
+      RetrainVerdictSchema.parse(
+        i === 0
+          ? { trackId, verdict: 'wrong', suggestedClass: 'person', suggestedMacroClass: 'person' }
+          : { trackId, verdict: 'correct', untouched: true },
+      ),
+    )
+    const state = seedEditor([], boxes, [], verdicts)
+    expect(state.boxes.map((b) => b.draft)).toEqual([false, true, true, true, true])
+    expect(state.boxes.slice(1).every((b) => b.flag === undefined)).toBe(true)
+    expect(state.boxes[1]?.note).toContain('without touching')
+    expect(toSavePayload(state).map((b) => b.macroClass)).toEqual(['person'])
+  })
+
+  it('correct on a class with no macro: a flagged draft, the stand-in macro is never confirmed', () => {
+    const forklift: RetrainPipelineBox = {
+      ...BOX,
+      macroClass: 'person',
+      label: 'forklift',
+      macroUnknown: true,
+    }
+    const box = seedEditor([], [forklift], [], [verdict({ verdict: 'correct' })]).boxes[0]
+    expect(box?.draft).toBe(true)
+    expect(box?.flag?.verdict).toBe('uncertain')
+    expect(box?.flag?.reason).toContain('forklift')
   })
 })

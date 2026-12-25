@@ -1,17 +1,25 @@
 /** planning#1499: one answer per box, claimed under the set's lock. */
 
+import {
+  type InMemoryRecords,
+  type RetrainVerdictSubject,
+  RetrainVerdictSubjectSchema,
+} from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { InMemoryRecords, RetrainVerdictSubject } from '@dominevo/types'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { NcTextCatalog } from '../text-catalog.js'
+import {
+  type NcDetectionVerdictRecord,
+  NcDetectionVerdictRecordSchema,
+} from '../detection-verdict-ledger.js'
 import {
   answerBox,
   answersOfBox,
-  type NcReviewAnswerDeps,
   type NcReviewAnswerBy,
+  type NcReviewAnswerDeps,
 } from '../review-answers.js'
 import { buildReviewSet } from '../review-set.js'
 import { NcReviewSetStore, type ReviewSetBlobs } from '../review-set-store.js'
+import { type NcLanguage, NcTextCatalog } from '../text-catalog.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
 
 const NOW = 1_766_480_000_000
@@ -39,6 +47,8 @@ interface Harness {
   readonly sets: NcReviewSetStore
   readonly landed: { bytes: Buffer; subject: RetrainVerdictSubject }[]
   readonly recorded: { trackId: string; verdict: string; suggestedClass?: string }[]
+  /** The ledger rows as handed over, whole. */
+  readonly rows: NcDetectionVerdictRecord[]
   readonly setId: string
 }
 
@@ -46,6 +56,7 @@ async function harness(
   over: {
     mark?: NcReviewAnswerDeps['markTrackForRetrain']
     land?: NcReviewAnswerDeps['addVerdictFrameFromBytes']
+    language?: NcLanguage
   } = {},
 ): Promise<Harness> {
   const sets = new NcReviewSetStore({
@@ -72,6 +83,7 @@ async function harness(
   await sets.ensure(built, Buffer.from('frame'))
   const landed: Harness['landed'] = []
   const recorded: Harness['recorded'] = []
+  const rows: NcDetectionVerdictRecord[] = []
   const deps: NcReviewAnswerDeps = {
     sets,
     markTrackForRetrain: over.mark ?? (async () => ({ ok: true as const })),
@@ -83,6 +95,7 @@ async function harness(
       }),
     verdicts: {
       record: async (row) => {
+        rows.push(row)
         recorded.push({
           trackId: row.trackId,
           verdict: row.verdict,
@@ -90,11 +103,11 @@ async function harness(
         })
       },
     },
-    texts: new NcTextCatalog(),
+    texts: new NcTextCatalog({ language: over.language ?? 'en' }),
     logger: makeSilentLogger(),
     now: () => NOW,
   }
-  return { deps, sets, landed, recorded, setId: built.id }
+  return { deps, sets, landed, recorded, rows, setId: built.id }
 }
 
 beforeEach(() => {
@@ -235,5 +248,110 @@ describe('answersOfBox', () => {
     const ids = answersOfBox({ className: 'dog' }, new NcTextCatalog()).map((a) => a.id)
     expect(ids).not.toContain('wrong-as:animal')
     expect(ids).toContain('wrong-as:person')
+  })
+})
+
+/**
+ * planning#1499. Disarm: validate the id against `answers` only -> the horse is refused; drop the
+ * combination check -> the refused cases save; spread the facts into neither row -> the stored cases fail.
+ */
+describe('answerBox with the labels', () => {
+  /** What the two stores keep: a field their schemas do not know would vanish here. */
+  const stored = (h: Harness) => ({
+    ledger: h.rows.map((r) => NcDetectionVerdictRecordSchema.parse(r)),
+    frames: h.landed.map((l) => RetrainVerdictSubjectSchema.parse(l.subject)),
+  })
+
+  it('takes an id only the labels list, and says it in words', async () => {
+    const h = await harness({ language: 'it' })
+    expect(await answerBox(h.deps, h.setId, 'b1', 'wrong-as:carrot', BY)).toMatchObject({
+      reason: 'unknownAnswer',
+    })
+    const saved = await answerBox(h.deps, h.setId, 'b1', 'wrong-as:horse', BY)
+    expect(saved).toMatchObject({ status: 'saved', text: 'È: Cavallo' })
+    expect(h.recorded[0]).toMatchObject({ verdict: 'wrong', suggestedClass: 'horse' })
+    const other = await answerBox(h.deps, h.setId, 'b2', 'wrong-as:animal', BY)
+    expect(other).toMatchObject({ status: 'saved', text: 'È: un altro animale' })
+  })
+
+  it('another label with an imprecise box stores both, on the ledger, the frame and the set', async () => {
+    const h = await harness()
+    const saved = await answerBox(h.deps, h.setId, 'b1', 'wrong-as:deer', BY, { boxOff: true })
+    expect(saved).toMatchObject({
+      status: 'saved',
+      text: 'It is: Deer, box imprecise',
+      answered: { answerId: 'wrong-as:deer', boxOff: true },
+    })
+    const { ledger, frames } = stored(h)
+    const both = { verdict: 'wrong', suggestedClass: 'deer', boxOff: true }
+    expect(ledger[0]).toMatchObject(both)
+    expect(frames[0]).toMatchObject(both)
+    expect((await h.sets.get(h.setId))?.boxes[0]?.answered).toMatchObject({ boxOff: true })
+    const again = await answerBox(h.deps, h.setId, 'b1', 'correct', BY)
+    expect(again).toMatchObject({
+      status: 'already',
+      text: 'Already answered: It is: Deer, box imprecise',
+      answered: { boxOff: true },
+    })
+  })
+
+  it('the right label with an imprecise box is the box-off verdict of today', async () => {
+    const h = await harness({ language: 'it' })
+    const saved = await answerBox(h.deps, h.setId, 'b1', 'correct', BY, { boxOff: true })
+    expect(saved).toMatchObject({
+      text: 'Corretto, riquadro impreciso',
+      answered: { answerId: 'correct', boxOff: true },
+    })
+    const { ledger, frames } = stored(h)
+    expect(ledger[0]).toMatchObject({ verdict: 'box-off', boxOff: true })
+    expect(frames[0]).toMatchObject({ verdict: 'box-off', boxOff: true })
+  })
+
+  it('keeps a confirmation nobody touched apart from a chosen one', async () => {
+    const h = await harness()
+    const silent = await answerBox(h.deps, h.setId, 'b1', 'correct', BY, { untouched: true })
+    await answerBox(h.deps, h.setId, 'b2', 'correct', BY)
+    expect(silent).toMatchObject({ status: 'saved', text: 'Correct' })
+    const { ledger, frames } = stored(h)
+    expect(ledger[0]).toMatchObject({ verdict: 'correct', untouched: true })
+    expect(frames[0]).toMatchObject({ verdict: 'correct', untouched: true })
+    expect((await h.sets.get(h.setId))?.boxes[0]?.answered).toMatchObject({ untouched: true })
+    for (const row of [ledger[1], frames[1]]) {
+      expect(row).toBeDefined()
+      expect(row).not.toHaveProperty('untouched')
+      expect(row).not.toHaveProperty('boxOff')
+    }
+  })
+
+  it('box-off with the fact beside it is said once, and stored as today', async () => {
+    const h = await harness()
+    const saved = await answerBox(h.deps, h.setId, 'b1', 'box-off', BY, { boxOff: true })
+    expect(saved).toMatchObject({ status: 'saved', text: 'Box imprecise' })
+    expect(h.rows[0]).toMatchObject({ verdict: 'box-off' })
+    expect(h.rows[0]).not.toHaveProperty('boxOff')
+  })
+
+  it('refuses the combinations the contract does not have, and leaves the box free', async () => {
+    const h = await harness()
+    const wrong = [
+      ['wrong', { boxOff: true }],
+      ['wrong', { untouched: true }],
+      ['wrong-as:vehicle', { untouched: true }],
+      ['correct', { untouched: true, boxOff: true }],
+    ] as const
+    for (const [id, facts] of wrong) {
+      expect(await answerBox(h.deps, h.setId, 'b1', id, BY, facts)).toMatchObject({
+        status: 'refused',
+        reason: 'unknownAnswer',
+      })
+    }
+    expect(h.rows).toEqual([])
+    expect(h.landed).toEqual([])
+    const plain = await answerBox(h.deps, h.setId, 'b1', 'correct', BY, {
+      untouched: false,
+      boxOff: false,
+    })
+    expect(plain.status).toBe('saved')
+    expect(h.rows[0]).not.toHaveProperty('boxOff')
   })
 })

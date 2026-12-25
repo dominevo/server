@@ -71,6 +71,8 @@ export interface EditorBox {
   readonly origin?: RetrainOrigin | null
   /** A machine proposal nobody confirmed. Never saved. */
   readonly draft: boolean
+  /** The pipeline's class has no macro: `macroClass` is a stand-in. Never saved. */
+  readonly macroUnknown?: boolean
   /** Why it is here — the pipeline basis, the LLM's reasoning. Never saved. */
   readonly note?: string
   readonly flag?: EditorFlag
@@ -158,6 +160,7 @@ export function pipelineDrafts(boxes: readonly RetrainPipelineBox[]): readonly E
       origin: pipelineOrigin(p),
       bbox: p.bbox,
       macroClass: p.macroClass,
+      ...(p.macroUnknown === true ? { macroUnknown: true } : {}),
       ...(p.label !== undefined ? { label: p.label } : {}),
       ...(p.subLabel !== undefined ? { subLabel: p.subLabel } : {}),
       kind: 'subject',

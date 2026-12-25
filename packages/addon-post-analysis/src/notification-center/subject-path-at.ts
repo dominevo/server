@@ -27,6 +27,7 @@ export interface SubjectPathAt {
   readonly points: readonly SubjectPathPoint[]
   /** What the trail reduced to, for the line that says why nothing is drawn. */
   readonly nodes: number
+  /** Positions up to the frame that were whole-frame placeholders; the subject's box is not one. */
   readonly unlocalized: number
 }
 
@@ -37,13 +38,52 @@ export function subjectPathAt(input: SubjectPathAtInput): SubjectPathAt {
     input.subjectBox === null || before.length === 0
       ? []
       : [subjectPathSampleFromBox(input.subjectBox, input.at)]
+  const samples = before.map((p) => subjectPathSampleFromBox(p.bbox, p.timestamp))
   const path = buildSubjectPath(
-    [...before.map((p) => subjectPathSampleFromBox(p.bbox, p.timestamp)), ...end],
+    [...samples, ...end],
     input.maxPoints === undefined ? {} : { maxPoints: input.maxPoints },
   )
   return {
     points: isDrawableSubjectPath(path) ? path.nodes.map((n) => ({ x: n.x, y: n.y })) : [],
     nodes: path.nodes.length,
-    unlocalized: path.unlocalized,
+    unlocalized: buildSubjectPath(samples).unlocalized,
   }
+}
+
+export interface SubjectPathFromInput {
+  /** The subject's trail, oldest first, normalised to the frame. */
+  readonly trail: readonly NcSubjectTrailPoint[]
+  /** The instant the frame shows: only later positions are taken. */
+  readonly at: number
+  /** The last instant taken. */
+  readonly until: number
+  /** Where the path up to the frame ended; `null` when there is none. */
+  readonly start: SubjectPathPoint | null
+  /** The subject's box on the frame, whose centre is the start when there is no path. */
+  readonly subjectBox: NcNormBox | null
+  readonly maxPoints: number
+}
+
+/**
+ * Where the subject went AFTER the frame, reduced as the path before it and joined to it: the first
+ * point is `start`, else the centre of the subject's box. Empty when it has neither (nothing to join
+ * the line to), or when fewer than two points are left.
+ */
+export function subjectPathFrom(input: SubjectPathFromInput): readonly SubjectPathPoint[] {
+  const start =
+    input.start ??
+    (input.subjectBox === null
+      ? undefined
+      : buildSubjectPath([subjectPathSampleFromBox(input.subjectBox)]).nodes[0])
+  if (start === undefined) return []
+  const path = buildSubjectPath(
+    [
+      { x: start.x, y: start.y, timestamp: input.at },
+      ...input.trail
+        .filter((p) => p.timestamp > input.at && p.timestamp <= input.until)
+        .map((p) => subjectPathSampleFromBox(p.bbox, p.timestamp)),
+    ],
+    { maxPoints: input.maxPoints },
+  )
+  return isDrawableSubjectPath(path) ? path.nodes.map((n) => ({ x: n.x, y: n.y })) : []
 }

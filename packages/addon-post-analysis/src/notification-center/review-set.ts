@@ -12,13 +12,13 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { NcTrackAtInstant } from './notification-image.js'
-import { subjectPathAt } from './subject-path-at.js'
+import { type SubjectPathAt, subjectPathAt, subjectPathFrom } from './subject-path-at.js'
 import type { NcSubjectTrailPoint } from './trigger-zone-still.js'
 
-/** How long a set lives after its last registration. */
 /** The media location the frames live under: a tenant of the `artifacts` class, like the retrain frames. */
 export const REVIEW_MEDIA_LOCATION = 'reviewSets'
 
+/** How long a set lives after its last registration. */
 export const REVIEW_SET_TTL_MS = 24 * 3600_000
 /** The most sets held at once; the oldest go first. */
 export const REVIEW_SET_MAX = 500
@@ -34,6 +34,10 @@ const NormBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h:
 export const ReviewAnsweredSchema = z.object({
   answerId: z.string().min(1),
   at: z.number(),
+  /** The box was called imprecise beside the answer. */
+  boxOff: z.boolean().optional(),
+  /** The answer was sent without touching the box. */
+  untouched: z.boolean().optional(),
 })
 export type ReviewAnswered = z.infer<typeof ReviewAnsweredSchema>
 
@@ -72,6 +76,9 @@ export const ReviewSetRowSchema = z.object({
   subjectBoxId: z.string().nullable(),
   /** Where the subject went until `at`, oldest first, normalised; absent when there is no path. */
   path: z.array(z.tuple([z.number(), z.number()])).optional(),
+  /** Where it went from `at` until the set was frozen: first the last point of `path`, or the centre
+   *  of the subject's box when there is no `path`. Absent when it went nowhere. */
+  pathAfter: z.array(z.tuple([z.number(), z.number()])).optional(),
   createdAt: z.number(),
   expiresAt: z.number(),
   /** False from the first write until the frame is stored: a reader treats a not-ready set as absent. */
@@ -114,7 +121,24 @@ export interface BuildReviewSetInput {
   readonly zones: readonly ReviewZoneInput[] | null
   /** The notified subject's trail, normalised, oldest first; `null` = the read failed. */
   readonly trail: readonly NcSubjectTrailPoint[] | null
+  /** When the set is frozen, at the sending: `pathAfter` ends here. */
   readonly now: number
+}
+
+/** Why a set has no `path`, with the numbers that tell the causes apart: a log line the caller owes. */
+export interface ReviewPathAbsence {
+  readonly reason:
+    | 'trail-unreadable'
+    /** The read answered no position at all: the track is gone, or the frame size is not known. */
+    | 'no-positions'
+    | 'no-position-before'
+    /** Every position before the picture was a whole-frame placeholder. */
+    | 'not-localised'
+    | 'did-not-move'
+  /** The picture's instant minus the subject's first position; `null` with no position. */
+  readonly pictureAfterTrackStartMs: number | null
+  readonly positionsBefore: number
+  readonly nodes: number
 }
 
 /** What the build left out and why: each entry is a log line the caller owes. */
@@ -128,6 +152,29 @@ export type ReviewSetNote =
 export interface BuiltReviewSet {
   readonly row: ReviewSetRow
   readonly notes: readonly ReviewSetNote[]
+  /** `null` when the set has a path. */
+  readonly pathAbsence: ReviewPathAbsence | null
+}
+
+type Point = [number, number]
+
+function pathAbsenceOf(input: BuildReviewSetInput, path: SubjectPathAt): ReviewPathAbsence | null {
+  if (path.points.length > 0) return null
+  const trail = input.trail ?? []
+  const first = trail[0]
+  const positionsBefore = trail.filter((p) => p.timestamp <= input.at).length
+  const reason = ((): ReviewPathAbsence['reason'] => {
+    if (input.trail === null) return 'trail-unreadable'
+    if (first === undefined) return 'no-positions'
+    if (positionsBefore === 0) return 'no-position-before'
+    return path.unlocalized === positionsBefore ? 'not-localised' : 'did-not-move'
+  })()
+  return {
+    reason,
+    pictureAfterTrackStartMs: first === undefined ? null : input.at - first.timestamp,
+    positionsBefore,
+    nodes: path.nodes,
+  }
 }
 
 /** Four decimals: a tenth of a pixel on a 1000 px picture, and a short answer. */
@@ -159,15 +206,23 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
     answered: null,
   }))
   if (input.trail === null) notes.push('trail-unreadable')
-  const path = subjectPathAt({
-    trail: input.trail ?? [],
+  const subjectBox = subject?.bbox ?? null
+  const trail = input.trail ?? []
+  const maxPoints = REVIEW_SET_MAX_PATH_POINTS
+  const before = subjectPathAt({ trail, at: input.at, subjectBox, maxPoints })
+  const path = before.points.map((p): Point => [round4(p.x), round4(p.y)])
+  const pathAfter = subjectPathFrom({
+    trail,
     at: input.at,
-    subjectBox: subject?.bbox ?? null,
-    maxPoints: REVIEW_SET_MAX_PATH_POINTS,
-  }).points.map((p): [number, number] => [round4(p.x), round4(p.y)])
+    until: input.now,
+    start: before.points.at(-1) ?? null,
+    subjectBox,
+    maxPoints,
+  }).map((p): Point => [round4(p.x), round4(p.y)])
   const id = reviewSetIdOf(reviewSetKey(input.recordId, input.deviceId, input.subjectTrackId))
   return {
     notes,
+    pathAbsence: pathAbsenceOf(input, before),
     row: {
       id,
       recordId: input.recordId,
@@ -184,6 +239,10 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
       boxes,
       subjectBoxId: subject === undefined ? null : 'b1',
       ...(path.length > 0 ? { path } : {}),
+      // Points that round onto one another are a subject that stayed: nothing to draw.
+      ...(pathAfter.some(([x, y]) => x !== pathAfter[0]?.[0] || y !== pathAfter[0]?.[1])
+        ? { pathAfter }
+        : {}),
       createdAt: input.now,
       expiresAt: input.now + REVIEW_SET_TTL_MS,
       ready: false,

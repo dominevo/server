@@ -43,6 +43,10 @@ export const NcDetectionVerdictRecordSchema = z.object({
   verdict: z.enum(['correct', 'wrong', 'wrong-label', 'box-off']),
   /** The class the operator said it really was. Only with `wrong`. */
   suggestedClass: z.string().min(1).optional(),
+  /** The person also called the box imprecise (planning#1499); beside `wrong` it is the only trace. */
+  boxOff: z.boolean().optional(),
+  /** Only with `correct`: sent without touching the box, a silent confirmation. */
+  untouched: z.boolean().optional(),
   /** Whose notification it was (the owner of the delivery). */
   userId: z.string().min(1),
   ruleId: z.string().min(1),

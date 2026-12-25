@@ -496,6 +496,9 @@
     "wrongClass": "Hai risposto \"sbagliato\": è {{class}} — diventa una riclassificazione quando confermi.",
     "wrong": "Hai risposto \"sbagliato\" senza dire cosa fosse — controlla questo riquadro.",
     "wrongLabel": "Hai risposto \"etichetta sbagliata, classe giusta\": la classe resta, controlla l'etichetta.",
-    "boxOff": "Hai risposto \"riquadro impreciso\": l'oggetto è giusto, il riquadro no. Ridisegnalo prima di confermare."
+    "boxOff": "Hai risposto \"riquadro impreciso\": l'oggetto è giusto, il riquadro no. Ridisegnalo prima di confermare.",
+    "wrongClassBoxOff": "Hai risposto: è {{class}}, e il riquadro è impreciso. Ridisegnalo prima di confermare.",
+    "untouched": "Hai inviato la risposta senza toccare questo riquadro: controllalo, poi conferma.",
+    "noMacro": "Hai risposto \"corretto\", ma \"{{class}}\" non appartiene a nessuna classe del dataset: scegline una prima di confermare."
   }
 }

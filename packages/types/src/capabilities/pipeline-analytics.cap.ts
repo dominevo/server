@@ -1681,6 +1681,10 @@ export const RetrainVerdictSchema = z.object({
   suggestedLabel: z.string().optional(),
   /** The track the notification reported (a still's track is long gone). */
   trackId: z.string(),
+  /** The box was also called imprecise: whatever the class answer, it stays a draft. Absent = not said. */
+  boxOff: z.boolean().optional(),
+  /** Sent without touching the box: a weaker `correct`, so the box stays a draft. Absent = not said. */
+  untouched: z.boolean().optional(),
   /** When the answer was given, epoch ms. */
   at: z.number().optional(),
 })
@@ -1703,6 +1707,10 @@ export const RetrainVerdictSubjectSchema = z.object({
   bbox: RetrainBboxSchema.optional(),
   verdict: RetrainVerdictValueSchema,
   suggestedClass: z.string().optional(),
+  /** The person also called the box imprecise, whatever the class answer was. */
+  boxOff: z.boolean().optional(),
+  /** Sent without touching the box: the label shown was let stand, not chosen. */
+  untouched: z.boolean().optional(),
   at: z.number().optional(),
 })
 export type RetrainVerdictSubject = z.infer<typeof RetrainVerdictSubjectSchema>
@@ -1748,6 +1756,9 @@ export const RetrainPipelineBoxSchema = z.object({
   /** Normalised `[0,1]` against the full frame. */
   bbox: RetrainBboxSchema,
   macroClass: RetrainMacroClassSchema,
+  /** The detector's own class (in `label`) has no macro: `macroClass` is a stand-in a person must
+   *  choose, never confirmed on its own. Absent = `macroClass` is known. */
+  macroUnknown: z.boolean().optional(),
   label: z.string().optional(),
   subLabel: z.string().optional(),
   /** The detection score of the position used, when it was recorded. */

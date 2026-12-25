@@ -19,9 +19,9 @@ import { NcDeliveryIndex } from '../delivery-index.js'
 import { answerBox, type NcReviewAnswerDeps } from '../review-answers.js'
 import {
   createReviewHandler,
-  reviewPathOf,
-  REVIEW_POST_MAX_BYTES,
   type NcReviewHubPorts,
+  REVIEW_POST_MAX_BYTES,
+  reviewPathOf,
 } from '../review-plane.js'
 import { buildReviewSet } from '../review-set.js'
 import { NcReviewSetStore, type ReviewSetBlobs } from '../review-set-store.js'
@@ -184,8 +184,8 @@ async function setup(
         : {
             get: (id) => sets.get(id),
             readFrame: (row) => sets.readFrame(row),
-            answer: (setId, boxId, answerId, by) =>
-              answerBox(answerDeps, setId, boxId, answerId, by),
+            answer: (setId, boxId, answerId, by, facts) =>
+              answerBox(answerDeps, setId, boxId, answerId, by, facts),
             texts,
           },
     hub: {
@@ -203,26 +203,47 @@ async function setup(
 }
 
 describe('GET review/<dlv>', () => {
-  it('carries the frozen path of the subject, and answers exactly the shared fixture', async () => {
-    const h = await setup({
+  const readFixture = (name: string): unknown =>
+    JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
+  const walked = () =>
+    setup({
       trail: [
         [-3000, 0.75, 0.31],
         [-2000, 0.6123456, 0.28],
         [-1000, 0.5, 0.24],
+        [2000, 0.3, 0.24],
+        [4000, 0.2, 0.3],
       ],
     })
+
+  it('answers exactly the shared fixture: labels beside the answers, the path and what follows it', async () => {
+    const h = await walked()
     const reply = await call(h.handler, `/${h.ref}`, 'ann')
     // The delivery reference is random: the fixture holds a fixed one.
     const body: unknown = JSON.parse(reply.raw.toString('utf8').replaceAll(h.ref, 'dlv_fixture'))
-    const fixture: unknown = JSON.parse(
-      readFileSync(new URL('./fixtures/review-set-with-path.json', import.meta.url), 'utf8'),
+    expect(body).toEqual(readFixture('review-set-with-labels.json'))
+  })
+
+  it('without the new optional fields it is, to the byte of the fixture, what an older app reads', async () => {
+    const h = await walked()
+    const reply = await call(h.handler, `/${h.ref}`, 'ann')
+    const { pathAfter, ...rest } = reply.body
+    expect(pathAfter).toBeDefined()
+    const boxes = (reply.body['boxes'] as Record<string, unknown>[]).map(({ labels, ...box }) => {
+      expect(labels).toBeDefined()
+      return box
+    })
+    const older: unknown = JSON.parse(
+      JSON.stringify({ ...rest, boxes }).replaceAll(h.ref, 'dlv_fixture'),
     )
-    expect(body).toEqual(fixture)
+    expect(older).toEqual(readFixture('review-set-with-path.json'))
   })
 
   it('has no path key when the subject left no trail', async () => {
     const h = await setup()
-    expect((await call(h.handler, `/${h.ref}`, 'ann')).body).not.toHaveProperty('path')
+    const { body } = await call(h.handler, `/${h.ref}`, 'ann')
+    expect(body).not.toHaveProperty('path')
+    expect(body).not.toHaveProperty('pathAfter')
   })
 
   it('lists the boxes with their answers, in fractions, and leaks no track id', async () => {
@@ -369,6 +390,8 @@ describe('refusals, the same on GET, frame and POST', () => {
   })
 })
 
+const BAD_FLAG = '{"answers":[{"boxId":"b1","answerId":"correct","boxOff":"yes"}]}'
+
 describe('POST review/<dlv>', () => {
   it('answers each box on its own: one saved, one refused, and the first answer stands', async () => {
     const h = await setup()
@@ -407,13 +430,57 @@ describe('POST review/<dlv>', () => {
     expect(boxes[1]?.answered).toBeNull()
   })
 
+  it('takes boxOff and untouched, returns boxOff with words for both, and keeps untouched to itself', async () => {
+    const h = await setup()
+    const post = (answers: object[]) =>
+      call(h.handler, `/${h.ref}`, 'ann', 'POST', JSON.stringify({ answers }))
+    const reply = await post([{ boxId: 'b1', answerId: 'wrong-as:squirrel', boxOff: true }])
+    const both = { answerId: 'wrong-as:squirrel', text: 'It is: Squirrel, box imprecise' }
+    expect(reply.body['results']).toEqual([
+      {
+        boxId: 'b1',
+        status: 'saved',
+        text: both.text,
+        answered: { ...both, at: T0, boxOff: true },
+      },
+    ])
+    const seen = (await call(h.handler, `/${h.ref}`, 'ann')).body['boxes'] as {
+      answered: unknown
+    }[]
+    expect(seen[0]?.answered).toEqual({ ...both, at: T0, boxOff: true })
+
+    const silent = await setup()
+    const sent = await call(
+      silent.handler,
+      `/${silent.ref}`,
+      'ann',
+      'POST',
+      '{"answers":[{"boxId":"b1","answerId":"correct","untouched":true}]}',
+    )
+    const plain = { answerId: 'correct', at: T0, text: 'Correct' }
+    expect(sent.body['results']).toEqual([
+      { boxId: 'b1', status: 'saved', text: 'Correct', answered: plain },
+    ])
+    expect((await silent.sets.get(silent.setId))?.boxes[0]?.answered?.untouched).toBe(true)
+    const view = (await call(silent.handler, `/${silent.ref}`, 'ann')).body['boxes'] as {
+      answered: unknown
+    }[]
+    expect(view[0]?.answered).toEqual(plain)
+  })
+
   it('refuses a body that is too large (413) or malformed (400) and answers nothing', async () => {
     const h = await setup()
     const big = JSON.stringify({
       answers: [{ boxId: 'b1', answerId: 'x'.repeat(REVIEW_POST_MAX_BYTES) }],
     })
     expect((await call(h.handler, `/${h.ref}`, 'ann', 'POST', big)).status).toBe(413)
-    for (const bad of ['not json', '{}', '{"answers":[]}', '{"answers":[{"boxId":"b1"}]}']) {
+    for (const bad of [
+      'not json',
+      '{}',
+      '{"answers":[]}',
+      '{"answers":[{"boxId":"b1"}]}',
+      BAD_FLAG,
+    ]) {
       expect((await call(h.handler, `/${h.ref}`, 'ann', 'POST', bad)).status).toBe(400)
     }
     expect(h.marked).toEqual([])

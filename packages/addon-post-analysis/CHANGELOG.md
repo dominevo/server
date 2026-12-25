@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications of addons are no longer held or lost when the list of installed addons does not answer.
 - The logs no longer write the name an addon gave to a notification about something not everybody may see
 - An addon that a node received with its server update is no longer announced as available, and an available addon in a grouped notification names its node (#1580)
+- The review of a notification in the app offers the label of each box to choose from, takes an imprecise box beside any label, and draws where the subject went after the picture (#1499)
+- The review of a notification no longer reads a licence plate or an unknown object as an animal, and the training page is told when a box was called imprecise or was not touched (#1499)
 
 ## [0.1.95] - 2026-12-25
 
