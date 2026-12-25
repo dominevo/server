@@ -4,7 +4,7 @@
 
 # Decisions
 
-1208 architecture decision records. One file per decision, never
+1211 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1223,6 +1223,9 @@ that rots.
 | D1245 | [A restream is cut only between pictures, and a GPU error in a decode worker gets a new device context or ends the session](adr-1245-a-restream-is-cut-between-pictures-and-a-gpu-error-gets-a-new-device-context.md) | ✅ accepted | 2026-12-24 |
 | D1246 | [An alarm message draws its lists in the notification's content, a list may turn pages, and a refused drawing never costs the message](adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md) | ✅ accepted | 2026-12-24 |
 | D1247 | [One read of auth is bridged to the hub's own runners by path, and the namespace stays closed](adr-1247-one-read-of-auth-is-bridged-to-the-hubs-own-runners-by-path-and-the-namespace-stays-closed.md) | ✅ accepted | 2026-12-24 |
+| D1248 | [A command is sent within a limit or never, and is written to the hub at most once](adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md) | ✅ accepted | 2026-12-24 |
+| D1249 | [A rule's picture is the clean frame, a crop or nothing, and only the debug tools draw on one](adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md) | ✅ accepted | 2026-12-24 |
+| D1251 | [A linked trigger is edited from both ends, by one hook, and one side writes each automation](adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

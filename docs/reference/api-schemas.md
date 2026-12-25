@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1656 shared schemas.**
+**1655 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6791,22 +6791,13 @@ Enum: `"webrtc" \| "hls"`
 - `name?`: `string`
 - `ref?`: `{ deviceId: number; userRef: string }`
 
-### `NcMediaFrameSchema`
-
-Enum: `"cropped" \| "full" \| "boxed"`
-
 ### `NcMediaImageSchema`
 
-Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
+Enum: `"clean" \| "crop" \| "none"`
 
 ### `NcMediaPolicySchema`
 
 - `image?`: `NcMediaImageSchema`
-- `showTriggerZone?`: `boolean`
-- `showSubjectPath?`: `boolean`
-- `attach?`: `"best" \| "best-matching" \| "keyFrame" \| "none"`
-- `frame?`: `NcMediaFrameSchema`
-- `zoneCrop?`: `boolean`
 - `gif?`: `boolean`
 - `clip?`: `boolean`
 - `audio?`: `boolean`
