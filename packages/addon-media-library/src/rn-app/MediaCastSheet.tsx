@@ -11,12 +11,12 @@ import {
   Icon,
   SheetHeader,
   SheetModal,
-  SkeletonBox,
   StatusPill,
   useConfirm,
   useKitIsAdmin,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { MediaSkeleton } from './components/MediaSkeleton.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
 import {
@@ -269,7 +269,7 @@ export function MediaCastSheet({
               {t('media.cast.searching')}
             </Text>
             {SKELETON_ROWS.map((n) => (
-              <SkeletonBox key={n} style={styles.skeleton} />
+              <MediaSkeleton key={n} style={styles.skeleton} />
             ))}
           </View>
         ) : null}

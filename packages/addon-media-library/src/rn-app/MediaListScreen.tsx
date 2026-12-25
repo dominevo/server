@@ -4,17 +4,18 @@
  */
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import { useKitTheme } from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
 import { MediaErrorState } from './MediaErrorState.js'
-import { MediaPosterGrid } from './MediaPosterGrid.js'
+import { MediaPosterGrid, MediaPosterGridSkeleton } from './MediaPosterGrid.js'
 import { MediaNothingHere } from './components/MediaNothingHere.js'
+import { MediaSkeleton, MediaSkeletonText } from './components/MediaSkeleton.js'
 import { isUnreadableLimit } from './media-age.js'
 import { countLine } from './media-browse-labels.js'
 import { GRID_MIN_TILE_WIDE } from './media-grid.js'
 import { LIST_TITLE_KEY, listPreset } from './media-home.js'
 import type { MediaListId } from './media-routes.js'
-import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { useMediaDevice } from './use-media-device.js'
 import { useMyList } from './use-media-home.js'
 import { useMediaHeader } from './use-media-nav.js'
@@ -60,9 +61,16 @@ function MyList(): React.JSX.Element {
       )
     }
     return (
-      <View style={styles.skeletons} testID="media-list-pending">
-        <SkeletonBox style={styles.skeleton} />
-      </View>
+      <MediaPosterGridSkeleton
+        testID="media-list-pending"
+        {...(computer ? { minTile: GRID_MIN_TILE_WIDE } : {})}
+        header={
+          <View style={styles.bar}>
+            <MediaSkeletonText style={styles.count} width={110} />
+            <MediaSkeletonText style={styles.count} width={130} />
+          </View>
+        }
+      />
     )
   }
   if (first.total === 0) {
@@ -107,7 +115,7 @@ function MyList(): React.JSX.Element {
           </View>
         ) : pages.isFetchingNextPage ? (
           <View style={styles.more}>
-            <SkeletonBox style={styles.moreSkeleton} />
+            <MediaSkeleton style={styles.moreSkeleton} />
           </View>
         ) : undefined
       }
@@ -117,8 +125,6 @@ function MyList(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  skeletons: { padding: SCREEN_GUTTER },
-  skeleton: { height: 220 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

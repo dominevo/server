@@ -29,6 +29,8 @@ import { MediaOutlineButton } from './MediaOutlineButton.js'
 
 export interface MediaCatalogueFollowedProps {
   readonly query: ListQuery<Followed>
+  /** How much of the page this list has while it is read. */
+  readonly share?: number
   /** What comes out next, as far as it is known: it tells a weekly series. */
   readonly calendar: readonly FollowCalendarItem[]
   readonly writes: CatalogueWrites
@@ -37,6 +39,7 @@ export interface MediaCatalogueFollowedProps {
 
 export function MediaCatalogueFollowed({
   query,
+  share = 1,
   calendar,
   writes,
   onOpen,
@@ -47,7 +50,11 @@ export function MediaCatalogueFollowed({
   const say = usePhrases()
   const now = Date.now()
   return (
-    <CatalogueList query={query} failedTitle={t('media.catalogue.followedFailed')}>
+    <CatalogueList
+      query={query}
+      failedTitle={t('media.catalogue.followedFailed')}
+      shape={{ poster: true, share }}
+    >
       {(rows) =>
         rows.length === 0 ? (
           <EmptyState
@@ -115,6 +122,9 @@ const HIT_WORDS = {
   movie: { heading: 'media.nav.movies', kind: 'media.catalogue.kindMovie' },
 } as const
 
+/** The two groups of a search share the page. */
+const HIT_GROUP_SHARE = 0.5
+
 function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.Element | null {
   const t = useMediaT()
   const urls = useMediaUrls()
@@ -126,7 +136,11 @@ function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.E
   return (
     <View>
       <CatalogueHeading text={t(HIT_WORDS[kind].heading)} />
-      <CatalogueList query={query} failedTitle={t('media.search.failed')}>
+      <CatalogueList
+        query={query}
+        failedTitle={t('media.search.failed')}
+        shape={{ poster: true, share: HIT_GROUP_SHARE }}
+      >
         {(hits) =>
           hits.map((hit, index) => {
             const key = titleKey(kind, hit.tmdbId)

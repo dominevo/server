@@ -5,9 +5,10 @@
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
-import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import type { MediaUrls } from '../media-urls.js'
 import { MediaPoster } from './MediaPoster.js'
+import { MediaSkeleton, MediaSkeletonText } from './MediaSkeleton.js'
 
 const POSTER_WIDTH = 44
 const POSTER_HEIGHT = 66
@@ -86,6 +87,36 @@ export function MediaCatalogueRow({
   )
 }
 
+/** How high a row is, near enough to count how many fill a page. */
+export const CATALOGUE_ROW_HEIGHT = { poster: POSTER_HEIGHT + 2 * SPACING.md, plain: 54 } as const
+
+export interface MediaCatalogueRowSkeletonProps {
+  /** The rows of the list have a picture. */
+  readonly poster: boolean
+  readonly first: boolean
+}
+
+/** A row on its way. */
+export function MediaCatalogueRowSkeleton({
+  poster,
+  first,
+}: MediaCatalogueRowSkeletonProps): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <View
+      style={[styles.row, first ? null : { borderTopWidth: 1, borderTopColor: colors.border }]}
+      testID="media-catalogue-row-pending"
+    >
+      {poster ? <MediaSkeleton style={styles.poster} /> : null}
+      <View style={styles.words}>
+        <MediaSkeletonText style={styles.title} width="60%" />
+        <MediaSkeletonText style={styles.line} width="40%" />
+      </View>
+      <MediaSkeleton style={styles.pill} />
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -93,6 +124,8 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     paddingVertical: SPACING.md,
   },
+  poster: { width: POSTER_WIDTH, height: POSTER_HEIGHT },
+  pill: { width: 64, height: 18, borderRadius: RADIUS.sm },
   words: { flex: 1, gap: SPACING.xs },
   title: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   line: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 17 },

@@ -4,10 +4,12 @@
  * said it and the way to that list.
  */
 import React from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
+import { useMediaFrame } from '../media-frame.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaT } from '../use-media-t.js'
+import { MediaSkeleton, MediaSkeletonText, fillCount, skeletonKeys } from './MediaSkeleton.js'
 
 export interface MediaRailProps {
   readonly title: string
@@ -74,6 +76,43 @@ export function MediaRail({
   )
 }
 
+export interface MediaRailSkeletonProps {
+  readonly tile: { readonly width: number; readonly height: number }
+  /** The style of each line under a tile. */
+  readonly lines: readonly TextStyle[]
+  readonly testID?: string
+}
+
+const TITLE_WIDTH = 160
+/** How much of its tile each line under it takes: a name, then a shorter word on it. */
+const LINE_WIDTHS = ['80%', '55%'] as const
+
+/** A shelf on its way: as high as the shelf, its tiles running out of the page like the real ones. */
+export function MediaRailSkeleton({
+  tile,
+  lines,
+  testID,
+}: MediaRailSkeletonProps): React.JSX.Element {
+  const { contentWidth } = useMediaFrame()
+  return (
+    <View style={styles.rail} testID={testID}>
+      <View style={[styles.head, styles.gutter]}>
+        <MediaSkeletonText style={styles.title} width={TITLE_WIDTH} />
+      </View>
+      <View style={[styles.row, styles.gutter, styles.shadows]}>
+        {skeletonKeys(fillCount(contentWidth, tile.width + SPACING.lg)).map((key) => (
+          <View key={key} style={[styles.shadow, { width: tile.width }]}>
+            <MediaSkeleton style={tile} />
+            {lines.map((line, index) => (
+              <MediaSkeletonText key={index} style={line} width={LINE_WIDTHS[index] ?? '55%'} />
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   rail: { gap: SPACING.lg },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.md },
@@ -83,4 +122,7 @@ const styles = StyleSheet.create({
   all: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   allText: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.medium },
   row: { gap: SPACING.lg },
+  gutter: { paddingHorizontal: SCREEN_GUTTER },
+  shadows: { flexDirection: 'row', overflow: 'hidden' },
+  shadow: { flexShrink: 0, gap: SPACING.md },
 })

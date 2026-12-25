@@ -23,7 +23,7 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AbsentEpisodeRow, EpisodeRow } from './components/MediaEpisodeRow.js'
+import { AbsentEpisodeRow, EpisodeRow, EpisodeRowsSkeleton } from './components/MediaEpisodeRow.js'
 import { MediaFactsBox } from './components/MediaFactsBox.js'
 import { MediaSeasonPicker } from './components/MediaSeasonPicker.js'
 import { MediaStartTracksRow } from './components/MediaStartTracksRow.js'
@@ -61,7 +61,7 @@ import {
 import { episodeThumbPath, markSeason, singleOutcome, watchActions } from './media-watched.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
-import { MediaCastRow } from './components/MediaCastRow.js'
+import { MediaCastRow, MediaCastRowSkeleton } from './components/MediaCastRow.js'
 import { MediaSeriesActions } from './components/MediaSeriesActions.js'
 import { useMediaDevice } from './use-media-device.js'
 import { detailFacts } from './media-watchlist.js'
@@ -76,10 +76,11 @@ import {
   useSeasons,
   useSetWatchlisted,
 } from './use-media.js'
-import { Icon, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
+import { MediaSkeleton, MediaSkeletonText } from './components/MediaSkeleton.js'
 import { MediaCastBanner } from './components/MediaCastBanner.js'
 import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
 import { pausedElsewhere } from './media-continuity.js'
@@ -98,6 +99,8 @@ const WIDE_TOP = 72
 const WIDE_FACTS_SPACE = 240
 const POSTER_RATIO = 1.5
 const FAB_SIZE = 56
+const TITLE_SHADOW = 220
+const META_SHADOW = 160
 
 export interface MediaSeriesScreenProps {
   readonly seriesId: string
@@ -371,7 +374,13 @@ export function MediaSeriesScreen({
 
   const title =
     detail === undefined ? (
-      <SkeletonBox style={styles.titleSkeleton} />
+      <>
+        <MediaSkeletonText
+          style={[styles.title, computer ? styles.titleWide : null]}
+          width={TITLE_SHADOW}
+        />
+        <MediaSkeletonText style={styles.metaShadow} width={META_SHADOW} />
+      </>
     ) : (
       <Text
         style={[styles.title, computer ? styles.titleWide : null, { color: colors.foreground }]}
@@ -392,14 +401,20 @@ export function MediaSeriesScreen({
       genres={computer ? [] : genres}
     />
   )
-  const overview = detail?.overview ? (
-    <Text style={[styles.overview, { color: colors.foregroundMuted }]} numberOfLines={3}>
-      {detail.overview}
-      {!computer && overviewNeedsMore(detail.overview) ? (
-        <Text style={{ color: colors.foreground }}>{` ${t('media.series.more')}`}</Text>
-      ) : null}
-    </Text>
-  ) : null
+  const overview =
+    detail === undefined ? (
+      <View>
+        <MediaSkeletonText style={styles.overview} width="100%" />
+        <MediaSkeletonText style={styles.overview} width="70%" />
+      </View>
+    ) : detail?.overview ? (
+      <Text style={[styles.overview, { color: colors.foregroundMuted }]} numberOfLines={3}>
+        {detail.overview}
+        {!computer && overviewNeedsMore(detail.overview) ? (
+          <Text style={{ color: colors.foreground }}>{` ${t('media.series.more')}`}</Text>
+        ) : null}
+      </Text>
+    ) : null
   const banners = (
     <>
       {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
@@ -408,7 +423,12 @@ export function MediaSeriesScreen({
       ) : null}
     </>
   )
-  const buttons = (
+  // Which episode the button plays is known once the season's are.
+  const actionsWait =
+    entry === null && (seasons.isPending || (season !== null && episodes.isPending))
+  const buttons = actionsWait ? (
+    <MediaSkeleton style={[styles.ctaShadow, computer ? styles.ctaShadowWide : null]} />
+  ) : (
     <MediaSeriesActions
       computer={computer}
       playLabel={
@@ -442,7 +462,11 @@ export function MediaSeriesScreen({
       {detail !== undefined && detail !== null ? (
         <MediaBlockedFor itemId={seriesId} title={detail.title} />
       ) : null}
-      <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
+      {details.isPending ? (
+        <MediaCastRowSkeleton />
+      ) : (
+        <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
+      )}
     </View>
   )
   const seasonPicker = (
@@ -570,9 +594,7 @@ export function MediaSeriesScreen({
       />
     </View>
   ) : episodes.data === undefined || !lacking.settled ? (
-    <View style={styles.episodes}>
-      <SkeletonBox style={styles.episodeSkeleton} />
-    </View>
+    <EpisodeRowsSkeleton size={size} />
   ) : null
 
   return (
@@ -672,7 +694,9 @@ const styles = StyleSheet.create({
   titleWide: { fontSize: WIDE_TITLE },
   aside: { position: 'absolute', top: WIDE_TOP, left: SPACING['3xl'], gap: SPACING.xl },
   wideHead: { paddingTop: WIDE_TOP, paddingBottom: SPACING.lg, gap: SPACING.xl },
-  titleSkeleton: { height: 30, width: 220 },
+  ctaShadow: { height: 48 },
+  ctaShadowWide: { width: 200 },
+  metaShadow: { fontSize: TYPOGRAPHY.size.md },
   body: {
     paddingHorizontal: SCREEN_GUTTER,
     paddingTop: SPACING.lg,
@@ -707,7 +731,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   episodes: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg },
-  episodeSkeleton: { height: 68 },
   seasonTitle: {
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.medium,

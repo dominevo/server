@@ -35,7 +35,8 @@ import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
 import { pausedElsewhere } from './media-continuity.js'
 import { useTitleProgress } from './use-title-progress.js'
 import { usePlaybackDeviceId } from './use-playback-device.js'
-import { MediaCastRow } from './components/MediaCastRow.js'
+import { MediaSkeleton, MediaSkeletonText } from './components/MediaSkeleton.js'
+import { MediaCastRow, MediaCastRowSkeleton } from './components/MediaCastRow.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { useCastSheet } from './use-cast-sheet.js'
 import { useActiveCast } from './use-media-cast.js'
@@ -46,7 +47,7 @@ import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
 import { canWatchlist, detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import { useItem, useItemDetails, useMediaUrls, useSetWatchlisted } from './use-media.js'
-import { Icon, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
@@ -58,6 +59,8 @@ const TRACK_WIDE = 440
 const WIDE_TOP = 72
 /** A line of text longer than this is hard to follow. */
 const WIDE_BODY = 860
+const TITLE_SHADOW = 220
+const META_SHADOW = 160
 
 export interface MediaMovieScreenProps {
   readonly movieId: string
@@ -208,7 +211,13 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
   const title =
     detail === undefined ? (
-      <SkeletonBox style={styles.titleSkeleton} />
+      <>
+        <MediaSkeletonText
+          style={[styles.title, computer ? styles.titleWide : null]}
+          width={TITLE_SHADOW}
+        />
+        <MediaSkeletonText style={styles.metaShadow} width={META_SHADOW} />
+      </>
     ) : (
       <Text
         style={[styles.title, computer ? styles.titleWide : null, { color: colors.foreground }]}
@@ -233,7 +242,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     </>
   )
   const playButton = !hasDetail ? (
-    <SkeletonBox style={styles.cta} />
+    <MediaSkeleton style={[styles.ctaShadow, computer ? null : styles.ctaMain]} />
   ) : !detail.playable ? (
     <Text style={[styles.meta, { color: colors.foregroundMuted }]}>
       {t('media.movie.unavailable')}
@@ -247,7 +256,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
       onPress={saved.retry}
     />
   ) : !positionKnown ? (
-    <SkeletonBox style={styles.cta} />
+    <MediaSkeleton style={[styles.ctaShadow, computer ? null : styles.ctaMain]} />
   ) : (
     <Pressable
       accessibilityRole="button"
@@ -282,13 +291,23 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
       />
     </View>
   ) : null
-  const overview = detail?.overview ? (
-    <Text style={[styles.overview, { color: colors.foregroundMuted }]}>{detail.overview}</Text>
-  ) : null
+  const overview =
+    detail === undefined ? (
+      <View>
+        <MediaSkeletonText style={styles.overview} width="100%" />
+        <MediaSkeletonText style={styles.overview} width="70%" />
+      </View>
+    ) : detail?.overview ? (
+      <Text style={[styles.overview, { color: colors.foregroundMuted }]}>{detail.overview}</Text>
+    ) : null
   const rest = (
     <>
       {hasDetail ? <MediaBlockedFor itemId={movieId} title={detail.title} /> : null}
-      <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
+      {details.isPending ? (
+        <MediaCastRowSkeleton />
+      ) : (
+        <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
+      )}
     </>
   )
 
@@ -425,7 +444,7 @@ const styles = StyleSheet.create({
   heroText: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.lg, gap: SPACING.md },
   title: { fontSize: 26, fontWeight: TYPOGRAPHY.weight.bold },
   titleWide: { fontSize: TITLE_WIDE },
-  titleSkeleton: { height: 30, width: 220 },
+  metaShadow: { fontSize: TYPOGRAPHY.size.md },
   meta: { fontSize: 13 },
   body: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg, gap: SPACING.lg },
   cta: {
@@ -438,6 +457,7 @@ const styles = StyleSheet.create({
   },
   ctaRow: { flexDirection: 'row', gap: SPACING.md },
   ctaRowWide: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  ctaShadow: { width: 200, height: 48 },
   ctaMain: { flex: 1 },
   ctaMainWide: { paddingHorizontal: SPACING['3xl'] },
   ctaText: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: in Settings an administrator sets the highest age each person may see, and whether titles without a rating are shown to them; a person with a limit reads there, and on an empty list, that titles are hidden
 - Media app: the library lists have an age filter, next to genre and year
 - Media app: on a phone, a filter that is on and out of view is scrolled into view; My list and the empty list of blocked titles no longer say something untrue to or about a person with an age limit
+- Media: while a page loads, every part shows placeholders in its own place and in the shape of the result; before, they were drawn one over another at the top.
 
 ## [0.1.52] - 2026-12-25
 

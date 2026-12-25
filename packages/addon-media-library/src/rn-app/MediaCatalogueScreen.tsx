@@ -8,7 +8,7 @@
  * the hub refuses is told whom to ask.
  */
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import {
   EmptyState,
   SearchField,
@@ -18,16 +18,19 @@ import {
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import type { Followed } from '@dominevo/types'
-import { MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
+import { CALENDAR_SHAPE, MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
 import { MediaCatalogueFollowed, MediaCatalogueHits } from './components/MediaCatalogueFollowed.js'
-import { MediaCatalogueWanted } from './components/MediaCatalogueWanted.js'
+import { CatalogueCard, CatalogueStack } from './components/MediaCatalogueFrame.js'
+import { MediaCatalogueWanted, WANTED_CARD_SHAPE } from './components/MediaCatalogueWanted.js'
 import { MediaFollowSheet } from './components/MediaFollowSheet.js'
-import { CatalogueList, usePhrases } from './components/MediaCatalogueParts.js'
+import { CatalogueListSkeleton, usePhrases } from './components/MediaCatalogueParts.js'
+import { MediaSkeleton } from './components/MediaSkeleton.js'
+import { MediaErrorState } from './MediaErrorState.js'
 import { useBottomInset } from './media-bottom-inset.js'
 import { followedLine, isForbidden } from './media-catalogue.js'
 import { useMediaFrame } from './media-frame.js'
 import { moviePath, seriesPath } from './media-routes.js'
-import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import {
   useCatalogueWrites,
   useFollowCalendar,
@@ -43,6 +46,8 @@ import { useMediaT } from './use-media-t.js'
 /** Each search costs the online database a request for each kind of title: the text must be still first. */
 export const CATALOGUE_DEBOUNCE_MS = 400
 const SEARCH_MAX = 100
+/** What is followed has this much of a computer's page while it is read; what is missing has the rest. */
+const FOLLOWED_SHARE = 0.5
 
 type CatalogueTab = 'followed' | 'wanted' | 'calendar'
 
@@ -55,18 +60,19 @@ export function MediaCatalogueScreen(): React.JSX.Element {
   if (!refused && (confirmed || first.data !== undefined)) return <Catalogue />
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      {refused ? (
+      {first.isError && !refused ? (
+        <MediaErrorState
+          title={t('media.catalogue.followedFailed')}
+          onRetry={() => void first.refetch()}
+        />
+      ) : refused ? (
         <EmptyState
           icon="library"
           title={t('media.catalogue.adminOnly')}
           body={t('media.catalogue.adminOnlyBody')}
         />
       ) : (
-        <View style={styles.content}>
-          <CatalogueList query={first} failedTitle={t('media.catalogue.followedFailed')}>
-            {() => null}
-          </CatalogueList>
-        </View>
+        <CatalogueShadows />
       )}
     </View>
   )
@@ -117,6 +123,7 @@ function Catalogue(): React.JSX.Element {
     term === '' ? (
       <MediaCatalogueFollowed
         query={followed}
+        share={framed ? FOLLOWED_SHARE : 1}
         calendar={ahead}
         writes={writes}
         onOpen={(entry) => setOpenedId(entry.id)}
@@ -124,7 +131,6 @@ function Catalogue(): React.JSX.Element {
     ) : (
       <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
     )
-  const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]
   const count = (key: string, rows: readonly unknown[] | undefined): string | null =>
     rows === undefined || rows.length === 0 ? null : t(key, { count: rows.length })
 
@@ -143,29 +149,24 @@ function Catalogue(): React.JSX.Element {
       >
         {framed ? (
           <>
-            <View style={styles.left}>
-              <View style={card}>
-                <View style={styles.cardHead}>
-                  <CardTitle
-                    title={t('media.catalogue.tabFollowed')}
-                    count={count('media.catalogue.titles', followed.data)}
-                  />
-                  <View style={styles.search}>{search}</View>
-                </View>
+            <CatalogueStack>
+              <CatalogueCard
+                title={t('media.catalogue.tabFollowed')}
+                count={count('media.catalogue.titles', followed.data)}
+                end={search}
+              >
                 {titles}
-              </View>
-              <View style={card}>
-                <CardTitle
-                  title={t('media.catalogue.tabWanted')}
-                  count={count('media.catalogue.wantedTotal', wanted.data)}
-                />
+              </CatalogueCard>
+              <CatalogueCard
+                title={t('media.catalogue.tabWanted')}
+                count={count('media.catalogue.wantedTotal', wanted.data)}
+              >
                 <MediaCatalogueWanted query={wanted} flat />
-              </View>
-            </View>
-            <View style={[card, styles.right]}>
-              <CardTitle title={t('media.catalogue.tabCalendar')} count={null} />
+              </CatalogueCard>
+            </CatalogueStack>
+            <CatalogueCard column title={t('media.catalogue.tabCalendar')} count={null}>
               <MediaCatalogueCalendar query={calendar} />
-            </View>
+            </CatalogueCard>
           </>
         ) : (
           <>
@@ -209,21 +210,40 @@ function Catalogue(): React.JSX.Element {
   )
 }
 
-interface CardTitleProps {
-  readonly title: string
-  readonly count: string | null
-}
-
-function CardTitle({ title, count }: CardTitleProps): React.JSX.Element {
-  const { colors } = useKitTheme()
+/**
+ * The page before it is known whether this person may see it: laid out as the Catalogue, with nothing
+ * to press and nothing asked of the hub, so the page that follows takes its place without a jump.
+ */
+function CatalogueShadows(): React.JSX.Element {
+  const t = useMediaT()
+  const { framed } = useMediaFrame()
+  if (!framed)
+    return (
+      <View style={[styles.content, styles.shadows]}>
+        <MediaSkeleton style={styles.tabsShadow} />
+        <View style={styles.phoneSearch}>
+          <MediaSkeleton style={styles.searchShadow} />
+        </View>
+        <CatalogueListSkeleton poster />
+      </View>
+    )
   return (
-    <View style={styles.cardTitle}>
-      <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
-        {title}
-      </Text>
-      {count === null ? null : (
-        <Text style={[styles.count, { color: colors.foregroundMuted }]}>{count}</Text>
-      )}
+    <View style={[styles.columns, styles.shadows]}>
+      <CatalogueStack>
+        <CatalogueCard
+          title={t('media.catalogue.tabFollowed')}
+          count={null}
+          end={<MediaSkeleton style={styles.searchShadow} />}
+        >
+          <CatalogueListSkeleton poster share={FOLLOWED_SHARE} />
+        </CatalogueCard>
+        <CatalogueCard title={t('media.catalogue.tabWanted')} count={null}>
+          <CatalogueListSkeleton {...WANTED_CARD_SHAPE} />
+        </CatalogueCard>
+      </CatalogueStack>
+      <CatalogueCard column title={t('media.catalogue.tabCalendar')} count={null}>
+        <CatalogueListSkeleton {...CALENDAR_SHAPE} />
+      </CatalogueCard>
     </View>
   )
 }
@@ -239,12 +259,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING['2xl'],
     paddingTop: SPACING.md,
   },
-  left: { flex: 1.3, gap: SPACING['2xl'] },
-  right: { flex: 1 },
-  card: { borderWidth: 1, borderRadius: RADIUS.xl, padding: SPACING.xl, gap: SPACING.sm },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xl },
-  cardTitle: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: SPACING.md },
-  search: { width: 300 },
-  title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
-  count: { fontSize: TYPOGRAPHY.size.sm },
+  shadows: { flex: 1, overflow: 'hidden' },
+  tabsShadow: { height: 40 },
+  searchShadow: { height: 44 },
 })

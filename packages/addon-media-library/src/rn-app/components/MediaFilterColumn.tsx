@@ -18,6 +18,7 @@ import { ageLabel } from '../media-age.js'
 import { STATE_KEY } from '../media-browse-labels.js'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaT } from '../use-media-t.js'
+import { MediaSkeleton, MediaSkeletonText, skeletonKeys } from './MediaSkeleton.js'
 
 export const FILTER_COLUMN_WIDTH = 248
 const BOX = 18
@@ -190,6 +191,33 @@ export function MediaFilterColumn({
   )
 }
 
+const SHADOW_GROUPS = 3
+const SHADOW_ROWS = 6
+
+/** The column while the hub has not said which filters the section has. */
+export function MediaFilterColumnSkeleton(): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <View style={[styles.column, styles.shadows, { borderRightColor: colors.borderSubtle }]}>
+      <View style={styles.content}>
+        {skeletonKeys(SHADOW_GROUPS).map((group) => (
+          <View key={group} style={styles.group}>
+            <MediaSkeletonText style={styles.heading} width="40%" />
+            {skeletonKeys(SHADOW_ROWS).map((row) => (
+              <View key={row} style={styles.row}>
+                <MediaSkeleton style={styles.boxShadow} />
+                <View style={styles.label}>
+                  <MediaSkeletonText style={styles.labelText} width="70%" />
+                </View>
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   column: { width: FILTER_COLUMN_WIDTH, flexGrow: 0, borderRightWidth: StyleSheet.hairlineWidth },
   content: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.lg, gap: SPACING.xl },
@@ -208,7 +236,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  boxShadow: { width: BOX, height: BOX, borderRadius: RADIUS.sm },
+  shadows: { overflow: 'hidden' },
   label: { flex: 1, fontSize: TYPOGRAPHY.size.md },
+  labelText: { fontSize: TYPOGRAPHY.size.md },
   count: { fontSize: TYPOGRAPHY.size.sm, ...TABULAR },
   reset: { height: ROW_HEIGHT, justifyContent: 'center' },
   resetText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },

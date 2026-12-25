@@ -4,14 +4,8 @@
  */
 import React, { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import {
-  EmptyState,
-  Icon,
-  MenuRow,
-  PickerSheet,
-  SkeletonBox,
-  useKitTheme,
-} from '@dominevo/viewer-kit'
+import { EmptyState, Icon, MenuRow, PickerSheet, useKitTheme } from '@dominevo/viewer-kit'
+import { MediaSkeleton } from './MediaSkeleton.js'
 import { MediaErrorState } from '../MediaErrorState.js'
 import { draftChanged, toggleUser } from '../media-blocks.js'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from '../media-tokens.js'
@@ -83,7 +77,7 @@ export function MediaBlockedUsersSheet({
     body = (
       <View testID="media-blocks-users-pending">
         {SKELETON_ROWS.map((n) => (
-          <SkeletonBox key={n} style={styles.skeleton} />
+          <MediaSkeleton key={n} style={styles.skeleton} />
         ))}
       </View>
     )

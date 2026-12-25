@@ -11,11 +11,11 @@ import {
   EmptyState,
   MenuRow,
   PickerSheet,
-  SkeletonBox,
   useKitIsAdmin,
   useKitLanguage,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { MediaSkeleton } from './components/MediaSkeleton.js'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
 import {
   describeSubtitleError,
@@ -117,7 +117,7 @@ export function MediaOnlineSubtitleSheet({
     body = (
       <View testID="media-online-pending">
         {SKELETON_ROWS.map((n) => (
-          <SkeletonBox key={n} style={skeletonStyle} />
+          <MediaSkeleton key={n} style={skeletonStyle} />
         ))}
       </View>
     )

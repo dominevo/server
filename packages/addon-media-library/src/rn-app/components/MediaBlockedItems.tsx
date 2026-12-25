@@ -11,10 +11,10 @@ import {
   MenuRow,
   PickerSheet,
   Section,
-  SkeletonBox,
   useConfirm,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { MediaSkeleton } from './MediaSkeleton.js'
 import { MediaErrorState } from '../MediaErrorState.js'
 import {
   blockedIdsOf,
@@ -54,7 +54,7 @@ function AddSearchSheet({
     body = (
       <MediaErrorState title={t('media.search.failed')} onRetry={() => void results.refetch()} />
     )
-  else if (results.data === undefined) body = <SkeletonBox style={styles.skeleton} />
+  else if (results.data === undefined) body = <MediaSkeleton style={styles.skeleton} />
   else if (hits.length === 0)
     body = <EmptyState icon="search" title={t('media.search.none', { query: query.trim() })} />
   else
@@ -168,7 +168,7 @@ export function MediaBlockedItems(): React.JSX.Element {
   if (view === 'loading')
     body = (
       <View testID="media-blocked-pending">
-        <SkeletonBox style={styles.skeleton} />
+        <MediaSkeleton style={styles.skeleton} />
       </View>
     )
   else if (view === 'error')

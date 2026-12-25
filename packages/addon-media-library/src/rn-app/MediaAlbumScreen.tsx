@@ -4,14 +4,13 @@
  */
 import React from 'react'
 import { FlatList, StyleSheet, Text, View } from 'react-native'
-import { SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useBottomInset } from './media-bottom-inset.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaErrorState } from './MediaErrorState.js'
-import { EpisodeRow } from './components/MediaEpisodeRow.js'
+import { EpisodeRow, EpisodeRowsSkeleton } from './components/MediaEpisodeRow.js'
 import type { MediaItemSummary } from './media-model.js'
 import { playPath } from './media-routes.js'
-import { EPISODE_ROW_HEIGHT } from './media-series.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { publishedLabel } from './media-videos.js'
 import { singleOutcome, watchActions } from './media-watched.js'
@@ -86,9 +85,7 @@ export function MediaAlbumScreen({ albumId }: MediaAlbumScreenProps): React.JSX.
   )
   const empty =
     list === undefined ? (
-      <View style={styles.skeletons}>
-        <SkeletonBox style={styles.skeleton} />
-      </View>
+      <EpisodeRowsSkeleton />
     ) : (
       <Text style={[styles.meta, styles.emptyText, { color: colors.foregroundMuted }]}>
         {t('media.album.empty')}
@@ -136,6 +133,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: TYPOGRAPHY.weight.bold },
   meta: { fontSize: TYPOGRAPHY.size.sm },
   emptyText: { paddingHorizontal: SCREEN_GUTTER },
-  skeletons: { paddingHorizontal: SCREEN_GUTTER },
-  skeleton: { height: EPISODE_ROW_HEIGHT },
 })
