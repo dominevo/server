@@ -272,6 +272,19 @@ describe('action slice', () => {
     })
   })
 
+  it('drops the alarm marker for every kind, one with actionUnlock included', () => {
+    const action = {
+      id: 'a',
+      label: 'A',
+      alarm: { do: 'bypass-input' as const, device: 'Garage door' },
+    }
+    for (const kind of [caps({ actions: 2 }), caps({ actions: 2, actionUnlock: true })]) {
+      expect(prepareNotification(kind, note({ actions: [action] })).actions).toEqual([
+        { id: 'a', label: 'A' },
+      ])
+    }
+  })
+
   it('keeps the icon for a kind that declares support', () => {
     const p = prepareNotification(
       caps({ actions: 2, actionIcons: true }),

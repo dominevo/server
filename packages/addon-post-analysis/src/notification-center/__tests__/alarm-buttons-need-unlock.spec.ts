@@ -20,6 +20,7 @@ import type { NcOutboxEntry } from '../outbox.js'
 import { createRuleActionHandler } from '../rule-action-plane.js'
 import { callPlane, closeAskServers } from './support/ask-world.js'
 import {
+  chat,
   group,
   makePhoneWorld,
   PHONE_NOW,
@@ -136,6 +137,12 @@ describe('the alarm buttons a phone is pushed', () => {
       expect(grantOf(w, idIn(button?.url)).action).toBe(action)
       expect(grantOf(w, idIn(button?.unlock?.url)).action).toBe(action)
       expect(button?.unlock?.url).not.toBe(button?.url)
+      // The unlock link runs only on a POST; the plain one is what it always was.
+      expect(grantOf(w, idIn(button?.unlock?.url))).toMatchObject({
+        backgroundOnly: true,
+        label: button?.label,
+      })
+      expect(grantOf(w, idIn(button?.url))).not.toHaveProperty('backgroundOnly')
     }
   })
 
@@ -175,28 +182,62 @@ describe('the alarm buttons a phone is pushed', () => {
     ])
   })
 
-  it('a button whose unlock link cannot be signed is left out, never sent unlocked', async () => {
-    const w = world()
+  /** A world whose hub signs the plain link of a button and then fails on its unlock link. */
+  function worldWithoutUnlockLinks(targets: PhoneWorldOptions['targets']): PhoneWorld {
     let calls = 0
-    const out = await mintButtons(
-      {
-        ...w.mintHost,
-        deps: {
-          ...w.mintHost.deps,
-          mintActionUrl: async ({ id }) =>
-            (calls += 1) === 1 ? `https://hub.example.com/${id}` : null,
-        },
+    const w: PhoneWorld = world({
+      targets,
+      dispatcher: {
+        buildActions: (input) =>
+          mintButtons(
+            {
+              ...w.mintHost,
+              deps: {
+                ...w.mintHost.deps,
+                mintActionUrl: async ({ id }) =>
+                  (calls += 1) % 2 === 1 ? `https://hub.example.com/${id}` : null,
+              },
+            },
+            input,
+          ),
       },
-      {
-        ruleId: NC_ALARM_ANNOUNCE_RULE_ID,
-        ruleName: 'Alarm',
-        deviceId: PANEL,
-        targetId: ANN.id,
-        systemEvent: { subject: 'alarm', data: {}, title: '', body: '', kind: 'alarm-armed' },
-      },
-    )
-    expect(out).toEqual([])
+    })
+    return w
+  }
+  const BOB = phone(8, 'bob')
+  const CHAT = chat('c1', 'ann')
+  const OTHER_CHAT = chat('c2', 'ann')
+
+  it.each([
+    ['the app', [ANN], ANN.id],
+    [
+      'a group with one phone',
+      [BOB, CHAT, group('g', 'ann', [{ targetId: CHAT.id }, { targetId: BOB.id }])],
+      'g',
+    ],
+    ['a kind nobody described', [{ ...CHAT, kind: 'unheard-of' }], CHAT.id],
+  ])('%s: a button whose unlock link cannot be signed is left out', async (_n, targets, to) => {
+    const w = worldWithoutUnlockLinks(targets)
+    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed' }, { targetId: to }))
+    expect(w.sends).toHaveLength(1)
+    expect(w.sends[0]?.notification.actions ?? []).toEqual([])
     expect(w.logs.some((l) => l.message.includes('unlock link could not be signed'))).toBe(true)
+  })
+
+  it.each([
+    ['a notifier', [CHAT], CHAT.id],
+    [
+      'a group of such notifiers',
+      [CHAT, OTHER_CHAT, group('g', 'ann', [{ targetId: CHAT.id }, { targetId: OTHER_CHAT.id }])],
+      'g',
+    ],
+  ])('%s that discards the unlock keeps its plain button', async (_n, targets, to) => {
+    const w = worldWithoutUnlockLinks(targets)
+    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed' }, { targetId: to }))
+    const actions = w.sends[0]?.notification.actions ?? []
+    expect(actions.map((a) => a.id)).toEqual(['alarm-disarm'])
+    expect(actions[0]?.url).toContain('https://hub.example.com/')
+    expect(actions[0]).not.toHaveProperty('unlock')
   })
 })
 
@@ -249,10 +290,12 @@ describe('buildAlarmButtons', () => {
       'alarm-bypass-input',
       'alarm-arm-anyway',
     ])
-    expect(minted.filter((m) => m.unlock === true).map((m) => m.action)).toEqual([
-      'disarm',
-      'bypass-input',
-      'arm-anyway',
+    expect(
+      minted.flatMap((m) => (m.unlock === undefined ? [] : [[m.action, m.unlock.label]])),
+    ).toEqual([
+      ['disarm', 'd'],
+      ['bypass-input', 'b'],
+      ['arm-anyway', 'a'],
     ])
   })
 })

@@ -93,18 +93,29 @@ export interface NcSnoozeGrant extends NcActionGrantBase {
   readonly payloadMatch?: Readonly<Record<string, string>>
 }
 
+/** What every alarm grant carries. */
+interface NcAlarmGrantBase extends NcActionGrantBase {
+  readonly kind: 'alarm'
+  readonly panelDeviceId: number
+  /**
+   * The unlock URL of a button that weakens the alarm (planning#1550): claimed only by a POST, as
+   * on {@link NcRunActionGrant}. Every notifier that asks for the unlock posts it.
+   */
+  readonly backgroundOnly?: true
+  /** The button's label, shown on the page a GET gets. Set with `backgroundOnly`. */
+  readonly label?: string
+}
+
 /**
  * Arm or disarm the panel from the notification that reported it.
  *
  * `panelDeviceId` is resolved at mint time from the node's own panel, so a
  * token cannot be re-pointed at somebody else's alarm.
  */
-export interface NcAlarmMoveGrant extends NcActionGrantBase {
-  readonly kind: 'alarm'
+export interface NcAlarmMoveGrant extends NcAlarmGrantBase {
   readonly action: 'arm' | 'disarm'
   /** Set only for `arm`. */
   readonly mode?: AlarmArmMode
-  readonly panelDeviceId: number
 }
 
 /**
@@ -115,11 +126,9 @@ export interface NcAlarmMoveGrant extends NcActionGrantBase {
  * forwarded or edited URL cannot widen what is excluded or arm a different
  * mode; a stale, spent or expired refusal is refused by the panel itself.
  */
-export interface NcAlarmArmAnywayGrant extends NcActionGrantBase {
-  readonly kind: 'alarm'
+export interface NcAlarmArmAnywayGrant extends NcAlarmGrantBase {
   readonly action: 'arm-anyway'
   readonly refusalId: string
-  readonly panelDeviceId: number
 }
 
 /**
@@ -131,10 +140,8 @@ export interface NcAlarmArmAnywayGrant extends NcActionGrantBase {
  * match's instant: the panel refuses a bypass about an arm session that is
  * already over (`stale`), and any bypass on a disarmed panel.
  */
-export interface NcAlarmBypassInputGrant extends NcActionGrantBase {
-  readonly kind: 'alarm'
+export interface NcAlarmBypassInputGrant extends NcAlarmGrantBase {
   readonly action: 'bypass-input'
-  readonly panelDeviceId: number
   readonly ruleId: string
   readonly ruleName: string
   readonly inputDeviceId: number

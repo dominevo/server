@@ -249,6 +249,27 @@ describe('webhook buildRequest', () => {
     expect(wire).not.toContain('unlock')
   })
 
+  it('an alarm button carries no alarm marker: the name of the sensor never leaves the hub', () => {
+    const prepared = prepareNotification(webhookAdapter.descriptor.caps, {
+      body: 'x',
+      format: 'text',
+      priority: 3,
+      actions: [
+        {
+          id: 'alarm-bypass-input',
+          label: 'Bypass until disarm',
+          url: 'https://hub.test/bypass',
+          mode: 'background',
+          alarm: { do: 'bypass-input', device: 'Garage door' },
+        },
+      ],
+    })
+    const wire = JSON.stringify(webhookAdapter.buildRequest({ url: URL }, prepared).body)
+    expect(wire).toContain('https://hub.test/bypass')
+    expect(wire).not.toContain('Garage door')
+    expect(wire).not.toContain('"alarm"')
+  })
+
   it('throws when the target has no url (provider catches → SendResult.error)', () => {
     expect(() => webhookAdapter.buildRequest({}, basePrepared())).toThrow(/url/)
   })

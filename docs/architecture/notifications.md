@@ -4085,14 +4085,16 @@ says so at INFO.
 The buttons that weaken the alarm (Disarm, Bypass until disarm, Arm anyway) also
 carry `unlock.url` (planning#1550), so a phone asks for its unlock before it runs
 them; plain arming stays free on a locked phone. They have no confirm page behind
-them, so when that second link cannot be signed the button is left out with a WARN.
+them, so when that second link cannot be signed the button is left out with a WARN,
+unless the target discards the unlock anyway (`NcTargetRef.discardsUnlock`): it then
+keeps the plain button. The unlock link runs only on a POST; a GET gets the confirm page.
 **The unlock is asked by the phone, not proven to the hub:** `POST action/<dlv>/<code>`
 checks whose delivery it is and that the code is unspent, nothing about an unlock.
 A notifier with no `actionUnlock` that is not the app keeps the plain link and its
 single tap.
 
 **An alarm button says what it does** (`NotificationAction.alarm`, copied onto the
-push's `RULE` entry), so the app can draw its own alarm controls; labels, icons and
+push's `RULE` entry; the degrade engine drops it for every other notifier), so the app can draw its own alarm controls; labels, icons and
 order are what they were, and an app that does not read it shows plain buttons.
 
 | `do` | with |

@@ -268,7 +268,10 @@ export const NotificationActionSchema = z.object({
    * a notifier that renders links has nothing to render for such a button.
    */
   code: z.string().min(1).max(128).optional(),
-  /** Set on an alarm button only: what it does. The phone push carries it; label and icon stay. */
+  /**
+   * Set on an alarm button only: what it does. Only the Dominevo app's push carries it; the degrade
+   * engine drops it for every notifier, which keeps the label and the icon.
+   */
   alarm: NotificationAlarmActionSchema.optional(),
 })
 export type NotificationAction = z.infer<typeof NotificationActionSchema>

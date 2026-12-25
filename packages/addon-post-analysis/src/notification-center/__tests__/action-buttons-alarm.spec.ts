@@ -91,7 +91,7 @@ describe('a REFUSAL offers the Arm anyway bound to it — and only that', () => 
       action: 'arm-anyway',
       refusalId: 'refusal:900:away:1000',
     }
-    expect(minted).toEqual([grant, { ...grant, unlock: true }])
+    expect(minted).toEqual([grant, { ...grant, unlock: { label: 'Arma comunque' } }])
   })
 
   it('a refused row with NO refusal id (an older addon wrote it) gets no button', () => {

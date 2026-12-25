@@ -9,7 +9,13 @@ import { Socket } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
 import { mergeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcActionPlane } from '../action-plane.js'
-import { NcActionTokenRegistry, type NcRunActionGrant, signActionToken } from '../action-token.js'
+import {
+  type NcActionGrant,
+  NcActionTokenRegistry,
+  type NcAlarmMoveGrant,
+  type NcRunActionGrant,
+  signActionToken,
+} from '../action-token.js'
 
 const SECRET = 'per-install'
 const NOW = 1_000
@@ -57,7 +63,7 @@ const baseUrl = (): string =>
   `/addon/x/nc-action/tok1?exp=${NOW + 60_000}&sig=${signActionToken(SECRET, 'tok1', NOW + 60_000)}`
 
 function setup(
-  g: NcRunActionGrant,
+  g: NcActionGrant,
   run: () => Promise<void>,
   deviceName?: (deviceId: number) => string | undefined,
 ) {
@@ -180,5 +186,41 @@ describe('a direct unlock URL is background-only', () => {
     const { res } = fakeRes()
     await plane.handler(requestOf(baseUrl(), 'POST'), res)
     expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  describe('of an alarm button', () => {
+    const disarm: NcAlarmMoveGrant = {
+      kind: 'alarm',
+      action: 'disarm',
+      id: 'tok1',
+      panelDeviceId: 900,
+      deviceId: 101,
+      actionId: 'alarm-disarm',
+      expiresAt: NOW + 60_000,
+    }
+
+    it('a GET does not disarm: the page names the button and the panel, token kept', async () => {
+      const run = vi.fn(() => Promise.resolve())
+      const { plane, registry } = setup(
+        { ...disarm, backgroundOnly: true, label: 'Disarm' },
+        run,
+        (id) => (id === 900 ? 'House alarm' : 'Gate'),
+      )
+      const { res, captured } = fakeRes()
+      await plane.handler(requestOf(baseUrl(), 'GET'), res)
+      expect(run).not.toHaveBeenCalled()
+      expect(captured.body).toContain('Disarm')
+      expect(captured.body).toContain('House alarm')
+      expect(registry.peek('tok1').ok).toBe(true)
+      await plane.handler(requestOf(baseUrl(), 'POST'), fakeRes().res)
+      expect(run).toHaveBeenCalledTimes(1)
+    })
+
+    it('the plain link of a notifier that opens it still runs on a GET', async () => {
+      const run = vi.fn(() => Promise.resolve())
+      const { plane } = setup(disarm, run)
+      await plane.handler(requestOf(baseUrl(), 'GET'), fakeRes().res)
+      expect(run).toHaveBeenCalledTimes(1)
+    })
   })
 })

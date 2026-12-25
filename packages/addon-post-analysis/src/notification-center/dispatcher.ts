@@ -294,6 +294,11 @@ export interface NcTargetRef {
   readonly liveGrant?: boolean
   /** The KIND declares the `controls-grant` attachment (the linked devices). Absent = no. */
   readonly controlsGrant?: boolean
+  /**
+   * A tap here never asks for the phone's unlock: the KIND answered without `actionUnlock` and is
+   * not the Dominevo app; a group, when that holds for every member. Absent = it asks, or unknown.
+   */
+  readonly discardsUnlock?: boolean
   /** The KIND takes two pictures or more in one notification. Absent = no, or unknown; never set on a group. */
   readonly severalImages?: boolean
   /**
@@ -1024,6 +1029,8 @@ export interface NcMintButtonsInput {
   readonly targetId: string
   /** The recipient. Absent for a shared destination nobody owns. */
   readonly ownerUserId?: string
+  /** The target's {@link NcTargetRef.discardsUnlock}. */
+  readonly discardsUnlock?: boolean
   /** The subject's class, when it has one. */
   readonly className?: string
   /**
@@ -2927,6 +2934,7 @@ export class NcDispatcher {
         deviceId: entry.deviceId,
         targetId: target.id,
         ...(target.ownerUserId !== undefined ? { ownerUserId: target.ownerUserId } : {}),
+        ...(target.discardsUnlock === true ? { discardsUnlock: true } : {}),
         ...(entry.payload.subject.className !== undefined
           ? { className: entry.payload.subject.className }
           : {}),

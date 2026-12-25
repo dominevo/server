@@ -148,8 +148,18 @@ describe('readNcTargets', () => {
         maxActions: 3,
         // What the kind delivers (D1030), read from its caps.
         fields: ['title', 'body', 'actions'],
+        discardsUnlock: true,
       },
     ])
+  })
+
+  it('says a target discards the unlock only when its kind answered and does not declare it', async () => {
+    const discards = async (kinds: readonly TargetKind[]): Promise<boolean | undefined> =>
+      (await readNcTargets(instanceSourceOverApi(await api()), kinds)).targets[0]?.discardsUnlock
+    const honours: TargetKind = { ...TELEGRAM, caps: { ...TELEGRAM.caps, actionUnlock: true } }
+    expect(await discards([TELEGRAM])).toBe(true)
+    expect(await discards([honours])).toBeUndefined()
+    expect(await discards([])).toBeUndefined()
   })
 
   it('says a target takes several pictures from what its kind declares, and not when it is unknown', async () => {

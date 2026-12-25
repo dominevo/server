@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Alarm notifications: Disarm, Bypass until disarm and Arm anyway ask for the phone's unlock first; arming still works from a locked phone
+- Alarm notifications: in the Dominevo app and in notifiers that can ask for the phone's unlock, Disarm, Bypass until disarm and Arm anyway ask for it first; other notifiers and plain arming work as before
 
 ## [0.1.94] - 2026-12-25
 

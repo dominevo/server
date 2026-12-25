@@ -245,7 +245,7 @@ export type NcAlarmButtonKind =
 /** What one alarm button's grant is minted for. */
 export type NcAlarmButtonMint = NcAlarmButtonGrantSpec & {
   /** Set for the direct URL a phone runs only after its unlock (see {@link unlockFirst}). */
-  readonly unlock?: true
+  readonly unlock?: { readonly label: string }
 }
 
 export type NcAlarmButtonGrantSpec =
@@ -312,11 +312,13 @@ export interface NcAlarmButtonLabels {
  */
 function unlockFirst(
   input: BuildAlarmButtonsInput,
+  label: string,
   spec: NcAlarmButtonGrantSpec,
-): Pick<NotificationAction, 'url' | 'unlock'> {
+): Pick<NotificationAction, 'label' | 'url' | 'unlock'> {
   return {
+    label,
     url: input.mintUrl(spec),
-    unlock: { url: input.mintUrl({ ...spec, unlock: true }) },
+    unlock: { url: input.mintUrl({ ...spec, unlock: { label } }) },
   }
 }
 
@@ -404,8 +406,7 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
   const actionId = 'alarm-disarm'
   const disarm: NotificationAction = {
     id: actionId,
-    label: input.labels.disarm,
-    ...unlockFirst(input, { actionId, action: 'disarm' }),
+    ...unlockFirst(input, input.labels.disarm, { actionId, action: 'disarm' }),
     icon: 'disarm',
     destructive: true,
     mode: 'background',
@@ -423,8 +424,11 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
     disarm,
     {
       id: bypassId,
-      label: input.labels.bypassInput,
-      ...unlockFirst(input, { actionId: bypassId, action: 'bypass-input', ...bypassable }),
+      ...unlockFirst(input, input.labels.bypassInput, {
+        actionId: bypassId,
+        action: 'bypass-input',
+        ...bypassable,
+      }),
       // Not destructive: it narrows what is watched for THIS arm only, and the
       // disarm ends it. Background, like every alarm button.
       mode: 'background',
@@ -448,8 +452,7 @@ function armAnywayButton(
   return [
     {
       id: actionId,
-      label: input.labels.armAnyway,
-      ...unlockFirst(input, { actionId, action: 'arm-anyway', refusalId }),
+      ...unlockFirst(input, input.labels.armAnyway, { actionId, action: 'arm-anyway', refusalId }),
       icon: 'arm',
       destructive: true,
       mode: 'background',

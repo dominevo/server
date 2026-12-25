@@ -507,6 +507,10 @@ export async function mintButtons(
               deviceId: input.deviceId,
               actionId: button.actionId,
               targetId: input.targetId,
+              // As the confirm button's: the app and every notifier that asks for the unlock POST.
+              ...(button.unlock !== undefined
+                ? { backgroundOnly: true as const, label: button.unlock.label }
+                : {}),
             }
             const draft: NcButtonDraft = {
               id,
@@ -547,7 +551,7 @@ export async function mintButtons(
               },
             }
             // Apart from `drafts`, which is matched to the buttons by position.
-            if (button.unlock === true) unlockDrafts.set(id, draft)
+            if (button.unlock !== undefined) unlockDrafts.set(id, draft)
             else drafts.push(draft)
             return id
           },
@@ -698,9 +702,14 @@ export async function mintButtons(
     const unlockSlot = action.unlock === undefined ? undefined : unlockDrafts.get(action.unlock.url)
     const unlockUrl =
       unlockSlot === undefined ? null : await signButtonDraft(signer, unlockSlot, now)
-    if (action.unlock !== undefined && unlockUrl === null && action.mode === 'background') {
+    if (
+      action.unlock !== undefined &&
+      unlockUrl === null &&
+      action.mode === 'background' &&
+      input.discardsUnlock !== true
+    ) {
       // No confirm page stands behind this button: without its unlock it would run from a
-      // locked phone, so it is left out instead.
+      // locked phone, so it is left out. A notifier that never asks for one loses nothing.
       host.logger.warn('notification button left out: its unlock link could not be signed', {
         tags: { deviceId: input.deviceId },
         meta: { ruleId: input.ruleId, targetId: input.targetId, button: action.id },

@@ -225,8 +225,11 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
     : kept.map(({ icon: _icon, ...rest }) => rest)
   // The OS-unlock variant of a confirm button exists only for a kind that can
   // demand the unlock; everywhere else the button stays the confirm-page link.
-  const actions: readonly PreparedAction[] =
+  const withUnlock: readonly PreparedAction[] =
     caps.actionUnlock === true ? withIcons : withIcons.map(({ unlock: _unlock, ...rest }) => rest)
+  // The alarm marker is for the Dominevo app alone, whose sender forwards the raw actions. An
+  // adapter that passes its actions on verbatim would hand a sensor's name to a third party.
+  const actions: readonly PreparedAction[] = withUnlock.map(({ alarm: _alarm, ...rest }) => rest)
 
   // ── Scalar feature gating ───────────────────────────────────────
   let clickUrl: string | null = null

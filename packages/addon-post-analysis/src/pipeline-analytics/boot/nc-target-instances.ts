@@ -9,6 +9,7 @@
  * partial answer is transient (retried), never "deleted". Nothing readable at all is an error.
  */
 import {
+  DOMINEVO_APP_TARGET_KIND,
   deliverableFields,
   groupMembersOf,
   type InstanceSource,
@@ -34,6 +35,24 @@ function takesSeveralImages(kind: NcKindBudgets | undefined): boolean {
   if (kind === undefined) return false
   const { mediaTypes, max } = kind.caps.attachments
   return mediaTypes.includes('image') && max >= 2
+}
+
+/** Whether a tap on this kind never asks for the phone's unlock. An undescribed kind is unknown: no. */
+function kindDiscardsUnlock(kind: NcKindBudgets | undefined): boolean {
+  if (kind === undefined || kind.kind === NOTIFIER_GROUP_KIND) return false
+  // The app asks for the unlock without declaring it: its sender forwards the raw actions.
+  return kind.kind !== DOMINEVO_APP_TARGET_KIND && kind.caps.actionUnlock !== true
+}
+
+/** The groups whose members all discard the unlock, marked as their members are. */
+function withGroupUnlock(targets: readonly NcTargetRef[]): readonly NcTargetRef[] {
+  const discarding = new Set(targets.filter((t) => t.discardsUnlock === true).map((t) => t.id))
+  return targets.map((target) => {
+    const members = target.memberIds ?? []
+    return members.length > 0 && members.every((id) => discarding.has(id))
+      ? { ...target, discardsUnlock: true }
+      : target
+  })
 }
 
 /** Every readable target as the dispatcher sees it, with the budgets its KIND declares. */
@@ -68,6 +87,7 @@ export async function readNcTargets(
       ...(declared?.caps.attachments.mediaTypes.includes('controls-grant') === true
         ? { controlsGrant: true as const }
         : {}),
+      ...(kindDiscardsUnlock(declared) ? { discardsUnlock: true as const } : {}),
       // A group's own descriptor is no evidence: what it can show is each member's kind.
       ...(kind.id !== NOTIFIER_GROUP_KIND && takesSeveralImages(declared)
         ? { severalImages: true as const }
@@ -85,5 +105,8 @@ export async function readNcTargets(
         : {}),
     }
   })
-  return { targets, unreadable: unreadable.map((u) => ({ addonId: u.addonId, error: u.error })) }
+  return {
+    targets: withGroupUnlock(targets),
+    unreadable: unreadable.map((u) => ({ addonId: u.addonId, error: u.error })),
+  }
 }
