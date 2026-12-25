@@ -22,6 +22,7 @@ import {
   type IScopedLogger,
   type NcLiveTransport,
 } from '@dominevo/types'
+import { isGroupPostDelivery } from './content-set.js'
 import type { DeliveryIndexStore, PersistedDelivery } from './delivery-index-store.js'
 
 /**
@@ -30,6 +31,24 @@ import type { DeliveryIndexStore, PersistedDelivery } from './delivery-index-sto
  */
 export const DELIVERY_INDEX_TTL_MS = 24 * 3600_000
 export const DELIVERY_INDEX_MAX = 2000
+/** The same for the posts into groups, counted apart: they never drop a delivery of the centre. */
+export const DELIVERY_INDEX_POSTS_MAX = 500
+
+const SHARES = [
+  { posts: false, most: DELIVERY_INDEX_MAX },
+  { posts: true, most: DELIVERY_INDEX_POSTS_MAX },
+] as const
+
+/** What goes to bring each share within its own bound, oldest first; never one that asks. */
+function overShares<T extends { readonly record: DeliveryRecord }>(
+  held: readonly T[],
+): readonly T[] {
+  return SHARES.flatMap(({ posts, most }) => {
+    const own = held.filter(({ record }) => isGroupPostDelivery(record.deliveryId) === posts)
+    const evictable = own.filter(({ record }) => record.asks !== true)
+    return evictable.slice(0, Math.max(0, own.length - most))
+  })
+}
 
 /** The media kinds a delivery names, as they travel in the route. */
 export const DELIVERY_MEDIA_KINDS = ['still', 'gif', 'clip', 'audio'] as const
@@ -265,7 +284,7 @@ export class NcDeliveryIndex {
 
   /**
    * Re-read the stored deliveries after a restart. Expired rows are dropped (and remembered as
-   * `expired`), the newest {@link DELIVERY_INDEX_MAX} are kept, and anything registered while the
+   * `expired`), the newest of each share are kept, and anything registered while the
    * read was in flight wins over the stored copy.
    */
   async hydrate(): Promise<DeliveryHydration> {
@@ -284,9 +303,7 @@ export class NcDeliveryIndex {
       live.push(row)
     }
     live.sort((a, b) => a.registeredAt - b.registeredAt)
-    // One that asks is never evicted by the cap (see `trim`).
-    const evictable = live.filter((row) => row.record.asks !== true)
-    const out = new Set(evictable.slice(0, Math.max(0, live.length - DELIVERY_INDEX_MAX)))
+    const out = new Set(overShares(live))
     for (const row of out) {
       this.forget(row.record.ref, new Set(row.owners), row.record.cameraDeviceId, row.expiresAt)
       this.store.remove(row.record.deliveryId)
@@ -431,17 +448,14 @@ export class NcDeliveryIndex {
   }
 
   /**
-   * The oldest goes first past {@link DELIVERY_INDEX_MAX}, but never one that asks: it stays for
-   * its 24 h and leaves by age only.
+   * The oldest of a share goes first past its bound, but never one that asks: it stays for its
+   * 24 h and leaves by age only.
    */
   private trim(): void {
-    if (this.entries.size <= DELIVERY_INDEX_MAX) return
-    let over = this.entries.size - DELIVERY_INDEX_MAX
-    for (const [id, held] of [...this.entries]) {
-      if (over <= 0) break
-      if (held.record.asks === true) continue
-      this.drop(id, held, held.expiresAt)
-      over -= 1
+    // The smallest bound: below it no share can be over its own.
+    if (this.entries.size <= DELIVERY_INDEX_POSTS_MAX) return
+    for (const held of overShares([...this.entries.values()])) {
+      this.drop(held.record.deliveryId, held, held.expiresAt)
     }
   }
 
@@ -465,7 +479,7 @@ export class NcDeliveryIndex {
       cameraDeviceId,
       ...(lostUntil === undefined ? {} : { lostUntil }),
     })
-    if (this.gone.size > DELIVERY_INDEX_MAX) {
+    if (this.gone.size > DELIVERY_INDEX_MAX + DELIVERY_INDEX_POSTS_MAX) {
       const oldest = this.gone.keys().next().value
       if (oldest !== undefined) this.gone.delete(oldest)
     }

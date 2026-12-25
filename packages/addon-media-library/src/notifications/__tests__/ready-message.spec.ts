@@ -58,8 +58,51 @@ describe('a film', () => {
     const bare = film({ year: null, overview: null, details: null, translations: null })
     const message = readyMessage({ kind: 'movie', row: bare, minutes: null }, 'en')
     expect(message.body).toBe('Ready to watch')
-    expect(message.content.tree).toMatchObject({ children: [{ bind: 'title.name' }] })
+    expect(message.content.tree).toMatchObject({
+      children: [{ bind: 'title.name' }, { bind: 'title.head' }],
+    })
     expect(judgeNotificationContent(message.content)).toMatchObject({ ok: true })
+  })
+})
+
+/** Every text a content binds, in one line. */
+const drawnText = (message: ReturnType<typeof readyMessage>): string => {
+  const { records = {}, collections = {} } = message.content.data
+  return [...Object.values(records), ...Object.values(collections).flat()]
+    .flatMap((fields) => Object.values(fields).map((field) => String(field.v)))
+    .join(' ')
+}
+
+describe('a body the opened notification leaves out', () => {
+  const plot = 'The keeper comes home. '.repeat(25).trim()
+  it.each([
+    [
+      'a film',
+      { kind: 'movie' as const, row: film({ translations: null, overview: plot }), minutes: 112 },
+    ],
+    [
+      'episodes',
+      {
+        kind: 'series' as const,
+        row: series,
+        episodes: Array.from({ length: 60 }, (_, i) => ep(1, i + 1)),
+      },
+    ],
+  ])('is drawn word for word: %s', (_, title) => {
+    const message = readyMessage(title, 'en')
+    expect(message.bodyRepeatsContent).toBe(true)
+    const drawn = drawnText(message)
+    const words = message.body.split(/[\s\u00B7]+/)
+    expect(words.filter((word) => !drawn.includes(word))).toEqual([])
+    // Nor is any of it cut: no drawn text is longer than the lines it has.
+    expect(judgeNotificationContent(message.content)).toMatchObject({ ok: true })
+    const plots = Object.entries(message.content.data.records?.['title'] ?? {}).filter(([name]) =>
+      name.startsWith('plot'),
+    )
+    for (const [, field] of plots) expect(String(field.v).length).toBeLessThanOrEqual(180)
+    if (title.kind === 'movie') {
+      expect(plots.map(([, field]) => field.v).join(' ')).toBe(plot)
+    }
   })
 })
 

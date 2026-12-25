@@ -149,9 +149,13 @@ export class CoreNotifierAddon extends BaseAddon {
         return {
           text: (left) => serverText(locale, 'notifications.blocks.more', { count: left }),
           closed: (left) =>
-            serverText(locale, `notifications.blocks.closedMore.${left === 1 ? 'one' : 'other'}`, {
-              count: left,
-            }),
+            left === null
+              ? serverText(locale, 'notifications.blocks.closedMore.unknown')
+              : serverText(
+                  locale,
+                  `notifications.blocks.closedMore.${left === 1 ? 'one' : 'other'}`,
+                  { count: left },
+                ),
         }
       },
       deliver: group.deliver,

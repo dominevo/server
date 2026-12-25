@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
+
 ## [0.1.148] - 2026-12-25
 
 ### Added
@@ -62,8 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stays of a personal device can be read for up to 31 days at once
 - A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
 - pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
-- raiseAboutSubject and notification-send.getSupport: an addon raises a notification about something not everybody may see only when the notification centre checks it.
-- Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 
 ## [0.1.144] - 2026-12-25
 

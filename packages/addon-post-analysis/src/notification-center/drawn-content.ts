@@ -4,6 +4,7 @@
  * words it has.
  */
 import {
+  type ClosedMoreWords,
   errMsg,
   type IScopedLogger,
   type JudgedNotificationContent,
@@ -20,15 +21,31 @@ export function moreRowsWords(texts: NcTextCatalog): (left: number) => string {
 }
 
 /** How the closed notification counts the rows it does not say. */
-export function closedMoreWords(texts: NcTextCatalog): (left: number) => string {
+export function closedMoreWords(texts: NcTextCatalog): ClosedMoreWords {
   return (left) =>
-    texts.text({ key: 'blocks.closedMore', count: left, vars: { count: String(left) } })
+    left === null
+      ? texts.text({ key: 'blocks.closedMoreUnknown' })
+      : texts.text({ key: 'blocks.closedMore', count: left, vars: { count: String(left) } })
 }
 
 /** A message of the centre drawn: its content, and the lines a phone shows before it is opened. */
 export interface NcDrawnMessage {
   readonly content: JudgedNotificationContent
   readonly closed: NotificationClosedLines
+}
+
+/** What a row keeps of its drawing. */
+export interface NcRowDrawing extends Partial<NcDrawnMessage> {
+  readonly bodyRepeatsContent?: true
+}
+
+/**
+ * The drawing of a message as its row keeps it, the ONE way for every path that makes a row:
+ * closed lines come only with a text that repeats the drawing, and the row says so.
+ */
+export function rowDrawing({ content, closed }: Partial<NcDrawnMessage>): NcRowDrawing {
+  if (content === undefined) return {}
+  return closed === undefined ? { content } : { content, closed, bodyRepeatsContent: true }
 }
 
 export interface DrawnContentInput {

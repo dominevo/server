@@ -399,8 +399,6 @@ export const NOTIFICATION_CONTENT_REFUSALS = [
   'bad-ask',
   /** A sender's `blocks` name a kind this hub does not draw. */
   'unknown-block',
-  /** A sender's `blocks` do not fit the height of a notification together. */
-  'blocks-too-tall',
   'too-large',
 ] as const
 export const NotificationContentRefusalSchema = z.enum(NOTIFICATION_CONTENT_REFUSALS)

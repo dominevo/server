@@ -233,6 +233,11 @@ export class NcTextCatalog {
     this.current = snapshot
   }
 
+  /** Whether an operator put words of their own in place of the shipped ones. */
+  isEdited(key: string): boolean {
+    return this.current.overrides[this.current.language]?.[key] !== undefined
+  }
+
   /** Whether ANY layer carries the key — used to fall back to `class.other`
    *  for a class no locale names, without rendering an empty noun first. */
   has(key: string): boolean {

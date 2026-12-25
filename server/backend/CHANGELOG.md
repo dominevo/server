@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- POST /api/notify takes blocks, a list the app draws; the body may then be left out
+
 ## [0.1.218] - 2026-12-25
 
 ### Changed
@@ -39,8 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A WebSocket to an addon also carries the device a device credential is bound to, and an addon route never receives a caller header written by the client
 - The media library API reads and sets the age limit of a person
 - The live and recent event streams tell a non-administrator that an add-on's event happened, and no longer what it says: the title of a film that is ready could name one hidden from them
-- A group member who may not see what a notification is about is reported as skipped for that reason, and its fallback member is notified.
-- POST /api/notify takes blocks, a list the app draws; the body may then be left out
 
 ### Fixed
 

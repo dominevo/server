@@ -20,8 +20,10 @@ import {
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { groupPostDeliveryId } from '../content-set.js'
 import {
   DELIVERY_INDEX_MAX,
+  DELIVERY_INDEX_POSTS_MAX,
   DELIVERY_INDEX_TTL_MS,
   NcDeliveryIndex,
   type DeliveryRegistration,
@@ -282,6 +284,31 @@ describe('the index survives a restart', () => {
     expect(after.size()).toBe(DELIVERY_INDEX_MAX)
     expect(after.lookup(refs[0] ?? '', 'ann')).toMatchObject({ ok: false })
     expect(after.lookup(refs[DELIVERY_INDEX_MAX + 4] ?? '', 'ann').ok).toBe(true)
+  })
+
+  it('group posts have a share of their own: they drop only posts, now and after a restart', async () => {
+    clock.now = T0
+    const world = makeNcRecords()
+    const before = await bootIndex(world)
+    const register = (deliveryId: string): string => {
+      clock.now += 1
+      return before.register({ deliveryId, ownerUserId: 'ann', media: [] })
+    }
+    const alarm = register('alarm')
+    const posts = Array.from({ length: DELIVERY_INDEX_POSTS_MAX + 2 }, (_, i) =>
+      register(groupPostDeliveryId(`p${i}`)),
+    )
+    await settle()
+    for (const index of [before, await bootIndex(world)]) {
+      expect(index.lookup(alarm, 'ann').ok).toBe(true)
+      expect(index.size()).toBe(1 + DELIVERY_INDEX_POSTS_MAX)
+      expect(posts.map((ref) => index.lookup(ref, 'ann').ok).lastIndexOf(false)).toBe(1)
+    }
+    // Nor does the centre at its own bound drop a post.
+    for (let i = 0; i < DELIVERY_INDEX_MAX; i += 1) register(`x${i}`)
+    expect(before.lookup(alarm, 'ann').ok).toBe(false)
+    expect(before.lookup(posts[2] ?? '', 'ann').ok).toBe(true)
+    expect(before.size()).toBe(DELIVERY_INDEX_MAX + DELIVERY_INDEX_POSTS_MAX)
   })
 
   it('trims a store that holds more than the bound (rows written by an older build) to the newest', async () => {

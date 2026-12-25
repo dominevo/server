@@ -18,6 +18,7 @@ import {
   NOTIFIER_GROUP_ADDON_ID,
 } from '@dominevo/types'
 import { freezeContent, type NcContentSetPort } from '../content-freeze.js'
+import { groupPostDeliveryId } from '../content-set.js'
 import type { NcDeliveryIndex } from '../delivery-index.js'
 
 export interface NcKeepContentPorts {
@@ -58,7 +59,7 @@ export async function keepPushContent(
     return !isDeliveryRef(entry.ref) || held.ok || held.reason !== 'unknown'
   })
   if (taken) return refuse('not-kept', 'a reference is not a new one')
-  const owner = `group-post:${input.deliveryId}`
+  const owner = groupPostDeliveryId(input.deliveryId)
   const contentId = await freezeContent(
     { logger: deps.logger, contents: ports.contents, now: deps.now },
     { deliveryId: owner, deviceId: 0, content: judged.content, meta: { deliveryId: owner } },

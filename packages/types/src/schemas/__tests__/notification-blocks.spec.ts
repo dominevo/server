@@ -4,6 +4,7 @@ import {
   judgeNotificationBlocks,
   NOTIFICATION_LIST_MAX_ROWS,
   NOTIFICATION_CONTENT_MAX_BYTES,
+  WIDGET_MAX_NODES,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   NOTIFICATION_LIST_MAX_SENT_TEXT,
   NOTIFICATION_LIST_MAX_TEXT,
@@ -277,15 +278,74 @@ describe('the height of a notification', () => {
     expect(limitsOf([alone(9, 'Lock'), alone(9, 'Lock')])).toEqual([2, 2])
   })
 
-  it('goes down to one row a page before it gives up', () => {
+  it('goes down to one row a page before a block loses its pages', () => {
     expect(limitsOf([alone(9, 'x'), alone(9, 'x'), alone(9, 'x')])).toEqual([1, 1, 1])
     expect(limitsOf([alone(9, 'x'), alone(9, 'x'), alone(300, 'x')])).toEqual([1, 1, 1])
   })
 
-  it('refuses blocks that do not fit together, by name', () => {
-    expect(refusalOfAll(Array(NOTIFICATION_MAX_BLOCKS).fill(alone(300, 'x')))).toBe(
-      'blocks-too-tall blocks',
-    )
+  /** What is left out of a block, by its own closing row. */
+  const leftOf = (content: NotificationContent, at: number): string | undefined => {
+    const field = content.data.collections[`b${at}.items`]?.at(-1)?.['rest']
+    return field?.t === 'text' ? field.v : undefined
+  }
+
+  it('never refuses blocks for their length: the last ones are cut, each with its remainder', () => {
+    const content = drawnAll(Array(NOTIFICATION_MAX_BLOCKS).fill(alone(300, 'x')))
+    const kept = [0, 1, 2, 3].map((at) => content.data.collections[`b${at}.items`]?.length ?? 0)
+    expect(kept.at(-1)).toBeLessThanOrEqual(6)
+    for (const [at, count] of kept.entries()) {
+      expect(count).toBeGreaterThan(0)
+      expect(leftOf(content, at)).toBe(count === 300 ? undefined : `+${300 - count}`)
+    }
+  })
+
+  it('draws four blocks of one small row whole', () => {
+    const tiny = list([
+      { title: 'S', rows: [{ title: 'A', detail: 'B', value: '1', tone: 'info' }] },
+    ])
+    const content = drawnAll(Array(NOTIFICATION_MAX_BLOCKS).fill(tiny))
+    expect(Object.values(content.data.collections).map((items) => items.length)).toEqual([
+      1, 1, 1, 1,
+    ])
+    expect([0, 1, 2, 3].map((at) => leftOf(content, at))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('draws every mix of blocks, within what the released renderer takes', () => {
+    const mixed = (count: number): unknown =>
+      list([
+        { title: 'One', count, rows: rows(Math.ceil(count / 2), { detail: 'D', tone: 'danger' }) },
+        ...(count > 1
+          ? [{ title: 'Two', rows: rows(Math.floor(count / 2), { value: '1', valueTone: 'info' }) }]
+          : []),
+      ])
+    const kinds = [
+      { size: 1, block: mixed(1) },
+      { size: 5, block: mixed(5) },
+      { size: 9, block: alone(9) },
+      { size: 400, block: mixed(400) },
+      { size: 400, block: alone(400, 'x') },
+    ]
+    const sets = kinds.flatMap((a) => [
+      [a],
+      ...kinds.flatMap((b) => [
+        [a, b],
+        [a, b, b, a],
+      ]),
+    ])
+    for (const set of sets) {
+      const content = drawnAll(set.map(({ block }) => block))
+      expect(nodesOf(content.tree).length).toBeLessThanOrEqual(WIDGET_MAX_NODES)
+      for (const [at, { size }] of set.entries()) {
+        const kept = content.data.collections[`b${at}.items`]?.length ?? 0
+        expect(kept).toBeGreaterThan(0)
+        expect(leftOf(content, at)).toBe(kept === size ? undefined : `+${size - kept}`)
+      }
+    }
   })
 })
 

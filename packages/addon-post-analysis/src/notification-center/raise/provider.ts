@@ -12,6 +12,7 @@
 import type {
   Alert,
   BlockMoreWords,
+  ClosedMoreWords,
   ArtifactRow,
   INotificationSendProvider,
   NotificationKeepContentInput,
@@ -33,6 +34,7 @@ import {
   judgeNotificationBlocks,
   judgeNotificationContent,
   notificationBlocksClosed,
+  notificationTextClosed,
   notificationBlocksText,
   type NotificationClosedLines,
 } from '@dominevo/types'
@@ -78,7 +80,7 @@ export interface NcRaiseProviderDeps {
   /** The closing line of blocks with more rows than fit, in the hub's language. */
   readonly more: BlockMoreWords
   /** The same, for a notification nobody opened. */
-  readonly closedMore: BlockMoreWords
+  readonly closedMore: ClosedMoreWords
   /** The row of one hub artifact, `null` for an id the store does not hold. */
   readonly describeArtifact: (artifactId: string) => Promise<ArtifactRow | null>
   readonly addonState: NcRaiseAddonState
@@ -182,7 +184,7 @@ function judgeRaisedContent(
   input: Pick<NotificationRaiseInput, 'content' | 'blocks' | 'translations'>,
   language: string,
   more: BlockMoreWords,
-  closedMore: BlockMoreWords,
+  closedMore: ClosedMoreWords,
 ): RaiseContentJudged {
   const given = entryFor(input, language)?.blocks ?? input.blocks
   if (input.content === undefined && given === undefined) return { ok: true }
@@ -420,6 +422,13 @@ export class NcRaiseProvider {
       return failedWhole(errMsg(err))
     }
     const ownBody = (entryFor(input, this.deps.language()) ?? input).body.trim()
+    const repeats = ownBody === '' || input.bodyRepeatsContent === true
+    // A drawing of the addon's own has no rows to close: the first lines of its body are said.
+    const closed =
+      content === undefined || !repeats
+        ? undefined
+        : (content.closed ??
+          (ownBody === '' ? undefined : notificationTextClosed(ownBody, this.deps.closedMore)))
     const source = await this.deps.addonState.describe(caller)
     const raise: NcOutboxRaise = {
       addonId: caller,
@@ -447,10 +456,8 @@ export class NcRaiseProvider {
         ...(due > now ? { notBefore: due } : {}),
         media,
         ...(content !== undefined ? { content } : {}),
-        // A body the addon wrote is shown as it is, unless it says it is the blocks again.
-        ...(content?.closed !== undefined && (ownBody === '' || input.bodySaysBlocks === true)
-          ? { closed: content.closed }
-          : {}),
+        // A body the addon wrote is shown as it is, unless it says it is the drawing again.
+        ...(closed !== undefined ? { closed } : {}),
         catalogue,
       },
     }

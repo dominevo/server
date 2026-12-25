@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for the icon and name of an app, and for keeping the content of a notification
+
 ## [0.1.110] - 2026-12-25
 
 ### Changed

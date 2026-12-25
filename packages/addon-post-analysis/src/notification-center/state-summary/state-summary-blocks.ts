@@ -150,7 +150,7 @@ function sectionsOf(
 ): readonly NotificationListSection[] {
   if (section.status === 'unavailable') {
     const title = input.texts.text({ key: 'summary.row.unavailable' })
-    return [{ title: sectionTitle(input, section), rows: [{ title, tone: 'muted' }] }]
+    return [{ title: sectionTitle(input, section), rows: [{ title, tone: 'muted', remark: true }] }]
   }
   // In the order the text lists them, each heading once.
   const byHeading = new Map<string, NotificationListRow[]>()
@@ -158,9 +158,31 @@ function sectionsOf(
     if (item.update !== undefined) continue
     const heading = headingOf(input, section, item)
     const rows = byHeading.get(heading) ?? []
-    byHeading.set(heading, [...rows, stateItemRow(input, item)])
+    const row = stateItemRow(input, item)
+    const brief = row.brief ?? briefOf(input, section, item, row)
+    byHeading.set(heading, [...rows, brief === undefined ? row : { ...row, brief }])
   }
   return [...byHeading].map(([title, rows]) => ({ title, count: rows.length, rows }))
+}
+
+/**
+ * The one line of an item, when its title and value do not say what happened: a time alone, or the
+ * name of a device alone, is no news. A part of a device is named after it.
+ */
+function briefOf(
+  input: StateDrawingInput,
+  section: NcStateSectionResult,
+  item: NcStateItem,
+  { title, value }: NotificationListRow,
+): string | undefined {
+  if (section.id === 'consumables') {
+    const device = item.device?.name ?? devicePartsOf(input, item)?.name
+    if (device === undefined) return undefined
+    return `${device}: ${[title, value].filter((part) => part !== undefined).join(' ')}`
+  }
+  const shape = shapeOf(item)
+  const measured = shape?.value === PERCENT && shape.tone === 'warning'
+  return measured ? undefined : lineOf(input, item)
 }
 
 function shapeOf({ lineKey }: NcStateItem): RowShape | undefined {
@@ -244,9 +266,13 @@ function isCritical(shape: RowShape, vars: Readonly<Record<string, string>>): bo
   return level <= CRITICAL_PERCENT
 }
 
-/** A sentence as a row, under the name it is about. */
-export function sentenceRow(name: string | undefined, sentence: string): NotificationListRow {
-  return name === undefined
-    ? { title: sentence, tone: 'info' }
-    : { title: name, detail: sentence, tone: 'info' }
+/** A sentence as a row, under the name it is about; closed, it is the sentence that is said. */
+export function sentenceRow(
+  name: string | undefined,
+  sentence: string,
+  tone: NotificationListTone = 'info',
+): NotificationListRow {
+  if (name === undefined) return { title: sentence, brief: sentence, tone }
+  const brief = sentence.includes(name) ? sentence : `${name}: ${sentence}`
+  return { title: name, detail: sentence, brief, tone }
 }

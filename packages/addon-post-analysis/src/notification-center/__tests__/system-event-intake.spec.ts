@@ -369,7 +369,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('Server aggiornato — hub:\n• Server 1.2.137 → 1.2.138')
+    ).toBe('Server aggiornato — hub:\n• Server Dominevo 1.2.137 → 1.2.138')
   })
 
   it('never drops a version it HAS because the other one is missing', () => {
@@ -390,7 +390,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('Server aggiornato — hub:\n• Server → 1.2.138')
+    ).toBe('Server aggiornato — hub:\n• Server Dominevo → 1.2.138')
   })
 
   it('a completed ADDON update reads both versions and the node', () => {

@@ -305,7 +305,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Devices without a valid integration are reported first, and a day later given the only integration they can belong to; the rest raise an alert
 - Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
 - Hub: a search for TVs names the add-ons not asked because they are switched off, apart from the ones that could not search
-- A post to a notifier group can carry a list; the calendar agenda is drawn as a list; a closed notification on iPhone says the first rows and the total
+- A post to a notifier group can carry a list; the calendar agenda is drawn as a list; a closed notification on iPhone says the first rows and the total, on an app new enough to draw the whole list, and every other phone keeps the whole text
 
 ### Removed
 

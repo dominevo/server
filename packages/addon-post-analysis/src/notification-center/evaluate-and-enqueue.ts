@@ -48,6 +48,7 @@ import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type {
   IScopedLogger,
   JudgedNotificationContent,
+  NotificationClosedLines,
   NcRule,
   NcRuleTarget,
   TimeSite,
@@ -74,6 +75,8 @@ export interface NcBuildEntriesExtras {
   readonly alarmIntrusion?: NcOutboxAlarmIntrusion
   /** The judged content the event came with (planning#1550). */
   readonly content?: JudgedNotificationContent
+  /** What is said of that content while the message is closed. */
+  readonly closed?: NotificationClosedLines
   /** The centre's own drawing of the message, left out beside a body the operator wrote. */
   readonly drawing?: NcDrawnMessage
 }
@@ -597,6 +600,7 @@ export async function evaluateAndEnqueue(
       {
         ...(alarmIntrusion !== undefined ? { alarmIntrusion } : {}),
         ...(event.content !== undefined ? { content: event.content } : {}),
+        ...(event.closed !== undefined ? { closed: event.closed } : {}),
       },
     )
     const entries = host.groupWindow.hold(rule, built)

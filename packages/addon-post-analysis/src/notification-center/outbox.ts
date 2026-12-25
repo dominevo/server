@@ -390,9 +390,14 @@ export interface NcOutboxPayload {
   readonly content?: JudgedNotificationContent
   /**
    * What a phone that draws `content` shows while the notification is closed. Used only when the
-   * body it is sent with is the hub's own list of the same things (`bodyIsTheList`).
+   * body it is sent with is the hub's own list of the same things (`body-over-content.ts`).
    */
   readonly closed?: NotificationClosedLines
+  /**
+   * The message's own text, as the catalog words it, says nothing `content` does not draw. Set by a
+   * producer whose text is more than the one placeholder of the list.
+   */
+  readonly bodyRepeatsContent?: true
   /** Written by a failed attempt that left members to retry; read by the next delivery. */
   readonly memberRetry?: NcMemberRetry
   readonly ruleName: string

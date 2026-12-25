@@ -46,7 +46,15 @@ describe('device levels in the widget design (planning#1417)', () => {
 
   it('a slider control carries a step, a command carries a confirm', () => {
     const command = { ref: { kind: 'device', deviceId: 1 }, action: 'setLevel' }
-    const slider = { kind: 'slider', valueBind: 'tile.secondary.level.value', min: 0, max: 10, step: 1, unit: '%', command }
+    const slider = {
+      kind: 'slider',
+      valueBind: 'tile.secondary.level.value',
+      min: 0,
+      max: 10,
+      step: 1,
+      unit: '%',
+      command,
+    }
     expect(WidgetControlSchema.safeParse(slider).success).toBe(true)
     expect(WidgetControlSchema.safeParse({ ...slider, step: 0 }).success).toBe(false)
     expect(WidgetCommandSchema.safeParse({ ...command, confirm: 'unlock' }).success).toBe(true)

@@ -693,7 +693,10 @@ export class PersonalPushService {
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
-        notification: closedNotificationOf(notification, row.body.platform),
+        notification: closedNotificationOf(notification, {
+          platform: row.body.platform,
+          appVersion: this.ports.device(deviceId)?.appVersion ?? '',
+        }),
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,

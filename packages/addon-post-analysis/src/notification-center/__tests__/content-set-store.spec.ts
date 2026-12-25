@@ -16,7 +16,9 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import {
   buildContentSet,
   CONTENT_SET_MAX,
+  CONTENT_SET_POSTS_MAX,
   ContentSetRowSchema,
+  groupPostDeliveryId,
   isContentSetId,
 } from '../content-set.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
@@ -224,6 +226,38 @@ describe('the frozen content in the review-set store (planning#1502)', () => {
         { meta: { dropped: 1, cap: CONTENT_SET_MAX } },
       ],
     ])
+  }, 60_000)
+
+  it('group posts past their own share drop posts alone: never the content of the centre', async () => {
+    const logs: LogLine[] = []
+    const store = makeStore(true, logs)
+    const alarm = row('d-alarm')
+    await store.ensureContent(alarm, Buffer.from('json'))
+    const posts = Array.from({ length: CONTENT_SET_POSTS_MAX + 3 }, (_, i) =>
+      row(groupPostDeliveryId(`p-${i}`)),
+    )
+    for (const post of posts) {
+      clock += 1
+      await store.ensureContent({ ...post, createdAt: clock }, Buffer.from('json'))
+    }
+    expect(contents.has(alarm.id)).toBe(true)
+    expect(contents.size).toBe(1 + CONTENT_SET_POSTS_MAX)
+    expect(posts.map(({ id }) => contents.has(id)).lastIndexOf(false)).toBe(2)
+    expect(logs.find((l) => l.message.includes('over the cap'))).toMatchObject({
+      message: 'group post contents over the cap: the oldest were dropped',
+    })
+  }, 60_000)
+
+  it('the centre past its own share drops no group post', async () => {
+    const store = makeStore()
+    const post = row(groupPostDeliveryId('p'))
+    await store.ensureContent(post, Buffer.from('json'))
+    for (let i = 0; i <= CONTENT_SET_MAX; i += 1) {
+      clock += 1
+      await store.ensureContent(row(`d-${i}`), Buffer.from('json'))
+    }
+    expect(contents.has(post.id)).toBe(true)
+    expect(contents.size).toBe(1 + CONTENT_SET_MAX)
   }, 60_000)
 
   it('a node with no content blobs leaves an expired content row in place and says so: its bytes are not orphaned', async () => {

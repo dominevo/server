@@ -26,8 +26,6 @@ export const GroupMessageFieldsSchema = PostMessageSchema.extend({
   body: z.string().max(POST_BODY_MAX),
   imageUrl: z.string().min(1).max(2048).optional(),
   blocks: NotificationBlocksFieldSchema.optional(),
-  /** Never drawn from this door. Read only to refuse a post that names it beside `blocks`. */
-  content: z.unknown().optional(),
 })
 
 /** Whether a post has something to say: a body, or blocks to say as one. */
@@ -112,8 +110,6 @@ export const NOTIFICATION_GROUP_ERROR_CODES = [
   'image-refused',
   /** The post's `blocks` do not hold; the reason and the place are in the error. Nothing was delivered. */
   'blocks-refused',
-  /** The post names `content` beside `blocks`: one message has one drawing. */
-  'content-and-blocks',
   /** A member of a personal group is not the owner's own target (another user's, a system target, unknown). */
   'member-not-owned',
   /** A member could not be checked because a notifier provider did not answer; nothing was saved. */

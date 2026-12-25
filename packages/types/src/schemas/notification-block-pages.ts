@@ -13,13 +13,21 @@ export interface BlockPages {
   readonly perPage: number
   /** The most rows drawn, over all the pages. */
   readonly keep: number
+  /**
+   * Leave out what only makes the rows easier on the eye (lines, room above a heading): the message
+   * has more blocks than a tree holds with it.
+   */
+  readonly compact: boolean
   /** The closing line, for the number of rows left out. */
   readonly more: BlockMoreWords
 }
 export type BlockMoreWords = (left: number) => string
 
+/** The same for a closed notification, which may not know how many are left: null. */
+export type ClosedMoreWords = (left: number | null) => string
+
 /** The closing line when the caller has no language to say it in. */
-export const plainMore: BlockMoreWords = (left) => `+${left}`
+export const plainMore: ClosedMoreWords = (left) => (left === null ? '…' : `+${left}`)
 
 /**
  * What the shared parts of a page measure on the phone, in points at its default text size. Measured
@@ -80,7 +88,7 @@ export function tallestPage(points: readonly number[], limit: number): number {
   return points.length > limit ? tallest + PAGE_POINTS.gap + PAGE_POINTS.pager : tallest
 }
 
-/** `text` within `max` characters, ending in "…" when it was cut. */
+/** `text` within `max` characters, ending in "…" after a whole word (a lone long one is broken). */
 export function cutText(text: string, max: number): string {
   if (text.length <= max) return text
   // By code point, so a cut never leaves half of a surrogate pair.
@@ -89,5 +97,10 @@ export function cutText(text: string, max: number): string {
     if (kept.length + letter.length > max - 1) break
     kept += letter
   }
-  return `${kept.trimEnd()}…`
+  const word = /\s/.test(text.charAt(kept.length)) ? kept.length : kept.lastIndexOf(' ')
+  return `${(word > max / 2 ? kept.slice(0, word) : kept).trimEnd()}…`
 }
+
+/** Two numbers of things together: not known when one of them is not. */
+export const addKnown = (sum: number | null, more: number | null): number | null =>
+  sum === null || more === null ? null : sum + more

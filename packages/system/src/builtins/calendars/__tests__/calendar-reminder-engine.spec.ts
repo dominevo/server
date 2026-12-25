@@ -1400,12 +1400,15 @@ describe('a reminder drawn (planning#1607)', () => {
                 detail: 'High street',
                 value: expect.stringMatching(/^\d\d:\d\d.*\u2013\d\d:\d\d/),
                 color: '#112233',
+                // Closed, the title is the event's already: the line says its day, hours and place.
+                brief: words?.body,
               },
             ],
           },
         ],
       },
     ])
+    expect(w.raised.at(-1)?.bodyRepeatsContent).toBe(true)
     expect(judgeNotificationBlocks(words?.blocks).ok).toBe(true)
     // The words a phone without the drawing reads are the ones of before.
     expect(words?.body).toContain('High street')

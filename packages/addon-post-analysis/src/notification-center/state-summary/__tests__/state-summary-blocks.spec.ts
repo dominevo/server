@@ -5,6 +5,7 @@ import {
   type NcRule,
   NcRuleInputSchema,
   NcRuleSchema,
+  notificationBlocksClosed,
   type NcSystemEventKind,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -83,12 +84,28 @@ describe('the state sections as rows', () => {
       {
         title: 'Offline',
         count: 1,
-        rows: [{ title: 'Front', detail: 'Camera', value: 'since 07:00 AM', tone: 'danger' }],
+        rows: [
+          {
+            title: 'Front',
+            detail: 'Camera',
+            value: 'since 07:00 AM',
+            // A name and a time alone would not say what happened while the message is closed.
+            brief: expect.stringMatching(/^Front.*offline/),
+            tone: 'danger',
+          },
+        ],
       },
       {
         title: 'Switched off',
         count: 1,
-        rows: [{ title: 'Lamp', value: 'since 07:00 AM', tone: 'muted' }],
+        rows: [
+          {
+            title: 'Lamp',
+            value: 'since 07:00 AM',
+            brief: expect.stringMatching(/^Lamp.*(disabled|off)/),
+            tone: 'muted',
+          },
+        ],
       },
     ])
   })
@@ -149,8 +166,8 @@ describe('the state sections as rows', () => {
         title: 'Robot',
         count: 2,
         rows: [
-          { title: 'Filtro', value: '0%', tone: 'danger' },
-          { value: 'in esaurimento', tone: 'warning' },
+          { title: 'Filtro', value: '0%', brief: 'Robot: Filtro 0%', tone: 'danger' },
+          { value: 'in esaurimento', brief: expect.stringMatching(/^Robot: /), tone: 'warning' },
         ],
       },
     ])
@@ -192,7 +209,7 @@ describe('the state sections as rows', () => {
             title: 'Server',
             detail: expect.stringMatching(/^failed since \d/),
             value: versions,
-            closed: 'Failed: Server',
+            brief: 'Server (Attic) not updated',
             tone: 'danger',
           },
           { title: 'pkg', value: versions, tone: 'info' },
@@ -203,8 +220,24 @@ describe('the state sections as rows', () => {
 
   it('a section that could not be read says so, and never counts zero', () => {
     expect(draw([{ id: 'battery', status: 'unavailable', items: [], reason: 'x' }])).toEqual([
-      { title: 'Low batteries', rows: [{ title: 'The state could not be read', tone: 'muted' }] },
+      {
+        title: 'Low batteries',
+        rows: [{ title: 'The state could not be read', tone: 'muted', remark: true }],
+      },
     ])
+    const unread: NcStateSectionResult = { id: 'battery', status: 'unavailable', items: [] }
+    const offline = item('device-state', {
+      kind: 'device-offline',
+      lineKey: 'summary.line.device-offline',
+      device: FRONT,
+    })
+    const blocks = stateSummaryBlocks({
+      texts: new NcTextCatalog({ language: 'en' }),
+      nowMs: NOW,
+      timeZone: 'UTC',
+      sections: [read('device-state', [offline]), unread],
+    })
+    expect(notificationBlocksClosed(blocks ?? []).total).toBe(1)
   })
 
   it('every line a summary or a burst can say has a row of its own, not its sentence', () => {
@@ -316,9 +349,10 @@ describe('a summary sent with its drawing', () => {
     expect(items.length).toBeGreaterThan(50)
     expect(items.at(-1)?.['rest']).toEqual({ t: 'text', v: `\u2026and ${301 - items.length} more` })
     expect(items[0]?.['count']).toEqual({ t: 'text', v: '300' })
-    expect(sent[0]?.closed?.total).toBe(301)
+    // The batteries that could not be read are no 301st item.
+    expect(sent[0]?.closed?.total).toBe(300)
     expect(sent[0]?.closed?.body.split('\n')).toHaveLength(4)
-    expect(sent[0]?.closed?.body).toMatch(/\nand 298 more$/)
+    expect(sent[0]?.closed?.body).toMatch(/\nand 297 more$/)
     expect(sent[0]?.systemEvent?.textParams?.['summaryText']).toContain(
       'Offline or off:\n\u2022 1 ',
     )

@@ -277,8 +277,21 @@ describe('blocks on raise (planning#1607)', () => {
     await raise(own, { body: 'Buy five batteries', blocks: LONG })
     expect(await sendOf(own)).not.toHaveProperty('closed')
     const again = makeAskWorld()
-    await raise(again, { body: 'Lamp 1 to 5', blocks: LONG, bodySaysBlocks: true })
+    await raise(again, { body: 'Lamp 1 to 5', blocks: LONG, bodyRepeatsContent: true })
     expect(await sendOf(again)).toMatchObject({ body: 'Lamp 1 to 5', closed: CLOSED })
+  })
+
+  it('a drawing of the addon’s own says its body closed only when the body repeats it', async () => {
+    const content = askVectors()['draft']
+    const own = makeAskWorld()
+    await raise(own, { body: 'Time to practise', content })
+    expect(await sendOf(own)).not.toHaveProperty('closed')
+    const again = makeAskWorld()
+    await raise(again, { body: 'das Haus', content, bodyRepeatsContent: true })
+    expect(await sendOf(again)).toMatchObject({
+      body: 'das Haus',
+      closed: { title: 'Batteries', body: 'das Haus' },
+    })
   })
 
   it('are said as text when the raise wrote no body, in the entry of the hub language too', async () => {

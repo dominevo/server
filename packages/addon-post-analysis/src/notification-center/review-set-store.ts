@@ -16,10 +16,12 @@ import { collectRecordPages, RANGE_FLOOR } from '../durable/query-pages.js'
 import { KeyedCommitLock } from '../pipeline-analytics/retrain/keyed-commit-lock.js'
 import {
   CONTENT_SET_MAX,
+  CONTENT_SET_POSTS_MAX,
   type ContentSetRow,
   ContentSetRowSchema,
   type ContentSetState,
   isContentSetId,
+  isPostContentId,
 } from './content-set.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 import {
@@ -52,11 +54,18 @@ export interface NcReviewSetStoreDeps extends DurableKindDeps {
   readonly now?: () => number
 }
 
-/** The two kinds of row the table holds. */
-type StoredKind = 'review' | 'content'
+/** The kinds of row the table holds, each with a cap of its own. */
+type StoredKind = 'review' | 'content' | 'post-content'
+
+const CAPS: Readonly<Record<StoredKind, { readonly most: number; readonly named: string }>> = {
+  review: { most: REVIEW_SET_MAX, named: 'review sets' },
+  content: { most: CONTENT_SET_MAX, named: 'notification contents' },
+  'post-content': { most: CONTENT_SET_POSTS_MAX, named: 'group post contents' },
+}
 
 function kindOfId(id: string): StoredKind {
-  return isContentSetId(id) ? 'content' : 'review'
+  if (!isContentSetId(id)) return 'review'
+  return isPostContentId(id) ? 'post-content' : 'content'
 }
 
 /** The one word of a row the trim reads, whichever kind the row is. */
@@ -112,7 +121,7 @@ export class NcReviewSetStore {
       // whatever happens next a row exists to delete the frame by.
       if (existing === null) {
         await this.write({ ...built, ready: false })
-        await this.trimToCap(built.id, 'review')
+        await this.trimToCap(built.id)
       }
       const ready: ReviewSetRow = { ...built, ready: true }
       try {
@@ -160,7 +169,7 @@ export class NcReviewSetStore {
       }
       if (existing === null) {
         await this.writeContentRow({ ...built, ready: false })
-        await this.trimToCap(built.id, 'content')
+        await this.trimToCap(built.id)
       }
       const ready: ContentSetRow = { ...built, ready: true }
       try {
@@ -250,13 +259,14 @@ export class NcReviewSetStore {
   }
 
   /**
-   * The newest of ONE kind stay, up to that kind's cap; the rest of that kind go, and say so. The
-   * two kinds share the table and never push each other out.
+   * The newest of the kind of `keepId` stay, up to that kind's cap; the rest of that kind go, and
+   * say so. The kinds share the table and never push each other out.
    */
-  private async trimToCap(keepId: string, kind: StoredKind): Promise<void> {
-    const cap = kind === 'content' ? CONTENT_SET_MAX : REVIEW_SET_MAX
+  private async trimToCap(keepId: string): Promise<void> {
+    const kind = kindOfId(keepId)
+    const { most: cap, named: subject } = CAPS[kind]
     const total = await this.rows.count({})
-    // Both kinds together are no more than the cap: this kind cannot be over it.
+    // All the kinds together are no more than the cap: this kind cannot be over it.
     if (total <= cap) return
     const { rows } = await collectRecordPages(
       this.rows,
@@ -278,7 +288,6 @@ export class NcReviewSetStore {
     for (const row of oldest) {
       if (await this.drop(row.id, row.deviceId)) dropped += 1
     }
-    const subject = kind === 'content' ? 'notification contents' : 'review sets'
     if (dropped > 0) {
       this.logger.warn(`${subject} over the cap: the oldest were dropped`, {
         meta: { dropped, cap },

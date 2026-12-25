@@ -11,6 +11,9 @@
  * Every other alarm message, and one with nothing to list (a trigger pressed by hand), has no
  * content. A coverage with no finite list (every device, no rule) is a SENTENCE, never a zero.
  *
+ * An arm, an exit delay and a refusal say in their text what they draw: closed they get the lines of
+ * any list, and opened their text is not shown over it. An intrusion says a sentence of its own.
+ *
  * Nothing here can hold a message back: a draft the judge refuses, or a build that threw, is a
  * named line and the row goes out with its title and its full text.
  */
@@ -18,11 +21,14 @@ import {
   type AlarmArmMode,
   drawListPart,
   errMsg,
+  fitNotificationList,
   type IScopedLogger,
   type JudgedNotificationContent,
   judgeNotificationContent,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   type NcAlarmSkipReason,
+  notificationBlocksClosed,
+  type NotificationClosedLines,
   type NotificationContentDraft,
   type NotificationContentInk,
   type NotificationContentNode,
@@ -30,6 +36,7 @@ import {
   type NotificationListTone,
 } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
+import { closedMoreWords } from '../drawn-content.js'
 import type { NcRuleFireRef } from '../rule-engine.js'
 import { localizedSensorState } from '../sensor-state-label.js'
 import type { NcTextCatalog } from '../text-catalog.js'
@@ -80,14 +87,23 @@ interface AlarmSentence {
 interface AlarmDrawing {
   readonly sections: readonly AlarmSection[]
   readonly sentence?: AlarmSentence
+  /** The message's text lists what is drawn and adds nothing to it. */
+  readonly saysAll: boolean
 }
 
-/** The judged content of an alarm message, or undefined when it has none or none could be made. */
+/** What an alarm message draws, and what is said of it while it is closed. */
+export interface NcAlarmDrawn {
+  readonly content: JudgedNotificationContent
+  /** Absent for a message whose text says something the drawing does not. */
+  readonly closed?: NotificationClosedLines
+}
+
+/** What is drawn of an alarm message, or undefined when it has none or none could be made. */
 export function alarmContentOf(
   logger: IScopedLogger,
   panelDeviceId: number,
   input: NcAlarmContentInput,
-): JudgedNotificationContent | undefined {
+): NcAlarmDrawn | undefined {
   const refused = (reason: string, detail: string | undefined): undefined => {
     logger.warn('alarm content refused: the message goes with title and full text', {
       tags: { deviceId: panelDeviceId },
@@ -105,10 +121,31 @@ export function alarmContentOf(
       })
     }
     const verdict = judgeNotificationContent(draftOf(drawing))
-    return verdict.ok ? verdict.content : refused(verdict.reason, verdict.detail)
+    if (!verdict.ok) return refused(verdict.reason, verdict.detail)
+    // A list left out of the drawing is still in the text, whose names then stay in sight.
+    const repeated = drawing.saysAll && drawing.sections.every(isListed)
+    const closed = repeated ? closedOf(drawing, input.texts) : undefined
+    return { content: verdict.content, ...(closed !== undefined ? { closed } : {}) }
   } catch (err) {
     return refused('build-failed', errMsg(err))
   }
+}
+
+/** The closed lines of any list, made of the same rows. */
+function closedOf(
+  { sections, sentence }: AlarmDrawing,
+  texts: NcTextCatalog,
+): NotificationClosedLines | undefined {
+  const list = fitNotificationList({
+    kind: 'list',
+    sections: [
+      ...sections.map(({ title, rows }) => ({ title, rows: [...rows] })),
+      ...(sentence !== undefined
+        ? [{ rows: [{ title: sentence.text, remark: true as const }] }]
+        : []),
+    ],
+  })
+  return list === undefined ? undefined : notificationBlocksClosed([list], closedMoreWords(texts))
 }
 
 /** Whether a section's rows are drawn; one over the bound of a paged list is a heading and a count. */
@@ -129,7 +166,13 @@ function drawingOf(input: NcAlarmContentInput): AlarmDrawing | null {
   const { transition, texts } = input
   switch (transition.kind) {
     case 'alarm-arm-refused':
-      return { sections: [openSection(transition.blocking ?? [], texts)] }
+      return {
+        sections: [openSection(transition.blocking ?? [], texts)],
+        ...(transition.refusalId === undefined
+          ? {}
+          : { sentence: { text: texts.text({ key: 'alarm.content.armAnyway' }), ink: 'muted' } }),
+        saysAll: true,
+      }
     case 'alarm-arming':
     case 'alarm-armed':
       return transition.mode === undefined
@@ -139,7 +182,7 @@ function drawingOf(input: NcAlarmContentInput): AlarmDrawing | null {
     case 'alarm-triggered':
       return transition.source === undefined
         ? null
-        : { sections: [incidentSection(input, transition.source)] }
+        : { sections: [incidentSection(input, transition.source)], saysAll: false }
     default:
       return null
   }
@@ -202,6 +245,7 @@ function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCovera
       },
     ],
     ...(sentence !== undefined ? { sentence } : {}),
+    saysAll: true,
   }
 }
 

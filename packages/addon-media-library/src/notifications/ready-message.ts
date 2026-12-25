@@ -24,6 +24,9 @@ const TITLE_MAX = 200
 const BODY_MAX = 3_900
 const PLOT_MAX = 600
 const GENRES_MAX = 2
+/** What a drawn text shows at most, and what surely fits there on a phone. */
+const DRAWN_LINES = 4
+const DRAWN_LINES_CHARS = 180
 const ROWS_PER_PAGE = 6
 /** The collection of the drawing: the content schema takes `<record>.<list>` only. */
 const EPISODES = 'title.items'
@@ -53,6 +56,8 @@ export type ReadyTitle = ReadyMovieTitle | ReadySeriesTitle
 export interface ReadyMessage
   extends Required<Pick<NotificationRaiseInput, 'title' | 'body' | 'translations' | 'open'>> {
   readonly content: NotificationContentDraft
+  /** Every line of the body is drawn. */
+  readonly bodyRepeatsContent: true
   readonly subject: NotificationRaiseSubject
 }
 
@@ -133,7 +138,8 @@ function episodeLines(
 
 interface Words {
   readonly title: string
-  readonly facts: string
+  /** That it is ready, and its facts: the first line of the body, and drawn under the title. */
+  readonly head: string
   readonly plot: string
   readonly episodes: readonly EpisodeLine[]
   /** How many more arrived than are named; `''` when none. */
@@ -164,8 +170,15 @@ function wordsOf(title: ReadyTitle, locale: Locale, language: string): Words {
       genres.join(', '),
     ])
     const plot = cut((text.overview ?? '').trim(), PLOT_MAX)
-    const body = linesWithin([joined([notifyText(locale, 'ready'), facts]), plot], BODY_MAX)
-    return { title: name, facts, plot, episodes: [], more: '', body }
+    const head = joined([notifyText(locale, 'ready'), facts])
+    return {
+      title: name,
+      head,
+      plot,
+      episodes: [],
+      more: '',
+      body: linesWithin([head, plot], BODY_MAX),
+    }
   }
   const named = namedOf(title)
   const facts = rangeText(locale, named)
@@ -178,7 +191,7 @@ function wordsOf(title: ReadyTitle, locale: Locale, language: string): Words {
     [head, ...episodes.map((e) => joined([e.name, e.runtime])), more],
     BODY_MAX,
   )
-  return { title: name, facts, plot: '', episodes, more, body }
+  return { title: name, head, plot: '', episodes, more, body }
 }
 
 function episodeList(): NotificationContentNode {
@@ -203,7 +216,25 @@ function episodeList(): NotificationContentNode {
   }
 }
 
+/**
+ * The plot in pieces a drawn text shows whole, broken after a sentence where there is one: the
+ * opened notification leaves out a body its drawing repeats, so nothing of it may be cut here.
+ */
+function plotPieces(plot: string): readonly string[] {
+  const pieces: string[] = []
+  let rest = plot.replace(/\s+/g, ' ').trim()
+  while (rest.length > DRAWN_LINES_CHARS) {
+    const room = rest.slice(0, DRAWN_LINES_CHARS)
+    const sentence = Math.max(...['. ', '! ', '? '].map((end) => room.lastIndexOf(end) + 1))
+    const at = sentence > 0 ? sentence : Math.max(room.lastIndexOf(' '), 0) || DRAWN_LINES_CHARS
+    pieces.push(rest.slice(0, at).trim())
+    rest = rest.slice(at).trim()
+  }
+  return rest === '' ? pieces : [...pieces, rest]
+}
+
 function contentOf(words: Words): NotificationContentDraft {
+  const plot = plotPieces(words.plot).map((piece, at) => ({ bind: `plot${at + 1}`, piece }))
   const line = (bind: string, look: { size: 's' | 'm' | 'l'; lines?: number; muted?: boolean }) =>
     ({
       kind: 'text',
@@ -221,8 +252,8 @@ function contentOf(words: Words): NotificationContentDraft {
       pad: 'l',
       children: [
         line('name', { size: 'l', lines: 2 }),
-        ...(words.facts === '' ? [] : [line('facts', { size: 'm', lines: 2 })]),
-        ...(words.plot === '' ? [] : [line('plot', { size: 's', lines: 4, muted: true })]),
+        line('head', { size: 'm', lines: 2 }),
+        ...plot.map(({ bind }) => line(bind, { size: 's', lines: DRAWN_LINES, muted: true })),
         ...(words.episodes.length === 0 ? [] : [episodeList()]),
         ...(words.more === '' ? [] : [line('more', { size: 's', muted: true })]),
       ],
@@ -231,8 +262,8 @@ function contentOf(words: Words): NotificationContentDraft {
       records: {
         title: {
           name: text(words.title),
-          ...(words.facts === '' ? {} : { facts: text(words.facts) }),
-          ...(words.plot === '' ? {} : { plot: text(words.plot) }),
+          head: text(words.head),
+          ...Object.fromEntries(plot.map(({ bind, piece }) => [bind, text(piece)])),
           ...(words.more === '' ? {} : { more: text(words.more) }),
         },
       },
@@ -263,6 +294,7 @@ export function readyMessage(title: ReadyTitle, language: Locale): ReadyMessage 
     ),
     open: { app: 'media', target: `item:${title.row.id}` },
     content: contentOf(words),
+    bodyRepeatsContent: true,
     subject: {
       ids:
         title.kind === 'movie'

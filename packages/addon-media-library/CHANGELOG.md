@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification of a title that is ready no longer shows its plot or its episodes twice when it is opened
+
 ## [0.1.54] - 2026-12-25
 
 ### Changed
