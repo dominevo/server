@@ -4,7 +4,7 @@
   "mediaTranscodeAddon.clusterSettings.s_conversion.title": "Conversion",
   "mediaTranscodeAddon.clusterSettings.s_conversion.description": "For films a phone or a browser cannot play as they are.",
   "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.label": "Convert videos when needed",
-  "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.description": "Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film cannot be played there.",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.description": "Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film can no longer be opened there; one already open goes on to its end.",
   "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.label": "Folder for temporary files",
   "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.description": "Up to 5 GB, deleted when the film ends. Empty: the data folder of this hub. For films being opened from now on."
 }

@@ -90,7 +90,7 @@ export class Conversion {
   private readonly waiters = new Set<Waiter>()
   private readonly wakers = new Set<() => void>()
   private pendingSeek: { readonly target: number; readonly timer: NodeJS.Timeout } | null = null
-  /** Starts and stops of the child, one after the other. */
+  /** Starts and stops of the child, one after the other. It never rejects: see `next`. */
   private work: Promise<void> = Promise.resolve()
   /** Over for good: it faulted, or its stream ended. */
   private over = false
@@ -136,7 +136,12 @@ export class Conversion {
     const { stops } = this
     this.playhead = index
     this.notify()
-    await this.deps.store.prune((kept) => this.end(kept) >= this.start(index) - BEHIND_SEC)
+    try {
+      await this.deps.store.prune((kept) => this.end(kept) >= this.start(index) - BEHIND_SEC)
+    } catch (error) {
+      this.fault(error)
+      return 'stopped'
+    }
     if (this.stops !== stops) return 'stopped'
     if (this.deps.store.has(index)) return 'ready'
     if (signal.aborted) return 'late'
@@ -171,7 +176,7 @@ export class Conversion {
     this.cancelSeek()
     this.cursor = null
     for (const waiter of [...this.waiters]) waiter.settle('stopped')
-    this.work = this.work.then(() => this.endRun())
+    this.next(() => this.endRun())
     this.run?.abort.abort()
     await this.work
   }
@@ -226,11 +231,16 @@ export class Conversion {
     this.pendingSeek = { target, timer }
   }
 
+  /** A step that fails ends the conversion: left in the queue, it would refuse every later one. */
+  private next(step: () => Promise<void>): void {
+    this.work = this.work.then(step).catch((error: unknown) => this.fault(error))
+  }
+
   private moveTo(index: number): void {
     const moved = this.run !== null || this.header !== null
     this.cursor = index
     this.run?.abort.abort()
-    this.work = this.work.then(async () => {
+    this.next(async () => {
       await this.endRun()
       if (this.over) return
       // The child writes forward from here: it must not meet what an earlier one left.
@@ -372,6 +382,7 @@ export class Conversion {
     this.over = true
     this.cancelSeek()
     for (const waiter of [...this.waiters]) waiter.settle('stopped')
+    this.notify()
     const noSpace = error instanceof Error && 'code' in error && error.code === 'ENOSPC'
     const reason =
       error instanceof Fault ? error.reason : noSpace ? 'disk-full' : 'converter-failed'

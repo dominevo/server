@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { IScopedLogger, MediaTranscodePlan } from '@dominevo/types'
+import type { AddonApi, AddonContext, IScopedLogger, MediaTranscodePlan } from '@dominevo/types'
 
 /** The build every node runs when the caller names it, else a developer's own (D622). */
 export const FFMPEG = process.env['DOMINEVO_FFMPEG_PATH'] ?? 'ffmpeg'
@@ -188,4 +188,92 @@ export function shownTimes(file: Buffer): number[] {
     }
   }
   return times.sort((a, b) => a - b)
+}
+
+/** What outlives a restart of the addon, and what its host tells it. */
+export interface AddonWorld {
+  readonly dataDir: string
+  /** The addon's own settings row. */
+  store: Record<string, unknown>
+  ffmpegPath: string
+  /** Called when the addon serves its plane. */
+  onServe: () => void
+}
+
+/**
+ * TYPE BOUNDARY: `AddonApi` is the generated client of every capability. The addon calls one method
+ * of it; any other fails at the call, by name.
+ */
+const apiStub = (stub: Readonly<Record<string, unknown>>): AddonApi => stub as unknown as AddonApi
+
+const unavailable = (what: string): never => {
+  throw new Error(`${what} is not available in this test`)
+}
+
+export function addonContext(world: AddonWorld): {
+  readonly context: AddonContext
+  readonly logger: RecordingLogger
+} {
+  const logger = recordingLogger()
+  const nothing = async (): Promise<Record<string, unknown>> => ({})
+  const ignored = async (): Promise<void> => undefined
+  const refuse = async (): Promise<never> => unavailable('the device factory')
+  const context: AddonContext = {
+    id: 'media-transcode',
+    logger,
+    debug: () => undefined,
+    eventBus: { emit: () => undefined, subscribe: () => () => undefined, getRecent: () => [] },
+    addonConfig: {},
+    dataDir: world.dataDir,
+    nodeDataDir: world.dataDir,
+    kernel: {
+      devices: {
+        ...{ create: refuse, allocateDeviceId: refuse, loadConfig: refuse, setName: refuse },
+        ...{ persistInitialConfig: refuse, setLocation: refuse, setDisabled: refuse },
+        ...{ register: refuse, remove: refuse, decommission: refuse, applyDerivedSpec: refuse },
+        ...{ getAll: refuse, getChildren: refuse },
+        createContext: () => unavailable('the device factory'),
+      },
+    },
+    settings: {
+      readAddonStore: async () => ({ ...world.store }),
+      writeAddonStore: async (patch) => {
+        world.store = { ...world.store, ...patch }
+      },
+      ...{ readDeviceStore: nothing, readDeviceRuntimeState: nothing, getSection: nothing },
+      ...{ writeDeviceStore: ignored, clearDeviceStore: ignored, setSection: ignored },
+      ...{ writeDeviceRuntimeState: ignored, clearDeviceRuntimeState: ignored },
+      readDeviceStoreBatch: async () => new Map(),
+      listDeviceStoreIds: async () => [],
+    },
+    api: apiStub({
+      mediaLibrary: {
+        conversionSource: {
+          query: async () => ({ state: 'visible', path: '/films/a.mkv', size: 5, mtimeMs: 1 }),
+        },
+      },
+    }),
+    deps: {
+      ensureBinary: async () => unavailable('ensureBinary'),
+      ensureFfmpeg: async () => world.ffmpegPath,
+      ensurePython: async () => null,
+      installPythonPackages: ignored,
+      installPythonRequirements: ignored,
+      getDepsDir: () => world.dataDir,
+    },
+    dataPlane: {
+      serve: async ({ prefix }) => {
+        world.onServe()
+        return { prefix, baseUrl: 'http://127.0.0.1:0', dispose: ignored }
+      },
+      proxy: async () => unavailable('dataPlane.proxy'),
+    },
+    getNativeProvider: () => unavailable('getNativeProvider'),
+    fetchDevice: async () => unavailable('fetchDevice'),
+    useCapability: () => unavailable('useCapability'),
+    acquireCapability: async () => unavailable('acquireCapability'),
+    onCapabilityStateChange: () => () => undefined,
+    addDisposer: () => () => undefined,
+  }
+  return { context, logger }
 }

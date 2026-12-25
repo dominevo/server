@@ -274,9 +274,9 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', () =
   })
 
   it('every slot taken is busy; the same device may still replace its own', async () => {
-    for (let i = 0; i < SLOTS; i += 1) await opened({ clientId: `d${String(i)}` })
-    expect(await start({ clientId: 'one-more' })).toEqual({ ok: false, reason: 'converter-busy' })
-    expect((await start({ clientId: 'd0' })).ok).toBe(true)
+    for (let i = 0; i < SLOTS; i += 1) await opened({ userId: `u${String(i)}` })
+    expect(await start({ userId: 'one-more' })).toEqual({ ok: false, reason: 'converter-busy' })
+    expect((await start({ userId: 'u0' })).ok).toBe(true)
   })
 
   it('nobody but its owner renews or closes a stream', async () => {
@@ -297,12 +297,12 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', () =
     await sessions.tick()
     expect(children).toBe(0)
     expect(ends()).toEqual([])
-    for (let i = 0; i < SLOTS; i += 1) await opened({ clientId: `d${String(i)}` })
+    for (let i = 0; i < SLOTS; i += 1) await opened({ userId: `u${String(i)}` })
     // Its address still works; its slot is another's now.
     expect((await fetchIt(stream.url)).status).toBe(200)
     expect((await fetchIt(`${stream.base}s9.m4s`)).status).toBe(503)
-    const one = await opened({ clientId: 'd0' })
-    await sessions.close({ streamId: one.streamId, userId: 'ann' })
+    const one = await opened({ userId: 'u0' })
+    await sessions.close({ streamId: one.streamId, userId: 'u0' })
     expect((await fetchIt(`${stream.base}s9.m4s`)).status).toBe(200)
 
     clock += SLOT_SILENCE_MS

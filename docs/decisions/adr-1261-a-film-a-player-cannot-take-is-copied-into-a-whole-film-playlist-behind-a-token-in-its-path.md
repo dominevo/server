@@ -48,13 +48,23 @@ that does not start.
   bound to person, title and device). This settles the open point of D1123: one way for all, no
   dependence on what a player does with headers.
 - **The library is asked again while a stream is read, and its answer serves for ten seconds at
-  most.** Hidden ends the stream; no answer is `503`, never a segment. This relaxes
+  most.** A title hidden, an account disabled or the Media right withdrawn ends the stream; no answer
+  is `503`, never a segment. A hidden title is refused within ten seconds, an account or a right within
+  about fifteen: the library itself reads those at most five seconds late. This relaxes
   [D1254](./adr-1254-a-playback-link-is-served-as-the-person-it-was-minted-for-and-judged-again-on-every-request.md)
-  by ten seconds, for this plane only: the judge is another process and a player asks every few
+  by those ten seconds, for this plane only: the judge is another process and a player asks every few
   seconds.
 - **A segment that is not ready is held, then `503`, never `404`.** The hub counts `404` on public
   planes as a failure of whoever asks.
-- **Nothing survives a restart.** The temporary folder is emptied before the plane is served.
+- **Four streams convert at once, three of them for one person at most.** A device names itself, so the
+  limit per device alone would let one person take every slot.
+- **The converter opens files only** (`-protocol_whitelist file`): a file of the library can name
+  addresses and other protocols for ffmpeg to open.
+- **Nothing survives a restart.** The temporary folders are emptied before the plane is served: the one
+  in use, and every one chosen earlier that may still hold files. In a chosen folder each hub has a
+  folder of its own, by a random id, so two hubs may share it.
+- **A disk that refuses ends the stream** (`converter-failed`, with the error): a deletion that failed is
+  not retried, and the stream's folder is deleted as it ends.
 
 ## Consequences
 

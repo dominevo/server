@@ -1,5 +1,5 @@
 import { spawn, type SpawnOptions } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -40,6 +40,17 @@ describe('the converter child, with the real ffmpeg', () => {
     const failure = await pieces(null, join(dir, 'missing.mkv')).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(ConverterFailed)
     expect(failure).toMatchObject({ stderrTail: expect.stringContaining('No such file') })
+  })
+
+  it('a file that names something else to open gets files only', async () => {
+    const path = join(dir, 'list.m3u8')
+    writeFileSync(
+      path,
+      '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\ndata:video/mp2t,xx.ts\n#EXT-X-ENDLIST\n',
+    )
+    expect(await pieces(null, path).catch((error: unknown) => error)).toMatchObject({
+      stderrTail: expect.stringContaining("not on whitelist 'file'"),
+    })
   })
 
   it('a child that says nothing is killed', async () => {

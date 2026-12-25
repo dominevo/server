@@ -29,20 +29,29 @@ describe('the disk', () => {
   it('writes and empties a folder of its own, never the one that was chosen', () => {
     const settings = ConversionSettingsSchema.parse({})
     expect(settings).toEqual({ enabled: true, tempFolder: '' })
-    expect(sessionsFolderOf(settings, '/data/x')).toBe(join('/data/x', 'sessions'))
-    expect(sessionsFolderOf({ ...settings, tempFolder: ' /mnt/fast ' }, '/data/x')).toBe(
-      join('/mnt/fast', 'dominevo-conversion'),
+    expect(sessionsFolderOf(settings, '/data/x', 'hub-a')).toBe(join('/data/x', 'sessions'))
+    const shared = { ...settings, tempFolder: ' /mnt/fast ' }
+    expect(sessionsFolderOf(shared, '/data/x', 'hub-a')).toBe(
+      join('/mnt/fast', 'dominevo-conversion', 'hub-a'),
+    )
+    // Two hubs that share the folder do not share what is in it.
+    expect(sessionsFolderOf(shared, '/data/x', 'hub-b')).not.toBe(
+      sessionsFolderOf(shared, '/data/x', 'hub-a'),
+    )
+    // Refused when it is saved; one stored in another way is not followed either.
+    expect(sessionsFolderOf({ ...settings, tempFolder: 'tmp' }, '/data/x', 'hub-a')).toBe(
+      join('/data/x', 'sessions'),
     )
   })
 
   it('a start deletes what the last run left, and nothing beside it', async () => {
     const chosen = mkdtempSync(join(tmpdir(), 'convert-boot-'))
-    const dir = sessionsFolderOf({ enabled: true, tempFolder: chosen }, '/data/x')
+    const dir = sessionsFolderOf({ enabled: true, tempFolder: chosen }, '/data/x', 'hub-a')
     mkdirSync(join(dir, 'old-session'), { recursive: true })
     writeFileSync(join(dir, 'old-session', 's3.m4s.part'), 'half')
     writeFileSync(join(chosen, 'holiday.mkv'), 'mine')
     const logger = recordingLogger()
-    await emptyLastRun(new Set([join(chosen, 'never-there'), dir]), logger)
+    expect(await emptyLastRun(new Set([join(chosen, 'never-there'), dir]), logger)).toEqual([])
     expect(existsSync(dir)).toBe(false)
     expect(existsSync(join(chosen, 'holiday.mkv'))).toBe(true)
     expect(logger.lines).toEqual([])

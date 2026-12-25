@@ -66,9 +66,12 @@ export class SegmentStore {
 
   /** Delete the whole folder. */
   async destroy(): Promise<void> {
-    await this.abandon()
-    this.ready.clear()
-    await rm(this.dir, { recursive: true, force: true })
+    try {
+      await this.abandon()
+    } finally {
+      this.ready.clear()
+      await rm(this.dir, { recursive: true, force: true })
+    }
   }
 
   private partOf(index: number): string {

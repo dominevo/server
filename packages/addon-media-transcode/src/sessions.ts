@@ -21,6 +21,8 @@ import { SegmentStore } from './segment-store.js'
 
 /** Streams that may convert at once. A copy costs the disk, hardly the processor. */
 export const SLOTS = 4
+/** Of those, for one person: a device names itself, so one person can look like many devices. */
+export const SLOTS_PER_PERSON = 3
 export const RENEW_EVERY_MS = 15_000
 /** Three renewals missed, and no segment asked for: the slot is free. */
 export const SLOT_SILENCE_MS = 45_000
@@ -28,6 +30,8 @@ export const SLOT_SILENCE_MS = 45_000
 export const SLEEP_MS = 15 * 60_000
 export const MAX_AGE_MS = 12 * 60 * 60_000
 const TICK_MS = 5_000
+/** The kernel kills this addon and its children two seconds after it asked it to end. */
+export const SHUTDOWN_MS = 1_500
 /** How many ended streams are remembered, to tell their app why. */
 const ENDED_KEPT = 64
 
@@ -48,6 +52,7 @@ export interface SessionsDeps {
   readonly now: () => number
   readonly settleMs?: number
   readonly holdMs?: number
+  readonly shutdownMs?: number
 }
 
 type StartInput = Parameters<IMediaTranscodeProvider['start']>[0]
@@ -133,8 +138,8 @@ export class StreamSessions {
     const before = [...this.live.values()].find(
       ({ session }) => session.input.userId === userId && session.input.clientId === input.clientId,
     )
-    const busy = this.running(before)
-    if (busy >= SLOTS) return refuse('converter-busy', { used: busy, limit: SLOTS })
+    const busy = this.busy(userId, before)
+    if (busy !== null) return refuse('converter-busy', busy)
     if (this.down) return refuse('conversion-off')
     if (before !== undefined) this.end(before, 'replaced')
 
@@ -199,19 +204,33 @@ export class StreamSessions {
     if (session.state === 'ended') return false
     session.heardAt = this.deps.now()
     if (session.state === 'running') return true
-    if (this.running() >= SLOTS) return false
+    if (this.busy(session.input.userId) !== null) return false
     session.state = 'running'
     session.sleptAt = null
     this.deps.logger.info('conversion woke up', { tags: session.tags })
     return true
   }
 
-  /** End every stream and wait until no child and no folder is left. */
+  /**
+   * End every stream and wait until no child and no folder is left, but not for ever: a child stuck
+   * in a read of a disk that does not answer cannot even be killed. What it leaves, the next start
+   * deletes.
+   */
   async shutdown(): Promise<void> {
     this.down = true
     clearInterval(this.timer)
     for (const entry of [...this.live.values()]) void this.end(entry, 'shutdown')
-    await Promise.all(this.closing)
+    const limitMs = this.deps.shutdownMs ?? SHUTDOWN_MS
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => resolve('late'), limitMs)
+    })
+    const outcome = await Promise.race([Promise.all(this.closing), late])
+    clearTimeout(timer)
+    if (outcome === 'late')
+      this.deps.logger.warn('conversions did not end in time: their files go at the next start', {
+        meta: { streams: this.closing.size, limitMs },
+      })
   }
 
   async tick(): Promise<void> {
@@ -226,7 +245,11 @@ export class StreamSessions {
         session.sleptAt = now
         this.deps.logger.info('conversion asleep: nobody asks for it', { tags: session.tags })
         await conversion.stop()
-        if (session.state === 'sleeping') await session.store.prune(() => false)
+        try {
+          if (session.state === 'sleeping') await session.store.prune(() => false)
+        } catch (error) {
+          void this.end(entry, 'converter-failed', { error: errMsg(error) })
+        }
       }
     }
   }
@@ -269,10 +292,17 @@ export class StreamSessions {
     return [...this.live.values()].reduce((sum, { session }) => sum + session.store.bytes, 0)
   }
 
-  private running(except?: LiveSession): number {
-    return [...this.live.values()].filter(
+  /** The limit one more stream of this person would pass; `null`: there is room. */
+  private busy(
+    userId: string,
+    except?: LiveSession,
+  ): { readonly used: number; readonly limit: number; readonly of: 'everybody' | 'person' } | null {
+    const running = [...this.live.values()].filter(
       (entry) => entry !== except && entry.session.state === 'running',
-    ).length
+    )
+    if (running.length >= SLOTS) return { used: running.length, limit: SLOTS, of: 'everybody' }
+    const own = running.filter(({ session }) => session.input.userId === userId).length
+    return own >= SLOTS_PER_PERSON ? { used: own, limit: SLOTS_PER_PERSON, of: 'person' } : null
   }
 
   private ownedBy(input: {
@@ -310,8 +340,11 @@ export class StreamSessions {
 
     const close = async (): Promise<void> => {
       try {
-        await conversion.close()
-        await session.store.destroy()
+        try {
+          await conversion.close()
+        } finally {
+          await session.store.destroy()
+        }
       } catch (error) {
         this.deps.logger.warn('the files of an ended conversion could not be deleted', {
           tags: session.tags,

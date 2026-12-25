@@ -3,31 +3,40 @@
  * copied, the sound copied or converted, and the result served as a segmented playlist (D1261).
  * Nothing survives a restart, on purpose: the folder of the last run is emptied before serving.
  */
+import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import {
   type AddonInitResult,
   BaseAddon,
   type ConfigUISchema,
+  errMsg,
   type IMediaTranscodeProvider,
   mediaTranscodeCapability,
+  type ScopedSettingsScope,
 } from '@dominevo/types'
 import { emptyLastRun } from './clean-up.js'
 import { readDiskSpace } from './disk-budget.js'
 import { readFilm } from './runner.js'
 import { StreamSessions } from './sessions.js'
 import {
+  assertTempFolder,
   CONVERSION_CLUSTER_SCHEMA,
   type ConversionSettings,
   ConversionSettingsSchema,
+  type Places,
+  PlacesSchema,
   sessionsFolderOf,
   SETTINGS_CAP,
 } from './settings.js'
 import { createStreamPlaneHandler, HUB_PLANE_BASE, STREAM_PLANE_PREFIX } from './stream-plane.js'
 
+const PLACES_KEY = 'places'
+
 export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
   /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
+  private places: Places = { hubId: '', folders: [] }
 
   constructor() {
     super({})
@@ -41,18 +50,49 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     return cap === SETTINGS_CAP ? CONVERSION_CLUSTER_SCHEMA : null
   }
 
+  override async updateScopedSettings(
+    scope: ScopedSettingsScope,
+    cap: string,
+    patch: Record<string, unknown>,
+    nodeId?: string,
+  ): Promise<void> {
+    assertTempFolder(patch['tempFolder'])
+    await super.updateScopedSettings(scope, cap, patch, nodeId)
+  }
+
   protected override async onScopedSettingsChanged(): Promise<void> {
+    await this.readSettings()
+    // The streams of the folder used until now are still there: it is emptied at the next start.
+    const { folders } = this.places
+    if (!folders.includes(this.folder())) await this.remember([...folders, this.folder()])
+  }
+
+  private async readSettings(): Promise<void> {
     this.settings = await this.clusterSettings(SETTINGS_CAP, ConversionSettingsSchema).get()
+  }
+
+  private async remember(folders: readonly string[]): Promise<void> {
+    this.places = { ...this.places, folders: [...folders] }
+    try {
+      await this.state(PLACES_KEY, PlacesSchema, this.places).set(this.places)
+    } catch (error) {
+      this.ctx.logger.warn('the folders to empty at the next start could not be saved', {
+        meta: { folders, error: errMsg(error) },
+      })
+    }
   }
 
   protected async onInitialize(): Promise<AddonInitResult> {
     const { ctx } = this
     const { logger } = ctx
-    await this.onScopedSettingsChanged()
+    await this.readSettings()
+    const fresh: Places = { hubId: randomUUID(), folders: [] }
+    this.places = await this.state(PLACES_KEY, PlacesSchema, fresh).get()
     const ffmpegPath = await ctx.deps.ensureFfmpeg()
 
-    const own = sessionsFolderOf(ConversionSettingsSchema.parse({}), ctx.dataDir)
-    await emptyLastRun(new Set([own, this.folder()]), logger)
+    const own = sessionsFolderOf(ConversionSettingsSchema.parse({}), ctx.dataDir, this.places.hubId)
+    const left = await emptyLastRun(new Set([own, this.folder(), ...this.places.folders]), logger)
+    await this.remember([...new Set([...left, this.folder()])])
 
     const sessions = new StreamSessions({
       source: (input) => ctx.api.mediaLibrary.conversionSource.query(input),
@@ -94,7 +134,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   }
 
   private folder(): string {
-    return sessionsFolderOf(this.settings, this.ctx.dataDir)
+    return sessionsFolderOf(this.settings, this.ctx.dataDir, this.places.hubId)
   }
 }
 

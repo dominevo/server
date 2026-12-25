@@ -63,7 +63,12 @@ export function filmArgs(job: FilmJob): string[] {
   return buildFfmpegArgs({
     logLevel: 'error',
     decodeHwAccel: null,
-    input: { url: job.path, ...(job.seekSec === null ? {} : { startSec: job.seekSec }) },
+    input: {
+      url: job.path,
+      ...(job.seekSec === null ? {} : { startSec: job.seekSec }),
+      // A file can name others, and addresses, for ffmpeg to open: only files, whatever it says.
+      extraArgs: ['-protocol_whitelist', 'file'],
+    },
     streamMaps: {
       video: `0:${String(videoStream)}`,
       audio: audioStream === null ? null : `0:${String(audioStream)}`,

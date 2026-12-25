@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import type { ConfigUISchema } from '@dominevo/types'
 import { z } from 'zod'
 
@@ -16,10 +16,34 @@ export const ConversionSettingsSchema = z.object({
 })
 export type ConversionSettings = z.infer<typeof ConversionSettingsSchema>
 
-/** Never the chosen folder itself: other things live there. */
-export function sessionsFolderOf(settings: ConversionSettings, dataDir: string): string {
+/** What this addon remembers about where it writes. */
+export const PlacesSchema = z.object({
+  /** Names this hub's own folder in a chosen one, which another hub may have chosen too. */
+  hubId: z.uuid(),
+  /** Every folder of its own that may still hold files: the next start empties them all. */
+  folders: z.array(z.string()),
+})
+export type Places = z.infer<typeof PlacesSchema>
+
+/** Never the chosen folder itself: other things live there, another hub's films among them. */
+export function sessionsFolderOf(
+  settings: ConversionSettings,
+  dataDir: string,
+  hubId: string,
+): string {
   const chosen = settings.tempFolder.trim()
-  return chosen === '' ? join(dataDir, OWN_FOLDER) : join(chosen, OWN_FOLDER_ELSEWHERE)
+  // A relative path is refused when it is saved; one that got here anyway is not followed.
+  return isAbsolute(chosen) ? join(chosen, OWN_FOLDER_ELSEWHERE, hubId) : join(dataDir, OWN_FOLDER)
+}
+
+/** Refuse a folder that would depend on where the addon happens to run. */
+export function assertTempFolder(value: unknown): void {
+  if (typeof value !== 'string') return
+  const chosen = value.trim()
+  if (chosen !== '' && !isAbsolute(chosen))
+    throw new Error(
+      `The folder for temporary files must be a full path, from the root of the disk: "${chosen}" is not one.`,
+    )
 }
 
 const KEY = 'media-transcode:mediaTranscodeAddon.clusterSettings.s_conversion'
@@ -39,7 +63,7 @@ export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'Convert videos when needed',
           labelKey: `${KEY}.enabled.label`,
           description:
-            'Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film cannot be played there.',
+            'Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film can no longer be opened there; one already open goes on to its end.',
           descriptionKey: `${KEY}.enabled.description`,
           default: true,
         },
