@@ -50,6 +50,8 @@ export interface PlayerSource {
   readonly source: VideoSource | null
   /** Ask for fresh links (a retry); nothing to do when the file is read directly. */
   readonly remint: () => void
+  /** The start changed: the source, which may already wait behind a page that asks, is built anew. */
+  readonly rebuild: () => void
   /** Playback failed: fresh links, the connected hub as origin, and a source built anew. */
   readonly failed: () => void
 }
@@ -124,6 +126,7 @@ export function usePlayerSource({
     supported,
     source: ready ? (given.current?.source ?? null) : null,
     remint,
+    rebuild: () => setPlayUrl(null),
     failed: () => {
       // An expired link is the likeliest cause on a cross-origin page: mint a fresh one.
       remint()

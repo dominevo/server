@@ -6,7 +6,7 @@
  */
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { fakeHost } from './host-stubs/fake-host.js'
 import { appStateListeners } from './host-stubs/react-native.js'
@@ -36,6 +36,15 @@ const TV = {
   state: 'idle',
   busy: false,
   sessionId: null,
+}
+
+const INTRO_AUTO = {
+  subtitleLanguage: null,
+  audioLanguage: null,
+  autoplayNext: null,
+  stillWatching: null,
+  stillWatchingAfter: null,
+  introSkip: 'auto',
 }
 
 const pass = async (ms: number): Promise<void> => {
@@ -174,6 +183,215 @@ describe('a file that loads, says 0 once and then nothing', () => {
     at(600)
     at(600.5)
     expect(view.queryByTestId('media-player-waiting')).toBeNull()
+  })
+})
+
+/**
+ * The player reports every 500 ms, playing on between two places of the film (seconds), under a finger
+ * that keeps the controls up.
+ */
+const plays = async (from: number, to: number): Promise<void> => {
+  for (let s = from; s <= to; s += 0.5) {
+    at(s)
+    fireEvent.touchMove(screen.getByTestId('media-player-page'))
+    await pass(500)
+  }
+}
+const positions = () => written().map((m) => m.input.positionMs)
+const forward = (view: View) => fireEvent.click(view.getByLabelText('Forward 10 seconds'))
+const refuse = async (): Promise<void> => {
+  act(() => fakeHost.video?.onError?.(new Error('network')))
+  await pass(10)
+}
+
+describe('a film that ignores its start and plays from the top', () => {
+  it('plays: the wait ends after 3 seconds, the person is told once, nothing is written', async () => {
+    const view = await mount()
+    load()
+    await plays(0, 2.5)
+    expect(view.queryByTestId('media-player-waiting')).not.toBeNull()
+    expect(fakeHost.notices).toEqual([])
+    await plays(3, 45)
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    expect(view.queryByTestId('media-cannot-play')).toBeNull()
+    expect(fakeHost.notices).toHaveLength(1)
+    expect(JSON.stringify(fakeHost.notices[0])).toContain('could not resume where you left it')
+    view.unmount()
+    await pass(100)
+    expect(fakeHost.mutations).toEqual([])
+  })
+
+  it('is written again once it reaches the place it was left at', async () => {
+    await mount()
+    load()
+    await plays(0, 4)
+    at(599)
+    at(599.5)
+    await pass(10)
+    expect(written()).toEqual([])
+    at(600.5)
+    await pass(10)
+    expect(positions()).toEqual([600_500])
+  })
+
+  it('is written from where the person goes themselves', async () => {
+    const view = await mount()
+    load()
+    await plays(0, 4)
+    forward(view)
+    await plays(14, 16)
+    view.unmount()
+    await pass(100)
+    expect(positions().at(-1)).toBe(16_000)
+  })
+
+  it('keeps the place when it does not take the person’s jump either', async () => {
+    const view = await mount()
+    load()
+    await plays(0, 4)
+    forward(view)
+    await plays(4.5, 9)
+    view.unmount()
+    await pass(100)
+    expect(written()).toEqual([])
+  })
+
+  it('counts as watched when it really ends', async () => {
+    await mount()
+    load()
+    await plays(0, 4)
+    act(() => fakeHost.video?.onEnd?.())
+    await pass(100)
+    expect(fakeHost.mutations.map((m) => m.method)).toContain('markWatched')
+  })
+
+  it('keeps the place through a Retry, which is not told again', async () => {
+    const view = await mount()
+    load()
+    await plays(0, 20)
+    await refuse()
+    await retry(view)
+    expect(fakeHost.video?.source?.startPosition).toBe(20_000)
+    load()
+    await plays(20, 40)
+    view.unmount()
+    await pass(100)
+    expect(written()).toEqual([])
+    expect(fakeHost.notices).toHaveLength(1)
+  })
+
+  it('a TV is sent to the place it was left at', async () => {
+    const view = await mount(null, {
+      'auth.me': { id: 'u1' },
+      'mediaCast.listTargets': [TV],
+      'mediaCast.list': [],
+      'mediaCast.start': { ok: false, reason: 'busy' },
+    })
+    load()
+    await plays(0, 4)
+    fireEvent.click(view.getByTestId('media-player-cast'))
+    await pass(50)
+    fireEvent.click(view.getByText('Play on Living room TV'))
+    await pass(50)
+    const start = fakeHost.mutations.find((m) => m.method === 'start')
+    expect(start?.input).toMatchObject({ positionMs: 600_000 })
+  })
+
+  it.each([
+    ['takes', 30, 60],
+    ['does not take', 5.5, 60],
+  ])('an intro skipped by itself, a jump the player %s, does not give it up', async (_, from, to) => {
+    const view = await mount(null, {
+      'mediaLibrary.getItem': {
+        ...MOVIE,
+        markers: { intro: { startSec: 5, endSec: 30 }, credits: null },
+      },
+      'mediaLibrary.getPlaybackPrefs': INTRO_AUTO,
+    })
+    load()
+    await plays(0, 5)
+    expect(fakeHost.seeks).toEqual([30])
+    await plays(from, to)
+    expect(view.queryByTestId('media-cannot-play')).toBeNull()
+    expect(fakeHost.seeks).toEqual([30])
+    view.unmount()
+    await pass(100)
+    expect(written()).toEqual([])
+  })
+})
+
+describe('an intro skipped before the first step', () => {
+  it('that the player does not take leaves a film that plays', async () => {
+    const view = await mount(null, {
+      'mediaLibrary.getItem': {
+        ...MOVIE,
+        markers: { intro: { startSec: 0, endSec: 90 }, credits: null },
+      },
+      'mediaLibrary.getProgress': null,
+      'mediaLibrary.getPlaybackPrefs': INTRO_AUTO,
+    })
+    load()
+    expect(fakeHost.seeks).toEqual([90])
+    await plays(0, 45)
+    expect(view.queryByTestId('media-cannot-play')).toBeNull()
+    expect(fakeHost.seeks).toEqual([90])
+    expect(fakeHost.notices).toEqual([])
+    expect(positions().length).toBeGreaterThan(0)
+  })
+})
+
+describe('a start that lands off its place', () => {
+  it('12 seconds past it is where the film is, and is written', async () => {
+    const view = await mount()
+    load()
+    await plays(612, 613)
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    expect(positions()).toEqual([612_500])
+    expect(fakeHost.notices).toEqual([])
+  })
+
+  it('6 seconds before it shows the picture after 3 seconds and says nothing', async () => {
+    const view = await mount()
+    load()
+    await plays(594, 597)
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    expect(fakeHost.notices).toEqual([])
+    await plays(597.5, 601)
+    expect(positions()).toEqual([600_000])
+  })
+})
+
+describe('"From the beginning" on the page of a file that takes too long', () => {
+  it('forgets the place a Retry would go to, and writes from the top', async () => {
+    const view = await mount()
+    load()
+    at(0)
+    await pass(LIMIT_MS + 2_000)
+    expect(view.getByTestId('media-cannot-retry')).toBeTruthy()
+    fireEvent.click(view.getByTestId('media-cannot-start-over'))
+    await pass(10)
+    expect(fakeHost.videosOpen).toBe(1)
+    expect(fakeHost.video?.source?.startPosition ?? 0).toBe(0)
+    load()
+    expect(fakeHost.seeks).toEqual([])
+    await plays(0, 6)
+    expect(positions()).toEqual([5_000])
+    expect(fakeHost.notices).toEqual([])
+  })
+})
+
+describe('a place the person chose while paused', () => {
+  it('is written on the way out, though the picture never moved', async () => {
+    const view = await mount()
+    load()
+    at(600)
+    fireEvent.click(view.getByTestId('media-player-toggle'))
+    forward(view)
+    forward(view)
+    expect(written()).toEqual([])
+    view.unmount()
+    await pass(100)
+    expect(written().at(-1)?.input).toMatchObject({ positionMs: 620_000, playing: false })
   })
 })
 

@@ -49,9 +49,9 @@ describe('the wait, by itself', () => {
     pass(wait, WAIT_SHOWN_AFTER_MS)
     wait.loaded()
     wait.startsAt(600_000)
-    expect(wait.moved(600_040)).toBe(false)
+    expect(wait.moved(600_040)).toBeNull()
     expect(events.length).toBe(1)
-    expect(wait.moved(600_540)).toBe(true)
+    expect(wait.moved(600_540)).toBe('here')
     expect(events[1]).toEqual({
       kind: 'ended',
       by: 'running',
@@ -61,11 +61,20 @@ describe('the wait, by itself', () => {
     })
   })
 
-  it('a position far from the start is nobody’s, however it changes', () => {
+  /** The player reports every 500 ms, playing on from `from`; what each report said. */
+  const plays = (wait: ReturnType<typeof make>['wait'], from: number, reports: number) =>
+    Array.from({ length: reports }, (_, i) => {
+      pass(wait, 500)
+      return wait.moved(from + i * 500)
+    })
+
+  it('a position far from the start that does not play on is nobody’s', () => {
     const { events, wait } = make()
     wait.opened(600_000)
     pass(wait, WAIT_SHOWN_AFTER_MS)
-    for (const at of [0, 500, 1_000, 5_000, 9_000, 0]) expect(wait.moved(at)).toBe(false)
+    // stands still, starts and stops, jumps about
+    for (const at of [0, 0, 0, 500, 1_000, 1_000, 9_000, 9_500, 0, 500])
+      expect(wait.moved(at)).toBeNull()
     pass(wait, WAIT_LIMIT_MS - WAIT_SHOWN_AFTER_MS)
     expect(kinds(events)).toEqual(['started', 'lasts', 'exceeded'])
   })
@@ -73,8 +82,48 @@ describe('the wait, by itself', () => {
   it('a landing a little before the start plays on from there', () => {
     const { wait } = make()
     wait.opened(600_000)
-    expect(wait.moved(599_200)).toBe(false)
-    expect(wait.moved(599_700)).toBe(true)
+    expect(wait.moved(599_200)).toBeNull()
+    expect(wait.moved(599_700)).toBe('here')
+  })
+
+  it.each([
+    ['the top', 0],
+    ['6 seconds before the start', 594_000],
+    ['well past it', 700_000],
+  ])('a film that plays on from %s for 3 seconds is there: it runs', (_, from) => {
+    const { events, wait } = make()
+    wait.opened(600_000)
+    wait.loaded()
+    const said = plays(wait, from, 7)
+    expect(said).toEqual([null, null, null, null, null, null, 'elsewhere'])
+    expect(plays(wait, from + 3_500, 80).every((at) => at === 'here')).toBe(true)
+    expect(kinds(events)).toEqual(['started', 'ended'])
+  })
+
+  it('a landing up to 30 seconds past the start is one', () => {
+    const { wait } = make()
+    wait.opened(600_000)
+    expect(plays(wait, 612_000, 3)).toEqual([null, 'here', 'here'])
+    wait.opened(600_000)
+    expect(plays(wait, 629_000, 2)).toEqual([null, 'here'])
+  })
+
+  it('the 0 before the jump, also twice, does not count towards playing elsewhere', () => {
+    const { wait } = make()
+    wait.opened(600_000)
+    expect([0, 0, 600_000].map((at) => wait.moved(at))).toEqual([null, null, null])
+    expect(wait.moved(600_500)).toBe('here')
+  })
+
+  it('a jump back does not land on the place it left', () => {
+    const { wait } = make()
+    wait.opened(0)
+    wait.moved(500)
+    wait.sought(900_000)
+    wait.moved(900_500)
+    wait.sought(890_500)
+    expect([900_600, 901_100].map((at) => wait.moved(at))).toEqual([null, null])
+    expect([890_500, 891_000].map((at) => wait.moved(at))).toEqual([null, 'here'])
   })
 
   it('a picture that stops moving without a word is waiting too', () => {
@@ -128,8 +177,8 @@ describe('the wait, by itself', () => {
     wait.sought(900_000)
     pass(wait, STALL_AFTER_MS)
     const played = [1_000, 2_000, 3_000].map((at) => wait.moved(at))
-    expect(played).toEqual([false, false, false])
-    expect(wait.moved(4_000)).toBe(true)
+    expect(played).toEqual([null, null, null])
+    expect(wait.moved(4_000)).toBe('elsewhere')
     expect(events.at(-1)).toMatchObject({ kind: 'ended', by: 'running' })
   })
 })

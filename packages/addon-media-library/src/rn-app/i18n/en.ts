@@ -135,6 +135,8 @@ export const EN: MediaCatalog = {
       "This player cannot open the library from this web address. Use the app or the hub's own web page.",
     'media.player.failed': 'Could not play this',
     'media.player.waiting': 'Loading the video...',
+    'media.player.notResumed':
+      'This file could not resume where you left it. It plays from the start.',
     'media.player.tooLong': 'The video is taking too long',
     'media.player.tooLongBody':
       'Nothing has played for {{seconds}} seconds. Check the connection and try again: it goes on from the same point.',

@@ -209,8 +209,17 @@ capability and holds no state of its own:
   picture moved on from the place it was asked to be at (`media-player-wait.ts`), a position far from
   that place is neither shown nor written, whatever ends the wait (Retry after 30 seconds, an error,
   a pause, the way out, the background), and Retry, a subtitle change and a TV go by the place asked
-  for (`use-player-progress.ts`). A seek is held the same way; a picture that ran and plays on for 3
-  seconds where it was did not take the seek, and runs there. The log of the hub has the waits that say
+  for (`use-player-progress.ts`). A seek is held the same way. A landing up to 30 seconds past the
+  place (a file with few places to start from) is one. A picture that steadily plays on elsewhere for
+  3 seconds did not take the start or the seek, and runs there: a film that plays is never given up.
+- **A start the player ignored does not cost the saved position.** The film plays from the top, the
+  person is told once, and the place it was left at is held: nothing is written until playback
+  reaches it, the person goes somewhere themselves (a seek the player takes, "From the beginning") or
+  the film ends. An intro skipped by itself is not the person's choice, a Retry keeps what is held,
+  and a TV is sent to it. A landing up to 30 seconds early is held the same way, without a word.
+- **A place the person chose is written on the way out**, also when the picture never got there
+  (paused, dragged, closed).
+- **What the hub log has of a wait.** The log of the hub has the waits that say
   something: `playback wait lasts` from 5 seconds, `playback wait ended` when it was long or the person
   closed or paused it, `playback wait given up`, each with `cause` and `loaded`.
 - **The remote's bar shows the place asked for until the TV went there**: a report nearer the asked

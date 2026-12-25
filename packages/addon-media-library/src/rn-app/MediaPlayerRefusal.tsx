@@ -4,7 +4,7 @@
  * is a table's verdict, not a fact about this device, so it always comes with "Try anyway"; these
  * forms offer a TV when the home server can play on one. When the hub could not say where the title
  * was left, the picture waits: ask again, or start over on purpose. A file that did not come in time
- * is asked for again, from the same point.
+ * is asked for again, from the same point, or from the beginning.
  */
 import React from 'react'
 import { MediaCannotPlay, type CannotPlayAction } from './MediaCannotPlay.js'
@@ -114,10 +114,16 @@ export function MediaPlayerRefusal({
         top={top}
         title={t('media.player.tooLong')}
         body={t('media.player.tooLongBody', { seconds: Math.round(WAIT_LIMIT_MS / 1_000) })}
-        secondary={{
+        primary={{
           label: t('media.common.retry'),
+          icon: 'rotate-cw',
           testID: 'media-cannot-retry',
           onPress: onRetry,
+        }}
+        secondary={{
+          label: t('media.movie.fromStart'),
+          testID: 'media-cannot-start-over',
+          onPress: onStartOver,
         }}
         onClose={onClose}
       />

@@ -93,6 +93,7 @@ import {
 } from './use-media.js'
 import { haptics, logger, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
+import { useMediaNotice } from './use-media-notice.js'
 import type { MediaItemDetail } from './media-model.js'
 import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
 
@@ -139,13 +140,14 @@ export function MediaPlayerScreen({
   const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
   const introSkip = playbackPrefs.introSkip
   const confirm = useConfirm()
+  const notice = useMediaNotice()
   const writer = useMediaProgressWriter()
   const refresh = useRefreshMedia()
 
   const videoRef = useRef<VideoRef | null>(null)
   const [paused, setPaused] = useState(false)
   const progress = usePlayerProgress(itemId, writer)
-  const { positionMs, durationMs, latest, flush, placeAt, reached } = progress
+  const { positionMs, durationMs, latest, flush, sentTo, reached } = progress
   const [ended, setEnded] = useState(false)
   // The picture was given up: the player reported an error, or the file did not come in time.
   const [gaveUp, setGaveUp] = useState<'failed' | 'too-long' | null>(null)
@@ -190,11 +192,10 @@ export function MediaPlayerScreen({
   const device = useMediaDevice()
   const wide = device.computer
 
-  // Where a TV would start: where the picture is once it runs, else where it is about to start.
-  // Not known while the saved position has not answered - never zero in its place.
+  // Where a TV would start; not known, and never zero instead, until the saved position answered.
   const castPositionMs =
     durationMs > 0
-      ? positionMs
+      ? progress.handOverMs
       : startPositionMs(askedStartMs, saved.data, item.data?.durationMs ?? null)
   // A TV took the title: this device stops its own picture and the remote takes the player's place.
   const cast = useCastSheet({
@@ -355,18 +356,18 @@ export function MediaPlayerScreen({
 
   const { picture } = wait
   const seekTo = useCallback(
-    (ms: number): void => {
+    (ms: number, byPerson = true): void => {
       // Before the file loaded there is nowhere to jump: the player would do it after its own start.
       if (!picture.isLoaded()) return
       videoRef.current?.seek(ms / 1000)
       picture.sought(ms)
-      placeAt(ms)
+      sentTo(ms, byPerson)
     },
-    [picture, placeAt],
+    [picture, sentTo],
   )
 
   const { onAudioTracks, onTextTracks } = tracks
-  const lengthKnown = progress.loaded
+  const { loaded: lengthKnown, startsAt, finished } = progress
   const givenStartMs = playback.source?.startPosition ?? 0
   const onLoad = useCallback(
     (data: OnLoadData): void => {
@@ -385,13 +386,13 @@ export function MediaPlayerScreen({
       if (wanted === null) return
       if (needsSeek(wanted, givenStartMs)) videoRef.current?.seek(wanted / 1000)
       picture.startsAt(wanted)
-      placeAt(wanted)
+      startsAt(wanted)
     },
     [
       itemId,
       saved.data,
       picture,
-      placeAt,
+      startsAt,
       lengthKnown,
       givenStartMs,
       askedStartMs,
@@ -408,12 +409,14 @@ export function MediaPlayerScreen({
     (data: OnProgressData): void => {
       const pos = Math.round(data.currentTime * 1000)
       // Where the player still is on its way to where it was asked to be is not the picture's place.
-      if (picture.moved(pos)) reached(pos, running.current)
+      const at = picture.moved(pos)
+      if (at === null || !reached(pos, running.current, at)) return
+      logger.warn('media', 'playback did not resume', { itemId, positionMs: pos })
+      notice({ title: t('media.player.notResumed') })
     },
-    [picture, reached],
+    [picture, reached, itemId, notice, t],
   )
 
-  const { finished } = progress
   const onEnd = useCallback((): void => {
     setEnded(true)
     showControls()
@@ -432,7 +435,7 @@ export function MediaPlayerScreen({
   useEffect(() => {
     if (introNow !== 'skip' || intro === null) return
     introAutoSkipped.current = true
-    seekTo(intro.endSec * 1000)
+    seekTo(intro.endSec * 1000, false)
   }, [introNow, intro, seekTo])
 
   // "Skip credits" on a film: it is over, as if the file had ended.
@@ -535,6 +538,16 @@ export function MediaPlayerScreen({
       void item.refetch()
       playback.remint()
     }
+    // Nothing of the way so far counts: neither the place a Retry would go to nor the one held.
+    const startOver = (): void => {
+      setStartOverId(itemId)
+      if (refusal === 'position-unknown') return
+      reloadAt.current = null
+      loadedFor.current = null
+      progress.startOver()
+      playback.rebuild()
+      retry()
+    }
     return (
       <>
         <MediaPlayerRefusal
@@ -552,7 +565,7 @@ export function MediaPlayerScreen({
           onCast={cast.offered && detail !== undefined && detail !== null ? openCast : null}
           onRetry={retry}
           onTryAnyway={() => setTryAnyway(true)}
-          onStartOver={() => setStartOverId(itemId)}
+          onStartOver={startOver}
           onClose={close}
         />
         {cast.sheet}

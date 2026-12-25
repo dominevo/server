@@ -135,6 +135,8 @@ export const IT: MediaCatalog = {
       "Questo player non può aprire la libreria da questo indirizzo web. Usa l'app o la pagina web dell'hub.",
     'media.player.failed': 'Impossibile riprodurre',
     'media.player.waiting': 'Caricamento del video...',
+    'media.player.notResumed':
+      "Non è stato possibile riprendere questo file da dove eri rimasto. Parte dall'inizio.",
     'media.player.tooLong': 'Il video ci mette troppo',
     'media.player.tooLongBody':
       'Non si vede nulla da {{seconds}} secondi. Controlla la connessione e riprova: riparte dallo stesso punto.',

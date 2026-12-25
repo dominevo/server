@@ -30,7 +30,7 @@ export interface PlayerWaitOptions {
   readonly running: boolean
   readonly positionMs: () => number
   /** A new source is on its way: what the last one reported is over. */
-  readonly onOpened: () => void
+  readonly onOpened: (startMs: number) => void
   /** The wait lasted too long. */
   readonly onExceeded: () => void
 }
@@ -72,8 +72,9 @@ export function usePlayerWait({
   const opened = useLatest(onOpened)
   useEffect(() => {
     if (source === null) return
-    wait.opened(source.startPosition ?? 0)
-    opened()
+    const startMs = source.startPosition ?? 0
+    wait.opened(startMs)
+    opened(startMs)
   }, [source, wait, opened])
   useEffect(() => {
     if (!active) return
