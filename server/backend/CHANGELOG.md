@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
+
 ### Fixed
 
 - An access token without administrator rights no longer reads the personal notification settings of people, and cannot switch them off or delete them. Administrators see and change them as before.

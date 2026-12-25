@@ -8,12 +8,18 @@
  *  - push the unlock draft into `drafts` -> "each code runs its own button" fails (the drafts are
  *    matched by position);
  *  - do not register it in `unlockDrafts` -> every case fails, the flag is dropped;
- *  - give `arm` an unlock -> "plain arming stays free" fails.
+ *  - give an `arm` from disarmed an unlock -> "arming a disarmed alarm stays free" fails;
+ *  - drop it from a mode change -> "a mode change asks for the unlock" fails.
  */
 import type { AlarmArmMode } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildAlarmButtons, type NcAlarmButtonMint } from '../action-buttons.js'
-import type { NcActionGrant, NcAlarmGrant } from '../action-token.js'
+import {
+  ALARM_DISARM_TTL_MS,
+  type NcActionGrant,
+  NcActionRefusedError,
+  type NcAlarmGrant,
+} from '../action-token.js'
 import type { NcOutboxSystemEvent } from '../dispatcher.js'
 import { mintButtons, NC_ALARM_ANNOUNCE_RULE_ID } from '../mint-buttons.js'
 import type { NcOutboxEntry } from '../outbox.js'
@@ -86,8 +92,16 @@ function alarmRow(
   }
 }
 
-const TRIGGERED = { kind: 'alarm-triggered', alarmSource: SOURCE } as const
-const REFUSED = { kind: 'alarm-arm-refused', data: { refusalId: 'refusal-1' } } as const
+const HOME = { data: { currentMode: 'home' } } as const
+const TRIGGERED = {
+  kind: 'alarm-triggered',
+  alarmSource: SOURCE,
+  ...HOME,
+} as const
+const REFUSED = {
+  kind: 'alarm-arm-refused',
+  data: { refusalId: 'refusal-1' },
+} as const
 
 /** The grant a pushed code names, taken without spending anything else. */
 function grantOf(w: PhoneWorld, code: unknown): NcAlarmGrant {
@@ -109,14 +123,44 @@ describe('the alarm buttons a phone is pushed', () => {
     expect(grantOf(w, entry?.['c']).action).toBe(action)
   })
 
-  it('plain arming stays free: one button per mode, none asking for the unlock', async () => {
+  it.each([
+    'alarm-arming',
+    'alarm-armed',
+    'alarm-pending',
+    'alarm-triggered',
+    'alarm-rearmed',
+    'alarm-check-failed',
+  ] as const)('%s: a mode change asks for the unlock and lives as long as Disarm', async (kind) => {
+    const w = world()
+    await w.dispatcher.deliver(alarmRow({ kind, ...HOME }))
+    const act = w.pushes[0]?.act ?? []
+    expect(act.map((a) => a['alarm'])).toEqual([
+      { do: 'disarm', current: 'home' },
+      { do: 'arm', mode: 'away' },
+      { do: 'arm', mode: 'night' },
+    ])
+    for (const entry of act) {
+      expect(entry).toMatchObject({ authenticationRequired: true })
+      const grant = grantOf(w, entry['c'])
+      expect(grant).toMatchObject({ backgroundOnly: true })
+      expect(grant.expiresAt - PHONE_NOW).toBe(ALARM_DISARM_TTL_MS)
+    }
+  })
+
+  it('arming a disarmed alarm stays free: one button per mode, none asking for the unlock', async () => {
     const w = world()
     await w.dispatcher.deliver(alarmRow({ kind: 'alarm-disarmed' }))
     const act = w.pushes[0]?.act ?? []
     expect(act).toHaveLength(MODES.length)
     for (const [index, entry] of act.entries()) {
       expect(entry).not.toHaveProperty('authenticationRequired')
-      expect(grantOf(w, entry['c'])).toMatchObject({ action: 'arm', mode: MODES[index] })
+      const grant = grantOf(w, entry['c'])
+      expect(grant).toMatchObject({
+        action: 'arm',
+        mode: MODES[index],
+        onlyFromDisarmed: true,
+      })
+      expect(grant.expiresAt - PHONE_NOW).toBe(15 * 60_000)
     }
   })
 
@@ -127,12 +171,17 @@ describe('the alarm buttons a phone is pushed', () => {
       ruleName: 'Alarm',
       deviceId: PANEL,
       targetId: ANN.id,
-      systemEvent: { subject: 'alarm', data: {}, title: '', body: '', ...TRIGGERED },
+      systemEvent: { subject: 'alarm', title: '', body: '', ...TRIGGERED },
     })
     const idIn = (url: string | undefined): string =>
       new URL(url ?? '').pathname.split('/').at(-1) ?? ''
-    expect(minted.map((b) => b.id)).toEqual(['alarm-disarm', 'alarm-bypass-input'])
-    for (const [index, action] of (['disarm', 'bypass-input'] as const).entries()) {
+    expect(minted.map((b) => b.id)).toEqual([
+      'alarm-disarm',
+      'alarm-bypass-input',
+      'alarm-arm-away',
+      'alarm-arm-night',
+    ])
+    for (const [index, action] of (['disarm', 'bypass-input', 'arm', 'arm'] as const).entries()) {
       const button = minted[index]
       expect(grantOf(w, idIn(button?.url)).action).toBe(action)
       expect(grantOf(w, idIn(button?.unlock?.url)).action).toBe(action)
@@ -157,26 +206,28 @@ describe('the alarm buttons a phone is pushed', () => {
     await w.dispatcher.deliver(alarmRow(TRIGGERED, { targetId: 'g' }))
     expect(w.pushes).toHaveLength(2)
     for (const push of w.pushes) {
-      expect(push.act.map((a) => a['authenticationRequired'])).toEqual([true, true])
+      expect(push.act.map((a) => a['authenticationRequired'])).toEqual([true, true, true, true])
     }
   })
 
   it('a push that takes the place of one already on screen asks again, trimmed copy included', async () => {
     const w = world()
     await w.dispatcher.deliver(
-      alarmRow({ kind: 'alarm-pending', alarmSource: SOURCE }, { id: 'd1' }),
+      alarmRow({ kind: 'alarm-pending', alarmSource: SOURCE, ...HOME }, { id: 'd1' }),
     )
     await w.dispatcher.deliver(alarmRow({ ...TRIGGERED, body: 'x'.repeat(4_000) }, { id: 'd2' }))
     const [first, second] = w.pushes
     // Same rule and device: the second replaces the first on the lock screen.
     expect(second?.collapseId).toBe(first?.collapseId)
-    expect(first?.act.map((a) => a['authenticationRequired'])).toEqual([true, true])
+    expect(first?.act.map((a) => a['authenticationRequired'])).toEqual([true, true, true, true])
     // The second had to be trimmed: the phone fetches the full copy, whose buttons ask as well.
     expect(second?.step).not.toBe('full')
     const ref = w.index.refOf('d2') ?? ''
     const full = w.parked.take({ deliveryRef: ref, deviceId: 7, userId: 'ann' })
     if (full.kind !== 'hit') throw new Error('the full content must be parked')
     expect(w.open(full.sealed)['act']).toMatchObject([
+      { t: 'RULE', authenticationRequired: true },
+      { t: 'RULE', authenticationRequired: true },
       { t: 'RULE', authenticationRequired: true },
       { t: 'RULE', authenticationRequired: true },
     ])
@@ -233,11 +284,14 @@ describe('the alarm buttons a phone is pushed', () => {
     ],
   ])('%s that discards the unlock keeps its plain button', async (_n, targets, to) => {
     const w = worldWithoutUnlockLinks(targets)
-    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed' }, { targetId: to }))
+    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed', ...HOME }, { targetId: to }))
     const actions = w.sends[0]?.notification.actions ?? []
-    expect(actions.map((a) => a.id)).toEqual(['alarm-disarm'])
-    expect(actions[0]?.url).toContain('https://hub.example.com/')
-    expect(actions[0]).not.toHaveProperty('unlock')
+    // The mode changes are what Disarm is on such a notifier: a plain link, no unlock.
+    expect(actions.map((a) => a.id)).toEqual(['alarm-disarm', 'alarm-arm-away', 'alarm-arm-night'])
+    for (const action of actions) {
+      expect(action.url).toContain('https://hub.example.com/')
+      expect(action).not.toHaveProperty('unlock')
+    }
   })
 })
 
@@ -266,10 +320,31 @@ describe('what the hub itself checks', () => {
       404,
     )
   })
+
+  it('says why a button did nothing in a word of its own, beside the reason an older app reads', async () => {
+    const w = world()
+    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed', ...HOME }))
+    const handler = createRuleActionHandler({
+      index: w.index,
+      registry: w.tokens,
+      run: async () => {
+        throw new NcActionRefusedError('Already there', 'already-in-mode')
+      },
+      logger: w.mintHost.logger,
+    })
+    const path = `/${w.index.refOf('alarm:alarm-armed')}/${String(w.pushes[0]?.act[1]?.['c'])}`
+    const reply = await callPlane(handler, path, 'ann', { method: 'POST' })
+    expect(reply.status).toBe(409)
+    expect(JSON.parse(reply.text)).toEqual({
+      reason: 'refused',
+      why: 'already-in-mode',
+      detail: 'Already there',
+    })
+  })
 })
 
 describe('buildAlarmButtons', () => {
-  it('asks for a second URL marked unlock on the three buttons that weaken the alarm only', () => {
+  it('asks for a second URL marked unlock on every button that weakens the alarm, and no other', () => {
     const minted: NcAlarmButtonMint[] = []
     const base = {
       panel: { deviceId: PANEL, availableModes: MODES },
@@ -281,13 +356,25 @@ describe('buildAlarmButtons', () => {
     }
     const input = { ruleId: 'r', ruleName: 'R', inputDeviceId: 1, cameraId: 2, notedAt: 3 }
     const all = [
-      ...buildAlarmButtons({ ...base, kind: 'alarm-triggered', bypassable: input }),
-      ...buildAlarmButtons({ ...base, kind: 'alarm-arm-refused', refusalId: 'x' }),
+      ...buildAlarmButtons({
+        ...base,
+        kind: 'alarm-triggered',
+        current: 'home',
+        bypassable: input,
+      }),
+      ...buildAlarmButtons({
+        ...base,
+        kind: 'alarm-arm-refused',
+        current: 'disarmed',
+        refusalId: 'x',
+      }),
       ...buildAlarmButtons({ ...base, kind: 'alarm-disarmed' }),
     ]
     expect(all.filter((b) => b.unlock !== undefined).map((b) => b.id)).toEqual([
       'alarm-disarm',
       'alarm-bypass-input',
+      'alarm-arm-away',
+      'alarm-arm-night',
       'alarm-arm-anyway',
     ])
     expect(
@@ -295,6 +382,8 @@ describe('buildAlarmButtons', () => {
     ).toEqual([
       ['disarm', 'd'],
       ['bypass-input', 'b'],
+      ['arm', 'away'],
+      ['arm', 'night'],
       ['arm-anyway', 'a'],
     ])
   })

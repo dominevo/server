@@ -35,9 +35,13 @@ beforeEach(() => {
 })
 
 describe('a notification about a LIVE alarm offers the way out', () => {
-  it('alarm-triggered → one destructive Disarm', () => {
-    const out = buildAlarmButtons({ kind: 'alarm-triggered', panel: PANEL, mintUrl, labels })
-    expect(out).toHaveLength(1)
+  it('alarm-triggered → a destructive Disarm first', () => {
+    const out = buildAlarmButtons({
+      kind: 'alarm-triggered',
+      panel: PANEL,
+      mintUrl,
+      labels,
+    })
     expect(out[0]?.id).toBe('alarm-disarm')
     expect(out[0]?.label).toBe('Disarma')
     expect(out[0]?.destructive).toBe(true)
@@ -46,20 +50,80 @@ describe('a notification about a LIVE alarm offers the way out', () => {
     expect(out[0]?.mode).toBe('background')
   })
 
-  it('alarm-armed → the same Disarm', () => {
-    const out = buildAlarmButtons({ kind: 'alarm-armed', panel: PANEL, mintUrl, labels })
-    expect(out.map((b) => b.id)).toEqual(['alarm-disarm'])
+  it.each([
+    'alarm-arming',
+    'alarm-armed',
+    'alarm-pending',
+    'alarm-triggered',
+    'alarm-rearmed',
+    'alarm-check-failed',
+  ] as const)('%s → Disarm, then every mode but the current one', (kind) => {
+    const out = buildAlarmButtons({
+      kind,
+      panel: PANEL,
+      current: 'away',
+      mintUrl,
+      labels,
+    })
+    expect(out.map((b) => b.id)).toEqual(['alarm-disarm', 'alarm-arm-home', 'alarm-arm-night'])
+    expect(out[0]?.destructive).toBe(true)
+    // The current mode is a word on the first button: no button, no link, no slot of its own.
+    expect(out[0]?.alarm).toEqual({ do: 'disarm', current: 'away' })
+    expect(out.slice(1).map((b) => b.alarm)).toEqual([
+      { do: 'arm', mode: 'home' },
+      { do: 'arm', mode: 'night' },
+    ])
+    expect(minted.filter((m) => m.action === 'arm' && m.mode === 'away')).toEqual([])
   })
 
-  it('alarm-pending, alarm-rearmed and alarm-check-failed → one Disarm each', () => {
-    for (const kind of ['alarm-pending', 'alarm-rearmed', 'alarm-check-failed'] as const) {
-      const out = buildAlarmButtons({ kind, panel: PANEL, mintUrl, labels })
-      expect(
-        out.map((b) => b.id),
-        kind,
-      ).toEqual(['alarm-disarm'])
-      expect(out[0]?.destructive, kind).toBe(true)
+  it('Exclude comes before the modes: a notifier with few slots keeps the first buttons', () => {
+    const out = buildAlarmButtons({
+      kind: 'alarm-triggered',
+      panel: PANEL,
+      current: 'home',
+      bypassable: {
+        ruleId: 'r',
+        ruleName: 'R',
+        inputDeviceId: 1,
+        cameraId: 2,
+        notedAt: 3,
+      },
+      mintUrl,
+      labels,
+    })
+    expect(out.map((b) => b.id)).toEqual([
+      'alarm-disarm',
+      'alarm-bypass-input',
+      'alarm-arm-away',
+      'alarm-arm-night',
+    ])
+  })
+
+  it('a row that does not say its mode offers every mode, behind the unlock, and names none', () => {
+    const out = buildAlarmButtons({
+      kind: 'alarm-triggered',
+      panel: PANEL,
+      mintUrl,
+      labels,
+    })
+    expect(out).toHaveLength(4)
+    expect(out.every((b) => b.unlock !== undefined)).toBe(true)
+    expect(out[0]?.alarm).toEqual({ do: 'disarm' })
+  })
+
+  it('shows three modes at most, the current one included', () => {
+    const many: NcAlarmButtonPanel = {
+      deviceId: 900,
+      availableModes: ['home', 'away', 'night', 'vacation', 'custom_bypass'],
     }
+    const out = buildAlarmButtons({
+      kind: 'alarm-armed',
+      panel: many,
+      current: 'vacation',
+      mintUrl,
+      labels,
+    })
+    expect(out.map((b) => b.id)).toEqual(['alarm-disarm', 'alarm-arm-home', 'alarm-arm-away'])
   })
 
   it('alarm-sensor-bypass → nothing: it reports, there is nothing to undo', () => {
@@ -69,16 +133,24 @@ describe('a notification about a LIVE alarm offers the way out', () => {
   })
 })
 
-describe('a REFUSAL offers the Arm anyway bound to it — and only that', () => {
+describe('a REFUSAL offers the Arm anyway bound to it, then the modes', () => {
   it('one destructive background button, minted with the refusal id and nothing else', () => {
     const out = buildAlarmButtons({
       kind: 'alarm-arm-refused',
       panel: PANEL,
+      current: 'disarmed',
       refusalId: 'refusal:900:away:1000',
       mintUrl,
       labels,
     })
-    expect(out).toHaveLength(1)
+    // The refused mode is offered like the others: the alarm did not arm.
+    expect(out.map((b) => b.id)).toEqual([
+      'alarm-arm-anyway',
+      'alarm-arm-home',
+      'alarm-arm-away',
+      'alarm-arm-night',
+    ])
+    expect(out[0]?.alarm).toEqual({ do: 'arm-anyway' })
     expect(out[0]?.id).toBe('alarm-arm-anyway')
     expect(out[0]?.label).toBe('Arma comunque')
     expect(out[0]?.destructive).toBe(true)
@@ -91,14 +163,35 @@ describe('a REFUSAL offers the Arm anyway bound to it — and only that', () => 
       action: 'arm-anyway',
       refusalId: 'refusal:900:away:1000',
     }
-    expect(minted).toEqual([grant, { ...grant, unlock: { label: 'Arma comunque' } }])
+    expect(minted.filter((m) => m.action === 'arm-anyway')).toEqual([
+      grant,
+      { ...grant, unlock: { label: 'Arma comunque' } },
+    ])
   })
 
-  it('a refused row with NO refusal id (an older addon wrote it) gets no button', () => {
-    expect(buildAlarmButtons({ kind: 'alarm-arm-refused', panel: PANEL, mintUrl, labels })).toEqual(
-      [],
-    )
-    expect(minted).toEqual([])
+  it('a refused row with NO refusal id (an older addon wrote it) gets no Arm anyway', () => {
+    const out = buildAlarmButtons({
+      kind: 'alarm-arm-refused',
+      panel: PANEL,
+      mintUrl,
+      labels,
+    })
+    expect(out.map((b) => b.id)).not.toContain('alarm-arm-anyway')
+    expect(minted.every((m) => m.action === 'arm')).toBe(true)
+  })
+
+  it('refused while the alarm is in another mode: that one is current, the rest asks for the unlock', () => {
+    const out = buildAlarmButtons({
+      kind: 'alarm-arm-refused',
+      panel: PANEL,
+      current: 'home',
+      refusalId: 'x',
+      mintUrl,
+      labels,
+    })
+    expect(out.map((b) => b.id)).toEqual(['alarm-arm-anyway', 'alarm-arm-away', 'alarm-arm-night'])
+    expect(out[0]?.alarm).toEqual({ do: 'arm-anyway', current: 'home' })
+    expect(out.every((b) => b.unlock !== undefined)).toBe(true)
   })
 })
 
@@ -109,6 +202,8 @@ describe('a DISARMED notification offers the way back in', () => {
     expect(out.map((b) => b.label)).toEqual(['Arma home', 'Arma away', 'Arma night'])
     expect(out.every((b) => b.mode === 'background')).toBe(true)
     expect(out.every((b) => b.destructive === undefined)).toBe(true)
+    // Disarm is the current one here, said on the first button and drawn by the app.
+    expect(out.map((b) => b.alarm?.current)).toEqual(['disarmed', undefined, undefined])
   })
 
   it('caps the list at three — a notification is not a menu', () => {

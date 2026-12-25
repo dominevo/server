@@ -39,6 +39,7 @@ import {
   qualifyAddonEventKind,
   splitAddonEventKindId,
   type AddonEventKind,
+  type AlarmStanding,
   type AlertEpisodeAction,
   type AlertEpisodePayload,
   type DeviceErrorSeverity,
@@ -2584,6 +2585,8 @@ function alarmSubjectDevice(transition: NcAlarmTransition, panelDeviceId: number
 export function incomingFromAlarmTransition(input: {
   readonly transition: NcAlarmTransition
   readonly panelDeviceId: number
+  /** Where the panel stood at the transition: `disarmed`, or the mode it was in or heading to. */
+  readonly standing?: AlarmStanding
   readonly lookup: NcDeviceLookup
   /**
    * Body variant + params for an ARM or an ARMING, composed by the caller from
@@ -2651,6 +2654,8 @@ export function incomingFromAlarmTransition(input: {
       state: transition.state,
       previous: transition.previous,
       ...(transition.mode !== undefined ? { mode: transition.mode } : {}),
+      // FROZEN too: which mode the buttons show as the current one (planning#1550).
+      ...(input.standing !== undefined ? { currentMode: input.standing } : {}),
       ...(source !== undefined ? { sourceRuleId: source.ruleId } : {}),
       // FROZEN on the row: the Arm anyway button is minted from the ROW, so a
       // notification drained minutes late still offers the refusal it reports

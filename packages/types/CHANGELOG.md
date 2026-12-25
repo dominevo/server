@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An alarm button says which mode the alarm was in when its notification was sent (#1550)
+
 ### Changed
 
 - An add-on that offers several kinds of personal entries answers and changes an entry only for the person it belongs to

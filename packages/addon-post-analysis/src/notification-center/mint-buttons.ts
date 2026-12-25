@@ -33,8 +33,10 @@ import { NcRuleStore } from './rule-store.js'
 import { buildServerUpdateButtons, serverUpdateButtonRefusal } from './server-update-buttons.js'
 import { NcTextCatalog } from './text-catalog.js'
 import {
+  AlarmStandingSchema,
   NC_SNOOZE_PAYLOAD_KEY_MAX,
   NC_SNOOZE_PAYLOAD_VALUE_MAX,
+  type AlarmStanding,
   type IScopedLogger,
   type NcSystemEventKind,
   type NotificationAction,
@@ -102,6 +104,16 @@ export function rowBypassableInput(
 export function rowRefusalId(systemEvent: NcOutboxSystemEvent | undefined): string | undefined {
   const value = systemEvent?.data['refusalId']
   return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+/**
+ * Where the alarm stood when an alarm row was written (`currentMode`, frozen by
+ * `incomingFromAlarmTransition`), never where it stands now. Undefined when the row does not say.
+ */
+export function rowAlarmStanding(
+  systemEvent: NcOutboxSystemEvent | undefined,
+): AlarmStanding | undefined {
+  const value = AlarmStandingSchema.safeParse(systemEvent?.data['currentMode'])
+  return value.success ? value.data : undefined
 }
 
 /** The payload prefix the intake freezes an addon event's payload under. */
@@ -474,6 +486,7 @@ export async function mintButtons(
   // The input a trigger row is about — off the ROW's frozen source, never the
   // panel's latest trigger.
   const bypassable = rowBypassableInput(input.systemEvent)
+  const standing = rowAlarmStanding(input.systemEvent)
   const bypassDeviceName =
     bypassable === undefined ? null : await bypassedDeviceName(host, input, bypassable)
   const alarmButtons =
@@ -488,6 +501,7 @@ export async function mintButtons(
                   deviceId: panel.deviceId,
                   availableModes: panel.availableModes(),
                 },
+          ...(standing !== undefined ? { current: standing } : {}),
           ...(refusalId !== undefined ? { refusalId } : {}),
           ...(bypassable !== undefined ? { bypassable } : {}),
           ...(bypassDeviceName !== null ? { bypassDeviceName } : {}),
@@ -514,7 +528,13 @@ export async function mintButtons(
             }
             const draft: NcButtonDraft = {
               id,
-              ttlMs: actionTtlMs({ kind: 'alarm', action: button.action }),
+              ttlMs: actionTtlMs({
+                kind: 'alarm',
+                action: button.action,
+                ...(button.action === 'arm' && button.onlyFromDisarmed === true
+                  ? { onlyFromDisarmed: true as const }
+                  : {}),
+              }),
               grant: (expiresAt) => {
                 switch (button.action) {
                   // ONLY the refusal id: the panel's record decides the mode
@@ -531,6 +551,9 @@ export async function mintButtons(
                       ...common,
                       action: 'arm',
                       mode: button.mode,
+                      ...(button.onlyFromDisarmed === true
+                        ? { onlyFromDisarmed: true as const }
+                        : {}),
                       expiresAt,
                     }
                   case 'disarm':

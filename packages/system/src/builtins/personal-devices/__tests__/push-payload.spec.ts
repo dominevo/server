@@ -910,6 +910,44 @@ describe('the alarm marker on a RULE entry (planning#1550)', () => {
     }
   })
 
+  it('gives up the other modes before a picture or any button that was there before them', async () => {
+    const base = alarmed('', 'full')
+    const [disarm, exclude] = base.actions ?? []
+    if (disarm === undefined || exclude === undefined) throw new Error('two buttons expected')
+    const rule = { id: 'r', label: 'Open the gate', url: 'https://hub.test/a/rule' }
+    const modes = (['away', 'night'] as const).map((mode) => ({
+      id: mode,
+      label: `Arm ${mode}`,
+      url: `https://hub.test/a/${mode}`,
+      alarm: { do: 'arm' as const, mode },
+    }))
+    const steps = shrinkingSteps({ ...base, actions: [rule, disarm, exclude, ...modes] })
+    const names = steps.map((entry) => entry.name)
+    expect(names.indexOf('no-mode-change')).toBe(names.indexOf('no-alarm-marker') + 1)
+    expect(names.indexOf('no-mode-change')).toBeLessThan(names.indexOf('media-kept-1'))
+    // From there on the push shrinks as it did before the modes existed.
+    const without = shrinkingSteps({ ...base, actions: [rule, disarm, exclude] })
+    expect(steps.slice(names.indexOf('no-mode-change')).map((entry) => entry.plain)).toEqual(
+      without.slice(names.indexOf('no-alarm-marker')).map((entry) => entry.plain),
+    )
+    // On a disarmed alarm the modes are what the notification is for: they are no extra.
+    const free = shrinkingSteps({ ...base, actions: modes })
+    expect(free.map((entry) => entry.name)).not.toContain('no-mode-change')
+    expect(free.find((entry) => entry.name === 'no-attachments')?.plain.act).toHaveLength(2)
+    // No picture counts as cut by that step.
+    for (let size = 1_200; size < 2_600; size += 20) {
+      const built = await send({
+        ...base,
+        body: 'b'.repeat(size),
+        actions: [rule, disarm, exclude, ...modes],
+      })
+      if (built.step.name !== 'no-mode-change') continue
+      expect(built).toMatchObject({ trimmed: true, cutMedia: [] })
+      return
+    }
+    throw new Error('no size reached the step')
+  })
+
   it('past the marker the push shrinks exactly as before', () => {
     const body = 'b'.repeat(9_000)
     const names = (marked: 'none' | 'full'): string[] =>

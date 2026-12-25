@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every alarm notification offers the other alarm modes; changing the mode of an alarm that is not disarmed asks for the unlocked phone, and a tap on the mode it is already in changes nothing and says so (#1550)
+
 ## [0.1.97] - 2026-12-25
 
 ### Changed

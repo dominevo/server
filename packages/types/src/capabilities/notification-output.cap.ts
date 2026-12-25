@@ -198,6 +198,10 @@ export type TypedPushAction = z.infer<typeof TypedPushActionSchema>
 /** The most UTF-8 bytes a button's `alarm.device` name takes; the producer cuts it on a whole character. */
 export const ALARM_ACTION_DEVICE_MAX_BYTES = 64
 
+/** Where an alarm stands: disarmed, or the mode it is in or heading to. */
+export const AlarmStandingSchema = z.union([z.literal('disarmed'), AlarmArmModeSchema])
+export type AlarmStanding = z.infer<typeof AlarmStandingSchema>
+
 /**
  * What an alarm button does (planning#1550), beside its label: an app that reads it can draw its
  * own alarm controls. It names the button and grants nothing; the authority is still the grant.
@@ -213,6 +217,11 @@ export const NotificationAlarmActionSchema = z.object({
   device: z.string().optional(),
   /** `bypass-input` only: the device left out is the camera itself, not a sensor linked to it. */
   camera: z.literal(true).optional(),
+  /**
+   * On the first alarm button of a notification only: where the alarm stood when it was sent. The
+   * app draws that mode (or, on `disarmed`, Disarm) as current and disabled. It has no button.
+   */
+  current: AlarmStandingSchema.optional(),
 })
 export type NotificationAlarmAction = z.infer<typeof NotificationAlarmActionSchema>
 
