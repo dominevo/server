@@ -1556,6 +1556,8 @@ export {
   NotificationActionIconSchema,
   NotificationActionSchema,
   ALARM_ACTION_DEVICE_MAX_BYTES,
+  type AlarmStanding,
+  AlarmStandingSchema,
   NotificationAlarmActionSchema,
   type NotificationAlarmAction,
   PUSH_ACTION_TYPES,

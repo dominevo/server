@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
 
 ## [0.1.219] - 2026-12-25
+### Added
+
+- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
 
 ### Fixed
 

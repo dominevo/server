@@ -16,6 +16,7 @@
 
 import type {
   AlarmArmMode,
+  AlarmStanding,
   AlarmState,
   NcAlarmSkippedDevice,
   NcAlarmSkipReason,
@@ -70,6 +71,14 @@ export function armModeOf(state: AlarmState, modes: readonly AlarmArmMode[]): Al
     if (state === armedStateFor(mode)) return mode
   }
   return null
+}
+
+/** Where a panel stands, from its target; null for a mode it does not offer. */
+export function alarmStandingOf(
+  target: AlarmState,
+  modes: readonly AlarmArmMode[],
+): AlarmStanding | null {
+  return target === 'disarmed' ? 'disarmed' : armModeOf(target, modes)
 }
 
 /** The `deviceState` word a rule must gate on for `mode` to cover it. */

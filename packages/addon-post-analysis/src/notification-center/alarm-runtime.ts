@@ -19,6 +19,7 @@ import type {
 } from './alarm/alarm-mode-coverage.js'
 import {
   alarmCoverageGap,
+  alarmStandingOf,
   buildArmAnnouncement,
   buildArmRefusedAnnouncement,
   buildArmingAnnouncement,
@@ -653,9 +654,12 @@ export function scheduleAlarmTransition(
     name: host.deviceNameFromDirectory(),
     texts: host.texts,
   })
+  // Read here, in the publish that made the transition: later the panel may have moved on.
+  const standing = alarmStandingOf(panel.currentTarget(), panel.availableModes())
   const incoming: NcIncomingEvent = {
     ...incomingFromAlarmTransition({
       transition,
+      ...(standing !== null ? { standing } : {}),
       panelDeviceId: panel.deviceId,
       lookup: host.deviceDirectory.lookup(),
       ...(announcement.text !== null ? { body: announcement.text } : {}),

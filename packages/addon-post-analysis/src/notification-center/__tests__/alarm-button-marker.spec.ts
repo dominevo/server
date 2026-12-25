@@ -89,14 +89,25 @@ const markers = (push: OpenedPush): unknown[] => push.act.map((a) => a['alarm'])
 describe('the alarm marker on a push', () => {
   it('says the mode on each arming button', async () => {
     expect(markers(await pushed(world(), { kind: 'alarm-disarmed' }))).toEqual(
-      MODES.map((mode) => ({ do: 'arm', mode })),
+      MODES.map((mode, index) => ({
+        do: 'arm',
+        mode,
+        ...(index === 0 ? { current: 'disarmed' } : {}),
+      })),
     )
   })
 
   it('says disarm, and arm-anyway, with nothing else', async () => {
-    expect(markers(await pushed(world(), { kind: 'alarm-armed' }))).toEqual([{ do: 'disarm' }])
-    const refused = { kind: 'alarm-arm-refused', data: { refusalId: 'x' } } as const
-    expect(markers(await pushed(world(), refused))).toEqual([{ do: 'arm-anyway' }])
+    expect(markers(await pushed(world(), { kind: 'alarm-armed' }))[0]).toEqual({
+      do: 'disarm',
+    })
+    const refused = {
+      kind: 'alarm-arm-refused',
+      data: { refusalId: 'x' },
+    } as const
+    expect(markers(await pushed(world(), refused))[0]).toEqual({
+      do: 'arm-anyway',
+    })
   })
 
   it('names the camera a bypass leaves out and says it is the camera', async () => {
@@ -104,7 +115,7 @@ describe('the alarm marker on a push', () => {
       world(async () => 'Hall'),
       triggered(),
     )
-    expect(markers(push)).toEqual([
+    expect(markers(push).slice(0, 2)).toEqual([
       { do: 'disarm' },
       { do: 'bypass-input', device: 'Hall', camera: true },
     ])

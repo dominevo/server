@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+### Added
+
+- An alarm button says which mode the alarm was in when its notification was sent (#1550)
 
 ### Changed
 

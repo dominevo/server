@@ -227,6 +227,20 @@ function lighterAlarm(
   })
 }
 
+/**
+ * The entries without the mode buttons that stand beside another alarm button (planning#1550): the
+ * other modes are an extra there, and never cost the notification a picture or one of its other
+ * buttons. On a disarmed alarm the modes are all it offers, and they stay.
+ */
+function withoutModeChanges(
+  actions: readonly (PlainAction | TypedPlainAction)[],
+): readonly (PlainAction | TypedPlainAction)[] {
+  const roleOf = (entry: PlainAction | TypedPlainAction): string | undefined =>
+    entry.t === 'RULE' ? entry.alarm?.do : undefined
+  const beside = actions.some((entry) => (roleOf(entry) ?? 'arm') !== 'arm')
+  return beside ? actions.filter((entry) => roleOf(entry) !== 'arm') : actions
+}
+
 function isHttpsUrl(value: string): boolean {
   try {
     return new URL(value).protocol === 'https:'
@@ -319,7 +333,8 @@ function offersDelete(
 /**
  * The plaintext in shrinking steps: the full one first, then the open target, then the device
  * name of the alarm buttons, then their whole `alarm` marker (every button, title and icon stays;
- * an app without the marker shows them as plain buttons), then the media dropped one at a time from
+ * an app without the marker shows them as plain buttons), then the other modes offered beside
+ * Disarm or Arm anyway, then the media dropped one at a time from
  * the tail (the first still survives longest) down to the live entries only, then without any
  * attachment, then without every rule button but the first, then without the rule buttons, and
  * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
@@ -347,6 +362,8 @@ export interface ShrinkStep {
   readonly plain: PlainPayload
   /** Costs the phone nothing it shows: the push is not "trimmed" and no `more` pointer rides on it. */
   readonly lossless?: boolean
+  /** Gives up something, but no media entry. */
+  readonly keepsMedia?: boolean
 }
 
 export function shrinkingSteps(
@@ -370,7 +387,9 @@ export function shrinkingSteps(
     entries: readonly (PlainAction | TypedPlainAction)[],
   ): readonly (PlainAction | TypedPlainAction)[] =>
     hasDelete ? [...entries, deleteEntry] : entries
-  const act = withDelete(rulesAct)
+  const leanMarked = withoutModeChanges(markedAct)
+  const leanAct = lighterAlarm(leanMarked, 'marker')
+  const act = withDelete(leanAct)
   const alarms = markedAct.flatMap((entry) =>
     entry.t === 'RULE' && entry.alarm !== undefined ? [entry.alarm] : [],
   )
@@ -457,6 +476,12 @@ export function shrinkingSteps(
     lossless('no-alarm-device', 'alarm device name', lighterAlarm(markedAct, 'device'))
   }
   if (alarms.length > 0) lossless('no-alarm-marker', 'alarm marker', rulesAct)
+  if (leanMarked.length < markedAct.length) {
+    steps.push({
+      ...step('no-mode-change', ['other alarm modes'], make({ ...whole, act })),
+      keepsMedia: true,
+    })
+  }
   for (let keep = mediaCount - 1; keep >= 0; keep -= 1) {
     steps.push(
       step(
@@ -472,7 +497,12 @@ export function shrinkingSteps(
     step(
       'first-rule-button-only',
       [...noAtt, 'rule buttons after the first'],
-      make({ body, att: [], act: [...rulesAct.slice(0, 1), ...typedTail], tap: true }),
+      make({
+        body,
+        att: [],
+        act: [...leanAct.slice(0, 1), ...typedTail],
+        tap: true,
+      }),
     ),
     ...(hasDelete
       ? [
@@ -723,7 +753,9 @@ export async function buildRelayPush(input: {
       step: { name: shrink.name, dropped: shrink.dropped },
       cutMedia: cutMediaOf(
         notification,
-        index - steps.slice(0, index + 1).filter((entry) => entry.lossless === true).length,
+        steps
+          .slice(1, index + 1)
+          .filter((entry) => entry.lossless !== true && entry.keepsMedia !== true).length,
       ),
     }
   }

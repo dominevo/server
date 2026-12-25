@@ -8,7 +8,7 @@
  *
  * Refusals: `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` | `expired` | `unknown-action` 404,
  * `already-used` 409, `expired` 410 (the grant's own window), `refused` 409 with the reason the
- * action gave, `failed` 500. As with the signed link the grant is spent BEFORE it runs.
+ * action gave (and `why`, one word, for the reasons the app words itself), `failed` 500. As with the signed link the grant is spent BEFORE it runs.
  *
  * A code that names a choice of a raised notification (`c.<id>`, planning#1504) is no grant: it
  * is answered by `raise-choice-plane.ts`, from the row and the answers ledger.
@@ -105,7 +105,12 @@ export function createRuleActionHandler(deps: {
             tags: { deviceId: grant.deviceId },
             meta: { kind: grant.kind, deliveryId, reason: err.message },
           })
-          return answerJson(res, 409, { reason: 'refused', detail: err.message })
+          // `reason` stays `refused`: an app that does not read `why` still says it was refused.
+          return answerJson(res, 409, {
+            reason: 'refused',
+            ...(err.why === undefined ? {} : { why: err.why }),
+            detail: err.message,
+          })
         }
         deps.logger.warn('rule action failed after the grant was spent', {
           tags: { deviceId: grant.deviceId },
