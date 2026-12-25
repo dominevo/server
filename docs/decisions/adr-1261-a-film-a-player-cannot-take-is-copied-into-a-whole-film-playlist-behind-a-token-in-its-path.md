@@ -63,10 +63,12 @@ that does not start.
 - **Nothing survives a restart.** The temporary folders are emptied before the plane is served: the one
   in use, and every one chosen earlier that may still hold files. In a chosen folder each hub has a
   folder of its own, by a random id, so two hubs may share it. The id counts only in the data folder it
-  was made in, where a mark that no backup carries names it too: a restored hub takes a new one.
+  was made in, where a mark names it too. A backup made while the addon is loaded leaves the mark out, so a restored
+  hub takes a new one; a raw copy of the volume, or a backup made while the addon was not loaded, keeps
+  the id. The cost is then the other hub's temporary films, never anything else.
 - **Nothing remembered is a path to delete.** The store keeps what was chosen; the path is built from it
-  and the id. In a chosen folder there is no recursive delete: a link, or one name this addon does not
-  write, and the whole folder is left alone with a warning.
+  and the id. At start nothing in a chosen folder is deleted recursively: a link, or one name this addon does not
+  write, and the whole folder is left alone with a warning. While running, a stream removes only the folder it made itself.
 - **A disk that refuses ends the stream** (`converter-failed`, with the error): a deletion that failed is
   not retried, and the stream's folder is deleted as it ends.
 

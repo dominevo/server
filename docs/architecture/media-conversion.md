@@ -62,7 +62,9 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
 three minutes of film per stream are on the disk. The folder can be moved in the settings, to a full path;
 the addon writes in, and at start empties, only `dominevo-conversion/<id of this hub>` inside it. Two hubs
 may share a folder; a hub restored from a backup takes a new id (`hub-id.ts`), and what the old id left
-there stays. A folder chosen earlier is emptied at the next start, if its disk is there. A folder with
+there stays. A copy of the whole volume keeps the id: do not let such a copy share the folder. A folder
+chosen earlier is emptied at the next start; if its disk is not there then, it is forgotten and what it
+holds stays: delete it by hand. A folder with
 anything in it that the addon did not write is left alone: `a folder for temporary films was left alone`
 says which, and why; delete it by hand.
 
