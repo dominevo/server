@@ -619,6 +619,7 @@ export async function evaluateAndEnqueue(
     // real notification that would have come a second later.
     if (inserted > 0 && controls.bypassCooldown !== true)
       host.lastFiredAt.set(key, Math.max(host.lastFiredAt.get(key) ?? 0, now))
+    const refused = enqueued.rows.filter((row) => row.status === 'failed').length
     outcomes.push({
       ruleId: rule.id,
       ruleName: rule.name,
@@ -626,6 +627,7 @@ export async function evaluateAndEnqueue(
       ...(evaluation.matchedOn !== undefined ? { matchedOn: [...evaluation.matchedOn] } : {}),
       cooldown: cooling ? 'bypassed' : 'clear',
       enqueued: inserted,
+      ...(refused > 0 ? { refused } : {}),
       // A refused target is the queue's to retry — the picker must not read it as reached.
       targetIds: entries
         .filter((_, index) => enqueued.rows[index]?.status !== 'failed')

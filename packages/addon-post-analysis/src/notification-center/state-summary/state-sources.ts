@@ -233,6 +233,13 @@ function stateLine(row: NcSystemStateRow): {
       return { section: 'addons', lineKey: 'summary.line.addon-crash-loop' }
     case 'wrapper-update-available':
       return { section: 'updates', lineKey: 'summary.line.wrapper-update' }
+    case 'server-updated':
+      // Open only for an update that FAILED (`observeUpdateFailed`).
+      return {
+        section: 'updates',
+        lineKey:
+          row.nodeId !== undefined ? 'summary.line.update-failed' : 'summary.line.update-stopped',
+      }
     case 'addon-update-available':
       // The node is the line's HEADING (D708), never part of the line.
       return { section: 'addon-updates', lineKey: 'summary.line.update' }

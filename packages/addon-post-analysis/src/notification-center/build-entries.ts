@@ -251,7 +251,9 @@ export function buildEntries(
       // reading exactly as it did.
       ...(origin === 'synthetic' ? { synthetic: true as const } : {}),
       priority: own.priority,
-      ...(own.texts !== undefined || rule.template !== undefined
+      // A failure is never worded by a template written for a success (planning#1580).
+      ...(subject.systemEvent?.failure !== true &&
+      (own.texts !== undefined || rule.template !== undefined)
         ? { template: { ...rule.template, ...own.texts } }
         : {}),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),

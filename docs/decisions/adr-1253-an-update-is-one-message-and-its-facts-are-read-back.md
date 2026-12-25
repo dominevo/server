@@ -8,6 +8,7 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/update-rollout.ts
   - packages/addon-post-analysis/src/notification-center/update-rollout-store.ts
   - packages/addon-post-analysis/src/notification-center/update-rollout-message.ts
+  - packages/addon-post-analysis/src/notification-center/update-rollout-sender.ts
   - packages/addon-post-analysis/src/notification-center/quiet-night.ts
   - packages/addon-post-analysis/src/notification-center/recording-episodes.ts
   - packages/addon-post-analysis/src/notification-center/presumed-online.ts
@@ -36,11 +37,26 @@ Another version is another rollout.
 
 **Its facts are read back, not only heard.** An event may be lost (D8), so a node
 still "updating" is asked which version it runs, and the job is read by RPC. A
-failed read changes nothing (D49); only the deadline fails a node.
+failed read changes nothing (D49); only the deadline fails a node, and while the job
+cannot be read the deadline is the longer one a job gives a server.
 
-**A failure is never grouped.** A node that returns on another version, that
-nothing confirms in time, or at which the job stopped, is announced at once, by
-name, and the final message names it again as left behind.
+**A failure is never grouped, and is named for what it is.** A node that returns on
+another version, that nothing confirms in time, or at which the job stopped, is
+announced at once, by name, and the final message names it again as left behind. A
+job that stopped at its backup or its addons is announced as that step, blames no
+node, and stays in the final message too.
+
+**A message that names a failure is worded by the catalogue, never by a rule's
+template.** It shares the kind `server-updated` with the success, so
+"{{nodeName}} updated to {{toVersion}}" would report a failed node as updated. A
+template keeps its use on every success, where the node and version variables name
+all the nodes.
+
+**A message is forgotten only when the outbox has it.** It is a durable row first;
+the same event id makes the same outbox row, so offering it again is no second one.
+
+**A rule that only sends a summary keeps its silence**, and its summary reports the
+failure for as long as it stands.
 
 **"Available" is held for the same quiet time**, dropped for what the rollout
 installed and released for the rest.
@@ -59,6 +75,10 @@ rules that name the other kinds it replaces (`alsoKinds`). No rule was changed.
 
 Rejected:
 
+- **A kind of its own for a failed update.** No existing rule names it, so every
+  rule would have to be edited before its owner heard of a failure again.
+- **A template variable that says "failed".** Only a template that uses it would be
+  honest; the ones already written would not.
 - **An operator quiet-hours setting.** There is none today, the need is one
   message, and a rule already has its schedule and its priority. A setting would
   be a second authority over loudness.
@@ -85,6 +105,9 @@ Rejected:
 
 `update-rollout.spec.ts` (one hub and three agents, a restart in the middle, a node
 that fails, two rollouts close together, availability, the night),
+`update-rollout-failures.spec.ts` (overlapping versions, a job step, an unreadable
+job, operator templates, a stop before the write, the default grouping, a summary-only
+rule), `update-rollout-sender.spec.ts`,
 `restart-baseline.spec.ts`, `durable-gate.spec.ts`, `quiet-night.spec.ts`,
 `device-presumed-online.spec.ts`, `recording-stall-monitor.spec.ts` and
 `post-boot-restart.spec.ts` (the landing says which version really runs).

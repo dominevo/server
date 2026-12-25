@@ -13,7 +13,9 @@
  * ## What is never grouped
  *
  * A node that comes back on another version, that nothing confirms within the
- * deadline, or at which the job stopped, is announced at once and by name.
+ * deadline, or at which the job stopped, is announced at once and by name. A job
+ * that stopped at its backup or its addons is announced as that, and charged to no
+ * node.
  *
  * ## Why it does not depend on the events
  *
@@ -21,7 +23,13 @@
  * landing of a node can be lost, and a job reports nothing on the bus. So the
  * facts are read back: a node still `updating` is asked which version it RUNS,
  * and the job is read by RPC. A read that fails changes nothing (D49): it
- * neither lands a node nor fails it. Only the deadline fails it.
+ * neither lands a node nor fails it. Only the deadline fails it, and while the job
+ * cannot be read that is the longer one a job gives a node.
+ *
+ * ## Why a message is a row
+ *
+ * What was decided to be said is stored first and dropped only when the
+ * notification queue has it (`update-rollout-sender.ts`).
  *
  * ## "Update available"
  *
@@ -36,14 +44,18 @@ import type { AddonUpdateComplete } from './addon-update-complete.js'
 import type { NcNodeNameLookup } from './node-names.js'
 import type { NcSystemEventSubject } from './rule-engine.js'
 import {
-  rolloutFailureIncoming,
+  failureMessageId,
+  rolloutMessageIncoming,
   rolloutSettledIncoming,
-  type NcRolloutFailure,
+  settledMessageId,
 } from './update-rollout-message.js'
+import { NcRolloutSender, type NcRolloutDelivery } from './update-rollout-sender.js'
 import type {
   NcHeldAvailableRow,
+  NcRolloutFailure,
   NcRolloutNode,
   NcRolloutRow,
+  NcRolloutStep,
   NcUpdateRolloutStore,
 } from './update-rollout-store.js'
 
@@ -51,6 +63,11 @@ import type {
 export const ROLLOUT_QUIET_MS = 5 * 60_000
 /** A node that nothing confirms by then failed. Longer than the return deadline of an offline node. */
 export const ROLLOUT_NODE_DEADLINE_MS = 12 * 60_000
+/**
+ * The same while the job cannot be read: it may be driving the node, and gives a
+ * server 30 min (`cluster-update-seams.ts`).
+ */
+export const ROLLOUT_UNREAD_JOB_DEADLINE_MS = 35 * 60_000
 /** What a node still gets after THIS process started: the hub's own landing takes a boot. */
 export const ROLLOUT_AFTER_BOOT_MS = 3 * 60_000
 /** A restart takes about this long: asking the version earlier only times out. */
@@ -73,8 +90,10 @@ export interface NcUpdateRolloutsDeps {
   readonly logger: IScopedLogger
   readonly now: () => number
   readonly nodeName: NcNodeNameLookup
-  /** Hands a message to the rules. */
-  readonly deliver: (event: NcIncomingEvent) => void
+  /** Hands a message to the rules, and says whether its notifications are stored. */
+  readonly deliver: (event: NcIncomingEvent) => Promise<NcRolloutDelivery>
+  /** What the scheduled state summary reports: the failures that still stand. */
+  readonly standing: NcUpdateFailureLedger
   /** The intake's own wording of an `update.available`. */
   readonly availableIncoming: (event: SystemEvent) => NcIncomingEvent | null
   /** Is it night, hub time zone? */
@@ -83,6 +102,15 @@ export interface NcUpdateRolloutsDeps {
   readonly readRunningVersion?: (nodeId: string) => Promise<string | null>
   /** The latest cluster-update job; `null` when there never was one. Throws when unreadable. */
   readonly readUpdateJob?: () => Promise<ClusterUpdateJob | null>
+}
+
+/** The failures a scheduled summary reports for as long as they are true. */
+export interface NcUpdateFailureLedger {
+  failed(failure: NcRolloutFailure, toVersion: string | undefined): void
+  /** The node runs a version it was asked to. */
+  nodeUpdated(nodeId: string): void
+  /** An update went through with no step left behind. */
+  stepsDone(): void
 }
 
 /** A restart announcement or a landing, as the intake froze it. */
@@ -98,6 +126,7 @@ export class NcUpdateRollouts {
   private timer: ReturnType<typeof setInterval> | null = null
   private ticking = false
   private jobReadFailed = false
+  private readonly sender: NcRolloutSender
 
   constructor(private readonly deps: NcUpdateRolloutsDeps) {
     this.gate = new DurableGate({
@@ -107,6 +136,7 @@ export class NcUpdateRollouts {
       now: deps.now,
       name: 'update-rollouts',
     })
+    this.sender = new NcRolloutSender(deps)
   }
 
   /** Boot: read what the process before this one knew, then keep checking. */
@@ -127,7 +157,7 @@ export class NcUpdateRollouts {
 
   /** A node announced that it restarts for an update. */
   observeUpdating(system: NcSystemEventSubject): void {
-    const fact = nodeUpdateFact(system)
+    const fact = this.factOf(system)
     if (fact === null) return
     this.gate.run(() => {
       this.setNode(fact, 'updating')
@@ -139,7 +169,7 @@ export class NcUpdateRollouts {
    * when its boot could read it: another version than the one asked is a failure.
    */
   observeLanded(system: NcSystemEventSubject, runningVersion?: string): void {
-    const fact = nodeUpdateFact(system)
+    const fact = this.factOf(system)
     if (fact === null) return
     this.gate.run(() => {
       const wrong =
@@ -147,7 +177,7 @@ export class NcUpdateRollouts {
         fact.toVersion !== undefined &&
         runningVersion !== fact.toVersion
       const row = this.setNode(fact, wrong ? 'updating' : 'updated')
-      if (wrong) this.fail(row, fact.nodeId, { reason: 'other-version', runningVersion })
+      if (wrong) this.fail(row, { reason: 'other-version', nodeId: fact.nodeId, runningVersion })
     })
   }
 
@@ -228,6 +258,7 @@ export class NcUpdateRollouts {
       if (job !== null && job !== undefined) this.applyJob(job)
       await Promise.all(this.deps.store.rollouts().map((row) => this.checkNodes(row, job)))
       for (const row of this.deps.store.rollouts()) this.settleIfOver(row, job)
+      await this.sendMessages()
       await this.releaseHeld(job)
     } catch (err: unknown) {
       this.deps.logger.warn('update rollout check failed', { meta: { error: errMsg(err) } })
@@ -238,12 +269,28 @@ export class NcUpdateRollouts {
 
   // ── the nodes ──────────────────────────────────────────────────
 
-  private setNode(fact: NodeUpdateFact, status: 'updating' | 'updated'): NcRolloutRow {
-    this.leaveOtherRollouts(fact)
+  /** What the event says about a node, or `null`, said: without a node it is in no rollout. */
+  private factOf(system: NcSystemEventSubject): NodeUpdateFact | null {
+    const fact = nodeUpdateFact(system)
+    if (fact === null) {
+      this.deps.logger.warn('update event ignored: it names no node or no package', {
+        meta: { kind: system.kind, subject: system.subject },
+      })
+    }
+    return fact
+  }
+
+  /** `at`: when it happened. A fact read late moves nothing that happened after it. */
+  private setNode(
+    fact: NodeUpdateFact,
+    status: 'updating' | 'updated',
+    at: number = this.deps.now(),
+  ): NcRolloutRow {
     const row = this.openRollout(fact.packageName, fact.toVersion)
     const known = row.nodes.find((node) => node.nodeId === fact.nodeId)
     // An announcement heard after the landing it announces says nothing new.
     if (known !== undefined && (known.status === 'updated' || known.status === status)) return row
+    this.leaveOtherRollouts(fact, at)
     const fromVersion = known?.fromVersion ?? fact.fromVersion
     const next = this.putNode(row, {
       nodeId: fact.nodeId,
@@ -264,16 +311,17 @@ export class NcUpdateRollouts {
       nodes: [...row.nodes.filter((known) => known.nodeId !== node.nodeId), node],
     }
     this.deps.store.put(next)
+    if (node.status === 'updated') this.deps.standing.nodeUpdated(node.nodeId)
     return next
   }
 
   /** A node that moves on to another version before confirming this one is not a failure of this one. */
-  private leaveOtherRollouts(fact: NodeUpdateFact): void {
+  private leaveOtherRollouts(fact: NodeUpdateFact, at: number): void {
     const id = rolloutId(fact.packageName, fact.toVersion)
     for (const row of this.deps.store.rollouts()) {
       if (row.id === id || row.packageName !== fact.packageName) continue
       const node = row.nodes.find((known) => known.nodeId === fact.nodeId)
-      if (node?.status !== 'updating') continue
+      if (node?.status !== 'updating' || node.since > at) continue
       this.deps.store.put({ ...row, nodes: row.nodes.filter((known) => known !== node) })
       this.deps.logger.info('update rollout: node left for another version', {
         meta: { rollout: row.id, nodeId: fact.nodeId, next: id },
@@ -303,21 +351,17 @@ export class NcUpdateRollouts {
     return row
   }
 
-  private fail(row: NcRolloutRow, nodeId: string, failure: NcRolloutFailure): void {
+  private fail(row: NcRolloutRow, failure: Exclude<NcRolloutFailure, { reason: 'step' }>): void {
+    const { nodeId } = failure
     const node = row.nodes.find((known) => known.nodeId === nodeId)
-    const meta = { rollout: row.id, nodeId, ...failure }
+    this.deps.standing.failed(failure, row.toVersion)
+    const meta = { rollout: row.id, ...failure }
     if (node?.status === 'failed') {
       this.deps.logger.info('update failure not announced again: this node already was', { meta })
       return
     }
     this.deps.logger.warn('update rollout: node failed, announced now', { meta })
-    this.deps.deliver(
-      rolloutFailureIncoming(row, nodeId, failure, {
-        attemptAt: node?.since ?? row.startedAt,
-        now: this.deps.now(),
-        nodeName: this.deps.nodeName,
-      }),
-    )
+    this.say(row, failure, node?.since ?? row.startedAt)
     this.putNode(row, {
       nodeId,
       since: this.deps.now(),
@@ -326,10 +370,38 @@ export class NcUpdateRollouts {
     })
   }
 
+  // ── what is said ───────────────────────────────────────────────
+
+  /** Keep a failure to be said, before anything marks it as said; then say it now. */
+  private say(row: NcRolloutRow, failure: NcRolloutFailure, attemptAt: number): void {
+    this.deps.store.put({
+      type: 'message',
+      id: failureMessageId(row, failure, attemptAt),
+      at: this.deps.now(),
+      silent: false,
+      rollout: row,
+      failure,
+    })
+    void this.sendMessages()
+  }
+
+  /** Offer what the queue has not stored yet; the sender never throws. */
+  private async sendMessages(): Promise<void> {
+    await Promise.all(
+      this.deps.store.messages().map(async (message) => {
+        const incoming = rolloutMessageIncoming(message, this.deps.nodeName)
+        if (incoming === null || (await this.sender.offer(message.id, incoming))) {
+          this.deps.store.forget(message.id)
+        }
+      }),
+    )
+  }
+
   /**
    * Ask each node still updating what it runs; past the deadline, that is its
    * answer. While a job drives the rollout the job keeps its own (longer)
-   * deadlines, and its verdict is read instead.
+   * deadlines, and its verdict is read instead; a job that cannot be read may be
+   * driving it, so the node gets as long as a job would give it.
    */
   private async checkNodes(
     row: NcRolloutRow,
@@ -354,21 +426,21 @@ export class NcUpdateRollouts {
           })
           return
         }
-        if (driven || this.deps.now() < this.deadlineOf(held)) return
+        if (driven || this.deps.now() < this.deadlineOf(held, job === undefined)) return
+        const { nodeId } = node
         this.fail(
           current,
-          node.nodeId,
           running === null
-            ? { reason: 'unconfirmed' }
-            : { reason: 'other-version', runningVersion: running },
+            ? { reason: 'unconfirmed', nodeId }
+            : { reason: 'other-version', nodeId, runningVersion: running },
         )
       }),
     )
   }
 
-  private deadlineOf(node: NcRolloutNode): number {
+  private deadlineOf(node: NcRolloutNode, jobUnread: boolean): number {
     return Math.max(
-      node.since + ROLLOUT_NODE_DEADLINE_MS,
+      node.since + (jobUnread ? ROLLOUT_UNREAD_JOB_DEADLINE_MS : ROLLOUT_NODE_DEADLINE_MS),
       (this.gate.since() ?? 0) + ROLLOUT_AFTER_BOOT_MS,
     )
   }
@@ -410,7 +482,8 @@ export class NcUpdateRollouts {
   private applyJob(job: ClusterUpdateJob): void {
     const open = this.deps.store.rollouts().find((row) => row.jobId === job.id)
     if (job.state === 'running' && open === undefined) {
-      const row = this.openRollout(SERVER_PACKAGE, job.targetVersion)
+      // A new job for the same version starts over: where the last one stopped is past.
+      const { stopped: _stopped, ...row } = this.openRollout(SERVER_PACKAGE, job.targetVersion)
       this.deps.store.put({ ...row, jobId: job.id })
     }
     const mine = (): NcRolloutRow | undefined =>
@@ -419,6 +492,10 @@ export class NcUpdateRollouts {
       const row = mine()
       const nodeId = stepNode(step)
       if (row === undefined || nodeId === undefined || step.status !== 'ok') continue
+      const at = step.finishedAt ?? job.finishedAt ?? this.deps.now()
+      const known = row.nodes.find((node) => node.nodeId === nodeId)
+      // The job is read again and again after it ended: what the node did since stands.
+      if (known !== undefined && known.since > at) continue
       this.setNode(
         {
           nodeId,
@@ -427,29 +504,47 @@ export class NcUpdateRollouts {
           ...(typeof step.fromVersion === 'string' ? { fromVersion: step.fromVersion } : {}),
         },
         'updated',
+        at,
       )
     }
+    if (job.state === 'succeeded') this.deps.standing.stepsDone()
     if (job.state === 'failed') this.applyFailedJob(job, mine())
   }
 
   private applyFailedJob(job: ClusterUpdateJob, open: NcRolloutRow | undefined): void {
     if (this.deps.store.failedJobId() === job.id) return
-    this.deps.store.noteFailedJob(job.id)
     const finishedAt = job.finishedAt ?? job.startedAt
     if (open === undefined && this.deps.now() - finishedAt > FAILED_JOB_FRESH_MS) {
+      this.deps.store.noteFailedJob(job.id)
       this.deps.logger.info('cluster update failure not announced: it is old', {
         meta: { jobId: job.id, finishedAt },
       })
       return
     }
     const step = job.steps.find((known) => known.status === 'failed')
-    // A backup or an addons step runs on the hub.
-    const nodeId = step === undefined ? 'hub' : (stepNode(step) ?? 'hub')
+    const detail = step?.detail ?? job.reason ?? 'unknown'
+    const nodeId = step === undefined ? undefined : stepNode(step)
     const row = open ?? this.openRollout(SERVER_PACKAGE, job.targetVersion)
-    this.fail(row, nodeId, {
-      reason: 'stopped',
-      detail: step?.detail ?? job.reason ?? 'unknown',
+    if (nodeId !== undefined) this.fail(row, { reason: 'stopped', nodeId, detail })
+    else this.stopAtStep(row, job, jobStep(step), detail)
+    // Last: a stop before this line finds the job again, and the same message.
+    this.deps.store.noteFailedJob(job.id)
+  }
+
+  /** The job stopped at its backup or its addons: no node is to blame. */
+  private stopAtStep(
+    row: NcRolloutRow,
+    job: ClusterUpdateJob,
+    step: NcRolloutStep,
+    detail: string,
+  ): void {
+    const failure = { reason: 'step' as const, step, detail }
+    this.deps.logger.warn('update rollout: the job stopped at a step, announced now', {
+      meta: { rollout: row.id, jobId: job.id, ...failure },
     })
+    this.deps.standing.failed(failure, row.toVersion)
+    this.say(row, failure, job.startedAt)
+    this.deps.store.put({ ...row, stopped: { step, detail }, lastActivityAt: this.deps.now() })
   }
 
   // ── settling and releasing ─────────────────────────────────────
@@ -464,7 +559,17 @@ export class NcUpdateRollouts {
     this.dropTakenAvailability(row)
     const silent = this.deps.isNight(now)
     const message = rolloutSettledIncoming(row, { now, nodeName: this.deps.nodeName, silent })
-    if (message !== null) this.deps.deliver(message)
+    if (message !== null) {
+      // The message first: the rollout is forgotten only once what it says is kept.
+      this.deps.store.put({
+        type: 'message',
+        id: settledMessageId(row),
+        at: now,
+        silent,
+        rollout: row,
+      })
+      if (row.stopped === undefined) this.deps.standing.stepsDone()
+    }
     this.deps.store.forget(row.id)
     this.deps.logger.info('update rollout settled', {
       meta: {
@@ -507,8 +612,9 @@ export class NcUpdateRollouts {
         category: EventCategory.UpdateAvailable,
         data: current.data,
       })
-      if (incoming !== null) this.deps.deliver(incoming)
-      this.deps.store.forget(held.id)
+      if (incoming === null || (await this.sender.offer(held.id, incoming))) {
+        this.deps.store.forget(held.id)
+      }
     }
   }
 
@@ -588,6 +694,11 @@ function isRunning(job: ClusterUpdateJob | null, jobId: string): boolean {
 function stepNode(step: ClusterUpdateJob['steps'][number]): string | undefined {
   if (step.kind === 'hub-server') return step.nodeId ?? 'hub'
   return step.kind === 'agent-server' ? step.nodeId : undefined
+}
+
+/** What a step that is no node's server is; a server step without its node counts as the job. */
+function jobStep(step: ClusterUpdateJob['steps'][number] | undefined): NcRolloutStep {
+  return step?.kind === 'backup' || step?.kind === 'addons' ? step.kind : 'job'
 }
 
 function nodeUpdateFact(system: NcSystemEventSubject): NodeUpdateFact | null {

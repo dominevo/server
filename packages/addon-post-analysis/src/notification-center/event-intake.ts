@@ -195,6 +195,8 @@ export interface NcRuleOutcome {
   readonly enqueued: number
   /** Target ids the rows were addressed to. */
   readonly targetIds: readonly string[]
+  /** Rows the outbox refused to store: its own queue tries them again. Absent = none. */
+  readonly refused?: number
   /**
    * The rule MATCHED and is a scheduled state-summary rule (D647): it sends
    * nothing now — the state is reported at the end of its window.
@@ -2185,9 +2187,8 @@ function restartIsUpdate(
  * emit predates the field, exactly as `system.restart-completed` defaults).
  *
  * The `node-updating` subject is keyed like `server-updated`'s
- * (`<node>:<toVersion>`): it is what the delivery gate compares to decide that
- * an announcement which drained only AFTER the landing is stale
- * (planning#1580: the rollout ledger joins the two by node and version).
+ * (`<node>:<toVersion>`). The rollout ledger joins the two by node, package and
+ * version (`update-rollout.ts`, planning#1580), so neither is a message of its own.
  */
 function incomingFromNodeRestarting(
   facts: NcSystemEventFacts,

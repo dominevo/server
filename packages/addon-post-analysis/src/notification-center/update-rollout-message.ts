@@ -1,10 +1,13 @@
 /**
  * What a rollout says (planning#1580): one message when it settled, and one for
- * each node that did not make it, at once.
+ * each failure, at once.
  *
  * Both reuse the kinds the operator's rules already name (`server-updated`,
  * `addon-updated`), and carry the kinds the same facts used to travel under in
  * `alsoKinds`, so a rule that names only one of them still gets the one message.
+ *
+ * A message that names a failure is marked `failure`: a rule's own template was
+ * written for an update that went through, and would word it as one.
  */
 import type { NcSystemEventKind } from '@dominevo/types'
 import {
@@ -16,16 +19,15 @@ import {
   type NcSystemEventFacts,
 } from './event-intake.js'
 import type { NcNodeNameLookup } from './node-names.js'
-import type { NcRolloutNode, NcRolloutRow } from './update-rollout-store.js'
+import type {
+  NcRolloutFailure,
+  NcRolloutMessageRow,
+  NcRolloutNode,
+  NcRolloutRow,
+  NcRolloutStep,
+} from './update-rollout-store.js'
 
-/** Why a node did not make it. */
-export type NcRolloutFailure =
-  /** It came back, on another version. */
-  | { readonly reason: 'other-version'; readonly runningVersion: string }
-  /** Nothing confirmed the version within the deadline. */
-  | { readonly reason: 'unconfirmed' }
-  /** The cluster-update job stopped at it. */
-  | { readonly reason: 'stopped'; readonly detail: string }
+const SERVER_PACKAGE = '@dominevo/server'
 
 export interface NcRolloutMessageContext {
   readonly now: number
@@ -37,7 +39,11 @@ export interface NcRolloutMessageContext {
 /** One message per rollout: the rule's own cooldown must not swallow it (a day has several). */
 function rolloutIncoming(
   event: NcIncomingEvent,
-  extra: { readonly silent?: boolean; readonly alsoKinds?: readonly NcSystemEventKind[] },
+  extra: {
+    readonly silent?: boolean
+    readonly failure?: boolean
+    readonly alsoKinds?: readonly NcSystemEventKind[]
+  },
 ): NcIncomingEvent {
   const system = event.subject.systemEvent
   if (system === undefined) return event
@@ -51,12 +57,53 @@ function rolloutIncoming(
         ...system,
         ...(alsoKinds.length > 0 ? { alsoKinds } : {}),
         ...(extra.silent === true ? { silent: true as const } : {}),
+        ...(extra.failure === true ? { failure: true as const } : {}),
       },
     },
   }
 }
 
-/** `null` when there is nothing good to say: every node failed, each one already announced. */
+/** The outbox record of a settled rollout: the same one at every offer, so it is sent once. */
+export function settledMessageId(row: NcRolloutRow): string {
+  return `${row.id}:${row.startedAt}`
+}
+
+/** The outbox record of a failure. `attemptAt`: a second attempt that fails is news again. */
+export function failureMessageId(
+  row: NcRolloutRow,
+  failure: NcRolloutFailure,
+  attemptAt: number,
+): string {
+  const at = failure.reason === 'step' ? failure.step : failure.nodeId
+  return `update-failed:${at}:${row.id}:${attemptAt}`
+}
+
+/** The words of a kept message, built again at every offer. */
+export function rolloutMessageIncoming(
+  message: NcRolloutMessageRow,
+  nodeName: NcNodeNameLookup,
+): NcIncomingEvent | null {
+  return message.failure === undefined
+    ? rolloutSettledIncoming(message.rollout, {
+        now: message.at,
+        nodeName,
+        silent: message.silent,
+      })
+    : rolloutFailureIncoming(message, message.failure, nodeName)
+}
+
+/** The body that lists what landed, and what did not when something did not. */
+function listBodyKey(row: NcRolloutRow, plain: string): string {
+  const someFailed = row.nodes.some((node) => node.status === 'failed')
+  if (row.stopped !== undefined) {
+    return someFailed
+      ? 'system.server-updated.body.someFailedStopped'
+      : 'system.server-updated.body.stopped'
+  }
+  return someFailed ? 'system.server-updated.body.someFailed' : plain
+}
+
+/** `null` when there is nothing good to say: every failure was already announced. */
 export function rolloutSettledIncoming(
   row: NcRolloutRow,
   ctx: NcRolloutMessageContext,
@@ -64,8 +111,7 @@ export function rolloutSettledIncoming(
   const updated = row.nodes.filter((node) => node.status === 'updated')
   const failed = row.nodes.filter((node) => node.status === 'failed')
   const facts: NcSystemEventFacts = {
-    // Deterministic: a crash between the send and the forget re-sends the same record.
-    eventId: `${row.id}:${row.startedAt}`,
+    eventId: settledMessageId(row),
     timestamp: ctx.now,
     category: 'update.rollout',
     data: {
@@ -76,17 +122,36 @@ export function rolloutSettledIncoming(
     },
     nodeName: ctx.nodeName,
   }
+  const failure = failed.length > 0 || row.stopped !== undefined
+  const label = (nodeId: string): string => nodeLabel(facts, nodeId)
+  const failureParams = {
+    ...(failed.length > 0 ? { names: failed.map((node) => label(node.nodeId)).join(', ') } : {}),
+    ...(row.stopped !== undefined ? { message: row.stopped.detail } : {}),
+  }
   if (updated.length === 0) {
     const addonsOnly = incomingFromAddonUpdates(facts, row.addons, ctx.nodeName)
-    if (addonsOnly === null) return null
-    return rolloutIncoming(addonsOnly, { silent: ctx.silent })
+    const system = addonsOnly?.subject.systemEvent
+    if (addonsOnly === null || system === undefined) return null
+    return rolloutIncoming(
+      {
+        ...addonsOnly,
+        subject: {
+          ...addonsOnly.subject,
+          systemEvent: {
+            ...system,
+            bodyKey: listBodyKey(row, 'system.addon-updated.body'),
+            textParams: { ...system.textParams, ...failureParams },
+          },
+        },
+      },
+      { silent: ctx.silent, failure },
+    )
   }
-  const label = (nodeId: string): string => nodeLabel(facts, nodeId)
   const nodeIds = updated.map((node) => node.nodeId)
-  const packageName = row.packageName ?? '@dominevo/server'
+  const packageName = row.packageName ?? SERVER_PACKAGE
   const addonLines = addonUpdateLines(facts, row.addons)
-  const only =
-    updated.length === 1 && addonLines.length === 0 && failed.length === 0 ? updated[0] : undefined
+  const only = updated.length === 1 && addonLines.length === 0 && !failure ? updated[0] : undefined
+  const fromVersions = [...new Set(updated.flatMap((node) => node.fromVersion ?? []))]
   const list = [
     ...updated.map(
       (node) => `${label(node.nodeId)}: ${transition(node.fromVersion, row.toVersion)}`,
@@ -97,7 +162,7 @@ export function rolloutSettledIncoming(
     systemSubject({
       facts,
       kind: 'server-updated',
-      subject: `${row.id}:${row.startedAt}`,
+      subject: settledMessageId(row),
       titleKey:
         updated.length > 1 && row.toVersion !== undefined
           ? 'system.server-updated.title.nodes'
@@ -105,19 +170,17 @@ export function rolloutSettledIncoming(
       bodyKey:
         only !== undefined
           ? singleNodeBodyKey(only, row.toVersion)
-          : failed.length > 0
-            ? 'system.server-updated.body.someFailed'
-            : 'system.server-updated.body.list',
+          : listBodyKey(row, 'system.server-updated.body.list'),
       textParams: {
         packageName,
         list,
         nodes: updated.map((node) => label(node.nodeId)).join(', '),
         count: String(updated.length),
-        ...(failed.length > 0
-          ? { names: failed.map((node) => label(node.nodeId)).join(', ') }
-          : {}),
-        ...(only !== undefined ? { nodeId: only.nodeId, nodeName: label(only.nodeId) } : {}),
-        ...(only?.fromVersion !== undefined ? { fromVersion: only.fromVersion } : {}),
+        ...failureParams,
+        // A rule's own words name the node and the version it left: with several, all of them.
+        nodeId: nodeIds.join(', '),
+        nodeName: updated.map((node) => label(node.nodeId)).join(', '),
+        ...(fromVersions.length > 0 ? { fromVersion: fromVersions.join(', ') } : {}),
         ...(row.toVersion !== undefined ? { toVersion: row.toVersion } : {}),
       },
       textCount: updated.length,
@@ -128,49 +191,75 @@ export function rolloutSettledIncoming(
     }),
     {
       silent: ctx.silent,
+      failure,
       alsoKinds: ['node-updating', ...(row.addons.length > 0 ? (['addon-updated'] as const) : [])],
     },
   )
 }
 
-/** A node that did not make it: named, on its own, never silent. */
-export function rolloutFailureIncoming(
-  row: NcRolloutRow,
-  nodeId: string,
+const STEP_TITLE_KEY: Readonly<Record<NcRolloutStep, string>> = {
+  addons: 'system.update-failed.title.addons',
+  backup: 'system.update-failed.title.backup',
+  job: 'system.update-failed.title.job',
+}
+
+/** What did not make it: named, on its own, never silent. */
+function rolloutFailureIncoming(
+  message: NcRolloutMessageRow,
   failure: NcRolloutFailure,
-  ctx: Omit<NcRolloutMessageContext, 'silent'> & {
-    /** When this attempt began: a second attempt that fails is news again. */
-    readonly attemptAt: number
-  },
+  nodeName: NcNodeNameLookup,
 ): NcIncomingEvent {
+  const row = message.rollout
   const facts: NcSystemEventFacts = {
-    eventId: `update-failed:${nodeId}:${row.id}:${ctx.attemptAt}`,
-    timestamp: ctx.now,
+    eventId: message.id,
+    timestamp: message.at,
     category: 'update.rollout',
-    data: { nodeId, updateFailed: failure.reason },
-    nodeName: ctx.nodeName,
+    data: {
+      updateFailed: failure.reason,
+      ...(failure.reason === 'step' ? { step: failure.step } : { nodeId: failure.nodeId }),
+    },
+    nodeName,
   }
-  const packageName = row.packageName ?? '@dominevo/server'
+  const packageName = row.packageName ?? SERVER_PACKAGE
+  const common = { facts, kind: 'server-updated' as const, subject: message.id, packageName }
+  const toVersion = row.toVersion ?? ''
+  if (failure.reason === 'step') {
+    return rolloutIncoming(
+      systemSubject({
+        ...common,
+        titleKey: STEP_TITLE_KEY[failure.step],
+        bodyKey: 'system.update-failed.body.step',
+        textParams: { packageName, toVersion, message: failure.detail },
+        // The hub ran it; it is not what failed.
+        nodeIds: ['hub'],
+      }),
+      {
+        failure: true,
+        alsoKinds: [
+          'node-updating',
+          ...(failure.step === 'addons' ? ['addon-updated' as const] : []),
+        ],
+      },
+    )
+  }
+  const { nodeId } = failure
   return rolloutIncoming(
     systemSubject({
-      facts,
-      kind: 'server-updated',
-      subject: facts.eventId,
+      ...common,
       titleKey: 'system.update-failed.title',
       bodyKey: `system.update-failed.body.${failure.reason}`,
       textParams: {
         packageName,
         nodeId,
         nodeName: nodeLabel(facts, nodeId),
-        toVersion: row.toVersion ?? '',
+        toVersion,
         ...(failure.reason === 'other-version' ? { currentVersion: failure.runningVersion } : {}),
         ...(failure.reason === 'stopped' ? { message: failure.detail } : {}),
       },
-      packageName,
       nodeId,
       nodeIds: [nodeId],
     }),
-    { alsoKinds: ['node-updating'] },
+    { failure: true, alsoKinds: ['node-updating'] },
   )
 }
 

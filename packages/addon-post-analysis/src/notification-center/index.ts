@@ -1288,7 +1288,19 @@ export class NotificationCenter implements NcEventConsumer {
       logger: this.logger.child('update-rollouts'),
       now: () => this.now(),
       nodeName: (nodeId) => this.nodeNames.name(nodeId),
-      deliver: (event) => this.consumeEvent(event),
+      deliver: async (event) => {
+        const report = await this.consumeEventAndReport(event)
+        if (report.droppedBy === 'evaluation-inactive') return 'inactive'
+        return report.outcomes.some((outcome) => outcome.refused !== undefined)
+          ? 'refused'
+          : 'stored'
+      },
+      standing: {
+        failed: (failure, toVersion) =>
+          this.stateSummary.observeUpdateFailed(failure, toVersion, this.now()),
+        nodeUpdated: (nodeId) => this.stateSummary.observeNodeUpdated(nodeId),
+        stepsDone: () => this.stateSummary.observeUpdateStepsDone(),
+      },
       availableIncoming: (event) =>
         incomingFromSystemEvent(event, this.deviceDirectory.lookup(), undefined, (nodeId) =>
           this.nodeNames.name(nodeId),

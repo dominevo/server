@@ -7,6 +7,7 @@ import type {
   ClusterUpdateJob,
   InMemoryRecords,
   NcSystemEventKind,
+  RecordsAccess,
   SystemEvent,
 } from '@dominevo/types'
 import { createEvent, DeviceType, NcRuleInputSchema } from '@dominevo/types'
@@ -15,6 +16,7 @@ import { makeDeviceStateChangedEvent } from '../../../__tests__/support/events.j
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import { NotificationCenter } from '../../index.js'
 import { NODE_LIVENESS_HOLDOFF_MS } from '../../liveness-holdoff.js'
+import { ncDurableRecordKinds } from '../../nc-durable-record-kinds.js'
 import { resolvePruneWindows } from '../../prune-windows.js'
 import { makeFakeDeviceSettings } from '../fake-device-settings.js'
 import { makeNcRecords } from './nc-test-deps.js'
@@ -58,12 +60,16 @@ export class RolloutWorld {
   readonly running = new Map<string, string>()
   job: ClusterUpdateJob | null = null
   jobReadable = true
+  /** The outbox refuses every write; every other record is stored. */
+  outboxRefuses = false
   readonly records: InMemoryRecords = makeNcRecords()
   private center: NotificationCenter | null = null
 
   static async start(
     at: string,
     kinds: readonly NcSystemEventKind[] = UPDATE_KINDS,
+    /** Laid over the rule every spec uses. */
+    rule: Readonly<Record<string, unknown>> = {},
   ): Promise<RolloutWorld> {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(at))
@@ -81,6 +87,7 @@ export class RolloutWorld {
         targets: [{ targetId: 'target-1' }],
         media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
+        ...rule,
       }),
     })
     return world
@@ -90,7 +97,7 @@ export class RolloutWorld {
   async boot(): Promise<NotificationCenter> {
     const center = new NotificationCenter({
       deviceSettings: makeFakeDeviceSettings(),
-      records: this.records.records,
+      records: this.outboxGate(this.records.records),
       logger: makeSilentLogger(),
       nodeLivenessHoldoffMs: NODE_LIVENESS_HOLDOFF_MS,
       dispatcher: {
@@ -132,6 +139,30 @@ export class RolloutWorld {
     await center.start({ evaluation: true })
     await center.whenHydrated()
     return center
+  }
+
+  /** The records door, with an outbox the spec can make refuse. */
+  private outboxGate(access: RecordsAccess): RecordsAccess {
+    const refuse = (): void => {
+      if (this.outboxRefuses) throw new Error('outbox store refused the write')
+    }
+    const kind: RecordsAccess['kind'] = (definition) => {
+      const handle = access.kind(definition)
+      if (definition.name !== ncDurableRecordKinds.outbox.name) return handle
+      const put = handle.put.bind(handle)
+      handle.put = async (input) => {
+        refuse()
+        return put(input)
+      }
+      return handle
+    }
+    return new Proxy(access, {
+      get: (target, key) => {
+        if (key === 'kind') return kind
+        const value: unknown = Reflect.get(target, key, target)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
   }
 
   async stop(): Promise<void> {

@@ -198,6 +198,11 @@ export interface NcSystemEventSubject {
   readonly alsoKinds?: readonly NcSystemEventKind[]
   /** Good news in the night: delivered without a sound, whatever the rule's priority. */
   readonly silent?: true
+  /**
+   * It names a failure (planning#1580): sent in the catalogue's words. A rule's own
+   * template was written for the event that went through.
+   */
+  readonly failure?: true
   readonly subject: string
   /**
    * The catalog keys and the params to fill them, frozen at intake.

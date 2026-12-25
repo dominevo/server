@@ -3,9 +3,10 @@
  *
  * A rollout is one version reaching the nodes of the cluster. The hub restarts
  * in the middle of its own, so what is known about it lives here and not in RAM.
- * Three row types share the ledger: the open rollouts, the "update available"
- * announcements held until it is known whether a rollout takes them, and the
- * last cluster-update job whose failure was announced.
+ * Four row types share the ledger: the open rollouts, the "update available"
+ * announcements held until it is known whether a rollout takes them, the messages
+ * the notification queue has not confirmed yet, and the last cluster-update job
+ * whose failure was announced.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
@@ -16,7 +17,7 @@ import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 /**
  * @durable class=ledger owner=notification-center
  *   write="a node starts, lands or fails an update, an addon update lands during a rollout, an available update is held"
- *   retention="a rollout row goes when its one message is sent, a held row when it is released or taken by a rollout; one failed-job row, overwritten in place"
+ *   retention="a rollout row goes when it settles, a message row when the notification queue stored it, a held row when it is released or taken by a rollout; one failed-job row, overwritten in place"
  */
 const NC_UPDATE_ROLLOUTS_COLLECTION = 'notification-center:update-rollouts'
 
@@ -42,6 +43,10 @@ const RolloutAddonSchema = z.object({
   nodeId: z.string().optional(),
 })
 
+/** A step of a cluster-update job that is about no node; `job`: it stopped outside its steps. */
+const RolloutStepSchema = z.enum(['backup', 'addons', 'job'])
+export type NcRolloutStep = z.infer<typeof RolloutStepSchema>
+
 const RolloutRowSchema = z.object({
   type: z.literal('rollout'),
   id: z.string(),
@@ -55,8 +60,41 @@ const RolloutRowSchema = z.object({
   jobId: z.string().optional(),
   nodes: z.array(RolloutNodeSchema).readonly(),
   addons: z.array(RolloutAddonSchema).readonly(),
+  /** Where its job stopped, when that was not at a node. Gone once a later job goes through. */
+  stopped: z.object({ step: RolloutStepSchema, detail: z.string() }).optional(),
 })
 export type NcRolloutRow = z.infer<typeof RolloutRowSchema>
+
+/** Why an update did not make it: a node by its id, or a step of the job that is no node. */
+const RolloutFailureSchema = z.discriminatedUnion('reason', [
+  /** The node came back, on another version. */
+  z.object({
+    reason: z.literal('other-version'),
+    nodeId: z.string(),
+    runningVersion: z.string(),
+  }),
+  /** Nothing confirmed the version within the deadline. */
+  z.object({ reason: z.literal('unconfirmed'), nodeId: z.string() }),
+  /** The cluster-update job stopped at the node. */
+  z.object({ reason: z.literal('stopped'), nodeId: z.string(), detail: z.string() }),
+  /** The cluster-update job stopped at something that is no node's server. */
+  z.object({ reason: z.literal('step'), step: RolloutStepSchema, detail: z.string() }),
+])
+export type NcRolloutFailure = z.infer<typeof RolloutFailureSchema>
+
+/** A message handed to the rules, kept until the notification queue stored it. */
+const MessageRowSchema = z.object({
+  type: z.literal('message'),
+  id: z.string(),
+  /** When it was decided. */
+  at: z.number(),
+  silent: z.boolean(),
+  /** The rollout as it stood: the words are built from it at each offer. */
+  rollout: RolloutRowSchema,
+  /** Absent on the message of a settled rollout. */
+  failure: RolloutFailureSchema.optional(),
+})
+export type NcRolloutMessageRow = z.infer<typeof MessageRowSchema>
 
 const HeldRowSchema = z.object({
   type: z.literal('held'),
@@ -76,6 +114,7 @@ const FailedJobRowSchema = z.object({
 
 const RowSchema = z.discriminatedUnion('type', [
   RolloutRowSchema,
+  MessageRowSchema,
   HeldRowSchema,
   FailedJobRowSchema,
 ])
@@ -133,6 +172,14 @@ export class NcUpdateRolloutStore {
     return this.ledger.snapshot().filter((row) => row.type === 'held')
   }
 
+  /** Messages the notification queue has not confirmed, the oldest first. */
+  messages(): readonly NcRolloutMessageRow[] {
+    return this.ledger
+      .snapshot()
+      .filter((row) => row.type === 'message')
+      .toSorted((a, b) => a.at - b.at)
+  }
+
   failedJobId(): string | null {
     const row = this.ledger.get(FAILED_JOB_ID)
     return row?.type === 'failed-job' ? row.jobId : null
@@ -142,7 +189,7 @@ export class NcUpdateRolloutStore {
     void this.ledger.put({ type: 'failed-job', id: FAILED_JOB_ID, jobId })
   }
 
-  put(row: NcRolloutRow | NcHeldAvailableRow): void {
+  put(row: NcRolloutRow | NcRolloutMessageRow | NcHeldAvailableRow): void {
     void this.ledger.put(row)
   }
 

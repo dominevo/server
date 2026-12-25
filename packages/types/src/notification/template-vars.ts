@@ -364,7 +364,7 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['detection', 'occupancy', 'system'],
-    systemEventKinds: ['addon-crash-loop', ...PACKAGE_UPDATES, 'addon-updated'],
+    systemEventKinds: ['addon-crash-loop', ...PACKAGE_UPDATES, 'addon-updated', 'server-updated'],
   },
   {
     name: 'detectionSummary',
@@ -1116,13 +1116,13 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     name: 'nodes',
     label: 'Nodes',
     description:
-      'Comma-joined node ids, when an update spans more than one — the single-node case names it through {{nodeId}} instead. `incomingFromUpdateAvailable` (event-intake.ts) fills `nodes` from ONE shared textParams object for both addon- and server-update-available, exactly like packageName/currentVersion/latestVersion/count — only the shipped TEXT (system.server-update-available.body.onNodes) reads it today, but the var is real on both kinds.',
+      'Comma-joined node ids, when an update spans more than one — the single-node case names it through {{nodeId}} instead. `incomingFromUpdateAvailable` (event-intake.ts) fills `nodes` from ONE shared textParams object for both addon- and server-update-available, exactly like packageName/currentVersion/latestVersion/count — only the shipped TEXT (system.server-update-available.body.onNodes) reads it today, but the var is real on both kinds. A finished update (`server-updated`) names every node that got it.',
     example: 'hub, agent-a',
     group: 'system',
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['system'],
-    systemEventKinds: [...PACKAGE_UPDATES],
+    systemEventKinds: [...PACKAGE_UPDATES, 'server-updated'],
   },
   {
     name: 'currentVersion',
@@ -1148,13 +1148,13 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     name: 'list',
     label: 'Updated packages',
     description:
-      'One line per package. `incomingFromUpdateAvailable` fills it for addon-/server-update-available too (the SAME shared textParams object as `nodes`) — `system.addon-update-available.body` reads it; `incomingFromAddonUpdates` fills it again, independently, for the completed `addon-updated` event.',
+      'One line per package. `incomingFromUpdateAvailable` fills it for addon-/server-update-available too (the SAME shared textParams object as `nodes`) — `system.addon-update-available.body` reads it; `incomingFromAddonUpdates` fills it again, independently, for the completed `addon-updated` event; a finished update (`server-updated`) has one line per node, then its addons.',
     example: 'recorder, notifiers',
     group: 'system',
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['system'],
-    systemEventKinds: [...PACKAGE_UPDATES, 'addon-updated'],
+    systemEventKinds: [...PACKAGE_UPDATES, 'addon-updated', 'server-updated'],
   },
   {
     name: 'fromVersion',

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device status says when an online is only assumed after a restart (#1580)
+- A rule on finished server updates can use the count, nodes and list variables in its text (#1580)
 
 ## [0.1.143] - 2026-12-25
 

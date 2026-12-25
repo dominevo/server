@@ -19,6 +19,7 @@
  * | `node-inference-unavailable`, `addon-crash-loop` | the node's next liveness edge, or a server update on it |
  * | `addon-update-available` (per package, per node) | `addon.updated` for that package on that node |
  * | `server-` / `wrapper-update-available` | `server-updated` on that node |
+ * | an update that failed (`server-updated` of a rollout's failure) | that node confirmed on a version it was asked for; for a job step, the next update that goes through |
  *
  * Two kinds have no recovery event at all (`node-inference-unavailable`,
  * `addon-crash-loop`): the orchestrator drops such a node until it comes back,
@@ -40,10 +41,11 @@ import { type DurableKindDeps } from '../../durable/durable-wiring.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import type { AddonUpdateComplete } from '../addon-update-complete.js'
 import type { NcSystemEventSubject } from '../rule-engine.js'
+import type { NcRolloutFailure } from '../update-rollout-store.js'
 
 /**
  * @durable class=ledger owner=notification-center
- *   write="a system state the centre accepted OPENING (a stream offline, a device switched off, a camera detecting nothing, an update available, a node that cannot infer, a crash-looped runner); its closing event deletes the row"
+ *   write="a system state the centre accepted OPENING (a stream offline, a device switched off, a camera detecting nothing, an update available or failed, a node that cannot infer, a crash-looped runner); its closing event deletes the row"
  *   retention="none — a row lives exactly as long as its state is open. Bounded by the installation: streams, devices, nodes and installed packages."
  */
 const NC_SYSTEM_STATE_COLLECTION = 'notification-center:system-state'
@@ -89,6 +91,8 @@ const NC_SYSTEM_STATE_OPENING_KINDS: readonly NcSystemEventKind[] = [
   'addon-update-available',
   'server-update-available',
   'wrapper-update-available',
+  // Only as an update that FAILED (`observeUpdateFailed`): a success opens nothing.
+  'server-updated',
 ]
 
 function isOpeningKind(value: unknown): value is NcSystemEventKind {
@@ -209,6 +213,12 @@ export interface NcCrashLoopRunner {
 }
 
 const CRASH_SUBJECT_PREFIX = 'addon-crash:'
+
+const UPDATE_STEP_FAILED_KEY = 'update-failed:step'
+
+function updateFailedKey(nodeId: string): string {
+  return `update-failed:node:${nodeId}`
+}
 
 /** The row store as the ledger needs it — a `DurableLedger` in production, a Map in a spec. */
 export interface NcSystemStateRowPort {
@@ -408,6 +418,42 @@ export class NcSystemStateLedger {
   /** `addon.updated` — the package is current on that node. */
   observeAddonUpdated(update: AddonUpdateComplete): void {
     this.close(updateStateKey('addon', update.nodeId, update.packageName), 'addon-updated')
+  }
+
+  /**
+   * An update that did not make it (planning#1580). A rule that only sends a summary
+   * is told of it nowhere else.
+   */
+  observeUpdateFailed(
+    failure: NcRolloutFailure,
+    toVersion: string | undefined,
+    atMs: number,
+  ): void {
+    const step = failure.reason === 'step'
+    const key = step ? UPDATE_STEP_FAILED_KEY : updateFailedKey(failure.nodeId)
+    const held = this.deps.rows.get(key)
+    this.deps.rows.put({
+      key,
+      kind: 'server-updated',
+      since: held?.since ?? atMs,
+      ...(step ? {} : { nodeId: failure.nodeId }),
+      packageName: '@dominevo/server',
+      params: {
+        packageName: '@dominevo/server',
+        toVersion: toVersion ?? '',
+        ...(step ? { message: failure.detail } : { nodeId: failure.nodeId }),
+      },
+    })
+  }
+
+  /** The node runs a version it was asked to: its failure is over. */
+  observeNodeUpdated(nodeId: string): void {
+    this.close(updateFailedKey(nodeId), 'node-updated')
+  }
+
+  /** An update went through: the step an earlier one stopped at is over. */
+  observeUpdateStepsDone(): void {
+    this.close(UPDATE_STEP_FAILED_KEY, 'update-completed')
   }
 
   /** Every device that holds an open state — the deleted-device reconcile reads it. */

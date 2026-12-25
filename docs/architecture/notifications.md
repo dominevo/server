@@ -1294,17 +1294,39 @@ catalog again.
 | only addons landed | one `addon-updated` |
 | a node returns on another version (`runningVersion` of `system.restart-completed`, or `getServerPackageStatus`) | `system.update-failed.*` at once |
 | nothing confirms a node within `ROLLOUT_NODE_DEADLINE_MS` (12 min) | the same, `unconfirmed`; not repeated if the missed return was already announced |
-| the cluster-update job failed (read by RPC every 30 s) | the same, `stopped`, with the job's detail |
+| the cluster-update job failed at a node (read by RPC every 30 s) | the same, `stopped`, with the job's detail |
+| the job failed at its backup or its addons, or outside its steps | the same, titled as that step and charged to no node; the final message repeats the detail |
 | a version or addon became available | after the same 5 min, and only what no rollout installed |
 
+**A read that fails decides nothing.** While the job cannot be read it may still be
+driving a node, so the deadline of that node is `ROLLOUT_UNREAD_JOB_DEADLINE_MS`
+(35 min, more than the 30 min a job gives a server). A job is read again after it
+ended: a step older than what the node did since is ignored.
+
+**A message is a row until the outbox has it.** What was decided to be said is stored
+in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten
+only when the outbox stored the rows. A stop, a throw or a refused write is offered
+again, by the next process too, under the same event id, so it is one notification.
+
+**A failure is worded by the catalogue.** The subject carries `failure`, also on a
+final message that names one, and `buildEntries` then freezes no rule template: a
+template written for "updated" would report a failed node as updated. On a success
+`{{nodeName}}`, `{{nodeId}}` and `{{fromVersion}}` name every node, comma-joined.
+
+**A summary-only rule** reports the failure in its summary: it is an open row of the
+system-state ledger until the node is confirmed on a version it was asked for (for a
+job step, until an update goes through).
+
 A success between 22:00 and 07:00 in the hub's zone (`quiet-night.ts`) has its
-priority capped at 2, which every notifier delivers without a sound. Failures are
-not capped. `alsoKinds` on the subject lets a rule that names only one of the
+priority capped at 2, which every notifier delivers without a sound. A burst a rule
+groups is capped when every message in it is. Failures are not capped. `alsoKinds` on the subject lets a rule that names only one of the
 replaced kinds match the one message.
 
 Logs: `update rollout: node joined`, `update rollout: node failed, announced now`,
+`update rollout: the job stopped at a step, announced now`,
 `update rollout settled`, `update available held`, `update available not announced`
-(with the reason).
+(with the reason), `update message not stored yet, kept`,
+`update event ignored: it names no node or no package`.
 
 **After a restart, device and recording states are a baseline.** The hub's mirror
 marks an online nobody confirmed, over a stored offline, `presumed` on the
