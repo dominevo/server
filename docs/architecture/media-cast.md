@@ -1,7 +1,8 @@
 ---
-title: Casting library media to a TV — media-cast sessions, the Chromecast provider, the LAN origin rule
+title: Casting library media to a TV — media-cast sessions, the Chromecast and DLNA providers, the LAN origin rule
 covers:
   - packages/addon-provider-chromecast/**
+  - packages/addon-provider-dlna/**
   - packages/addon-media-library/src/cast/**
   - packages/addon-media-library/src/rn-app/media-cast.ts
   - packages/addon-media-library/src/rn-app/use-media-cast.ts
@@ -35,7 +36,7 @@ covers:
   - packages/addon-media-library/src/rn-app/use-start-tracks.ts
   - packages/addon-media-library/src/rn-app/use-kept-scroll.ts
   - packages/types/src/capabilities/media-cast.cap.ts
-last-verified: 2026-12-24
+last-verified: 2026-12-25
 ---
 
 # Casting library media to a TV
@@ -52,6 +53,7 @@ are in [D1197](../decisions/adr-1197-the-hub-casts-a-cast-target-is-a-media-play
 | `media-cast` capability (the contract) | `packages/types/src/capabilities/media-cast.cap.ts` |
 | Sessions, delivery decision, origin, progress writes | `packages/addon-media-library/src/cast/` |
 | CastV2 client, mDNS discovery, device adoption | `packages/addon-provider-chromecast/` |
+| UPnP client, SSDP discovery, device adoption | `packages/addon-provider-dlna/` |
 | The cast target device | a `DeviceType.MediaPlayer` device, through the `media-player` capability |
 
 A cast target is a `media-player` device that declares the accepted-formats
@@ -155,12 +157,45 @@ silently and writes no progress, so no ghost writes are left behind.
   connecting.
 - Enable and disable follow the `DeviceEnabled` and `DeviceDisabled` events live.
 
+## The DLNA provider
+
+A second kind of cast target behind the same `media-player` capability; the sessions do not know
+which one they drive. What differs from the Chromecast provider:
+
+- **Discovery** is SSDP: `getDiscoveryModes` declares a search for `MediaRenderer` versions 1, 2 and
+  3, because a loosely built TV answers only for its own version and announces only that one. An
+  answer and an announcement carry an address and nothing else, so classification reads the
+  description at `LOCATION`, six at a time and at most 25 s per batch. A TV that does not answer is
+  logged and dropped until its next sighting. A renderer whose list of formats holds no video (a
+  speaker) is dropped and logged.
+- **Identity** is the UDN (`dlna:<udn>`). An adopted TV seen elsewhere gets the new address when the
+  present one no longer leads to it. The UDN is checked on every connection, so another device that
+  took over the address is never driven.
+- **Untrusted network.** Descriptions and answers have a size and a time limit, a document type
+  declaration is refused, a redirect is an error, and every address asked must be plain HTTP on the
+  host that answered discovery. What a TV writes in an error is not logged: it can hold the link.
+- **Status is polled**: every 2 s while something plays or is starting, else once a minute, which
+  also shows that another sender began. Asking for the accepted formats reads the TV first, so a
+  start right after that is refused `busy`. A TV silent for 15 s reads as off.
+- **Accepted formats** come from the TV (`GetProtocolInfo`). H.264 and AAC come with any video
+  container it lists; HEVC, AC-3, E-AC-3, MP3 and 4K only when an entry names them; HDR is never
+  claimed. A TV that does not say is taken to play mp4 with H.264 and AAC up to 1080p, and the log
+  says so.
+- **Start position** is a seek once the TV reports playing (25 s for that, 15 s to arrive). Until it
+  is over the player reads `buffering` with no position, so the zero of a film that is loading is
+  never saved as progress. A TV that refuses the seek plays from the beginning, and that is then its
+  progress.
+- **The end** has no reason on this protocol. Stopped within 5 s of the end is `finished`, else
+  `stopped`, or `error` when the TV says so. An idle TV names no film and no position.
+- A TV that does not name the address it plays is taken to play the film it was handed, until it
+  stops or shows another length.
+- Subtitles are sent only to a TV that lists WebVTT.
+
 ## Next slices
 
 - **1b** — copy-only remux through an HLS service, for files the receiver cannot
   play as they are and that need no re-encode.
 - **2** — transcoding for the rest.
-- **3** — a DLNA provider on the same `media-cast` capability.
 
 "Paused on <device>" is built: see [Continuity between devices](#continuity-between-devices).
 
