@@ -47,7 +47,8 @@ const RuleKindFields = z.object({
    * Who sees a house rule (`ownerUserId: null`) of this kind. `admin`, also when absent:
    * administrators only. `readable`: also, read-only, a person who holds the kind's feature AND
    * sees every device the rule names. That person is not told its targets (`targetFields`), but
-   * does read its `name` and `summary`: name no target there. Only an administrator changes one.
+   * does read its `name`, its `summary` and the texts of the form: name no target there. Only an
+   * administrator changes one.
    */
   houseRules: z.enum(['admin', 'readable']).optional(),
   cardinality: z.enum(['many', 'one-per-person']),

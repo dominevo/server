@@ -138,13 +138,13 @@ const VALUE_NAME = /^(?:BaseAddon|ALL_CAPABILITY_DEFINITIONS|[a-z]\w*Capability)
 /**
  * A VALUE import of `BaseAddon` or a capability definition from the
  * `@dominevo/types` barrel pulls the whole contract graph into the addon bundle
- * (megabytes). `leanExports` is what `@dominevo/types/addon` exports; a name in
- * it is told the subpath, any other names the barrel cost only.
+ * (megabytes). `leanExports` names the lean subpath that exports each name; a name in
+ * it is told that subpath, any other names the barrel cost only.
  */
 export function barrelImportFindings(
   file: string,
   text: string,
-  leanExports: ReadonlySet<string>,
+  leanExports: ReadonlyMap<string, string>,
 ): readonly GateFinding[] {
   const sf = parse(file, text)
   const out: GateFinding[] = []
@@ -159,8 +159,9 @@ export function barrelImportFindings(
       if (el.isTypeOnly) continue
       const name = (el.propertyName ?? el.name).text
       if (!VALUE_NAME.test(name)) continue
-      const fix = leanExports.has(name)
-        ? `import it from '@dominevo/types/addon'`
+      const subpath = leanExports.get(name)
+      const fix = subpath
+        ? `import it from '${subpath}'`
         : `no lean subpath exports it — resolve the capability through ctx.api instead of importing its definition`
       out.push({
         file,
@@ -172,10 +173,16 @@ export function barrelImportFindings(
   return out
 }
 
-/** The names `@dominevo/types/addon` exports, read from this checkout's `addon.ts`. */
-export function leanAddonExports(addonTsText: string): ReadonlySet<string> {
+/** The entries of `@dominevo/types` an addon registers a provider from, and their source files. */
+export const LEAN_ENTRIES: Readonly<Record<string, string>> = {
+  '@dominevo/types/notification-source': 'packages/types/src/notification-source.ts',
+  '@dominevo/types/addon': 'packages/types/src/addon.ts',
+}
+
+/** The names a lean entry exports, read from this checkout's source of it. */
+export function leanAddonExports(entryText: string): ReadonlySet<string> {
   const names = new Set<string>()
-  for (const m of addonTsText.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/g)) {
+  for (const m of entryText.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/g)) {
     for (const part of (m[1] ?? '').split(',')) {
       const name = (part.split(/\sas\s/).pop() ?? '').replace(/^type\s+/, '').trim()
       if (name) names.add(name)

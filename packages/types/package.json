@@ -43,6 +43,12 @@
       "import": "./dist/addon.mjs",
       "require": "./dist/addon.js"
     },
+    "./notification-source": {
+      "types": "./dist/notification-source.d.ts",
+      "module": "./dist/esm/notification-source.mjs",
+      "import": "./dist/notification-source.mjs",
+      "require": "./dist/notification-source.js"
+    },
     "./enums": {
       "types": "./dist/enums/index.d.ts",
       "module": "./dist/esm/enums.mjs",

@@ -38,6 +38,7 @@ import {
 import {
   judgeTargets,
   sendsNotShown,
+  isWholeRead,
   targetOptionsFor,
   targetsNamedBy,
   type TargetChooser,
@@ -405,7 +406,8 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     ])
     const unavailable: SourceList = { status: { addonId, status: 'unavailable' }, rules: [] }
     if (kinds.status !== 'ok') return unavailable
-    const visible = visibleKinds(kinds.value, caller)
+    // The list shows no form, so the targets are not read for it.
+    const visible = visibleKinds(kinds.value, caller, null)
     if (visible === null && !caller.isAdmin) return null
     if (read.status !== 'ok') return unavailable
     const view = viewOf(ask, kinds.value.items)
@@ -445,7 +447,13 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
             logger,
           )
           if (answer.status !== 'ok') return { addonId, status: 'unavailable', kinds: [] }
-          const visible = visibleKinds(answer.value, caller)
+          const visible = visibleKinds(answer.value, caller, read)
+          if (!isWholeRead(read) && visible?.kinds.some((kind) => !mayUseKind(kind, caller))) {
+            logger.warn(
+              'notification rules: a kind is shown to its reader without its form, the targets are not all known',
+              { meta: { addonId } },
+            )
+          }
           return visible === null
             ? null
             : { ...sourceStatus(addonId, visible.skipped, caller), kinds: [...visible.kinds] }

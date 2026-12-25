@@ -6,6 +6,7 @@ import {
   type AppRuleSourceStatus,
   type CapCaller,
   type IScopedLogger,
+  type NotificationTargetsRead,
   type RuleKind,
   type SourceRule,
 } from '@dominevo/types'
@@ -31,8 +32,8 @@ export function mayReadHouseRules(kind: RuleKind, caller: CapCaller): boolean {
 }
 
 /** A kind whose house rules a person only reads: it may name targets of other people. */
-function kindForReader(kind: RuleKind): RuleKind {
-  const shown = kindWithoutTargets(kind)
+function kindForReader(kind: RuleKind, targets: NotificationTargetsRead | null): RuleKind {
+  const shown = kindWithoutTargets(kind, targets)
   // A declared field that is gone now would make the kind unreadable to an app.
   const left = (fields: readonly string[]): string[] => {
     const gone = unknownConfigFields(shown, fields)
@@ -49,9 +50,13 @@ function kindForReader(kind: RuleKind): RuleKind {
 }
 
 /** The kind as this caller is offered it; `null` when they are not. */
-function offered(kind: RuleKind, caller: CapCaller): RuleKind | null {
+function offered(
+  kind: RuleKind,
+  caller: CapCaller,
+  targets: NotificationTargetsRead | null,
+): RuleKind | null {
   if (mayUseKind(kind, caller)) return kind
-  return mayReadHouseRules(kind, caller) ? kindForReader(kind) : null
+  return mayReadHouseRules(kind, caller) ? kindForReader(kind, targets) : null
 }
 
 /** An unreadable kind a person could never use is not told to them. */
@@ -67,9 +72,17 @@ export interface VisibleKinds {
   readonly skipped: readonly SkippedItem[]
 }
 
-/** `null`: this addon offers the caller nothing, and is not named to them. */
-export function visibleKinds(read: ItemsRead<RuleKind>, caller: CapCaller): VisibleKinds | null {
-  const kinds = read.items.flatMap((kind) => offered(kind, caller) ?? [])
+/**
+ * `null`: this addon offers the caller nothing, and is not named to them. `targets` are all the
+ * targets of the hub, `null` when they are not known: a kind the caller only reads then comes
+ * without its form and defaults.
+ */
+export function visibleKinds(
+  read: ItemsRead<RuleKind>,
+  caller: CapCaller,
+  targets: NotificationTargetsRead | null,
+): VisibleKinds | null {
+  const kinds = read.items.flatMap((kind) => offered(kind, caller, targets) ?? [])
   const skipped = read.skipped.filter((item) => kindConcerns(item, caller))
   return kinds.length === 0 && skipped.length === 0 ? null : { kinds, skipped }
 }

@@ -10,7 +10,7 @@ import {
   type RuleKind,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { ADMIN, ANNA, draft, kind, rule, world } from './door-world.js'
+import { ADMIN, ANNA, draft, kind, rule, target as knownTarget, world } from './door-world.js'
 
 const PHONE = 'bob-phone'
 const NOT_SHOWN: AppRuleTargets = { kind: 'not-shown' }
@@ -232,17 +232,152 @@ describe('the form of a kind whose house rules a person only reads', () => {
     }
   })
 
-  it('a field named like a part of a form takes no part of the form with it', async () => {
+  it('a target field named like a part of a form takes no part of the form with it', async () => {
     const odd = kind({
       level: 'admin',
       houseRules: 'readable',
       targetFields: ['label'],
-      defaults: { minutes: 10, label: ['minutes'] },
+      defaults: { minutes: 10, label: [PHONE] },
     })
     const { door } = world({ kinds: [odd] })
     const read = await door.listSources({ caller: ANNA })
     const fields = read.sources[0]?.kinds[0]?.form.sections[0]?.fields
     expect(fields).toEqual([{ type: 'number', key: 'minutes', label: 'Minutes' }])
+  })
+
+  /** One switch per phone, one tab per phone, one section per phone. */
+  const perPhone = kind({
+    level: 'admin',
+    houseRules: 'readable',
+    targetFields: ['phones'],
+    deviceFields: ['windows', PHONE],
+    defaults: { minutes: 10, windows: [], phones: [PHONE], [PHONE]: true },
+    form: {
+      sections: [
+        {
+          id: 'main',
+          title: 'Main',
+          fields: [
+            { type: 'number', key: 'minutes', label: 'Minutes' },
+            { type: 'boolean', key: PHONE, label: NAME },
+            { type: 'boolean', key: `per.${PHONE}`, label: NAME },
+            { type: 'boolean', key: 'loud', label: 'Loud', showWhen: { field: `per.${PHONE}` } },
+            {
+              type: 'sub-tabs',
+              key: 'tabs',
+              label: 'Tabs',
+              tabs: [
+                {
+                  id: 'all',
+                  label: 'All',
+                  fields: [{ type: 'number', key: 'rest', label: 'Rest' }],
+                },
+                {
+                  id: PHONE,
+                  label: NAME,
+                  fields: [{ type: 'number', key: 'wait', label: 'Wait' }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: PHONE,
+          title: NAME,
+          fields: [{ type: 'number', key: 'volume', label: 'Volume' }],
+        },
+      ],
+    },
+  })
+
+  it('has no field, tab or section that is itself named by a target', async () => {
+    const { door } = world({
+      kinds: [perPhone],
+      rules: [config({ [PHONE]: [], per: { [PHONE]: true } })],
+    })
+    const read = await door.listSources({ caller: ANNA })
+    const shown = read.sources[0]?.kinds[0]
+    expect(shown?.form.sections).toEqual([
+      {
+        id: 'main',
+        title: 'Main',
+        fields: [
+          { type: 'number', key: 'minutes', label: 'Minutes' },
+          { type: 'boolean', key: 'loud', label: 'Loud' },
+          {
+            type: 'sub-tabs',
+            key: 'tabs',
+            label: 'Tabs',
+            tabs: [
+              { id: 'all', label: 'All', fields: [{ type: 'number', key: 'rest', label: 'Rest' }] },
+            ],
+          },
+        ],
+      },
+    ])
+    expect(shown?.defaults).toEqual({ minutes: 10, windows: [] })
+    expect((await door.list({ caller: ANNA })).rules[0]?.config).toEqual({ minutes: 5, per: {} })
+    expect(JSON.stringify(read.sources)).not.toContain('Bob')
+  })
+
+  it('names only fields that are left in its form or its defaults', async () => {
+    const { door } = world({ kinds: [perPhone] })
+    const read = await door.listSources({ caller: ANNA })
+    expect(read.sources[0]?.kinds[0]).toMatchObject({ deviceFields: ['windows'], targetFields: [] })
+    // The contract refuses a kind that names a field it does not have, and an app does too.
+    expect(AppRuleSourcesSchema.parse(read)).toEqual(read)
+  })
+
+  const HALL = { ...knownTarget('hall-phone', 'bob'), name: NAME }
+  /** Nothing in it says that `room` holds a phone. */
+  const undeclared = kind({
+    level: 'admin',
+    houseRules: 'readable',
+    deviceFields: ['windows', 'room'],
+    defaults: { minutes: 10, windows: [], room: HALL.id },
+    form: {
+      sections: [
+        {
+          id: 'main',
+          title: 'Main',
+          fields: [
+            { type: 'number', key: 'minutes', label: 'Minutes' },
+            {
+              type: 'select',
+              key: 'room',
+              label: 'Room',
+              options: [{ value: HALL.id, label: NAME }],
+            },
+          ],
+        },
+      ],
+    },
+  })
+
+  it('does not name a target the hub knows, declared by the kind or not', async () => {
+    const { door } = world({ kinds: [undeclared], read: { targets: [HALL], unreadable: [] } })
+    const read = await door.listSources({ caller: ANNA })
+    const shown = read.sources[0]?.kinds[0]
+    expect(shown?.form.sections[0]?.fields).toEqual([
+      { type: 'number', key: 'minutes', label: 'Minutes' },
+      { type: 'select', key: 'room', label: 'Room', options: [] },
+    ])
+    expect(shown?.defaults).toEqual({ minutes: 10, windows: [] })
+    expect(AppRuleSourcesSchema.parse(read)).toEqual(read)
+  })
+
+  it.each([
+    ['could not be read', new Error('off')],
+    ['were read in part', { targets: [], unreadable: [{ addonId: 'notifiers', error: 'off' }] }],
+  ])('is empty while the targets %s, and whole for whoever may use it', async (_why, targets) => {
+    const { door, lines } = world({ kinds: [undeclared], read: targets })
+    const read = await door.listSources({ caller: ANNA })
+    const shown = read.sources[0]?.kinds[0]
+    expect(shown).toMatchObject({ form: { sections: [] }, defaults: {}, deviceFields: [] })
+    expect(AppRuleSourcesSchema.parse(read)).toEqual(read)
+    expect(lines('warn').join()).toContain('without its form')
+    const forAdmin = await door.listSources({ caller: ADMIN })
+    expect(forAdmin.sources[0]?.kinds[0]).toEqual(undeclared)
   })
 })
 

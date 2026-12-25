@@ -29,12 +29,17 @@ function mayUse(target: NotificationTargetRef, chooser: TargetChooser): boolean 
   return target.ownerUserId === chooser.ownerUserId
 }
 
+/** Whether every target of the hub is in `read`. */
+export function isWholeRead(read: NotificationTargetsRead | null): read is NotificationTargetsRead {
+  return read !== null && read.unreadable.length === 0
+}
+
 /** What the form offers; `null` when the targets could not all be read. */
 export function targetOptionsFor(
   read: NotificationTargetsRead | null,
   chooser: TargetChooser,
 ): AppRuleTargetOption[] | null {
-  if (read === null || read.unreadable.length > 0) return null
+  if (!isWholeRead(read)) return null
   return read.targets
     .filter((target) => mayUse(target, chooser))
     .map((target) => ({ id: target.id, label: target.name, kindId: target.kind }))
@@ -107,6 +112,12 @@ function namesHidden(value: unknown, ids: ReadonlySet<string>): boolean {
   return Array.isArray(value) && value.some((item) => namesHidden(item, ids))
 }
 
+/** Whether a key, dotted for a nested one, is or contains the id of a target. */
+function keyNames(key: unknown, ids: ReadonlySet<string>): boolean {
+  if (typeof key !== 'string') return false
+  return ids.has(key) || key.split('.').some((part) => ids.has(part))
+}
+
 function stripRecord(
   record: Readonly<Record<string, unknown>>,
   hidden: Hidden,
@@ -114,7 +125,7 @@ function stripRecord(
   const { keys, ids } = hidden
   return Object.fromEntries(
     Object.entries(record)
-      .filter(([key, value]) => !keys.has(key) && !ids.has(key) && !namesHidden(value, ids))
+      .filter(([key, value]) => !keys.has(key) && !keyNames(key, ids) && !namesHidden(value, ids))
       .map(([key, value]) => [key, stripValue(value, hidden)]),
   )
 }
@@ -136,7 +147,7 @@ export function withoutTargets(
   return stripRecord(config, { keys: targetKeysOf(kind), ids: new Set(targetIds) })
 }
 
-/** What names a part of a form, never a value: kept whatever a target is called. */
+/** What names a part of a form, never a value: kept as long as the part itself is. */
 const FORM_NAMES: ReadonlySet<string> = new Set(['type', 'key', 'id', 'label', 'title'])
 /** The parts of a form that hold settings: read as `config` is. */
 const FORM_VALUES: ReadonlySet<string> = new Set([
@@ -185,12 +196,21 @@ function isEmptied(before: unknown, after: unknown): boolean {
   return Array.isArray(had) && had.length > 0 && Array.isArray(has) && has.length === 0
 }
 
+/** A field, tab or section that stands for one target: its label is the name of that target. */
+function isNamedByTarget(
+  node: Readonly<Record<string, unknown>>,
+  ids: ReadonlySet<string>,
+): boolean {
+  return keyNames(node['key'], ids) || keyNames(node['id'], ids)
+}
+
 function stripFormList(items: readonly unknown[], hidden: Hidden): unknown[] {
   return items.flatMap((item) => {
     if (typeof item === 'string') return hidden.ids.has(item) ? [] : [item]
     if (isRecord(item)) {
       // A target field goes whole, and so does a choice: its label is the name of the target.
       if (isTargetField(item, hidden.keys) || namesHidden(item['value'], hidden.ids)) return []
+      if (isNamedByTarget(item, hidden.ids)) return []
     }
     const kept = stripFormNode(item, hidden)
     return isEmptied(item, kept) ? [] : [kept]
@@ -218,17 +238,25 @@ function conditionTells(condition: Readonly<Record<string, unknown>>, hidden: Hi
   if (typeof field === 'string' && field.split('.').some((part) => hidden.keys.has(part))) {
     return true
   }
+  if (keyNames(field, hidden.ids)) return true
   return Object.values(condition).some((value) => namesHidden(value, hidden.ids))
 }
 
 /**
  * The form and the defaults of a kind for a person who is not told where its rules send: without
  * the target fields, their choices and their values, and without whatever else names one of the
- * targets found there. The rest of the form is as it was.
+ * targets found there or one the hub knows. The rest of the form is as it was. While the targets
+ * of the hub are not all known, an undeclared one cannot be told from any other word: then
+ * nothing of the form or the defaults is shown.
  */
-export function kindWithoutTargets(kind: RuleKind): Pick<RuleKind, 'form' | 'defaults'> {
+export function kindWithoutTargets(
+  kind: RuleKind,
+  read: NotificationTargetsRead | null,
+): Pick<RuleKind, 'form' | 'defaults'> {
+  if (!isWholeRead(read)) return { form: { sections: [] }, defaults: {} }
   const keys = targetKeysOf(kind)
-  const hidden: Hidden = { keys, ids: targetIdsOfKind(kind, keys) }
+  const known = read.targets.map((target) => target.id)
+  const hidden: Hidden = { keys, ids: new Set([...targetIdsOfKind(kind, keys), ...known]) }
   return {
     form: RuleKindSchema.shape.form.parse(stripFormNode(kind.form, hidden)),
     defaults: stripRecord(kind.defaults, hidden),

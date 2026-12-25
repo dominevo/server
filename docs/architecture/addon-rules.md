@@ -25,7 +25,9 @@ capability, `notification-source`. It changes no core code, no web admin page an
 1. Declare `notification-source` in the manifest's `capabilities`. The hub names an addon that
    declares it and is not running, instead of showing no rules.
 2. Return `{ capability: notificationSourceCapability, provider }` from `onInitialize`. One
-   provider per addon, with all its kinds.
+   provider per addon, with all its kinds. Import it from `@dominevo/types/notification-source`,
+   with the schemas and `ruleDevicesOf`: it is not on `@dominevo/types/addon`, which every runner
+   loads ([D28](../decisions/adr-0028.md)).
 3. `listKinds`: what can be created. `level: 'personal'` belongs to one person, `admin` is a
    house rule. `feature` names the app feature a person needs. `form` is an ordinary settings
    form; use `notification-target-multiselect` for the targets. `defaults` is the config a new
@@ -37,7 +39,9 @@ capability, `notification-source`. It changes no core code, no web admin page an
      on save and takes them out of what a reader of a house rule gets, the form included.
    - `houseRules: 'readable'` shows a house rule, read-only, to a person who holds the feature and
      sees every device it names. Absent = administrators only. That person is not told where the
-     rule sends, but reads its `name`, its `summary` and the rest of `config`: name no target there.
+     rule sends, but reads its `name`, its `summary`, the rest of `config` and the texts of the form
+     (labels, titles, descriptions, placeholders). The hub finds a target by its id, never by its
+     name: write no target, and no name of somebody's phone, in any of these.
 4. `listRules` answers `{ rules, unreadable? }`: with `ownerUserId`, that person's rules only, a `one-per-person` rule they never
    saved included (`rev: 0`, the defaults). **A failed read throws.** An empty list means there
    is no rule. One stored row you cannot read goes into `unreadable` with its id; the others are
@@ -79,7 +83,9 @@ each naming the `addonId`. The provider is never reached by a call the door refu
   are not told where"), `config` without its target fields (the declared ones, and every target
   field of the form, declared or not) and without the ids in `targets`. The kind they get has no
   target field either, in `defaults` or in `form`, and nothing else there that names one of its
-  targets (a choice, a default, a `showWhen`); `targetFields` and `deviceFields` name only what is
+  targets, or a target the hub knows (a choice, a default, a `showWhen`, a field, tab or section
+  whose `key` or `id` is one). While the hub cannot read all its targets, that person gets the kind
+  with an empty `form` and empty `defaults`; `targetFields` and `deviceFields` name only what is
   left. A save or a test whose target field says `not-shown` is refused
   (`target-not-allowed`).
 - `save` merges `config` by top-level key: an absent key keeps its value, `null` clears it.
