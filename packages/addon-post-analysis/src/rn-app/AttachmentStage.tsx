@@ -5,10 +5,17 @@
  * sound. The box has its size before anything loads.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import Video from 'react-native-video'
-import { Icon, MediaViewer, useAuthHeaders, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  Icon,
+  MediaViewer,
+  useAuthHeaders,
+  useHubUrl,
+  useKitTheme,
+  type ViewerMedia,
+} from '@dominevo/viewer-kit'
 import { fileThumbPath, type ActivityFile } from './artifact-files.js'
 import {
   ATTACHMENT_ICONS,
@@ -170,15 +177,20 @@ export function AttachmentStage(props: AttachmentStageProps): React.JSX.Element 
         )}
       </View>
       {!full || file === null ? null : (
-        <FullScreen
-          file={file}
+        <MediaViewer
+          visible
           title={title}
-          label={label}
-          source={media}
-          onError={() => {
+          media={viewerMedia(file, media)}
+          metaRows={[{ key: 'when', label, value: media.when(file.capturedAt) }]}
+          accent={colors.primary}
+          mediaId={file.id}
+          fitStage
+          zoomImage
+          onMediaError={() => {
             setFull(false)
             setFailed(shown.id)
           }}
+          closeLabel={t('app.close')}
           onClose={() => setFull(false)}
         />
       )}
@@ -223,54 +235,8 @@ function useStableSource(source: MediaSource): MediaSource {
   return held.current.source
 }
 
-/**
- * The file over the whole window, in the viewer's own media screen. It is drawn once and not again while the list
- * behind it changes: a second drawing loads the picture again.
- */
-function FullScreen({
-  file,
-  title,
-  label,
-  source,
-  onError,
-  onClose,
-}: {
-  readonly file: ActivityFile
-  readonly title: string
-  readonly label: string
-  readonly source: MediaReader
-  readonly onError: () => void
-  readonly onClose: () => void
-}): React.JSX.Element {
-  const { colors } = useKitTheme()
-  const t = useNcT()
-  const accent = colors.primary
-  const closeLabel = t('app.close')
-  const when = source.when(file.capturedAt)
-  const kind = file.mediaType === 'video' ? 'video' : 'image'
-  const stable = useStableSource(source.read(file.downloadPath))
-  const latest = useRef({ onError, onClose })
-  latest.current = { onError, onClose }
-  return useMemo(
-    () => (
-      <MediaViewer
-        visible
-        title={title}
-        media={{ kind, ...stable }}
-        metaRows={[{ key: 'when', label, value: when }]}
-        accent={accent}
-        mediaId={file.id}
-        fitStage
-        // Not on the web: there the zoomable stage loads the picture again when it learns its size, and the second
-        // load leaves it invisible (its fade ends on "out"). A plain picture draws.
-        zoomImage={Platform.OS !== 'web'}
-        onMediaError={() => latest.current.onError()}
-        closeLabel={closeLabel}
-        onClose={() => latest.current.onClose()}
-      />
-    ),
-    [title, kind, stable, label, when, accent, file.id, closeLabel],
-  )
+function viewerMedia(file: ActivityFile, media: MediaReader): ViewerMedia {
+  return { kind: file.mediaType === 'video' ? 'video' : 'image', ...media.read(file.downloadPath) }
 }
 
 /** A still picture (or the poster of a clip) over the whole box. */
