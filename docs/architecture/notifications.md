@@ -1828,6 +1828,13 @@ send to it answers `success: false` with `push-lost: <reason>`.
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
   The list is asked again on a pull and when the person returns after a minute or more (`use-refresh-on-return.ts`);
   the app declares no refresh action, because the viewer's own menu has Reload.
+  **A group in that app** (planning#1600). A new group starts from the hub's look catalogue (`notificationGroups.presets`,
+  `GroupPresets.tsx`). Its picture hangs on a group id, so a picture chosen in the form waits: `NewGroupPage.tsx` creates the
+  group once, then `GroupImagePage.tsx` brings the picture over (the viewer's `useKitFileUpload` with a `requestImageUpload`
+  ticket, or `importImageUrl`), and a failure there leaves the group and offers a retry. `group-image-crop.ts` holds the crop
+  in the hub's terms; a template's own picture is cut in the middle without asking. "Send from outside"
+  (`GroupOutside.tsx`, for who manages the group) keeps only WHETHER there is a code, reads it when the person shows or
+  copies it, and draws every example with a mask: the real code is in the copied text alone.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
   `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a

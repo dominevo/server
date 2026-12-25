@@ -92,6 +92,18 @@ function isGlyph(value: unknown): value is NotificationGlyph {
   return GROUP_GLYPHS.some((g) => g === value)
 }
 
+/** Above this relative luminance white cannot be read on a colour. */
+const LIGHT = 0.4
+
+/** Whether a stored colour is so light that the glyph on it must be dark. */
+export function isLightColor(hex: string): boolean {
+  const part = (at: number): number => {
+    const v = Number.parseInt(hex.slice(at, at + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * part(1) + 0.7152 * part(3) + 0.0722 * part(5) > LIGHT
+}
+
 const LookImageSchema = z.object({ artifactId: z.string().refine(isArtifactId) })
 
 /** The look in a group's stored values, or in the `face` the hub lists for a phone (the same three fields). */
@@ -104,6 +116,19 @@ export function lookOf(config: Readonly<Record<string, unknown>>): GroupLook {
     color: typeof color === 'string' && HEX_COLOR.test(color) ? color : null,
     imageId: image.success ? image.data.artifactId : null,
   }
+}
+
+const OriginalSchema = z.object({
+  original: z.object({
+    artifactId: z.string().refine(isArtifactId),
+    crop: z.object({ x: z.number(), y: z.number(), size: z.number() }),
+  }),
+})
+/** The whole picture a group's face was cut from, and the square that was cut; `null` without one. */
+export type GroupOriginal = z.infer<typeof OriginalSchema>['original']
+export function originalOf(config: Readonly<Record<string, unknown>>): GroupOriginal | null {
+  const parsed = OriginalSchema.safeParse(config['image'])
+  return parsed.success ? parsed.data.original : null
 }
 
 /** Colours the look picker offers: the viewer's own tokens, restricted to the one form a group stores (`#RRGGBB`), each once. */
