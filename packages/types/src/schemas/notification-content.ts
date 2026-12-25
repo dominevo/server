@@ -397,6 +397,10 @@ export const NOTIFICATION_CONTENT_REFUSALS = [
   'bad-field',
   'reserved-head',
   'bad-ask',
+  /** A sender's `blocks` name a kind this hub does not draw. */
+  'unknown-block',
+  /** A sender's `blocks` do not fit the height of a notification together. */
+  'blocks-too-tall',
   'too-large',
 ] as const
 export const NotificationContentRefusalSchema = z.enum(NOTIFICATION_CONTENT_REFUSALS)
@@ -426,7 +430,8 @@ export type NotificationContentVerdict =
       readonly detail?: string
     }
 
-interface Refused {
+/** What the judge refuses with: a word, and where. */
+export interface NotificationContentRefused {
   readonly reason: NotificationContentRefusal
   readonly detail?: string
 }
@@ -463,8 +468,11 @@ function isPlainObject(value: object): value is Record<string, unknown> {
  * walk, so it is linear in the width of the widest object, and that width is bounded only by the
  * frame the transport delivered the draft in. Nothing here grows faster than the draft itself.
  */
-function boundDraft(draft: unknown): Refused | null {
-  const over = (word: string): Refused => ({ reason: 'too-large', detail: `draft budget: ${word}` })
+export function boundNotificationDraft(draft: unknown): NotificationContentRefused | null {
+  const over = (word: string): NotificationContentRefused => ({
+    reason: 'too-large',
+    detail: `draft budget: ${word}`,
+  })
   let values = 0
   let characters = 0
   const pending: [unknown, number][] = [[draft, 0]]
@@ -510,13 +518,13 @@ function rawChildren(node: Record<string, unknown>, path: string): readonly [unk
 }
 
 /** The first thing in the raw tree that names a refusal of its own; `null` leaves it to the schema. */
-function auditTree(root: unknown): Refused | null {
+function auditTree(root: unknown): NotificationContentRefused | null {
   if (isRecord(root)) {
     const drawn = ROOT_BOX_PROPS.find((prop) => root[prop] !== undefined)
     if (drawn !== undefined) return { reason: 'root-box', detail: drawn }
   }
   let nodes = 0
-  const walk = (node: unknown, depth: number, path: string): Refused | null => {
+  const walk = (node: unknown, depth: number, path: string): NotificationContentRefused | null => {
     if (!isRecord(node)) return null
     nodes += 1
     if (depth > WIDGET_MAX_DEPTH) return { reason: 'tree-too-large', detail: `depth at ${path}` }
@@ -549,9 +557,13 @@ function auditTree(root: unknown): Refused | null {
 }
 
 /** The first field of the raw data that names a refusal of its own. */
-function auditData(data: unknown): Refused | null {
+function auditData(data: unknown): NotificationContentRefused | null {
   if (!isRecord(data)) return null
-  const field = (value: unknown, depth: number, path: string): Refused | null => {
+  const field = (
+    value: unknown,
+    depth: number,
+    path: string,
+  ): NotificationContentRefused | null => {
     if (!isRecord(value)) return null
     const type = value['t']
     if (typeof type === 'string' && !FIELD_TYPES.has(type)) {
@@ -565,7 +577,7 @@ function auditData(data: unknown): Refused | null {
     }
     return null
   }
-  const item = (row: unknown, depth: number, path: string): Refused | null => {
+  const item = (row: unknown, depth: number, path: string): NotificationContentRefused | null => {
     if (!isRecord(row)) return null
     for (const [name, value] of Object.entries(row)) {
       const found = field(value, depth, `${path}.${name}`)
@@ -629,8 +641,8 @@ function refusePagedList(
   nested: boolean,
   path: string,
   data: NotificationContentData,
-): Refused | null {
-  const shape = (word: string): Refused => ({
+): NotificationContentRefused | null {
+  const shape = (word: string): NotificationContentRefused => ({
     reason: 'bad-shape',
     detail: `paged list ${word} at ${path}`,
   })
@@ -655,7 +667,7 @@ function auditPagedLists(
   data: NotificationContentData,
   nested = false,
   path = 'tree',
-): Refused | null {
+): NotificationContentRefused | null {
   const isList = node.kind === 'list'
   if (isList && node.paged === true) {
     const refused = refusePagedList(node, nested, path, data)
@@ -689,13 +701,13 @@ const pathOf = (issue: z.core.$ZodIssue | undefined): string =>
 /**
  * THE judge of a notification's content: it takes an untrusted draft at the door a producer hands
  * it in, and answers the validated content (the answer `content/<dlv>` serves) or a typed refusal.
- * The draft is bounded first ({@link boundDraft}), then audited, parsed and measured. Anything the
+ * The draft is bounded first ({@link boundNotificationDraft}), then audited, parsed and measured. Anything the
  * phone would refuse is refused here, whole, with the reason; the caller logs the refusal and
  * tells its producer. What it returns is what a notification row stores: nothing downstream judges
  * a content again.
  */
 export function judgeNotificationContent(draft: unknown): NotificationContentVerdict {
-  const bounded = boundDraft(draft)
+  const bounded = boundNotificationDraft(draft)
   if (bounded !== null) return { ok: false, ...bounded }
   if (!isRecord(draft) || draft['tree'] === undefined || !isRecord(draft['data'])) {
     return { ok: false, reason: 'bad-shape', detail: 'tree and data are required' }
