@@ -11,12 +11,17 @@ export interface ShareFileAddress {
   readonly path: string
 }
 
-export type TransferPlane = 'download' | 'upload'
+export type TransferPlane = 'download' | 'upload' | 'edit'
 
 /** The plane's path on the hub (before `useHubUrl` makes it absolute). */
 export function planePath(plane: TransferPlane, address: ShareFileAddress): string {
   const base = `/addon/net-tools/${plane}/${encodeURIComponent(address.hostId)}/${encodeURIComponent(address.shareId)}`
   return `${base}?path=${encodeURIComponent(address.path)}`
+}
+
+/** The same bytes with the file's real media type, for a player or a picture. */
+export function viewPath(address: ShareFileAddress): string {
+  return `${planePath('download', address)}&view=1`
 }
 
 /** A refusal the plane named in its JSON body, or the bare HTTP status. */
