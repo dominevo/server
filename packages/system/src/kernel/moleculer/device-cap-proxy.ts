@@ -1525,6 +1525,8 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           await callDeviceManager(api, 'setIntegrationId', {
             deviceId: id,
             integrationId: initialMeta.integrationId,
+            // The row does not name its parent yet, and a child has its parent's integration.
+            parentDeviceId,
           })
         }
         if (initialMeta.linkDeviceId !== undefined) {

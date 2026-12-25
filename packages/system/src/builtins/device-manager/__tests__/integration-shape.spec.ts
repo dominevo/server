@@ -5,7 +5,12 @@
  */
 import type { IntegrationInstanceDescription, IntegrationInstanceKind } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { defaultKindOf, deviceKindsOf, isDirectInstance } from '../integration-shape.js'
+import {
+  defaultKindOf,
+  deviceKindsOf,
+  type InstanceShape,
+  shapeOfInstance,
+} from '../integration-shape.js'
 
 const kind = (
   id: string,
@@ -72,16 +77,17 @@ describe('the default kind the hub may create', () => {
 describe('which existing instance is a default one, in an addon with both shapes', () => {
   const kinds = deviceKindsOf(NVR_AND_CAMERAS)
 
-  it.each<[string, Parameters<typeof isDirectInstance>[1], boolean]>([
-    ['the cameras', { kind: 'default' }, true],
+  it.each<[string, Parameters<typeof shapeOfInstance>[1], InstanceShape]>([
+    ['the cameras', { kind: 'default' }, 'direct'],
     [
-      'the cameras listed under the recorder kind before their row was read',
-      { kind: 'hub', addDevice: 'scan' },
-      true,
+      'a row the addon has not read: it may be a recorder',
+      { kind: 'hub', addDevice: 'scan', kindUnread: true },
+      'unknown',
     ],
-    ['a recorder', { kind: 'hub', addDevice: 'children' }, false],
-    ['a row the addon does not list', undefined, false],
+    ['the same from an addon that cannot say so', { kind: 'hub', addDevice: 'scan' }, 'unknown'],
+    ['a recorder', { kind: 'hub', addDevice: 'children' }, 'connection'],
+    ['a row the addon does not list', undefined, 'connection'],
   ])('%s', (_name, instance, expected) => {
-    expect(isDirectInstance(kinds, instance)).toBe(expected)
+    expect(shapeOfInstance(kinds, instance)).toBe(expected)
   })
 })

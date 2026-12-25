@@ -191,7 +191,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.setDisabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setDisplay': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setIdentifiers': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'deviceManager.setIntegrationId': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.setIntegrationId': [{ name: "deviceId", form: "single", optional: false }, { name: "parentDeviceId", form: "single", optional: true }] as const,
   'deviceManager.setLinkDeviceId': [{ name: "deviceId", form: "single", optional: false }, { name: "linkDeviceId", form: "single", optional: true }] as const,
   'deviceManager.setLocation': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setMetadata': [{ name: "deviceId", form: "single", optional: false }] as const,

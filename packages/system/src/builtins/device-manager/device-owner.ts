@@ -23,7 +23,8 @@ import {
 import { collectDescendants } from './device-meta-actions.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
 import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
-import { defaultKindOf, deviceKindsOf, isDirectInstance } from './integration-shape.js'
+import { defaultKindOf, deviceKindsOf, shapeOfInstance } from './integration-shape.js'
+import { OpenAdds } from './open-adds.js'
 
 /** A registry row, as this module reads it. */
 export interface OwnerIntegration {
@@ -68,6 +69,20 @@ export interface OwningIntegration {
 
 export type ResolvedOwner = OwningIntegration | { readonly kind: 'none' }
 
+/** A device being registered, as {@link DeviceOwners.inherit} reads it. */
+export interface InheritingDevice {
+  readonly deviceId: number
+  readonly addonId: string
+  readonly parentId: number | null
+  /** The integration its own row carries. */
+  readonly current: string | undefined
+}
+
+export interface InheritedOwner {
+  readonly integrationId: string
+  readonly deviceIds: readonly number[]
+}
+
 interface CreatePlan {
   readonly kind: 'create'
   readonly name: string
@@ -75,6 +90,9 @@ interface CreatePlan {
 }
 
 export type OwnerPlan = ResolvedOwner | CreatePlan
+
+/** The refusal of a device another integration owns. */
+export const DEVICE_ALREADY_OWNED = 'system.device-already-owned'
 
 const NO_OWNER: ResolvedOwner = { kind: 'none' }
 
@@ -97,6 +115,9 @@ export function homeAddonOf(addonId: string): string {
 export class DeviceOwners {
   /** The default integration being created, per addon: concurrent adoptions make ONE. */
   private readonly creating = new Map<string, Promise<OwningIntegration>>()
+
+  /** The adds running now: what one of them made is not another's to take away. */
+  readonly adds: OpenAdds = new OpenAdds()
 
   constructor(private readonly deps: DeviceOwnersDeps) {}
 
@@ -122,6 +143,8 @@ export class DeviceOwners {
     if (kinds.length === 0) return NO_OWNER
     const defaultKind = defaultKindOf(kinds)
     if (defaultKind === null) {
+      // Only the operator can make a connection; the ones already made can hold the device.
+      if (rows.length > 0) return this.pick(home, rows, [])
       const addon = await this.nameOf(home)
       throw userError(
         'system.device-owner-required',
@@ -130,13 +153,18 @@ export class DeviceOwners {
       )
     }
     const listed = await this.reading(home, () => instances.listInstances({}))
-    const direct = rows.filter((row) =>
-      isDirectInstance(
+    const shaped = rows.map((row) => ({
+      row,
+      shape: shapeOfInstance(
         kinds,
         listed.find((i) => i.id === row.id),
       ),
-    )
+    }))
+    const direct = shaped.filter((s) => s.shape === 'direct').map((s) => s.row)
     if (direct.length === 0) {
+      // One of them may be the default: neither guess it nor make a second one.
+      const unread = shaped.filter((s) => s.shape === 'unknown').map((s) => s.row.id)
+      if (unread.length > 0) return this.refuseUnread(home, unread)
       return { kind: 'create', name: await this.nameOf(home), instanceKind: defaultKind.id }
     }
     const addonDefaults = kinds.filter((kind) => kind.addonDefault).map((kind) => kind.id)
@@ -210,6 +238,21 @@ export class DeviceOwners {
     )
   }
 
+  /**
+   * {@link assign} once the device exists: the integration must STILL exist. It can be deleted while
+   * the addon was at work, and the device already carries its id then.
+   */
+  async confirm(deviceId: number, integrationId: string): Promise<void> {
+    const meta = await this.requireRow(deviceId)
+    if (meta.integrationId === integrationId) {
+      const rows = await this.tryIntegrations(deviceId)
+      // Not readable now is not "deleted": the id was checked when it was written.
+      if (rows === null || rows.some((i) => i.id === integrationId)) return
+    }
+    await this.requireHome(meta.addonId, integrationId)
+    await this.assign(deviceId, integrationId)
+  }
+
   /** The administrator's explicit move of a top-level device, with its descendants. */
   async move(deviceId: number, integrationId: string): Promise<void> {
     const meta = await this.requireRow(deviceId)
@@ -230,19 +273,30 @@ export class DeviceOwners {
   }
 
   /**
-   * A device registered under a parent that has an integration, and that has none, takes it. Runs
-   * INSIDE the caller's meta write lock; answers what was written, for the caller to announce.
+   * A device registered under a parent of its addon has the integration of that parent, whatever its
+   * own row says; its descendants with it. Runs INSIDE the caller's meta write lock; answers the
+   * devices that changed, for the caller to announce.
    */
-  async inherit(
-    deviceId: number,
-    addonId: string,
-    parentId: number | null,
-  ): Promise<string | null> {
-    if (parentId === null) return null
-    const parent = (await this.deps.metaStore.rows.get(parentId))?.meta
+  async inherit(device: InheritingDevice): Promise<InheritedOwner | null> {
+    const { deviceId, addonId, parentId, current } = device
+    if (parentId === null || parentId === deviceId) return null
+    const { rows } = this.deps.metaStore
+    const parent = (await rows.get(parentId))?.meta
     if (parent === undefined || parent.addonId !== addonId || !hasOwner(parent)) return null
-    await this.deps.metaStore.rows.setIntegration(deviceId, parent.integrationId)
-    return parent.integrationId
+    const { integrationId } = parent
+    if (current === integrationId) return null
+    const below = (await collectDescendants(this.deps.metaStore, deviceId)).filter(
+      (m) => m.addonId === addonId && m.integrationId !== integrationId,
+    )
+    const written = [deviceId, ...below.map((m) => m.id)]
+    for (const id of written) await rows.setIntegration(id, integrationId)
+    if (current !== undefined && current !== '') {
+      this.deps.logger.info('device owner: a child follows its parent, not the one it had', {
+        tags: { deviceId, integrationId },
+        meta: { parentDeviceId: parentId, had: current },
+      })
+    }
+    return { integrationId, deviceIds: written }
   }
 
   announce(deviceId: number, integrationId: string): void {
@@ -345,7 +399,7 @@ export class DeviceOwners {
       tags: { deviceId: device.id, integrationId: ownerId },
     })
     throw userError(
-      'system.device-already-owned',
+      DEVICE_ALREADY_OWNED,
       { device: device.name, integration },
       `"${device.name}" already belongs to the integration "${integration}".`,
     )
@@ -375,6 +429,18 @@ export class DeviceOwners {
     return row.meta
   }
 
+  private async tryIntegrations(deviceId: number): Promise<readonly OwnerIntegration[] | null> {
+    try {
+      return await this.deps.listIntegrations()
+    } catch (err) {
+      this.deps.logger.warn('device owner: the integration of a new device was not confirmed', {
+        tags: { deviceId },
+        meta: { error: errMsg(err) },
+      })
+      return null
+    }
+  }
+
   private integrations(addonId: string): Promise<readonly OwnerIntegration[]> {
     return this.reading(addonId, () => this.deps.listIntegrations())
   }
@@ -388,13 +454,25 @@ export class DeviceOwners {
         tags: { addonId: bareAddonId(addonId) },
         meta: { error: errMsg(err) },
       })
-      const addon = await this.nameOf(addonId)
-      throw userError(
-        'system.device-owner-unreadable',
-        { addon },
-        `The integrations of "${addon}" cannot be read now. Nothing was changed: try again in a moment.`,
-      )
+      return this.unreadable(addonId)
     }
+  }
+
+  private async refuseUnread(home: string, integrationIds: readonly string[]): Promise<never> {
+    this.deps.logger.warn(
+      'device owner: refused, the addon has not read yet what its integrations are',
+      { tags: { addonId: home }, meta: { integrationIds } },
+    )
+    return this.unreadable(home)
+  }
+
+  private async unreadable(addonId: string): Promise<never> {
+    const addon = await this.nameOf(addonId)
+    throw userError(
+      'system.device-owner-unreadable',
+      { addon },
+      `The integrations of "${addon}" cannot be read now. Nothing was changed: try again in a moment.`,
+    )
   }
 
   private refused(addonId: string, integrationId: string, reason: string): void {

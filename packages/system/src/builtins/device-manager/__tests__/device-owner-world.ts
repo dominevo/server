@@ -66,8 +66,12 @@ export interface FakeAddon {
   stampsOwn: string | null
   /** Children the device brings; registered BEFORE the parent carries an integration. */
   children: readonly string[]
+  /** Integrations the addon has not read yet; `silently`: from an addon that cannot say so. */
+  unread: { readonly ids: readonly string[]; readonly silently: boolean }
   /** Runs before the addon creates anything. */
   onCreate: () => Promise<void>
+  /** Runs once the device is registered, before the addon answers. */
+  afterCreate: () => Promise<void>
 }
 
 export interface OwnerWorld {
@@ -175,7 +179,9 @@ export async function makeOwnerWorld(
       dropsIntegration: false,
       stampsOwn: null,
       children: [],
+      unread: { ids: [], silently: false },
       onCreate: async () => {},
+      afterCreate: async () => {},
     }
     const create = async (stableId: string, integrationId?: string): Promise<DeviceSummary> => {
       fake.handed.push(integrationId)
@@ -185,6 +191,7 @@ export async function makeOwnerWorld(
       for (const child of fake.children) {
         await kernelCreate(h.provider, h, { addonId, stableId: child, parentDeviceId: id })
       }
+      await fake.afterCreate()
       return {
         id,
         stableId,
@@ -220,6 +227,13 @@ export async function makeOwnerWorld(
             configured: true,
             enabled: i.enabled,
             formValues: {},
+            ...(fake.unread.ids.includes(i.id)
+              ? {
+                  kind: description.kind,
+                  addDevice: 'scan' as const,
+                  ...(fake.unread.silently ? {} : { kindUnread: true }),
+                }
+              : {}),
           })),
       getInstance: async () => null,
       createInstance: async (input) => {

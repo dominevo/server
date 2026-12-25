@@ -133,6 +133,18 @@ describe('adding a device without naming an integration', () => {
 })
 
 describe('refusals leave nothing behind', () => {
+  it('an addon that needs a connection uses the one it has, the lowest-numbered of several', async () => {
+    const w = await makeOwnerWorld({ [CAST]: 'Cam' })
+    w.addon(CAST, CONNECTION)
+    const first = await w.integrations.createIntegration({ addonId: CAST, name: 'First' })
+    const only = await w.adopt(CAST, 'cam-1')
+    expect(only.integration).toEqual({ id: first.id, name: 'First', created: false })
+    const second = await w.integrations.createIntegration({ addonId: CAST, name: 'Second' })
+    expect((await w.adopt(CAST, 'cam-2')).integration?.id).toBe(first.id)
+    await w.integrations.updateIntegration(first.id, { enabled: false })
+    expect((await w.adopt(CAST, 'cam-3')).integration?.id).toBe(second.id)
+  })
+
   it('an addon that needs a connection says so', async () => {
     const w = await makeOwnerWorld()
     const fake = w.addon(CAST, CONNECTION)
@@ -149,6 +161,36 @@ describe('refusals leave nothing behind', () => {
     expect(await refusalOf(w.adopt(CAST, 'tv-1'))).toBe('system.device-owner-disabled')
     expect(w.cast.handed).toEqual([])
     expect(await w.integrations.listIntegrations()).toHaveLength(1)
+  })
+
+  it.each([
+    false,
+    true,
+  ])('an integration the addon has not read yet is never guessed (older addon: %s)', async (silently) => {
+    const w = await makeOwnerWorld({ [CAST]: 'Cam' })
+    const cam = w.addon(CAST, {
+      ...CONNECTION,
+      discovery: { mode: 'lan', scopedToInstance: false },
+      kind: 'recorder',
+      kinds: [
+        { id: 'single', label: 'Single', functionCap: 'device-provider', canTest: false },
+        { id: 'recorder', label: 'Recorder', functionCap: 'device-provider' },
+      ],
+    })
+    const recorder = await w.integrations.createIntegration({
+      addonId: CAST,
+      name: 'Recorder',
+      info: { kind: 'recorder' },
+    })
+    cam.unread = { ids: [recorder.id], silently }
+    expect(await refusalOf(w.adopt(CAST, 'cam-1'))).toBe('system.device-owner-unreadable')
+    expect(cam.handed).toEqual([])
+    expect(cam.records).toEqual([])
+    // Once it is read, the recorder is not the default: the cameras get their own.
+    cam.unread = { ids: [], silently }
+    const added = (await w.adopt(CAST, 'cam-1')).integration
+    expect(added).toMatchObject({ created: true })
+    expect(added?.id).not.toBe(recorder.id)
   })
 
   it('an integration of another addon', async () => {
@@ -188,6 +230,83 @@ describe('refusals leave nothing behind', () => {
     // Nothing is in the way of trying again.
     const device = await w.adopt(CAST, 'tv-1')
     expect(await w.ownerOf(device.id)).toBe(device.integration?.id)
+  })
+})
+
+describe('an add that fails takes back only what it made', () => {
+  it('two overlapping adds of one device under two integrations keep the device of the first', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    const two = await w.integrations.createIntegration({ addonId: CAST, name: 'Two' })
+    let calls = 0
+    let open = (): void => {}
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    w.cast.onCreate = async () => {
+      calls += 1
+      if (calls === 2) await gate
+    }
+    const first = w.adopt(CAST, 'tv-1', one.id)
+    const second = refusalOf(w.adopt(CAST, 'tv-1', two.id))
+    const device = await first
+    open()
+    expect(await second).toBe('system.device-already-owned')
+    expect(await w.deviceIds()).toEqual([device.id])
+    expect(await w.ownerOf(device.id)).toBe(one.id)
+  })
+
+  it('in doubt nothing is deleted: a device made while another add ran is kept and reported', async () => {
+    const w = await castWorld()
+    await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    w.cast.dropsIntegration = true
+    const write = vi
+      .spyOn(DeviceRowStore.prototype, 'setIntegration')
+      .mockRejectedValue(new Error('disk full'))
+    try {
+      const runs = await Promise.allSettled([w.adopt(CAST, 'tv-1'), w.adopt(CAST, 'tv-2')])
+      expect(runs.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    } finally {
+      write.mockRestore()
+    }
+    const kept = await w.deviceIds()
+    expect(kept).toHaveLength(2)
+    for (const deviceId of kept) {
+      expect(w.logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('not removed'),
+        expect.objectContaining({ tags: { deviceId } }),
+      )
+    }
+  })
+
+  it('an integration deleted once the device was registered: refused, nothing left', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    w.cast.afterCreate = async () => {
+      await w.integrations.deleteIntegration(one.id)
+    }
+    expect(await refusalOf(w.adopt(CAST, 'tv-1', one.id))).toBe('system.device-owner-unknown')
+    expect(await w.deviceIds()).toEqual([])
+  })
+
+  it('an integration deleted before the device was registered: refused, nothing left', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    w.cast.onCreate = async () => {
+      await w.integrations.deleteIntegration(one.id)
+    }
+    expect(await refusalOf(w.adopt(CAST, 'tv-1', one.id))).toBe('system.device-owner-unknown')
+    expect(await w.deviceIds()).toEqual([])
+  })
+
+  it('a registry that stops answering after the integration was written keeps the device', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    w.cast.afterCreate = async () => {
+      w.unreadable.current = true
+    }
+    const device = await w.adopt(CAST, 'tv-1', one.id)
+    expect(await w.ownerOf(device.id)).toBe(one.id)
   })
 })
 
@@ -252,6 +371,45 @@ describe('children', () => {
       deviceId: id,
       integrationId: two.id,
       linkDeviceId: device.id,
+    })
+    expect(await w.ownerOf(id)).toBe(one.id)
+  })
+
+  it('a child pre-seeded with another integration follows its parent once registered', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    const two = await w.integrations.createIntegration({ addonId: CAST, name: 'Two' })
+    const device = await w.adopt(CAST, 'tv-1', one.id)
+    const register = (stableId: string, id: number, parentDeviceId: number) =>
+      w.h.provider.registerDevice({
+        addonId: CAST,
+        stableId,
+        id,
+        type: 'generic',
+        name: stableId,
+        parentDeviceId,
+        features: [],
+        config: {},
+      })
+    // A runner that does not name the parent: the row carries the wrong one until it registers.
+    const child = await w.h.provider.allocateDeviceId({ addonId: CAST, stableId: 'child' })
+    const grandchild = await w.h.provider.allocateDeviceId({ addonId: CAST, stableId: 'grand' })
+    await w.h.provider.setIntegrationId({ deviceId: child.id, integrationId: two.id })
+    await register('grand', grandchild.id, child.id)
+    await register('child', child.id, device.id)
+    expect([await w.ownerOf(child.id), await w.ownerOf(grandchild.id)]).toEqual([one.id, one.id])
+  })
+
+  it('a child that names its parent never carries another integration, not even before', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    const two = await w.integrations.createIntegration({ addonId: CAST, name: 'Two' })
+    const device = await w.adopt(CAST, 'tv-1', one.id)
+    const { id } = await w.h.provider.allocateDeviceId({ addonId: CAST, stableId: 'child' })
+    await w.h.provider.setIntegrationId({
+      deviceId: id,
+      integrationId: two.id,
+      parentDeviceId: device.id,
     })
     expect(await w.ownerOf(id)).toBe(one.id)
   })

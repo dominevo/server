@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
 - pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
 - Adding a device answers the integration it was put in; new methods to preview that choice and to move a device to another integration
+- An integration can say that its kind is not known yet, and a new child device can name its parent when it is given an integration
 
 ## [0.1.144] - 2026-12-25
 

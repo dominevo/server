@@ -1,4 +1,5 @@
 // packages/kernel/src/__tests__/moleculer/device-manager-api.spec.ts
+
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import type {
   AddonApi,
@@ -851,6 +852,17 @@ describe('createBrokerDeviceManagerApi (worker-side)', () => {
         input: expect.objectContaining({ integrationId: 'ha-integration-abc' }),
       }),
     )
+
+    // A child names its parent: its row does not carry it yet, and the parent decides (D1256).
+    await deviceApi.create('ha-cam-1-child', MinimalDeviceCtor, {}, 7, {
+      type: 'camera' as import('@dominevo/types').DeviceType,
+      name: 'Child',
+      integrationId: 'another-integration',
+    })
+    expect(calls.filter((c) => c.method === 'setIntegrationId').at(-1)?.input).toMatchObject({
+      integrationId: 'another-integration',
+      parentDeviceId: 7,
+    })
 
     // setIntegrationId must be recorded BEFORE loadMeta (pre-construct ordering)
     const integrationIdx = calls.findIndex((c) => c.method === 'setIntegrationId')

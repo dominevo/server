@@ -1203,11 +1203,17 @@ export const deviceManagerCapability = {
     /** Give a device that has no owner its integration (and its descendants with it). Called by
      *  the kernel's `create()` pre-seed path when `initialMeta.integrationId` is set. The same
      *  owner is a no-op; an integration that does not exist or cannot hold the device, and a
-     *  device another integration already owns, are refused. A move is `moveToIntegration`.
+     *  device another integration already owns, are refused. A child gets the integration of its
+     *  parent, whatever is asked: `parentDeviceId` names it while the child's own row does not
+     *  yet. A move is `moveToIntegration`.
      *
      *  See D1256. */
     setIntegrationId: method(
-      z.object({ deviceId: z.number(), integrationId: z.string() }),
+      z.object({
+        deviceId: z.number(),
+        integrationId: z.string(),
+        parentDeviceId: z.number().nullable().optional(),
+      }),
       z.void(),
       { kind: 'mutation', auth: 'admin' },
     ),

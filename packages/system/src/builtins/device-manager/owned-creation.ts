@@ -1,12 +1,18 @@
 /**
  * Adding devices under the owner rule (D1256): the integration is known BEFORE the addon creates
- * anything, and an owner that cannot be written takes the new device away again. So a refusal, at
- * any point, leaves no device without its integration.
+ * anything, and an owner that cannot be written takes the new device away again. Only a device this
+ * very add made is taken away: in doubt it stays, and the log names it.
  */
-import { errMsg, type IScopedLogger, userError } from '@dominevo/types'
+import { errMsg, type IScopedLogger, readErrorI18n, userError } from '@dominevo/types'
 import type { AdoptResult } from './adoption-job-engine.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import type { DeviceOwners, OwningIntegration, ResolvedOwner } from './device-owner.js'
+import { hasOwner } from './device-meta-types.js'
+import {
+  DEVICE_ALREADY_OWNED,
+  type DeviceOwners,
+  type OwningIntegration,
+  type ResolvedOwner,
+} from './device-owner.js'
 
 export interface OwnedCreationDeps {
   readonly owners: DeviceOwners
@@ -29,6 +35,13 @@ export interface OwnedCreateResult<T> {
   readonly integration: OwningIntegration | null
 }
 
+/** One running add: what it needs to judge whether a device is its own to take away. */
+interface RunningAdd {
+  /** Ids only go up (`allocateNextDeviceId`): a device below this one was there before. */
+  readonly firstNewId: number
+  readonly alone: () => boolean
+}
+
 /** Add ONE device through `create`, which is handed the integration to put it under. */
 export async function createOwned<T extends { readonly id: number }>(
   deps: OwnedCreationDeps,
@@ -37,12 +50,13 @@ export async function createOwned<T extends { readonly id: number }>(
 ): Promise<OwnedCreateResult<T>> {
   const owner = (await existingOwner(deps, input)) ?? (await deps.owners.resolve(input))
   if (owner.kind === 'none') return { device: await create(undefined), integration: null }
-  const firstNewId = await nextDeviceId(deps)
-  const device = await create(owner.id)
-  const kept = input.requested === undefined ? await addonChoice(deps, device.id, owner) : null
-  if (kept !== null) return { device, integration: kept }
-  await assignOrUndo(deps, device.id, owner.id, firstNewId)
-  return { device, integration: owner }
+  return whileOpen(deps, input.addonId, async (add) => {
+    const device = await createOrClean(deps, input, add, () => create(owner.id))
+    const kept = input.requested === undefined ? await addonChoice(deps, device.id, owner) : null
+    if (kept !== null) return { device, integration: kept }
+    await settle(deps, device.id, owner.id, add)
+    return { device, integration: owner }
+  })
 }
 
 /**
@@ -55,18 +69,34 @@ export async function adoptOwned(
   adopt: () => Promise<AdoptResult>,
 ): Promise<AdoptResult> {
   await deps.owners.requireHome(input.addonId, input.integrationId)
-  const firstNewId = await nextDeviceId(deps)
-  const result = await adopt()
-  const failures: unknown[] = []
-  for (const { parentDeviceId } of result.adopted) {
-    try {
-      await assignOrUndo(deps, parentDeviceId, input.integrationId, firstNewId)
-    } catch (err) {
-      failures.push(err)
+  return whileOpen(deps, input.addonId, async (add) => {
+    const result = await adopt()
+    const failures: unknown[] = []
+    for (const { parentDeviceId } of result.adopted) {
+      try {
+        await settle(deps, parentDeviceId, input.integrationId, add)
+      } catch (err) {
+        failures.push(err)
+      }
     }
+    if (failures.length > 0) throw failures[0]
+    return result
+  })
+}
+
+async function whileOpen<T>(
+  deps: OwnedCreationDeps,
+  addonId: string,
+  run: (add: RunningAdd) => Promise<T>,
+): Promise<T> {
+  // Opened before the id is read: an add that starts in between is seen as overlapping.
+  const open = deps.owners.adds.open(addonId)
+  try {
+    const firstNewId = (await deps.metaStore.readStore()).nextDeviceId ?? 1
+    return await run({ firstNewId, alone: open.alone })
+  } finally {
+    open.close()
   }
-  if (failures.length > 0) throw failures[0]
-  return result
 }
 
 /** The device is already there: it keeps its integration, and another one is refused up front. */
@@ -85,7 +115,7 @@ async function existingOwner(
       meta: { asked: input.requested },
     })
     throw userError(
-      'system.device-already-owned',
+      DEVICE_ALREADY_OWNED,
       { device: row.meta.name, integration: owner.name },
       `"${row.meta.name}" already belongs to the integration "${owner.name}".`,
     )
@@ -113,22 +143,69 @@ async function addonChoice(
   return chosen
 }
 
-async function assignOrUndo(
+/**
+ * The addon failed after it reserved the row (its integration was refused before the device was
+ * registered): the empty row goes too, when it is known to be this add's.
+ */
+async function createOrClean<T>(
   deps: OwnedCreationDeps,
-  deviceId: number,
-  integrationId: string,
-  firstNewId: number,
-): Promise<void> {
+  input: OwnedCreateInput,
+  add: RunningAdd,
+  create: () => Promise<T>,
+): Promise<T> {
   try {
-    await deps.owners.assign(deviceId, integrationId)
+    return await create()
   } catch (err) {
-    // A device that was there before this call is not this call's to delete.
-    if (deviceId >= firstNewId) await undo(deps, deviceId)
+    if (input.stableId !== undefined) {
+      const row = await deps.metaStore.rows.findByStableId(input.addonId, input.stableId)
+      if (row !== null && !row.registered && !hasOwner(row.meta) && row.meta.id >= add.firstNewId) {
+        await undo(deps, row.meta.id, add)
+      }
+    }
     throw err
   }
 }
 
-async function undo(deps: OwnedCreationDeps, deviceId: number): Promise<void> {
+/** Write the owner of a device that landed; an owner it cannot have takes a NEW device away. */
+async function settle(
+  deps: OwnedCreationDeps,
+  deviceId: number,
+  integrationId: string,
+  add: RunningAdd,
+): Promise<void> {
+  try {
+    await deps.owners.confirm(deviceId, integrationId)
+  } catch (err) {
+    if (await mayUndo(deps, deviceId, integrationId, add.firstNewId, err)) {
+      await undo(deps, deviceId, add)
+    }
+    throw err
+  }
+}
+
+/** New since this add began, and under no integration but the one this add gave it. */
+async function mayUndo(
+  deps: OwnedCreationDeps,
+  deviceId: number,
+  integrationId: string,
+  firstNewId: number,
+  refusal: unknown,
+): Promise<boolean> {
+  if (deviceId < firstNewId) return false
+  // It has an integration, which another add gave it: a good device, and not this add's.
+  if (readErrorI18n(refusal)?.code === DEVICE_ALREADY_OWNED) return false
+  const row = await deps.metaStore.rows.get(deviceId)
+  return row !== null && (!hasOwner(row.meta) || row.meta.integrationId === integrationId)
+}
+
+async function undo(deps: OwnedCreationDeps, deviceId: number, add: RunningAdd): Promise<void> {
+  if (!add.alone()) {
+    deps.logger.error(
+      'device owner: a device with no integration was not removed, another add of its addon ran at the same time and may have made it',
+      { tags: { deviceId } },
+    )
+    return
+  }
   try {
     await deps.remove(deviceId)
     deps.logger.warn('device owner: the new device was removed, its integration was refused', {
@@ -140,9 +217,4 @@ async function undo(deps: OwnedCreationDeps, deviceId: number): Promise<void> {
       meta: { error: errMsg(err) },
     })
   }
-}
-
-/** Ids only go up (`allocateNextDeviceId`): a device at or past this one was created after now. */
-async function nextDeviceId(deps: OwnedCreationDeps): Promise<number> {
-  return (await deps.metaStore.readStore()).nextDeviceId ?? 1
 }

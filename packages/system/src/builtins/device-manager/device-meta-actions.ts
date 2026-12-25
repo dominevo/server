@@ -56,7 +56,7 @@ import {
   secureRawDeclaredSecrets,
 } from './device-config-secrets.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
+import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { removalHookStep } from './device-removal-hooks.js'
 import { splitRuntimeBlob } from './field-ownership.js'
@@ -680,10 +680,13 @@ export async function registerDevice(
         }
       }
     }
-    // A child registered with no integration takes the one of its parent (D1256).
-    const inheritedOwner = hasOwner(existingMeta)
-      ? null
-      : await pctx.owners.inherit(id, addonId, resolvedParentId)
+    // A child has the integration of its parent, always (D1256).
+    const inheritedOwner = await pctx.owners.inherit({
+      deviceId: id,
+      addonId,
+      parentId: resolvedParentId,
+      current: existingMeta?.integrationId,
+    })
     return {
       inheritedOwner,
       isFirstRegistration: isFirst,
@@ -699,7 +702,11 @@ export async function registerDevice(
     }
   })
 
-  if (inheritedOwner !== null) pctx.owners.announce(id, inheritedOwner)
+  if (inheritedOwner !== null) {
+    for (const ownedId of inheritedOwner.deviceIds) {
+      pctx.owners.announce(ownedId, inheritedOwner.integrationId)
+    }
+  }
   if (filledRole !== null) {
     pctx.host.ctx.eventBus.emit({
       id: randomUUID(),
@@ -1638,7 +1645,7 @@ export async function setIntegrationId(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['setIntegrationId']>[0],
 ): ReturnType<IDeviceManagerProvider['setIntegrationId']> {
-  await pctx.owners.assign(input.deviceId, input.integrationId)
+  await pctx.owners.assign(input.deviceId, input.integrationId, input.parentDeviceId)
 }
 
 /** The administrator's explicit move to another integration of the addon (D1256). */

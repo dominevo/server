@@ -40,21 +40,24 @@ export function defaultKindOf(kinds: readonly DeviceKind[]): DeviceKind | null {
   return direct.find((kind) => kind.addonDefault) ?? direct[0] ?? null
 }
 
-/**
- * Does this instance hold devices the addon reaches by itself? An addon with both shapes may list
- * its default integration under the connection kind until it read which one it is, but it says the
- * instance adds devices by scanning, and a connection never does.
- */
-export function isDirectInstance(
-  kinds: readonly DeviceKind[],
-  instance: Pick<IntegrationInstance, 'kind' | 'addDevice'> | undefined,
-): boolean {
-  if (kinds.every((kind) => kind.shape === 'direct')) return true
-  if (instance === undefined) return false
-  const kind = kinds.find((k) => k.id === instance.kind)
-  return kind?.shape === 'direct' || (hasDirect(kinds) && instance.addDevice === 'scan')
-}
+/** What ONE instance is; `unknown` when the addon has not read it yet, which is neither. */
+export type InstanceShape = DeviceKindShape | 'unknown'
 
-function hasDirect(kinds: readonly DeviceKind[]): boolean {
-  return kinds.some((kind) => kind.shape === 'direct')
+/**
+ * Does this instance hold devices the addon reaches by itself? In an addon with both shapes only
+ * the instance's own kind says so. An addon that has not read the instance yet lists it under a
+ * kind that may be wrong: a recorder taken for the single cameras would own a camera, and deleting
+ * the recorder would delete it. Such a row is `unknown`: marked `kindUnread`, or, from an addon
+ * published before that field, a connection that offers a scan.
+ */
+export function shapeOfInstance(
+  kinds: readonly DeviceKind[],
+  instance: Pick<IntegrationInstance, 'kind' | 'kindUnread' | 'addDevice'> | undefined,
+): InstanceShape {
+  if (kinds.every((kind) => kind.shape === 'direct')) return 'direct'
+  if (instance === undefined) return 'connection'
+  if (instance.kindUnread === true) return 'unknown'
+  const shape = kinds.find((kind) => kind.id === instance.kind)?.shape ?? 'connection'
+  const mixed = kinds.some((kind) => kind.shape === 'direct')
+  return shape === 'connection' && mixed && instance.addDevice === 'scan' ? 'unknown' : shape
 }
