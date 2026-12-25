@@ -611,6 +611,8 @@ export const GroupSkipReasonSchema = z.enum([
   'recipient-muted',
   /** A member of a personal group that is no longer the group owner's own target: checked again at every delivery. */
   'member-not-owned',
+  /** The member's person may not see what the notification is about (`notification-audience`). */
+  'subject-not-allowed',
 ])
 export type GroupSkipReason = z.infer<typeof GroupSkipReasonSchema>
 

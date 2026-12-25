@@ -69,6 +69,7 @@ import type { networkAccessCapability } from '../capabilities/network-access.cap
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
 import type { notificationAnswersCapability } from '../capabilities/notification-answers.cap.js'
+import type { notificationAudienceCapability } from '../capabilities/notification-audience.cap.js'
 import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
@@ -180,11 +181,12 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationAnswers: Pick<InferProvider<typeof notificationAnswersCapability>, 'deliver'>
+  readonly notificationAudience: Pick<InferProvider<typeof notificationAudienceCapability>, 'whoMaySee'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
-  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'cancel'>
+  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'getSupport' | 'cancel'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
   readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'listStays' | 'getMovement' | 'unregister'>
@@ -1055,6 +1057,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     deliver: (input?: unknown) => dispatch('notificationAnswers', 'deliver', 'mutation', input),
   }
 
+  const notificationAudienceInterface = {
+    whoMaySee: (input?: unknown) => dispatch('notificationAudience', 'whoMaySee', 'query', input),
+  }
+
   const notificationGroupsInterface = {
     post: (input?: unknown) => dispatch('notificationGroups', 'post', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationGroups', 'history', 'query', input),
@@ -1122,6 +1128,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const notificationSendInterface = {
     raise: (input?: unknown) => dispatch('notificationSend', 'raise', 'mutation', input),
+    getSupport: (input?: unknown) => dispatch('notificationSend', 'getSupport', 'query', input),
     cancel: (input?: unknown) => dispatch('notificationSend', 'cancel', 'mutation', input),
   }
 
@@ -1661,6 +1668,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
     notificationAnswers: notificationAnswersInterface,
+    notificationAudience: notificationAudienceInterface,
     notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
     notificationOwnHistory: notificationOwnHistoryInterface,

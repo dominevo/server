@@ -16,6 +16,7 @@ import {
 } from '@dominevo/types'
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
+import { mayReadRow } from '../audience/concerns.js'
 import { GROUP_POST_RULE_ID, type GroupPostReader } from '../group-post-history.js'
 import type { NcPersonInbox } from './person-inbox.js'
 
@@ -131,7 +132,9 @@ export class NcInboxWriter {
   ): Promise<number> {
     if (!isReallySent(entry)) return 0
     const catalog = options?.catalog ?? (await this.catalog())
-    const persons = personsOfTarget(entry.targetId, catalog.targets)
+    const persons = personsOfTarget(entry.targetId, catalog.targets).filter((person) =>
+      mayReadRow(entry, person.userId),
+    )
     if (persons.length === 0) {
       // An unowned target (a webhook, a channel) is normal; a partial catalog is not: that one is a warning.
       const extras = {

@@ -2903,6 +2903,9 @@ export const useNodesExecuteQuery: typeof trpc.nodes.executeQuery.useMutation = 
 /** Generated alias around `trpc.notificationAnswers.deliver.useMutation`. */
 export const useNotificationAnswersDeliver: typeof trpc.notificationAnswers.deliver.useMutation = /*#__PURE__*/ alias(() => trpc.notificationAnswers.deliver.useMutation)
 
+/** Generated alias around `trpc.notificationAudience.whoMaySee.useQuery`. */
+export const useNotificationAudienceWhoMaySee: typeof trpc.notificationAudience.whoMaySee.useQuery = /*#__PURE__*/ alias(() => trpc.notificationAudience.whoMaySee.useQuery)
+
 /** Generated alias around `trpc.notificationGroups.post.useMutation`. */
 export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.post.useMutation)
 
@@ -3067,6 +3070,9 @@ export const useNotificationRulesGetAlarmSensors: typeof trpc.notificationRules.
 
 /** Generated alias around `trpc.notificationSend.raise.useMutation`. */
 export const useNotificationSendRaise: typeof trpc.notificationSend.raise.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.raise.useMutation)
+
+/** Generated alias around `trpc.notificationSend.getSupport.useQuery`. */
+export const useNotificationSendGetSupport: typeof trpc.notificationSend.getSupport.useQuery = /*#__PURE__*/ alias(() => trpc.notificationSend.getSupport.useQuery)
 
 /** Generated alias around `trpc.notificationSend.cancel.useMutation`. */
 export const useNotificationSendCancel: typeof trpc.notificationSend.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.cancel.useMutation)

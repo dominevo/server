@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The API page lists the notification-audience capability with the notifications.
+
+### Changed
+
+- The group test panel says when a member was skipped because the person may not see the subject.
+
 ## [0.1.174] - 2026-12-25
 
 ### Changed

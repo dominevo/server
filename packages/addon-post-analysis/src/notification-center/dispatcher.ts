@@ -26,6 +26,7 @@
  */
 
 import {
+  NOTIFICATION_META_BARRED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
   type SendResult,
   type DeliveryParam,
@@ -50,6 +51,8 @@ import {
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
+import { audienceAtSend } from './audience/audience-at-send.js'
+import { judgeAudience, type NcAudienceGate } from './audience/audience-gate.js'
 import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
 import { type DebugStillPlace, debugStillPlace, isUndrawn, placeDebugStill } from './debug-still.js'
@@ -306,6 +309,8 @@ export interface NcTargetRef {
    * per member, for that member's owner (planning#1259); absent = not a group.
    */
   readonly memberIds?: readonly string[]
+  /** Set only by the audience check of one send: the members whose person may not see the subject. */
+  readonly barredMemberIds?: readonly string[]
 }
 
 /**
@@ -772,6 +777,11 @@ export interface NcDispatcherDeps {
     mime: string,
     meta: NcArtifactPublishMeta,
   ) => Promise<{ artifactId: string | null }>
+  /**
+   * Who may be told about a row's subject (planning#1589). Absent: a row that states a subject
+   * reaches nobody, every other row is sent.
+   */
+  readonly audience?: Pick<NcAudienceGate, 'judge'>
   /** The owner of a rule, who may read the media of every delivery of it. Absent = no owner. */
   readonly ruleOwnerOf?: (ruleId: string) => Promise<string | undefined>
   /**
@@ -1353,6 +1363,25 @@ export class NcDispatcher {
       })
       return { ok: true, ...raiseSuppressed(entry, 'target-disabled') }
     }
+    // Who may be told (planning#1589), BEFORE the snooze gate and before anything is built: a
+    // person the subject is hidden from gets no digest line, no stored file and no row either.
+    const judged = await audienceAtSend(
+      {
+        judge: (row) => judgeAudience(this.deps.audience, row),
+        resolveTarget: (id) => this.resolveTarget(id),
+        logger: this.deps.logger,
+      },
+      entry,
+      target,
+    )
+    if (judged.kind === 'end') return judged.result
+    const result = await this.deliverTo(judged.entry, judged.target)
+    const { audience } = judged.entry.payload
+    return audience === undefined ? result : { ...result, audience }
+  }
+
+  /** A row whose target is allowed it: `entry.payload.audience` and the members are judged. */
+  private async deliverTo(entry: NcOutboxEntry, target: NcTargetRef): Promise<NcDeliverResult> {
     // Snooze — checked HERE, after the target resolves (the window may be
     // personal, and only the target knows whose delivery this is) and BEFORE
     // the notification is built: a silenced notification must not cost a clip
@@ -1522,6 +1551,9 @@ export class NcDispatcher {
       const withContent = frozenContent !== undefined && (await frozenContent) !== undefined
       // A retry of a group send names the members to send again; the others were handled before.
       const earlier = entry.payload.memberRetry
+      // A judged row names its members on the first pass too: the group sends to no other.
+      const onlyMembers =
+        earlier?.members ?? (entry.payload.audience === undefined ? undefined : target.memberIds)
       const result = await this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
@@ -1532,12 +1564,15 @@ export class NcDispatcher {
           ...(withContent && deliveryRef !== undefined
             ? { content: contentPathOf(deliveryRef) }
             : {}),
-          ...(earlier === undefined
+          ...(onlyMembers === undefined
             ? {}
             : {
                 metadata: {
                   ...named.metadata,
-                  [NOTIFICATION_META_RETRY_MEMBERS]: [...earlier.members],
+                  [NOTIFICATION_META_RETRY_MEMBERS]: [...onlyMembers],
+                  ...(target.barredMemberIds !== undefined
+                    ? { [NOTIFICATION_META_BARRED_MEMBERS]: [...target.barredMemberIds] }
+                    : {}),
                 },
               }),
         },
@@ -3662,8 +3697,11 @@ export class NcDispatcher {
    * rule's owner. The rule owner is included for a global rule too, and nothing here ever widens
    * to every signed-in caller.
    */
-  private mediaReaders(entry: NcOutboxEntry, target: NcTargetRef): Promise<readonly string[]> {
-    return collectMediaReaders(
+  private async mediaReaders(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+  ): Promise<readonly string[]> {
+    const readers = await collectMediaReaders(
       {
         resolveTarget: (id) => this.resolveTarget(id),
         ruleOwnerOf: async () => this.deps.ruleOwnerOf?.(entry.ruleId),
@@ -3673,6 +3711,8 @@ export class NcDispatcher {
       },
       [target],
     )
+    const { audience } = entry.payload
+    return audience === undefined ? readers : readers.filter((userId) => audience.includes(userId))
   }
 
   /** The full attachment list: the policy still (zone-cropped when the rule

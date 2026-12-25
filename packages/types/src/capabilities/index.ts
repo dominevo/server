@@ -3978,6 +3978,9 @@ export {
   NotificationRaiseOutputSchema,
   NotificationRaiseRefusedReasonSchema,
   NotificationRaiseResultSchema,
+  NOTIFICATION_RAISE_MAX_SUBJECT_IDS,
+  NotificationRaiseSubjectSchema,
+  NotificationSendSupportSchema,
   NotificationSendCategorySchema,
   NotificationSendMediaSchema,
   NotificationSendMediaTypeSchema,
@@ -3994,6 +3997,8 @@ export {
   type NotificationRaiseOutput,
   type NotificationRaiseRefusedReason,
   type NotificationRaiseResult,
+  type NotificationRaiseSubject,
+  type NotificationSendSupport,
   type NotificationSendRecipient,
   notificationSendCapability,
 } from './notification-send.cap.js'
@@ -4017,6 +4022,19 @@ export {
   type NotificationAnswerDeliverOutput,
   notificationAnswersCapability,
 } from './notification-answers.cap.js'
+export {
+  isNotificationAudienceCaller,
+  NOTIFICATION_AUDIENCE_CALLER,
+  NOTIFICATION_AUDIENCE_MAX_IDS,
+  NOTIFICATION_AUDIENCE_MAX_USERS,
+  NOTIFICATION_AUDIENCE_TIMEOUT_MS,
+  NotificationAudienceInputSchema,
+  NotificationAudienceOutputSchema,
+  type INotificationAudienceProvider,
+  type NotificationAudienceInput,
+  type NotificationAudienceOutput,
+  notificationAudienceCapability,
+} from './notification-audience.cap.js'
 export {
   type GuestAccessRefusal,
   type GuestAccessResult,
@@ -5462,6 +5480,7 @@ import type { notificationGroupsCapability } from './notification-groups.cap.js'
 import type { notificationSendCapability } from './notification-send.cap.js'
 import type { calendarDigestAdoptionCapability } from './calendar-digest-adoption.cap.js'
 import type { notificationAnswersCapability } from './notification-answers.cap.js'
+import type { notificationAudienceCapability } from './notification-audience.cap.js'
 import type { notificationSourceCapability } from './notification-source.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
@@ -5714,6 +5733,7 @@ type AnyCapability =
   | typeof notificationSendCapability
   | typeof calendarDigestAdoptionCapability
   | typeof notificationAnswersCapability
+  | typeof notificationAudienceCapability
   | typeof notificationSourceCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability

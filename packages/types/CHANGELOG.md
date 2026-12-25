@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An addon can say what a notification or an event is about, and the hub asks it who may be told (capability notification-audience).
+
+### Changed
+
+- raiseAboutSubject and notification-send.getSupport: an addon raises a notification about something not everybody may see only when the notification centre checks it.
+
 ## [0.1.146] - 2026-12-25
 
 ### Changed

@@ -4,7 +4,7 @@
 
 # Capabilities
 
-263 capability definitions in `packages/types/src/capabilities/`.
+264 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (147)
+## System-scoped (148)
 
 Singleton or collection providers, addressed without a device.
 
@@ -242,11 +242,12 @@ Singleton or collection providers, addressed without a device.
 | `node-streams` | 1 | — | — | — | ✓ | — |
 | `nodes` | 15 | — | — | — | — | — |
 | `notification-answers` | 1 | — | — | — | — | — |
+| `notification-audience` | 1 | — | — | — | — | `media-library` |
 | `notification-groups` | 11 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
 | `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
-| `notification-send` | 2 | — | — | — | — | `pipeline-analytics` |
+| `notification-send` | 3 | — | — | — | — | `pipeline-analytics` |
 | `notification-source` | 7 | — | — | — | ✓ | `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |

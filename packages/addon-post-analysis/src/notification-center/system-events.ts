@@ -33,6 +33,7 @@ import {
   isNodeLivenessKind,
 } from './liveness-holdoff.js'
 import { NcLivenessLedger, ledgeredLiveness, type NcLivenessRow } from './liveness-ledger.js'
+import { markUnstatedSubject } from './audience/concerns.js'
 import { OccupancyStore } from './occupancy-store.js'
 import { NcPlannedUpdateReturn, plannedUpdateNodeSubject } from './planned-update-return.js'
 import { NcPlannedUpdateWindow } from './planned-update-window.js'
@@ -101,6 +102,8 @@ export interface SystemEventsHost {
   readonly addonEventKinds: NcAddonEventKinds
   admitAlertEpisode(event: SystemEvent, via: 'bus' | 'reconcile'): boolean
   readonly alertEpisodes: NcAlertEpisodeLedger
+  /** Whether the addon is known to limit who may see its things: from memory, never a read. */
+  mustStateSubject(addonId: string): boolean
   readonly alertEpisodesLoaded: boolean
   announceRuleHealth(): void
   readonly calendarEventsProducer: NcCalendarEventsProducer | null
@@ -211,9 +214,11 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
   const lookup = host.deviceDirectory.lookup()
   // D49: the names are mirrored off the event path; this only kicks a throttled refresh.
   host.nodeNames.refresh()
-  const incoming = incomingFromSystemEvent(event, lookup, host.addonEventKinds.lookup(), (nodeId) =>
+  const read = incomingFromSystemEvent(event, lookup, host.addonEventKinds.lookup(), (nodeId) =>
     host.nodeNames.name(nodeId),
   )
+  const incoming =
+    read === null ? null : markUnstatedSubject(read, (addonId) => host.mustStateSubject(addonId))
   if (incoming === null) {
     // A stream-health flip the gate deliberately refused (a lazy-dial
     // suspend, its resume, a first packet, a released broker). Stated out

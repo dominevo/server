@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Hooks for the notification-audience capability.
+
 ## [0.1.108] - 2026-12-25
 
 ### Changed

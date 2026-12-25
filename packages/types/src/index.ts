@@ -2148,12 +2148,15 @@ export {
 // Addon-declared event kinds (planning#855)
 export {
   ADDON_EVENT_KIND_PATTERN,
+  ADDON_EVENT_MAX_SUBJECT_IDS,
   ADDON_EVENT_SECRET_SEGMENT_PATTERN,
   isSecretPayloadKey,
   payloadKeySegments,
   AddonEventDeclarationError,
   AddonEventKindSchema,
   addonEventDeclarations,
+  addonEventSubjectIds,
+  AddonEventSubjectSchema,
   defineAddonEvents,
   emitAddonEvent,
   MAX_ADDON_EVENT_KINDS,
@@ -2166,6 +2169,7 @@ export type {
   AddonEventData,
   AddonEventKind,
   AddonEventSpec,
+  AddonEventSubject,
   DefinedAddonEvent,
   ListedAddonEventKind,
 } from './events/addon-event-kinds.js'
@@ -2650,6 +2654,11 @@ export {
   resolveAttachmentUrls,
 } from './notification/attachment-url.js'
 export { deliveryParamsDeclaredBy, resolveDeliveryParams } from './notification/delivery-params.js'
+export { raiseAboutSubject } from './notification/raise-about-subject.js'
+export type {
+  NotificationRaiseAboutInput,
+  NotificationSendDoor,
+} from './notification/raise-about-subject.js'
 export {
   attachmentKindsOf,
   deliverableFields,
@@ -3636,7 +3645,9 @@ export {
   NOTIFICATION_META_DELIVERY_ID,
   NOTIFICATION_META_EVENT_KIND,
   NOTIFICATION_META_GROUP_ID,
+  NOTIFICATION_META_BARRED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
+  barredMembersOf,
   NOTIFICATION_META_RULE_ID,
   NotificationEventKindSchema,
   retryMembersOf,

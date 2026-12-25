@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
 - The push to the Dominevo app carries what each alarm button does; an oversized push gives that up before any picture or button
+- A question about who may be told of a subject carries the verified id of the addon that asks.
 
 ### Changed
 

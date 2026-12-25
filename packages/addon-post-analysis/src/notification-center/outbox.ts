@@ -82,6 +82,7 @@ import {
   type NcOutboxRaise,
   type NcRaiseSuppressed,
 } from './raise/raise-row.js'
+import type { NcAudienceConcern } from './audience/concerns.js'
 
 /**
  * @durable class=ledger owner=notification-center database=events
@@ -412,6 +413,12 @@ export interface NcOutboxPayload {
    * inbox skips it. Written only on a raised row.
    */
   readonly suppressed?: NcRaiseSuppressed
+  /**
+   * The people the addon behind the row allowed its subject to, at the last send that asked
+   * (planning#1589). Absent on a row about nothing an addon limits, and on one no send judged yet:
+   * `mayReadRow` tells the two apart.
+   */
+  readonly audience?: readonly string[]
   /**
    * The row came from an operator-injected SYNTHETIC event (the rule tester),
    * not from a persisted pipeline/sensor record.
@@ -790,6 +797,13 @@ export interface NcOutboxPayload {
        * intake. The snooze buttons look the kind's `snoozeKey` up with it (planning#907).
        */
       readonly addonEventKind?: string
+      /**
+       * `addon-event` rows only: the ids the event said it is about (planning#1589), judged by its
+       * addon at the send. Absent = it stated none; empty = it stated what cannot be read.
+       */
+      readonly subjectIds?: readonly string[]
+      /** A grouped summary of addon events: what each of them was about. */
+      readonly concerns?: readonly NcAudienceConcern[]
       readonly deviceId?: number
       /**
        * The device's `DeviceType` at intake. Frozen here — not looked up at
@@ -952,6 +966,8 @@ export type NcDeliverResult =
       /** A raised row a gate silenced: nothing left, and the inbox must not show it. */
       readonly suppressed?: NcRaiseSuppressed
       readonly liveOmitted?: NcLiveOmittedReason
+      /** Who the addon behind the row allowed: written to {@link NcOutboxPayload.audience}. */
+      readonly audience?: readonly string[]
       readonly confirm?: NcOutboxConfirmVerdict
       readonly artifactIds?: readonly string[]
       readonly attachments?: readonly NcHistoryAttachment[]
@@ -967,6 +983,13 @@ export type NcDeliverResult =
        * only them, even on a sent-once target. Absent = nothing may be sent again.
        */
       readonly retry?: NcMemberRetry
+      readonly audience?: readonly string[]
+      /**
+       * Nothing left, because of who may see the subject (planning#1589). `barred` is final and
+       * the row is erased; `unanswered` is asked again, on a sent-once target too, and the row is
+       * erased when the attempts run out.
+       */
+      readonly audienceRefused?: 'barred' | 'unanswered'
     }
 
 export interface NcOutboxDeps extends DurableKindDeps {
@@ -1080,12 +1103,18 @@ const DELIVERY_DEADLINE_MS = 120_000
 const DELIVERY_ABANDON_MS = 600_000
 /** Where a folded member's summary stands. */
 type SummaryState =
-  | { readonly kind: 'sent' }
+  /** `audience`: who the summary was allowed to; each of them may see every member of it. */
+  | { readonly kind: 'sent'; readonly audience?: readonly string[] }
   | { readonly kind: 'replaced'; readonly by: NonNullable<NcOutboxPayload['replacedBy']> }
   | { readonly kind: 'dead'; readonly error?: string }
   | { readonly kind: 'waiting' }
   | { readonly kind: 'missing' }
   | { readonly kind: 'unreadable' }
+
+function sentState(summary: NcOutboxEntry): SummaryState {
+  const { audience } = summary.payload
+  return { kind: 'sent', ...(audience !== undefined ? { audience } : {}) }
+}
 
 /** Every summary a folded member follows. */
 function memberSummaries(entry: NcOutboxEntry): readonly string[] {
@@ -1352,6 +1381,17 @@ export class NcOutbox {
   async deleteEntry(id: string): Promise<boolean> {
     const entry = await this.getEntry(id)
     if (entry === null) return false
+    await this.buryRow(entry)
+    this.logger.info('delivery record deleted by its recipient', {
+      tags: { deviceId: entry.deviceId },
+      meta: { id, ruleId: entry.ruleId, targetId: entry.targetId, status: entry.status },
+    })
+    return true
+  }
+
+  /** Replace a row by its tombstone; see {@link deleteEntry}. A failed write throws. */
+  private async buryRow(entry: NcOutboxEntry): Promise<void> {
+    const { id } = entry
     const tombstone = {
       id,
       deviceId: entry.deviceId,
@@ -1376,11 +1416,44 @@ export class NcOutbox {
     this.pending.delete(id)
     this.retryLoggedAt.delete(id)
     this.knownIds.add(id)
-    this.logger.info('delivery record deleted by its recipient', {
+  }
+
+  /**
+   * End a row nobody may be told about (planning#1589): it was sent to no one, so no word of it is
+   * kept, in its own row or in the rows a summary stands for. A tombstone that cannot be written
+   * leaves the row waiting, unsent, and the next attempt judges it again.
+   */
+  private async eraseRefused(entry: NcOutboxEntry, attempts: number, error: string): Promise<void> {
+    const folded = [...this.pending.values()].filter((row) =>
+      memberSummaries(row).includes(entry.id),
+    )
+    try {
+      for (const row of [...folded, entry]) await this.buryRow(row)
+    } catch (err) {
+      this.logger.warn('outbox: a row nobody may be told about could not be erased, kept unsent', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId, error: String(err) },
+      })
+      const kept: NcOutboxEntry = {
+        ...entry,
+        nextAttemptAt: this.now() + this.backoffMs(attempts),
+        updatedAt: this.now(),
+        lastError: error,
+      }
+      this.pending.set(entry.id, kept)
+      await this.mutate(kept)
+      return
+    }
+    this.logger.info('outbox entry erased: nobody may be told about its subject', {
       tags: { deviceId: entry.deviceId },
-      meta: { id, ruleId: entry.ruleId, targetId: entry.targetId, status: entry.status },
+      meta: {
+        ruleId: entry.ruleId,
+        targetId: entry.targetId,
+        attempts,
+        error,
+        rows: folded.length + 1,
+      },
     })
-    return true
   }
 
   /**
@@ -1499,7 +1572,7 @@ export class NcOutbox {
     if (row.status === 'sent') {
       return row.payload.replacedBy !== undefined
         ? { kind: 'replaced', by: row.payload.replacedBy }
-        : { kind: 'sent' }
+        : sentState(row)
     }
     if (row.status === 'dead') {
       return row.lastError !== undefined ? { kind: 'dead', error: row.lastError } : { kind: 'dead' }
@@ -1546,6 +1619,7 @@ export class NcOutbox {
         })
       }
       const replaced = states.find((st) => st.kind === 'replaced')
+      const judged = states.find((st) => st.kind === 'sent' && st.audience !== undefined)
       const done: NcOutboxEntry = {
         ...member,
         status: failed === undefined ? 'sent' : 'dead',
@@ -1553,7 +1627,9 @@ export class NcOutbox {
         ...(error !== undefined ? { lastError: error } : {}),
         ...(failed === undefined && replaced?.kind === 'replaced'
           ? { payload: { ...member.payload, replacedBy: replaced.by } }
-          : {}),
+          : failed === undefined && judged?.kind === 'sent' && judged.audience !== undefined
+            ? { payload: { ...member.payload, audience: judged.audience } }
+            : {}),
       }
       this.pending.delete(member.id)
       await this.mutate(done)
@@ -2922,7 +2998,11 @@ export class NcOutbox {
       !result.permanent &&
       entry.attempts + 1 >= this.maxAttempts
     ) {
-      result = { ok: true, unreached: result.error }
+      result = {
+        ok: true,
+        unreached: result.error,
+        ...(result.audience !== undefined ? { audience: result.audience } : {}),
+      }
       this.logger.warn('outbox entry sent with group members unreached', {
         tags: { deviceId: entry.deviceId },
         meta: {
@@ -2955,6 +3035,7 @@ export class NcOutbox {
         ...(result.renderedTitle !== undefined ? { renderedTitle: result.renderedTitle } : {}),
         ...(result.renderedBody !== undefined ? { renderedBody: result.renderedBody } : {}),
         ...(result.liveOmitted !== undefined ? { liveOmitted: result.liveOmitted } : {}),
+        ...(result.audience !== undefined ? { audience: result.audience } : {}),
         ...(result.suppressed !== undefined && raise !== undefined
           ? { suppressed: result.suppressed }
           : {}),
@@ -2973,13 +3054,23 @@ export class NcOutbox {
       this.retryLoggedAt.delete(entry.id)
       await this.mutate(sent)
       await this.notifySent(sent)
-      await this.resolveFolded(entry.id, { kind: 'sent' })
+      await this.resolveFolded(entry.id, sentState(sent))
       return
     }
     const attempts = entry.attempts + 1
     const exhausted = attempts >= this.maxAttempts
     const memberRetry = result.retry !== undefined && result.retry.members.length > 0
-    const sentOnce = !memberRetry && this.targetSentOnce(entry.targetId)
+    if (
+      result.audienceRefused === 'barred' ||
+      (result.audienceRefused !== undefined && exhausted)
+    ) {
+      await this.eraseRefused(entry, attempts, result.error)
+      return
+    }
+    // A question that went unanswered sent nothing: asking again repeats no delivery.
+    const sentOnce =
+      !memberRetry && result.audienceRefused === undefined && this.targetSentOnce(entry.targetId)
+    const judged = result.audience !== undefined ? { audience: result.audience } : {}
     if (result.permanent || exhausted || sentOnce) {
       // A sent-once target is never retried, so the failed or timed-out attempt ends the row here
       // and says why (the outcome of a timed-out send is unknown).
@@ -2991,6 +3082,7 @@ export class NcOutbox {
         attempts,
         updatedAt: now,
         lastError: error,
+        payload: { ...entry.payload, ...judged },
       }
       this.pending.delete(entry.id)
       this.retryLoggedAt.delete(entry.id)
@@ -3024,9 +3116,11 @@ export class NcOutbox {
       nextAttemptAt,
       updatedAt: now,
       lastError: result.error,
-      ...(result.retry !== undefined && memberRetry
-        ? { payload: { ...entry.payload, memberRetry: result.retry } }
-        : {}),
+      payload: {
+        ...entry.payload,
+        ...judged,
+        ...(result.retry !== undefined && memberRetry ? { memberRetry: result.retry } : {}),
+      },
     }
     this.pending.set(entry.id, retry)
     await this.mutate(retry)

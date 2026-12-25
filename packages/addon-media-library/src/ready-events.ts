@@ -1,4 +1,8 @@
-import { defineAddonEvents, emitAddonEvent } from '@dominevo/types/addon'
+import {
+  ADDON_EVENT_MAX_SUBJECT_IDS,
+  defineAddonEvents,
+  emitAddonEvent,
+} from '@dominevo/types/addon'
 import type { IEventBus, IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import type { FollowedSubject, NotFollowed } from './follow-service.js'
@@ -58,9 +62,17 @@ export function rangeOf(episodes: readonly Episode[]): string {
   return `${head}–S${pad(last.season)}E${pad(last.episode)}`
 }
 
+interface HeldEpisode extends Episode {
+  readonly title: string
+}
+
+/** The series itself takes one of the ids an event may name. */
+const EPISODES_PER_EVENT = ADDON_EVENT_MAX_SUBJECT_IDS - 1
+
 interface Batch {
   readonly subject: FollowedSubject
-  readonly episodes: Map<string, Episode & { readonly title: string }>
+  /** By item id. */
+  readonly episodes: Map<string, HeldEpisode>
   cancel: () => void
 }
 
@@ -115,13 +127,16 @@ export class ReadyNotifier {
       return
     }
     if (subject.kind === 'movie') {
-      this.emitReady({
-        title: subject.title,
-        kind: 'movie',
-        itemId: subject.itemId,
-        count: 1,
-        ...(subject.year === null ? {} : { year: subject.year }),
-      })
+      this.emitReady(
+        {
+          title: subject.title,
+          kind: 'movie',
+          itemId: subject.itemId,
+          count: 1,
+          ...(subject.year === null ? {} : { year: subject.year }),
+        },
+        [subject.itemId, file.id],
+      )
       logger.info('ready: followed movie announced', {
         tags: { itemId: subject.itemId },
         meta: { title: subject.title },
@@ -158,28 +173,44 @@ export class ReadyNotifier {
     const batch = this.batches.get(seriesId)
     if (batch === undefined) return
     this.batches.delete(seriesId)
-    const episodes = [...batch.episodes.values()]
-    const seasons = new Set(episodes.map((e) => e.season))
-    const [only] = episodes
-    const season = seasons.size === 1 ? only?.season : undefined
-    this.emitReady({
-      title: batch.subject.title,
-      kind: 'series',
-      itemId: batch.subject.itemId,
-      count: episodes.length,
-      range: rangeOf(episodes),
-      ...(episodes.length === 1 && only !== undefined ? { episodeTitle: only.title } : {}),
-      ...(season === undefined ? {} : { season }),
-      ...(batch.subject.year === null ? {} : { year: batch.subject.year }),
-    })
+    const held = [...batch.episodes]
+    // An event names every episode it is about; one series with more of them takes several events.
+    for (let at = 0; at < held.length; at += EPISODES_PER_EVENT)
+      this.emitSeries(batch.subject, held.slice(at, at + EPISODES_PER_EVENT))
     this.deps.logger.info('ready: series batch announced', {
       tags: { itemId: seriesId },
-      meta: { count: episodes.length },
+      meta: { count: held.length },
     })
   }
 
-  private emitReady(payload: ReadyPayload): void {
-    emitAddonEvent(this.deps.bus, MEDIA_LIBRARY_EVENTS.ready, payload)
+  private emitSeries(
+    subject: FollowedSubject,
+    held: readonly (readonly [string, HeldEpisode])[],
+  ): void {
+    const episodes = held.map(([, episode]) => episode)
+    const seasons = new Set(episodes.map((e) => e.season))
+    const [only] = episodes
+    const season = seasons.size === 1 ? only?.season : undefined
+    this.emitReady(
+      {
+        title: subject.title,
+        kind: 'series',
+        itemId: subject.itemId,
+        count: episodes.length,
+        range: rangeOf(episodes),
+        ...(episodes.length === 1 && only !== undefined ? { episodeTitle: only.title } : {}),
+        ...(season === undefined ? {} : { season }),
+        ...(subject.year === null ? {} : { year: subject.year }),
+      },
+      [subject.itemId, ...held.map(([id]) => id)],
+    )
+  }
+
+  /** `ids`: every item the words are about, so a rule's notification skips who may not see one. */
+  private emitReady(payload: ReadyPayload, ids: readonly string[]): void {
+    emitAddonEvent(this.deps.bus, MEDIA_LIBRARY_EVENTS.ready, payload, {
+      ids: [...new Set(ids)],
+    })
   }
 
   /** Stop: the open batches are dropped, each named in the log. */

@@ -1667,6 +1667,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         ...(input.until !== undefined ? { until: input.until } : {}),
         ...(input.untilId !== undefined ? { untilId: input.untilId } : {}),
         ...(input.allUsers === true ? { allTargets: true } : {}),
+        viewerUserId: c.userId,
         limit: input.limit,
       })
       if (page.truncated) {

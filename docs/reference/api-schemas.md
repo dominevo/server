@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1693 shared schemas.**
+**1697 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4274,7 +4274,7 @@ Enum: `"session" \| "token" \| "magic-code"`
 
 ### `GroupSkipReasonSchema`
 
-Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned"`
+Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned" \| "subject-not-allowed"`
 
 ### `GroupStatusSchema`
 
@@ -8052,6 +8052,15 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `status`: `"accepted" \| "ignored"`
 - `reason?`: `string`
 
+### `NotificationAudienceInputSchema`
+
+- `ids`: `string[]`
+- `userIds`: `string[]`
+
+### `NotificationAudienceOutputSchema`
+
+- `userIds`: `string[]`
+
 ### `NotificationCancelInputSchema`
 
 - `occurrenceKeys`: `string[]`
@@ -8159,6 +8168,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `notAfter?`: `number`
 - `content?`: `<custom>`
 - `choices?`: `NotificationRaiseChoiceSchema[]`
+- `subject?`: `NotificationRaiseSubjectSchema`
 
 ### `NotificationRaiseOutputSchema`
 
@@ -8174,6 +8184,10 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `{ recipient: number; targetId?: string; status: "duplicate"; deliveryId: string }`
 - `{ recipient: number; targetId?: string; status: "refused"; reason: NotificationRaiseRefusedReasonSchema; retryAfterMs?: number; contentRefusal?: NotificationRaiseContentRefusalSchema }`
 - `{ recipient: number; targetId?: string; status: "failed"; error: string }`
+
+### `NotificationRaiseSubjectSchema`
+
+- `ids`: `string[]`
 
 ### `NotificationSchema`
 
@@ -8222,6 +8236,10 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 
 - `{ kind: "target"; targetId: string }`
 - `{ kind: "user"; userId: string }`
+
+### `NotificationSendSupportSchema`
+
+- `subject`: `boolean`
 
 ### `NotificationSendTranslationSchema`
 

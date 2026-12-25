@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1975 method paths across 263 capabilities.
+ * Coverage: 1977 method paths across 264 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1129,6 +1129,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'nodes.undeployAddon': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'nodeStreams.open': { capName: "node-streams", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationAnswers.deliver': { capName: "notification-answers", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationAudience.whoMaySee': { capName: "notification-audience", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationGroups.clearImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.history': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.importImageUrl': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
@@ -1184,6 +1185,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.testRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.updateRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.cancel': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSend.getSupport': { capName: "notification-send", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.raise': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSource.deleteRule': { capName: "notification-source", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSource.listKinds': { capName: "notification-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -2175,6 +2177,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "node-streams",
   "nodes",
   "notification-answers",
+  "notification-audience",
   "notification-groups",
   "notification-output",
   "notification-own-history",
@@ -2492,6 +2495,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "node-streams",
   "nodes",
   "notification-answers",
+  "notification-audience",
   "notification-groups",
   "notification-output",
   "notification-own-history",

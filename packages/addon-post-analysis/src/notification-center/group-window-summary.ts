@@ -13,6 +13,7 @@
 
 import { NC_SYSTEM_EVENT_CLASS_SPECS, type NcRule, type NcSystemEventKind } from '@dominevo/types'
 import { frozenDeviceLabel, type NcDeviceNameResolver } from './device-directory.js'
+import { audienceConcernsOf } from './audience/concerns.js'
 import type { NcOutboxEntry } from './outbox.js'
 import {
   NC_SYSTEM_DEVICE_ID,
@@ -60,6 +61,8 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   // One that may make a sound, or that names a failure, decides for the burst (planning#1580).
   const silent = members.every((system) => system?.silent === true)
   const failure = members.some((system) => system?.failure === true)
+  // Its words are every member's: only who may see them all may read it (planning#1589).
+  const concerns = input.entries.flatMap((entry) => audienceConcernsOf(entry))
   return {
     kind: 'system-event',
     recordId: groupWindowRecordId(input.rule.id, input.targetId, input.openedAt),
@@ -71,6 +74,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
       kind,
       ...(silent ? { silent: true as const } : {}),
       ...(failure ? { failure: true as const } : {}),
+      ...(concerns.length > 0 ? { concerns } : {}),
       subject: `group-window:${input.rule.id}:${input.targetId}`,
       titleKey: title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY,
       bodyKey: NC_STATE_SUMMARY_BODY_KEY,

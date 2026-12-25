@@ -41,6 +41,7 @@ import { lockMethodMatches, lockUserMatches } from '@dominevo/types'
 import { lockPrincipalOf } from './lock-principal.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
+import type { NcAudienceConcern } from './audience/concerns.js'
 import {
   canonicalStoredDeviceType,
   consumableLowPercentOf,
@@ -318,6 +319,9 @@ export interface NcSystemEventSubject {
    * CLOSED on a subject that lacks it.
    */
   readonly addonEventKind?: string
+  /** What an `addon-event` said it is about, and what the events of a grouped one did (planning#1589). */
+  readonly subjectIds?: readonly string[]
+  readonly concerns?: readonly NcAudienceConcern[]
   readonly data: Readonly<Record<string, unknown>>
 }
 

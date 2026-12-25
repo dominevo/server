@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1959 of 1975 methods.
+ * Coverage: 1961 of 1977 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1093,6 +1093,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
   "notificationAnswers.deliver": "Hand one answer to the addon that raised the notification. A throw is retried.",
+  "notificationAudience.whoMaySee": "Which of these people may see all of these ids.",
   "notificationGroups.clearImage": "Remove the group's image (the original too); the group falls back to its glyph.",
   "notificationGroups.history": "The external posts to groups, newest first, with every member's outcome.",
   "notificationGroups.importImageUrl": "Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original.",
@@ -1148,6 +1149,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.testRule": "Dry-run a rule against recently persisted records (object events for immediate, closed tracks for track-end). Mutation kind only to carry the full rule object safely; no side effects.",
   "notificationRules.updateRule": "Update a notification rule; the full rule must be sent.",
   "notificationSend.cancel": "Cancel the caller's own not-yet-sent notifications by occurrence key.",
+  "notificationSend.getSupport": "What this centre honours of a raise. Raise with a subject through raiseAboutSubject.",
   "notificationSend.raise": "Raise one notification for named recipients. Every recipient gets its own answer; the caller is the transport's stamp (an unstamped call is refused: caller-required).",
   "notificationSource.deleteRule": "Delete one rule.",
   "notificationSource.listKinds": "The rule kinds this addon offers, with their form, in the asked language.",

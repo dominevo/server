@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1975 methods.**
+**264 capabilities · 1977 methods.**
 
 ## Method index
 
@@ -1112,6 +1112,7 @@
 | `nodes.setProcessLogLevel` | mutation | admin | nodes |
 | `nodes.executeQuery` | mutation | admin | nodes |
 | `notificationAnswers.deliver` | mutation | admin | notification-answers |
+| `notificationAudience.whoMaySee` | query | admin | notification-audience |
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
 | `notificationGroups.revealMagicCode` | query | protected | notification-groups |
@@ -1167,6 +1168,7 @@
 | `notificationRules.activateAlarmProfile` | mutation | admin | notification-rules |
 | `notificationRules.getAlarmSensors` | query | admin | notification-rules |
 | `notificationSend.raise` | mutation | admin | notification-send |
+| `notificationSend.getSupport` | query | admin | notification-send |
 | `notificationSend.cancel` | mutation | admin | notification-send |
 | `notificationSource.listKinds` | query | admin | notification-source |
 | `notificationSource.listRules` | query | admin | notification-source |
@@ -4825,6 +4827,17 @@
 |---|---|---|---|---|---|
 | deliver | `notificationAnswers.deliver` | mutation | admin | `NotificationAnswerDeliverInputSchema` | `NotificationAnswerDeliverOutputSchema` |
 
+### `notification-audience` → `notificationAudience.*`
+
+- **Source:** `packages/types/src/capabilities/notification-audience.cap.ts:54`
+- **Meta:** scope: `system` · mode: `collection` · mount: `collection`
+- **Archetypes:** —
+- **Provider interface:** `INotificationAudienceProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| whoMaySee | `notificationAudience.whoMaySee` | query | admin | `NotificationAudienceInputSchema` | `NotificationAudienceOutputSchema` |
+
 ### `notification-groups` → `notificationGroups.*`
 
 - **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
@@ -4848,7 +4861,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:678`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:680`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4921,7 +4934,7 @@
 
 ### `notification-send` → `notificationSend.*`
 
-- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:228`
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:254`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationSendProvider`
@@ -4929,6 +4942,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | raise | `notificationSend.raise` | mutation | admin | `NotificationRaiseInputSchema` | `NotificationRaiseOutputSchema` |
+| getSupport | `notificationSend.getSupport` | query | admin | `{}` | `NotificationSendSupportSchema` |
 | cancel | `notificationSend.cancel` | mutation | admin | `NotificationCancelInputSchema` | `NotificationCancelOutputSchema` |
 
 ### `notification-source` → `notificationSource.*`

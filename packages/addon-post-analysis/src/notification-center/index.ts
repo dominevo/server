@@ -451,6 +451,8 @@ import { NcAnswerHandover } from './content-answer-handover.js'
 import { answersRaiseOf, type NcContentAnswersPorts } from './content-answers-plane.js'
 import { NcContentAnswersStore } from './content-answers-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
+import { NcAudienceGate } from './audience/audience-gate.js'
+import { mayReadRow } from './audience/concerns.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { raiseOf } from './raise/raise-row.js'
@@ -1433,10 +1435,18 @@ export class NotificationCenter implements NcEventConsumer {
           return []
         }),
     })
+    const { listAddonEventKinds } = deps
     this.addonEventKinds = new NcAddonEventKinds({
       logger: this.logger.child('addon-event-kinds'),
-      ...(deps.listAddonEventKinds !== undefined
-        ? { listAddonEventKinds: deps.listAddonEventKinds }
+      ...(listAddonEventKinds !== undefined
+        ? {
+            // An addon's event is accepted once its kind is known: by then the roster says whether
+            // the event must state its subject (`mustStateSubject`).
+            listAddonEventKinds: async () => {
+              await this.raiseAddonState?.warm()
+              return listAddonEventKinds()
+            },
+          }
         : {}),
     })
     this.zoneOwners = new NcZoneOwnershipCache({
@@ -1547,8 +1557,23 @@ export class NotificationCenter implements NcEventConsumer {
             ...(deps.contentBlobs !== undefined ? { contentBlobs: deps.contentBlobs } : {}),
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })
+    const { listUsers } = deps
     this.dispatcher = new NcDispatcher({
       ...deps.dispatcher,
+      // Who may be told about what an addon limits (planning#1589), asked at every send.
+      audience: new NcAudienceGate({
+        declares: async (addonId) =>
+          this.raiseAddonState === null ? false : this.raiseAddonState.asksAudience(addonId),
+        onUnknownAddon: (entry, addonId) =>
+          this.logger.warn('notification sent unchecked: the addon roster was never read', {
+            tags: { deviceId: entry.deviceId },
+            meta: { ruleId: entry.ruleId, targetId: entry.targetId, addonId },
+          }),
+        ...(deps.raise?.whoMaySee !== undefined ? { ask: deps.raise.whoMaySee } : {}),
+        ...(listUsers !== undefined
+          ? { listUserIds: async () => (await listUsers()).map((user) => user.id) }
+          : {}),
+      }),
       ...(this.reviewSets !== null ? { reviewSets: this.reviewSets } : {}),
       ...(this.reviewSets !== null && deps.contentBlobs !== undefined
         ? { contents: this.reviewSets }
@@ -2520,14 +2545,17 @@ export class NotificationCenter implements NcEventConsumer {
     ownTargetIds: () => Promise<readonly string[]>,
     query: OwnHistoryQuery,
   ): Promise<OwnHistoryPage> {
+    const hidden = new Set<string>()
     return listOwnHistory(
       {
         ownTargetIds,
+        isHidden: (rowId) => hidden.has(rowId),
         readBatch: async (batch) => {
           const rows = await this.outbox.queryHistory(toStoreQuery(batch))
           const mapped: NcHistoryEntry[] = []
           for (const row of rows) {
             try {
+              if (!mayReadRow(row, query.viewerUserId)) hidden.add(row.id)
               mapped.push(outboxEntryToHistory(this.texts, row))
             } catch {
               this.logger.debug('listOwnHistory: skipping malformed outbox row', {
@@ -2884,6 +2912,7 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceAlerts() {
         return self.deviceAlerts
       },
+      mustStateSubject: (addonId) => self.raiseAddonState?.knownToAsk(addonId) === true,
       get addonEventKinds() {
         return self.addonEventKinds
       },

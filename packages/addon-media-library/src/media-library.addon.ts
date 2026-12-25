@@ -18,6 +18,7 @@ import {
   mediaCastCapability,
   type AddonInitResult,
   auditSourceCapability,
+  notificationAudienceCapability,
   type IAuditSourceProvider,
 } from '@dominevo/types'
 import { buildAddressRoles } from './address-roles.js'
@@ -29,6 +30,7 @@ import {
 } from './cast/cast-provider.js'
 import { type CastSessions, createCastSessions } from './cast/cast-sessions.js'
 import { buildApp } from './app-source.js'
+import { createAudienceProvider } from './audience-provider.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
@@ -615,6 +617,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         },
         { capability: mediaCastCapability, provider: createMediaCastProvider(castSessions) },
         { capability: auditSourceCapability, provider: auditSource },
+        { capability: notificationAudienceCapability, provider: createAudienceProvider(store) },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },
       ],

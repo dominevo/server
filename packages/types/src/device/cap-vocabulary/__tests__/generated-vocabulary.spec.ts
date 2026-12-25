@@ -128,6 +128,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'notification-send',
   // planning#1504 (D1237): an answer given in a notification reaches the addon that raised it.
   'notification-answers',
+  // planning#1589: the centre asks an addon who may be told about a subject of its own.
+  'notification-audience',
   // planning#1520 (D1233): people's apps ask the hub's AI for a text.
   'ai-assist',
   // planning#1364: a phone's calendar widget reads the hub calendars.

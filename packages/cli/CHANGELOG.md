@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The API catalogue lists the notification-audience capability.
+
 ## [0.1.85] - 2026-12-25
 
 ### Changed
