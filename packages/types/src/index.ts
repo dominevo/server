@@ -828,6 +828,7 @@ export {
 export * from './schemas/notification-content.js'
 export * from './schemas/notification-block.js'
 export * from './schemas/notification-block-list.js'
+export * from './schemas/notification-block-pages.js'
 export * from './schemas/notification-blocks.js'
 export * from './schemas/notification-ask.js'
 export {

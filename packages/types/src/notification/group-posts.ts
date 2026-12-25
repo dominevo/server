@@ -4,7 +4,8 @@ import {
   ArtifactRefusalSchema,
   ArtifactRowSchema,
 } from '../artifacts/artifact.js'
-import { NotificationGlyphSchema, PostMessageSchema } from './face.js'
+import { NotificationBlocksFieldSchema } from '../schemas/notification-blocks.js'
+import { NotificationGlyphSchema, POST_BODY_MAX, PostMessageSchema } from './face.js'
 import { GroupImageSchema } from './notifier-group.js'
 
 /**
@@ -17,9 +18,29 @@ import { GroupImageSchema } from './notifier-group.js'
  * What a sender posts: a message (title, body, priority, https click link),
  * and optionally an image the hub fetches ONCE from a public https address (`imageUrl`, planning#1259
  * S2.5). The address is judged by the artifact store's import, never here: one list of refusals.
+ * `blocks` are plain data the hub draws in the app (planning#1607), the same field an addon raises
+ * with; every other member reads the body, or the blocks said as text when the body is empty.
  */
-export const GroupMessageSchema = PostMessageSchema.extend({
+export const GroupMessageFieldsSchema = PostMessageSchema.extend({
+  /** May be empty only beside `blocks`. */
+  body: z.string().max(POST_BODY_MAX),
   imageUrl: z.string().min(1).max(2048).optional(),
+  blocks: NotificationBlocksFieldSchema.optional(),
+  /** Never drawn from this door. Read only to refuse a post that names it beside `blocks`. */
+  content: z.unknown().optional(),
+})
+
+/** Whether a post has something to say: a body, or blocks to say as one. */
+export function groupMessageSpeaks(message: {
+  readonly body?: string | undefined
+  readonly blocks?: unknown
+}): boolean {
+  return (message.body ?? '') !== '' || message.blocks !== undefined
+}
+
+export const GroupMessageSchema = GroupMessageFieldsSchema.refine(groupMessageSpeaks, {
+  message: 'A post needs a body or blocks',
+  path: ['body'],
 })
 export type GroupMessage = z.infer<typeof GroupMessageSchema>
 
@@ -89,6 +110,10 @@ export const NOTIFICATION_GROUP_ERROR_CODES = [
   'bad-code',
   /** The post's `imageUrl` was refused; nothing was delivered and no history row was written. */
   'image-refused',
+  /** The post's `blocks` do not hold; the reason and the place are in the error. Nothing was delivered. */
+  'blocks-refused',
+  /** The post names `content` beside `blocks`: one message has one drawing. */
+  'content-and-blocks',
   /** A member of a personal group is not the owner's own target (another user's, a system target, unknown). */
   'member-not-owned',
   /** A member could not be checked because a notifier provider did not answer; nothing was saved. */

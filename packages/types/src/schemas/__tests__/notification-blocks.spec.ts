@@ -3,7 +3,9 @@ import {
   fitNotificationList,
   judgeNotificationBlocks,
   NOTIFICATION_LIST_MAX_ROWS,
-  NOTIFICATION_LIST_MAX_SECTIONS,
+  NOTIFICATION_CONTENT_MAX_BYTES,
+  NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
+  NOTIFICATION_LIST_MAX_SENT_TEXT,
   NOTIFICATION_LIST_MAX_TEXT,
   NOTIFICATION_MAX_BLOCKS,
   type NotificationContent,
@@ -152,19 +154,93 @@ describe('a list drawn as one paged list (planning#1607)', () => {
     expect(low?.['noteInk']).toEqual({ t: 'ink', v: 'danger' })
     expect(plain?.['noteInk']).toBeUndefined()
   })
+})
 
-  it('fits the content bound at the most rows a list may hold', () => {
-    const sections = Array.from({ length: NOTIFICATION_LIST_MAX_SECTIONS }, (_, i) => ({
-      title: 'A day of the week',
-      count: 2,
-      rows: rows(i < 20 ? 3 : 2, {
-        detail: 'x'.repeat(60),
-        value: '06:00',
-        valueTone: 'info',
-        tone: 'info',
-      }),
-    }))
-    expect(refusal({ sections })).toBe('ok')
+describe('a list of any length', () => {
+  const more = (left: number): string => `and ${left} more`
+  const judge = (blocks: unknown) => {
+    const verdict = judgeNotificationBlocks(blocks, more)
+    if (!verdict.ok) throw new Error(`${verdict.reason} ${verdict.detail ?? ''}`)
+    return verdict
+  }
+  const listOf = (count: number, extra: Partial<NotificationListRow> = {}) => [
+    { kind: 'list', sections: [{ title: 'All', count, rows: rows(count, extra) }] },
+  ]
+  const lastPage = (content: NotificationContent): string[] =>
+    pageOf(content, Math.ceil(itemsOf(content).length / 6) - 1)
+
+  it.each([
+    [1, 1, undefined],
+    [6, 6, undefined],
+    [7, 7, undefined],
+    [NOTIFICATION_CONTENT_PAGED_MAX_ROWS, 200, undefined],
+    [NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1, 200, 'and 1 more'],
+    [1000, 200, 'and 800 more'],
+  ])('of %i rows draws %i and closes with %s', (count, drawnRows, closing) => {
+    const { content } = judge(listOf(count))
+    expect(itemsOf(content)).toHaveLength(drawnRows)
+    expect(pageOf(content, 0)[0]).toBe(`All | ${count}`)
+    const last = lastPage(content)
+    expect(last.at(-1)).toBe(closing ?? `Row ${count}`)
+    expect(last).toContain(`Row ${drawnRows}`)
+    // Said once, at the very end.
+    expect(itemsOf(content).filter((item) => item['closing'] !== undefined)).toHaveLength(
+      closing === undefined ? 0 : 1,
+    )
+  })
+
+  it('of no row is refused, as nothing to draw', () => {
+    expect(refusalOfAll(listOf(0))).toMatch(/^bad-shape blocks\.0/)
+  })
+
+  it('leaves out rows when the texts fill the content before the rows do, and counts them', () => {
+    const { content, json } = judge(
+      listOf(200, { title: '\u754c'.repeat(300), detail: '\u754c'.repeat(300) }),
+    )
+    const kept = itemsOf(content).length
+    expect(kept).toBeGreaterThan(50)
+    expect(kept).toBeLessThan(200)
+    expect(lastPage(content).at(-1)).toBe(`and ${200 - kept} more`)
+    const bytes = Buffer.byteLength(json)
+    expect(bytes).toBeLessThanOrEqual(NOTIFICATION_CONTENT_MAX_BYTES)
+    // One more row would not have fitted: nothing is left out for no reason.
+    expect(bytes + bytes / kept).toBeGreaterThan(NOTIFICATION_CONTENT_MAX_BYTES)
+  })
+
+  it('keeps a short list whole beside a long one, and each closes for itself', () => {
+    const { content } = judge([...listOf(3), ...listOf(500)])
+    expect(content.data.collections['b0.items']).toHaveLength(3)
+    const long = content.data.collections['b1.items'] ?? []
+    expect(long.at(-1)?.['rest']).toEqual({ t: 'text', v: `and ${500 - long.length} more` })
+    expect(content.data.collections['b0.items']?.at(-1)?.['rest']).toBeUndefined()
+  })
+
+  it('counts the rows of the sections it never reached', () => {
+    const { content } = judge([
+      {
+        kind: 'list',
+        sections: [
+          { title: 'A', count: 190, rows: rows(190) },
+          { title: 'B', count: 30, rows: rows(30) },
+          { title: 'C', count: 5, rows: rows(5) },
+        ],
+      },
+    ])
+    expect(lastPage(content)[0]).toBe('B | 30')
+    expect(lastPage(content).at(-1)).toBe('and 25 more')
+  })
+
+  it('needs no renderer newer than the released one to close', () => {
+    expect(judge(listOf(1000)).content.minRenderer).toBe(1)
+  })
+
+  it('is said as text with the same closing line, within the bound', () => {
+    const { blocks } = judge(listOf(1000))
+    const text = notificationBlocksText(blocks, 300, more)
+    const said = text.split('\n').filter((line) => line.startsWith('\u2022')).length
+    expect(text.split('\n')[0]).toBe('All (1000)')
+    expect(text.split('\n').at(-1)).toBe(`and ${1000 - said} more`)
+    expect(text.length).toBeLessThanOrEqual(300)
   })
 })
 
@@ -201,8 +277,13 @@ describe('the height of a notification', () => {
     expect(limitsOf([alone(9, 'Lock'), alone(9, 'Lock')])).toEqual([2, 2])
   })
 
+  it('goes down to one row a page before it gives up', () => {
+    expect(limitsOf([alone(9, 'x'), alone(9, 'x'), alone(9, 'x')])).toEqual([1, 1, 1])
+    expect(limitsOf([alone(9, 'x'), alone(9, 'x'), alone(300, 'x')])).toEqual([1, 1, 1])
+  })
+
   it('refuses blocks that do not fit together, by name', () => {
-    expect(refusalOfAll([alone(9, 'x'), alone(9, 'x'), alone(9, 'x')])).toBe(
+    expect(refusalOfAll(Array(NOTIFICATION_MAX_BLOCKS).fill(alone(300, 'x')))).toBe(
       'blocks-too-tall blocks',
     )
   })
@@ -236,7 +317,7 @@ describe('a list the judge refuses', () => {
     ['a colour that is not #rrggbb', { sections: [{ rows: [{ title: 'A', color: 'red' }] }] }],
     [
       'a long title',
-      { sections: [{ rows: [{ title: 'x'.repeat(NOTIFICATION_LIST_MAX_TEXT + 1) }] }] },
+      { sections: [{ rows: [{ title: 'x'.repeat(NOTIFICATION_LIST_MAX_SENT_TEXT + 1) }] }] },
     ],
     [
       'too many rows over its sections',
@@ -247,7 +328,7 @@ describe('a list the judge refuses', () => {
   })
 
   it('bounds it before it is read whole, and never repeats a value', () => {
-    expect(refusal({ sections: Array<string>(40_000).fill('secret') })).toBe(
+    expect(refusal({ sections: Array<string>(70_000).fill('secret') })).toBe(
       'too-large draft budget: values',
     )
     expect(refusal({ sections: [{ rows: [{ title: 1, note: 'secret' }] }] })).not.toContain(
@@ -257,24 +338,27 @@ describe('a list the judge refuses', () => {
 })
 
 describe('a list brought within the bounds', () => {
-  it('cuts texts and rows, keeps the count, drops what says nothing', () => {
+  it('cuts texts, keeps every row and the count, drops what says nothing', () => {
     const fit = fitNotificationList({
       kind: 'list',
       sections: [
         { title: 'Empty', count: 0, rows: [] },
         {
           title: 'Many',
-          count: 150,
+          count: 151,
           rows: [{ title: ' ' }, { title: 'y'.repeat(300), detail: '' }, ...rows(150)],
         },
-        { title: 'Past the bound', rows: rows(1) },
+        { title: ' ', rows: rows(1) },
       ],
     })
     expect(
       fit?.sections.map((section) => [section.title, section.count, section.rows.length]),
-    ).toEqual([['Many', 150, NOTIFICATION_LIST_MAX_ROWS]])
+    ).toEqual([
+      ['Many', 151, 151],
+      [undefined, undefined, 1],
+    ])
     expect(fit?.sections[0]?.rows[0]).toEqual({
-      title: `${'y'.repeat(NOTIFICATION_LIST_MAX_TEXT - 1)}…`,
+      title: `${'y'.repeat(NOTIFICATION_LIST_MAX_TEXT - 1)}\u2026`,
     })
     expect(refusalOfAll([fit])).toBe('ok')
   })
@@ -310,7 +394,7 @@ describe('blocks as plain text', () => {
 
   it('cuts at a whole line and says how many rows are left out', () => {
     const cut = notificationBlocksText([list], 32)
-    expect(cut).toBe('Low (2)\n• A · Lock · 13%\n+2')
+    expect(cut).toBe('Low (2)\n• A · Lock · 13%\n• B\n+1')
     expect(cut.length).toBeLessThanOrEqual(32)
   })
 })

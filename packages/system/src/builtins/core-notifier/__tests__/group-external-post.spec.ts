@@ -10,8 +10,11 @@
  */
 import {
   type CapCaller,
+  type GroupMessage,
+  type NotificationKeepContentInput,
   GROUP_MAGIC_CODE_CALLER_ID,
   type IScopedLogger,
+  type Notification,
   type NotificationTargetRef,
   type SendResult,
   type Target,
@@ -24,7 +27,7 @@ import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from '../group
 import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
 import { groupPostRecordKinds } from '../group-post-records.js'
 import { GroupPostStore } from '../group-post-store.js'
-import { createNotificationGroupsProvider } from '../group-posts-provider.js'
+import { createNotificationGroupsProvider, type GroupPostsDeps } from '../group-posts-provider.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
 import type { GroupImageService } from '../group-image.js'
 import { MemberLedger } from '../member-ledger.js'
@@ -69,8 +72,14 @@ const NO_IMAGES: GroupImageService = {
 const ART_ID = 'art_aaaaaaaaaaaaaaaaaaaaaa'
 const NETWORK_TOUCHED = new Error('the network was touched')
 
-async function setup(options: { burst?: number } = {}) {
+interface SetupOptions {
+  readonly burst?: number
+  readonly keepContent?: GroupPostsDeps['keepContent']
+}
+
+async function setup(options: SetupOptions = {}) {
   lines.length = 0
+  const sent: Notification[] = []
   const delivered: { id: string; attachments: number }[] = []
   const groups = [GROUP, OTHER]
   const store = {
@@ -87,12 +96,14 @@ async function setup(options: { burst?: number } = {}) {
           kind: 'dominevo-app',
           addonId: 'a',
           enabled: true,
+          ownerUserId: 'ann',
         } satisfies NotificationTargetRef,
       ],
       unreadable: [],
     }),
     listMemberKinds: async () => [{ kind: 'dominevo-app', caps: { ...GROUP_CAPS } }],
     sendToMember: async (input): Promise<SendResult> => {
+      sent.push(input.notification)
       delivered.push({
         id: input.targetId,
         attachments: input.notification.attachments?.length ?? 0,
@@ -126,6 +137,8 @@ async function setup(options: { burst?: number } = {}) {
   })
   const provider = createNotificationGroupsProvider({
     ownerActive: async () => true,
+    keepContent: options.keepContent ?? (async () => ({ ok: true })),
+    moreWords: async () => (left) => `and ${left} more`,
     groups: store,
     deliver: output.deliver,
     posts,
@@ -138,7 +151,7 @@ async function setup(options: { burst?: number } = {}) {
     newId: () => `post-${++n}`,
     logger,
   })
-  return { provider, delivered, importUrl }
+  return { provider, delivered, importUrl, sent }
 }
 
 describe('magic code posting', () => {
@@ -263,6 +276,8 @@ describe('a post image', () => {
     await memory.records.declare(groupMagicCodeRecordKinds)
     const sent: number[] = []
     const accepting = createNotificationGroupsProvider({
+      keepContent: async () => ({ ok: true }),
+      moreWords: async () => (left) => `and ${left} more`,
       ownerActive: async () => true,
       groups: {
         getById: async (id) => (id === 'grp-1' ? GROUP : null),
@@ -319,6 +334,8 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
   await memory.records.declare(groupMagicCodeRecordKinds)
   const setOwnedCalls: { recordId: string; ids: readonly string[] }[] = []
   const provider = createNotificationGroupsProvider({
+    keepContent: async () => ({ ok: true }),
+    moreWords: async () => (left) => `and ${left} more`,
     ownerActive: async () => true,
     groups: {
       getById: async (id) => (id === 'grp-1' ? GROUP : null),
@@ -400,5 +417,87 @@ describe('a post whose delivery throws after its image was kept', () => {
       { recordId: 'post-y', ids: [] },
     ])
     expect((await provider.history({ limit: 5, caller: ADMIN })).posts).toEqual([])
+  })
+})
+
+describe('blocks on a post (planning#1607)', () => {
+  const blocks = [
+    {
+      kind: 'list' as const,
+      sections: [{ title: 'Jobs', rows: [{ title: 'Nightly copy', value: 'done' }] }],
+    },
+  ]
+  const post = (message: GroupMessage) => ({ groupId: 'grp-1', message, caller: ADMIN })
+
+  it('are kept for each app member under the reference its push names', async () => {
+    const kept: NotificationKeepContentInput[] = []
+    const { provider, sent } = await setup({
+      keepContent: async (input) => {
+        kept.push(input)
+        return { ok: true }
+      },
+    })
+    await provider.post(post({ title: 'Backups', body: 'All done', blocks }))
+    const ref = kept[0]?.refs[0]?.ref
+    expect(ref).toMatch(/^dlv_/)
+    expect(kept).toEqual([{ deliveryId: 'post-1', blocks, refs: [{ ref, ownerUserId: 'ann' }] }])
+    expect(sent[0]).toMatchObject({
+      body: 'All done',
+      deliveryRef: ref,
+      content: `content/${ref}`,
+    })
+  })
+
+  it('are drawn on a post that opens a link too, and the link stays what a tap opens', async () => {
+    const { provider, sent } = await setup()
+    await provider.post(post({ body: 'x', blocks, clickUrl: 'https://example.org/run/1' }))
+    expect(sent[0]?.content).toMatch(/^content\/dlv_/)
+    expect(sent[0]?.open).toMatchObject({ url: 'https://example.org/run/1' })
+  })
+
+  it('are said as the body when the post wrote none, on the push and in the history', async () => {
+    const { provider, sent } = await setup()
+    await provider.post(post({ body: '', blocks }))
+    expect(sent[0]?.body).toContain('Nightly copy')
+    const history = await provider.history({ limit: 10, caller: ADMIN })
+    expect(history.posts[0]?.body).toBe(sent[0]?.body)
+  })
+
+  it('of any length are said within the body, closed with how many rows are left out', async () => {
+    const { provider, sent } = await setup()
+    const rows = Array.from({ length: 1000 }, (_, i) => ({ title: `Copy ${i + 1}` }))
+    await provider.post(post({ body: '', blocks: [{ kind: 'list', sections: [{ rows }] }] }))
+    expect(sent[0]?.body.length).toBeLessThanOrEqual(1000)
+    expect(sent[0]?.body).toMatch(/\nand \d+ more$/)
+  })
+
+  it('never cost the message: not kept, thrown or absent, the push goes with its text', async () => {
+    const refusing: GroupPostsDeps['keepContent'][] = [
+      async () => ({ ok: false, reason: 'not-kept' }),
+      async () => {
+        throw new Error('no provider')
+      },
+    ]
+    for (const keepContent of refusing) {
+      const { provider, sent } = await setup({ keepContent })
+      expect(await provider.post(post({ body: 'All done', blocks }))).toMatchObject({ sent: 1 })
+      expect(sent[0]?.body).toBe('All done')
+      expect(sent[0]?.content).toBeUndefined()
+      expect(lines.some((line) => line.includes('goes without its drawing'))).toBe(true)
+    }
+  })
+
+  it('are refused by name when they do not hold, or beside a content: nothing goes out', async () => {
+    const { provider, sent } = await setup()
+    const unknown: GroupMessage = JSON.parse('{"body":"x","blocks":[{"kind":"hologram"}]}')
+    await expect(provider.post(post(unknown))).rejects.toMatchObject({
+      i18nCode: 'notification-group.blocks-refused',
+      message: expect.stringContaining('unknown-block'),
+    })
+    await expect(
+      provider.post(post({ body: 'x', blocks, content: { tree: {} } })),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.content-and-blocks' })
+    expect(sent).toEqual([])
+    expect((await provider.history({ limit: 10, caller: ADMIN })).posts).toEqual([])
   })
 })

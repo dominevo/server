@@ -11,8 +11,11 @@
  */
 import type {
   Alert,
+  BlockMoreWords,
   ArtifactRow,
   INotificationSendProvider,
+  NotificationKeepContentInput,
+  NotificationKeepContentOutput,
   IScopedLogger,
   JudgedNotificationContent,
   NotificationCancelInput,
@@ -23,6 +26,7 @@ import type {
   NotificationRaiseRefusedReason,
   NotificationRaiseResult,
 } from '@dominevo/types'
+import { keepPushContent, type NcKeepContentPorts } from './keep-content.js'
 import {
   decideOpenTarget,
   errMsg,
@@ -69,12 +73,16 @@ export interface NcRaiseProviderDeps {
   /** The hub's language: which entry of `translations` is frozen on the row. */
   readonly language: () => string
   /** The row of one hub artifact, `null` for an id the store does not hold. */
+  /** The closing line of blocks with more rows than fit, in the hub's language. */
+  readonly more: BlockMoreWords
   readonly describeArtifact: (artifactId: string) => Promise<ArtifactRow | null>
   readonly addonState: NcRaiseAddonState
   readonly limits?: NcRaiseLimits
   /** Tell the administrators an addon went over its allowance. Absent = the log line only. */
   readonly alert?: (alert: Alert) => Promise<void>
   readonly now?: () => number
+  /** Where the content of a push made elsewhere is kept; absent = this node keeps none. */
+  readonly content?: NcKeepContentPorts
 }
 
 /** One media file of a raise, as the store described it. */
@@ -147,12 +155,14 @@ type RaiseContentJudged =
 /** What the raise draws, from its content draft or from its blocks; at most one of them. */
 function judgeRaisedContent(
   input: Pick<NotificationRaiseInput, 'content' | 'blocks'>,
+  more: BlockMoreWords,
 ): RaiseContentJudged {
   if (input.content === undefined && input.blocks === undefined) return { ok: true }
   if (input.content !== undefined && input.blocks !== undefined) {
     return refusedWhole('content-and-blocks')
   }
-  const blocks = input.blocks === undefined ? undefined : judgeNotificationBlocks(input.blocks)
+  const blocks =
+    input.blocks === undefined ? undefined : judgeNotificationBlocks(input.blocks, more)
   const judged = blocks ?? judgeNotificationContent(input.content)
   if (!judged.ok) {
     return {
@@ -170,7 +180,9 @@ function judgeRaisedContent(
   return {
     ok: true,
     content: { content: judged.content, bytes: Buffer.byteLength(judged.json, 'utf8') },
-    ...(blocks?.ok === true ? { said: notificationBlocksText(blocks.blocks) } : {}),
+    ...(blocks?.ok === true
+      ? { said: notificationBlocksText(blocks.blocks, undefined, more) }
+      : {}),
   }
 }
 
@@ -214,6 +226,7 @@ export class NcRaiseProvider {
     return {
       raise: (input) => this.raise(input),
       cancel: (input) => this.cancel(input),
+      keepContent: (input) => this.keepContent(input),
       getSupport: async () => ({ subject: true, blocks: true }),
     }
   }
@@ -293,6 +306,19 @@ export class NcRaiseProvider {
     return { results }
   }
 
+  keepContent(input: NotificationKeepContentInput): Promise<NotificationKeepContentOutput> {
+    return keepPushContent(
+      {
+        logger: this.deps.logger,
+        now: this.now,
+        more: this.deps.more,
+        ...(this.deps.content !== undefined ? { ports: this.deps.content } : {}),
+      },
+      stampOf(input),
+      input,
+    )
+  }
+
   async cancel(input: NotificationCancelInput): Promise<NotificationCancelOutput> {
     const caller = stampOf(input)
     if (caller === null) {
@@ -345,7 +371,7 @@ export class NcRaiseProvider {
     }
     // Judged once, before anything is read or written: every row of the raise then holds the
     // same judged value, and a draft the judge refuses queues nothing.
-    const judged = judgeRaisedContent(input)
+    const judged = judgeRaisedContent(input, this.deps.more)
     if (!judged.ok) return judged
     const { content } = judged
     const described = await this.describeMedia(caller, input)

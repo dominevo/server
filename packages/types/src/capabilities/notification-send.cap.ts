@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { NotificationAskChoiceIdSchema } from '../schemas/notification-ask.js'
-import type { NotificationBlocks } from '../schemas/notification-blocks.js'
+import { NotificationBlocksFieldSchema } from '../schemas/notification-blocks.js'
 import {
   type NotificationContentDraft,
   NotificationContentRefusalSchema,
@@ -68,15 +68,6 @@ const NotificationRaiseContentSchema = z.custom<NotificationContentDraft>(
   { message: 'content must be an object' },
 )
 
-/**
- * The blocks of plain data the hub draws for the sender. Checked only for being an array, as the
- * content is only for being an object: `judgeNotificationBlocks` bounds them, then parses them.
- */
-const NotificationRaiseBlocksSchema = z.custom<NotificationBlocks>(
-  (value) => Array.isArray(value),
-  { message: 'blocks must be an array' },
-)
-
 /** The most choices one raised notification offers. */
 export const NOTIFICATION_RAISE_MAX_CHOICES = 3
 
@@ -138,7 +129,7 @@ export const NotificationRaiseInputSchema = z.object({
    * With an empty `body` the hub says the blocks as text instead. A centre that does not know this
    * field drops it (`getSupport().blocks`): a sender that must be read there writes its body.
    */
-  blocks: NotificationRaiseBlocksSchema.optional(),
+  blocks: NotificationBlocksFieldSchema.optional(),
   /**
    * Buttons under the notification, frozen now. Only the person's own app shows them; every other
    * target, and a group, gets the notification without them, so `title` and `body` must stand
@@ -272,6 +263,33 @@ export const NotificationSendSupportSchema = z.object({
 })
 export type NotificationSendSupport = z.infer<typeof NotificationSendSupportSchema>
 
+/**
+ * The content of a push the core notifier makes itself (a post into a group): its blocks, and the
+ * `dlv_` reference each person's push will carry.
+ */
+export const NotificationKeepContentInputSchema = z.object({
+  /** One content is kept per id. */
+  deliveryId: z.string().min(1).max(200),
+  blocks: NotificationBlocksFieldSchema,
+  refs: z
+    .array(z.object({ ref: z.string().min(1), ownerUserId: z.string().min(1) }))
+    .min(1)
+    .max(500),
+})
+export type NotificationKeepContentInput = z.infer<typeof NotificationKeepContentInputSchema>
+
+/** Whether `content/<ref>` opens. When it does not, the push goes with its title and text. */
+export const NotificationKeepContentOutputSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true) }),
+  z.object({
+    ok: z.literal(false),
+    /** The blocks' own refusal; `not-allowed`: not the core notifier; `not-kept`: not stored. */
+    reason: z.enum([...NotificationContentRefusalSchema.options, 'not-allowed', 'not-kept']),
+    detail: z.string().optional(),
+  }),
+])
+export type NotificationKeepContentOutput = z.infer<typeof NotificationKeepContentOutputSchema>
+
 export const notificationSendCapability = {
   name: 'notification-send',
   scope: 'system',
@@ -289,6 +307,14 @@ export const notificationSendCapability = {
     getSupport: method(z.object({}), NotificationSendSupportSchema, { auth: 'admin' }),
     /** Cancel the caller's own not-yet-sent notifications by occurrence key. */
     cancel: method(NotificationCancelInputSchema, NotificationCancelOutputSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /**
+     * Keep the drawn blocks of a push made outside this centre, served under the references that
+     * push carries. Taken only from the core notifier (its stamp): it says whose each one is.
+     */
+    keepContent: method(NotificationKeepContentInputSchema, NotificationKeepContentOutputSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),

@@ -22,6 +22,7 @@ import {
   notificationGroupsCapability,
   notificationOutputCapability,
   notificationTargetKindOf,
+  uiLocaleFor,
 } from '@dominevo/types'
 import { createGroupDeviceHook } from './group-device-hook.js'
 import { ownerStandingFrom } from './group-owner-standing.js'
@@ -33,6 +34,7 @@ import { withGroupLook } from './group-look-instances.js'
 import { createGroupNotificationOutputProvider } from './group-notification-output.js'
 import { groupPostRecordKinds } from './group-post-records.js'
 import { GroupPostStore } from './group-post-store.js'
+import { serverText } from '../shared/server-text.js'
 import { createNotificationGroupsProvider } from './group-posts-provider.js'
 import {
   GROUP_SEND_BURST,
@@ -131,6 +133,20 @@ export class CoreNotifierAddon extends BaseAddon {
       artifacts: {
         importUrl: (input) => api.artifacts.importUrl.mutate(input),
         setOwned: (input) => api.artifacts.setOwned.mutate(input),
+      },
+      keepContent: (input) => api.notificationSend.keepContent.mutate(input),
+      moreWords: async () => {
+        const language = await api.system.info
+          .query()
+          .then((info) => info.defaultLanguage)
+          .catch((err: unknown) => {
+            logger.warn('the hub language could not be read; a post is closed in English', {
+              meta: { error: errMsg(err) },
+            })
+            return null
+          })
+        const locale = language === null ? 'en' : uiLocaleFor(language)
+        return (left) => serverText(locale, 'notifications.blocks.more', { count: left })
       },
       deliver: group.deliver,
       ownerActive: standing.isActive,

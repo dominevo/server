@@ -747,6 +747,7 @@
   "calendars.rules.digest.lineAllDay": "• Tutto il giorno {title}{where}",
   "calendars.rules.digest.where": " @ {location}",
   "calendars.rules.digest.more": "…e altri {count}",
+  "notifications.blocks.more": "…e altri {count}",
   "calendars.rules.reminders.label": "Promemoria del calendario",
   "calendars.rules.reminders.description": "I promemoria di una persona per i calendari che segue.",
   "calendars.rules.reminders.targets": "Invia a",

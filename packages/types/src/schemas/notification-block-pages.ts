@@ -1,0 +1,89 @@
+/**
+ * How a block of rows turns pages (planning#1607), for every kind that has rows. One page when they
+ * all fit, pages otherwise. Rows past what one content carries are left out from the end, never
+ * silently: the last page closes with how many ("and 37 more").
+ *
+ * The closing line belongs to the last ROW, not to an item of its own: the pager counts items.
+ */
+import type { NotificationContentField, NotificationContentNode } from './notification-content.js'
+
+/** How much of a block one drawing holds. */
+export interface BlockPages {
+  /** The most rows on one page. */
+  readonly perPage: number
+  /** The most rows drawn, over all the pages. */
+  readonly keep: number
+  /** The closing line, for the number of rows left out. */
+  readonly more: BlockMoreWords
+}
+export type BlockMoreWords = (left: number) => string
+
+/** The closing line when the caller has no language to say it in. */
+export const plainMore: BlockMoreWords = (left) => `+${left}`
+
+/**
+ * What the shared parts of a page measure on the phone, in points at its default text size. Measured
+ * on the renderer that shipped the pager.
+ */
+export const PAGE_POINTS = { gap: 8, pager: 44, closing: 15 } as const
+
+/** The fields the closing line adds to the last row drawn. */
+export function closingFields(left: number, more: BlockMoreWords): ItemFields {
+  return left === 0 ? {} : { closing: { t: 'flag', v: true }, rest: { t: 'text', v: more(left) } }
+}
+type ItemFields = Record<string, NotificationContentField>
+
+/**
+ * A list that turns pages when it has more items than `limit`. `closed` = its last item says how
+ * many rows were left out.
+ */
+export function pagedNode(options: {
+  readonly of: string
+  readonly limit: number
+  readonly divided: boolean
+  /** The parts of one item, from the top. */
+  readonly item: readonly NotificationContentNode[]
+  readonly closed: boolean
+}): NotificationContentNode {
+  const { of, limit, divided, item, closed } = options
+  const closing: NotificationContentNode = {
+    kind: 'column',
+    showIf: '$.closing',
+    children: [{ kind: 'text', bind: '$.rest', size: 's', ink: 'muted' }],
+  }
+  return {
+    kind: 'list',
+    of,
+    axis: 'column',
+    space: 'm',
+    limit,
+    ...(divided ? { divided: true } : {}),
+    paged: true,
+    item: { kind: 'column', space: 'm', children: closed ? [...item, closing] : [...item] },
+    // What a renderer without the pager draws in the last slot of the first page.
+    overflow: { kind: 'text', bind: '$.moreText', size: 's', ink: 'muted' },
+  }
+}
+
+/** The tallest page of these items in points, with the pager when they turn pages. */
+export function tallestPage(points: readonly number[], limit: number): number {
+  let tallest = 0
+  for (let first = 0; first < points.length; first += limit) {
+    const page = points.slice(first, first + limit)
+    const height = page.reduce((sum, own) => sum + own, PAGE_POINTS.gap * (page.length - 1))
+    tallest = Math.max(tallest, height)
+  }
+  return points.length > limit ? tallest + PAGE_POINTS.gap + PAGE_POINTS.pager : tallest
+}
+
+/** `text` within `max` characters, ending in "…" when it was cut. */
+export function cutText(text: string, max: number): string {
+  if (text.length <= max) return text
+  // By code point, so a cut never leaves half of a surrogate pair.
+  let kept = ''
+  for (const letter of text) {
+    if (kept.length + letter.length > max - 1) break
+    kept += letter
+  }
+  return `${kept.trimEnd()}…`
+}

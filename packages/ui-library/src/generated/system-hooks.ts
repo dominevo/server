@@ -3104,6 +3104,9 @@ export const useNotificationSendGetSupport: typeof trpc.notificationSend.getSupp
 /** Generated alias around `trpc.notificationSend.cancel.useMutation`. */
 export const useNotificationSendCancel: typeof trpc.notificationSend.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.cancel.useMutation)
 
+/** Generated alias around `trpc.notificationSend.keepContent.useMutation`. */
+export const useNotificationSendKeepContent: typeof trpc.notificationSend.keepContent.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.keepContent.useMutation)
+
 /** Generated alias around `trpc.notifier.send.useMutation`. */
 export const useNotifierSend: typeof trpc.notifier.send.useMutation = /*#__PURE__*/ alias(() => trpc.notifier.send.useMutation)
 

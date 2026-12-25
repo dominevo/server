@@ -10,7 +10,11 @@
  * A notification with no content is the ordinary case and says nothing. Every way a content the
  * row holds is not kept is a named log line (D391), and the push goes out with title and text.
  */
-import { type IScopedLogger, NOTIFICATION_CONTENT_MAX_BYTES } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  type JudgedNotificationContent,
+  NOTIFICATION_CONTENT_MAX_BYTES,
+} from '@dominevo/types'
 import { buildContentSet, type ContentSetRow } from './content-set.js'
 import type { NcOutboxEntry } from './outbox.js'
 import { WithinMsTimeout, withinMs } from './within-ms.js'
@@ -34,23 +38,25 @@ export interface ContentFreezeDeps {
   readonly now: () => number
 }
 
-/** The content id, or null when none was frozen (the reason is logged, unless there was no content). */
-export async function freezeNotificationContent(
+/** One judged content to keep, and what its log line names. */
+export interface ContentToFreeze {
+  readonly deliveryId: string
+  /** The device the notification is about; 0 for none. */
+  readonly deviceId: number
+  readonly content: JudgedNotificationContent
+  readonly meta: Readonly<Record<string, unknown>>
+}
+
+/** The content id, or null when it was not kept (the reason is logged). */
+export async function freezeContent(
   deps: ContentFreezeDeps,
-  entry: NcOutboxEntry,
+  input: ContentToFreeze,
 ): Promise<string | null> {
-  const content = entry.payload.content
-  if (content === undefined) return null
+  const { content, deliveryId, deviceId } = input
   const skip = (reason: string, extra: Record<string, unknown> = {}): null => {
     deps.logger.warn('notification content refused: the push goes with title and text', {
-      tags: { deviceId: entry.deviceId },
-      meta: {
-        reason,
-        ruleId: entry.ruleId,
-        targetId: entry.targetId,
-        eventId: entry.recordId,
-        ...extra,
-      },
+      tags: { deviceId },
+      meta: { reason, ...input.meta, ...extra },
     })
     return null
   }
@@ -60,8 +66,8 @@ export async function freezeNotificationContent(
     return skip('too-large', { bytes: bytes.byteLength, limit: NOTIFICATION_CONTENT_MAX_BYTES })
   }
   const row = buildContentSet({
-    deliveryId: entry.id,
-    deviceId: entry.deviceId,
+    deliveryId,
+    deviceId,
     bytes: bytes.byteLength,
     now: deps.now(),
     ...(content.ask !== undefined ? { asks: true } : {}),
@@ -78,4 +84,19 @@ export async function freezeNotificationContent(
       error: String(err),
     })
   }
+}
+
+/** The content id of an outbox row, or null when none was frozen (silent when it held none). */
+export async function freezeNotificationContent(
+  deps: ContentFreezeDeps,
+  entry: NcOutboxEntry,
+): Promise<string | null> {
+  const content = entry.payload.content
+  if (content === undefined) return null
+  return freezeContent(deps, {
+    deliveryId: entry.id,
+    deviceId: entry.deviceId,
+    content,
+    meta: { ruleId: entry.ruleId, targetId: entry.targetId, eventId: entry.recordId },
+  })
 }

@@ -591,6 +591,7 @@
   "calendar-events.line.allDay": "• Tutto il giorno {{title}}{{where}}",
   "calendar-events.where": " @ {{location}}",
   "calendar-events.more": "…e altri {{count}}",
+  "blocks.more": "…e altri {{count}}",
   "device-report.na": "n/d",
   "device-report.energy.title": "Riepilogo energia: {{device}}",
   "device-report.energy.line.window": "Ultime {{windowHours}} h",

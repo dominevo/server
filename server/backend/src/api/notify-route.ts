@@ -1,8 +1,8 @@
 /**
  * POST /api/notify — an outside sender posts into a notifier group (planning#1259 S2.5).
  *
- * Flat JSON: `{ "groupId", "title"?, "body", "priority"?, "clickUrl"?, "imageUrl"? }` with a Bearer
- * token, or `{ "magicCode", ... }` with no credential at all. Both ways end in
+ * Flat JSON: `{ "groupId", "title"?, "body", "priority"?, "clickUrl"?, "imageUrl"?, "blocks"? }` with a
+ * Bearer token (`blocks` are drawn in the app, and `body` may then be left out), or `{ "magicCode", ... }` with no credential at all. Both ways end in
  * `notification-groups.post`; this route decides only WHO may ask.
  *
  *  - A Bearer goes through the ONE verifier and the ONE matcher (`authorize`, D892, D1118) on the
@@ -20,7 +20,8 @@ import {
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
   type GroupMessage,
-  GroupMessageSchema,
+  GroupMessageFieldsSchema,
+  groupMessageSpeaks,
   type GroupPostVia,
   type INotificationGroupsProvider,
   type IScopedLogger,
@@ -36,10 +37,12 @@ export const NOTIFY_PATH = '/api/notify'
 /** The plane name the failure bucket is keyed by. */
 const NOTIFY_PLANE = 'notify'
 
-const NotifyBodySchema = GroupMessageSchema.extend({
+const NotifyBodySchema = GroupMessageFieldsSchema.extend({
+  /** May be left out beside `blocks`: the hub then says them as text. */
+  body: GroupMessageFieldsSchema.shape.body.optional(),
   groupId: z.string().min(1).max(256).optional(),
   magicCode: z.string().min(1).max(256).optional(),
-})
+}).refine(groupMessageSpeaks)
 
 export interface NotifyRouteOptions {
   readonly verifier: CredentialVerifier
@@ -69,6 +72,10 @@ function refusalOf(err: unknown): Refusal {
       return { status: 403, error: 'Not allowed' }
     case 'notification-group.image-refused':
       return { status: 422, error: 'The image was not accepted; nothing was posted' }
+    // The reason and the place are the sender's own input: they are told, so it can be corrected.
+    case 'notification-group.blocks-refused':
+    case 'notification-group.content-and-blocks':
+      return { status: 422, error: err instanceof Error ? err.message : 'Blocks not accepted' }
     case 'notification-group.rate-limited': {
       const retryAfter = i18n.params?.['retryAfter']
       return {
@@ -114,7 +121,8 @@ export function registerNotifyRoute(fastify: FastifyInstance, options: NotifyRou
 
     const parsed = NotifyBodySchema.safeParse(request.body)
     if (!parsed.success) return refuse({ status: 400, error: 'Invalid body' }, 'invalid-body')
-    const { groupId, magicCode, ...message } = parsed.data
+    const { groupId, magicCode, body = '', ...rest } = parsed.data
+    const message: GroupMessage = { ...rest, body }
     const bearer = request.headers.authorization
     if ((groupId === undefined) === (magicCode === undefined)) {
       return refuse({ status: 400, error: 'Send groupId or magicCode, not both' }, 'invalid-target')
@@ -134,7 +142,8 @@ export function registerNotifyRoute(fastify: FastifyInstance, options: NotifyRou
       caller = { userId: GROUP_MAGIC_CODE_CALLER_ID, isAdmin: false }
       via = 'magic-code'
     } else {
-      if (bearer === undefined) return refuse({ status: 401, error: 'Unauthorized' }, 'no-credential')
+      if (bearer === undefined)
+        return refuse({ status: 401, error: 'Unauthorized' }, 'no-credential')
       const principal = await verifier.verify(bearer.replace(/^Bearer /i, ''))
       if (principal === null) return refuse({ status: 401, error: 'Invalid token' }, 'bad-token')
       const verdict = authorize(principal, {
@@ -157,11 +166,10 @@ export function registerNotifyRoute(fastify: FastifyInstance, options: NotifyRou
     }
 
     try {
-      const post: GroupMessage = message
       const summary = await provider.post({
         ...(groupId !== undefined ? { groupId } : {}),
         ...(magicCode !== undefined ? { magicCode } : {}),
-        message: post,
+        message,
         caller,
       })
       logger.info('notify route accepted a post', {

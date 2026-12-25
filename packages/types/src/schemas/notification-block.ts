@@ -1,4 +1,5 @@
 /** What a kind of notification block gives the hub (planning#1607): how it is drawn and said. */
+import type { BlockPages } from './notification-block-pages.js'
 import type { NotificationContentField, NotificationContentNode } from './notification-content.js'
 
 /** A block as a piece of a content's tree, with the data that piece binds. */
@@ -22,11 +23,15 @@ export interface SpokenLine {
 }
 
 export interface NotificationBlockKind<Block> {
+  /** The block with its long texts cut to what a line shows. */
+  readonly trim: (block: Block) => Block
+  /** How many rows it has; 0 for a kind that has none. */
+  readonly rows: (block: Block) => number
   /**
-   * Draw the block. `head` is the head it binds its data under, its own in the message; `rows` the
-   * most rows a page of it may hold, for a kind that turns pages.
+   * Draw the block. `head` is the head it binds its data under, its own in the message. A kind with
+   * rows draws the first `pages.keep` of them and closes with the number it left out.
    */
-  readonly draw: (block: Block, head: string, rows: number) => DrawnBlock
+  readonly draw: (block: Block, head: string, pages: BlockPages) => DrawnBlock
   /** The block as text, without a word of its own: it is in whatever language its data is. */
   readonly say: (block: Block) => readonly SpokenLine[]
 }

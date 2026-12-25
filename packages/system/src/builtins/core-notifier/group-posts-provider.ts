@@ -3,6 +3,7 @@ import {
   type ArtifactOwner,
   type Attachment,
   type ArtifactReadPolicy,
+  type BlockMoreWords,
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
   type GroupPostVia,
@@ -12,6 +13,12 @@ import {
   type GroupSendSummary,
   type INotificationGroupsProvider,
   type IScopedLogger,
+  judgeNotificationBlocks,
+  type NotificationBlocks,
+  type NotificationKeepContentInput,
+  type NotificationKeepContentOutput,
+  notificationBlocksText,
+  POST_BODY_MAX,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
   type Target,
@@ -59,10 +66,19 @@ export interface GroupPostsDeps {
   readonly ownerActive: (userId: string) => Promise<boolean | null>
   /** The artifact calls a post image makes: fetched once, then committed under the post. */
   readonly artifacts: GroupPostImagePorts
+  /** Where the notification centre keeps what the app draws (`notification-send.keepContent`). */
+  readonly keepContent: (
+    input: NotificationKeepContentInput,
+  ) => Promise<NotificationKeepContentOutput>
+  /** The closing line of blocks with more rows than fit, in the hub's language. */
+  readonly moreWords: () => Promise<BlockMoreWords>
   readonly now: () => number
   readonly newId: () => string
   readonly logger: IScopedLogger
 }
+
+/** How long a post waits for its drawing to be kept before it goes with its text. */
+export const GROUP_POST_CONTENT_TIMEOUT_MS = 5_000
 
 /** The owner record of one post's image: one artifact per post, so no post deletes another's. */
 export const GROUP_POST_IMAGE_OWNER_KIND = 'notifier-group-post-image'
@@ -169,6 +185,73 @@ export function createNotificationGroupsProvider(
     }
   }
 
+  /**
+   * The post's blocks, judged before anything is fetched or delivered, and its message as every
+   * member that does not draw them reads it. A refusal names what is wrong and where.
+   */
+  async function judgePostBlocks(
+    groupId: string,
+    given: GroupMessage,
+    sender: string,
+  ): Promise<{ readonly message: GroupMessage; readonly blocks?: NotificationBlocks }> {
+    if (given.blocks === undefined) return { message: given }
+    const refuse = (code: 'blocks-refused' | 'content-and-blocks', detail?: string): Error => {
+      deps.logger.warn('notification group post refused: its blocks were not accepted', {
+        meta: { groupId, by: sender, reason: code, detail },
+      })
+      return groupError(code, 0, detail)
+    }
+    if (given.content !== undefined) throw refuse('content-and-blocks')
+    const judged = judgeNotificationBlocks(given.blocks)
+    if (!judged.ok) {
+      throw refuse(
+        'blocks-refused',
+        judged.detail === undefined ? judged.reason : `${judged.reason}: ${judged.detail}`,
+      )
+    }
+    const { blocks } = judged
+    if (given.body.trim() !== '') return { message: given, blocks }
+    const body = notificationBlocksText(blocks, POST_BODY_MAX, await deps.moreWords())
+    return { message: { ...given, body }, blocks }
+  }
+
+  /** Keeps the drawing in the notification centre; `false` (logged) = the push goes with its text. */
+  function contentKeeper(
+    groupId: string,
+    postId: string,
+    blocks: NotificationBlocks,
+  ): NonNullable<GroupDeliverOptions['keepContent']> {
+    return async (refs) => {
+      const lost = (reason: string): false => {
+        deps.logger.warn('notification group post goes without its drawing', {
+          tags: { groupId },
+          meta: { groupId, postId, reason },
+        })
+        return false
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const late = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), GROUP_POST_CONTENT_TIMEOUT_MS)
+      })
+      try {
+        const kept = await Promise.race([
+          deps.keepContent({
+            deliveryId: postId,
+            blocks,
+            refs: refs.map(({ ref, ownerUserId }) => ({ ref, ownerUserId })),
+          }),
+          late,
+        ])
+        if (kept === null) return lost('timeout')
+        return kept.ok ? true : lost(kept.reason)
+      } catch (err: unknown) {
+        return lost(err instanceof Error ? err.message : String(err))
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+  }
+
   return {
     async post(input: {
       readonly groupId?: string | undefined
@@ -176,7 +259,7 @@ export function createNotificationGroupsProvider(
       readonly message: GroupMessage
       readonly caller: CapCaller
     }): Promise<GroupSendSummary> {
-      const { caller, message } = input
+      const { caller } = input
       let groupId: string
       let via: GroupPostVia
       if (input.magicCode !== undefined) {
@@ -242,6 +325,8 @@ export function createNotificationGroupsProvider(
         throw groupError('rate-limited', Math.ceil(admission.retryAfterMs / 1000))
       }
       const id = deps.newId()
+      const drawn = await judgePostBlocks(groupId, input.message, sender)
+      const message = drawn.message
       const image = await importPostImage(groupId, id, message, sender)
       const base = {
         id,
@@ -281,6 +366,9 @@ export function createNotificationGroupsProvider(
               })
               provisional = true
             },
+            ...(drawn.blocks === undefined
+              ? {}
+              : { keepContent: contentKeeper(groupId, id, drawn.blocks) }),
           },
         )
       } catch (err: unknown) {

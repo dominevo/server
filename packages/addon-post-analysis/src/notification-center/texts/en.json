@@ -591,6 +591,7 @@
   "calendar-events.line.allDay": "• All day {{title}}{{where}}",
   "calendar-events.where": " @ {{location}}",
   "calendar-events.more": "…and {{count}} more",
+  "blocks.more": "…and {{count}} more",
   "device-report.na": "n/a",
   "device-report.energy.title": "Energy summary: {{device}}",
   "device-report.energy.line.window": "Last {{windowHours}} h",

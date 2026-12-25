@@ -1701,8 +1701,14 @@ export class NotificationCenter implements NcEventConsumer {
               unreadable: deps.dispatcher.unreadableTargetHolders?.() ?? [],
             }),
             language: () => this.texts.language,
+            more: (left) => this.texts.text({ key: 'blocks.more', vars: { count: String(left) } }),
             describeArtifact: deps.raise.describeArtifact,
             addonState: raiseAddonState,
+            ...(this.reviewSets !== null &&
+            deps.contentBlobs !== undefined &&
+            deps.dispatcher.deliveryIndex !== undefined
+              ? { content: { index: deps.dispatcher.deliveryIndex, contents: this.reviewSets } }
+              : {}),
             ...(deps.raise.alert !== undefined ? { alert: deps.raise.alert } : {}),
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })
