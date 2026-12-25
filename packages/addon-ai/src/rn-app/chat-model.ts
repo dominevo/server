@@ -46,7 +46,7 @@ export interface Exchange {
   readonly answer: Answer
 }
 
-/** Why a message is back in the field. */
+/** Why a message is back in the field, or was not sent. */
 export type ChatNotice =
   | {
       readonly kind: 'too-long'
@@ -54,11 +54,15 @@ export type ChatNotice =
       readonly maxChars: number | null
     }
   | { readonly kind: 'consent' }
+  /** Nobody can answer right now: the words come from who could, as it is when they are drawn. */
+  | { readonly kind: 'nobody' }
 
 export interface ChatRun {
   readonly id: number
   readonly startedAt: number
   readonly redo: boolean
+  /** Where the engine it was given is, whatever the choice becomes meanwhile. */
+  readonly reach: AiReach
 }
 
 export interface ChatState {
@@ -78,8 +82,8 @@ export interface ChatState {
 
 export type ChatEvent =
   | { readonly type: 'typed'; readonly text: string }
-  | { readonly type: 'sent'; readonly now: number }
-  | { readonly type: 'redone'; readonly now: number }
+  | { readonly type: 'sent'; readonly now: number; readonly reach: AiReach }
+  | { readonly type: 'redone'; readonly now: number; readonly reach: AiReach }
   | { readonly type: 'progress'; readonly runId: number; readonly progress: AiChatProgress }
   | {
       readonly type: 'settled'
@@ -212,7 +216,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         draft: '',
         notice: null,
         exchanges: [...state.exchanges, exchange],
-        run: { id: state.nextId + 1, startedAt: event.now, redo: false },
+        run: { id: state.nextId + 1, startedAt: event.now, redo: false, reach: event.reach },
       }
     }
     case 'redone':
@@ -221,7 +225,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         ...withLastAnswer(state, { phase: 'waiting', since: event.now }),
         nextId: state.nextId + 1,
         notice: null,
-        run: { id: state.nextId, startedAt: event.now, redo: true },
+        run: { id: state.nextId, startedAt: event.now, redo: true, reach: event.reach },
       }
     case 'progress':
       if (state.run?.id !== event.runId || event.progress.text === '') return state

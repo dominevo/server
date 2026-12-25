@@ -10,6 +10,7 @@ import type {
   AiChatInput,
   AiChatResult,
   AiConsentAnswer,
+  AiReach,
   AiRequirement,
   AiRun,
 } from '@dominevo/viewer-kit'
@@ -71,9 +72,9 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     for (const listener of [...listeners]) listener()
   }
 
-  const start = (ask: Ask): void => {
+  const start = (ask: Ask, reach: AiReach): void => {
     const before = state.run
-    apply({ type: ask, now: deps.now() })
+    apply({ type: ask, now: deps.now(), reach })
     const run = state.run
     if (run === null || run === before) return
     const started = deps.ai().chat({
@@ -88,32 +89,40 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     )
   }
 
-  const askConsent = async (ask: Ask, requirement: AiRequirement): Promise<void> => {
+  const askConsent = async (
+    ask: Ask,
+    requirement: AiRequirement,
+    reach: AiReach,
+  ): Promise<void> => {
     const { chatId } = state
     apply({ type: 'asking', asking: true })
     const answer = await deps.ai().requestConsent(requirement)
     // The chat that asked is gone: an agreement given to it sends nothing of another one.
     if (state.chatId !== chatId) return
     apply({ type: 'asking', asking: false })
-    if (answer === 'granted') start(ask)
+    if (answer === 'granted') start(ask, reach)
   }
 
   const ask = (what: Ask): void => {
     if (state.run !== null || state.asking) return
     const requirement = chatRequirement(deps.languages())
+    // Asked at the tap: the shell looks again at an answer that has grown old.
     const availability = deps.ai().availability(requirement)
     if (availability.state === 'consent-needed') {
-      void askConsent(what, requirement)
+      void askConsent(what, requirement, availability.reach)
       return
     }
-    if (availability.state !== 'available') return
+    if (availability.state !== 'available') {
+      apply({ type: 'noticed', notice: { kind: 'nobody' } })
+      return
+    }
     const maxChars = availability.limits.maxInputChars - CHAT_INSTRUCTIONS.length
     // Older messages are left out by the shell; the last one alone must fit.
     if (what === 'sent' && state.draft.trim().length > maxChars) {
       apply({ type: 'noticed', notice: { kind: 'too-long', maxChars: Math.max(0, maxChars) } })
       return
     }
-    start(what)
+    start(what, availability.reach)
   }
 
   /** Forgotten before the engine is told: its `cancelled` is nobody's. */
