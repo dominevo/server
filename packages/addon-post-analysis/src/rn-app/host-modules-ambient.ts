@@ -10,6 +10,8 @@ declare module 'react-native' {
   type Size = number | string
 
   export interface ViewStyle {
+    /** The web only: a drag on this box is not a scroll of the page. */
+    readonly touchAction?: 'none'
     readonly flex?: number
     readonly display?: 'flex' | 'none'
     readonly flexDirection?: 'row' | 'column'
@@ -75,6 +77,7 @@ declare module 'react-native' {
     readonly textAlign?: 'left' | 'center' | 'right'
     readonly textDecorationLine?: 'none' | 'underline' | 'line-through'
     readonly fontStyle?: 'normal' | 'italic'
+    readonly fontFamily?: string
     readonly textTransform?: 'uppercase' | 'lowercase' | 'none'
     readonly letterSpacing?: number
     readonly fontVariant?: readonly 'tabular-nums'[]
@@ -92,7 +95,14 @@ declare module 'react-native' {
     }
   }
   export interface GestureResponderEvent {
-    readonly nativeEvent: { readonly locationX: number; readonly locationY: number }
+    readonly nativeEvent: {
+      readonly locationX: number
+      readonly locationY: number
+      readonly pageX: number
+      readonly pageY: number
+      /** Every finger on the screen; empty or absent for a mouse. */
+      readonly touches?: readonly { readonly pageX: number; readonly pageY: number }[]
+    }
   }
   export interface PanResponderGestureState {
     readonly dx: number
@@ -134,6 +144,10 @@ declare module 'react-native' {
       readonly expanded?: boolean
       readonly checked?: boolean
     }
+    readonly accessibilityActions?: readonly { readonly name: string; readonly label?: string }[]
+    readonly onAccessibilityAction?: (e: {
+      readonly nativeEvent: { readonly actionName: string }
+    }) => void
     readonly testID?: string
   }
   export interface ViewProps extends AccessibilityProps, GestureResponderHandlers {
@@ -354,6 +368,9 @@ declare module 'expo-image' {
     /** An animated picture plays by itself. */
     readonly autoplay?: boolean
     readonly recyclingKey?: string
+    readonly onLoad?: (e: {
+      readonly source: { readonly width: number; readonly height: number }
+    }) => void
     readonly onError?: () => void
   }
   export const Image: ComponentType<ImageProps>

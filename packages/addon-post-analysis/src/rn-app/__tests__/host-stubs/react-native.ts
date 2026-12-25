@@ -55,6 +55,8 @@ export const FlatList = (p: ListProps): React.JSX.Element => {
     ),
   )
 }
+/** Gestures are played on the pure half (`group-image-crop`): here a responder only has to exist. */
+export const PanResponder = { create: (): { panHandlers: object } => ({ panHandlers: {} }) }
 export const ScrollView = el('div')
 export const Platform = { OS: 'ios' }
 export const StyleSheet = { create: <T>(s: T): T => s, hairlineWidth: 1 }
