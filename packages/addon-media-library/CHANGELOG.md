@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hiding a title from a person also stops a film they are already watching, within about ten seconds
 - A link given to a TV stops working when the person it was made for is deleted or disabled
 - A person can have an age limit, set by an administrator: titles above it, and titles whose rating is not known, are out of their lists, search, shelves, files and links
+- The library lists can be narrowed by age rating
 
 ## [0.1.49] - 2026-12-24
 

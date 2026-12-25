@@ -1,4 +1,5 @@
 import type {
+  MediaAgeStep,
   MediaBrowseFacets,
   MediaBrowseFilters,
   MediaBrowseLetter,
@@ -200,23 +201,30 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
   const states = new Set(filters.states ?? [])
   const genres = new Set(withGenres ? (filters.genres ?? []) : [])
   const decades = new Set(filters.decades ?? [])
+  const ages = new Set(filters.ages ?? [])
   const stateCounts = new Map<MediaWatchState, number>()
   const genreCounts = new Map<string, number>()
   const decadeCounts = new Map<number, number>()
+  const ageCounts = new Map<MediaAgeStep, number>()
   const heldGenres = new Set<string>()
   const heldDecades = new Set<number>()
+  const heldAges = new Set<MediaAgeStep>()
   const kept: Facts[] = []
   for (const fact of facts) {
     for (const genre of fact.genres) heldGenres.add(genre)
+    const { age } = fact.title
     if (fact.decade !== null) heldDecades.add(fact.decade)
+    if (age !== null) heldAges.add(age)
     const inState = states.size === 0 || states.has(fact.state)
     const inGenre = genres.size === 0 || fact.genres.some((genre) => genres.has(genre))
     const inDecade = decades.size === 0 || (fact.decade !== null && decades.has(fact.decade))
+    const inAge = ages.size === 0 || (age !== null && ages.has(age))
     // Each field is counted under the OTHER fields' choices: the number is what ticking it shows.
-    if (inGenre && inDecade) bump(stateCounts, fact.state)
-    if (inState && inDecade) for (const genre of fact.genres) bump(genreCounts, genre)
-    if (inState && inGenre && fact.decade !== null) bump(decadeCounts, fact.decade)
-    if (inState && inGenre && inDecade) kept.push(fact)
+    if (inGenre && inDecade && inAge) bump(stateCounts, fact.state)
+    if (inState && inDecade && inAge) for (const genre of fact.genres) bump(genreCounts, genre)
+    if (inState && inGenre && inAge && fact.decade !== null) bump(decadeCounts, fact.decade)
+    if (inState && inGenre && inDecade && age !== null) bump(ageCounts, age)
+    if (inState && inGenre && inDecade && inAge) kept.push(fact)
   }
   // A group lists every value this person's section holds, at zero when the other filters
   // leave it nothing: a group never vanishes because of another one, and a chosen value can
@@ -224,6 +232,7 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
   // instead of showing a tick nobody can explain (a genre stored under another language).
   for (const genre of heldGenres) if (!genreCounts.has(genre)) genreCounts.set(genre, 0)
   for (const decade of heldDecades) if (!decadeCounts.has(decade)) decadeCounts.set(decade, 0)
+  for (const age of heldAges) if (!ageCounts.has(age)) ageCounts.set(age, 0)
 
   kept.sort(
     (a, b) =>
@@ -299,6 +308,9 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
       decades: [...decadeCounts]
         .map(([value, count]) => ({ value, count }))
         .toSorted((a, b) => b.value - a.value),
+      ages: [...ageCounts]
+        .map(([value, count]) => ({ value, count }))
+        .toSorted((a, b) => a.value - b.value),
     },
     letters,
   }

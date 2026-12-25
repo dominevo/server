@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
 - Addon data planes can ask who is calling: a person, a share link, or not known (dataPlaneCallerOf)
 - mediaLibrary: an age limit per person (getAgeLimit, listAgeLimits, setAgeLimit)
+- mediaLibrary.browse: filter by age, with a count for each (ages)
 
 ## [0.1.143] - 2026-12-25
 

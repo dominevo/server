@@ -701,6 +701,8 @@ export const MediaBrowseFiltersSchema = z.object({
   genres: z.array(z.string().min(1).max(80)).max(40).optional(),
   /** First years of decades: `2010` is 2010 to 2019. */
   decades: z.array(z.number().int().min(1800).max(2990)).max(30).optional(),
+  /** Age steps; a title whose age is not known is in none. */
+  ages: z.array(MediaAgeStepSchema).max(MEDIA_AGE_STEPS.length).optional(),
   /** Only the titles this person is credited in (cast, directors, creators). */
   personId: z.number().int().optional(),
 })
@@ -719,6 +721,8 @@ export const MediaBrowseFacetsSchema = z.object({
   genres: z.array(facetOf(z.string())).readonly(),
   /** Newest decade first; a title without a year is in none. */
   decades: z.array(facetOf(z.number().int())).readonly(),
+  /** The youngest first; a title whose age is not known is in none. Absent from an older hub. */
+  ages: z.array(facetOf(MediaAgeStepSchema)).readonly().optional(),
 })
 export type MediaBrowseFacets = z.infer<typeof MediaBrowseFacetsSchema>
 

@@ -120,6 +120,7 @@ export function createMediaLibraryProvider(
                 states: filters.states,
                 genres: filters.genres,
                 decades: filters.decades,
+                ages: filters.ages,
                 personId: filters.personId,
               },
       }),

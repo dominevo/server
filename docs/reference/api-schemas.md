@@ -5759,12 +5759,14 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `states`: `({ value: MediaWatchStateSchema; count: number })[]`
 - `genres`: `({ value: string; count: number })[]`
 - `decades`: `({ value: number; count: number })[]`
+- `ages?`: `({ value: 0 \| 6 \| 12 \| 14 \| 16 \| 18; count: number })[]`
 
 ### `MediaBrowseFiltersSchema`
 
 - `states?`: `MediaWatchStateSchema[]`
 - `genres?`: `string[]`
 - `decades?`: `number[]`
+- `ages?`: `(0 \| 6 \| 12 \| 14 \| 16 \| 18)[]`
 - `personId?`: `number`
 
 ### `MediaBrowseLetterSchema`

@@ -3,6 +3,7 @@ import type {
   CapCaller,
   IMediaLibraryProvider,
   MediaAgeStep,
+  MediaBrowseFilters,
   StreamingTitle,
 } from '@dominevo/types'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
@@ -350,5 +351,44 @@ describe('an age limit holds wherever the library is read', () => {
       },
       { action: 'age-limit', subject: { kind: 'user', id: 'ghost' }, outcome: 'failed' },
     ])
+  })
+
+  describe('the age filter of a browsed list', () => {
+    const filtered = (caller: CapCaller, filters: MediaBrowseFilters) =>
+      provider.browse({ section: 'titles', filters, caller })
+
+    it('lists each age held with its count, the youngest first; an age not known is in none', async () => {
+      const page = await filtered(ANN, {})
+      expect(page.facets.ages).toEqual([
+        { value: 0, count: 2 },
+        { value: 12, count: 1 },
+        { value: 18, count: 2 },
+      ])
+      expect(page.total).toBe(7)
+    })
+
+    it('narrows to the chosen ages, whose own counts stay while the other fields follow', async () => {
+      const page = await filtered(ANN, { ages: [0, 12] })
+      expect(ids(page.items)).toEqual(SEEN_BY_KID)
+      expect(page.facets.ages?.map((facet) => facet.count)).toEqual([2, 1, 2])
+      expect(page.facets.genres).toEqual([{ value: 'Drama', count: 3 }])
+      expect(page.facets.decades).toEqual([{ value: 2000, count: 1 }])
+      expect(page.facets.states[0]).toEqual({ value: 'unwatched', count: 3 })
+    })
+
+    it('an age emptied by another filter stays, at zero', async () => {
+      const page = await filtered(ANN, { decades: [2000] })
+      expect(page.facets.ages).toEqual([
+        { value: 0, count: 1 },
+        { value: 12, count: 0 },
+        { value: 18, count: 0 },
+      ])
+    })
+
+    it('a person with a limit is not even told the ages above it', async () => {
+      const page = await filtered(KID, { ages: [18] })
+      expect(page.total).toBe(0)
+      expect(page.facets.ages?.map((facet) => facet.value)).toEqual([0, 12])
+    })
   })
 })
