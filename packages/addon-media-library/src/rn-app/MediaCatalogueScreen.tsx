@@ -16,6 +16,7 @@ import {
   useKitIsAdmin,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import type { Followed } from '@dominevo/types'
 import { CALENDAR_SHAPE, MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
 import { MediaCatalogueFollowed, MediaCatalogueHits } from './components/MediaCatalogueFollowed.js'
 import { CatalogueCard, CatalogueStack } from './components/MediaCatalogueFrame.js'
@@ -86,6 +87,7 @@ function Catalogue(): React.JSX.Element {
   // not read yet, or not at all: the rows then say nothing of a next episode
   const ahead = calendar.data ?? null
 
+  const openTitle = ({ kind, tmdbId }: Followed): void => nav.open(followedPath(kind, tmdbId))
   const search = (
     <SearchField
       value={text}
@@ -128,11 +130,14 @@ function Catalogue(): React.JSX.Element {
         onlyMissing={onlyMissing}
         onShowAll={() => setOnlyMissing(false)}
         writes={writes}
-        onOpen={({ kind, tmdbId }) => nav.open(followedPath(kind, tmdbId))}
+        onOpen={openTitle}
       />
     ) : (
       <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
     )
+  const releases = (
+    <MediaCatalogueCalendar query={calendar} followed={followed} onOpen={openTitle} />
+  )
   const daysAhead = t('media.catalogue.daysAhead', { count: CALENDAR_DAYS })
 
   return (
@@ -166,7 +171,7 @@ function Catalogue(): React.JSX.Element {
               </CatalogueCard>
             </CatalogueStack>
             <CatalogueCard column title={t('media.catalogue.tabCalendar')} count={daysAhead}>
-              <MediaCatalogueCalendar query={calendar} />
+              {releases}
             </CatalogueCard>
           </>
         ) : (
@@ -199,7 +204,7 @@ function Catalogue(): React.JSX.Element {
                 {titles}
               </View>
             ) : (
-              <MediaCatalogueCalendar query={calendar} />
+              releases
             )}
           </>
         )}

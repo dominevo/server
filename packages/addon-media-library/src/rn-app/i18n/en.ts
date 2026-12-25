@@ -114,6 +114,7 @@ export const EN: MediaCatalog = {
     'media.catalogue.outNotHere': 'Out since {{date}}. Not in the library yet.',
     'media.catalogue.notFollowed': 'You do not follow this title',
     'media.catalogue.notFollowedBody': 'To follow it, search for it in the Catalogue.',
+    'media.catalogue.coversUnread': 'The covers could not be read.',
     'media.catalogue.movieComesOut': 'Movie',
     'media.search.open': 'Search',
     'media.search.title': 'Search',

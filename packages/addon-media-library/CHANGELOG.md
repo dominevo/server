@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media: while a page loads, every part shows placeholders in its own place and in the shape of the result; before, they were drawn one over another at the top.
 - Media app: while a film's page loads, its facts and its story have their place already; the Play button of a series no longer waits for the season being looked at
 - Media app: a followed title opens a page of its own: how many episodes are in the library, missing and coming, then every season with what is missing; choosing the seasons and stop following are there
+- Media app: each release in the Catalogue's calendar has its cover, and a tap opens the page of its title
 
 ## [0.1.52] - 2026-12-25
 

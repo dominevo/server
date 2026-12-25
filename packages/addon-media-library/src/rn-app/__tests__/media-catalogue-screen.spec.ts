@@ -7,6 +7,7 @@ import { MediaBrowseRoot } from '../MediaBrowseRoot.js'
 import { MediaCatalogueScreen } from '../MediaCatalogueScreen.js'
 import { forgetSection } from '../media-frame.js'
 import type { MediaSection } from '../media-routes.js'
+import { imageSources } from './host-stubs/expo-image.js'
 import { fakeHost, type FakeHost, type HubAnswer } from './host-stubs/fake-host.js'
 import { restoredSections, setKitMaxAppSections } from './host-stubs/viewer-kit.js'
 import { mountScreen } from './mount.js'
@@ -425,5 +426,62 @@ describe('the titles and what they lack', () => {
     fireEvent.click(screen.getByTestId('media-catalogue-next-unread-retry'))
     await row.findByText(/next: S03E06/)
     expect(screen.queryByTestId('media-catalogue-next-unread')).toBeNull()
+  })
+})
+
+describe('the calendar', () => {
+  const SHOWN = { ...FOLLOWED, id: 'f1', posterPath: '/img/cover-of-f1.jpg' }
+  const NEXT = {
+    kind: 'series',
+    followId: 'f1',
+    seriesTitle: 'Cinder Bay',
+    season: 3,
+    episode: 6,
+    title: 'The lamp',
+    airDate: '2099-01-01',
+    hasFile: false,
+  }
+  beforeEach(() => void imageSources.splice(0))
+  const covers = (): readonly string[] =>
+    imageSources.map((source) => JSON.stringify(source)).filter((s) => s.includes('cover-of-f1'))
+
+  it('has the cover of each title, and a tap opens its page', async () => {
+    open({ listFollowed: [SHOWN], calendar: [NEXT] })
+    await screen.findByTestId('media-followed-series:7')
+    imageSources.splice(0)
+    tab('Calendar')
+    fireEvent.click(await screen.findByTestId('media-calendar-row-f1'))
+    expect(covers().length).toBeGreaterThan(0)
+    expect(fakeHost.navCalls).toEqual([
+      { method: 'push', args: ['Followed', { kind: 'series', tmdbId: 7 }] },
+    ])
+  })
+
+  it('without the covers every day is still there, a line says so and reads them again', async () => {
+    let up = false
+    open({
+      listFollowed: () => {
+        if (!up) throw new Error('no answer')
+        return [SHOWN]
+      },
+      calendar: [NEXT],
+    })
+    tab('Calendar')
+    await screen.findByText('The covers could not be read.')
+    const row = screen.getByTestId('media-calendar-row-f1')
+    expect(within(row).getByText('S03E06 · The lamp')).toBeTruthy()
+    // which title to open is not known: nothing to press
+    expect(screen.queryByRole('button', { name: /^Cinder Bay/ })).toBeNull()
+    up = true
+    fireEvent.click(screen.getByTestId('media-catalogue-covers-unread-retry'))
+    await screen.findByRole('button', { name: /^Cinder Bay/ })
+    expect(screen.queryByText('The covers could not be read.')).toBeNull()
+  })
+
+  it('while the covers are on their way nothing is said to have failed', async () => {
+    open({ listFollowed: held().answer, calendar: [NEXT] })
+    tab('Calendar')
+    await screen.findByTestId('media-calendar-row-f1')
+    expect(screen.queryByText('The covers could not be read.')).toBeNull()
   })
 })
