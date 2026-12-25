@@ -40,7 +40,7 @@ const TerminalProfileInfoSchema = z.object({
   profileId: z.string(),
   label: z.string(),
   description: z.string().optional(),
-  /** Spawn defaults the instance form copies on create. */
+  /** The node's own spawn values; a saved Terminal takes them where its field is empty, never copies them. */
   executable: z.string().optional(),
   args: z.array(z.string()).readonly().optional(),
   cwd: z.string().optional(),
@@ -134,6 +134,8 @@ export const terminalSessionCapability = {
         args: z.array(z.string().max(2048)).max(64).optional(),
         cwd: z.string().max(1024).optional(),
         environment: z.array(z.string().max(4096)).max(64).optional(),
+        /** Name of the saved Terminal the session runs; only used to name it in the node's log. */
+        terminalName: z.string().max(160).optional(),
       }),
       TerminalSessionInfoSchema,
       { kind: 'mutation', auth: 'admin', caller: 'required', systemCaller: true },

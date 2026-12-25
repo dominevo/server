@@ -4,6 +4,7 @@ import { Z2mHub } from '../z2m-hub.js'
 import { Z2mMapStore, z2mMapRecordKinds } from '../z2m-map-store.js'
 import { z2mNetworkSource } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload, networkMapData } from './fixtures/z2m-fixtures.js'
+import { dominevoDevicesOf, Z2mNodeRemoval } from '../z2m-remove.js'
 import { FakeNet, ManualTimers, recordingLogger } from './fakes.js'
 
 const COORD = '0x00124b0000000000'
@@ -29,7 +30,12 @@ async function boot(records: ReturnType<typeof makeInMemoryRecords>['records']) 
   net.last.push('bridge/info', bridgeInfoPayload)
   net.last.push('bridge/devices', bridgeDevicesPayload)
   hub.bindDevice('z2m-1', COORD, 1)
-  return { net, hub, failures, mesh: z2mNetworkSource(hub, 'z2m-1', () => 5_000) }
+  const removal = new Z2mNodeRemoval(
+    hub,
+    recordingLogger(),
+    dominevoDevicesOf({ listPersisted: async () => [], remove: async () => {} }),
+  )
+  return { net, hub, failures, mesh: z2mNetworkSource(hub, 'z2m-1', removal, () => 5_000) }
 }
 
 describe('the held network map survives a restart', () => {

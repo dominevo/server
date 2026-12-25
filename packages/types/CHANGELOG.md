@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - An addon can say what a notification or an event is about, and the hub asks it who may be told (capability notification-audience).
+- The question an add-on's button asks can be translated.
+- A terminal session can carry the name of the saved Terminal it runs, so the node's log can name it.
 
 ### Changed
 

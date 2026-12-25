@@ -56,12 +56,13 @@ const KEYED_TEXTS: readonly KeyedText[] = [
   { keyField: 'descriptionKey', textField: 'description' },
   { keyField: 'titleKey', textField: 'title' },
   { keyField: 'contentKey', textField: 'content' },
+  { keyField: 'messageKey', textField: 'message' },
 ]
 
 /**
  * Returns `value` with every `labelKey` / `nameKey` / `descriptionKey` / `titleKey` /
- * `contentKey` that the catalog can resolve replaced into `label` /
- * `description` / `title` / `content`.
+ * `contentKey` / `messageKey` that the catalog can resolve replaced into `label` / `name` /
+ * `description` / `title` / `content` / `message`.
  * Pure: the input is never mutated; a subtree with nothing to change is
  * returned as the SAME object. A key the catalog does not hold keeps the
  * English text that sits next to it.

@@ -1,4 +1,7 @@
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import { createServer, request, type ClientRequest, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { CALLER_USERNAME_HEADER, type IScopedLogger, type LogExtras } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { createTerminalDataPlaneHandler } from '../terminal-data-plane.js'
@@ -447,6 +450,65 @@ describe('TerminalSessionManager', () => {
       executable: '/custom/python3',
     })
     expect(ptys[0]!.spawnOptions.file).toBe('/custom/python3')
+  })
+
+  describe('a saved environment that froze a curses-shim path (planning#1606)', () => {
+    const own = '/new/system/assets/terminal/curses-shim/py312'
+    const dead = '/gone/before-the-move/assets/terminal/curses-shim/py312'
+    const open = async (environment: readonly string[], glancesEnv?: Record<string, string>) => {
+      const warn = vi.fn()
+      const { manager, ptys } = makeManager({
+        glancesEnabled: true,
+        glancesPythonPath: '/live/python3',
+        ...(glancesEnv === undefined ? {} : { glancesEnv }),
+        logger: { ...silentLogger, warn },
+        resolveBinary: (file) => file,
+      })
+      await manager.openSession({
+        profileId: 'glances',
+        cols: 80,
+        rows: 24,
+        environment,
+        terminalName: 'Glances mini',
+      })
+      return { env: ptys[0]!.spawnOptions.env, warn }
+    }
+
+    it("starts with the node's own path and warns naming the terminal", async () => {
+      const { env, warn } = await open([`PYTHONPATH=${dead}`, 'LANG=C'], { PYTHONPATH: own })
+      expect(env).toEqual({ PYTHONPATH: own, LANG: 'C' })
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("'Glances mini'"),
+        expect.objectContaining({
+          meta: expect.objectContaining({ variable: 'PYTHONPATH', value: dead }),
+        }),
+      )
+    })
+
+    it('recognises the dead folder inside a list of paths', async () => {
+      const { env } = await open([`PYTHONPATH=${dead}:/opt/site`], { PYTHONPATH: own })
+      expect(env).toEqual({ PYTHONPATH: own })
+    })
+
+    it('a typed variable still wins over the profile, even when its folder does not exist', async () => {
+      const { env, warn } = await open(['PYTHONPATH=/typed/by/hand'], { PYTHONPATH: own })
+      expect(env).toEqual({ PYTHONPATH: '/typed/by/hand' })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('a shim folder that exists is kept', async () => {
+      const existing = path.join(mkdtempSync(path.join(tmpdir(), 'term-')), 'curses-shim', 'py312')
+      mkdirSync(existing, { recursive: true })
+      const { env, warn } = await open([`PYTHONPATH=${existing}`], { PYTHONPATH: own })
+      expect(env).toEqual({ PYTHONPATH: existing })
+      expect(warn).not.toHaveBeenCalled()
+    })
+
+    it('a variable the profile does not set is never dropped', async () => {
+      const { env } = await open([`PYTHONPATH=${dead}`])
+      expect(env).toEqual({ PYTHONPATH: dead })
+    })
   })
 
   it('a throwing sink does not break sibling sinks', async () => {

@@ -173,7 +173,6 @@ describe('instancesOnAbsentNodes', () => {
 })
 
 describe('instanceSpawnFields', () => {
-  const profile = { args: ['-m', 'glances'], cwd: '/p', environment: ['A=1'] }
   const makeBody = (executable: string): TerminalBody => ({
     name: 'Glances',
     nodeId: 'n',
@@ -186,18 +185,28 @@ describe('instanceSpawnFields', () => {
     profileSettings: {},
   })
 
-  it('never snapshots the profile executable: an empty field stays empty', () => {
-    const fields = instanceSpawnFields(makeBody(''), {
-      ...profile,
-      executable: '/managed/data/deps/python/bin/python3',
+  it('an empty form stores empty fields: the node resolves the rest at spawn', () => {
+    expect(instanceSpawnFields(makeBody(''))).toEqual({
+      executable: '',
+      args: [],
+      cwd: '',
+      environment: [],
     })
-    expect(fields.executable).toBe('')
-    expect(fields.args).toEqual(['-m', 'glances'])
   })
 
-  it('keeps an executable the operator typed, trimmed', () => {
-    expect(instanceSpawnFields(makeBody('  /custom/python3 '), profile).executable).toBe(
-      '/custom/python3',
-    )
+  it('keeps what the operator typed, the paths trimmed', () => {
+    expect(
+      instanceSpawnFields({
+        ...makeBody('  /custom/python3 '),
+        args: ['-t', '5'],
+        cwd: ' /work ',
+        environment: ['A=1'],
+      }),
+    ).toEqual({
+      executable: '/custom/python3',
+      args: ['-t', '5'],
+      cwd: '/work',
+      environment: ['A=1'],
+    })
   })
 })

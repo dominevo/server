@@ -6,7 +6,14 @@ import { useT } from './i18n/index.js'
 /** The network page of this addon: the shared mesh page over this addon's own custom actions. */
 export default function Z2mNetworkPage(props: AddonPageProps) {
   const { t } = useT()
-  return <AddonMeshPage trpc={props.trpc} addonId="provider-zigbee-z2m" title={t('page.title')} />
+  return (
+    <AddonMeshPage
+      trpc={props.trpc}
+      addonId="provider-zigbee-z2m"
+      title={t('page.title')}
+      removeMessage={t('page.removeMessage')}
+    />
+  )
 }
 
 // Standalone dev shell (`npm run dev:page`).

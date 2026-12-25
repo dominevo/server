@@ -1,8 +1,9 @@
 import type { PeerBytesBufferOffer, PeerBytesOfferResult } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Z2mActionError, Z2mManagement } from '../z2m-actions.js'
 import { Z2mHub } from '../z2m-hub.js'
 import { bridgeDevicesPayload, bridgeInfoPayload } from './fixtures/z2m-fixtures.js'
+import { dominevoDevicesOf, Z2mNodeRemoval } from '../z2m-remove.js'
 import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js'
 
 const DOOR = '0x00158d0001a2b3c4'
@@ -34,9 +35,15 @@ function harness(peerBytes = true) {
       },
     }
   }
+  const removal = new Z2mNodeRemoval(
+    hub,
+    recordingLogger(),
+    dominevoDevicesOf({ listPersisted: async () => [], remove: async () => {} }),
+  )
   const management = new Z2mManagement(
     hub,
     recordingLogger(lines),
+    removal,
     undefined,
     Date.now,
     peerBytes ? { offerBuffer } : undefined,
@@ -191,8 +198,9 @@ describe('remove goes through the one implementation', () => {
   it('the action sends block too, and a refusal is an error with the server reason', async () => {
     const h = harness()
     const done = h.management.removeDevice({ device: 'door_front', force: true, block: true })
+    await vi.waitFor(() => expect(h.sent('device/remove')).toHaveLength(1))
     expect(h.sent('device/remove')[0]?.payload).toMatchObject({
-      id: 'door_front',
+      id: '0x00158d0001a2b3c4',
       force: true,
       block: true,
     })

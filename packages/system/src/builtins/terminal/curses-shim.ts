@@ -61,3 +61,12 @@ export function resolveGlancesCursesShimEnv(
     PYTHONPATH: existing ? `${options.shimDir}:${existing}` : options.shimDir,
   }
 }
+
+const SHIM_SEGMENT = /(^|[\\/])curses-shim([\\/]|$)/
+
+/** Whether a PATH-like value names a curses-shim folder that is not on this node (a moved install). */
+export function namesMissingCursesShim(value: string): boolean {
+  return value
+    .split(path.delimiter)
+    .some((entry) => SHIM_SEGMENT.test(entry) && !cursesShimDirExists(entry))
+}

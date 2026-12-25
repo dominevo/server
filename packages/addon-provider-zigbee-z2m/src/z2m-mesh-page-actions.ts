@@ -6,6 +6,7 @@ import {
   type MeshScanTracker,
 } from '@dominevo/types'
 import type { Z2mHub } from './z2m-hub.js'
+import type { Z2mNodeRemoval } from './z2m-remove.js'
 import { requestPermitJoin } from './z2m-join.js'
 import {
   buildDiagnostics,
@@ -17,6 +18,7 @@ import {
 
 export interface Z2mMeshPageDeps {
   readonly hub: Z2mHub
+  readonly removal: Z2mNodeRemoval
   /** The configured integrations (one Zigbee2MQTT server each), with their display name. */
   readonly integrations: () => Promise<readonly { readonly id: string; readonly name: string }[]>
   readonly scans: MeshScanTracker
@@ -27,9 +29,10 @@ export interface Z2mMeshPageDeps {
 export function z2mNetworkSource(
   hub: Z2mHub,
   networkId: string,
+  removal: Z2mNodeRemoval,
   now: () => number = Date.now,
 ): MeshPageNetworkSource {
-  const source = meshSourceFor(hub, networkId, now)
+  const source = meshSourceFor(hub, networkId, removal, now)
   return {
     topology: () => buildTopology(source.inputs()),
     features: () => Z2M_MESH_FEATURES,
@@ -84,7 +87,7 @@ export function buildZ2mMeshPageHandlers(deps: Z2mMeshPageDeps): MeshPageHandler
     // network of this addon: it reads as offline and empty, never as unknown.
     if (!(await deps.integrations()).some((integration) => integration.id === networkId))
       return null
-    return z2mNetworkSource(deps.hub, networkId, now)
+    return z2mNetworkSource(deps.hub, networkId, deps.removal, now)
   }
   return buildMeshPageHandlers({ networks, network: networkOf }, deps.scans, now)
 }

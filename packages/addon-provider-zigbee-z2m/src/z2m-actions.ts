@@ -15,13 +15,13 @@ import type { IScopedLogger } from '@dominevo/types'
 import {
   requestPermitJoin,
   requestReason,
-  requestRemove,
   sendRename,
   Z2M_PERMIT_JOIN_DEFAULT_S,
   Z2M_PERMIT_JOIN_MAX_S,
 } from './z2m-join.js'
 import { type Delay, realDelay, startFirmwareUpdate } from './z2m-firmware.js'
 import type { Z2mHub } from './z2m-hub.js'
+import type { Z2mNodeRemoval } from './z2m-remove.js'
 import {
   type Z2mDevice,
   Z2mBackupSchema,
@@ -91,7 +91,10 @@ export const zigbeeZ2mActions = defineCustomActions({
     Done,
     { kind: 'mutation', auth: 'admin' },
   ),
-  /** `device` is a friendly name or an IEEE address; `force` removes it although it does not answer. */
+  /**
+   * `device` is a friendly name or an IEEE address; `force` removes it although it does not answer.
+   * The Dominevo device is deleted with it.
+   */
   removeDevice: customAction(
     Target.extend({
       device: z.string(),
@@ -182,6 +185,7 @@ export class Z2mManagement {
   constructor(
     private readonly hub: Z2mHub,
     private readonly logger: IScopedLogger,
+    private readonly removal: Z2mNodeRemoval,
     private readonly delay: Delay = realDelay,
     private readonly now: () => number = Date.now,
     private readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined = undefined,
@@ -235,19 +239,18 @@ export class Z2mManagement {
     if (device === '') throw new Error('name the device to remove')
     const force = input.force === true
     const session = this.sessionOf(input)
-    const outcome = await requestRemove(session, { id: device, force, block: input.block === true })
-    const { tags, why } = this.tagsOf(
-      session,
-      this.findDevice(session, device)?.ieee_address ?? null,
-    )
-    if (!outcome.removed) {
-      this.logger.warn('zigbee2mqtt: remove refused', {
-        tags,
-        meta: { device, error: outcome.error, ...why },
-      })
-      throw new Error(outcome.error)
+    const outcome = await this.removal.remove(session, {
+      id: device,
+      force,
+      block: input.block === true,
+    })
+    if (outcome.kind === 'unknown') {
+      throw new Error(`Zigbee2MQTT does not list a device named ${device}`)
     }
-    this.logger.info('zigbee2mqtt: device removed', { tags, meta: { device, force, ...why } })
+    if (outcome.kind === 'refused') throw new Error(outcome.error)
+    if (outcome.kind === 'not-deleted') {
+      throw new Error(`${outcome.error}. To try again, remove ${outcome.ieee}.`)
+    }
     return { message: force ? `Removed ${device} (forced).` : `Removed ${device}.` }
   }
 

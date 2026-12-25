@@ -56,6 +56,8 @@ export interface AddonMeshPageProps {
   readonly addonId: string
   /** Page title: the radio's own name, e.g. "Matter network". */
   readonly title: string
+  /** What removing a node does here, when it is more than leaving the network; already translated. */
+  readonly removeMessage?: string
 }
 
 function errorText(err: unknown): string {
@@ -67,7 +69,12 @@ export function joinSecondsLeft(closesAt: number | null, nowMs: number): number 
   return closesAt === null ? null : Math.max(0, Math.ceil((closesAt - nowMs) / 1000))
 }
 
-export function AddonMeshPage({ trpc, addonId, title }: AddonMeshPageProps): ReactNode {
+export function AddonMeshPage({
+  trpc,
+  addonId,
+  title,
+  removeMessage,
+}: AddonMeshPageProps): ReactNode {
   const t = useUiText()
   const api = useMemo(() => meshPageApi(trpc, addonId), [trpc, addonId])
   const [networks, setNetworks] = useState<
@@ -115,7 +122,14 @@ export function AddonMeshPage({ trpc, addonId, title }: AddonMeshPageProps): Rea
         />
       )
     }
-    return <NetworkPanel api={api} networkId={selected.id} networkName={selected.name} />
+    return (
+      <NetworkPanel
+        api={api}
+        networkId={selected.id}
+        networkName={selected.name}
+        {...(removeMessage === undefined ? {} : { removeMessage })}
+      />
+    )
   }
 
   return (
@@ -141,9 +155,15 @@ interface NetworkPanelProps {
   readonly api: MeshPageApi
   readonly networkId: string
   readonly networkName: string
+  readonly removeMessage?: string
 }
 
-function NetworkPanel({ api, networkId, networkName }: NetworkPanelProps): ReactNode {
+function NetworkPanel({
+  api,
+  networkId,
+  networkName,
+  removeMessage,
+}: NetworkPanelProps): ReactNode {
   const t = useUiText()
   const roleLabel = useMeshRoleLabel()
   const transportLabel = useMeshTransportLabel()
@@ -352,6 +372,7 @@ function NetworkPanel({ api, networkId, networkName }: NetworkPanelProps): React
           node={selectedNode}
           topology={topology}
           features={features}
+          {...(removeMessage === undefined ? {} : { removeMessage })}
           onClose={() => setSelectedKey(null)}
           onChanged={reload}
         />

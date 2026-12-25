@@ -44,6 +44,16 @@ type ActionParams = {
   readonly instanceId: string
 }
 
+/** All the dialog shows is the prompt, so the warning is in it and not only in the description. */
+const REMOVE_PROMPT = {
+  param: 'device',
+  message:
+    'The device name or IEEE address. The device leaves the Zigbee network and is also deleted from Dominevo, with its history. If you pair it again, it is a new device. Rules that use it stop working.',
+  messageKey:
+    'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.prompt.message',
+  placeholder: 'door_front',
+} as const
+
 function managementSection(params: ActionParams): ConfigSection {
   return {
     id: 'z2m-management',
@@ -102,17 +112,17 @@ function managementSection(params: ActionParams): ConfigSection {
         key: '__remove-device',
         label: 'Remove a device',
         labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.label',
-        description: 'Removes the device from the network. It has to be paired again to come back.',
+        description:
+          'Removes the device from the network and deletes it from Dominevo, with its history. If you pair it again, it is a new device.',
         descriptionKey:
           'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.description',
         buttonLabel: 'Remove…',
         action: 'removeDevice',
         variant: 'danger',
         prompt: {
-          param: 'device',
+          ...REMOVE_PROMPT,
           title: 'Remove a device',
-          message: 'The device name or IEEE address.',
-          placeholder: 'door_front',
+          titleKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.label',
         },
         successMessage: '{message}',
       },
@@ -125,17 +135,17 @@ function managementSection(params: ActionParams): ConfigSection {
         labelKey:
           'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.label',
         description:
-          'For a device that no longer answers: it is dropped from the server even though the device did not confirm.',
+          'For a device that no longer answers: it is dropped from the server even though the device did not confirm. It is deleted from Dominevo too.',
         descriptionKey:
           'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.description',
         buttonLabel: 'Force remove…',
         action: 'removeDevice',
         variant: 'danger',
         prompt: {
-          param: 'device',
+          ...REMOVE_PROMPT,
           title: 'Force remove a device',
-          message: 'The device name or IEEE address.',
-          placeholder: 'door_front',
+          titleKey:
+            'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.label',
         },
         successMessage: '{message}',
       },

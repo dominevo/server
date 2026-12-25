@@ -229,4 +229,91 @@ describe('AddonMeshPage', () => {
       alsoExternal: false,
     })
   })
+
+  it("shows the addon's own removal warning, and a node its addon could not delete stays open to retry", async () => {
+    const answers = [
+      { removed: true, error: 'left the network, not deleted from Dominevo' },
+      { removed: true },
+    ]
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () => snapshot(),
+      other: ({ action }) => (action === 'meshRemoveNode' ? answers.shift() : {}),
+    })
+    render(
+      <ConfirmDialogProvider>
+        <AddonMeshPage
+          trpc={trpc}
+          addonId="provider-zigbee-z2m"
+          title="Zigbee network"
+          removeMessage="It is also deleted from Dominevo."
+        />
+      </ConfirmDialogProvider>,
+    )
+    fireEvent.click(await screen.findByText('Door sensor'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove node' }))
+    expect(await screen.findByText('It is also deleted from Dominevo.')).toBeTruthy()
+    const press = (): void => {
+      const buttons = screen.getAllByRole('button', { name: 'Remove node' })
+      fireEvent.click(buttons[buttons.length - 1]!)
+    }
+    press()
+    expect(await screen.findByText(/not deleted from Dominevo/)).toBeTruthy()
+    press()
+    await waitFor(() => expect(calls.filter((c) => c.action === 'meshRemoveNode')).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByText('It is also deleted from Dominevo.')).toBeNull())
+  })
+
+  it('cancelling after the node left the network, with its device not deleted, reads the list again', async () => {
+    let left = false
+    const full = snapshot()
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () =>
+        left
+          ? {
+              ...full,
+              topology: {
+                ...full.topology,
+                nodes: full.topology.nodes.filter((n) => n.nodeKey !== '0x02'),
+              },
+            }
+          : full,
+      other: ({ action }) => {
+        if (action !== 'meshRemoveNode') return {}
+        left = true
+        return { removed: true, error: 'left the network, not deleted from Dominevo' }
+      },
+    })
+    mount(trpc)
+    fireEvent.click(await screen.findByText('Door sensor'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove node' }))
+    await screen.findByText(/has to be paired again/)
+    const buttons = screen.getAllByRole('button', { name: 'Remove node' })
+    fireEvent.click(buttons[buttons.length - 1]!)
+    await screen.findByText(/not deleted from Dominevo/)
+    const reads = (): number => calls.filter((c) => c.action === 'meshSnapshot').length
+    const before = reads()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    await waitFor(() => expect(screen.queryByText('Door sensor')).toBeNull())
+  })
+
+  it('cancelling a refused removal reads nothing again', async () => {
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () => snapshot(),
+      other: ({ action }) =>
+        action === 'meshRemoveNode' ? { removed: false, error: 'did not answer' } : {},
+    })
+    mount(trpc)
+    fireEvent.click(await screen.findByText('Door sensor'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove node' }))
+    await screen.findByText(/has to be paired again/)
+    const buttons = screen.getAllByRole('button', { name: 'Remove node' })
+    fireEvent.click(buttons[buttons.length - 1]!)
+    await screen.findByText(/did not answer/)
+    const reads = (): number => calls.filter((c) => c.action === 'meshSnapshot').length
+    const before = reads()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByText(/did not answer/)).toBeNull())
+    expect(reads()).toBe(before)
+  })
 })

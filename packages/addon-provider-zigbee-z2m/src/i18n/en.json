@@ -1,5 +1,6 @@
 {
   "page": {
-    "title": "Zigbee network"
+    "title": "Zigbee network",
+    "removeMessage": "The device leaves the Zigbee network and is also deleted from Dominevo, with its history. If you pair it again, it is a new device. Rules that use it stop working."
   }
 }

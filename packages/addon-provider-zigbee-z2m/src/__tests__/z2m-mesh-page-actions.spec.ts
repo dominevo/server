@@ -4,6 +4,7 @@ import { Z2mHub } from '../z2m-hub.js'
 import { MeshNodeNotFoundError } from '../z2m-mesh.js'
 import { buildZ2mMeshPageHandlers } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload, networkMapData } from './fixtures/z2m-fixtures.js'
+import { dominevoDevicesOf, Z2mNodeRemoval } from '../z2m-remove.js'
 import { FakeNet, ManualTimers, recordingLogger } from './fakes.js'
 
 const COORD = '0x00124b0000000000'
@@ -27,8 +28,14 @@ function harness(options: { readonly configured?: readonly string[] } = {}) {
   net.last.push('bridge/devices', bridgeDevicesPayload)
   hub.bindDevice('z2m-1', COORD, 1)
   hub.bindDevice('z2m-1', DOOR, 2)
+  const removal = new Z2mNodeRemoval(
+    hub,
+    recordingLogger(),
+    dominevoDevicesOf({ listPersisted: async () => [], remove: async () => {} }),
+  )
   const handlers = buildZ2mMeshPageHandlers({
     hub,
+    removal,
     integrations: async () =>
       (options.configured ?? ['z2m-1']).map((id) => ({ id, name: `Zigbee ${id}` })),
     scans: new MeshScanTracker(() => NOW),

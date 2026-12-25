@@ -272,6 +272,7 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
                     ...(instance.environment.length > 0
                       ? { environment: [...instance.environment] }
                       : {}),
+                    terminalName: instance.name,
                   }
                 : {}),
             }
@@ -804,10 +805,10 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
     if (!profile) {
       throw new Error(`Terminal profile '${body.profileId}' is not available on ${body.nodeId}`)
     }
-    // Empty spawn fields take the profile's own, as a new Terminal always did.
+    // Empty spawn fields stay empty: the node takes its profile's own at spawn.
     return {
       profileLabel: profile.label,
-      ...instanceSpawnFields(body, profile),
+      ...instanceSpawnFields(body),
       profileSettings: sanitizeProfileSettings(body.profileId, body.profileSettings),
     }
   }

@@ -303,6 +303,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device added while another add of its addon runs is never removed by mistake, and a camera is never put under a recorder whose kind is not known yet
 - Network discovery: asking the hosts of a saved subnet for several device types is spread out instead of sent all at once, and one search that fails no longer loses what the others found
 - Devices without a valid integration are reported first, and a day later given the only integration they can belong to; the rest raise an alert
+- Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
 
 ### Removed
 
@@ -353,6 +354,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A form for a notification rule keeps offering the destinations that can be read while an add-on that holds others is switched off or broken; one that cannot be checked says so, it is not called not allowed
 - A file an addon stops sending half-way now ends as a cut download; before, the browser waited for ever
 - A media renderer that comes back on another port, or shares its host with another one, is noticed at once by passive discovery; a scan for several UPnP device versions takes no longer than one
+- A saved Terminal keeps only what you typed and the node fills in the rest at start; an old saved path to a missing colour-repair folder is ignored with a warning, so Glances on macOS is readable again.
 
 ## [1.2.537] - 2026-11-01
 

@@ -14,7 +14,7 @@
  *  - a key present in one language and not in the other, in either direction;
  *  - a translation whose `{placeholders}` differ from the English ones;
  *  - an empty text;
- *  - a `labelKey` / `descriptionKey` / `titleKey` / `contentKey` in source that
+ *  - a `labelKey` / `descriptionKey` / `titleKey` / `contentKey` / `messageKey` in source that
  *    points at a `namespace:key` no catalog has;
  *  - an English literal beside such a key that is not the catalog's English
  *    text: two different literals on one key is how a key derived from too

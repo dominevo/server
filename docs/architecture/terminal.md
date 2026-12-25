@@ -37,7 +37,14 @@ fixed executable, arguments, cwd and `NAME=value` environment entries. Those are
 the per-node **template** values.
 
 An instance may override its template's executable, arguments, cwd and
-environment for its own camera, and may carry a **per-instance settings bag**
+environment for its own camera. The record stores only what the operator typed:
+an empty field stays empty and the node resolves its own profile at spawn, so a
+moved install never leaves an old path behind. A record saved before that rule
+may still hold a copied `PYTHONPATH`; at spawn an entry the profile also sets and
+that names a `curses-shim` folder missing on the node is ignored, with a warning
+naming the terminal. Any other typed variable wins over the profile's.
+
+An instance may also carry a **per-instance settings bag**
 for profiles that export a schema (`TerminalProfileInfo.settingsSchema`). Only
 Glances exports one today: nine panel switches that materialise into a single
 `--disable-plugin` argument at spawn (`profile-settings.ts`). A settings bag
@@ -51,9 +58,10 @@ The server shell (`server-shell`) is a further trust level: the node's login she
 A session request no longer carries only `profileId`. `openSession` also accepts
 `executable`, `args`, `cwd` and `environment`, which replace the profile's own
 spawn parameters (`terminal-session-manager.ts`). The hub relay uses that to
-start an instance's camera with its stored overrides; the Admin UI's interactive
-open still sends `profileId` alone — but the **contract** accepts overrides from
-any caller, so the profile allowlist no longer bounds what argv is executed.
+start an instance's camera with its stored overrides, and the Admin UI's Attach
+does the same; both leave an empty field out, because an empty `args` list would
+replace the profile's own arguments. `terminalName` only names the terminal in
+the node's log. The **contract** accepts overrides from any caller, so the profile allowlist no longer bounds what argv is executed.
 
 Those settings are declared once, in the addon's scoped settings schema, and
 are rendered in two places from that one declaration: the generic
