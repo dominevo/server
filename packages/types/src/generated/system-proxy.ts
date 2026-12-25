@@ -143,7 +143,7 @@ export interface SystemProxy {
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob' | 'getClusterStatus' | 'checkClusterUpdates'>
   readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'runNow' | 'claimManualRuns' | 'getTraces'>
-  readonly dashboards: Pick<InferProvider<typeof dashboardsCapability>, 'list' | 'get' | 'create' | 'update' | 'duplicate' | 'delete' | 'countForUser'>
+  readonly dashboards: Pick<InferProvider<typeof dashboardsCapability>, 'list' | 'get' | 'create' | 'update' | 'duplicate' | 'delete' | 'judgeConditions' | 'countForUser'>
   readonly daylightPhase: Pick<InferProvider<typeof daylightPhaseCapability>, 'getPhase' | 'getSettings' | 'setSettings'>
   readonly decoder: Pick<InferProvider<typeof decoderCapability>, 'getInfo' | 'reprobeHwaccel'>
   readonly deviceAdoption: Pick<InferProvider<typeof deviceAdoptionCapability>, 'listCandidateFilters' | 'listCandidates' | 'getCandidate' | 'refresh' | 'adopt' | 'release' | 'resync'>
@@ -504,6 +504,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     update: (input?: unknown) => dispatch('dashboards', 'update', 'mutation', input),
     duplicate: (input?: unknown) => dispatch('dashboards', 'duplicate', 'mutation', input),
     delete: (input?: unknown) => dispatch('dashboards', 'delete', 'mutation', input),
+    judgeConditions: (input?: unknown) => dispatch('dashboards', 'judgeConditions', 'query', input),
     countForUser: (input?: unknown) => dispatch('dashboards', 'countForUser', 'query', input),
   }
 

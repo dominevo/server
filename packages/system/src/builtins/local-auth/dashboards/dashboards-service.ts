@@ -10,6 +10,7 @@
  */
 import {
   type CapCaller,
+  conditionDevicesOf,
   type Dashboard,
   type DashboardAccess,
   type DashboardContent,
@@ -29,6 +30,7 @@ import type { DashboardPerson, PersonDeviceReach, PersonDeviceReachOf } from './
 import { type DashboardHeading, DashboardIndex } from './dashboard-index.js'
 import type { DashboardRows, DashboardShares, StoredDashboard } from './dashboard-rows.js'
 import { dropDevices } from './drop-devices.js'
+import { type ConditionReads, judgeConditions } from './judge-conditions.js'
 import type { DashboardBody } from './record-kinds.js'
 
 /** One `dashboards.changed` hint, and the people it is for besides the administrators. */
@@ -48,6 +50,8 @@ export interface DashboardsDeps {
   readonly person: (userId: string) => Promise<DashboardPerson | null>
   /** Resolved per call; `null` = the hub has not published it yet. */
   readonly reachOf: () => PersonDeviceReachOf | null
+  /** What visibility conditions are read from; `null` = this node cannot read states yet. */
+  readonly conditionReads: () => ConditionReads | null
   readonly changed: (change: DashboardChange) => void
   readonly logger: IScopedLogger
   readonly now?: () => number
@@ -59,7 +63,14 @@ type Parsed =
   | { readonly ok: true; readonly content: DashboardContent }
   | { readonly ok: false; readonly refused: Extract<DashboardRefused, { code: 'invalid' }> }
 
-const NO_DEVICES: DeviceUses = new Map()
+/** What a stored document already names: only what rises over it is judged again. */
+interface Named {
+  readonly uses: DeviceUses
+  /** Named by a visibility condition, which opens nothing. */
+  readonly inConditions: ReadonlySet<number>
+}
+
+const NOTHING: Named = { uses: new Map(), inConditions: new Set() }
 const NOT_FOUND = { status: 'not-found' } as const
 const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
 const TOO_MANY = {
@@ -131,7 +142,7 @@ export class DashboardsService implements IDashboardsProvider {
       const person = await this.personOf(caller)
       if (person === null) return this.refuse(caller, null, NOT_ALLOWED)
       if (await this.ownsTooMany(person)) return this.refuse(caller, null, TOO_MANY)
-      const refused = this.judgeDevices(person, NO_DEVICES, parsed.content, true)
+      const refused = this.judgeDevices(person, NOTHING, parsed.content, true)
       if (refused !== null) return this.refuse(caller, null, refused)
       return { status: 'saved', dashboard: await this.insert(person.userId, parsed.content) }
     })
@@ -149,7 +160,10 @@ export class DashboardsService implements IDashboardsProvider {
       if (!parsed.ok) return this.refuse(caller, id, parsed.refused)
       const refused = this.judgeDevices(
         await this.personOf(caller),
-        devicesOfDashboard(row.data.content),
+        {
+          uses: devicesOfDashboard(row.data.content),
+          inConditions: conditionDevicesOf(row.data.content),
+        },
         parsed.content,
         row.data.ownerUserId === caller.userId,
       )
@@ -188,6 +202,25 @@ export class DashboardsService implements IDashboardsProvider {
   countForUser: IDashboardsProvider['countForUser'] = async ({ userId }) => {
     const own = (await this.whole()).ownedBy(userId)
     return { total: own.length, shared: own.filter(({ sharedWith }) => sharedWith > 0).length }
+  }
+
+  judgeConditions: IDashboardsProvider['judgeConditions'] = async ({ caller, conditions }) => {
+    const person = await this.personOf(caller)
+    const reach = person === null ? null : (this.deps.reachOf()?.(person) ?? null)
+    const reads = this.deps.conditionReads()
+    if (reach === null || reads === null) {
+      this.deps.logger.debug('visibility conditions cannot be judged yet: every widget is shown', {
+        meta: { userId: caller.userId, conditions: conditions.length },
+      })
+      return conditions.map(({ widgetId }) => ({ widgetId, verdict: 'unknown' }))
+    }
+    return judgeConditions({
+      conditions,
+      sight: reach.sight,
+      reads,
+      now: this.now,
+      logger: this.deps.logger,
+    })
   }
 
   // ── around it ─────────────────────────────────────────────────────
@@ -346,18 +379,25 @@ export class DashboardsService implements IDashboardsProvider {
 
   private judgeDevices(
     person: DashboardPerson | null,
-    stored: DeviceUses,
+    stored: Named,
     next: DashboardContent,
     isOwner: boolean,
   ): DashboardRefused | null {
-    const rises = risesBetween(stored, devicesOfDashboard(next))
-    if (rises.length === 0) return null
+    const rises = risesBetween(stored.uses, devicesOfDashboard(next))
+    const asked = [...conditionDevicesOf(next)].filter((id) => !stored.inConditions.has(id))
+    if (rises.length === 0 && asked.length === 0) return null
     if (person === null) return NOT_ALLOWED
-    const { hidden } = this.judge(
-      person,
-      rises.map((rise) => rise.deviceId),
+    const { hidden } = this.judge(person, [
+      ...new Set([...rises.map((rise) => rise.deviceId), ...asked]),
+    ])
+    // Naming a device in a condition needs the sight of it, for the owner and for everybody else.
+    const unseen = asked.filter((id) => hidden.has(id))
+    return (
+      refusalOf(rises, hidden, this.reachOf(person), isOwner) ??
+      (unseen.length === 0
+        ? null
+        : { status: 'refused', code: 'device-not-visible', deviceIds: unseen })
     )
-    return refusalOf(rises, hidden, this.reachOf(person), isOwner)
   }
 
   private refuse<R extends DashboardRefused>(caller: Caller, id: string | null, refused: R): R {

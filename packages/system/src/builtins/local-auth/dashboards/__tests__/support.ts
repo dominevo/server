@@ -4,6 +4,7 @@ import {
   createRecordsAccess,
   type DashboardContent,
   DashboardContentSchema,
+  type DashboardWidget,
   type IScopedLogger,
   type RecordsAccess,
 } from '@dominevo/types'
@@ -17,6 +18,7 @@ import {
   type DashboardsDeps,
   DashboardsService,
 } from '../dashboards-service.js'
+import type { ConditionReads } from '../judge-conditions.js'
 import type { PersonDeviceReach, PersonDeviceReachOf } from '../device-reach.js'
 import { dashboardRecordKinds } from '../record-kinds.js'
 
@@ -41,6 +43,7 @@ export interface WidgetSpec {
   readonly id: string
   readonly widgetId?: string
   readonly devices: readonly number[]
+  readonly visible?: DashboardWidget['visible']
 }
 
 /** One page, one section, every widget placed on phone and desktop, and in an unknown breakpoint. */
@@ -65,6 +68,7 @@ export function doc(title: string, widgets: readonly WidgetSpec[]): DashboardCon
               devices: [...w.devices],
               config: {},
               futureKey: w.id,
+              ...(w.visible === undefined ? {} : { visible: w.visible }),
             })),
           },
         ],
@@ -117,6 +121,8 @@ export interface WorldOptions {
   readonly gone?: readonly string[]
   readonly shares?: (real: SharingStore) => DashboardShares
   readonly reachOf?: () => PersonDeviceReachOf | null
+  /** What visibility conditions read; none unless a spec gives it. */
+  readonly conditionReads?: ConditionReads
 }
 
 export async function world(options: WorldOptions = {}): Promise<World> {
@@ -159,6 +165,7 @@ export async function world(options: WorldOptions = {}): Promise<World> {
           ? null
           : { userId, isAdmin: userId === 'root', scopes: [] },
       reachOf: options.reachOf ?? (() => (person) => reach(person.userId, person.isAdmin)),
+      conditionReads: () => options.conditionReads ?? null,
       changed,
       logger: silentLogger(),
       now: () => ++clock,

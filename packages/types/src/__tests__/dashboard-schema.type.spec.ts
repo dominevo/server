@@ -27,6 +27,9 @@ interface ClosedLevels {
   readonly gridItem: Closed<GridItem>
   readonly section: Closed<DashboardSection>
   readonly widget: Closed<DashboardWidget>
+  readonly look: Closed<NonNullable<DashboardWidget['look']>>
+  readonly tap: Closed<NonNullable<DashboardWidget['tap']>>
+  readonly visible: Closed<NonNullable<DashboardWidget['visible']>>
 }
 
 const levels: ClosedLevels = {
@@ -39,6 +42,9 @@ const levels: ClosedLevels = {
   gridItem: 'closed',
   section: 'closed',
   widget: 'closed',
+  look: 'closed',
+  tap: 'closed',
+  visible: 'closed',
 }
 
 const page: DashboardPage = { id: 'pageaaaa', title: '', sections: [], layouts: {} }
@@ -51,7 +57,7 @@ const extra: GridItem = { id: 'widgaaaa', x: 0, y: 0, w: 1, h: 1, z: 1 }
 
 describe('the dashboard types', () => {
   it('name only the known keys', () => {
-    expect(Object.values(levels)).toHaveLength(9)
+    expect(Object.values(levels)).toHaveLength(12)
     expect(misspelled).toBeUndefined()
     expect(extra.id).toBe('widgaaaa')
   })

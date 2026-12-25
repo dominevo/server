@@ -6,18 +6,20 @@
  * kept as it came, never stripped and never refused.
  */
 import { z } from 'zod'
+import { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard-breakpoint.js'
 import { placementProblems } from './dashboard-placement.js'
 import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
+import {
+  conditionDevices,
+  DashboardWidgetLookSchema,
+  DashboardWidgetTapSchema,
+  DashboardWidgetVisibilitySchema,
+  widgetOptionProblems,
+} from './dashboard-widget-options.js'
 import { type JsonWeightLimit, jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
+import type { KeepsUnknown } from './keeps-unknown.js'
 
-/**
- * A loose schema typed as the plain one: parsing keeps unknown keys, while the type names only the
- * known ones, so a misspelled property does not compile.
- */
-type KeepsUnknown<Shape extends z.ZodType> = z.ZodType<z.output<Shape>, z.input<Shape>>
-
-export const DashboardBreakpointSchema = z.enum(['phone', 'tablet', 'desktop'])
-export type DashboardBreakpoint = z.infer<typeof DashboardBreakpointSchema>
+export { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard-breakpoint.js'
 
 export const DASHBOARD_COLUMNS: Readonly<Record<DashboardBreakpoint, number>> = {
   phone: 4,
@@ -145,6 +147,11 @@ export const CoreWidgetIdSchema = z.enum([
   'sensor-chart',
   'scene-button',
   'media-player',
+  'device-card',
+  'camera-events',
+  'agenda',
+  'clock',
+  'note',
 ])
 export type CoreWidgetId = z.infer<typeof CoreWidgetIdSchema>
 
@@ -190,9 +197,14 @@ const DashboardWidgetShape = z.object({
   source: DashboardWidgetSourceSchema,
   /** A core widget id for `core`, `<addonId>/<stableId>` for `addon`. */
   widgetId: z.string(),
-  /** The only place a device id may appear: access is derived from here, never from `config`. */
+  /** The only place that gives access to a device: never derived from `config` or `visible`. */
   devices: z.array(z.number()),
   config: z.record(z.string(), z.unknown()),
+  look: DashboardWidgetLookSchema.optional(),
+  /** What a tap opens; absent = what the widget does on its own. */
+  tap: DashboardWidgetTapSchema.optional(),
+  /** When it is shown; absent = always. It tidies the page, it protects nothing. */
+  visible: DashboardWidgetVisibilitySchema.optional(),
 })
 
 export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
@@ -203,6 +215,7 @@ export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
     if (badId !== null) refuse(badId)
     for (const problem of deviceProblems(widget.devices)) refuse(problem)
     if (!survivesJson(widget.config)) refuse('has a config that JSON does not carry unchanged')
+    for (const problem of widgetOptionProblems(widget)) refuse(problem)
   })
 export type DashboardWidget = z.infer<typeof DashboardWidgetSchema>
 
@@ -317,6 +330,16 @@ function repeatedIds(pages: readonly DashboardPage[]): ReadonlySet<string> {
   return repeated
 }
 
+/** The taps that open a page the dashboard does not have. */
+function strayTaps(pages: readonly DashboardPage[]): readonly string[] {
+  const known = new Set(pages.map((page) => page.id))
+  return widgetsOf(pages).flatMap(({ id, tap }) =>
+    tap?.kind === 'page' && !known.has(tap.pageId)
+      ? [`widget "${id}" opens page "${tap.pageId}", which is not in the dashboard`]
+      : [],
+  )
+}
+
 function heaviestPageId(pages: readonly DashboardPage[]): string {
   const weighed = pages.map((page) => ({ id: page.id, bytes: jsonBytes(page) ?? 0 }))
   return weighed.reduce((top, next) => (next.bytes > top.bytes ? next : top), { id: '', bytes: 0 })
@@ -343,6 +366,7 @@ const JudgedContentSchema: KeepsUnknown<typeof DashboardContentShape> =
     if (extraWidget) {
       refuse(`widget "${extraWidget.id}" is over the ${DASHBOARD_BOUNDS.widgets} of a dashboard`)
     }
+    for (const problem of strayTaps(pages)) refuse(problem)
     for (const id of repeatedIds(pages)) refuse(`"${id}" is used more than once in the dashboard`)
     const bytes = jsonBytes(content)
     // A key this version does not know can hold anything; only `config` was looked into above.
@@ -411,6 +435,11 @@ export const CORE_WIDGET_ACCESS: Readonly<Record<CoreWidgetId, DashboardAccessLe
   'media-player': 'command',
   camera: 'view',
   'sensor-chart': 'view',
+  'device-card': 'command',
+  'camera-events': 'view',
+  agenda: 'view',
+  clock: 'view',
+  note: 'view',
 }
 
 export interface DashboardDeviceUse {
@@ -455,4 +484,16 @@ export function devicesOfDashboard(
     }
   }
   return uses
+}
+
+/**
+ * The devices the visibility conditions read. A dashboard gives no access to them, so they are not
+ * in `devicesOfDashboard`: each person's condition is judged on what that person reaches anyway.
+ */
+export function conditionDevicesOf(content: DashboardContent): ReadonlySet<number> {
+  return new Set(
+    widgetsOf(content.pages).flatMap(({ visible }) =>
+      visible?.when === undefined ? [] : [...conditionDevices(visible.when)],
+    ),
+  )
 }

@@ -828,6 +828,7 @@ export {
 export * from './schemas/notification-content.js'
 export * from './schemas/notification-ask.js'
 export {
+  conditionDevicesOf,
   CORE_WIDGET_ACCESS,
   type CoreWidgetId,
   CoreWidgetIdSchema,
@@ -857,6 +858,20 @@ export {
   type SectionPos,
   SectionPosSchema,
 } from './schemas/dashboard.js'
+export {
+  conditionDevices,
+  DASHBOARD_WIDGET_BOUNDS,
+  type DashboardAccent,
+  DashboardAccentSchema,
+  type DashboardWidgetLook,
+  type DashboardWidgetPeople,
+  type DashboardWidgetTap,
+  type DashboardWidgetVisibility,
+  readWidgetCondition,
+  WIDGET_CONDITION_KINDS,
+  widgetConditionProblem,
+  type WidgetConditionRead,
+} from './schemas/dashboard-widget-options.js'
 export {
   WIDGET_PRESETS,
   widgetPresetIsAdminOnly,
