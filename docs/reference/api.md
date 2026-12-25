@@ -2115,7 +2115,7 @@
 
 ### `addon-widgets-source` → `addonWidgetsSource.*`
 
-- **Source:** `packages/types/src/capabilities/addon-widgets-source.cap.ts:173`
+- **Source:** `packages/types/src/capabilities/addon-widgets-source.cap.ts:180`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 - **Provider interface:** `IAddonWidgetsSourceProvider`

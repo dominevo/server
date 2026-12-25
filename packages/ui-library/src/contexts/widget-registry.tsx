@@ -120,6 +120,8 @@ export interface WidgetRequirements {
   readonly integrationContext: boolean
   /** The dashboard host it was built against; absent means 1. */
   readonly hostApi?: number
+  /** The kinds of device it is for (`DeviceType` names); absent means every kind. */
+  readonly deviceTypes?: readonly string[]
 }
 
 /** Dashboard sizing hints. */
