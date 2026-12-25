@@ -240,6 +240,11 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
         upRes.statusCode ?? 502,
         opts.frameable === true ? frameableResponseHeaders(upHeaders) : upHeaders,
       )
+      // A body that stops short is not a finished answer: cut the client, or it waits for ever.
+      upRes.on('error', () => clientRes.destroy())
+      upRes.on('close', () => {
+        if (!upRes.complete) clientRes.destroy()
+      })
       upRes.pipe(clientRes, { end: false })
       upRes.on('end', () => {
         answered = true
@@ -252,9 +257,12 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
 
   upstream.on('error', (err) => {
     if (answered) return
-    if (!clientRes.headersSent) {
-      clientRes.writeHead(502, { 'content-type': 'application/json' })
+    // Part of the answer is out: words added to it would end it as if it were whole.
+    if (clientRes.headersSent) {
+      clientRes.destroy()
+      return
     }
+    clientRes.writeHead(502, { 'content-type': 'application/json' })
     clientRes.end(JSON.stringify({ error: 'data-plane upstream error', detail: String(err) }))
   })
 
