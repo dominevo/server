@@ -231,12 +231,15 @@ export class NcActionPlane {
       // on a GET: it never runs on one.
       if (
         peeked.ok &&
-        peeked.grant.kind === 'run-action' &&
-        (peeked.grant.confirm === true || peeked.grant.backgroundOnly === true)
+        ((peeked.grant.kind === 'run-action' && peeked.grant.confirm === true) ||
+          ((peeked.grant.kind === 'run-action' || peeked.grant.kind === 'alarm') &&
+            peeked.grant.backgroundOnly === true))
       ) {
         const label = escapeHtml(peeked.grant.label ?? peeked.grant.actionId)
-        const name = this.deps.deviceName?.(peeked.grant.deviceId)
-        const device = escapeHtml(name ?? `device ${peeked.grant.deviceId}`)
+        // An alarm button acts on the panel, not on the camera the notification is about.
+        const deviceId =
+          peeked.grant.kind === 'alarm' ? peeked.grant.panelDeviceId : peeked.grant.deviceId
+        const device = escapeHtml(this.deps.deviceName?.(deviceId) ?? `device ${deviceId}`)
         this.sendBody(
           res,
           200,

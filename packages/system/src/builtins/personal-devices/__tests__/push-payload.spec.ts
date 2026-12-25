@@ -824,3 +824,104 @@ describe('the open target in the sealed payload (planning#1441)', () => {
     ])
   })
 })
+
+describe('the alarm marker on a RULE entry (planning#1550)', () => {
+  const key = phoneKey()
+  const device = 'Hall window '.repeat(5).trim()
+  const alarmed = (body: string, marked: 'none' | 'unnamed' | 'full'): CanonicalNotification =>
+    notification({
+      body,
+      attachments: [
+        { mediaType: 'image', url: 'https://hub.test/1.jpg' },
+        { mediaType: 'gif', url: 'https://hub.test/2.gif' },
+      ],
+      actions: [
+        {
+          id: 'd',
+          label: 'Disarm',
+          url: 'https://hub.test/a/one',
+          icon: 'disarm',
+          ...(marked === 'none' ? {} : { alarm: { do: 'disarm' as const } }),
+        },
+        {
+          id: 'b',
+          label: 'Bypass until disarm',
+          url: 'https://hub.test/a/two',
+          ...(marked === 'none'
+            ? {}
+            : {
+                alarm: {
+                  do: 'bypass-input' as const,
+                  ...(marked === 'full' ? { device } : {}),
+                },
+              }),
+        },
+      ],
+    })
+  const send = (n: CanonicalNotification) =>
+    buildRelayPush({
+      notification: n,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+      nowMs: 1_800_000_000_000,
+    })
+  /** The longest body with which this notification still goes out whole. */
+  async function longestWhole(marked: 'none' | 'unnamed' | 'full'): Promise<string> {
+    let low = 1
+    let high = 4_000
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2)
+      if ((await send(alarmed('b'.repeat(mid), marked))).step.name === 'full') low = mid
+      else high = mid
+    }
+    return 'b'.repeat(low)
+  }
+
+  it('is carried as it is, and a button without one is as before', async () => {
+    const act = openEnvelope((await send(alarmed('x', 'full'))).payload.e, key.privateKey).act
+    expect(act).toMatchObject([
+      { t: 'RULE', c: 'one', alarm: { do: 'disarm' } },
+      { t: 'RULE', c: 'two', alarm: { do: 'bypass-input', device } },
+    ])
+    const plain = openEnvelope((await send(alarmed('x', 'none'))).payload.e, key.privateKey).act
+    expect(JSON.stringify(plain)).not.toContain('alarm')
+  })
+
+  it('an oversized push gives up the name, then the marker, and keeps every media and button', async () => {
+    const plain = alarmed(await longestWhole('none'), 'full')
+    const unnamed = alarmed(await longestWhole('unnamed'), 'full')
+    const att = ['IMAGE:https://hub.test/1.jpg', 'GIF:https://hub.test/2.gif']
+    const nameless = await send(unnamed)
+    expect(nameless.step.name).toBe('no-alarm-device')
+    expect(openEnvelope(nameless.payload.e, key.privateKey)).toMatchObject({
+      att,
+      act: [{ alarm: { do: 'disarm' } }, { c: 'two', alarm: { do: 'bypass-input' } }],
+    })
+    const bare = await send(plain)
+    expect(bare.step.name).toBe('no-alarm-marker')
+    const opened = openEnvelope(bare.payload.e, key.privateKey)
+    // The same push as if the marker had never existed: media, buttons, titles and icons.
+    const never = await send(alarmed(await longestWhole('none'), 'none'))
+    expect(opened).toEqual(openEnvelope(never.payload.e, key.privateKey))
+    expect(opened).toMatchObject({ att, act: [{ c: 'one', icon: 'disarm' }, { c: 'two' }] })
+    for (const built of [nameless, bare]) {
+      expect(built).toMatchObject({ trimmed: false, cutMedia: [] })
+    }
+  })
+
+  it('past the marker the push shrinks exactly as before', () => {
+    const body = 'b'.repeat(9_000)
+    const names = (marked: 'none' | 'full'): string[] =>
+      shrinkingSteps(alarmed(body, marked)).map((entry) => entry.name)
+    const before = names('none')
+    expect(names('full')).toEqual([
+      'full',
+      'no-alarm-device',
+      'no-alarm-marker',
+      ...before.slice(1),
+    ])
+    const tail = shrinkingSteps(alarmed(body, 'full')).slice(3)
+    expect(tail).toEqual(shrinkingSteps(alarmed(body, 'none')).slice(1))
+  })
+})

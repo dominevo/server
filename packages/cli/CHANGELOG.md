@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - API catalogue: the media library's absent episodes, watched state and shelf lists
+### Changed
+
+- The API catalogue lists the alarm marker a notification button can carry
 
 ## [0.1.82] - 2026-12-25
 

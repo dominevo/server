@@ -1,6 +1,7 @@
 import {
   artifactPushRef,
   type AttachmentMediaType,
+  type NotificationAlarmAction,
   type NotificationFace,
   type NotificationGlyph,
   type NotificationOpen,
@@ -52,6 +53,8 @@ interface PlainAction {
   readonly icon?: string
   readonly destructive?: boolean
   readonly authenticationRequired?: boolean
+  /** What an alarm button does; the first thing an oversized push gives up on a button. */
+  readonly alarm?: NotificationAlarmAction
 }
 
 /**
@@ -198,9 +201,24 @@ function actionsOf(
       ...(action.icon !== undefined ? { icon: action.icon } : {}),
       ...(action.destructive === true ? { destructive: true } : {}),
       ...(unlocked ? { authenticationRequired: true } : {}),
+      ...(action.alarm !== undefined ? { alarm: action.alarm } : {}),
     })
   }
   return actions
+}
+
+/** The entries with their alarm marker cut: only its device name, or the whole marker. */
+function lighterAlarm(
+  actions: readonly (PlainAction | TypedPlainAction)[],
+  drop: 'device' | 'marker',
+): (PlainAction | TypedPlainAction)[] {
+  return actions.map((entry) => {
+    if (entry.t !== 'RULE' || entry.alarm === undefined) return entry
+    const { alarm, ...rest } = entry
+    if (drop === 'marker') return rest
+    const { device: _device, ...unnamed } = alarm
+    return { ...rest, alarm: unnamed }
+  })
 }
 
 function isHttpsUrl(value: string): boolean {
@@ -293,7 +311,9 @@ function offersDelete(
 }
 
 /**
- * The plaintext in shrinking steps: the full one first, then the media dropped one at a time from
+ * The plaintext in shrinking steps: the full one first, then the open target, then the device
+ * name of the alarm buttons, then their whole `alarm` marker (every button, title and icon stays;
+ * an app without the marker shows them as plain buttons), then the media dropped one at a time from
  * the tail (the first still survives longest) down to the live entries only, then without any
  * attachment, then without every rule button but the first, then without the rule buttons, and
  * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
@@ -334,12 +354,20 @@ export function shrinkingSteps(
   const tit = notification.title
   const att = attachmentsOf(notification)
   const mediaList = mediaEntriesOf(notification)
-  const rulesAct = actionsOf(notification, typed)
+  const markedAct = actionsOf(notification, typed)
+  const rulesAct = lighterAlarm(markedAct, 'marker')
   // Every push that carries typed actions also carries Delete, after the rule's own buttons.
   // It is the LAST action the budget gives up, after every media entry.
   const deleteEntry: TypedPlainAction = { t: 'DELETE' }
   const hasDelete = offersDelete(rulesAct, typed)
-  const act = hasDelete ? [...rulesAct, deleteEntry] : rulesAct
+  const withDelete = (
+    entries: readonly (PlainAction | TypedPlainAction)[],
+  ): readonly (PlainAction | TypedPlainAction)[] =>
+    hasDelete ? [...entries, deleteEntry] : entries
+  const act = withDelete(rulesAct)
+  const alarms = markedAct.flatMap((entry) =>
+    entry.t === 'RULE' && entry.alarm !== undefined ? [entry.alarm] : [],
+  )
   const tap =
     notification.clickUrl === undefined
       ? undefined
@@ -406,26 +434,28 @@ export function shrinkingSteps(
     plain,
   })
   const steps: ShrinkStep[] = []
-  for (let keep = mediaCount; keep >= 0; keep -= 1) {
-    const cut = mediaCount - keep
+  const whole = { body, att, tap: true }
+  steps.push(step('full', [], make({ ...whole, act: withDelete(markedAct), open: true })))
+  // What costs the phone nothing it shows goes first: the open target, then the alarm marker.
+  const lossless = (name: string, dropped: string, entries: typeof markedAct): void => {
+    steps.push({
+      ...step(name, [dropped], make({ ...whole, act: withDelete(entries) })),
+      lossless: true,
+    })
+  }
+  if (notification.open !== undefined) lossless('no-open', 'open target', markedAct)
+  if (alarms.some((alarm) => alarm.device !== undefined)) {
+    lossless('no-alarm-device', 'alarm device name', lighterAlarm(markedAct, 'device'))
+  }
+  if (alarms.length > 0) lossless('no-alarm-marker', 'alarm marker', rulesAct)
+  for (let keep = mediaCount - 1; keep >= 0; keep -= 1) {
     steps.push(
       step(
-        cut === 0 ? 'full' : `media-kept-${keep}`,
-        cut === 0 ? [] : [`media x${cut}`],
-        make({ body, att: keepFirstMedia(att, keep), act, tap: true, open: cut === 0 }),
+        `media-kept-${keep}`,
+        [`media x${mediaCount - keep}`],
+        make({ body, att: keepFirstMedia(att, keep), act, tap: true }),
       ),
     )
-    // The open target is a convenience: it is given up whole, before any visible content.
-    if (cut === 0 && notification.open !== undefined) {
-      steps.push({
-        ...step(
-          'no-open',
-          ['open target'],
-          make({ body, att: keepFirstMedia(att, keep), act, tap: true }),
-        ),
-        lossless: true,
-      })
-    }
   }
   const noAtt = ['all attachments']
   steps.push(
@@ -659,7 +689,7 @@ export async function buildRelayPush(input: {
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_PAYLOAD_BUDGET_BYTES) continue
     let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
     const lossless = shrink.lossless === true
-    // A step that only gave up `open` is the full push still: nothing to fall back from.
+    // A step that only gave up `open` or the alarm marker still shows everything: nothing to fall back from.
     const trimmed = index > 0 && !lossless
     if (trimmed) {
       if (input.more === undefined || path === undefined || fullSealed === undefined) {

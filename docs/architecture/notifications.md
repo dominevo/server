@@ -1822,7 +1822,9 @@ send to it answers `success: false` with `push-lost: <reason>`.
   with a 1.5 s bound; absent when unknown, for a notification with no camera, and for a camera
   without a battery cap). The size comes from the bytes the notification centre held when it named
   the media by delivery id (`Attachment.sizeBytes`); a link it never held stays `null`. Under the
-  4 KB budget the shrink gives up, in order: media (tail first), every attachment, buttons, body
+  4 KB budget the shrink gives up, in order: the open target, an alarm button's `alarm.device`, then
+  its whole `alarm` (none of the three costs the phone a button or a picture, so the push does not
+  count as trimmed), media (tail first), every attachment, buttons, body
   text, the tap URL, the face look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
   `GET /addon/artifacts/a/<artifact id>` (the one artifact read route, [artifacts.md](artifacts.md)) takes `?w=<px>` on a `still` or `gif`: a copy no wider than
@@ -2543,6 +2545,14 @@ topic) can only be silenced by a GLOBAL window, and a global window is granted
 in advance: the rule's `snoozeAllowGlobal` for a rule-scoped one, admin for a
 camera or the whole feed. A request for one the caller may not have is refused,
 never quietly downgraded.
+
+**A notifier group is judged on its OWNER** (what the code does today, planning#1557;
+`group-snooze-facts.spec.ts`). A group is one target with one owner, so the owner's
+window silences the whole group. Another member's phone shows the same Silence buttons,
+but the tap is refused (`not-allowed`), and a camera window that member opens in the app
+silences nothing sent through the group. When the push carries the buttons by code (the
+hub has no public https address), that member's tap runs the OWNER's grant and silences
+everybody. The grouped close judges a group the same way.
 
 **Nothing ends a window but the clock.** `now >= expiresAt`, compared where the
 notification is delivered. There is no sweeper, so no background failure can
@@ -4135,6 +4145,29 @@ min), bound to the (rule, input) pair the row froze in `alarmSource` — see
 (`nc-alarm-announce`) get these buttons too — until D630 they minted nothing,
 because that id is not a stored rule. A node with no panel produces none, and
 says so at INFO.
+
+The buttons that weaken the alarm (Disarm, Bypass until disarm, Arm anyway) also
+carry `unlock.url` (planning#1550), so a phone asks for its unlock before it runs
+them; plain arming stays free on a locked phone. They have no confirm page behind
+them, so when that second link cannot be signed the button is left out with a WARN,
+unless the target discards the unlock anyway (`NcTargetRef.discardsUnlock`): it then
+keeps the plain button. The unlock link runs only on a POST; a GET gets the confirm page.
+**The unlock is asked by the phone, not proven to the hub:** `POST action/<dlv>/<code>`
+checks whose delivery it is and that the code is unspent, nothing about an unlock.
+A notifier with no `actionUnlock` that is not the app keeps the plain link and its
+single tap.
+
+**An alarm button says what it does** (`NotificationAction.alarm`, copied onto the
+push's `RULE` entry; the degrade engine drops it for every other notifier), so the app can draw its own alarm controls; labels, icons and
+order are what they were, and an app that does not read it shows plain buttons.
+
+| `do` | with |
+| --- | --- |
+| `arm` | `mode` |
+| `disarm`, `arm-anyway` | nothing |
+| `bypass-input` | `device`: the name of the device left out, at most 64 UTF-8 bytes, cut on a whole character; absent when it could not be read. `camera: true` when that device is the camera itself, not a sensor linked to it |
+
+It names the button and grants nothing: the code still runs the grant it was minted for.
 
 ### A confirm button asks for the phone unlock where the notifier can
 

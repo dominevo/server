@@ -146,7 +146,7 @@ export interface MintButtonsHost {
   /** Only its presence is read: no actuator wired, no Action button. */
   readonly actionRunner: object | null
   readonly actionTokens: Pick<NcActionTokenRegistry, 'put'>
-  readonly alarmPanel: NcAlarmPanelPort | null
+  readonly alarmPanel: Pick<NcAlarmPanelPort, 'deviceId' | 'availableModes'> | null
   readonly deps: Pick<
     NotificationCenterDeps,
     | 'mintActionUrl'
@@ -155,7 +155,8 @@ export interface MintButtonsHost {
     | 'acknowledgeableFaultCodes'
     | 'actuate'
   > & {
-    readonly dispatcher: Pick<NotificationCenterDeps['dispatcher'], 'publicUrlBase'>
+    readonly dispatcher: Pick<NotificationCenterDeps['dispatcher'], 'publicUrlBase'> &
+      Partial<Pick<NotificationCenterDeps['dispatcher'], 'getDeviceName'>>
   }
   readonly logger: IScopedLogger
   readonly now: () => number
@@ -221,8 +222,9 @@ export async function mintButtons(
   // draft carries its own TTL: a disarm link must not live as long as a
   // snooze one just because they arrived on the same notification.
   const drafts: NcButtonDraft[] = []
-  // The direct run URLs of confirm buttons (`unlock`), resolved beside the
-  // button that carries them; kept apart so `drafts` stays one per button.
+  // The direct run URLs of buttons that want an unlock first (`unlock`: a confirm
+  // button, an alarm button that weakens the alarm), resolved beside the button
+  // that carries them; kept apart so `drafts` stays one per button.
   const unlockDrafts = new Map<string, NcButtonDraft>()
 
   // 00. The alert's own `invoke`. First, so that on a channel that keeps only
@@ -472,6 +474,8 @@ export async function mintButtons(
   // The input a trigger row is about — off the ROW's frozen source, never the
   // panel's latest trigger.
   const bypassable = rowBypassableInput(input.systemEvent)
+  const bypassDeviceName =
+    bypassable === undefined ? null : await bypassedDeviceName(host, input, bypassable)
   const alarmButtons =
     alarmKind === null
       ? []
@@ -486,6 +490,7 @@ export async function mintButtons(
                 },
           ...(refusalId !== undefined ? { refusalId } : {}),
           ...(bypassable !== undefined ? { bypassable } : {}),
+          ...(bypassDeviceName !== null ? { bypassDeviceName } : {}),
           labels: {
             disarm: host.texts.text({ key: 'button.alarm.disarm' }),
             arm: (mode) => host.texts.text({ key: `button.alarm.arm.${mode}` }),
@@ -502,8 +507,12 @@ export async function mintButtons(
               deviceId: input.deviceId,
               actionId: button.actionId,
               targetId: input.targetId,
+              // As the confirm button's: the app and every notifier that asks for the unlock POST.
+              ...(button.unlock !== undefined
+                ? { backgroundOnly: true as const, label: button.unlock.label }
+                : {}),
             }
-            drafts.push({
+            const draft: NcButtonDraft = {
               id,
               ttlMs: actionTtlMs({ kind: 'alarm', action: button.action }),
               grant: (expiresAt) => {
@@ -540,7 +549,10 @@ export async function mintButtons(
                     }
                 }
               },
-            })
+            }
+            // Apart from `drafts`, which is matched to the buttons by position.
+            if (button.unlock !== undefined) unlockDrafts.set(id, draft)
+            else drafts.push(draft)
             return id
           },
         })
@@ -690,6 +702,20 @@ export async function mintButtons(
     const unlockSlot = action.unlock === undefined ? undefined : unlockDrafts.get(action.unlock.url)
     const unlockUrl =
       unlockSlot === undefined ? null : await signButtonDraft(signer, unlockSlot, now)
+    if (
+      action.unlock !== undefined &&
+      unlockUrl === null &&
+      action.mode === 'background' &&
+      input.discardsUnlock !== true
+    ) {
+      // No confirm page stands behind this button: without its unlock it would run from a
+      // locked phone, so it is left out. A notifier that never asks for one loses nothing.
+      host.logger.warn('notification button left out: its unlock link could not be signed', {
+        tags: { deviceId: input.deviceId },
+        meta: { ruleId: input.ruleId, targetId: input.targetId, button: action.id },
+      })
+      continue
+    }
     if (action.unlock === undefined || unlockUrl === null) {
       const { unlock: _unlock, ...plain } = action
       resolved.push({ ...plain, url })
@@ -699,6 +725,23 @@ export async function mintButtons(
   }
   return [...openActions, ...resolved]
 }
+/** The name of the device a Bypass leaves out; `null` when nobody can name it: the button still goes. */
+async function bypassedDeviceName(
+  host: MintButtonsHost,
+  input: NcMintButtonsInput,
+  bypassable: NcAlarmBypassableInput,
+): Promise<string | null> {
+  try {
+    return (await host.deps.dispatcher.getDeviceName?.(bypassable.inputDeviceId)) ?? null
+  } catch (err) {
+    host.logger.info('alarm Bypass button names no device: the name could not be read', {
+      tags: { deviceId: bypassable.inputDeviceId },
+      meta: { ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
+    })
+    return null
+  }
+}
+
 /** How much of a subject a button label shows before it is cut with an ellipsis. */
 const SNOOZE_LABEL_SUBJECT_MAX = 24
 

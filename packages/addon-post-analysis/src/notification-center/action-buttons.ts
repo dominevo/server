@@ -19,8 +19,18 @@
  * the token's job and the operator's decision — see `action-token.ts`.
  */
 
-import type { AlarmArmMode, NcRule, NcRuleActions, NotificationAction } from '@dominevo/types'
-import { NC_DEFAULT_SNOOZE_MINUTES, NC_SNOOZE_MAX_MINUTES } from '@dominevo/types'
+import type {
+  AlarmArmMode,
+  NcRule,
+  NcRuleActions,
+  NotificationAction,
+  NotificationAlarmAction,
+} from '@dominevo/types'
+import {
+  ALARM_ACTION_DEVICE_MAX_BYTES,
+  NC_DEFAULT_SNOOZE_MINUTES,
+  NC_SNOOZE_MAX_MINUTES,
+} from '@dominevo/types'
 import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 
 /** Mint one callback URL for a button, and register what it may run. */
@@ -233,7 +243,12 @@ export type NcAlarmButtonKind =
   | 'alarm-sensor-bypass'
 
 /** What one alarm button's grant is minted for. */
-export type NcAlarmButtonMint =
+export type NcAlarmButtonMint = NcAlarmButtonGrantSpec & {
+  /** Set for the direct URL a phone runs only after its unlock (see {@link unlockFirst}). */
+  readonly unlock?: { readonly label: string }
+}
+
+export type NcAlarmButtonGrantSpec =
   | { readonly actionId: string; readonly action: 'arm'; readonly mode: AlarmArmMode }
   | { readonly actionId: string; readonly action: 'disarm' }
   | { readonly actionId: string; readonly action: 'arm-anyway'; readonly refusalId: string }
@@ -277,6 +292,8 @@ export interface BuildAlarmButtonsInput {
    * ROW. Absent on a manual or API trigger (no rule, no input) — no Bypass then.
    */
   readonly bypassable?: NcAlarmBypassableInput
+  /** The name of the device a Bypass leaves out; absent when nobody could name it. */
+  readonly bypassDeviceName?: string
   readonly mintUrl: NcAlarmUrlMinter
   readonly labels: NcAlarmButtonLabels
 }
@@ -286,6 +303,51 @@ export interface NcAlarmButtonLabels {
   readonly arm: (mode: AlarmArmMode) => string
   readonly armAnyway: string
   readonly bypassInput: string
+}
+
+/**
+ * Disarm, Bypass this input and Arm anyway weaken the alarm, so a notifier that can demand an
+ * unlock asks for it first (planning#1550). Plain arming never carries this: it stays free on a
+ * locked phone. A notifier without `actionUnlock` drops the variant and keeps the plain URL.
+ */
+function unlockFirst(
+  input: BuildAlarmButtonsInput,
+  label: string,
+  spec: NcAlarmButtonGrantSpec,
+): Pick<NotificationAction, 'label' | 'url' | 'unlock'> {
+  return {
+    label,
+    url: input.mintUrl(spec),
+    unlock: { url: input.mintUrl({ ...spec, unlock: { label } }) },
+  }
+}
+
+/** `text` cut to `maxBytes` of UTF-8, never inside a character as a person reads it (an emoji is one). */
+export function clipToBytes(text: string, maxBytes: number): string {
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text
+  let kept = ''
+  let used = 0
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(
+    text,
+  )) {
+    used += Buffer.byteLength(segment, 'utf8')
+    if (used > maxBytes) break
+    kept += segment
+  }
+  return kept.trimEnd()
+}
+
+/** What the Bypass button leaves out: its name, and whether it is the camera itself. */
+function bypassMarker(
+  input: NcAlarmBypassableInput,
+  name: string | undefined,
+): NotificationAlarmAction {
+  const device = clipToBytes((name ?? '').trim(), ALARM_ACTION_DEVICE_MAX_BYTES)
+  return {
+    do: 'bypass-input',
+    ...(device.length > 0 ? { device } : {}),
+    ...(input.inputDeviceId === input.cameraId ? { camera: true as const } : {}),
+  }
 }
 
 /**
@@ -337,17 +399,18 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
         url: input.mintUrl({ actionId, action: 'arm', mode }),
         icon: 'arm',
         mode: 'background',
+        alarm: { do: 'arm', mode },
       }
     })
   }
   const actionId = 'alarm-disarm'
   const disarm: NotificationAction = {
     id: actionId,
-    label: input.labels.disarm,
-    url: input.mintUrl({ actionId, action: 'disarm' }),
+    ...unlockFirst(input, input.labels.disarm, { actionId, action: 'disarm' }),
     icon: 'disarm',
     destructive: true,
     mode: 'background',
+    alarm: { do: 'disarm' },
   }
   const bypassable = input.bypassable
   if (
@@ -361,11 +424,15 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
     disarm,
     {
       id: bypassId,
-      label: input.labels.bypassInput,
-      url: input.mintUrl({ actionId: bypassId, action: 'bypass-input', ...bypassable }),
+      ...unlockFirst(input, input.labels.bypassInput, {
+        actionId: bypassId,
+        action: 'bypass-input',
+        ...bypassable,
+      }),
       // Not destructive: it narrows what is watched for THIS arm only, and the
       // disarm ends it. Background, like every alarm button.
       mode: 'background',
+      alarm: bypassMarker(bypassable, input.bypassDeviceName),
     },
   ]
 }
@@ -385,11 +452,11 @@ function armAnywayButton(
   return [
     {
       id: actionId,
-      label: input.labels.armAnyway,
-      url: input.mintUrl({ actionId, action: 'arm-anyway', refusalId }),
+      ...unlockFirst(input, input.labels.armAnyway, { actionId, action: 'arm-anyway', refusalId }),
       icon: 'arm',
       destructive: true,
       mode: 'background',
+      alarm: { do: 'arm-anyway' },
     },
   ]
 }

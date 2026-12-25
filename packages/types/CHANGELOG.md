@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
+### Added
+
+- Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
 
 ## [0.1.143] - 2026-12-25
 
