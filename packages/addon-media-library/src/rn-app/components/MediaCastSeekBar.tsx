@@ -1,7 +1,7 @@
 /**
  * MediaCastSeekBar — where a title is on the TV: the line, its thumb and the two clocks. The thumb can
  * be dragged while the TV takes a seek; it seeks once, at release, and shows the place asked for until
- * the TV reports a position again.
+ * the TV reports that it went there, for a few seconds at most.
  */
 import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -17,6 +17,21 @@ const THUMB = 14
 const REACH = 15
 /** A TV that never confirms the seek: the bar goes back to what it last reported. */
 const ASKED_MS = 5_000
+
+/** The seek under way: where to, and where the TV was when it was asked. */
+interface Asked {
+  readonly ms: number
+  readonly fromMs: number | null
+}
+
+/**
+ * Whether the TV took the seek: a report nearer the asked place than the old one. A report from before
+ * it obeyed is still near the old one, and a TV lands on a frame it can start from, seconds off.
+ */
+function obeyed({ ms, fromMs }: Asked, reportedMs: number | null): boolean {
+  if (reportedMs === null || fromMs === null) return false
+  return Math.abs(reportedMs - ms) < Math.abs(reportedMs - fromMs)
+}
 
 export interface MediaCastSeekBarProps {
   /** `null`: the TV has not reported it. */
@@ -40,7 +55,7 @@ export function MediaCastSeekBar({
 }: MediaCastSeekBarProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  const [askedMs, setAskedMs] = useState<number | null>(null)
+  const [asked, setAsked] = useState<Asked | null>(null)
   const known = positionMs !== null && durationMs !== null && durationMs > 0
   const draggable = canSeek && known && !ended
   const scrub = useBarScrub({
@@ -48,21 +63,23 @@ export function MediaCastSeekBar({
     enabled: draggable,
     onScrubbing,
     onSeek: (ms) => {
-      setAskedMs(ms)
+      setAsked({ ms, fromMs: positionMs })
       onSeek(ms)
     },
   })
-  useEffect(() => setAskedMs(null), [positionMs])
   useEffect(() => {
-    if (askedMs === null) return
-    const timer = setTimeout(() => setAskedMs(null), ASKED_MS)
+    setAsked((now) => (now !== null && obeyed(now, positionMs) ? null : now))
+  }, [positionMs])
+  useEffect(() => {
+    if (asked === null) return
+    const timer = setTimeout(() => setAsked(null), ASKED_MS)
     return () => clearTimeout(timer)
-  }, [askedMs])
+  }, [asked])
 
   const shownMs =
     scrub.x !== null && durationMs !== null
       ? scrubPositionMs(scrub.x, scrub.width, durationMs)
-      : (askedMs ?? positionMs)
+      : (asked?.ms ?? positionMs)
   const fraction =
     shownMs !== null && durationMs !== null && durationMs > 0
       ? Math.min(1, shownMs / durationMs)
@@ -116,7 +133,13 @@ const styles = StyleSheet.create({
     marginLeft: -THUMB / 2,
     borderRadius: RADIUS.pill,
   },
-  reach: { position: 'absolute', left: 0, right: 0, top: -REACH, bottom: -REACH },
+  reach: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: -REACH,
+    bottom: -REACH,
+  },
   track: { height: 4, borderRadius: RADIUS.pill, overflow: 'hidden' },
   fill: { height: 4 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },

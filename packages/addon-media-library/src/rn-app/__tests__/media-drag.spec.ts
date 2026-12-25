@@ -10,6 +10,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { MediaCastRemoteScreen } from '../MediaCastRemoteScreen.js'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { MediaPluginApp } from '../MediaPluginApp.js'
+import { MediaCastSeekBar } from '../components/MediaCastSeekBar.js'
 import { PlayerSeekBar } from '../MediaPlayerBars.js'
 import { usePlayerGestures } from '../use-player-gestures.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
@@ -194,6 +195,73 @@ describe('the bar of the remote', () => {
   it('takes no drag while the TV did not say where it is', async () => {
     const view = await mount({ positionMs: null })
     expect(view.queryByTestId('media-cast-seek')).toBeNull()
+  })
+})
+
+describe('the place asked of a TV', () => {
+  const TV_LENGTH = windowSize.width * 10_000
+  const mount = () => {
+    resetFakeHost()
+    vi.useFakeTimers()
+    const element = (positionMs: number) =>
+      createElement(MediaCastSeekBar, {
+        positionMs,
+        durationMs: TV_LENGTH,
+        canSeek: true,
+        ended: false,
+        onSeek: () => undefined,
+        onScrubbing: () => undefined,
+      })
+    const view = render(element(100_000))
+    return {
+      says: (positionMs: number) => view.rerender(element(positionMs)),
+      shown: () => view.getByTestId('media-cast-position').textContent,
+    }
+  }
+  const askFor = (ms: number): void => {
+    bar().touch(ms / 10_000)
+    bar().release()
+  }
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('stays shown through a report from before the TV obeyed, and goes with the one after', () => {
+    const { says, shown } = mount()
+    askFor(1_200_000)
+    expect(shown()).toBe('20:00')
+    says(102_000)
+    expect(shown()).toBe('20:00')
+    // the TV lands a little off, on a frame it can start from
+    says(1_194_000)
+    expect(shown()).toBe('19:54')
+    says(1_196_000)
+    expect(shown()).toBe('19:56')
+  })
+
+  it('a short step back is told apart too', () => {
+    const { says, shown } = mount()
+    askFor(90_000)
+    says(101_000)
+    expect(shown()).toBe('1:30')
+    says(91_000)
+    expect(shown()).toBe('1:31')
+  })
+
+  it('a TV that never obeys: the bar goes back to what it reports, each time it is asked', () => {
+    const { says, shown } = mount()
+    for (const place of [102_000, 108_000]) {
+      askFor(1_200_000)
+      act(() => {
+        vi.advanceTimersByTime(4_000)
+      })
+      says(place)
+      expect(shown()).toBe('20:00')
+      act(() => {
+        vi.advanceTimersByTime(1_500)
+      })
+      expect(shown()).toBe(place === 102_000 ? '1:42' : '1:48')
+    }
   })
 })
 
