@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1697 shared schemas.**
+**1704 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -54,6 +54,15 @@ Enum: `"unknown-route" \| "wrong-node" \| "not-ready" \| "leak" \| "failed"`
 - `username?`: `string`
 - `password?`: `string`
 - `clientIdPrefix?`: `string`
+
+### `AddFoundTvRefusalSchema`
+
+Enum: `"not-found" \| "integration-off" \| "integration-unavailable" \| "addon-unavailable" \| "failed"`
+
+### `AddFoundTvResultSchema`
+
+- `{ ok: true; deviceId: number; alreadyAdded: boolean }`
+- `{ ok: false; reason: AddFoundTvRefusalSchema }`
 
 ### `AddonAutoUpdateSchema`
 
@@ -1745,6 +1754,7 @@ Enum: `"loading" \| "playing" \| "paused" \| "buffering" \| "ended"`
 - `deviceId`: `number`
 - `name`: `string`
 - `state`: `MediaPlayerStateSchema \| "unknown"`
+- `awaitingFirstReading`: `boolean`
 - `busy`: `boolean`
 - `sessionId`: `string \| null`
 
@@ -3090,10 +3100,14 @@ Enum: `"online" \| "sleeping" \| "offline" \| "unknown"`
 
 - `id`: `string`
 - `addonId`: `string`
-- `candidate`: `{ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean }`
+- `candidate`: `{ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean; model?: string; playsVideo?: boolean; identifiers?: { mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } } }`
 - `firstSeenAt`: `number`
 - `lastSeenAt`: `number`
 - `dismissed`: `boolean`
+
+### `DiscoverySubjectSchema`
+
+Enum: `"video-player"`
 
 ### `DishwasherAccessSchema`
 
@@ -4046,6 +4060,15 @@ Enum: `"replace" \| "add"`
 - `title`: `string \| null`
 - `airDate`: `string \| null`
 - `hasFile`: `boolean`
+
+### `FoundTvSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `model`: `string \| null`
+- `addonId`: `string`
+- `addonName`: `string`
+- `playsVideo`: `true \| null`
 
 ### `FrameHandleSchema`
 
@@ -9147,6 +9170,7 @@ Enum: `"pending" \| "starting" \| "running" \| "succeeded" \| "failed" \| "cance
 - `deviceCount`: `number`
 - `error?`: `string`
 - `motionSliceWriter?`: `"orchestrator"`
+- `findsOnNetwork?`: `DiscoverySubjectSchema[]`
 
 ### `PtzAutotrackRuntimeStateSchema`
 
@@ -11770,6 +11794,23 @@ Enum: `"http" \| "ws" \| "mesh" \| "unknown"`
 - `urls`: `string \| string[]`
 - `username?`: `string`
 - `credential?`: `string`
+
+### `TvProviderAvailabilitySchema`
+
+Enum: `"available" \| "off" \| "none" \| "unknown"`
+
+### `TvSearchSchema`
+
+- `state`: `TvSearchStateSchema`
+- `startedAt`: `number \| null`
+- `finishedAt`: `number \| null`
+- `providers`: `TvProviderAvailabilitySchema`
+- `found`: `FoundTvSchema[] \| null`
+- `notSearched`: `string[]`
+
+### `TvSearchStateSchema`
+
+Enum: `"idle" \| "searching" \| "finished" \| "failed"`
 
 ### `TypedPushActionSchema`
 
