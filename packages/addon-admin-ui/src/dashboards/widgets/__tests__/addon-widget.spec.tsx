@@ -279,3 +279,25 @@ describe('that goes wrong', () => {
     expect(screen.getByText('Ten past nine')).toBeTruthy()
   })
 })
+
+describe('the name and the icon a person gave it', () => {
+  const named = addonWidget('clock001', [], { title: 'Rome' })
+
+  it('are drawn over what the addon draws', () => {
+    show()
+    expect(screen.queryByText('Clock')).toBeNull()
+    cleanup()
+    show(named)
+    expect(screen.getByText('Rome')).toBeTruthy()
+    expect(screen.getByText('Ten past nine')).toBeTruthy()
+  })
+
+  it('leave a name the addon asks for itself to its widget', () => {
+    const title = { type: 'text', key: 'title', label: 'Title' } as const
+    const group = { type: 'group', key: 'all', label: 'All', fields: [title] } as const
+    const configSchema = { sections: [{ id: 'main', title: 'Main', fields: [group] }] }
+    page.registry = registryOf([Object.assign(listed(), { configSchema })])
+    show(named)
+    expect(screen.queryByText('Rome')).toBeNull()
+  })
+})

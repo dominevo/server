@@ -45,10 +45,11 @@ interface DayChartProps {
   readonly deviceId: number
   readonly seriesKey: string | undefined
   readonly name: string
+  readonly nameHidden: boolean
   readonly now: string | null
 }
 
-function DayChart({ deviceId, seriesKey, name, now }: DayChartProps): ReactNode {
+function DayChart({ deviceId, seriesKey, name, nameHidden, now }: DayChartProps): ReactNode {
   const { t } = useTranslation()
   const series = useDaySeries(deviceId, seriesKey)
   const { ref, size } = useElementSize<HTMLDivElement>()
@@ -58,7 +59,8 @@ function DayChart({ deviceId, seriesKey, name, now }: DayChartProps): ReactNode 
     <div className="h-full bg-surface p-3">
       <div ref={ref} className="h-full">
         <div className="flex h-6 items-start justify-between gap-3">
-          <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+          {/* The line says it to a screen reader. */}
+          <p className="truncate text-sm font-semibold text-foreground">{!nameHidden && title}</p>
           {now !== null && (
             <span className="shrink-0 text-xs tabular-nums text-foreground-muted">{now}</span>
           )}
@@ -95,6 +97,7 @@ export function SensorChartWidget({ widget }: CoreWidgetProps): ReactNode {
             deviceId={deviceId}
             seriesKey={seriesKey}
             name={title ?? tile.name}
+            nameHidden={widget.look?.title === 'hidden'}
             // The value of the tile is its main reading: another series has its own.
             now={seriesKey === undefined ? currentReading(tile) : null}
           />

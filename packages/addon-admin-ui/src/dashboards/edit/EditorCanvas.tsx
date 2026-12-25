@@ -18,7 +18,6 @@ import { SectionTitle } from '../widgets/SectionHeader'
 import { ControlsHidden, PictureOnly } from '../widgets/TileCard'
 import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
-import { hasAddonSettings } from './AddonWidgetSettings'
 import type { Additions } from './use-additions'
 import type { Editor } from './use-editor'
 import { WidgetActions } from './WidgetActions'
@@ -159,8 +158,7 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
   }
   const canSet = (widget: DashboardWidget): boolean => {
     if (widget.source !== 'addon') return coreWidgetOf(widget) !== null
-    const read = readAddonWidget(registry, widget.widgetId)
-    return read.status === 'ok' && hasAddonSettings(read.entry)
+    return readAddonWidget(registry, widget.widgetId).status === 'ok'
   }
   const renderWidgetActions = (id: string): ReactNode => {
     const widget = widgets.get(id)

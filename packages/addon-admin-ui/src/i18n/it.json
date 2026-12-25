@@ -16355,7 +16355,8 @@
         "title": "Icona",
         "search": "Cerca un'icona",
         "none": "Nessuna icona",
-        "noMatches": "Nessuna icona trovata"
+        "noMatches": "Nessuna icona trovata",
+        "ofDevice": "Quella del dispositivo"
       },
       "rename": {
         "dashboard": "Nome e icona della dashboard",
@@ -16422,7 +16423,7 @@
       "settings": {
         "open": "Impostazioni di {{name}}",
         "title": "{{name}}",
-        "name": "Nome sulla dashboard",
+        "name": "Nome",
         "device": "Dispositivo",
         "size": "Dimensione, colonne × righe",
         "cells": "{{w}} × {{h}}",
@@ -16431,7 +16432,29 @@
         "contain": "Mostrata intera",
         "series": "Lettura",
         "mainSeries": "Quella principale",
-        "unreadable": "Le impostazioni di questo widget non si possono leggere, quindi è mostrato senza. Un aggiornamento del suo componente può farle tornare."
+        "unreadable": "Le impostazioni di questo widget non si possono leggere, quindi è mostrato senza. Un aggiornamento del suo componente può farle tornare.",
+        "tab": {
+          "content": "Contenuto",
+          "look": "Aspetto"
+        },
+        "showName": "Mostra il nome",
+        "accent": {
+          "label": "Colore dell'icona",
+          "help": "A riposo. Acceso, allarme e guasto tengono il loro colore.",
+          "auto": "Automatico",
+          "primary": "Principale",
+          "info": "Blu",
+          "success": "Verde",
+          "heat": "Rosa"
+        },
+        "tap": {
+          "label": "Quando lo tocco",
+          "usual": "Come di solito",
+          "device": "Apre la scheda del dispositivo",
+          "page": "Apre un'altra pagina",
+          "none": "Niente",
+          "whichPage": "Pagina"
+        }
       },
       "problem": {
         "title": "Le modifiche non sono state salvate",
@@ -16488,6 +16511,10 @@
       "confirm": "Elimina",
       "notAllowed": "Non hai il permesso di eliminarla.",
       "notSent": "L'hub non è connesso: non è stato eliminato nulla. Riprova quando torna."
+    },
+    "tap": {
+      "page": "Apri {{title}}",
+      "device": "Apri la scheda di {{name}}"
     }
   }
 }

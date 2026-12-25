@@ -51,6 +51,9 @@ function open(entry: WidgetMetadataEntry, widget = addonWidget('clock001', [101]
       widget={widget}
       entry={entry}
       name="Clock"
+      ownName="Clock"
+      pages={[]}
+      isAdmin
       onDone={onDone}
       onClose={() => undefined}
     />,
@@ -64,7 +67,7 @@ function open(entry: WidgetMetadataEntry, widget = addonWidget('clock001', [101]
 it('stores what was typed, next to what the form does not know', () => {
   const done = open(listed({ configSchema: SCHEMA }))
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Rome' } })
-  expect(done()).toEqual({ config: { kept: 1, city: 'Rome' }, devices: [101] })
+  expect(done()).toMatchObject({ config: { kept: 1, city: 'Rome' }, devices: [101] })
 })
 
 it('asks for a device only when the widget needs one', () => {
@@ -83,15 +86,12 @@ it('says why there are no settings when they cannot be read, and keeps what is s
   const done = open(broken)
   expect(screen.getByRole('alert').textContent).toContain('settings of this widget cannot be read')
   expect(vi.mocked(console.warn).mock.calls[0]?.join(' ')).toContain('demo/clock')
-  expect(done()).toEqual({ config: { kept: 1 }, devices: [101] })
+  expect(done()?.config).toEqual({ kept: 1 })
 })
 
 it('stores nothing for a value that was left undefined: a dashboard is JSON', () => {
   const widget = addonWidget('clock001', [101], { kept: 1, city: undefined })
-  expect(open(listed({ configSchema: SCHEMA }), widget)()).toStrictEqual({
-    config: { kept: 1 },
-    devices: [101],
-  })
+  expect(open(listed({ configSchema: SCHEMA }), widget)()?.config).toStrictEqual({ kept: 1 })
 })
 
 it('draws a form that broke again once the addon declares another one', () => {
@@ -101,6 +101,9 @@ it('draws a form that broke again once the addon declares another one', () => {
       widget={addonWidget('clock001')}
       entry={listed({ configSchema })}
       name="Clock"
+      ownName="Clock"
+      pages={[]}
+      isAdmin
       onDone={() => undefined}
       onClose={() => undefined}
     />
