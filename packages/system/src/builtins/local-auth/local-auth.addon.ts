@@ -187,6 +187,7 @@ export class LocalAuthAddon extends BaseAddon {
         sharing: this.sharing,
         users: () => this.userManager,
         eventBus: this.ctx.eventBus,
+        api: () => this.ctx.api,
         logger: this.ctx.logger,
       })
       await declareAuthSchema(store, {

@@ -1,5 +1,6 @@
 /** Build the dashboards of `local-auth` over its records, its grants and its users (planning#765). */
 import {
+  type AddonApi,
   type AddonContext,
   armRemovalReconcile,
   EventCategory,
@@ -10,11 +11,13 @@ import {
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import type { UserManager } from '../../../auth/user-manager.js'
+import { readConditionSite } from '../../core-blocks/step-condition-door.js'
 import type { SharingStore } from '../sharing-store.js'
 import { noteDashboardEvent } from './dashboard-event-audience.js'
 import { DashboardRows } from './dashboard-rows.js'
 import { DashboardsService, type LiveUserIds } from './dashboards-service.js'
 import { getPersonDeviceReach } from './device-reach.js'
+import type { ConditionReads } from './judge-conditions.js'
 import { dashboardRecordKinds } from './record-kinds.js'
 
 export interface DashboardsWiring {
@@ -23,11 +26,25 @@ export interface DashboardsWiring {
   /** Resolved per call: the user manager is built after the grants. */
   readonly users: () => Pick<UserManager, 'findById'> | null
   readonly eventBus: Pick<IEventBus, 'emit'>
+  /** Resolved per call: what visibility conditions are read through. */
+  readonly api: () => AddonApi | undefined
   readonly logger: IScopedLogger
 }
 
+function conditionReadsOver(
+  api: AddonApi | undefined,
+  logger: IScopedLogger,
+): ConditionReads | null {
+  if (api === undefined) return null
+  return {
+    slice: (deviceId, capName) =>
+      api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true }),
+    site: () => readConditionSite(api, 'dashboards', logger),
+  }
+}
+
 export async function createDashboards(wiring: DashboardsWiring): Promise<DashboardsService> {
-  const { records, sharing, users, eventBus, logger } = wiring
+  const { records, sharing, users, eventBus, api, logger } = wiring
   await records.declare(dashboardRecordKinds)
   return new DashboardsService({
     rows: new DashboardRows(records.kind(dashboardRecordKinds.dashboards), sharing),
@@ -40,6 +57,7 @@ export async function createDashboards(wiring: DashboardsWiring): Promise<Dashbo
       return { userId: user.id, isAdmin: user.isAdmin, scopes: user.scopes }
     },
     reachOf: getPersonDeviceReach,
+    conditionReads: () => conditionReadsOver(api(), logger),
     changed: ({ id, revision, people }) => {
       const eventId = randomUUID()
       // Noted BEFORE it is sent: the hub asks who it is for as it hands it on.

@@ -30,6 +30,42 @@ import {
 /** Builds the evaluator for one run, bound to the devices its caller may read (`undefined` = all). */
 export type StepConditionDoor = (readable?: readonly number[]) => EvaluateStepCondition
 
+/**
+ * The site a `time-is` leaf reads its clock on. Rejects when the site cannot be read; `asker` names
+ * who asks in the log.
+ */
+export async function readConditionSite(
+  api: AddonApi,
+  asker: string,
+  logger?: IScopedLogger,
+): Promise<TimeSite> {
+  const reading = await api.system.getSiteLocation.query()
+  // an unreadable authority is the sun (it logs why); never a refusal of the guard
+  const phase = await Promise.resolve()
+    .then(() => api.daylightPhase.getPhase.query({}))
+    .then((status) => status.phase)
+    .catch((err: unknown) => {
+      logger?.warn(`${asker}: the daylight phase is unreadable — the sun answers`, {
+        meta: { error: errMsg(err) },
+      })
+      return null
+    })
+  // the season / holiday authority; an unreadable one leaves a window that names a mode unknown
+  const modes = await Promise.resolve()
+    .then(() => api.siteModes.getModes.query({}))
+    .catch((err: unknown) => {
+      logger?.warn(
+        `${asker}: the site modes are unreadable — a window naming a season or holiday is unknown`,
+        { meta: { error: errMsg(err) } },
+      )
+      return null
+    })
+  return siteWithModes(
+    siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase }),
+    modes,
+  )
+}
+
 export function conditionDoorOver(
   api: () => AddonApi | undefined,
   logger?: IScopedLogger,
@@ -57,31 +93,7 @@ export function conditionDoorOver(
     let site: TimeSite | undefined
     if (hasTimeLeaves(when)) {
       try {
-        const reading = await current.system.getSiteLocation.query()
-        // an unreadable authority is the sun (it logs why); never a refusal of the guard
-        const phase = await Promise.resolve()
-          .then(() => current.daylightPhase.getPhase.query({}))
-          .then((status) => status.phase)
-          .catch((err: unknown) => {
-            logger?.warn('step guard: the daylight phase is unreadable — the sun answers', {
-              meta: { error: errMsg(err) },
-            })
-            return null
-          })
-        // the season / holiday authority; an unreadable one leaves a window that names a mode unknown
-        const modes = await Promise.resolve()
-          .then(() => current.siteModes.getModes.query({}))
-          .catch((err: unknown) => {
-            logger?.warn(
-              'step guard: the site modes are unreadable — a window naming a season or holiday is unknown',
-              { meta: { error: errMsg(err) } },
-            )
-            return null
-          })
-        site = siteWithModes(
-          siteWithPhase(siteFor(reading) ?? zoneOnlySite(reading.timeZone), { phase }),
-          modes,
-        )
+        site = await readConditionSite(current, 'step guard', logger)
       } catch (error) {
         return {
           result: 'unknown',

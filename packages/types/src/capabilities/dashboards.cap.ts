@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { DASHBOARD_WIDGET_BOUNDS } from '../schemas/dashboard-widget-options.js'
 import { DashboardContentSchema } from '../schemas/dashboard.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
@@ -128,6 +129,22 @@ export const DashboardUserCountSchema = z.object({
 })
 export type DashboardUserCount = z.infer<typeof DashboardUserCountSchema>
 
+/** One visibility condition, asked for the widget it belongs to. */
+export const DashboardConditionSchema = z.object({
+  /** The widget, or any other name the page gave it: it only comes back with the answer. */
+  widgetId: z.string().min(1).max(64),
+  /** A condition of `visible.when`. One that cannot be read is answered `unknown`, not thrown. */
+  when: z.unknown(),
+})
+export type DashboardCondition = z.infer<typeof DashboardConditionSchema>
+
+export const DashboardVerdictSchema = z.object({
+  widgetId: z.string(),
+  /** `unknown` = a state is not known, or not to the caller: the page shows the widget. */
+  verdict: z.enum(['shown', 'hidden', 'unknown']),
+})
+export type DashboardVerdict = z.infer<typeof DashboardVerdictSchema>
+
 export const dashboardsCapability = {
   name: 'dashboards',
   scope: 'system',
@@ -190,6 +207,19 @@ export const dashboardsCapability = {
       access: 'delete',
       caller: 'required',
     }),
+    /**
+     * Judge visibility conditions now, on what the CALLER reaches on their own: a condition on a
+     * device they cannot see is `unknown`, so the answer tells nobody a state they could not read.
+     * It keeps nothing and names no dashboard: the editor asks it for a rule nobody saved yet.
+     * One answer for each condition, in order.
+     */
+    judgeConditions: method(
+      z.object({
+        conditions: z.array(DashboardConditionSchema).max(DASHBOARD_WIDGET_BOUNDS.conditions),
+      }),
+      z.array(DashboardVerdictSchema),
+      { auth: 'protected', kind: 'query', caller: 'required' },
+    ),
     /** How many dashboards go with a user who is deleted, and how many of them are shared. */
     countForUser: method(z.object({ userId: z.string().min(1) }), DashboardUserCountSchema, {
       role: 'admin',

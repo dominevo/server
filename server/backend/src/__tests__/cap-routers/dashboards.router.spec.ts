@@ -26,6 +26,7 @@ const CALLS = [
   ['update', { id: 'board0001', baseRevision: 1, content: {} }],
   ['duplicate', { id: 'board0001', title: 'Copy' }],
   ['delete', { id: 'board0001' }],
+  ['judgeConditions', { conditions: [{ widgetId: 'w', when: null }] }],
 ] as const
 
 describe('dashboards router', () => {
@@ -64,6 +65,16 @@ describe('dashboards router', () => {
       await call([])
       expect(spy).toHaveBeenCalledTimes(1)
     }
+  })
+
+  it('takes one condition for each widget of a dashboard, and no more', async () => {
+    const ask = (count: number) =>
+      invokeProcedure(router, 'judgeConditions', makeCtx('admin'), {
+        conditions: Array.from({ length: count }, (_, i) => ({ widgetId: `w${i}`, when: null })),
+      })
+    spy.mockResolvedValueOnce([{ widgetId: 'w0', verdict: 'unknown' }])
+    expect(await ask(300)).toMatchObject({ ok: true })
+    expect(await ask(301)).toMatchObject({ ok: false, code: 'BAD_REQUEST' })
   })
 
   it('stamps the caller of the session over the one in the input', async () => {
