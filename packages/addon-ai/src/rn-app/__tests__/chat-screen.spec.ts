@@ -210,6 +210,49 @@ describe('Nuova and leaving', () => {
   })
 })
 
+describe('another person, with the app still open', () => {
+  const chatOfAnna = async (): Promise<void> => {
+    mount()
+    ask()
+    await happens(() => host.engine.finish('Ciao Anna'))
+    ask('ancora')
+    type('una bozza')
+  }
+  const personIs = (person: string | null): Promise<void> =>
+    happens(() => {
+      host.person = person
+      bump()
+    })
+  const expectNothingLeft = (): void => {
+    expect(view.queryByTestId('chat-answer')).toBeNull()
+    expect(view.container.textContent).not.toContain('Ciao Anna')
+    expect(field()).toBe('')
+    expect(host.engine.runs.at(-1)?.cancelled).toBe(true)
+  }
+
+  it('signing out forgets the conversation, the typed text and the answer being written', async () => {
+    await chatOfAnna()
+    await personIs(null)
+    expectNothingLeft()
+  })
+
+  it('somebody else finds nothing of it', async () => {
+    await chatOfAnna()
+    await personIs('bruno')
+    expectNothingLeft()
+  })
+
+  it('the same person, or the first one becoming known, loses nothing', async () => {
+    host.person = null
+    mount()
+    type('una bozza')
+    await personIs('anna')
+    expect(field()).toBe('una bozza')
+    await personIs('anna')
+    expect(field()).toBe('una bozza')
+  })
+})
+
 describe('the keyboard of a computer', () => {
   const enter = (init: object = {}): boolean =>
     fireEvent.keyDown(view.getByTestId('chat-input'), { key: 'Enter', ...init })

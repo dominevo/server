@@ -6,7 +6,7 @@ import { CHAT_INSTRUCTIONS } from '../chat-instructions.js'
 
 const DIR = fileURLToPath(new URL('..', import.meta.url))
 const FORBIDDEN =
-  /\b(logger|console|useKitStorage|useKitHubStorage|useKitFiles|localStorage|sessionStorage|AsyncStorage|useCapQuery|useCapMutation|useCapClient|useKitKeepFrame\(|fetch)\b/
+  /\b(logger|console|getItem|setItem|useKitHubStorage|useKitFiles|localStorage|sessionStorage|AsyncStorage|useCapQuery|useCapMutation|useCapClient|useKitKeepFrame\(|fetch)\b/
 
 describe('what the app keeps', () => {
   it('nothing: no source reaches a store, a log or the hub', () => {
@@ -14,6 +14,13 @@ describe('what the app keeps', () => {
     expect(sources.length).toBeGreaterThan(10)
     for (const name of sources)
       expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(FORBIDDEN)
+  })
+
+  it('the per-person store is only a sign of who is there: one source names it', () => {
+    const naming = readdirSync(DIR)
+      .filter((name) => /\.tsx?$/.test(name))
+      .filter((name) => readFileSync(`${DIR}/${name}`, 'utf8').includes('useKitStorage'))
+    expect(naming.sort()).toEqual(['kit-parts.ts', 'use-person-gone.ts'])
   })
 
   it('the instructions are the same words for everybody', () => {

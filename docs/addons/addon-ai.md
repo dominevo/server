@@ -244,7 +244,8 @@ The text-only Chat of the viewer: a React Native plugin (`docs/architecture/nati
   its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
   React, so a second tap on Send finds the first one's run already there. The screens only draw.
 - **Leaving ends it.** The app does not use `useKitKeepFrame`: closing it unmounts the screen, which stops the run and
-  forgets the conversation.
+  forgets the conversation. So does signing out or another person, also in a frame that stays mounted
+  (`use-person-gone.ts`).
 - **The specs steer a fake assistant** (`__tests__/host-stubs/fake-engine.ts`); the pictures of the app use the same one.
 
 ## Testing

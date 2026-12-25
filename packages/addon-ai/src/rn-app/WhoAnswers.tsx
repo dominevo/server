@@ -88,7 +88,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.lg,
     paddingHorizontal: SCREEN_GUTTER,
-    paddingVertical: SPACING.md,
+    // The same air above, under the line of the bar, as below, where the conversation adds its own.
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.md,
   },
   wide: { alignSelf: 'stretch' },
   pill: {
