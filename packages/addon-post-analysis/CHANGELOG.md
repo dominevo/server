@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Notifications app: a group shows its own picture, notifications you scroll past are marked read, the list remembers compact or expanded, and a notification whose text was removed says so
 - The History of the Notifications app has two named views, compact (one block per day) and expanded (every photo, GIF, clip and sound of a notification on its card, full width), chosen in the header; the filters open from a button in the search field
+- Notifications app: pull the History down to refresh it; it also refreshes when you come back after a while. The app's own Refresh entry is gone, the viewer's menu already has Reload. A picture opened full screen in a browser now shows.
 
 ## [0.1.95] - 2026-12-25
 
