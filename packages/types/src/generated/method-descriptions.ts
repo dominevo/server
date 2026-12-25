@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1967 of 1983 methods.
+ * Coverage: 1970 of 1986 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -295,7 +295,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "dashboards.delete": "Delete a dashboard and stop sharing it. Its owner or an administrator only.",
   "dashboards.duplicate": "Copy a dashboard; the caller owns the copy, without the devices they cannot see on their own.",
   "dashboards.get": "One dashboard with its content.",
+  "dashboards.judgeConditions": "Judge visibility conditions now, on what the CALLER reaches on their own: a condition on a device they cannot see is unknown, so the answer tells nobody a state they could not read. It keeps nothing and names no dashboard: the editor asks it for a rule nobody saved yet. One answer for each condition, in order.",
   "dashboards.list": "The dashboards the caller may open, without their widgets: their own and those shared with them.",
+  "dashboards.listPeople": "The people of one dashboard: its owner first, then who it is shared with. For whoever may edit it; for anybody else, a person who may only view it included, it is not-found. An account that is gone is left out.",
   "dashboards.update": "Replace the content of a dashboard. baseRevision is the revision the edit started from; when another one is stored nothing is written and the stored one is returned.",
   "databaseSnapshot.listDatabases": "EVERY database file this owner has open, with its id. Answered from memory — no file is touched — so a backup can ask it before deciding anything. A file created at runtime is listed from the moment it opens, so no backup can leave it out.",
   "databaseSnapshot.writeSnapshot": "Write <db>.backup-snapshot for ONE database and return what it holds. Throws — and leaves no file under the final name — when the copy fails integrity_check or its row counts differ from the pinned source's, or when the database is not open. A second call for the SAME database while one is running joins it; different databases run one after the other (the disk reserve check is per copy).",
@@ -578,6 +580,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.listSharedDesigns": "The widget designs users shared with everyone on this hub, newest first: data only. Importing one makes a COPY among the recipient's own widgets; the devices it names are then read with the recipient's own access, as for any design.",
   "deviceTiles.publishDesign": "Share a design with the system. With replaceId the entry of that id takes the design instead (author or administrator only); without it a new entry is added, refused limit when the library is full.",
   "deviceTiles.readValues": "The values a widget binds, in one call: per item the number, text or flag in the base unit of its quantity, and the unit and precision to show it in (the device's display setting, else its role's defaults, else the metric default). Same visibility as getTiles.",
+  "deviceTiles.resolveWidgets": "What the automatic lists and computed values of a dashboard page show now, in one call and in request order. Judged on what the caller sees: a rule and a value give access to nothing. The rows of a list are drawn from getTiles. Ask again when a device of watch changes.",
   "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
   "deviceTiles.runControl": "Run one control of a device's DETAIL (getDetail) as the caller: same guards, same refusals as run. A toggle takes on / off, a slider or number a number, a picker or text a string.",
   "deviceTiles.saveGridPreset": "Create (no id: the hub mints grp_ + 22 base64url) or replace the whole record (id). A replace whose version is not the stored one is refused stale; the version rises on every save. Refused too: limit (32 presets), not-found, and a body that breaks the grid (slot-out-of-range, span-misaligned, overlap, duplicate-device), and a save that ADDS a cell (a device not in the stored version) naming a device the caller cannot view: device-not-visible, with the slot of that cell. A device already in the stored version that has since become invisible is never refused and stays in its cell (getDeviceDesigns answers it unavailable). A failure to read or write the store is a thrown error, never a refusal.",
