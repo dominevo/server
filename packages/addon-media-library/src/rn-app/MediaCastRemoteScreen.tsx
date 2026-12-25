@@ -7,6 +7,7 @@ import React, { useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { EmptyState, haptics, Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
 import { MediaErrorState } from './MediaErrorState.js'
+import { MediaCastSeekBar } from './components/MediaCastSeekBar.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
@@ -18,16 +19,10 @@ import {
   type CastSession,
 } from './media-cast.js'
 import { useFootInset } from './media-bottom-inset.js'
-import {
-  formatClock,
-  formatDuration,
-  resumePositionMs,
-  SEEK_STEP_MS,
-  seekTarget,
-} from './media-progress.js'
+import { formatDuration, resumePositionMs, SEEK_STEP_MS, seekTarget } from './media-progress.js'
 import { castPath } from './media-routes.js'
 import { SKIP_GLYPH } from './media-skip-glyph.js'
-import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
+import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { useCastTargetName, useContinueHere } from './use-cast-sheet.js'
 import { useCastActions, useCastSession } from './use-media-cast.js'
 import { useMediaDevice } from './use-media-device.js'
@@ -40,7 +35,6 @@ const POSTER_WIDTH = 150
 const POSTER_HEIGHT = 225
 const SKIP = 52
 const TOGGLE = 72
-const THUMB = 14
 const MAX_WIDTH = 520
 
 export interface MediaCastRemoteScreenProps {
@@ -121,6 +115,8 @@ export function MediaCastRemoteScreen({
   // One Stop, one "next episode" at a time: a second tap would ask the TV twice.
   const asking = useRef(false)
   const [busy, setBusy] = useState(false)
+  // The page does not scroll under a finger that holds the bar.
+  const [dragging, setDragging] = useState(false)
   const name = useCastTargetName(session?.deviceId ?? null) ?? t('media.cast.tv')
   useMediaHeader({ form: 'inner', title: name })
 
@@ -140,8 +136,6 @@ export function MediaCastRemoteScreen({
   // Not known is not the start: nothing is drawn or sought from a position the TV did not report.
   const position = session.positionMs
   const duration = session.durationMs ?? detail?.durationMs ?? null
-  const fraction =
-    position !== null && duration !== null && duration > 0 ? Math.min(1, position / duration) : null
   const meta = [detail?.year ?? null, duration !== null ? formatDuration(duration) : null]
     .filter((part) => part !== null)
     .join(' · ')
@@ -171,18 +165,24 @@ export function MediaCastRemoteScreen({
   }
   const stop = (): void =>
     once(async () => {
-      await actions.stop(session.sessionId)
+      await actions.stop(session)
       nav.back()
     })
   const playNext = (): void => {
-    // Not answered yet is not the start: a half-watched episode is not restarted, nor its position
-    // lost. The player waits the same way, and like it starts at zero once the hub has no position.
+    // Not known is not the start: a half-watched episode is not restarted, nor its position lost.
+    // The player waits the same way, and like it starts at zero once the hub has no position.
     if (nextEpisode === null || nextSaved.isPending) return
     once(async () => {
+      // the read failed: ask again, and start nothing while the hub cannot say
+      const saved = nextSaved.data === undefined ? (await nextSaved.refetch()).data : nextSaved.data
+      if (saved === undefined) {
+        notice({ title: t('media.cast.nextUnknown') })
+        return
+      }
       const answer = await actions.start({
         itemId: nextEpisode.id,
         deviceId: session.deviceId,
-        positionMs: resumePositionMs(nextSaved.data ?? null, nextEpisode.durationMs),
+        positionMs: resumePositionMs(saved, nextEpisode.durationMs),
         takeOver: true,
       })
       if (answer.ok) nav.replace(castPath(answer.session.sessionId))
@@ -192,7 +192,10 @@ export function MediaCastRemoteScreen({
 
   return page(
     // scroll-inset-ok: padded by useFootInset (the kit inset floored at the safe area)
-    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}>
+    <ScrollView
+      scrollEnabled={!dragging}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}
+    >
       <View style={styles.column}>
         <View style={styles.where} testID="media-cast-remote">
           <Icon name="cast" size={16} color={colors.primary} />
@@ -222,38 +225,14 @@ export function MediaCastRemoteScreen({
             <Text style={[styles.meta, { color: colors.foregroundMuted }]}>{meta}</Text>
           ) : null}
         </View>
-        <View style={styles.seek}>
-          <View style={styles.line}>
-            <View style={[styles.track, { backgroundColor: colors.border }]}>
-              <View
-                style={[
-                  styles.fill,
-                  {
-                    backgroundColor: colors.primary,
-                    width: `${Math.round((fraction ?? 0) * 100)}%`,
-                  },
-                ]}
-              />
-            </View>
-            {fraction !== null && !remote.ended ? (
-              <View
-                testID="media-cast-thumb"
-                style={[
-                  styles.thumb,
-                  { backgroundColor: colors.primary, left: `${Math.round(fraction * 100)}%` },
-                ]}
-              />
-            ) : null}
-          </View>
-          <View style={styles.times}>
-            <Text style={[styles.time, TABULAR, { color: colors.foregroundMuted }]}>
-              {position !== null ? formatClock(position) : ''}
-            </Text>
-            <Text style={[styles.time, TABULAR, { color: colors.foregroundMuted }]}>
-              {duration !== null ? formatClock(duration) : ''}
-            </Text>
-          </View>
-        </View>
+        <MediaCastSeekBar
+          positionMs={position}
+          durationMs={duration}
+          canSeek={remote.canSeek}
+          ended={remote.ended}
+          onSeek={(ms) => ask('seek', ms)}
+          onScrubbing={setDragging}
+        />
         {remote.toggle !== null ? (
           <View style={styles.transport}>
             <RoundButton
@@ -334,15 +313,6 @@ const styles = StyleSheet.create({
   title: { fontSize: TYPOGRAPHY.size.xxl, fontWeight: TYPOGRAPHY.weight.bold, textAlign: 'center' },
   titleSkeleton: { height: 28, width: 200 },
   meta: { fontSize: TYPOGRAPHY.size.md },
-  seek: { alignSelf: 'stretch', gap: SPACING.sm },
-  line: { height: THUMB, justifyContent: 'center' },
-  thumb: {
-    position: 'absolute',
-    width: THUMB,
-    height: THUMB,
-    marginLeft: -THUMB / 2,
-    borderRadius: RADIUS.pill,
-  },
   // low in the circle, clear of the arrowhead
   inside: {
     position: 'absolute',
@@ -350,10 +320,6 @@ const styles = StyleSheet.create({
     transform: [{ translateY: SKIP_GLYPH.row.drop }],
     fontWeight: TYPOGRAPHY.weight.bold,
   },
-  track: { height: 4, borderRadius: RADIUS.pill, overflow: 'hidden' },
-  fill: { height: 4 },
-  times: { flexDirection: 'row', justifyContent: 'space-between' },
-  time: { fontSize: TYPOGRAPHY.size.sm },
   transport: { flexDirection: 'row', alignItems: 'center', gap: SPACING['2xl'] },
   round: { borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.45 },

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1953 of 1969 methods.
+ * Coverage: 1954 of 1970 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -874,6 +874,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",
   "mediaLibrary.getScanStatus": "Where the scan is and what the last one did.",
   "mediaLibrary.getSeriesLanguage": "The languages the caller chose inside one series. Never null: nothing chosen is every field null.",
+  "mediaLibrary.listAbsentEpisodes": "The episodes of one season the metadata source lists and the library holds no file for, and how many each season lacks. Known only for a followed series: null when nobody follows it, its catalog is not read yet, the library numbers it another way, or the caller cannot see it. A caller never reads null as \"nothing is missing\".",
   "mediaLibrary.listAlbumVideos": "The videos of one album, newest published first, each with the caller's progress.",
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",

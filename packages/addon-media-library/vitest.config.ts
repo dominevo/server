@@ -17,6 +17,7 @@ export default defineConfig({
       'expo-image': stub('expo-image'),
       'expo-linear-gradient': stub('expo-linear-gradient'),
       'react-native-safe-area-context': stub('safe-area'),
+      '@react-navigation/native-stack': stub('react-navigation-native-stack'),
       '@react-navigation/native': stub('react-navigation-native'),
     },
   },

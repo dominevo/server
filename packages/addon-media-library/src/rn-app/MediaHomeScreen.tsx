@@ -1,7 +1,10 @@
 /**
  * MediaHomeScreen — the media home: Continue watching (an episode in progress or
- * the next one after a finished episode), My list and Recently added. A shelf with nothing to say is not drawn; a failed read says so and
- * offers a retry, and an unanswered one shows shadows — never an empty home.
+ * the next one after a finished episode), My list, Recently added, and the shelves cut from the
+ * library itself (films and comedies not watched yet, series to finish), under the title being
+ * watched, or the last added, on a computer. Each has its full list
+ * behind it. A shelf with nothing to say is not drawn; a failed read says so and offers a retry,
+ * and an unanswered one shows shadows — never an empty home.
  */
 import { cardMenuProps } from './media-card-menu.js'
 import { useBottomInset } from './media-bottom-inset.js'
@@ -9,10 +12,20 @@ import { MediaErrorState } from './MediaErrorState.js'
 import React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { MediaHomeHero } from './components/MediaHomeHero.js'
 import { MediaPoster } from './components/MediaPoster.js'
+import { MediaPosterShelf } from './components/MediaPosterShelf.js'
 import { MediaRail } from './components/MediaRail.js'
+import { COMPUTER_TILES, LIST_TITLE_KEY, PHONE_TILES, homeHero, isWatched } from './media-home.js'
 import { continueCard, episodeCode, formatDuration } from './media-progress.js'
-import { albumPath, openPath, playPath, seriesPath } from './media-routes.js'
+import {
+  albumPath,
+  listPath,
+  openPath,
+  playPath,
+  seriesPath,
+  type MediaListParams,
+} from './media-routes.js'
 import { recentBadgeKey } from './media-videos.js'
 import {
   ALBUM_WATCH_ACTIONS,
@@ -22,6 +35,7 @@ import {
 } from './media-watched.js'
 import { episodeSeriesIds, watchlistRefFor } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
+import type { BrowsePage } from './media-browse.js'
 import type { MediaItemSummary } from './media-model.js'
 import type { MediaRecentEntry } from '@dominevo/types'
 import {
@@ -32,23 +46,33 @@ import {
   useWatchlist,
 } from './use-media.js'
 import { EmptyState, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { useMediaDevice } from './use-media-device.js'
+import { useHomeShelves } from './use-media-home.js'
+import { useKeptScroll } from './use-kept-scroll.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaNav } from './use-media-nav.js'
 
-export const CONTINUE_TILE = { width: 240, height: 135 } as const
-export const POSTER_TILE = { width: 110, height: 165 } as const
 /** An item added this recently is badged "New". */
 export const NEW_WINDOW_MS = 7 * 24 * 3_600_000
+
+interface LibraryShelf {
+  readonly params: MediaListParams
+  readonly page: BrowsePage | null
+}
 
 export function MediaHomeScreen(): React.JSX.Element {
   const t = useMediaT()
   const bottomPadding = useBottomInset(SPACING['2xl'])
+  const scroll = useKeptScroll()
   const { colors } = useKitTheme()
   const nav = useMediaNav()
   const urls = useMediaUrls()
   const cont = useContinue()
   const recent = useRecentlyAdded()
   const watchlist = useWatchlist()
+  const shelves = useHomeShelves()
+  const { computer } = useMediaDevice()
+  const tiles = computer ? COMPUTER_TILES : PHONE_TILES
   const seriesIds = React.useMemo(
     () => [
       ...(cont.data ?? []).map((e) => e.item.seriesId),
@@ -112,8 +136,34 @@ export function MediaHomeScreen(): React.JSX.Element {
   const pending = cont.isPending || recent.isPending
   const continues = React.useMemo(() => dedupeContinue(cont.data ?? []), [cont.data])
   const recents = recent.data ?? []
+  // Only on a computer, and only once the hub said what is being watched: "added last" stands in
+  // for nothing being watched, not for an answer that never came.
+  const hero = computer && cont.data !== undefined ? homeHero(continues, recents) : null
   // A list that did not answer (or is empty) draws no shelf: My list never blocks the home.
   const listed = watchlist.data?.items ?? []
+  // The shelves cut from the library itself; one with nothing in it is not drawn.
+  const candidates: readonly LibraryShelf[] = [
+    { params: { id: 'unwatched-movies' }, page: shelves.movies },
+    {
+      params: { id: 'comedies', ...(shelves.comedy !== null ? { genre: shelves.comedy } : {}) },
+      page: shelves.comedies,
+    },
+    { params: { id: 'series-to-finish' }, page: shelves.series },
+  ]
+  const libraryShelves = candidates.flatMap(({ params, page }) =>
+    page === null || page.items.length === 0 ? [] : [{ params, page }],
+  )
+  const seeAll = (params: MediaListParams) => ({
+    onSeeAll: (): void => nav.open(listPath(params)),
+  })
+  // The lists behind Continue and Recently added are the hub's browse: an older hub has none.
+  const seeBrowse = (params: MediaListParams) => (shelves.canBrowse ? seeAll(params) : {})
+  const openPosterMenu = (item: MediaItemSummary): void => openWatchMenu(item, isWatched(item))
+  const badgeOf = (item: MediaRecentEntry): string | null => {
+    const key = recentBadgeKey(item)
+    if (key !== null) return t(key)
+    return Date.now() - item.addedAt < NEW_WINDOW_MS ? t('media.home.new') : null
+  }
 
   if (failed) {
     return (
@@ -126,7 +176,13 @@ export function MediaHomeScreen(): React.JSX.Element {
       />
     )
   }
-  if (!pending && continues.length === 0 && recents.length === 0 && listed.length === 0) {
+  const nothing =
+    continues.length === 0 &&
+    recents.length === 0 &&
+    listed.length === 0 &&
+    libraryShelves.length === 0
+  // Nothing is said to be empty while a shelf is still on its way.
+  if (!pending && shelves.settled && nothing) {
     return (
       <EmptyState
         icon="clapperboard"
@@ -138,23 +194,34 @@ export function MediaHomeScreen(): React.JSX.Element {
 
   return (
     // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
-    <ScrollView contentContainerStyle={[styles.page, { paddingBottom: bottomPadding }]}>
-      {pending ? (
+    <ScrollView
+      ref={scroll.ref}
+      onScroll={scroll.onScroll}
+      scrollEventThrottle={64}
+      contentContainerStyle={[styles.page, { paddingBottom: bottomPadding }]}
+    >
+      {pending || nothing ? (
         <View style={styles.skeletons}>
-          <SkeletonBox style={styles.skeletonWide} />
-          <SkeletonBox style={styles.skeletonTall} />
+          <SkeletonBox style={[styles.skeleton, tiles.wide]} />
+          <SkeletonBox style={[styles.skeleton, tiles.poster]} />
         </View>
       ) : null}
 
+      {hero !== null ? <MediaHomeHero hero={hero} /> : null}
+
       {continues.length > 0 ? (
-        <MediaRail title={t('media.home.continue')} testID="media-rail-continue">
+        <MediaRail
+          title={t('media.home.continue')}
+          testID="media-rail-continue"
+          {...seeBrowse({ id: 'continue' })}
+        >
           {continues.map((entry) => {
             const { item, progress } = entry
             const card = continueCard(entry)
             return (
               <Pressable
                 key={item.id}
-                style={styles.continueTile}
+                style={[styles.continueTile, { width: tiles.wide.width }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${seriesTitle(item)}, ${
                   card.kind === 'upNext'
@@ -175,8 +242,8 @@ export function MediaHomeScreen(): React.JSX.Element {
                       ? t('media.home.play', { title: seriesTitle(item) })
                       : t('media.home.resume', { title: seriesTitle(item) })
                   }
-                  width={CONTINUE_TILE.width}
-                  height={CONTINUE_TILE.height}
+                  width={tiles.wide.width}
+                  height={tiles.wide.height}
                   {...(card.kind === 'upNext'
                     ? { badge: t('media.home.upNext') }
                     : {
@@ -201,65 +268,44 @@ export function MediaHomeScreen(): React.JSX.Element {
       ) : null}
 
       {listed.length > 0 ? (
-        <MediaRail title={t('media.watchlist.home')} testID="media-rail-watchlist">
-          {listed.map((item) => (
-            <Pressable
-              key={item.id}
-              style={styles.posterTile}
-              accessibilityRole="button"
-              accessibilityLabel={item.title}
-              onPress={() => open(item)}
-              {...cardMenuProps(
-                () => openWatchMenu(item, item.progress?.watched === true),
-                menuLabel,
-              )}
-            >
-              <MediaPoster
-                uri={urls.resolve(item.posterPath)}
-                headersFor={urls.headersFor}
-                width={POSTER_TILE.width}
-                height={POSTER_TILE.height}
-              />
-              <Text style={[styles.nameSmall, { color: colors.foreground }]} numberOfLines={1}>
-                {item.title}
-              </Text>
-            </Pressable>
-          ))}
-        </MediaRail>
+        <MediaPosterShelf
+          title={t(LIST_TITLE_KEY['my-list'])}
+          testID="media-rail-watchlist"
+          items={listed}
+          tile={tiles.poster}
+          {...(watchlist.data !== undefined ? { count: watchlist.data.total } : {})}
+          {...seeAll({ id: 'my-list' })}
+          onOpen={open}
+          onMenu={openPosterMenu}
+        />
       ) : null}
 
       {recents.length > 0 ? (
-        <MediaRail title={t('media.home.recent')} testID="media-rail-recent">
-          {recents.map((item) => (
-            <Pressable
-              key={item.id}
-              style={styles.posterTile}
-              accessibilityRole="button"
-              accessibilityLabel={item.title}
-              onPress={() => openRecent(item)}
-              {...cardMenuProps(
-                () => openWatchMenu(item, item.progress?.watched === true),
-                menuLabel,
-              )}
-            >
-              <MediaPoster
-                uri={urls.resolve(item.posterPath)}
-                headersFor={urls.headersFor}
-                width={POSTER_TILE.width}
-                height={POSTER_TILE.height}
-                {...(recentBadgeKey(item) !== null
-                  ? { badge: t(recentBadgeKey(item) ?? 'media.home.new') }
-                  : Date.now() - item.addedAt < NEW_WINDOW_MS
-                    ? { badge: t('media.home.new') }
-                    : {})}
-              />
-              <Text style={[styles.nameSmall, { color: colors.foreground }]} numberOfLines={1}>
-                {item.title}
-              </Text>
-            </Pressable>
-          ))}
-        </MediaRail>
+        <MediaPosterShelf
+          title={t(LIST_TITLE_KEY.recent)}
+          testID="media-rail-recent"
+          items={recents}
+          tile={tiles.poster}
+          {...seeBrowse({ id: 'recent' })}
+          onOpen={openRecent}
+          onMenu={openPosterMenu}
+          badgeOf={badgeOf}
+        />
       ) : null}
+
+      {libraryShelves.map(({ params, page }) => (
+        <MediaPosterShelf
+          key={params.id}
+          title={t(LIST_TITLE_KEY[params.id])}
+          testID={`media-rail-${params.id}`}
+          items={page.items}
+          tile={tiles.poster}
+          count={page.total}
+          {...seeAll(params)}
+          onOpen={open}
+          onMenu={openPosterMenu}
+        />
+      ))}
       {watchMenu.sheet}
     </ScrollView>
   )
@@ -268,19 +314,8 @@ export function MediaHomeScreen(): React.JSX.Element {
 const styles = StyleSheet.create({
   page: { gap: SPACING['2xl'], paddingTop: SPACING.lg },
   skeletons: { gap: SPACING.lg, paddingHorizontal: SCREEN_GUTTER },
-  skeletonWide: {
-    width: CONTINUE_TILE.width,
-    height: CONTINUE_TILE.height,
-    borderRadius: RADIUS.xl,
-  },
-  skeletonTall: {
-    width: POSTER_TILE.width,
-    height: POSTER_TILE.height,
-    borderRadius: RADIUS.xl,
-  },
-  continueTile: { width: CONTINUE_TILE.width, gap: SPACING.md },
-  posterTile: { width: POSTER_TILE.width, gap: SPACING.md },
+  skeleton: { borderRadius: RADIUS.xl },
+  continueTile: { gap: SPACING.md },
   name: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
-  nameSmall: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.medium },
   sub: { fontSize: TYPOGRAPHY.size.sm },
 })

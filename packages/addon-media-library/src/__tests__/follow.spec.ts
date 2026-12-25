@@ -314,6 +314,107 @@ describe('followed series', () => {
     expect(await wantedEpisodes({ limit: 2 })).toHaveLength(2)
   })
 
+  describe('what a series page lists as not in the library', () => {
+    const absent = async (season: number, id = SERIES) => {
+      const found = await service.absentEpisodes(id, season)
+      return found === null
+        ? null
+        : {
+            episodes: found.episodes.map((e) => `${e.seasonNumber}x${e.episodeNumber}:${e.state}`),
+            seasons: found.seasons,
+          }
+    }
+
+    it('is unknown, never an empty answer, for a series nobody follows or without a catalog', async () => {
+      await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+      expect(await absent(1)).toBeNull()
+      await service.follow({ seriesId: SERIES })
+      expect(await absent(1)).toBeNull()
+    })
+
+    it('tells an aired episode without a file from one that has yet to air, with its title and date', async () => {
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/Season 01/Alpha S01E01-E02.mkv`),
+      ])
+      world.tmdbEpisodes.set(1399, [
+        ep(0, 1, day(-100)), // a special
+        ep(1, 1, day(-50)), // on disk
+        ep(1, 2, day(-40)), // in the same file
+        ep(1, 3, day(-30)),
+        ep(1, 4, day(0)), // airs today: not missing yet
+        ep(1, 5, day(6)),
+        ep(1, 6, undefined), // no date: unknown, so not listed
+        ep(2, 1, day(90)),
+      ])
+      await service.follow({ seriesId: SERIES })
+      expect(await absent(1)).toEqual({
+        episodes: ['1x3:missing', '1x4:upcoming', '1x5:upcoming'],
+        seasons: [
+          { seasonNumber: 1, missing: 1, upcoming: 2 },
+          { seasonNumber: 2, missing: 0, upcoming: 1 },
+        ],
+      })
+      expect((await service.absentEpisodes(SERIES, 1))?.episodes[0]).toEqual({
+        seasonNumber: 1,
+        episodeNumber: 3,
+        title: 'Title 1x3',
+        airDate: day(-30),
+        state: 'missing',
+      })
+    })
+
+    it('reads the episodes of each copy of the series once', async () => {
+      const twin = '00000000-0000-4000-8000-0000000000aa'
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        seriesRow(twin, 'Alpha again', 1399, 2011),
+        episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/Season 01/e1.mkv`),
+        episodeRow(twin, 1, 2, `${TV_ROOT}/Alpha again/Season 01/e2.mkv`),
+      ])
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-50)), ep(1, 2, day(-40)), ep(1, 3, day(-30))])
+      await service.follow({ seriesId: SERIES })
+      const read = vi.spyOn(real.db, 'query')
+      expect((await absent(1))?.episodes).toEqual(['1x3:missing'])
+      const parents = read.mock.calls.flatMap(([, options]) => {
+        const parent = options?.where?.['parentId']
+        return parent === undefined ? [] : [parent]
+      })
+      expect(parents.toSorted()).toEqual([SERIES, twin].toSorted())
+    })
+
+    it('a season the household does not follow is not listed as missing', async () => {
+      await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-50)), ep(2, 1, day(-20))])
+      await service.follow({ seriesId: SERIES, fromSeason: 2 })
+      expect((await absent(1))?.episodes).toEqual([])
+      expect((await absent(2))?.episodes).toEqual(['2x1:missing'])
+    })
+
+    it('says nothing when the library numbers the series another way than the catalog', async () => {
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/e1.mkv`),
+        episodeRow(SERIES, 7, 3, `${TV_ROOT}/Alpha/e73.mkv`),
+      ])
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-50)), ep(1, 2, day(-40))])
+      await service.follow({ seriesId: SERIES })
+      expect(await absent(1)).toBeNull()
+    })
+
+    it('an episode another copy of the series holds is not missing', async () => {
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        seriesRow('folder:s:copy', 'Alpha', 1399, 2011),
+        episodeRow('folder:s:copy', 1, 2, `${TV_ROOT}/Alpha 4K/e2.mkv`),
+      ])
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-50)), ep(1, 2, day(-40))])
+      await service.follow({ seriesId: SERIES })
+      expect((await absent(1))?.episodes).toEqual(['1x1:missing'])
+      expect((await absent(1, 'folder:s:copy'))?.episodes).toEqual(['1x1:missing'])
+    })
+  })
+
   it('follows by TVDB id through TMDB find, and refuses an unknown one', async () => {
     world.tmdbEpisodes.set(5042, [ep(1, 1, day(-10))])
     const followed = await service.follow({ tvdbId: 42 })

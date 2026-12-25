@@ -101,6 +101,14 @@ const ReleaseDatesSchema = z.object({
 const ContentRatingsSchema = z.object({
   results: z.array(z.object({ iso_3166_1: z.string(), rating: z.string().nullish() })),
 })
+/** `videos` (movie): trailers, teasers and clips on the sites that host them. */
+const VideoSchema = z.object({
+  site: z.string(),
+  type: z.string(),
+  key: z.string().regex(/^[\w-]{6,20}$/),
+  official: z.boolean().nullish(),
+  iso_639_1: z.string().nullish(),
+})
 const DetailsSchema = z.object({
   id: z.number().int(),
   title: z.string().nullish(),
@@ -134,6 +142,7 @@ const DetailsSchema = z.object({
   aggregate_credits: CreditsSchema.nullish(),
   release_dates: ReleaseDatesSchema.nullish(),
   content_ratings: ContentRatingsSchema.nullish(),
+  videos: z.object({ results: lenientArray(VideoSchema) }).nullish(),
 })
 const FindSchema = z.object({
   movie_results: z.array(z.object({ id: z.number().int() })).default([]),
@@ -339,8 +348,26 @@ function ratingFor(details: Details, region: string): string | null {
   )
 }
 
+/** The trailer to offer: in the asked language, else in English, else any; an official one first. */
+function trailerOf(details: Details, language: string): string | null {
+  const asked = language.slice(0, 2).toLowerCase()
+  const rank = (video: z.infer<typeof VideoSchema>): number =>
+    (video.iso_639_1 === asked ? 0 : video.iso_639_1 === 'en' ? 2 : 4) +
+    (video.official === true ? 0 : 1)
+  return (
+    (details.videos?.results ?? [])
+      .filter((video) => video.site === 'YouTube' && video.type === 'Trailer')
+      .toSorted((a, b) => rank(a) - rank(b))[0]?.key ?? null
+  )
+}
+
 /** Genres, runtime, rating, crew and cast of a details answer, all from the one call (`append_to_response`). */
-function itemDetailsOf(details: Details, language: string, region: string): ItemDetails {
+function itemDetailsOf(
+  details: Details,
+  kind: IdentifyKind,
+  language: string,
+  region: string,
+): ItemDetails {
   const credits = details.credits ?? details.aggregate_credits
   const names = (details.genres ?? []).flatMap((genre) => {
     const name = text(genre.name)
@@ -360,6 +387,7 @@ function itemDetailsOf(details: Details, language: string, region: string): Item
     writers: personsOf(credits?.crew, WRITER_JOBS),
     cast: castOf(credits?.cast),
     guestStars: [],
+    ...(kind === 'movie' ? { trailer: trailerOf(details, language) } : {}),
   }
 }
 
@@ -477,7 +505,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     fanart: image('w1280', details.backdrop_path),
     ...seasonPostersOf(details, kind),
     translations: translationsOf(details),
-    details: itemDetailsOf(details, language, region),
+    details: itemDetailsOf(details, kind, language, region),
   })
 
   /** Person lookups in flight, so two details requests that share a person ask TMDB once. */
@@ -590,12 +618,18 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
     try {
       const details = DetailsSchema.parse(
-        await call(`/${segment(kind)}/${id}`, {
-          append_to_response:
-            kind === 'movie'
-              ? 'external_ids,translations,credits,release_dates'
-              : 'external_ids,translations,aggregate_credits,content_ratings',
-        }),
+        await call(
+          `/${segment(kind)}/${id}`,
+          kind === 'movie'
+            ? {
+                append_to_response: 'external_ids,translations,credits,release_dates,videos',
+                // Without it the videos of the asked language only: a film with none in it would have no trailer.
+                include_video_language: `${language.slice(0, 2).toLowerCase()},en,null`,
+              }
+            : {
+                append_to_response: 'external_ids,translations,aggregate_credits,content_ratings',
+              },
+        ),
       )
       const match = matchOf(details, kind)
       const own = match.details
@@ -621,6 +655,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     translates: true,
     providesDetails: true,
     providesSeasonPosters: true,
+    providesTrailers: true,
     kinds: ['movie', 'series'],
     lookupBy: ['tmdbId', 'imdbId', 'tvdbId'],
     async identify(kind, title, year) {

@@ -85,6 +85,8 @@ interface World {
   /** The notification targets as they are now. */
   readonly hub: TargetsHub
   failTargets: boolean
+  /** Awaited inside every read of the targets. */
+  duringTargets: () => Promise<void>
   people: readonly CalendarPerson[]
   failPeople: boolean
   /** Awaited inside every read of the source's events, and inside every hand-over. */
@@ -184,6 +186,7 @@ async function world(): Promise<World> {
       { id: 'old', name: 'Old', kind: 'app', addonId: 'x', enabled: true },
     ]),
     failTargets: false,
+    duringTargets: async () => {},
     people: [
       { id: 'ann', isAdmin: false, access: 'allowed' },
       { id: 'bob', isAdmin: false, access: 'allowed' },
@@ -227,6 +230,7 @@ async function world(): Promise<World> {
       choices: (ids) => exceptions.forCalendars(ids),
       reviewChoices: (nowMs, look) => exceptions.review(nowMs, look),
       targets: async () => {
+        await w.duringTargets()
         if (w.failTargets) throw new Error('targets are down')
         return w.hub.read()
       },
@@ -1044,7 +1048,7 @@ describe('the chosen destinations are checked again when the reminder leaves', (
     expect(targetIds(w)).toEqual([['shared', 'mine']])
     for (const [targetId, reason] of [
       ['bobs', 'not-allowed'],
-      ['off', 'disabled'],
+      ['off', 'switched-off'],
       ['deleted', 'deleted'],
     ]) {
       expect(
@@ -1065,18 +1069,45 @@ describe('the chosen destinations are checked again when the reminder leaves', (
     expect(targetIds(w)).toEqual([['shared', 'mine', 'bobs']])
   })
 
-  it('a target missing from a read that was not complete is not called deleted', async () => {
+  it('a target missing from a read that was not complete is not called deleted: it stays owed', async () => {
     const w = await fired((world) => {
       world.hub.silent = ['y']
     })
-    expect(targetIds(w)).toEqual([['shared', 'mine', 'deleted']])
+    expect(targetIds(w)).toEqual([['shared', 'mine']])
+    expect(w.logger.lines.join()).toMatch(/stays planned.*"targetId":"deleted","reason":"not-seen"/)
+    expect(w.logger.lines.join()).not.toContain('"reason":"deleted"')
   })
 
-  it('targets that cannot be read drop nothing', async () => {
+  it('targets that cannot be read drop nothing: the reminder waits, and goes when they can', async () => {
     const w = await fired((world) => {
       world.failTargets = true
     })
-    expect(targetIds(w)).toEqual([CHOSEN])
+    expect(targetIds(w)).toEqual([])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'planned' })
+    w.failTargets = false
+    await w.engine.fire()
+    expect(targetIds(w)).toEqual([['shared', 'mine']])
+  })
+
+  it("a former administrator's destination is not sent to while its addon starts", async () => {
+    // Stopped for our read, running for the send door, which queues for whoever is named.
+    const w = await fired((world) => {
+      world.hub.stopped = ['x']
+    })
+    expect(targetIds(w)).toEqual([])
+    w.hub.stopped = []
+    await w.engine.fire()
+    expect(targetIds(w)).toEqual([['shared', 'mine']])
+  })
+
+  it('an administrator demoted while the pass runs is not one when the reminder leaves', async () => {
+    const w = await fired((world) => {
+      world.people = [{ id: 'ann', isAdmin: true, access: 'allowed' }]
+      world.duringTargets = async () => {
+        world.people = [{ id: 'ann', isAdmin: false, access: 'allowed' }]
+      }
+    })
+    expect(targetIds(w)).toEqual([['shared', 'mine']])
   })
 
   it('with none left nothing is sent, and the row says why', async () => {
@@ -1159,10 +1190,45 @@ describe('a destination whose addon is installed and not running', () => {
     w.now = EVENT - 30 * MIN + 16 * MIN
     await w.engine.fire()
     expect(await row(w)).toMatchObject({ state: 'raised', reason: 'due-passed' })
-    expect(w.logger.lines.filter((l) => l.includes('"dropped":["chat"]'))).toEqual([
+    expect(w.logger.lines.filter((l) => l.includes('"missed":[{"targetId":"chat"'))).toEqual([
       expect.stringContaining('the addon is not running'),
     ])
     expect(sentTo(w).filter((id) => id === 'tv')).toEqual(['tv'])
+  })
+
+  const linesOf = (w: World, what: string): string[] =>
+    w.logger.lines.filter((line) => line.includes(what))
+
+  it('is logged when it becomes owed, when the reason changes and when it is settled, not at every try', async () => {
+    const w = await due(['tv', 'chat', 'nowhere'])
+    for (let i = 0; i < 5; i += 1) await w.engine.fire()
+    expect(linesOf(w, 'stays planned')).toHaveLength(1)
+    w.hub.stopped = []
+    w.hub.silent = ['chats']
+    for (let i = 0; i < 3; i += 1) await w.engine.fire()
+    expect(linesOf(w, 'stays planned')).toHaveLength(2)
+    w.hub.silent = []
+    await w.engine.fire()
+    expect(linesOf(w, 'it was owed to')).toEqual([expect.stringContaining('["chat"]')])
+    expect(linesOf(w, 'stays planned')).toHaveLength(2)
+  })
+
+  it('one that is switched off beside it is said once, and keeps its own reason to the end', async () => {
+    const beside = await world()
+    beside.hub.targets = [{ ...TV, enabled: false }, CHAT]
+    beside.hub.stopped = ['chats']
+    await beside.rules.save('ann', rule({ destinationIds: ['tv', 'chat'] }), T0)
+    beside.source = [timed('e1', EVENT)]
+    await beside.engine.sync('far')
+    for (let i = 0; i < 4; i += 1) await beside.engine.fire()
+    expect(linesOf(beside, 'is not used')).toEqual([
+      expect.stringMatching(/"targetId":"tv","reason":"switched-off"/),
+    ])
+    beside.now = EVENT - 14 * MIN
+    await beside.engine.fire()
+    const [line] = linesOf(beside, '"missed"')
+    expect(line).toContain('{"targetId":"tv","reason":"switched-off"}')
+    expect(line).toContain('{"targetId":"chat","reason":"not-seen"')
   })
 
   it('an event that goes meanwhile calls back what was handed over', async () => {

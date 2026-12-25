@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore, WatchlistKindError } from '../library-store.js'
 import type { MetadataProvider } from '../metadata.js'
 import { scanLibrary } from '../scanner.js'
@@ -194,7 +195,7 @@ describe('scanning a videos root', () => {
         WatchlistKindError,
       )
     }
-    expect((await store.listWatchlist('ann')).total).toBe(0)
+    expect((await new LibraryBrowser(store).listWatchlist('ann', {})).total).toBe(0)
   })
 
   it('does not search subtitles online for a video or an album, and logs the skip; a movie still does', async () => {

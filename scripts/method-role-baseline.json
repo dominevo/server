@@ -858,6 +858,7 @@
   "mediaLibrary.getProgress": "feature:media.library",
   "mediaLibrary.getScanStatus": "admin",
   "mediaLibrary.getSeriesLanguage": "feature:media.library",
+  "mediaLibrary.listAbsentEpisodes": "feature:media.library",
   "mediaLibrary.listAlbumVideos": "feature:media.library",
   "mediaLibrary.listContinue": "feature:media.library",
   "mediaLibrary.listEpisodes": "feature:media.library",

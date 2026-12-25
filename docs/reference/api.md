@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1969 methods.**
+**263 capabilities · 1970 methods.**
 
 ## Method index
 
@@ -886,6 +886,7 @@
 | `mediaLibrary.listEpisodes` | query | protected | media-library |
 | `mediaLibrary.getItem` | query | protected | media-library |
 | `mediaLibrary.getPlaybackLinks` | query | protected | media-library |
+| `mediaLibrary.listAbsentEpisodes` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
 | `mediaLibrary.browse` | query | protected | media-library |
 | `mediaLibrary.searchLibrary` | query | protected | media-library |
@@ -4303,7 +4304,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:737`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:785`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4318,8 +4319,9 @@
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | getPlaybackLinks | `mediaLibrary.getPlaybackLinks` | query | protected | `{ itemId: string }` | `{ video: string; subtitles: Record<string, string>; expiresAt: number } \| null` |
+| listAbsentEpisodes | `mediaLibrary.listAbsentEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number }` | `MediaAbsentEpisodesSchema \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
-| browse | `mediaLibrary.browse` | query | protected | `{ section: MediaBrowseSectionSchema; language?: string; limit?: number; cursor?: string; sort?: MediaBrowseSortSchema; filters?: MediaBrowseFiltersSchema }` | `MediaBrowsePageSchema` |
+| browse | `mediaLibrary.browse` | query | protected | `{ section: MediaBrowseSectionSchema; language?: string; limit?: number; cursor?: string; sort?: MediaBrowseSortSchema; filters?: MediaBrowseFiltersSchema; shelf?: MediaBrowseShelfSchema; playable?: boolean }` | `MediaBrowsePageSchema` |
 | searchLibrary | `mediaLibrary.searchLibrary` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaSearchResultsSchema` |
 | searchElsewhere | `mediaLibrary.searchElsewhere` | query | protected | `{ query: string; limit?: number; language?: string }` | `StreamingTitleSchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaRecentEntrySchema[]` |

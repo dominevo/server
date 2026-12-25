@@ -143,11 +143,16 @@ export const haptics = {
   detent: (): void => undefined,
   result: (): void => undefined,
 }
+const log =
+  (level: string) =>
+  (_tag: string, message: string, data?: unknown): void => {
+    fakeHost.logs.push({ level, message, data })
+  }
 export const logger = {
-  debug: (): void => undefined,
-  info: (): void => undefined,
-  warn: (): void => undefined,
-  error: (): void => undefined,
+  debug: log('debug'),
+  info: log('info'),
+  warn: log('warn'),
+  error: log('error'),
 }
 export const kitOrientation = {
   unlock: async (): Promise<void> => undefined,

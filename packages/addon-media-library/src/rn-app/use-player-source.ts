@@ -2,8 +2,12 @@
  * usePlayerSource — what the player is given to play: the file as the hub serves it, or a signed
  * link on a page of another origin, plus the chosen external subtitle carrying its delay. The
  * source is frozen once playback starts and dropped when playback fails, so a retry builds it anew.
+ * It says where to start, so the player goes there by itself as soon as the file can play: an iPhone
+ * still opens the top of the file and jumps from it, and may report 0 before it lands
+ * (`media-player-wait`). A player reloads on any change of its source: the start is read once per file
+ * and subtitle, and the object stays the same while they do.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 import type { MediaItemDetail } from './media-model.js'
 import {
@@ -28,8 +32,13 @@ export interface PlayerSourceInput {
   /** The file's hub path; `null` until the item answered or when it has none. */
   readonly playPath: string | null
   readonly urls: MediaUrls
-  /** Something the start depends on has not answered (the saved position): no source yet. */
+  /**
+   * No source now: something the start depends on has not answered (the saved position), or a TV
+   * took the title and this player must let the file go.
+   */
   readonly waiting: boolean
+  /** Where the picture starts, read when a source is built. */
+  readonly startAt: () => number
   readonly externalSub: ExternalSubtitle | null
   readonly delayMs: number
 }
@@ -41,6 +50,8 @@ export interface PlayerSource {
   readonly source: VideoSource | null
   /** Ask for fresh links (a retry); nothing to do when the file is read directly. */
   readonly remint: () => void
+  /** The start changed: the source, which may already wait behind a page that asks, is built anew. */
+  readonly rebuild: () => void
   /** Playback failed: fresh links, the connected hub as origin, and a source built anew. */
   readonly failed: () => void
 }
@@ -50,6 +61,7 @@ export function usePlayerSource({
   playPath,
   urls,
   waiting,
+  startAt,
   externalSub,
   delayMs,
 }: PlayerSourceInput): PlayerSource {
@@ -72,7 +84,7 @@ export function usePlayerSource({
   }, [playUrl, ready, url])
 
   // The file, plus the chosen external subtitle carrying its delay.
-  const videoSource = useMemo(() => {
+  const file = useMemo((): VideoSource | null => {
     if (playUrl === null) return null
     // A link carries its own proof: a plain src, no headers.
     const base = viaLinks ? { uri: playUrl } : authedSource(playUrl, urls.headersFor)
@@ -87,6 +99,19 @@ export function usePlayerSource({
       viaLinks ? undefined : urls.headersFor(subUrl),
     )
   }, [playUrl, urls, externalSub, delayMs, viaLinks, linkData])
+  const given = useRef<{
+    readonly key: string
+    readonly source: VideoSource
+  } | null>(null)
+  const key = file === null ? null : JSON.stringify(file)
+  if (file === null || key === null) given.current = null
+  else if (given.current?.key !== key) {
+    const startMs = Math.round(startAt())
+    given.current = {
+      key,
+      source: startMs > 0 ? { ...file, startPosition: startMs } : file,
+    }
+  }
 
   // Links about to expire are replaced before a playback starts on them.
   useEffect(() => {
@@ -99,8 +124,9 @@ export function usePlayerSource({
   }
   return {
     supported,
-    source: ready ? videoSource : null,
+    source: ready ? (given.current?.source ?? null) : null,
     remint,
+    rebuild: () => setPlayUrl(null),
     failed: () => {
       // An expired link is the likeliest cause on a cross-origin page: mint a fresh one.
       remint()

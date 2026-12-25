@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue knows the Net tools calls for file info, reading a part of a file and saving a text
+## [0.1.83] - 2026-12-25
+
+### Changed
+
+- API catalogue: the media library's absent episodes, watched state and shelf lists
 
 ## [0.1.82] - 2026-12-25
 

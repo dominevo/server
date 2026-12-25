@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Net tools: file info, reading a part of a file and saving a text without losing somebody else's change
+## [0.1.144] - 2026-12-25
+
+### Added
+
+- mediaLibrary: absent episodes of a series, the trailer link of a film, and the watched state on list rows
+
+### Changed
+
+- mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
 
 ## [0.1.143] - 2026-12-25
 

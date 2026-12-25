@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the new Net tools file methods
+## [0.1.106] - 2026-12-25
+
+### Changed
+
+- Generated hook for the media library's absent episodes
 
 ## [0.1.105] - 2026-12-25
 

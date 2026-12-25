@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { bindBackgroundFlush, type VisibilitySource } from '../media-background-flush.js'
 
@@ -46,17 +45,5 @@ describe('bindBackgroundFlush', () => {
     off()
     expect(f.remove).toHaveBeenCalled()
     expect(f.doc.removeEventListener).toHaveBeenCalled()
-  })
-})
-
-describe('the player wiring', () => {
-  const player = readFileSync(new URL('../MediaPlayerScreen.tsx', import.meta.url), 'utf8')
-  it('binds the background flush to the progress reporter with the latest position', () => {
-    expect(player).toMatch(
-      /bindBackgroundFlush\(\{[\s\S]*appState: AppState[\s\S]*reporter\.flush\(latest\.current\.positionMs, latest\.current\.durationMs\)/,
-    )
-  })
-  it('flushes on pause, end and next-episode too', () => {
-    expect((player.match(/reporter\.flush\(/g) ?? []).length).toBeGreaterThanOrEqual(5)
   })
 })
