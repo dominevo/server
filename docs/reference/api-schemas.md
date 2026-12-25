@@ -3408,7 +3408,7 @@ Enum: `"image" \| "text"`
 - `icon?`: `string`
 - `bundle`: `string`
 - `hosts`: `WidgetHostEnum[]`
-- `requires`: `{ deviceContext?: boolean = false; integrationContext?: boolean = false; hostApi?: number }`
+- `requires`: `{ deviceContext?: boolean = false; integrationContext?: boolean = false; hostApi?: number; deviceTypes?: string[] }`
 - `configSchema?`: `<custom>`
 - `preAuth?`: `boolean = false`
 - `defaultSize?`: `WidgetSizeEnum = "md"`
@@ -12313,7 +12313,7 @@ Enum: `"limit" \| "not-found" \| "not-author" \| "unavailable" \| "too-deep" \| 
 - `icon?`: `string`
 - `bundle`: `string`
 - `hosts`: `WidgetHostEnum[]`
-- `requires`: `{ deviceContext?: boolean = false; integrationContext?: boolean = false; hostApi?: number }`
+- `requires`: `{ deviceContext?: boolean = false; integrationContext?: boolean = false; hostApi?: number; deviceTypes?: string[] }`
 - `configSchema?`: `<custom>`
 - `preAuth?`: `boolean = false`
 - `defaultSize?`: `WidgetSizeEnum = "md"`

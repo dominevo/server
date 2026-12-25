@@ -1,5 +1,5 @@
 /** The widgets this addon declares for `addon-widgets-source.listWidgets`. Pure data. */
-import type { WidgetMetadata } from '@dominevo/types'
+import { DeviceType, type WidgetMetadata } from '@dominevo/types'
 
 export const streamBrokerWidgets: readonly WidgetMetadata[] = [
   {
@@ -19,7 +19,7 @@ export const streamBrokerWidgets: readonly WidgetMetadata[] = [
     icon: 'radio',
     bundle: 'remoteEntry.js',
     hosts: ['device-tab', 'dashboard'] as const,
-    requires: { deviceContext: true, integrationContext: false },
+    requires: { deviceContext: true, integrationContext: false, deviceTypes: [DeviceType.Camera] },
     defaultSize: 'lg' as const,
     allowedSizes: ['md', 'lg', 'xl'] as const,
     defaultColumns: 8,
@@ -42,7 +42,7 @@ export const streamBrokerWidgets: readonly WidgetMetadata[] = [
     icon: 'settings',
     bundle: 'remoteEntry.js',
     hosts: ['device-tab'] as const,
-    requires: { deviceContext: true, integrationContext: false },
+    requires: { deviceContext: true, integrationContext: false, deviceTypes: [DeviceType.Camera] },
     defaultSize: 'md' as const,
     allowedSizes: ['md', 'lg'] as const,
     defaultColumns: 6,
