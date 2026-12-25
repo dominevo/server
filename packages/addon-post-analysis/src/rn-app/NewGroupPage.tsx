@@ -4,7 +4,7 @@
  * first, then its picture is brought over and framed. What fails after that does not undo the group, and creating is
  * never asked twice.
  */
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useNotice } from '@dominevo/viewer-kit'
 import { GroupForm } from './GroupForm.js'
@@ -60,6 +60,11 @@ export function NewGroupPage({
   useHeldFile(picked)
   const page = usePageSignal()
   const [choosing, setChoosing] = useState(false)
+  /** The hub's answer to Create finds the page as it is then: a picture may have been chosen meanwhile, or be about to. */
+  const wantsImage = useRef(false)
+  useEffect(() => {
+    wantsImage.current = picked !== null || choosing
+  }, [picked, choosing])
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [made, setMade] = useState<string | null>(null)
@@ -77,8 +82,8 @@ export function NewGroupPage({
       const id = await writes.create(draft.name.trim(), groupValues(draft, {}, devices))
       // The form was left meanwhile: the group is there, and whatever is open now stays open.
       if (signal.aborted) onChanged()
-      else if (picked === null) finish()
-      else setMade(id)
+      else if (wantsImage.current) setMade(id)
+      else finish()
     } catch (err) {
       notice({ title: t('app.groups.createFailed'), message: groupProblem(err, t) })
     } finally {
