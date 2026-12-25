@@ -23,6 +23,14 @@ const NEW = '1.2.500'
 const NEXT = '1.2.501'
 const SETTLED = ROLLOUT_QUIET_MS + 2 * MINUTE
 
+/** A rule that sends nothing but its summary, at 11:00 UTC: an hour after the start. */
+const summaryOnly = {
+  systemEventDelivery: {
+    mode: 'summary',
+    schedule: scheduleForSendTimes([{ days: [0, 1, 2, 3, 4, 5, 6], minute: 11 * 60 }], 'UTC'),
+  },
+}
+
 const worlds: RolloutWorld[] = []
 
 async function start(...args: Parameters<typeof RolloutWorld.start>): Promise<RolloutWorld> {
@@ -146,6 +154,41 @@ describe('a job that stops at a step that is no server', () => {
     expect(world.sent[0]?.title).toMatch(/backup/i)
     await world.pass(SETTLED)
     expect(world.sent).toHaveLength(1)
+  })
+})
+
+describe('a job that stops at a node already on the version', () => {
+  const DETAIL = 'restart still required'
+
+  async function stopAtNode(world: RolloutWorld): Promise<void> {
+    const hub = step('hub-server', 'ok', 'hub')
+    world.running.set('agent-a', NEW)
+    world.job = job('running', [hub, step('agent-server', 'running', 'agent-a')])
+    // The next re-read of standing failures falls before the rollout settles.
+    await world.pass(8 * MINUTE)
+    world.job = job('failed', [hub, step('agent-server', 'failed', 'agent-a', DETAIL)])
+    await world.pass(MINUTE)
+  }
+
+  it('stays failed in the final message: its version was not what failed', async () => {
+    const world = await start(DAY)
+    await stopAtNode(world)
+    expect(failures(world)).toEqual([expect.stringContaining('Agent A')])
+    await world.pass(SETTLED)
+    expect(world.sent).toHaveLength(2)
+    expect(world.sent[1]?.body).toMatch(/Not updated: Agent A/)
+  })
+
+  it('is reported by a summary-only rule, until an update lands on it', async () => {
+    const world = await start(DAY, ['server-updated'], summaryOnly)
+    await stopAtNode(world)
+    await world.pass(53 * MINUTE)
+    expect(world.sent).toHaveLength(1)
+    expect(world.sent[0]?.body).toMatch(/failed/i)
+    expect(world.sent[0]?.body).toContain('Agent A')
+    await rollNode(world, 'agent-a', NEXT)
+    await world.pass(24 * 60 * MINUTE)
+    expect(world.sent.slice(1).some((message) => /failed/i.test(message.body))).toBe(false)
   })
 })
 
@@ -362,16 +405,8 @@ describe('a rule that groups (the default of a system rule)', () => {
 })
 
 describe('a rule that only sends a summary', () => {
-  const summary = {
-    systemEventDelivery: {
-      mode: 'summary',
-      // 11:00 UTC: an hour after the start.
-      schedule: scheduleForSendTimes([{ days: [0, 1, 2, 3, 4, 5, 6], minute: 11 * 60 }], 'UTC'),
-    },
-  }
-
   it('reports the failure in it, until the node runs a version it was asked', async () => {
-    const world = await start(DAY, UPDATE_KINDS, summary)
+    const world = await start(DAY, UPDATE_KINDS, summaryOnly)
     world.updating('agent-a', OLD, NEW)
     world.landed('agent-a', OLD, NEW, OLD)
     await world.pass(5_000)
@@ -387,7 +422,7 @@ describe('a rule that only sends a summary', () => {
   })
 
   it('reports a node that did not come back', async () => {
-    const world = await start(DAY, ['server-updated'], summary)
+    const world = await start(DAY, ['server-updated'], summaryOnly)
     notComingBack(world)
     await world.pass(61 * MINUTE)
     expect(world.sent).toHaveLength(1)
@@ -396,7 +431,7 @@ describe('a rule that only sends a summary', () => {
   })
 
   it('no longer reports a node that came late on the version, its landing lost', async () => {
-    const world = await start(DAY, UPDATE_KINDS, summary)
+    const world = await start(DAY, UPDATE_KINDS, summaryOnly)
     world.updating('agent-a', OLD, NEW)
     await world.pass(ROLLOUT_NODE_DEADLINE_MS + 10 * MINUTE)
     world.running.set('agent-a', NEW)
@@ -405,7 +440,7 @@ describe('a rule that only sends a summary', () => {
   })
 
   it('reports a step that failed too', async () => {
-    const world = await start(DAY, UPDATE_KINDS, summary)
+    const world = await start(DAY, UPDATE_KINDS, summaryOnly)
     world.job = job('failed', [step('addons', 'failed', undefined, 'no space left')])
     await world.pass(61 * MINUTE)
     expect(world.sent).toHaveLength(1)

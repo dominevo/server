@@ -214,7 +214,7 @@ export interface NcCrashLoopRunner {
 
 const CRASH_SUBJECT_PREFIX = 'addon-crash:'
 
-/** A node whose update failed, and nothing confirmed it since. */
+/** A node that was not seen on the version it was asked for. */
 export interface NcStandingNodeFailure {
   readonly nodeId: string
   readonly toVersion: string
@@ -447,16 +447,23 @@ export class NcSystemStateLedger {
       params: {
         packageName: '@dominevo/server',
         toVersion: toVersion ?? '',
+        reason: failure.reason,
         ...(step ? { message: failure.detail } : { nodeId: failure.nodeId }),
       },
     })
   }
 
-  /** The nodes whose failed update still stands, with the version each was asked for. */
+  /**
+   * The nodes whose failed update still stands and that running the version would
+   * disprove. Not one a job stopped at: it may run the version already and still
+   * need what the job could not do. Only a landing or a later update ends that.
+   */
   failedUpdateNodes(): readonly NcStandingNodeFailure[] {
     return (this.openRows() ?? []).flatMap((row) => {
       const toVersion = row.params['toVersion']
       if (row.nodeId === undefined || row.key !== updateFailedKey(row.nodeId)) return []
+      const reason = row.params['reason']
+      if (reason !== 'unconfirmed' && reason !== 'other-version') return []
       return toVersion === undefined || toVersion === '' ? [] : [{ nodeId: row.nodeId, toVersion }]
     })
   }

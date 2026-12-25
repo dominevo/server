@@ -39,7 +39,8 @@ Another version is another rollout.
 still "updating" is asked which version it runs, and the job is read by RPC. A
 failed read changes nothing (D49); only the deadline fails a node, and while the job
 cannot be read the deadline is the longer one a job gives a server. A node whose failure
-still stands is read again every ten minutes, so a late arrival nobody heard ends it. A
+still stands is read again every ten minutes, so a late arrival nobody heard ends it; not
+one the job stopped at, whose version was not what failed. A
 job that reads as running keeps its rollout open, however long it takes.
 
 **A failure is never grouped, and is named for what it is.** A node that returns on

@@ -1307,7 +1307,8 @@ the last activity) is for a job that can no longer be read.
 
 **A failed node is read again** every `STANDING_FAILURE_READ_MS` (10 min) for as long as
 its failure stands: one that arrives late on the version it was asked for, its landing
-lost, is no longer reported.
+lost, is no longer reported. Only for `unconfirmed` and `other-version`: a node the job
+stopped at may already run the version, so its failure ends on a landing or a later update.
 
 **A message is a row until the outbox has it.** What was decided to be said is stored
 in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten

@@ -110,7 +110,7 @@ export interface NcUpdateRolloutsDeps {
 /** The failures a scheduled summary reports for as long as they are true. */
 export interface NcUpdateFailureLedger {
   failed(failure: NcRolloutFailure, toVersion: string | undefined): void
-  /** The nodes whose failure still stands. */
+  /** The nodes whose standing failure ends if they run the version; not one a job stopped at. */
   nodes(): readonly NcStandingNodeFailure[]
   /** The node runs a version it was asked to. */
   nodeUpdated(nodeId: string): void
@@ -450,7 +450,8 @@ export class NcUpdateRollouts {
   /**
    * A node that failed may still arrive, and its landing may be lost: read it
    * again, slowly, or its failure would stand in every summary for ever. A read
-   * that fails, or another version, changes nothing.
+   * that fails, or another version, changes nothing. A node a job stopped at is not
+   * asked: its version was not what failed.
    */
   private async checkStandingFailures(): Promise<void> {
     const read = this.deps.readRunningVersion
