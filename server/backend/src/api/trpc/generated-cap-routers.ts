@@ -3816,6 +3816,15 @@ export function createCapRouter_dashboards(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.delete(methodInput as any)
       }),
+    judgeConditions: protectedProcedure
+      .input(dashboardsCapability.methods.judgeConditions.input.loose())
+      .output(dashboardsCapability.methods.judgeConditions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.judgeConditions(methodInput as any)
+      }),
     countForUser: adminProcedure
       .input(dashboardsCapability.methods.countForUser.input.loose())
       .output(dashboardsCapability.methods.countForUser.output)

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1966 method paths across 263 capabilities.
+ * Coverage: 1967 method paths across 263 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -319,6 +319,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'dashboards.delete': { capName: "dashboards", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.duplicate': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.get': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.judgeConditions': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.list': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.update': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'databaseSnapshot.listDatabases': { capName: "database-snapshot", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,

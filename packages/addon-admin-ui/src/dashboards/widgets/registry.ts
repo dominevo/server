@@ -23,7 +23,13 @@ const TITLE = { title: z.string().max(120).optional() }
 
 const size = (w: number, h: number): GridSize => ({ w, h })
 
-export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> = {
+/** The core widgets the page draws; one the schema knows and this list leaves out reads as "needs an update". */
+export type DrawnWidgetId = Exclude<
+  CoreWidgetId,
+  'device-card' | 'camera-events' | 'agenda' | 'clock' | 'note'
+>
+
+export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
     sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
@@ -61,5 +67,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
 export function coreWidgetOf(widget: DashboardWidget): CoreWidgetDefinition | null {
   if (widget.source !== 'core') return null
   const id = CoreWidgetIdSchema.safeParse(widget.widgetId)
-  return id.success ? CORE_WIDGETS[id.data] : null
+  if (!id.success) return null
+  const drawn: Readonly<Partial<Record<CoreWidgetId, CoreWidgetDefinition>>> = CORE_WIDGETS
+  return drawn[id.data] ?? null
 }

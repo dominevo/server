@@ -5035,6 +5035,8 @@ export {
   DashboardGetResultSchema,
   type DashboardPageSummary,
   DashboardPageSummarySchema,
+  type DashboardCondition,
+  DashboardConditionSchema,
   type DashboardRefused,
   DashboardRefusedSchema,
   DashboardSchema,
@@ -5044,6 +5046,8 @@ export {
   DashboardUpdateResultSchema,
   type DashboardUserCount,
   DashboardUserCountSchema,
+  type DashboardVerdict,
+  DashboardVerdictSchema,
   dashboardsCapability,
   type IDashboardsProvider,
 } from './dashboards.cap.js'

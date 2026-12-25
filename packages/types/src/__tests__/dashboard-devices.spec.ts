@@ -76,6 +76,11 @@ describe('devicesOfDashboard', () => {
       'media-player': 'command',
       camera: 'view',
       'sensor-chart': 'view',
+      'device-card': 'command',
+      'camera-events': 'view',
+      agenda: 'view',
+      clock: 'view',
+      note: 'view',
     })
   })
 })

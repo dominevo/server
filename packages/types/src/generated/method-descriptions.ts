@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1950 of 1966 methods.
+ * Coverage: 1951 of 1967 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -295,6 +295,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "dashboards.delete": "Delete a dashboard and stop sharing it. Its owner or an administrator only.",
   "dashboards.duplicate": "Copy a dashboard; the caller owns the copy, without the devices they cannot see on their own.",
   "dashboards.get": "One dashboard with its content.",
+  "dashboards.judgeConditions": "Judge visibility conditions now, on what the CALLER reaches on their own: a condition on a device they cannot see is unknown, so the answer tells nobody a state they could not read. It keeps nothing and names no dashboard: the editor asks it for a rule nobody saved yet. One answer for each condition, in order.",
   "dashboards.list": "The dashboards the caller may open, without their widgets: their own and those shared with them.",
   "dashboards.update": "Replace the content of a dashboard. baseRevision is the revision the edit started from; when another one is stored nothing is written and the stored one is returned.",
   "databaseSnapshot.listDatabases": "EVERY database file this owner has open, with its id. Answered from memory — no file is touched — so a backup can ask it before deciding anything. A file created at runtime is listed from the moment it opens, so no backup can leave it out (D693).",
