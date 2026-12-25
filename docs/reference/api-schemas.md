@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1690 shared schemas.**
+**1692 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2681,6 +2681,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `integrationId?`: `string`
 - `linkDeviceId?`: `number \| null`
 - `ownerUserId?`: `string`
+- `ownerSince?`: `number`
 - `primaryChildEntityId?`: `string \| null`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`
@@ -2708,6 +2709,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `integrationId?`: `string`
 - `linkDeviceId?`: `number \| null`
 - `ownerUserId?`: `string`
+- `ownerSince?`: `number`
 - `primaryChildEntityId?`: `string \| null`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`
@@ -8638,6 +8640,16 @@ Enum: `"group" \| "category"`
 - `type`: `PersonalDeviceLinkTypeSchema`
 - `ssid?`: `string`
 
+### `PersonalDevicePositionAccessSchema`
+
+- `background`: `boolean`
+- `permission`: `PersonalDevicePositionPermissionSchema`
+- `precise?`: `boolean`
+
+### `PersonalDevicePositionPermissionSchema`
+
+Enum: `"always" \| "when-in-use" \| "denied" \| "not-determined"`
+
 ### `PersonalDevicePushRelayInfoSchema`
 
 - `relayBaseUrl`: `string`
@@ -8701,11 +8713,12 @@ Enum: `"group" \| "category"`
 - `network?`: `PersonalDeviceNetworkReportSchema`
 - `appState?`: `PersonalDeviceAppStateSchema`
 - `readings?`: `PersonalDeviceReadingsSchema`
+- `positionAccess?`: `PersonalDevicePositionAccessSchema`
 
 ### `PersonalDeviceReportResultSchema`
 
 - `accepted`: `boolean`
-- `reason?`: `"too-soon"`
+- `reason?`: `"too-soon" \| "trail-not-recorded"`
 
 ### `PersonalDeviceSendSelfTestCallInputSchema`
 

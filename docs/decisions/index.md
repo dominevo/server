@@ -4,7 +4,7 @@
 
 # Decisions
 
-1216 architecture decision records. One file per decision, never
+1217 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1226,6 +1226,7 @@ that rots.
 | D1247 | [One read of auth is bridged to the hub's own runners by path, and the namespace stays closed](adr-1247-one-read-of-auth-is-bridged-to-the-hubs-own-runners-by-path-and-the-namespace-stays-closed.md) | ✅ accepted | 2026-12-24 |
 | D1248 | [A command is sent within a limit or never, and is written to the hub at most once](adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md) | ✅ accepted | 2026-12-24 |
 | D1249 | [A rule's picture is the clean frame, a crop or nothing, and only the debug tools draw on one](adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md) | ✅ accepted | 2026-12-24 |
+| D1250 | [A closed stay of a personal device is saved with its address, and recomputed from the last one](adr-1250-a-closed-stay-is-saved-with-its-address-and-recomputed-from-the-last-one.md) | ✅ accepted | 2026-12-24 |
 | D1251 | [A linked trigger is edited from both ends, by one hook, and one side writes each automation](adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md) | ✅ accepted | 2026-12-24 |
 | D1252 | [A saved text names the content it replaces, and each protocol keeps the identity of the file its own way](adr-1252-a-saved-text-names-the-content-it-replaces-and-each-protocol-keeps-the-identity-of-the-file.md) | ✅ accepted | 2026-12-25 |
 | D1253 | [An update is one message, its facts are read back, and a restart is not news about devices](adr-1253-an-update-is-one-message-and-its-facts-are-read-back.md) | ✅ accepted | 2026-12-25 |

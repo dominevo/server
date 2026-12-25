@@ -3195,7 +3195,7 @@ export const pipelineAnalyticsCapability = {
      * camera). Mirrors `getAudioEvents` query semantics; `kinds` narrows to
      * a kind subset. After a change of owner of a linked phone, its presence
      * rows from before the change are left out for everyone but an
-     * administrator (D1250), so a page can hold fewer rows than `limit`.
+     * administrator, so a page can hold fewer rows than `limit`.
      */
     getSensorEvents: method(
       z.object({

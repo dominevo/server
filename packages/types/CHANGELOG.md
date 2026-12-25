@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mediaLibrary: an age limit has a switch for what has no rating (showUnrated), set with the limit or alone
 - maskUrlCredentials also hides the signature of an expiring link (sig), and addressWithoutSecrets gives a media address without its query and login
 - mediaLibrary: followed titles carry their online poster, seasons and whether they ended; the calendar can include today and says what is already in the library; the follow lists and the episodes of a followed series apply hidden titles and the age limit of the administrator who asks
+- The stays of a personal device can be read for up to 31 days at once
+- A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
+- pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
 
 ### Added
 
@@ -24,15 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Net tools: file info, reading a part of a file and saving a text without losing somebody else's change
 - Method descriptions are plain text: no internal links and no internal decision numbers
 - More method descriptions say what the method does in plain words, and the pet feeder ones name the models again
-### Added
-
 - Personal device reports may say whether the phone can report its position in the background, and a report whose trail could not be recorded is answered trail-not-recorded
-
-### Changed
-
-- The stays of a personal device can be read for up to 31 days at once
-- A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
-- pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
 
 ## [0.1.144] - 2026-12-25
 
