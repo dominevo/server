@@ -7,23 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The question an add-on's button asks can be translated.
+- A terminal session can carry the name of the saved Terminal it runs, so the node's log can name it.
+
+### Changed
+
+- A review answer on a training frame says when the box was called imprecise or was not touched, and a box says when its class has no macro class (#1499)
+- An integration's kind can declare how its devices are added; the hub reports the devices that have no valid integration, and repairs them on request
+
 ## [0.1.147] - 2026-12-25
 
 ### Added
 
 - An addon can say what a notification or an event is about, and the hub asks it who may be told (capability notification-audience).
-- The question an add-on's button asks can be translated.
-- A terminal session can carry the name of the saved Terminal it runs, so the node's log can name it.
 
 ### Changed
 
 - raiseAboutSubject and notification-send.getSupport: an addon raises a notification about something not everybody may see only when the notification centre checks it.
 - Device manager: administrators can search for TVs on the network that are not added yet and add one
 - Every add-on process uses about 2.5 MB less memory
-- A review answer on a training frame says when the box was called imprecise or was not touched, and a box says when its class has no macro class (#1499)
-### Changed
-
-- An integration's kind can declare how its devices are added; the hub reports the devices that have no valid integration, and repairs them on request
 
 ## [0.1.146] - 2026-12-25
 

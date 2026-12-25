@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Attach on a Terminal whose fields are empty starts the profile with its own arguments.
+
 ## [0.1.175] - 2026-12-25
 
 ### Added
@@ -16,10 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The group test panel says when a member was skipped because the person may not see the subject.
-
-### Fixed
-
-- Attach on a Terminal whose fields are empty starts the profile with its own arguments.
 
 ## [0.1.174] - 2026-12-25
 
