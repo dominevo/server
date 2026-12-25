@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createItemBlockHandlers } from '../item-blocks.js'
 import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
+import { BLOCKS } from '../rows.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
@@ -172,9 +173,48 @@ describe('item blocks over the real SQLite store', () => {
       await expect(admin.setItemBlocks({ itemId: EPISODE, userIds: ['ann'] })).rejects.toThrow(
         /not a series or a movie/,
       )
-      await admin.setItemBlocks({ itemId: SERIES, userIds: ['ghost'] })
+      // Hidden from somebody whose account is gone since.
+      await store.setItemBlocks(SERIES, ['ghost'])
       expect((await admin.listItemBlocks())[0]?.users).toEqual([{ id: 'ghost', username: 'ghost' }])
       expect(await admin.listBlockableUsers()).toEqual(users)
+    })
+
+    it('refuses an unknown person and writes nothing; one already stored for that title may stay', async () => {
+      const admin = handlers()
+      await store.setItemBlocks(SERIES, ['ghost'])
+      for (const userIds of [['ghost'], ['ann', '[]']])
+        await expect(admin.setItemBlocks({ itemId: MOVIE, userIds })).rejects.toThrow(
+          /^unknown-user: /,
+        )
+      expect(await store.getItem('ann', MOVIE)).not.toBeNull()
+      // The screen sends back whoever it was told is stored.
+      await admin.setItemBlocks({ itemId: SERIES, userIds: ['ghost', 'ann'] })
+      expect((await admin.listItemBlocks())[0]?.users.map((user) => user.id)).toEqual([
+        'ann',
+        'ghost',
+      ])
+    })
+
+    it.each([
+      ['nobody', []],
+      ['one person', ['ann']],
+    ])('a title hidden by a row without a readable person is listed, and repaired by hiding it from %s', async (_n, userIds) => {
+      const admin = handlers()
+      // The store hands both back as values and not as text.
+      for (const userId of ['[]', '{ "a": 1 }']) await store.setItemBlocks(MOVIE, [userId, 'bob'])
+      await real.db.upsertMany(
+        BLOCKS,
+        ['userId', 'itemId'],
+        [{ userId: '[]', itemId: MOVIE, blockedAt: 1 }],
+      )
+      for (const userId of ['ann', 'root']) expect(await store.getItem(userId, MOVIE)).toBeNull()
+      expect(await admin.listItemBlocks()).toMatchObject([
+        { itemId: MOVIE, kind: 'movie', users: [{ id: 'bob', username: 'Bob' }] },
+      ])
+      await admin.setItemBlocks({ itemId: MOVIE, userIds })
+      expect(await real.db.count(BLOCKS)).toBe(userIds.length)
+      expect(await store.getItem('root', MOVIE)).not.toBeNull()
+      expect(await store.getItem('bob', MOVIE)).not.toBeNull()
     })
   })
 })

@@ -42,6 +42,11 @@ shelves, the next episode, the watchlist, casts, media files and playback links 
   administrators write at once.
 - A limit that cannot be read answers like hidden titles that cannot be read: an error, 503 on the media
   planes. A stored value that is not a step stops that person alone, until an administrator sets it again.
+- A hidden-title row that does not say from whom hides its title from everybody, administrators too; one
+  that does not say which title refuses its person alone; one that says neither is logged and hides
+  nothing. An administrator repairs the first by choosing again who may not see the title
+  (`listItemBlocks` still lists it, `setItemBlocks` replaces every row it has), the second by saving that
+  person's limit. One damaged row must never stop the library for the others.
 - Titles outside the library (`searchElsewhere`) are not offered to a person with a limit, whatever the
   switch says: the switch is about what this library holds.
 - The follow lists (`listFollowed`, `wanted`, `followEpisodes`, `calendar`) and the searches for a title to

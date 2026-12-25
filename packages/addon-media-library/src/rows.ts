@@ -79,6 +79,20 @@ export const BlockRowSchema = z.object({
 })
 export type BlockRow = z.infer<typeof BlockRowSchema>
 
+/**
+ * A hidden-title row as far as it can be read. The store hands text that is JSON back as the value it
+ * stands for, so a damaged key arrives as a list or an object: `null` here.
+ */
+export interface StoredBlock {
+  readonly userId: string | null
+  readonly itemId: string | null
+}
+
+export function storedBlockOf(row: Readonly<Record<string, unknown>>): StoredBlock {
+  const textOf = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+  return { userId: textOf(row['userId']), itemId: textOf(row['itemId']) }
+}
+
 /** The age limit of one person, as an administrator set it; a person without a row has none. */
 export const AgeLimitRowSchema = z.object({
   userId: z.string(),

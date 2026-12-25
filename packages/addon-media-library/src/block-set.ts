@@ -1,12 +1,16 @@
+import type { IScopedLogger } from '@dominevo/types'
 import { type LibraryDb, queryAll } from './db.js'
 import { HeldRead } from './held-read.js'
-import { BLOCKS, BlockRowSchema } from './rows.js'
+import { BLOCKS, storedBlockOf } from './rows.js'
 
 /** Something is hidden from this person and the row does not say what. */
 const UNREADABLE_BLOCKS = 'unreadable'
-type HiddenByUser = ReadonlyMap<string, ReadonlySet<string> | typeof UNREADABLE_BLOCKS>
 
-const NOTHING: ReadonlySet<string> = new Set()
+interface Hidden {
+  readonly fromEverybody: ReadonlySet<string>
+  /** By person, with what is hidden from everybody in each. */
+  readonly byUser: ReadonlyMap<string, ReadonlySet<string> | typeof UNREADABLE_BLOCKS>
+}
 
 export class BlocksUnreadableError extends Error {
   readonly code = 'blocks-unreadable'
@@ -24,14 +28,15 @@ export const ACCESS_MAX_AGE_MS = 30_000
  * times, and the store is another process. Read whole (an admin writes these rows by hand, so they
  * are few) and read again once the collection was written, which `db.versions` counts for every
  * writer. A read that fails throws: "could not be read" is never "nothing hidden". So does a row that
- * does not say which title it hides, for its person alone.
+ * does not say which title it hides, for its person alone. One that does not say from whom hides its
+ * title from everybody, administrators too: they repair it by hiding the title anew (`setItemBlocks`).
  */
 export class BlockSet {
-  private readonly hidden: HeldRead<HiddenByUser>
+  private readonly hidden: HeldRead<Hidden>
 
   constructor(
     private readonly db: LibraryDb,
-    private readonly onInvalid: (message: string) => void,
+    private readonly logger: IScopedLogger,
     now: () => number,
   ) {
     this.hidden = new HeldRead({
@@ -44,30 +49,41 @@ export class BlockSet {
 
   /** The ids of the top-level items hidden from `userId`. Throws when they cannot be read. */
   async of(userId: string): Promise<ReadonlySet<string>> {
-    const hidden = (await this.hidden.current()).get(userId) ?? NOTHING
+    const { byUser, fromEverybody } = await this.hidden.current()
+    const hidden = byUser.get(userId) ?? fromEverybody
     if (hidden === UNREADABLE_BLOCKS) throw new BlocksUnreadableError(userId)
     return hidden
   }
 
-  private async read(): Promise<HiddenByUser> {
-    const hidden = new Map<string, Set<string>>()
+  private async read(): Promise<Hidden> {
+    const named = new Map<string, Set<string>>()
+    const fromEverybody = new Set<string>()
     const unreadable = new Set<string>()
     for (const row of await queryAll(this.db, BLOCKS, 'itemId')) {
-      const parsed = BlockRowSchema.safeParse(row)
-      if (parsed.success) {
-        const ofUser = hidden.get(parsed.data.userId) ?? new Set<string>()
-        ofUser.add(parsed.data.itemId)
-        hidden.set(parsed.data.userId, ofUser)
-        continue
+      const { userId, itemId } = storedBlockOf(row)
+      if (userId !== null && itemId !== null) {
+        const ofUser = named.get(userId) ?? new Set<string>()
+        ofUser.add(itemId)
+        named.set(userId, ofUser)
+      } else if (itemId !== null) {
+        fromEverybody.add(itemId)
+        this.logger.error(
+          'a title is hidden from everybody: its stored row does not say from whom. Choose again who may not see it',
+          { tags: { itemId } },
+        )
+      } else if (userId !== null) {
+        unreadable.add(userId)
+        this.logger.error(
+          'a person is refused the library: a stored row does not say which title is hidden from them. Save their age limit to remove it',
+          { meta: { userId } },
+        )
+      } else {
+        this.logger.error('a hidden-title row names neither a person nor a title: it hides nothing')
       }
-      this.onInvalid(parsed.error.message)
-      const userId = row['userId']
-      // From whom it is hidden cannot be told either: nobody can be said to see everything.
-      if (typeof userId !== 'string') throw new Error('a hidden title names no person')
-      unreadable.add(userId)
     }
-    const out = new Map<string, ReadonlySet<string> | typeof UNREADABLE_BLOCKS>(hidden)
-    for (const userId of unreadable) out.set(userId, UNREADABLE_BLOCKS)
-    return out
+    const byUser = new Map<string, ReadonlySet<string> | typeof UNREADABLE_BLOCKS>()
+    for (const [userId, items] of named) byUser.set(userId, new Set([...items, ...fromEverybody]))
+    for (const userId of unreadable) byUser.set(userId, UNREADABLE_BLOCKS)
+    return { fromEverybody, byUser }
   }
 }

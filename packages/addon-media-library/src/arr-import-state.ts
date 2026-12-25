@@ -1,7 +1,7 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { StoreCounts } from './arr-import.js'
 import { EMPTY_COUNTS } from './arr-import.js'
-import { parseRows, queryAll, type LibraryDb } from './db.js'
+import { parseRows, queryAll, type DbData, type LibraryDb } from './db.js'
 import type { LibraryStore } from './library-store.js'
 import {
   BLOCKS,
@@ -48,6 +48,15 @@ function group<T extends { readonly itemId: string }>(rows: readonly T[]): Map<s
   return out
 }
 
+/**
+ * A row whose person cannot be read hides its title from everybody, so it moves with the title: as
+ * the text it was stored as, which reads back the same.
+ */
+function withPersonAsText(row: DbData): DbData {
+  const userId = row['userId']
+  return typeof userId === 'string' ? row : { ...row, userId: JSON.stringify(userId) }
+}
+
 /** The state of `ids`, read in one pass per collection (a scan per item would not scale). */
 export async function loadStates(
   db: LibraryDb,
@@ -63,7 +72,11 @@ export async function loadStates(
     parseRows(WatchlistRowSchema, await queryAll(db, WATCHLIST, 'itemId', { whereIn }), onInvalid),
   )
   const blocks = group(
-    parseRows(BlockRowSchema, await queryAll(db, BLOCKS, 'itemId', { whereIn }), onInvalid),
+    parseRows(
+      BlockRowSchema,
+      (await queryAll(db, BLOCKS, 'itemId', { whereIn })).map(withPersonAsText),
+      onInvalid,
+    ),
   )
   const pins = group(
     parseRows(PinRowSchema, await queryAll(db, PINS, 'itemId', { whereIn }), onInvalid),
@@ -192,7 +205,7 @@ export async function copyState(
   if (!dry) {
     const { db } = deps
     if (watchWrites.length > 0) await db.upsertMany(WATCHLIST, ['userId', 'itemId'], watchWrites)
-    if (blockWrites.length > 0) await db.upsertMany(BLOCKS, ['userId', 'itemId'], blockWrites)
+    if (blockWrites.length > 0) await deps.store.addBlocks(blockWrites)
     if (pinWrites.length > 0) await db.upsertMany(PINS, ['itemId', 'source'], pinWrites)
     if (markerWrites.length > 0) await db.upsertMany(MARKERS, ['itemId'], markerWrites)
   }

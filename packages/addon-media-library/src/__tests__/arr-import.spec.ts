@@ -407,6 +407,18 @@ describe('Sonarr/Radarr import', () => {
         expect(String(row['itemId'])).not.toMatch(/^arr-(movies:m:1|series:(s:1|e:[12]))$/)
   })
 
+  it('a title hidden from everybody by a row without a readable person stays hidden when it moves', async () => {
+    await real.db.upsertMany(
+      BLOCKS,
+      ['userId', 'itemId'],
+      [{ userId: '[]', itemId: 'arr-series:s:1', blockedAt: 5 }],
+    )
+    await runArrImport(deps(), 'run')
+    const store = new LibraryStore(real.db, logger)
+    expect(await store.getItem('anybody', 'folder:s:show')).toBeNull()
+    expect(await store.getItem('anybody', 'folder:m:a')).not.toBeNull()
+  })
+
   it('a second run moves nothing', async () => {
     await runArrImport(deps(), 'run')
     const snapshot = JSON.stringify([

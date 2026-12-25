@@ -25,9 +25,11 @@ export function createItemBlockHandlers(
       (await listUsers()).map((user) => ({ id: user.id, username: user.username })),
     listItemBlocks: async () => {
       const usernames = new Map((await listUsers()).map((user) => [user.id, user.username]))
+      // A title hidden by a row that does not say from whom is listed too, with whoever is known.
       const byItem = new Map<string, string[]>()
-      for (const row of await store.listBlocks()) {
-        byItem.set(row.itemId, [...(byItem.get(row.itemId) ?? []), row.userId])
+      for (const { itemId, userId } of await store.listBlocks()) {
+        if (itemId === null) continue
+        byItem.set(itemId, [...(byItem.get(itemId) ?? []), ...(userId === null ? [] : [userId])])
       }
       const out: Output<'listItemBlocks'> = []
       for (const [itemId, userIds] of byItem) {
@@ -44,6 +46,15 @@ export function createItemBlockHandlers(
       return out.toSorted((a, b) => a.title.localeCompare(b.title))
     },
     setItemBlocks: async ({ itemId, userIds }) => {
+      const known = new Set((await listUsers()).map((user) => user.id))
+      const unknown = userIds.filter((userId) => !known.has(userId))
+      if (unknown.length > 0) {
+        // The screen sends back everybody it was told, a person whose account is gone included.
+        const stored = (await store.listBlocks()).filter((row) => row.itemId === itemId)
+        for (const userId of unknown)
+          if (!stored.some((row) => row.userId === userId))
+            throw new Error(`unknown-user: ${userId}`)
+      }
       const applied = await store.setItemBlocks(itemId, userIds)
       return { itemId, userIds: [...applied] }
     },
