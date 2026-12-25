@@ -37,6 +37,12 @@ export function offeredFieldsOf({ caps }: OfferedCaps): OfferedFields {
   )
 }
 
+/** Whether the device offers anything of a capability: if not, its state is not worth a read. */
+export function offersAnyOf(cap: string, offered: OfferedFields): boolean {
+  const prefix = offeredKey(cap, '')
+  return [...offered.keys()].some((key) => key.startsWith(prefix))
+}
+
 /**
  * One value of a state, `undefined` when the device does not offer the field or the state does not
  * have it. A field that holds more than one value is not read as one.

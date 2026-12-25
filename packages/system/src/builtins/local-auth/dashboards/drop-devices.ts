@@ -6,10 +6,13 @@
  *
  * A device that is only read goes too. In a computed value its place stays, without a device: a sum
  * then has no value and its card says why, where a sum of the others would be a believable wrong
- * number. A condition goes on hiding the widget exactly when it did (`drop-condition`).
+ * number. A condition that reads it goes whole, also the part on other devices: nobody can read the
+ * device any more, and a condition that cannot be read shows the widget (`judge-conditions`). What is
+ * left of it could say no and hide a widget that showed.
  */
 import {
   autoWidgetReadings,
+  conditionDevices,
   type DashboardContent,
   type DashboardPage,
   type DashboardSection,
@@ -17,7 +20,6 @@ import {
   DashboardBreakpointSchema,
   type PageLayout,
 } from '@dominevo/types'
-import { dropFromCondition } from './drop-condition.js'
 
 const isGone = (input: unknown, gone: ReadonlySet<number>): input is object =>
   typeof input === 'object' &&
@@ -41,8 +43,7 @@ function withoutCondition(widget: DashboardWidget, gone: ReadonlySet<number>): D
   const { visible, ...others } = widget
   if (visible?.when === undefined) return widget
   const { when, ...rest } = visible
-  const left = dropFromCondition(when, gone)
-  if (left !== null) return { ...widget, visible: { ...rest, when: left } }
+  if (![...conditionDevices(when)].some((id) => gone.has(id))) return widget
   return Object.keys(rest).length === 0 ? others : { ...widget, visible: rest }
 }
 

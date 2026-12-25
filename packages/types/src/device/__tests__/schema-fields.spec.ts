@@ -27,6 +27,19 @@ describe('enumerateSchemaFields', () => {
   it('returns [] for a non-object schema', () => {
     expect(enumerateSchemaFields(z.string())).toEqual([])
   })
+  it('offers nothing a schema declares secret, at any depth and however it is wrapped', () => {
+    const secret = () => z.string().meta({ secret: true })
+    const Status = z.object({
+      state: z.string(),
+      token: secret().nullable(),
+      pin: z.string().nullable().meta({ secret: true }).optional(),
+      link: z.object({ host: z.string(), key: secret() }),
+      vault: z.object({ value: z.string() }).meta({ secret: true }),
+    })
+    expect(enumerateSchemaFields(Status).map((f) => f.path)).toEqual(['state', 'link.host'])
+    const items = enumerateItemArrayFields({ keyField: 'id', itemSchema: Status })
+    expect(items.map((f) => f.path)).toEqual(['state', 'link.host'])
+  })
   it('handles a boolean leaf', () => {
     const fields = enumerateSchemaFields(z.object({ charging: z.boolean() }))
     expect(fields[0]).toMatchObject({ path: 'charging', kind: 'boolean' })

@@ -264,6 +264,7 @@ run_stage testLoadGuards LOAD_GUARDS_RESULT "test-load guards" \
     && npx tsx scripts/check-no-tsc6-typecheck.ts \
     && npx tsx scripts/check-action-block-importers.ts \
     && npx tsx scripts/check-secret-fields-declared.ts \
+    && npx tsx scripts/check-no-secret-offered.ts \
     && npx tsx scripts/check-no-hand-set-features.ts \
     && npx tsx scripts/check-decision-ids-unique.ts'
 

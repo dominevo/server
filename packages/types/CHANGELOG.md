@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A widget of an addon can declare the host version it was built for and a form for its settings: a dashboard shows the form, and says when the hub is too old for the widget
 - An addon can name its widgets and their settings in every language it ships, beside the English text
 - Rules over devices and values worked out of several of them, for the new dashboard widgets
+- Addresses lose their login also when they are relative, broken or inside a text; a status field declared secret is never offered for a condition or a value
 
 ## [0.1.148] - 2026-12-25
 

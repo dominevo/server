@@ -4,7 +4,7 @@ import {
   type DashboardBreakpoint,
   type SectionPos,
 } from '@dominevo/types/client'
-import { newSectionWidth, sectionItem } from '../model/derive'
+import { newSectionWidth, sectionItem, settleSections } from '../model/derive'
 import { bottomOf, placeNew, readingOrder } from '../model/layout'
 import { type Box, type MinRows, type SectionBoxes, sectionBoxes, widgetBox } from './geometry'
 
@@ -36,7 +36,8 @@ export function newSectionBox(
 ): Box | undefined {
   const columns = DASHBOARD_COLUMNS[breakpoint]
   const size = { w: newSectionWidth(columns), h: 1 }
-  const { x, y, w } = placeNew(sections.map(sectionItem), size, columns)
+  // Sections are drawn packed: an empty row stored between two is no place.
+  const { x, y, w } = placeNew(settleSections(sections, columns).map(sectionItem), size, columns)
   const id = 'newsection'
   const added: SectionPos = { id, x, y, w, widgets: [] }
   const boxes = sectionBoxes([...sections, added], columns, true, minRows)

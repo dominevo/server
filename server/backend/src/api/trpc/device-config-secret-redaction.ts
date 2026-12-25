@@ -42,7 +42,7 @@
 /** What a non-admin sees instead of the value. Matches the `***` convention
  *  `maskUrlCredentials` already uses for credentials in log output, so one
  *  redaction marker means one thing across the system. */
-import { maskUrlCredentials, maskUrlCredentialsDeep } from '@dominevo/types'
+import { maskUrlCredentials, maskUrlCredentialsDeep, maskUrlsInText } from '@dominevo/types'
 
 export const REDACTED_SECRET = '***'
 
@@ -138,7 +138,7 @@ function withholdPath(value: unknown, segments: readonly PathSegment[]): unknown
  */
 function backstop(value: unknown): unknown {
   if (typeof value === 'string') {
-    return value.includes('://') ? maskUrlCredentials(value) : value
+    return maskUrlsInText(value)
   }
   if (Array.isArray(value)) return value.map(backstop)
   if (!isRecord(value)) return value
@@ -277,7 +277,7 @@ function redactFormValue(
   if (typeof value === 'string') {
     if (value.length === 0) return value
     if (secret) return REDACTED_SECRET
-    return value.includes('://') ? maskUrlCredentials(value) : value
+    return maskUrlsInText(value)
   }
   if (Array.isArray(value)) return value.map((el) => redactFormValue(el, secret, itemFields))
   if (!isRecord(value)) return value

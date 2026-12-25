@@ -207,6 +207,34 @@ function clocked() {
 }
 
 describe('an automatic list', () => {
+  it('reads what the code chose, whatever else the rule or the widget names', async () => {
+    const devices = ['hunter2', 'other'].map(
+      (secret, i): Device => ({
+        id: i + 1,
+        name: secret,
+        type: 'light',
+        slices: { switch: { on: true, secret }, 'stream-catalog': { main: secret } },
+      }),
+    )
+    const plain = await one(devices, [lightsOn()])
+    expect(plain).toMatchObject({ matched: 2 })
+    for (const cap of ['switch', 'stream-catalog']) {
+      const smuggled = {
+        cap,
+        fieldPath: cap === 'switch' ? 'secret' : 'main',
+        path: 'secret',
+        operator: 'contains',
+        value: 'hunter2',
+      }
+      const rule = { kind: 'light', test: 'active', ...smuggled }
+      expect(await one(devices, [lightsOn({ ...smuggled, rule })])).toEqual(plain)
+      const count = { widgetId: 'n', widget: 'computed-value' as const }
+      expect(
+        await one(devices, [{ ...count, config: { op: 'count', rule, ...smuggled } }]),
+      ).toMatchObject({ value: 2, used: 2, total: 2 })
+    }
+  })
+
   it('says how many it could not read instead of "nothing"', async () => {
     const devices = [
       light(1, 'A', false),

@@ -141,6 +141,21 @@ describe('free places', () => {
     ])
   })
 
+  it('a new section goes under the others, also when an empty row was stored between two', () => {
+    const wide = (id: string, y: number) => ({
+      id,
+      x: 0,
+      y,
+      w: 12,
+      widgets: [{ id: `tile-${id}`, x: 0, y: 0, w: 3, h: 1 }],
+    })
+    render(<Editor sections={[wide('kitchen1', 0), wide('hallway3', 2)]} />)
+    const px = (value: string): number => Number.parseFloat(value)
+    const section = screen.getByRole('button', { name: 'dashboards.edit.newSection' })
+    const last = find('[data-section-box="hallway3"]')
+    expect(px(section.style.top)).toBeGreaterThan(px(last.style.top) + px(last.style.height))
+  })
+
   const phone: DashboardBreakpoint = 'phone'
 
   it('on a phone only an empty section has one', () => {
