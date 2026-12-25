@@ -36,6 +36,12 @@ const SCHEMA: NonNullable<WidgetMetadataEntry['configSchema']> = {
     },
   ],
 }
+const EDITING = {
+  callerId: 'alice',
+  dashboardId: 'dash1',
+  isAdmin: true,
+  breakpoint: 'desktop',
+} as const
 const NEEDS_DEVICE = { deviceContext: true, integrationContext: false }
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined))
@@ -53,7 +59,7 @@ function open(entry: WidgetMetadataEntry, widget = addonWidget('clock001', [101]
       name="Clock"
       ownName="Clock"
       pages={[]}
-      isAdmin
+      editing={EDITING}
       onDone={onDone}
       onClose={() => undefined}
     />,
@@ -86,7 +92,7 @@ it('says why there are no settings when they cannot be read, and keeps what is s
   const done = open(broken)
   expect(screen.getByRole('alert').textContent).toContain('settings of this widget cannot be read')
   expect(vi.mocked(console.warn).mock.calls[0]?.join(' ')).toContain('demo/clock')
-  expect(done()?.config).toEqual({ kept: 1 })
+  expect(done()).toMatchObject({ config: { kept: 1 }, devices: [101] })
 })
 
 it('stores nothing for a value that was left undefined: a dashboard is JSON', () => {
@@ -103,7 +109,7 @@ it('draws a form that broke again once the addon declares another one', () => {
       name="Clock"
       ownName="Clock"
       pages={[]}
-      isAdmin
+      editing={EDITING}
       onDone={() => undefined}
       onClose={() => undefined}
     />

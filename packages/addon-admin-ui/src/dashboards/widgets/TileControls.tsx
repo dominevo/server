@@ -12,6 +12,7 @@ import { Check, Gamepad2 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TONE_FILL, useIcon } from './TileFrame'
+import { tenths } from './tenths'
 import { runsPrimary, type ShownControls } from './tile-controls'
 import { type TileCommands, useSteppedValue } from './use-tile-commands'
 
@@ -119,7 +120,7 @@ const UNIT_WITHOUT_SPACE = /^[%°]/
 function useSteppedText(value: number | null, unit: string | null): string {
   const { i18n } = useTranslation()
   if (value === null) return '—'
-  const number = value.toLocaleString(i18n.language, { maximumFractionDigits: 1 })
+  const number = tenths(value, i18n.language)
   if (unit === null) return number
   // A setpoint reads "21°", as on every small surface; the scale is the one of the home.
   if (unit.startsWith('°')) return `${number}°`

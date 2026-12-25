@@ -16,8 +16,9 @@ import { baseUnitForQuantity } from '@dominevo/types'
 import { QuantityValueInput, Select, typedToStored } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import type { AutomationDevice } from './automation-data'
-import { HoldFields } from './HoldFields'
+import { useConditionLimits } from './condition-limits'
 import { FieldPicker, type FieldSelection, PickerLabel, useFieldDescriptor } from './FieldPicker'
+import { HoldFields } from './HoldFields'
 import { type OperatorChoice, operatorChoices } from './recipe-parts'
 import { declaredQuantity, ListValueInput, ScalarValueInput, toList, toScalar } from './ValueInput'
 
@@ -29,6 +30,7 @@ export interface DeviceIsFieldsProps {
 
 export function DeviceIsFields({ leaf, devices, onChange }: DeviceIsFieldsProps) {
   const { t } = useTranslation()
+  const { holds } = useConditionLimits()
   const selection: FieldSelection = {
     deviceId: leaf.deviceId,
     cap: leaf.cap,
@@ -106,14 +108,16 @@ export function DeviceIsFields({ leaf, devices, onChange }: DeviceIsFieldsProps)
         )}
       </label>
 
-      <HoldFields
-        hold={leaf.for}
-        modes={['held', 'stable']}
-        onChange={(next) => {
-          const { for: _for, ...rest } = leaf
-          onChange(next === undefined ? rest : { ...rest, for: next })
-        }}
-      />
+      {holds && (
+        <HoldFields
+          hold={leaf.for}
+          modes={['held', 'stable']}
+          onChange={(next) => {
+            const { for: _for, ...rest } = leaf
+            onChange(next === undefined ? rest : { ...rest, for: next })
+          }}
+        />
+      )}
     </div>
   )
 }

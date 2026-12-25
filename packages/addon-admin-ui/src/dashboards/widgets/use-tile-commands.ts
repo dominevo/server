@@ -208,7 +208,7 @@ export function useSteppedValue(
     (by: number) => {
       const from = waiting.current ?? value
       if (from === null) return
-      const next = Math.min(max, Math.max(min, Number((from + by).toFixed(2))))
+      const next = Math.min(max, Math.max(min, Math.round((from + by) * 100) / 100))
       waiting.current = next
       setAsked(next)
       if (timer.current !== null) clearTimeout(timer.current)

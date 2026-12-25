@@ -7544,7 +7544,9 @@
       "device-is": {
         "label": "Device value is",
         "description": "A device value is a value right now, optionally for a duration",
-        "example": "power above 3 kW for 5 min"
+        "example": "power above 3 kW for 5 min",
+        "descriptionNow": "A device value is a value right now",
+        "exampleNow": "the front door is closed"
       },
       "stationary-present": {
         "label": "Object is parked",
@@ -10338,7 +10340,11 @@
       "nounAction": "action",
       "pluralActions": "actions",
       "actionNotFound": "{{id}} — action not found",
-      "noArea": "No area"
+      "noArea": "No area",
+      "nounPerson": "person",
+      "pluralPeople": "people",
+      "personRemoved": "A person who is gone",
+      "personUnread": "A person"
     },
     "deviceFilterBar": {
       "groupBy": "Group by",
@@ -16408,7 +16414,8 @@
         "unreadable": "The settings of this widget cannot be read, so it is shown without them. An update of its addon may bring them back.",
         "tab": {
           "content": "Content",
-          "look": "Look"
+          "look": "Look",
+          "rule": "When it shows"
         },
         "showName": "Show the name",
         "accent": {
@@ -16466,6 +16473,36 @@
           "lg": "Large",
           "xl": "Full width"
         }
+      },
+      "visibility": {
+        "intro": "It shows when everything you choose here is true. This keeps the page tidy, it does not protect: to stop somebody from using a device, change their permissions.",
+        "now": "Hidden now. {{why}}",
+        "screens": "Screens",
+        "people": "People",
+        "to": {
+          "all": "Everybody",
+          "only": "Only these",
+          "except": "Everybody except these"
+        },
+        "toAllNote": "Whoever opens the dashboard.",
+        "findPerson": "Find a person",
+        "nobody": "Choose at least one person, or nobody would see it.",
+        "onlyIf": "Only if…",
+        "unread": "If a state cannot be read, the widget shows.",
+        "adminCondition": "It also has a condition, which only an administrator can change.",
+        "newerCondition": "It also has a condition made with a newer version. It stays as it is."
+      },
+      "hidden": {
+        "on": {
+          "phone": "Not on phones",
+          "tablet": "Not on tablets",
+          "desktop": "Not on computers"
+        },
+        "onlyFor": "Only for: {{names}}",
+        "forOthers": "Only for other people",
+        "notForYou": "Not for you",
+        "condition": "Condition not true",
+        "hasRule": "Shows by a rule"
       }
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",
@@ -16488,6 +16525,14 @@
     "tap": {
       "page": "Open {{title}}",
       "device": "Open the card of {{name}}"
+    },
+    "people": {
+      "owner": "The owner",
+      "nameless": "A person without a name"
+    },
+    "allHidden": {
+      "title": "Nothing to show now",
+      "description": "Everything on this page is hidden at the moment."
     }
   }
 }

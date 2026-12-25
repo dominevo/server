@@ -2,7 +2,7 @@
 
 import { HubNotConnectedError } from '@dominevo/sdk'
 import type { TileSections } from '@dominevo/types'
-import type { DashboardContent } from '@dominevo/types/client'
+import type { DashboardContent, DashboardWidget } from '@dominevo/types/client'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { at, pos, widget } from '../../__fixtures__/documents'
@@ -651,5 +651,57 @@ describe('pages', () => {
       'disabled',
       true,
     )
+  })
+})
+
+describe('a widget with a rule', () => {
+  const lampWith = (visible: DashboardWidget['visible']): DashboardContent => {
+    const [page] = HOME.pages
+    if (!page) throw new Error('no page')
+    const lamp = { ...widget('tile0101', 'device-tile', [101]), visible }
+    const sections = [{ id: 'kitchen1', title: 'Kitchen', widgets: [lamp] }]
+    return { ...HOME, pages: [{ ...page, sections }] }
+  }
+
+  async function openWith(visible: DashboardWidget['visible']): Promise<void> {
+    const people = [
+      { id: 'alice', admin: true },
+      { id: 'bob', name: 'Bob' },
+    ]
+    const port = createFakePort({ caller: 'alice', people, judge: () => 'hidden' })
+    const made = await port.create(lampWith(visible))
+    if (made.status !== 'saved') throw new Error(made.code)
+    openAt('/dashboard/dash1?edit', port)
+    await tileFrame()
+  }
+
+  it.each<readonly [string, DashboardWidget['visible'], string]>([
+    ['another screen', { screens: ['phone'] }, 'Not on computers'],
+    ['other people', { people: { mode: 'only', userIds: ['bob'] } }, 'Only for: Bob'],
+    ['everybody but me', { people: { mode: 'except', userIds: ['alice'] } }, 'Not for you'],
+    [
+      'a state that is not so',
+      {
+        when: {
+          kind: 'device-is',
+          deviceId: 101,
+          cap: 'switch',
+          fieldPath: 'on',
+          operator: 'eq',
+          value: false,
+        },
+      },
+      'Lamp · On',
+    ],
+    ['the clock', { when: { kind: 'time-is', days: ['mon'] } }, 'Condition not true'],
+  ])('is drawn when it hides for %s, and says why', async (_why, visible, says) => {
+    await openWith(visible)
+    expect(await screen.findByText(says)).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Lamp' })).toBeTruthy()
+  })
+
+  it('that shows it only says that it has one', async () => {
+    await openWith({ screens: ['desktop'] })
+    expect(await screen.findByRole('img', { name: 'Shows by a rule' })).toBeTruthy()
   })
 })

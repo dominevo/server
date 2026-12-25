@@ -19,6 +19,13 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ),
 }))
 
+const EDITING = {
+  callerId: 'alice',
+  dashboardId: 'dash1',
+  isAdmin: true,
+  breakpoint: 'desktop',
+} as const
+
 afterEach(cleanup)
 
 function settle(picked: string): WidgetChange | undefined {
@@ -31,7 +38,7 @@ function settle(picked: string): WidgetChange | undefined {
       pages={[]}
       size={{ w: 4, h: 1 }}
       columns={12}
-      isAdmin
+      editing={EDITING}
       onDone={onDone}
       onClose={() => undefined}
     />,
@@ -67,7 +74,7 @@ describe('the look', () => {
         pages={PAGES}
         size={{ w: 2, h: 1 }}
         columns={12}
-        isAdmin
+        editing={EDITING}
         onDone={onDone}
         onClose={() => undefined}
         {...over}
@@ -120,7 +127,10 @@ describe('the look', () => {
     openLook('device-tile')
     expect(choicesOf('When I press it')).toHaveLength(4)
     cleanup()
-    openLook('device-tile', { isAdmin: false, pages: [] })
+    openLook('device-tile', {
+      editing: { ...EDITING, isAdmin: false },
+      pages: [],
+    })
     expect(choicesOf('When I press it')).toHaveLength(2)
   })
 })

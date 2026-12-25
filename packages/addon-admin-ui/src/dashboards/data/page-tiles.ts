@@ -3,17 +3,16 @@
  * the hub on its own. Read again when a device of the page changes, and every 30 s because an event
  * may be lost; a hidden page asks nothing and reads once when it is seen again.
  */
-import { type DeviceTile, EventCategory } from '@dominevo/types'
-import { heroLang, useLiveEvent, useTrpcClient } from '@dominevo/ui-library'
+import type { DeviceTile } from '@dominevo/types'
+import { heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import { createContext, useCallback, useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useConnectionHealth } from '../../hooks/useConnectionHealth'
+import { useLiveRead, useOnceLater } from './live-read'
 
 /** The most devices one `getTiles` takes. */
 const TILES_PER_CALL = 64
 export const SAFETY_READ_MS = 30_000
-const EVENT_WINDOW_MS = 400
 /** A lock or a cover still moving is read again this soon. */
 const SETTLE_MS = 1_500
 
@@ -67,24 +66,6 @@ function inCalls(ids: readonly number[]): readonly (readonly number[])[] {
   )
 }
 
-function numberAt(value: unknown, key: string): number | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const found: unknown = Reflect.get(value, key)
-  return typeof found === 'number' ? found : undefined
-}
-
-interface ChangeEvent {
-  readonly data: unknown
-  readonly source: { readonly type: string; readonly id: string | number }
-}
-
-/** An event names its device in its data or as its source. */
-function changedDevice({ data, source }: ChangeEvent): number | undefined {
-  return (
-    numberAt(data, 'deviceId') ?? (source.type === 'device' ? numberAt(source, 'id') : undefined)
-  )
-}
-
 /** Every device whose change shows on the page: a tile can stand for another device than asked. */
 function shownDevices(batches: readonly TileBatch[]): ReadonlySet<number> {
   return new Set(
@@ -104,28 +85,6 @@ const withTile = (batch: TileBatch, deviceId: number, tile: DeviceTile): TileBat
         tiles: batch.tiles.map((old, i) => (batch.ids[i] === deviceId ? tile : old)),
       }
     : batch
-
-const isHidden = (): boolean => document.visibilityState === 'hidden'
-
-/** One timer at a time: a second call while it waits changes nothing. */
-function useOnceLater(run: () => void, delayMs: number): () => void {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const latest = useRef(run)
-  latest.current = run
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current)
-      timer.current = null
-    },
-    [],
-  )
-  return useCallback(() => {
-    timer.current ??= setTimeout(() => {
-      timer.current = null
-      latest.current()
-    }, delayMs)
-  }, [delayMs])
-}
 
 /** `deviceIds` in any order, repeated or not. */
 export function usePageTiles(callerId: string, deviceIds: readonly number[]): PageTiles {
@@ -169,45 +128,17 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
     },
   })
 
-  const { refetch, data, isError, isFetching } = read
-  // Asked while a read is on its way: that one may have left too early, so one more follows it. It
-  // is never cancelled for the next, or steady changes and a slow hub would never show anything.
-  const oneMore = useRef(false)
-  const reload = useCallback(() => {
-    oneMore.current = queries.isFetching({ queryKey, exact: true }) > 0
-    if (!oneMore.current) void refetch({ cancelRefetch: false })
-  }, [queries, queryKey, refetch])
-  useEffect(() => {
-    if (isFetching || !oneMore.current) return
-    oneMore.current = false
-    // A hidden page reads when it is seen again.
-    if (!isHidden()) void refetch({ cancelRefetch: false })
-  }, [isFetching, refetch])
-
-  const connected = useConnectionHealth().kind === 'connected'
-  const wasConnected = useRef(connected)
-  useEffect(() => {
-    // What changed while the hub was away told nobody.
-    if (connected && !wasConnected.current) reload()
-    wasConnected.current = connected
-  }, [connected, reload])
-
-  const reloadIfSeen = useCallback(() => {
-    if (!isHidden()) reload()
-  }, [reload])
-  const onChange = useOnceLater(reloadIfSeen, EVENT_WINDOW_MS)
-  const settle = useOnceLater(reloadIfSeen, SETTLE_MS)
+  const { data, isError } = read
   const shown = useMemo(() => (data ? shownDevices(data) : new Set(ids)), [data, ids])
-  useLiveEvent(EventCategory.DeviceStateChanged, (event) => {
-    const about = changedDevice(event)
-    if (about !== undefined && shown.has(about)) onChange()
-  })
+  const live = useLiveRead({ queryKey, read, devices: shown })
+  const { connected, reload, reloadIfSeen, forgetNext } = live
+  const settle = useOnceLater(reloadIfSeen, SETTLE_MS)
 
   const replace = useCallback(
     (deviceId: number, tile: DeviceTile) => {
       // A read already on its way may have left before the command: it is asked again, for the others.
       const reading = queries.isFetching({ queryKey, exact: true }) > 0
-      oneMore.current = false
+      forgetNext()
       void queries.cancelQueries({ queryKey, exact: true }).then(() => {
         queries.setQueryData<readonly TileBatch[]>(queryKey, (batches) =>
           batches?.map((batch) => withTile(batch, deviceId, tile)),
@@ -215,7 +146,7 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
         if (reading) reload()
       })
     },
-    [queries, queryKey, reload],
+    [queries, queryKey, reload, forgetNext],
   )
 
   const byId = useMemo(

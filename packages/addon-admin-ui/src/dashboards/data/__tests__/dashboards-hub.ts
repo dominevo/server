@@ -14,6 +14,7 @@ import { WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { freePort, type Gate } from '../../../../../sdk/src/__tests__/local-hub'
 import type { FakeDashboardsPort } from '../fake-port'
+import type { DashboardCondition } from '../port'
 
 const HOST = '127.0.0.1'
 const RETRY_MS = 20
@@ -21,6 +22,7 @@ const RETRY_MS = 20
 const UNREACHED_MS = 60_000
 
 const { list, get, create, update, duplicate, delete: remove } = dashboardsCapability.methods
+const { judgeConditions, listPeople } = dashboardsCapability.methods
 const { listGrants, grant, revoke } = sharingCapability.methods
 
 /** The fake judges the document itself, as the hub does; this only says that there is one. */
@@ -32,6 +34,9 @@ function documentOf(raw: unknown): DashboardContent {
   if (!isDocument(raw)) throw new Error('no document was sent')
   return raw
 }
+
+/** The fake reads no condition. */
+const ANY_CONDITION = { kind: 'all', children: [] } as const satisfies DashboardCondition['when']
 
 export class DashboardsHub {
   /** The title of every update the hub EXECUTED, across restarts. */
@@ -101,6 +106,20 @@ export class DashboardsHub {
           .input(remove.input)
           .mutation(async ({ ctx, input }) =>
             remove.output.parse(await ctx.caller.delete(input.id)),
+          ),
+        judgeConditions: call
+          .input(judgeConditions.input)
+          .query(async ({ ctx, input }) =>
+            judgeConditions.output.parse(
+              await ctx.caller.judgeConditions(
+                input.conditions.map(({ widgetId }) => ({ widgetId, when: ANY_CONDITION })),
+              ),
+            ),
+          ),
+        listPeople: call
+          .input(listPeople.input)
+          .query(async ({ ctx, input }) =>
+            listPeople.output.parse(await ctx.caller.listPeople(input.id)),
           ),
       }),
       sharing: t.router({

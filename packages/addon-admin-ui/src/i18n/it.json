@@ -7620,7 +7620,9 @@
       "device-is": {
         "label": "Un valore del dispositivo è",
         "description": "Un valore di un dispositivo ha un certo valore in questo momento, anche da un certo tempo",
-        "example": "potenza sopra 3 kW da 5 min"
+        "example": "potenza sopra 3 kW da 5 min",
+        "descriptionNow": "Un valore di un dispositivo è quello scelto, in questo momento",
+        "exampleNow": "la porta d'ingresso è chiusa"
       },
       "stationary-present": {
         "label": "Un oggetto è parcheggiato",
@@ -10360,7 +10362,11 @@
       "nounAction": "azione",
       "pluralActions": "azioni",
       "actionNotFound": "{{id}} — azione non trovata",
-      "noArea": "Nessuna area"
+      "noArea": "Nessuna area",
+      "nounPerson": "persona",
+      "pluralPeople": "persone",
+      "personRemoved": "Una persona che non c'è più",
+      "personUnread": "Una persona"
     },
     "deviceFilterBar": {
       "groupBy": "Raggruppa per",
@@ -16430,7 +16436,8 @@
         "unreadable": "Le impostazioni di questo widget non si possono leggere, quindi è mostrato senza. Un aggiornamento del suo componente può farle tornare.",
         "tab": {
           "content": "Contenuto",
-          "look": "Aspetto"
+          "look": "Aspetto",
+          "rule": "Quando si vede"
         },
         "showName": "Mostra il nome",
         "accent": {
@@ -16488,6 +16495,36 @@
           "lg": "Grande",
           "xl": "Intera"
         }
+      },
+      "visibility": {
+        "intro": "Si vede quando tutto quello che scegli qui è vero. Serve a tenere in ordine la pagina, non a proteggere: per non far usare un dispositivo a qualcuno cambia i suoi permessi.",
+        "now": "Ora è nascosto. {{why}}",
+        "screens": "Schermi",
+        "people": "Persone",
+        "to": {
+          "all": "Tutti",
+          "only": "Solo questi",
+          "except": "Tutti tranne questi"
+        },
+        "toAllNote": "Chiunque apra la dashboard.",
+        "findPerson": "Cerca una persona",
+        "nobody": "Scegli almeno una persona, o non lo vedrebbe nessuno.",
+        "onlyIf": "Solo se…",
+        "unread": "Se uno stato non si può leggere, il widget si vede.",
+        "adminCondition": "Ha anche una condizione, che solo un amministratore può cambiare.",
+        "newerCondition": "Ha anche una condizione fatta con una versione più nuova. Resta com'è."
+      },
+      "hidden": {
+        "on": {
+          "phone": "Non su telefono",
+          "tablet": "Non su tablet",
+          "desktop": "Non su computer"
+        },
+        "onlyFor": "Solo per: {{names}}",
+        "forOthers": "Solo per altre persone",
+        "notForYou": "Non per te",
+        "condition": "Condizione non vera",
+        "hasRule": "Si vede con una regola"
       }
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",
@@ -16510,6 +16547,14 @@
     "tap": {
       "page": "Apri {{title}}",
       "device": "Apri la scheda di {{name}}"
+    },
+    "people": {
+      "owner": "Il proprietario",
+      "nameless": "Una persona senza nome"
+    },
+    "allHidden": {
+      "title": "Niente da mostrare ora",
+      "description": "Tutto quello che c'è in questa pagina ora è nascosto."
     }
   }
 }

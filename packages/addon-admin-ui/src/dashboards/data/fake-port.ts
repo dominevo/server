@@ -18,14 +18,17 @@ import {
   type DashboardDevicesRefused,
   type DashboardGrant,
   type DashboardInvalid,
+  type DashboardPerson,
   type DashboardSummary,
   type DashboardsPort,
+  type DashboardVerdict,
 } from './port'
 
 export interface FakePerson {
   readonly id: string
   /** Owner of every dashboard, and reaches every device. */
   readonly admin?: boolean
+  readonly name?: string
   /** What the person may do on their own, by device id; a device left out is not visible to them. */
   readonly reach?: ReadonlyMap<number, DashboardDeviceUse>
 }
@@ -35,6 +38,8 @@ export interface FakePortSeed {
   /** Who calls: the id of one of `people`. */
   readonly caller: string
   readonly now?: () => number
+  /** What every condition of a widget is; not known unless a spec says so. */
+  readonly judge?: (widgetId: string) => DashboardVerdict
 }
 
 export interface FakeDashboardsPort extends DashboardsPort {
@@ -235,6 +240,13 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     return own.length < DASHBOARDS_PER_OWNER ? null : TOO_MANY
   }
 
+  function personOf(id: string, ownerId: string | undefined): readonly DashboardPerson[] {
+    const person = seed.people.find((one) => one.id === id)
+    if (!person) return []
+    const displayName = person.name ?? (caller.admin ? id : null)
+    return [{ userId: id, displayName, isOwner: id === ownerId }]
+  }
+
   /** Stored as the hub does: what it parsed, and no object of the caller. */
   function add(content: DashboardContent): Dashboard {
     const stored = memory.put({
@@ -326,6 +338,25 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     },
 
     listGrants: async (id) => structuredClone(owned(id).grants),
+
+    judgeConditions: async (conditions) =>
+      conditions.map(({ widgetId }) => ({
+        widgetId,
+        verdict: seed.judge?.(widgetId) ?? 'unknown',
+      })),
+
+    listPeople: async (id) => {
+      const opened = open(id)
+      if (!opened || opened[1] === 'view') return NOT_FOUND
+      const [{ ownerUserId, grants }] = opened
+      const ids = [ownerUserId, ...grants.map(({ userId }) => userId)]
+      return { status: 'ok', people: ids.flatMap((one) => personOf(one, ownerUserId)) }
+    },
+
+    listEverybody: async () => {
+      if (!caller.admin) throw new Error('only an admin may list the people')
+      return seed.people.flatMap(({ id }) => personOf(id, undefined))
+    },
   }
 }
 
