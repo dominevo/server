@@ -16280,7 +16280,8 @@
       "sensor-chart": "Grafico",
       "scene-button": "Scena",
       "media-player": "Lettore multimediale",
-      "notReady": "Non ancora pronto, riprova"
+      "notReady": "Non ancora pronto, riprova",
+      "starting": "Non ancora pronto"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16311,7 +16312,8 @@
         "unavailable": "Ora non è possibile"
       },
       "notConnected": "Non inviato: l'hub non è connesso",
-      "outcomeUnknown": "Nessuna risposta: forse è stato eseguito"
+      "outcomeUnknown": "Nessuna risposta: forse è stato eseguito",
+      "notRead": "Non letto"
     },
     "edit": {
       "dragHere": "Trascina qui un riquadro",
