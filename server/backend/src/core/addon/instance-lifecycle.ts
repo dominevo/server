@@ -698,8 +698,10 @@ export function withInstanceLifecycle(
     const row = await deps.integrations().getIntegration(instance.id)
     return row === null || row.addonId !== bare ? instance : { ...instance, enabled: row.enabled }
   }
-  const listInstances: IIntegrationInstancesProvider['listInstances'] = async () =>
-    Promise.all((await provider.listInstances()).map(withRegistryFlag))
+  // The input carries the caller the router injected: without it a holder of personal rows reads the
+  // call as the system's own and answers everybody's (planning#1615).
+  const listInstances: IIntegrationInstancesProvider['listInstances'] = async (input) =>
+    Promise.all((await provider.listInstances(input)).map(withRegistryFlag))
   const getInstance: IIntegrationInstancesProvider['getInstance'] = async (input) => {
     const instance = await provider.getInstance(input)
     return instance === null ? null : withRegistryFlag(instance)
@@ -850,8 +852,8 @@ export function deferInstanceLifecycle(
     // does: only the hub half knows a fixed builtin's switch is the registry flag (a raw write
     // would land in a body nobody reads) and announces the move.
     const readNow = (): IIntegrationInstancesProvider => resolve()?.(addonId, provider) ?? provider
-    const listInstances: IIntegrationInstancesProvider['listInstances'] = async () =>
-      readNow().listInstances()
+    const listInstances: IIntegrationInstancesProvider['listInstances'] = async (input) =>
+      readNow().listInstances(input)
     const getInstance: IIntegrationInstancesProvider['getInstance'] = async (input) =>
       readNow().getInstance(input)
     const setInstanceEnabled: IIntegrationInstancesProvider['setInstanceEnabled'] = async (input) =>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Personal notification settings are listed only to their owner: a signed-in person no longer sees the entries of other people, administrators still see all of them.
+
 ## [0.1.218] - 2026-12-25
 
 ### Changed
