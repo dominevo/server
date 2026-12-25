@@ -23,8 +23,11 @@ import {
   answeredView,
   answersOfBox,
   type NcReviewAnswerBy,
+  type NcReviewAnsweredView,
+  type NcReviewAnswerFacts,
   type NcReviewAnswerResult,
 } from './review-answers.js'
+import { labelsOfBox } from './review-labels.js'
 import type { ReviewSetRow } from './review-set.js'
 import type { NcTextCatalog } from './text-catalog.js'
 
@@ -49,6 +52,7 @@ export interface NcReviewPlanePorts {
     boxId: string,
     answerId: string,
     by: NcReviewAnswerBy,
+    facts?: NcReviewAnswerFacts,
   ) => Promise<NcReviewAnswerResult>
   readonly texts: NcTextCatalog
 }
@@ -74,6 +78,8 @@ const PostBodySchema = z.object({
       z.object({
         boxId: z.string().min(1).max(REVIEW_ID_MAX),
         answerId: z.string().min(1).max(REVIEW_ID_MAX),
+        boxOff: z.boolean().optional(),
+        untouched: z.boolean().optional(),
       }),
     )
     .min(1)
@@ -99,6 +105,16 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+/** What an app reads of an answer. `untouched` stays on the hub: it is about the person, not the box. */
+function answeredWire(view: NcReviewAnsweredView): Record<string, unknown> {
+  return {
+    answerId: view.answerId,
+    at: view.at,
+    text: view.text,
+    ...(view.boxOff === true ? { boxOff: true } : {}),
+  }
+}
+
 function viewOf(row: ReviewSetRow, ref: string, texts: NcTextCatalog): Record<string, unknown> {
   return {
     v: 1,
@@ -113,15 +129,12 @@ function viewOf(row: ReviewSetRow, ref: string, texts: NcTextCatalog): Record<st
       score: box.score,
       bbox: box.bbox,
       answers: answersOfBox(box, texts).map((a) => ({ id: a.id, text: a.text, more: a.more })),
-      answered:
-        box.answered === null
-          ? null
-          : (({ answerId, at, text }) => ({ answerId, at, text }))(
-              answeredView(box, box.answered, texts),
-            ),
+      labels: labelsOfBox(box, texts),
+      answered: box.answered === null ? null : answeredWire(answeredView(box, box.answered, texts)),
     })),
     zones: row.zones.map((z) => ({ id: z.id, name: z.name, points: z.points })),
     ...(row.path === undefined ? {} : { path: row.path }),
+    ...(row.pathAfter === undefined ? {} : { pathAfter: row.pathAfter }),
   }
 }
 
@@ -133,7 +146,7 @@ function resultOf(boxId: string, result: NcReviewAnswerResult): Record<string, u
     boxId,
     status: result.status,
     text: result.text,
-    ...(result.answered === undefined ? {} : { answered: result.answered }),
+    ...(result.answered === undefined ? {} : { answered: answeredWire(result.answered) }),
   }
 }
 
@@ -286,13 +299,16 @@ async function answerAll(
         status: 'already',
         text: earlier.text,
         ...(earlier.status !== 'refused' && earlier.answered !== undefined
-          ? { answered: earlier.answered }
+          ? { answered: answeredWire(earlier.answered) }
           : {}),
       })
       continue
     }
     try {
-      const result = await review.answer(row.id, entry.boxId, entry.answerId, by)
+      const result = await review.answer(row.id, entry.boxId, entry.answerId, by, {
+        boxOff: entry.boxOff,
+        untouched: entry.untouched,
+      })
       first.set(entry.boxId, result)
       results.push(resultOf(entry.boxId, result))
     } catch (err: unknown) {

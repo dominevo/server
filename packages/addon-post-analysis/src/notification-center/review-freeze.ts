@@ -145,6 +145,12 @@ export async function freezeReviewSet(
       meta: { notes: built.notes, setId: built.row.id, eventId: entry.recordId },
     })
   }
+  if (built.pathAbsence !== null) {
+    deps.logger.info('review set without a path', {
+      tags: { deviceId: cameraDeviceId },
+      meta: { ...built.pathAbsence, setId: built.row.id, eventId: entry.recordId },
+    })
+  }
   try {
     const ensured = await deps.reviewSets.ensure(built.row, bytes)
     return ensured.row.id

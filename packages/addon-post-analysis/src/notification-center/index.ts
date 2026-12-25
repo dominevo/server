@@ -927,7 +927,8 @@ export class NotificationCenter implements NcEventConsumer {
     return {
       get: (setId) => sets.get(setId),
       readFrame: (row) => sets.readFrame(row),
-      answer: (setId, boxId, answerId, by) => answerBox(answerDeps, setId, boxId, answerId, by),
+      answer: (setId, boxId, answerId, by, facts) =>
+        answerBox(answerDeps, setId, boxId, answerId, by, facts),
       texts: this.texts,
     }
   }

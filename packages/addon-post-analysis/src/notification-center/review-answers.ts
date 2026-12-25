@@ -8,12 +8,15 @@
  *   3. the frozen frame lands as a retrain still carrying this box as a proposal;
  *   4. the ledger row, then `answered` on the set.
  */
-import { DETECTION_MACRO_CLASSES, eventKindLabel, type IScopedLogger } from '@dominevo/types'
-import { frameworkCatalogLookup } from '@dominevo/types/node'
-import type { RetrainVerdictSubject } from '@dominevo/types'
+import {
+  DETECTION_MACRO_CLASSES,
+  type IScopedLogger,
+  type RetrainVerdictSubject,
+} from '@dominevo/types'
 import { toRetrainClassTiers } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
-import type { NcDetectionVerdictRecord, NcVerdictValue } from './detection-verdict-ledger.js'
 import type { NcMarkForRetrainOutcome, NcVerdictFrameOutcome } from './center-deps.js'
+import type { NcDetectionVerdictRecord, NcVerdictValue } from './detection-verdict-ledger.js'
+import { classLabel, labelsOfBox, WRONG_AS } from './review-labels.js'
 import type { ReviewAnswered, ReviewSetBox, ReviewSetRow } from './review-set.js'
 import type { NcReviewSetStore } from './review-set-store.js'
 import type { NcTextCatalog } from './text-catalog.js'
@@ -52,6 +55,14 @@ export interface NcReviewAnswerChoice {
   readonly more: boolean
 }
 
+/** What an answer may say beside its id (planning#1499). An older app says neither. */
+export interface NcReviewAnswerFacts {
+  /** The box is imprecise. Never with `wrong`: there is no object to put a box around. */
+  readonly boxOff?: boolean | undefined
+  /** The person touched nothing on this box. Only with `correct`, never with `boxOff`. */
+  readonly untouched?: boolean | undefined
+}
+
 export type NcReviewRefusal =
   | 'expired'
   | 'unknownBox'
@@ -70,14 +81,8 @@ export type NcReviewAnswerResult =
   | { readonly status: 'already'; readonly text: string; readonly answered?: NcReviewAnsweredView }
   | { readonly status: 'refused'; readonly reason: NcReviewRefusal; readonly text: string }
 
-const WRONG_AS = 'wrong-as:'
-
 /** The classes offered first as "it was really…". Short on purpose. */
 const FIRST_CLASS_CHOICES: readonly string[] = ['person', 'vehicle', 'animal']
-
-function classLabel(texts: NcTextCatalog, className: string): string {
-  return eventKindLabel(className, texts.language, frameworkCatalogLookup(texts.language))
-}
 
 /** The classes a box can be corrected to: the short list first, then the rest of the macros. */
 function correctionClasses(className: string): readonly string[] {
@@ -107,6 +112,8 @@ export function answersOfBox(
 interface ParsedAnswer {
   readonly verdict: NcVerdictValue
   readonly suggestedClass?: string
+  readonly boxOff?: true
+  readonly untouched?: true
 }
 
 function parseAnswer(answerId: string): ParsedAnswer | null {
@@ -119,19 +126,63 @@ function parseAnswer(answerId: string): ParsedAnswer | null {
   return null
 }
 
+/** The answer with its facts, or `null` when the box cannot be answered so. */
+function parseWithFacts(
+  box: ReviewSetBox,
+  answerId: string,
+  facts: NcReviewAnswerFacts,
+  texts: NcTextCatalog,
+): ParsedAnswer | null {
+  const parsed = parseAnswer(answerId)
+  if (parsed === null) return null
+  if (![...answersOfBox(box, texts), ...labelsOfBox(box, texts)].some((a) => a.id === answerId)) {
+    return null
+  }
+  // `box-off` says it by itself: the fact beside it adds nothing.
+  const boxOff = facts.boxOff === true && answerId !== 'box-off'
+  const untouched = facts.untouched === true
+  if (boxOff && answerId === 'wrong') return null
+  if (untouched && (boxOff || answerId !== 'correct')) return null
+  return {
+    ...parsed,
+    // The right label with a wrong box is the verdict `box-off` already had.
+    ...(boxOff && parsed.verdict === 'correct' ? { verdict: 'box-off' as const } : {}),
+    ...(boxOff ? { boxOff } : {}),
+    ...(untouched ? { untouched } : {}),
+  }
+}
+
 function refused(texts: NcTextCatalog, reason: NcReviewRefusal): NcReviewAnswerResult {
   return { status: 'refused', reason, text: texts.text({ key: `review.refused.${reason}` }) }
 }
 
 /** What an answered box says it was answered with, in words. */
 export function answeredView(
-  box: Pick<ReviewSetBox, 'className'>,
+  box: Pick<ReviewSetBox, 'className' | 'label'>,
   answered: ReviewAnswered,
   texts: NcTextCatalog,
 ): NcReviewAnsweredView {
+  const answer = answerWords(box, answered.answerId, texts)
   const text =
-    answersOfBox(box, texts).find((a) => a.id === answered.answerId)?.text ?? answered.answerId
+    answered.boxOff === true
+      ? texts.text({ key: 'review.answer.withBoxOff', vars: { answer } })
+      : answer
   return { ...answered, text }
+}
+
+/** The words of an answer: its own, else those of the label it came from. An app draws them as sent. */
+function answerWords(
+  box: Pick<ReviewSetBox, 'className' | 'label'>,
+  answerId: string,
+  texts: NcTextCatalog,
+): string {
+  const answer = answersOfBox(box, texts).find((a) => a.id === answerId)
+  if (answer !== undefined) return answer.text
+  const label = labelsOfBox(box, texts).find((l) => l.id === answerId)
+  if (label === undefined) return answerId
+  return label.class === 'animal'
+    ? texts.text({ key: 'review.answer.isAnotherAnimal' })
+    : texts.text({ key: 'review.answer.is', vars: { class: label.text } })
 }
 
 export async function answerBox(
@@ -140,8 +191,9 @@ export async function answerBox(
   boxId: string,
   answerId: string,
   by: NcReviewAnswerBy,
+  facts: NcReviewAnswerFacts = {},
 ): Promise<NcReviewAnswerResult> {
-  return deps.sets.withSet(setId, () => answerLocked(deps, setId, boxId, answerId, by))
+  return deps.sets.withSet(setId, () => answerLocked(deps, setId, boxId, answerId, by, facts))
 }
 
 async function answerLocked(
@@ -150,6 +202,7 @@ async function answerLocked(
   boxId: string,
   answerId: string,
   by: NcReviewAnswerBy,
+  facts: NcReviewAnswerFacts,
 ): Promise<NcReviewAnswerResult> {
   const row = await deps.sets.get(setId)
   if (row === null) return refused(deps.texts, 'expired')
@@ -163,10 +216,8 @@ async function answerLocked(
       answered: view,
     }
   }
-  const parsed = parseAnswer(answerId)
-  if (parsed === null || !answersOfBox(box, deps.texts).some((a) => a.id === answerId)) {
-    return refused(deps.texts, 'unknownAnswer')
-  }
+  const parsed = parseWithFacts(box, answerId, facts, deps.texts)
+  if (parsed === null) return refused(deps.texts, 'unknownAnswer')
   const tags = { deviceId: row.deviceId }
   const trackId = await survivorOf(deps, row, box.trackId)
   // The mark goes BEFORE the frame on purpose: it is the step that can refuse (`trained`,
@@ -187,14 +238,18 @@ async function answerLocked(
   await deps.verdicts.record({
     trackId,
     deviceId: row.deviceId,
-    verdict: parsed.verdict,
-    ...(parsed.suggestedClass !== undefined ? { suggestedClass: parsed.suggestedClass } : {}),
+    ...parsed,
     userId: by.userId,
     ruleId: by.ruleId,
     ruleName: by.ruleName,
     at: deps.now(),
   })
-  const answered: ReviewAnswered = { answerId, at: deps.now() }
+  const answered: ReviewAnswered = {
+    answerId,
+    at: deps.now(),
+    ...(parsed.boxOff !== undefined ? { boxOff: parsed.boxOff } : {}),
+    ...(parsed.untouched !== undefined ? { untouched: parsed.untouched } : {}),
+  }
   const next = await deps.sets.setAnswered(setId, boxId, answered)
   if (next === null) {
     deps.logger.warn('review answer recorded but its set vanished before the box was marked', {
@@ -233,8 +288,7 @@ async function landFrame(
       className: box.className,
       ...(box.label !== null ? { label: box.label } : {}),
       bbox: box.bbox,
-      verdict: parsed.verdict,
-      ...(parsed.suggestedClass !== undefined ? { suggestedClass: parsed.suggestedClass } : {}),
+      ...parsed,
       at: deps.now(),
     },
   })

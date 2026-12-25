@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import type { NcTrackAtInstant } from '../notification-image.js'
 import {
+  type BuildReviewSetInput,
   buildReviewSet,
   REVIEW_SET_MAX_PATH_POINTS,
   reviewSetIdOf,
   reviewSetKey,
-  type BuildReviewSetInput,
 } from '../review-set.js'
 
 const track = (trackId: string, className: string, x: number): NcTrackAtInstant => ({
@@ -120,6 +120,62 @@ describe('buildReviewSet', () => {
       expect(path[0]).toEqual([0.05, 0.35])
       expect(path.at(-1)).toEqual([0.15, 0.35])
       expect(path.flat().every((n) => Number(n.toFixed(4)) === n)).toBe(true)
+    })
+  })
+
+  describe('the path after the picture', () => {
+    const now = base.at + 7_000
+    const pos = (dt: number, x: number, y = 0.2) => ({
+      timestamp: base.at + dt,
+      bbox: { x, y, w: 0.1, h: 0.3 },
+    })
+    const after = (over: Partial<BuildReviewSetInput>) =>
+      buildReviewSet({ ...base, now, ...over }).row
+
+    it('goes on from the last point of the path, up to the sending and not past it', () => {
+      const row = after({
+        trail: [pos(-2000, 0.7), pos(-1000, 0.4), pos(2000, 0.3), pos(6000, 0.5), pos(8000, 0.9)],
+      })
+      expect(row.path?.at(-1)).toEqual([0.15, 0.35])
+      expect(row.pathAfter).toEqual([
+        [0.15, 0.35],
+        [0.35, 0.35],
+        [0.55, 0.35],
+      ])
+      const boxless = after({
+        tracks: [],
+        trail: [pos(-2000, 0.7), pos(-1000, 0.4), pos(2000, 0.3)],
+      })
+      expect(boxless.pathAfter?.[0]).toEqual(boxless.path?.at(-1))
+    })
+
+    it('starts at the centre of the subject box when there is no path', () => {
+      const row = after({ trail: [pos(500, 0.4), pos(900, 0.6)] })
+      expect(row).not.toHaveProperty('path')
+      expect(row.pathAfter).toEqual([
+        [0.15, 0.35],
+        [0.45, 0.35],
+        [0.65, 0.35],
+      ])
+    })
+
+    it('is absent without a later position, without a place to start, and for a subject that stayed', () => {
+      const cases: ReadonlyArray<Partial<BuildReviewSetInput>> = [
+        { trail: [pos(-2000, 0.7), pos(-1000, 0.4)] },
+        { trail: [pos(9000, 0.7)] },
+        { trail: null },
+        { tracks: [], trail: [pos(500, 0.4), pos(900, 0.6)] },
+        { trail: [pos(500, 0.1), pos(900, 0.10001)] },
+      ]
+      for (const over of cases) expect(after(over)).not.toHaveProperty('pathAfter')
+    })
+
+    it('is thinned to the same bound, its two ends kept', () => {
+      const trail = Array.from({ length: 300 }, (_, i) => pos((i + 1) * 20, 0.8 - (i / 300) * 0.8))
+      const points = after({ trail }).pathAfter ?? []
+      expect(points).toHaveLength(REVIEW_SET_MAX_PATH_POINTS)
+      expect(points[0]).toEqual([0.15, 0.35])
+      expect(points.at(-1)).toEqual([0.0527, 0.35])
     })
   })
 })

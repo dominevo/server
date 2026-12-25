@@ -37,6 +37,7 @@
 
 import {
   COCO_TO_MACRO,
+  PLUS_CATALOG_TO_MACRO,
   type RetrainMacroClass,
   type RetrainPipelineBox,
   type RetrainVerdict,
@@ -132,6 +133,31 @@ export function toRetrainClassTiers(
   return kept !== undefined ? { macroClass, label: kept } : { macroClass }
 }
 
+/** The macro class of a detector word one of the two label maps knows; `undefined` for any other word. */
+export function macroOfKnownWord(word: string): RetrainMacroClass | undefined {
+  const cls = word.trim().toLowerCase()
+  const map = [COCO_TO_MACRO.mapping, PLUS_CATALOG_TO_MACRO].find((m) => Object.hasOwn(m, cls))
+  const macro = map?.[cls]
+  return macro !== undefined && isRetrainMacroClass(macro) ? macro : undefined
+}
+
+/**
+ * The tiers of a class a PERSON named or answered about (planning#1499). As
+ * {@link toRetrainClassTiers}, except for a word the COCO map does not have
+ * (`deer`, `squirrel`): it keeps the macro of the wider label map, else `animal`,
+ * and never lands in the fallback class.
+ */
+export function toVerdictClassTiers(
+  className: string,
+  label: string | undefined,
+): RetrainClassTiers {
+  const cls = className.trim().toLowerCase()
+  if (isRetrainMacroClass(cls) || Object.hasOwn(COCO_TO_MACRO.mapping, cls)) {
+    return toRetrainClassTiers(className, label)
+  }
+  return { macroClass: macroOfKnownWord(cls) ?? 'animal', label: className.trim() }
+}
+
 /** A verdict on the wire: the operator's class split into tiers once, here. */
 export function toRetrainVerdict(input: {
   readonly verdict: RetrainVerdict['verdict']
@@ -140,7 +166,7 @@ export function toRetrainVerdict(input: {
   readonly at?: number | undefined
 }): RetrainVerdict {
   const tiers =
-    input.suggestedClass !== undefined ? toRetrainClassTiers(input.suggestedClass, undefined) : null
+    input.suggestedClass !== undefined ? toVerdictClassTiers(input.suggestedClass, undefined) : null
   return {
     verdict: input.verdict,
     trackId: input.trackId,
@@ -236,7 +262,7 @@ function boxOfVerdict(subject: RetrainVerdictSubject): RetrainPipelineBox | null
   if (box === undefined) return null
   const clamped = normalise(box, 1, 1)
   if (clamped === null) return null
-  const tiers = toRetrainClassTiers(subject.className, subject.label)
+  const tiers = toVerdictClassTiers(subject.className, subject.label)
   return {
     bbox: clamped,
     macroClass: tiers.macroClass,

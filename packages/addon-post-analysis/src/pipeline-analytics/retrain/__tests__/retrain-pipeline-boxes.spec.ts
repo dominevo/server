@@ -9,6 +9,7 @@ import {
   PIPELINE_BOX_TOLERANCE_MS,
   pipelineBoxesForFrame,
   toRetrainClassTiers,
+  toRetrainVerdict,
 } from '../retrain-pipeline-boxes.js'
 
 const AT = 1_700_000_000_000
@@ -194,5 +195,45 @@ describe('toRetrainClassTiers', () => {
   it('never lets a macro class leak into the label tier', () => {
     expect(toRetrainClassTiers('person', 'person')).toEqual({ macroClass: 'person' })
     expect(toRetrainClassTiers('dog', 'Animal')).toEqual({ macroClass: 'animal', label: 'dog' })
+  })
+})
+
+/** planning#1499. Disarm: split the operator's word with `toRetrainClassTiers` -> deer lands under `person`. */
+describe('a class a person named on a review', () => {
+  const tiersOf = (suggestedClass: string) => {
+    const v = toRetrainVerdict({ verdict: 'wrong', trackId: 't', suggestedClass })
+    return [v.suggestedMacroClass, v.suggestedLabel]
+  }
+
+  it('keeps deer, squirrel and any word no map knows as an animal with its label', () => {
+    expect(tiersOf('deer')).toEqual(['animal', 'deer'])
+    expect(tiersOf('squirrel')).toEqual(['animal', 'squirrel'])
+    expect(tiersOf('capybara')).toEqual(['animal', 'capybara'])
+    expect(tiersOf('constructor')).toEqual(['animal', 'constructor'])
+  })
+
+  it('leaves the words the maps know where they were', () => {
+    expect(tiersOf('dog')).toEqual(['animal', 'dog'])
+    expect(tiersOf('car')).toEqual(['vehicle', 'car'])
+    expect(tiersOf('person')).toEqual(['person', undefined])
+    expect(tiersOf('animal')).toEqual(['animal', undefined])
+  })
+
+  it('files the frozen subject box under the same macro', () => {
+    const boxes = pipelineBoxesForFrame({
+      frame: { deviceId: 1 },
+      ownTrack: null,
+      ownSubjectBox: null,
+      verdictSubjects: [
+        {
+          trackId: 't',
+          className: 'deer',
+          verdict: 'correct',
+          bbox: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+        },
+      ],
+      neighbours: [],
+    })
+    expect(boxes[0]).toMatchObject({ macroClass: 'animal', label: 'deer' })
   })
 })

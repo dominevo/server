@@ -5946,6 +5946,12 @@ target) makes an app notification carry `review: "review/<dlv>"`. The dispatcher
 AFTER the confirm gate (a suppressed row writes nothing) and before the send: the clean frame, the
 boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised), the zones, and
 `path`: the subject's trail up to the frame, ending at its box, at most 64 points, absent with fewer than two.
+`pathAfter` is where the subject went between the frame and the moment the set was frozen (the sending),
+with the same reduction and bound: 2 to 64 points, the first being the last point of `path`, or the centre
+of the subject's box when there is no `path`. A set with no `path` logs `review set without a path` with
+the reason (`trail-unreadable`, `no-positions`, `no-position-before`, `not-localised`, `did-not-move`), the
+picture's instant minus the track's first position, the positions before it and the nodes left. A rule that
+fires on a track's first or second position is the usual cause.
 One set per `recordId | deviceId | subjectTrackId`; the row is written first (not ready), then the frame, then the row is marked ready, so a crash leaves a row
 the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A grouped row's
 set uses the primary subject's frame.
@@ -5977,6 +5983,21 @@ One function answers: `answerBox` (`review-answers.ts`), under the set's commit 
 `correct`, `wrong`, `wrong-as:<class>` and `box-off`. It marks the track for retraining, lands the
 FROZEN frame as the training still (`addVerdictFrameFromBytes`; several subjects answered on one instant
 are one frame carrying `verdictSubjects[]`), records the verdict ledger row and stamps the box answered.
+
+Each box also offers `labels` (`review-labels.ts`), the words an app draws in place of Correct / Wrong;
+`answers` stays as it is for an app that does not know them, and an id of either list is accepted.
+
+- Exactly one entry has `current: true`: the finest label of the box, id `correct`, never with `group`. An
+  app that finds anything else ignores the list. A word the list does not have (a car type, a name, another
+  animal) takes the place of its macro entry. `group: "animal"` puts an entry behind "another animal".
+- `POST` takes two optional facts beside `answerId`. `boxOff` says the box is imprecise: never with `wrong`,
+  and with `correct` the verdict is `box-off`. `untouched` says the person touched nothing on that box: only
+  with `correct`, never with `boxOff`. Any other combination is refused as `unknownAnswer`. Both are
+  stored on the ledger row, on the frame's subject and on the set; `answered` returns `boxOff`, its `text`
+  names both facts, and `untouched` never leaves the hub.
+- A named class outside the COCO map (`deer`, `squirrel`) is read as macro `animal` with its label, never as
+  the fallback class (`toVerdictClassTiers`).
+
 On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
 never pre-confirmed. A push keeps `review` through every shrink step but the last.
 In a group send the app members get the rule's own media, the group's; `review` reaches only an app

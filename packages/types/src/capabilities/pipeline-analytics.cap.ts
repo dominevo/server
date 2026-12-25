@@ -1703,6 +1703,10 @@ export const RetrainVerdictSubjectSchema = z.object({
   bbox: RetrainBboxSchema.optional(),
   verdict: RetrainVerdictValueSchema,
   suggestedClass: z.string().optional(),
+  /** The person also called the box imprecise, whatever the class answer was. */
+  boxOff: z.boolean().optional(),
+  /** Sent without touching the box: the label shown was let stand, not chosen. */
+  untouched: z.boolean().optional(),
   at: z.number().optional(),
 })
 export type RetrainVerdictSubject = z.infer<typeof RetrainVerdictSubjectSchema>
