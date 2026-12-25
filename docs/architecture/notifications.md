@@ -1812,6 +1812,14 @@ send to it answers `success: false` with `push-lost: <reason>`.
   There is no subtitle. Retention: 35 days and the newest 5000 per person, a removed person's rows go, a removed camera's rows
   follow the device-removal hook. Reads go through eight declared indexes (`userId` ... `createdAt`), proved by `EXPLAIN` in
   `person-inbox.sqlite.spec.ts`. `live/`, `controls/` and `action/` take `ref`.
+  **In the Notifications app** (planning#1600) an entry that was shown is marked read (`inbox-read-on-view.ts`): what comes into
+  view while the person scrolls is collected and sent in one `markOwnRead` a second after the last movement; opening the
+  list marks nothing. A list shorter than the screen cannot be scrolled, so there an entry counts after two uninterrupted
+  seconds in view. Nothing is sent while the person selects, an entry they set to unread stays unread for that visit, and
+  what is collected goes at once when the list closes, its filters change or the app leaves the screen. A refused batch is
+  rolled back without a message and goes with the next movement. A group's face is its look image, read from the artifact
+  route; the look of a house group, whose instance row a member is not served, comes from the `face` in
+  `personalDeviceApp.listMyGroups` of one of their own phones, and a group on none of them has no known look.
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix

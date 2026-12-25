@@ -219,6 +219,10 @@ declare module 'react-native' {
     readonly onBlur?: () => void
     readonly onFocus?: () => void
   }
+  export interface ViewabilityConfig {
+    readonly itemVisiblePercentThreshold?: number
+    readonly minimumViewTime?: number
+  }
   export interface FlatListProps<TItem> {
     readonly data: readonly TItem[]
     readonly numColumns?: number
@@ -237,6 +241,18 @@ declare module 'react-native' {
     /** The end of the list came into view (RN's `onEndReached`): the inbox loads its next page. */
     readonly onEndReached?: () => void
     readonly onEndReachedThreshold?: number
+    /** Must keep its identity for the life of the list, as must `viewabilityConfig`. */
+    readonly onViewableItemsChanged?: (info: {
+      readonly viewableItems: readonly { readonly item: TItem }[]
+    }) => void
+    readonly viewabilityConfig?: ViewabilityConfig
+    readonly onScrollBeginDrag?: () => void
+    readonly onScroll?: (event: NativeSyntheticEvent<ScrollEventData>) => void
+    readonly scrollEventThrottle?: number
+    readonly onLayout?: (e: LayoutChangeEvent) => void
+    readonly onContentSizeChange?: (width: number, height: number) => void
+    /** A row above the first visible one that changes height does not move what is on screen. */
+    readonly maintainVisibleContentPosition?: { readonly minIndexForVisible: number }
     /** An element drawn under the last row. */
     readonly ListFooterComponent?: ReactNode
     readonly windowSize?: number
@@ -268,6 +284,7 @@ declare module 'react-native' {
     readonly source: { readonly uri: string; readonly headers?: Record<string, string> }
     readonly style?: StyleProp<ViewStyle>
     readonly resizeMode?: 'cover' | 'contain' | 'stretch' | 'center'
+    readonly onLoad?: () => void
     readonly onError?: () => void
     readonly accessibilityIgnoresInvertColors?: boolean
   }

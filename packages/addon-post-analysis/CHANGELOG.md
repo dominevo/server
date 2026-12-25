@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications app: a group shows its own picture, notifications you scroll past are marked read, the list remembers compact or expanded, and a notification whose text was removed says so
+
 ## [0.1.95] - 2026-12-25
 
 ### Added

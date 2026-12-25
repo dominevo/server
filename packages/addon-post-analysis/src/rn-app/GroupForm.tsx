@@ -22,6 +22,7 @@ import {
   type GroupDraft,
   type GroupInstance,
   type PersonalDeviceRow,
+  lookOf,
 } from './groups-model.js'
 import { ActionButton, Block, CardRow, Muted } from './NcUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
@@ -118,7 +119,11 @@ export function GroupForm({
         <CardRow first>
           <View style={styles.preview}>
             <GroupAvatar
-              look={{ glyph: draft.glyph, color: draft.color, hasImage: false }}
+              look={{
+                glyph: draft.glyph,
+                color: draft.color,
+                imageId: lookOf(instance?.formValues ?? {}).imageId,
+              }}
               name={draft.name}
               size={48}
             />

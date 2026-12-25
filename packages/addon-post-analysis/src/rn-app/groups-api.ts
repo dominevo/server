@@ -10,7 +10,6 @@ import { useCapClient, useKitPushStatus } from '@dominevo/viewer-kit'
 import {
   GroupInstanceSchema,
   MuteResultSchema,
-  MuteScopeSchema,
   PersonalDeviceRowSchema,
   buildGroupLists,
   phoneOf,
@@ -19,10 +18,12 @@ import {
   type MuteInputWire,
   type PhoneState,
   type PersonalDeviceRow,
+  type MuteScope,
 } from './groups-model.js'
 import { InboxUnreadSchema } from './inbox-schemas.js'
 import { useNcRead, type NcData } from './nc-api.js'
 import { NOTIFIER_GROUP_ADDON_ID, NOTIFIER_GROUP_KIND } from './nc-model.js'
+import { readFaces, readMuteScopes } from './group-looks.js'
 
 const OWN_HISTORY = 'notificationOwnHistory'
 
@@ -65,14 +66,10 @@ export function useGroups(userId: string): NcData<GroupsData> {
     const deviceList = deviceRows?.success === true ? deviceRows.data : []
     let phone: PhoneState =
       deviceRows?.success === true ? phoneOf(deviceList, phoneName) : { kind: 'failed' }
-    let mutes: z.infer<typeof MuteScopeSchema>[] = []
+    let mutes: readonly MuteScope[] = []
     if (phone.kind === 'found') {
       try {
-        mutes = z
-          .array(MuteScopeSchema)
-          .parse(
-            await client.query('personalDeviceApp', 'listMyGroups', { deviceId: phone.deviceId }),
-          )
+        mutes = await readMuteScopes(client, phone.deviceId)
       } catch {
         // What this phone mutes is unknown: the page says so and offers a retry instead of a control that claims "not muted".
         phone = { kind: 'failed' }
@@ -82,11 +79,26 @@ export function useGroups(userId: string): NcData<GroupsData> {
       (row) => row.kind === NOTIFIER_GROUP_KIND,
     )
     const unreadKnown = unreadAnswer?.success === true
+    const memberships = unreadKnown ? unreadAnswer.data.groups : []
+    const phoneId = phone.kind === 'found' ? phone.deviceId : null
+    const faces = await readFaces({
+      missing: memberships
+        .map((m) => m.groupId)
+        .filter((id) => !groupInstances.some((row) => row.id === id)),
+      // This phone first: its list is already read.
+      devices: [
+        ...deviceList.filter((d) => d.deviceId === phoneId),
+        ...deviceList.filter((d) => d.deviceId !== phoneId),
+      ],
+      scopesOf: async (deviceId) =>
+        deviceId === phoneId ? mutes : readMuteScopes(client, deviceId),
+    })
     return {
       lists: buildGroupLists({
-        memberships: unreadKnown ? unreadAnswer.data.groups : [],
+        memberships,
         instances: groupInstances,
         mutes,
+        faces,
         userId,
         unreadKnown,
       }),

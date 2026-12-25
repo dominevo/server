@@ -1,21 +1,24 @@
 /**
  * InboxCard — one notification of the History list (planning#1426): the source line, the time, the title, the body
- * (three lines expanded, one compact), its first picture under the text and the group it came through. Unread
- * reads in the title's weight and a primary dot; critical wears the danger border. Marking and deleting are on
- * the row's menu and the multi-select bar (the kit has no swipe row).
+ * (three lines expanded, one compact), its first picture under the text and the group it came through, with its
+ * face. Unread reads in the title's weight and a primary dot; critical wears the danger border. Marking and
+ * deleting are on the row's menu and the multi-select bar (the kit has no swipe row).
  */
 import React, { useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon, useAuthHeaders, useCapClient, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
-import { GLYPH_ICONS, type GroupLook } from './groups-model.js'
+import type { GroupLook } from './groups-model.js'
 import type { InboxEntry } from './inbox-schemas.js'
 import { artifactThumbPath, NcGetArtifactAnswerSchema } from './nc-artifact-thumb.js'
 import { callNcAction, useNcRead } from './nc-api.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 import { artifactIdOf } from './inbox-gallery.js'
+import { GroupAvatar } from './GroupAvatar.js'
+import { entryName, entryWords } from './inbox-detail-model.js'
 
 export const CARD_THUMB = 64
+const PILL_FACE = 16
 
 export interface InboxCardProps {
   readonly entry: InboxEntry
@@ -24,6 +27,7 @@ export interface InboxCardProps {
   readonly time: string
   readonly selecting: boolean
   readonly selected: boolean
+  /** The group's look; `null` while it is not known, or when the hub does not say it. */
   readonly groupLook: GroupLook | null
   readonly onPress: () => void
   readonly onLongPress: () => void
@@ -47,13 +51,14 @@ export function InboxCard(props: InboxCardProps): React.JSX.Element {
   const t = useNcT()
   const unread = entry.read === false
   const critical = entry.critical === true
+  const words = entryWords(entry)
   const mediaCount = entry.media?.length ?? 0
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
-      accessibilityLabel={entry.title}
+      accessibilityLabel={entryName(entry, t('app.inbox.noWords'))}
       accessibilityState={{ selected }}
       testID={`nc-inbox-card-${entry.id}`}
       style={[
@@ -100,26 +105,33 @@ export function InboxCard(props: InboxCardProps): React.JSX.Element {
           </Pressable>
         )}
       </View>
-      <Text
-        style={[
-          styles.title,
-          {
-            color: colors.foreground,
-            fontWeight: unread ? TYPOGRAPHY.weight.bold : TYPOGRAPHY.weight.medium,
-          },
-        ]}
-        numberOfLines={2}
-      >
-        {entry.title}
-      </Text>
-      {entry.body === '' ? null : (
+      {words.title === null ? null : (
+        <Text
+          style={[
+            styles.title,
+            {
+              color: colors.foreground,
+              fontWeight: unread ? TYPOGRAPHY.weight.bold : TYPOGRAPHY.weight.medium,
+            },
+          ]}
+          numberOfLines={2}
+        >
+          {words.title}
+        </Text>
+      )}
+      {words.body === null ? null : (
         <Text
           style={[styles.body, { color: colors.foregroundMuted }]}
           numberOfLines={expanded ? 3 : 1}
         >
-          {entry.body}
+          {words.body}
         </Text>
       )}
+      {words.title === null && words.body === null ? (
+        <Text style={[styles.body, { color: colors.foregroundSubtle }]}>
+          {t('app.inbox.noWords')}
+        </Text>
+      ) : null}
       {expanded && entry.thumbnail !== undefined ? (
         <View style={styles.media}>
           <InboxThumb reference={entry.thumbnail} />
@@ -140,15 +152,11 @@ export function InboxCard(props: InboxCardProps): React.JSX.Element {
         ) : null}
         {entry.group === undefined ? null : (
           <View style={[styles.pill, { backgroundColor: colors.neutralFill }]}>
-            <Icon
-              name={
-                groupLook?.glyph === null || groupLook === null
-                  ? 'users'
-                  : GLYPH_ICONS[groupLook.glyph]
-              }
-              size={11}
-              color={groupLook?.color ?? colors.neutralOn}
-            />
+            {groupLook === null ? (
+              <Icon name="users" size={11} color={colors.neutralOn} />
+            ) : (
+              <GroupAvatar look={groupLook} name={entry.group.name} size={PILL_FACE} />
+            )}
             <Text style={[styles.pillText, { color: colors.neutralOn }]} numberOfLines={1}>
               {entry.group.name}
             </Text>

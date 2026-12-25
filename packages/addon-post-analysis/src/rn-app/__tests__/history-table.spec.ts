@@ -245,6 +245,13 @@ describe('the row picture', () => {
   })
 })
 
+describe('a delivery whose words were withheld (planning#1600)', () => {
+  it('is named by its rule and has no body, never by an empty line', () => {
+    const [row] = buildHistoryRows([entry('a', { title: '', body: ' ' })], NOW)
+    expect(row).toMatchObject({ title: 'Front door', body: undefined })
+  })
+})
+
 describe('a replaced delivery (planning#1481)', () => {
   it('carries the name of the rule that took its place, and a sent one carries none', () => {
     const [replaced, plain] = buildHistoryRows(
@@ -264,7 +271,13 @@ describe('payloadJson', () => {
         className: 'system',
         zones: [],
         timestamp: NOW,
-        systemEvent: { kind: 'device-offline', subject: 's', title: 't', body: 'b', data: { a: 1 } },
+        systemEvent: {
+          kind: 'device-offline',
+          subject: 's',
+          title: 't',
+          body: 'b',
+          data: { a: 1 },
+        },
       },
     })
     expect(payloadJson(withEvent)).toBe(JSON.stringify({ a: 1 }, null, 2))

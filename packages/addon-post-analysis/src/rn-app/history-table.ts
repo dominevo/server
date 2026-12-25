@@ -86,6 +86,11 @@ export interface HistoryRow {
   readonly payload: string | undefined
 }
 
+/** A text the hub sent, or nothing: an empty one stands for words that were withheld. */
+function words(text: string | undefined): string | undefined {
+  return text === undefined || text.trim() === '' ? undefined : text
+}
+
 export function buildHistoryRows(
   entries: readonly NcHistoryEntry[],
   now: number,
@@ -93,8 +98,8 @@ export function buildHistoryRows(
   return entries.map((e) => ({
     key: e.id,
     id: e.id,
-    title: e.title ?? e.ruleName,
-    body: e.body,
+    title: words(e.title) ?? e.ruleName,
+    body: words(e.body),
     ruleId: e.ruleId,
     ruleName: e.ruleName,
     targetId: e.targetId,
