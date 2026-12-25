@@ -9,7 +9,7 @@
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (281)
+## Enforced by CI checks (282)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -193,6 +193,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-raw-secret-read.ts` | Addon code never reads its settings through a MARKER-bearing view (D798). |
 | `scripts/check-no-raw-secrets-in-collections.ts` | A credential never sits in plain text in a persisted row (D879). |
 | `scripts/check-no-retired-fanout-heap-env.ts` | No runtime code reads the retired heap-snapshot or event-fanout mode envs. |
+| `scripts/check-no-secret-offered.ts` | No status field that looks like a credential is OFFERED (planning#765). |
 | `scripts/check-no-service-account-keys.ts` | Credential guard — no Google service-account key, and no private key of any kind, may be committed to this repository. |
 | `scripts/check-no-settings-fallback-for-kinds.ts` | A record kind has ONE store (planning#440 step 5, D1013). |
 | `scripts/check-no-stacked-provider-lists.ts` | One collection, one surface (planning#505, sibling of #504; D996/D1007/D1013). |
@@ -312,7 +313,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (11)
+## Available but not wired into CI (10)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -324,7 +325,6 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-hosted-model-revisions.ts` | Hosted-revision guard — every artefact on the Dominevo model mirror has a revision, and that revision is the sha256 the mirror holds for its weight file (D743, D744). |
 | `scripts/check-i18n-fences.ts` | The six pinned translation fences in one walk of the tree, for the pre-commit run (D1111). Each fence is also its own script, with its rule in the header and `--update` to lower its pin; this one only says WHICH fence a staged change mov… |
-| `scripts/check-no-secret-offered.ts` | No status field that looks like a credential is OFFERED (planning#765). |
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
