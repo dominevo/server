@@ -3028,7 +3028,7 @@
 
 ### `device-adoption` → `deviceAdoption.*`
 
-- **Source:** `packages/types/src/capabilities/device-adoption.cap.ts:416`
+- **Source:** `packages/types/src/capabilities/device-adoption.cap.ts:422`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** status(poll)
 - **Provider interface:** `IDeviceAdoptionProvider`
