@@ -1,65 +1,43 @@
 /**
- * InboxCard — one notification of the History list (planning#1426): the source line, the time, the title, the body
- * (three lines expanded, one compact), its first picture under the text and the group it came through, with its
- * face. Unread reads in the title's weight and a primary dot; critical wears the danger border. Marking and
- * deleting are on the row's menu and the multi-select bar (the kit has no swipe row).
+ * InboxCard — one notification of the expanded view (planning#1426, #1600): the face, the group (and the camera or
+ * rule it came from), the time, the title, the body, and its files over the card's full width. Unread reads in the
+ * title's weight and the folded corner; critical wears the danger border and its tag. Marking and deleting are on
+ * the card's menu, the multi-select bar and, where the viewer has it, the swipe.
  */
-import React, { useState } from 'react'
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Icon, useAuthHeaders, useCapClient, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
-import type { GroupLook } from './groups-model.js'
-import type { InboxEntry } from './inbox-schemas.js'
-import { artifactThumbPath, NcGetArtifactAnswerSchema } from './nc-artifact-thumb.js'
-import { callNcAction, useNcRead } from './nc-api.js'
+import React from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { useKitTheme } from '@dominevo/viewer-kit'
+import { AttachmentStage } from './AttachmentStage.js'
+import { EntryFace, EntryMenu, type InboxItemProps } from './InboxCardParts.js'
+import { entryName, entryWords } from './inbox-detail-model.js'
+import { swipeProps } from './kit-33.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
-import { artifactIdOf } from './inbox-gallery.js'
-import { GroupAvatar } from './GroupAvatar.js'
-import { entryName, entryWords } from './inbox-detail-model.js'
 
-export const CARD_THUMB = 64
-const PILL_FACE = 16
+const FACE = 40
+const CORNER = 18
 
-export interface InboxCardProps {
-  readonly entry: InboxEntry
-  readonly expanded: boolean
-  readonly source: string
-  readonly time: string
-  readonly selecting: boolean
-  readonly selected: boolean
-  /** The group's look; `null` while it is not known, or when the hub does not say it. */
-  readonly groupLook: GroupLook | null
-  readonly onPress: () => void
-  readonly onLongPress: () => void
-  readonly onMenu: () => void
+export interface InboxCardProps extends InboxItemProps {
+  /** The camera or the rule it came from; `null` when the entry names neither. */
+  readonly source: string | null
+  readonly picked: string | undefined
+  readonly onPick: (id: string) => void
+  readonly playing: boolean
+  readonly onPlay: (playing: boolean) => void
 }
 
 export function InboxCard(props: InboxCardProps): React.JSX.Element {
-  const {
-    entry,
-    expanded,
-    source,
-    time,
-    selecting,
-    selected,
-    groupLook,
-    onPress,
-    onLongPress,
-    onMenu,
-  } = props
+  const { entry, source, time, selecting, selected, groupLook } = props
+  const { onPress, onLongPress, onMenu } = props
   const { colors } = useKitTheme()
   const t = useNcT()
   const unread = entry.read === false
   const critical = entry.critical === true
   const words = entryWords(entry)
-  const mediaCount = entry.media?.length ?? 0
+  const name = entryName(entry, t('app.inbox.noWords'))
+  const place = [entry.group?.name, source].filter((part) => part != null).join(' · ')
   return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      accessibilityRole="button"
-      accessibilityLabel={entryName(entry, t('app.inbox.noWords'))}
-      accessibilityState={{ selected }}
+    <View
       testID={`nc-inbox-card-${entry.id}`}
       style={[
         styles.card,
@@ -70,169 +48,113 @@ export function InboxCard(props: InboxCardProps): React.JSX.Element {
         },
       ]}
     >
-      <View style={styles.head}>
-        {selecting ? (
-          <View
-            style={[
-              styles.check,
-              {
-                borderColor: selected ? colors.primary : colors.foregroundMuted,
-                backgroundColor: selected ? colors.primary : 'transparent',
-              },
-            ]}
-          >
-            {selected ? <Icon name="check" size={12} color={colors.primaryForeground} /> : null}
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        accessibilityRole="button"
+        accessibilityLabel={unread ? `${t('app.inbox.unreadMark')}. ${name}` : name}
+        accessibilityState={{ selected }}
+        {...swipeProps(selecting ? [] : props.actions)}
+        testID={`nc-inbox-open-${entry.id}`}
+        style={styles.head}
+      >
+        <EntryFace
+          entry={entry}
+          look={groupLook}
+          size={FACE}
+          selecting={selecting}
+          selected={selected}
+        />
+        <View style={styles.words}>
+          <View style={styles.line}>
+            <Text style={[styles.place, { color: colors.foregroundMuted }]} numberOfLines={1}>
+              {place === '' ? t('app.inbox.detail.unknownSource') : place}
+            </Text>
+            <Text style={[styles.time, { color: colors.foregroundSubtle }]}>{time}</Text>
+            {selecting ? null : <EntryMenu onPress={onMenu} />}
           </View>
-        ) : unread ? (
-          <View
-            accessibilityLabel={t('app.inbox.unreadMark')}
-            style={[styles.dot, { backgroundColor: colors.primary }]}
-          />
-        ) : null}
-        <Text style={[styles.source, { color: colors.foregroundMuted }]} numberOfLines={1}>
-          {source}
-        </Text>
-        <Text style={[styles.time, { color: colors.foregroundSubtle }]}>{time}</Text>
-        {selecting ? null : (
-          <Pressable
-            onPress={onMenu}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={t('app.inbox.actions')}
-            style={styles.menu}
-          >
-            <Icon name="ellipsis" size={18} color={colors.foregroundMuted} />
-          </Pressable>
-        )}
-      </View>
-      {words.title === null ? null : (
-        <Text
-          style={[
-            styles.title,
-            {
-              color: colors.foreground,
-              fontWeight: unread ? TYPOGRAPHY.weight.bold : TYPOGRAPHY.weight.medium,
-            },
-          ]}
-          numberOfLines={2}
-        >
-          {words.title}
-        </Text>
-      )}
-      {words.body === null ? null : (
-        <Text
-          style={[styles.body, { color: colors.foregroundMuted }]}
-          numberOfLines={expanded ? 3 : 1}
-        >
-          {words.body}
-        </Text>
-      )}
-      {words.title === null && words.body === null ? (
-        <Text style={[styles.body, { color: colors.foregroundSubtle }]}>
-          {t('app.inbox.noWords')}
-        </Text>
-      ) : null}
-      {expanded && entry.thumbnail !== undefined ? (
-        <View style={styles.media}>
-          <InboxThumb reference={entry.thumbnail} />
-          {mediaCount > 1 ? (
-            <Text style={[styles.more, { color: colors.foregroundMuted }]}>
-              {t('app.inbox.moreMedia', { count: mediaCount - 1 })}
+          {words.title === null ? null : (
+            <Text
+              style={[
+                styles.title,
+                {
+                  color: colors.foreground,
+                  fontWeight: unread ? TYPOGRAPHY.weight.bold : TYPOGRAPHY.weight.medium,
+                },
+              ]}
+              numberOfLines={2}
+            >
+              {words.title}
+            </Text>
+          )}
+          {words.body === null ? null : (
+            <Text style={[styles.body, { color: colors.foregroundMuted }]} numberOfLines={3}>
+              {words.body}
+            </Text>
+          )}
+          {words.title === null && words.body === null ? (
+            <Text style={[styles.body, { color: colors.foregroundSubtle }]}>
+              {t('app.inbox.noWords')}
             </Text>
           ) : null}
+          {critical ? (
+            <View style={[styles.pill, { backgroundColor: colors.dangerFill }]}>
+              <Text style={[styles.pillText, { color: colors.dangerOn }]}>
+                {t('app.inbox.criticalTag')}
+              </Text>
+            </View>
+          ) : null}
         </View>
+      </Pressable>
+      <AttachmentStage
+        entry={entry}
+        title={name}
+        picked={props.picked}
+        onPick={props.onPick}
+        playing={props.playing}
+        onPlay={props.onPlay}
+        selecting={selecting}
+        onPress={onPress}
+        onLongPress={onLongPress}
+      />
+      {unread ? (
+        <View
+          pointerEvents="none"
+          testID="nc-inbox-unread"
+          style={[
+            styles.corner,
+            { borderTopColor: colors.primary, borderLeftColor: 'transparent' },
+          ]}
+        />
       ) : null}
-      <View style={styles.tags}>
-        {critical ? (
-          <View style={[styles.pill, { backgroundColor: colors.dangerFill }]}>
-            <Text style={[styles.pillText, { color: colors.dangerOn }]}>
-              {t('app.inbox.criticalTag')}
-            </Text>
-          </View>
-        ) : null}
-        {entry.group === undefined ? null : (
-          <View style={[styles.pill, { backgroundColor: colors.neutralFill }]}>
-            {groupLook === null ? (
-              <Icon name="users" size={11} color={colors.neutralOn} />
-            ) : (
-              <GroupAvatar look={groupLook} name={entry.group.name} size={PILL_FACE} />
-            )}
-            <Text style={[styles.pillText, { color: colors.neutralOn }]} numberOfLines={1}>
-              {entry.group.name}
-            </Text>
-          </View>
-        )}
-      </View>
-    </Pressable>
-  )
-}
-
-/** The first picture of an entry: the artifact's own bytes (or its video's poster); nothing drawn when it is gone. */
-function InboxThumb({ reference }: { readonly reference: string }): React.JSX.Element | null {
-  const { colors } = useKitTheme()
-  const client = useCapClient()
-  const hubUrl = useHubUrl()
-  const authHeaders = useAuthHeaders()
-  const [broken, setBroken] = useState(false)
-  const id = artifactIdOf(reference)
-  const artifact = useNcRead(id === null ? null : reference, () =>
-    callNcAction(client, 'nc.getArtifact', { artifactId: id }, NcGetArtifactAnswerSchema),
-  )
-  const path = artifactThumbPath(artifact.data?.artifact ?? null)
-  if (path === null || broken) {
-    return (
-      <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: colors.neutralFill }]}>
-        <Icon name="image" size={20} color={colors.foregroundSubtle} />
-      </View>
-    )
-  }
-  const uri = hubUrl(path)
-  const headers = authHeaders(uri)
-  return (
-    <Image
-      source={{ uri, ...(headers === undefined ? {} : { headers }) }}
-      style={[styles.thumb, { backgroundColor: colors.neutralFill }]}
-      resizeMode="cover"
-      onError={() => setBroken(true)}
-      accessibilityIgnoresInvertColors
-    />
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.xl,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-  },
-  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  dot: { width: 8, height: 8, borderRadius: RADIUS.pill },
-  check: {
-    width: 18,
-    height: 18,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  source: { flex: 1, fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
+  card: { borderRadius: RADIUS.xl, overflow: 'hidden' },
+  head: { flexDirection: 'row', gap: SPACING.lg, padding: SPACING.lg },
+  words: { flex: 1, minWidth: 0, gap: SPACING.xs },
+  line: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingRight: SPACING.md },
+  place: { flex: 1, fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   time: { fontSize: TYPOGRAPHY.size.xs },
-  menu: { marginRight: -SPACING.sm },
-  title: { fontSize: TYPOGRAPHY.size.md },
-  body: { fontSize: TYPOGRAPHY.size.sm },
-  media: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginTop: SPACING.sm },
-  thumb: { width: CARD_THUMB, height: CARD_THUMB, borderRadius: RADIUS.lg },
-  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  more: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, marginTop: SPACING.xs },
+  title: { fontSize: TYPOGRAPHY.size.lg },
+  body: { fontSize: TYPOGRAPHY.size.md },
   pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
+    alignSelf: 'flex-start',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
     borderRadius: RADIUS.pill,
-    maxWidth: '100%',
+    marginTop: SPACING.sm,
   },
   pillText: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.medium },
+  corner: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 0,
+    height: 0,
+    borderTopWidth: CORNER,
+    borderLeftWidth: CORNER,
+  },
 })

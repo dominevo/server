@@ -37,5 +37,23 @@ export const Image = (p: ImageProps): React.JSX.Element =>
     onLoad: p.onLoad,
     onError: p.onError,
   })
+interface ListProps {
+  readonly data: readonly unknown[]
+  readonly renderItem: (info: { readonly item: unknown }) => React.ReactNode
+  readonly keyExtractor: (item: unknown) => string
+}
+/** Every row at once; the last props are kept for the spec that plays the list's events. */
+export const lastList: { props: ListProps | null } = { props: null }
+export const FlatList = (p: ListProps): React.JSX.Element => {
+  lastList.props = p
+  return React.createElement(
+    'ul',
+    null,
+    p.data.map((item) =>
+      React.createElement('li', { key: p.keyExtractor(item) }, p.renderItem({ item })),
+    ),
+  )
+}
+export const ScrollView = el('div')
 export const Platform = { OS: 'ios' }
 export const StyleSheet = { create: <T>(s: T): T => s, hairlineWidth: 1 }

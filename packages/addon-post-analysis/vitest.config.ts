@@ -59,6 +59,13 @@ export default defineConfig({
           'src/rn-app/__tests__/host-stubs/react-native.ts',
         ),
       },
+      ...['expo-image', 'react-native-video'].map((name) => ({
+        find: new RegExp(`^${name}$`),
+        replacement: path.join(
+          path.dirname(fileURLToPath(import.meta.url)),
+          `src/rn-app/__tests__/host-stubs/${name}.ts`,
+        ),
+      })),
       { find: /^@dominevo\/types$/, replacement: typesEntry },
       { find: /^@dominevo\/types\/client$/, replacement: typesClientEntry },
       { find: /^@dominevo\/types\/node$/, replacement: typesNodeEntry },
