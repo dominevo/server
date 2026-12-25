@@ -204,6 +204,14 @@ its absence fails only the app that asked, never the others. Two ways to depend 
   inside a function body), so the failure is a rejected promise the app can catch and degrade from.
   The right choice for an optional feature (orientation on a player).
 
+**A default import of a host module can become the whole module.** `import X from '<id>'` and
+`(await import('<id>')).default` compile to `__toESM(require('<id>')).default`. esbuild takes the module's
+own default only when the module says `__esModule` and the importing package is not `"type": "module"`;
+in a `"type": "module"` package it follows Node and hands over the whole module, so `X.getItem` is
+undefined on the phone while every spec over the source, with its stand-in modules, stays green. The specs
+that show it run the built bundle: `plugin-bundle-host-modules.spec.ts` of the media app evaluates both
+bundles as the viewer does and waits for the storage to be read and written.
+
 Web is a first-class target: `index.web.js` is the same source, and the web viewer provides all
 thirteen ids (the volume manager as a stub), with `react-native` mapped to react-native-web.
 
