@@ -151,7 +151,13 @@ with the rights of the person who asks (D1260).
   the catalog (`dashboards.auto.*`) and its icon in `widgets/rule-texts.ts`.
 - **On the page** one provider asks for every such widget (`data/auto-widgets.ts`), and a widget reads
   its own answer with `useAutoWidgets().readOf(id)`. It is one of four: pending, failed,
-  `needs-update` (an older hub) or the answer. `AutoState` draws the first three.
+  `needs-update` (an older hub) or the answer. `AutoState` draws the first three. When a later read
+  fails, or the live connection is gone, the answer stays and `stale` is set: the card says so and a
+  list that hides when empty is shown again. While a page is edited an answer is kept only under the
+  rule it was given to (`autoWidgetKey`).
+- **On the hub** `shared-read.ts` lets one whole-house read run at a time and refuses after ten
+  seconds, `fleet-snapshot.ts` holds what the house is made of, and `device-facts.ts` what its devices
+  offer. All three come before anybody's rights.
 - **In the editor** the settings show the hub's answer to the draft (`edit/use-auto-preview.ts`), with
   the same call as the page. A widget that needs an answer before it makes sense starts from
   `startConfigOf` and is added once its settings are done.
