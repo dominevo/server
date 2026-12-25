@@ -3,6 +3,7 @@ import {
   BaseDevice,
   type DeviceContext,
   DeviceFeature,
+  deviceStateRefreshCapability,
   EventCategory,
   errMsg,
   type IMediaPlayerProvider,
@@ -12,6 +13,7 @@ import {
   type MediaPlayerAcceptedFormats,
   type MediaPlayerStatus,
   mediaPlayerCapability,
+  type StateRefreshPolicy,
 } from '@dominevo/types'
 import { type DlnaDeviceConfig, dlnaDeviceConfigSchema } from '../config.js'
 import { acceptedFormats, type ReadSink, readSink, takesContentType } from '../formats.js'
@@ -25,6 +27,8 @@ import {
   type VolumeInfo,
 } from '../upnp/renderer-client.js'
 import { UpnpError } from '../upnp/soap.js'
+import { DlnaPlayRefusedError } from './dlna-refusal.js'
+import { DLNA_TIMING, type DlnaTiming } from './dlna-timing.js'
 import {
   isActive,
   mapReading,
@@ -34,33 +38,10 @@ import {
   startingStatus,
 } from './status-mapping.js'
 
-export interface DlnaTiming {
-  /** Between readings while a film is being started. */
-  readonly startingMs: number
-  /** Between readings while something plays. */
-  readonly activeMs: number
-  /** Between looks at an idle or absent renderer. */
-  readonly idleMs: number
-  /** Between tries while a renderer that was there does not answer. */
-  readonly missingMs: number
-  /** Silent this long, a renderer reads as off. */
-  readonly offAfterMs: number
-  /** How long the renderer has to begin playing a film it was handed. */
-  readonly playWaitMs: number
-  /** How long it has to arrive at the start position after it took the seek. */
-  readonly seekWaitMs: number
-}
-
-export const DLNA_TIMING: DlnaTiming = {
-  startingMs: 1_000,
-  activeMs: 2_000,
-  idleMs: 60_000,
-  missingMs: 5_000,
-  offAfterMs: 15_000,
-  playWaitMs: 25_000,
-  seekWaitMs: 15_000,
-}
-
+/** How often the core looks at a renderer that plays nothing, or is off. */
+const IDLE_LOOK_MS = 60_000
+/** Tries of the description at the present address before the renderer counts as gone from it. */
+const PRESENT_TRIES = 2
 /** Tries of a command a renderer refuses only because it is still opening the film. */
 const BUSY_TRIES = 5
 /** A position this far before the target counts as arrived: a seek lands on a key frame. */
@@ -69,17 +50,6 @@ const SEEK_TOLERANCE_MS = 15_000
 const VOLUME_EVERY = 5
 /** "Invalid action", "optional action not implemented", "action not implemented": no such command. */
 const NO_SUCH_COMMAND: ReadonlySet<number | null> = new Set([401, 602, 501])
-
-/** A request the renderer cannot be given honestly. Nothing was sent. */
-export class DlnaPlayRefusedError extends Error {
-  constructor(
-    readonly reason: 'content-type-required' | 'not-an-address' | 'format' | 'not-connected',
-    message: string,
-  ) {
-    super(message)
-    this.name = 'DlnaPlayRefusedError'
-  }
-}
 
 /** A film the hub handed over that does not play from its start position yet. */
 interface Starting {
@@ -97,6 +67,12 @@ interface Handed {
   readonly durationMs: number | null
 }
 
+type RendererAddress = Pick<DlnaDeviceConfig, 'host' | 'location'>
+
+function hostOf(address: RendererAddress): string {
+  return URL.canParse(address.location) ? new URL(address.location).host : address.host
+}
+
 const NO_VOLUME: VolumeInfo = { level: null, muted: null }
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -106,8 +82,10 @@ function sameFile(a: string, b: string): boolean {
 }
 
 /**
- * A DLNA renderer as a media player. The renderer is asked, never listened to: every two seconds
- * while something plays or loads, and once a minute otherwise, only to know it is still there.
+ * A DLNA renderer as a media player. The renderer is asked, never listened to. While nothing plays
+ * the core's refresh scheduler looks once a minute (`device-state-refresh`). While something plays or
+ * loads the device asks on a timer of its own, every second or two: the scheduler runs a device at
+ * one fixed cadence, and a film needs a much faster one for as long as it lasts.
  */
 export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> {
   readonly features: readonly DeviceFeature[] = [
@@ -132,6 +110,9 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
   private missingSince: number | null = null
   private unreachableTold = false
   private addressSilenceTold = false
+  /** Where the renderer was before it moved: it goes back when the new address falls silent. */
+  private former: RendererAddress | null = null
+  private conflictTold = false
   /** Bumped by every command that decides what plays, so an older one stops acting. */
   private turn = 0
   /** Bumped when the renderer is let go, so a reading under way does not write. */
@@ -149,6 +130,9 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
   ) {
     super(ctx, dlnaDeviceConfigSchema, { type: ctx.deviceMeta.type })
     this.ctx.registerNativeCap(mediaPlayerCapability, this.buildProvider())
+    this.ctx.registerNativeCap(deviceStateRefreshCapability, this.buildRefreshProvider(), {
+      stateRefresh: this.refreshPolicy(),
+    })
     this.runtimeState.setCapState('media-player', OFF_STATUS)
     this.enabled = !this.disabled
   }
@@ -189,34 +173,72 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
   }
 
   /**
-   * This renderer was seen, here. One that is off is asked again at once. A new address is kept only
-   * when the present one no longer leads to this renderer: one with two network cards announces both,
-   * and going from one to the other would drop what plays.
+   * Something that calls itself this renderer was seen, here. An id can be copied and an address can
+   * change, and the protocol proves neither, so the present address has the first word: the device
+   * moves only when nothing plays and that address no longer leads to the renderer. It stands in the
+   * line of the readings, so no reading runs against an address that is being changed.
    */
-  async seenAt(seen: Pick<DlnaDeviceConfig, 'host' | 'location'>): Promise<void> {
-    const now = this.config.values
-    if (now.host === seen.host && now.location === seen.location) {
-      if (this.client === null) await this.refresh()
-      return
-    }
-    if (this.client !== null && (await this.answersAtPresentAddress())) {
-      this.log('debug', 'dlna renderer also seen at another address, the present one answers')
-      return
-    }
-    await this.config.setAll({ host: seen.host, location: seen.location })
-    this.log('info', 'dlna renderer moved, asking at the new address', {
-      from: now.host,
-      to: seen.host,
-    })
-    this.letGo()
-    await this.refresh()
+  seenAt(seen: RendererAddress): Promise<void> {
+    const turn = this.running.then(() => this.considerAddress(seen))
+    this.running = turn.catch(() => undefined)
+    return turn
   }
 
+  private async considerAddress(seen: RendererAddress): Promise<void> {
+    if (this.removed || !this.enabled) return
+    const { host, location } = this.config.values
+    const present: RendererAddress = { host, location }
+    if (host === seen.host && location === seen.location) {
+      if (this.client === null) await this.readAndSchedule()
+      return
+    }
+    const hosts = { present: hostOf(present), other: hostOf(seen) }
+    if (this.inUse()) {
+      this.log('debug', 'dlna renderer seen at another address, not followed while it plays', hosts)
+      return
+    }
+    if (await this.answersAtPresentAddress()) {
+      if (this.client === null) await this.readAndSchedule()
+      if (hosts.present === hosts.other || this.conflictTold) return
+      this.conflictTold = true
+      this.log('warn', 'two addresses answer as this dlna renderer, the present one is kept', hosts)
+      return
+    }
+    // A film may have begun, or the device been switched off, while the present address was asked.
+    if (this.removed || !this.enabled || this.inUse()) return
+    await this.moveTo(seen, 'the present address no longer answers as this renderer')
+    const { former } = this
+    this.former = former?.host === seen.host && former.location === seen.location ? null : present
+    this.letGo()
+    await this.readAndSchedule()
+  }
+
+  private inUse(): boolean {
+    return this.busy || this.starting !== null
+  }
+
+  private async moveTo(next: RendererAddress, why: string): Promise<void> {
+    const from = hostOf(this.config.values)
+    await this.config.setAll({ host: next.host, location: next.location })
+    this.conflictTold = false
+    this.log('info', 'dlna renderer moved to another address', { from, to: hostOf(next), why })
+  }
+
+  /** One lost answer is not a renderer that is gone, so a failure is asked about once more. */
   private async answersAtPresentAddress(): Promise<boolean> {
-    try {
-      return (await this.openClient()) !== null
-    } catch {
-      return false
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return (await this.openClient(this.config.values)) !== null
+      } catch (err) {
+        if (tries < PRESENT_TRIES) {
+          await pause(this.timing.startingMs)
+          continue
+        }
+        this.log('debug', 'dlna renderer does not answer at its present address', {
+          error: errMsg(err),
+        })
+        return false
+      }
     }
   }
 
@@ -274,33 +296,53 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
     }
     if (this.removed || !this.enabled) return
     if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+    const delay = this.nextDelay()
+    if (delay === null) return
     this.timer = setTimeout(() => {
       this.timer = null
       void this.refresh()
-    }, this.nextDelay())
+    }, delay)
   }
 
-  private nextDelay(): number {
+  /** When to ask again by itself; `null` leaves it to the core's next look. */
+  private nextDelay(): number | null {
     if (this.missingSince !== null) return this.timing.missingMs
-    if (this.client === null) return this.timing.idleMs
+    if (this.client === null) return null
     if (this.starting !== null) return this.timing.startingMs
-    return this.busy ? this.timing.activeMs : this.timing.idleMs
+    return this.busy ? this.timing.activeMs : null
   }
 
-  /** The renderer at the kept address, checked to be this one: an address can pass to another device. */
-  private async openClient(): Promise<RendererClient | null> {
-    const { host, location, udn } = this.config.values
-    const url = descriptionUrl(location, host)
+  /** The renderer at an address, checked to be this one: an address can pass to another device. */
+  private async openClient(address: RendererAddress): Promise<RendererClient | null> {
+    const url = descriptionUrl(address.location, address.host)
     if (url === null) throw new Error('the description address is not on the renderer')
-    return RendererClient.connect(url, udn)
+    return RendererClient.connect(url, this.config.values.udn)
+  }
+
+  private async connect(generation: number): Promise<RendererClient> {
+    let failure: unknown
+    try {
+      const client = await this.openClient(this.config.values)
+      if (client !== null) return client
+      failure = new Error('another device answers at the address')
+    } catch (err) {
+      failure = err
+    }
+    const { former } = this
+    if (former === null || generation !== this.generation) throw failure
+    const back = await this.openClient(former).catch(() => null)
+    if (back === null || generation !== this.generation) throw failure
+    await this.moveTo(former, 'it answers at its former address again')
+    this.former = null
+    return back
   }
 
   private async read(generation: number): Promise<void> {
     let client = this.client
     if (client === null) {
-      client = await this.openClient()
+      client = await this.connect(generation)
       if (generation !== this.generation) return
-      if (client === null) throw new Error('another device answers at the address')
       this.client = client
       this.unreachableTold = false
       this.log('info', 'dlna renderer reachable', { host: this.config.values.host })
@@ -656,7 +698,13 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
       this.turn += 1
       this.starting = null
       this.stoppedByHub = true
-      await client.stop()
+      try {
+        await client.stop()
+      } catch (err) {
+        // A renderer with nothing to stop refuses it, and is what was asked for.
+        if (!(err instanceof UpnpError) || isActive((await client.transportInfo()).state)) throw err
+        this.log('debug', 'dlna renderer had nothing to stop')
+      }
     })
   }
 
@@ -717,6 +765,26 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
         },
       )
     return formats
+  }
+
+  private refreshPolicy(): StateRefreshPolicy {
+    return {
+      integrationId: this.stableId,
+      minIntervalMs: IDLE_LOOK_MS,
+      batch: false,
+      push: 'none',
+    }
+  }
+
+  /** A renderer that is off is a state, not a failed read: the look never throws for it. */
+  private buildRefreshProvider(): InferNativeProvider<typeof deviceStateRefreshCapability> {
+    return {
+      refresh: async () => {
+        await this.refresh()
+        return { ok: true }
+      },
+      resubscribe: async () => ({ ok: true }),
+    }
   }
 
   private buildProvider(): InferNativeProvider<typeof mediaPlayerCapability> {

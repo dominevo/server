@@ -16,6 +16,9 @@ const MAX_PLAYED_ON_MS = 10_000
 /** A film that stops this close to its end ended by itself. */
 const END_MARGIN_MS = 5_000
 
+/** Longer than any address of a film. What a renderer names is its own text, and it is published. */
+const MAX_ADDRESS_LENGTH = 2_048
+
 const STATE: Readonly<Record<TransportState, MediaPlayerState>> = {
   playing: 'playing',
   paused: 'paused',
@@ -51,6 +54,13 @@ export interface Reading {
   readonly transport: TransportInfo
   readonly position: PositionInfo | null
   readonly volume: VolumeInfo
+}
+
+/** The address to publish, without its signature; `null` for anything that is not a web address. */
+function publishable(uri: string | null): string | null {
+  if (uri === null || uri.length > MAX_ADDRESS_LENGTH || !URL.canParse(uri)) return null
+  const { protocol } = new URL(uri)
+  return protocol === 'http:' || protocol === 'https:' ? addressWithoutSecrets(uri) : null
 }
 
 export function isActive(state: TransportState): boolean {
@@ -126,7 +136,7 @@ export function mapReading(
           : null,
     }
   // Everybody who sees the device reads the slice, and the address of a load can be a signed link.
-  const contentId = position.uri === null ? null : addressWithoutSecrets(position.uri)
+  const contentId = publishable(position.uri)
   // While it buffers a renderer may say zero: the film did not go back to its beginning.
   const reset =
     transport.state === 'transitioning' &&

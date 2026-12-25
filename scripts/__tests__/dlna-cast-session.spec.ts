@@ -138,9 +138,9 @@ describe('a DLNA renderer under the media library', () => {
     const sessionId = await started()
     expect(tv.uri).toContain('sig=secret-ann')
     expect(JSON.stringify(r.slice())).not.toContain('secret')
-    expect((await sessions.get(ANN, { sessionId }))?.positionMs).toBe(HOUR)
+    expect((await sessions.get(ANN, { sessionId }))?.positionMs).toBeGreaterThanOrEqual(HOUR)
     tv.positionMs = 7_199_000
-    await until('the end', () => r.slice().position === 7_199_000)
+    await until('the end', () => (r.slice().position ?? 0) >= 7_199_000)
     tv.stops()
     expect(await ended(sessionId)).toBe('finished')
     expect(writes.at(-1)?.positionMs).toBe(7_200_000)
@@ -150,8 +150,27 @@ describe('a DLNA renderer under the media library', () => {
     const sessionId = await started()
     tv.stops()
     expect(await ended(sessionId)).toBe('stopped')
-    expect(writes.map((w) => w.positionMs)).toEqual([HOUR])
+    expect(writes).toHaveLength(1)
+    // The film moved on for the few seconds of this test.
+    expect(writes[0]?.positionMs).toBeGreaterThanOrEqual(HOUR)
+    expect(writes[0]?.positionMs).toBeLessThan(HOUR + 30_000)
   }, 20_000)
+
+  it.each([
+    ['refuses the seek', { noSeek: true }],
+    ['takes the seek and stays at the beginning', { ignoresSeek: true }],
+  ])(
+    'a TV that %s does not cost the person their place',
+    async (_how, options) => {
+      tv.options = options
+      const sessionId = await started()
+      await until('it plays from the start', () => (r.slice().position ?? HOUR) < HOUR)
+      expect((await sessions.get(ANN, { sessionId }))?.positionMs).toBeLessThan(HOUR)
+      expect(await sessions.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: HOUR })
+      expect(writes).toEqual([])
+    },
+    20_000,
+  )
 
   it('another sender’s film ends the session as taken over and writes nothing', async () => {
     const sessionId = await started()

@@ -1,6 +1,6 @@
 import { EventCategory, MEDIA_PLAYER_NOT_CONNECTED_MESSAGE } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DlnaTiming } from '../devices/dlna-player-device.js'
+import type { DlnaTiming } from '../devices/dlna-timing.js'
 import { type FakeOptions, FakeRenderer } from './support/fake-renderer.js'
 import { configOf, type Rig, rig } from './support/rig.js'
 import { until, wait } from './support/until.js'
@@ -42,7 +42,7 @@ const plays = async (r: Rig): Promise<void> => {
 }
 
 describe('a renderer as a media player', () => {
-  it('reads idle with its volume, and is left alone while it is idle', async () => {
+  it('reads idle with its volume, and owns no timer while it is idle', async () => {
     const { tv, r } = await setup()
     expect(r.slice()).toMatchObject({ state: 'idle', volumeLevel: 20, isMuted: false })
     const asked = tv.actions.length
@@ -50,9 +50,13 @@ describe('a renderer as a media player', () => {
     expect(tv.actions).toHaveLength(asked)
   })
 
-  it('an idle renderer is looked at now and then, which is how a foreign film shows', async () => {
-    const { tv, r } = await setup({}, { idleMs: 60 })
+  it('the core looks at an idle renderer once a minute, which is how a foreign film shows', async () => {
+    const { tv, r } = await setup()
+    expect(r.policies).toEqual([
+      { integrationId: `dlna:${tv.udn}`, minIntervalMs: 60_000, batch: false, push: 'none' },
+    ])
     tv.playsForeign('http://192.0.2.50/other.mp4?token=x')
+    await r.look()
     await until('busy', () => r.slice().state === 'playing')
     expect(r.slice().contentId).toBe('http://192.0.2.50/other.mp4')
   })
@@ -79,7 +83,7 @@ describe('a renderer as a media player', () => {
     await r.player.pause({ deviceId: 41 })
     await until('paused', () => r.slice().state === 'paused')
     await r.player.seek?.({ deviceId: 41, position: HOUR })
-    await until('the new position', () => r.slice().position === HOUR)
+    await until('the new position', () => (r.slice().position ?? 0) >= HOUR)
     await r.player.play({ deviceId: 41 })
     await until('playing', () => r.slice().state === 'playing')
     await r.player.setVolume?.({ deviceId: 41, volumeLevel: 60 })
@@ -89,12 +93,26 @@ describe('a renderer as a media player', () => {
   })
 })
 
+describe('an address a renderer names', () => {
+  it.each([
+    ['of another kind', 'file:///mnt/usb/film.mp4'],
+    ['that is a script', 'javascript:alert(1)'],
+    ['that is no address', 'HDMI 2'],
+    ['longer than any address', `http://192.0.2.50/${'a'.repeat(5_000)}`],
+  ])('%s is not published, and the renderer still reads as taken', async (_what, uri) => {
+    const { tv, r } = await setup()
+    tv.playsForeign(uri)
+    await r.player.getAcceptedFormats?.({ deviceId: 41 })
+    expect(r.slice()).toMatchObject({ state: 'on', contentId: null })
+  })
+})
+
 describe('the start position', () => {
   it('seeks once the film plays, and tells no position before it arrived', async () => {
     const { tv, r } = await setup({ seekRefusals: 2 })
     const before = r.slices.length
     await r.player.playMedia?.({ ...FILM, startPositionMs: HOUR })
-    await until('the position', () => r.slice().position === HOUR)
+    await until('the position', () => (r.slice().position ?? 0) >= HOUR)
     expect(tv.actions.indexOf('Seek')).toBeGreaterThan(tv.actions.indexOf('Play'))
     expect(tv.count('Seek')).toBe(3)
     const positions = r.slices.slice(before).map((s) => s.position)
@@ -107,7 +125,7 @@ describe('the start position', () => {
     await r.player.playMedia?.({ ...FILM, startPositionMs: HOUR })
     await until('playing', () => r.slice().state === 'playing')
     expect(tv.count('Seek')).toBe(1)
-    expect(r.slice().position).toBe(0)
+    expect(r.slice().position).toBeLessThan(HOUR)
     expect(said(r, 'plays from the beginning: the seek was refused')).toBe(true)
   })
 
@@ -140,7 +158,7 @@ describe('how a film ends', () => {
     const { tv, r } = await setup()
     await plays(r)
     tv.positionMs = positionMs
-    await until('the position', () => r.slice().position === positionMs)
+    await until('the position', () => (r.slice().position ?? 0) >= positionMs)
     tv.failed = failed
     tv.stops()
     await until('idle', () => r.slice().state === 'idle')
@@ -148,11 +166,17 @@ describe('how a film ends', () => {
     expect(r.slice()).toMatchObject({ idleReason, contentId: null, position: null })
   })
 
+  it('a stop with nothing to stop is done already', async () => {
+    const { tv, r } = await setup()
+    await expect(r.player.stop?.({ deviceId: 41 })).resolves.toBeUndefined()
+    expect(tv.count('Stop')).toBe(1)
+  })
+
   it('by the hub, close to the end, is a stop', async () => {
     const { tv, r } = await setup()
     await plays(r)
     tv.positionMs = 7_199_000
-    await until('the position', () => r.slice().position === 7_199_000)
+    await until('the position', () => (r.slice().position ?? 0) >= 7_199_000)
     await r.player.stop?.({ deviceId: 41 })
     await until('idle', () => r.slice().state === 'idle')
     expect(r.slice().idleReason).toBe('stopped')
@@ -167,7 +191,7 @@ describe('how a film ends', () => {
   })
 
   it('by a switched off TV: the last state stands a moment, then off, and it comes back', async () => {
-    const { tv, r } = await setup({}, { idleMs: 60 })
+    const { tv, r } = await setup()
     await plays(r)
     const port = Number(new URL(tv.base).port)
     await tv.off()
@@ -177,6 +201,7 @@ describe('how a film ends', () => {
     expect(r.device.online).toBe(false)
     tv.stops()
     await tv.on(port)
+    await r.look()
     await until('back', () => r.slice().state === 'idle')
     expect(r.device.online).toBe(true)
   })
@@ -283,6 +308,105 @@ describe('where the renderer is', () => {
     await r.device.seenAt(configOf(other))
     expect(r.persisted).toEqual([])
     expect(r.slice().state).toBe('playing')
+  })
+
+  const moves = (r: Rig): unknown[] =>
+    r.logs.filter((l) => l.msg.startsWith('dlna renderer moved')).map((l) => l.opts)
+  async function twin(): Promise<FakeRenderer> {
+    const other = await new FakeRenderer({ name: 'twin' }).on()
+    tvs.push(other)
+    return other
+  }
+
+  it('right after a boot the present address is asked first', async () => {
+    const tv = await new FakeRenderer().on()
+    tvs.push(tv)
+    const r = rig(configOf(tv))
+    rigs.push(r)
+    await r.device.onActivate()
+    await r.device.seenAt(configOf(await twin()))
+    expect(r.persisted).toEqual([])
+    expect(r.device.online).toBe(true)
+  })
+
+  it('a renderer that never answered is asked at its present address before it moves', async () => {
+    const { tv, r } = await setup()
+    const port = Number(new URL(tv.base).port)
+    await tv.off()
+    await until('off', async () => {
+      await r.look()
+      return r.slice().state === 'off'
+    })
+    await tv.on(port)
+    await r.device.seenAt(configOf(await twin()))
+    expect(r.persisted).toEqual([])
+  })
+
+  it('nothing moves while a film plays, whatever the description does', async () => {
+    const { tv, r } = await setup()
+    await plays(r)
+    tv.options = { onDescription: (_req, res) => res.destroy() }
+    const other = await twin()
+    await r.device.seenAt(configOf(other))
+    expect(r.persisted).toEqual([])
+    expect(r.slice()).toMatchObject({ state: 'playing', contentId: PLAIN })
+    expect(other.actions).toEqual([])
+  })
+
+  it('one description that fails is not a renderer that is gone', async () => {
+    const { tv, r } = await setup()
+    let failed = 0
+    tv.options = {
+      onDescription: (_req, res) => {
+        if (failed++ === 0) res.destroy()
+        else res.end(tv.description(tv.base))
+      },
+    }
+    await r.device.seenAt(configOf(await twin()))
+    expect(failed).toBe(2)
+    expect(r.persisted).toEqual([])
+  })
+
+  it('two that claim to be this renderer: the present one stays, and both are named once', async () => {
+    const { tv, r } = await setup()
+    const other = await twin()
+    await r.device.seenAt(configOf(other))
+    await r.device.seenAt(configOf(other))
+    expect(r.persisted).toEqual([])
+    const told = r.logs.filter((l) => l.msg.includes('two addresses answer'))
+    expect(told).toHaveLength(1)
+    expect(told[0]?.opts).toMatchObject({
+      meta: { present: new URL(tv.base).host, other: new URL(other.base).host },
+    })
+  })
+
+  it('goes back when the address it moved to is silent and the former one answers', async () => {
+    const { tv, r } = await setup()
+    const home = configOf(tv)
+    const port = Number(new URL(tv.base).port)
+    await tv.off()
+    const other = await twin()
+    const away = configOf(other)
+    await r.device.seenAt(away)
+    expect(r.persisted.at(-1)).toMatchObject({ location: away.location })
+    await tv.on(port)
+    // While the one it moved to answers, that one is kept.
+    await r.look()
+    expect(r.persisted).toHaveLength(1)
+    await other.off()
+    await until('home again', async () => {
+      await r.look()
+      return r.persisted.length === 2
+    })
+    expect(r.persisted.at(-1)).toMatchObject({ location: home.location })
+    expect(r.device.online).toBe(true)
+    const [there, back] = [new URL(home.location).host, new URL(away.location).host]
+    expect(moves(r)).toMatchObject([
+      { meta: { from: there, to: back } },
+      { meta: { from: back, to: there } },
+    ])
+    await plays(r)
+    expect(tv.uri).toBe(LINK)
   })
 
   it('another device at the kept address is not taken for this one', async () => {

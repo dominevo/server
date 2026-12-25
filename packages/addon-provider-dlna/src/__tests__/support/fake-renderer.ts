@@ -1,5 +1,40 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { childOf, childText, escapeXml, parseXml } from '../../net/xml.js'
+
+/**
+ * Everything it says is written out here the way devices write it, and what it is asked is read with
+ * plain text matching: none of the addon's own code is used, so a mistake in that code cannot be
+ * answered by the same mistake.
+ */
+const text = (value: string): string =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+const ENTITIES: Readonly<Record<string, string>> = {
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&apos;': "'",
+  '&#39;': "'",
+  '&amp;': '&',
+}
+const argument = (body: string, name: string): string =>
+  (new RegExp(`<${name}>([^<]*)</${name}>`).exec(body)?.[1] ?? '').replace(
+    /&(?:lt|gt|quot|apos|amp|#39);/g,
+    (entity) => ENTITIES[entity] ?? entity,
+  )
+
+type Service = 'AVTransport' | 'ConnectionManager' | 'RenderingControl'
+
+const ok = (service: Service, action: string, values: string): string =>
+  `<?xml version="1.0" encoding="utf-8"?>\r\n<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">\r\n<s:Body>\r\n<u:${action}Response xmlns:u="urn:schemas-upnp-org:service:${service}:1">${values}</u:${action}Response>\r\n</s:Body>\r\n</s:Envelope>\r\n`
+
+const fault = (code: number, description: string): string =>
+  `<?xml version="1.0" encoding="utf-8"?>\r\n<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">\r\n<s:Body>\r\n<s:Fault>\r\n<faultcode>s:Client</faultcode>\r\n<faultstring>UPnPError</faultstring>\r\n<detail>\r\n<UPnPError xmlns="urn:schemas-upnp-org:control-1-0">\r\n<errorCode>${code}</errorCode>\r\n<errorDescription>${text(description)}</errorDescription>\r\n</UPnPError>\r\n</detail>\r\n</s:Fault>\r\n</s:Body>\r\n</s:Envelope>\r\n`
+
+/** AVTransport: the command is not possible in the present state (Stop with no media is one). */
+const NOT_NOW = 701
+
+/** How long a device says TRANSITIONING before it plays, here. */
+const OPENING_MS = 30
 
 export const VIDEO_SINK =
   'http-get:*:video/mp4:DLNA.ORG_PN=AVC_MP4_HP_HD_AAC;DLNA.ORG_OP=01,http-get:*:audio/mpeg:*'
@@ -19,6 +54,8 @@ export interface FakeOptions {
   seekRefusals?: number
   /** The renderer never says which address it plays. */
   silentAddress?: boolean
+  /** Takes the seek and stays where it is. */
+  ignoresSeek?: boolean
   /** Takes the film and never plays it. */
   neverPlays?: boolean
   volumeMax?: number
@@ -40,11 +77,13 @@ export class FakeRenderer {
   readonly actions: string[] = []
   readonly requests: string[] = []
   readonly headers: string[] = []
-  state: FakeState = 'NO_MEDIA_PRESENT'
+  private stateNow: FakeState = 'NO_MEDIA_PRESENT'
+  private opensAt = 0
+  private place = 0
+  private placeAt = 0
   failed = false
   uri = ''
   metadata = ''
-  positionMs = 0
   durationMs = 7_200_000
   volume = 20
   muted = false
@@ -54,6 +93,33 @@ export class FakeRenderer {
 
   constructor(options: FakeOptions = {}) {
     this.options = options
+  }
+
+  /** TRANSITIONING becomes PLAYING by itself, a moment after Play or Seek. */
+  get state(): FakeState {
+    if (this.stateNow === 'TRANSITIONING' && Date.now() >= this.opensAt) {
+      this.stateNow = 'PLAYING'
+      this.placeAt = this.opensAt
+    }
+    return this.stateNow
+  }
+  set state(next: FakeState) {
+    this.place = this.positionMs
+    this.placeAt = Date.now()
+    this.stateNow = next
+  }
+  /** Where the film is: it moves on while it plays. */
+  get positionMs(): number {
+    const played = this.state === 'PLAYING' ? Date.now() - this.placeAt : 0
+    return Math.min(this.place + played, this.durationMs)
+  }
+  set positionMs(next: number) {
+    this.place = next
+    this.placeAt = Date.now()
+  }
+  private opens(): void {
+    this.state = 'TRANSITIONING'
+    this.opensAt = Date.now() + OPENING_MS
   }
 
   get udn(): string {
@@ -130,85 +196,98 @@ export class FakeRenderer {
       res.end('<s:Envelope><s:Body><oops')
       return
     }
-    const args = childOf(childOf(parseXml(body), 'Body'), action)
-    const result = this.run(action, (name) => childText(args, name))
+    const result = this.run(action, (name) => argument(body, name))
+    res.setHeader('Content-Type', 'text/xml; charset="utf-8"')
     if (typeof result === 'number') {
       res.statusCode = 500
-      res.end(
-        `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>${result}</errorCode><errorDescription>no ${escapeXml(this.uri)}</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`,
-      )
+      // Some devices repeat the address in their error text.
+      res.end(fault(result, `no ${this.uri}`))
       return
     }
-    const values = Object.entries(result)
-      .map(([k, v]) => `<${k}>${escapeXml(v)}</${k}>`)
-      .join('')
-    res.end(
-      `<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:${action}Response xmlns:u="x">${values}</u:${action}Response></s:Body></s:Envelope>`,
-    )
+    res.end(result)
   }
 
-  private run(action: string, arg: (name: string) => string): Record<string, string> | number {
+  private run(action: string, arg: (name: string) => string): string | number {
     const { options } = this
-    const named = options.silentAddress === true ? '' : this.uri
+    const named = text(options.silentAddress === true ? '' : this.uri)
+    const done = ok('AVTransport', action, '')
     switch (action) {
       case 'GetProtocolInfo':
-        return options.sink === null ? 501 : { Source: '', Sink: options.sink ?? VIDEO_SINK }
+        return options.sink === null
+          ? 501
+          : ok(
+              'ConnectionManager',
+              action,
+              `<Source></Source><Sink>${text(options.sink ?? VIDEO_SINK)}</Sink>`,
+            )
       case 'SetAVTransportURI':
         if (this.state === 'PLAYING') return 705
         this.uri = arg('CurrentURI')
         this.metadata = arg('CurrentURIMetaData')
         this.state = 'STOPPED'
         this.positionMs = 0
-        return {}
+        return done
       case 'Play':
+        if (this.state === 'NO_MEDIA_PRESENT') return NOT_NOW
         if ((options.playRefusals ?? 0) > 0) {
           this.options = { ...options, playRefusals: (options.playRefusals ?? 0) - 1 }
-          return 701
+          return NOT_NOW
         }
-        this.state = options.neverPlays === true ? 'STOPPED' : 'PLAYING'
-        return {}
+        if (options.neverPlays !== true && this.state !== 'PLAYING') this.opens()
+        return done
       case 'Pause':
+        if (this.state !== 'PLAYING') return NOT_NOW
         this.state = 'PAUSED_PLAYBACK'
-        return {}
+        return done
       case 'Stop':
+        if (this.state === 'NO_MEDIA_PRESENT') return NOT_NOW
         this.stops()
-        return {}
+        return done
       case 'Seek': {
         if (options.noSeek === true) return 401
         if ((options.seekRefusals ?? 0) > 0) {
           this.options = { ...options, seekRefusals: (options.seekRefusals ?? 0) - 1 }
           return 710
         }
+        if (options.ignoresSeek === true) return done
         const [h, m, s] = arg('Target').split(':').map(Number)
+        const paused = this.state === 'PAUSED_PLAYBACK'
         this.positionMs = ((h ?? 0) * 3600 + (m ?? 0) * 60 + (s ?? 0)) * 1000
-        return {}
+        if (!paused) this.opens()
+        return done
       }
       case 'GetTransportInfo':
-        return {
-          CurrentTransportState: this.state,
-          CurrentTransportStatus: this.failed ? 'ERROR_OCCURRED' : 'OK',
-          CurrentSpeed: '1',
-        }
+        return ok(
+          'AVTransport',
+          action,
+          `<CurrentTransportState>${this.state}</CurrentTransportState><CurrentTransportStatus>${this.failed ? 'ERROR_OCCURRED' : 'OK'}</CurrentTransportStatus><CurrentSpeed>1</CurrentSpeed>`,
+        )
       case 'GetPositionInfo':
-        return {
-          Track: '1',
-          TrackDuration: clock(this.durationMs),
-          TrackURI: named,
-          RelTime: clock(this.positionMs),
-          AbsTime: 'NOT_IMPLEMENTED',
-        }
+        return ok(
+          'AVTransport',
+          action,
+          `<Track>1</Track><TrackDuration>${clock(this.durationMs)}</TrackDuration><TrackMetaData>NOT_IMPLEMENTED</TrackMetaData><TrackURI>${named}</TrackURI><RelTime>${clock(this.positionMs)}</RelTime><AbsTime>NOT_IMPLEMENTED</AbsTime><RelCount>2147483647</RelCount><AbsCount>2147483647</AbsCount>`,
+        )
       case 'GetMediaInfo':
-        return { NrTracks: '1', CurrentURI: named }
+        return ok(
+          'AVTransport',
+          action,
+          `<NrTracks>1</NrTracks><MediaDuration>${clock(this.durationMs)}</MediaDuration><CurrentURI>${named}</CurrentURI><CurrentURIMetaData></CurrentURIMetaData><NextURI>NOT_IMPLEMENTED</NextURI><NextURIMetaData>NOT_IMPLEMENTED</NextURIMetaData><PlayMedium>NETWORK</PlayMedium><RecordMedium>NOT_IMPLEMENTED</RecordMedium><WriteStatus>NOT_IMPLEMENTED</WriteStatus>`,
+        )
       case 'GetVolume':
-        return { CurrentVolume: String(this.volume) }
+        return ok('RenderingControl', action, `<CurrentVolume>${this.volume}</CurrentVolume>`)
       case 'SetVolume':
         this.volume = Number(arg('DesiredVolume'))
-        return {}
+        return ok('RenderingControl', action, '')
       case 'GetMute':
-        return { CurrentMute: this.muted ? '1' : '0' }
+        return ok(
+          'RenderingControl',
+          action,
+          `<CurrentMute>${this.muted ? '1' : '0'}</CurrentMute>`,
+        )
       case 'SetMute':
         this.muted = arg('DesiredMute') === '1'
-        return {}
+        return ok('RenderingControl', action, '')
       default:
         return 401
     }
@@ -217,6 +296,6 @@ export class FakeRenderer {
   description(base: string, deviceType = 'urn:schemas-upnp-org:device:MediaRenderer:1'): string {
     const service = (name: string, scpd: string): string =>
       `<service><serviceType>urn:schemas-upnp-org:service:${name}:1</serviceType><serviceId>x</serviceId><SCPDURL>${scpd}</SCPDURL><controlURL>/ctl/${name}</controlURL><eventSubURL>/ev</eventSubURL></service>`
-    return `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><URLBase>${base}/</URLBase><device><deviceType>${deviceType}</deviceType><friendlyName>${escapeXml(this.options.name ?? 'Living & Dining')}</friendlyName><modelName>TV 1</modelName><UDN>uuid:${this.udn.toUpperCase()}</UDN><serviceList>${service('AVTransport', '/av.xml')}${service('ConnectionManager', '/cm.xml')}${service('RenderingControl', '/rc.xml')}</serviceList></device></root>`
+    return `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><URLBase>${base}/</URLBase><device><deviceType>${deviceType}</deviceType><friendlyName>${text(this.options.name ?? 'Living & Dining')}</friendlyName><modelName>TV 1</modelName><UDN>uuid:${this.udn.toUpperCase()}</UDN><serviceList>${service('AVTransport', '/av.xml')}${service('ConnectionManager', '/cm.xml')}${service('RenderingControl', '/rc.xml')}</serviceList></device></root>`
   }
 }

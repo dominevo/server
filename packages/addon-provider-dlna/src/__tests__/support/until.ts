@@ -1,7 +1,11 @@
 /** Wait for something that arrives over real HTTP; fails with `what` after two seconds. */
-export async function until(what: string, holds: () => boolean, ms = 2_000): Promise<void> {
+export async function until(
+  what: string,
+  holds: () => boolean | Promise<boolean>,
+  ms = 2_000,
+): Promise<void> {
   const end = Date.now() + ms
-  while (!holds()) {
+  while (!(await holds())) {
     if (Date.now() > end) throw new Error(`never happened: ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 5))
   }

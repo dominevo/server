@@ -108,9 +108,14 @@ export class DlnaProviderAddon extends BaseDeviceProvider {
   ): Promise<DiscoveryCandidate> {
     if (device instanceof DlnaPlayerDevice) {
       const { location } = device.config.values
-      const seen = sightings.find((s) => s.config.location === location) ?? last
+      const isPresent = (one: SeenRenderer): boolean => one.config.location === location
       try {
-        await device.seenAt(seen.config)
+        // The present address first: another one counts only when that one is dead.
+        for (const one of [
+          ...sightings.filter(isPresent),
+          ...sightings.filter((s) => !isPresent(s)),
+        ])
+          await device.seenAt(one.config)
       } catch (err) {
         this.ctx.logger.warn('dlna renderer address not updated', {
           tags: { deviceId: device.id },

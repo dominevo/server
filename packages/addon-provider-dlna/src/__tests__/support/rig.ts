@@ -4,20 +4,21 @@ import {
   DeviceType,
   type EventCategory,
   type IDeviceRuntimeState,
+  type IDeviceStateRefreshProvider,
   type IMediaPlayerProvider,
   type IScopedLogger,
   type MediaPlayerStatus,
   type SystemEvent,
 } from '@dominevo/types'
 import type { DlnaDeviceConfig } from '../../config.js'
-import { DlnaPlayerDevice, type DlnaTiming } from '../../devices/dlna-player-device.js'
+import { DlnaPlayerDevice } from '../../devices/dlna-player-device.js'
+import type { DlnaTiming } from '../../devices/dlna-timing.js'
 import type { FakeRenderer } from './fake-renderer.js'
 
 /** The real waits, about fifty times shorter. */
 export const FAST: DlnaTiming = {
   startingMs: 15,
   activeMs: 20,
-  idleMs: 60_000,
   missingMs: 20,
   offAfterMs: 80,
   playWaitMs: 300,
@@ -51,6 +52,10 @@ export interface Rig {
   readonly slices: MediaPlayerStatus[]
   readonly player: IMediaPlayerProvider
   slice(): MediaPlayerStatus
+  /** The core's scheduled look (`device-state-refresh`). */
+  look(): Promise<void>
+  /** What the device asked of the core's scheduler. */
+  readonly policies: unknown[]
   toggle(category: EventCategory.DeviceEnabled | EventCategory.DeviceDisabled): void
 }
 
@@ -66,6 +71,7 @@ export function rig(
   const logs: LogLine[] = []
   const persisted: Record<string, unknown>[] = []
   const slices: MediaPlayerStatus[] = []
+  const policies: unknown[] = []
   const providers = new Map<string, unknown>()
   const handlers = new Map<string, Set<(e: SystemEvent) => void>>()
   let runtime: IDeviceRuntimeState | null = null
@@ -100,8 +106,13 @@ export function rig(
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
     },
-    registerNativeCap: (cap: { name: string; runtimeState?: unknown }, provider: unknown) => {
+    registerNativeCap: (
+      cap: { name: string; runtimeState?: unknown },
+      provider: unknown,
+      registration?: { stateRefresh?: unknown },
+    ) => {
       providers.set(cap.name, provider)
+      if (registration?.stateRefresh !== undefined) policies.push(registration.stateRefresh)
       if (cap.runtimeState && runtime)
         runtime.installCapSchema(
           cap.name,
@@ -123,6 +134,11 @@ export function rig(
     logs,
     persisted,
     slices,
+    policies,
+    look: async () => {
+      const core = providers.get('device-state-refresh') as IDeviceStateRefreshProvider
+      await core.refresh({ deviceId: 41, deviceIds: [41], reason: 'schedule' })
+    },
     player: providers.get('media-player') as IMediaPlayerProvider,
     slice: () => {
       const now = device.runtimeState.getCapState<MediaPlayerStatus>('media-player')
