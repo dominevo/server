@@ -6,12 +6,14 @@
  * The film then plays, but the place the person left it at is `held`: nothing is written over it until
  * playback reaches it again, the person goes somewhere themselves, or the film ends.
  *
- * A place the person chose is theirs before the picture gets there: leaving writes it. If the player
- * does not take that jump either, what was held is held again.
+ * A place the person chose is theirs before the picture gets there: leaving writes it. A file with few
+ * places to start from may land the jump a little off it: that is the jump taken, and it lets go of what
+ * was held. If the player does not take the jump, and plays on from where it was, what was held is held
+ * again.
  */
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import { createProgressReporter } from './media-progress-reporter.js'
-import { LANDS_WITHIN_MS, type PictureAt } from './media-player-wait.js'
+import { LANDS_WITHIN_MS, PLAYS_ELSEWHERE_MS, type PictureAt } from './media-player-wait.js'
 import type { useMediaProgressWriter } from './use-media.js'
 
 export interface PicturePlace {
@@ -25,6 +27,8 @@ export interface PicturePlace {
   readonly heldMs: number | null
   /** `positionMs` is a place the person chose and the picture did not reach yet. */
   readonly chosen: boolean
+  /** The last place the picture of the present source really was. */
+  readonly seenMs: number
 }
 
 const NOWHERE: PicturePlace = {
@@ -34,6 +38,18 @@ const NOWHERE: PicturePlace = {
   startMs: 0,
   heldMs: null,
   chosen: false,
+  seenMs: 0,
+}
+
+/**
+ * Whether a picture found playing at `ms`, away from the place the person chose, took that jump all the
+ * same. It is near the chosen place, and it began nearer to it than to where the picture was before: a
+ * short jump that was not taken is near the chosen place too.
+ */
+function landedNear(place: PicturePlace, ms: number): boolean {
+  const beganMs = ms - PLAYS_ELSEWHERE_MS
+  const offMs = Math.abs(beganMs - place.positionMs)
+  return offMs <= LANDS_WITHIN_MS && offMs < Math.abs(beganMs - place.seenMs)
 }
 
 export interface PlayerProgress {
@@ -101,15 +117,17 @@ export function usePlayerProgress(
   const reached = useCallback(
     (ms: number, playing: boolean, at: PictureAt): boolean => {
       const { arrived, startMs, heldMs, chosen, durationMs: length } = latest.current
-      const ignored = at === 'elsewhere' && !arrived && heldMs === null
+      const landed = chosen && (at === 'here' || landedNear(latest.current, ms))
+      const ignored = at === 'elsewhere' && !arrived && heldMs === null && !landed
       const left = ignored ? startMs : heldMs
-      const free = left === null || ms >= left || (chosen && at === 'here')
+      const free = left === null || ms >= left || landed
       latest.current = {
         ...latest.current,
         positionMs: ms,
         arrived: true,
         heldMs: free ? null : left,
         chosen: false,
+        seenMs: ms,
       }
       setPositionMs(ms)
       if (free) reporter.tick(ms, length, playing)
@@ -127,7 +145,7 @@ export function usePlayerProgress(
   const newSource = useCallback(
     (startMs: number): void => {
       flush()
-      latest.current = { ...latest.current, arrived: false, chosen: false, startMs }
+      latest.current = { ...latest.current, arrived: false, chosen: false, startMs, seenMs: 0 }
     },
     [flush],
   )

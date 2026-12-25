@@ -34,7 +34,7 @@ export const LANDS_WITHIN_MS = 30_000
 /** The longest step between two reports of a picture that plays (at double speed too); more is a jump. */
 const PLAYS_STEP_MS = 2_000
 /** A picture that plays on this much away from the asked place did not take the jump: it runs there. */
-const PLAYS_ELSEWHERE_MS = 3_000
+export const PLAYS_ELSEWHERE_MS = 3_000
 
 export type WaitCause = 'open' | 'buffering' | 'stalled'
 /** `running`: the picture moves. `rest`: it was paused, ended, failed, left or sent to a TV meanwhile. */
