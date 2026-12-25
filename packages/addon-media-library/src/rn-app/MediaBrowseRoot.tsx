@@ -1,8 +1,9 @@
 /**
  * MediaBrowseRoot — the frame of the media sections: the page under the shell's top bar (which
- * this DECLARES — title, Search, Settings) and the section selector: the kit's `AppSections` (the
- * viewer's bottom section bar), or on a computer the side column of `media-frame`. Home, Series,
- * Movies, Videos and Catalogue are one route; the selector switches the section without growing the stack.
+ * this DECLARES — title, Search, and Settings where the selector has no entry for it) and the
+ * section selector: the kit's `AppSections` (the viewer's bottom section bar), or on a computer the
+ * side column of `media-frame`. Home, Series, Movies, Videos and Catalogue are one route; the
+ * selector switches the section without growing the stack.
  */
 import { MediaCastBar } from './MediaCastBar.js'
 import React, { useEffect, useMemo, useState } from 'react'
@@ -48,6 +49,16 @@ export function browseStateKey(section: MediaSection, requestId: number): string
   return section === 'home' ? RESUME_KEY : requestKey(requestId)
 }
 
+/** The app's settings as the kit's own page, which the kit puts in its bar or behind an action. */
+const KIT_SETTINGS: KitAppSettings = { render: () => <MediaSettingsBody /> }
+/** A kit that takes no more sections than this would add an entry beside the page's own button. */
+const SECTIONS_BESIDE_SETTINGS = 4
+
+/** Whether the settings are handed to the kit; on an older viewer the page's own button opens them. */
+function settingsInKit(): boolean {
+  return offeredSections().length > SECTIONS_BESIDE_SETTINGS
+}
+
 export interface MediaBrowseRootProps {
   readonly route: { readonly params: BrowseParams }
 }
@@ -69,8 +80,9 @@ function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.
   const title = t(MEDIA_SECTIONS.find((s) => s.id === id)?.labelKey ?? 'media.nav.home')
   const searchLabel = t('media.search.open')
   const settingsLabel = t('media.settings.title')
-  // With five sections the bar has no room for Settings and the kit hands it over as an action.
+  // the kit's own answer for the settings handed to it: an action, or `null` where they are in its bar
   const kitSettings = useAppSectionsSettingsAction()
+  const kitHasSettings = settingsInKit()
   const actions = useMemo(
     () => [
       {
@@ -80,20 +92,21 @@ function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.
         onPress: () => nav.open(MEDIA_SEARCH),
       },
       // on a computer the settings are at the foot of the side column
-      ...(framed
+      ...(framed || kitHasSettings
         ? []
         : [
-            kitSettings ?? {
+            {
               id: 'media-settings',
               icon: 'settings',
               label: settingsLabel,
               onPress: () => nav.open(MEDIA_SETTINGS),
             },
           ]),
+      ...(framed || kitSettings === null ? [] : [kitSettings]),
     ],
     // `nav` is rebuilt on every render; its calls read the live navigation object
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchLabel, settingsLabel, framed, kitSettings],
+    [searchLabel, settingsLabel, framed, kitSettings, kitHasSettings],
   )
   useMediaHeader(hidden ? null : { form: 'root', title, actions })
   // the kit's bar restores and switches sections by itself: the page it shows says which one it is
@@ -124,11 +137,6 @@ function ColumnSections(): React.JSX.Element {
   )
 }
 
-/** The app's settings as the kit's own page, for a bar that has no room for them. */
-const KIT_SETTINGS: KitAppSettings = { render: () => <MediaSettingsBody /> }
-/** Up to this many sections the bar would add a Settings entry of its own beside the page's action. */
-const SECTIONS_BESIDE_SETTINGS = 4
-
 interface BarSectionsProps {
   readonly initial: MediaSection
   /** Open on `initial` even where the kit remembers another section. */
@@ -157,7 +165,7 @@ function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
       sections={sections}
       initial={offeredSection(initial)}
       stateKey={stateKey}
-      {...(sections.length > SECTIONS_BESIDE_SETTINGS ? { settings: KIT_SETTINGS } : {})}
+      {...(settingsInKit() ? { settings: KIT_SETTINGS } : {})}
       persistent={<MediaCastBar />}
     />
   )
