@@ -168,6 +168,13 @@ addon package's `i18n/<lang>.json`. `addonWidgets.listWidgets` answers in the la
 request, and the English beside the key is shown when there is no text for it. A widget with
 `preAuth` belongs to the sign-in page and is never drawn on a dashboard.
 
+The editor lists the widgets by addon under "From installed addons" (`edit/AddonCatalogue.tsx`). One
+that asks for a newer host is listed and cannot be added. The declared sizes are widths, 2, 4, 6, 8
+and 12 columns from `xs` to `xl` (`widgets/addon-widths.ts`): a new widget is `defaultSize` wide and
+`defaultRows` tall, or as wide as a narrower section, and is resized between the smallest and the
+largest of `allowedSizes`, at any height. `defaultColumns` is not read. A widget with
+`requires.deviceContext` asks which device first; it cannot say which kinds, so all are offered.
+
 A widget whose addon is not installed keeps its cell and its settings. The page says so only after
 the hub answered (`WidgetRegistry.listState`).
 

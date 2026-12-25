@@ -6,13 +6,14 @@ import type {
   DashboardSection,
   DashboardWidget,
 } from '@dominevo/types/client'
+import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import { useCallback, useState } from 'react'
 import type { DropPlace } from '../model/draft'
 import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
 import { CORE_WIDGETS } from '../widgets/registry'
-import { offerOf, type WidgetOffer } from './offers'
+import { offerOf, sizeOf, type WidgetOffer } from './offers'
 import type { Editor } from './use-editor'
 
 /** `sectionId` is null when the person did not say which section. */
@@ -57,6 +58,7 @@ export function useAdditions(
   sectionInView: () => string | null,
 ): Additions {
   const { page, edit, select, selectedId } = editor
+  const registry = useOptionalWidgetRegistry()
   const [step, setStep] = useState<AddStep | null>(null)
   const cancel = useCallback(() => setStep(null), [])
   const target = targetOf(page, step?.kind === 'catalogue' ? step.sectionId : null)
@@ -68,47 +70,56 @@ export function useAdditions(
     [page, selectedId, sectionInView],
   )
 
-  const pickOffer = (offer: WidgetOffer): void => {
-    const sectionId = step?.kind === 'catalogue' ? step.sectionId : here()
-    setStep({ kind: 'device', offer, place: { sectionId } })
-  }
-  const drop = useCallback(
-    (offerId: string, sectionId: string | null, { x, y, w, h }: GridRect): void => {
-      const offer = offerOf(offerId)
-      const place = { sectionId, at: { breakpoint, to: { x, y } }, size: { w, h } }
-      if (offer) setStep({ kind: 'device', offer, place })
+  const add = useCallback(
+    (offer: WidgetOffer, place: AddPlace, devices: readonly number[]): void => {
+      const widget: DashboardWidget = {
+        id: newId(),
+        source: offer.source,
+        widgetId: offer.id,
+        devices: [...devices],
+        config: {},
+      }
+      let sectionId = targetOf(page, place.sectionId)?.id
+      if (sectionId === undefined) {
+        sectionId = newId()
+        edit({
+          type: 'add-section',
+          pageId: page.id,
+          section: { id: sectionId, title: '', widgets: [] },
+        })
+      }
+      edit({
+        type: 'add-widget',
+        sectionId,
+        widget,
+        size: place.size ?? sizeOf(offer),
+        ...(place.at && { at: place.at }),
+      })
+      select(widget.id)
+      setStep(null)
     },
-    [breakpoint],
+    [page, edit, select],
+  )
+  /** Asks which device it is for, unless it is for none. */
+  const addOrAsk = useCallback(
+    (offer: WidgetOffer, place: AddPlace): void => {
+      if (offer.source === 'addon' && !offer.needsDevice) add(offer, place, [])
+      else setStep({ kind: 'device', offer, place })
+    },
+    [add],
   )
 
+  const pickOffer = (offer: WidgetOffer): void =>
+    addOrAsk(offer, { sectionId: step?.kind === 'catalogue' ? step.sectionId : here() })
+  const drop = useCallback(
+    (offerId: string, sectionId: string | null, { x, y, w, h }: GridRect): void => {
+      const offer = offerOf(offerId, registry)
+      if (offer) addOrAsk(offer, { sectionId, at: { breakpoint, to: { x, y } }, size: { w, h } })
+    },
+    [breakpoint, registry, addOrAsk],
+  )
   const pickDevice = (deviceId: number): void => {
-    if (step?.kind !== 'device') return
-    const { offer, place } = step
-    const widget: DashboardWidget = {
-      id: newId(),
-      source: 'core',
-      widgetId: offer.id,
-      devices: [deviceId],
-      config: {},
-    }
-    let sectionId = targetOf(page, place.sectionId)?.id
-    if (sectionId === undefined) {
-      sectionId = newId()
-      edit({
-        type: 'add-section',
-        pageId: page.id,
-        section: { id: sectionId, title: '', widgets: [] },
-      })
-    }
-    edit({
-      type: 'add-widget',
-      sectionId,
-      widget,
-      size: place.size ?? CORE_WIDGETS[offer.id].defaultSize,
-      ...(place.at && { at: place.at }),
-    })
-    select(widget.id)
-    setStep(null)
+    if (step?.kind === 'device') add(step.offer, step.place, [deviceId])
   }
 
   const pickRoom = (room: TileLocation, sections: TileSections): void => {

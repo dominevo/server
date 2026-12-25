@@ -7,10 +7,12 @@ import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
 import { GridCanvas, type GridCanvasHandle } from '../grid/GridCanvas'
 import { STILL } from '../grid/GridParts'
+import type { WidthsOf } from '../grid/gestures'
 import { layoutFor } from '../model/derive'
 import type { GridRect } from '../model/layout'
 import { newId } from '../model/new-id'
 import { usePageParts, useWidgetSizes } from '../view/page-parts'
+import { addonWidths } from '../widgets/addon-widths'
 import { coreWidgetOf } from '../widgets/registry'
 import { SectionTitle } from '../widgets/SectionHeader'
 import { ControlsHidden } from '../widgets/TileCard'
@@ -175,6 +177,15 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
       />
     )
   }
+  const widthsOf = useCallback<WidthsOf>(
+    (id) => {
+      const widget = widgets.get(id)
+      if (widget?.source !== 'addon') return undefined
+      const read = readAddonWidget(registry, widget.widgetId)
+      return read.status === 'ok' ? addonWidths(read.entry) : undefined
+    },
+    [widgets, registry],
+  )
   const resize = (kind: 'widget' | 'section') => (id: string, rect: GridRect) =>
     edit({ type: 'resize', breakpoint, target: { kind, id }, rect })
   const gridAdditions = useMemo(
@@ -213,6 +224,7 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
         renderSectionHeader={renderSectionHeader}
         renderWidgetActions={renderWidgetActions}
         additions={gridAdditions}
+        widthsOf={widthsOf}
       />
     </SelectedWidget.Provider>
   )

@@ -48,8 +48,11 @@ export interface DevicePickDialogProps {
 /** The hub offers the devices the person may see, and no other. */
 export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogProps): ReactNode {
   const { t } = useTranslation()
+  // An addon does not say which devices its widget is for: all are offered.
+  const kind = offer.source === 'core' ? offer.id : 'device-tile'
+  const deviceTypes = offer.source === 'core' ? offer.deviceTypes : undefined
   return (
-    <PickDialog title={t(`dashboards.edit.offer.${offer.id}.pick`)} onClose={onClose}>
+    <PickDialog title={t(`dashboards.edit.offer.${kind}.pick`)} onClose={onClose}>
       <DeviceValuePicker
         pick="device"
         variant="embedded"
@@ -57,7 +60,7 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
         onChange={(picked) => picked !== null && onPick(picked.deviceId)}
         recentKey={`dashboard-${offer.id}`}
         {...(offer.id === 'camera' && { noun: 'camera' as const })}
-        {...(offer.deviceTypes && { fixedTypes: offer.deviceTypes })}
+        {...(deviceTypes && { fixedTypes: deviceTypes })}
       />
     </PickDialog>
   )

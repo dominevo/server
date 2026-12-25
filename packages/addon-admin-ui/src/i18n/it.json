@@ -16334,7 +16334,7 @@
       "copy": "Fai una copia di {{name}}",
       "delete": "Elimina {{name}}",
       "search": "Cerca",
-      "noMatches": "Niente con questo nome.",
+      "noMatches": "Nessun risultato.",
       "emptyPage": "Aggiungi un dispositivo, o parti da una stanza.",
       "size": {
         "label": "Dimensione della pagina",
@@ -16448,6 +16448,20 @@
         "title": "La dashboard è in fase di salvataggio",
         "message": "Se esci, il salvataggio continua, ma non vedrai se è riuscito. Le modifiche fatte dopo aver premuto Salva vanno perse.",
         "stay": "Resta qui"
+      },
+      "addons": {
+        "title": "Dai componenti installati",
+        "description": "Riquadri offerti dai componenti",
+        "andOthers": "{{names}} e altri",
+        "none": "Nessun componente installato offre riquadri per le dashboard.",
+        "failed": "Non è stato possibile leggere i componenti installati.",
+        "size": {
+          "xs": "Molto piccola",
+          "sm": "Piccola",
+          "md": "Media",
+          "lg": "Grande",
+          "xl": "Intera"
+        }
       }
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",
