@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearVocabCatalogs, installVocabCatalog } from '../../../../test-setup/vocab-catalog'
-import { vocabularyCapTitle, vocabularyFieldLabel } from '../vocabulary-field-label'
+import {
+  vocabularyCapTitle,
+  vocabularyFieldLabel,
+  vocabularyValueLabel,
+} from '../vocabulary-field-label'
 
 describe('vocabularyFieldLabel', () => {
   beforeEach(() => {
@@ -19,5 +23,23 @@ describe('vocabularyFieldLabel', () => {
     expect(vocabularyFieldLabel('temperature-sensor', 'lastFetchedAt', 'it')).toBe(
       'Ultimo aggiornamento',
     )
+  })
+})
+
+describe('vocabularyValueLabel', () => {
+  beforeEach(() => {
+    installVocabCatalog('it')
+  })
+  afterEach(clearVocabCatalogs)
+
+  it('names a declared state value in the language of the page', () => {
+    expect(vocabularyValueLabel('lock-control', 'state', 'unlocked', 'it')).toBe('Sbloccata')
+    expect(vocabularyValueLabel('lock-control', 'state', 'unlocked', 'en')).toBe('Unlocked')
+  })
+
+  it('keeps a value nothing names as it is', () => {
+    expect(vocabularyValueLabel('lock-control', 'state', 'E-42', 'it')).toBe('E-42')
+    expect(vocabularyValueLabel('lock-control', 'nothing', 'unlocked', 'it')).toBe('unlocked')
+    expect(vocabularyValueLabel('no-such-cap', 'state', 'unlocked', 'it')).toBe('unlocked')
   })
 })

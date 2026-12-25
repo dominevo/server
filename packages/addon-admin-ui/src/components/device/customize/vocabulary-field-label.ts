@@ -42,6 +42,19 @@ export function vocabularyCapTitle(cap: string, language: string): string {
   return pick(noun, language)
 }
 
+/** The name of one declared value of a state field; a value nothing names stays as it is. */
+export function vocabularyValueLabel(
+  cap: string,
+  fieldPath: string,
+  value: string,
+  language: string,
+): string {
+  const row = CAP_VOCABULARY_BY_NAME[cap]?.state?.find((state) => state.field === fieldPath)
+  if (row?.kind !== 'enum') return value
+  const named = row.values.find((entry) => entry.value === value)
+  return named === undefined ? value : pick(named.label, language)
+}
+
 export function vocabularyFieldLabel(cap: string, fieldPath: string, language: string): string {
   const entry = CAP_VOCABULARY_BY_NAME[cap]
   const row = entry?.state?.find((state) => state.field === fieldPath)

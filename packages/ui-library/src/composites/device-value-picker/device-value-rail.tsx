@@ -2,10 +2,10 @@ import type { DeviceSearchFacets } from '@dominevo/types'
 import { ChevronRight } from 'lucide-react'
 import { type JSX, type ReactNode, useState } from 'react'
 import { Button } from '../../primitives/button'
-import { useUiText } from '../../contexts/ui-text'
-import { humanizeIdentifier } from '../../lib/capability-label'
+import { type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { Checkbox } from '../../primitives/checkbox'
+import { deviceTypeLabel } from '../device-meta'
 import {
   type FacetKey,
   type FacetSelection,
@@ -38,6 +38,7 @@ function facetViews(
     readonly integration: string
     readonly type: string
   },
+  t: UiTextFn,
 ): readonly FacetView[] {
   return [
     {
@@ -63,7 +64,7 @@ function facetViews(
       name: names.type,
       options: facets.types.map((f) => ({
         value: f.value,
-        label: humanizeIdentifier(f.value),
+        label: deviceTypeLabel(f.value, t),
         count: f.count,
       })),
     },
@@ -118,11 +119,15 @@ export function DeviceValueRail({
   const t = useUiText()
   const [open, setOpen] = useState<FacetKey | null>(null)
   const [showAll, setShowAll] = useState<ReadonlySet<FacetKey>>(new Set())
-  const views = facetViews(facets, {
-    location: t('uiLibrary.deviceValuePicker.facetLocation', 'Location'),
-    integration: t('uiLibrary.deviceValuePicker.facetIntegration', 'Integration'),
-    type: t('uiLibrary.deviceValuePicker.facetType', 'Type'),
-  }).filter((v) => v.options.length > 1 || selection[v.key].length > 0)
+  const views = facetViews(
+    facets,
+    {
+      location: t('uiLibrary.deviceValuePicker.facetLocation', 'Location'),
+      integration: t('uiLibrary.deviceValuePicker.facetIntegration', 'Integration'),
+      type: t('uiLibrary.deviceValuePicker.facetType', 'Type'),
+    },
+    t,
+  ).filter((v) => v.options.length > 1 || selection[v.key].length > 0)
   // Hooks first: the facets collapse while a search narrows, and an early return above a hook
   // changes the hook count between renders (React #300).
   const providers = useIntegrationProviders(open === 'integrationIds')

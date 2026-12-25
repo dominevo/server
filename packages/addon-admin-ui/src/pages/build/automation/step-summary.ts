@@ -14,7 +14,12 @@ import type {
   NumericInput,
   WaitUnit,
 } from '@dominevo/types'
+import { isQuantityValue } from '@dominevo/types'
 import type { TFunction } from 'i18next'
+import {
+  vocabularyFieldLabel,
+  vocabularyValueLabel,
+} from '../../../components/device/customize/vocabulary-field-label'
 import { type TargetWords } from '../flow/command-phrase'
 import { describeCommandTokens, type SentenceToken, sentenceText } from '../flow/command-phrase'
 import type { AutomationDevice } from './automation-data'
@@ -63,11 +68,19 @@ const OPERATOR_SYMBOL: Readonly<Record<AutomationConditionOperator, string>> = {
   in: '∈',
 }
 
-function leafValueText(leaf: DeviceIsLeaf): string {
+function leafValueText(leaf: DeviceIsLeaf, locale: Locale): string {
+  const named = (value: string | number | boolean): string =>
+    vocabularyValueLabel(leaf.cap, leaf.fieldPath, String(value), locale)
   const value = leaf.value
-  if (Array.isArray(value)) return value.join(', ')
-  if (typeof value === 'object') return String(value.value)
-  return String(value)
+  if (isQuantityValue(value)) return String(value.value)
+  if (typeof value === 'object') return value.map(named).join(', ')
+  return named(value)
+}
+
+/** The field's name; a path nothing names reads as its last part. */
+function leafFieldText(leaf: DeviceIsLeaf, locale: Locale): string {
+  const label = vocabularyFieldLabel(leaf.cap, leaf.fieldPath, locale)
+  return label === leaf.fieldPath ? (leaf.fieldPath.split('.').pop() ?? leaf.fieldPath) : label
 }
 
 function deviceIsText(leaf: DeviceIsLeaf, ctx: StepSummaryContext): string {
@@ -82,8 +95,8 @@ function deviceIsText(leaf: DeviceIsLeaf, ctx: StepSummaryContext): string {
       device: name,
     })
   }
-  const field = leaf.fieldPath.split('.').pop() ?? leaf.fieldPath
-  return `${name} · ${field} ${OPERATOR_SYMBOL[leaf.operator]} ${leafValueText(leaf)}`
+  const field = leafFieldText(leaf, ctx.locale)
+  return `${name} · ${field} ${OPERATOR_SYMBOL[leaf.operator]} ${leafValueText(leaf, ctx.locale)}`
 }
 
 /** A condition in a few words: a device state is spelled out, any other row by its kind. */

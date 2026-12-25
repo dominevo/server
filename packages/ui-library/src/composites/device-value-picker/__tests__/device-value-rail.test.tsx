@@ -5,7 +5,7 @@
  * hooks (React #300 "Rendered fewer hooks than expected" on a phone).
  */
 import type { DeviceSearchFacets } from '@dominevo/types'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../generated/system-hooks', () => ({
@@ -13,6 +13,7 @@ vi.mock('../../../generated/system-hooks', () => ({
   useAddonsList: () => ({ data: [] }),
 }))
 
+import { defaultUiText, type UiTextFn, UiTextProvider } from '../../../contexts/ui-text'
 import { NO_FACETS } from '../device-value-picker-model'
 import { DeviceValueRail } from '../device-value-rail'
 
@@ -59,5 +60,28 @@ describe('DeviceValueRail', () => {
       ),
     ).not.toThrow()
     expect(view.container.querySelector('nav')).not.toBeNull()
+  })
+
+  it('names the kinds in the language of the page', () => {
+    const italian: UiTextFn = (key, fallback, vars) =>
+      key === 'uiLibrary.deviceMeta.type.light' ? 'Luce' : defaultUiText(key, fallback, vars)
+    render(
+      <UiTextProvider t={italian}>
+        <DeviceValueRail
+          facets={{
+            ...WIDE,
+            types: [
+              { value: 'light', count: 3 },
+              { value: 'camera', count: 2 },
+            ],
+          }}
+          selection={NO_FACETS}
+          onToggle={() => undefined}
+        />
+      </UiTextProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Type/ }))
+    expect(screen.getByText('Luce')).toBeTruthy()
+    expect(screen.queryByText('Light')).toBeNull()
   })
 })

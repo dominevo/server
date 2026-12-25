@@ -83,6 +83,28 @@ describe('stepSummary', () => {
     expect(stepSummary(step, ctx)).toBe('If Summer is on · Wait 5 s')
   })
 
+  it('reads a state and its value by their names, and an unnamed one as it is stored', () => {
+    const lock: AutomationWhen = {
+      kind: 'device-is',
+      deviceId: 2,
+      cap: 'lock-control',
+      fieldPath: 'state',
+      operator: 'eq',
+      value: 'unlocked',
+    }
+    expect(stepSummary({ kind: 'wait', seconds: 5, if: lock }, ctx)).toBe(
+      'If Summer · Lock state = Unlocked · Wait 5 s',
+    )
+    const several: AutomationWhen = { ...lock, operator: 'in', value: ['locked', 'E-42'] }
+    expect(stepSummary({ kind: 'wait', seconds: 5, if: several }, ctx)).toBe(
+      'If Summer · Lock state ∈ Locked, E-42 · Wait 5 s',
+    )
+    const unnamed: AutomationWhen = { ...lock, cap: 'no-such-cap', fieldPath: 'deep.code' }
+    expect(stepSummary({ kind: 'wait', seconds: 5, if: unnamed }, ctx)).toBe(
+      'If Summer · code = unlocked · Wait 5 s',
+    )
+  })
+
   it('counts what a block holds and spells out a notification', () => {
     expect(
       stepSummary(
