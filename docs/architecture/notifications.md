@@ -6277,10 +6277,12 @@ whoever holds the rule, within 36 hours.
 `ready` (one per person) and `ready-everyone` (administrators). Both name all followed titles or
 chosen ones; no recipient means nothing is sent.
 
-- **One raise per target, about one title.** The occurrence key is `ready:v1:<series|movie>:<tmdb
-  id>:<hash of the parts>`; a part is the film, or a season and episode. It does not name the rule, so
-  a person reached by their own rule and by one for everyone gets one notification. It does not name
-  the file either: a better file, or the same film in two sources, is told once. What was told is
+- **One raise per target, about one title.** The occurrence key is `ready:v1:<random id of the
+  occurrence>`, fixed when its first file is written down: the centre logs keys, and a TMDB id or a
+  hash of one names the title. A retry keeps the key whatever is still in the library, and the answer
+  to a choice finds the series by it. An occurrence is made of parts, the film, or a season and
+  episode, and not of rules or files: a person reached by their own rule and by one for everyone gets
+  one notification, and a better file, or the same film in two sources, is told once. What was told is
   remembered for three years (`ready-announced`, one small row per part); the occurrence with its
   posters goes after 30 days. A file that was away when its turn came was not told, and is new when it
   returns.
@@ -6301,15 +6303,23 @@ chosen ones; no recipient means nothing is sent.
 - **Everybody who gets one may use Media now**: the owner of the rule and the owner of each target,
   whoever wrote the rule. "Not known" is asked again, never taken for yes.
 - **A rule takes only titles its person may see**, as its form offers them; one already in the rule may
-  stay.
+  stay. Outside the addon a title in a rule is a keyed digest (`title-tokens.ts`; the key is in the
+  keychain), because `listRules` does not say who reads. The form, which is made for one person,
+  names the titles they may see and lists the others the rule holds as "a title you cannot see, or
+  that is no longer followed", so a save brings them back.
 - **`subject`** names the film, or the series and at most 49 episodes; only those are in the text.
   The raise goes through `raiseAboutSubject`, so with a notification centre that does not check who
   may see it nothing leaves: it stays owed like any other failure, for a day, and is told when the
   centre is updated.
 - **The poster** is an artifact of the media library (`/addon/artifacts/a/<id>`): one body readable by
-  the owners of the targets who may see the title (`whoMaySeeAll`, the rule the centre asks too), and a
+  the owners of the targets who may see the title (`audienceOf`, the rule the centre asks too), and a
   second one for any signed-in person only when a target belongs to nobody and everybody may see it.
-  When who may see it cannot be read, there is no picture. It is released 7 days after the send. Without a poster the notification goes all the same.
+  When who may see it cannot be read, there is no picture.
+  The hub's store judges a reader by that list alone, so the addon judges every poster again for as
+  long as it exists (`judgePosters`): at the start, within 15 seconds of a changed age limit or hidden
+  title, and every 10 minutes. When a reader may not see the title any more the picture is taken back
+  from all its readers. A failed read takes nothing back and is asked again after 2 minutes.
+  It is released 7 days after the send. Without a poster the notification goes all the same.
 - **"Stop for this series"** adds the series to `exceptTitles` of the rule of the person who tapped.
   That list also counts for the rules for everyone, and while the person's own rule is off. The hub
   sends the button only to a person's own app, never to a shared target.

@@ -63,7 +63,11 @@ raise, the stamped source of the event), and it answers only a call stamped by t
 - A barred title uses the rule's cooldown, which is one for all its targets: an allowed title that
   comes within it is not announced to that person either.
 - Not covered: a target with an owner that others can read too (a chat channel a person linked) is
-  judged by its owner; the readers a raising addon wrote on its own artifact stay on it.
+  judged by its owner. The readers a raising addon wrote on its own artifact are that addon's to keep
+  right: the centre does not judge them. The media library judges its posters again while they exist
+  and takes one back when a reader is barred, within 15 seconds of a change in the library.
+- Known: the artifact store serves every artifact to any administrator who has its id (`mayRead` in
+  `artifact-plane.ts`), also one the library limits. A raising addon cannot close that.
 
 ## Enforcement
 
