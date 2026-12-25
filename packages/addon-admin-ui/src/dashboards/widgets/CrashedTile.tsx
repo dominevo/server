@@ -18,7 +18,9 @@ export function CrashedTile({ name, retry }: CrashedTileProps): ReactNode {
       line={
         <>
           {t('dashboards.widget.crashed')}{' '}
-          <TileLink onPress={retry}>{t('dashboards.retry')}</TileLink>
+          <TileLink onPress={retry} inPicture={null}>
+            {t('dashboards.retry')}
+          </TileLink>
         </>
       }
     />

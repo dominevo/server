@@ -2,9 +2,15 @@
 import type { DashboardWidget } from '@dominevo/types/client'
 import type { WidgetRegistry, WidgetSlotProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addonWidget, listed, registryOf, tilesOf } from '../../__fixtures__/addon-widgets'
+import {
+  addonWidget,
+  demoAddon,
+  listed,
+  registryOf,
+  tilesOf,
+} from '../../__fixtures__/addon-widgets'
 import { lampOn } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { WidgetCell } from '../WidgetCell'
@@ -95,24 +101,64 @@ describe('that cannot be drawn', () => {
     expect(await screen.findByText('Cannot be shown here')).toBeTruthy()
   })
 
-  it('is not called missing while its addon has not said which widgets it has', async () => {
+  it('is not called missing while its addon is starting', async () => {
     const reload = vi.fn()
     page.registry = {
       ...registryOf([listed({ widgetId: 'other/one', addonId: 'other', stableId: 'one' })]),
       reload,
     }
-    page.listAddons.mockResolvedValue([{ manifest: { id: 'demo', name: 'Demo' } }])
+    page.listAddons.mockResolvedValue([demoAddon('starting')])
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Not ready yet, try again' }))
     expect(reload).toHaveBeenCalledOnce()
     expect(screen.queryByText('Cannot be shown here')).toBeNull()
   })
 
-  it('is missing when its addon answered with other widgets', () => {
+  it('is not available when its addon answered with other widgets', () => {
     page.registry = registryOf([listed({ widgetId: 'demo/other', stableId: 'other' })])
-    page.listAddons.mockResolvedValue([{ manifest: { id: 'demo', name: 'Demo' } }])
     show()
-    expect(screen.getByText('Cannot be shown here')).toBeTruthy()
+    expect(screen.getByText('Not available')).toBeTruthy()
+  })
+
+  it.each([
+    'missing',
+    'stopping',
+    'stopped',
+    'crashed',
+    'failed',
+    'refused',
+    'running',
+  ])('is not available when its addon is %s and lists nothing', async (state) => {
+    page.registry = registryOf([])
+    page.listAddons.mockResolvedValue([demoAddon(state)])
+    show()
+    expect(await screen.findByText('Not available')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it.each([
+    'unknown',
+    undefined,
+  ])('is not judged when the hub says %s of its addon', async (state) => {
+    const reload = vi.fn()
+    page.registry = { ...registryOf([]), reload }
+    page.listAddons.mockResolvedValue([demoAddon(state)])
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Not read, try again' }))
+    expect(reload).toHaveBeenCalledOnce()
+    await waitFor(() => expect(page.listAddons).toHaveBeenCalledTimes(2))
+  })
+
+  it('is judged on a list read after its addon was seen running', async () => {
+    const reload = vi.fn()
+    page.registry = { ...registryOf([]), listReadAt: 1, reload }
+    page.listAddons.mockResolvedValue([demoAddon('running')])
+    const drawAgain = show()
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    expect(screen.queryByText('Not available')).toBeNull()
+    page.registry = registryOf([])
+    drawAgain(addonWidget('clock001'))
+    expect(await screen.findByText('Not available')).toBeTruthy()
   })
 
   it('offers to read again when the hub does not say which addons there are', async () => {

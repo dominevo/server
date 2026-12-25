@@ -15,7 +15,7 @@ import { usePageParts, useWidgetSizes } from '../view/page-parts'
 import { addonWidths } from '../widgets/addon-widths'
 import { coreWidgetOf } from '../widgets/registry'
 import { SectionTitle } from '../widgets/SectionHeader'
-import { ControlsHidden } from '../widgets/TileCard'
+import { ControlsHidden, PictureOnly } from '../widgets/TileCard'
 import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
 import { hasAddonSettings } from './AddonWidgetSettings'
@@ -34,7 +34,11 @@ function EditedCell({
   readonly children: ReactNode
 }): ReactNode {
   const selected = useContext(SelectedWidget) === id
-  return <ControlsHidden.Provider value={selected}>{children}</ControlsHidden.Provider>
+  return (
+    <PictureOnly.Provider value={true}>
+      <ControlsHidden.Provider value={selected}>{children}</ControlsHidden.Provider>
+    </PictureOnly.Provider>
+  )
 }
 
 interface EditedHeaderProps {

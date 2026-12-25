@@ -1,24 +1,28 @@
 /** Widgets of addons in the editor: set through their own form, and kept when nothing is known. */
 import type { DashboardWidget } from '@dominevo/types/client'
-import type { WidgetRegistry } from '@dominevo/ui-library'
+import type { WidgetRegistry, WidgetSlotProps } from '@dominevo/ui-library'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { addonWidget, listed, registryOf } from '../../__fixtures__/addon-widgets'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addonWidget, demoAddon, listed, registryOf } from '../../__fixtures__/addon-widgets'
 import { at, pos } from '../../__fixtures__/documents'
 import { createFakePort } from '../../data/fake-port'
 import type { DashboardsPort } from '../../data/port'
 import { openAt } from '../../view/__tests__/view-host'
 
-const page = vi.hoisted(() => ({ registry: null as WidgetRegistry | null }))
+const page = vi.hoisted(() => ({
+  registry: null as WidgetRegistry | null,
+  slot: vi.fn<(props: WidgetSlotProps) => React.ReactNode>(),
+  listAddons: vi.fn<() => Promise<unknown>>(),
+}))
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'alice', username: 'alice', isAdmin: true } }),
 }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  useTrpcClient: () => ({}),
+  useTrpcClient: () => ({ addons: { list: { query: page.listAddons } } }),
   useLiveEvent: () => undefined,
   useOptionalWidgetRegistry: () => page.registry,
-  WidgetSlot: () => <p>Ten past nine</p>,
+  WidgetSlot: (props: WidgetSlotProps) => page.slot(props),
 }))
 
 const CLOCK = addonWidget('clock001', [], { zone: 'Europe/Rome' })
@@ -47,6 +51,8 @@ async function openEditor() {
 }
 
 beforeEach(() => {
+  page.slot.mockReset().mockReturnValue(<p>Ten past nine</p>)
+  page.listAddons.mockReset().mockResolvedValue([])
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(0, 0, 1300, 94),
   )
@@ -78,4 +84,40 @@ it('stays as it was in what is saved when its addon is not installed', async () 
   const widgets = await saved()
   expect(widgets).toHaveLength(2)
   expect(widgets?.[0]).toEqual(CLOCK)
+})
+
+it('is looked for again while the hub does not list it', async () => {
+  const reload = vi.fn()
+  const every = vi.spyOn(globalThis, 'setInterval')
+  page.registry = { ...registryOf([], 'failed'), reload }
+  await openEditor()
+  const run = every.mock.calls.filter(([, ms]) => ms === 30_000).map(([tick]) => tick)
+  for (const tick of run) if (typeof tick === 'function') tick()
+  expect(reload).toHaveBeenCalled()
+})
+
+describe('says what stops it without offering what cannot be pressed', () => {
+  const withoutButton = async (line: string): Promise<void> => {
+    await openEditor()
+    expect(await screen.findByText(line)).toBeTruthy()
+    // An inert button is still in the document: it must not be drawn at all.
+    expect(screen.queryByRole('button', { name: /try again/i, hidden: true })).toBeNull()
+  }
+
+  it('when its code did not load', async () => {
+    page.registry = registryOf([listed()])
+    page.slot.mockImplementation(({ renderProblem }) => renderProblem?.('missing-export'))
+    await withoutButton('Something went wrong here')
+  })
+
+  it('when the list was not read', async () => {
+    page.registry = registryOf([], 'failed')
+    await withoutButton('Not read')
+  })
+
+  it('when its addon is starting', async () => {
+    page.registry = registryOf([])
+    page.listAddons.mockResolvedValue([demoAddon('starting')])
+    await withoutButton('Not ready yet')
+  })
 })

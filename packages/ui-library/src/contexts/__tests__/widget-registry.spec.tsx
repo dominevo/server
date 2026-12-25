@@ -35,6 +35,7 @@ function Told() {
   return (
     <>
       <output data-testid="state">{registry.listState}</output>
+      <output data-testid="read-at">{registry.listReadAt}</output>
       <output data-testid="clock">
         {JSON.stringify([clock?.requires.hostApi, clock?.configSchema, clock?.preAuth])}
       </output>
@@ -64,6 +65,12 @@ it.each([
   hub.answer.mockReturnValue(answer)
   show()
   expect(textOf('state')).toBe(state)
+})
+
+it('says when the list was read', () => {
+  hub.answer.mockReturnValue({ data: [], isError: false, dataUpdatedAt: 1234 })
+  show()
+  expect(textOf('read-at')).toBe('1234')
 })
 
 it('hands on the host API, the settings and the sign-in mark a widget declares', () => {
