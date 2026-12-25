@@ -19,7 +19,11 @@ import type { DashboardSummary } from '../data/port'
 import { useDashboardList } from '../data/use-dashboards'
 import { TONE_FILL, useIcon } from '../widgets/TileFrame'
 import { ReadFailed } from './states'
-import { type DashboardActions, useDashboardActions } from './use-dashboard-actions'
+import {
+  type DashboardActions,
+  useDashboardActions,
+  withCopiesPlaced,
+} from './use-dashboard-actions'
 
 const DEFAULT_ICON = 'layout-dashboard'
 
@@ -127,7 +131,7 @@ export function DashboardList({
       )}
       {list.data && (
         <ul>
-          {list.data.map((one) => (
+          {withCopiesPlaced(list.data, actions.copies).map((one) => (
             <Row
               key={one.id}
               one={one}

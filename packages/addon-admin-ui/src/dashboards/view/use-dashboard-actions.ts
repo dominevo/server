@@ -24,8 +24,27 @@ export interface DashboardActions {
   readonly duplicate: (one: DashboardSummary) => Promise<void>
   /** Asks first. */
   readonly remove: (one: DashboardSummary) => Promise<void>
-  /** The copies made since the list was opened. */
-  readonly copies: ReadonlySet<string>
+  /** The copies made since the list was opened, each with what it was copied from. */
+  readonly copies: ReadonlyMap<string, string>
+}
+
+/** Each copy right after its original, the newest first; the hub orders by title. */
+export function withCopiesPlaced(
+  list: readonly DashboardSummary[],
+  copies: ReadonlyMap<string, string>,
+): readonly DashboardSummary[] {
+  const byId = new Map(list.map((one) => [one.id, one]))
+  const newestFirst = [...copies].toReversed()
+  const andItsCopies = (one: DashboardSummary): readonly DashboardSummary[] => [
+    one,
+    ...newestFirst.flatMap(([copy, original]) => {
+      const made = original === one.id ? byId.get(copy) : undefined
+      return made ? andItsCopies(made) : []
+    }),
+  ]
+  // A copy whose original is gone stays where the hub has it.
+  const isPlaced = (one: DashboardSummary): boolean => byId.has(copies.get(one.id) ?? '')
+  return list.filter((one) => !isPlaced(one)).flatMap(andItsCopies)
 }
 
 export function useDashboardActions(
@@ -38,7 +57,7 @@ export function useDashboardActions(
   const port = useDashboardsPort()
   const duplicateOnHub = useDuplicateDashboard(callerId)
   const deleteOnHub = useDeleteDashboard(callerId)
-  const [copies, setCopies] = useState<ReadonlySet<string>>(new Set())
+  const [copies, setCopies] = useState<ReadonlyMap<string, string>>(new Map())
   const copying = useRef(false)
 
   const duplicate = useCallback(
@@ -52,7 +71,7 @@ export function useDashboardActions(
         const answer = await duplicateOnHub({ id: one.id, title: copyTitle(one.title, t) })
         copying.current = false
         if (answer.status === 'saved') {
-          setCopies((made) => new Set([...made, answer.dashboard.id]))
+          setCopies((made) => new Map([...made, [answer.dashboard.id, one.id]]))
         } else if (answer.status === 'not-found') {
           await failed(t('dashboards.notFound.description'))
         } else {

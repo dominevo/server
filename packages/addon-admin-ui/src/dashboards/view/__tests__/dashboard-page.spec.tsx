@@ -249,7 +249,7 @@ describe('the list', () => {
   it('opens from the title and changes dashboard', async () => {
     const port = newPort()
     await port.create({ ...pageOf([]), title: 'Our home' })
-    await port.create({ ...pageOf([]), title: 'Cottage' })
+    await port.create({ ...pageOf([]), title: 'Seaside' })
     openAt('/dashboard', port)
     fireEvent.click(await screen.findByRole('button', { name: 'Our home' }))
     const list = await screen.findByRole('dialog')
@@ -258,8 +258,8 @@ describe('the list', () => {
         .getByRole('button', { name: /^Our home/ })
         .getAttribute('aria-current'),
     ).toBe('page')
-    fireEvent.click(within(list).getByRole('button', { name: /^Cottage/ }))
-    expect(await screen.findByRole('heading', { name: 'Cottage' })).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: /^Seaside/ }))
+    expect(await screen.findByRole('heading', { name: 'Seaside' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

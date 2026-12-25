@@ -253,10 +253,13 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     as: (userId) => portFor(memory, { ...seed, caller: userId }),
 
     list: async () =>
-      memory.all().flatMap((stored) => {
-        const access = accessOf(caller, stored)
-        return access ? [summaryOf(stored, access)] : []
-      }),
+      memory
+        .all()
+        .flatMap((stored) => {
+          const access = accessOf(caller, stored)
+          return access ? [summaryOf(stored, access)] : []
+        })
+        .toSorted((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)),
 
     get: async (id) => {
       const opened = open(id)

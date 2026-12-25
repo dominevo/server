@@ -137,6 +137,11 @@ describe.each(PORTS)('%s', (_name, through) => {
     ])
   })
 
+  it('lists by title', async () => {
+    await alice.create({ ...HOME, title: 'Attic' })
+    expect((await alice.list()).map(({ title }) => title)).toEqual(['Attic', 'Our home'])
+  })
+
   it('a save raises the revision; one from an older revision writes nothing and answers the current', async () => {
     const first = await update(alice, { ...HOME, title: 'First' })
     expect(first).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })

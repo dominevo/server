@@ -76,6 +76,25 @@ describe('a copy', () => {
     expect(screen.getByTestId('address').textContent).toBe('/dashboard/dash1')
   })
 
+  it('is right after its original, whatever the order of the hub', async () => {
+    const port = await home()
+    // By title this one is between "House" and "House (copy)".
+    await port.create(empty('House - garden'))
+    await openList(port)
+    await choose('House', 'Duplicate')
+    await screen.findByRole('button', { name: 'Actions of House (copy)' })
+    const order = screen
+      .getAllByRole('button', { name: /^Actions of / })
+      .map((actions) => actions.title)
+    expect(order).toEqual([
+      'Actions of House',
+      'Actions of House (copy)',
+      'Actions of House - garden',
+      'Actions of Tablet',
+      'Actions of Usage',
+    ])
+  })
+
   it('of a shared dashboard belongs to who made it', async () => {
     const port = await home()
     await openList(port)
