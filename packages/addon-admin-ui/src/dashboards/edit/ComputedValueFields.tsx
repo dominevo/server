@@ -60,7 +60,7 @@ function ValuePreview({ op, preview }: { op: ComputedOp; preview: AutoPreview })
       {value && value.value !== null && (
         <div className="flex flex-col gap-1.5">
           <ValueNumber op={op} answer={value} size="preview" />
-          <ValueLine op={op} answer={value} />
+          <ValueLine op={op} answer={value} stale={auto.stale} />
         </div>
       )}
     </PreviewBox>

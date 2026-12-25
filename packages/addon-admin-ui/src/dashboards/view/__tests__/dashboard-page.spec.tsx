@@ -13,7 +13,12 @@ import type { DashboardsPort, DashboardVerdict } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
 import { openAt } from './view-host'
 
-const hub = vi.hoisted(() => ({ getTiles: vi.fn(), run: vi.fn(), runControl: vi.fn() }))
+const hub = vi.hoisted(() => ({
+  getTiles: vi.fn(),
+  resolve: vi.fn(),
+  run: vi.fn(),
+  runControl: vi.fn(),
+}))
 const addons = vi.hoisted(() => ({ registry: null as WidgetRegistry | null }))
 
 vi.mock('../../../contexts/auth-context', () => ({
@@ -24,6 +29,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useTrpcClient: () => ({
     deviceTiles: {
       getTiles: { query: hub.getTiles },
+      resolveWidgets: { query: hub.resolve },
       run: { mutate: hub.run },
       runControl: { mutate: hub.runControl },
     },
@@ -150,6 +156,34 @@ describe('without a dashboard to show', () => {
     openAt('/dashboard/dash9', newPort())
     expect(await screen.findByText('This dashboard is not available')).toBeTruthy()
   })
+})
+
+it('a page of automatic lists says when they are old, and shows the hidden one again', async () => {
+  const doors = { rule: { kind: 'contact', test: 'active' }, sort: 'name', limit: 10 }
+  const lists = [
+    widget('says0001', 'auto-list', [], { ...doors, title: 'Doors', empty: 'say' }),
+    widget('hides001', 'auto-list', [], { ...doors, title: 'Open doors', empty: 'hide' }),
+  ]
+  const nothing = { kind: 'list', rows: [], unit: '', decimals: null, matched: 0, checked: 3 }
+  hub.resolve.mockReset().mockResolvedValueOnce({
+    unchanged: false,
+    revision: 'r1',
+    watch: [],
+    widgets: lists.map(({ id }) => ({ ...nothing, widgetId: id, unread: 0 })),
+  })
+  hub.resolve.mockRejectedValue(new Error('timeout'))
+  await openWith(lists, [])
+  expect(await screen.findByText('All closed')).toBeTruthy()
+  expect(screen.queryByText('Open doors')).toBeNull()
+  expect(screen.queryByText(/May be out of date/)).toBeNull()
+
+  // The person comes back to the page: it is read again, in vain.
+  fireEvent(window, new Event('visibilitychange'))
+  expect(await screen.findByText('Open doors')).toBeTruthy()
+  expect(screen.getAllByText('All closed · May be out of date')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(hub.resolve).toHaveBeenCalledTimes(3))
+  expect(hub.getTiles).not.toHaveBeenCalled()
 })
 
 describe('the widgets of a page', () => {

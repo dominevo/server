@@ -2,15 +2,21 @@
  * The automatic lists and computed values of a dashboard (planning#765): what is not read is never
  * "nothing" or 0, nobody learns of a device they do not see, and ten people cost one read.
  */
-import type { IScopedLogger, ResolvedWidget, ResolveWidgetItem } from '@dominevo/types'
+import type {
+  IScopedLogger,
+  ReadingQuantity,
+  ResolvedWidget,
+  ResolveWidgetItem,
+} from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type {
   DeviceListPort,
   DeviceManagerPort,
   SectionDevice,
 } from '../../camera-controls/linked-set.js'
-import { type DeviceStatesPort, fleetReader, sharedRead } from '../fleet-snapshot.js'
+import { type DeviceStatesPort, fleetReader } from '../fleet-snapshot.js'
 import { resolveWidgets } from '../resolve-widgets.js'
+import { LOST_READ_MS, READ_TIMEOUT_MS, type SharedReadClock, sharedRead } from '../shared-read.js'
 
 type Slice = Record<string, unknown>
 interface Device extends Partial<SectionDevice> {
@@ -51,9 +57,11 @@ const thermometer = (
   ...over,
 })
 
-const QUANTITY: Readonly<Record<string, 'temperature' | 'power'>> = {
+const QUANTITY: Readonly<Record<string, ReadingQuantity>> = {
   'temperature-sensor': 'temperature',
   'power-meter': 'power',
+  // The device says which, and these do not.
+  'numeric-sensor': 'device',
 }
 
 function house(devices: readonly Device[], unit?: string) {
@@ -131,8 +139,8 @@ async function ask(
     deviceStates: () => states,
     deviceManager: () => manager,
   }
-  const fleet = await fleetReader(ports, () => 0)()
-  return resolveWidgets({ fleet, deviceManager: manager, sees, now: () => 0, logger }, items)
+  const fleet = await fleetReader(ports, logger, () => 0)()
+  return resolveWidgets({ fleet, sees, now: () => 0 }, items)
 }
 const one = async (...args: Parameters<typeof ask>): Promise<ResolvedWidget | undefined> =>
   (await ask(...args)).widgets[0]
@@ -166,6 +174,30 @@ const temperatures = (
     ...over,
   },
 })
+
+/** A clock that stands still until it is told. */
+function clocked() {
+  let now = 10_000
+  let timers: readonly { readonly at: number; readonly run: () => void }[] = []
+  const to = async (at: number): Promise<void> => {
+    now = at
+    const due = timers.filter((timer) => timer.at <= at)
+    timers = timers.filter((timer) => timer.at > at)
+    for (const { run } of due) run()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  const clock: SharedReadClock = {
+    now: () => now,
+    after: (ms, run) => {
+      const timer = { at: now + ms, run }
+      timers = [...timers, timer]
+      return () => {
+        timers = timers.filter((one) => one !== timer)
+      }
+    },
+  }
+  return { clock, to, waiting: () => timers.length }
+}
 
 describe('an automatic list', () => {
   it('says how many it could not read instead of "nothing"', async () => {
@@ -242,6 +274,48 @@ describe('an automatic list', () => {
     expect(await one(devices, [lightsOn({ limit: 2 })])).toMatchObject({
       rows: [{ deviceId: 3 }, { deviceId: 2 }],
       matched: 4,
+    })
+  })
+
+  it('says nothing of the room of a parent the person does not see', async () => {
+    const devices: readonly Device[] = [
+      { id: 1, name: 'Cabinet', type: 'container', areaId: 'attic', slices: {} },
+      light(2, 'Lamp', true, { groupParentId: 1 }),
+      light(3, 'Desk', true, { areaId: 'hall' }),
+    ]
+    const inAttic = (mode: string) =>
+      lightsOn({ rule: { kind: 'light', test: 'active', rooms: { mode, ids: ['attic'] } } })
+    const items = [lightsOn({ sort: 'room' }), inAttic('only'), inAttic('except')]
+    const lamp = { deviceId: 2, value: null }
+    const desk = { deviceId: 3, room: 'Hall', value: null }
+
+    const all = await ask(devices, items)
+    expect(all.widgets).toMatchObject([
+      { rows: [{ ...lamp, room: 'Attic' }, desk] },
+      { rows: [{ ...lamp, room: 'Attic' }], checked: 1 },
+      { rows: [desk], checked: 1 },
+    ])
+    const guest = await ask(devices, items, (id) => id !== 1)
+    expect(guest.widgets).toMatchObject([
+      { rows: [desk, { ...lamp, room: null }] },
+      { rows: [], checked: 0 },
+      { rows: [desk, { ...lamp, room: null }], checked: 2 },
+    ])
+    expect(JSON.stringify(guest)).not.toMatch(/attic/i)
+  })
+
+  it('reports what did not answer also when the rule tests nothing', async () => {
+    const rule = { kind: 'battery', test: 'any' }
+    const lock = (id: number, level: number | null): Device => ({
+      id,
+      type: 'lock',
+      slices: { 'lock-control': { state: 'locked' }, battery: { level } },
+    })
+    expect(await one([lock(1, 80), lock(2, null)], [lightsOn({ rule })])).toMatchObject({
+      rows: [{ deviceId: 1, value: 80 }],
+      matched: 1,
+      checked: 2,
+      unread: 1,
     })
   })
 
@@ -334,6 +408,36 @@ describe('a computed value', () => {
     })
   })
 
+  it('puts no two readings together when what they measure is not known', async () => {
+    const sensor = (id: number, value: number): Device => ({
+      id,
+      type: 'sensor',
+      slices: { 'numeric-sensor': { value } },
+    })
+    const devices = [sensor(1, 400), sensor(2, 230), thermometer(3, 20)]
+    const of = (op: string, ids: readonly number[]): ResolveWidgetItem => ({
+      widgetId: 'value',
+      widget: 'computed-value',
+      config: {
+        op,
+        inputs: ids.map((deviceId) => ({
+          name: `n${deviceId}`,
+          deviceId,
+          ...(deviceId === 3
+            ? { cap: 'temperature-sensor', path: 'temperature' }
+            : { cap: 'numeric-sensor', path: 'value' }),
+        })),
+      },
+    })
+    const none = { value: null, unit: '', tone: 'normal', reason: 'unknown' }
+    for (const op of ['sum', 'mean', 'median', 'min', 'max', 'difference']) {
+      expect(await one(devices, [of(op, [1, 2])]), op).toMatchObject(none)
+    }
+    expect(await one(devices, [of('sum', [1, 3])])).toMatchObject(none)
+    // Alone it is put together with nothing.
+    expect(await one(devices, [of('sum', [1])])).toMatchObject({ value: 400 })
+  })
+
   it('reads only what the device offers as a reading', async () => {
     const odd: Device = {
       id: 1,
@@ -376,32 +480,26 @@ describe('a page', () => {
     expect(widgets.map(({ kind }) => kind)).toEqual(['invalid', 'list'])
   })
 
-  it('judges one rule once for ten people, each with their own rights', async () => {
+  it('reads the house once for ten people, each with their own rights', async () => {
     const { deviceList, states, manager } = house([light(1, 'A', true), light(2, 'B', true)])
     const listAll = vi.spyOn(deviceList, 'listAll')
-    let now = 0
-    const read = sharedRead(
-      fleetReader(
-        {
-          deviceList: () => deviceList,
-          deviceStates: () => states,
-          deviceManager: () => manager,
-        },
-        () => now,
-      ),
-      { now: () => now, wait: async (ms) => void (now += ms) },
-    )
-    const answers = await Promise.all(
+    const { clock, to } = clocked()
+    const ports = {
+      deviceList: () => deviceList,
+      deviceStates: () => states,
+      deviceManager: () => manager,
+    }
+    const read = sharedRead(fleetReader(ports, logger, clock.now), clock)
+    const asked = Promise.all(
       Array.from({ length: 10 }, async (_, person) => {
         const fleet = await read()
         const sees = (id: number): boolean => id === (person % 2) + 1
-        return resolveWidgets({ fleet, deviceManager: manager, sees, now: () => now, logger }, [
-          lightsOn(),
-        ])
+        return resolveWidgets({ fleet, sees, now: clock.now }, [lightsOn()])
       }),
     )
+    await to(10_025)
+    expect((await asked).map(({ watch }) => watch[0])).toEqual([1, 2, 1, 2, 1, 2, 1, 2, 1, 2])
     expect(listAll).toHaveBeenCalledOnce()
-    expect(answers.map(({ watch }) => watch[0])).toEqual([1, 2, 1, 2, 1, 2, 1, 2, 1, 2])
   })
 })
 
@@ -418,10 +516,13 @@ describe('the house', () => {
         deviceStates: () => ({ getAllSnapshots: async () => ({ 1: state }) }),
         deviceManager: () => manager,
       },
+      logger,
       () => now,
     )
     const outcome = async () =>
-      (await read()).judged({ kind: 'light', test: 'active' }).map((one) => one.outcome)
+      (await read())
+        .membersOf({ kind: 'light', test: 'active' }, () => true)
+        .map((one) => one.outcome)
     expect(await outcome()).toEqual(['match'])
     now = 5_000
     state = { switch: { on: false } }
@@ -440,30 +541,49 @@ describe('the house', () => {
     vi.spyOn(deviceList, 'listAll').mockRejectedValueOnce(new Error('busy'))
     const read = fleetReader(
       { deviceList: () => deviceList, deviceStates: () => states, deviceManager: () => manager },
+      logger,
       () => 0,
     )
     await expect(read()).rejects.toThrow('busy')
     expect((await read()).devices.size).toBe(1)
   })
+
+  it('is asked once what its devices offer, whoever looks, until it is read again', async () => {
+    const { deviceList, states, manager } = house([thermometer(1, 20), thermometer(2, 30)])
+    const offers = vi.spyOn(manager, 'getWireableFields')
+    const info = vi.spyOn(manager, 'getDevice')
+    const roles = vi.spyOn(manager, 'getRoleDisplayDefaults')
+    let now = 0
+    const read = fleetReader(
+      { deviceList: () => deviceList, deviceStates: () => states, deviceManager: () => manager },
+      logger,
+      () => now,
+    )
+    const max = async (sees: (id: number) => boolean) =>
+      (
+        await resolveWidgets({ fleet: await read(), sees, now: () => now }, [
+          temperatures('max', [1, 2]),
+        ])
+      ).widgets[0]
+    offers.mockRejectedValueOnce(new Error('busy'))
+    expect(await max((id) => id === 1)).toMatchObject({ value: null, used: 0 })
+    // What failed is not held, and nobody asks of a device this person does not see.
+    expect(await max((id) => id === 1)).toMatchObject({ value: 20, used: 1 })
+    expect(offers.mock.calls.map(([{ deviceId }]) => deviceId)).toEqual([1, 1])
+    now = 5_000
+    expect(await max(() => true)).toMatchObject({ value: 30, used: 2 })
+    // Held for everybody, and still nobody's who does not see it.
+    expect(await max((id) => id === 1)).toMatchObject({ value: 20, used: 1 })
+    expect(offers).toHaveBeenCalledTimes(3)
+    expect(info).toHaveBeenCalledTimes(3)
+    expect(roles).toHaveBeenCalledOnce()
+    now = 10_000
+    await max(() => true)
+    expect(offers).toHaveBeenCalledTimes(5)
+  })
 })
 
 describe('the shared read', () => {
-  function clocked() {
-    let now = 10_000
-    const waits: { readonly at: number; readonly go: () => void }[] = []
-    const to = async (at: number): Promise<void> => {
-      now = at
-      for (const w of waits.splice(0)) {
-        if (w.at <= at) w.go()
-        else waits.push(w)
-      }
-      await new Promise((resolve) => setImmediate(resolve))
-    }
-    const wait = (ms: number): Promise<void> =>
-      new Promise((go) => waits.push({ at: now + ms, go }))
-    return { clock: { now: () => now, wait }, to }
-  }
-
   it('never answers with a read older than the question, and starts one a second', async () => {
     const { clock, to } = clocked()
     let state = 'before'
@@ -495,5 +615,48 @@ describe('the shared read', () => {
     const next = read()
     await to(12_000)
     expect(await next).toBe('here')
+  })
+
+  it('never has two on their way, and who asks meanwhile gets one that starts later', async () => {
+    const { clock, to } = clocked()
+    const ends: ((state: string) => void)[] = []
+    const read = sharedRead(() => new Promise<string>((done) => ends.push(done)), clock)
+    const first = read()
+    await to(10_025)
+    const late = read()
+    await to(15_000)
+    expect(ends).toHaveLength(1)
+    ends[0]?.('slow')
+    await to(15_001)
+    expect(await first).toBe('slow')
+    expect(ends).toHaveLength(2)
+    ends[1]?.('fresh')
+    expect(await late).toBe('fresh')
+  })
+
+  it('says it could not read when the answer does not come, and gives a lost read up', async () => {
+    const { clock, to, waiting } = clocked()
+    const starts: number[] = []
+    const read = sharedRead(() => {
+      starts.push(clock.now())
+      return starts.length === 1 ? new Promise<string>(() => undefined) : Promise.resolve('here')
+    }, clock)
+    const refused = async (from: number): Promise<void> => {
+      const asked = read()
+      const said = expect(asked).rejects.toThrow('could not be read in time')
+      await to(from + 25)
+      await to(from + READ_TIMEOUT_MS)
+      await said
+    }
+    await refused(10_000)
+    // Still on its way: nobody waits for ever, and no second one is started beside it.
+    await refused(clock.now())
+    expect(starts).toHaveLength(1)
+    await to(10_025 + LOST_READ_MS)
+    expect(starts).toHaveLength(2)
+    const next = read()
+    await to(clock.now() + 1_000)
+    expect(await next).toBe('here')
+    expect(waiting()).toBe(0)
   })
 })

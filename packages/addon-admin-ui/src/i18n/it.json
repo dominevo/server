@@ -16762,7 +16762,8 @@
       "unread_one": "{{count}} su {{total}} non leggibile",
       "unread_other": "{{count}} su {{total}} non leggibili",
       "noneButUnread_one": "Nessuno trovato, {{count}} su {{total}} non leggibile",
-      "noneButUnread_other": "Nessuno trovato, {{count}} su {{total}} non leggibili"
+      "noneButUnread_other": "Nessuno trovato, {{count}} su {{total}} non leggibili",
+      "old": "Forse non aggiornato"
     },
     "value": {
       "op": {
@@ -16792,7 +16793,8 @@
         "unread_one": "Non disponibile: {{count}} lettura su {{total}} non si può leggere",
         "unread_other": "Non disponibile: {{count}} letture su {{total}} non si possono leggere",
         "formula": "Non disponibile: la formula non dà un numero",
-        "mixed": "Non disponibile: le letture non misurano la stessa cosa"
+        "mixed": "Non disponibile: le letture non misurano la stessa cosa",
+        "unknown": "Non disponibile: di una lettura non si sa che cosa misura"
       },
       "edit": {
         "op": "Calcolo",

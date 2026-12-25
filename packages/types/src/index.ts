@@ -866,6 +866,7 @@ export {
   autoListSorts,
   type AutoListSpec,
   type AutoWidgetId,
+  autoWidgetKey,
   autoWidgetOf,
   readAutoList,
 } from './schemas/dashboard-auto-widgets.js'
@@ -903,6 +904,7 @@ export {
   readDeviceRule,
   type RoomParents,
   type RuleDevice,
+  type RuleLooker,
   type RuleMember,
 } from './device-rule/device-rule.js'
 export {
