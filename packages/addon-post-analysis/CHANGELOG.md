@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.97] - 2026-12-25
+
 ### Changed
 
 - The review of a notification in the app offers the label of each box to choose from, takes an imprecise box beside any label, and draws where the subject went after the picture (#1499)

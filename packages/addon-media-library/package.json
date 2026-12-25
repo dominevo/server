@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-media-library",
-  "version": "0.1.53",
+  "version": "0.1.54",
   "description": "The self-hosted media library: a catalogue built from the arr apps and plain folders, probed files, per-user progress, direct play with Range and a native /media app in the viewer.",
   "keywords": [
     "dominevo",
@@ -85,7 +85,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.217"
+      "server": ">=0.1.218"
     }
   },
   "files": [

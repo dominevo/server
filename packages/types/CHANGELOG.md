@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.148] - 2026-12-25
+
 ### Added
 
 - The question an add-on's button asks can be translated.

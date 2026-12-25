@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.176] - 2026-12-25
+
 ### Fixed
 
 - Attach on a Terminal whose fields are empty starts the profile with its own arguments.

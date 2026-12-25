@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.110] - 2026-12-25
+
 ### Changed
 
 - Generated hooks for the device ownership report and repair, and for the list of every registered integration
