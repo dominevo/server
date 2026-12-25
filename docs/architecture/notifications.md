@@ -6286,12 +6286,16 @@ chosen ones; no recipient means nothing is sent.
   returns.
 - **A new file is written down before its item is stored** (`ready-arrivals`): the scan names it in
   `onFilesExpected`, and looks at it only when it is done measuring, so a restart in between loses
-  nothing. Whether its title is followed is asked by the send pass, again for a day if a read fails.
+  nothing. Whether its title is followed is asked by the send pass, again for a day if a read fails
+  or while TMDB has not matched the title.
   The merge window counts from when the file appeared.
 - **A new file of what the library already held is not news** (`held-parts.ts`): decided per scan, from
-  the rows it read, before the items are stored. Any source counts; same title means same TMDB id, or
+  the rows it read, before the items are stored. Any connected source counts, also
+  one that failed this time; same title means same TMDB id, or
   same name and year when one of the two has no id. If the older file is still waiting to be told, the
-  new one takes its place. The event `media-library/ready` does not have this rule.
+  new one takes its place. The first scan of a source, or of an added folder, is an import and tells
+  nothing. The event `media-library/ready` is still
+  emitted for another file of a held title.
 - **A window and what is owed are stored too** (`ready-occurrences`). What is owed is tried again for a
   day; then the log names it.
 - **Everybody who gets one may use Media now**: the owner of the rule and the owner of each target,

@@ -19,6 +19,7 @@ import {
   type NotificationTargetsRead,
 } from '@dominevo/types'
 import type { FollowedSubject, NotFollowed } from '../follow-service.js'
+import type { ItemRow } from '../rows.js'
 import type { AppearedFile } from '../scanner.js'
 import { STOP_SERIES_CHOICE_ID } from './answers.js'
 import type { Arrival, ReadyArrivals } from './arrivals.js'
@@ -42,6 +43,8 @@ export const READY_GIVE_UP_MS: number = DAY_MS
 export const POSTER_KEEP_MS: number = 7 * DAY_MS
 const RETRY_MS = 2 * MINUTE_MS
 const RETRY_MAX_MS = HOUR_MS
+/** How often a title without a TMDB match is looked at again. */
+const UNMATCHED_RETRY_MS = 10 * MINUTE_MS
 const LOGGED_MAX = 1_000
 
 export interface ReadySenderDeps {
@@ -50,6 +53,8 @@ export interface ReadySenderDeps {
   readonly rules: Pick<ReadyRuleStore, 'list' | 'noteSent'>
   readonly posters: Pick<ReadyPosters, 'file' | 'release'>
   readonly subjectOf: (file: AppearedFile) => Promise<FollowedSubject | NotFollowed>
+  /** The stored item NOW: its TMDB match may come after its file. */
+  readonly itemOf: (id: string) => Promise<ItemRow | undefined>
   /** What the library holds NOW of what arrived; `null` when none of it is there any more. */
   readonly readTitle: (occurrence: Occurrence) => Promise<ReadyTitle | null>
   /** Everybody and their access NOW. A throw: could not be read. */
@@ -129,8 +134,8 @@ export class ReadySender {
     for (const arrival of await this.deps.arrivals.due()) {
       const tags = { itemId: arrival.id }
       try {
-        await this.noteArrival(arrival)
-        await this.deps.arrivals.done(arrival.id)
+        if (await this.noteArrival(arrival)) await this.deps.arrivals.done(arrival.id)
+        else await this.waitForMatch(arrival)
       } catch (error: unknown) {
         const now = this.deps.now()
         const meta = { error: String(error) }
@@ -153,16 +158,43 @@ export class ReadySender {
     }
   }
 
-  /** What is not followed is logged by the `ready` event. A throw: ask again. */
-  private async noteArrival({ id, appearedAt, file }: Arrival): Promise<void> {
+  /** A title TMDB has not matched cannot be told from one nobody follows: asked again for a day. */
+  private async waitForMatch({ id, appearedAt }: Arrival): Promise<void> {
+    const now = this.deps.now()
+    const over = now - appearedAt >= READY_GIVE_UP_MS
+    this.logOnce(
+      `match:${id}:${String(over)}`,
+      'info',
+      over
+        ? 'ready notification given up: no TMDB match in a day'
+        : 'ready notification waits: the title has no TMDB match yet',
+      { itemId: id },
+    )
+    if (over) await this.deps.arrivals.done(id)
+    else await this.deps.arrivals.retryAt(id, now + UNMATCHED_RETRY_MS)
+  }
+
+  /**
+   * `false`: nobody can say yet whether it is followed. What is not followed is logged by the `ready`
+   * event. A throw: ask again.
+   */
+  private async noteArrival({ id, appearedAt, file }: Arrival): Promise<boolean> {
     const { logger, occurrences } = this.deps
     const tags = { itemId: id }
-    const subject = await this.deps.subjectOf({ id, ...file })
-    if (!subject.followed) return
+    const titleId = file.kind === 'movie' ? id : file.parentId
+    // Read before the question: a match that lands in between is then asked about again, not lost.
+    const title = titleId === null ? undefined : await this.deps.itemOf(titleId)
+    const matched = file.kind === 'movie' ? title?.tmdbId : undefined
+    const subject = await this.deps.subjectOf({
+      id,
+      ...file,
+      tmdbId: file.tmdbId ?? matched ?? null,
+    })
+    if (!subject.followed) return title === undefined || title.tmdbId !== null
     const { seasonNumber: season, episodeNumber: episode } = file
     if (subject.kind === 'series' && (season === null || episode === null)) {
       logger.info('ready notification not sent: the file has no season or episode number', { tags })
-      return
+      return true
     }
     const part =
       season === null || episode === null || subject.kind === 'movie'
@@ -186,6 +218,7 @@ export class ReadySender {
         },
       )
     }
+    return true
   }
 
   /** One pass over what is due. Never overlaps itself, never throws. */
