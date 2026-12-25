@@ -74,6 +74,7 @@ const DEFAULT_ROWS = 32
 
 /** What Attach needs of a Terminal: its record's body, read from the instance list. */
 interface AttachTarget {
+  readonly name: string
   readonly nodeId: string
   readonly profileId: string
   readonly executable: string
@@ -92,8 +93,9 @@ function linesOf(values: Readonly<Record<string, unknown>>, key: string): readon
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 
-function attachTargetOf(values: Readonly<Record<string, unknown>>): AttachTarget {
+function attachTargetOf(name: string, values: Readonly<Record<string, unknown>>): AttachTarget {
   return {
+    name,
     nodeId: textOf(values, 'nodeId'),
     profileId: textOf(values, 'profileId'),
     executable: textOf(values, 'executable'),
@@ -202,9 +204,11 @@ export function TerminalDevices() {
         cols: DEFAULT_COLS,
         rows: DEFAULT_ROWS,
         ...(instance.executable ? { executable: instance.executable } : {}),
-        args: [...instance.args],
+        // An empty list would replace the profile's own arguments: leave the field out.
+        ...(instance.args.length > 0 ? { args: [...instance.args] } : {}),
         ...(instance.cwd ? { cwd: instance.cwd } : {}),
-        environment: [...instance.environment],
+        ...(instance.environment.length > 0 ? { environment: [...instance.environment] } : {}),
+        terminalName: instance.name,
       })
       setSessionNodeId(instance.nodeId)
       setAttached({ nodeId: instance.nodeId, sessionId: session.sessionId })
@@ -237,7 +241,10 @@ export function TerminalDevices() {
   const targetById = useMemo(
     () =>
       new Map(
-        (instances ?? []).map((instance) => [instance.id, attachTargetOf(instance.formValues)]),
+        (instances ?? []).map((instance) => [
+          instance.id,
+          attachTargetOf(instance.name, instance.formValues),
+        ]),
       ),
     [instances],
   )

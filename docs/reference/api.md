@@ -3028,7 +3028,7 @@
 
 ### `device-adoption` → `deviceAdoption.*`
 
-- **Source:** `packages/types/src/capabilities/device-adoption.cap.ts:416`
+- **Source:** `packages/types/src/capabilities/device-adoption.cap.ts:422`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** status(poll)
 - **Provider interface:** `IDeviceAdoptionProvider`
@@ -6343,7 +6343,7 @@
 | listProfiles | `terminalSession.listProfiles` | query | admin | `void` | `TerminalProfileInfoSchema[]` |
 | listSessions | `terminalSession.listSessions` | query | admin | `void` | `TerminalSessionInfoSchema[]` |
 | serverShellStatus | `terminalSession.serverShellStatus` | query | admin | `void` | `{ nodeId: string; enabled: boolean; idleMinutes: number; refusal: { code: "server-shell-disabled"; nodeId: string; message: string } \| null }` |
-| openSession | `terminalSession.openSession` | mutation | admin | `{ profileId: string; cols: number; rows: number; executable?: string; args?: string[]; cwd?: string; environment?: string[] }` | `TerminalSessionInfoSchema` |
+| openSession | `terminalSession.openSession` | mutation | admin | `{ profileId: string; cols: number; rows: number; executable?: string; args?: string[]; cwd?: string; environment?: string[]; terminalName?: string }` | `TerminalSessionInfoSchema` |
 | resize | `terminalSession.resize` | mutation | admin | `{ sessionId: string; cols: number; rows: number }` | `void` |
 | pullOutput | `terminalSession.pullOutput` | mutation | admin | `{ sessionId: string; afterSeq: number; waitMs?: number = 0; waitForOutput?: boolean }` | `TerminalOutputBatchSchema` |
 | writeInput | `terminalSession.writeInput` | mutation | admin | `{ sessionId: string; data: string }` | `void` |

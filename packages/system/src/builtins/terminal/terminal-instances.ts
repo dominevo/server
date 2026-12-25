@@ -96,33 +96,19 @@ export function rawInstanceOfRecord(
   };
 }
 
-/** The profile defaults a Terminal write may copy into the record. */
-export interface TerminalProfileDefaults {
-  /** The node's resolved path. Present on a listed profile and deliberately never copied. */
-  readonly executable?: string;
-  readonly args?: readonly string[];
-  readonly cwd?: string;
-  readonly environment?: readonly string[];
-}
-
 /**
- * The spawn fields a saved Terminal keeps. Empty arguments, directory and
- * environment take the profile's; the executable is NEVER copied — an empty
- * field stays empty so the node resolves its own profile path at spawn (a
- * snapshot froze a path the node later moved).
+ * The spawn fields a saved Terminal keeps: only what the operator typed. An
+ * empty field stays empty and the node resolves its own profile at spawn; a
+ * copy of the profile's value froze paths the node later moved.
  */
 export function instanceSpawnFields(
   body: TerminalBody,
-  profile: TerminalProfileDefaults,
 ): Pick<TerminalBody, "executable" | "args" | "cwd" | "environment"> {
   return {
     executable: body.executable.trim(),
-    args: body.args.length > 0 ? body.args : [...(profile.args ?? [])],
-    cwd: body.cwd.trim() || profile.cwd || "",
-    environment:
-      body.environment.length > 0
-        ? body.environment
-        : [...(profile.environment ?? [])],
+    args: body.args,
+    cwd: body.cwd.trim(),
+    environment: body.environment,
   };
 }
 

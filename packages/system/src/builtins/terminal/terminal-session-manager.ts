@@ -17,6 +17,7 @@ import type {
   TerminalProfileInfo,
   TerminalSessionInfo,
 } from '@dominevo/types'
+import { namesMissingCursesShim } from './curses-shim.js'
 import { settingsSchemaForProfile } from './profile-settings.js'
 import { buildProfiles, findProfile, type TerminalProfile } from './profiles.js'
 import type { PtyEnvMode, PtyProcess, PtySpawner } from './pty.js'
@@ -291,6 +292,36 @@ export class TerminalSessionManager implements ITerminalSessionProvider {
       .map((s) => ({ ...s.info, openedBy: s.openedByUserId, lastActivityAt: s.lastIoAt }))
   }
 
+  /**
+   * The environment a session was opened with, minus what an older save froze:
+   * an entry the node's own profile also sets and that names a curses-shim
+   * folder this node no longer has. Everything else was typed and wins.
+   */
+  private liveEnvironment(
+    profile: TerminalProfile,
+    entries: readonly string[],
+    terminalName: string | undefined,
+  ): Readonly<Record<string, string>> {
+    const kept = Object.entries(environmentEntriesToRecord(entries)).filter(([variable, value]) => {
+      if (profile.env?.[variable] === undefined || !namesMissingCursesShim(value)) return true
+      const who = terminalName === undefined ? 'a terminal with no name' : `'${terminalName}'`
+      this.opts.logger.warn(
+        `terminal: the saved ${variable} of ${who} names a folder that does not exist on this node; using the node's own`,
+        {
+          meta: {
+            terminal: terminalName ?? null,
+            profileId: profile.profileId,
+            nodeId: this.opts.nodeId,
+            variable,
+            value,
+          },
+        },
+      )
+      return false
+    })
+    return Object.fromEntries(kept)
+  }
+
   async openSession(input: {
     readonly profileId: string
     readonly cols: number
@@ -299,6 +330,8 @@ export class TerminalSessionManager implements ITerminalSessionProvider {
     readonly args?: readonly string[]
     readonly cwd?: string
     readonly environment?: readonly string[]
+    /** The saved Terminal this session runs, for the log lines about its record. */
+    readonly terminalName?: string
     readonly caller?: CapCaller
   }): Promise<TerminalSessionInfo> {
     const profile = findProfile(this.profiles, input.profileId)
@@ -350,7 +383,7 @@ export class TerminalSessionManager implements ITerminalSessionProvider {
       : {
           ...this.opts.env,
           ...profile.env,
-          ...environmentEntriesToRecord(input.environment ?? []),
+          ...this.liveEnvironment(profile, input.environment ?? [], input.terminalName),
         }
     const envMode: PtyEnvMode = locked ? 'replace' : 'merge'
 

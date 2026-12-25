@@ -308,6 +308,21 @@ describe('TerminalPage', () => {
     })
   })
 
+  it('Attach leaves out what the record does not say, so the node uses the profile', async () => {
+    renderPage()
+    const row = screen.getByText('BTM old-mac').closest('tr')!
+    fireEvent.click(within(row).getByRole('button', { name: /attach/i }))
+    await waitFor(() =>
+      expect(mocks.openSession).toHaveBeenCalledWith({
+        nodeId: 'old-mac',
+        profileId: 'monitor',
+        cols: expect.any(Number),
+        rows: expect.any(Number),
+        terminalName: 'BTM old-mac',
+      }),
+    )
+  })
+
   it('renders one table and no per-node card; a node without a provider is not queried', () => {
     renderPage()
     expect(screen.getAllByRole('table')).toHaveLength(1)
