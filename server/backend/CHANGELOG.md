@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The names, descriptions and settings of addon widgets are answered in the reader's language
 - The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
+### Changed
+
+- People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
 
 ## [0.1.219] - 2026-12-25
 

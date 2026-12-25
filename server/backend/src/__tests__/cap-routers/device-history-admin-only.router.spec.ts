@@ -3,7 +3,8 @@
  * `recordBuckets`), the per-device switch and the operator status are ADMIN-only
  * — a signed-in viewer must not write another addon's series or silence a
  * device's history. The two reads (`listSeries`, `query`) and the switch's read
- * stay `protected`, pinned so a widening is a diff.
+ * stay `protected`, pinned so a widening is a diff; who a person may read is
+ * `device-history-person-reads.router.spec.ts`.
  *
  * Two layers, as in `device-state-claims-admin-only.router.spec.ts`: the tier
  * each method RESOLVES to, and the LIVE router refusing every access role with

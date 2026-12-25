@@ -18,10 +18,11 @@ import { personSessionScopes } from './person-session-scopes.js'
 /** A camera widget opens snapshots and live view: the person needs both. */
 const CAMERA_PROBES = ['snapshot.getSnapshot', 'webrtcSession.createSession'] as const
 /**
- * The series read that names its device. A chart opens `deviceHistory.queryMany`, which has the
- * same tier but hides its device ids inside items, where the device gate cannot see them.
+ * What a chart widget opens. The batch hides its device ids inside `items`, where the device gate
+ * cannot see them, so it stays an administrator read although a person may read one series of one
+ * device with `deviceHistory.query` (planning#1422): asking that one would place charts that fail.
  */
-const CHART_PROBE = 'deviceHistory.query'
+const CHART_PROBE = 'deviceHistory.queryMany'
 
 /**
  * Whether the hub's mirror knows the device and what it hangs from. Ownership is the read that
