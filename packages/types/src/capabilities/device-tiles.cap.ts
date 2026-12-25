@@ -344,8 +344,11 @@ export const ResolveWidgetItemSchema = z.object({
 })
 export type ResolveWidgetItem = z.infer<typeof ResolveWidgetItemSchema>
 
-/** `mixed` = the devices do not measure the same thing. */
-export const WidgetValueReasonSchema = z.enum(['unread', 'formula', 'mixed'])
+/**
+ * `mixed` = the devices do not measure the same thing; `unknown` = what one of them measures is not
+ * known, so it is put together with no other.
+ */
+export const WidgetValueReasonSchema = z.enum(['unread', 'formula', 'mixed', 'unknown'])
 export type WidgetValueReason = z.infer<typeof WidgetValueReasonSchema>
 
 /** Every count is of the devices the CALLER sees; nothing tells that there are others. */

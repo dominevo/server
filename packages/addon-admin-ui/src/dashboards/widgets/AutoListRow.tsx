@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { usePageTilesContext, useTile } from '../data/page-tiles'
 import type { AutoRow } from '../data/pressed-rows'
 import { numberText } from './number-text'
-import { KIND_ICONS, type RuleKind } from './rule-texts'
+import { isNumeric, KIND_ICONS, type RuleKind } from './rule-texts'
 import { ControlsHidden, NotReadLink } from './TileCard'
 import { TONE_FILL, useIcon } from './TileFrame'
 import { mainAction } from './tile-controls'
@@ -83,9 +83,8 @@ function DeviceRow({
   // The state it had when its button was pressed: until the hub says another, nothing is claimed.
   const [stateBefore, setStateBefore] = useState<string | null>(null)
   const own = useIcon(tile.icon)
-  const compared = row.value !== null
   const offline = tile.state === 'offline'
-  const Icon = offline ? CloudOff : compared ? KIND_ICONS[kind] : own
+  const Icon = offline ? CloudOff : row.value !== null ? KIND_ICONS[kind] : own
   const waiting = row.pressed && tile.state === stateBefore
   const lit = tile.lit === true && tile.tone !== 'muted' && !waiting
   const tone = row.value !== null ? numberTone(kind, row.value) : lit ? tile.tone : 'muted'
@@ -117,7 +116,7 @@ function DeviceRow({
         {said}
       </span>
       {/* What a device can do has nothing to say about a number that is compared. */}
-      {!still && !compared && (
+      {!still && !isNumeric(kind) && (
         <RunButton
           deviceId={row.deviceId}
           tile={tile}

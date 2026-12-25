@@ -77,13 +77,9 @@ import {
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { choiceMark, chosenOf, ownChoice, ownChoicesOf, type ChoiceMark } from './own-choice.js'
 import { readValues as readWidgetValues } from './read-values.js'
-import {
-  type DeviceStatesPort,
-  fleetReader,
-  type SharedReadClock,
-  sharedRead,
-} from './fleet-snapshot.js'
+import { type DeviceStatesPort, fleetReader } from './fleet-snapshot.js'
 import { resolveWidgets as resolvePage } from './resolve-widgets.js'
+import { type SharedReadClock, sharedRead } from './shared-read.js'
 import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
 import { followsControlDefault, isShownInNotification } from '../camera-controls/quick-control.js'
 import {
@@ -274,7 +270,10 @@ export function revisionOf(
 
 const REAL_CLOCK: SharedReadClock = {
   now: Date.now,
-  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms)
+    return () => clearTimeout(timer)
+  },
 }
 
 const revisionOfPage = (widgets: readonly ResolvedWidget[], watch: readonly number[]): string =>
@@ -733,6 +732,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const fleetNow = sharedRead(
     fleetReader(
       { deviceList: deps.deviceList, deviceStates: deps.deviceStates, deviceManager },
+      deps.logger,
       clock.now,
     ),
     clock,
@@ -750,10 +750,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       const { widgets, watch } = await resolvePage(
         {
           fleet,
-          deviceManager: deviceManager(),
           sees: (deviceId) => mayView(subject, userId, deviceId),
           now: clock.now,
-          logger: deps.logger,
         },
         input.items,
       )

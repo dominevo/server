@@ -55,6 +55,7 @@ function ListPreview({ rule, preview }: { rule: DeviceRule; preview: AutoPreview
                     rule={rule}
                     answer={list}
                     rows={auto.rowsOf(list.widgetId)}
+                    stale={auto.stale}
                     onPress={nothing}
                   />
                 </div>

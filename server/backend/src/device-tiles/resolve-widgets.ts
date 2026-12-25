@@ -21,8 +21,6 @@ import {
   convertUnit,
   type DeviceRule,
   groupTemplate,
-  type IScopedLogger,
-  membersSeenBy,
   readAutoList,
   readComputedValue,
   readDeviceRule,
@@ -31,23 +29,16 @@ import {
   type ResolvedWidget,
   type ResolveWidgetItem,
   resolveReadingDisplay,
-  type RoleDisplayDefault,
   type RuleMember,
   toneOf,
 } from '@dominevo/types'
-import {
-  type DeviceManagerPort,
-  errorText,
-  type ShownDeviceInfo,
-} from '../camera-controls/linked-set.js'
+import type { RoleDefaults } from './device-facts.js'
 import type { FleetSnapshot } from './fleet-snapshot.js'
 
 export interface ResolveWidgetsDeps {
   readonly fleet: FleetSnapshot
-  readonly deviceManager: DeviceManagerPort
   readonly sees: (deviceId: number) => boolean
   readonly now: () => number
-  readonly logger: IScopedLogger
 }
 
 export interface ResolvedPage {
@@ -80,10 +71,10 @@ const isFloor = ({ test }: DeviceRule): boolean =>
 function sorted(
   { rule, sort }: AutoListSpec,
   matches: readonly RuleMember[],
-  fleet: FleetSnapshot,
+  { fleet, sees }: ResolveWidgetsDeps,
 ): readonly RuleMember[] {
   const nameOf = ({ id }: RuleMember): string => fleet.devices.get(id)?.name ?? ''
-  const roomOf = ({ id }: RuleMember): string | null => fleet.roomOf(id)
+  const roomOf = ({ id }: RuleMember): string | null => fleet.roomOf(id, sees)
   const byName = (a: RuleMember, b: RuleMember): number =>
     byText(nameOf(a), nameOf(b)) || a.id - b.id
   const byRoom = (a: RuleMember, b: RuleMember): number => {
@@ -108,8 +99,6 @@ function countsOf(members: readonly RuleMember[]) {
 
 const idsOf = (members: readonly RuleMember[]): readonly number[] => members.map(({ id }) => id)
 
-type RoleDefaults = Readonly<Record<string, RoleDisplayDefault>>
-
 /** How the numbers of a rule are shown: one unit for the whole list, the one of the household. */
 function listDisplay(rule: DeviceRule, roles: RoleDefaults): ReadingDisplay | null {
   const template = groupTemplate(rule.kind)
@@ -133,15 +122,15 @@ function resolveList(
   deps: ResolveWidgetsDeps,
   roles: RoleDefaults,
 ): Answer {
-  const members = membersSeenBy(deps.fleet.judged(spec.rule), deps.sees)
+  const members = deps.fleet.membersOf(spec.rule, deps.sees)
   const { matches, matched, checked, unread } = countsOf(members)
   const display = listDisplay(spec.rule, roles)
   const baseUnit = groupTemplate(spec.rule.kind)?.baseUnit
-  const rows = sorted(spec, matches, deps.fleet)
+  const rows = sorted(spec, matches, deps)
     .slice(0, spec.limit)
     .map(({ id, value }) => ({
       deviceId: id,
-      room: deps.fleet.roomOf(id),
+      room: deps.fleet.roomOf(id, deps.sees),
       value: value === null || display === null ? null : inUnit(value, baseUnit, display.unit),
     }))
   return {
@@ -169,7 +158,7 @@ function resolveCount(
   rule: DeviceRule,
   deps: ResolveWidgetsDeps,
 ): Answer {
-  const members = membersSeenBy(deps.fleet.judged(rule), deps.sees)
+  const members = deps.fleet.membersOf(rule, deps.sees)
   const result = computeCount(countsOf(members))
   const tone = toneOf(result.value, spec.thresholds)
   return {
@@ -186,52 +175,14 @@ interface InputRead extends ComputedInputRead {
 
 const NOT_READ: InputRead = { value: null, quantity: undefined, display: null }
 
-/** What a device says about its readings. */
-interface DeviceFacts {
-  readonly fields: ReadonlyMap<string, ReadingQuantity | undefined>
-  readonly info: ShownDeviceInfo | null
-}
-
-type FactsOf = (deviceId: number) => Promise<DeviceFacts | null>
-
-function factsReader({ deviceManager, logger }: ResolveWidgetsDeps): FactsOf {
-  const held = new Map<number, Promise<DeviceFacts | null>>()
-  const read = async (deviceId: number): Promise<DeviceFacts | null> => {
-    try {
-      const [wireable, info] = await Promise.all([
-        deviceManager.getWireableFields({ deviceId }),
-        deviceManager.getDevice({ deviceId }),
-      ])
-      const fields = wireable.caps.flatMap(({ cap, fields: own }) =>
-        own
-          .filter(({ item }) => item !== true)
-          .map(({ path, quantity }) => [`${cap}|${path}`, quantity] as const),
-      )
-      return { fields: new Map(fields), info }
-    } catch (err) {
-      logger.warn('a device of a computed value could not be read — the reading is missing', {
-        tags: { deviceId },
-        meta: { error: errorText(err) },
-      })
-      return null
-    }
-  }
-  return (deviceId) => {
-    const facts = held.get(deviceId) ?? read(deviceId)
-    held.set(deviceId, facts)
-    return facts
-  }
-}
-
 async function readInput(
   { deviceId, cap, path }: ComputedInput,
   deps: ResolveWidgetsDeps,
-  factsOf: FactsOf,
   roles: RoleDefaults,
 ): Promise<InputRead> {
   const { fleet, sees } = deps
   if (!sees(deviceId) || !fleet.bound(deviceId).has(cap)) return NOT_READ
-  const facts = await factsOf(deviceId)
+  const facts = await fleet.factsOf(deviceId)
   // Only a field the device offers as a reading: a state can hold things that are nobody's to read.
   if (facts === null || !facts.fields.has(`${cap}|${path}`)) return NOT_READ
   const { info } = facts
@@ -260,6 +211,15 @@ const converted =
   (read: InputRead): ComputedInputRead =>
     typeof read.value === 'number' ? { value: inUnit(read.value, from, to) } : read
 
+/** Why these cannot be put together in one number. Two unknown quantities are not the same one. */
+function apartBecause(
+  quantities: readonly (ReadingQuantity | undefined)[],
+): 'mixed' | 'unknown' | null {
+  if (quantities.length < 2) return null
+  if (new Set(quantities.filter((one) => one !== undefined)).size > 1) return 'mixed'
+  return quantities.includes(undefined) ? 'unknown' : null
+}
+
 function shownValue(
   spec: ComputedOfInputs,
   reads: readonly InputRead[],
@@ -272,12 +232,13 @@ function shownValue(
     const unit = spec.unit ?? ''
     return { ...base, unit, baseUnit: unit, decimals: spec.decimals ?? null, tone }
   }
-  const quantities = new Set(reads.filter((r) => r.display !== null).map((r) => r.quantity))
-  if (quantities.size > 1) {
+  const known = reads.filter((r) => r.display !== null).map((r) => r.quantity)
+  const reason = apartBecause(known)
+  if (reason !== null) {
     const none = { unit: '', baseUnit: '', decimals: null, tone: 'normal' as const }
-    return { ...base, value: null, reason: 'mixed', ...none }
+    return { ...base, value: null, reason, ...none }
   }
-  const [quantity] = quantities
+  const [quantity] = known
   const baseUnit = (quantity && baseUnitOf(quantity)) ?? ''
   const usual = sharedUnit(reads)
   const unit = spec.unit !== undefined && canConvertUnit(baseUnit, spec.unit) ? spec.unit : usual
@@ -299,10 +260,9 @@ async function resolveInputs(
   widgetId: string,
   spec: ComputedOfInputs,
   deps: ResolveWidgetsDeps,
-  factsOf: FactsOf,
   roles: RoleDefaults,
 ): Promise<Answer> {
-  const reads = await Promise.all(spec.inputs.map((one) => readInput(one, deps, factsOf, roles)))
+  const reads = await Promise.all(spec.inputs.map((one) => readInput(one, deps, roles)))
   const watch = spec.inputs.map(({ deviceId }) => deviceId).filter(deps.sees)
   return { widget: { kind: 'value', widgetId, ...shownValue(spec, reads, deps.now()) }, watch }
 }
@@ -313,17 +273,6 @@ const invalid = (widgetId: string, message: string): Answer => ({
   widget: { kind: 'invalid', widgetId, message },
   watch: [],
 })
-
-async function roleDefaultsOf(deps: ResolveWidgetsDeps): Promise<RoleDefaults> {
-  try {
-    return (await deps.deviceManager.getRoleDisplayDefaults({})).defaults
-  } catch (err) {
-    deps.logger.warn('role display defaults unreadable — computed values use the metric default', {
-      meta: { error: errorText(err) },
-    })
-    return {}
-  }
-}
 
 export async function resolveWidgets(
   given: ResolveWidgetsDeps,
@@ -337,15 +286,12 @@ export async function resolveWidgets(
     return answer
   }
   const deps = { ...given, sees }
-  const factsOf = factsReader(deps)
-  let roles: Promise<RoleDefaults> | null = null
   const answers = await Promise.all(
     items.map(async ({ widgetId, widget, config }): Promise<Answer> => {
-      roles ??= roleDefaultsOf(deps)
       if (widget === 'auto-list') {
         const list = readAutoList(config)
         return list.ok
-          ? resolveList(widgetId, list.spec, deps, await roles)
+          ? resolveList(widgetId, list.spec, deps, await deps.fleet.roleDefaults())
           : invalid(widgetId, list.problem)
       }
       const read = readComputedValue(config)
@@ -357,7 +303,7 @@ export async function resolveWidgets(
           ? resolveCount(widgetId, spec, rule.rule, deps)
           : invalid(widgetId, rule.problem)
       }
-      return resolveInputs(widgetId, spec, deps, factsOf, await roles)
+      return resolveInputs(widgetId, spec, deps, await deps.fleet.roleDefaults())
     }),
   )
   return {

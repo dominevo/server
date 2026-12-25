@@ -6,16 +6,33 @@ import { useTranslation } from 'react-i18next'
 import { useAutoWidgets } from '../data/auto-widgets'
 import type { AutoRow } from '../data/pressed-rows'
 import { AutoListRow } from './AutoListRow'
-import { answerOf, AutoState, NotAllRead } from './AutoState'
+import { answerOf, AutoState, MayBeOld, NotAllRead } from './AutoState'
 import { ListTile } from './ListTile'
 import { allWellText, KIND_ICONS, ruleName } from './rule-texts'
 import { type CoreWidgetProps, textSetting } from './widget-props'
 
 type ListAnswer = Extract<ResolvedWidget, { kind: 'list' }>
 
-function NothingFound({ rule, answer }: { rule: DeviceRule; answer: ListAnswer }): ReactNode {
+type NothingFoundProps = Pick<AutoListBodyProps, 'rule' | 'answer' | 'stale'>
+
+function NothingFound({ rule, answer, stale }: NothingFoundProps): ReactNode {
   const { t } = useTranslation()
   const { checked, unread } = answer
+  const well = allWellText(rule, t)
+  if (stale) {
+    // In one line: the card of a list that found nothing may have room for no other.
+    const last =
+      checked === 0
+        ? t('dashboards.auto.noDevice')
+        : unread > 0
+          ? t('dashboards.auto.unread', { count: unread, total: checked })
+          : (well ?? t('dashboards.auto.none'))
+    return (
+      <NotAllRead>
+        <span className="text-foreground">{`${last} · ${t('dashboards.auto.old')}`}</span>
+      </NotAllRead>
+    )
+  }
   if (checked === 0) {
     return <p className="text-sm text-foreground-muted">{t('dashboards.auto.noDevice')}</p>
   }
@@ -28,7 +45,6 @@ function NothingFound({ rule, answer }: { rule: DeviceRule; answer: ListAnswer }
       </NotAllRead>
     )
   }
-  const well = allWellText(rule, t)
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-sm text-foreground">
       {well !== null && <CircleCheck className="size-4 shrink-0 text-success" aria-hidden />}
@@ -44,13 +60,15 @@ export interface AutoListBodyProps {
   readonly rule: DeviceRule
   readonly answer: ListAnswer
   readonly rows: readonly AutoRow[]
+  /** It could not be read again. */
+  readonly stale: boolean
   readonly onPress: (deviceId: number, sent: boolean) => void
 }
 
-export function AutoListBody({ rule, answer, rows, onPress }: AutoListBodyProps): ReactNode {
+export function AutoListBody({ rule, answer, rows, stale, onPress }: AutoListBodyProps): ReactNode {
   const { t } = useTranslation()
   const { matched, checked, unread } = answer
-  if (rows.length === 0) return <NothingFound rule={rule} answer={answer} />
+  if (rows.length === 0) return <NothingFound rule={rule} answer={answer} stale={stale} />
   const more = matched - answer.rows.length
   return (
     <>
@@ -73,6 +91,11 @@ export function AutoListBody({ rule, answer, rows, onPress }: AutoListBodyProps)
       {unread > 0 && (
         <div className="pt-1.5">
           <NotAllRead>{t('dashboards.auto.unread', { count: unread, total: checked })}</NotAllRead>
+        </div>
+      )}
+      {stale && (
+        <div className="pt-1.5">
+          <MayBeOld />
         </div>
       )}
     </>
@@ -98,6 +121,7 @@ export function AutoListWidget({ widget }: CoreWidgetProps): ReactNode {
         rule={rule}
         answer={answer}
         rows={auto.rowsOf(widget.id)}
+        stale={auto.stale}
         onPress={(deviceId, sent) => auto.pressed(widget.id, deviceId, sent)}
       />
     </ListTile>

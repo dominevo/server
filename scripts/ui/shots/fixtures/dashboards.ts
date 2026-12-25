@@ -228,6 +228,9 @@ const addonNames = () =>
     process: { mode: 'forked', state: (id === 'demo' && widgetsAsked()) || 'running' },
   }))
 
+/** The automatic widgets were answered once (`?auto=stale`). */
+let answered = false
+
 export default defineFixtures({
   area: 'dashboards',
   description: 'Dashboards: a home with every core widget, and a page with what has no state',
@@ -239,13 +242,16 @@ export default defineFixtures({
       revision: 'r1',
       tiles: deviceIds.map((id) => DEMO_TILES.get(id) ?? null),
     }),
-    // `?auto=old`: a hub that does not know the question; `?auto=failed`: no answer.
+    // `?auto=old`: a hub that does not know the question; `?auto=failed`: no answer;
+    // `?auto=stale`: one answer, and none after it.
     'deviceTiles.resolveWidgets': ({ items }: { readonly items: readonly ResolveWidgetItem[] }) => {
       const wanted = new URLSearchParams(window.location.search).get('auto')
       if (wanted === 'old') {
         return { __error: 'No procedure found on path "deviceTiles.resolveWidgets"' }
       }
       if (wanted === 'failed') return { __error: 'no answer' }
+      if (wanted === 'stale' && answered) return { __error: 'no answer' }
+      answered = true
       return { unchanged: false, revision: 'r1', widgets: items.map(demoAnswerOf), watch: [] }
     },
     'deviceManager.listAreas': AREAS,

@@ -8,7 +8,12 @@ import { Button, EmptyState } from '@dominevo/ui-library'
 import { EyeOff, LayoutGrid, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AutoWidgetsContext, autoItemsOf, useAutoWidgetsRead } from '../data/auto-widgets'
+import {
+  type AutoWidgets,
+  AutoWidgetsContext,
+  autoItemsOf,
+  useAutoWidgetsRead,
+} from '../data/auto-widgets'
 import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-tiles'
 import { useVerdicts } from '../data/use-verdicts'
 import { GridCanvas } from '../grid/GridCanvas'
@@ -21,15 +26,26 @@ import { devicesOf, usePageParts, useWidgetSizes } from './page-parts'
 
 const nothing = (): void => undefined
 
-export function StaleNotice({ tiles }: { readonly tiles: PageTiles }): ReactNode {
+export interface StaleNoticeProps {
+  readonly tiles: PageTiles
+  readonly auto: AutoWidgets
+}
+
+/** Something on the page could not be read again; nothing when all of it was. */
+export function StaleNotice({ tiles, auto }: StaleNoticeProps): ReactNode {
   const { t } = useTranslation()
+  if (!tiles.stale && !auto.stale) return null
+  const readAgain = (): void => {
+    if (tiles.stale) tiles.reload()
+    if (auto.stale) auto.reload()
+  }
   return (
     <p role="status" className="mb-3 flex items-center gap-2 text-xs text-warning">
       <TriangleAlert className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">{t('dashboards.stale')}</span>
       {/* Without the hub nothing can be read; it is read by itself when the hub is back. */}
       {tiles.connected && (
-        <Button type="button" variant="ghost" size="sm" onClick={tiles.reload}>
+        <Button type="button" variant="ghost" size="sm" onClick={readAgain}>
           {t('dashboards.retry')}
         </Button>
       )}
@@ -109,7 +125,7 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
   return (
     <AutoWidgetsContext.Provider value={auto}>
       <PageTilesContext.Provider value={tiles}>
-        {tiles.stale && <StaleNotice tiles={tiles} />}
+        <StaleNotice tiles={tiles} auto={auto} />
         <GridCanvas
           sections={layout.sections}
           breakpoint={breakpoint}

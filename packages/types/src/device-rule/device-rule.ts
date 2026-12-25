@@ -20,7 +20,7 @@ const isRange = (operator: DeviceRuleOperator): boolean =>
   operator === 'between' || operator === 'outside'
 
 export const DeviceRuleTestSchema = z.union([
-  /** `any` asks nothing: every device of the kind. */
+  /** `any` asks nothing: every device of the kind that answers. */
   z.enum(['any', 'active', 'inactive']),
   z.object({
     operator: DeviceRuleOperatorSchema,
@@ -70,7 +70,10 @@ export function readDeviceRule(value: unknown): DeviceRuleRead {
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     const at = issue?.path.map(String).join('.') ?? ''
-    return { ok: false, problem: `the rule is not one this hub knows${at === '' ? '' : ` (${at})`}` }
+    return {
+      ok: false,
+      problem: `the rule is not one this hub knows${at === '' ? '' : ` (${at})`}`,
+    }
   }
   const problem = testProblem(parsed.data) ?? roomsProblem(parsed.data)
   return problem === null ? { ok: true, rule: parsed.data } : { ok: false, problem }
@@ -87,7 +90,6 @@ export function deviceRuleProblem(value: unknown): string | null {
 export interface RuleDevice {
   readonly id: number
   readonly type: string
-  readonly areaId: string | null
   readonly online: boolean
   /** The device this one is folded under. */
   readonly parentId?: number | null | undefined
@@ -146,9 +148,8 @@ function passes(test: Exclude<DeviceRuleTest, 'any'>, reading: number | boolean)
 }
 
 function outcomeOf(test: DeviceRuleTest, reading: number | boolean | null): RuleMember['outcome'] {
-  if (test === 'any') return 'match'
   if (reading === null) return 'unread'
-  return passes(test, reading) ? 'match' : 'miss'
+  return test === 'any' || passes(test, reading) ? 'match' : 'miss'
 }
 
 function changedAtOf(slice: Readonly<Record<string, unknown>> | null): number | null {
@@ -164,7 +165,8 @@ function memberOf(
   const anyType = ANY_TYPE.has(kind)
   if (!anyType && !template.memberDeviceTypes.some((type) => type === device.type)) return null
   const accept = template.accept.find(
-    ({ cap, fieldPath }) => device.caps.has(cap) && !neverOffered(cap, fieldPath, device.slice(cap)),
+    ({ cap, fieldPath }) =>
+      device.caps.has(cap) && !neverOffered(cap, fieldPath, device.slice(cap)),
   )
   if (accept === undefined) return null
   const slice = device.slice(accept.cap)
@@ -193,29 +195,35 @@ function inRooms(rooms: DeviceRule['rooms'], parents: RoomParents): (at: string 
   return (at) => holds(at) === (rooms.mode === 'only')
 }
 
-/** Every device the rule is about, judged. BEFORE anybody's rights: never hand this out as it is. */
-export function judgeRule(
-  rule: DeviceRule,
-  devices: readonly RuleDevice[],
-  parents: RoomParents,
-): readonly RuleMember[] {
+/**
+ * Every device of the kind, judged, whatever its room: which room a device is in depends on who
+ * looks. BEFORE anybody's rights: never hand this out as it is.
+ */
+export function judgeRule(rule: DeviceRule, devices: readonly RuleDevice[]): readonly RuleMember[] {
   const template = groupTemplate(rule.kind)
   if (template === null) return []
-  const here = inRooms(rule.rooms, parents)
-  return devices.flatMap((device) =>
-    here(device.areaId) ? (memberOf(rule, template, device) ?? []) : [],
-  )
+  return devices.flatMap((device) => memberOf(rule, template, device) ?? [])
+}
+
+/** The person a judged rule is answered to. */
+export interface RuleLooker {
+  readonly sees: (deviceId: number) => boolean
+  /** The room a device is in, as far as this person may know. */
+  readonly roomOf: (deviceId: number) => string | null
 }
 
 /**
- * What one person gets of a judged rule: only the devices they see, and a reading once when a
- * device repeats the one of the device it is folded under.
+ * What one person gets of a judged rule: only the devices they see, in the rooms of the rule, and a
+ * reading once when a device repeats the one of the device it is folded under.
  */
 export function membersSeenBy(
+  { rooms }: DeviceRule,
   members: readonly RuleMember[],
-  sees: (deviceId: number) => boolean,
+  { sees, roomOf }: RuleLooker,
+  parents: RoomParents,
 ): readonly RuleMember[] {
-  const seen = members.filter(({ id }) => sees(id))
+  const here = inRooms(rooms, parents)
+  const seen = members.filter(({ id }) => sees(id) && here(roomOf(id)))
   const byId = new Map(seen.map((member) => [member.id, member]))
   return seen.filter(({ under, outcome, value }) => {
     const parent = under === undefined ? undefined : byId.get(under)
