@@ -10,6 +10,7 @@ import { type BrowseRequest, type BrowseShelf, browseTitles } from './browse.js'
 import { personImageKey } from './item-details.js'
 import { type LanguageText, LanguageTexts } from './language-text.js'
 import {
+  type IndexedChild,
   type IndexedPerson,
   type IndexedTitle,
   type LibraryIndex,
@@ -17,6 +18,7 @@ import {
 } from './library-index.js'
 import { searchLibraryIndex } from './library-search.js'
 import { DEFAULT_PAGE_SIZE, imagePathOf, type LibraryStore } from './library-store.js'
+import { maySee, type PersonRule } from './visibility.js'
 import { type TitleWatchMap, UNWATCHED, WatchStates } from './watch-state.js'
 
 /**
@@ -29,6 +31,12 @@ export interface PersonView {
   readonly sees: (titleId: string) => boolean
   readonly watch: TitleWatchMap
   readonly text: LanguageText
+}
+
+function titlesSeen(index: LibraryIndex, rule: PersonRule): readonly IndexedTitle[] {
+  return index.titles.filter((title) =>
+    maySee(rule, { id: title.id, parentId: null, age: title.age }),
+  )
 }
 
 export interface BrowseInput extends Omit<BrowseRequest, 'shelf'> {
@@ -53,38 +61,56 @@ export class LibraryBrowser {
     now: () => number = Date.now,
   ) {
     const logger = store.logger
-    this.indexes = new LibraryIndexCache(store.db, logger, now)
+    this.indexes = new LibraryIndexCache(store.db, logger, store.ageOf, now)
     this.watch = new WatchStates(store.db, (message) => {
       logger.warn(`dropped an unreadable progress row: ${message}`)
     })
     this.texts = new LanguageTexts(store.serverLanguage)
   }
 
-  /**
-   * THE rule of what `userId` may see, of the titles the library holds: every list, count and search
-   * result is cut by it, with the index ({@link viewFor}) or without ({@link seenAmong}). A rule
-   * about who sees what (an item hidden from a person today) belongs here and nowhere after it.
-   */
-  private async mayShow(userId: string): Promise<(titleId: string) => boolean> {
-    const blocked = await this.store.blockedItemIds(userId)
-    return (titleId) => !blocked.has(titleId)
-  }
-
   /** Those of `ids` that `userId` may see, in that order, from the rows of those ids alone. */
   private async seenAmong(userId: string, ids: readonly string[]): Promise<readonly string[]> {
-    const held = await this.store.titleIdsAmong(ids)
-    const mayShow = await this.mayShow(userId)
-    return ids.filter((id) => held.has(id) && mayShow(id))
+    const seen = await this.store.titlesSeenAmong(userId, ids)
+    return ids.filter((id) => seen.has(id))
   }
 
-  /** The whole library as `userId` may see it: the index, cut by the rule. */
+  /** Every title the library holds, whoever asks: for the administrator's counts only. */
+  async allTitles(): Promise<readonly IndexedTitle[]> {
+    return (await this.indexes.current()).titles
+  }
+
+  /** The titles `userId` may see: the index, cut by {@link maySee}. */
+  async titlesFor(userId: string): Promise<readonly IndexedTitle[]> {
+    return titlesSeen(await this.indexes.current(), await this.store.ruleFor(userId))
+  }
+
+  /**
+   * Which episodes `userId` may see. Their own ratings are read only for a person with a limit: no
+   * list needs them, and the index would hold the credits of every episode for them.
+   */
+  private async episodesFor(
+    userId: string,
+    index: LibraryIndex,
+  ): Promise<(child: IndexedChild) => boolean> {
+    const rule = await this.store.ruleFor(userId)
+    const own = rule.maxAge === null ? null : await this.indexes.ownChildAges(index)
+    return (child) =>
+      maySee(rule, {
+        id: child.id,
+        parentId: child.parentId,
+        age: own?.get(child.id) ?? index.titleById.get(child.parentId)?.age ?? null,
+      })
+  }
+
+  /** The whole library as `userId` may see it. */
   async viewFor(userId: string, language: string | undefined): Promise<PersonView> {
     const index = await this.indexes.current()
-    const mayShow = await this.mayShow(userId)
+    const titles = titlesSeen(index, await this.store.ruleFor(userId))
+    const seen = new Set(titles.map((title) => title.id))
     return {
       index,
-      titles: index.titles.filter((title) => mayShow(title.id)),
-      sees: (titleId) => index.titleById.has(titleId) && mayShow(titleId),
+      titles,
+      sees: (titleId) => seen.has(titleId),
       watch: await this.watch.of(userId, index),
       text: this.texts.of(index, language),
     }
@@ -199,7 +225,8 @@ export class LibraryBrowser {
     language: string | undefined,
   ): Promise<MediaSearchResults> {
     const view = await this.viewFor(userId, language)
-    const found = searchLibraryIndex(view, query, limit)
+    const seesEpisode = await this.episodesFor(userId, view.index)
+    const found = searchLibraryIndex({ ...view, seesEpisode }, query, limit)
     const titles = await this.store.summariesOf(
       found.titles.items.map((title) => title.id),
       userId,
@@ -222,7 +249,9 @@ export class LibraryBrowser {
       episodes: {
         items: episodes.map((episode) => {
           const series =
-            episode.seriesId === null ? undefined : view.index.titleById.get(episode.seriesId)
+            episode.seriesId === null || !view.sees(episode.seriesId)
+              ? undefined
+              : view.index.titleById.get(episode.seriesId)
           return { ...episode, seriesTitle: series === undefined ? null : view.text.shown(series) }
         }),
         total: found.episodes.total,

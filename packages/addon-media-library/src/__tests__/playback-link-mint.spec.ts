@@ -50,6 +50,7 @@ describe('mediaLibrary.getPlaybackLinks, the mint path over the real store', () 
         rescan: () => false,
       }),
       { secret: async () => SECRET, now: () => NOW },
+      async () => [],
     )
     return provider.getPlaybackLinks({ itemId, caller: { userId, isAdmin: false } })
   }

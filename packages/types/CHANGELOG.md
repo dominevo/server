@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
+- Addon data planes can ask who is calling: a person, a share link, or not known (dataPlaneCallerOf)
+- mediaLibrary: an age limit per person (getAgeLimit, listAgeLimits, setAgeLimit)
+- mediaLibrary.browse: filter by age, with a count for each (ages)
+- mediaLibrary: an age limit has a switch for what has no rating (showUnrated), set with the limit or alone
 
 ## [0.1.143] - 2026-12-25
 

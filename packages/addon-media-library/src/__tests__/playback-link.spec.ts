@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createFilePlaneHandler } from '../file-plane.js'
-import { createLinkPlaneHandler } from '../playback-link-plane.js'
-import { createLinkSecret, type LinkSecretState } from '../playback-link-secret.js'
 import {
   buildPlaybackLinks,
+  PLAYBACK_LINK_EXP_BUCKET_MS,
   playbackLinkExpiry,
   playbackLinkTtlMs,
-  PLAYBACK_LINK_EXP_BUCKET_MS,
 } from '../playback-link.js'
+import { createLinkPlaneHandler } from '../playback-link-plane.js'
+import { createLinkSecret, type LinkSecretState } from '../playback-link-secret.js'
 import { createSubtitlePlaneHandler } from '../subtitle-plane.js'
 import { recordingLogger } from './helpers.js'
 
@@ -45,8 +45,10 @@ async function startRig(): Promise<Rig> {
   const handler = createLinkPlaneHandler({
     secret: async () => SECRET,
     now: () => clock.now,
+    makerIsActive: async () => true,
     file: createFilePlaneHandler({
       lookup: async (id) => catalogue.get(id) ?? null,
+      becameHidden: async () => false,
       roots: async () => [root],
       logger,
     }),
@@ -67,6 +69,7 @@ async function startRig(): Promise<Rig> {
       roots: async () => [root],
       logger,
     }),
+    ruleFor: async () => ({ hidden: new Set<string>(), maxAge: null, showUnrated: false }),
     logger,
   })
   const server = createServer((req, res) => {
@@ -81,6 +84,7 @@ async function startRig(): Promise<Rig> {
 function mint(rig: Rig, itemId: string): ReturnType<typeof buildPlaybackLinks> {
   return buildPlaybackLinks({
     planeBase: '/addon/media-library',
+    userId: 'ann',
     itemId,
     sidecarIds: ['en'],
     durationMs: 2 * HOUR,
@@ -142,6 +146,13 @@ describe('media playback link plane', () => {
     expect((await fetch(`${rig.base}/subtitle/${encodeURIComponent(A)}/en${sig}`)).status).toBe(403)
   })
 
+  it('refuses a link whose person was swapped or removed', async () => {
+    const own = planeUrl(rig, mint(rig, A).video)
+    expect(own).toContain('u=ann&')
+    expect((await fetch(own.replace('u=ann', 'u=bob'))).status).toBe(403)
+    expect((await fetch(own.replace('u=ann&', ''))).status).toBe(403)
+  })
+
   it('refuses a tampered expiry, a missing signature and a truncated one', async () => {
     const links = mint(rig, A)
     const url = new URL(planeUrl(rig, links.video))
@@ -166,6 +177,7 @@ describe('media playback link plane', () => {
   it('refuses a link signed with another secret', async () => {
     const other = buildPlaybackLinks({
       planeBase: '/addon/media-library',
+      userId: 'ann',
       itemId: A,
       sidecarIds: [],
       durationMs: null,

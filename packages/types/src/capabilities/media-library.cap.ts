@@ -672,6 +672,14 @@ export const MEDIA_BROWSE_SHELVES = ['continue', 'recent'] as const
 export const MediaBrowseShelfSchema = z.enum(MEDIA_BROWSE_SHELVES)
 export type MediaBrowseShelf = z.infer<typeof MediaBrowseShelfSchema>
 
+/**
+ * The ages a limit is set at and titles are grouped by. A rating that says another age belongs to
+ * the next one up (10 is 12, 17 is 18), so nothing passes a limit that its own rating is above.
+ */
+export const MEDIA_AGE_STEPS = [0, 6, 12, 14, 16, 18] as const
+export const MediaAgeStepSchema = z.literal(MEDIA_AGE_STEPS)
+export type MediaAgeStep = z.infer<typeof MediaAgeStepSchema>
+
 /** How a browsed list is ordered. `watched` is the caller's own: what they watched last comes first. */
 export const MEDIA_BROWSE_SORTS = ['title', 'added', 'year', 'watched'] as const
 export const MediaBrowseSortBySchema = z.enum(MEDIA_BROWSE_SORTS)
@@ -693,6 +701,8 @@ export const MediaBrowseFiltersSchema = z.object({
   genres: z.array(z.string().min(1).max(80)).max(40).optional(),
   /** First years of decades: `2010` is 2010 to 2019. */
   decades: z.array(z.number().int().min(1800).max(2990)).max(30).optional(),
+  /** Age steps; a title whose age is not known is in none. */
+  ages: z.array(MediaAgeStepSchema).max(MEDIA_AGE_STEPS.length).optional(),
   /** Only the titles this person is credited in (cast, directors, creators). */
   personId: z.number().int().optional(),
 })
@@ -711,6 +721,8 @@ export const MediaBrowseFacetsSchema = z.object({
   genres: z.array(facetOf(z.string())).readonly(),
   /** Newest decade first; a title without a year is in none. */
   decades: z.array(facetOf(z.number().int())).readonly(),
+  /** The youngest first; a title whose age is not known is in none. Absent from an older hub. */
+  ages: z.array(facetOf(MediaAgeStepSchema)).readonly().optional(),
 })
 export type MediaBrowseFacets = z.infer<typeof MediaBrowseFacetsSchema>
 
@@ -768,6 +780,39 @@ export const MediaSearchResultsSchema = z.object({
   episodes: groupOf(MediaEpisodeHitSchema),
 })
 export type MediaSearchResults = z.infer<typeof MediaSearchResultsSchema>
+
+/** How many titles with something to play. */
+export const MediaTitleCountsSchema = z.object({
+  movies: z.number().int().nonnegative(),
+  series: z.number().int().nonnegative(),
+})
+export type MediaTitleCounts = z.infer<typeof MediaTitleCountsSchema>
+
+/** One person as the administrator sees them: their age limit, and what they can see with it. */
+export const MediaPersonAgeLimitSchema = z.object({
+  userId: z.string(),
+  username: z.string(),
+  /** `null` when they have no limit, and when it is `unreadable`. */
+  maxAge: MediaAgeStepSchema.nullable(),
+  /**
+   * Under a limit, titles, home videos and albums whose age is not known are shown too. Off until an
+   * administrator turns it on; it changes nothing for a person without a limit.
+   */
+  showUnrated: z.boolean(),
+  /** The stored limit cannot be read: this person is served nothing until it is set again. */
+  unreadable: z.boolean(),
+  /** What they can see now, titles hidden from them by hand left out; `null` when `unreadable`. */
+  sees: MediaTitleCountsSchema.nullable(),
+})
+export type MediaPersonAgeLimit = z.infer<typeof MediaPersonAgeLimitSchema>
+
+export const MediaAgeLimitsSchema = z.object({
+  /** Every account of the hub, by name. */
+  people: z.array(MediaPersonAgeLimitSchema).readonly(),
+  /** Titles of the library whose age is not known: a person with a limit sees them only with `showUnrated`. */
+  unrated: MediaTitleCountsSchema,
+})
+export type MediaAgeLimits = z.infer<typeof MediaAgeLimitsSchema>
 
 /**
  * The language the caller wants item text in (`title`, `overview`): a locale tag such as `it`; a
@@ -917,7 +962,8 @@ export const mediaLibraryCapability = {
     ),
     /**
      * Titles that are NOT in the library, found online, with the subscribed streaming services that
-     * offer them. Empty when no TMDB token or no service is configured.
+     * offer them. Empty when no TMDB token or no service is configured, and for a caller with an age
+     * limit: the hub does not know the rating of a title it does not hold.
      */
     searchElsewhere: method(
       z.object({
@@ -1071,6 +1117,38 @@ export const mediaLibraryCapability = {
       caller: 'required',
       systemCaller: true,
     }),
+    /**
+     * The highest age the caller may see, `null` without a limit, and whether titles whose age is not
+     * known are shown under it. Only an administrator changes either.
+     */
+    getAgeLimit: method(
+      z.object({}),
+      z.object({ maxAge: MediaAgeStepSchema.nullable(), showUnrated: z.boolean() }),
+      { caller: 'required' },
+    ),
+    /** The age limit of every person, with how many titles each can see. */
+    listAgeLimits: method(z.object({}), MediaAgeLimitsSchema, { auth: 'admin', role: 'admin' }),
+    /**
+     * Set the highest age a person may see (`null` lifts it), whether titles whose age is not known
+     * are shown under it, or both, and answer how they stand after it. A field left out keeps what is
+     * stored, so lifting a limit does not forget the switch. The limit holds everywhere the library is read: lists, search, counts, shelves, one title, and the
+     * media files, links already made included. Refused with `unknown-user`, and with
+     * `age-limit-unreadable` when only the switch is given and the stored limit cannot be read.
+     */
+    setAgeLimit: method(
+      z
+        .object({
+          userId: z.string().min(1),
+          maxAge: MediaAgeStepSchema.nullable().optional(),
+          showUnrated: z.boolean().optional(),
+        })
+        .refine((input) => input.maxAge !== undefined || input.showUnrated !== undefined, {
+          message: 'give maxAge, showUnrated or both',
+        }),
+      MediaPersonAgeLimitSchema,
+      // The caller is who the audit log names.
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */
     rescan: method(z.object({}), z.object({ started: z.boolean() }), {
       kind: 'mutation',

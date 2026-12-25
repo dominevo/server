@@ -24,6 +24,11 @@ export const ItemDetailsSchema = z.object({
   genres: z.record(z.string(), z.array(z.string())),
   runtimeMinutes: z.number().int().positive().nullable(),
   certification: z.string().nullable(),
+  /**
+   * The country whose board wrote `certification` (ISO 3166-1 alpha-2): the same letter is another
+   * age elsewhere. Absent on details stored before it was kept.
+   */
+  certificationCountry: z.string().optional(),
   creators: z.array(StoredPersonSchema),
   directors: z.array(StoredPersonSchema),
   writers: z.array(StoredPersonSchema),

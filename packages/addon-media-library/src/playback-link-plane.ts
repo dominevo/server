@@ -1,17 +1,21 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { IScopedLogger } from '@dominevo/types'
+import type { ServerResponse } from 'node:http'
+import {
+  type PersonPlaneHandler,
+  type PlaneAccessDeps,
+  type PlaneHandler,
+  serveAs,
+} from './plane-access.js'
 import { parseVerifiedPlaybackLink } from './playback-link.js'
 
-type PlaneHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>
-
-export interface LinkPlaneDeps {
+export interface LinkPlaneDeps extends PlaneAccessDeps {
   /** The per-install signing secret; `null` while the store cannot give it (the plane then refuses everything). */
   readonly secret: () => Promise<string | null>
   readonly now: () => number
+  /** Whether the person a link was made for still has an enabled account; throws when that cannot be read. */
+  readonly makerIsActive: (userId: string) => Promise<boolean>
   /** The SAME handlers the authenticated planes use: Range, roots and the catalogue stay in one place. */
-  readonly file: PlaneHandler
-  readonly subtitle: PlaneHandler
-  readonly logger: IScopedLogger
+  readonly file: PersonPlaneHandler
+  readonly subtitle: PersonPlaneHandler
 }
 
 function refuse(res: ServerResponse, status: number): void {
@@ -20,9 +24,10 @@ function refuse(res: ServerResponse, status: number): void {
 }
 
 /**
- * The PUBLIC `link` plane: `GET|HEAD /file/<itemId>?exp&sig` and `/subtitle/<itemId>/<sidecarId>?exp&sig`.
- * The signature is the only authority; it is checked before anything else is read, then the request is
- * handed to the file or subtitle handler as if it were theirs.
+ * The PUBLIC `link` plane: `GET|HEAD /file/<itemId>?u&exp&sig` and `/subtitle/<itemId>/<sidecarId>?u&exp&sig`.
+ * The signature is the only authority; it is checked before anything else is read. The request is then
+ * served as the person the link was signed for, by the file or subtitle handler: what was hidden from
+ * them since stops playing, and nobody named by a header changes whose link it is (D1254).
  */
 export function createLinkPlaneHandler(deps: LinkPlaneDeps): PlaneHandler {
   return async (req, res) => {
@@ -44,8 +49,28 @@ export function createLinkPlaneHandler(deps: LinkPlaneDeps): PlaneHandler {
       deps.logger.info('playback link refused', { meta: { reason: 'bad-or-expired' } })
       return refuse(res, 403)
     }
+    let active: boolean
+    try {
+      active = await deps.makerIsActive(verified.userId)
+    } catch (error) {
+      deps.logger.warn('playback link refused: the accounts cannot be read', {
+        meta: {
+          reason: 'accounts-unreadable',
+          userId: verified.userId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      })
+      return refuse(res, 503)
+    }
+    if (!active) {
+      deps.logger.info('playback link refused: its person has no account any more', {
+        meta: { reason: 'no-account', userId: verified.userId },
+      })
+      return refuse(res, 403)
+    }
     res.setHeader('Referrer-Policy', 'no-referrer')
     req.url = verified.innerUrl
-    await (verified.target.kind === 'file' ? deps.file(req, res) : deps.subtitle(req, res))
+    const handler = verified.target.kind === 'file' ? deps.file : deps.subtitle
+    await serveAs(deps, handler, req, res, verified.userId)
   }
 }

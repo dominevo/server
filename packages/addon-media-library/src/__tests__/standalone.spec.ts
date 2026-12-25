@@ -220,7 +220,7 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
     await scanLibrary(deps({ providers: [] }), sources())
     const store = new LibraryStore(real.db, logger)
     const handler = createImagePlaneHandler({
-      source: (id, which) => store.imageSource(id, which),
+      source: (id, which, userId) => store.imageSource(userId, id, which),
       fetchRemote: async () => {
         throw new Error('no network')
       },
@@ -235,7 +235,7 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
       },
       logger,
     })
-    const server = createServer((req, res) => void handler(req, res))
+    const server = createServer((req, res) => void handler(req, res, 'ann'))
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const address = server.address()
     const base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`

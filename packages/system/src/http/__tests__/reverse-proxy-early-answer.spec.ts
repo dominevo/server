@@ -111,6 +111,7 @@ async function hubFor(upstream: Handler | number, limits: DiscardLimits): Promis
     })
     proxyToUpstream({
       baseUrl: `http://127.0.0.1:${String(upstreamPort)}`,
+      principalHeaders: {},
       secret: 'secret',
       upstreamPath: clientReq.url ?? '/',
       clientReq,

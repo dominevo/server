@@ -13,12 +13,7 @@
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { type DataPlaneRegistry, proxyUpgradeToUpstream } from '@dominevo/server/system'
-import {
-  CALLER_IS_ADMIN_HEADER,
-  CALLER_USER_ID_HEADER,
-  CALLER_USERNAME_HEADER,
-  type IScopedLogger,
-} from '@dominevo/types'
+import type { IScopedLogger } from '@dominevo/types'
 import { authorizeAddonBearer, gateLiveMediaPlane } from '../../auth/addon-route-auth.js'
 import type { RateLimiter } from '../../auth/auth-rate-limit.js'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -27,6 +22,7 @@ import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { SESSION_COOKIE } from '../../auth/session-cookie.js'
 import { requestFacts } from '../trpc/trpc.context.js'
 import { refuseForeignWsUpgrade, type CorsPolicy } from '../cors/register-cors-policy.js'
+import { callerHeadersOf, NO_CALLER_HEADERS } from './caller-headers.js'
 import { canonicalizeDataPlanePath, rawAddonSubPath } from './canonical-path.js'
 
 export interface AddonWsUpgradeDeps {
@@ -158,7 +154,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
       return
     }
     const { endpoint } = match
-    const principalHeaders: Record<string, string> = {}
+    let principalHeaders = NO_CALLER_HEADERS
     if (endpoint.access !== 'public') {
       let bearer = bearerOf(request)
       let effectiveVerifier = verifier
@@ -230,14 +226,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
           return
         }
       }
-      if (auth.shareHeaders !== null) Object.assign(principalHeaders, auth.shareHeaders)
-      if (auth.principal.username !== '') {
-        principalHeaders[CALLER_USERNAME_HEADER] = encodeURIComponent(auth.principal.username)
-      }
-      if (auth.principal.subjectId !== '') {
-        principalHeaders[CALLER_USER_ID_HEADER] = encodeURIComponent(auth.principal.subjectId)
-        principalHeaders[CALLER_IS_ADMIN_HEADER] = auth.principal.isAdmin ? '1' : '0'
-      }
+      principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal)
     }
     proxyUpgradeToUpstream({
       baseUrl: endpoint.baseUrl,

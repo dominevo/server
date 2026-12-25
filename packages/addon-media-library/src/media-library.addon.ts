@@ -35,9 +35,11 @@ import { settingsStoreDb } from './db-adapter.js'
 import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
+import { createLinkMakers } from './link-makers.js'
 import { createLinkPlaneHandler } from './playback-link-plane.js'
 import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
+import { forPerson } from './plane-access.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
@@ -366,7 +368,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
     const subtitles = createSubtitleService({
-      lookup: (itemId) => store.subtitleLookup(itemId),
+      lookup: (userId, itemId) => store.subtitleLookup(userId, itemId),
       client: createOpenSubtitlesClient({
         fetch: httpRemoteFetch,
         credentials: async () => resolveOpenSubtitles(await this.readSettings()),
@@ -485,26 +487,29 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
     const linkSecretState = this.state<string>(LINK_SECRET_KEY, z.string(), '')
     const linkSecret = createLinkSecret(linkSecretState, (message) => logger.warn(message))
+    // Every media plane serves one person, and asks the store what they may see.
+    const access = { ruleFor: (userId: string) => store.ruleFor(userId), logger }
     const fileHandler = createFilePlaneHandler({
-      lookup: async (itemId) => (await store.playableFile(itemId))?.path ?? null,
+      lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
+      becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
       roots,
       logger,
       onStream: () => gate.notePlayback(),
     })
     const subtitleHandler = createSubtitlePlaneHandler({
-      sidecars: (itemId) => store.subtitleSidecars(itemId),
+      sidecars: (itemId, userId) => store.subtitleSidecars(userId, itemId),
       roots: async () => [...(await roots()), subtitleStore.dir],
       logger,
     })
     await ctx.dataPlane?.serve({
       prefix: FILE_PLANE_PREFIX,
       access: 'viewer',
-      handler: fileHandler,
+      handler: forPerson(access, fileHandler),
     })
     await ctx.dataPlane?.serve({
       prefix: SUBTITLE_PLANE_PREFIX,
       access: 'viewer',
-      handler: subtitleHandler,
+      handler: forPerson(access, subtitleHandler),
     })
     // PUBLIC on purpose: the HMAC in the link is the authority, so a `<video>` that cannot send a
     // credential (cross-origin web, D707) can still play. It delegates to the two handlers above (D1147).
@@ -514,34 +519,44 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       handler: createLinkPlaneHandler({
         secret: linkSecret,
         now: () => Date.now(),
+        makerIsActive: createLinkMakers(
+          async () => ctx.api.userManagement.listUsers.query(),
+          () => Date.now(),
+        ),
         file: fileHandler,
         subtitle: subtitleHandler,
-        logger,
+        ...access,
       }),
     })
     await ctx.dataPlane?.serve({
       prefix: TRICKPLAY_PLANE_PREFIX,
       access: 'viewer',
-      handler: createTrickplayPlaneHandler({
-        source: (itemId) => store.trickplaySource(itemId),
-        cache: trickplay,
-        roots,
-        logger,
-      }),
+      handler: forPerson(
+        access,
+        createTrickplayPlaneHandler({
+          source: (itemId, userId) => store.trickplaySource(userId, itemId),
+          cache: trickplay,
+          roots,
+          logger,
+        }),
+      ),
     })
     await ctx.dataPlane?.serve({
       prefix: IMG_PLANE_PREFIX,
       access: 'viewer',
-      handler: createImagePlaneHandler({
-        source: (itemId, which) => store.imageSource(itemId, which),
-        arrSource: async (sourceId) => posterArrSourceOf(await this.readSettings(), sourceId),
-        cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
-        fetchImage: httpImageFetch,
-        fetchRemote: httpRemoteFetch,
-        roots,
-        grabFrame: createFfmpegFrameGrabber(ffmpeg),
-        logger,
-      }),
+      handler: forPerson(
+        access,
+        createImagePlaneHandler({
+          source: (itemId, which, userId) => store.imageSource(userId, itemId, which),
+          arrSource: async (sourceId) => posterArrSourceOf(await this.readSettings(), sourceId),
+          cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
+          fetchImage: httpImageFetch,
+          fetchRemote: httpRemoteFetch,
+          roots,
+          grabFrame: createFfmpegFrameGrabber(ffmpeg),
+          logger,
+        }),
+      ),
     })
 
     const settings = await this.readSettings()
@@ -592,6 +607,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
                 secret: linkSecret,
                 now: () => Date.now(),
               },
+              async () => ctx.api.userManagement.listUsers.query(),
               audit,
             ),
             () => gate.notePlayback(),

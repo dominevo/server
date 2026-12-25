@@ -56,11 +56,12 @@ describe('what tells the analysis gate that someone is playing', () => {
     writeFileSync(join(root, 'movie.mkv'), Buffer.from('0123456789'))
     const handler = createFilePlaneHandler({
       lookup: async () => join(root, 'movie.mkv'),
+      becameHidden: async () => false,
       roots: async () => [root],
       logger: recordingLogger(),
       onStream: () => gate.notePlayback(),
     })
-    const server = createServer((req, res) => void handler(req, res))
+    const server = createServer((req, res) => void handler(req, res, 'ann'))
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     try {
       const address = server.address()

@@ -138,16 +138,46 @@ The media-library `file` and `subtitle` planes are `viewer` access. A `<video>` 
 is not the hub's (the desktop viewer, the hosted PWA) can send neither a header nor a usable cookie
 ([D707](../decisions/adr-0707-a-browser-origin-reads-the-hub-only-from-an-allowlist-and-never-with-the-session-cookie.md)),
 so `mediaLibrary.getPlaybackLinks({ itemId })` mints hub-relative links and a `public` plane
-(`/addon/media-library/link/file/<itemId>` and `/link/subtitle/<itemId>/<sidecarId>`, `?exp&sig`)
+(`/addon/media-library/link/file/<itemId>` and `/link/subtitle/<itemId>/<sidecarId>`, `?u&exp&sig`)
 verifies them and delegates to the same two handlers, Range included. The kind and item are inside the
 HMAC; a failure is a bare `403`; the TTL is `max(duration x 1.5 + 30 min, 2 h)` capped at 12 h; the
 secret lives in the keychain. Same pattern as the snapshot link plane
 ([D720](../decisions/adr-0720-a-cross-origin-web-viewer-paints-a-snapshot-from-its-signed-link-never-with-a-bearer.md));
 decision [D1147](../decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md).
 
-A link is a bearer of its own: it stays valid until it expires (2-12 h) even after the user is
-blocked or removed, the same trade-off as D720. A REMOVED item stops serving at once, because the
-delegated file and subtitle handlers look the item up on every request.
+A link is a bearer of its own, and it is served as the person it was minted for (`u`, inside the HMAC):
+hiding the title from them stops it at the next request, on a TV too, and a removed item stops the same
+way ([D1254](../decisions/adr-1254-a-playback-link-is-served-as-the-person-it-was-minted-for-and-judged-again-on-every-request.md)).
+
+## Who is asking: `dataPlaneCallerOf`
+
+The hub tells a plane who it verified in request headers that it alone writes. A handler reads them with
+`dataPlaneCallerOf(req)` (`packages/types/src/interfaces/data-plane-caller.ts`) and never by name:
+
+| Answer | Meaning |
+| --- | --- |
+| `person` | a verified credential that acts for this user: a login, or a token the user minted |
+| `link` | a share link, with its kind and devices. The user who minted it is not the caller and is not named |
+| `unknown` | the hub verified nobody (a `public` plane), or what arrived is not whole |
+
+A plane that decides per person refuses the other two. `unknown` is never an empty user and never an
+administrator.
+
+The client's own copies are dropped in one place per door: `proxyToUpstream` and `proxyUpgradeToUpstream`
+(`packages/system/src/http/reverse-proxy.ts`), which take the verified headers as a required option, and
+`buildAddonRouteRequest` for a control route, whose handler gets the caller in `user`. A share link goes
+through the same proxy. The listener itself refuses a request without its secret with 403 before any
+handler runs, so a process that reaches the loopback port cannot name a caller either. An agent's addon
+has no hub-proxied plane today, so there is no cross-node path to one.
+
+The media-library planes are the example: `forPerson` turns the caller into a user id, and the store's
+one visibility rule answers "no such title" (404) for a hidden one. The block rows are held in memory and
+read again after a write, or after 30 seconds, so a Range or image request adds no read of the store.
+The rule includes the person's age limit, held the same way
+([D1255](../decisions/adr-1255-a-person-s-age-limit-is-part-of-the-one-visibility-rule-and-an-unknown-age-does-not-pass-it.md));
+only for a person who has one, an episode costs one read more, of the series whose rating it follows.
+A film already being sent asks again every ten seconds and ends when its title was hidden meanwhile. An image a browser
+already holds stays in that browser's cache for up to a day.
 
 ## A gated live picture for a watch: stream-broker `live` (D1188)
 

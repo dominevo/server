@@ -25,4 +25,13 @@ describe('buildAddonRouteRequest', () => {
     const request = buildAddonRouteRequest({ ...base, instanceId: undefined })
     expect('instanceId' in request).toBe(false)
   })
+
+  it('never hands the handler a caller header the client wrote', () => {
+    const request = buildAddonRouteRequest({
+      ...base,
+      headers: { h: 'v', 'x-dominevo-user-id': 'admin-1', 'x-dominevo-user-admin': '1' },
+      instanceId: undefined,
+    })
+    expect(request.headers).toEqual({ h: 'v' })
+  })
 })

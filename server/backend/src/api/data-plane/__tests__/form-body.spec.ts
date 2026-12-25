@@ -62,6 +62,7 @@ async function startHub(upstream: string, log: IScopedLogger): Promise<FastifyIn
     reply.hijack()
     proxyToUpstream({
       baseUrl: upstream,
+      principalHeaders: {},
       secret: 's',
       upstreamPath: request.url,
       clientReq: request.raw,

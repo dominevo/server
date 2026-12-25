@@ -42,6 +42,7 @@ async function pair(handler: Handler): Promise<Pair> {
   const hub = createServer((clientReq, clientRes) => {
     proxyToUpstream({
       baseUrl: `http://127.0.0.1:${String(upstreamPort)}`,
+      principalHeaders: {},
       secret: 'secret',
       upstreamPath: clientReq.url ?? '/',
       clientReq,

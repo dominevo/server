@@ -26,7 +26,7 @@ solved it with a signed link plane.
 A cross-origin `<video>` (and its subtitle track) plays from a link the media-library addon signs, never
 with a Bearer. `mediaLibrary.getPlaybackLinks({ itemId })` (gated like every viewer method, and refused
 for an item the caller may not see) returns hub-relative `video` and per-sidecar `subtitles` URLs plus
-`expiresAt`. A PUBLIC plane `link` verifies `HMAC(secret, "<kind>:<itemId>[/<sidecarId>]:<exp>")` with
+`expiresAt`. A PUBLIC plane `link` verifies `HMAC(secret, "<kind>:<userId>:<itemId>[/<sidecarId>]:<exp>")` with
 the shared constant-time helper, expiry first, then hands the request to the SAME `file` / `subtitle`
 handlers, so Range, the catalogue lookup and the library-roots check are not duplicated. The kind and
 the item are inside the signature: a link for item A cannot fetch B, and a video link cannot fetch a
@@ -49,9 +49,9 @@ A leaked link is a bearer for one item until its expiry; that is the price of a 
 is bounded by item scope, read-only access and the TTL. The viewer's own copy of the player mirrors the
 client half. One new public plane exists, so its handler is the whole gate.
 
-Revocation: a link stays valid until it expires (2-12 h) even after the user is blocked, the same
-trade-off as [D720](adr-0720-a-cross-origin-web-viewer-paints-a-snapshot-from-its-signed-link-never-with-a-bearer.md);
-only minting re-checks the block. A removed item stops serving at once, because the delegated file and
+Revocation (amended 2026-12-25 by [D1254](adr-1254-a-playback-link-is-served-as-the-person-it-was-minted-for-and-judged-again-on-every-request.md)):
+the link carries the person it was minted for and the block is checked again on every request, so hiding
+the title stops the link. A removed item stops serving at once, because the delegated file and
 subtitle handlers look the item up on every request.
 
 Rejected: shell header injection (the Electron shell rewriting `Authorization` onto media requests) works

@@ -205,13 +205,13 @@ describe('scanning a videos root', () => {
     await scanLibrary(deps, sources({ folderRoots: ['/mnt/lib'], videoRoots: [ROOT] }))
     for (const kind of ['album', 'video'] as const) {
       const [row] = await store.queryItems({ where: { kind } })
-      expect(await store.subtitleLookup(row?.id ?? '')).toBeNull()
+      expect(await store.subtitleLookup('ann', row?.id ?? '')).toBeNull()
     }
     expect(
       logger.lines.filter((line) => line.message.includes('subtitle lookup skipped')),
     ).toHaveLength(2)
     const [movie] = await store.queryItems({ where: { kind: 'movie' } })
-    expect((await store.subtitleLookup(movie?.id ?? ''))?.kind).toBe('movie')
+    expect((await store.subtitleLookup('ann', movie?.id ?? ''))?.kind).toBe('movie')
   })
 
   it('a videos folder nested in a media folder yields each file once, as a video', async () => {

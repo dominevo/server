@@ -102,7 +102,7 @@ describe('image plane', () => {
 
   const serve = async (deps: ImagePlaneDeps): Promise<string> => {
     const handler = createImagePlaneHandler(deps)
-    const server = createServer((req, res) => void handler(req, res))
+    const server = createServer((req, res) => void handler(req, res, 'ann'))
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const address = server.address()
     const previous = close

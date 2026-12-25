@@ -193,8 +193,12 @@ export {
   CALLER_USERNAME_HEADER,
   DATA_PLANE_DEVICE_GATES,
   DATAPLANE_SECRET_HEADER,
+  isHubOwnedRequestHeader,
+  SHARE_DEVICES_HEADER,
+  SHARE_KIND_HEADER,
   SHARE_VIEW_KINDS,
 } from './interfaces/addon-data-plane.js'
+export { type DataPlaneCaller, dataPlaneCallerOf } from './interfaces/data-plane-caller.js'
 export type * from './interfaces/addon-node-streams.js'
 export {
   NodeStreamDialInstructionSchema,

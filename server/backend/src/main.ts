@@ -201,7 +201,7 @@ import {
   LIVE_MEDIA_RATE,
 } from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
-import { stampCallerHeaders } from './api/data-plane/caller-headers.js'
+import { callerHeadersOf, NO_CALLER_HEADERS } from './api/data-plane/caller-headers.js'
 import { createAuthNetworkPolicy } from './auth/auth-network-policy.js'
 import { createSessionTokenCheck, sessionBackingFrom } from './auth/hub-sessions.js'
 import { readSessionLifetimes } from './auth/session-lifetimes.js'
@@ -1679,11 +1679,7 @@ async function bootstrap() {
       const dpMatch = dataPlaneRegistry.match(addonId, subPath)
       if (dpMatch) {
         const access = dpMatch.endpoint.access
-        let shareHeaders: Readonly<Record<string, string>> | null = null
-        let callerUsername: string | null = null
-        let callerUserId: string | null = null
-        let callerIsAdmin = false
-        let callerDeviceBinding: number | null = null
+        let principalHeaders = NO_CALLER_HEADERS
         const publicRefusal = guardPublicPlane({
           access,
           limiter: publicPlaneLimiter,
@@ -1709,7 +1705,7 @@ async function bootstrap() {
           // The ONE verifier and the ONE scope matcher, as on tRPC (D892). A
           // share principal is admitted only by a plane that opted in to its
           // kind, and its devices travel in headers the HUB sets — whatever
-          // the client sent under those names is dropped below.
+          // the client sent under those names is dropped by the proxy.
           const auth = await authorizeAddonBearer({
             bearer: token,
             verifier: addonVerifier,
@@ -1769,11 +1765,7 @@ async function bootstrap() {
             for (const [name, value] of Object.entries(refusal.headers)) reply.header(name, value)
             return reply.status(refusal.status).send(refusal.body)
           }
-          shareHeaders = auth.shareHeaders
-          callerUsername = auth.principal.username
-          callerUserId = auth.principal.subjectId
-          callerIsAdmin = auth.principal.isAdmin
-          callerDeviceBinding = auth.principal.deviceBinding ?? null
+          principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal)
         }
         const qIdx = request.url.indexOf('?')
         const queryString = qIdx >= 0 ? request.url.slice(qIdx) : ''
@@ -1781,13 +1773,6 @@ async function bootstrap() {
         // multiplexes by prefix, so it strips the prefix itself. (`dpMatch.rest`
         // is only used to pick the endpoint, not to rewrite the path.)
         const upstreamPath = `/${forwardSubPath}${queryString}`
-        // The caller and share headers are the HUB's to write (never the client's).
-        stampCallerHeaders(request.raw.headers, shareHeaders, {
-          username: callerUsername,
-          userId: callerUserId,
-          isAdmin: callerIsAdmin,
-          deviceBinding: callerDeviceBinding,
-        })
         const replayBody = dataPlaneReplayBody(request.raw, request.body, addonGateLogger)
         if (replayBody === null) {
           return reply.status(500).send({ error: 'Request body could not be forwarded' })
@@ -1797,6 +1782,7 @@ async function bootstrap() {
         proxyToUpstream({
           baseUrl: dpMatch.endpoint.baseUrl,
           secret: dpMatch.endpoint.secret,
+          principalHeaders,
           upstreamPath,
           clientReq: request.raw,
           clientRes: reply.raw,

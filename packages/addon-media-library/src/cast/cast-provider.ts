@@ -74,7 +74,7 @@ export function createCastSource(
     open: async (userId, itemId) => {
       const minted = await mintPlaybackLinksFor({ store, signer }, userId, itemId)
       if (minted === null) return null
-      const catalogued = await store.playableFile(itemId)
+      const catalogued = await store.playableFile(userId, itemId)
       const row = catalogued?.row
       const item = await store.getItem(userId, itemId)
       return {

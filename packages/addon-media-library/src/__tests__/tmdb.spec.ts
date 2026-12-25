@@ -433,6 +433,7 @@ describe('tmdb provider', () => {
         genres: { it: ['Azione', 'Fantascienza'] },
         runtimeMinutes: 136,
         certification: 'T',
+        certificationCountry: 'IT',
         creators: [],
         directors: [
           { id: 9339, name: 'Lana Wachowski', photo: 'https://image.tmdb.org/t/p/w185/l.jpg' },
@@ -493,7 +494,7 @@ describe('tmdb provider', () => {
 
     it('keeps the rating of the requested region when it has one', async () => {
       const series = await detailsOf('series', 'it', SHOW_FULL)
-      expect(series?.certification).toBe('14')
+      expect(series).toMatchObject({ certification: '14', certificationCountry: 'IT' })
     })
 
     it('falls back to the US rating of a series when the region has none', async () => {
@@ -506,7 +507,10 @@ describe('tmdb provider', () => {
           ],
         },
       }
-      expect((await detailsOf('series', 'it', body))?.certification).toBe('TV-MA')
+      expect(await detailsOf('series', 'it', body)).toMatchObject({
+        certification: 'TV-MA',
+        certificationCountry: 'US',
+      })
       const noRegion = {
         ...SHOW_FULL,
         content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-14' }] },
@@ -536,7 +540,9 @@ describe('tmdb provider', () => {
         ...SHOW_FULL,
         content_ratings: { results: [{ iso_3166_1: 'DE', rating: '16' }] },
       }
-      expect((await detailsOf('series', 'it', series))?.certification).toBeNull()
+      const unrated = await detailsOf('series', 'it', series)
+      expect(unrated?.certification).toBeNull()
+      expect(unrated).not.toHaveProperty('certificationCountry')
       const movie = {
         ...MOVIE_FULL,
         release_dates: {

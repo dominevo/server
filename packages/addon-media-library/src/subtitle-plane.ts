@@ -1,7 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import type { IScopedLogger } from '@dominevo/types'
 import { isItemId } from './naming.js'
+import type { PersonPlaneHandler } from './plane-access.js'
 import { resolveServable } from './servable.js'
 import { MAX_SUBTITLE_OFFSET_MS, toWebVtt } from './subtitle-convert.js'
 import type { SubtitleSidecar } from './subtitle-sidecars.js'
@@ -10,8 +11,8 @@ import type { SubtitleSidecar } from './subtitle-sidecars.js'
 export const SUBTITLE_MAX_BYTES = 5 * 1024 * 1024
 
 export interface SubtitlePlaneDeps {
-  /** The sidecars discovered next to the catalogued video of `itemId`; `null` when it has no file. */
-  readonly sidecars: (itemId: string) => Promise<readonly SubtitleSidecar[] | null>
+  /** The sidecars discovered next to the catalogued video of `itemId`; none when it has no file, or `userId` may not see it. */
+  readonly sidecars: (itemId: string, userId: string) => Promise<readonly SubtitleSidecar[] | null>
   readonly roots: () => Promise<readonly string[]>
   readonly logger: IScopedLogger
 }
@@ -31,10 +32,8 @@ export function parseOffsetMs(query: string): number | null {
 }
 
 /** The `subtitle` plane: `GET|HEAD /<itemId>/<sidecarId>[?offsetMs=N]` answers one sidecar as WebVTT. */
-export function createSubtitlePlaneHandler(
-  deps: SubtitlePlaneDeps,
-): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
-  return async (req, res) => {
+export function createSubtitlePlaneHandler(deps: SubtitlePlaneDeps): PersonPlaneHandler {
+  return async (req, res, userId) => {
     const method = req.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') return reject(res, 405, { Allow: 'GET, HEAD' })
     const [rawPath = '/', query = ''] = (req.url ?? '/').split('?')
@@ -64,7 +63,9 @@ export function createSubtitlePlaneHandler(
       return reject(res, 400)
     }
     // The client names an id; the path comes only from the sidecars discovered for this item.
-    const known = (await deps.sidecars(itemId))?.find((candidate) => candidate.id === sidecar)
+    const known = (await deps.sidecars(itemId, userId))?.find(
+      (candidate) => candidate.id === sidecar,
+    )
     if (known === undefined) {
       deps.logger.info('subtitle request refused: not a sidecar of this item', {
         tags,

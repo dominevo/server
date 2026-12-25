@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1966 methods.**
+**263 capabilities · 1969 methods.**
 
 ## Method index
 
@@ -907,6 +907,9 @@
 | `mediaLibrary.searchSubtitles` | query | protected | media-library |
 | `mediaLibrary.fetchSubtitle` | mutation | protected | media-library |
 | `mediaLibrary.subtitleQuota` | query | protected | media-library |
+| `mediaLibrary.getAgeLimit` | query | protected | media-library |
+| `mediaLibrary.listAgeLimits` | query | admin | media-library |
+| `mediaLibrary.setAgeLimit` | mutation | admin | media-library |
 | `mediaLibrary.rescan` | mutation | admin | media-library |
 | `mediaLibrary.follow` | mutation | admin | media-library |
 | `mediaLibrary.lookupSeries` | query | admin | media-library |
@@ -4300,7 +4303,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:785`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:830`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4336,6 +4339,9 @@
 | searchSubtitles | `mediaLibrary.searchSubtitles` | query | protected | `{ itemId: string; language: string }` | `({ id: string; fileId: number; language: string; release: string; hearingImpaired: boolean; downloadCount: number; hashMatch: boolean })[]` |
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
+| getAgeLimit | `mediaLibrary.getAgeLimit` | query | protected | `{}` | `{ maxAge: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated: boolean }` |
+| listAgeLimits | `mediaLibrary.listAgeLimits` | query | admin | `{}` | `MediaAgeLimitsSchema` |
+| setAgeLimit | `mediaLibrary.setAgeLimit` | mutation | admin | `{ userId: string; maxAge?: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated?: boolean }` | `MediaPersonAgeLimitSchema` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | follow | `mediaLibrary.follow` | mutation | admin | `{ kind?: "series" \| "movie"; seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSchema` |
 | lookupSeries | `mediaLibrary.lookupSeries` | query | admin | `{ tvdbId: number }` | `{ tmdbId: number; title: string; year: number \| null; followed: boolean }` |
