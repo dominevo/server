@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Preparation for the dashboards: they are not in the menu yet, and nothing changes for you until they are
+- The row type of an automation condition stays on one line on a phone.
 
 ## [0.1.172] - 2026-12-25
 

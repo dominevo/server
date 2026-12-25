@@ -81,6 +81,33 @@ function Harness({
 }
 
 describe('ScopeSelector', () => {
+  it('draws only the search over items that have nothing to group or filter by', () => {
+    const list = {
+      items: [
+        { id: 'a', name: 'Anna' },
+        { id: 'b', name: 'Bruno' },
+      ],
+      listState: 'answered',
+      noun: 'person',
+      value: [],
+      onChange: () => {},
+      searchOnly: true,
+    } as const
+    render(
+      <ScopeSelector<string>
+        options={OPTIONS}
+        active="only"
+        onActiveChange={() => {}}
+        ariaLabel="Who"
+        list={list}
+      />,
+    )
+    expect(screen.queryByTestId('shell-filter-row')).toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'br' } })
+    expect(screen.queryByText('Anna')).toBeNull()
+    expect(screen.getByText('Bruno')).toBeDefined()
+  })
+
   it('lists the handed-over items only, none of the others', () => {
     render(<Harness initial={[]} items={ITEMS.slice(0, 2)} />)
     expect(screen.getByText('Luce salone')).toBeDefined()

@@ -18,7 +18,7 @@ import {
   ReplaceDeviceDialog,
   useMissingDeviceIds,
 } from '@dominevo/ui-library'
-import { Trash2 } from 'lucide-react'
+import { ChevronsUpDown, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AudioFields } from './AudioFields'
@@ -88,7 +88,7 @@ export function WhenLeafRow({
   return (
     <div className={`rounded border p-2 ${toneClass}`} data-testid="when-row" data-kind={leaf.kind}>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[13rem] max-w-xs flex-1">
+        <div className="@container min-w-[13rem] max-w-xs flex-1">
           <PickerLabel>{t('automation.whenTree.rowType', 'Row type')}</PickerLabel>
           <Button
             variant="outline"
@@ -97,10 +97,16 @@ export function WhenLeafRow({
             onClick={() => setChanging(true)}
             title={t('automation.leafPicker.changeType', 'Change type')}
           >
-            <span className="truncate">{leafKindLabel(leaf.kind)}</span>
-            <span className="text-foreground-subtle">
+            <span className="min-w-0 truncate">{leafKindLabel(leaf.kind)}</span>
+            {/* Always one line. The name gives way first; in a narrow field the action is its icon. */}
+            <span className="hidden shrink-0 whitespace-nowrap text-foreground-subtle @[15rem]:inline">
               {t('automation.leafPicker.changeType', 'Change type')}
             </span>
+            <ChevronsUpDown
+              role="img"
+              aria-label={t('automation.leafPicker.changeType', 'Change type')}
+              className="size-3.5 shrink-0 text-foreground-subtle @[15rem]:hidden"
+            />
           </Button>
           <LeafKindPickerModal
             open={changing}

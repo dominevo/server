@@ -19633,6 +19633,12 @@
           "doc": "What the items are grouped by when it is not an area (Camera for zones, Category for classes)."
         },
         {
+          "name": "searchOnly",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Items of a kind that never carries a type, a role or an area (people): only the search is drawn. A list of devices keeps its filter row even"
+        },
+        {
           "name": "testId",
           "type": "string",
           "optional": true,
