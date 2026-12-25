@@ -821,6 +821,9 @@ export const useDashboardsDelete: typeof trpc.dashboards.delete.useMutation = /*
 /** Generated alias around `trpc.dashboards.judgeConditions.useQuery`. */
 export const useDashboardsJudgeConditions: typeof trpc.dashboards.judgeConditions.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.judgeConditions.useQuery)
 
+/** Generated alias around `trpc.dashboards.listPeople.useQuery`. */
+export const useDashboardsListPeople: typeof trpc.dashboards.listPeople.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.listPeople.useQuery)
+
 /** Generated alias around `trpc.dashboards.countForUser.useQuery`. */
 export const useDashboardsCountForUser: typeof trpc.dashboards.countForUser.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.countForUser.useQuery)
 
