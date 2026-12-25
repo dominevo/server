@@ -117,6 +117,7 @@ export const IT: MediaCatalog = {
     'media.age.unreadable':
       'Il limite salvato non è leggibile: questa persona non vede nulla finché non si sceglie di nuovo un’età.',
     'media.age.loadFailed': 'Impossibile caricare i limiti d’età',
+    'media.age.stale': 'Impossibile rileggere i limiti: questi potrebbero essere vecchi.',
     'media.age.nobody': 'Non ci sono account su questo hub',
     'media.age.onlyYou':
       'Questo è l’unico account su questo hub. Il limite d’età serve per le altre persone di casa, quando ne avranno uno.',
@@ -145,7 +146,7 @@ export const IT: MediaCatalog = {
     'media.blocks.title': 'Elementi bloccati',
     'media.blocks.add': 'Aggiungi una serie o un film',
     'media.blocks.addTitle': 'Blocca una serie o un film',
-    'media.blocks.empty': 'Nessun elemento bloccato. Tutti vedono l’intera libreria.',
+    'media.blocks.empty': 'Nessun titolo bloccato a mano',
     'media.blocks.blockedFor': 'Bloccato per',
     'media.blocks.everyone': 'Tutti possono vederlo',
     'media.blocks.loading': 'Caricamento…',

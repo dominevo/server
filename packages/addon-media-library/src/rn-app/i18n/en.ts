@@ -116,6 +116,7 @@ export const EN: MediaCatalog = {
     'media.age.unreadable':
       'The stored limit cannot be read: this person sees nothing until an age is chosen again.',
     'media.age.loadFailed': 'Could not load the age limits',
+    'media.age.stale': 'Could not read the limits again: these may be old.',
     'media.age.nobody': 'There are no accounts on this hub',
     'media.age.onlyYou':
       'This is the only account on this hub. An age limit is for the other people of the house, once they have one.',
@@ -143,7 +144,7 @@ export const EN: MediaCatalog = {
     'media.blocks.title': 'Blocked items',
     'media.blocks.add': 'Add a series or movie',
     'media.blocks.addTitle': 'Block a series or movie',
-    'media.blocks.empty': 'Nothing is blocked. Everyone sees the whole library.',
+    'media.blocks.empty': 'No title is blocked by hand',
     'media.blocks.blockedFor': 'Blocked for',
     'media.blocks.everyone': 'Everyone can see it',
     'media.blocks.loading': 'Loading…',

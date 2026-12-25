@@ -10,6 +10,7 @@ import {
   parseAgeLimits,
   parseMyAgeLimit,
   parsePersonAge,
+  touch,
   type PersonAge,
 } from '../media-age.js'
 import { activeFilters } from '../media-browse-labels.js'
@@ -63,36 +64,47 @@ describe('what the hub answers', () => {
 })
 
 describe('what a save sends', () => {
-  it('nothing while nothing changed', () => {
-    expect(agePatch(person(), draftOf(person()))).toBeNull()
+  it('nothing while nothing was touched', () => {
+    expect(agePatch(person(), {})).toBeNull()
   })
 
-  it('only what changed', () => {
-    expect(agePatch(person(), { maxAge: 16, showUnrated: false })).toEqual({ maxAge: 16 })
-    expect(agePatch(person(), { maxAge: 12, showUnrated: true })).toEqual({ showUnrated: true })
+  it('only what was touched and is another value', () => {
+    expect(agePatch(person(), { maxAge: 16 })).toEqual({ maxAge: 16 })
+    expect(agePatch(person(), { showUnrated: true })).toEqual({ showUnrated: true })
     expect(agePatch(person(), { maxAge: 0, showUnrated: true })).toEqual({
       maxAge: 0,
       showUnrated: true,
     })
+    expect(agePatch(person({ maxAge: 16 }), { maxAge: 16 })).toBeNull()
+  })
+
+  it('a value that changed on the hub is shown, and never written back', () => {
+    const touched = touch(person({ maxAge: 12 }), {}, { showUnrated: true })
+    const now = person({ maxAge: 6 })
+    expect(draftOf(now, touched)).toEqual({ maxAge: 6, showUnrated: true })
+    expect(agePatch(now, touched)).toEqual({ showUnrated: true })
+  })
+
+  it('a field put back as it was counts as not touched', () => {
+    const there = touch(person(), {}, { maxAge: 16 })
+    expect(there).toEqual({ maxAge: 16 })
+    const back = touch(person(), there, { maxAge: 12 })
+    expect(back).toEqual({})
+    expect(agePatch(person({ maxAge: 6 }), back)).toBeNull()
   })
 
   it('lifting the limit does not touch the switch, which is not on screen then', () => {
     expect(agePatch(person(), { maxAge: null, showUnrated: true })).toEqual({ maxAge: null })
+    expect(agePatch(person({ maxAge: null }), { showUnrated: true })).toBeNull()
   })
 
   it('an unreadable limit starts with no age chosen, and is written whole', () => {
     const damaged = person({ maxAge: null, unreadable: true, sees: null })
-    expect(draftOf(damaged).maxAge).toBeUndefined()
-    expect(agePatch(damaged, draftOf(damaged))).toBeNull()
-    expect(agePatch(damaged, { maxAge: undefined, showUnrated: true })).toBeNull()
-    expect(agePatch(damaged, { maxAge: null, showUnrated: false })).toEqual({
-      maxAge: null,
-      showUnrated: false,
-    })
-    expect(agePatch(damaged, { maxAge: 12, showUnrated: false })).toEqual({
-      maxAge: 12,
-      showUnrated: false,
-    })
+    expect(draftOf(damaged, {}).maxAge).toBeUndefined()
+    expect(agePatch(damaged, {})).toBeNull()
+    expect(agePatch(damaged, { showUnrated: true })).toBeNull()
+    expect(agePatch(damaged, { maxAge: null })).toEqual({ maxAge: null, showUnrated: false })
+    expect(agePatch(damaged, { maxAge: 12 })).toEqual({ maxAge: 12, showUnrated: false })
   })
 })
 

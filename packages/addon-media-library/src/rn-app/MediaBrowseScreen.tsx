@@ -18,7 +18,9 @@ import {
   haptics,
   useKitTheme,
 } from '@dominevo/viewer-kit'
-import { ageLabel, hiddenLine, isAgeStep, isUnreadableLimit } from './media-age.js'
+import { MediaNothingHere } from './components/MediaNothingHere.js'
+import { MediaPillBar } from './components/MediaPillBar.js'
+import { ageLabel, isAgeStep, isUnreadableLimit } from './media-age.js'
 import { useMediaFrame } from './media-frame.js'
 import { FILTER_COLUMN_WIDTH, MediaFilterColumn } from './components/MediaFilterColumn.js'
 import { MediaFilterSheet } from './components/MediaFilterSheet.js'
@@ -54,7 +56,6 @@ import type { MediaPerson } from './media-model.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
-import { useMyAge } from './use-age-limits.js'
 import { useBrowseChoice, useBrowsePages } from './use-media-browse.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -111,7 +112,6 @@ export function MediaBrowseScreen({
   const [picked, setFrom] = useState<BrowseStart | null>(null)
   // The letters are a phone's: a wide window has no rail, and no letter to be stuck behind.
   const from = wide ? null : picked
-  const { mine } = useMyAge()
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const pages = useBrowsePages({
     section,
@@ -171,17 +171,7 @@ export function MediaBrowseScreen({
     )
   }
   if (first.sectionTotal === 0) {
-    // Under an age limit, or while it is not known, an empty list says nothing of the library.
-    if (mine.kind === 'none')
-      return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[section])} />
-    const hidden = hiddenLine(t, mine)
-    return (
-      <EmptyState
-        icon="clapperboard"
-        title={t('media.age.nothingShown')}
-        {...(hidden === null ? {} : { body: hidden })}
-      />
-    )
+    return <MediaNothingHere title={t(EMPTY_KEY[section])} />
   }
   const items = mergedItems(pages.data?.pages ?? [])
   const more = (): void => {
@@ -348,10 +338,7 @@ export function MediaBrowseScreen({
     ...(choice.decades.length > 0 ? [YEAR_PILL] : []),
     ...(choice.ages.length > 0 ? [AGE_PILL] : []),
   ]
-  const pressPill = (next: readonly string[]): void => {
-    const pressed =
-      next.find((id) => !pillsOn.includes(id)) ?? pillsOn.find((id) => !next.includes(id))
-    if (pressed === undefined) return
+  const pressPill = (pressed: string): void => {
     if (pressed === LETTER_PILL) {
       setFrom(null)
       return
@@ -368,11 +355,12 @@ export function MediaBrowseScreen({
   return (
     <View style={styles.page}>
       <View style={styles.pills}>
-        <FilterChips
+        <MediaPillBar
           testID="media-browse-pills"
           options={pills}
           selected={pillsOn}
-          onChange={pressPill}
+          opened={sheet === 'sort' ? null : sheet}
+          onPress={pressPill}
         />
       </View>
       <View style={styles.bar}>

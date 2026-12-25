@@ -4,10 +4,12 @@
  */
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { EmptyState, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import { SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
+import { MediaNothingHere } from './components/MediaNothingHere.js'
+import { isUnreadableLimit } from './media-age.js'
 import { countLine } from './media-browse-labels.js'
 import { GRID_MIN_TILE_WIDE } from './media-grid.js'
 import { LIST_TITLE_KEY, listPreset } from './media-home.js'
@@ -50,7 +52,9 @@ function MyList(): React.JSX.Element {
     if (pages.isError) {
       return (
         <MediaErrorState
-          title={t('media.browse.loadFailed')}
+          title={t(
+            isUnreadableLimit(pages.error) ? 'media.age.mineUnreadable' : 'media.browse.loadFailed',
+          )}
           onRetry={() => void pages.refetch()}
         />
       )
@@ -62,7 +66,7 @@ function MyList(): React.JSX.Element {
     )
   }
   if (first.total === 0) {
-    return <EmptyState icon="clapperboard" title={t('media.watchlist.empty')} />
+    return <MediaNothingHere title={t('media.watchlist.empty')} />
   }
   // A title taken off or put on between two pages moves the rows: one read twice is shown once.
   const items = [

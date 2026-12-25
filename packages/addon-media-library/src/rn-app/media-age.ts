@@ -68,34 +68,49 @@ export function isUnreadableLimit(error: unknown): boolean {
   return typeof message === 'string' && message.includes('age-limit-unreadable')
 }
 
-/** What the sheet holds before Save. `maxAge: undefined`: no age chosen yet (an unreadable limit). */
+/** What the sheet shows. `maxAge: undefined`: no age chosen yet (an unreadable limit). */
 export interface AgeDraft {
   readonly maxAge: MediaAgeStep | null | undefined
   readonly showUnrated: boolean
 }
 
+/** Fields of a limit: those the administrator touched, or those a save sends. */
 export interface AgePatch {
   readonly maxAge?: MediaAgeStep | null
   readonly showUnrated?: boolean
 }
 
-export function draftOf(person: PersonAge): AgeDraft {
+/** The hub's row as it is now, under what was touched: an untouched field follows the hub. */
+export function draftOf(person: PersonAge, touched: AgePatch): AgeDraft {
   return {
     maxAge: person.unreadable ? undefined : person.maxAge,
     showUnrated: person.showUnrated,
+    ...touched,
   }
 }
 
-/** What a save sends: the fields that changed, both for an unreadable limit, `null` for nothing. */
-export function agePatch(person: PersonAge, draft: AgeDraft): AgePatch | null {
-  const { maxAge, showUnrated } = draft
+/** `touched` with `change` on top. A field put back to what the hub has is not touched any more. */
+export function touch(person: PersonAge, touched: AgePatch, change: AgePatch): AgePatch {
+  const stored = draftOf(person, {})
+  const { maxAge, showUnrated } = { ...touched, ...change }
+  return {
+    ...(maxAge !== undefined && maxAge !== stored.maxAge ? { maxAge } : {}),
+    ...(showUnrated !== undefined && showUnrated !== stored.showUnrated ? { showUnrated } : {}),
+  }
+}
+
+/**
+ * What a save sends: only what was touched and is another value, `null` for nothing. The row may
+ * have changed since the sheet opened, and an untouched field sent back would undo that.
+ */
+export function agePatch(person: PersonAge, touched: AgePatch): AgePatch | null {
+  const { maxAge, showUnrated } = draftOf(person, touched)
   if (maxAge === undefined) return null
   if (person.unreadable) return { maxAge, showUnrated }
-  const patch: AgePatch = {
-    ...(maxAge !== person.maxAge ? { maxAge } : {}),
-    // Without a limit the switch does nothing and is not on screen.
-    ...(maxAge !== null && showUnrated !== person.showUnrated ? { showUnrated } : {}),
-  }
+  const changed = touch(person, touched, {})
+  // Without a limit the switch does nothing and is not on screen.
+  const patch: AgePatch =
+    maxAge === null ? (changed.maxAge === undefined ? {} : { maxAge }) : changed
   return Object.keys(patch).length === 0 ? null : patch
 }
 

@@ -45,12 +45,12 @@ import {
   useSeriesMap,
   useWatchlist,
 } from './use-media.js'
-import { EmptyState, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaDevice } from './use-media-device.js'
 import { useHomeShelves } from './use-media-home.js'
 import { useKeptScroll } from './use-kept-scroll.js'
-import { hiddenLine, isUnreadableLimit } from './media-age.js'
-import { useMyAge } from './use-age-limits.js'
+import { MediaNothingHere } from './components/MediaNothingHere.js'
+import { isUnreadableLimit } from './media-age.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaNav } from './use-media-nav.js'
 
@@ -64,7 +64,6 @@ interface LibraryShelf {
 
 export function MediaHomeScreen(): React.JSX.Element {
   const t = useMediaT()
-  const { mine } = useMyAge()
   const bottomPadding = useBottomInset(SPACING['2xl'])
   const scroll = useKeptScroll()
   const { colors } = useKitTheme()
@@ -188,15 +187,7 @@ export function MediaHomeScreen(): React.JSX.Element {
     libraryShelves.length === 0
   // Nothing is said to be empty while a shelf is still on its way.
   if (!pending && shelves.settled && nothing) {
-    const free = mine.kind === 'none'
-    const body = free ? t('media.home.emptyBody') : hiddenLine(t, mine)
-    return (
-      <EmptyState
-        icon="clapperboard"
-        title={t(free ? 'media.home.empty' : 'media.age.nothingShown')}
-        {...(body === null ? {} : { body })}
-      />
-    )
+    return <MediaNothingHere title={t('media.home.empty')} body={t('media.home.emptyBody')} />
   }
 
   return (

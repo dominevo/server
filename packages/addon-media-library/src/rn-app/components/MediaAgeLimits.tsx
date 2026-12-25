@@ -11,6 +11,7 @@ import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useAgeLimits, useSaveAgeLimit } from '../use-age-limits.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaAgeLimitSheet } from './MediaAgeLimitSheet.js'
+import { MediaOutlineButton } from './MediaOutlineButton.js'
 import { MediaValueRow } from './MediaValueRow.js'
 
 const SKELETON_ROWS = [0, 1, 2] as const
@@ -65,6 +66,19 @@ export function MediaAgeLimits(): React.JSX.Element | null {
           {t(data.people.length === 1 ? 'media.age.onlyYou' : 'media.age.hint')}
         </Text>
       )}
+      {data !== undefined && limits.isError ? (
+        <View style={styles.stale} testID="media-age-stale">
+          <Text style={note}>{t('media.age.stale')}</Text>
+          <View style={styles.retry}>
+            <MediaOutlineButton
+              icon="rotate-cw"
+              label={t('media.common.retry')}
+              testID="media-age-stale-retry"
+              onPress={() => void limits.refetch()}
+            />
+          </View>
+        </View>
+      ) : null}
       {target === undefined || data === undefined ? null : (
         <MediaAgeLimitSheet
           key={target.userId}
@@ -82,5 +96,7 @@ const styles = StyleSheet.create({
   block: { gap: SPACING.md },
   pending: { padding: SPACING.lg, gap: SPACING.md },
   skeleton: { height: 44 },
+  stale: { gap: SPACING.md },
+  retry: { flexDirection: 'row', paddingHorizontal: SPACING.md },
   note: { fontSize: TYPOGRAPHY.size.sm, paddingHorizontal: SPACING.md },
 })

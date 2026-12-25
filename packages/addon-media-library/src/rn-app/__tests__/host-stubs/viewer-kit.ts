@@ -256,21 +256,43 @@ export const EmptyState = (p: {
       : createElement('button', { type: 'button', onClick: p.action.onPress }, p.action.label),
   )
 
-/** The kit's settings row (host API 21). */
-export const Row = (p: {
+/** One chip of a filter bar (host API 24). Absent by default, like an older viewer; a spec sets it. */
+export let FilterChip: typeof KitChip | undefined
+export function setKitFilterChip(present: boolean): void {
+  FilterChip = present ? KitChip : undefined
+}
+function KitChip(p: {
+  readonly label: string
+  readonly active: boolean
+  readonly onPress: () => void
+}): ReturnType<typeof createElement> {
+  return createElement(
+    'button',
+    { type: 'button', 'aria-pressed': p.active, onClick: p.onPress },
+    p.label,
+  )
+}
+
+/** The kit's settings row (host API 21); a spec takes it away to stand for an older viewer. */
+export let Row: typeof KitRow | undefined = KitRow
+export function setKitRow(present: boolean): void {
+  Row = present ? KitRow : undefined
+}
+function KitRow(p: {
   readonly label: string
   readonly description?: string
   readonly value?: string
   readonly onPress?: () => void
   readonly testID?: string
-}): ReturnType<typeof createElement> =>
-  createElement(
+}): ReturnType<typeof createElement> {
+  return createElement(
     'button',
     { type: 'button', 'data-testid': p.testID, onClick: p.onPress },
     createElement('b', null, p.label),
     createElement('small', null, p.description),
     createElement('span', null, p.value),
   )
+}
 
 export const MenuRow = (p: {
   readonly label: string

@@ -149,12 +149,16 @@ declare module 'react-native' {
     readonly onLayout?: (e: LayoutChangeEvent) => void
   }
   export interface ScrollViewProps {
+    readonly testID?: string
+    readonly onLayout?: (e: LayoutChangeEvent) => void
     readonly style?: StyleProp<ViewStyle>
     readonly contentContainerStyle?: StyleProp<ViewStyle>
     readonly horizontal?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
     readonly onScroll?: (event: {
-      readonly nativeEvent: { readonly contentOffset: { readonly y: number } }
+      readonly nativeEvent: {
+        readonly contentOffset: { readonly x: number; readonly y: number }
+      }
     }) => void
     readonly scrollEventThrottle?: number
     /** Off while a bar inside the page is dragged: the native scroll would take the finger. */

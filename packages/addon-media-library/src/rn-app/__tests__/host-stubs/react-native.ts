@@ -38,19 +38,38 @@ function box(tag: string) {
 
 interface LaidOutProps extends BoxProps {
   readonly onLayout?: (event: {
-    readonly nativeEvent: { readonly layout: { readonly width: number; readonly height: number } }
+    readonly nativeEvent: {
+      readonly layout: { readonly x: number; readonly width: number; readonly height: number }
+    }
   }) => void
 }
 
 /** Nothing is laid out under jsdom: a spec that needs a measured view gives it a height here. */
 export const viewLayout = { height: 0 }
+/** Where a view or a row stands, by its test id, for a spec that needs it placed. */
+export const placedAt = new Map<string, { readonly x: number; readonly width: number }>()
+/** Every place a sideways row was asked to scroll to, in order. */
+export const rowScrolls: { readonly x: number; readonly animated: boolean }[] = []
+
+function usePlaced(p: LaidOutProps): void {
+  const place = p.testID === undefined ? undefined : placedAt.get(p.testID)
+  useEffect(() => {
+    if (place !== undefined) p.onLayout?.({ nativeEvent: { layout: { ...place, height: 1 } } })
+    // a layout is told again when the place changes, not at every render
+  }, [place])
+}
 
 const DivBox = box('div')
 export function View(p: LaidOutProps): ReturnType<typeof createElement> {
   const { onLayout } = p
+  usePlaced(p)
   useEffect(() => {
     if (viewLayout.height === 0) return
-    onLayout?.({ nativeEvent: { layout: { width: windowSize.width, height: viewLayout.height } } })
+    onLayout?.({
+      nativeEvent: {
+        layout: { x: 0, width: windowSize.width, height: viewLayout.height },
+      },
+    })
     // once, as the first layout is: a spec's callback is a new function on every render
   }, [])
   return createElement(DivBox, p)
@@ -67,7 +86,13 @@ function paddingBottomOf(style: unknown): number | undefined {
   }
   return undefined
 }
-export function ScrollView(p: BoxProps): ReturnType<typeof createElement> {
+export function ScrollView(
+  p: LaidOutProps & {
+    readonly ref?: Ref<{ scrollTo: (to: { x: number; animated: boolean }) => void }>
+  },
+): ReturnType<typeof createElement> {
+  usePlaced(p)
+  useImperativeHandle(p.ref, () => ({ scrollTo: (to) => void rowScrolls.push(to) }), [])
   return createElement(
     'div',
     {

@@ -3,17 +3,22 @@
  * The age limit on screen. For an administrator: who has which limit, and the sheet that sets it.
  * For the person: that titles are hidden from them. "Not known" is never drawn as "no limit".
  */
-import { createElement } from 'react'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { createElement, Fragment } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaAdminSection } from '../MediaAdminSection.js'
 import { MediaBrowseScreen } from '../MediaBrowseScreen.js'
 import { MediaHomeScreen } from '../MediaHomeScreen.js'
+import { MediaListScreen } from '../MediaListScreen.js'
 import { MediaSearchScreen } from '../MediaSearchScreen.js'
 import { MediaAgeLimits } from '../components/MediaAgeLimits.js'
 import { MediaMyAgeLimit } from '../components/MediaMyAgeLimit.js'
 import { fakeHost } from './host-stubs/fake-host.js'
 import { windowSize } from './host-stubs/react-native.js'
+import { setKitRow } from './host-stubs/viewer-kit.js'
+import { CAST_KEY } from '../use-media-cast.js'
+import { MEDIA_KEY } from '../use-media.js'
 import { mountScreen } from './mount.js'
 
 type Input = Readonly<Record<string, unknown>>
@@ -40,12 +45,28 @@ const fails = (message: string) => (): never => {
   throw new Error(message)
 }
 const limits = createElement(MediaAgeLimits)
+const isDisabled = (node: HTMLElement): boolean =>
+  node.hasAttribute('disabled') || node.getAttribute('aria-disabled') === 'true'
 const sent = (): readonly Input[] =>
   fakeHost.mutations.filter((m) => m.method === 'setAgeLimit').map((m) => m.input)
 
 beforeEach(() => {
   windowSize.width = 390
+  setKitRow(true)
 })
+/** The cache of the screen under test, for what no control of it can bring about. */
+let cache: QueryClient | null = null
+function Cache(): null {
+  cache = useQueryClient()
+  return null
+}
+const withCache = (screen: ReturnType<typeof createElement>) =>
+  createElement(Fragment, null, screen, createElement(Cache))
+const readAgain = async (): Promise<void> => {
+  await act(async () => {
+    await cache?.invalidateQueries({ queryKey: MEDIA_KEY })
+  })
+}
 afterEach(cleanup)
 
 describe('the limits an administrator sees', () => {
@@ -75,6 +96,34 @@ describe('the limits an administrator sees', () => {
     down = false
     fireEvent.click(view.getByText('Retry'))
     await view.findByTestId('media-age-person-nora')
+  })
+
+  it('values that could not be read again are said to be old, with a retry', async () => {
+    let state: 'up' | 'down' = 'up'
+    const view = mountScreen(withCache(limits), {
+      [LIST]: () => (state === 'up' ? answer(NORA, LIVIA) : fails('down')()),
+    })
+    await view.findByTestId('media-age-person-nora')
+    expect(view.queryByTestId('media-age-stale')).toBeNull()
+    state = 'down'
+    await readAgain()
+    const stale = await view.findByTestId('media-age-stale')
+    expect(stale.textContent).toContain('may be old')
+    expect(view.getByTestId('media-age-person-nora').textContent).toContain('Up to age 12')
+    state = 'up'
+    fireEvent.click(view.getByTestId('media-age-stale-retry'))
+    await waitFor(() => expect(view.queryByTestId('media-age-stale')).toBeNull())
+  })
+
+  it('a viewer without the kit row says the same, and opens the same sheet', async () => {
+    setKitRow(false)
+    const view = mountScreen(limits, { [LIST]: answer(NORA, LIVIA) })
+    const row = await view.findByTestId('media-age-person-nora')
+    expect(row.textContent).toContain('Nora')
+    expect(row.textContent).toContain('Up to age 12')
+    expect(view.container.textContent).toContain('Sees 41 movies and 1 series')
+    fireEvent.click(row)
+    expect(view.getByTestId('media-age-sheet')).toBeTruthy()
   })
 
   it('an answer that cannot be read is a failed read', async () => {
@@ -165,6 +214,71 @@ describe('setting a limit', () => {
     await waitFor(() =>
       expect(view.getByTestId('media-age-person-nora').textContent).toContain('Sees 99 movies'),
     )
+  })
+
+  it('reopened while its save is on the way, the switch alone never writes the old age back', async () => {
+    let settle = (): void => undefined
+    let stored: Readonly<Record<string, unknown>> = NORA
+    const view = mountScreen(limits, {
+      [LIST]: () => answer(stored, LIVIA),
+      [SET]: (input: Input) => {
+        stored = { ...stored, ...input }
+        const saved = stored
+        return new Promise((resolve) => {
+          settle = () => resolve(saved)
+        })
+      },
+    })
+    fireEvent.click(await view.findByTestId('media-age-person-nora'))
+    fireEvent.click(view.getByTestId('media-age-option-6'))
+    fireEvent.click(view.getByTestId('media-age-save'))
+    await view.findByText('Saving…')
+    fireEvent.click(view.getByLabelText('Close'))
+    fireEvent.click(view.getByTestId('media-age-person-nora'))
+    settle()
+    await waitFor(() =>
+      expect(view.getByTestId('media-age-option-6').getAttribute('aria-selected')).toBe('true'),
+    )
+    expect(isDisabled(view.getByTestId('media-age-save'))).toBe(true)
+    fireEvent.click(view.getByRole('switch'))
+    fireEvent.click(view.getByTestId('media-age-save'))
+    await waitFor(() => expect(sent()).toHaveLength(2))
+    expect(sent()[1]).toEqual({ userId: 'nora', showUnrated: true })
+  })
+
+  it('the change of another administrator shows under an open sheet, and is not undone', async () => {
+    let stored = NORA
+    const view = mountScreen(withCache(limits), {
+      [LIST]: () => answer(stored, LIVIA),
+      [SET]: (input: Input) => ({ ...stored, ...input }),
+    })
+    fireEvent.click(await view.findByTestId('media-age-person-nora'))
+    fireEvent.click(view.getByRole('switch'))
+    stored = { ...NORA, maxAge: 6 }
+    await readAgain()
+    await waitFor(() =>
+      expect(view.getByTestId('media-age-option-6').getAttribute('aria-selected')).toBe('true'),
+    )
+    fireEvent.click(view.getByTestId('media-age-save'))
+    await waitFor(() => expect(sent()).toEqual([{ userId: 'nora', showUnrated: true }]))
+  })
+
+  it('after a save everything else of the library is asked again: the limit may be one’s own', async () => {
+    let own = { maxAge: 12, showUnrated: false }
+    const both = createElement(Fragment, null, limits, createElement(MediaMyAgeLimit))
+    const view = mountScreen(both, {
+      [LIST]: answer(NORA, LIVIA),
+      [MINE]: () => own,
+      [SET]: (input: Input) => {
+        own = { ...own, maxAge: 6 }
+        return { ...NORA, ...input }
+      },
+    })
+    await view.findByText(/Your limit is “Up to age 12”/)
+    fireEvent.click(await view.findByTestId('media-age-person-nora'))
+    fireEvent.click(view.getByTestId('media-age-option-6'))
+    fireEvent.click(view.getByTestId('media-age-save'))
+    await view.findByText(/Your limit is “Up to age 6”/)
   })
 
   it('closing the sheet writes nothing', async () => {
@@ -280,6 +394,21 @@ describe('what the person is told', () => {
     expect(view.container.textContent).not.toContain('without a rating')
   })
 
+  it('the limit read for one person is never shown to the next one signed in', async () => {
+    let next = false
+    const view = mountScreen(withCache(mine), {
+      'auth.me': { id: 'one' },
+      [MINE]: () => (next ? never() : { maxAge: 12, showUnrated: false }),
+    })
+    await view.findByText(/Up to age 12/)
+    next = true
+    act(() => {
+      cache?.setQueryData([...CAST_KEY, 'me'], 'two')
+    })
+    await view.findByTestId('media-my-age-pending')
+    expect(view.queryByText(/Up to age 12/)).toBeNull()
+  })
+
   it('nothing without a limit, and nothing from a hub that has none', async () => {
     const view = mountScreen(mine, { [MINE]: { maxAge: null, showUnrated: false } })
     await waitFor(() => expect(view.container.textContent).toBe(''))
@@ -325,6 +454,30 @@ describe('an empty list under a limit', () => {
       [MINE]: { maxAge: null, showUnrated: false },
     })
     await free.findByText('No movies yet')
+  })
+
+  it('a limit not known yet does not become an empty library either', async () => {
+    const view = mountScreen(movies, { [browse]: nothing, [MINE]: never })
+    await view.findByText('Nothing to show here')
+    expect(view.queryByText('No movies yet')).toBeNull()
+  })
+
+  it('My list says it too, and says whom to ask when the limit cannot be read', async () => {
+    const myList = createElement(MediaListScreen, { list: 'my-list' })
+    const none = { 'mediaLibrary.listWatchlist': { items: [], total: 0 } }
+    const view = mountScreen(myList, { ...none, [MINE]: { maxAge: 6, showUnrated: false } })
+    await view.findByText(/Titles above it are hidden/)
+    expect(view.queryByText('My list is empty')).toBeNull()
+    cleanup()
+    const free = mountScreen(myList, { ...none, [MINE]: { maxAge: null, showUnrated: false } })
+    await free.findByText('My list is empty')
+    cleanup()
+    const refuse = fails('age-limit-unreadable: x')
+    const damaged = mountScreen(myList, {
+      'mediaLibrary.listWatchlist': refuse,
+      [MINE]: refuse,
+    })
+    await damaged.findByText(/Ask an administrator to set it again/)
   })
 
   it('a limit that could not be read does not become an empty library', async () => {

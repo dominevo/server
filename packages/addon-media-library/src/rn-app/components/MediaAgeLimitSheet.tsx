@@ -1,6 +1,7 @@
 /**
  * MediaAgeLimitSheet — one person's age limit: the highest age they may see, and under a limit whether
- * titles without a rating are shown too. A local draft with one Save; Close discards it.
+ * titles without a rating are shown too. Holds what was touched, with one Save; Close discards it.
+ * What was not touched follows the hub, also while the sheet is open.
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -13,6 +14,7 @@ import {
   draftOf,
   isUnreadableLimit,
   limitLabel,
+  touch,
   type AgePatch,
   type MediaAgeStep,
   type PersonAge,
@@ -43,7 +45,7 @@ export function MediaAgeLimitSheet({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const notice = useMediaNotice()
-  const [draft, setDraft] = useState(() => draftOf(person))
+  const [touched, setTouched] = useState<AgePatch>({})
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const open = useRef(true)
@@ -53,7 +55,9 @@ export function MediaAgeLimitSheet({
       open.current = false
     }
   }, [])
-  const patch = agePatch(person, draft)
+  const draft = draftOf(person, touched)
+  const patch = agePatch(person, touched)
+  const change = (next: AgePatch): void => setTouched((held) => touch(person, held, next))
 
   const save = async (): Promise<void> => {
     if (patch === null || saving) return
@@ -97,7 +101,7 @@ export function MediaAgeLimitSheet({
               selected={on}
               disabled={saving}
               trailing={on ? <Icon name="check" size={18} color={colors.primary} /> : null}
-              onPress={() => setDraft((held) => ({ ...held, maxAge: option }))}
+              onPress={() => change({ maxAge: option })}
             />
           )
         })}
@@ -108,7 +112,7 @@ export function MediaAgeLimitSheet({
             value={draft.showUnrated}
             disabled={saving}
             last
-            onValueChange={(showUnrated) => setDraft((held) => ({ ...held, showUnrated }))}
+            onValueChange={(showUnrated) => change({ showUnrated })}
           />
         )}
       </ScrollView>

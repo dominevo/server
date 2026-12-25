@@ -89,7 +89,7 @@ describe('MediaBlockedItems (administration)', () => {
       admin,
     )
     expect(view.getByTestId('media-blocked-pending')).toBeTruthy()
-    expect(view.queryByText(/Nothing is blocked/)).toBeNull()
+    expect(view.queryByText(/blocked by hand/)).toBeNull()
     expect(view.queryByTestId('media-blocked-add')).toBeNull()
   })
 
@@ -104,12 +104,12 @@ describe('MediaBlockedItems (administration)', () => {
       admin,
     )
     await waitFor(() => view.getByText('Could not load the blocked items'))
-    expect(view.queryByText(/Nothing is blocked/)).toBeNull()
+    expect(view.queryByText(/blocked by hand/)).toBeNull()
   })
 
   it('an answer of nothing is the empty state, with Add', async () => {
     const view = mountScreen(createElement(MediaBlockedItems), hub([]), admin)
-    await waitFor(() => view.getByText(/Nothing is blocked/))
+    await waitFor(() => view.getByText('No title is blocked by hand'))
     expect(view.getByTestId('media-blocked-add')).toBeTruthy()
   })
 
