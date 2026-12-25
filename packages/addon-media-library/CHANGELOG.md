@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: for an administrator, Settings are in four tabs: You, Library, Services and People. A change that was not saved stays in its tab
 - Media app: the Catalogue has two tabs, Titles and Calendar. Each followed title says how much is missing and which episode comes next, and "With missing" shows only the titles that lack something
 - Media: while a page loads, every part shows placeholders in its own place and in the shape of the result; before, they were drawn one over another at the top.
+- Media app: while a film's page loads, its facts and its story have their place already; the Play button of a series no longer waits for the season being looked at
 
 ## [0.1.52] - 2026-12-25
 

@@ -16,7 +16,7 @@ import { useBottomInset } from './media-bottom-inset.js'
 import { formatClock, formatDuration, movieEntry, progressFraction } from './media-progress.js'
 import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
-import { MediaFactsBox } from './components/MediaFactsBox.js'
+import { MediaFactsBox, MediaFactsBoxSkeleton } from './components/MediaFactsBox.js'
 import { MediaSameGenre } from './components/MediaSameGenre.js'
 import { MediaStartTracksRow } from './components/MediaStartTracksRow.js'
 import {
@@ -35,7 +35,7 @@ import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
 import { pausedElsewhere } from './media-continuity.js'
 import { useTitleProgress } from './use-title-progress.js'
 import { usePlaybackDeviceId } from './use-playback-device.js'
-import { MediaSkeleton, MediaSkeletonText } from './components/MediaSkeleton.js'
+import { MediaSkeleton, MediaSkeletonText, skeletonKeys } from './components/MediaSkeleton.js'
 import { MediaCastRow, MediaCastRowSkeleton } from './components/MediaCastRow.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { useCastSheet } from './use-cast-sheet.js'
@@ -61,6 +61,8 @@ const WIDE_TOP = 72
 const WIDE_BODY = 860
 const TITLE_SHADOW = 220
 const META_SHADOW = 160
+/** The whole lines of an overview on its way, before its last short one. */
+const OVERVIEW_SHADOW = 4
 
 export interface MediaMovieScreenProps {
   readonly movieId: string
@@ -291,10 +293,18 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
       />
     </View>
   ) : null
+  const factsBox = (layout: 'rows' | 'columns'): React.JSX.Element =>
+    detail === undefined ? (
+      <MediaFactsBoxSkeleton layout={layout} />
+    ) : (
+      <MediaFactsBox facts={facts} layout={layout} />
+    )
   const overview =
     detail === undefined ? (
       <View>
-        <MediaSkeletonText style={styles.overview} width="100%" />
+        {skeletonKeys(OVERVIEW_SHADOW).map((line) => (
+          <MediaSkeletonText key={line} style={styles.overview} width="100%" />
+        ))}
         <MediaSkeletonText style={styles.overview} width="70%" />
       </View>
     ) : detail?.overview ? (
@@ -352,7 +362,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             {trailerButton}
           </View>
         ) : null}
-        <MediaFactsBox facts={facts} layout="rows" />
+        {factsBox('rows')}
         <MediaStartTracksRow detail={detail ?? null} />
         {overview}
         {rest}
@@ -399,7 +409,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             ) : null}
           </View>
           {track}
-          <MediaFactsBox facts={facts} layout="columns" />
+          {factsBox('columns')}
           <MediaStartTracksRow detail={detail ?? null} />
           {overview}
           {rest}

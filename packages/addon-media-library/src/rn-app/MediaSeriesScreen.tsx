@@ -423,11 +423,15 @@ export function MediaSeriesScreen({
       ) : null}
     </>
   )
-  // Which episode the button plays is known once the season's are.
+  // Which episode the button plays is known once the episodes of the season the page opened on are:
+  // the season being looked at says nothing of it.
   const actionsWait =
-    entry === null && (seasons.isPending || (season !== null && episodes.isPending))
+    entry === null && (seasons.isPending || (opening !== null && openingEpisodes.isPending))
   const buttons = actionsWait ? (
-    <MediaSkeleton style={[styles.ctaShadow, computer ? styles.ctaShadowWide : null]} />
+    <MediaSkeleton
+      testID="media-series-actions-pending"
+      style={[styles.ctaShadow, computer ? styles.ctaShadowWide : null]}
+    />
   ) : (
     <MediaSeriesActions
       computer={computer}
