@@ -1,0 +1,211 @@
+/**
+ * A fake host for mounting the Chat app in jsdom: the react-native primitives as DOM nodes, the kit's pieces as plain
+ * boxes, and an assistant a spec steers (`host.engine`). It keeps what the specs read: what a press does, that a
+ * disabled control does not answer, what is announced, and the key events of the field.
+ */
+import type { KitTextVars } from '@dominevo/viewer-kit'
+import type { ReactNode, Ref } from 'react'
+import { createElement, useImperativeHandle, useSyncExternalStore } from 'react'
+import { FakeEngine } from './fake-engine.js'
+
+interface Common {
+  readonly children?: ReactNode
+  readonly testID?: string
+}
+
+export interface FakeHost {
+  engine: FakeEngine
+  settingsOpened: number
+  copied: string[]
+  /** What the person says when asked. */
+  sure: boolean
+  confirms: number
+  /** Each `scrollToEnd` of the conversation. */
+  toEnd: number
+}
+
+const blank = (): FakeHost => ({
+  engine: new FakeEngine(),
+  settingsOpened: 0,
+  copied: [],
+  sure: true,
+  confirms: 0,
+  toEnd: 0,
+})
+export const host: FakeHost = blank()
+
+const listeners = new Set<() => void>()
+let revision = 0
+
+/** The kit says its answers may have changed. */
+export function bump(): void {
+  revision += 1
+  listeners.forEach((listener) => listener())
+}
+
+export function resetHost(): void {
+  Object.assign(host, blank())
+  bump()
+}
+
+// react-native -------------------------------------------------------------------------------------------------------
+
+interface BoxProps extends Common {
+  readonly accessibilityLabel?: string
+  readonly onPress?: () => void
+  readonly onLongPress?: () => void
+  readonly disabled?: boolean
+  readonly 'aria-live'?: 'polite' | 'assertive' | 'off'
+  readonly 'aria-busy'?: boolean
+  readonly 'aria-hidden'?: boolean
+}
+
+const box =
+  (tag: string) =>
+  (props: BoxProps): ReactNode => {
+    const live = props.disabled !== true
+    return createElement(
+      tag,
+      {
+        'data-testid': props.testID,
+        'aria-label': props.accessibilityLabel,
+        'aria-live': props['aria-live'],
+        'aria-busy': props['aria-busy'],
+        'aria-hidden': props['aria-hidden'],
+        'aria-disabled': live ? undefined : true,
+        onClick: live ? props.onPress : undefined,
+        // The long press of a finger, as the browser's own.
+        onContextMenu: live ? props.onLongPress : undefined,
+      },
+      props.children,
+    )
+  }
+
+interface InputProps {
+  readonly testID?: string
+  readonly value?: string
+  readonly placeholder?: string
+  readonly onChangeText?: (text: string) => void
+  readonly onKeyPress?: (event: unknown) => void
+  readonly ref?: Ref<{ focus: () => void }>
+}
+
+function TextInput({
+  testID,
+  value,
+  placeholder,
+  onChangeText,
+  onKeyPress,
+}: InputProps): ReactNode {
+  return createElement('textarea', {
+    'data-testid': testID,
+    value,
+    placeholder,
+    onChange: (event: { readonly target: { readonly value: string } }) =>
+      onChangeText?.(event.target.value),
+    onKeyDown: onKeyPress,
+  })
+}
+
+interface ScrollProps extends Common {
+  readonly ref?: Ref<{ scrollToEnd: () => void }>
+}
+
+function Scroll({ children, testID, ref }: ScrollProps): ReactNode {
+  useImperativeHandle(ref, () => ({ scrollToEnd: () => void (host.toEnd += 1) }), [])
+  return createElement('div', { 'data-testid': testID }, children)
+}
+
+export const reactNative = {
+  View: box('div'),
+  Text: box('span'),
+  Pressable: box('div'),
+  TextInput,
+  StyleSheet: { create: <T>(styles: T): T => styles },
+  Platform: { OS: 'web' },
+  AccessibilityInfo: { announceForAccessibility: (): void => undefined },
+  Keyboard: { addListener: () => ({ remove: (): void => undefined }) },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+}
+
+// the kit ------------------------------------------------------------------------------------------------------------
+
+type Catalog = Readonly<Record<string, string>>
+
+function lookUp(catalog: Catalog, key: string, vars: KitTextVars = {}): string {
+  const plural = `${key}_${vars.count === 1 ? 'one' : 'other'}`
+  const found = catalog[key] ?? catalog[plural] ?? key
+  return found.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars[name] ?? ''))
+}
+
+const colors: Readonly<Record<string, string>> = new Proxy({}, { get: () => 'gray' })
+
+interface Action {
+  readonly id: string
+  readonly label: string
+  readonly onPress: () => void
+}
+
+const button = ({ id, label, onPress }: Action): ReactNode =>
+  createElement(
+    'button',
+    { key: id, type: 'button', 'data-testid': `action-${id}`, onClick: onPress },
+    label,
+  )
+
+export const kit = {
+  useKitTheme: () => ({ mode: 'dark', colors }),
+  useKitLanguage: () => ({ preference: 'it', resolved: 'it' }),
+  useDateLocale: () => 'it-IT',
+  useKitCatalog:
+    (catalogs: Readonly<Record<string, Catalog>>) =>
+    (key: string, vars?: KitTextVars): string =>
+      lookUp(catalogs.it ?? {}, key, vars),
+  useKitClipboard: () => ({
+    copy: (text: string) => {
+      host.copied.push(text)
+      return Promise.resolve(true)
+    },
+  }),
+  useConfirm: () => () => {
+    host.confirms += 1
+    return Promise.resolve(host.sure)
+  },
+  useNotice: () => () => undefined,
+  useKitAi: () => {
+    useSyncExternalStore(
+      (listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      () => revision,
+    )
+    const { engine } = host
+    return {
+      availability: engine.availability,
+      requestConsent: engine.requestConsent,
+      chat: engine.chat,
+      openSettings: () => void (host.settingsOpened += 1),
+    }
+  },
+  waitMs: () => Promise.resolve(),
+  MODAL_DISMISS_SETTLE_MS: 450,
+  SCREEN_GUTTER: 16,
+  CONTROL: { sm: 28, md: 34, lg: 44 },
+  ICON: { sm: 14, md: 16, lg: 18 },
+  Icon: ({ name }: { readonly name: string }): ReactNode =>
+    createElement('i', { 'data-icon': name }),
+  SkeletonBox: (): ReactNode => createElement('i', { 'data-skeleton': true }),
+  KitScreenScroll: Scroll,
+  ScreenToolbar: (props: { readonly title: string; readonly actions: readonly Action[] }) =>
+    createElement(
+      'header',
+      null,
+      createElement('h1', null, props.title),
+      props.actions.map(button),
+    ),
+  ActionSheet: (props: { readonly visible: boolean; readonly actions: readonly Action[] }) =>
+    props.visible
+      ? createElement('div', { 'data-testid': 'sheet' }, props.actions.map(button))
+      : null,
+}

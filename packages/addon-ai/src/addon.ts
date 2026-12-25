@@ -11,17 +11,21 @@ import { fileURLToPath } from 'node:url'
 import {
   type AddonApi,
   type AddonDataPlaneHandle,
+  appSourceCapability,
   BaseAddon,
   type ConfigUISchema,
+  type IAppSourceProvider,
   type ManagedModelRef,
   type MediaFileKind,
   type ModelCatalogEntry,
   type ProviderRegistration,
 } from '@dominevo/types'
 import { resolveModelsDir } from '@dominevo/types/node'
+import { buildChatApps, CHAT_APP_READY } from './app-source.js'
 import { assembleAi } from './assembly.js'
 import { createLlmClient } from './client/llm-client.js'
 import { managedRuntimeOf } from './kinds/provider-config.js'
+import { readPluginVersion } from './plugin-version.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
 import { createAppleFmBackend } from './runtime/apple/afm-backend.js'
 import { AppleFmHelper } from './runtime/apple/afm-helper.js'
@@ -45,13 +49,21 @@ const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
- * The prebuilt helper, shipped in the package (`files: native`). `import.meta.url`
- * is `dist/<entry>.js` in the bundle and `src/addon.ts` from source — one level
+ * `import.meta.url` is `dist/<entry>.js` in the bundle and `src/addon.ts` from source: one level
  * under the package root either way.
  */
+function packageRoot(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+}
+
+/** The prebuilt helper, shipped in the package (`files: native`). */
 function appleHelperBinaryPath(): string {
-  const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  return path.join(packageRoot, 'native', 'afm', 'dominevo-afm')
+  return path.join(packageRoot(), 'native', 'afm', 'dominevo-afm')
+}
+
+/** The Chat app of the viewer; declares nothing until `CHAT_APP_READY`. */
+const chatAppSource: IAppSourceProvider = {
+  listApps: async () => buildChatApps(CHAT_APP_READY, readPluginVersion(packageRoot())),
 }
 
 interface DistributorApi {
@@ -198,6 +210,10 @@ export class AiAddon extends BaseAddon<AiConfig> {
     if (isHub) {
       this.schedulePostBoot(assembly)
       await this.serveTestChatPlane(assembly, api)
+      return [
+        ...assembly.registrations,
+        { capability: appSourceCapability, provider: chatAppSource },
+      ]
     }
     return assembly.registrations
   }

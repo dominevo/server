@@ -1,0 +1,199 @@
+/**
+ * The slice of the host's shared `react-native` module the Chat app uses. The host provides the real module at runtime;
+ * these declarations only type the calls. Adding a prop here is the review point for "does the host module really take
+ * it".
+ */
+declare module 'react-native' {
+  import type { ComponentType, ReactNode, Ref } from 'react'
+
+  export type StyleProp<T> = T | readonly StyleProp<T>[] | null | undefined | false
+  type Size = number | string
+
+  export interface ViewStyle {
+    readonly flex?: number
+    readonly flexDirection?: 'row' | 'column'
+    readonly flexGrow?: number
+    readonly flexShrink?: number
+    readonly width?: Size
+    readonly height?: Size
+    readonly minHeight?: Size
+    readonly maxHeight?: Size
+    readonly maxWidth?: Size
+    readonly padding?: number
+    readonly paddingTop?: number
+    readonly paddingBottom?: number
+    readonly paddingLeft?: number
+    readonly paddingHorizontal?: number
+    readonly paddingVertical?: number
+    readonly marginTop?: number
+    readonly marginLeft?: number
+    readonly marginRight?: number
+    readonly gap?: number
+    readonly backgroundColor?: string
+    readonly borderRadius?: number
+    readonly borderBottomRightRadius?: number
+    readonly borderWidth?: number
+    readonly borderColor?: string
+    readonly overflow?: 'hidden' | 'visible'
+    readonly justifyContent?: 'center' | 'flex-start' | 'flex-end' | 'space-between'
+    readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
+    readonly alignSelf?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
+    readonly position?: 'absolute' | 'relative'
+    readonly top?: Size
+    readonly left?: Size
+    readonly right?: Size
+    readonly bottom?: Size
+    readonly opacity?: number
+    readonly outlineWidth?: number
+  }
+  export interface TextStyle extends ViewStyle {
+    readonly color?: string
+    readonly fontSize?: number
+    readonly fontWeight?: '400' | '500' | '600' | '700'
+    readonly lineHeight?: number
+    readonly textAlign?: 'left' | 'center' | 'right'
+    readonly textAlignVertical?: 'auto' | 'top' | 'bottom' | 'center'
+  }
+
+  export interface NativeSyntheticEvent<TNative> {
+    readonly nativeEvent: TNative
+  }
+  export interface AccessibilityAction {
+    readonly name: string
+    readonly label?: string
+  }
+  export interface AccessibilityProps {
+    readonly accessible?: boolean
+    readonly accessibilityRole?: 'button' | 'text'
+    readonly accessibilityLabel?: string
+    readonly accessibilityHint?: string
+    readonly accessibilityState?: { readonly disabled?: boolean }
+    readonly accessibilityActions?: readonly AccessibilityAction[]
+    readonly onAccessibilityAction?: (
+      event: NativeSyntheticEvent<{ readonly actionName: string }>,
+    ) => void
+    readonly 'aria-live'?: 'polite' | 'assertive' | 'off'
+    readonly 'aria-busy'?: boolean
+    readonly 'aria-hidden'?: boolean
+    readonly testID?: string
+  }
+  export interface ViewProps extends AccessibilityProps {
+    readonly style?: StyleProp<ViewStyle>
+    readonly children?: ReactNode
+    readonly pointerEvents?: 'none' | 'auto'
+    readonly onLayout?: () => void
+    readonly ref?: Ref<ViewHandle>
+  }
+  /** The imperative handle of a View ref. */
+  export interface ViewHandle {
+    readonly measureInWindow: (
+      callback: (x: number, y: number, width: number, height: number) => void,
+    ) => void
+  }
+  export interface TextProps extends AccessibilityProps {
+    readonly style?: StyleProp<TextStyle>
+    readonly numberOfLines?: number
+    readonly selectable?: boolean
+    readonly onPress?: () => void
+    readonly children?: ReactNode
+  }
+  export interface PressableProps extends AccessibilityProps {
+    readonly style?: StyleProp<ViewStyle>
+    readonly children?: ReactNode
+    readonly disabled?: boolean
+    readonly focusable?: boolean
+    readonly hitSlop?: number
+    readonly onPress?: () => void
+    readonly onLongPress?: () => void
+  }
+  export interface ScrollViewHandle {
+    readonly scrollToEnd: (options?: { readonly animated?: boolean }) => void
+  }
+  export type ScrollEvent = NativeSyntheticEvent<{
+    readonly contentOffset: { readonly y: number }
+    readonly contentSize: { readonly height: number }
+    readonly layoutMeasurement: { readonly height: number }
+  }>
+  export interface ScrollViewProps {
+    readonly ref?: Ref<ScrollViewHandle>
+    readonly style?: StyleProp<ViewStyle>
+    readonly contentContainerStyle?: StyleProp<ViewStyle>
+    readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
+    readonly keyboardDismissMode?: 'none' | 'on-drag' | 'interactive'
+    readonly scrollEventThrottle?: number
+    readonly onScroll?: (event: ScrollEvent) => void
+    readonly onContentSizeChange?: () => void
+    readonly onLayout?: () => void
+    readonly children?: ReactNode
+    readonly testID?: string
+  }
+  export interface TextInputHandle {
+    readonly focus: () => void
+  }
+  /** `shiftKey` and `isComposing` exist in a browser only. */
+  export interface KeyPressEvent {
+    readonly nativeEvent: {
+      readonly key: string
+      readonly shiftKey?: boolean
+      readonly isComposing?: boolean
+      readonly keyCode?: number
+    }
+    readonly preventDefault: () => void
+  }
+  export interface TextInputProps extends AccessibilityProps {
+    readonly ref?: Ref<TextInputHandle>
+    readonly style?: StyleProp<TextStyle>
+    readonly value?: string
+    readonly onChangeText?: (text: string) => void
+    readonly onKeyPress?: (event: KeyPressEvent) => void
+    readonly onFocus?: () => void
+    readonly onBlur?: () => void
+    readonly placeholder?: string
+    readonly placeholderTextColor?: string
+    readonly multiline?: boolean
+    readonly rows?: number
+  }
+
+  export const View: ComponentType<ViewProps>
+  export const Text: ComponentType<TextProps>
+  export const Pressable: ComponentType<PressableProps>
+  export const TextInput: ComponentType<TextInputProps>
+  export const StyleSheet: {
+    readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T
+  }
+  export const Platform: {
+    readonly OS: string
+    /** iOS only. */
+    readonly isPad?: boolean
+    readonly isMacCatalyst?: boolean
+  }
+  export const AccessibilityInfo: {
+    readonly announceForAccessibility: (text: string) => void
+  }
+  export interface KeyboardEvent {
+    /** `screenY`: the top edge of the keyboard. */
+    readonly endCoordinates: { readonly height: number; readonly screenY: number }
+  }
+  export const Keyboard: {
+    readonly addListener: (
+      type: 'keyboardWillShow' | 'keyboardWillHide' | 'keyboardDidShow' | 'keyboardDidHide',
+      listener: (event: KeyboardEvent) => void,
+    ) => { readonly remove: () => void }
+  }
+  export function useWindowDimensions(): { readonly width: number; readonly height: number }
+}
+
+declare module 'react-native-safe-area-context' {
+  export function useSafeAreaInsets(): {
+    readonly top: number
+    readonly bottom: number
+    readonly left: number
+    readonly right: number
+  }
+}
+
+/**
+ * The browser's own, there when the app runs on the web. Declared alone: the package has no DOM types, which would
+ * change what the hub's own code of this addon is checked against.
+ */
+declare function matchMedia(query: string): { readonly matches: boolean }
