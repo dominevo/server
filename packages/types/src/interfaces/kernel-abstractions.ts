@@ -101,6 +101,8 @@ export interface ICapabilityRegistry {
     name: string
     mode: string
     providers: readonly string[]
+    /** The ones of `providers` the operator switched off. */
+    disabledProviders: readonly string[]
     activeProvider: string | null
   }>
   /** List device-scoped capability names that apply to a device type. */

@@ -49,8 +49,13 @@ export type CastSessionState = z.infer<typeof CastSessionStateSchema>
 export const CastTargetSchema = z.object({
   deviceId: z.number().int().nonnegative(),
   name: z.string(),
-  /** The receiver's own state; `unknown` when its slice could not be read. */
+  /** The receiver's own state; `unknown` when its slice could not be read, or it was not read yet. */
   state: MediaPlayerStateSchema.or(z.literal('unknown')),
+  /**
+   * True until the hub knows for the first time how the receiver is: it was just added, or the hub
+   * just started. It ends with a reading, or with `off` when the receiver does not answer.
+   */
+  awaitingFirstReading: z.boolean(),
   /** True while a session of this hub holds the receiver. */
   busy: z.boolean(),
   sessionId: z.string().nullable(),

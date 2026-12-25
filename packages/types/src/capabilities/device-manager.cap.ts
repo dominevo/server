@@ -85,6 +85,7 @@ import {
   DiscoveryProposalSchema,
 } from './schemas/discovery-proposals.js'
 import { StreamSourceEntrySchema } from './schemas/streaming-shared.js'
+import { AddFoundTvResultSchema, TvSearchSchema } from './schemas/tv-search.js'
 
 /**
  * Re-exported so the root barrel's device-manager surface is unchanged. The
@@ -2807,6 +2808,27 @@ export const deviceManagerCapability = {
       z.object({ providers: z.number().int(), proposed: z.number().int() }),
       { kind: 'mutation', auth: 'admin', timeoutMs: 120_000 },
     ),
+
+    // ── TVs on the network (planning#1541) ────────────────────────────────
+    // The same proposals, limited to the providers whose discovery finds something to play a film
+    // on. One search at a time, and it runs beside any other discovery.
+
+    /**
+     * Look for TVs now. Answers at once with the search as it stands; `getTvSearch` follows it.
+     * While one runs, that one is answered and no second one starts.
+     */
+    startTvSearch: method(z.object({}), TvSearchSchema, { kind: 'mutation', auth: 'admin' }),
+
+    /** The last search for TVs and the ones it found that are not devices yet, one entry per TV. */
+    getTvSearch: method(z.object({}), TvSearchSchema, { auth: 'admin' }),
+
+    /**
+     * Add a found TV. A TV that is a device already, through whatever add-on, answers that device.
+     */
+    addFoundTv: method(z.object({ id: z.string().min(1) }), AddFoundTvResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
 
     /** The device type a provider creates via manual add (Camera/Container/Hub),
      *  so the Add-Device dialog uses the right type instead of assuming Camera. */

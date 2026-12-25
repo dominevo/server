@@ -6081,6 +6081,36 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.runDiscoverySweep(methodInput as any)
       }),
+    startTvSearch: adminProcedure
+      .input(deviceManagerCapability.methods.startTvSearch.input.loose())
+      .output(deviceManagerCapability.methods.startTvSearch.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.startTvSearch(methodInput as any)
+      }),
+    getTvSearch: adminProcedure
+      .input(deviceManagerCapability.methods.getTvSearch.input.loose())
+      .output(deviceManagerCapability.methods.getTvSearch.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getTvSearch(methodInput as any)
+      }),
+    addFoundTv: adminProcedure
+      .input(deviceManagerCapability.methods.addFoundTv.input.loose())
+      .output(deviceManagerCapability.methods.addFoundTv.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.addFoundTv(methodInput as any)
+      }),
     providerCreationType: adminProcedure
       .input(deviceManagerCapability.methods.providerCreationType.input.loose())
       .output(deviceManagerCapability.methods.providerCreationType.output)

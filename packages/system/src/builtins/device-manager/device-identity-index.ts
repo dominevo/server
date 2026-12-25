@@ -177,6 +177,14 @@ export function classifyIdentityMatch(
   return 'proposal'
 }
 
+/**
+ * Two declarations are of the same physical device beyond doubt: the grade a link is made at without
+ * asking anybody. A `proposal` is not it: there the operator decides.
+ */
+export function isProvenSame(x: DeviceIdentifiers | null, y: DeviceIdentifiers | null): boolean {
+  return classifyIdentityMatch(sharedKeys(x, y)) === 'auto'
+}
+
 export class DeviceIdentityIndex implements DeviceRowObserver {
   private readonly devices = new Map<number, IndexedDevice>()
   private readonly byKey = new Map<string, Set<number>>()

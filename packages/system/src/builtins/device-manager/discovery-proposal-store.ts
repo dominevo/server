@@ -109,21 +109,32 @@ export class DiscoveryProposalStore {
     owned: ProposalOwnership,
     unofferable?: UnofferableProposalSink,
   ): Promise<readonly DiscoveryProposal[]> {
+    return (await this.listReadable(unofferable)).filter(
+      ({ dismissed, candidate }) =>
+        !dismissed &&
+        !owned.deviceStableIds.has(candidate.stableId) &&
+        !owned.integrationOriginIds.has(candidate.stableId),
+    )
+  }
+
+  /** Every proposal the current schema reads, hidden ones included. */
+  async listReadable(unofferable?: UnofferableProposalSink): Promise<readonly DiscoveryProposal[]> {
     const rows = await readAllRows(this.kind, { order: 'at' })
     const out: DiscoveryProposal[] = []
     for (const row of rows) {
-      if (row.data.dismissed) continue
       const read = readStoredProposal(row.data)
       if (!read.ok) {
-        if (!this.reportedUnofferable.has(row.id)) {
+        // A dismissed one is not offered whatever it holds, and only a caller that reports counts.
+        if (
+          unofferable !== undefined &&
+          !row.data.dismissed &&
+          !this.reportedUnofferable.has(row.id)
+        ) {
           this.reportedUnofferable.add(row.id)
-          unofferable?.(row.id, read.reason)
+          unofferable(row.id, read.reason)
         }
         continue
       }
-      const { candidate } = read.body
-      if (owned.deviceStableIds.has(candidate.stableId)) continue
-      if (owned.integrationOriginIds.has(candidate.stableId)) continue
       out.push({ id: row.id, ...read.body })
     }
     return out

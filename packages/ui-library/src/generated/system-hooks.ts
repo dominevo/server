@@ -1409,6 +1409,15 @@ export const useDeviceManagerReportDiscoveryObservations: typeof trpc.deviceMana
 /** Generated alias around `trpc.deviceManager.runDiscoverySweep.useMutation`. */
 export const useDeviceManagerRunDiscoverySweep: typeof trpc.deviceManager.runDiscoverySweep.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.runDiscoverySweep.useMutation)
 
+/** Generated alias around `trpc.deviceManager.startTvSearch.useMutation`. */
+export const useDeviceManagerStartTvSearch: typeof trpc.deviceManager.startTvSearch.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.startTvSearch.useMutation)
+
+/** Generated alias around `trpc.deviceManager.getTvSearch.useQuery`. */
+export const useDeviceManagerGetTvSearch: typeof trpc.deviceManager.getTvSearch.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getTvSearch.useQuery)
+
+/** Generated alias around `trpc.deviceManager.addFoundTv.useMutation`. */
+export const useDeviceManagerAddFoundTv: typeof trpc.deviceManager.addFoundTv.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.addFoundTv.useMutation)
+
 /** Generated alias around `trpc.deviceManager.providerCreationType.useQuery`. */
 export const useDeviceManagerProviderCreationType: typeof trpc.deviceManager.providerCreationType.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.providerCreationType.useQuery)
 

@@ -7,9 +7,11 @@
 import {
   bareAddonId,
   createRecordsAccess,
+  type DeviceFeature,
   type DeviceSummary,
   DeviceType,
   deviceProviderCapability,
+  type DiscoveryCandidate,
   type IDeviceManagerProvider,
   type IIntegrationInstancesProvider,
   type IntegrationInstance,
@@ -68,6 +70,10 @@ export interface FakeAddon {
   children: readonly string[]
   /** Integrations the addon has not read yet; `silently`: from an addon that cannot say so. */
   unread: { readonly ids: readonly string[]; readonly silently: boolean }
+  /** TVs it finds on the network; `null` = it does not look for any. */
+  tvs: readonly DiscoveryCandidate[] | null
+  /** What the devices it creates can do. */
+  features: readonly DeviceFeature[]
   /** Runs before the addon creates anything. */
   onCreate: () => Promise<void>
   /** Runs once the device is registered, before the addon answers. */
@@ -122,6 +128,7 @@ async function kernelCreate(
     readonly stableId: string
     readonly integrationId?: string | undefined
     readonly parentDeviceId?: number
+    readonly features?: readonly DeviceFeature[]
   },
 ): Promise<number> {
   const { id } = await dm.allocateDeviceId({ addonId: input.addonId, stableId: input.stableId })
@@ -138,7 +145,7 @@ async function kernelCreate(
     type: 'generic',
     name: input.stableId,
     parentDeviceId: input.parentDeviceId ?? null,
-    features: [],
+    features: [...(input.features ?? [])],
     config: {},
   })
   return id
@@ -180,6 +187,8 @@ export async function makeOwnerWorld(
       stampsOwn: null,
       children: [],
       unread: { ids: [], silently: false },
+      tvs: null,
+      features: [],
       onCreate: async () => {},
       afterCreate: async () => {},
     }
@@ -187,7 +196,12 @@ export async function makeOwnerWorld(
       fake.handed.push(integrationId)
       await fake.onCreate()
       const stamped = fake.stampsOwn ?? (fake.dropsIntegration ? undefined : integrationId)
-      const id = await kernelCreate(h.provider, h, { addonId, stableId, integrationId: stamped })
+      const id = await kernelCreate(h.provider, h, {
+        addonId,
+        stableId,
+        integrationId: stamped,
+        features: fake.features,
+      })
       for (const child of fake.children) {
         await kernelCreate(h.provider, h, { addonId, stableId: child, parentDeviceId: id })
       }
@@ -206,6 +220,13 @@ export async function makeOwnerWorld(
     }
     registry.registerProvider('device-provider', addonId, {
       supportsDiscovery: async () => true,
+      getStatus: async () => ({
+        connected: true,
+        deviceCount: 0,
+        ...(fake.tvs === null ? {} : { findsOnNetwork: ['video-player'] }),
+      }),
+      getDiscoveryModes: async () => [],
+      discoverDevices: async () => fake.tvs ?? [],
       supportsManualCreation: async () => true,
       adoptDiscoveredDevice: async (input: {
         candidate: { stableId: string }

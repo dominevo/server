@@ -33,9 +33,11 @@ import type {
   IDeviceAdoptionProvider,
   IDeviceOpsProvider,
   InferProvider,
+  IScopedLogger,
 } from '@dominevo/types'
 import {
   BaseAddon,
+  DeviceFeature,
   deviceExtensionCapability,
   deviceManagerCapability,
   deviceProviderCapability,
@@ -140,7 +142,7 @@ import { DeviceTombstoneStore } from './device-tombstone-store.js'
 import { getDeviceUse } from './device-use.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
-import { DiscoveryProposalStore } from './discovery-proposal-store.js'
+import { DiscoveryProposalStore, type ProposalOwnership } from './discovery-proposal-store.js'
 import {
   FeatureDeriver,
   IN_PROCESS_CONNECTION,
@@ -167,6 +169,8 @@ import {
   type DeviceTransitionsHandle,
   startDeviceTransitions,
 } from './transitions/transitions-wiring.js'
+import { declaresDeviceProvider, TvProviders } from './tv-providers.js'
+import { TvSearchService } from './tv-search.js'
 import { createWriteLock, type WriteLock } from './write-lock.js'
 
 type IDeviceManagerProvider = InferProvider<typeof deviceManagerCapability>
@@ -491,6 +495,30 @@ export class DeviceManagerAddon extends BaseAddon {
       },
       logger: this.ctx.logger,
     }
+  }
+
+  /** Who looks for TVs on the network (planning#1541). */
+  private makeTvProviders(owners: DeviceOwners, logger: IScopedLogger): TvProviders {
+    return new TvProviders({
+      registered: () => {
+        const entry = this.capabilityRegistry
+          ?.listCapabilities()
+          .find((c) => c.name === 'device-provider')
+        const disabled = new Set(entry?.disabledProviders)
+        return (entry?.providers ?? []).map((addonId) => ({
+          addonId,
+          disabled: disabled.has(addonId),
+        }))
+      },
+      installed: async () =>
+        (await this.ctx.api.addons.list.query({}))
+          .filter((item) => declaresDeviceProvider(item.manifest.capabilities ?? []))
+          .map((item) => item.manifest.id),
+      findsOf: async (addonId) =>
+        (await (await this.requireDeviceProvider(addonId)).getStatus()).findsOnNetwork ?? [],
+      planOwner: (addonId) => owners.plan({ addonId }),
+      logger,
+    })
   }
 
   /** Provider ids that report `supportsDiscovery() === true` (probed in parallel). */
@@ -957,15 +985,17 @@ export class DeviceManagerAddon extends BaseAddon {
         }),
       logger: this.ctx.logger.child('identity-links'),
     })
+    const proposalStore = DiscoveryProposalStore.of(records)
+    const proposalOwnership = async (): Promise<ProposalOwnership> => ({
+      deviceStableIds: new Set((await deviceRows.listAll()).map((r) => r.meta.stableId)),
+      integrationOriginIds: await this.discoveryDeps().originStableIds(),
+    })
     const discoveryProposals = new DiscoveryProposalService({
-      store: DiscoveryProposalStore.of(records),
+      store: proposalStore,
       orchestrator: this.discoveryDeps(),
       providerIds: () => this.listDiscoveryCapableProviderIds(),
       requireProvider: (addonId) => this.requireDeviceProvider(addonId),
-      ownership: async () => ({
-        deviceStableIds: new Set((await deviceRows.listAll()).map((r) => r.meta.stableId)),
-        integrationOriginIds: await this.discoveryDeps().originStableIds(),
-      }),
+      ownership: proposalOwnership,
       logger: this.ctx.logger.child('discovery-proposals'),
     })
 
@@ -1150,6 +1180,30 @@ export class DeviceManagerAddon extends BaseAddon {
     }
 
     this.ownedCreation = queries.ownedCreationOf(pctx)
+
+    const tvLogger = this.ctx.logger.child('tv-search')
+    const tvSearch = new TvSearchService({
+      store: proposalStore,
+      orchestrator: this.discoveryDeps(),
+      providers: this.makeTvProviders(owners, tvLogger),
+      ownership: proposalOwnership,
+      // The same devices `media-cast` lists as targets.
+      knownTvs: async () =>
+        (await deviceRows.listAll())
+          .filter(
+            ({ registered, meta }) =>
+              registered && meta.features?.includes(DeviceFeature.MediaPlayerAcceptedFormats),
+          )
+          .map(({ meta }) => ({
+            deviceId: meta.id,
+            addonId: meta.addonId,
+            stableId: meta.stableId,
+            identifiers: meta.identifiers ?? null,
+          })),
+      addonName: (addonId) => owners.nameOf(addonId),
+      adopt: ({ addonId, candidate }) => queries.adoptDevice(pctx, { addonId, candidate }),
+      logger: tvLogger,
+    })
 
     // A container fold the provider declared applies by itself (planning#1204): on the
     // declaration's register, on the child's, and in the boot pass below.
@@ -1433,6 +1487,9 @@ export class DeviceManagerAddon extends BaseAddon {
       reportDiscoveryObservations: (input) =>
         discoveryProposals.reportObservations(input.observations),
       runDiscoverySweep: () => discoveryProposals.runSweep(),
+      startTvSearch: () => tvSearch.start(),
+      getTvSearch: () => tvSearch.read(),
+      addFoundTv: ({ id }) => tvSearch.add(id),
       providerCreationType: async (input) => {
         const provider = await this.requireDeviceProvider(input.addonId)
         return provider.getManualCreationType(

@@ -2,12 +2,14 @@ import { BaseAddon } from '../addon/base-addon.js'
 import {
   type DiscoveryHit,
   type DiscoveryMode,
+  type DiscoverySubject,
   deviceProviderCapability,
 } from '../capabilities/device-provider.cap.js'
 import type { AddonInitResult, ProviderRegistration } from '../interfaces/addon.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import type { IDevice } from './device.js'
 import type { DeviceConstructor } from './device-context.js'
+import type { DeviceIdentifiers } from './device-identifiers.js'
 import type { CreateDeviceSpec, SavedDevice } from './device-management.js'
 import type { InitialRestoreFailure, PermanentRestoreFailure } from './device-restore-retry.js'
 import {
@@ -61,6 +63,12 @@ export interface DiscoveryCandidate {
   /** A HINT: the provider expects a container with one camera per lens (D1176). A model hint,
    *  confirmed at adopt; absent = unknown. */
   readonly multiLens?: boolean
+  /** The model it announces. Absent = it did not say. */
+  readonly model?: string
+  /** `false` = it said it shows no video. Absent = not known. */
+  readonly playsVideo?: boolean
+  /** What the found device is, as a device would declare it (D1059). */
+  readonly identifiers?: DeviceIdentifiers
 }
 
 /** Where an operator's create request came from, for a provider with several integrations. */
@@ -91,6 +99,8 @@ export interface ProviderStatus {
   readonly error?: string
   /** This provider writes no camera's `motion` slice (D696); see `device-provider.cap.ts`. */
   readonly motionSliceWriter?: 'orchestrator'
+  /** What its discovery finds; see `device-provider.cap.ts`. */
+  readonly findsOnNetwork?: readonly DiscoverySubject[]
 }
 
 /**
@@ -216,6 +226,9 @@ export abstract class BaseDeviceProvider<
   /** Human-readable provider name for log messages. */
   protected abstract readonly providerName: string
 
+  /** What this provider's discovery finds, for a search limited to one kind of thing. */
+  protected readonly findsOnNetwork: readonly DiscoverySubject[] = []
+
   // ── Lifecycle (BaseAddon hooks) ─────────────────────────────────────
 
   protected async onInitialize(): Promise<ProviderRegistration[] | AddonInitResult | void> {
@@ -292,6 +305,7 @@ export abstract class BaseDeviceProvider<
       connected: true,
       deviceCount: all.length,
       motionSliceWriter: 'orchestrator',
+      ...(this.findsOnNetwork.length > 0 ? { findsOnNetwork: this.findsOnNetwork } : {}),
     } as const
     if (summary === null) return base
     return { ...base, error: summary }

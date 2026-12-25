@@ -139,6 +139,15 @@ describe('an SSDP sighting', () => {
 })
 
 describe('discovery proposals', () => {
+  it('a read of everything holds the hidden ones too, and uses up no report', async () => {
+    const { open } = await openWorld()
+    const store = DiscoveryProposalStore.of(await open())
+    await store.observe('provider-esphome', [candidate('esp-1'), candidate('esp-2')])
+    await store.dismiss('provider-esphome::esp-1')
+    expect((await store.listReadable()).map((p) => p.dismissed).sort()).toEqual([false, true])
+    expect(await store.listVisible(nothingOwned)).toHaveLength(1)
+  })
+
   it('a proposal persists and survives a restart on the real store', async () => {
     const { open } = await openWorld()
     const first = DiscoveryProposalStore.of(await open(), () => 1_000)

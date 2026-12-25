@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Device manager: administrators can search for TVs on the network that are not added yet and add one
+
 ### Changed
 
 - Adding a device answers the integration it was put in; new methods to preview that choice and to move a device to another integration
