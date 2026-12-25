@@ -447,6 +447,13 @@ export class LoginSessionManager {
         presented === session.previousRefreshHash &&
         hashToken(retryKey) === session.retryKeyHash
       ) {
+        this.logger?.info('A session renewal was repeated with its retry key', {
+          meta: {
+            sessionId: session.id,
+            userId: session.userId,
+            sinceRotationMs: session.rotatedAt === null ? null : at - session.rotatedAt,
+          },
+        })
         // Written again, not trusted to be there: the first write may have failed or still be running.
         await this.persistRetryable(session)
         return {

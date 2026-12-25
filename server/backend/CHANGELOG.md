@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A sign-in renewal can carry a retry key: asked again after a lost answer, it gives the same new token instead of ending the session
+
 ## [0.1.214] - 2026-12-25
 
 ### Changed

@@ -94,8 +94,13 @@ repeat. An aborted request that arrives after its retry would replace the token
 the retry had just been given.
 
 What this leaves: someone who holds BOTH the replaced token and its key, in the
-time before the new token is used, gets the new token as the app would, and no
-theft is noticed until one of the two renews.
+time before the new token is used, gets the new token as the app would. A thief
+who only repeats the pair and never uses the new token raises no alarm: the
+owner's next renewal just makes the replaced token `unknown`. The theft is
+detected, and the session revoked, only when the new token is itself presented a
+second time, without the key of its own renewal, more than 30 s after it was
+rotated out. Every repeat is logged (session, user, time since the renewal), so
+a repeat long after its renewal can be found.
 
 ## Consequences
 

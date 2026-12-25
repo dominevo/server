@@ -71,6 +71,7 @@ export interface HarnessUser {
   readonly allowedDevices?: Record<string, never>
   readonly scopes?: readonly TokenScope[]
   password: string
+  disabled?: boolean
 }
 
 export function sessionHarness(users: HarnessUser[], settings: Record<string, unknown> = {}) {

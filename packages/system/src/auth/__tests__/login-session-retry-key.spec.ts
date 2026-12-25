@@ -45,14 +45,16 @@ async function world() {
   await access.declare(localAuthRecordKinds)
   const sessionsKind = access.kind(localAuthRecordKinds['login-sessions'])
   const cutoffsKind = access.kind(localAuthRecordKinds['login-session-cutoffs'])
-  const log = (message: string, extra?: unknown): void => {
-    logged.push(`${message} ${JSON.stringify(extra ?? {})}`)
-  }
+  const log =
+    (level: string) =>
+    (message: string, extra?: unknown): void => {
+      logged.push(`${level} ${message} ${JSON.stringify(extra ?? {})}`)
+    }
   const logger: IScopedLogger = {
-    info: log,
-    warn: log,
-    error: log,
-    debug: log,
+    info: log('info'),
+    warn: log('warn'),
+    error: log('error'),
+    debug: log('debug'),
     child: () => logger,
     withTags: () => logger,
   }
@@ -282,6 +284,28 @@ describe('LoginSessionManager — the retry key of a renewal', () => {
     const r2 = tokenOf(await hub.refresh(w.r1, MONTH, k1))
     w.state.now += AFTER_GRACE
     expect(tokenOf(await hub.refresh(w.r1, MONTH, k1))).toBe(r2)
+  })
+
+  it('each repeat is logged with the session, the user and the time since the renewal, and nothing secret', async () => {
+    const w = await world()
+    const k1 = newKey()
+    const r2 = tokenOf(await w.sessions.refresh(w.r1, MONTH, k1))
+    expect(w.logged).toEqual([])
+    w.state.now += AFTER_GRACE
+    await w.sessions.refresh(w.r1, MONTH, k1)
+    w.state.now += 1_000
+    await w.sessions.refresh(w.r1, MONTH, k1)
+    const line = (sinceRotationMs: number): string =>
+      `info A session renewal was repeated with its retry key ${JSON.stringify({
+        meta: { sessionId: w.id, userId: 'u-1', sinceRotationMs },
+      })}`
+    expect(w.logged).toEqual([line(AFTER_GRACE), line(AFTER_GRACE + 1_000)])
+    const row = (await w.sessionsKind.get(w.id))?.data
+    const secrets = [w.r1, r2, k1, row?.refreshHash, row?.retryKeyHash, row?.retrySalt]
+    for (const secret of secrets) {
+      if (typeof secret !== 'string') throw new Error('a stored field is missing')
+      expect(w.logged.join()).not.toContain(secret)
+    }
   })
 
   it('SECURITY: no token and no key in a stored row, a log line, an error or a listed session', async () => {

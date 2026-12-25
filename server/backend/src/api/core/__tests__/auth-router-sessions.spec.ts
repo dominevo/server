@@ -2,7 +2,7 @@ import { makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { CredentialTokenService } from '../../../core/auth/credential-token.service.js'
 import { coreAuthRecordKinds } from '../../../core/auth/record-kinds.js'
-import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
+import { type HarnessUser, sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { HandoffCodeService, pkceChallenge } from '../../../core/auth/handoff-code.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthLimiters } from '../auth-limits.js'
@@ -28,7 +28,9 @@ function setup(
   native: NativeLinkRouterDeps | null = null,
   credentialTokens: CredentialTokenService | null = null,
 ) {
-  const users = [{ id: 'u-alice', username: 'alice', isAdmin: false, password: 'pw-alice-1' }]
+  const users: HarnessUser[] = [
+    { id: 'u-alice', username: 'alice', isAdmin: false, password: 'pw-alice-1' },
+  ]
   const h = sessionHarness(users)
   const handoffs = new HandoffCodeService()
   const router = createAuthRouter(h.auth, h.registry as never, null, handoffs, undefined, native, {
@@ -125,6 +127,19 @@ describe('auth sessions', () => {
     await expect(anon.refreshSession(ask)).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' })
     write.mockRestore()
     expect((await anon.refreshSession(ask)).sessionId).toBe(login.sessionId)
+  })
+
+  it('SECURITY: a repeat with the retry key by a disabled user is refused; enabled again, it works', async () => {
+    const { anon, users } = setup()
+    const login = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    const ask = { refreshToken: login.refreshToken ?? '', retryKey: RETRY_KEY }
+    const first = await anon.refreshSession(ask)
+    const alice = users[0]
+    if (alice === undefined) throw new Error('no user')
+    alice.disabled = true
+    await expect(anon.refreshSession(ask)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    alice.disabled = false
+    expect((await anon.refreshSession(ask)).refreshToken).toBe(first.refreshToken)
   })
 
   it('SECURITY: a repeat with the retry key is refused once the session was logged out', async () => {
