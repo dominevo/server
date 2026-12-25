@@ -18,8 +18,17 @@ export function isTitleKey(value: string): boolean {
 }
 
 /** Names the title and exactly what arrived, never the rule: two rules on one target send once. */
-export function occurrenceKeyOf(titleKey: string, itemIds: readonly string[]): string {
-  return `ready:v1:${titleKey}:${hashKey([...new Set(itemIds)].toSorted().join('\n'))}`
+export function occurrenceKeyOf(titleKey: string, parts: readonly string[]): string {
+  return `ready:v1:${titleKey}:${hashKey([...new Set(parts)].toSorted().join('\n'))}`
+}
+
+/**
+ * What of a title a file is, whichever file or source holds it: a better file of the same episode is
+ * the same part.
+ */
+export const MOVIE_PART = 'movie'
+export function episodePart(season: number, episode: number): string {
+  return `${String(season)}x${String(episode)}`
 }
 
 /** The title an occurrence key names, or `null` when it is not one of ours. */

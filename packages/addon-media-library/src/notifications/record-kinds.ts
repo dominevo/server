@@ -10,13 +10,20 @@
  *   write="a new file of a followed title opens or extends a row; the send pass closes it, notes each
  *     target it is done with and the posters it stored"
  *   retention="the engine's daily sweep deletes rows older than 30 days; their posters go after 7"
+ * @durable class=ledger owner=media-library
+ *   write="a scan names a new file before it stores its item; the send pass deletes the row once it
+ *     knows whether the title is followed"
+ *   retention="a row goes when it was looked at, at most a day later; the daily sweep deletes what is
+ *     older than 2 days"
  */
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
+import { ItemRowSchema } from '../rows.js'
 import { isTitleKey } from './title-key.js'
 
 const DAY_MS = 86_400_000
 export const OCCURRENCE_TTL_MS = 30 * DAY_MS
+export const ARRIVAL_TTL_MS = 2 * DAY_MS
 export const TITLES_MAX = 500
 export const TARGETS_MAX = 50
 
@@ -61,7 +68,8 @@ export const OccurrenceBodySchema = z.object({
   titleKey: z.string(),
   /** The library item of the series, or the movie. */
   titleId: z.string(),
-  itemIds: z.array(z.string()).min(1),
+  /** What arrived. A part (the movie, or one episode) may be held by several files. */
+  items: z.array(z.object({ id: z.string(), part: z.string() })).min(1),
   /** When the window closes, then when it is tried again. */
   dueAt: z.number().int(),
   closedAt: z.number().int().optional(),
@@ -71,6 +79,21 @@ export const OccurrenceBodySchema = z.object({
   outcome: z.string().optional(),
 })
 export type OccurrenceBody = z.infer<typeof OccurrenceBodySchema>
+
+/** A file that appeared, until it is known whether somebody follows its title. The id is the item's. */
+export const ArrivalBodySchema = z.object({
+  file: z.object({
+    kind: ItemRowSchema.shape.kind,
+    parentId: z.string().nullable(),
+    title: z.string(),
+    year: z.number().nullable(),
+    seasonNumber: z.number().nullable(),
+    episodeNumber: z.number().nullable(),
+    tmdbId: z.number().nullable(),
+  }),
+  dueAt: z.number().int(),
+})
+export type ArrivalBody = z.infer<typeof ArrivalBodySchema>
 
 export const readyRecordKinds = defineRecordKinds({
   'ready-rules': {
@@ -95,5 +118,16 @@ export const readyRecordKinds = defineRecordKinds({
       { name: 'title', fields: ['titleKey'] },
     ],
     retention: { ttlMs: OCCURRENCE_TTL_MS, from: 'at' },
+  },
+  'ready-arrivals': {
+    schema: ArrivalBodySchema,
+    database: 'events',
+    class: 'ledger',
+    writeTrigger:
+      'a scan names a new file before it stores its item; the send pass deletes the row once it was looked at',
+    device: 'none',
+    at: 'required',
+    indexes: [{ name: 'due', fields: ['dueAt'] }],
+    retention: { ttlMs: ARRIVAL_TTL_MS, from: 'at' },
   },
 })

@@ -21,21 +21,23 @@ import {
 import type { FollowedSubject, NotFollowed } from '../follow-service.js'
 import type { AppearedFile } from '../scanner.js'
 import { STOP_SERIES_CHOICE_ID } from './answers.js'
+import type { Arrival, ReadyArrivals } from './arrivals.js'
 import { type Destination, destinationsOf, rulesFor } from './destinations.js'
-import type { Occurrence, ReadyOccurrences } from './occurrences.js'
+import { partsOf } from './library-title.js'
+import { GONE, type Occurrence, type ReadyOccurrences } from './occurrences.js'
 import type { MediaPerson } from './people.js'
 import type { ReadyPosters } from './posters.js'
 import type { RaiseWithSubject } from './raise-subject.js'
-import { type ReadyMessage, readyMessage, type ReadyTitle } from './ready-message.js'
+import { type ReadyMessage, type ReadyTitle, readyMessage } from './ready-message.js'
 import type { ReadyRuleStore } from './rule-store.js'
 import { notifyText } from './texts.js'
-import { occurrenceKeyOf } from './title-key.js'
+import { episodePart, MOVIE_PART, occurrenceKeyOf } from './title-key.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 export const READY_TICK_MS: number = 15_000
-/** How long a target stays owed. */
+/** How long a target stays owed, and a new file is asked about. */
 export const READY_GIVE_UP_MS: number = DAY_MS
 export const POSTER_KEEP_MS: number = 7 * DAY_MS
 const RETRY_MS = 2 * MINUTE_MS
@@ -43,6 +45,7 @@ const RETRY_MAX_MS = HOUR_MS
 const LOGGED_MAX = 1_000
 
 export interface ReadySenderDeps {
+  readonly arrivals: ReadyArrivals
   readonly occurrences: ReadyOccurrences
   readonly rules: Pick<ReadyRuleStore, 'list' | 'noteSent'>
   readonly posters: Pick<ReadyPosters, 'file' | 'release'>
@@ -112,30 +115,65 @@ export class ReadySender {
     this.timer = null
   }
 
-  /** New files. Never throws into the scan. What is not followed is logged by the `ready` event. */
-  async note(files: readonly AppearedFile[]): Promise<void> {
-    for (const file of files) {
-      const tags = { itemId: file.id }
+  /** Files a scan is about to store: written down first, looked at when the scan is done with them. */
+  expect(files: readonly AppearedFile[]): Promise<void> {
+    return this.deps.arrivals.expect(files)
+  }
+
+  /** New files, written down for the next pass. Never throws into the scan. */
+  note(files: readonly AppearedFile[]): Promise<void> {
+    return this.deps.arrivals.add(files)
+  }
+
+  private async lookAtArrivals(): Promise<void> {
+    for (const arrival of await this.deps.arrivals.due()) {
+      const tags = { itemId: arrival.id }
       try {
-        const subject = await this.deps.subjectOf(file)
-        if (!subject.followed) continue
-        if (
-          subject.kind === 'series' &&
-          (file.seasonNumber === null || file.episodeNumber === null)
-        )
-          continue
-        const windowMs = this.deps.windowMin() * MINUTE_MS
-        const noted = await this.deps.occurrences.note(subject, file.id, windowMs)
-        if (noted === 'already-announced') {
-          this.deps.logger.info('ready notification not repeated: already announced', { tags })
-        }
+        await this.noteArrival(arrival)
+        await this.deps.arrivals.done(arrival.id)
       } catch (error: unknown) {
-        this.deps.logger.error('ready notification lost: the new file could not be noted', {
-          tags,
-          meta: { error: String(error) },
-        })
+        const now = this.deps.now()
+        const meta = { error: String(error) }
+        if (now - arrival.appearedAt >= READY_GIVE_UP_MS) {
+          this.deps.logger.error('ready notification given up: the new file could not be read', {
+            tags,
+            meta,
+          })
+          await this.deps.arrivals.done(arrival.id)
+          continue
+        }
+        this.logOnce(
+          `arrival:${arrival.id}`,
+          'warn',
+          'ready notification: a new file is asked about again',
+          { itemId: arrival.id, ...meta },
+        )
+        await this.deps.arrivals.retryAt(arrival.id, now + RETRY_MS)
       }
     }
+  }
+
+  /** What is not followed is logged by the `ready` event. A throw: ask again. */
+  private async noteArrival({ id, appearedAt, file }: Arrival): Promise<void> {
+    const { logger, occurrences } = this.deps
+    const tags = { itemId: id }
+    const subject = await this.deps.subjectOf({ id, ...file })
+    if (!subject.followed) return
+    const { seasonNumber: season, episodeNumber: episode } = file
+    if (subject.kind === 'series' && (season === null || episode === null)) {
+      logger.info('ready notification not sent: the file has no season or episode number', { tags })
+      return
+    }
+    const part =
+      season === null || episode === null || subject.kind === 'movie'
+        ? MOVIE_PART
+        : episodePart(season, episode)
+    const windowMs = this.deps.windowMin() * MINUTE_MS
+    if (
+      (await occurrences.note(subject, { id, part }, appearedAt, windowMs)) !== 'already-announced'
+    )
+      return
+    logger.info('ready notification not repeated: already announced', { tags })
   }
 
   /** One pass over what is due. Never overlaps itself, never throws. */
@@ -143,6 +181,7 @@ export class ReadySender {
     if (this.running) return
     this.running = true
     try {
+      await this.lookAtArrivals()
       for (const occurrence of await this.deps.occurrences.takeDue()) {
         try {
           await this.send(occurrence)
@@ -151,6 +190,7 @@ export class ReadySender {
         }
       }
       await this.releasePosters()
+      this.logged.delete('pass')
     } catch (error: unknown) {
       this.logOnce('pass', 'warn', 'ready notifications not sent this pass; they stay owed', {
         error: String(error),
@@ -191,9 +231,9 @@ export class ReadySender {
           )
     }
     const title = await deps.readTitle(occurrence)
-    if (title === null) return this.finish(occurrence, 'gone')
+    if (title === null) return this.finish(occurrence, GONE)
     const message = readyMessage(title, deps.language())
-    let current = occurrence
+    let current = await this.withoutAbsent(occurrence, partsOf(title))
     const why: string[] = unchecked.map((miss) => miss.reason)
     let retryMs = RETRY_MS
     const noPoster = new Set<string>()
@@ -202,7 +242,7 @@ export class ReadySender {
       const audience = ownerUserId === undefined ? 'shared' : 'owned'
       const poster = noPoster.has(audience)
         ? { posterId: null, occurrence: current }
-        : await this.posterFor(current, destination, owedTo)
+        : await this.posterFor(current, title.row.id, destination, owedTo)
       if (poster.posterId === null) noPoster.add(audience)
       current = poster.occurrence
       const outcome = await this.raiseTo(current, targetId, message, poster.posterId)
@@ -225,6 +265,18 @@ export class ReadySender {
     return this.finish(current, 'sent')
   }
 
+  /** An episode that went away is not told, so it is not kept as told: when it returns it is new. */
+  private async withoutAbsent(
+    occurrence: Occurrence,
+    present: ReadonlySet<string>,
+  ): Promise<Occurrence> {
+    const items = occurrence.items.filter(({ part }) => present.has(part))
+    if (items.length === occurrence.items.length) return occurrence
+    const kept = { ...occurrence, items }
+    await this.deps.occurrences.write(kept)
+    return kept
+  }
+
   /** One raise to one target. A poster or a drawing the door refuses is left out, not the message. */
   private async raiseTo(
     occurrence: Occurrence,
@@ -234,7 +286,10 @@ export class ReadySender {
   ): Promise<Outcome> {
     const { content, ...words } = message
     const base: RaiseWithSubject = {
-      occurrenceKey: occurrenceKeyOf(occurrence.titleKey, occurrence.itemIds),
+      occurrenceKey: occurrenceKeyOf(
+        occurrence.titleKey,
+        occurrence.items.map(({ part }) => part),
+      ),
       recipients: [{ kind: 'target', targetId }],
       category: 'media',
       ...words,
@@ -248,8 +303,9 @@ export class ReadySender {
       try {
         const input: RaiseWithSubject = { ...base, ...poster, ...drawing }
         result = (await this.deps.raise(input)).results[0]
+        this.logged.delete('door')
       } catch (error: unknown) {
-        this.logOnce(`door:${String(error)}`, 'warn', 'ready notifications: the send door failed', {
+        this.logOnce('door', 'warn', 'ready notifications: the send door failed', {
           error: String(error),
         })
         return { kind: 'owed', why: 'send-door-failed', retryMs: RETRY_MS }
@@ -294,6 +350,7 @@ export class ReadySender {
    */
   private async posterFor(
     occurrence: Occurrence,
+    itemId: string,
     destination: Destination,
     all: readonly Destination[],
   ): Promise<{ readonly posterId: string | null; readonly occurrence: Occurrence }> {
@@ -309,7 +366,7 @@ export class ReadySender {
     let current = occurrence
     const posterId = await this.deps.posters.file(
       occurrence.id,
-      occurrence.titleId,
+      itemId,
       readers,
       occurrence.posters,
       async (poster) => {
@@ -350,7 +407,7 @@ export class ReadySender {
       tags: { itemId: occurrence.titleId },
       meta: {
         outcome,
-        items: occurrence.itemIds.length,
+        items: occurrence.items.length,
         targets: occurrence.settledTargetIds.length,
       },
     })

@@ -106,6 +106,27 @@ describe('scanLibrary announces only files that are NEW to the library', () => {
     })
   })
 
+  it('names a new file before its item is stored, so a stop in between loses nothing', async () => {
+    await scanWith(withEpisodes({ one: [pilot], two: [unfiled] }), rescanFiles)
+    const rig = scanRig(real.db, logger, withEpisodes({ one: [pilot, second], two: [unfiled] }))
+    for (const path of rescanFiles) rig.files.set(path, { size: 10, mtimeMs: 1 })
+    const store = new LibraryStore(real.db, logger)
+    const seen: (readonly [string, number])[] = []
+    const stored = async (ids: string[]): Promise<number> =>
+      (await store.queryItems({ whereIn: { id: ids }, limit: 5 })).length
+    await scanLibrary(
+      {
+        ...rig.deps,
+        onFilesExpected: async (files) => {
+          for (const { id } of files) seen.push([id, await stored([id])])
+        },
+      },
+      ARR_SOURCES,
+    )
+    expect(seen).toEqual([['arr-series:e:102', 0]])
+    expect(await stored(['arr-series:e:102'])).toBe(1)
+  })
+
   it('does not announce a file the hub cannot read', async () => {
     await scanWith(withEpisodes({ one: [pilot], two: [unfiled] }), rescanFiles)
     const appeared = await scanWith(withEpisodes({ one: [pilot, second], two: [unfiled] }), [

@@ -111,6 +111,7 @@
   "mediaLibrary.notify.form.recipients": "Send to",
   "mediaLibrary.notify.form.recipientsHelp": "None chosen: nothing is sent.",
   "mediaLibrary.notify.form.nameRequired": "Give the rule a name.",
+  "mediaLibrary.notify.form.titleUnknown": "Choose a title from the list.",
   "mediaLibrary.notify.cannotTest": "This notification cannot be tested: it is sent when a title arrives.",
   "mediaLibrary.notify.summary.all": "All followed titles",
   "mediaLibrary.notify.summary.chosen.one": "{count} title",

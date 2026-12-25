@@ -271,6 +271,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         db,
         logger,
         audit,
+        onFilesExpected: (files) => notifications.expect(files),
         onFilesAppeared: (files) => {
           void ready.note(files)
           void notifications.note(files)

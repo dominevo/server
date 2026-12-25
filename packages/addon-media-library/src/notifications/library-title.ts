@@ -3,6 +3,7 @@ import type { LibraryStore } from '../library-store.js'
 import type { ItemRow } from '../rows.js'
 import type { Occurrence } from './occurrences.js'
 import type { ReadyEpisode, ReadyTitle } from './ready-message.js'
+import { episodePart, MOVIE_PART } from './title-key.js'
 
 const READ_CHUNK = 200
 
@@ -35,11 +36,10 @@ async function measured(
 
 export async function readReadyTitle(
   store: TitleReads,
-  { kind, titleId, itemIds }: Pick<Occurrence, 'kind' | 'titleId' | 'itemIds'>,
+  { kind, titleId, items: arrived }: Pick<Occurrence, 'kind' | 'titleId' | 'items'>,
 ): Promise<ReadyTitle | null> {
+  const itemIds = arrived.map(({ id }) => id)
   const rows = await rowsOf(store, [...new Set([titleId, ...itemIds])])
-  const row = rows.find((candidate) => candidate.id === titleId)
-  if (row === undefined) return null
   // An item whose file went away again is not ready to watch.
   const items = rows.filter((item) => itemIds.includes(item.id) && item.filePath !== null)
   const files = await measured(store, items)
@@ -47,8 +47,11 @@ export async function readReadyTitle(
     (item.filePath === null ? undefined : files.get(item.filePath)) ||
     (item.details?.runtimeMinutes ?? null)
   if (kind === 'movie') {
-    return items.length === 0 ? null : { kind, row, minutes: minutesOf(row) }
+    const held = items.find(({ id }) => id === titleId) ?? items[0]
+    return held === undefined ? null : { kind, row: held, minutes: minutesOf(held) }
   }
+  const row = rows.find((candidate) => candidate.id === titleId)
+  if (row === undefined) return null
   const episodes = items.flatMap((item): ReadyEpisode[] =>
     item.seasonNumber === null || item.episodeNumber === null
       ? []
@@ -61,5 +64,16 @@ export async function readReadyTitle(
           },
         ],
   )
-  return episodes.length === 0 ? null : { kind, row, episodes }
+  // Two files of one episode are one episode.
+  const each = new Map(episodes.map((e) => [episodePart(e.season, e.episode), e]))
+  return each.size === 0 ? null : { kind, row, episodes: [...each.values()] }
+}
+
+/** The parts of an occurrence the library holds now. */
+export function partsOf(title: ReadyTitle): ReadonlySet<string> {
+  return new Set(
+    title.kind === 'movie'
+      ? [MOVIE_PART]
+      : title.episodes.map(({ season, episode }) => episodePart(season, episode)),
+  )
 }

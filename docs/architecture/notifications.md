@@ -6278,11 +6278,21 @@ whoever holds the rule, within 36 hours.
 chosen ones; no recipient means nothing is sent.
 
 - **One raise per target, about one title.** The occurrence key is `ready:v1:<series|movie>:<tmdb
-  id>:<hash of the items>`. It does not name the rule, so a person reached by their own rule and by
-  one for everyone gets one notification. The items announced in the last 30 days are not announced
-  again.
-- **The row is stored when the first file appears** (`ready-occurrences`), so a restart loses neither
-  an open merge window nor a target that is owed. What is owed is tried again for a day.
+  id>:<hash of the parts>`; a part is the film, or a season and episode. It does not name the rule, so
+  a person reached by their own rule and by one for everyone gets one notification. It does not name
+  the file either: a better file, or the same film in two sources, is told once. What was told is
+  remembered for 30 days. A file that was away when its turn came was not told, and is new when it
+  returns.
+- **A new file is written down before its item is stored** (`ready-arrivals`): the scan names it in
+  `onFilesExpected`, and looks at it only when it is done measuring, so a restart in between loses
+  nothing. Whether its title is followed is asked by the send pass, again for a day if a read fails.
+  The merge window counts from when the file appeared.
+- **A window and what is owed are stored too** (`ready-occurrences`). What is owed is tried again for a
+  day; then the log names it.
+- **Everybody who gets one may use Media now**: the owner of the rule and the owner of each target,
+  whoever wrote the rule. "Not known" is asked again, never taken for yes.
+- **A rule takes only titles its person may see**, as its form offers them; one already in the rule may
+  stay.
 - **`subject`** names the film, or the series and at most 49 episodes; only those are in the text.
   `notification-send.raise` does not have the field yet and drops it without a word:
   `raise-subject.ts` is the one place to swap.
@@ -6292,7 +6302,5 @@ chosen ones; no recipient means nothing is sent.
 - **"Stop for this series"** adds the series to `exceptTitles` of the rule of the person who tapped.
   That list also counts for the rules for everyone, and while the person's own rule is off. The hub
   sends the button only to a person's own app, never to a shared target.
-- **Rules on the event `media-library/ready` stay where they are** and the event is still emitted. A
-  person with such a rule who also turns this one on gets two. The addon does not move them: what a
-  rule's AI section says is not in `notification-rules`, and deleting a rule cancels its waiting
-  deliveries.
+- **An older rule on the event `media-library/ready`** is not moved: it is replaced by hand. The event
+  is still emitted, so a person who has both gets two.
