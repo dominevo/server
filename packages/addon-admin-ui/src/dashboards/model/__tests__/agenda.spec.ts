@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { CalendarEvent } from '@dominevo/types'
 import { expect, it } from 'vitest'
 import { agendaDays, midnight } from '../agenda'
@@ -58,4 +61,23 @@ it('keeps one without a length until it starts', () => {
 it('stops after two weeks', () => {
   const start = midnight(NOW, 14)
   expect(read(event('far', start, start + 1))).toEqual([])
+})
+
+it('a day is as long as it is where the clocks change', () => {
+  // The zone of a process cannot be changed from a worker of this one.
+  const file = path.resolve(import.meta.dirname, '../agenda.ts')
+  const before = Date.UTC(2026, 9, 24, 17)
+  const script = `const { midnight } = await import(${JSON.stringify(pathToFileURL(file).href)})
+    process.stdout.write(JSON.stringify([0, 1, 2].map((days) => midnight(${before}, days))))`
+  const said = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    env: { ...process.env, TZ: 'Europe/Rome' },
+    encoding: 'utf8',
+  })
+  // The night of the 25th has an hour more: the next midnight is 25 hours later.
+  const midnights = [
+    Date.UTC(2026, 9, 23, 22),
+    Date.UTC(2026, 9, 24, 22),
+    Date.UTC(2026, 9, 25, 23),
+  ]
+  expect(JSON.parse(said)).toEqual(midnights)
 })

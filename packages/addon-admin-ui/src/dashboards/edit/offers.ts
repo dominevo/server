@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
+import { cardSizeOf } from '../widgets/card-sizes'
 import { CORE_WIDGETS } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 import { deviceKindsOf } from './device-kinds'
@@ -101,14 +102,11 @@ export function offerOf(id: string, registry: WidgetRegistry | null): WidgetOffe
   return read.status === 'ok' ? addonOffer(read.entry) : undefined
 }
 
-/** The flows of a whole house do not fit where the card of one device does. */
-const ENERGY_CARD: GridSize = { w: 6, h: 7 }
-
 /** `deviceType` once it is known: some cards are larger than others. */
 export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
   if (offer.source === 'addon') return offer.size
-  const energy = offer.id === 'device-card' && deviceType === DeviceType.EnergySystem
-  return energy ? ENERGY_CARD : CORE_WIDGETS[offer.id].defaultSize
+  const card = offer.id === 'device-card' ? cardSizeOf(deviceType) : undefined
+  return card ?? CORE_WIDGETS[offer.id].defaultSize
 }
 
 /** Which device it is for is asked before it is added. */

@@ -23,7 +23,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useLiveEvent: () => undefined,
   useOptionalWidgetRegistry: () => page.registry,
   WidgetSlot: () => <p>Drawn by the addon</p>,
-  useDeviceManagerListAll: () => ({ data: [] }),
+  useDeviceManagerListAll: () => ({ data: [{ id: 103, type: 'energy-system' }] }),
   DeviceValuePicker: (props: {
     fixedTypes?: readonly string[]
     onChange: (picked: { deviceId: number }) => void
@@ -290,6 +290,18 @@ describe('adding one', () => {
     const added = widgets?.find(({ widgetId }) => widgetId === 'board/notes')
     expect(placed?.find(({ id }) => id === added?.id)).toMatchObject({ x: 0, y: 0, w: 6, h: 1 })
   })
+})
+
+it('the card of an energy system dropped on the page has the room it needs', async () => {
+  const saved = await openEditor()
+  const row = screen.getByRole('button', { name: /^Device card/ })
+  fireEvent.pointerDown(row, { ...mouse, clientX: 1290, clientY: 60 })
+  fireEvent.pointerMove(window, { ...mouse, clientX: 1000, clientY: 80 })
+  fireEvent.pointerUp(window, { ...mouse, clientX: 1000, clientY: 80 })
+  fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+  const { widgets, placed } = await saved()
+  const added = widgets?.find(({ widgetId }) => widgetId === 'device-card')
+  expect(placed?.find(({ id }) => id === added?.id)).toMatchObject({ x: 0, y: 0, w: 6, h: 11 })
 })
 
 it('one on the page is resized within the widths of its addon only', async () => {

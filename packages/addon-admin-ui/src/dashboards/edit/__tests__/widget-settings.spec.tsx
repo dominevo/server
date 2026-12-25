@@ -51,6 +51,8 @@ const EDITING = {
   breakpoint: 'desktop',
 } as const
 
+const ENTER = { key: 'Enter' }
+
 afterEach(cleanup)
 
 function settle(picked: string): WidgetChange | undefined {
@@ -201,6 +203,13 @@ describe('a widget of no device', () => {
     const none = open('agenda', { calendarIds: ['home'] })
     fireEvent.click(screen.getByRole('checkbox', { name: /Home/ }))
     expect(none()?.config).toEqual({})
+  })
+  it('is not done by Enter in the search of its calendars, but is in its name', () => {
+    open('agenda')
+    // False: what the browser would do with the key, send the form, was prevented.
+    expect(fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search' }), ENTER)).toBe(false)
+    fireEvent.click(screen.getByRole('tab', { name: 'Look' }))
+    expect(fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), ENTER)).toBe(true)
   })
   it('keeps a zone this version does not list', () => {
     expect(open('clock', { timeZone: 'Moon/Crater' })()?.config).toEqual({

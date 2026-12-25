@@ -4,7 +4,7 @@
  * field with no quantity keeps its plain number box.
  */
 import type { DeviceIsLeaf } from '@dominevo/types'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const descriptor = vi.hoisted(() => ({
@@ -26,6 +26,7 @@ vi.mock('@dominevo/ui-library', async () => {
   return { ...actual, useDeviceManagerGetDevice: () => ({ data: undefined }) }
 })
 
+import { ConditionLimitsContext } from '../condition-limits'
 import { DeviceIsFields } from '../DeviceIsFields'
 
 const LEAF: DeviceIsLeaf = {
@@ -40,6 +41,18 @@ const LEAF: DeviceIsLeaf = {
 
 beforeEach(() => {
   descriptor.current = { path: 'bowlFood', kind: 'number', quantity: 'mass' }
+})
+
+it('asks for how long a value held only where a condition can wait', () => {
+  render(<DeviceIsFields leaf={LEAF} devices={[]} onChange={vi.fn()} />)
+  const offered = screen.getAllByRole('combobox').length
+  cleanup()
+  render(
+    <ConditionLimitsContext.Provider value={{ holds: false }}>
+      <DeviceIsFields leaf={LEAF} devices={[]} onChange={vi.fn()} />
+    </ConditionLimitsContext.Provider>,
+  )
+  expect(screen.getAllByRole('combobox')).toHaveLength(offered - 1)
 })
 
 describe('DeviceIsFields on a quantity field', () => {
