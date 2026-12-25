@@ -269,13 +269,27 @@ export function deviceDisplayLabel(
   deviceId: number,
   language: DeviceLabelLanguage,
 ): string {
+  const { name, type } = deviceDisplayParts(identity, deviceId, language)
+  return type === undefined ? name : withTypeSuffix(name, type, identity?.parentName)
+}
+
+/** The name of a device, and the word of its type when it says more than the name does. */
+export interface DeviceDisplayParts {
+  readonly name: string
+  readonly type?: string
+}
+
+function deviceDisplayParts(
+  identity: NcDeviceIdentity | undefined,
+  deviceId: number,
+  language: DeviceLabelLanguage,
+): DeviceDisplayParts {
   const name = deviceDisplayName(identity, deviceId)
-  if (identity === undefined || name === String(deviceId)) return name
-  const type = identity.type
-  if (omitsTypeLabel(type)) return name
-  const phrase = deviceTypePhrase(type, language)
-  if (phrase === null || nameEndsWithLabel(name, phrase, language)) return name
-  return withTypeSuffix(name, phrase, identity.parentName)
+  if (identity === undefined || name === String(deviceId)) return { name }
+  if (omitsTypeLabel(identity.type)) return { name }
+  const phrase = deviceTypePhrase(identity.type, language)
+  if (phrase === null || nameEndsWithLabel(name, phrase, language)) return { name }
+  return { name, type: phrase }
 }
 
 /** The separator between the parent and the type inside the one parenthesis. */
@@ -345,24 +359,55 @@ export function frozenDeviceLabel(
   /** The directory's name NOW: wins over the frozen one, which may be absent. */
   currentName?: string,
 ): string {
+  const { identity, name } = frozenIdentity(
+    { deviceId, deviceType, frozenName, frozenParentName, currentName },
+    language,
+  )
+  return identity === undefined ? name : deviceDisplayLabel(identity, deviceId, language)
+}
+
+/** What a row froze about its device, and the name the directory gives it now. */
+export interface FrozenDeviceWords {
+  readonly deviceId: number
+  readonly deviceType: string | undefined
+  readonly frozenName: string | undefined
+  readonly frozenParentName?: string | undefined
+  readonly currentName?: string | undefined
+}
+
+/** {@link frozenDeviceLabel} in its two parts, for a row that draws the type under the name. */
+export function frozenDeviceParts(
+  frozen: FrozenDeviceWords,
+  language: DeviceLabelLanguage,
+): DeviceDisplayParts {
+  const { identity, name } = frozenIdentity(frozen, language)
+  return identity === undefined ? { name } : deviceDisplayParts(identity, frozen.deviceId, language)
+}
+
+/** The identity a frozen row still knows; none when its device has no name or no type. */
+function frozenIdentity(
+  frozen: FrozenDeviceWords,
+  language: DeviceLabelLanguage,
+): { readonly identity?: NcDeviceIdentity; readonly name: string } {
+  const { deviceId, deviceType, frozenName, frozenParentName, currentName } = frozen
+  const generic = genericDeviceName(language)
   const name =
     currentName !== undefined && currentName.trim().length > 0
       ? currentName
       : isResolvedFrozenName(frozenName, deviceId)
         ? frozenName
-        : genericDeviceName(language)
-  if (deviceType === undefined || name === genericDeviceName(language)) return name
-  return deviceDisplayLabel(
-    {
+        : generic
+  if (deviceType === undefined || name === generic) return { name }
+  return {
+    name,
+    identity: {
       deviceId,
       type: deviceType,
       name,
       isCamera: false,
       ...(frozenParentName !== undefined ? { parentName: frozenParentName } : {}),
     },
-    deviceId,
-    language,
-  )
+  }
 }
 
 /** A letter before the label means it is part of a longer word ("clock" / "lock"). */

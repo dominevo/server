@@ -11,8 +11,18 @@
  * "Offline or off" for both edges, so a recovery takes `group.window.device-online`.
  */
 
-import { NC_SYSTEM_EVENT_CLASS_SPECS, type NcRule, type NcSystemEventKind } from '@dominevo/types'
-import { frozenDeviceLabel, type NcDeviceNameResolver } from './device-directory.js'
+import {
+  type NotificationBlocks,
+  type NotificationListRow,
+  NC_SYSTEM_EVENT_CLASS_SPECS,
+  type NcRule,
+  type NcSystemEventKind,
+} from '@dominevo/types'
+import {
+  frozenDeviceLabel,
+  frozenDeviceParts,
+  type NcDeviceNameResolver,
+} from './device-directory.js'
 import { audienceConcernsOf } from './audience/concerns.js'
 import type { NcOutboxEntry } from './outbox.js'
 import {
@@ -34,6 +44,7 @@ import {
   type NcStateSummary,
   stateSummaryText,
 } from './state-summary/state-summary.js'
+import { sentenceRow, stateSummaryBlocks } from './state-summary/state-summary-blocks.js'
 import { groupWindowTitleChoice } from './group-window-title.js'
 import {
   NC_STATE_SUMMARY_BODY_KEY,
@@ -103,6 +114,19 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   }
 }
 
+/** The same burst drawn: its state sections, then what is in none of them under the rule's name. */
+export function groupWindowBlocks(input: GroupWindowSummaryInput): NotificationBlocks | undefined {
+  const { items, orphans } = itemsOf(input)
+  const rows = orphans.map(({ row }) => row)
+  return stateSummaryBlocks({
+    texts: input.texts,
+    nowMs: input.nowMs,
+    sections: summaryOf(items).sections,
+    ...(input.resolveName !== undefined ? { resolveName: input.resolveName } : {}),
+    ...(rows.length > 0 ? { rest: { title: input.rule.name, count: rows.length, rows } } : {}),
+  })
+}
+
 /** Payload key listing the held outbox ids a summary already folded. */
 export const GROUP_WINDOW_MEMBER_IDS = 'groupedMemberIds'
 
@@ -144,7 +168,7 @@ function burstText(input: GroupWindowSummaryInput): BurstText | null {
           ...(input.resolveName !== undefined ? { resolveName: input.resolveName } : {}),
         })
   const body = words === null ? '' : recoveryOnly(items) ? linesOnly(words) : words.text
-  const extra = orphans.join('\n')
+  const extra = orphans.map(({ line }) => `• ${line}`).join('\n')
   const text = [body, extra].filter((part) => part.length > 0).join('\n')
   const count = summary.itemCount + orphans.length
   if (text.length === 0 || count === 0) return null
@@ -186,16 +210,23 @@ function summaryOf(items: readonly NcStateItem[]): NcStateSummary {
   }
 }
 
+/** A member that is in no state section: its words, and the row they are drawn as. */
+interface Orphan {
+  readonly line: string
+  readonly row: NotificationListRow
+}
+
 function itemsOf(input: GroupWindowSummaryInput): {
   readonly items: readonly NcStateItem[]
-  readonly orphans: readonly string[]
+  readonly orphans: readonly Orphan[]
 } {
   const items: NcStateItem[] = []
-  const orphans: string[] = []
+  const orphans: Orphan[] = []
   for (const entry of input.entries) {
     const system = entry.payload.subject.systemEvent
     if (system === undefined) {
-      orphans.push(plainBullet(entry))
+      const line = plainLine(entry)
+      orphans.push({ line, row: sentenceRow(undefined, line) })
       continue
     }
     const section = sectionOfKind(system.kind)
@@ -215,7 +246,20 @@ function itemsOf(input: GroupWindowSummaryInput): {
                 input.resolveName?.(system.deviceId),
               ),
             }
-      orphans.push(`• ${input.texts.text({ key: lineKey, vars: { ...params, ...label } })}`)
+      const line = input.texts.text({ key: lineKey, vars: { ...params, ...label } })
+      const name =
+        system.deviceId === undefined
+          ? undefined
+          : frozenDeviceParts(
+              {
+                deviceId: system.deviceId,
+                deviceType: undefined,
+                frozenName: params['deviceName'],
+                currentName: input.resolveName?.(system.deviceId),
+              },
+              input.texts.language,
+            ).name
+      orphans.push({ line, row: sentenceRow(name, line) })
       continue
     }
     if (system.kind === 'addon-update-available') {
@@ -258,10 +302,9 @@ function addonUpdateItems(
   })
 }
 
-function plainBullet(entry: NcOutboxEntry): string {
+function plainLine(entry: NcOutboxEntry): string {
   const subject = entry.payload.subject
-  const name = subject.label ?? subject.className
-  return `• ${name}`
+  return subject.label ?? subject.className
 }
 
 function sectionOfKind(kind: NcSystemEventKind): NcStateSectionId | undefined {

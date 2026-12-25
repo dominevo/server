@@ -186,10 +186,16 @@ export interface NcStateSummaryTextInput {
   }
 }
 
+/** What wording one item needs. */
+export type StateWording = Pick<
+  NcStateSummaryTextInput,
+  'texts' | 'nowMs' | 'timeZone' | 'resolveName'
+>
+
 const DAY_MS = 86_400_000
 
 /** "07:12" when it began in the last day, "25 Sep, 07:12" before that. */
-function sinceText(
+export function sinceText(
   texts: NcTextCatalog,
   sinceMs: number,
   nowMs: number,
@@ -205,7 +211,7 @@ function sinceText(
   }).format(new Date(sinceMs))
 }
 
-function deviceLabelOf(input: NcStateSummaryTextInput, item: NcStateItem): string | undefined {
+function deviceLabelOf(input: StateWording, item: NcStateItem): string | undefined {
   const deviceId = item.subject.deviceId
   if (deviceId === undefined) return undefined
   return frozenDeviceLabel(
@@ -218,7 +224,7 @@ function deviceLabelOf(input: NcStateSummaryTextInput, item: NcStateItem): strin
   )
 }
 
-function lineOf(input: NcStateSummaryTextInput, item: NcStateItem): string {
+export function lineOf(input: StateWording, item: NcStateItem): string {
   const since =
     item.since !== undefined ? sinceText(input.texts, item.since, input.nowMs, input.timeZone) : ''
   const deviceLabel = deviceLabelOf(input, item)
@@ -233,7 +239,7 @@ function lineOf(input: NcStateSummaryTextInput, item: NcStateItem): string {
   })
 }
 
-function sectionTitle(input: NcStateSummaryTextInput, section: NcStateSectionResult): string {
+export function sectionTitle(input: StateWording, section: NcStateSectionResult): string {
   return input.texts.text({ key: `summary.section.${section.id}` })
 }
 
@@ -261,7 +267,10 @@ function wordsOf(
 }
 
 /** The items in the order the section LISTS them: per node or per device when it groups, else as read. */
-function listedOrder(items: readonly NcStateItem[], language: string): readonly NcStateItem[] {
+export function listedOrder(
+  items: readonly NcStateItem[],
+  language: string,
+): readonly NcStateItem[] {
   if (items.some((item) => item.node !== undefined)) {
     return groupByNode(items, language).flatMap((group) => group.items)
   }
