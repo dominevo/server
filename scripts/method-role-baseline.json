@@ -285,6 +285,7 @@
   "dashboards.delete": "feature:dashboards",
   "dashboards.duplicate": "feature:dashboards",
   "dashboards.get": "feature:dashboards",
+  "dashboards.judgeConditions": "feature:dashboards",
   "dashboards.list": "feature:dashboards",
   "dashboards.update": "feature:dashboards",
   "dataStoreProvider.aggregate": "admin",
