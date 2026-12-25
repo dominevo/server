@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto'
 import type { RecordKindHandle, RecordRow, RecordWhere } from '@dominevo/types'
 import type { FollowedSubject } from '../follow-service.js'
-import { type OccurrenceBody, OccurrenceBodySchema } from './record-kinds.js'
+import { type AnnouncedBody, type OccurrenceBody, OccurrenceBodySchema } from './record-kinds.js'
 import { titleKeyOf } from './title-key.js'
 
 const READ_PAGE = 200
@@ -18,7 +18,9 @@ export interface Occurrence extends OccurrenceBody {
   readonly openedAt: number
 }
 
-export type NoteResult = 'opened' | 'joined' | 'already-announced'
+export type NoteResult = 'opened' | 'joined' | 'already-announced' | 'held-before'
+
+const announcedId = (titleKey: string, part: string): string => `${titleKey}/${part}`
 
 export class ReadyOccurrences {
   /** Joining an episode and closing its window never overlap. */
@@ -28,34 +30,42 @@ export class ReadyOccurrences {
     private readonly kind: RecordKindHandle<OccurrenceBody>,
     private readonly now: () => number,
     private readonly onUnreadable: (id: string) => void,
+    private readonly announced: RecordKindHandle<AnnouncedBody>,
   ) {}
 
   /**
    * One new file of a followed title. A movie closes at once, a series after `windowMs` without
    * another episode, counted from when the file appeared. A part that was told is not told again,
-   * under any file; one that was away when its turn came was not told.
+   * under any file; one that was away when its turn came was not told. One the library `held` before
+   * is not news: its file only takes the place of one that is still to be told.
    */
   note(
     subject: FollowedSubject,
     item: OccurrenceBody['items'][number],
     appearedAt: number,
     windowMs: number,
+    held: boolean,
   ): Promise<NoteResult> {
     return this.locked(async () => {
       const titleKey = titleKeyOf(subject.kind, subject.tmdbId)
-      const known = (await this.read({ titleKey })).filter((row) => row.outcome !== GONE)
-      if (
-        known.some(
-          (row) => row.state !== 'open' && row.items.some(({ part }) => part === item.part),
-        )
-      ) {
+      if ((await this.announced.get(announcedId(titleKey, item.part))) !== null) {
         return 'already-announced'
       }
+      const pending = (await this.read({ titleKey })).filter((row) => row.state !== 'done')
+      const withItem = (row: Occurrence): Occurrence => ({
+        ...row,
+        items: [...row.items.filter(({ id }) => id !== item.id), item],
+      })
+      const same = pending.find((row) => row.items.some(({ part }) => part === item.part))
+      if (same !== undefined && (held || same.state === 'sending')) {
+        await this.write(withItem(same))
+        return 'joined'
+      }
+      if (held) return 'held-before'
       const dueAt = appearedAt + (subject.kind === 'series' ? windowMs : 0)
-      const open = known.find((row) => row.state === 'open')
+      const open = pending.find((row) => row.state === 'open')
       if (open !== undefined) {
-        const items = [...open.items.filter(({ id }) => id !== item.id), item]
-        await this.write({ ...open, dueAt: Math.max(open.dueAt, dueAt), items })
+        await this.write({ ...withItem(open), dueAt: Math.max(open.dueAt, dueAt) })
         return 'joined'
       }
       await this.write({
@@ -95,6 +105,18 @@ export class ReadyOccurrences {
 
   async write({ id, openedAt, ...data }: Occurrence): Promise<void> {
     await this.kind.put({ id, at: openedAt, data })
+  }
+
+  /** Ends it. What was announced is remembered first, far longer than the row; `GONE` was not. */
+  async close({ id, titleKey, items }: Occurrence, outcome: string): Promise<void> {
+    if (outcome !== GONE) {
+      const parts = [...new Set(items.map(({ part }) => part))]
+      const at = this.now()
+      await this.announced.putMany(
+        parts.map((part) => ({ id: announcedId(titleKey, part), at, data: {} })),
+      )
+    }
+    await this.patch(id, { state: 'done', outcome })
   }
 
   /** Changes these fields only, whatever else was written meanwhile. */

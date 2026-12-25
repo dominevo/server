@@ -57,9 +57,9 @@ export function episodeRow(season: number, episode: number, title: string): Item
   })
 }
 
-export function appeared(row: ItemRow): AppearedFile {
+export function appeared(row: ItemRow, heldBefore = false): AppearedFile {
   const { id, kind, parentId, title, year, seasonNumber, episodeNumber, tmdbId } = row
-  return { id, kind, parentId, title, year, seasonNumber, episodeNumber, tmdbId }
+  return { id, kind, parentId, title, year, seasonNumber, episodeNumber, tmdbId, heldBefore }
 }
 
 export const SERIES_SUBJECT: FollowedSubject = {

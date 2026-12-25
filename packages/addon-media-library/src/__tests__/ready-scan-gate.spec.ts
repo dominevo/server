@@ -213,6 +213,34 @@ describe('scanLibrary does not announce a folder file that only MOVED', () => {
     expect(logger.lines.some((line) => line.message.includes('moved'))).toBe(true)
   })
 
+  it('says of a new file whether the library held its film or episode before', async () => {
+    await scanFolder(base)
+    const better = [
+      stored('/lib/Shows/Alpha/Season 01/Alpha S01E01 2160p.mkv', 901),
+      base[1] ?? '',
+      stored('/lib/Films/Zeta (2020)/zeta-2160p.mkv', 903),
+      stored('/lib2/Shows/Alpha/Season 01/Alpha S01E02.mkv', 904),
+      stored('/lib/Shows/Alpha/Season 01/Alpha S01E05.mkv', 905),
+      stored('/lib/Films/Zeta (1999)/zeta.mkv', 906),
+    ]
+    const held = await scanFolder(better)
+    const of = (part: Partial<AppearedFile>): boolean[] =>
+      held
+        .filter((file) => Object.entries(part).every(([k, v]) => Reflect.get(file, k) === v))
+        .map((file) => file.heldBefore)
+    expect(of({ episodeNumber: 1 })).toEqual([true])
+    expect(of({ episodeNumber: 2 })).toEqual([true])
+    expect(of({ episodeNumber: 5 })).toEqual([false])
+    expect(of({ kind: 'movie', year: 2020 })).toEqual([true])
+    expect(of({ kind: 'movie', year: 1999 })).toEqual([false])
+  })
+
+  it('a film that left the library and returns later was not held', async () => {
+    await scanFolder(base)
+    await scanFolder(base.slice(0, 2))
+    expect((await scanFolder(base)).map(({ heldBefore }) => heldBefore)).toEqual([false])
+  })
+
   it('a genuinely new folder file is announced, and so is a copy of a file that is still there', async () => {
     await scanFolder(base)
     const fresh = stored('/lib/Shows/Alpha/Season 01/Alpha S01E03.mkv', 104)
