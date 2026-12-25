@@ -1855,7 +1855,9 @@ send to it answers `success: false` with `push-lost: <reason>`.
   its whole `alarm` (none of the three costs the phone a button or a picture, so the push does not
   count as trimmed), media (tail first), every attachment, buttons, body
   text, the tap URL, the face look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
-  **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
+  **last** (`shrinkingSteps`); the full payload is still parked behind `more`. `content` (the path of the
+  drawing) and `rep: 1` beside it (the body only repeats that drawing: "Closed, then opened") leave together,
+  in the very last step.
   `GET /addon/artifacts/a/<artifact id>` (the one artifact read route, [artifacts.md](artifacts.md)) takes `?w=<px>` on a `still` or `gif`: a copy no wider than
   `w`, snapped UP to the ladder 64, 96, 128, 160, 192, 256, 320, 480, 640, 960, 1280 (so a 200 ask
   is the 256 copy; aspect kept, EXIF orientation applied first, never upscaled, a GIF stays
@@ -5097,7 +5099,8 @@ alarm kind — was installed on every node.
 ### What an alarm message draws (planning#1550, [D1246](../decisions/adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md))
 
 `alarm/alarm-content.ts` builds a judged content for the alarm's own rows, from the transition and
-the coverage its text is composed from. The text itself is unchanged, everywhere.
+the coverage its text is composed from. The text itself is unchanged, everywhere; what a phone says
+closed, and when it leaves the text out, is in "Closed, then opened".
 
 | Message | Drawn |
 | --- | --- |
@@ -6223,7 +6226,7 @@ behind a raised row, so nobody can opt one target out of one addon's notificatio
 late, cancelled or source-less row stays in admin history with its frozen words and its reason
 (`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.
 
-## The notification API: a reference for both doors (planning#1607, [D1261](../decisions/adr-1261-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md))
+## The notification API: a reference for both doors (planning#1607, [D1262](../decisions/adr-1262-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md))
 
 Two doors send a notification that no rule made. Both take the same `blocks`.
 
@@ -6253,7 +6256,6 @@ A flat JSON body.
 | `priority` | no | 1 to 5, absent = 3 |
 | `clickUrl` | no | where a tap goes, `https:` only |
 | `imageUrl` | no | an `https:` address the hub fetches once and attaches |
-| `content` | never | not drawn from this door; beside `blocks` the post is refused, alone it is ignored |
 
 ```bash
 # token read from a file, never inline
@@ -6276,7 +6278,6 @@ curl -sS -X POST "https://<hub>/api/notify" \
     "blocks": [
       {
         "kind": "list",
-        "noun": "jobs",
         "sections": [
           {
             "title": "Failed",
@@ -6321,7 +6322,7 @@ The addon that raises is the transport's stamp, never a field.
 | `body` | yes | up to 4000 characters. Empty beside `blocks`: the hub says the blocks as text |
 | `translations` | no | per language `title`, `body` and `blocks`; the hub's language is picked, `blocks` absent there means the raise's own |
 | `blocks` | no | what the expanded notification shows, see "Blocks" |
-| `bodySaysBlocks` | no | `true` when `body` only repeats the blocks, see "The closed notification" |
+| `bodyRepeatsContent` | no | `true` when `body` says nothing that `blocks` or `content` do not draw, see "Closed, then opened" |
 | `content` | no | a drawing of the addon's own ("A notification's own content"), in place of `blocks` |
 | `category` | no | `home`, `media` or `system` |
 | `open` | no | where a tap goes: `{ app, target }` or `{ url }` |
@@ -6342,7 +6343,6 @@ async function tellWhatIsOpen(api: NotificationApi, userId: string, day: string)
     blocks: [
       {
         kind: 'list',
-        noun: 'openings',
         sections: [
           {
             title: 'Doors',
@@ -6388,7 +6388,7 @@ post kept and served by the centre.
 
 `blocks` is an ordered array of plain data, each with a `kind`. The sender lays out nothing. Today
 there is one kind, `list`. A later kind is one schema and one entry in the table of
-`schemas/notification-blocks.ts` (how it is drawn, said as text and closed); no sender and no producer changes.
+`schemas/notification-blocks.ts` (how it is drawn, said as text, and said in few lines); no sender and no producer changes.
 
 What is refused, by the word the judge answers (`content-refused` on the addon door, 422 outside):
 
@@ -6396,8 +6396,7 @@ What is refused, by the word the judge answers (`content-refused` on the addon d
 | --- | --- |
 | `bad-shape` | a field is missing, unknown, of the wrong type or too long; the place is given |
 | `unknown-block` | a `kind` this hub does not draw |
-| `blocks-too-tall` | the blocks do not fit one notification even at one row a page: in practice four long lists of two-line rows |
-| `too-large` | more was sent than the "sent" limits below |
+| `too-large` | more was sent than the "as sent" limits below: a bound against abuse, far over what is drawn |
 
 An addon's own `content` can also be answered `interactive-node`, `needs-source`,
 `unsupported-node`, `tree-too-large`, `root-box`, `unknown-field-type`, `bad-field`, `reserved-head`
@@ -6408,7 +6407,6 @@ and `bad-ask` ("A notification's own content").
 | Field | Required | What it is |
 | --- | --- | --- |
 | `kind` | yes | `list` |
-| `noun` | no | what the rows are, in the plural ("events"): the closed notification counts with it |
 | `sections` | yes | 1 or more, with at least one row in all |
 | `sections[].title` | no | the heading |
 | `sections[].count` | no | beside the heading: a number, or a short text when a number is not the truth ("15+") |
@@ -6419,21 +6417,22 @@ and `bad-ask` ("A notification's own content").
 | `rows[].valueTone` | no | the ink of `value`, one of the tones |
 | `rows[].tone` | no | the dot in front: `success`, `warning`, `danger`, `info`, `muted`. `danger` and `warning` rows also come first in the closed text |
 | `rows[].color` | no | the dot as `#RRGGBB`, wins over `tone` |
-| `rows[].closed` | no | what the closed notification says of this row, when title and value alone would mislead ("Failed: Media") |
+| `rows[].brief` | no | the row in one line of its own, for the closed notification: when title and value alone would not say what happened ("Media not updated: disk full"). It stands alone, no section or value is added |
+| `rows[].remark` | no | `true` for a row that is a word about the others ("The state could not be read"): drawn, in no total |
 
 **Pages.** All sections turn pages as one list, and a page that opens inside a section repeats its
 heading. A page holds up to `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` rows, fewer when two-line rows or
-several blocks would not fit the height the phone draws. A long list is never refused for its length: what
-is kept is `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` rows a list or `NOTIFICATION_CONTENT_MAX_BYTES` of
-drawing, whichever is reached first, and the last row drawn closes with "…and N more". Turning a
-page calls nothing.
+several blocks would not fit the height the phone draws. **Length refuses nothing.** What is kept is
+`NOTIFICATION_CONTENT_PAGED_MAX_ROWS` rows a list and `NOTIFICATION_CONTENT_MAX_BYTES` of drawing;
+past that each block is cut at a whole row and ends with "…and N more", N being every row left out.
+Turning a page calls nothing.
 
 ### What each destination shows
 
 | Destination | What it shows |
 | --- | --- |
-| iPhone, iPad, Apple Watch: closed | the closed text below |
-| the same, expanded | the blocks, drawn, with pages |
+| iPhone, iPad, Apple Watch: closed | the closed text below, from the app version that draws it all |
+| the same, opened | the blocks, drawn, with pages |
 | the app on another platform | title and whole text: it draws no content yet |
 | any other notifier | title and whole text |
 | a group | each member as above; a member gets the drawing only when its push has a delivery of its own |
@@ -6448,24 +6447,47 @@ kept, the push goes with title and whole text.
 name (`apps.faceOf`, `raise/raised-face.ts`), except inside a group, whose own face wins. A face that is
 missing or does not arrive in 500 ms is left out and the notification goes.
 
-### The closed notification
+### Closed, then opened
 
-What a phone shows before anybody opens it, made on the hub (`notificationBlocksClosed`,
-`closedNotificationText`), so a released app needs no update:
+**Closed**: what a phone shows before anybody opens it. The hub makes it (`notificationBlocksClosed`,
+`closedNotificationText`), so a change of the rule needs no app update:
 
-- **Title**: the sender's title and the true total, "Agenda · 5 events" with a `noun`, else
-  "Open doors · 4". No total when it is 1 or when the title already holds that number.
-- **Body**: the first three rows, one a line, then "and 2 more". With four rows in all, all four. Never
-  more than `NOTIFICATION_CLOSED_LINES` lines.
+- **Title**: the sender's title and the true total, "Open doors · 4". No total when it is 1, when a
+  `count` is a text ("15+") and so nobody knows it, or when the title already holds a number.
+- **Body**: at most four lines of the screen. The first three rows, one a line (two when the only
+  `danger` row has a long `brief`, which takes a second line), then "and 2 more" ("and more" when the total is not
+  known). With four rows in all, all four. Never more than `NOTIFICATION_CLOSED_LINES` lines, never
+  cut in the middle of a word.
 - **A line**: "09:00 Dentist" when the value is a time, else "Calendar 1.4.0 → 1.5.0". A row of a
-  later section starts with that section's title.
-- `danger` rows come first, then `warning`; the drawn list keeps its order.
+  later section starts with that section's title. A `brief` is said as it is.
+- `danger` rows come first, then `warning`; the drawn list keeps its order. A `remark` comes last.
 - **The sender's own text wins.** With a non-empty `body` neither title nor body is touched, unless
-  the raise says `bodySaysBlocks`. The hub's own messages follow the rule when their text is only
-  the list (digests, summaries, updated addons); one with a sentence around it, and one whose text an
-  operator or the AI wrote, keeps it.
-- It is used only where the blocks are drawn (`push/closed-notification.ts`); everywhere else the
-  whole text goes.
+  the raise says `bodyRepeatsContent`.
+
+**Opened**: the title, the body and the drawing. A body that only repeats the drawing would show the
+same rows twice, so the push says `rep: 1` beside `content` and the app leaves the body out while the
+drawing is on the screen; when the drawing cannot be fetched or read, the body comes back. The hub
+sets `rep` in one place (`push-payload.ts`), for a message that has closed lines and for no other.
+
+| The body | Closed | Opened |
+| --- | --- | --- |
+| empty, or `bodyRepeatsContent`; the hub's own list | the closed lines | the drawing |
+| words of the sender, an operator's text or the AI's | the body | the body and the drawing |
+| an operator's text that holds the list (`{{list}}` among other words) | the body | the body, with no drawing |
+
+The last two rows are told apart for the centre's own messages in `body-over-content.ts`. A new
+message of the hub that draws something must be listed in
+`scripts/__tests__/notification-body-not-repeated.spec.ts`, which sends every one of them and is red
+when the body says rows of the drawing and the push does not say so.
+
+**Which app gets the closed lines** (`push/closed-notification.ts`, by the version the device
+registered): the iPhone app from 0.1.222, the first that turns the pages of a list. The drawing
+itself is there since 0.1.214, but with its first page alone, so an app before 0.1.222, one whose
+version is not known and every other platform get the whole text.
+
+**How long they are kept.** The centre keeps the drawings of its own messages and those of group posts
+under bounds of their own (`CONTENT_SET_MAX`, `CONTENT_SET_POSTS_MAX`; `DELIVERY_INDEX_MAX`,
+`DELIVERY_INDEX_POSTS_MAX`): posts, which come from outside, never push out an alarm or an agenda.
 
 ### Limits
 
@@ -6492,7 +6514,8 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | `NOTIFICATION_LIST_MAX_ROWS` | 5 000 | rows, and sections, a list may be sent with |
 | `NOTIFICATION_LIST_MAX_SENT_TEXT` | 2 000 | characters of any text of a list as sent |
 | `NOTIFICATION_LIST_MAX_TEXT` | 120 | characters shown of a title or a detail |
-| `NOTIFICATION_LIST_MAX_VALUE` | 40 | characters shown of a value; the longest `noun` |
+| `NOTIFICATION_LIST_MAX_VALUE` | 40 | characters shown of a value |
+| `NOTIFICATION_LIST_MAX_BRIEF` | 240 | characters kept of a `brief` |
 | `NOTIFICATION_BLOCKS_SENT_LIMITS.characters` | 524 288 | characters of all blocks as sent |
 | `NOTIFICATION_BLOCKS_SENT_LIMITS.values` | 65 536 | values in all blocks as sent |
 | `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` | 200 | rows drawn of one list |
@@ -6500,7 +6523,9 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` | 6 | rows of one page |
 | `NOTIFICATION_BLOCKS_TEXT_MAX` | 2 000 | characters of blocks said as text |
 | `NOTIFICATION_CLOSED_LINES` | 4 | lines of the closed text |
-| `NOTIFICATION_CLOSED_LINE_MAX` | 44 | characters of one of them |
+| `NOTIFICATION_CLOSED_LINE_MAX` | 36 | characters of one of them; few rows run on into the free lines, and the only `danger` row, when it has a `brief`, takes a second line in place of a row after it |
+| `CONTENT_SET_POSTS_MAX` | 100 | drawings of group posts kept, apart from the centre's 500 |
+| `DELIVERY_INDEX_POSTS_MAX` | 500 | deliveries of group posts kept, apart from the centre's 2 000 |
 
 ### Who uses blocks
 
@@ -6508,7 +6533,10 @@ Each producer builds blocks from its own facts; none draws. The calendar agenda
 (`calendars/digest`), the state summaries and grouped notifications of the centre, and the update
 notifications of addons and servers, one section per node (`update-list.ts`). The
 alarm keeps its own `content` ("What an alarm message draws"), which has more than lists in it, and
-draws its sections with the same list code. Its text is its own sentence, closed or not.
+draws its sections with the same list code. Arming, armed and a refused arm say in their text what
+they draw, so they get closed lines like any list; an entry delay and an intrusion say a sentence of
+their own and keep it. The media library's "ready" notification draws a tree of its own, with every word of
+its text in it, and raises with `bodyRepeatsContent`.
 
 ## Who may be told about a subject: `notification-audience` ([D1257](../decisions/adr-1257-an-addon-that-limits-its-subjects-is-asked-who-may-be-told-at-every-send.md), planning#1589)
 
