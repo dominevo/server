@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Plugin kit types cover host API 30: what the hub knows of the destinations a notification rule names
+
 ## [0.1.15] - 2026-12-25
 
 ### Changed

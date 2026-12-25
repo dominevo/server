@@ -230,7 +230,7 @@ numbers. Exports, grouped:
 | Platform | `kitOrientation` (guarded lock/unlock) |
 | Assistant (API 27) | `useKitAi()`: availability, consent, `generate`, `structured`, `stream`, `translate`, `chat`; an app reads where the text goes (`reach`), never an engine. Every requirement is `not-supported` while the viewer does not offer its Assistant page |
 | Desktop keys (API 28) | `useKitKeepKeys(keys, active)`, `KIT_KEEPABLE_KEYS`: keeps Ctrl plus a letter from the desktop window's menu while the surface has the keyboard |
-| Notification rules of the apps (API 29) | `AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`; `absent` (a hub without app rules) is not an empty list, and `useAppRules` with scope `'all'` behind a `RuleForm` needs `ownerUserId` |
+| Notification rules of the apps (API 29; what the hub knows of their destinations, API 30) | `AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`; `absent` (a hub without app rules) is not an empty list, and `useAppRules` with scope `'all'` behind a `RuleForm` needs `ownerUserId` |
 
 An app guards an export that arrived after its declared `hostApi` with
 `typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except what is marked with a later API (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
