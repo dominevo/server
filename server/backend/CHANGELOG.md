@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The names, descriptions and settings of addon widgets are answered in the reader's language
+- The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 
 ## [0.1.214] - 2026-12-25
 
