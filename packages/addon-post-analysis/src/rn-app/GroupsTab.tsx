@@ -81,7 +81,8 @@ export function GroupsTab({
           target={open.kind === 'new' ? null : open.id}
           data={data}
           userId={userId}
-          onClose={() => setOpen(null)}
+          // A page closes itself alone: an answer that comes after it was left must not close what is open now.
+          onClose={() => setOpen((now) => (now === open ? null : now))}
           onChanged={groups.reload}
           onOpenHistory={(id) => {
             setOpen(null)

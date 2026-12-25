@@ -1835,6 +1835,8 @@ send to it answers `success: false` with `push-lost: <reason>`.
   `GroupPresets.tsx`). Its picture hangs on a group id, so a picture chosen in the form waits: `NewGroupPage.tsx` creates the
   group once, then `GroupImagePage.tsx` brings the picture over (the viewer's `useKitFileUpload` with a `requestImageUpload`
   ticket, or `importImageUrl`), and a failure there leaves the group and offers a retry.
+  A page of the Groups tab closes only itself: a delete, a create or a write answered after it was left reads the list again
+  and leaves what is open now.
   Leaving that page stops the transfer; an import the hub has begun ends as a staged artifact that no `setImage` follows. A
   picked file is released when it is forgotten, replaced or its page closes, and one over the hub's 5 MB is refused at the pick. `group-image-crop.ts` holds the crop
   in the hub's terms; a template's own picture is cut in the middle without asking. "Send from outside"
