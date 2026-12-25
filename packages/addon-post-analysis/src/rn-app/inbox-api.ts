@@ -146,6 +146,8 @@ export function useInboxUnread(): InboxUnreadRead {
 export interface InboxWrites {
   /** Mark these entries read / unread now; rolls back, with a message, when the hub says no. */
   readonly mark: (entries: readonly InboxEntry[], read: boolean) => Promise<boolean>
+  /** Mark what was shown on screen: the same write and the same rollback, without a message (nobody asked for it). */
+  readonly markSeen: (entries: readonly InboxEntry[]) => Promise<boolean>
   /** Remove these entries now; they come back, with a message, when the hub says no. */
   readonly remove: (entries: readonly InboxEntry[]) => Promise<boolean>
 }
@@ -170,8 +172,9 @@ export function useInboxWrites(
   const keyRef = useRef(queryKey)
   keyRef.current = queryKey
 
-  const mark = useCallback(
-    async (entries: readonly InboxEntry[], read: boolean): Promise<boolean> => {
+  const write = useCallback(
+    async (entries: readonly InboxEntry[], read: boolean, quiet: boolean): Promise<boolean> => {
+      const issuedKey = keyRef.current
       // Judged on the entries handed in: one opened by a delivery link is not in the loaded page, and still
       // has to reach the hub and move the counters.
       const changed = flippedBy(entries.map(latest), read)
@@ -181,15 +184,28 @@ export function useInboxWrites(
       setUnread((prev) => unreadAfter(prev, changed, read ? -1 : 1))
       try {
         InboxMarkResultSchema.parse(await client.mutate(CAP, 'markOwnRead', { ids, read }))
+        // The filters changed while the mark was on its way: the new list may have been read before it landed.
+        if (issuedKey !== keyRef.current) {
+          setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, read).entries }))
+        }
         return true
       } catch (err) {
         setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, !read).entries }))
         setUnread((prev) => unreadAfter(prev, changed, read ? 1 : -1))
-        notice({ title: t('app.inbox.markFailed'), message: errorText(err) })
+        if (!quiet) notice({ title: t('app.inbox.markFailed'), message: errorText(err) })
         return false
       }
     },
     [client, latest, notice, setPaging, setUnread, t],
+  )
+
+  const mark = useCallback(
+    (entries: readonly InboxEntry[], read: boolean) => write(entries, read, false),
+    [write],
+  )
+  const markSeen = useCallback(
+    (entries: readonly InboxEntry[]) => write(entries, true, true),
+    [write],
   )
 
   const remove = useCallback(
@@ -216,7 +232,7 @@ export function useInboxWrites(
     [client, latest, notice, order, setPaging, setUnread, t],
   )
 
-  return useMemo(() => ({ mark, remove }), [mark, remove])
+  return useMemo(() => ({ mark, markSeen, remove }), [mark, markSeen, remove])
 }
 
 /** One entry by its `dlv_` reference (a push or an open target): absent, deleted and not theirs all read `missing`. */

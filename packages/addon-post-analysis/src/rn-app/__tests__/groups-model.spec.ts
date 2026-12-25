@@ -14,6 +14,7 @@ import {
   sameDraft,
   type GroupInstance,
   type MuteScope,
+  lookOf,
 } from '../groups-model.js'
 
 const NOW = new Date(2026, 11, 23, 15, 30).getTime()
@@ -25,6 +26,7 @@ const lists = (over: Partial<Parameters<typeof buildGroupLists>[0]>) =>
     memberships: [],
     instances: [],
     mutes: [],
+    faces: new Map(),
     userId: 'u1',
     unreadKnown: true,
     ...over,
@@ -75,6 +77,47 @@ describe('who manages a group', () => {
     }
     const out = lists({ memberships: [{ groupId: 'g1', name: 'Door', unread: 0 }], mutes: [mute] })
     expect(out.house[0]?.mute).toEqual(mute)
+  })
+})
+
+describe('the look of a group', () => {
+  const IMAGE = 'art_AAAAAAAAAAAAAAAAAAAAAA'
+
+  it('names the artifact of the stored image, next to the glyph and the colour', () => {
+    const image = { artifactId: IMAGE, original: { artifactId: 'art_BBBBBBBBBBBBBBBBBBBBBB' } }
+    expect(lookOf({ glyph: 'door', color: '#112233', image })).toEqual({
+      glyph: 'door',
+      color: '#112233',
+      imageId: IMAGE,
+    })
+  })
+
+  it.each([
+    [undefined],
+    [null],
+    [{ hash: 'x' }],
+    [{ artifactId: '../../auth/me' }],
+  ])('has no image for %j', (image) => {
+    expect(lookOf({ image }).imageId).toBeNull()
+  })
+
+  it('a house group whose row is not served wears the face the hub lists for the phone', () => {
+    const face = { glyph: 'car', color: null, imageId: IMAGE } as const
+    const out = lists({
+      memberships: [
+        { groupId: 'g1', name: 'Car', unread: 0 },
+        { groupId: 'g2', name: 'Door', unread: 0 },
+      ],
+      instances: [instance('g2', { formValues: { glyph: 'door' } })],
+      faces: new Map([
+        ['g1', face],
+        ['g2', face],
+      ]),
+    })
+    expect(out.house.map((r) => r.look)).toEqual([
+      face,
+      { glyph: 'door', color: null, imageId: null },
+    ])
   })
 })
 

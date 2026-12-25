@@ -2,7 +2,9 @@
  * InboxTab — the History section: the PERSON's own notifications (planning#1426), read through
  * `notificationOwnHistory`. The group chips, the search and the quick chips sit under the tabs and every one of
  * them (with the Filters sheet) is applied by the hub; the list pages by cursor, grouped by day. Marking and
- * deleting are optimistic with rollback. No camera filter, no rule filter, no tags, no sort by priority.
+ * deleting are optimistic with rollback, and an entry that was shown on screen is marked read (`use-read-on-view`):
+ * it stays in its place, the Unread filter included, until the next reload or filter change. No camera filter, no
+ * rule filter, no tags, no sort by priority.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -41,12 +43,19 @@ import type { NcCamera } from './nc-model.js'
 import { ActionButton, BlockSkeleton, Muted, NcRefreshContext, SectionRoot } from './NcUi.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
+import { useGroupLooks } from './group-looks.js'
+import { entryName } from './inbox-detail-model.js'
+import { useInboxLayout } from './inbox-layout.js'
+import { useReadOnView } from './use-read-on-view.js'
 
 const SEARCH_DEBOUNCE_MS = 350
 
 type Row =
   | { readonly kind: 'day'; readonly day: InboxDay }
   | { readonly kind: 'entry'; readonly entry: InboxEntry }
+
+const rowIds = (row: Row): readonly string[] => (row.kind === 'entry' ? [row.entry.id] : [])
+const KEEP_PLACE = { minIndexForVisible: 0 } as const
 
 export function InboxTab({
   cameras,
@@ -71,7 +80,8 @@ export function InboxTab({
     groupId: initialGroupId,
   })
   const [searchText, setSearchText] = useState('')
-  const [expanded, setExpanded] = useState(true)
+  const [layout, setLayout] = useInboxLayout()
+  const expanded = layout === 'expanded'
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<readonly string[]>([])
   const [sheet, setSheet] = useState(false)
@@ -90,6 +100,27 @@ export function InboxTab({
     filters.order,
     inboxQueryKey(filters),
   )
+
+  const groupIds = useMemo(
+    () => paging.entries.flatMap((e) => (e.group === undefined ? [] : [e.group.id])),
+    [paging.entries],
+  )
+  const looks = useGroupLooks(groupIds)
+
+  const readOnView = useReadOnView<Row>({
+    entries: paging.entries,
+    idsOf: rowIds,
+    send: writes.markSeen,
+    listKey: inboxQueryKey(filters),
+    canGrow: paging.nextCursor !== null,
+    selecting,
+    covered: open !== null || menuFor !== null || sheet,
+  })
+  /** The person's own marking: what they set to unread stays unread for this visit. */
+  const markByHand = (entries: readonly InboxEntry[], read: boolean): Promise<boolean> => {
+    if (!read) readOnView.keepUnread(entries.map((e) => e.id))
+    return writes.mark(entries, read)
+  }
 
   // The search reaches the hub a moment after the last keystroke.
   useEffect(() => {
@@ -133,10 +164,12 @@ export function InboxTab({
             month: 'long',
           })
 
+  const flushSeen = readOnView.flush
   const refresh = useCallback((): void => {
+    flushSeen()
     list.reload()
     counts.reload()
-  }, [list, counts])
+  }, [flushSeen, list, counts])
 
   const stopSelecting = (): void => {
     setSelecting(false)
@@ -168,7 +201,7 @@ export function InboxTab({
       id: 'compact',
       icon: expanded ? 'rows-3' : 'list',
       label: expanded ? t('app.inbox.compactOn') : t('app.inbox.compactOff'),
-      onPress: () => setExpanded((v) => !v),
+      onPress: () => setLayout(expanded ? 'compact' : 'expanded'),
     },
     {
       id: 'select',
@@ -195,7 +228,7 @@ export function InboxTab({
             <InboxSelectActions
               disabled={selectedEntries.length === 0}
               anyUnread={selectedEntries.some((e) => e.read !== true)}
-              onMark={(read) => void writes.mark(selectedEntries, read).then(stopSelecting)}
+              onMark={(read) => void markByHand(selectedEntries, read).then(stopSelecting)}
               onDelete={() =>
                 void askDelete(selectedEntries).then((done) => (done ? stopSelecting() : undefined))
               }
@@ -297,6 +330,9 @@ export function InboxTab({
                 { paddingBottom: kitScrollBottomPadding(SPACING['3xl'], bottomInset) },
               ]}
               onEndReached={list.loadMore}
+              // A title that turns from bold to regular may lose a line: what is on screen stays where it is.
+              maintainVisibleContentPosition={KEEP_PLACE}
+              {...readOnView.listProps}
               renderItem={({ item }) =>
                 item.kind === 'day' ? (
                   <Text style={[styles.day, { color: colors.foregroundMuted }]}>
@@ -311,7 +347,11 @@ export function InboxTab({
                       time={timeOf(item.entry.at)}
                       selecting={selecting}
                       selected={selected.includes(item.entry.id)}
-                      groupLook={null}
+                      groupLook={
+                        item.entry.group === undefined
+                          ? null
+                          : (looks.get(item.entry.group.id) ?? null)
+                      }
                       onPress={() => openEntry(item.entry)}
                       onLongPress={() => {
                         setSelecting(true)
@@ -342,19 +382,19 @@ export function InboxTab({
       {menuFor === null ? null : (
         <ActionSheet
           visible
-          title={menuFor.title}
+          title={entryName(menuFor, t('app.inbox.noWords'))}
           onClose={() => setMenuFor(null)}
           actions={[
             menuFor.read === false
               ? {
                   id: 'read',
                   label: t('app.inbox.markRead'),
-                  onPress: () => void writes.mark([menuFor], true),
+                  onPress: () => void markByHand([menuFor], true),
                 }
               : {
                   id: 'unread',
                   label: t('app.inbox.markUnread'),
-                  onPress: () => void writes.mark([menuFor], false),
+                  onPress: () => void markByHand([menuFor], false),
                 },
             {
               id: 'delete',
