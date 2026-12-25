@@ -38,6 +38,12 @@ export interface FfmpegRawVideoInput {
 
 /** Everything that configures the ffmpeg INPUT. Emitted strictly before `-i`. */
 export interface FfmpegInputPlan {
+  /**
+   * Start reading at this time of the FILE, at the nearest keyframe before it (`-ss` before `-i`).
+   * The time is the file's own (`-seek_timestamp`), and the sound is not trimmed to it
+   * (`-noaccurate_seek`): it starts with the picture, not after it. Absent: from the beginning.
+   */
+  readonly startSec?: number
   /** An RTSP url, a `pipe:0` stdin feed, or a file path. */
   readonly url: string
   /**
@@ -259,6 +265,8 @@ export interface FfmpegVideoEncodePlan {
 export interface FfmpegVideoCopyPlan {
   readonly kind: 'copy'
   readonly bitstreamFilter?: string
+  /** `-tag:v`: `hvc1` for a copied HEVC picture, the only tag some players accept. */
+  readonly codecTag?: 'hvc1'
 }
 
 /**
@@ -313,11 +321,16 @@ export interface FfmpegAudioEncodePlan {
   readonly globalHeader?: boolean
   /** `-af` filter chain, e.g. `aresample=async=1000:first_pts=0`. */
   readonly filter?: string
+  /**
+   * Drop the packets from before time 0 (an encoder's priming). Needed only where the source
+   * timestamps are kept: a fragment cannot state a time below 0, and writes a huge one instead.
+   */
+  readonly dropBeforeZero?: boolean
 }
 
 export type FfmpegAudioPlan =
   | { readonly kind: 'none' }
-  | { readonly kind: 'copy' }
+  | { readonly kind: 'copy'; readonly dropBeforeZero?: boolean }
   | FfmpegAudioEncodePlan
 
 /**
@@ -405,6 +418,12 @@ export interface FfmpegFmp4Sink {
    * itself, never from this flag.
    */
   readonly cut?: Fmp4Cut
+  /**
+   * `source`: fragments carry the INPUT's own timestamps, so a run started in the middle of a file
+   * continues the timeline of one started at 0, behind a byte-identical initialisation segment.
+   * Absent: every run starts at 0, what a live source wants.
+   */
+  readonly timeline?: 'source'
 }
 
 export type Fmp4Cut = 'keyframe' | 'part'
@@ -511,6 +530,8 @@ export interface FfmpegHwEncodeDevice {
 }
 
 export interface FfmpegInvocation {
+  /** The exact streams of a file to take. Absent: derived from the inputs and the graph. */
+  readonly streamMaps?: FfmpegStreamMaps
   readonly logLevel: 'error' | 'warning' | 'info'
   /**
    * A concrete `-hwaccel` backend, the literal `'auto'`, or a software
@@ -626,6 +647,9 @@ export function buildInputArgs(input: FfmpegInputPlan, decodeHwAccel: string | n
       '-framerate',
       String(raw.framerate),
     )
+  }
+  if (input.startSec !== undefined) {
+    args.push('-noaccurate_seek', '-seek_timestamp', '1', '-ss', input.startSec.toFixed(3))
   }
   args.push('-i', input.url)
   return args
@@ -790,7 +814,12 @@ export function buildVideoArgs(
         'FfmpegInvocation: a filter graph produces a NEW picture, so video.kind must be `encode`',
       )
     }
-    return ['-c:v', 'copy', ...(video.bitstreamFilter ? ['-bsf:v', video.bitstreamFilter] : [])]
+    return [
+      '-c:v',
+      'copy',
+      ...(video.codecTag ? ['-tag:v', video.codecTag] : []),
+      ...(video.bitstreamFilter ? ['-bsf:v', video.bitstreamFilter] : []),
+    ]
   }
   const hwUpload =
     hwEncode === undefined ? '' : resolveHwUpload(hwEncode.device, hwEncode.decodeHwAccel)
@@ -831,10 +860,14 @@ export function buildVideoArgs(
   return args
 }
 
+/** The comma is escaped: it would end the filter. */
+const DROP_BEFORE_ZERO = 'noise=drop=lt(pts\\,0)'
+
 /** The whole audio block, after `-i`. */
 export function buildAudioArgs(audio: FfmpegAudioPlan): string[] {
   if (audio.kind === 'none') return ['-an']
-  if (audio.kind === 'copy') return ['-c:a', 'copy']
+  const early = audio.dropBeforeZero === true ? ['-bsf:a', DROP_BEFORE_ZERO] : []
+  if (audio.kind === 'copy') return ['-c:a', 'copy', ...early]
   const args: string[] = []
   if (audio.filter !== undefined) args.push('-af', audio.filter)
   args.push('-c:a', AUDIO_ENCODER_BY_CODEC[audio.codec])
@@ -846,6 +879,7 @@ export function buildAudioArgs(audio: FfmpegAudioPlan): string[] {
   if (audio.bitrateKbps !== undefined) args.push('-b:a', `${audio.bitrateKbps}k`)
   if (audio.vbvBufferKbits !== undefined) args.push('-bufsize', `${audio.vbvBufferKbits}k`)
   if (audio.channels !== undefined) args.push('-ac', String(audio.channels))
+  args.push(...early)
   return args
 }
 
@@ -878,6 +912,26 @@ function isElementaryVideoSink(sink: FfmpegSink): boolean {
  *   depends on exactly this property of the recorder's segments.
  */
 const FMP4_MOVFLAGS = '+frag_keyframe+empty_moov+default_base_moof'
+
+/**
+ * The flags that keep the source timeline, each measured against the pinned build (D1261):
+ * `frag_discont` makes the first fragment state its real time; `negative_cts_offsets` stops the
+ * reorder delay of B-frames being added to it; `delay_moov` writes the header once the sound is
+ * known, without which copied AC-3 is refused.
+ */
+const FMP4_SOURCE_TIMELINE_MOVFLAGS =
+  '+frag_keyframe+delay_moov+default_base_moof+frag_discont+negative_cts_offsets'
+
+function fmp4TimelineArgs(sink: FfmpegFmp4Sink): string[] {
+  if (sink.timeline !== 'source') return ['-movflags', FMP4_MOVFLAGS]
+  return [
+    '-copyts',
+    '-avoid_negative_ts',
+    'disabled',
+    '-movflags',
+    FMP4_SOURCE_TIMELINE_MOVFLAGS,
+  ]
+}
 
 /**
  * The terminal sink args for every non-`rtp-outputs` sink. Exhaustive over the
@@ -928,8 +982,7 @@ const FMP4_MIN_FRAG_MARGIN = 0.9
 function buildFmp4SinkArgs(sink: FfmpegFmp4Sink): string[] {
   if (sink.cut === 'part') {
     return [
-      '-movflags',
-      FMP4_MOVFLAGS,
+      ...fmp4TimelineArgs(sink),
       // A cut every `fragmentMs` (microseconds), plus the key-frame cut `frag_keyframe` already
       // asks for. NO `-min_frag_duration`: that flag only ever delays a cut, which is the
       // opposite of a part.
@@ -944,8 +997,7 @@ function buildFmp4SinkArgs(sink: FfmpegFmp4Sink): string[] {
     ]
   }
   return [
-    '-movflags',
-    FMP4_MOVFLAGS,
+    ...fmp4TimelineArgs(sink),
     // Microseconds — the muxer's unit. Rounded rather than truncated so a
     // caller's millisecond figure is never quietly shortened.
     '-min_frag_duration',
@@ -1042,7 +1094,7 @@ export function buildFfmpegArgs(inv: FfmpegInvocation): string[] {
       ? ['-filter_threads', String(inv.filterThreadCount)]
       : []),
   ]
-  const maps = resolveStreamMaps(inv)
+  const maps = inv.streamMaps ?? resolveStreamMaps(inv)
   const videoMapArgs = maps.video ? ['-map', maps.video] : []
   const audioMapArgs = maps.audio ? ['-map', maps.audio] : []
 
