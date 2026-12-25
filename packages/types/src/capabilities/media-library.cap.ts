@@ -461,11 +461,25 @@ export const FollowedSeriesSchema = z.object({
    * linked or it has no poster.
    */
   posterPath: z.string().nullable().optional(),
+  /** The full TMDB poster URL, for a series the library has no poster of; `null` when none is known. */
+  onlinePosterUrl: z.string().nullable().optional(),
+  /** How many seasons the catalog holds (never season 0); 0 while it holds none. */
+  seasonCount: z.number().int().nonnegative().optional(),
+  /**
+   * How many episodes of the wanted seasons aired (air date today or earlier). 0 with a
+   * `catalogRefreshedAt`: the series waits for its first episode.
+   */
+  airedCount: z.number().int().nonnegative().optional(),
+  /** TMDB says no episode will follow (ended or cancelled); `null` while that is not known. */
+  ended: z.boolean().nullable().optional(),
   /** Aired episodes (air date today or earlier) with no file in the library. */
   missingCount: z.number().int().nonnegative(),
   /** The earliest air date after today (`YYYY-MM-DD`), `null` when none is known. */
   nextAirDate: z.string().nullable(),
-  /** When the aired-episode catalog was last fetched, ms since epoch; `null` before the first fetch. */
+  /**
+   * When the catalog was last fetched, ms since epoch, also when TMDB lists no episode yet; `null`
+   * before the first fetch that answered.
+   */
   catalogRefreshedAt: z.number().int().nullable(),
 })
 export type FollowedSeries = z.infer<typeof FollowedSeriesSchema>
@@ -488,6 +502,8 @@ export const FollowedMovieSchema = z.object({
    * linked or it has no poster.
    */
   posterPath: z.string().nullable().optional(),
+  /** The full TMDB poster URL, for a movie the library has no poster of; `null` when none is known. */
+  onlinePosterUrl: z.string().nullable().optional(),
   /** `YYYY-MM-DD`, or `null` when TMDB has no date yet. */
   releaseDate: z.string().nullable(),
   /** The library holds a file for this movie. */
@@ -553,7 +569,7 @@ export const FollowEpisodeSchema = z.object({
 })
 export type FollowEpisode = z.infer<typeof FollowEpisodeSchema>
 
-/** One episode of a followed series that airs after today. */
+/** One episode of a followed series that airs after today (or today, with `includeToday`). */
 export const FollowCalendarEntrySchema = z.object({
   kind: z.literal('series'),
   followId: z.string(),
@@ -562,16 +578,20 @@ export const FollowCalendarEntrySchema = z.object({
   episode: z.number().int().nonnegative(),
   title: z.string().nullable(),
   airDate: z.string(),
+  /** The library holds a file for it already, the rule `wanted` uses. */
+  hasFile: z.boolean().optional(),
 })
 export type FollowCalendarEntry = z.infer<typeof FollowCalendarEntrySchema>
 
-/** One followed movie whose release date is after today. */
+/** One followed movie whose release date is after today (or today, with `includeToday`). */
 export const FollowCalendarMovieSchema = z.object({
   kind: z.literal('movie'),
   followId: z.string(),
   title: z.string(),
   year: z.number().int().nullable(),
   releaseDate: z.string(),
+  /** The library holds a file for it already. */
+  hasFile: z.boolean().optional(),
 })
 export type FollowCalendarMovie = z.infer<typeof FollowCalendarMovieSchema>
 
@@ -1131,10 +1151,12 @@ export const mediaLibraryCapability = {
       auth: 'admin',
       role: 'admin',
     }),
-    /** The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its release date and whether a file exists. */
+    /** The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its release date and whether a file exists. A follow whose library item is hidden from the person asking is left out, here, in `wanted`, in `calendar` and in the two searches; an addon's own call reads them all. */
     listFollowed: method(z.object({}), z.array(FollowedSchema).readonly(), {
       auth: 'admin',
       role: 'admin',
+      caller: 'required',
+      systemCaller: true,
     }),
     /**
      * What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed
@@ -1147,7 +1169,7 @@ export const mediaLibraryCapability = {
     wanted: method(
       z.object({ limit: z.number().int().positive().max(1000).optional() }),
       z.array(WantedSchema).readonly(),
-      { auth: 'admin', role: 'admin' },
+      { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
     /** The whole catalog of one follow (aired or not, specials excluded). Refused with `unknown-follow`. */
     followEpisodes: method(
@@ -1155,11 +1177,14 @@ export const mediaLibraryCapability = {
       z.array(FollowEpisodeSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
-    /** Episodes of followed series airing, and followed movies releasing, after today and within `days` days, soonest first. */
+    /** Episodes of followed series airing, and followed movies releasing, after today and within `days` days, soonest first; `includeToday` adds today's, on disk or not. */
     calendar: method(
-      z.object({ days: z.number().int().positive().max(366) }),
+      z.object({
+        days: z.number().int().positive().max(366),
+        includeToday: z.boolean().optional(),
+      }),
       z.array(FollowCalendarItemSchema).readonly(),
-      { auth: 'admin', role: 'admin' },
+      { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
     /**
      * Where a file of one season belongs: the season folder the library already sees (named as it is on
@@ -1193,7 +1218,7 @@ export const mediaLibraryCapability = {
     lookupMovies: method(
       z.object({ term: z.string().trim().min(1) }),
       z.array(MovieLookupHitSchema).readonly(),
-      { auth: 'admin', role: 'admin' },
+      { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
     /**
      * Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is
@@ -1203,7 +1228,7 @@ export const mediaLibraryCapability = {
     searchSeries: method(
       z.object({ term: z.string().trim().min(1) }),
       z.array(SeriesSearchHitSchema).readonly(),
-      { auth: 'admin', role: 'admin' },
+      { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
     /**
      * Pick up new files under a path: it must lie inside a configured library folder (`path-outside-library`

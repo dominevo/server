@@ -65,7 +65,7 @@ export class LibraryBrowser {
    * result is cut by it, with the index ({@link viewFor}) or without ({@link seenAmong}). A rule
    * about who sees what (an item hidden from a person today) belongs here and nowhere after it.
    */
-  private async mayShow(userId: string): Promise<(titleId: string) => boolean> {
+  async mayShow(userId: string): Promise<(titleId: string) => boolean> {
     const blocked = await this.store.blockedItemIds(userId)
     return (titleId) => !blocked.has(titleId)
   }

@@ -204,6 +204,7 @@ describe('followed movies', () => {
         title: 'movie 3',
         year: 2024,
         releaseDate: day(5),
+        hasFile: false,
       },
     ])
   })

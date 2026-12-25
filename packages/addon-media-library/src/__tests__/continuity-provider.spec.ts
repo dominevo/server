@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
+import { queryAll } from '../db.js'
 import { FollowService } from '../follow-service.js'
 import { LibraryStore } from '../library-store.js'
 import { createMediaLibraryProvider } from '../provider.js'
 import { ScanController } from '../scan-controller.js'
 import { StreamingSearch } from '../streaming.js'
 import { scanLibrary } from '../scanner.js'
-import { FOLLOWED, FOLLOWED_EPISODES } from '../rows.js'
+import { FOLLOWED, FOLLOWED_EPISODES, ITEMS } from '../rows.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
@@ -20,6 +21,7 @@ describe('mediaLibrary continuity through the provider: a person, admins include
   let real: RealDb
   let provider: IMediaLibraryProvider
   let store: LibraryStore
+  let hits: readonly { readonly id: number; readonly name: string }[] = []
   const logger = recordingLogger()
 
   beforeEach(async () => {
@@ -52,7 +54,13 @@ describe('mediaLibrary continuity through the provider: a person, admins include
         tmdb: refused,
         seriesRoots: refused,
         movieRoots: refused,
-        tmdbClient: refused,
+        tmdbClient: async () => ({
+          language: 'en-US',
+          call: async () => ({ results: hits }),
+          withLanguage: () => {
+            throw new Error('not used here')
+          },
+        }),
         libraryRoots: refused,
         rescan: () => false,
       }),
@@ -154,5 +162,77 @@ describe('mediaLibrary continuity through the provider: a person, admins include
     expect(await ask(ADMIN)).not.toBeNull()
     const unknown = { seriesId: 'no-such-series', seasonNumber: 1, caller: ADMIN }
     expect(await provider.listAbsentEpisodes(unknown)).toBeNull()
+  })
+
+  it('a followed title hidden from a person is in none of their follow lists, and in all of the others', async () => {
+    const follow = { fromSeason: 1, createdAt: 1, year: 2020 }
+    await real.db.upsertMany(
+      FOLLOWED,
+      ['id'],
+      [
+        { ...follow, id: SERIES, kind: 'series', tmdbId: 1399, title: 'Alpha' },
+        { ...follow, id: 'tmdb:55', kind: 'series', tmdbId: 55, title: 'Beta' },
+      ],
+    )
+    const today = new Date(1)
+    const pad = (value: number): string => String(value).padStart(2, '0')
+    const airDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
+    await real.db.upsertMany(
+      FOLLOWED_EPISODES,
+      ['followId', 'season', 'episode'],
+      [SERIES, 'tmdb:55'].map((followId) => ({
+        followId,
+        season: 9,
+        episode: 9,
+        title: null,
+        airDate,
+        refreshedAt: 1,
+      })),
+    )
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      (await queryAll(real.db, ITEMS, 'id', { where: { id: SERIES } })).map((row) => ({
+        ...row,
+        tmdbId: 1399,
+      })),
+    )
+    hits = [
+      { id: 1399, name: 'Alpha' },
+      { id: 55, name: 'Beta' },
+    ]
+    const titles = async (caller: CapCaller | undefined) => {
+      // An addon's own call carries no caller: the type names the session one only.
+      const as = <T extends object>(input: T): T & { caller: CapCaller } =>
+        Object.assign({ caller: ADMIN }, input, { caller })
+      const [followed, wanted, calendar, found] = await Promise.all([
+        provider.listFollowed(as({})),
+        provider.wanted(as({ limit: 1 })),
+        provider.calendar(as({ days: 1, includeToday: true })),
+        provider.searchSeries(as({ term: 'a' })),
+      ])
+      return {
+        followed: followed.map((entry) => entry.title),
+        wanted: wanted.map((entry) => entry.kind === 'series' && entry.seriesTitle),
+        calendar: calendar.map((entry) => entry.kind === 'series' && entry.seriesTitle),
+        found: found.map((entry) => entry.title),
+      }
+    }
+    const all = {
+      followed: ['Alpha', 'Beta'],
+      wanted: ['Alpha'],
+      calendar: ['Alpha', 'Beta'],
+      found: ['Alpha', 'Beta'],
+    }
+    await store.setItemBlocks(SERIES, [VIEWER.userId])
+    expect(await titles(ADMIN)).toEqual(all)
+    expect(await titles(undefined)).toEqual(all)
+    // The limit counts what the person may see, so a hidden title does not use up their place.
+    expect(await titles(VIEWER)).toEqual({
+      followed: ['Beta'],
+      wanted: ['Beta'],
+      calendar: ['Beta'],
+      found: ['Beta'],
+    })
   })
 })

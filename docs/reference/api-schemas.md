@@ -3968,6 +3968,7 @@ Enum: `"replace" \| "add"`
 - `episode`: `number`
 - `title`: `string \| null`
 - `airDate`: `string`
+- `hasFile?`: `boolean`
 
 ### `FollowCalendarItemSchema`
 
@@ -3981,6 +3982,7 @@ Enum: `"replace" \| "add"`
 - `title`: `string`
 - `year`: `number \| null`
 - `releaseDate`: `string`
+- `hasFile?`: `boolean`
 
 ### `FollowDestinationSchema`
 
@@ -3998,6 +4000,7 @@ Enum: `"replace" \| "add"`
 - `createdAt`: `number`
 - `libraryItemId`: `string \| null`
 - `posterPath?`: `string \| null`
+- `onlinePosterUrl?`: `string \| null`
 - `releaseDate`: `string \| null`
 - `hasFile`: `boolean`
 - `catalogRefreshedAt`: `number \| null`
@@ -4018,6 +4021,10 @@ Enum: `"replace" \| "add"`
 - `createdAt`: `number`
 - `libraryItemId`: `string \| null`
 - `posterPath?`: `string \| null`
+- `onlinePosterUrl?`: `string \| null`
+- `seasonCount?`: `number`
+- `airedCount?`: `number`
+- `ended?`: `boolean \| null`
 - `missingCount`: `number`
 - `nextAirDate`: `string \| null`
 - `catalogRefreshedAt`: `number \| null`
