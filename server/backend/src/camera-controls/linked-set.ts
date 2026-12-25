@@ -129,6 +129,8 @@ export interface SectionDevice {
   /** The area the device sits in; `null`/absent = unassigned. */
   readonly areaId?: string | null | undefined
   readonly display?: { readonly hidden?: boolean; readonly icon?: string } | undefined
+  /** Reachable now. Absent = not told, which is never read as online (D393). */
+  readonly online?: boolean | undefined
   /** The `DeviceType`; a `container` groups its children. Columns the slim listing carries. */
   readonly type?: string | undefined
   readonly parentDeviceId?: number | null | undefined

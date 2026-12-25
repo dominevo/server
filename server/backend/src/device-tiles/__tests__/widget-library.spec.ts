@@ -83,6 +83,7 @@ async function setup() {
         pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
       },
       deviceList: () => null,
+      deviceStates: () => null,
       deviceProvider: () => null,
       subject: async (userId) => {
         const u = USERS[userId]

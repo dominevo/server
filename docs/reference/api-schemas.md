@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1677 shared schemas.**
+**1681 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2334,6 +2334,7 @@ Enum: `"owner" \| "edit" \| "view"`
 - `{ status: "refused"; code: "invalid"; message: string }`
 - `{ status: "refused"; code: "device-not-visible"; deviceIds: number[] }`
 - `{ status: "refused"; code: "device-not-allowed"; deviceIds: number[] }`
+- `{ status: "refused"; code: "admin-only"; widgetIds: string[] }`
 
 ### `DashboardSchema`
 
@@ -9592,6 +9593,23 @@ Enum: `"no-remote" \| "unbound-role" \| "action-failed" \| "unknown-source" \| "
 - `started`: `boolean`
 - `scope`: `"library"`
 
+### `ResolvedWidgetSchema`
+
+- `{ kind: "list"; widgetId: string; rows: ({ deviceId: number; room: string \| null; value: number \| null })[]; unit: string; decimals: number \| null; matched: number; checked: number; unread: number }`
+- `{ kind: "value"; widgetId: string; value: number \| null; unit: string; decimals: number \| null; tone: "normal" \| "warning" \| "danger"; used: number; total: number; reason?: WidgetValueReasonSchema }`
+- `{ kind: "invalid"; widgetId: string; message: string }`
+
+### `ResolveWidgetItemSchema`
+
+- `widgetId`: `string`
+- `widget`: `"auto-list" \| "computed-value"`
+- `config`: `unknown`
+
+### `ResolveWidgetsResultSchema`
+
+- `{ unchanged: false; widgets: ResolvedWidgetSchema[]; watch: number[]; revision: string }`
+- `{ unchanged: true }`
+
 ### `ResyncDeviceInputSchema`
 
 - `deviceId`: `number`
@@ -12152,6 +12170,10 @@ Enum: `"limit" \| "not-found" \| "not-author" \| "unavailable" \| "too-deep" \| 
 ### `WidgetSizeEnum`
 
 Enum: `"xs" \| "sm" \| "md" \| "lg" \| "xl"`
+
+### `WidgetValueReasonSchema`
+
+Enum: `"unread" \| "formula" \| "mixed"`
 
 ### `WindowContactsSchema`
 

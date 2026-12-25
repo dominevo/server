@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1968 method paths across 263 capabilities.
+ * Coverage: 1969 method paths across 263 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -597,6 +597,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceTiles.listSharedDesigns': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.publishDesign': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.readValues': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'deviceTiles.resolveWidgets': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.run': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.runControl': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.saveGridPreset': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,

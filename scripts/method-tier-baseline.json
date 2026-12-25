@@ -533,6 +533,7 @@
   "deviceTiles.listSharedDesigns": "protected",
   "deviceTiles.publishDesign": "protected",
   "deviceTiles.readValues": "protected",
+  "deviceTiles.resolveWidgets": "protected",
   "deviceTiles.run": "protected",
   "deviceTiles.runControl": "protected",
   "deviceTiles.saveGridPreset": "protected",

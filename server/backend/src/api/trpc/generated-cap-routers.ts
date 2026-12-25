@@ -6620,6 +6620,15 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.readValues(methodInput as any)
       }),
+    resolveWidgets: protectedProcedure
+      .input(deviceTilesCapability.methods.resolveWidgets.input.loose())
+      .output(deviceTilesCapability.methods.resolveWidgets.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.resolveWidgets(methodInput as any)
+      }),
     getDetail: protectedProcedure
       .input(deviceTilesCapability.methods.getDetail.input.loose())
       .output(deviceTilesCapability.methods.getDetail.output)

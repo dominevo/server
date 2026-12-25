@@ -64,6 +64,7 @@ async function setup(opts: { readonly bound?: boolean } = {}) {
       pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
     },
     deviceList: () => null,
+    deviceStates: () => null,
     deviceProvider: () => null,
     subject: async () => subject,
     logger,

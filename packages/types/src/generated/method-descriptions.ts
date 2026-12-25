@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1952 of 1968 methods.
+ * Coverage: 1953 of 1969 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -573,6 +573,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.listSharedDesigns": "The designs users shared with the system (a hub-wide library, planning#1388): data only, newest first. Importing one is a COPY the recipient saves into its own viewer.widgets; the bindings are then read with the recipient's credential, as for any design.",
   "deviceTiles.publishDesign": "Share a design with the system. With replaceId the entry of that id takes the design instead (author or administrator only); without it a new entry is added, refused limit when the library is full.",
   "deviceTiles.readValues": "The values a widget binds, in one call: per item the number, text or flag in the base unit of its quantity, and the unit and precision to show it in (the device's display setting, else its role's defaults, else the metric default). Same visibility as getTiles.",
+  "deviceTiles.resolveWidgets": "What the automatic lists and computed values of a dashboard page show now, in one call and in request order. Judged on what the caller sees: a rule and a value give access to nothing. The rows of a list are drawn from getTiles. Ask again when a device of watch changes.",
   "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
   "deviceTiles.runControl": "Run one control of a device's DETAIL (getDetail) as the caller: same guards, same refusals as run. A toggle takes on / off, a slider or number a number, a picker or text a string.",
   "deviceTiles.saveGridPreset": "Create (no id: the hub mints grp_ + 22 base64url) or replace the whole record (id). A replace whose version is not the stored one is refused stale; the version rises on every save. Refused too: limit (32 presets), not-found, and a body that breaks the grid (slot-out-of-range, span-misaligned, overlap, duplicate-device), and a save that ADDS a cell (a device not in the stored version) naming a device the caller cannot view: device-not-visible, with the slot of that cell. A device already in the stored version that has since become invisible is never refused and stays in its cell (getDeviceDesigns answers it unavailable). A failure to read or write the store is a thrown error, never a refusal.",
