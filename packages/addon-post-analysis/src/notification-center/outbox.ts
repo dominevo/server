@@ -31,6 +31,7 @@
  */
 
 import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
+import { loggedOccurrenceKey } from './raise/logged-key.js'
 import {
   type AlertEpisodeAction,
   type CamProfile,
@@ -2060,7 +2061,12 @@ export class NcOutbox {
     } catch (err) {
       failed = true
       this.logger.warn('raised key not fully cancelled: the outbox could not be read', {
-        meta: { ruleId, occurrenceKey, error: String(err) },
+        // What the rows were about is unknown here, so the key is written as if it named it.
+        meta: {
+          ruleId,
+          occurrenceKey: loggedOccurrenceKey(occurrenceKey, true),
+          error: String(err),
+        },
       })
     }
     const status: NcRaiseCancelResult['status'] = failed

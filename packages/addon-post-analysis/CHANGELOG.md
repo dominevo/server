@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notifications of addons are no longer held or lost when the list of installed addons does not answer.
+- The logs no longer write the name an addon gave to a notification about something not everybody may see
 
 ## [0.1.95] - 2026-12-25
 
