@@ -178,6 +178,7 @@ const NUMBERS: Readonly<Record<string, ValueAnswer>> = {
   mean: gives({ value: 20.9, ...celsius, used: 5, total: 5 }),
   count: gives({ value: 4, decimals: 0, used: 10, total: 11 }),
   median: gives({ value: 19.8, ...celsius, used: 2, total: 3 }),
+  formula: gives({ value: 1.24, unit: 'kW', baseUnit: 'kW', decimals: 2, used: 4, total: 4 }),
   difference: gives({ value: -6.4, ...celsius, used: 2, total: 2 }),
 }
 const NO_SUN = gives({ used: 2, total: 3, reason: 'unread' })

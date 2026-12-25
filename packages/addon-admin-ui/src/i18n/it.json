@@ -16767,7 +16767,8 @@
         "min": "Minimo",
         "max": "Massimo",
         "difference": "Differenza",
-        "count": "Quanti"
+        "count": "Quanti",
+        "formula": "Formula"
       },
       "of": {
         "sum": "Somma di {{total}}",
@@ -16775,7 +16776,8 @@
         "median": "Mediana di {{total}}",
         "min": "Minimo di {{total}}",
         "max": "Massimo di {{total}}",
-        "difference": "Differenza"
+        "difference": "Differenza",
+        "formula": "Formula"
       },
       "partial": "{{op}}, {{used}} su {{total}}",
       "outOf": "su {{total}}",
@@ -16809,7 +16811,11 @@
         "colour": "Colore",
         "addThreshold": "Aggiungi una soglia",
         "removeThreshold": "Togli questa soglia",
-        "adminOnly": "Solo un amministratore può cambiare da che cosa si calcola."
+        "adminOnly": "Solo un amministratore può cambiare da che cosa si calcola.",
+        "formula": "Formula",
+        "formulaHelp": "Le letture arrivano in queste unità, qualunque sia quella in cui le vedi altrove.",
+        "formulaProblem": "Questa formula non si può calcolare",
+        "formulaUnit": "Unità del risultato"
       }
     }
   }

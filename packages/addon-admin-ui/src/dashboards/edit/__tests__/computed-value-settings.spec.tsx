@@ -14,6 +14,16 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => ({ deviceTiles: { resolveWidgets: { query: hub.resolve } } }),
   useLiveEvent: () => undefined,
+  useDeviceManagerSearch: () => ({
+    data: {
+      items: [1, 2].map((id) => ({
+        id,
+        name: `Plug ${id}`,
+        values: [{ ...power(id), label: 'Power', reading: '1', quantity: 'power' }],
+      })),
+      missingIds: [],
+    },
+  }),
   useDeviceManagerListAreas: () => ({ isError: false, data: [] }),
   // The picker has its own specs: here it is what it gives back.
   DeviceValuePicker: ({ value, onChange }: DeviceValuePickerMultiProps) => (
@@ -160,6 +170,39 @@ it('a count asks for a rule, and stores nothing of the readings', async () => {
     op: 'count',
     rule: { kind: 'contact', test: 'active' },
   })
+})
+
+it('a formula says what each letter is, in the unit it comes in', async () => {
+  const onDone = open()
+  choose('Calculation', 'Formula')
+  expect(screen.getByText('Plug 1 · Power')).toBeTruthy()
+  expect(screen.getAllByText('W')).toHaveLength(2)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Formula' }), {
+    target: { value: '(a + b) / 1000' },
+  })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Unit of the result' }), {
+    target: { value: 'kW' },
+  })
+  done()
+  expect(onDone.mock.lastCall?.[0].config).toEqual({
+    ...SUM,
+    op: 'formula',
+    expr: '(a + b) / 1000',
+    unit: 'kW',
+  })
+})
+
+it.each(['a +', 'a + c', 'schmitt(a, 2, 1)'])('a formula like "%s" is not kept', (expr) => {
+  const onDone = open({ ...SUM, op: 'formula', expr: 'a' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Formula' }), { target: { value: expr } })
+  expect(screen.getByText('This formula cannot be worked out')).toBeTruthy()
+  done()
+  expect(onDone).not.toHaveBeenCalled()
+})
+
+it('a reading taken away from a formula that uses it is noticed', () => {
+  open({ ...SUM, inputs: SUM.inputs.slice(0, 1), op: 'formula', expr: 'a + b' })
+  expect(screen.getByText('This formula cannot be worked out')).toBeTruthy()
 })
 
 it('who is no admin cannot change what it is made of, but can change how it is written', async () => {
