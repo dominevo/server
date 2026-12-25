@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
 
+### Changed
+
+- Log lines about a refused request name the addon's plane only, never the token in the address
+
 ## [0.1.219] - 2026-12-25
 
 ### Fixed
@@ -31,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Deleting an integration is refused, and says which devices, when some of its devices could not be removed: before, it left them without an integration
-- Log lines about a refused request name the addon's plane only, never the token in the address
 
 ## [0.1.217] - 2026-12-25
 
