@@ -54,7 +54,7 @@ describe('personDeviceReachOf', () => {
     expect(rights(items, false, OTHER)).toEqual(NOTHING)
   })
 
-  it('the history is an administrator read today, so nobody else may chart', () => {
+  it('a chart widget opens the batch read, which stays an administrator read, so nobody else may chart', () => {
     expect(rights([{ kind: 'all-devices' }])).toMatchObject({ sight: 'seen', chart: false })
   })
 

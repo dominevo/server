@@ -286,12 +286,20 @@ The series' `firstTs` / `lastTs` span is not narrowed by it.
 A device read takes a FLAT top-level `deviceId` (`listSeries`, `query`,
 `getDeviceEnabled`): the generated device selector, and so the scope gate, only
 sees top-level ids, and a principal limited to one device must not read another's
-history. Node series are separate admin-only methods (`listNodeSeries`,
+history. `listSeries` and `query` carry `role: 'device'`: a person reads them for
+the devices they were granted (an accessory follows its parent) and is refused any
+other; the check is `checkGrantsAccess` (`packages/system/src/auth/scope-access.ts`)
+on that `deviceId`, before the provider runs. The router lets unknown input keys
+through, so the provider builds its subject from `deviceId` alone, and a series
+`key` only picks among that device's series. Node series are separate admin-only methods (`listNodeSeries`,
 `queryNode`) whose subject is `forNodeId`: a top-level `nodeId` is the cap
 ROUTING key, and `nodeId: 'agent-a'` used to send the read to that agent,
 which hosts no device-history. `queryMany` (admin) answers up to 24 reads
 (`{ deviceId | forNodeId, key, scope? }`) over one window, in order, one entry
-per item (`{ ok: true, result } | { ok: false, error }`).
+per item (`{ ok: true, result } | { ok: false, error }`). Its device ids are
+nested, where the check cannot see them, so it stays an administrator read; a chart
+widget on a dashboard opens it, which is why only an administrator may place one
+(`CHART_PROBE` in `server/backend/src/auth/person-device-reach.ts`).
 
 `query` with `resolution: 'auto'` picks the finest tier whose retention covers
 `from` and whose point count fits `maxPoints` (a rollup tier by
