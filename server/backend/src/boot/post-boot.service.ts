@@ -12,6 +12,7 @@ import { EventBusService } from '../core/events/event-bus.service'
 import { LoggingService } from '../core/logging/logging.service'
 import { blankToNull, PRODUCT_VERSION_ENV } from '../core/release-identity.js'
 import { announceProductVersionChange } from '../core/updates/node-update-announcement.js'
+import { restartCompletedPayload, type RunningRootPackage } from '../core/updates/restart-marker.js'
 import { ELECTRON_APP_VERSION_ENV } from '../server-root/index.js'
 import { reconcileLifecycleJobsAtBoot } from './reconcile-lifecycle-jobs.js'
 
@@ -44,6 +45,8 @@ export class PostBootService {
     _addonRegistry: AddonRegistryService,
     private readonly eventBus: EventBusService,
     loggingService: LoggingService,
+    /** The server closure this process runs, for the landing it announces. */
+    private readonly runningRootPackage: () => RunningRootPackage | null = () => null,
   ) {
     this.logger = loggingService.createLogger('PostBoot')
   }
@@ -163,15 +166,11 @@ export class PostBootService {
     const marker = readPendingRestart(dataDir)
     if (marker === null) return
 
-    const payload: PendingRestartMarkerPayload = {
-      kind: marker.kind,
-      requestedAt: marker.requestedAt,
-      nodeId: process.env['DOMINEVO_NODE_ID'] ?? 'hub',
-      ...(marker.packageName !== undefined ? { packageName: marker.packageName } : {}),
-      ...(marker.fromVersion !== undefined ? { fromVersion: marker.fromVersion } : {}),
-      ...(marker.toVersion !== undefined ? { toVersion: marker.toVersion } : {}),
-      ...(marker.requestedBy !== undefined ? { requestedBy: marker.requestedBy } : {}),
-    }
+    const payload = restartCompletedPayload(
+      marker,
+      process.env['DOMINEVO_NODE_ID'] ?? 'hub',
+      this.runningRootPackage(),
+    )
 
     this.logger.info('Restart completed', { meta: payload })
     PostBootService.lastRestart = {

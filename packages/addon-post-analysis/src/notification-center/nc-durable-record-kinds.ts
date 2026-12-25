@@ -45,6 +45,12 @@ export const ncDurableRecordKinds = defineRecordKinds({
   'alert-episodes': ledger(
     'an alert episode the centre notified (critical or error); its resolution deletes the row',
   ),
+  'update-rollouts': ledger(
+    'a node starts, lands or fails an update, an addon update lands, an available update is held or released',
+  ),
+  'recording-episodes': ledger(
+    'a recording stall the centre announced; the camera recording again deletes the row',
+  ),
   occupancy: ledger('a confirmed occupancy level write-through after the watcher decided an edge'),
   'sensor-dwell': ledger(
     'a sensor dwell episode started (since), a notice fired (count) or ended (row deleted), write-through',

@@ -15,6 +15,7 @@ describe('RecordingStallMonitor', () => {
         deviceId: 101,
         idleMs: RECORDING_STALL_THRESHOLD_MS,
         thresholdMs: RECORDING_STALL_THRESHOLD_MS,
+        sinceStart: true,
       },
     ])
     expect(m.sweep(RECORDING_STALL_THRESHOLD_MS + 60_000)).toEqual([])
@@ -83,5 +84,37 @@ describe('RecordingStallMonitor', () => {
       message: 'budget',
     })
     expect(m.noteDegraded(104, 'other', 0)).toEqual({ deviceId: 104, message: 'other' })
+  })
+
+  // planning#1580: the reported stalls live in RAM, so a restart must neither
+  // hide a recovery nor pass an old stall off as a new one.
+  it('the first segment after a start says healthy once: a stall reported before it is over', () => {
+    const m = new RecordingStallMonitor()
+    m.setExpected(101, true, 0)
+    expect(m.noteSegment(101, 4_000)).toEqual({ deviceId: 101 })
+    expect(m.noteSegment(101, 8_000)).toBeNull()
+  })
+
+  it('a stall after a segment of this run is a new one, never marked sinceStart', () => {
+    const m = new RecordingStallMonitor()
+    m.setExpected(101, true, 0)
+    m.noteSegment(101, 4_000)
+    expect(m.sweep(4_000 + RECORDING_STALL_THRESHOLD_MS)).toEqual([
+      {
+        deviceId: 101,
+        idleMs: RECORDING_STALL_THRESHOLD_MS,
+        thresholdMs: RECORDING_STALL_THRESHOLD_MS,
+      },
+    ])
+  })
+
+  it('a stall after the operator switched recording off and on again is a new one', () => {
+    const m = new RecordingStallMonitor()
+    m.setExpected(101, true, 0)
+    expect(m.sweep(RECORDING_STALL_THRESHOLD_MS)[0]?.sinceStart).toBe(true)
+    m.setExpected(101, false, RECORDING_STALL_THRESHOLD_MS + 1)
+    const reopened = RECORDING_STALL_THRESHOLD_MS + 2
+    m.setExpected(101, true, reopened)
+    expect(m.sweep(reopened + RECORDING_STALL_THRESHOLD_MS)[0]?.sinceStart).toBeUndefined()
   })
 })

@@ -8,6 +8,11 @@
  *
  * One transition per stall episode. Recovery fires when a segment lands after
  * a reported stall. Pure, injected clock.
+ *
+ * The state is RAM, so a restart forgets what was reported (planning#1580).
+ * Two facts let the reader, which remembers, tell old from new: a stall with no
+ * segment since the start carries `sinceStart`, and the first segment of a run
+ * says healthy even though this process reported nothing.
  */
 
 /** Default stall window — longer than the writer idle re-pin bound so NC does
@@ -32,6 +37,8 @@ export interface RecordingStallEvent {
   readonly deviceId: number
   readonly idleMs: number
   readonly thresholdMs: number
+  /** No segment and no off period since the process started: maybe an already reported stall. */
+  readonly sinceStart?: true
 }
 
 export interface RecordingHealthyEvent {
@@ -49,6 +56,8 @@ interface DeviceState {
   readonly lastSegmentAt: number | null
   readonly stalledReported: boolean
   readonly lastDegradedAt: number | null
+  /** Nothing has settled this camera's health since the process started. */
+  readonly sinceStart: boolean
 }
 
 export class RecordingStallMonitor {
@@ -72,6 +81,9 @@ export class RecordingStallMonitor {
         lastSegmentAt: prev?.lastSegmentAt ?? null,
         stalledReported: false,
         lastDegradedAt: prev?.lastDegradedAt ?? null,
+        // Asked for and then switched off: what follows is a new period. A
+        // camera merely seen idle first (events mode at boot) is still unsettled.
+        sinceStart: prev?.expected === true ? false : (prev?.sinceStart ?? true),
       })
       return
     }
@@ -85,6 +97,7 @@ export class RecordingStallMonitor {
       lastSegmentAt: edge ? now : (prev?.lastSegmentAt ?? now),
       stalledReported: edge ? false : (prev?.stalledReported ?? false),
       lastDegradedAt: prev?.lastDegradedAt ?? null,
+      sinceStart: prev?.sinceStart ?? true,
     })
   }
 
@@ -92,13 +105,15 @@ export class RecordingStallMonitor {
   noteSegment(deviceId: number, now: number): RecordingHealthyEvent | null {
     const prev = this.state.get(deviceId)
     const wasStalled = prev?.stalledReported === true
+    const firstOfRun = prev?.sinceStart ?? true
     this.state.set(deviceId, {
       expected: prev?.expected ?? false,
       lastSegmentAt: now,
       stalledReported: false,
       lastDegradedAt: prev?.lastDegradedAt ?? null,
+      sinceStart: false,
     })
-    if (wasStalled && (prev?.expected ?? false)) {
+    if ((wasStalled || firstOfRun) && (prev?.expected ?? false)) {
       return { deviceId }
     }
     return null
@@ -115,7 +130,12 @@ export class RecordingStallMonitor {
       const idleMs = now - s.lastSegmentAt
       if (idleMs < this.config.thresholdMs) continue
       this.state.set(deviceId, { ...s, stalledReported: true })
-      out.push({ deviceId, idleMs, thresholdMs: this.config.thresholdMs })
+      out.push({
+        deviceId,
+        idleMs,
+        thresholdMs: this.config.thresholdMs,
+        ...(s.sinceStart ? { sinceStart: true as const } : {}),
+      })
     }
     return out
   }
@@ -135,6 +155,7 @@ export class RecordingStallMonitor {
       lastSegmentAt: prev?.lastSegmentAt ?? null,
       stalledReported: prev?.stalledReported ?? false,
       lastDegradedAt: now,
+      sinceStart: prev?.sinceStart ?? true,
     })
     return { deviceId, message }
   }

@@ -92,7 +92,7 @@ import {
   subjectFromUnownedSensorEvent,
   subjectFromTrack,
 } from './rule-engine.js'
-import type { AddonUpdateComplete } from './update-complete-coalescer.js'
+import type { AddonUpdateComplete } from './addon-update-complete.js'
 
 /**
  * Who built the event. Telemetry only — see the module docblock for why this
@@ -195,6 +195,8 @@ export interface NcRuleOutcome {
   readonly enqueued: number
   /** Target ids the rows were addressed to. */
   readonly targetIds: readonly string[]
+  /** Rows the outbox refused to store: its own queue tries them again. Absent = none. */
+  readonly refused?: number
   /**
    * The rule MATCHED and is a scheduled state-summary rule (D647): it sends
    * nothing now — the state is reported at the end of its window.
@@ -698,6 +700,15 @@ export function discardedSystemEvent(
       meta: { reason: 'integration-not-ready' },
     }
   }
+  if (event.category === 'device.state-changed' && isPresumedStatusSlice(event.data)) {
+    const deviceId = numberField(event.data, 'deviceId')
+    return {
+      category: event.category,
+      reason: 'online is assumed: the driver has not confirmed the device',
+      tags: deviceId !== undefined ? { deviceId } : {},
+      meta: { reason: 'presumed-online' },
+    }
+  }
   if (event.category === 'worker.online' || event.category === 'worker.offline') {
     const workerId = stringField(event.data, 'workerId')
     return {
@@ -728,6 +739,13 @@ function isUnknownStatusSlice(data: Readonly<Record<string, unknown>>): boolean 
   return (
     stringField(data, 'capName') === 'device-status' &&
     recordField(data, 'slice')?.['unknown'] === true
+  )
+}
+
+function isPresumedStatusSlice(data: Readonly<Record<string, unknown>>): boolean {
+  return (
+    stringField(data, 'capName') === 'device-status' &&
+    recordField(data, 'slice')?.['presumed'] === true
   )
 }
 
@@ -779,7 +797,7 @@ export interface NcSystemEventFacts {
 }
 
 /** The name a sentence uses for a node: the operator's name, else the id. */
-function nodeLabel(facts: NcSystemEventFacts, nodeId: string): string {
+export function nodeLabel(facts: NcSystemEventFacts, nodeId: string): string {
   const name = facts.nodeName?.(nodeId)
   return name !== undefined && name.length > 0 ? name : nodeId
 }
@@ -810,7 +828,7 @@ function systemEventFacts(event: SystemEvent): NcSystemEventFacts {
  * deciding it here keeps the catalog a flat list of finished sentences rather
  * than a template language with conditionals in it.
  */
-function systemSubject(input: {
+export function systemSubject(input: {
   readonly facts: NcSystemEventFacts
   readonly kind: NcSystemEventKind
   readonly subject: string
@@ -1241,6 +1259,8 @@ export function incomingFromSystemEvent(
       // D1099: the provider has not answered yet — `online` is a placeholder,
       // not a liveness claim.
       if (slice?.['unknown'] === true) return null
+      // planning#1580: online by assumption over a confirmed offline is no recovery.
+      if (slice?.['presumed'] === true) return null
       return deviceLiveness(facts, deviceId, online, lookup(deviceId))
     }
     case 'device.online':
@@ -2028,6 +2048,38 @@ export function parseAddonUpdateComplete(
   }
 }
 
+/**
+ * One line per package and version, naming the nodes it landed on.
+ *
+ * "0.1.47 → 0.1.51" when the predecessor is known, "→ 0.1.51" when it is not.
+ * The arrow stays either way: the line still says an update LANDED and names
+ * where it landed. Printing an unknown predecessor as a number is the defect
+ * this replaced — "@dominevo/addon-terminal 0.0.0 → latest" was read as two
+ * versions, and neither existed.
+ */
+export function addonUpdateLines(
+  facts: NcSystemEventFacts,
+  updates: readonly AddonUpdateComplete[],
+): readonly string[] {
+  const byLanding = new Map<string, readonly AddonUpdateComplete[]>()
+  for (const update of updates) {
+    const key = `${update.packageName}@${update.toVersion}`
+    byLanding.set(key, [...(byLanding.get(key) ?? []), update])
+  }
+  return [...byLanding.values()].map((landings) => {
+    const head = landings[0]!
+    const fromVersion = landings.find((l) => l.fromVersion !== undefined)?.fromVersion
+    const nodes = unique(
+      landings.map((l) => l.nodeId).filter((id): id is string => id !== undefined),
+    ).map((id) => nodeLabel(facts, id))
+    const transition =
+      fromVersion !== undefined ? `${fromVersion} → ${head.toVersion}` : `→ ${head.toVersion}`
+    return nodes.length > 0
+      ? `${head.packageName} ${transition} (${nodes.join(', ')})`
+      : `${head.packageName} ${transition}`
+  })
+}
+
 export function incomingFromAddonUpdates(
   bare: NcSystemEventFacts,
   updates: readonly AddonUpdateComplete[],
@@ -2043,22 +2095,7 @@ export function incomingFromAddonUpdates(
     .map((update) => `${update.nodeId ?? ''}:${update.packageName}@${update.toVersion}`)
     .toSorted()
     .join(',')
-  // "0.1.47 → 0.1.51" when the predecessor is known, "→ 0.1.51" when it is
-  // not. The arrow stays either way: the line still says an update LANDED and
-  // names where it landed. Printing an unknown predecessor as a number is the
-  // defect this replaced — "@dominevo/addon-terminal 0.0.0 → latest" was read
-  // as two versions, and neither existed.
-  const list = updates
-    .map((update) => {
-      const transition =
-        update.fromVersion !== undefined
-          ? `${update.fromVersion} → ${update.toVersion}`
-          : `→ ${update.toVersion}`
-      return update.nodeId !== undefined
-        ? `${update.packageName} ${transition} (${nodeLabel(facts, update.nodeId)})`
-        : `${update.packageName} ${transition}`
-    })
-    .join('\n')
+  const list = addonUpdateLines(facts, updates).join('\n')
   const head = updates[0]!
   return systemSubject({
     facts,
@@ -2150,9 +2187,8 @@ function restartIsUpdate(
  * emit predates the field, exactly as `system.restart-completed` defaults).
  *
  * The `node-updating` subject is keyed like `server-updated`'s
- * (`<node>:<toVersion>`): it is what the delivery gate compares to decide that
- * an announcement which drained only AFTER the landing is stale
- * (`restart-supersede.ts`).
+ * (`<node>:<toVersion>`). The rollout ledger joins the two by node, package and
+ * version (`update-rollout.ts`, planning#1580), so neither is a message of its own.
  */
 function incomingFromNodeRestarting(
   facts: NcSystemEventFacts,

@@ -57,6 +57,7 @@ import {
   type NcIncomingEvent,
   type NcSystemEventFacts,
 } from '../event-intake.js'
+import { rolloutSettledIncoming } from '../update-rollout-message.js'
 import type { NcAlarmTransition } from '../alarm/alarm-transitions.js'
 import {
   buildArmAnnouncement,
@@ -1011,6 +1012,37 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         toVersion: '1.0.11',
         nodeId: 'hub',
       }),
+  },
+  {
+    // What a rule on `server-updated` really gets (planning#1580). A message that
+    // names a failure is not here: no template is ever put on it.
+    name: 'a settled update of two nodes and an addon',
+    build: () =>
+      rolloutSettledIncoming(
+        {
+          type: 'rollout',
+          id: 'rollout:@dominevo/server@1.0.11',
+          packageName: '@dominevo/server',
+          toVersion: '1.0.11',
+          startedAt: SYS_AT,
+          lastActivityAt: SYS_AT,
+          nodes: ['hub', 'agent-a'].map((nodeId) => ({
+            nodeId,
+            status: 'updated' as const,
+            since: SYS_AT,
+            fromVersion: '1.0.10',
+          })),
+          addons: [
+            {
+              packageName: '@dominevo/addon-recorder',
+              fromVersion: '1.2.377',
+              toVersion: '1.2.378',
+              nodeId: 'hub',
+            },
+          ],
+        },
+        { now: SYS_AT, nodeName: () => undefined, silent: false },
+      ),
   },
   {
     name: 'system.restarting (plain restart)',

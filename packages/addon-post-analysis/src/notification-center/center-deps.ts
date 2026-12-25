@@ -58,6 +58,7 @@ import type {
   AlarmArmMode,
   AlarmState,
   Alert,
+  ClusterUpdateJob,
   CameraOccupancySnapshot,
   IScopedLogger,
   NcAlarmProfileCreateSource,
@@ -651,6 +652,18 @@ export interface NotificationCenterDeps {
    * only path.
    */
   readonly readAlerts?: () => Promise<readonly Alert[]>
+  /**
+   * The server version a node really RUNS (`serverManagement.getServerPackageStatus`),
+   * `null` when the node does not know it. What confirms a node whose landing event
+   * was lost, the hub's own included (planning#1580). A throw decides nothing.
+   * Absent ⇒ only the events and the deadline.
+   */
+  readonly readRunningServerVersion?: (nodeId: string) => Promise<string | null>
+  /**
+   * The latest cluster-update job (`clusterUpdate.getClusterUpdateJob`): it says
+   * nothing on the bus, so its end and its failure are read. Absent ⇒ no job.
+   */
+  readonly readClusterUpdateJob?: () => Promise<ClusterUpdateJob | null>
   /**
    * `ctx.eventBus.emit` — the centre's own announcements on the bus: a rule that
    * cannot work (`notification.rule-broken` / `-repaired`, D905). The alert centre

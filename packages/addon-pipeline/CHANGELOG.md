@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- After a restart the recorder says when it cannot tell how old a recording stall is, so it is not announced twice (#1580)
+
 ## [0.1.34] - 2026-12-24
 
 ### Changed

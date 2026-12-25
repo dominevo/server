@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An update of the hub and its nodes is one notification, sent when it is over, with the version, the nodes and the addons; a node that fails is announced at once by name (#1580)
+- An update that stops at its backup or its addons is announced as that and blames no node; a failure is always worded by Dominevo, never by a rule's own text for a finished update, and a rule that only sends a summary reports it there (#1580)
+- A successful update makes no sound between 22:00 and 07:00, and "update available" is no longer sent for what an update is already installing (#1580)
+- After a restart a camera is no longer announced as back online or not recording when nothing about it changed (#1580)
+
 ## [0.1.94] - 2026-12-25
 
 ### Changed

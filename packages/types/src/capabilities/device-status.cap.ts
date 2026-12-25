@@ -37,6 +37,14 @@ export const DeviceStatusSchema = z.object({
    */
   unknown: z.literal(true).optional(),
   /**
+   * planning#1580: `online: true` is an ASSUMPTION over a stored offline. The
+   * integration answered its first read but the device's driver said nothing
+   * about this device since the (re)start. Absent means confirmed. A consumer
+   * that announces a recovery ignores a slice carrying it: the driver's own
+   * word (`markOnline`, a newer `lastSeenAt`) removes it.
+   */
+  presumed: z.literal(true).optional(),
+  /**
    * Ms epoch of the last time the device itself was heard from (a message, a
    * report, a poll answer) — not an `online` transition. Absent means unknown,
    * never 0 (D393). Written through `BaseDevice.markSeen`, at most once a

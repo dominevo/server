@@ -763,6 +763,10 @@ export interface NcOutboxPayload {
       /** The count the sentence pluralises on, frozen at intake. Absent on
        *  every sentence that does not count anything. */
       readonly textCount?: number
+      /** Delivered without a sound; read back by a burst built from this row. */
+      readonly silent?: true
+      /** It names a failure: worded by the catalogue, never by the rule's template. */
+      readonly failure?: true
       /** `alarm-triggered` rows the pipeline set off — see
        *  {@link NcRuleFireRef}. Its presence is what makes this row the
        *  COMBINED delivery: alarm words, the triggering rule's pictures. */

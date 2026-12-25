@@ -21,13 +21,17 @@ import { PostBootService } from '../boot/post-boot.service.js'
 import { AddonRegistryService } from '../core/addon/addon-registry.service.js'
 import { EventBusService } from '../core/events/event-bus.service.js'
 import { LoggingService } from '../core/logging/logging.service.js'
+import type { RunningRootPackage } from '../core/updates/restart-marker.js'
 
 interface CapturedEvent {
   readonly category: string
   readonly data: Record<string, unknown>
 }
 
-function createEnv(_dataDir: string): {
+function createEnv(
+  _dataDir: string,
+  running: RunningRootPackage | null = null,
+): {
   service: PostBootService
   captured: CapturedEvent[]
 } {
@@ -55,6 +59,7 @@ function createEnv(_dataDir: string): {
     {} as unknown as AddonRegistryService,
     bus as unknown as EventBusService,
     loggingService,
+    () => running,
   )
   return { service, captured }
 }
@@ -96,6 +101,36 @@ describe('PostBootService restart-completed handoff', () => {
     })
 
     expect(fs.existsSync(getRestartMarkerPath(tmpDir))).toBe(false)
+  })
+
+  // planning#1580: `toVersion` is what was asked; the boot reads itself back.
+  async function landing(
+    running: RunningRootPackage | null,
+  ): Promise<Record<string, unknown> | undefined> {
+    writePendingRestart(tmpDir, {
+      kind: 'framework-update',
+      packageName: '@dominevo/server',
+      fromVersion: '0.1.36',
+      toVersion: '0.1.37',
+      requestedAt: 1715717834567,
+    })
+    const { service, captured } = createEnv(tmpDir, running)
+    await service.run({ port: 0, host: 'localhost', dataPath: tmpDir, trpcRegistered: false })
+    return captured.find((e) => e.category === 'system.restart-completed')?.data
+  }
+
+  it('states the version really running, even when it is not the one asked for', async () => {
+    const data = await landing({ name: '@dominevo/server', version: '0.1.36' })
+    expect(data).toMatchObject({ toVersion: '0.1.37', runningVersion: '0.1.36' })
+  })
+
+  it('states no running version when it is unreadable or about another package', async () => {
+    expect(await landing({ name: '@dominevo/server', version: null })).not.toHaveProperty(
+      'runningVersion',
+    )
+    expect(await landing({ name: '@dominevo/desktop', version: '9.9.9' })).not.toHaveProperty(
+      'runningVersion',
+    )
   })
 
   it('still emits system.boot when no marker is present and does not emit system.restart-completed', async () => {

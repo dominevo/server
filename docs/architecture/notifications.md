@@ -1278,12 +1278,76 @@ never an update on one side and a restart on the other. The runner declares
 the category in `NC_SYSTEM_EVENT_CATEGORIES`, or an agent's announcement is
 filtered out (D718).
 
-A hub restart can leave its own "updating" undelivered; the outbox retries it
-after the reboot. `restart-supersede.ts` records every `server-updated` heard
-(node + version) and the outbox executor drops a `node-updating` row whose
-update already landed: `node-updating not sent — the update already landed`
-(INFO, `nodeId`, `toVersion`). The viewer mirrors both kinds (1.0.667), so they
-are served in the template catalog again.
+The viewer mirrors both kinds (1.0.667), so they are served in the template
+catalog again.
+
+#### An update is one message ([D1253](../decisions/adr-1253-an-update-is-one-message-and-its-facts-are-read-back.md), 2026-12-25)
+
+`node-updating`, `server-updated`, `addon-updated` and the two
+`*-update-available` server and addon kinds are not sent when heard:
+`takenByRollout` (`system-events.ts`) hands them to `NcUpdateRollouts`
+(`update-rollout.ts`), a durable ledger (records kind `update-rollouts`).
+
+| Situation | What is sent |
+| --- | --- |
+| every node landed, the job over, `ROLLOUT_QUIET_MS` (5 min) without activity | one `server-updated`: the version, each node, the addons that landed |
+| only addons landed | one `addon-updated` |
+| a node returns on another version (`runningVersion` of `system.restart-completed`, or `getServerPackageStatus`) | `system.update-failed.*` at once |
+| nothing confirms a node within `ROLLOUT_NODE_DEADLINE_MS` (12 min) | the same, `unconfirmed`; not repeated if the missed return was already announced |
+| the cluster-update job failed at a node (read by RPC every 30 s) | the same, `stopped`, with the job's detail |
+| the job failed at its backup or its addons, or outside its steps | the same, titled as that step and charged to no node; the final message repeats the detail |
+| a version or addon became available | after the same 5 min, and only what no rollout installed |
+
+**A read that fails decides nothing.** While the job cannot be read it may still be
+driving a node, so the deadline of that node is `ROLLOUT_UNREAD_JOB_DEADLINE_MS`
+(35 min, more than the 30 min a job gives a server). A job is read again after it
+ended: a step older than what the node did since is ignored. While it reads as running
+the rollout stays open, however long that takes; the 3 h bound (`ROLLOUT_MAX_MS`, from
+the last activity) is for a job that can no longer be read.
+
+**A failed node is read again** every `STANDING_FAILURE_READ_MS` (10 min) for as long as
+its failure stands: one that arrives late on the version it was asked for, its landing
+lost, is no longer reported. Only for `unconfirmed` and `other-version`: a node the job
+stopped at may already run the version, so its failure ends on a landing or a later update.
+
+**A message is a row until the outbox has it.** What was decided to be said is stored
+in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten
+only when the outbox stored the rows. A stop, a throw or a refused write is offered
+again, by the next process too, under the same event id, so it is one notification.
+After a throw or a refusal it waits 90 s and does not run the rule's actions again; a
+message still not stored after a day is given up, with an error in the log.
+
+**A failure is worded by the catalogue.** The subject carries `failure`, also on a
+final message that names one, and `buildEntries` then freezes no rule template: a
+template written for "updated" would report a failed node as updated. The "did not come
+back" message (`planned-update-return.ts`) carries it too, since it also reaches rules on
+`server-updated`. On a success
+`{{nodeName}}`, `{{nodeId}}` and `{{fromVersion}}` name every node, comma-joined.
+
+**A summary-only rule** reports the failure in its summary: it is an open row of the
+system-state ledger until the node is confirmed on a version it was asked for (for a
+job step, until an update goes through). A node that did not come back counts too.
+
+A success between 22:00 and 07:00 in the hub's zone (`quiet-night.ts`) has its
+priority capped at 2, which every notifier delivers without a sound. A burst a rule
+groups is capped when every message in it is. A failure is announced at once and is not
+capped. The one exception is the final message at night: it is capped even when it names
+a failed node or step, because that failure was already announced on its own. `alsoKinds` on the subject lets a rule that names only one of the
+replaced kinds match the one message.
+
+Logs: `update rollout: node joined`, `update rollout: node failed, announced now`,
+`update rollout: the job stopped at a step, announced now`,
+`update rollout settled`, `update available held`, `update available not announced`
+(with the reason), `update message not stored yet, kept`, `update message given up`,
+`update failure over: the node runs the version it was asked for`,
+`update event ignored: it names no node or no package`.
+
+**After a restart, device and recording states are a baseline.** The hub's mirror
+marks an online nobody confirmed, over a stored offline, `presumed` on the
+`device-status` slice; the centre drops it (`presumed-online`) and after 30 min
+takes it as the baseline without a notification. `recording-episodes.ts` remembers
+which cameras were announced as not recording: a stall the recorder cannot date
+(`sinceStart`) is not said twice, and "recording again" needs an announced stall.
 
 **A node that announced an update is told about, never silenced.**
 `planned-update-window.ts` records the last `node-updating` / `node-restarting`

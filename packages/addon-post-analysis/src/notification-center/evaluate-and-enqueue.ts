@@ -34,6 +34,7 @@ import {
   evaluateRule,
   isCoolingDown,
   isLinkedSetSubject,
+  matchedSystemEventKind,
   ruleShipsNoStill,
   siteOption,
 } from './rule-engine.js'
@@ -316,7 +317,11 @@ export async function evaluateAndEnqueue(
     // (activation without the recovery edge, deactivation without the bad
     // edge). A match outside `instantKindsOf` is held for the summary when the
     // rule has one, and otherwise dropped — said, never silent.
-    const systemKind = subject.systemEvent?.kind
+    const systemKind =
+      subject.systemEvent === undefined
+        ? undefined
+        : (matchedSystemEventKind(rule.conditions.systemEvent?.kinds ?? [], subject.systemEvent) ??
+          subject.systemEvent.kind)
     const heldForSummary =
       isSystemEventSummaryRule(rule) &&
       (systemKind === undefined || !instantKindsOf(rule).has(systemKind))
@@ -614,6 +619,7 @@ export async function evaluateAndEnqueue(
     // real notification that would have come a second later.
     if (inserted > 0 && controls.bypassCooldown !== true)
       host.lastFiredAt.set(key, Math.max(host.lastFiredAt.get(key) ?? 0, now))
+    const refused = enqueued.rows.filter((row) => row.status === 'failed').length
     outcomes.push({
       ruleId: rule.id,
       ruleName: rule.name,
@@ -621,6 +627,7 @@ export async function evaluateAndEnqueue(
       ...(evaluation.matchedOn !== undefined ? { matchedOn: [...evaluation.matchedOn] } : {}),
       cooldown: cooling ? 'bypassed' : 'clear',
       enqueued: inserted,
+      ...(refused > 0 ? { refused } : {}),
       // A refused target is the queue's to retry — the picker must not read it as reached.
       targetIds: entries
         .filter((_, index) => enqueued.rows[index]?.status !== 'failed')

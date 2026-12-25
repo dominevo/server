@@ -1,22 +1,17 @@
 /**
- * Extracted from NotificationCenter (consumeEventAndReport, onChain, scheduleEvaluation, deliverUnlessSuperseded).
+ * Extracted from NotificationCenter (consumeEventAndReport, onChain, scheduleEvaluation).
  * The class method forwards private state through {@link EvaluationCycleHost}.
  */
 
-import { NcDispatcher } from './dispatcher.js'
 import type { NcIncomingEvent, NcIntakeReport } from './event-intake.js'
 import { deliveryForKind } from './event-intake.js'
-import type { NcDeliverResult, NcOutboxEntry } from './outbox.js'
-import { NcUpdateLandings } from './restart-supersede.js'
 import type { IScopedLogger } from '@dominevo/types'
 
 export interface EvaluationCycleHost {
-  readonly dispatcher: NcDispatcher
   evalChain: Promise<void>
   evaluateAndEnqueue(event: NcIncomingEvent): Promise<NcIntakeReport>
   readonly evaluationActive: boolean
   readonly logger: IScopedLogger
-  readonly updateLandings: NcUpdateLandings
 }
 
 /**
@@ -85,30 +80,4 @@ export function scheduleEvaluation(host: EvaluationCycleHost, event: NcIncomingE
       })
     }
   })
-}
-/**
- * The outbox's executor: the dispatcher, unless the row is a `node-updating`
- * whose update has already LANDED (D723, `restart-supersede.ts`). Such a row
- * drained after the hub's own reboot and would read "about to update" next to
- * "updated". Dropped benignly (the row ends `sent`, like a snooze), and said.
- */
-export function deliverUnlessSuperseded(
-  host: EvaluationCycleHost,
-  entry: NcOutboxEntry,
-): Promise<NcDeliverResult> {
-  const superseded = host.updateLandings.supersedes(entry)
-  if (superseded === null) return host.dispatcher.deliver(entry)
-  host.logger.info('node-updating not sent — the update already landed', {
-    tags: { deviceId: entry.deviceId },
-    meta: {
-      nodeId: superseded.nodeId,
-      toVersion: superseded.toVersion,
-      landedAt: superseded.landedAt,
-      ruleId: entry.ruleId,
-      targetId: entry.targetId,
-      outboxId: entry.id,
-      createdAt: entry.createdAt,
-    },
-  })
-  return Promise.resolve({ ok: true })
 }

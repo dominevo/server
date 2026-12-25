@@ -1757,6 +1757,7 @@ export class RecordingController {
         deviceId: edge.deviceId,
         idleMs: edge.idleMs,
         thresholdMs: edge.thresholdMs,
+        ...(edge.sinceStart === true ? { sinceStart: true } : {}),
       })
     }
     // PARALLEL across devices: recovery of device 99 must not wait on device
@@ -2762,7 +2763,12 @@ export class RecordingController {
         const segmentAt = this.now()
         this.lastSegmentAt.set(idleKey(deviceId, profile), segmentAt)
         this.lastProducedAt.set(idleKey(deviceId, profile), segmentAt)
-        const recovered = this.stallMonitor.noteSegment(deviceId, segmentAt)
+        // A staging orphan recovered from the PREVIOUS run (see below) is no
+        // proof that this run writes: only this writer's own segment is health.
+        const recovered =
+          startMs >= writerStartedMs - PREVIOUS_RUN_SKEW_MS
+            ? this.stallMonitor.noteSegment(deviceId, segmentAt)
+            : null
         if (recovered !== null) {
           this.deps.emitRecordingHealth?.(EventCategory.RecordingHealthOk, {
             deviceId: recovered.deviceId,

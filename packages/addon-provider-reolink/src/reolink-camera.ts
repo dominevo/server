@@ -12522,7 +12522,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         if (isConnectivityFailure(err)) {
           this.noteUnreachable(err instanceof Error ? err.message : String(err))
         } else if (this.ownsReachability()) {
-          this.reachability.noteReachable()
+          this.noteContact()
         }
         throw err
       }
@@ -12550,7 +12550,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         this.lastSessionDropReason = null
       }
       this.reconnectAttempts = 0
-      if (this.ownsReachability()) this.reachability.noteReachable()
+      this.noteContact()
 
       // Battery probe — autodetect already flagged battery cams at
       // creation time (Slice 15 features.deviceType==='battery-cam').
@@ -12991,6 +12991,9 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
                 },
           ),
         )
+      } else if (next) {
+        // Unchanged for this driver, but maybe never said since its start.
+        this.markOnline(true)
       }
       return
     }
@@ -13375,6 +13378,17 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     } catch (err) {
       return isConnectivityFailure(err) ? 'unreachable' : 'reachable'
     }
+  }
+
+  /**
+   * The camera answered (planning#1580). Ends an open reachability outage, and
+   * says "online" out loud: after a restart this driver already reads itself
+   * online, but only by assumption (`unknown` / `presumed` on the status slice),
+   * and nothing else would confirm it. `markOnline` writes nothing once it is.
+   */
+  private noteContact(): void {
+    if (this.ownsReachability()) this.reachability.noteReachable()
+    if (this.online) this.markOnline(true)
   }
 
   /** Sustained unreachability, confirmed: the normal DeviceOffline, once. */

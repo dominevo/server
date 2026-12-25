@@ -177,6 +177,10 @@ export function unreturnedUpdateIncoming(
       zones: [],
       systemEvent: {
         kind: 'node-offline',
+        // A rule that follows updates must hear the one that lost its node.
+        alsoKinds: ['server-updated', 'node-updating'],
+        // Such a rule may word a finished update: its template is not for this.
+        failure: true,
         subject,
         titleKey: 'system.node-offline.title',
         bodyKey: PLANNED_UPDATE_UNRETURNED_BODY_KEY,

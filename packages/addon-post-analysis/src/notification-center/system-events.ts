@@ -36,7 +36,6 @@ import { NcLivenessLedger, ledgeredLiveness, type NcLivenessRow } from './livene
 import { OccupancyStore } from './occupancy-store.js'
 import { NcPlannedUpdateReturn, plannedUpdateNodeSubject } from './planned-update-return.js'
 import { NcPlannedUpdateWindow } from './planned-update-window.js'
-import { NcUpdateLandings } from './restart-supersede.js'
 import { NcRuleAiStore } from './rule-ai-store.js'
 import { NcRuleHealthMonitor } from './rule-health.js'
 import { NcRuleStore } from './rule-store.js'
@@ -45,7 +44,9 @@ import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcStateSummaryService } from './state-summary/state-summary-service.js'
 import { NcSummaryStore } from './summary/summary-store.js'
 import { TimelapseStore } from './timelapse/timelapse-store.js'
-import { AddonUpdateCoalescer } from './update-complete-coalescer.js'
+import type { NcPresumedOnline } from './presumed-online.js'
+import type { NcRecordingEpisodes } from './recording-episodes.js'
+import type { NcUpdateRollouts } from './update-rollout.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { Alert, AlertEpisodePhase, IScopedLogger, SystemEvent } from '@dominevo/types'
 import {
@@ -98,7 +99,6 @@ export const NC_ALERT_RECONCILE_LIMIT = 5_000
 export interface SystemEventsHost {
   activeOccupancyKeys(): ReadonlySet<string>
   readonly addonEventKinds: NcAddonEventKinds
-  readonly addonUpdates: AddonUpdateCoalescer
   admitAlertEpisode(event: SystemEvent, via: 'bus' | 'reconcile'): boolean
   readonly alertEpisodes: NcAlertEpisodeLedger
   readonly alertEpisodesLoaded: boolean
@@ -142,7 +142,9 @@ export interface SystemEventsHost {
   readonly stateSummary: NcStateSummaryService
   readonly summaryRules: NcSummaryStore
   readonly timelapseRules: TimelapseStore
-  readonly updateLandings: NcUpdateLandings
+  readonly updateRollouts: NcUpdateRollouts
+  readonly recordingEpisodes: NcRecordingEpisodes
+  readonly presumedOnline: NcPresumedOnline
   readonly zoneOwners: NcZoneOwnershipCache
 }
 
@@ -165,7 +167,7 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
   if (event.category === 'addon.updated') {
     const update = parseAddonUpdateComplete(event.data)
     if (update !== null) {
-      host.addonUpdates.observe(update)
+      host.updateRollouts.observeAddon(update)
       host.stateSummary.observeAddonUpdated(update)
     }
     return
@@ -209,11 +211,8 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
   const lookup = host.deviceDirectory.lookup()
   // D49: the names are mirrored off the event path; this only kicks a throttled refresh.
   host.nodeNames.refresh()
-  const incoming = incomingFromSystemEvent(
-    event,
-    lookup,
-    host.addonEventKinds.lookup(),
-    (nodeId) => host.nodeNames.name(nodeId),
+  const incoming = incomingFromSystemEvent(event, lookup, host.addonEventKinds.lookup(), (nodeId) =>
+    host.nodeNames.name(nodeId),
   )
   if (incoming === null) {
     // A stream-health flip the gate deliberately refused (a lazy-dial
@@ -238,9 +237,6 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
   // What is STILL TRUE, for the state summary (D647) — before the liveness
   // and dedup gates below, which decide whether to NOTIFY, not what is true.
   if (system !== undefined) host.stateSummary.observeSystem(system, host.now())
-  // A landing is a fact about the node, recorded whether or not a rule
-  // matches it — it is what makes a late `node-updating` stale (D723).
-  if (system !== undefined) host.updateLandings.observe(system, host.now())
   // An announcement opens the node's planned-update window (see
   // `planned-update-window.ts`): its offline is worded as an update.
   if (system !== undefined) host.plannedUpdates.observe(system, host.now())
@@ -250,6 +246,9 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
     system.nodeId !== undefined &&
     host.plannedUpdates.isPlanned(system.nodeId, host.now())
   const observation = system !== undefined ? ledgeredLiveness(system) : null
+  if (system?.deviceId !== undefined && isDeviceLivenessKind(system.kind)) {
+    host.presumedOnline.clear(system.deviceId)
+  }
   // An ANSWERED status slice is the integration speaking: release a flip parked
   // while it had not (the arm below then judges live against notified).
   if (
@@ -359,7 +358,47 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
       return
     }
   }
+  if (system !== undefined && takenByRollout(host, system, event)) return
+  if (
+    system !== undefined &&
+    host.recordingEpisodes.observe(system, incoming, event.data['sinceStart'] === true)
+  ) {
+    return
+  }
   host.consumeEvent(incoming)
+}
+
+/**
+ * planning#1580: the messages of an update are the rollout's to send, once.
+ * Everything that only OBSERVES these events (the state summary, the
+ * planned-update window) has already seen them above.
+ */
+function takenByRollout(
+  host: SystemEventsHost,
+  system: NcSystemEventSubject,
+  event: SystemEvent,
+): boolean {
+  switch (system.kind) {
+    case 'server-update-available':
+    case 'addon-update-available':
+      host.updateRollouts.holdAvailable(event)
+      return true
+    case 'server-updated': {
+      const running = event.data['runningVersion']
+      host.updateRollouts.observeLanded(system, typeof running === 'string' ? running : undefined)
+      return true
+    }
+    case 'node-updating':
+      // The desktop shell replaces itself and nothing reports its landing: a
+      // rollout could only time it out, so its announcement stays what it was.
+      if (event.data['what'] === 'desktop-shell') return false
+      // A container is announced AFTER it booted on the new image: it has landed.
+      if (event.data['what'] === 'container-image') host.updateRollouts.observeLanded(system)
+      else host.updateRollouts.observeUpdating(system)
+      return true
+    default:
+      return false
+  }
 }
 
 /**
@@ -373,6 +412,10 @@ function holdUntilIntegrationAnswers(
 ): void {
   const deviceId = dropped.tags['deviceId']
   if (typeof deviceId !== 'number') return
+  if (dropped.meta['reason'] === 'presumed-online') {
+    host.presumedOnline.note(deviceId, host.now())
+    return
+  }
   if (dropped.meta['reason'] === 'accessory') {
     // The directory has since placed the device as an accessory: a flip held
     // from before it could (planning#726) must not be announced at +90 s.
@@ -594,6 +637,20 @@ export async function reconcileAlertEpisodes(host: SystemEventsHost): Promise<vo
     })
   }
 }
+/** See `presumed-online.ts`: a long-standing assumption becomes the baseline, silently. */
+function settlePresumedOnline(host: SystemEventsHost): void {
+  for (const deviceId of host.presumedOnline.takeSettled(host.now())) {
+    const subject = `device:${deviceId}`
+    if (host.liveness.acceptedOf(subject)?.state !== 'offline') continue
+    host.liveness.observe({ subject, kind: 'device-online', state: 'online', deviceId }, host.now())
+    host.livenessHoldoff.remember(subject, 'online')
+    host.logger.info('device taken as online without a notification: nobody contradicted it', {
+      tags: { deviceId },
+      meta: { subject },
+    })
+  }
+}
+
 export async function reloadRules(host: SystemEventsHost): Promise<void> {
   try {
     await reloadRulesPass(host)
@@ -621,6 +678,11 @@ async function reloadRulesPass(host: SystemEventsHost): Promise<void> {
   // Nothing here reads the condition again — the durable row is the
   // authority, and it moved when the condition did.
   if (host.evaluationActive) host.deviceAlerts.tick()
+  if (host.evaluationActive) {
+    settlePresumedOnline(host)
+    // Retries a boot load that found the store silent; nothing once it answered.
+    await host.recordingEpisodes.load()
+  }
   // The state summaries ride the same tick (D647): a window closes, the next
   // tick sends it. RAM reads only; single-flight; never awaited here.
   if (host.evaluationActive) {

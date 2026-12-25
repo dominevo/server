@@ -202,13 +202,13 @@ import {
 import type { EvaluateAndEnqueueHost, NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
 import { evaluateAndEnqueue as runEvaluateAndEnqueue } from './evaluate-and-enqueue.js'
 import {
-  incomingFromAddonUpdates,
   type NcEventConsumer,
   type NcEventOrigin,
   type NcIncomingEvent,
   type NcIntakeControls,
   type NcIntakeReport,
   type NcRuleOutcome,
+  incomingFromSystemEvent,
 } from './event-intake.js'
 import type { GrantedActionsHost } from './granted-actions.js'
 import {
@@ -315,7 +315,6 @@ import {
 } from './occupancy-watcher.js'
 import {
   isRuleBackedRowGone,
-  type NcDeliverResult,
   NcOutbox,
   type NcOutboxEnqueueInput,
   type NcOutboxEntry,
@@ -333,7 +332,6 @@ import {
 } from './planned-update-return.js'
 import { NcPlannedUpdateWindow } from './planned-update-window.js'
 import { applyPushAction as runApplyPushAction } from './push-actions.js'
-import { NcUpdateLandings } from './restart-supersede.js'
 import type { RuleActionDispatchHost } from './rule-action-dispatch.js'
 import {
   alarmPushVerdict as runAlarmPushVerdict,
@@ -418,7 +416,11 @@ import {
 } from './timelapse/timelapse-scheduler.js'
 import { TimelapseStore } from './timelapse/timelapse-store.js'
 import { type ClosedWindow } from './timelapse/window-bounds.js'
-import { AddonUpdateCoalescer } from './update-complete-coalescer.js'
+import { NcPresumedOnline } from './presumed-online.js'
+import { isQuietNight } from './quiet-night.js'
+import { NcRecordingEpisodes } from './recording-episodes.js'
+import { NcUpdateRollouts } from './update-rollout.js'
+import { NcUpdateRolloutStore } from './update-rollout-store.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { NcZoneOwnerLookup } from './zone-ownership.js'
 
@@ -466,7 +468,6 @@ import {
 import type { EvaluationCycleHost } from './evaluation-cycle.js'
 import {
   consumeEventAndReport as runConsumeEventAndReport,
-  deliverUnlessSuperseded as runDeliverUnlessSuperseded,
   onChain as runOnChain,
   scheduleEvaluation as runScheduleEvaluation,
 } from './evaluation-cycle.js'
@@ -599,8 +600,6 @@ export class NotificationCenter implements NcEventConsumer {
   private readonly deviceAlerts: NcDeviceAlerts
   /** The scheduled STATE SUMMARY of system rules (D647): its ledgers and its tick. */
   private readonly stateSummary: NcStateSummaryService
-  /** Every `server-updated` heard, so a stale `node-updating` is not sent after it (D723). */
-  private readonly updateLandings = new NcUpdateLandings()
   private readonly plannedUpdates = new NcPlannedUpdateWindow()
   /** States the `deviceState` rule gate reads. Refreshed on the reload tick;
    *  read with no I/O on the persist hook. */
@@ -826,8 +825,11 @@ export class NotificationCenter implements NcEventConsumer {
   private alertReconcileTimer: ReturnType<typeof setInterval> | null = null
   /** The people's notification inboxes (planning#1426), built with the outbox they are written from. */
   private inboxCenter: NcInboxCenter | null = null
-  /** Batches `addon.updated` (version-bearing) into one notification per 30 s. */
-  private readonly addonUpdates: AddonUpdateCoalescer
+  /** One message per update: the nodes, the addons and what was "available" (planning#1580). */
+  private readonly updateRollouts: NcUpdateRollouts
+  /** Which cameras were announced as not recording: a restart must not say it again. */
+  private readonly recordingEpisodes: NcRecordingEpisodes
+  private readonly presumedOnline = new NcPresumedOnline()
   /** Holds a rule's deliveries for a few seconds and sends one summary. */
   private readonly groupWindow: NcDeliveryGroupWindow
   /** Trailing 5 min hold-off for camera liveness flaps (plugin restart). */
@@ -1278,18 +1280,45 @@ export class NotificationCenter implements NcEventConsumer {
       now: () => this.now(),
     })
     this.nodeNames.refresh()
-    this.addonUpdates = new AddonUpdateCoalescer((updates) => {
-      const incoming = incomingFromAddonUpdates(
-        {
-          eventId: `addon-updated:${updates.map((u) => u.packageName).join(',')}`,
-          timestamp: this.now(),
-          category: 'addon.updated',
-          data: { packages: updates },
-        },
-        updates,
-        (nodeId) => this.nodeNames.name(nodeId),
-      )
-      if (incoming !== null) this.consumeEvent(incoming)
+    this.updateRollouts = new NcUpdateRollouts({
+      store: new NcUpdateRolloutStore({
+        ...durableStore,
+        logger: this.logger.child('update-rollouts'),
+      }),
+      logger: this.logger.child('update-rollouts'),
+      now: () => this.now(),
+      nodeName: (nodeId) => this.nodeNames.name(nodeId),
+      deliver: async (event) => {
+        const report = await this.consumeEventAndReport(event)
+        if (report.droppedBy === 'evaluation-inactive') return 'inactive'
+        return report.outcomes.some((outcome) => outcome.refused !== undefined)
+          ? 'refused'
+          : 'stored'
+      },
+      standing: {
+        failed: (failure, toVersion) =>
+          this.stateSummary.observeUpdateFailed(failure, toVersion, this.now()),
+        nodes: () => this.stateSummary.failedUpdateNodes(),
+        nodeUpdated: (nodeId) => this.stateSummary.observeNodeUpdated(nodeId),
+        stepsDone: () => this.stateSummary.observeUpdateStepsDone(),
+      },
+      availableIncoming: (event) =>
+        incomingFromSystemEvent(event, this.deviceDirectory.lookup(), undefined, (nodeId) =>
+          this.nodeNames.name(nodeId),
+        ),
+      isNight: (atMs) => isQuietNight(atMs, this.scheduleSiteCache.timeZone()),
+      ...(deps.readRunningServerVersion !== undefined
+        ? { readRunningVersion: deps.readRunningServerVersion }
+        : {}),
+      ...(deps.readClusterUpdateJob !== undefined
+        ? { readUpdateJob: deps.readClusterUpdateJob }
+        : {}),
+    })
+    this.recordingEpisodes = new NcRecordingEpisodes({
+      ...durableStore,
+      logger: this.logger.child('recording-episodes'),
+      now: () => this.now(),
+      deliver: (event) => this.consumeEvent(event),
     })
     this.livenessHoldoff = new DeviceLivenessHoldoff((event) => this.consumeEvent(event), {
       // Production: 90 s. Vitest: 0 so existing suites keep asserting
@@ -1355,6 +1384,12 @@ export class NotificationCenter implements NcEventConsumer {
         this.liveness.markUpdateUnreturned(row)
       },
       deliver: (nodeId, offlineAt) => {
+        if (!this.updateRollouts.noteUnreturned(nodeId)) {
+          this.logger.info('missed update return not notified: this failure was announced', {
+            meta: { nodeId },
+          })
+          return
+        }
         this.consumeNodeLiveness(unreturnedUpdateIncoming(nodeId, offlineAt, this.now()), {
           since: offlineAt,
         })
@@ -1616,7 +1651,7 @@ export class NotificationCenter implements NcEventConsumer {
         return raiseAddonState.isGone(raise.addonId, raise.sourceListed)
       },
       logger: this.logger.child('outbox'),
-      deliver: (entry) => this.deliverUnlessSuperseded(entry),
+      deliver: (entry) => this.dispatcher.deliver(entry),
       targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
@@ -1964,8 +1999,11 @@ export class NotificationCenter implements NcEventConsumer {
   private bootLifecycleHost(): BootLifecycleHost {
     const self = this
     return {
-      get addonUpdates() {
-        return self.addonUpdates
+      get updateRollouts() {
+        return self.updateRollouts
+      },
+      get recordingEpisodes() {
+        return self.recordingEpisodes
       },
       get alertReconcileTimer() {
         return self.alertReconcileTimer
@@ -2306,9 +2344,6 @@ export class NotificationCenter implements NcEventConsumer {
   private evaluationCycleHost(): EvaluationCycleHost {
     const self = this
     return {
-      get dispatcher() {
-        return self.dispatcher
-      },
       get evalChain() {
         return self.evalChain
       },
@@ -2321,9 +2356,6 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get logger() {
         return self.logger
-      },
-      get updateLandings() {
-        return self.updateLandings
       },
     }
   }
@@ -2824,9 +2856,6 @@ export class NotificationCenter implements NcEventConsumer {
     const self = this
     return {
       activeOccupancyKeys: () => self.activeOccupancyKeys(),
-      get addonUpdates() {
-        return self.addonUpdates
-      },
       admitAlertEpisode: (event, via) => self.admitAlertEpisode(event, via),
       get alertEpisodes() {
         return self.alertEpisodes
@@ -2939,8 +2968,14 @@ export class NotificationCenter implements NcEventConsumer {
       get plannedUpdates() {
         return self.plannedUpdates
       },
-      get updateLandings() {
-        return self.updateLandings
+      get updateRollouts() {
+        return self.updateRollouts
+      },
+      get presumedOnline() {
+        return self.presumedOnline
+      },
+      get recordingEpisodes() {
+        return self.recordingEpisodes
       },
       get zoneOwners() {
         return self.zoneOwners
@@ -2950,10 +2985,6 @@ export class NotificationCenter implements NcEventConsumer {
 
   onSystemEvent(event: SystemEvent): void {
     return runOnSystemEvent(this.systemEventsHost(), event)
-  }
-
-  private deliverUnlessSuperseded(entry: NcOutboxEntry): Promise<NcDeliverResult> {
-    return runDeliverUnlessSuperseded(this.evaluationCycleHost(), entry)
   }
 
   private rulesProviderHost(): RulesProviderHost {
@@ -3275,6 +3306,9 @@ export class NotificationCenter implements NcEventConsumer {
   private bootHydrationHost(): BootHydrationHost {
     const self = this
     return {
+      get recordingEpisodes() {
+        return self.recordingEpisodes
+      },
       get alarmPanel() {
         return self.alarmPanel
       },

@@ -56,6 +56,10 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   const title = groupWindowTitleChoice(
     input.entries.map((entry) => entry.payload.subject.systemEvent?.kind ?? ''),
   )
+  const members = input.entries.map((entry) => entry.payload.subject.systemEvent)
+  // One that may make a sound, or that names a failure, decides for the burst (planning#1580).
+  const silent = members.every((system) => system?.silent === true)
+  const failure = members.some((system) => system?.failure === true)
   return {
     kind: 'system-event',
     recordId: groupWindowRecordId(input.rule.id, input.targetId, input.openedAt),
@@ -65,6 +69,8 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
     zones: [],
     systemEvent: {
       kind,
+      ...(silent ? { silent: true as const } : {}),
+      ...(failure ? { failure: true as const } : {}),
       subject: `group-window:${input.rule.id}:${input.targetId}`,
       titleKey: title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY,
       bodyKey: NC_STATE_SUMMARY_BODY_KEY,

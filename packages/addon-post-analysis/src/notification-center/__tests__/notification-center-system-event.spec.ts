@@ -4,6 +4,7 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import type { NcTargetRef } from '../dispatcher.js'
 import { ncPruneWindowsPort, makeNcRecords, ncTable } from './support/nc-test-deps.js'
 import { NotificationCenter } from '../index.js'
+import { ROLLOUT_QUIET_MS, ROLLOUT_TICK_MS } from '../update-rollout.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 
 describe('NotificationCenter system-event outbox', () => {
@@ -11,6 +12,7 @@ describe('NotificationCenter system-event outbox', () => {
 
   afterEach(async () => {
     await Promise.all(centers.map((center) => center.stop()))
+    vi.useRealTimers()
   })
 
   it('matches a camera-typed device-offline rule and freezes normalized data', async () => {
@@ -121,6 +123,7 @@ describe('NotificationCenter system-event outbox', () => {
      * dispatcher-side test starts from a hand-built subject that already
      * carries the field, and could never have caught the intake losing it.
      */
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     const world = makeNcRecords()
     const targets: NcTargetRef[] = [
       { id: 'target-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },
@@ -170,6 +173,8 @@ describe('NotificationCenter system-event outbox', () => {
       ),
     )
 
+    // An available update is held for the quiet time of a rollout (planning#1580).
+    await vi.advanceTimersByTimeAsync(ROLLOUT_QUIET_MS + ROLLOUT_TICK_MS)
     await vi.waitFor(() => {
       expect(ncTable(world, 'outbox')?.size).toBe(1)
     })

@@ -5,9 +5,12 @@ status: accepted
 date: 2026-10-06
 supersedes:
 applies-to:
-  - packages/addon-post-analysis/src/notification-center/restart-supersede.ts
+  - packages/addon-post-analysis/src/notification-center/event-intake.ts
   - server/backend/src/agent/agent-update-service.ts
 ---
+
+Amended by [D1253](adr-1253-an-update-is-one-message-and-its-facts-are-read-back.md): `node-updating` opens or joins a rollout and is not sent
+by itself, so the landing record and the drop described below are gone.
 
 ## Context
 
@@ -76,8 +79,8 @@ ends `sent`, like a snooze) with an info line naming the node and version. A
 
 ## Enforcement
 
-Tests: `node-restart-intake.spec.ts` (the split), `node-updating-superseded.spec.ts`
-(the drop, with a control for a different version and for a plain restart),
+Tests: `node-restart-intake.spec.ts` (the split), `update-rollout.spec.ts`
+(what an announced update sends),
 `agent-update-service.spec.ts` (the agent emits before exiting),
 `wire-subscriptions.spec.ts` (the category is declared), the types group
 membership specs, and the viewer mirror guard (`check-nc-mirrors-in-sync.ts`,

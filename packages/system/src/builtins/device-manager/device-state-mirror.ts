@@ -299,13 +299,26 @@ export class DeviceStateMirror {
   private releasePresumed(deviceId: number): boolean {
     if (!this.presumedStatus.has(deviceId) || this.isAwaiting(deviceId)) return false
     this.presumedStatus.delete(deviceId)
+    const overOffline = this.isOfflineUnconfirmed(deviceId)
     this.ctx.logger.info('online applied — the integration is ready and the driver said nothing', {
       tags: { deviceId },
+      meta: { presumed: overOffline },
     })
     return this.applySingleCapUpdate(deviceId, 'device-status', {
       online: true,
       lastChangedAt: Date.now(),
+      ...(overOffline ? { presumed: true } : {}),
     })
+  }
+
+  /**
+   * planning#1580: the last CONFIRMED reading of the device is offline — it is
+   * stored offline, or stored as an online presumed over one. Turning that into
+   * online because nobody objected is an assumption, and the slice says so.
+   */
+  private isOfflineUnconfirmed(deviceId: number): boolean {
+    const prior = this.stateMirror.get(deviceId)?.get('device-status')
+    return prior?.['online'] === false || prior?.['presumed'] === true
   }
 
   /**
@@ -369,7 +382,12 @@ export class DeviceStateMirror {
     if (prior === undefined || typeof prior['online'] !== 'boolean') return null
     const lastChangedAt =
       typeof prior['lastChangedAt'] === 'number' ? prior['lastChangedAt'] : Date.now()
-    return { online: prior['online'], lastChangedAt, unknown: true }
+    return {
+      online: prior['online'],
+      lastChangedAt,
+      unknown: true,
+      ...(prior['presumed'] === true ? { presumed: true } : {}),
+    }
   }
 
   /**
@@ -377,21 +395,32 @@ export class DeviceStateMirror {
    * presumption. Awaiting the integration, it never overwrites a prior reading
    * (the prior `online` stays, marked unknown) and clears no held offline; it
    * is remembered so a driver that never answers ends plain online once the
-   * integration is ready. A device whose integration is not awaited keeps the
-   * old behaviour: the seed is a plain online.
+   * integration is ready. A device whose integration is not awaited is online
+   * at once — `presumed` when the last confirmed reading was offline. A
+   * `lastSeenAt` newer than that reading is the device itself speaking, so the
+   * online is confirmed (planning#1580).
    */
   private gatePresumed(
     deviceId: number,
     slice: Record<string, unknown>,
     awaiting: boolean,
   ): Record<string, unknown> {
+    const prior = this.stateMirror.get(deviceId)?.get('device-status')
     if (!awaiting) {
       this.presumedStatus.delete(deviceId)
       this.deferredOffline.delete(deviceId)
-      return { online: true, lastChangedAt: slice['lastChangedAt'] }
+      const seenAt = slice['lastSeenAt']
+      const changedAt = prior?.['lastChangedAt']
+      const seenSince =
+        typeof seenAt === 'number' && typeof changedAt === 'number' && seenAt > changedAt
+      return {
+        online: true,
+        lastChangedAt: slice['lastChangedAt'],
+        ...(typeof seenAt === 'number' ? { lastSeenAt: seenAt } : {}),
+        ...(!seenSince && this.isOfflineUnconfirmed(deviceId) ? { presumed: true } : {}),
+      }
     }
     this.presumedStatus.add(deviceId)
-    const prior = this.stateMirror.get(deviceId)?.get('device-status')
     if (prior === undefined || typeof prior['online'] !== 'boolean') return slice
     this.ctx.logger.info(
       'presumed online not applied — a prior reading stands until the integration answers',
@@ -402,7 +431,12 @@ export class DeviceStateMirror {
     )
     const lastChangedAt =
       typeof prior['lastChangedAt'] === 'number' ? prior['lastChangedAt'] : Date.now()
-    return { online: prior['online'], lastChangedAt, unknown: true }
+    return {
+      online: prior['online'],
+      lastChangedAt,
+      unknown: true,
+      ...(prior['presumed'] === true ? { presumed: true } : {}),
+    }
   }
 
   // ── Command holds (D1061) ────────────────────────────────────────────────

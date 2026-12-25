@@ -22,7 +22,8 @@ import type { NcLivenessRow } from '../liveness-ledger.js'
 import type { NcRuleSubject, NcSystemEventSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
-import type { AddonUpdateComplete } from '../update-complete-coalescer.js'
+import type { NcRolloutFailure } from '../update-rollout-store.js'
+import type { AddonUpdateComplete } from '../addon-update-complete.js'
 import { type NcRunnerStateReads, readRunningRunners } from './runner-recovery.js'
 import {
   type NcConsumableHistoryFacts,
@@ -55,6 +56,7 @@ import {
   isUpdateTarget,
   NcSystemStateLedger,
   NcSystemStateStore,
+  type NcStandingNodeFailure,
   type NcUpdateList,
 } from './system-state-ledger.js'
 
@@ -273,6 +275,27 @@ export class NcStateSummaryService {
 
   observeAddonUpdated(update: AddonUpdateComplete): void {
     this.ledger.observeAddonUpdated(update)
+  }
+
+  /** An update failure that stands until {@link observeNodeUpdated} / {@link observeUpdateStepsDone}. */
+  observeUpdateFailed(
+    failure: NcRolloutFailure,
+    toVersion: string | undefined,
+    atMs: number,
+  ): void {
+    this.ledger.observeUpdateFailed(failure, toVersion, atMs)
+  }
+
+  failedUpdateNodes(): readonly NcStandingNodeFailure[] {
+    return this.ledger.failedUpdateNodes()
+  }
+
+  observeNodeUpdated(nodeId: string): void {
+    this.ledger.observeNodeUpdated(nodeId)
+  }
+
+  observeUpdateStepsDone(): void {
+    this.ledger.observeUpdateStepsDone()
   }
 
   tick(): Promise<NcStateSummaryTickReport> {
