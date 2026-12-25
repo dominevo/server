@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.171] - 2026-12-25
+
 ### Changed
 
 - The calls for the rules of the apps are listed with the other API methods

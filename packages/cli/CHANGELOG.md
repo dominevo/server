@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.82] - 2026-12-25
+
 ### Changed
 
 - The rule list tool also shows the rules the add-ons offer.

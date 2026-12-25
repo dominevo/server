@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.143] - 2026-12-25
+
 ### Added
 
 - The rules of the apps say which of a rule's destinations are switched on, switched off or gone (knownTargets), and each destination to choose from says whether it is switched on

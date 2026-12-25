@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.213] - 2026-12-25
+
 ### Changed
 
 - The API has one door for the notification rules of every add-on; the separate calendar notification calls are gone
