@@ -305,6 +305,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Devices without a valid integration are reported first, and a day later given the only integration they can belong to; the rest raise an alert
 - Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
 - Hub: a search for TVs names the add-ons not asked because they are switched off, apart from the ones that could not search
+- Only an administrator can save a new or changed rule or calculation in a dashboard
 
 ### Removed
 

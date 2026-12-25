@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device cards: in a narrow place four values stand two by two, so none is cut
 - A person chosen in a list and not in it any more is called "not in the list", because the list cannot tell whether they are gone
 - Enter in the search of a list no longer confirms the whole dialog
+- A choice by area can name its items as areas
 
 ## [0.1.106] - 2026-12-25
 
