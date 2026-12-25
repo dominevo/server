@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**296 units · 11428 source files · 289 units claimed by at least one document (11408 files).**
+**296 units · 11429 source files · 289 units claimed by at least one document (11409 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -91,9 +91,9 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-reolink/src/clips` | 27 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +20 more | 2026-11-26 |
 | `packages/desktop` | 27 | `secrets`, `tooling` | `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, `architecture/update-and-release.md`, `decisions/adr-0236-the-electron-bundle-seeds-addons-from-its-own-closure.md`, +7 more | 2026-12-24 |
 | `packages/types/src/addon` | 27 | `kernel`, `secrets` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1013-one-instance-model.md`, `architecture/secrets-keychain.md`, +18 more, 1 ADR | 2026-10-18 |
+| `packages/addon-ai/src/rn-app` | 26 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_ | 2026-08-28 |
 | `packages/addon-notifiers` | 26 | `notification-center` | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0981-a-notification-target-picks-a-broker-and-fetches-its-own-options-inside-its-form-there-is-no-mass-discovery.md`, +1 more, 1 ADR | 2026-11-12 |
 | `packages/addon-provider-mqtt-ha` | 26 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0831-mqtt-ha-discovery-import-is-its-own-provider.md`, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
-| `packages/addon-ai/src/rn-app` | 25 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_ | 2026-08-28 |
 | `packages/addon-export-alexa/src/endpoints` | 25 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, +16 more, 2 ADRs | 2026-08-26 |
 | `packages/addon-export-onvif` | 25 | — | `decisions/adr-1013-one-instance-model.md` | — |
 | `packages/addon-osd-manager` | 25 | `device-surfaces` | `addons/addon-osd-manager.md` _(covers)_, `architecture/osd-manager.md`, `decisions/adr-1013-one-instance-model.md`, +2 more, 1 ADR | 2026-11-10 |

@@ -22,6 +22,10 @@ export interface FakeHost {
   confirms: number
   /** Each `scrollToEnd` of the conversation. */
   toEnd: number
+  /** Each `scrollTo` of the conversation. */
+  scrolledTo: number[]
+  /** Where every view ends in the window, as laid out now. */
+  bottom: () => number
   /** Who is signed in; `null` = nobody, or not known yet. */
   person: string | null
   /** When a closing sheet is gone. */
@@ -50,6 +54,8 @@ const blank = (): FakeHost => ({
   sure: true,
   confirms: 0,
   toEnd: 0,
+  scrolledTo: [],
+  bottom: () => WINDOW.height,
   person: 'anna',
   settled: Promise.resolve(),
   drawn: {},
@@ -84,7 +90,10 @@ interface BoxProps extends Common {
   readonly 'aria-busy'?: boolean
   readonly 'aria-hidden'?: boolean
   readonly style?: unknown
-  readonly ref?: Ref<{ measureInWindow: (tell: Measured) => void }>
+  readonly ref?: Ref<{
+    measureInWindow: (tell: Measured) => void
+    getBoundingClientRect: () => { readonly bottom: number }
+  }>
 }
 
 type Measured = (x: number, y: number, width: number, height: number) => void
@@ -106,7 +115,10 @@ const box =
     if (testID !== undefined) host.drawn[testID] = (host.drawn[testID] ?? 0) + 1
     useImperativeHandle(
       ref,
-      () => ({ measureInWindow: (tell) => tell(0, 0, WINDOW.width, WINDOW.height) }),
+      () => ({
+        measureInWindow: (tell) => tell(0, 0, WINDOW.width, WINDOW.height),
+        getBoundingClientRect: () => ({ bottom: host.bottom() }),
+      }),
       [],
     )
     return createElement(
@@ -154,12 +166,19 @@ function TextInput({
 }
 
 interface ScrollProps extends Common, ScrollCalls {
-  readonly ref?: Ref<{ scrollToEnd: () => void }>
+  readonly ref?: Ref<{ scrollToEnd: () => void; scrollTo: (to: { readonly y: number }) => void }>
 }
 
 function Scroll({ children, testID, ref, ...calls }: ScrollProps): ReactNode {
   host.scroll = calls
-  useImperativeHandle(ref, () => ({ scrollToEnd: () => void (host.toEnd += 1) }), [])
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToEnd: () => void (host.toEnd += 1),
+      scrollTo: ({ y }) => void host.scrolledTo.push(y),
+    }),
+    [],
+  )
   return createElement('div', { 'data-testid': testID }, children)
 }
 

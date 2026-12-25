@@ -195,6 +195,15 @@ describe('who writes', () => {
     await heard()
     expect(session.state().run?.reach).toBe('hub-cloud')
   })
+
+  it('another engine answers by the time the person agrees: the run names that one', async () => {
+    engine.answer = { state: 'consent-needed', reach: 'hub-cloud' }
+    say('ciao')
+    engine.consent('granted')
+    engine.answer = engine.ready({}, 'device')
+    await heard()
+    expect(session.state().run?.reach).toBe('device')
+  })
 })
 
 describe('what is not sent', () => {

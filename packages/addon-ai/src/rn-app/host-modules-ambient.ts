@@ -89,6 +89,8 @@ declare module 'react-native' {
     readonly measureInWindow: (
       callback: (x: number, y: number, width: number, height: number) => void,
     ) => void
+    /** Answers at once, on a phone (react-native 0.82 on) as in a browser. */
+    readonly getBoundingClientRect: () => { readonly bottom: number }
   }
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>
@@ -108,6 +110,7 @@ declare module 'react-native' {
   }
   export interface ScrollViewHandle {
     readonly scrollToEnd: (options?: { readonly animated?: boolean }) => void
+    readonly scrollTo: (to: { readonly y: number; readonly animated?: boolean }) => void
   }
   export type ScrollEvent = NativeSyntheticEvent<{
     readonly contentOffset: { readonly y: number }

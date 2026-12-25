@@ -56,6 +56,11 @@ describe('a new chat', () => {
   })
 })
 
+const answered = async (question: string, answer: string): Promise<void> => {
+  ask(question)
+  await happens(() => host.engine.finish(answer))
+}
+
 describe('who answers', () => {
   it('nobody has said yet: loading, never "not available", then a way to ask again', () => {
     vi.useFakeTimers()
@@ -196,11 +201,6 @@ describe('an answer', () => {
 })
 
 describe('a long chat', () => {
-  const answered = async (question: string, answer: string): Promise<void> => {
-    ask(question)
-    await happens(() => host.engine.finish(answer))
-  }
-
   it('typing and a growing answer draw only what changes', async () => {
     mount()
     await answered('uno', 'Prima')
@@ -269,6 +269,50 @@ describe('following the answer', () => {
     press('chat-stop')
     press('chat-redo')
     expect(grown()).toBe(1)
+  })
+})
+
+describe('opening the earlier messages', () => {
+  const ANSWER = 100
+  const scrolled = (offset: number): void =>
+    act(() =>
+      host.scroll.onScroll?.({
+        nativeEvent: {
+          contentOffset: { y: offset },
+          contentSize: { height: 40 * ANSWER },
+          layoutMeasurement: { height: 600 },
+        },
+      }),
+    )
+  const long = async (): Promise<void> => {
+    mount()
+    for (let i = 1; i <= 42; i += 1) await answered(`domanda ${i}.`, `risposta ${i}.`)
+    host.bottom = () => view.queryAllByTestId('chat-answer').length * ANSWER
+    scrolled(3400)
+    scrolled(30)
+  }
+
+  it('what the person was reading stays where it was: the view moves by what came in above', async () => {
+    await long()
+    press('chat-earlier')
+    expect(host.scrolledTo).toEqual([30 + 2 * ANSWER])
+  })
+
+  it('a browser that kept the place by itself is left alone', async () => {
+    await long()
+    host.bottom = () => 500
+    press('chat-earlier')
+    expect(host.scrolledTo).toEqual([])
+  })
+
+  it('the view is not pulled to the end by it, and nothing else moves it', async () => {
+    await long()
+    const before = host.toEnd
+    press('chat-earlier')
+    act(() => host.scroll.onContentSizeChange?.())
+    expect(host.toEnd).toBe(before)
+    type('ancora')
+    expect(host.scrolledTo).toHaveLength(1)
   })
 })
 
