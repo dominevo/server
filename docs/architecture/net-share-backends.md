@@ -56,11 +56,12 @@ the aside swap in `swap-over.ts` (shared with SFTP).
 
 Over SFTP a `replace` gives the new file the owner, group and mode of the old one before its first byte
 (`reach/sftp-identity.ts`, the same step the editor uses). An account that may not give a file away gets a
-file of its own, never with set-uid or set-gid bits. When somebody who could read the old file could then
-not read the new one, the upload is **refused** `denied` and nothing changes: the answer of an upload has no
-place to say that the owner was lost, so a service would find its file unreadable without a word. In
-practice that is a file not readable by everyone that belongs to somebody else. A machine that cannot set
-the mode refuses too.
+file of its own, never with set-uid or set-gid bits. It replaces the file while its old owner, its old group or
+everybody can still read it: a `bob:users 0660` replaced by another member of `users` stays readable by
+`users`. When none of them could, the upload is **refused** `denied` with that reason and nothing changes: the
+answer of an upload has no place to say that the owner was lost, so a service would find its file unreadable
+without a word. The mode is set on the open file, then by path for a server that knows only that. A machine
+that refuses both answers `failed` and nothing changes, unless the new file already has the mode (0600).
 
 ## Reading a file, whole or in part
 

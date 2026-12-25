@@ -39,8 +39,8 @@ the worker was lost while the file could be changing. Then the answer names wher
 Every save ends in bounded time.
 
 An upload that replaces a file over SFTP keeps its owner and mode in the same way. Where the owner cannot
-be kept, the set-id bits are dropped, and the upload is refused when somebody who could read the old file
-could not read the new one: the editor can say `ownerKept: false`, an upload cannot.
+be kept, the set-id bits are dropped, and the upload is refused when neither the old owner, nor the
+old group, nor everybody could read the new file: the editor can say `ownerKept: false`, an upload cannot.
 
 ## Consequences
 

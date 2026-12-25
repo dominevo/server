@@ -5,7 +5,7 @@ import { REMOVE_TREE_MAX_DEPTH } from '../reach/sftp.js'
 import { scanSshHostKey } from '../reach/ssh-connect.js'
 import { silentLogger } from './hub-fixture.js'
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
-import { type SshFixture, startSshFixture } from './ssh-server-fixture.js'
+import { type SshFixture, type SshFixtureOptions, startSshFixture } from './ssh-server-fixture.js'
 
 const UPLOAD = randomBytes(400_000)
 const OTHER_KEY = `SHA256:${'A'.repeat(43)}`
@@ -349,9 +349,10 @@ describe('net-reach writes over a real SSH server', () => {
     const upload = async (
       account: { readonly uid: number; readonly gid: number },
       old: { readonly mode: number; readonly uid: number; readonly gid: number },
+      refuseChmod: SshFixtureOptions['refuseChmod'] = false,
     ) => {
       await server.close()
-      server = await startSshFixture([{ path: '/' }, { path: '/share' }], { account })
+      server = await startSshFixture([{ path: '/' }, { path: '/share' }], { account, refuseChmod })
       server.put({ path: PROGRAM, bytes: Buffer.from('old'), ...old })
       const result = await provider().shareWriteFromTicket({
         route: { protocol: 'sftp', connection: at() },
@@ -378,18 +379,44 @@ describe('net-reach writes over a real SSH server', () => {
       ['2755 of another', { mode: 0o2755, uid: 0, gid: 0 }, 0o755],
       ['0644 of another', { mode: 0o644, uid: 33, gid: 44 }, 0o644],
       ['0600 of its own in a group it is not in', { mode: 0o600, uid: 1000, gid: 44 }, 0o600],
+      ['0640 of its own in a group it is not in', { mode: 0o640, uid: 1000, gid: 44 }, 0o640],
+      ['0660 of another in its own group', { mode: 0o660, uid: 33, gid: 1000 }, 0o660],
+      ['6770 of another in its own group', { mode: 0o6770, uid: 33, gid: 1000 }, 0o770],
     ])('an account that cannot keep the owner: %s becomes its own, without set-id bits', async (_n, old, mode) => {
       expect(await upload(PERSON, old)).toEqual({ kind: 'written', bytes: 3 })
       expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('new'), mode, ...PERSON })
     })
 
     it.each([
-      ['0640 of another', { mode: 0o640, uid: 33, gid: 44 }],
-      ['0640 of another in its own group', { mode: 0o640, uid: 33, gid: 1000 }],
-      ['0640 of its own in a group it is not in', { mode: 0o640, uid: 1000, gid: 44 }],
-    ])('is refused where somebody would lose the file: %s', async (_n, old) => {
-      expect(await upload(PERSON, old)).toMatchObject({ kind: 'refused', reason: 'denied' })
+      ['0640 of another, in a group it is not in', { mode: 0o640, uid: 33, gid: 44 }],
+      ['0600 of another, in its own group', { mode: 0o600, uid: 33, gid: 1000 }],
+    ])('is refused, with the reason, where neither owner, group nor everybody could read it: %s', async (_n, old) => {
+      expect(await upload(PERSON, old)).toEqual({
+        kind: 'refused',
+        reason: 'denied',
+        detail: expect.stringMatching(
+          /belongs to another account.*neither its owner nor its group/,
+        ),
+      })
       expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('old'), ...old })
+    })
+
+    const PLAIN = { mode: 0o644, uid: 1000, gid: 1000 }
+    it('a server that changes a mode only by path keeps it too', async () => {
+      expect(await upload(PERSON, PLAIN, 'by-handle')).toEqual({ kind: 'written', bytes: 3 })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('new'), ...PLAIN })
+    })
+
+    it('a server that changes no mode at all: refused unless the new file already has it', async () => {
+      expect(await upload(PERSON, PLAIN, true)).toEqual({
+        kind: 'refused',
+        reason: 'failed',
+        detail: expect.stringContaining('the file mode could not be kept'),
+      })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('old'), ...PLAIN })
+      expect(await upload(PERSON, { ...PLAIN, mode: 0o600 }, true)).toMatchObject({
+        kind: 'written',
+      })
     })
   })
 

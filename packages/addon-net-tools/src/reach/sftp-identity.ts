@@ -17,13 +17,14 @@ export type Identity = Pick<Stats, 'mode' | 'uid' | 'gid'>
 
 export interface CarriedIdentity {
   readonly ownerKept: boolean
-  /** Whoever could read the file by its old owner, group and mode still can. */
-  readonly readersKept: boolean
+  /** The old owner, the old group or everybody can still read the file. */
+  readonly stillRead: boolean
 }
 
-/** Give the open copy the owner, then the mode. A mode that cannot be kept is a refusal. */
+/** Give the open copy at `path` the owner, then the mode. A mode that cannot be kept is a refusal. */
 export async function carryIdentity(
   sftp: SFTPWrapper,
+  path: string,
   handle: Buffer,
   want: Identity,
 ): Promise<CarriedIdentity | NetReachRefusal> {
@@ -43,16 +44,19 @@ export async function carryIdentity(
   }
   // Under another owner the set-id bits would grant something new: dropped, as the kernel does on a write.
   const mode = want.mode & (ownerKept ? 0o7777 : 0o777)
-  const moded = await attempt((done) => sftp.fchmod(handle, mode, done))
+  const byHandle = await attempt((done) => sftp.fchmod(handle, mode, done))
+  // A server may not know the call on an open file, only the one on a path.
+  const moded = byHandle && (await attempt((done) => sftp.chmod(path, mode, done)))
   if (moded !== null && (made.mode & 0o7777) !== mode)
     return {
       kind: 'refused',
       reason: 'failed',
       detail: `the file mode could not be kept (${detailOf(moded)}); nothing was changed`,
     }
-  const readersKept =
+  const stillRead =
     ownerKept ||
-    (mode & READ_OTHERS) !== 0 ||
-    (made.uid === want.uid && (groupKept || (mode & READ_GROUP) === 0))
-  return { ownerKept, readersKept }
+    made.uid === want.uid ||
+    (groupKept && (mode & READ_GROUP) !== 0) ||
+    (mode & READ_OTHERS) !== 0
+  return { ownerKept, stillRead }
 }

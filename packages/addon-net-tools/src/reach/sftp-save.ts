@@ -136,7 +136,7 @@ async function stage(
     return handle
   }
   const wrote = await attempt((done) => sftp.write(handle, content, 0, content.length, 0, done))
-  const carried = wrote ?? (like === null ? null : await carryIdentity(sftp, handle, like))
+  const carried = wrote ?? (like === null ? null : await carryIdentity(sftp, part, handle, like))
   const closed = await attempt((done) => sftp.close(handle, done))
   const failure = carried !== null && 'kind' in carried ? carried : closed
   if (failure !== null) return alsoLeft(failure, await dropPart(run, part))

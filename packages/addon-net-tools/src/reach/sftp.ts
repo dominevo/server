@@ -473,18 +473,19 @@ export async function commitCreate(
 /** Make the open copy the like of the file it replaces, or say why it must not take its place. */
 async function keepIdentity(
   sftp: SFTPWrapper,
+  path: string,
   handle: Buffer,
   replaced: Stats,
 ): Promise<NetReachRefusal | null> {
-  const carried = await carryIdentity(sftp, handle, replaced)
+  const carried = await carryIdentity(sftp, path, handle, replaced)
   if ('kind' in carried) return carried
-  return carried.readersKept
+  return carried.stillRead
     ? null
     : {
         kind: 'refused',
         reason: 'denied',
         detail:
-          'this account cannot keep the owner of the file, and who could read it no longer could; nothing was changed',
+          'the file belongs to another account and this one cannot give the new file back: neither its owner nor its group could read it any more; nothing was changed',
       }
 }
 
@@ -495,8 +496,8 @@ async function keepIdentity(
  * back); only when it cannot be put back are both copies kept, named in the refusal.
  *
  * The new file takes the owner, group and mode of the one it replaces, before its first byte. An account that
- * may not give a file away gets a file of its own, without the set-id bits; when somebody who could read the
- * old file could not read that one, the write is refused `denied` instead.
+ * may not give a file away gets a file of its own, without the set-id bits; when neither the
+ * old owner, nor the old group, nor everybody could read that one, the write is refused `denied` instead.
  */
 export async function sftpOpenWrite(
   target: NetReachSshTarget,
@@ -555,7 +556,8 @@ export async function sftpOpenWrite(
     stream.once('error', resolve)
   })
   if (!Buffer.isBuffer(opened)) return refuse(sftpRefusal(opened))
-  const unlike = replaced === null ? null : await keepIdentity(session.sftp, opened, replaced)
+  const unlike =
+    replaced === null ? null : await keepIdentity(session.sftp, written, opened, replaced)
   if (unlike !== null) {
     stream.on('error', () => undefined)
     stream.destroy()

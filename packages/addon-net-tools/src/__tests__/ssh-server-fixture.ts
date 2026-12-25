@@ -21,8 +21,8 @@ export interface FixtureNode {
 export interface SshFixtureOptions {
   /** Who the signed-in account is: new files are its own, and only `uid: 0` may give a file away. */
   readonly account?: { readonly uid: number; readonly gid: number }
-  /** The server refuses to change a mode. */
-  readonly refuseChmod?: boolean
+  /** The server refuses to change a mode: always, or only through the handle of an open file. */
+  readonly refuseChmod?: boolean | 'by-handle'
   /** How long the server takes to answer the closing of a file that was read. */
   readonly slowCloseMs?: number
   /** The server has the rename that replaces, as OpenSSH does (`offerPosixRename` tells the client). */
@@ -320,6 +320,14 @@ export async function startSshFixture(
             if (link === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
             sftp.name(reqid, [{ filename: link, longname: link, attrs: attrsOf({ path }) }])
           })
+          sftp.on('SETSTAT', (reqid, asked, { mode }) => {
+            const path = resolvePath(asked, true)
+            if (find(path) === undefined) return sftp.status(reqid, STATUS_CODE.NO_SUCH_FILE)
+            if (mode === undefined || options.refuseChmod === true)
+              return sftp.status(reqid, STATUS_CODE.PERMISSION_DENIED)
+            change(path, { mode: mode & 0o7777 })
+            sftp.status(reqid, STATUS_CODE.OK)
+          })
           sftp.on('FSETSTAT', (reqid, handle, attrs) => {
             const path = writing.get(handle.readUInt32BE(0))?.path
             const node = path === undefined ? undefined : find(path)
@@ -329,7 +337,7 @@ export async function startSshFixture(
             const foreignGroup = gid !== undefined && gid !== account.gid
             if (account.uid !== 0 && (givesAway || foreignGroup))
               return sftp.status(reqid, STATUS_CODE.PERMISSION_DENIED)
-            if (mode !== undefined && options.refuseChmod === true)
+            if (mode !== undefined && (options.refuseChmod ?? false) !== false)
               return sftp.status(reqid, STATUS_CODE.PERMISSION_DENIED)
             change(node.path, {
               ...(uid === undefined ? {} : { uid }),
