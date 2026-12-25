@@ -23,7 +23,7 @@ export interface RemoveNodeOptions {
   readonly block: boolean
 }
 
-/** Resolves true once the node is off the network. */
+/** Resolves true once the node is off the network, its device deleted or not: read the list again. */
 export type RemoveNode = (node: RemovableNode, options: RemoveNodeOptions) => Promise<boolean>
 
 export function useRemoveNode({ api, networkId, features }: RemoveNodeDeps): RemoveNode {
@@ -31,16 +31,43 @@ export function useRemoveNode({ api, networkId, features }: RemoveNodeDeps): Rem
   const confirm = useConfirm()
   const notice = useNotice()
 
+  /** The node is off the network for good: only its Dominevo device is left to delete. */
+  const finish = async (
+    node: RemovableNode,
+    options: RemoveNodeOptions,
+    message: string,
+  ): Promise<void> => {
+    const again = await confirm({
+      title: t('z2m.remove.notDeletedTitle'),
+      message,
+      confirmLabel: t('z2m.remove.tryAgain'),
+    })
+    if (!again) return
+    const reason = await retryReason(node, options)
+    if (reason !== null) {
+      await finish(node, options, t('z2m.remove.stillInDominevo', { reason }))
+    }
+  }
+
+  /** Asks again; null once the device is deleted, else why it was not. */
+  const retryReason = async (
+    node: RemovableNode,
+    options: RemoveNodeOptions,
+  ): Promise<string | null> => {
+    try {
+      const result = await api.removeNode(networkId, node.nodeKey, options)
+      if (result.removed) return result.error ?? null
+      return result.error ?? t('z2m.remove.refused')
+    } catch (err: unknown) {
+      return errorText(err)
+    }
+  }
+
   const attempt: RemoveNode = async (node, options) => {
     const result = await api.removeNode(networkId, node.nodeKey, options)
     if (result.removed) {
-      if (result.error === undefined) return true
-      const again = await confirm({
-        title: t('z2m.remove.notDeletedTitle'),
-        message: result.error,
-        confirmLabel: t('z2m.remove.tryAgain'),
-      })
-      return again ? attempt(node, options) : true
+      if (result.error !== undefined) await finish(node, options, result.error)
+      return true
     }
     const title = t('z2m.remove.failedTitle')
     const message = result.error ?? t('z2m.remove.refused')

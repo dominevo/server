@@ -115,7 +115,8 @@ export function MeshPageNodeDialog({
   }
 
   const remove = async (): Promise<void> => {
-    await confirm({
+    let left = false
+    const finished = await confirm({
       title: t('uiLibrary.deviceMesh.removeTitle', 'Remove {{label}}?', { label: node.label }),
       message:
         removeMessage ??
@@ -135,12 +136,15 @@ export function MeshPageNodeDialog({
             result.error ?? t('uiLibrary.deviceMesh.removeRefused', 'The network refused.'),
           )
         }
+        left = true
         // Off the network, but its addon could not finish: said here, and the same button retries.
         if (result.error !== undefined) throw new Error(result.error)
-        onChanged()
-        onClose()
       },
     })
+    // Cancelled after the node left: the list is stale all the same.
+    if (!finished && !left) return
+    onChanged()
+    onClose()
   }
 
   return (

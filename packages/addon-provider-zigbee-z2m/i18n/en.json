@@ -6,6 +6,7 @@
   "managementSection.s_z2m-management.__rename-device.description": "Renames the device on the Zigbee2MQTT server; its Dominevo device keeps its identity.",
   "managementSection.s_z2m-management.__remove-device.label": "Remove a device",
   "managementSection.s_z2m-management.__remove-device.description": "Removes the device from the network and deletes it from Dominevo, with its history. If you pair it again, it is a new device.",
+  "managementSection.s_z2m-management.__remove-device.prompt.message": "The device name or IEEE address. The device leaves the Zigbee network and is also deleted from Dominevo, with its history. If you pair it again, it is a new device. Rules that use it stop working.",
   "managementSection.s_z2m-management.__remove-device-force.label": "Force remove a device",
   "managementSection.s_z2m-management.__remove-device-force.description": "For a device that no longer answers: it is dropped from the server even though the device did not confirm. It is deleted from Dominevo too.",
   "managementSection.s_z2m-management.__check-update.label": "Check a device for firmware",

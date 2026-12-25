@@ -8,7 +8,11 @@ import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { Z2M_SYSTEM, updateEquipmentOf } from './z2m-device-config.js'
 import type { Z2mHub } from './z2m-hub.js'
 import { type RemoveRequest, requestRemove } from './z2m-join.js'
+import type { Z2mDevice } from './z2m-protocol.js'
 import type { Z2mSession } from './z2m-session.js'
+
+const IEEE_ADDRESS = /^0x[0-9a-f]{16}$/i
+const NOT_CONNECTED = 'the Zigbee2MQTT server is not connected'
 
 /** The stable id of a device of an integration; `equipment` is the IEEE address, or `gateway`. */
 export function stableIdOf(integrationId: string, equipment: string): string {
@@ -73,10 +77,20 @@ export class Z2mNodeRemoval {
     private readonly devices: DominevoDevices,
   ) {}
 
-  /** `input.id` is an IEEE address or a friendly name. */
+  /** `input.id` is an IEEE address, in any case, or the friendly name of a listed device. */
   async remove(session: Z2mSession, input: RemoveRequest): Promise<NodeRemovalOutcome> {
     const listed = listedDevice(session, input.id)
-    const ieee = listed ?? input.id
+    const ieee = listed?.ieee_address ?? addressOf(input.id)
+    if (ieee === null) {
+      // Free text never reaches a stable id: `gateway` or `<ieee>#update` would name another device.
+      const line = this.lineOf(session, input.id, input, [])
+      if (session.connection !== 'online') return this.refuse(line, NOT_CONNECTED)
+      this.refuse(line, 'the network does not list it, and it is not an address')
+      return { kind: 'unknown' }
+    }
+    if (listed?.type === 'Coordinator' || sameAddress(ieee, coordinatorOf(session))) {
+      return this.refuse(this.lineOf(session, ieee, input, []), 'the coordinator cannot be removed')
+    }
     let deviceIds: readonly number[]
     try {
       deviceIds = await this.devices.find(session.integrationId, ieee)
@@ -87,16 +101,23 @@ export class Z2mNodeRemoval {
     const line = this.lineOf(session, ieee, input, deviceIds)
     this.logger.info('zigbee2mqtt: removal asked', line)
     if (listed === null) {
-      // Only a live, complete list can say the device already left the network.
-      if (session.connection !== 'online' || session.deviceTable().size === 0) {
-        return this.refuse(line, 'the Zigbee2MQTT server is not connected')
+      if (session.connection !== 'online') return this.refuse(line, NOT_CONNECTED)
+      // A server that was reset lists its coordinator alone: every device would look gone. A list
+      // that lost only some of its devices cannot be told apart from a real removal here.
+      if (!listsANode(session)) {
+        return this.refuse(
+          line,
+          'the Zigbee2MQTT server lists no device, so it cannot confirm that this one left the network. Delete the device from its own page in Dominevo',
+        )
       }
       if (deviceIds.length === 0) {
         this.refuse(line, 'neither the network nor Dominevo has this device')
         return { kind: 'unknown' }
       }
     } else {
-      const outcome = await requestRemove(session, input)
+      // An address goes out as the server spells it, a name as it was typed.
+      const id = listed.friendly_name === input.id ? input.id : ieee
+      const outcome = await requestRemove(session, { ...input, id })
       if (!outcome.removed) return this.refuse(line, outcome.error)
       this.logger.info('zigbee2mqtt: removal accepted', line)
     }
@@ -157,10 +178,31 @@ export class Z2mNodeRemoval {
   }
 }
 
-/** The address of the listed device named by a friendly name or an IEEE address. */
-function listedDevice(session: Z2mSession, id: string): string | null {
+/** The listed device named by a friendly name or an IEEE address. */
+function listedDevice(session: Z2mSession, id: string): Z2mDevice | null {
   for (const device of session.deviceTable().values()) {
-    if (device.ieee_address === id || device.friendly_name === id) return device.ieee_address
+    if (device.friendly_name === id || sameAddress(device.ieee_address, id)) return device
   }
   return null
+}
+
+/** `id` as the stable ids spell an address (lower case); null when it is anything else. */
+function addressOf(id: string): string | null {
+  return IEEE_ADDRESS.test(id) ? id.toLowerCase() : null
+}
+
+function sameAddress(a: string, b: string | null): boolean {
+  return a.toLowerCase() === b?.toLowerCase()
+}
+
+function coordinatorOf(session: Z2mSession): string | null {
+  return session.bridgeInfo?.coordinator?.ieee_address ?? null
+}
+
+/** Whether the server lists any device beside its coordinator. */
+function listsANode(session: Z2mSession): boolean {
+  const coordinator = coordinatorOf(session)
+  return [...session.deviceTable().values()].some(
+    (device) => device.type !== 'Coordinator' && !sameAddress(device.ieee_address, coordinator),
+  )
 }

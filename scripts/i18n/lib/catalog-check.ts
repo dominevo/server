@@ -81,7 +81,7 @@ interface ParsedPackage {
 }
 
 const REFERENCE =
-  /\b(?:labelKey|descriptionKey|titleKey|contentKey):\s*['"]([^'":\s]+):([^'"\s]+)['"]/g
+  /\b(?:labelKey|descriptionKey|titleKey|contentKey|messageKey):\s*['"]([^'":\s]+):([^'"\s]+)['"]/g
 const ERROR_CODE =
   /\b(?:userError|trpcUserError)\(\s*(?:'[A-Z_]+',\s*)?'([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)'/g
 
@@ -280,6 +280,7 @@ const TEXT_OF_KEY: ReadonlyMap<string, string> = new Map([
   ['descriptionKey', 'description'],
   ['titleKey', 'title'],
   ['contentKey', 'content'],
+  ['messageKey', 'message'],
 ])
 
 function literalOf(node: ts.Expression): string | null {
@@ -323,7 +324,7 @@ function checkTexts(
     if (en !== undefined && !byNamespace.has(p.pkg.namespace)) byNamespace.set(p.pkg.namespace, en)
   }
   for (const { rel, source } of input.sources) {
-    if (!/\b(?:label|description|title|content)Key\b/.test(source)) continue
+    if (!/\b(?:label|description|title|content|message)Key\b/.test(source)) continue
     const sf = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true)
     const visit = (node: ts.Node): void => {
       if (ts.isObjectLiteralExpression(node)) {

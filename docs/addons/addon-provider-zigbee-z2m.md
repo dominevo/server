@@ -85,8 +85,11 @@ device removal, and the confirmation says so before. Pairing it again makes a ne
 
 - A refusal deletes nothing. Where force was off, the app offers **Remove anyway**.
 - If the network removal succeeded and the deletion failed, the answer says exactly that. Asking
-  again (by IEEE address) deletes the Dominevo device: the server no longer lists the node, so only a
-  connected server with a non-empty table is believed.
+  again (by IEEE address) deletes the Dominevo device. The server no longer lists the node, so only a
+  connected server that lists some node beside its coordinator is believed: one that was reset lists
+  the coordinator alone. When the removed node was the last one, delete the device from its own page.
+- For a node the server does not list, only a bare IEEE address is accepted, in any case. A name, or
+  the id of the Gateway or of a child device, is unknown. The coordinator is never removed.
 - A node never adopted only leaves the network.
 - A device the server stops listing without a request is never deleted: it goes offline, and its
   firmware child with it (D49, D865).

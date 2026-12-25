@@ -1332,11 +1332,14 @@ export interface ConfigAddonActionButtonField extends ConfigFieldBase {
    * Ask the operator for one value when the button is pressed and send it as
    * `input[param]`. For a one-shot argument that must not live in the saved
    * settings (ids to delete, a code to send). Cancelling runs nothing.
+   * `titleKey` / `messageKey` name the catalog texts of `title` / `message`.
    */
   prompt?: {
     readonly param: string
     readonly title?: string
+    readonly titleKey?: string
     readonly message?: string
+    readonly messageKey?: string
     readonly placeholder?: string
   }
   /** Toast/inline success message template. `{key}` placeholders are

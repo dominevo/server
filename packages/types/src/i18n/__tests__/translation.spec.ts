@@ -13,6 +13,7 @@ const IT: Record<string, string> = {
   'demo:host.description': 'Nome host o IP',
   'demo:sec.title': 'Connessione',
   'demo:notice.content': 'Attenzione',
+  'demo:ask.message': 'Quale dispositivo?',
 }
 const lookupIt: CatalogLookup = (ns, key) => IT[`${ns}:${key}`]
 
@@ -77,6 +78,13 @@ describe('localizeConfigTree', () => {
     expect(JSON.stringify(out)).toContain('"title":"Connessione"')
     expect(JSON.stringify(out)).toContain('"description":"Nome host o IP"')
     expect(JSON.stringify(out)).toContain('"content":"Attenzione"')
+  })
+
+  it('substitutes the message of a button prompt', () => {
+    const field = { prompt: { message: 'Which device?', messageKey: 'demo:ask.message' } }
+    expect(localizeConfigTree(field, lookupIt)).toMatchObject({
+      prompt: { message: 'Quale dispositivo?' },
+    })
   })
 
   it('keeps the English text for an unknown key and for a field without keys', () => {

@@ -106,6 +106,26 @@ describe('useRemoveNode', () => {
     expect(h.removeNode).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['refused', { removed: false, error: 'server not connected' }],
+    ['failed', new Error('server not connected')],
+  ] as const)('a try again that is %s still says the node left, and the list is refreshed', async (_how, second) => {
+    answers = [true, true, false]
+    const h = hook([{ removed: true, error: 'the hub is busy' }, second])
+    expect(await h.remove(NODE, OPTIONS)).toBe(true)
+    expect(noticed).toEqual([])
+    expect(asked).toHaveLength(3)
+    expect(asked[2]).toMatchObject({
+      title: 'Removed from the network, still in Dominevo',
+      message:
+        'The device left the Zigbee network, but it is still in Dominevo: server not connected',
+      confirmLabel: 'Try again',
+    })
+    expect(asked[2]?.destructive).toBeUndefined()
+    expect(h.removeNode.mock.calls.map((call) => call.at(-1))).toEqual([OPTIONS, OPTIONS])
+    expect(IT.strings['z2m.remove.stillInDominevo']).toMatch(/ancora in Dominevo/)
+  })
+
   it('a call that fails is told and is not a removal', async () => {
     answers = [true]
     expect(await hook([new Error('offline')]).remove(NODE, OPTIONS)).toBe(false)

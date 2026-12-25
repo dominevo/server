@@ -89,6 +89,8 @@ export const EN: Z2mCatalog = {
     'z2m.remove.refused': 'The network refused.',
     'z2m.remove.failedTitle': 'The node was not removed',
     'z2m.remove.notDeletedTitle': 'Removed from the network, still in Dominevo',
+    'z2m.remove.stillInDominevo':
+      'The device left the Zigbee network, but it is still in Dominevo: {{reason}}',
     'z2m.remove.tryAgain': 'Try again',
     'z2m.remove.anyway': 'Remove anyway',
     'z2m.rename.title': 'Name',

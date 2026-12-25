@@ -8,6 +8,7 @@ import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js
 
 const DOOR = '0x00158d0001a2b3c4'
 const STABLE = `provider-zigbee-z2m:z2m-1:${DOOR}`
+const COORDINATOR = bridgeInfoPayload.coordinator.ieee_address
 const GATEWAY = 1
 const DEVICE = 6227
 const FIRMWARE = 6298
@@ -16,6 +17,14 @@ const ADOPTED: readonly PersistedRow[] = [
   { id: DEVICE, stableId: STABLE },
   { id: FIRMWARE, stableId: `${STABLE}-update` },
   { id: 50, stableId: `provider-zigbee-z2m:z2m-2:${DOOR}` },
+]
+/** Every row a typed text could be mistaken for: the Gateway and the children of the door. */
+const REACHABLE: readonly PersistedRow[] = [
+  ...ADOPTED,
+  { id: GATEWAY, stableId: 'provider-zigbee-z2m:z2m-1:gateway' },
+  { id: 70, stableId: `${STABLE}#update` },
+  { id: 71, stableId: `${STABLE}-select-mode` },
+  { id: 72, stableId: `provider-zigbee-z2m:z2m-1:${COORDINATOR}` },
 ]
 
 function harness(rows: readonly PersistedRow[] = ADOPTED) {
@@ -61,8 +70,26 @@ function harness(rows: readonly PersistedRow[] = ADOPTED) {
       'bridge/devices',
       bridgeDevicesPayload.filter((d) => d.ieee_address !== DOOR),
     )
+  /** A server that was reset lists its coordinator and nothing else. */
+  const reset = (): void =>
+    net.last.push(
+      'bridge/devices',
+      bridgeDevicesPayload.filter((d) => d.type === 'Coordinator'),
+    )
   const logged = () => lines.map((l) => [l.level, l.message, l.extras])
-  return { net, page, management, sent, answer, unlist, listPersisted, remove, lines, logged }
+  return {
+    net,
+    page,
+    management,
+    sent,
+    answer,
+    unlist,
+    reset,
+    listPersisted,
+    remove,
+    lines,
+    logged,
+  }
 }
 
 type Harness = ReturnType<typeof harness>
@@ -70,16 +97,16 @@ type Harness = ReturnType<typeof harness>
 /** Both ways in, reduced to one shape: the error text, or null when all went well. */
 const PATHS: ReadonlyArray<{
   readonly name: string
-  readonly run: (h: Harness, force?: boolean) => Promise<string | null>
+  readonly run: (h: Harness, id?: string) => Promise<string | null>
 }> = [
   {
     name: 'the network page',
-    run: async (h, force = false) => (await h.page.remove(DOOR, force, false)).error ?? null,
+    run: async (h, id = DOOR) => (await h.page.remove(id, false, false)).error ?? null,
   },
   {
     name: 'the admin action',
-    run: (h, force = false) =>
-      h.management.removeDevice({ device: DOOR, force }).then(
+    run: (h, id = DOOR) =>
+      h.management.removeDevice({ device: id }).then(
         () => null,
         (err: unknown) => (err instanceof Error ? err.message : String(err)),
       ),
@@ -166,6 +193,63 @@ describe.each(PATHS)('removing a Zigbee device through $name', ({ run }) => {
     h.unlist()
     h.net.last.drop()
     expect(await run(h)).toMatch(/not connected/)
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'gateway',
+    `${DOOR}-update`,
+    `${DOOR}#update`,
+    `${DOOR}-select-mode`,
+    `x${DOOR}`,
+  ])('an unlisted id that is not an address deletes nothing: %s', async (id) => {
+    const h = harness(REACHABLE)
+    expect(await run(h, id)).toMatch(/not a node|does not list/)
+    expect(h.sent()).toHaveLength(0)
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it('an upper-case address is the same listed device', async () => {
+    const h = harness()
+    const done = run(h, DOOR.toUpperCase())
+    await h.answer()
+    expect(await done).toBeNull()
+    expect(h.sent()[0]?.payload).toMatchObject({ id: DOOR })
+    expect(h.remove.mock.calls).toEqual([[DEVICE]])
+  })
+
+  it('an upper-case address finds the device that already left the network', async () => {
+    const h = harness()
+    h.unlist()
+    expect(await run(h, DOOR.toUpperCase())).toBeNull()
+    expect(h.remove.mock.calls).toEqual([[DEVICE]])
+  })
+
+  it.each([
+    COORDINATOR,
+    COORDINATOR.toUpperCase(),
+    'Coordinator',
+  ])('the coordinator is never removed: %s', async (id) => {
+    const h = harness(REACHABLE)
+    expect(await run(h, id)).toMatch(/coordinator cannot be removed/)
+    expect(h.sent()).toHaveLength(0)
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it('the coordinator is never removed while the server does not list it either', async () => {
+    const h = harness(REACHABLE)
+    h.net.last.push(
+      'bridge/devices',
+      bridgeDevicesPayload.filter((d) => d.type !== 'Coordinator'),
+    )
+    expect(await run(h, COORDINATOR)).toMatch(/coordinator cannot be removed/)
+    expect(h.remove).not.toHaveBeenCalled()
+  })
+
+  it('a server that lists only its coordinator is not believed', async () => {
+    const h = harness()
+    h.reset()
+    expect(await run(h)).toMatch(/lists no device/)
     expect(h.remove).not.toHaveBeenCalled()
   })
 })

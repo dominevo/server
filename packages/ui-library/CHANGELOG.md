@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Hooks for the notification-audience capability.
 - Hooks for the search for TVs on the network
-- The mesh network page can carry the addon's own removal warning and says when a removed node could not be deleted from Dominevo.
+- The mesh network page can carry the addon's own removal warning and says when a removed node could not be deleted from Dominevo, and reads the list again when that dialog is cancelled.
 
 ## [0.1.108] - 2026-12-25
 
