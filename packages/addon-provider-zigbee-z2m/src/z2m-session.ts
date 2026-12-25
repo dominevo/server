@@ -77,6 +77,7 @@ export class Z2mSession {
   private readonly snapshotSeen = new Set<string>()
   private info: Z2mBridgeInfo | null = null
   private bridgeOnline: boolean | null = null
+  private tableArrived = false
 
   constructor(private readonly opts: Z2mSessionOptions) {
     this.client = new Z2mClient({
@@ -112,6 +113,11 @@ export class Z2mSession {
 
   get isBridgeOnline(): boolean | null {
     return this.bridgeOnline
+  }
+
+  /** Whether the server has sent its device list: before that, an empty table says nothing. */
+  get hasDeviceTable(): boolean {
+    return this.tableArrived
   }
 
   deviceTable(): ReadonlyMap<string, Z2mDevice> {
@@ -233,6 +239,7 @@ export class Z2mSession {
       )
       return
     }
+    this.tableArrived = true
     this.devices = new Map(parsed.data.map((d) => [d.ieee_address, d]))
     this.ieeeByName.clear()
     for (const device of parsed.data) this.ieeeByName.set(device.friendly_name, device.ieee_address)

@@ -102,7 +102,7 @@ describe('Zigbee2MQTT management actions', () => {
     const plain = h.management.removeDevice({ device: 'door_front' })
     await vi.waitFor(() => expect(h.sentOn('z2m-1', 'device/remove')).toHaveLength(1))
     expect(h.sentOn('z2m-1', 'device/remove')[0]?.payload).toMatchObject({
-      id: 'door_front',
+      id: '0x00158d0001a2b3c4',
       force: false,
     })
     h.answer('z2m-1', 'device/remove', 'ok')

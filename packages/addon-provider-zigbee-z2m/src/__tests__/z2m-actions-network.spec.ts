@@ -200,7 +200,7 @@ describe('remove goes through the one implementation', () => {
     const done = h.management.removeDevice({ device: 'door_front', force: true, block: true })
     await vi.waitFor(() => expect(h.sent('device/remove')).toHaveLength(1))
     expect(h.sent('device/remove')[0]?.payload).toMatchObject({
-      id: 'door_front',
+      id: '0x00158d0001a2b3c4',
       force: true,
       block: true,
     })

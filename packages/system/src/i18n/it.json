@@ -776,5 +776,6 @@
   "app-rules.refused.devices-unreadable": "L'accesso ai dispositivi scelti non si può verificare adesso; riprova tra un momento.",
   "app-rules.refused.bad-answer": "L'add-on ha dato una risposta che non riguarda questa regola.",
   "app-rules.invalid-device": "Scegli i dispositivi dall'elenco.",
-  "calendars.rules.cannotTest": "Le regole del calendario non si possono provare."
+  "calendars.rules.cannotTest": "Le regole del calendario non si possono provare.",
+  "zigbee.device-list-pending": "L'elenco dei dispositivi non è ancora arrivato dal server Zigbee2MQTT. Riprova tra poco."
 }

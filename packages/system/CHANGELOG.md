@@ -302,6 +302,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A phone that loses the answer while it renews its sign-in can ask again and stays signed in; apps that do not use this see no change
 - A device added while another add of its addon runs is never removed by mistake, and a camera is never put under a recorder whose kind is not known yet
 - Network discovery: asking the hosts of a saved subnet for several device types is spread out instead of sent all at once, and one search that fails no longer loses what the others found
+- Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
 
 ### Removed
 
