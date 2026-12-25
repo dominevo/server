@@ -229,6 +229,7 @@ export function buildEntries(
     subject.deviceId,
     host.scheduleSite?.(),
   )
+  const content = extras?.content ?? subject.content
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
@@ -272,7 +273,7 @@ export function buildEntries(
       // the record read it; the dispatcher treats a group of one as a plain row.
       ...(groupV2 !== undefined ? { group: groupV2 } : {}),
       ...(extras?.alarmIntrusion !== undefined ? { alarmIntrusion: extras.alarmIntrusion } : {}),
-      ...(extras?.content !== undefined ? { content: extras.content } : {}),
+      ...(content !== undefined ? { content } : {}),
       ...(own.params !== undefined ? { params: own.params } : {}),
       subject: {
         deviceId: subject.deviceId,

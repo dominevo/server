@@ -129,6 +129,8 @@ describe('the history of one consumable', () => {
     await service.test(RULE)
     expect(preview.text).toMatch(WITH_HISTORY)
     expect(sentenceOf(sent[0])).toBe(preview.text)
+    // One item is a sentence with its history, not a list of one.
+    expect(sent[0]?.content).toBeUndefined()
     expect(preview.rows?.[0]?.text).toBe(preview.text)
     // The hourly read goes further back for a refill older than the raw window.
     expect(reads.map((query) => query.resolution).toSorted()).toEqual(['1h', '1h', 'raw', 'raw'])

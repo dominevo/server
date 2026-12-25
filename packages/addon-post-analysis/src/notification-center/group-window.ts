@@ -17,7 +17,10 @@
 
 import { groupWithinSecOf, type NcRule } from '@dominevo/types'
 import type { IScopedLogger } from '@dominevo/types'
+import { drawnContent } from './drawn-content.js'
 import {
+  type GroupWindowSummaryInput,
+  groupWindowBlocks,
   groupWindowMemberIds,
   groupWindowRecordId,
   groupWindowSubject,
@@ -256,7 +259,7 @@ export class NcDeliveryGroupWindow {
     const openedAt = first.payload.groupHold?.openedAt ?? this.deps.now()
     await this.deps.ensureNames?.()
     this.logUnnamed(entries)
-    const subject = groupWindowSubject({
+    const burst: GroupWindowSummaryInput = {
       rule,
       entries,
       texts: this.deps.texts,
@@ -264,11 +267,19 @@ export class NcDeliveryGroupWindow {
       openedAt,
       targetId: first.targetId,
       ...(this.deps.resolveName !== undefined ? { resolveName: this.deps.resolveName } : {}),
-    })
-    if (subject === null) {
+    }
+    const worded = groupWindowSubject(burst)
+    if (worded === null) {
       for (const entry of entries) await this.releaseOne(entry, key)
       return
     }
+    const content = drawnContent({
+      logger: this.deps.logger,
+      texts: this.deps.texts,
+      meta: { ruleId: rule.id, targetId: first.targetId, recordId: worded.recordId },
+      blocks: () => groupWindowBlocks(burst),
+    })
+    const subject = content === undefined ? worded : { ...worded, content }
     const inputs = await this.deps.summaryEntries(rule, subject, first.targetId)
     const summaryId = await this.deps.outbox.commitGrouped(
       inputs,

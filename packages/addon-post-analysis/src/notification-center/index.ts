@@ -453,6 +453,7 @@ import { NcContentAnswersStore } from './content-answers-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
 import { NcAudienceGate } from './audience/audience-gate.js'
 import { mayReadRow } from './audience/concerns.js'
+import { moreRowsWords } from './drawn-content.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { raiseOf } from './raise/raise-row.js'
@@ -1701,7 +1702,7 @@ export class NotificationCenter implements NcEventConsumer {
               unreadable: deps.dispatcher.unreadableTargetHolders?.() ?? [],
             }),
             language: () => this.texts.language,
-            more: (left) => this.texts.text({ key: 'blocks.more', vars: { count: String(left) } }),
+            more: (left) => moreRowsWords(this.texts)(left),
             describeArtifact: deps.raise.describeArtifact,
             addonState: raiseAddonState,
             ...(this.reviewSets !== null &&

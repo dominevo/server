@@ -12,9 +12,10 @@ import type {
   TimeSite,
 } from '@dominevo/types'
 import type { DurableKindDeps } from '../../durable/durable-wiring.js'
-import { systemEventSummarySplitOf } from '@dominevo/types'
+import { systemEventDeliveryModesOf, systemEventSummarySplitOf } from '@dominevo/types'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import type { NcDeviceIdentity, NcDeviceNameResolver } from '../device-directory.js'
+import { drawnContent } from '../drawn-content.js'
 import { EnqueueRetry, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcEnqueueRowResult } from '../enqueue-result.js'
 import { updatePackages } from '../event-intake.js'
@@ -40,6 +41,7 @@ import {
   type NcStateSummaryText,
   stateSummaryText,
 } from './state-summary.js'
+import { stateSummaryBlocks } from './state-summary-blocks.js'
 import {
   stateSummarySectionOf,
   stateSummarySubjects,
@@ -386,7 +388,11 @@ export class NcStateSummaryService {
     })
     const rows: NcStateSummaryTest['rows'][number][] = []
     for (const subject of subjects) {
-      const enqueued = await this.deps.enqueue(rule, subject, 'synthetic')
+      const enqueued = await this.deps.enqueue(
+        rule,
+        this.drawn(rule, summary, subject, nowMs),
+        'synthetic',
+      )
       const section = stateSummarySectionOf(subject)
       const refused = enqueued.rows.filter((row) => row.status === 'failed')
       if (refused.length > 0) {
@@ -513,6 +519,37 @@ export class NcStateSummaryService {
   }
 
   /**
+   * The row with its items drawn. One consumable is a sentence and stays one; a verbatim send is
+   * the operator's own wording and gets nothing beside it.
+   */
+  private drawn(
+    rule: NcRule,
+    summary: NcStateSummary,
+    subject: NcRuleSubject,
+    nowMs: number,
+  ): NcRuleSubject {
+    if (singleConsumableOf(summary) !== null) return subject
+    if (systemEventDeliveryModesOf(rule).schedule?.verbatim === true) return subject
+    const only = stateSummarySectionOf(subject)
+    const timeZone = this.deps.scheduleSite?.()?.timeZone
+    const texts = this.deps.texts()
+    const content = drawnContent({
+      logger: this.deps.logger,
+      texts,
+      meta: { ruleId: rule.id, recordId: subject.recordId },
+      blocks: () =>
+        stateSummaryBlocks({
+          texts,
+          nowMs,
+          sections: summary.sections.filter(({ id }) => only === undefined || id === only),
+          ...(timeZone !== undefined ? { timeZone } : {}),
+          ...(this.deps.resolveName !== undefined ? { resolveName: this.deps.resolveName } : {}),
+        }),
+    })
+    return content === undefined ? subject : { ...subject, content }
+  }
+
+  /**
    * What the level history says about the one item, or `undefined`. Never
    * longer than the bound, never throws: an error, a missing series or a slow
    * answer is a log line and the sentence falls back to the episode's facts.
@@ -609,7 +646,11 @@ export class NcStateSummaryService {
     let inserted = 0
     const rows: NcEnqueueRowResult[] = []
     for (const subject of subjects) {
-      const enqueued = await this.deps.enqueue(rule, subject, 'system')
+      const enqueued = await this.deps.enqueue(
+        rule,
+        this.drawn(rule, summary, subject, window.endMs),
+        'system',
+      )
       inserted += enqueued.inserted
       rows.push(...enqueued.rows)
     }

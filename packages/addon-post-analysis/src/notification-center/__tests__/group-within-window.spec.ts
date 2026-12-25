@@ -253,6 +253,25 @@ describe('a system rule groups deliveries that arrive within a few seconds', () 
     expect(new Set(folded.map((entry) => entry.groupedInto)).size).toBe(4)
   })
 
+  it('the summary is drawn: the devices under their state, one row each (planning#1607)', async () => {
+    const box = await start()
+    await systemRule(box.center)
+    await seedOnline(box)
+    box.clock.now = BASE
+    box.center.onSystemEvent(liveness(3395, false))
+    box.center.onSystemEvent(liveness(3502, false))
+    await untilDevices(box.world, [3395, 3502])
+    box.clock.now = BASE + 5_000
+    await box.center.runDrainTickForTest()
+    const drawn = outbox(box.world).flatMap((row) =>
+      JSON.stringify(row).includes('"b0.items"') ? [JSON.stringify(row)] : [],
+    )
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0]).toContain('"title":{"t":"text","v":"Offline"}')
+    expect(drawn[0]).toContain('"name":{"t":"text","v":"Cam 3502"}')
+    expect(box.sent).toHaveLength(1)
+  })
+
   it('a row folded into a summary keeps its own title and body in history', async () => {
     const box = await start()
     const ruleId = await systemRule(box.center)

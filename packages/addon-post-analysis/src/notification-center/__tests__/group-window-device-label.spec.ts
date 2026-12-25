@@ -5,7 +5,7 @@
  */
 import { DeviceType, NcRuleInputSchema, NcRuleSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { groupWindowSubject } from '../group-window-summary.js'
+import { groupWindowBlocks, groupWindowSubject } from '../group-window-summary.js'
 import type { NcOutboxEntry } from '../outbox.js'
 import { NC_SYSTEM_DEVICE_ID } from '../rule-engine.js'
 import { NcTextCatalog } from '../text-catalog.js'
@@ -92,5 +92,42 @@ describe('a grouped window - the device label follows the rendering language', (
     })
     const text = subject?.systemEvent?.textParams?.['summaryText'] ?? ''
     expect(text.match(/Serratura cucina \(Lock\)/g)).toHaveLength(2)
+  })
+
+  it('drawn: a state row and a member of no state section, under the name of the rule', () => {
+    const blocks = groupWindowBlocks({
+      rule: RULE,
+      entries,
+      texts: new NcTextCatalog({ language: 'it' }),
+      nowMs: 2_000,
+      openedAt: 1_000,
+      targetId: 't',
+      resolveName: () => 'Serratura cucina nuova',
+    })
+    expect(blocks?.[0]?.sections).toEqual([
+      {
+        title: 'Offline',
+        count: 1,
+        rows: [
+          {
+            title: 'Serratura cucina nuova',
+            detail: 'Serratura',
+            value: expect.stringMatching(/^da /),
+            tone: 'danger',
+          },
+        ],
+      },
+      {
+        title: 'Problems',
+        count: 1,
+        rows: [
+          {
+            title: 'Serratura cucina nuova',
+            detail: expect.stringMatching(/\S/),
+            tone: 'info',
+          },
+        ],
+      },
+    ])
   })
 })
