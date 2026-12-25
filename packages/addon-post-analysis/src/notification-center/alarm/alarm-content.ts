@@ -16,6 +16,7 @@
  */
 import {
   type AlarmArmMode,
+  drawListPart,
   errMsg,
   type IScopedLogger,
   type JudgedNotificationContent,
@@ -25,6 +26,8 @@ import {
   type NotificationContentDraft,
   type NotificationContentInk,
   type NotificationContentNode,
+  type NotificationListRow,
+  type NotificationListTone,
 } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
 import type { NcRuleFireRef } from '../rule-engine.js'
@@ -60,17 +63,11 @@ export interface NcAlarmContentInput {
   readonly timeZone?: string
 }
 
-interface AlarmRow {
-  readonly name: string
-  readonly dot: NotificationContentInk
-  readonly note: string
-}
-
 interface AlarmSection {
   /** The head its record and its collection are bound under. */
   readonly head: string
   readonly title: string
-  readonly rows: readonly AlarmRow[]
+  readonly rows: readonly NotificationListRow[]
   /** The rows are not all there is: the count reads "N+". */
   readonly more?: boolean
 }
@@ -156,9 +153,9 @@ function openSection(
     head: 'open',
     title: texts.text({ key: 'alarm.content.open' }),
     rows: blocking.map((device) => ({
-      name: device.name,
-      dot: 'warning',
-      note: openingWord(texts, device.state),
+      title: device.name,
+      tone: 'warning' as const,
+      value: openingWord(texts, device.state),
     })),
   }
 }
@@ -175,10 +172,10 @@ function openingWord(texts: NcTextCatalog, state: string): string {
 /** What is not watched, each device once with why, then what is. */
 function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCoverage): AlarmDrawing {
   const { name, texts } = input
-  const skipped = new Map<number, AlarmRow>()
-  const skip = (deviceId: number, dot: NotificationContentInk, key: string): void => {
+  const skipped = new Map<number, NotificationListRow>()
+  const skip = (deviceId: number, tone: NotificationListTone, key: string): void => {
     if (skipped.has(deviceId)) return
-    skipped.set(deviceId, { name: name(deviceId), dot, note: texts.text({ key }) })
+    skipped.set(deviceId, { title: name(deviceId), tone, value: texts.text({ key }) })
   }
   for (const id of input.bypassed()) skip(id, 'warning', 'alarm.content.reason.wasOpen')
   for (const device of coverage.skippedDevices) {
@@ -201,7 +198,7 @@ function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCovera
       {
         head: 'active',
         title: texts.text({ key: 'alarm.content.active' }),
-        rows: active.map((deviceId) => ({ name: name(deviceId), dot: 'success', note: '' })),
+        rows: active.map((deviceId) => ({ title: name(deviceId), tone: 'success' as const })),
       },
     ],
     ...(sentence !== undefined ? { sentence } : {}),
@@ -250,9 +247,9 @@ function incidentSection(input: NcAlarmContentInput, source: NcRuleFireRef): Ala
       key: pending ? 'alarm.content.startedBy' : 'alarm.content.triggeredBy',
     }),
     rows: [...firstTimes].map(([deviceId, at]) => ({
-      name: name(deviceId),
-      dot: 'danger',
-      note: ncClockText(texts.language, at, input.timeZone),
+      title: name(deviceId),
+      tone: 'danger' as const,
+      value: ncClockText(texts.language, at, input.timeZone),
     })),
     more: followers.length >= NC_ALARM_INCIDENT_MAX_FOLLOWERS,
   }
@@ -260,8 +257,13 @@ function incidentSection(input: NcAlarmContentInput, source: NcRuleFireRef): Ala
 
 function draftOf(drawing: AlarmDrawing): NotificationContentDraft {
   const { sections, sentence } = drawing
-  const listed = sections.filter(isListed)
-  const limit = listed.length > 1 ? ROWS_PER_PAGE_OF_TWO : ROWS_PER_PAGE
+  const limit = sections.filter(isListed).length > 1 ? ROWS_PER_PAGE_OF_TWO : ROWS_PER_PAGE
+  const parts = sections.map((section) =>
+    drawListPart(
+      { ...section, count: `${section.rows.length}${section.more === true ? '+' : ''}` },
+      isListed(section) ? limit : null,
+    ),
+  )
   return {
     tree: {
       kind: 'column',
@@ -269,21 +271,13 @@ function draftOf(drawing: AlarmDrawing): NotificationContentDraft {
       space: 'xl',
       pad: 'l',
       children: [
-        ...sections.map((section) => sectionNode(section, limit)),
-        ...(sentence !== undefined ? [sentenceNode()] : []),
+        ...parts.map((part) => part.node),
+        ...(sentence !== undefined ? [SENTENCE_NODE] : []),
       ],
     },
     data: {
       records: {
-        ...Object.fromEntries(
-          sections.map(({ head, title, rows, more }) => [
-            head,
-            {
-              title: { t: 'text' as const, v: title },
-              count: { t: 'text' as const, v: `${rows.length}${more === true ? '+' : ''}` },
-            },
-          ]),
-        ),
+        ...Object.assign({}, ...parts.map((part) => part.records)),
         ...(sentence !== undefined
           ? {
               coverage: {
@@ -293,63 +287,15 @@ function draftOf(drawing: AlarmDrawing): NotificationContentDraft {
             }
           : {}),
       },
-      collections: Object.fromEntries(
-        listed.map(({ head, rows }) => [
-          `${head}.items`,
-          rows.map((row) => ({
-            name: { t: 'text' as const, v: row.name },
-            dot: { t: 'ink' as const, v: row.dot },
-            note: { t: 'text' as const, v: row.note },
-          })),
-        ]),
-      ),
+      collections: Object.assign({}, ...parts.map((part) => part.collections)),
     },
   }
 }
 
-function sentenceNode(): NotificationContentNode {
-  return { kind: 'text', bind: 'coverage.text', inkBind: 'coverage.ink', size: 'm', lines: 3 }
-}
-
-/** A heading (title and count) and its paged list, when it has one. */
-function sectionNode(section: AlarmSection, limit: number): NotificationContentNode {
-  const { head } = section
-  const heading: NotificationContentNode = {
-    kind: 'row',
-    space: 'm',
-    align: 'center',
-    children: [
-      { kind: 'text', bind: `${head}.title`, size: 's', ink: 'muted', grow: true },
-      { kind: 'text', bind: `${head}.count`, size: 's', ink: 'muted' },
-    ],
-  }
-  return {
-    kind: 'column',
-    space: 'm',
-    children: isListed(section) ? [heading, pagedList(head, limit)] : [heading],
-  }
-}
-
-function pagedList(head: string, limit: number): NotificationContentNode {
-  return {
-    kind: 'list',
-    of: `${head}.items`,
-    axis: 'column',
-    space: 'm',
-    limit,
-    divided: true,
-    paged: true,
-    item: {
-      kind: 'row',
-      space: 'm',
-      align: 'center',
-      children: [
-        { kind: 'column', fillBind: '$.dot', shape: 'circle', pad: 's', children: [] },
-        { kind: 'text', bind: '$.name', size: 'm', grow: true },
-        { kind: 'text', bind: '$.note', size: 's', ink: 'muted' },
-      ],
-    },
-    // What a renderer without the pager draws in the last slot of the first page.
-    overflow: { kind: 'text', bind: '$.moreText', size: 's', ink: 'muted' },
-  }
+const SENTENCE_NODE: NotificationContentNode = {
+  kind: 'text',
+  bind: 'coverage.text',
+  inkBind: 'coverage.ink',
+  size: 'm',
+  lines: 3,
 }

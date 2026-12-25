@@ -46,6 +46,7 @@ export function pagedNode(options: {
   readonly closed: boolean
 }): NotificationContentNode {
   const { of, limit, divided, item, closed } = options
+  const [only, ...others] = item
   const closing: NotificationContentNode = {
     kind: 'column',
     showIf: '$.closing',
@@ -59,7 +60,10 @@ export function pagedNode(options: {
     limit,
     ...(divided ? { divided: true } : {}),
     paged: true,
-    item: { kind: 'column', space: 'm', children: closed ? [...item, closing] : [...item] },
+    item:
+      only !== undefined && others.length === 0 && !closed
+        ? only
+        : { kind: 'column', space: 'm', children: closed ? [...item, closing] : [...item] },
     // What a renderer without the pager draws in the last slot of the first page.
     overflow: { kind: 'text', bind: '$.moreText', size: 's', ink: 'muted' },
   }
