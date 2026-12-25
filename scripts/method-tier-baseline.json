@@ -262,6 +262,7 @@
   "dashboards.delete": "protected",
   "dashboards.duplicate": "protected",
   "dashboards.get": "protected",
+  "dashboards.judgeConditions": "protected",
   "dashboards.list": "protected",
   "dashboards.update": "protected",
   "databaseSnapshot.listDatabases": "admin",
