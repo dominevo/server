@@ -13,6 +13,7 @@ import {
   GROUP_MAGIC_CODE_CALLER_ID,
   type GroupMessage,
   type INotificationGroupsProvider,
+  judgeNotificationBlocks,
   type TokenScope,
   userError,
 } from '@dominevo/types'
@@ -223,11 +224,11 @@ describe('the request the documentation shows', () => {
     resolve(import.meta.dirname, '../../../../../docs/architecture/notifications.md'),
     'utf8',
   )
-  const start = page.indexOf('### Outside senders')
+  const start = page.indexOf('### The outside door')
   const section = page.slice(start, page.indexOf('\n### ', start + 10))
-  const recipes = [...section.matchAll(/-d (['"])(.+)\1\s*$/gm)]
+  const recipes = [...section.matchAll(/-d (['"])([\s\S]+?)\1\s*$/gm)]
 
-  function documented(kind: 'groupId' | 'magicCode'): Record<string, unknown> {
+  function documented(kind: '"body"' | 'magicCode' | '"blocks"'): Record<string, unknown> {
     const recipe = recipes.find((m) => (m[2] ?? '').includes(kind))
     if (recipe === undefined) throw new Error(`no documented ${kind} request`)
     const text = (recipe[2] ?? '')
@@ -238,7 +239,7 @@ describe('the request the documentation shows', () => {
   }
 
   it('posts with a token, exactly the body the page shows', async () => {
-    const res = await post(documented('groupId'), 'scoped-token')
+    const res = await post(documented('"body"'), 'scoped-token')
     expect(res.statusCode).toBe(200)
     expect(calls[0]).toMatchObject({ groupId: 'g1' })
   })
@@ -247,6 +248,12 @@ describe('the request the documentation shows', () => {
     const res = await post(documented('magicCode'))
     expect(res.statusCode).toBe(200)
     expect(calls[0]).toMatchObject({ magicCode: GOOD_CODE })
+  })
+
+  it('posts a list, exactly the blocks the page shows, and the judge takes them', async () => {
+    const res = await post(documented('"blocks"'), 'scoped-token')
+    expect(res.statusCode).toBe(200)
+    expect(judgeNotificationBlocks(calls[0]?.message.blocks)).toMatchObject({ ok: true })
   })
 })
 
