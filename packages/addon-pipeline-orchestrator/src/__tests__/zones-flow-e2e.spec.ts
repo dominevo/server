@@ -182,12 +182,14 @@ describe('zones flow — end-to-end', () => {
       motion: [],
       detection: [detectionInclude],
       package: [],
+      alarm: [],
     })
     await rules.setRules({ deviceId: 1, stage: 'motion', rules: [motionExclude] })
     expect(mirror.slices.get('zone-rules')).toEqual({
       motion: [motionExclude],
       detection: [detectionInclude],
       package: [],
+      alarm: [],
     })
   })
 
@@ -199,6 +201,7 @@ describe('zones flow — end-to-end', () => {
       motion: [],
       detection: [detectionInclude],
       package: [],
+      alarm: [],
     })
     // Both slices live independently — no slice key collisions.
     expect([...mirror.slices.keys()].toSorted()).toEqual(['zone-rules', 'zones'])

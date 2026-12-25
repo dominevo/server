@@ -10,6 +10,7 @@ import type {
   SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
+import type { NcAlarmZoneState } from './alarm/alarm-zone-gate.js'
 import type { CalendarDigestAdoptPort } from './calendar-events/calendar-events-handover.js'
 import type { CalendarEventsListed } from './calendar-events/calendar-events-producer.js'
 import type { GroupPostReader } from './group-post-history.js'
@@ -353,6 +354,13 @@ export interface NotificationCenterDeps {
   readonly readDeviceZoneIds?: (
     ids: readonly number[],
   ) => Promise<ReadonlyMap<number, readonly string[]>>
+  /**
+   * The zones and `alarm` stage zone rules of a camera, from MEMORY (D1263): synchronous, no I/O.
+   * `null` = not known now, which never keeps the alarm from triggering. Absent = no such rules.
+   */
+  readonly alarmZoneState?: (deviceId: number) => NcAlarmZoneState | null
+  /** Load what {@link alarmZoneState} answers from, before the boot replay. Bounded; never throws. */
+  readonly warmAlarmZoneState?: (deviceId: number) => Promise<void>
   /**
    * Every scene this process can answer for, for the `scene` rule gate.
    *

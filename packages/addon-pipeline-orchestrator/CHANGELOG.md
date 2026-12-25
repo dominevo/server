@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Its widgets have Italian names and descriptions
 - A dashboard offers only cameras for its widgets
+### Added
+
+- Camera zones have an Alarm Rules section, and the motion rules say that they do not stop detections or the alarm.
 
 ## [0.1.247] - 2026-12-25
 

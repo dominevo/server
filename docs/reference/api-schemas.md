@@ -12538,7 +12538,7 @@ Enum: `"include" \| "exclude"`
 
 ### `ZoneRuleStageEnum`
 
-Enum: `"motion" \| "detection" \| "package"`
+Enum: `"motion" \| "detection" \| "package" \| "alarm"`
 
 ### `ZoneSchema`
 

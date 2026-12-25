@@ -55,7 +55,12 @@
     "title": {
       "motion": "Regole di movimento",
       "detection": "Regole di rilevamento",
-      "package": "Regole pacchi"
+      "package": "Regole pacchi",
+      "alarm": "Regole di allarme"
+    },
+    "hint": {
+      "motion": "Decide solo quale movimento conta come movimento rilevato. Un’esclusione qui non ferma i rilevamenti né l’allarme.",
+      "alarm": "Decide solo se l’allarme scatta. Registrazioni ed eventi non cambiano."
     },
     "add": "Aggiungi regola",
     "addShort": "Aggiungi",

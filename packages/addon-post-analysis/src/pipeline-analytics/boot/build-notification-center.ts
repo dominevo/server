@@ -414,6 +414,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           ...(coverage?.has(d.id) ? { detectionActive: coverage.get(d.id) === true } : {}),
         }))
       },
+      alarmZoneState: (deviceId) => this.deps.alarmZoneState(deviceId),
+      warmAlarmZoneState: (deviceId) => this.deps.warmAlarmZoneState(deviceId),
       // WHICH ZONES each camera owns, so a multi-camera rule can scope its
       // `zones` condition to the camera the operator drew each polygon on.
       // Mirror-first through `DeviceZoneResolver` — the same resolver (and the

@@ -25,7 +25,7 @@ export type ZoneRuleMode = z.infer<typeof ZoneRuleModeEnum>
  *
  * - `addon-motion-wasm` → `motionZoneRules: ZoneRule[]` (motion stage)
  * - `addon-detection-pipeline` → `detectionZoneRules: ZoneRule[]` (detection stage)
- * - future: notification rules, audio gating, etc.
+ * - `addon-post-analysis` notification centre → the `alarm` stage (D1263)
  *
  * One rule applies to N zones (`zoneIds[]`) so the operator can
  * express "ignore motion in ALL of {garden, street}" with a single

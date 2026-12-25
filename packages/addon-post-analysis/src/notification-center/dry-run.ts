@@ -33,6 +33,7 @@ import type {
   NcTestResult,
 } from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
+import type { NcAlarmZoneGate } from './alarm/alarm-zone-gate.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 
 // The outbox window's default lives in `PRUNE_WINDOW_DEFAULT_DAYS` with every
@@ -44,6 +45,8 @@ const TEST_RULE_MAX_RESULTS = 200
 export interface DryRunHost {
   scheduleSite(): TimeSite | undefined
   readonly deps: NotificationCenterDeps
+  /** The camera's `alarm` zone rules (D1263). */
+  readonly alarmZones: NcAlarmZoneGate
   readonly actionStepsOf: ActionStepsOf
   deviceStateLookup(read: (deviceId: number) => string | undefined): NcDeviceStateLookup
   readonly deviceStates: NcDeviceStateCache
@@ -182,11 +185,15 @@ export async function dryRun(
   const results: NcTestResult[] = []
   for (const subject of subjects.sort((a, b) => b.timestamp - a.timestamp)) {
     if (results.length >= TEST_RULE_MAX_RESULTS) break
-    const evaluation = evaluateRule(rule, subject, lookup, zoneLookup, sceneLookup, {
-      actionStepsOf: host.actionStepsOf,
-      readings,
-      ...siteOption(host.scheduleSite()),
-    })
+    const evaluation = host.alarmZones.judge(
+      rule,
+      subject,
+      evaluateRule(rule, subject, lookup, zoneLookup, sceneLookup, {
+        actionStepsOf: host.actionStepsOf,
+        readings,
+        ...siteOption(host.scheduleSite()),
+      }),
+    )
     results.push({
       recordId: subject.recordId,
       // dryRun only builds object/track/package subjects (audio, occupancy,

@@ -87,7 +87,7 @@ const RULES_STORE_KEY = 'zoneRules'
 /** Cap name for the unified runtime-state slice. Matches the cap's
  *  declared `name` so the codegen DeviceProxy auto-wires
  *  `device.state.zoneRules`. The slice value is the full
- *  `{motion, detection}` object — both stages travel together so a
+ *  per-stage object — every stage travels together so a
  *  single reactive handle covers every consumer. */
 const ZONE_RULES_CAP_NAME = 'zone-rules'
 
@@ -110,6 +110,7 @@ const ZoneRulesBlockSchema = z
     // (design §3.1, Phase 4); this keeps the typed index (`block[stage]`)
     // exhaustive over the widened enum.
     package: z.unknown().optional(),
+    alarm: z.unknown().optional(),
   })
   .passthrough()
 type ZoneRulesBlock = z.infer<typeof ZoneRulesBlockSchema>
@@ -118,6 +119,7 @@ interface PerStageStore {
   readonly motion?: unknown
   readonly detection?: unknown
   readonly package?: unknown
+  readonly alarm?: unknown
 }
 
 /**
@@ -348,7 +350,7 @@ export class ZoneRulesProvider implements IZoneRulesProvider {
     // the other stages' rules survive this update (whole-blob round-trip).
     await this.rulesState(deviceId).update((prev) => ({ ...prev, [stage]: rules }))
 
-    // Mirror the FULL per-stage slice (`{motion, detection, package}`) —
+    // Mirror the FULL per-stage slice —
     // consumer code reads via `device.state.zoneRules.value.<stage>` and the
     // codegen DeviceProxy keeps every branch in lock-step. Each sibling stage's
     // current value comes from the cache (populated above for `stage`; loaded
@@ -381,7 +383,7 @@ export class ZoneRulesProvider implements IZoneRulesProvider {
   }
 
   /**
-   * Assemble the unified `{motion, detection, package}` mirror value from every
+   * Assemble the unified per-stage mirror value from every
    * stage's current rules. The stage just written is already in `perDevice`;
    * siblings resolve from the cache when present, else a lazy store read (which
    * also warms the cache). Iterates {@link ALL_STAGES} so it stays exhaustive
@@ -408,6 +410,7 @@ export class ZoneRulesProvider implements IZoneRulesProvider {
       motion: [],
       detection: [],
       package: [],
+      alarm: [],
     }
     for (const s of ALL_STAGES) {
       slice[s] = perDevice.get(s) ?? (await this.loadRules(deviceId, s))

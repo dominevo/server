@@ -10,7 +10,7 @@ import type { Zone } from '@dominevo/types'
 
 const hoisted = vi.hoisted(() => ({
   setRules: vi.fn(),
-  slice: { motion: [], detection: [], package: [] },
+  slice: { motion: [], detection: [], package: [], alarm: [] },
 }))
 
 vi.mock('@dominevo/ui-library', async () => {
@@ -75,6 +75,21 @@ describe('ZoneRulesEditor save', () => {
     const sent = hoisted.setRules.mock.calls[0]?.[0] as { deviceId: number; stage: string }
     expect(sent.deviceId).toBe(7)
     expect(sent.stage).toBe('motion')
+  })
+
+  it('an alarm rule is saved on the alarm stage, and the section says what it decides', async () => {
+    hoisted.setRules.mockResolvedValue(undefined)
+    render(<ZoneRulesEditor dev={DEV} deviceId={7} stage="alarm" zones={ZONES} />)
+    expect(screen.getByText('rules.hint.alarm').tagName).toBe('P')
+    fireEvent.click(screen.getByTitle('rules.add'))
+    fireEvent.click(screen.getByText('rules.save'))
+    await waitFor(() => expect(hoisted.setRules).toHaveBeenCalledTimes(1))
+    expect(hoisted.setRules.mock.calls[0]?.[0]).toMatchObject({ deviceId: 7, stage: 'alarm' })
+  })
+
+  it('a stage without a hint shows none', () => {
+    render(<ZoneRulesEditor dev={DEV} deviceId={7} stage="detection" zones={ZONES} />)
+    expect(screen.queryByText(/^rules\.hint\./)).toBeNull()
   })
 
   it('shows the error when the save is rejected', async () => {

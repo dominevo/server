@@ -483,7 +483,7 @@ export const CAP_STATE_FIELD_PRESENCE: Readonly<
   "weather-station": { "dewPoint": "optional", "feelsLike": "optional", "humidity": "optional", "lastFetchedAt": "required", "pressure": "optional", "rain24h": "optional", "rainDaily": "optional", "rainEvent": "optional", "rainMonthly": "optional", "rainRate": "optional", "rainWeekly": "optional", "rainYearly": "optional", "solarRadiation": "optional", "temperature": "optional", "uv": "optional", "vpd": "optional", "windBearing": "optional", "windBearingAvg": "optional", "windGust": "optional", "windGustMax": "optional", "windSpeed": "optional" },
   "workload": { "addresses": "required", "autostart": "required", "hostDeviceId": "required", "image": "required", "lastFetchedAt": "required", "os": "required", "ports": "required", "resources": "required", "since": "required", "state": "required", "updateAvailable": "required", "version": "required" },
   "zone-analytics": { "frame": "required", "frameHeight": "required", "frameWidth": "required", "stationaryObjects": "optional", "ts": "required", "unzoned": "required", "zones": "required" },
-  "zone-rules": { "detection": "required", "motion": "required", "package": "required" },
+  "zone-rules": { "alarm": "optional", "detection": "required", "motion": "required", "package": "required" },
   "zones": { "zones": "required" },
 })
 

@@ -345,7 +345,7 @@ describe('zone-rules mirror — boot hydration', () => {
       {
         deviceId: DEVICE,
         capName: 'zone-rules',
-        slice: { motion: [motionExclude], detection: [], package: [] },
+        slice: { motion: [motionExclude], detection: [], package: [], alarm: [] },
       },
     ])
     expect(await provider.hydrateMirror(DEVICE)).toBe('unchanged')

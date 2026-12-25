@@ -130,6 +130,7 @@ covers:
   - packages/types/src/schemas/notification-blocks.ts
   - packages/system/src/builtins/personal-devices/push/closed-notification.ts
   - server/backend/src/api/notify-route.ts
+  - packages/addon-post-analysis/src/notification-center/alarm/alarm-zone-gate.ts
   - packages/addon-media-library/src/notifications/**
   - packages/addon-post-analysis/src/notification-center/**
   - packages/addon-notifiers/src/**
@@ -4863,6 +4864,22 @@ match (`ruleAutoTriggersAlarm`) — no `onTrigger` sequence required, and sirens
 are never part of that path. Post-siren policy is per mode on the panel:
 `postTriggeredAction` = `rearmAfter` | `disableAfter` | `doNothing`, with
 `triggeredDurationSec` as the duration (ignored for `doNothing`).
+
+### Which part of the picture may set it off ([D1263](../decisions/adr-1263-the-alarm-has-its-own-zone-stage-and-a-refused-subject-is-judged-again-where-it-is-now.md), planning#1619)
+
+A camera's `alarm` zone rules (device page, Detection pipeline, Zones, "Alarm Rules") say once which
+detections may trigger the panel. `alarm/alarm-zone-gate.ts` judges a detection rule that triggers it
+(`ruleAutoTriggersAlarm`) after the rule's own conditions, on the subject's CURRENT box, with the
+detection stage's engine. A refusal is a non-match: no trigger, no push, no action, no cooldown.
+
+- **The walk-out.** A refused match is held, and each processed frame of that track judges its new box
+  (`observeTrackBoxes`), because a subject that leaves a zone it still touches produces no event.
+- **Every doubt lets the alarm go off**: rules or zones not in memory, no box, a deleted zone. The boot
+  replay loads the zones first (`warmAlarmZoneState`, at most 5 s).
+- **Not filtered:** a rule delivered at track end (no current box), sensors, every rule not gated on the panel.
+- **Why did it not go off?** Log, tagged with the camera: `alarm not triggered — the subject is outside
+  the alarm zones`, with the track, the zone and both rules. The rule test and `event matched NO rule`
+  give `alarmZones`. `alarm zones not applied — the alarm may go off` is the opposite: it could not judge.
 
 ### The alarm SPEAKS — and a rule-triggered alarm says it once (D126, 2026-08-13)
 

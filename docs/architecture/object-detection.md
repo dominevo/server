@@ -24,7 +24,7 @@ A box that survives to a notification passed all of these, in order:
 | 2 | `executor.matchesMacroFilter` | `enabledMacroClasses` | class not enabled ⇒ dropped |
 | 3 | `executor.matchesMacroFilter` | `minConfidence<Macro>` | score below the macro floor ⇒ dropped |
 | 4 | `executor` | `fullFrameGuardMaxConfidence` | near-full-frame LOW-confidence box ⇒ dropped |
-| 5 | zone rules | `zoneRules.<stage>` | outside an `include` zone ⇒ not gated in |
+| 5 | zone rules | `zoneRules.<stage>` | outside an `include` zone ⇒ not gated in. Stages `motion`, `detection`, `package`; the fourth, `alarm`, removes nothing here: it decides only whether a detection may trigger the alarm ([D1263](../decisions/adr-1263-the-alarm-has-its-own-zone-stage-and-a-refused-subject-is-judged-again-where-it-is-now.md)) |
 | 6 | zone MEMBERSHIP | `zoneMembershipMinOverlap` | too little of the box inside ⇒ the zone is not stamped |
 | 7 | notification rule | `minConfidence`, `minImportance`, `minLabelConfidence` | subject below the bar ⇒ no notification |
 

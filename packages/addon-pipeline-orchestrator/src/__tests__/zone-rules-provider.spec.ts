@@ -103,7 +103,7 @@ describe('ZoneRulesProvider', () => {
     expect(api.setCapSlice).toHaveBeenCalledWith({
       deviceId: 1,
       capName: 'zone-rules',
-      slice: { motion: [], detection: [detectionInclude], package: [] },
+      slice: { motion: [], detection: [detectionInclude], package: [], alarm: [] },
     })
     expect(onChange).toHaveBeenCalledWith(1, 'detection', [detectionInclude])
   })
@@ -116,9 +116,21 @@ describe('ZoneRulesProvider', () => {
     expect(api.setCapSlice).toHaveBeenCalledWith({
       deviceId: 1,
       capName: 'zone-rules',
-      slice: { motion: [], detection: [], package: [packageInclude] },
+      slice: { motion: [], detection: [], package: [packageInclude], alarm: [] },
     })
     expect(onChange).toHaveBeenCalledWith(1, 'package', [packageInclude])
+  })
+
+  it('a store block written before the alarm stage reads as no alarm rules, and keeps its own', async () => {
+    store.data.set(1, { zoneRules: { motion: [motionExclude] } })
+    expect(await provider.listRules({ deviceId: 1, stage: 'alarm' })).toEqual([])
+    const alarmExclude: ZoneRule = { ...motionExclude, id: 'a-1' }
+    await provider.setRules({ deviceId: 1, stage: 'alarm', rules: [alarmExclude] })
+    expect(api.setCapSlice).toHaveBeenLastCalledWith({
+      deviceId: 1,
+      capName: 'zone-rules',
+      slice: { motion: [motionExclude], detection: [], package: [], alarm: [alarmExclude] },
+    })
   })
 
   it('package + motion + detection all survive in the unified slice', async () => {

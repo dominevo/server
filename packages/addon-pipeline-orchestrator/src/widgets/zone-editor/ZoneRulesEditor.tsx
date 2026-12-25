@@ -3,7 +3,7 @@
  *
  * Bound to the DeviceProxy reactive state for live updates:
  *   - `useDeviceStateSlice(dev?.state.zoneRules)` reads the unified
- *     `{motion, detection}` runtime-state slice and re-renders on
+ *     per-stage runtime-state slice and re-renders on
  *     every push from the orchestrator's mirror write.
  *   - `trpcClient.zoneRules.setRules` with an explicit `deviceId` for the
  *     bulk-replace mutation (a cluster singleton: the device proxy has no
@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Zone, ZoneRule, ZoneRuleStage, DeviceProxy } from '@dominevo/types'
 import { MACRO_LABELS } from '@dominevo/types'
 import { useT } from '../../i18n/index.js'
-import { zoneRuleStageTitle } from './zone-rule-stage.js'
+import { zoneRuleStageHint, zoneRuleStageTitle } from './zone-rule-stage.js'
 import { stageHasClassFilter } from './zone-rule-class-filter.js'
 import { newZoneId } from './types'
 import {
@@ -135,7 +135,7 @@ export function ZoneRulesEditor({ dev, deviceId, stage, zones, title }: ZoneRule
   const { t } = useT()
   const system = useSystem()
   // Reactive read — re-renders on every mirror push for the unified
-  // `zone-rules` slice. The slice carries both stages; we pick the
+  // `zone-rules` slice. The slice carries every stage; we pick the
   // one this editor owns.
   const rulesSlice = useDeviceStateSlice(dev?.state.zoneRules)
   const persisted = useMemo<readonly ZoneRule[]>(
@@ -149,7 +149,7 @@ export function ZoneRulesEditor({ dev, deviceId, stage, zones, title }: ZoneRule
   const [error, setError] = useState<string | null>(null)
 
   // Object-class chips only make sense where the gate reads `classFilter`
-  // (detection stage). Motion regions have no class and package objects are
+  // (detection and alarm stages). Motion regions have no class and package objects are
   // always the `package` class, so the selector is hidden there — it would
   // be a control that changes nothing. See `zone-rule-class-filter.ts`.
   const showClassFilter = stageHasClassFilter(stage)
@@ -229,6 +229,7 @@ export function ZoneRulesEditor({ dev, deviceId, stage, zones, title }: ZoneRule
   }
 
   const canSave = dirty && !saving
+  const hint = zoneRuleStageHint(stage)
 
   return (
     <div className="rounded-md border border-border bg-surface/40 p-2.5">
@@ -259,6 +260,8 @@ export function ZoneRulesEditor({ dev, deviceId, stage, zones, title }: ZoneRule
           </Button>
         </div>
       </div>
+
+      {hint !== null && <p className="text-xs text-foreground-muted mb-2 leading-snug">{hint}</p>}
 
       {drafts.length === 0 ? (
         <p className="text-[10px] text-foreground-subtle italic px-1 py-1.5 leading-tight">

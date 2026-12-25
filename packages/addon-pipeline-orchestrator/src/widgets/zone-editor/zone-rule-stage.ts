@@ -24,6 +24,24 @@ export function zoneRuleStageTitle(stage: ZoneRuleStage): string {
       return translate('rules.title.detection')
     case 'package':
       return translate('rules.title.package')
+    case 'alarm':
+      return translate('rules.title.alarm')
+  }
+}
+
+/**
+ * One help sentence under the title, for the stages whose effect is easily taken for another
+ * one's: an exclusion on the motion stage looks like it silences the camera, and it does not.
+ */
+export function zoneRuleStageHint(stage: ZoneRuleStage): string | null {
+  switch (stage) {
+    case 'motion':
+      return translate('rules.hint.motion')
+    case 'alarm':
+      return translate('rules.hint.alarm')
+    case 'detection':
+    case 'package':
+      return null
   }
 }
 

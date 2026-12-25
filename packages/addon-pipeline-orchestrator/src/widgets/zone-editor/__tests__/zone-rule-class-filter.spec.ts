@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { stageHasClassFilter } from '../zone-rule-class-filter.js'
 
 describe('stageHasClassFilter', () => {
-  it('shows the class selector only for the detection stage', () => {
+  it('shows the class selector for the detection stage', () => {
     // detection zone engine passes getClassName → classFilter is consumed.
     expect(stageHasClassFilter('detection')).toBe(true)
+  })
+
+  it('shows the class selector for alarm rules (the same engine judges them)', () => {
+    expect(stageHasClassFilter('alarm')).toBe(true)
   })
 
   it('hides the class selector for package rules (always the package class)', () => {

@@ -11,7 +11,7 @@ import { ZoneRuleSchema } from './schemas/zone-rule.js'
  * Extend the enum here when a new gating consumer comes online (audio
  * gating, alert filtering, …) — no other surface needs to change.
  */
-export const ZoneRuleStageEnum = z.enum(['motion', 'detection', 'package'])
+export const ZoneRuleStageEnum = z.enum(['motion', 'detection', 'package', 'alarm'])
 export type ZoneRuleStage = z.infer<typeof ZoneRuleStageEnum>
 
 /**
@@ -61,7 +61,7 @@ export const zoneRulesCapability = {
    * Runtime-state slice — every stage mirrored together so consumers
    * see one reactive handle (`device.state.zoneRules.value`) instead
    * of one per stage. Bulk-replace mutations on any stage write the full
-   * `{motion, detection, package}` shape, so subscribers always get the
+   * `{motion, detection, package, alarm}` shape, so subscribers always get the
    * complete current set. Consumers that only care about one stage
    * just read the matching property.
    *
@@ -72,11 +72,16 @@ export const zoneRulesCapability = {
    * (Phase 4): every mutation mirrors the full `{motion, detection,
    * package}` shape, so consumers read the current package rules directly
    * off `device.state.zoneRules.value.package`.
+   *
+   * `alarm` decides only whether a rule gated on `armed_*` may trigger the
+   * alarm panel for a subject seen here (D1263). It is optional because a slice
+   * written before the stage existed is restored without it: absent = no rules.
    */
   runtimeState: z.object({
     motion: z.array(ZoneRuleSchema).readonly(),
     detection: z.array(ZoneRuleSchema).readonly(),
     package: z.array(ZoneRuleSchema).readonly(),
+    alarm: z.array(ZoneRuleSchema).readonly().optional(),
   }),
 
   /**

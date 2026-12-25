@@ -55,7 +55,12 @@
     "title": {
       "motion": "Motion Rules",
       "detection": "Detection Rules",
-      "package": "Package Rules"
+      "package": "Package Rules",
+      "alarm": "Alarm Rules"
+    },
+    "hint": {
+      "motion": "Only decides which movement counts as motion. An exclusion here does not stop detections or the alarm.",
+      "alarm": "Only decides whether the alarm goes off. Recordings and events are not affected."
     },
     "add": "Add rule",
     "addShort": "Add",

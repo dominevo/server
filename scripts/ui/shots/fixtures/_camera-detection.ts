@@ -359,6 +359,15 @@ export const cameraDetectionHandlers = (legacy: boolean): Readonly<Record<string
             enabled: true,
           },
         ],
+        alarm: [
+          {
+            id: 'alarm-area',
+            name: 'Outside the property',
+            zoneIds: ['uscio'],
+            mode: 'exclude',
+            enabled: true,
+          },
+        ],
       }
     }
     return null

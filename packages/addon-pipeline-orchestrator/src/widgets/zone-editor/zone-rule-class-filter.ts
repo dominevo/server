@@ -3,10 +3,10 @@ import type { ZoneRuleStage } from '@dominevo/types'
 /**
  * Zone-rule stages whose gate ACTUALLY reads `rule.classFilter`.
  *
- * Only the DETECTION stage narrows by object class: the detection zone
- * engine (`addon-post-analysis` `zone-engine.filterDetections`) passes a
- * `getClassName` accessor, so a rule's `classFilter` selects which
- * detection classes it applies to.
+ * The DETECTION and ALARM stages narrow by object class: both are judged by
+ * the detection zone engine (`addon-post-analysis`
+ * `zone-engine.filterDetections`), which passes a `getClassName` accessor, so
+ * a rule's `classFilter` selects which classes it applies to.
  *
  * The other stages do NOT consume `classFilter`, so a class selector on
  * them is a control that changes nothing:
@@ -17,7 +17,10 @@ import type { ZoneRuleStage } from '@dominevo/types'
  *     crop-zone resolver and the package-drop detector read only
  *     `zoneIds`/`enabled`, never `classFilter`.
  */
-const STAGES_WITH_CLASS_FILTER: ReadonlySet<ZoneRuleStage> = new Set<ZoneRuleStage>(['detection'])
+const STAGES_WITH_CLASS_FILTER: ReadonlySet<ZoneRuleStage> = new Set<ZoneRuleStage>([
+  'detection',
+  'alarm',
+])
 
 /** Whether the rule editor should show the object-class selector for `stage`. */
 export function stageHasClassFilter(stage: ZoneRuleStage): boolean {

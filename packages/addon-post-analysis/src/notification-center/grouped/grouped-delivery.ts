@@ -231,7 +231,7 @@ function pairKey(ruleId: string, trackId: string): string {
 }
 
 /** The overlay a label hook or a closed-track subject sets on a member (C14, C16). */
-function overlayOf(label: {
+export function overlayOf(label: {
   readonly label?: string
   readonly identityId?: string
   readonly labelKind?: 'identity' | 'plate'
@@ -336,7 +336,11 @@ export class NcGroupedDelivery {
       // A candidate needs BOTH signals (review T3-M2): `pendingOn` alone also marks a
       // FINAL subject recognised as somebody else.
       const pending = relaxed.pendingOn !== undefined && relaxed.pendingOn.length > 0
-      if (!pending || outlook.final) return { kind: 'no-match', evaluation: full }
+      if (!pending || outlook.final) {
+        // A candidate the alarm zones refused (D1263) says THAT: it is judged again when it moves.
+        const refused = relaxed.alarmZoneRefusal !== undefined && !outlook.final
+        return { kind: 'no-match', evaluation: refused ? relaxed : full }
+      }
     } else {
       this.deps.runActions(rule, subject, controls)
     }

@@ -220,6 +220,12 @@ export async function reconcile(host: DrainSnoozeHost): Promise<void> {
     const ordered = [...events]
       .filter((e) => e.timestamp < until)
       .sort((a, b) => a.timestamp - b.timestamp)
+    // The camera's alarm zones are not in memory yet after a restart, and an unknown zone never
+    // refuses: without this read a refused detection would trigger the alarm at every boot (D1263).
+    const warm = host.deps.warmAlarmZoneState
+    if (warm !== undefined) {
+      await Promise.allSettled([...new Set(ordered.map((e) => e.deviceId))].map((id) => warm(id)))
+    }
     for (const event of ordered) {
       // Same serialized chain as the live hooks — reconcile and live
       // evaluations can never interleave around the cooldown map. Package

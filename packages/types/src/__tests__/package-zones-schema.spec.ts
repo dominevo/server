@@ -16,7 +16,26 @@ import { EventCategory } from '../enums/event-category.js'
 describe('package-zones schema (Phase 1)', () => {
   it('ZoneRuleStageEnum carries the package stage alongside motion/detection', () => {
     expect(ZoneRuleStageEnum.options).toContain('package')
-    expect(ZoneRuleStageEnum.options).toEqual(['motion', 'detection', 'package'])
+    expect(ZoneRuleStageEnum.options).toEqual(['motion', 'detection', 'package', 'alarm'])
+  })
+
+  it('a slice stored before the alarm stage existed is still valid, with no alarm rules', () => {
+    const parsed = zoneRulesCapability.runtimeState.parse({
+      motion: [],
+      detection: [],
+      package: [],
+    })
+    expect(parsed.alarm).toBeUndefined()
+  })
+
+  it('zone-rules runtimeState carries the alarm rules', () => {
+    const parsed = zoneRulesCapability.runtimeState.parse({
+      motion: [],
+      detection: [],
+      package: [],
+      alarm: [{ id: 'r1', zoneIds: ['yard'], mode: 'exclude' }],
+    })
+    expect(parsed.alarm?.[0]?.zoneIds).toEqual(['yard'])
   })
 
   it('zone-rules runtimeState mirrors a package array (defaults to empty list)', () => {

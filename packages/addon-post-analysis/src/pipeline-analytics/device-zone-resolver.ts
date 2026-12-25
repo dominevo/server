@@ -97,6 +97,16 @@ export class DeviceZoneResolver {
   }
 
   /**
+   * The catalogue already in memory, with no read: `undefined` = nothing known. For a one-shot
+   * event, which never waits on a read (D49); the frame path's `resolve` keeps it warm.
+   */
+  peek(deviceId: number): readonly Zone[] | undefined {
+    const mirrored = this.deps.readMirror(deviceId)
+    if (mirrored !== undefined && mirrored.length > 0) return mirrored
+    return this.entries.get(deviceId)?.zones ?? mirrored
+  }
+
+  /**
    * Force the next `resolve` to re-ask the capability. Wired to the mirror's
    * push callback: an operator who deletes their LAST zone pushes `{zones: []}`,
    * and without this the cached non-empty answer would outlive the deletion by

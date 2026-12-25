@@ -6752,7 +6752,7 @@
 - **Meta:** scope: `device` · mode: `singleton` · mount: `singleton` · deviceTypes: `camera`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IZoneRulesProvider`
-- **runtimeState:** `{ motion: ZoneRuleSchema[]; detection: ZoneRuleSchema[]; package: ZoneRuleSchema[] }`
+- **runtimeState:** `{ motion: ZoneRuleSchema[]; detection: ZoneRuleSchema[]; package: ZoneRuleSchema[]; alarm?: ZoneRuleSchema[] }`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|

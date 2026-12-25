@@ -84,6 +84,7 @@ import {
 } from './alarm/alarm-push-policy.js'
 import { NcAlarmSensorsReadLog } from './alarm/alarm-sensors.js'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
+import { NcAlarmZoneGate, type NcTrackBoxes } from './alarm/alarm-zone-gate.js'
 import type { AlarmArmHost } from './alarm-arm.js'
 import {
   actuateWithAttribution as runActuateWithAttribution,
@@ -228,7 +229,11 @@ import {
 } from './granted-actions.js'
 import { NcDeliveryGroupWindow } from './group-window.js'
 import { type NcGroupedFate } from './grouped/grouped-close-pass.js'
-import { NcGroupedDelivery, type NcGroupedTrackLedger } from './grouped/grouped-delivery.js'
+import {
+  NcGroupedDelivery,
+  type NcGroupedTrackLedger,
+  overlayOf,
+} from './grouped/grouped-delivery.js'
 import type {
   NcRecognitionOutlook,
   NcRecognitionOutlookQuery,
@@ -239,6 +244,7 @@ import {
   type NcGroupedCloseReason,
   type NcGroupedMember,
   type NcGroupedWindow,
+  withLabelOverlay,
 } from './grouped/grouped-window-buffer.js'
 import {
   type NcGroupMemberFate,
@@ -639,6 +645,8 @@ export class NotificationCenter implements NcEventConsumer {
    *  reload tick, read with no I/O inside the engine — see
    *  `zone-owner-cache.ts` / `zone-ownership.ts`. */
   private readonly zoneOwners: NcZoneOwnershipCache
+  /** Which detections may trigger the alarm, per camera (D1263). */
+  private readonly alarmZones: NcAlarmZoneGate
   /** Runs a matched rule's Actions through `actions.run`. Null when the Actions cap is not wired. */
   private readonly actionRunner: NcRuleActionRunner | null
   /** Grants behind the tap-through buttons. In-process and single-use — read
@@ -1238,6 +1246,12 @@ export class NotificationCenter implements NcEventConsumer {
       ...(deps.linkedCamerasOf !== undefined ? { linkedCamerasOf: deps.linkedCamerasOf } : {}),
       unmutedCameras: (cameraIds) => this.unmutedCameras(cameraIds),
       beginLinkedStills: (request) => this.beginLinkedStills(request),
+    })
+    this.alarmZones = new NcAlarmZoneGate({
+      logger: this.logger.child('alarm-zones'),
+      now: this.now,
+      state: (id) =>
+        deps.alarmZoneState === undefined ? { zones: [], rules: [] } : deps.alarmZoneState(id),
     })
     this.groupStore = new NcGroupStore({
       ...durableStore,
@@ -2562,7 +2576,16 @@ export class NotificationCenter implements NcEventConsumer {
    */
   onTrackLabelChanged(input: NcTrackLabelChanged): void {
     if (!this.evaluationActive) return
-    void this.onChain('label-changed', () => this.grouped.onLabelChanged(input), input.deviceId)
+    void this.onChain(
+      'label-changed',
+      () => {
+        this.alarmZones.relabel(input.deviceId, input.trackId, (subject) =>
+          withLabelOverlay(subject, overlayOf(input.label)),
+        )
+        return this.grouped.onLabelChanged(input)
+      },
+      input.deviceId,
+    )
   }
 
   /**
@@ -2571,7 +2594,23 @@ export class NotificationCenter implements NcEventConsumer {
    */
   onTracksFused(input: NcTracksFused): void {
     if (!this.evaluationActive) return
-    void this.onChain('tracks-fused', () => this.grouped.onTracksFused(input), input.deviceId)
+    void this.onChain(
+      'tracks-fused',
+      () => {
+        this.alarmZones.onTracksFused(input)
+        return this.grouped.onTracksFused(input)
+      },
+      input.deviceId,
+    )
+  }
+
+  /**
+   * One processed frame's observed tracks: an alarm rule the camera's alarm zones refused is
+   * judged again where the subject is now (D1263). Costs nothing while nothing is held.
+   */
+  observeTrackBoxes(frame: NcTrackBoxes): void {
+    if (!this.evaluationActive) return
+    for (const event of this.alarmZones.observe(frame)) this.consumeEvent(event)
   }
 
   /** D692: the open grouped windows — the tester, the status and the specs read it. */
@@ -3713,7 +3752,11 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   private evaluateGrouped(rule: NcRule, subject: NcRuleSubject, relax: boolean): NcEvaluation {
-    return runEvaluateGrouped(this.ruleActionDispatchHost(), rule, subject, relax)
+    return this.alarmZones.judge(
+      rule,
+      subject,
+      runEvaluateGrouped(this.ruleActionDispatchHost(), rule, subject, relax),
+    )
   }
 
   private groupedLedger(): NcGroupedTrackLedger {
@@ -3925,6 +3968,9 @@ export class NotificationCenter implements NcEventConsumer {
       scheduleSite: () => self.scheduleSite(),
       get actionStepsOf() {
         return self.actionStepsOf
+      },
+      get alarmZones() {
+        return self.alarmZones
       },
       alarmPushVerdict: (rule, deviceId, phase) => self.alarmPushVerdict(rule, deviceId, phase),
       buildEntries: (rule, subject, kind, matchedOn, userTargets, origin, cooldown, extras) =>
@@ -4566,6 +4612,9 @@ export class NotificationCenter implements NcEventConsumer {
       scheduleSite: () => self.scheduleSite(),
       get actionStepsOf() {
         return self.actionStepsOf
+      },
+      get alarmZones() {
+        return self.alarmZones
       },
       get deps() {
         return self.deps

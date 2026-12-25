@@ -70,6 +70,7 @@ import {
   type AudioWindowSpec,
   audioSpecFromCondition,
 } from './audio-rule-matcher.js'
+import type { NcAlarmZoneRefusal } from './alarm/alarm-zone-gate.js'
 import type { NcLinkedStills } from './linked-stills.js'
 import type { OccupancyEdge } from './occupancy-watcher.js'
 import { type NcSceneObservation, sceneConditionSatisfied } from './scene-state-cache.js'
@@ -630,7 +631,7 @@ export interface NcRuleSubject {
  * (dim ≤ 0) — the caller then omits the subject bbox and `customZones` fails
  * closed rather than testing pixel coords against a 0..1 polygon.
  */
-function normalizeBbox(
+export function normalizeBbox(
   bbox: ObjectEvent['bbox'],
   frameWidth: number | undefined,
   frameHeight: number | undefined,
@@ -1185,6 +1186,8 @@ export interface NcEvaluation {
    * final (spec §3.2 / §4).
    */
   readonly pendingOn?: readonly NcRecognitionCondition[]
+  /** On an `alarmZones` non-match (D1263): the zone rule that kept the alarm from triggering. */
+  readonly alarmZoneRefusal?: NcAlarmZoneRefusal
 }
 
 /**

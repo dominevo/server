@@ -9,6 +9,7 @@ import type { LocationAwareMediaBlobStorage } from '../location-aware-media-stor
 import type { NcResolveApplianceCycleFacts } from '../../notification-center/appliance-cycle.js'
 import type { AddonContext } from '@dominevo/types'
 import type { NcHubArtifactPlane } from '../../notification-center/hub-artifact-plane.js'
+import type { NcAlarmZoneState } from '../../notification-center/alarm/alarm-zone-gate.js'
 import type { ArtifactEndpoint } from '../../notification-center/link-endpoints.js'
 import type { NcDeliveryIndex } from '../../notification-center/delivery-index.js'
 import type { NcEventMedia, NcEventMediaRequest } from '../../notification-center/dispatcher.js'
@@ -50,6 +51,10 @@ export interface BuildNotificationCenterDeps {
   readonly linkedCamerasCache: () => LinkedCamerasCache | null
   readonly detectionCoverage: () => DetectionCoverageCache | null
   readonly deviceZones: () => DeviceZoneResolver
+  /** The camera's `alarm` zone rules and zones, from memory (D1263). */
+  readonly alarmZoneState: (deviceId: number) => NcAlarmZoneState | null
+  /** Load them before the boot replay. Bounded, never throws. */
+  readonly warmAlarmZoneState: (deviceId: number) => Promise<void>
   readonly ncArtifactPlane: () => NcHubArtifactPlane | null
   readonly ncDeliveryIndex: () => NcDeliveryIndex
   readonly mediaLocationStorage: () => LocationAwareMediaBlobStorage | null

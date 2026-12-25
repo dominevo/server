@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Its widgets have Italian names and descriptions
 - A dashboard offers only cameras for its widgets
+### Added
+
+- A camera can keep part of its picture out of the alarm: a detection in an excluded alarm zone triggers nothing, and it triggers as soon as the subject walks out.
 
 ## [0.1.97] - 2026-12-25
 

@@ -41,6 +41,7 @@ import { Trans, useT } from '../i18n/index.js'
 import { ZoneList } from './zone-editor/ZoneList'
 import { ZoneForm } from './zone-editor/ZoneForm'
 import { ZoneRulesEditor } from './zone-editor/ZoneRulesEditor'
+import { ZONE_RULE_STAGES } from './zone-editor/zone-rule-stage'
 import { ZoneOverlay } from './zone-editor/ZoneOverlay'
 import type { Zone as CanvasZone, ZoneKind as CanvasZoneKind } from './zone-editor/types'
 
@@ -250,7 +251,7 @@ export function ZonesTab({ deviceId }: ZonesTabProps) {
         </div>
       </div>
 
-      {/* Motion + Detection + Package rules — each editor packs a header
+      {/* Motion + Detection + Package + Alarm rules — each editor packs a header
           bar (Add / Save) plus per-zone × per-class rule rows, so the
           column gets cramped well before the shared `GRID_PAIRED`
           (lg:grid-cols-2 → 1024px) breakpoint kicks in. We stay
@@ -263,9 +264,15 @@ export function ZonesTab({ deviceId }: ZonesTabProps) {
           only on stationary package-class objects inside these zones —
           see docs/superpowers/specs/2026-07-17-package-zones-design.md. */}
       <div className={`grid grid-cols-1 2xl:grid-cols-2 ${GRID_GAP}`}>
-        <ZoneRulesEditor dev={dev} deviceId={deviceId} stage="motion" zones={capZones} />
-        <ZoneRulesEditor dev={dev} deviceId={deviceId} stage="detection" zones={capZones} />
-        <ZoneRulesEditor dev={dev} deviceId={deviceId} stage="package" zones={capZones} />
+        {ZONE_RULE_STAGES.map((stage) => (
+          <ZoneRulesEditor
+            key={stage}
+            dev={dev}
+            deviceId={deviceId}
+            stage={stage}
+            zones={capZones}
+          />
+        ))}
       </div>
     </div>
   )

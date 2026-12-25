@@ -7,6 +7,7 @@ import type { NcDrawnMessage } from './drawn-content.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { unresolvableButtons } from './action-buttons.js'
 import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-policy.js'
+import type { NcAlarmZoneGate } from './alarm/alarm-zone-gate.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
 import type {
@@ -113,6 +114,8 @@ export interface EvaluateAndEnqueueHost {
   /** The cached site a schedule's sun times resolve against (undefined: clock only). */
   scheduleSite(): TimeSite | undefined
   alarmPushVerdict(rule: NcRule, deviceId: number, phase: NcAlarmMatchPhase): NcAlarmPushVerdict
+  /** The camera's `alarm` zone rules (D1263). */
+  readonly alarmZones: NcAlarmZoneGate
   buildEntries(
     rule: NcRule,
     subject: NcRuleSubject,
@@ -285,11 +288,13 @@ export async function evaluateAndEnqueue(
           continue
         }
         if (grouped.kind === 'no-match') {
+          host.alarmZones.noteRefusal(rule, event, grouped.evaluation)
           // Exactly today's non-match reporting, on the FULL evaluation `admit` made.
           host.reportRuleNonMatch(rule, subject, kind, grouped.evaluation, outcomes, rejections)
           continue
         }
         if (grouped.kind !== 'plain') {
+          if (grouped.matched) host.alarmZones.release(rule.id, subject)
           outcomes.push(groupedRuleOutcome(rule, grouped))
           if (grouped.kind !== 'refused' || grouped.why === 'already-notified') anyMatched = true
           continue
@@ -300,19 +305,24 @@ export async function evaluateAndEnqueue(
         host.grouped.noteInertRule(rule, subject.deviceId)
       }
     }
-    const evaluation = evaluateRule(
+    const evaluation = host.alarmZones.judge(
       rule,
       subject,
-      host.deviceStateLookup((id) => host.deviceStates.get(id)),
-      (id) => host.zoneOwners.get(id),
-      (sceneId) => host.sceneStates.get(sceneId),
-      {
-        actionStepsOf: host.actionStepsOf,
-        readings: (condition) => host.deviceReadings.gateOf(condition),
-        ...siteOption(host.scheduleSite()),
-      },
+      evaluateRule(
+        rule,
+        subject,
+        host.deviceStateLookup((id) => host.deviceStates.get(id)),
+        (id) => host.zoneOwners.get(id),
+        (sceneId) => host.sceneStates.get(sceneId),
+        {
+          actionStepsOf: host.actionStepsOf,
+          readings: (condition) => host.deviceReadings.gateOf(condition),
+          ...siteOption(host.scheduleSite()),
+        },
+      ),
     )
     if (!evaluation.matched) {
+      host.alarmZones.noteRefusal(rule, event, evaluation)
       host.reportRuleNonMatch(rule, subject, kind, evaluation, outcomes, rejections)
       continue
     }
@@ -372,6 +382,7 @@ export async function evaluateAndEnqueue(
       anyMatched = true
       continue
     }
+    host.alarmZones.release(rule.id, subject)
     // The rule fired, so the NEXT suppression is a new fact and owes its own
     // line — even when its reason is the one already reported. Without this,
     // a scene that flapped would be logged once and then never again.
