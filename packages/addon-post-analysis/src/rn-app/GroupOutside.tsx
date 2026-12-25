@@ -1,7 +1,8 @@
 /**
  * GroupOutside — "Send from outside" on the page of a group one manages (planning#1600, D1200). The group's code is a
- * secret: the page asks only WHETHER there is one, reads it when the person shows or copies it, shows it until they
- * hide it or leave the app, and never writes it anywhere. The example on the screen always carries the mask; the real
+ * secret: the group's row says WHETHER there is one, and the code itself is asked only when the person shows or copies
+ * it. A hub that does not say gets the hidden code's row: the tap that shows it tells. A shown code stays until they
+ * hide it or leave the app, and is never written anywhere. The example on the screen always carries the mask; the real
  * code is in the copied text alone.
  */
 import React, { useEffect, useState } from 'react'
@@ -30,8 +31,7 @@ import {
 } from './group-outside.js'
 import { groupProblem } from './group-problems.js'
 import { useClipboard } from './kit-extras.js'
-import { useNcRead } from './nc-api.js'
-import { ActionButton, Block, BlockSkeleton, CardRow, Muted } from './NcUi.js'
+import { ActionButton, Block, CardRow, Muted } from './NcUi.js'
 import { ICON, RADIUS, SPACING, TYPOGRAPHY, controlHitSlop } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -43,7 +43,17 @@ const TABS: Readonly<Record<Example, { readonly icon: string; readonly name: str
   javascript: { icon: 'code', name: 'JavaScript' },
 }
 
-export function GroupOutside({ groupId }: { readonly groupId: string }): React.JSX.Element {
+export function GroupOutside({
+  groupId,
+  hasCode,
+  onChanged,
+}: {
+  readonly groupId: string
+  /** What the hub says about the group; `null` when it does not. */
+  readonly hasCode: boolean | null
+  /** The group got a code, or lost it. */
+  readonly onChanged: () => void
+}): React.JSX.Element {
   const t = useNcT()
   const client = useCapClient()
   const confirm = useConfirm()
@@ -51,10 +61,15 @@ export function GroupOutside({ groupId }: { readonly groupId: string }): React.J
   const [busy, setBusy] = useState(false)
   /** Counts the codes issued here: the field starts again, hidden, for each. */
   const [issued, setIssued] = useState(0)
-  const codeOf = async (): Promise<string | null> =>
-    MagicCodeSchema.parse(await client.query(CAP, 'revealMagicCode', { groupId })).code
-  // The answer kept is a yes or a no: the code itself is let go here.
-  const has = useNcRead(`group-code:${groupId}`, async () => (await codeOf()) !== null)
+  /** What was learnt on this page: a code read, issued or withdrawn here is newer than the group's row. */
+  const [learnt, setLearnt] = useState<boolean | null>(null)
+  const has = learnt ?? hasCode
+  /** Asks for the code itself, and the hub writes that down: only ever from a tap. */
+  const codeOf = async (): Promise<string | null> => {
+    const { code } = MagicCodeSchema.parse(await client.query(CAP, 'revealMagicCode', { groupId }))
+    setLearnt(code !== null)
+    return code
+  }
 
   const run = async (work: () => Promise<void>): Promise<void> => {
     setBusy(true)
@@ -71,7 +86,8 @@ export function GroupOutside({ groupId }: { readonly groupId: string }): React.J
     run(async () => {
       MagicCodeSchema.parse(await client.mutate(CAP, 'rotateMagicCode', { groupId }))
       setIssued((n) => n + 1)
-      has.reload()
+      setLearnt(true)
+      onChanged()
     })
   const change = async (): Promise<void> => {
     const ok = await confirm({
@@ -92,46 +108,43 @@ export function GroupOutside({ groupId }: { readonly groupId: string }): React.J
     if (!ok) return
     await run(async () => {
       RevokedSchema.parse(await client.mutate(CAP, 'revokeMagicCode', { groupId }))
-      has.reload()
+      setLearnt(false)
+      onChanged()
     })
   }
 
-  if (has.data === undefined && has.error === null) return <BlockSkeleton />
   return (
     <>
       <Block title={t('app.groups.outside.title')}>
         <CardRow first>
           <View style={styles.stack}>
-            {has.data === undefined ? (
-              <>
-                <Muted text={t('app.groups.outside.readFailed')} />
-                <ActionButton label={t('app.retry')} icon="refresh-cw" onPress={has.reload} />
-              </>
-            ) : has.data ? (
+            {has !== false ? (
               <>
                 <Muted text={t('app.groups.outside.hint')} />
                 <CodeField key={issued} codeOf={codeOf} />
-                <View style={styles.row}>
-                  <View style={styles.half}>
-                    <ActionButton
-                      dense
-                      label={t('app.groups.outside.change')}
-                      icon="refresh-cw"
-                      disabled={busy}
-                      onPress={() => void change()}
-                    />
+                {has === null ? null : (
+                  <View style={styles.row}>
+                    <View style={styles.half}>
+                      <ActionButton
+                        dense
+                        label={t('app.groups.outside.change')}
+                        icon="refresh-cw"
+                        disabled={busy}
+                        onPress={() => void change()}
+                      />
+                    </View>
+                    <View style={styles.half}>
+                      <ActionButton
+                        dense
+                        label={t('app.groups.outside.off')}
+                        icon="ban"
+                        tone="danger-text"
+                        disabled={busy}
+                        onPress={() => void turnOff()}
+                      />
+                    </View>
                   </View>
-                  <View style={styles.half}>
-                    <ActionButton
-                      dense
-                      label={t('app.groups.outside.off')}
-                      icon="ban"
-                      tone="danger-text"
-                      disabled={busy}
-                      onPress={() => void turnOff()}
-                    />
-                  </View>
-                </View>
+                )}
               </>
             ) : (
               <>
@@ -147,7 +160,7 @@ export function GroupOutside({ groupId }: { readonly groupId: string }): React.J
           </View>
         </CardRow>
       </Block>
-      {has.data === true ? <Examples groupId={groupId} codeOf={codeOf} /> : null}
+      {has === true ? <Examples groupId={groupId} codeOf={codeOf} /> : null}
     </>
   )
 }

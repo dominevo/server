@@ -26,6 +26,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { GROUP_CAPS, groupRecordKinds, groupTargetKind } from '../group-descriptor.js'
 import { createGroupDoor } from '../group-instances.js'
+import { withGroupLook } from '../group-look-instances.js'
 import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from '../group-magic-code.js'
 import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
 import { groupPostRecordKinds } from '../group-post-records.js'
@@ -412,6 +413,29 @@ describe('one gate: an administrator or the owner', () => {
     ]) {
       await expect(call()).rejects.toMatchObject({ message: expect.stringContaining('owner') })
     }
+  })
+
+  it('tells who may manage a group that it has a code, without the code and without a reveal in the log', async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone'])
+    const { code } = await w.provider.rotateMagicCode({ groupId: mine.id, caller: ANN })
+    const info = vi.spyOn(logger, 'info')
+    const door = withGroupLook(w.door, {
+      readMemberKinds: async () => ({ kinds: new Map(), complete: true }),
+      groupsWithCode: () => w.codes.issued(),
+      logger,
+    })
+    for (const caller of [ANN, ADMIN]) {
+      const rows = await door.listInstances({ caller })
+      expect(rows.find((r) => r.id === mine.id)?.formValues['hasMagicCode']).toBe(true)
+      expect(JSON.stringify(rows)).not.toContain(code)
+    }
+    expect(await door.listInstances({ caller: BOB })).toEqual([])
+    expect(info).not.toHaveBeenCalled()
+    info.mockRestore()
+    await w.provider.revokeMagicCode({ groupId: mine.id, caller: ANN })
+    const [after] = await door.listInstances({ caller: ANN })
+    expect(after?.formValues['hasMagicCode']).toBe(false)
   })
 
   it("shows the history of a person's own groups only; an administrator sees all", async () => {

@@ -91,6 +91,11 @@ describe.each(views)('one notification in the %s view', (_view, draw) => {
     expect(draw({ read: true })).not.toContain('nc-inbox-unread')
     expect(draw({})).not.toContain('nc-inbox-unread')
   })
+  it('draws a body without its marks', () => {
+    const html = draw({ body: 'Una **persona** al cancello' })
+    expect(html).toContain('>Una persona al cancello<')
+    expect(html).not.toContain('**')
+  })
   it('says that it is critical', () => {
     expect(draw({ critical: true })).toMatch(/>Critica<|aria-label="Critica"/)
     expect(draw({})).not.toContain('Critica')
