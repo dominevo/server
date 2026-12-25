@@ -173,7 +173,9 @@ that asks for a newer host is listed and cannot be added. The declared sizes are
 and 12 columns from `xs` to `xl` (`widgets/addon-widths.ts`): a new widget is `defaultSize` wide and
 `defaultRows` tall, or as wide as a narrower section, and is resized between the smallest and the
 largest of `allowedSizes`, at any height. `defaultColumns` is not read. A widget with
-`requires.deviceContext` asks which device first; it cannot say which kinds, so all are offered.
+`requires.deviceContext` asks which device first. `requires.deviceTypes` names the kinds it is for and
+only those are offered; without it, or when this version knows none of the names, every kind is
+(`edit/device-kinds.ts`).
 
 A widget that cannot be drawn keeps its cell and its settings. The list holds only the addons that
 are up, so a widget missing from it is called absent only when the list has other widgets of its
@@ -183,6 +185,11 @@ the list was read after the addon was seen running (`listReadAt`); `unknown`, or
 judged and offers to read again. While a placed widget is missing the list is read again every 30 s
 (`useAddonWidgetsReread`), in the editor too. The devices of addon widgets are read with the tiles of the page, and a
 widget of a device the person may not see is not mounted.
+
+The widgets of the page itself are in `widgets/registry.ts`: how many devices each is of, whether it
+draws a name and an icon, its sizes. One that is of no device (clock, note, agenda) is added without
+a question. One that reads more than the tiles of the page uses `data/widget-read.ts`, which tells a
+refusal from a failure: who may not read it sees "not available", never an empty list (D1258).
 
 A bundle that did not load is asked for again by "Try again" (`loadRemoteBundle`). Two memories are in
 the way: the federation runtime keeps the failed remote until it is registered with `force`, and the
