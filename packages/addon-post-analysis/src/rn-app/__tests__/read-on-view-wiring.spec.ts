@@ -15,9 +15,9 @@ vi.mock('@dominevo/viewer-kit', () => ({
   useKitFrameActive: () => frame.active,
 }))
 
-import { useInboxWrites } from '../inbox-api.js'
+import { useInboxMarks, useInboxWrites } from '../inbox-api.js'
 import { INITIAL_PAGING, type InboxPaging, type InboxUnread } from '../inbox-model.js'
-import { READ_SETTLE_MS, SHORT_LIST_DWELL_MS } from '../inbox-read-on-view.js'
+import { READ_DWELL_MS, READ_SETTLE_MS, SHORT_LIST_DWELL_MS } from '../inbox-read-on-view.js'
 import type { InboxEntry } from '../inbox-schemas.js'
 import { useReadOnView } from '../use-read-on-view.js'
 
@@ -55,7 +55,8 @@ function List({
     entries: [entry('a'), entry('b')],
   })
   const [unread, setUnread] = useState<InboxUnread>(COUNTS)
-  const writes = useInboxWrites(paging, setPaging, setUnread, 'newest', listKey)
+  const marks = useInboxMarks()
+  const writes = useInboxWrites(paging, setPaging, setUnread, 'newest', listKey, marks)
   const { listProps } = useReadOnView<InboxEntry>({
     entries: paging.entries,
     idsOf: (e) => [e.id],
@@ -78,13 +79,16 @@ const show = (ids: readonly string[], rule: 0 | 1 = 0): void =>
   seen.list.viewabilityConfigCallbackPairs?.[rule]?.onViewableItemsChanged({
     viewableItems: ids.map((id) => ({ item: entry(id) })),
   })
-const scrollPast = (id: string): void =>
+const wait = (ms: number): Promise<void> =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+/** The entry comes in view under a moving list and stays long enough to be seen. */
+const scrollPast = async (id: string): Promise<void> => {
   act(() => {
     seen.list.onScrollBeginDrag?.()
     show([id])
   })
-const wait = (ms: number): Promise<void> =>
-  act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+  await wait(READ_DWELL_MS)
+}
 const sentIds = (): unknown[] => mutate.mock.calls.map((call) => call[2])
 
 beforeEach(() => {
@@ -105,7 +109,7 @@ afterEach(() => {
 describe('the History list marks what was shown', () => {
   it('marks it read where it stands, and takes it off the counts', async () => {
     draw()
-    scrollPast('a')
+    await scrollPast('a')
     await wait(READ_SETTLE_MS)
     expect(sentIds()).toEqual([{ ids: ['a'], read: true }])
     expect(seen.paging.entries.map((e) => [e.id, e.read])).toEqual([
@@ -118,7 +122,7 @@ describe('the History list marks what was shown', () => {
   it('puts the entry and the counts back when the hub refuses, without a message', async () => {
     mutate.mockRejectedValue(new Error('offline'))
     draw()
-    scrollPast('a')
+    await scrollPast('a')
     await wait(READ_SETTLE_MS)
     expect(seen.paging.entries.map((e) => e.read)).toEqual([false, false])
     expect(seen.unread).toEqual(COUNTS)
@@ -137,7 +141,7 @@ describe('the History list marks what was shown', () => {
     ],
   ])('sends what was waiting when the list %s', async (_name, leave) => {
     draw()
-    scrollPast('a')
+    await scrollPast('a')
     expect(sentIds()).toEqual([])
     leave()
     expect(sentIds()).toEqual([{ ids: ['a'], read: true }])
@@ -166,6 +170,33 @@ describe('the History list marks what was shown', () => {
       seen.list.onScrollBeginDrag?.()
       show([], 0)
       show(['b'], 1)
+    })
+    expect(shown).toHaveBeenLastCalledWith(['b'])
+    await wait(READ_SETTLE_MS)
+    expect(sentIds()).toEqual([{ ids: ['b'], read: true }])
+  })
+
+  it('lets the list report at once, and measures the time itself', async () => {
+    draw()
+    for (const pair of seen.list.viewabilityConfigCallbackPairs ?? [])
+      expect(pair.viewabilityConfig.minimumViewTime ?? 0).toBe(0)
+    act(() => {
+      seen.list.onScrollBeginDrag?.()
+      show(['a'])
+    })
+    await wait(READ_DWELL_MS / 2)
+    act(() => show(['b']))
+    await wait(READ_SETTLE_MS)
+    expect(sentIds()).toEqual([{ ids: ['b'], read: true }])
+  })
+
+  it('forgets what the earlier list had on screen when the filters change', async () => {
+    draw()
+    act(() => show(['a'], 1))
+    draw('k2')
+    act(() => {
+      seen.list.onScrollBeginDrag?.()
+      show(['b'], 0)
     })
     expect(shown).toHaveBeenLastCalledWith(['b'])
     await wait(READ_SETTLE_MS)

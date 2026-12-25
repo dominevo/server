@@ -16,11 +16,12 @@ import {
 import { createReadOnView, type ReadOnView } from './inbox-read-on-view.js'
 import type { InboxEntry } from './inbox-schemas.js'
 
-/** For a quarter of a second: a row that only flew past was not shown. */
-const minimumViewTime = 250
-/** Half of the row; or, for a card taller than the screen, half of the screen. */
-const HALF_ROW = { itemVisiblePercentThreshold: 50, minimumViewTime } as const
-const HALF_SCREEN = { viewAreaCoveragePercentThreshold: 50, minimumViewTime } as const
+/**
+ * Half of the row; or, for a card taller than the screen, half of the screen. No `minimumViewTime`: the list tells at
+ * once what is in view and the model measures how long, the same way on every platform.
+ */
+const HALF_ROW = { itemVisiblePercentThreshold: 50 } as const
+const HALF_SCREEN = { viewAreaCoveragePercentThreshold: 50 } as const
 
 export interface ReadOnViewInput<TRow> {
   readonly entries: readonly InboxEntry[]
@@ -67,7 +68,15 @@ export function useReadOnView<TRow>(input: ReadOnViewInput<TRow>): {
   useEffect(() => {
     model.surroundings({ active, selecting, covered })
   }, [model, active, selecting, covered])
-  useEffect(() => () => model.leave(), [model, listKey])
+  /** What each of the two rules reports in view; a list that is gone reports nothing more, so leaving forgets it. */
+  const shown = useRef<Record<'row' | 'screen', readonly string[]>>({ row: [], screen: [] })
+  useEffect(
+    () => () => {
+      model.leave()
+      shown.current = { row: [], screen: [] }
+    },
+    [model, listKey],
+  )
 
   const heights = useRef({ view: 0, content: 0 })
   const tellFits = useRef((): void => undefined)
@@ -79,14 +88,14 @@ export function useReadOnView<TRow>(input: ReadOnViewInput<TRow>): {
 
   // The list refuses a viewability callback that changes: these are made once.
   const listProps = useMemo<ReadOnViewListProps<TRow>>(() => {
-    const shown: Record<'row' | 'screen', readonly string[]> = { row: [], screen: [] }
     const rule = (viewabilityConfig: ViewabilityConfig, by: 'row' | 'screen') => ({
       viewabilityConfig,
       onViewableItemsChanged: (info: {
         readonly viewableItems: readonly { readonly item: TRow }[]
       }): void => {
-        shown[by] = info.viewableItems.flatMap((v) => latest.current.idsOf(v.item))
-        const ids = [...new Set([...shown.row, ...shown.screen])]
+        const inView = info.viewableItems.flatMap((v) => latest.current.idsOf(v.item))
+        shown.current = { ...shown.current, [by]: inView }
+        const ids = [...new Set([...shown.current.row, ...shown.current.screen])]
         latest.current.onShown?.(ids)
         model.visible(ids)
       },

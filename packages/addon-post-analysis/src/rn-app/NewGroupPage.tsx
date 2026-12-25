@@ -12,7 +12,7 @@ import { GroupImagePage } from './GroupImagePage.js'
 import { GroupImageSources } from './GroupImageSources.js'
 import { GroupPresets } from './GroupPresets.js'
 import { SheetFrame } from './SheetFrame.js'
-import type { PickedImage } from './group-image-api.js'
+import { useHeldFile, usePageSignal, type PickedImage } from './group-image-api.js'
 import { presetImage, presetName, withPreset } from './group-presets.js'
 import { groupProblem } from './group-problems.js'
 import { useGroupWrites } from './groups-api.js'
@@ -57,6 +57,8 @@ export function NewGroupPage({
   /** The name an earlier template gave: the next one may replace it, a typed one stays. */
   const givenName = useRef('')
   const [picked, setPicked] = useState<PickedImage | null>(null)
+  useHeldFile(picked)
+  const page = usePageSignal()
   const [choosing, setChoosing] = useState(false)
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -70,9 +72,12 @@ export function NewGroupPage({
     setTried(true)
     if (groupNameProblem(draft.name) !== null) return
     setSaving(true)
+    const signal = page()
     try {
       const id = await writes.create(draft.name.trim(), groupValues(draft, {}, devices))
-      if (picked === null) finish()
+      // The form was left meanwhile: the group is there, and whatever is open now stays open.
+      if (signal.aborted) onChanged()
+      else if (picked === null) finish()
       else setMade(id)
     } catch (err) {
       notice({ title: t('app.groups.createFailed'), message: groupProblem(err, t) })
@@ -90,6 +95,7 @@ export function NewGroupPage({
         original={null}
         pending={picked}
         onDone={finish}
+        onLateChange={onChanged}
         onBack={finish}
       />
     )

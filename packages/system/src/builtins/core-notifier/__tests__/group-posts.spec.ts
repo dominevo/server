@@ -42,6 +42,7 @@ const NO_CODES: GroupMagicCodeService = {
   reveal: async () => ({ code: null }),
   revoke: async () => ({ revoked: false }),
   resolve: async () => null,
+  issued: async () => new Set(),
   release: async () => undefined,
 }
 const NO_ARTIFACTS = {

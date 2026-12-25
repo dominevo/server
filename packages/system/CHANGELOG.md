@@ -318,6 +318,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub words an alarm arm that armed nothing in the reader's language
 - A failed step of an action that is marked to continue is logged with its device
 - A list posted to a notification group reaches each notifier of the group in that notifier's own format
+- A notification group says to its owner and to administrators whether it has a code for outside senders, without revealing the code
 
 ### Removed
 

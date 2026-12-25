@@ -190,6 +190,7 @@ export class CoreNotifierAddon extends BaseAddon {
             complete: read.unreadable.length === 0,
           }
         },
+        groupsWithCode: () => codes.issued(),
         logger,
       }),
       async (groupId) => {

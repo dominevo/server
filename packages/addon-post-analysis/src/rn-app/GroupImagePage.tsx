@@ -2,7 +2,7 @@
  * GroupImagePage — the picture of a group that exists (planning#1600): bring one over, frame it, use it, or remove it.
  * Each button writes at once and says so; the form's draft behind it is not touched. A picture chosen while the group
  * was being made arrives as `pending` and is brought over on opening: when that fails the page says that the group is
- * there, and offers to try again.
+ * there, and offers to try again. Leaving the page stops what is on its way: a picture that arrives later is not used.
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -12,8 +12,9 @@ import { GroupCropFrame, GroupZoom, RoundCrop, type Framing } from './GroupCropF
 import { GroupImageSources } from './GroupImageSources.js'
 import { SheetFrame } from './SheetFrame.js'
 import {
-  useFileUpload,
   useGroupImage,
+  useHeldFile,
+  usePageSignal,
   type ImageOutcome,
   type PickedImage,
 } from './group-image-api.js'
@@ -34,6 +35,7 @@ export function GroupImagePage({
   original,
   pending,
   onDone,
+  onLateChange,
   onBack,
 }: {
   readonly groupId: string
@@ -45,13 +47,15 @@ export function GroupImagePage({
   readonly pending: PickedImage | null
   /** The picture changed at the hub. */
   readonly onDone: () => void
+  /** It changed after the page was left: something to read again, nothing to close. */
+  readonly onLateChange: () => void
   readonly onBack: () => void
 }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
   const confirm = useConfirm()
   const api = useGroupImage()
-  const upload = useFileUpload()
+  const page = usePageSignal()
   const [framing, setFraming] = useState<Framing | null>(
     original === null ? null : { ...original, size: null },
   )
@@ -59,8 +63,9 @@ export function GroupImagePage({
   const [fresh, setFresh] = useState(false)
   const [work, setWork] = useState<'bringing' | 'writing' | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  /** What did not arrive and can be tried again. */
-  const [failed, setFailed] = useState<PickedImage | null>(null)
+  /** Picked and not at the hub yet: on its way, or to be tried again. */
+  const [waiting, setWaiting] = useState<PickedImage | null>(pending)
+  useHeldFile(waiting)
 
   const say = (out: Extract<ImageOutcome<object>, { readonly ok: false }>): void =>
     setProblem(out.error === undefined ? imageProblem(out.reason, t) : groupProblem(out.error, t))
@@ -68,7 +73,12 @@ export function GroupImagePage({
   const write = async (send: () => Promise<ImageOutcome<object>>): Promise<void> => {
     setWork('writing')
     setProblem(null)
+    const signal = page()
     const out = await send()
+    if (signal.aborted) {
+      if (out.ok) onLateChange()
+      return
+    }
     setWork(null)
     if (out.ok) onDone()
     else say(out)
@@ -76,15 +86,16 @@ export function GroupImagePage({
   const bring = async (picked: PickedImage): Promise<void> => {
     setWork('bringing')
     setProblem(null)
-    setFailed(null)
-    const out = await api.stage(groupId, picked)
+    setWaiting(picked)
+    const signal = page()
+    const out = await api.stage(groupId, picked, signal)
+    if (signal.aborted) return
     setWork(null)
     if (!out.ok) {
       say(out)
-      setFailed(picked)
       return
     }
-    if (picked.kind === 'file') void upload?.release(picked.handle)
+    setWaiting(null)
     const { artifactId, size } = out.image
     const crop = size === null ? null : centeredCrop(size)
     setFresh(true)
@@ -111,7 +122,7 @@ export function GroupImagePage({
       confirmLabel: t('app.groups.image.remove'),
       destructive: true,
     })
-    if (ok) await write(() => api.clear(groupId))
+    if (ok && !page().aborted) await write(() => api.clear(groupId))
   }
   const crop = framing?.crop ?? null
   const busy = work !== null
@@ -124,7 +135,15 @@ export function GroupImagePage({
       testID="nc-group-image"
       footer={
         <View style={styles.row}>
-          <Button label={t('app.groups.cancel')} kind="secondary" size="lg" grow onPress={onBack} />
+          <Button
+            label={t('app.groups.cancel')}
+            kind="secondary"
+            size="lg"
+            grow
+            // What was sent to be used is used: only what is still on its way can be cancelled.
+            disabled={work === 'writing'}
+            onPress={onBack}
+          />
           <Button
             label={t('app.groups.image.use')}
             size="lg"
@@ -145,11 +164,11 @@ export function GroupImagePage({
           <Text style={[styles.problemText, { color: colors.danger }]}>
             {pending === null ? problem : `${t('app.groups.image.created')} ${problem}`}
           </Text>
-          {failed === null ? null : (
+          {waiting === null ? null : (
             <ActionButton
               label={t('app.retry')}
               icon="refresh-cw"
-              onPress={() => void bring(failed)}
+              onPress={() => void bring(waiting)}
             />
           )}
         </View>

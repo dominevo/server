@@ -26,7 +26,7 @@ import { InboxMoment } from './InboxMoment.js'
 import { InboxRow } from './InboxRow.js'
 import { InboxSearch } from './InboxSearch.js'
 import { InboxSelectActions, InboxSelectBar } from './InboxSelectBar.js'
-import { useInboxList, useInboxUnread, useInboxWrites } from './inbox-api.js'
+import { useInboxList, useInboxMarks, useInboxUnread, useInboxWrites } from './inbox-api.js'
 import {
   DEFAULT_INBOX_FILTERS,
   groupByDay,
@@ -108,15 +108,17 @@ export function InboxTab({
     { readonly entry: InboxEntry } | { readonly ref: string } | null
   >(initialRef === null ? null : { ref: initialRef })
 
-  const list = useInboxList(filters)
+  const marks = useInboxMarks()
+  const list = useInboxList(filters, marks)
   const { paging, setPaging } = list
-  const counts = useInboxUnread()
+  const counts = useInboxUnread(marks)
   const writes = useInboxWrites(
     paging,
     setPaging,
     counts.set,
     filters.order,
     inboxQueryKey(filters),
+    marks,
   )
 
   const groupIds = useMemo(
@@ -132,7 +134,7 @@ export function InboxTab({
     entries: paging.entries,
     idsOf: rowIds,
     send: writes.markSeen,
-    listKey: inboxQueryKey(filters),
+    listKey: list.listKey,
     canGrow: paging.nextCursor !== null,
     selecting,
     covered: open !== null || menuFor !== null || sheet,
