@@ -213,8 +213,32 @@ export const GlassSurface = div
 export const KitScreenScroll = div
 export const Section = (p: Kids & { readonly title?: string }): ReturnType<typeof createElement> =>
   createElement('section', null, p.title, p.children)
-export const SheetHeader = (p: { readonly title?: string }): ReturnType<typeof createElement> =>
-  createElement('h2', null, p.title)
+export const SheetHeader = (p: {
+  readonly title?: string
+  readonly actions?: ReactNode
+}): ReturnType<typeof createElement> => createElement('h2', null, p.title, p.actions)
+
+/** The icon button of a sheet header (host API 24). Absent by default, like an older viewer; a spec sets it. */
+export let SheetIconButton: typeof KitSheetIconButton | undefined
+export function setKitSheetIconButton(present: boolean): void {
+  SheetIconButton = present ? KitSheetIconButton : undefined
+}
+function KitSheetIconButton(p: {
+  readonly icon: string
+  readonly label: string
+  readonly onPress: () => void
+  readonly disabled?: boolean
+  readonly testID?: string
+}): ReturnType<typeof createElement> {
+  return createElement('button', {
+    type: 'button',
+    'data-testid': p.testID,
+    'data-kit': 'sheet-icon-button',
+    'aria-label': p.label,
+    disabled: p.disabled,
+    onClick: p.onPress,
+  })
+}
 export const SheetModal = (
   p: Kids & { readonly visible?: boolean },
 ): ReturnType<typeof createElement> | null => (p.visible === false ? null : div(p))

@@ -441,9 +441,40 @@ export const EN: MediaCatalog = {
       'The home server carries the playback: you can close the app or use this device for something else.',
     'media.cast.searching': 'Looking for TVs…',
     'media.cast.unknown': 'Could not look for TVs. Check the connection and try again.',
-    'media.cast.none': 'No TV to play on yet. Ask an administrator to add the Chromecast.',
+    'media.cast.none': 'No TV to play on yet. Ask an administrator to add one.',
     'media.cast.noneAdmin':
-      'No TV to play on yet. Add your Chromecast in the admin panel, under Integrations.',
+      'No TV added and none found on your network. Turn the TV on, check that it is on the home network and search again.',
+    'media.cast.status.reading': 'Checking',
+    'media.cast.row.reading': 'The server has not read it yet. One moment.',
+    'media.cast.row.added': 'Just added. Ready.',
+    'media.cast.row.addedAt': 'Just added. It starts at {{time}}.',
+    'media.cast.noneFound': 'You have not added a TV yet. Add one of those found on your network.',
+    'media.cast.found.title': 'Found on your network',
+    'media.cast.found.add': 'Add',
+    'media.cast.found.addNamed': 'Add {{name}}',
+    'media.cast.found.retryNamed': 'Retry adding {{name}}',
+    'media.cast.found.search': 'Search again',
+    'media.cast.found.searching': 'Looking for more TVs…',
+    'media.cast.found.searchFailed': 'The search did not work. Search again.',
+    'media.cast.found.unknown':
+      'The server did not say which TVs are on the network. Search again.',
+    'media.cast.found.partial': 'There may be other TVs: the search did not work with {{names}}.',
+    'media.cast.found.switchedOff': '{{name}} is switched off: its TVs are not searched.',
+    'media.cast.found.noAddon':
+      'No add-on on this server looks for TVs. Install the one for Chromecast or DLNA.',
+    'media.cast.found.addonOff':
+      'The add-ons that look for TVs are switched off. Switch one on and search again.',
+    'media.cast.found.late':
+      'Added, but the server does not list it yet. Open this again in a moment.',
+    'media.cast.found.failed': 'Not added: the server did not answer.',
+    'media.cast.found.refused.notFound': 'Not added: it is no longer on the network.',
+    'media.cast.found.refused.integrationOff': 'Not added: its integration is switched off.',
+    'media.cast.found.refused.integrationUnavailable':
+      'Not added: its integration is missing or could not be read.',
+    'media.cast.found.refused.addonUnavailable':
+      'Not added: the add-on that found it does not answer.',
+    'media.cast.found.refused.failed': 'Not added: the add-on could not connect it.',
+    'media.cast.found.refused.other': 'Not added.',
     'media.cast.replaceTitle': 'Replace what {{name}} is playing?',
     'media.cast.replaceBody': 'What it is playing now stops.',
     'media.cast.replaceConfirm': 'Replace',

@@ -43,6 +43,8 @@ export const TvSearchSchema = z.object({
   found: z.array(FoundTvSchema).readonly().nullable(),
   /** Add-ons that could not search, by name: with any here, an empty `found` is not the whole answer. */
   notSearched: z.array(z.string()).readonly(),
+  /** Add-ons not asked because they are switched off, by name. Empty when all are: see `providers`. */
+  switchedOff: z.array(z.string()).readonly(),
 })
 export type TvSearch = z.infer<typeof TvSearchSchema>
 

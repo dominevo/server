@@ -83,6 +83,8 @@ export function View(p: LaidOutProps): ReturnType<typeof createElement> {
   return createElement(DivBox, { ...p, hidden: isHidden(p.style) })
 }
 export const Text = box('span')
+export const ActivityIndicator = (): ReturnType<typeof createElement> =>
+  createElement('i', { 'data-spinner': true })
 /** The scroller's content padding, flattened, so a spec can read what the page pads its end by. */
 function paddingBottomOf(style: unknown): number | undefined {
   if (Array.isArray(style)) {
@@ -137,7 +139,7 @@ interface PressableProps extends BoxProps {
   readonly onAccessibilityAction?: (e: {
     readonly nativeEvent: { readonly actionName: string }
   }) => void
-  readonly accessibilityState?: { readonly selected?: boolean }
+  readonly accessibilityState?: { readonly selected?: boolean; readonly busy?: boolean }
   readonly disabled?: boolean
   readonly style?: unknown
 }
@@ -172,6 +174,7 @@ export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
       'aria-label': p.accessibilityLabel,
       'data-role': p.accessibilityRole,
       'data-selected': p.accessibilityState?.selected,
+      'aria-busy': p.accessibilityState?.busy,
       'data-bottom': bottomOf(p.style),
       disabled: p.disabled === true,
       onClick: () => p.onPress?.(),

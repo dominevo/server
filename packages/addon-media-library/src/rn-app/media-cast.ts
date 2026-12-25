@@ -125,7 +125,8 @@ export function parseCastStop(raw: unknown): number | null {
   return num(raw.positionMs)
 }
 
-export type CastTargetStatus = 'free' | 'busy' | 'unreachable' | 'cannot'
+/** `reading`: the hub has not read it for the first time yet, which is not "not reachable". */
+export type CastTargetStatus = 'free' | 'busy' | 'reading' | 'unreachable' | 'cannot'
 
 /**
  * What a TV's row says. `refused` holds the TVs that already refused THIS file, by device, with
@@ -136,6 +137,7 @@ export function targetStatus(
   refused: ReadonlyMap<number, string>,
 ): CastTargetStatus {
   if (refused.has(target.deviceId)) return 'cannot'
+  if (target.awaitingFirstReading) return 'reading'
   if (target.state === 'unknown' || target.state === 'off') return 'unreachable'
   // A TV in the middle of something is busy whoever started it (another app, another person).
   return target.busy || IN_USE_STATES.has(target.state) ? 'busy' : 'free'

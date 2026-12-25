@@ -191,6 +191,7 @@ describe('device-manager aggregator via tRPC router', () => {
       providers: 'available' as const,
       found: [],
       notSearched: [],
+      switchedOff: [],
     }
     const tvs = {
       startTvSearch: vi.fn(async () => search),

@@ -60,6 +60,7 @@ interface LastSearch {
   readonly finishedAt: number | null
   readonly providers: TvProviderAvailability
   readonly notSearched: readonly string[]
+  readonly switchedOff: readonly string[]
 }
 
 /** The last search that finished: who was asked, and since when a TV must have been seen. */
@@ -74,6 +75,7 @@ interface SearchResult {
   readonly providers: TvProviderAvailability
   readonly searched: readonly string[]
   readonly notSearched: readonly string[]
+  readonly switchedOff: readonly string[]
 }
 
 const IDLE: TvSearch = {
@@ -83,6 +85,7 @@ const IDLE: TvSearch = {
   providers: 'unknown',
   found: null,
   notSearched: [],
+  switchedOff: [],
 }
 
 const REFUSAL_OF_CODE: ReadonlyMap<string, AddFoundTvRefusal> = new Map([
@@ -189,6 +192,7 @@ export class TvSearchService {
         finishedAt: null,
         providers: 'unknown',
         notSearched: [],
+        switchedOff: [],
       }
       this.running = this.run(startedAt).finally(() => {
         this.running = null
@@ -232,6 +236,7 @@ export class TvSearchService {
         providers: this.last?.providers ?? 'unknown',
         searched: [],
         notSearched: [],
+        switchedOff: [],
       }
     } finally {
       clearTimeout(timer)
@@ -240,14 +245,15 @@ export class TvSearchService {
     if (result.state === 'finished') {
       this.answer = { since: startedAt, at: finishedAt, addonIds: new Set(result.searched) }
     }
-    const { state, providers, notSearched } = result
-    this.last = { state, startedAt, finishedAt, providers, notSearched }
+    const { state, providers, notSearched, switchedOff } = result
+    this.last = { state, startedAt, finishedAt, providers, notSearched, switchedOff }
     this.deps.logger.info('tv search over', {
       meta: {
         state,
         providers,
         searched: result.searched,
         notSearched,
+        switchedOff,
         ms: finishedAt - startedAt,
       },
     })
@@ -268,16 +274,21 @@ export class TvSearchService {
     const failed = outcomes.filter((o) => o.error !== null || o.scanErrors.length > 0)
     this.reportFailed(failed)
     const silent = await this.silentTvAddons(census)
+    // With nobody left to search, `providers` says it.
+    const off = census.ready.length > 0 ? census.off : []
     const nothingHeard =
       failed.length === outcomes.length && outcomes.every((o) => o.candidates.length === 0)
     return {
       state: nothingHeard && providers !== 'none' && providers !== 'off' ? 'failed' : 'finished',
       providers,
       searched: census.ready,
-      notSearched: await Promise.all(
-        [...failed.map((o) => o.addonId), ...silent].map((id) => this.deps.addonName(id)),
-      ),
+      notSearched: await this.namesOf([...failed.map((o) => o.addonId), ...silent]),
+      switchedOff: await this.namesOf(off),
     }
+  }
+
+  private namesOf(addonIds: readonly string[]): Promise<readonly string[]> {
+    return Promise.all(addonIds.map((id) => this.deps.addonName(id)))
   }
 
   private reportFailed(failed: readonly ProviderDiscoveryOutcome[]): void {

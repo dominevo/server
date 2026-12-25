@@ -113,7 +113,10 @@ declare module 'react-native' {
       readonly disabled?: boolean
       readonly expanded?: boolean
       readonly checked?: boolean
+      readonly busy?: boolean
     }
+    /** A change of its text is said by the screen reader. */
+    readonly accessibilityLiveRegion?: 'none' | 'polite'
     /** Actions a screen reader offers under the element, by name. */
     readonly accessibilityActions?: readonly {
       readonly name: string
@@ -137,6 +140,11 @@ declare module 'react-native' {
     readonly numberOfLines?: number
     readonly children?: ReactNode
   }
+  export interface ActivityIndicatorProps {
+    readonly size?: 'small' | 'large'
+    readonly color?: string
+  }
+  export const ActivityIndicator: ComponentType<ActivityIndicatorProps>
   export interface PressableProps extends AccessibilityProps {
     readonly style?: StyleProp<ViewStyle>
     readonly children?: ReactNode

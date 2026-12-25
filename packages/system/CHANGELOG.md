@@ -304,6 +304,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network discovery: asking the hosts of a saved subnet for several device types is spread out instead of sent all at once, and one search that fails no longer loses what the others found
 - Devices without a valid integration are reported first, and a day later given the only integration they can belong to; the rest raise an alert
 - Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
+- Hub: a search for TVs names the add-ons not asked because they are switched off, apart from the ones that could not search
 
 ### Removed
 

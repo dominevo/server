@@ -254,8 +254,8 @@ interface HitGroupProps extends MediaCatalogueHitsProps {
 }
 
 const HIT_WORDS = {
-  series: { heading: 'media.catalogue.toFollowSeries', kind: 'media.catalogue.kindSeries' },
-  movie: { heading: 'media.catalogue.toFollowMovies', kind: 'media.catalogue.kindMovie' },
+  series: { headingKey: 'media.catalogue.toFollowSeries', kind: 'media.catalogue.kindSeries' },
+  movie: { headingKey: 'media.catalogue.toFollowMovies', kind: 'media.catalogue.kindMovie' },
 } as const
 
 /** The two groups of a search share the page. */
@@ -279,7 +279,7 @@ function HitGroup({
       : new Set(followed.map((entry) => titleKey(entry.kind, entry.tmdbId)))
   return (
     <View>
-      <CatalogueHeading text={t(HIT_WORDS[kind].heading)} />
+      <CatalogueHeading text={t(HIT_WORDS[kind].headingKey)} />
       <CatalogueList query={query} failedTitle={t('media.search.failed')} shape={SEARCHED_SHAPE}>
         {(hits) =>
           hits.filter(isNew).map((hit, index) => {

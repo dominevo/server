@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: a followed title opens a page of its own: how many episodes are in the library, missing and coming, then every season with what is missing; choosing the seasons and stop following are there
 - Media app: each release in the Catalogue's calendar has its cover, and a tap opens the page of its title
 - Media app: the Catalogue's search looks first among the titles you follow, then online for new ones, and the calendar has a search of its own; with a viewer that offers it, typing mistakes are forgiven
-- Media sends its own "Ready to watch" notifications, with the poster and the plot or the list of new episodes: turn them on in the notification rules, for yourself or, as an administrator, for everyone. A button on a series stops them for you
+- Media sends its own "Ready to watch" notifications, with the poster and the plot or the list of new episodes: an administrator turns them on for everyone in the notification rules. A button on a series stops them for you
 
 ## [0.1.53] - 2026-12-25
 
@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the library lists have an age filter, next to genre and year
 - Media app: on a phone, a filter that is on and out of view is scrolled into view; My list and the empty list of blocked titles no longer say something untrue to or about a person with an age limit
 - Media: while a page loads, every part shows placeholders in its own place and in the shape of the result; before, they were drawn one over another at the top.
+- Media app: while a film's page loads, its facts and its story have their place already; the Play button of a series no longer waits for the season being looked at
+- Media app: a followed title opens a page of its own: how many episodes are in the library, missing and coming, then every season with what is missing; choosing the seasons and stop following are there
+- Media app: each release in the Catalogue's calendar has its cover, and a tap opens the page of its title
+- Media app: the Catalogue's search looks first among the titles you follow, then online for new ones, and the calendar has a search of its own; with a viewer that offers it, typing mistakes are forgiven
+- Media app: an administrator sees in Play on the TVs found on the network and adds one from there, then it is chosen unless they picked another one. The app now shows a TV the server has not read yet as "Checking", not as unreachable, and names the add-ons whose TVs are not searched because they are switched off
 
 ## [0.1.52] - 2026-12-25
 

@@ -447,9 +447,40 @@ export const IT: MediaCatalog = {
     'media.cast.searching': 'Cerco le TV…',
     'media.cast.unknown': 'Non sono riuscito a cercare le TV. Controlla la connessione e riprova.',
     'media.cast.none':
-      'Non c’è ancora una TV su cui riprodurre. Chiedi a un amministratore di aggiungere il Chromecast.',
+      'Non c’è ancora una TV su cui riprodurre. Chiedi a un amministratore di aggiungerne una.',
     'media.cast.noneAdmin':
-      'Non c’è ancora una TV su cui riprodurre. Aggiungi il Chromecast nel pannello di amministrazione, in Integrazioni.',
+      'Nessuna TV aggiunta e nessuna trovata in rete. Accendi la TV, controlla che sia collegata alla rete di casa e cerca di nuovo.',
+    'media.cast.status.reading': 'Verifica',
+    'media.cast.row.reading': 'Il server non l’ha ancora letta. Un momento.',
+    'media.cast.row.added': 'Appena aggiunta. Pronta.',
+    'media.cast.row.addedAt': 'Appena aggiunta. Parte da {{time}}.',
+    'media.cast.noneFound':
+      'Non hai ancora aggiunto una TV. Aggiungine una fra quelle trovate in rete.',
+    'media.cast.found.title': 'Trovate in rete',
+    'media.cast.found.add': 'Aggiungi',
+    'media.cast.found.addNamed': 'Aggiungi {{name}}',
+    'media.cast.found.retryNamed': 'Riprova ad aggiungere {{name}}',
+    'media.cast.found.search': 'Cerca di nuovo',
+    'media.cast.found.searching': 'Cerco altre TV…',
+    'media.cast.found.searchFailed': 'La ricerca non è riuscita. Cerca di nuovo.',
+    'media.cast.found.unknown': 'Il server non ha detto quali TV ci sono in rete. Cerca di nuovo.',
+    'media.cast.found.partial':
+      'Potrebbero esserci altre TV: la ricerca non è riuscita con {{names}}.',
+    'media.cast.found.switchedOff': '{{name}} è spento: le sue TV non vengono cercate.',
+    'media.cast.found.noAddon':
+      'Nessun add-on di questo server cerca le TV. Installa quello per Chromecast o per DLNA.',
+    'media.cast.found.addonOff':
+      'Gli add-on che cercano le TV sono spenti. Accendine uno e cerca di nuovo.',
+    'media.cast.found.late': 'Aggiunta, ma il server non la elenca ancora. Riapri fra un momento.',
+    'media.cast.found.failed': 'Non aggiunta: il server non ha risposto.',
+    'media.cast.found.refused.notFound': 'Non aggiunta: non è più in rete.',
+    'media.cast.found.refused.integrationOff': 'Non aggiunta: la sua integrazione è spenta.',
+    'media.cast.found.refused.integrationUnavailable':
+      'Non aggiunta: la sua integrazione manca o non si è potuta leggere.',
+    'media.cast.found.refused.addonUnavailable':
+      'Non aggiunta: l’add-on che l’ha trovata non risponde.',
+    'media.cast.found.refused.failed': 'Non aggiunta: l’add-on non è riuscito a collegarla.',
+    'media.cast.found.refused.other': 'Non aggiunta.',
     'media.cast.replaceTitle': 'Sostituire quello che sta riproducendo {{name}}?',
     'media.cast.replaceBody': 'Quello che sta riproducendo ora si ferma.',
     'media.cast.replaceConfirm': 'Sostituisci',

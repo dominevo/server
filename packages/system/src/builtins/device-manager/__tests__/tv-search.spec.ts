@@ -192,6 +192,7 @@ describe('a search', () => {
       providers: 'unknown',
       found: null,
       notSearched: [],
+      switchedOff: [],
     })
   })
 
@@ -409,6 +410,36 @@ describe('which add-ons look for TVs', () => {
     expect((await w.search()).state).toBe('failed')
     w.states.set(CAST, 'other')
     expect(await w.search()).toMatchObject({ state: 'finished', found: [] })
+  })
+
+  it('one switched off is named apart from one that failed; when all are, `providers` says it', async () => {
+    const w = await World.open()
+    w.provider(CAST)
+    w.states.set(RENDER, 'off')
+    expect(await w.search()).toMatchObject({
+      state: 'finished',
+      providers: 'available',
+      found: [],
+      notSearched: [],
+      switchedOff: [`Name of ${RENDER}`],
+    })
+    w.states.set(CAST, 'off')
+    expect(await w.search()).toMatchObject({ providers: 'off', notSearched: [], switchedOff: [] })
+  })
+
+  it('one that failed and one switched off are each in their own list', async () => {
+    const w = await World.open()
+    w.provider('provider-third', found('a'))
+    w.states.set(CAST, 'ready')
+    w.finds.set(CAST, async () => {
+      throw new Error('offline')
+    })
+    w.states.set(RENDER, 'off')
+    expect(await w.search()).toMatchObject({
+      state: 'finished',
+      notSearched: [`Name of ${CAST}`],
+      switchedOff: [`Name of ${RENDER}`],
+    })
   })
 
   it('one that has TVs and is silent is named, any other silent one is not', async () => {

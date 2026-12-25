@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - raiseAboutSubject and notification-send.getSupport: an addon raises a notification about something not everybody may see only when the notification centre checks it.
 - Device manager: administrators can search for TVs on the network that are not added yet and add one
 - Every add-on process uses about 2.5 MB less memory
+- Device manager: the search for TVs names the add-ons that are switched off (switchedOff) apart from the ones that could not search
 
 ## [0.1.146] - 2026-12-25
 

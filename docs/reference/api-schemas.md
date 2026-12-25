@@ -11821,6 +11821,7 @@ Enum: `"available" \| "off" \| "none" \| "unknown"`
 - `providers`: `TvProviderAvailabilitySchema`
 - `found`: `FoundTvSchema[] \| null`
 - `notSearched`: `string[]`
+- `switchedOff`: `string[]`
 
 ### `TvSearchStateSchema`
 
