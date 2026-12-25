@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
-import { recordingLogger } from '../../__tests__/helpers.js'
+import { describe, expect, it, vi } from 'vitest'
 import { type PosterDeps, ReadyPosters } from '../posters.js'
+
+const api = { commit: async (ids: readonly string[]) => ({ committed: ids }) }
 
 function rig(over: Partial<PosterDeps> = {}) {
   const calls: string[] = []
   const reads: unknown[] = []
-  const logger = recordingLogger()
   const posters = new ReadyPosters({
     load: async () => ({ bytes: Buffer.from('x'), mime: 'image/jpeg' }),
     peerBytes: {
@@ -26,15 +26,15 @@ function rig(over: Partial<PosterDeps> = {}) {
       },
       setOwned: {
         mutate: async ({ ids }) => {
+          const answer = await api.commit(ids)
           calls.push(`own:${ids.join(',')}`)
-          return { committed: ids }
+          return answer
         },
       },
     },
-    logger,
     ...over,
   })
-  return { posters, calls, reads, logger }
+  return { posters, calls, reads }
 }
 
 const ticket = {
@@ -53,24 +53,42 @@ describe('the poster in the hub store', () => {
       'o',
       'i',
       ['u'],
-      [{ artifactId: 'old', readers: null }],
-      async () => void calls.push('note'),
+      [{ artifactId: 'old', readers: null, committed: true }],
+      async ({ committed }) => void calls.push(committed ? 'note:committed' : 'note'),
     )
-    expect(id).toBe('new')
-    expect(calls).toEqual(['import', 'note', 'own:old,new'])
+    expect(id).toEqual({ id: 'new' })
+    expect(calls).toEqual(['import', 'note', 'own:old,new', 'note:committed'])
     expect(reads).toEqual([{ kind: 'users', userIds: ['u'] }])
   })
 
-  it('without bytes, or refused, answers none and says why', async () => {
+  it('without bytes, or refused, answers why', async () => {
     const none = rig({ load: async () => null })
-    expect(await none.posters.file('o', 'i', ['u'], [], async () => {})).toBeNull()
+    expect(await none.posters.file('o', 'i', ['u'], [], async () => {})).toEqual({
+      why: 'no-poster',
+    })
     const big = rig({
       load: async () => ({ bytes: randomBytes(6 * 1024 * 1024), mime: 'image/png' }),
     })
-    expect(await big.posters.file('o', 'i', ['u'], [], async () => {})).toBeNull()
+    expect(await big.posters.file('o', 'i', ['u'], [], async () => {})).toEqual({
+      why: 'too-large',
+    })
     expect(big.calls).toEqual([])
     const refused = rig()
-    expect(await refused.posters.file('o', 'i', ['u'], [], async () => {})).toBeNull()
-    for (const { logger } of [none, big, refused]) expect(logger.lines).toHaveLength(1)
+    expect(await refused.posters.file('o', 'i', ['u'], [], async () => {})).toEqual({
+      why: 'offer-refused',
+      detail: 'offer-exhausted',
+    })
+  })
+
+  it('a commit that fails is no picture, and is never noted as committed', async () => {
+    const { posters, calls } = rig({
+      peerBytes: { offerBuffer: async () => ({ kind: 'ticket', ticket }) },
+    })
+    vi.spyOn(api, 'commit').mockRejectedValueOnce(new Error('hub busy'))
+    const filed = await posters.file('o', 'i', ['u'], [], async ({ committed }) => {
+      calls.push(`note:${String(committed)}`)
+    })
+    expect(filed).toMatchObject({ why: 'failed' })
+    expect(calls).toEqual(['import', 'note:false'])
   })
 })

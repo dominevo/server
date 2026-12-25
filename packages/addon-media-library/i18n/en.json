@@ -118,6 +118,7 @@
   "mediaLibrary.notify.summary.chosen.other": "{count} titles",
   "mediaLibrary.notify.option.series": "{title} (series)",
   "mediaLibrary.notify.option.movie": "{title} (movie)",
+  "mediaLibrary.notify.option.unseen": "A title you cannot see, or that is no longer followed",
   "mediaLibrary.notify.ready": "Ready to watch",
   "mediaLibrary.notify.newEpisodes.one": "{count} new episode",
   "mediaLibrary.notify.newEpisodes.other": "{count} new episodes",

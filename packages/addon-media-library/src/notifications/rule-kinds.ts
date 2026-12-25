@@ -76,8 +76,13 @@ function readyKind(locale: Locale, titles: readonly ConfigOption[], personal: bo
   }
 }
 
-export function readyKinds(locale: Locale, titles: readonly ConfigOption[]): RuleKind[] {
-  return [readyKind(locale, titles, true), readyKind(locale, titles, false)]
+export interface KindTitles {
+  readonly personal: readonly ConfigOption[]
+  readonly house: readonly ConfigOption[]
+}
+
+export function readyKinds(locale: Locale, titles: KindTitles): RuleKind[] {
+  return [readyKind(locale, titles.personal, true), readyKind(locale, titles.house, false)]
 }
 
 export function readySummary(locale: Locale, config: ReadyConfig): string {

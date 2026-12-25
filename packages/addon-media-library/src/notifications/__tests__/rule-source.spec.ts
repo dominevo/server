@@ -5,16 +5,21 @@ import { recordingLogger } from '../../__tests__/helpers.js'
 import { readyRecordKinds } from '../record-kinds.js'
 import { createReadyRuleSource } from '../rule-source.js'
 import { ReadyRuleStore } from '../rule-store.js'
+import { type TokenOf, titleTokens } from '../title-tokens.js'
 import { MOVIE_KEY, recordsWorld, SERIES_KEY } from './support.js'
 
 let world: Awaited<ReturnType<typeof recordsWorld>>
 let source: ReturnType<typeof createReadyRuleSource>
 let asked: (string | undefined)[]
 let offered: readonly ConfigOption[]
+let secret: string | null
+let tokenOf: TokenOf
 
 beforeEach(async () => {
   world = await recordsWorld()
   asked = []
+  secret = 'k'
+  tokenOf = await titleTokens(async () => 'k')
   offered = [{ value: MOVIE_KEY, label: 'Il faro' }]
   source = createReadyRuleSource({
     store: new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => 5),
@@ -22,6 +27,7 @@ beforeEach(async () => {
       asked.push(userId)
       return offered
     },
+    tokens: () => titleTokens(async () => secret),
     logger: recordingLogger(),
     newId: () => 'n1',
   })
@@ -89,7 +95,7 @@ describe('the rules', () => {
     expect(await source.saveRule({ ...mine, ownerUserId: 'bob' })).toEqual({ status: 'not-found' })
     expect(await source.saveRule({ ...mine, config: { titles: ['nope'] } })).toMatchObject({
       status: 'invalid',
-      issues: [{ path: 'titles.0' }],
+      issues: [{ path: 'titles' }],
     })
     expect(await source.saveRule({ ...house, name: ' ' })).toMatchObject({ status: 'invalid' })
   })
@@ -98,23 +104,77 @@ describe('the rules', () => {
     'titles',
     'exceptTitles',
   ])('a title the person cannot see is refused in %s, and not named as existing', async (field) => {
-    const unseen = { ...mine, config: { ...mine.config, [field]: [MOVIE_KEY, SERIES_KEY] } }
+    const unseen = {
+      ...mine,
+      config: { ...mine.config, [field]: [tokenOf(MOVIE_KEY), tokenOf(SERIES_KEY)] },
+    }
     expect(await source.saveRule(unseen)).toMatchObject({
       status: 'invalid',
       issues: [{ path: field }],
     })
     expect(asked).toEqual(['anna'])
     expect((await source.listRules({ ownerUserId: 'anna' })).rules).toMatchObject([{ rev: 0 }])
-    const forAll = { ...house, config: { ...house.config, [field]: [SERIES_KEY] } }
+    const forAll = { ...house, config: { ...house.config, [field]: [tokenOf(SERIES_KEY)] } }
     expect(await source.saveRule(forAll)).toMatchObject({ status: 'invalid' })
   })
 
   it('a title already in the rule may stay when it is not offered any more', async () => {
-    const config = { ...mine.config, exceptTitles: [MOVIE_KEY] }
+    const config = { ...mine.config, exceptTitles: [tokenOf(MOVIE_KEY)] }
     expect(await source.saveRule({ ...mine, config })).toMatchObject({ status: 'saved' })
     offered = []
     const again = { ...mine, enabled: false, config }
     expect(await source.saveRule(again)).toMatchObject({ status: 'saved' })
+  })
+
+  it('a title its reader may not see is not named, and a save by them keeps it', async () => {
+    const both = [
+      { value: MOVIE_KEY, label: 'Il faro' },
+      { value: SERIES_KEY, label: 'Costa Nord' },
+    ]
+    offered = both
+    const titles = both.map(({ value }) => tokenOf(value))
+    const config = { ...house.config, scope: 'chosen', titles }
+    expect(await source.saveRule({ ...house, config })).toMatchObject({ status: 'saved' })
+    // An administrator with an age limit reads: the form is made for them, the list is not.
+    offered = both.slice(0, 1)
+    const read = {
+      ...(await source.listRules({})),
+      kinds: await source.listKinds({ ownerUserId: 'boss' }),
+    }
+    const told = JSON.stringify(read)
+    for (const name of [MOVIE_KEY, SERIES_KEY, 'Costa Nord']) expect(told).not.toContain(name)
+    const labels = (kindId: string): readonly string[] =>
+      read.kinds
+        .find((kind) => kind.kindId === kindId)
+        ?.form.sections.flatMap((section) => section.fields)
+        .flatMap((field) =>
+          'key' in field && field.key === 'titles' && 'options' in field ? field.options : [],
+        )
+        .map(({ label }) => String(label)) ?? []
+    expect(labels('ready-everyone')).toEqual([
+      'Il faro',
+      'A title you cannot see, or that is no longer followed',
+    ])
+    expect(labels('ready')).toEqual(['Il faro'])
+    const [rule] = read.rules
+    expect(rule?.config['titles']).toEqual(titles)
+    const saved = await source.saveRule({
+      ...house,
+      id: 'house:n1',
+      name: 'Renamed',
+      config: { ...rule?.config },
+    })
+    expect(saved).toMatchObject({ status: 'saved', rule: { name: 'Renamed' } })
+    const stored = await world.records.kind(readyRecordKinds['ready-rules']).get('house:n1')
+    expect(stored?.data.config.titles).toEqual([MOVIE_KEY, SERIES_KEY])
+  })
+
+  it('a stored key is not taken from outside, and without its secret nothing is handed out', async () => {
+    const raw = { ...mine, config: { ...mine.config, titles: [MOVIE_KEY] } }
+    expect(await source.saveRule(raw)).toMatchObject({ status: 'invalid' })
+    secret = null
+    await expect(source.listRules({})).rejects.toThrow()
+    await expect(source.listKinds({})).rejects.toThrow()
   })
 
   it('keeps a setting of a later version', async () => {

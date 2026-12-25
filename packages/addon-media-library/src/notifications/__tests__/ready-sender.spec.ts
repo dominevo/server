@@ -12,7 +12,7 @@ import { ReadyArrivals } from '../arrivals.js'
 import { readReadyTitle } from '../library-title.js'
 import { ReadyOccurrences } from '../occurrences.js'
 import type { MediaPerson } from '../people.js'
-import { POSTER_KEEP_MS, READY_GIVE_UP_MS, ReadySender } from '../ready-sender.js'
+import { POSTER_JUDGE_MS, POSTER_KEEP_MS, READY_GIVE_UP_MS, ReadySender } from '../ready-sender.js'
 import { ReadyConfigSchema, readyRecordKinds, type StoredPoster } from '../record-kinds.js'
 import { personalRuleId, ReadyRuleStore } from '../rule-store.js'
 import {
@@ -45,9 +45,14 @@ let filed: (readonly string[] | null)[]
 /** The earlier pictures each filing keeps. */
 let kept: (readonly StoredPoster[])[]
 let poster: boolean
+let commits: boolean
 let library: 'up' | 'down'
 /** Who may not see the title. */
 let barred: readonly string[] | Error
+/** Whose own rule cannot be read. */
+let unread: readonly string[]
+let accessVersion: string
+let occurrences: ReadyOccurrences
 let askedAbout: (readonly string[])[]
 /** The follow names the library series itself, not only its TMDB id. */
 let followedById: boolean
@@ -61,13 +66,14 @@ const series = itemRow({ id: SERIES_ID, kind: 'series', title: 'Costa Nord', fil
 
 /** A sender over the SAME stored rows: what a restart of the hub starts from. */
 function start(
-  occurrences = new ReadyOccurrences(
+  over = new ReadyOccurrences(
     world.records.kind(readyRecordKinds['ready-occurrences']),
     () => now,
     () => {},
     world.records.kind(readyRecordKinds['ready-announced']),
   ),
 ): ReadySender {
+  occurrences = over
   return new ReadySender({
     arrivals: new ReadyArrivals(
       world.records.kind(readyRecordKinds['ready-arrivals']),
@@ -80,10 +86,13 @@ function start(
       file: async (_occurrence, _item, readers, still, note) => {
         filed.push(readers)
         kept.push(still)
-        if (!poster) return null
+        if (!poster) return { why: 'no-poster' }
         const artifactId = `art_${String(filed.length).padStart(22, '0')}`
-        await note({ artifactId, readers: readers === null ? null : [...readers] })
-        return artifactId
+        const stored = { artifactId, readers: readers === null ? null : [...readers] }
+        await note({ ...stored, committed: false })
+        if (!commits) return { why: 'failed', detail: 'hub busy' }
+        await note({ ...stored, committed: true })
+        return { id: artifactId }
       },
       release: async (id) => void released.push(id),
     },
@@ -108,11 +117,15 @@ function start(
         },
         occurrence,
       ),
-    whoMaySee: async (ids, userIds) => {
+    accessVersion: () => accessVersion,
+    audienceOf: async (ids, userIds) => {
       if (barred instanceof Error) throw barred
       const hidden = barred
       askedAbout.push(ids)
-      return userIds.filter((id) => !hidden.includes(id))
+      return {
+        seen: userIds.filter((id) => !hidden.includes(id) && !unread.includes(id)),
+        unread: userIds.filter((id) => unread.includes(id)),
+      }
     },
     people: async () => {
       if (people instanceof Error) throw people
@@ -160,6 +173,9 @@ beforeEach(async () => {
   filed = []
   kept = []
   poster = true
+  commits = true
+  unread = []
+  accessVersion = '0'
   library = 'up'
   barred = []
   askedAbout = []
@@ -260,6 +276,27 @@ describe('never twice, never lost', () => {
     expect(filed).toHaveLength(1)
   })
 
+  it('a stop between the raise and its note, and an episode that vanishes, keep the key', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A')), appeared(episodeRow(2, 5, 'B'))])
+    now += 10 * MIN
+    const write = vi.spyOn(occurrences, 'write')
+    // It left, and the hub stopped before that was stored.
+    answer = () => {
+      write.mockRejectedValueOnce(new Error('stopped'))
+      return queued
+    }
+    await sender.tick()
+    write.mockRestore()
+    answer = () => queued
+    rows = rows.filter((row) => row.id !== 'folder:e:2x5')
+    sender = start()
+    now += 2 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(2)
+    expect(new Set(raised.map((r) => r.occurrenceKey)).size).toBe(1)
+  })
+
   it('people that cannot be read leave it owed; a day later it is given up, by name', async () => {
     await saveRule('anna', { targetIds: ['anna-phone'] })
     people = new Error('down')
@@ -351,7 +388,7 @@ describe('stop telling me about this series', () => {
       attempt: 1,
       ...over,
     }
-    return createReadyAnswers({ store: rules, logger }).deliver(input)
+    return createReadyAnswers({ store: rules, occurrences, logger }).deliver(input)
   }
   const tap = (userId: string): Promise<unknown> => deliver({ userId })
   const next = async (): Promise<void> => {
@@ -389,7 +426,7 @@ describe('stop telling me about this series', () => {
   })
 
   it('answers other than ours are ignored, and another caller is refused', async () => {
-    const forFilm = { occurrenceKey: 'ready:v1:movie:20:0123456789abcdef' }
+    const forFilm = { occurrenceKey: 'ready:v1:00000000-0000-4000-8000-000000000000' }
     expect(await deliver(forFilm)).toEqual({ status: 'ignored', reason: 'unknown-title' })
     expect(await deliver({ choiceId: 'other' })).toMatchObject({ reason: 'unknown-choice' })
     await expect(deliver({}, 'someone')).rejects.toThrow()
@@ -460,7 +497,136 @@ describe('who may read the poster', () => {
   })
 })
 
+describe('a poster that was sent is judged for as long as it is there', () => {
+  const stored = async (): Promise<number> =>
+    (await occurrences.withPosters(0)).reduce((sum, row) => sum + row.posters.length, 0)
+  const send = async (targetIds: readonly string[]): Promise<void> => {
+    await saveRule('house:1', { targetIds })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(await stored()).toBe(targetIds.length)
+    expect(released).toEqual([])
+  }
+  const later = async (ms: number): Promise<void> => {
+    now += ms
+    await sender.tick()
+  }
+
+  it('a reader who is barred after the send loses it at the next pass', async () => {
+    await send(['anna-phone'])
+    barred = ['anna']
+    accessVersion = '1'
+    await later(15_000)
+    expect(released).toHaveLength(1)
+    expect(await stored()).toBe(0)
+    expect(raised).toHaveLength(1)
+  })
+
+  it('and the one any signed-in person may read goes when anybody is barred', async () => {
+    await send(['group'])
+    barred = ['anna']
+    accessVersion = '1'
+    await later(15_000)
+    expect(await stored()).toBe(0)
+  })
+
+  it('without being told of a change it is judged every ten minutes, and not at every pass', async () => {
+    await send(['anna-phone'])
+    askedAbout = []
+    barred = ['anna']
+    await later(MIN)
+    expect(askedAbout).toEqual([])
+    await later(POSTER_JUDGE_MS)
+    expect(await stored()).toBe(0)
+  })
+
+  it('after a restart it is judged at once', async () => {
+    await send(['anna-phone'])
+    barred = ['anna']
+    sender = start()
+    await sender.tick()
+    expect(await stored()).toBe(0)
+  })
+
+  it('also when its rule is gone and it stays owed to nobody', async () => {
+    answer = (input) =>
+      JSON.stringify(input.recipients).includes('boss') ? new Error('hub busy') : queued
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    await rules.remove('house:1')
+    await later(2 * MIN)
+    expect(await stored()).toBe(1)
+    barred = ['anna']
+    accessVersion = '1'
+    await later(15_000)
+    expect(await stored()).toBe(0)
+  })
+
+  it.each([
+    ['the library', () => void (barred = new Error('store busy'))],
+    ['one person', () => void (unread = ['anna'])],
+    ['the people', () => void (people = new Error('down'))],
+  ])('a read that fails takes nothing back and is asked again soon: %s', async (_name, fail) => {
+    await send(['anna-phone', 'group'])
+    fail()
+    accessVersion = '1'
+    await later(15_000)
+    expect(await stored()).toBe(2)
+    expect(filed).toHaveLength(2)
+    barred = ['anna']
+    unread = []
+    people = [person('anna'), person('boss', { isAdmin: true })]
+    await later(2 * MIN)
+    expect(await stored()).toBe(0)
+  })
+
+  it('a title the library lost has no poster left', async () => {
+    await send(['anna-phone'])
+    rows = []
+    await later(POSTER_JUDGE_MS)
+    expect(await stored()).toBe(0)
+  })
+})
+
 describe('the poster', () => {
+  it('that was not committed is not used at the next try', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    commits = false
+    answer = () => new Error('hub busy')
+    await sender.note([appeared(film)])
+    await sender.tick()
+    commits = true
+    answer = () => queued
+    now += 2 * MIN
+    await sender.tick()
+    expect(filed).toHaveLength(2)
+    expect(raised[0]?.media).toMatchObject([{ artifactId: `art_${'2'.padStart(22, '0')}` }])
+  })
+
+  it('that is missing for the same reason is said once', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    answer = () => new Error('hub busy')
+    const said = (): number =>
+      logger.lines.filter(
+        ({ level, message }) => level === 'warn' && message.includes('its poster'),
+      ).length
+    poster = false
+    await sender.note([appeared(film)])
+    for (let i = 0; i < 4; i += 1) {
+      await sender.tick()
+      now += 2 * MIN
+    }
+    expect(filed).toHaveLength(4)
+    expect(said()).toBe(1)
+    barred = new Error('store busy')
+    for (let i = 0; i < 4; i += 1) {
+      await sender.tick()
+      now += 2 * MIN
+    }
+    expect(said()).toBe(2)
+  })
+
   it('is released a week later, and only then', async () => {
     await saveRule('anna', { targetIds: ['anna-phone'] })
     await sender.note([appeared(film)])
@@ -794,7 +960,7 @@ describe('the passes', () => {
       logger.lines.filter((l) => l.message.includes('not sent this pass')).length
     const kind = world.records.kind(readyRecordKinds['ready-occurrences'])
     let down = true
-    const occurrences = new ReadyOccurrences(
+    const failing = new ReadyOccurrences(
       {
         ...kind,
         query: async (q, o) => {
@@ -806,7 +972,7 @@ describe('the passes', () => {
       () => {},
       world.records.kind(readyRecordKinds['ready-announced']),
     )
-    sender = start(occurrences)
+    sender = start(failing)
     await sender.tick()
     await sender.tick()
     expect(failures()).toBe(1)

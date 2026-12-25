@@ -56,7 +56,7 @@ const passes = async (count: number, every: number): Promise<void> => {
   }
 }
 
-beforeEach(async () => {
+async function setUp(): Promise<void> {
   now = 1_000_000
   asked = 0
   judged = []
@@ -70,10 +70,11 @@ beforeEach(async () => {
       queryItems: async () => [film],
       queryFiles: async () => [],
       titleRuleFor: async () => () => true,
-      whoMaySeeAll: async (ids, userIds) => {
+      audienceOf: async (ids, userIds) => {
         judged = [ids, userIds]
-        return userIds
+        return { seen: userIds, unread: [], unknownIds: 0 }
       },
+      accessVersion: () => '0',
     },
     follows: { followedSubject: async () => MOVIE_SUBJECT, listFollowed: async () => [] },
     loadPoster: async () => null,
@@ -104,6 +105,7 @@ beforeEach(async () => {
         },
       },
     },
+    titleSecret: async () => 'k',
     language: () => 'en',
     windowMin: () => 10,
     logger: fullLogger(),
@@ -118,13 +120,29 @@ beforeEach(async () => {
     config: { targetIds: ['anna-phone'] },
   })
   await made.note([appeared(film)])
-})
+}
+
+beforeEach(setUp)
 
 describe('a notification centre that checks the subject', () => {
   it('gets it at once; the library is asked who may read the picture', async () => {
     await passes(1, 1)
     expect(raised).toHaveLength(1)
     expect(judged).toEqual([[MOVIE_ID], ['anna']])
+  })
+
+  it('is given no key or id that says which title it is about, beside the library ids', async () => {
+    await passes(1, 1)
+    const [sent] = raised
+    expect(sent?.occurrenceKey).toMatch(/^ready:v1:[0-9a-f-]{36}$/)
+    const { title, body, translations, content, ...keys } = sent ?? {}
+    expect(title).toBe(TITLE)
+    expect(JSON.stringify(keys)).not.toMatch(/movie:|series:|tmdb|\b20\b/)
+    // Nor one anybody can work out from the TMDB id: the same film, told by another hub.
+    const [first] = raised
+    await setUp()
+    await passes(1, 1)
+    expect(raised[0]?.occurrenceKey).not.toBe(first?.occurrenceKey)
   })
 })
 

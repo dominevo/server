@@ -11,7 +11,6 @@ import {
   type ArtifactMime,
   type ArtifactOwner,
   type ArtifactReadPolicy,
-  type IScopedLogger,
   type PeerBytesTicket,
 } from '@dominevo/types'
 import type { StoredPoster } from './record-kinds.js'
@@ -49,15 +48,19 @@ export interface PosterDeps {
   ) => Promise<{ readonly bytes: Buffer; readonly mime: ArtifactMime } | null>
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
   readonly api: PosterArtifactsApi
-  readonly logger: IScopedLogger
 }
+
+/** `why`: there is no picture this time. The caller says it, once per reason. */
+export type PosterFiled =
+  | { readonly id: string }
+  | { readonly why: string; readonly detail?: string | undefined }
 
 export class ReadyPosters {
   constructor(private readonly deps: PosterDeps) {}
 
   /**
    * Files the poster for these readers (`null`: any signed-in person). `note` stores its id before it
-   * is committed; `kept` are the ones the occurrence has already.
+   * is committed, and again once it is; `kept` are the ones the occurrence has already.
    */
   async file(
     occurrenceId: string,
@@ -65,14 +68,8 @@ export class ReadyPosters {
     readers: readonly string[] | null,
     kept: readonly StoredPoster[],
     note: (poster: StoredPoster) => Promise<void>,
-  ): Promise<string | null> {
-    const without = (reason: string, detail?: string): null => {
-      this.deps.logger.warn('ready notification goes without its poster', {
-        tags: { itemId },
-        meta: { reason, ...(detail !== undefined ? { detail } : {}) },
-      })
-      return null
-    }
+  ): Promise<PosterFiled> {
+    const without = (why: string, detail?: string): PosterFiled => ({ why, detail })
     try {
       const image = await this.deps.load(itemId)
       if (image === null) return without('no-poster')
@@ -96,12 +93,15 @@ export class ReadyPosters {
       })
       if (!stored.ok) return without('store-refused', stored.reason)
       const { id } = stored.artifact
-      await note({ artifactId: id, readers: readers === null ? null : [...readers] })
+      const poster = { artifactId: id, readers: readers === null ? null : [...readers] }
+      await note({ ...poster, committed: false })
       const { committed } = await this.deps.api.setOwned.mutate({
         owner,
-        ids: [...kept.map((poster) => poster.artifactId), id],
+        ids: [...kept.map(({ artifactId }) => artifactId), id],
       })
-      return committed.includes(id) ? id : without('not-committed')
+      if (!committed.includes(id)) return without('not-committed')
+      await note({ ...poster, committed: true })
+      return { id }
     } catch (error: unknown) {
       return without('failed', String(error))
     }

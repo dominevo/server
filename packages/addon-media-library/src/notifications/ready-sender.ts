@@ -43,6 +43,8 @@ export const READY_GIVE_UP_MS: number = DAY_MS
 export const POSTER_KEEP_MS: number = 7 * DAY_MS
 const RETRY_MS = 2 * MINUTE_MS
 const RETRY_MAX_MS = HOUR_MS
+/** How often who may read the posters is asked without being told of a change. */
+export const POSTER_JUDGE_MS: number = 10 * MINUTE_MS
 /** How often a title without a TMDB match is looked at again. */
 const UNMATCHED_RETRY_MS = 10 * MINUTE_MS
 const LOGGED_MAX = 1_000
@@ -57,11 +59,16 @@ export interface ReadySenderDeps {
   readonly itemOf: (id: string) => Promise<ItemRow | undefined>
   /** What the library holds NOW of what arrived; `null` when none of it is there any more. */
   readonly readTitle: (occurrence: Occurrence) => Promise<ReadyTitle | null>
-  /** Those of `userIds` who may see EVERY one of `ids`. A throw: could not be read. */
-  readonly whoMaySee: (
+  /**
+   * Those of `userIds` who may see EVERY one of `ids`, and those nobody could judge: they are neither
+   * given a picture nor taken off one. A throw: nobody could be judged.
+   */
+  readonly audienceOf: (
     ids: readonly string[],
     userIds: readonly string[],
-  ) => Promise<readonly string[]>
+  ) => Promise<{ readonly seen: readonly string[]; readonly unread: readonly string[] }>
+  /** Changes when what somebody may see was changed. */
+  readonly accessVersion: () => string
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
@@ -76,8 +83,13 @@ export interface ReadySenderDeps {
 
 interface Audience {
   readonly seen: ReadonlySet<string>
-  /** Every person of the hub: what a target that belongs to nobody needs. */
+  /** Judged, and may not. Somebody who could not be judged is in neither. */
+  readonly barred: ReadonlySet<string>
+  /** Every person of the hub may see it: what a target that belongs to nobody needs. */
   readonly everyone: boolean
+  readonly someoneBarred: boolean
+  /** Somebody could not be judged: ask again soon. */
+  readonly partial: boolean
 }
 
 type Outcome =
@@ -125,6 +137,8 @@ export class ReadySender {
   private running = false
   private logged = new Set<string>()
   private nextReleaseAt = 0
+  private nextJudgeAt = 0
+  private judgedVersion: string | null = null
 
   constructor(private readonly deps: ReadySenderDeps) {}
 
@@ -245,6 +259,7 @@ export class ReadySender {
     if (this.running) return
     this.running = true
     try {
+      await this.judgePosters()
       await this.lookAtArrivals()
       for (const occurrence of await this.deps.occurrences.takeDue()) {
         try {
@@ -297,11 +312,9 @@ export class ReadySender {
     const title = await deps.readTitle(occurrence)
     if (title === null) return this.finish(occurrence, GONE)
     const message = readyMessage(title, deps.language())
-    const audience = await this.audienceOf(message.subject.ids, people)
-    let current = await this.withoutStalePosters(
-      await this.withoutAbsent(occurrence, partsOf(title)),
-      audience,
-    )
+    const present = await this.withoutAbsent(occurrence, partsOf(title))
+    const audience = await this.audienceOf(present, message.subject.ids, people)
+    let current = await this.withoutBarredReaders(present, audience)
     const why: string[] = unchecked.map((miss) => miss.reason)
     let retryMs = RETRY_MS
     let detail: string | undefined
@@ -351,38 +364,128 @@ export class ReadySender {
 
   /**
    * Who may be a reader of the picture: the send door judges the words, not what they are attached
-   * to. `null`: could not be read, so nobody is added.
+   * to. `null`: could not be read, so nobody is added and nobody is taken off.
    */
   private async audienceOf(
+    occurrence: Occurrence,
     ids: readonly string[],
     people: readonly MediaPerson[],
   ): Promise<Audience | null> {
-    const userIds = people.map(({ id }) => id)
+    const everybody = people.map(({ id }) => id)
+    const asked = [
+      ...new Set([...everybody, ...occurrence.posters.flatMap(({ readers }) => readers ?? [])]),
+    ]
+    const unread = (error?: unknown): void =>
+      this.logOnce(
+        `${occurrence.id}:audience`,
+        'warn',
+        'ready notification: who may see its poster could not be read; nobody is added',
+        { itemId: occurrence.titleId, ...(error !== undefined ? { error: String(error) } : {}) },
+      )
     try {
-      const seen = new Set(await this.deps.whoMaySee(ids, userIds))
-      return { seen, everyone: userIds.length > 0 && userIds.every((id) => seen.has(id)) }
+      const answer = await this.deps.audienceOf(ids, asked)
+      const seen = new Set(answer.seen)
+      const unjudged = new Set(answer.unread)
+      const barred = new Set(asked.filter((id) => !seen.has(id) && !unjudged.has(id)))
+      if (unjudged.size > 0) unread()
+      else this.logged.delete(`${occurrence.id}:audience`)
+      return {
+        seen,
+        barred,
+        everyone: everybody.length > 0 && everybody.every((id) => seen.has(id)),
+        someoneBarred: everybody.some((id) => barred.has(id)),
+        partial: unjudged.size > 0,
+      }
     } catch (error: unknown) {
-      this.deps.logger.warn('ready notification goes without its poster', {
-        meta: { reason: 'audience-not-read', error: String(error) },
-      })
+      unread(error)
       return null
     }
   }
 
-  /** A picture filed at an earlier try is taken back when one of its readers may not see it now. */
-  private async withoutStalePosters(
+  /** A picture one of whose readers may not see it now is taken back, from all of its readers. */
+  private async withoutBarredReaders(
     occurrence: Occurrence,
     audience: Audience | null,
   ): Promise<Occurrence> {
     if (audience === null) return occurrence
-    const posters = occurrence.posters.filter(({ readers }) =>
-      readers === null ? audience.everyone : readers.every((id) => audience.seen.has(id)),
+    return this.keepPosters(
+      occurrence,
+      occurrence.posters.filter(({ readers }) =>
+        readers === null ? !audience.someoneBarred : !readers.some((id) => audience.barred.has(id)),
+      ),
     )
+  }
+
+  private async keepPosters(
+    occurrence: Occurrence,
+    posters: Occurrence['posters'],
+  ): Promise<Occurrence> {
     if (posters.length === occurrence.posters.length) return occurrence
     await this.deps.posters.release(occurrence.id, posters)
-    const kept = { ...occurrence, posters }
-    await this.deps.occurrences.write(kept)
-    return kept
+    await this.deps.occurrences.patch(occurrence.id, { posters })
+    return { ...occurrence, posters }
+  }
+
+  /**
+   * Every poster that is still there is judged again for as long as it is: the hub's store knows its
+   * readers, not what they may see. At the start, when what somebody may see was changed, and every
+   * `POSTER_JUDGE_MS` for what nobody tells (a new rating). A failed read takes nothing back and is
+   * asked again soon. Never throws: the notifications do not wait for it.
+   */
+  private async judgePosters(): Promise<void> {
+    const now = this.deps.now()
+    const version = this.deps.accessVersion()
+    if (version === this.judgedVersion && now < this.nextJudgeAt) return
+    let complete = true
+    const failed = (error: unknown): void => {
+      complete = false
+      this.logOnce('judge', 'warn', 'ready notifications: a poster could not be judged again', {
+        error: String(error),
+      })
+    }
+    try {
+      const held = await this.deps.occurrences.withPosters(now - POSTER_KEEP_MS - DAY_MS)
+      const people = held.length === 0 ? [] : await this.deps.people()
+      for (const occurrence of held) {
+        try {
+          if (!(await this.judgePoster(occurrence, people))) complete = false
+        } catch (error: unknown) {
+          failed(error)
+        }
+      }
+    } catch (error: unknown) {
+      failed(error)
+    }
+    this.judgedVersion = version
+    this.nextJudgeAt = now + (complete ? POSTER_JUDGE_MS : RETRY_MS)
+    if (complete) this.logged.delete('judge')
+  }
+
+  /** `false`: not everybody could be judged. */
+  private async judgePoster(
+    occurrence: Occurrence,
+    people: readonly MediaPerson[],
+  ): Promise<boolean> {
+    const title = await this.deps.readTitle(occurrence)
+    if (title === null) {
+      // Nobody can tell any more whom it is hidden from, and there is nothing left to watch.
+      await this.keepPosters(occurrence, [])
+      return true
+    }
+    const { subject } = readyMessage(title, this.deps.language())
+    const audience = await this.audienceOf(occurrence, subject.ids, people)
+    const { posters } = await this.withoutBarredReaders(occurrence, audience)
+    const taken = occurrence.posters.length - posters.length
+    if (taken > 0) {
+      this.deps.logger.info(
+        'ready notification: its poster was taken back, a reader may not see it',
+        {
+          tags: { itemId: occurrence.titleId },
+          meta: { taken },
+        },
+      )
+    }
+    return audience !== null && !audience.partial
   }
 
   /** One raise to one target. A poster or a drawing the door refuses is left out, not the message. */
@@ -394,10 +497,7 @@ export class ReadySender {
   ): Promise<Outcome> {
     const { content, ...words } = message
     const base: NotificationRaiseAboutInput = {
-      occurrenceKey: occurrenceKeyOf(
-        occurrence.titleKey,
-        occurrence.items.map(({ part }) => part),
-      ),
+      occurrenceKey: occurrenceKeyOf(occurrence.id),
       recipients: [{ kind: 'target', targetId }],
       category: 'media',
       ...words,
@@ -421,10 +521,7 @@ export class ReadySender {
       if (result?.status !== 'refused') return outcomeOf(result)
       const { reason, contentRefusal } = result
       const without = (what: string): void =>
-        this.deps.logger.warn(`ready notification goes without its ${what}`, {
-          tags: { itemId: occurrence.titleId },
-          meta: { reason: contentRefusal?.reason ?? reason },
-        })
+        this.goesWithout(occurrence, what, contentRefusal?.reason ?? reason)
       if (POSTER_REFUSALS.includes(reason) && poster.media !== undefined) {
         poster = {}
         without('poster')
@@ -433,6 +530,15 @@ export class ReadySender {
         without('drawing')
       } else return outcomeOf(result)
     }
+  }
+
+  private goesWithout(occurrence: Occurrence, what: string, reason: string, detail?: string): void {
+    this.logOnce(
+      `${occurrence.id}:${what}:${reason}`,
+      'warn',
+      `ready notification goes without its ${what}`,
+      { itemId: occurrence.titleId, reason, ...(detail !== undefined ? { detail } : {}) },
+    )
   }
 
   private stopChoice(): NotificationRaiseChoice {
@@ -464,7 +570,8 @@ export class ReadySender {
     audience: Audience | null,
   ): Promise<{ readonly posterId: string | null; readonly occurrence: Occurrence }> {
     const { ownerUserId } = destination
-    const fits = occurrence.posters.find(({ readers }) =>
+    const kept = occurrence.posters.filter(({ committed }) => committed)
+    const fits = kept.find(({ readers }) =>
       ownerUserId === undefined ? readers === null : readers?.includes(ownerUserId) === true,
     )
     if (fits !== undefined) return { posterId: fits.artifactId, occurrence }
@@ -479,17 +586,26 @@ export class ReadySender {
             ),
           ]
     let current = occurrence
-    const posterId = await this.deps.posters.file(
-      occurrence.id,
-      itemId,
-      readers,
-      occurrence.posters,
-      async (poster) => {
-        current = { ...current, posters: [...current.posters, poster] }
-        await this.deps.occurrences.write(current)
-      },
-    )
-    return { posterId, occurrence: current }
+    try {
+      // One an earlier try could not commit is freed first: it is not known to be there.
+      current = await this.keepPosters(occurrence, kept)
+      const before = current.posters
+      const filed = await this.deps.posters.file(
+        occurrence.id,
+        itemId,
+        readers,
+        before,
+        async (poster) => {
+          current = { ...current, posters: [...before, poster] }
+          await this.deps.occurrences.write(current)
+        },
+      )
+      if ('id' in filed) return { posterId: filed.id, occurrence: current }
+      this.goesWithout(occurrence, 'poster', filed.why, filed.detail)
+    } catch (error: unknown) {
+      this.goesWithout(occurrence, 'poster', 'failed', String(error))
+    }
+    return { posterId: null, occurrence: current }
   }
 
   private async owe(

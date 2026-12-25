@@ -89,11 +89,31 @@ export class ReadyOccurrences {
     return this.locked(async () => {
       const now = this.now()
       const open = await this.read({ state: 'open', dueAt: { lte: now } })
-      const closed = open.map((row): Occurrence => ({ ...row, state: 'sending', closedAt: now }))
+      const closed = open.map(
+        (row): Occurrence => ({
+          ...row,
+          state: 'sending',
+          closedAt: now,
+          dueAt: now,
+        }),
+      )
       for (const row of closed) await this.write(row)
       const owed = await this.read({ state: 'sending', dueAt: { lte: now } })
       return owed.toSorted((a, b) => a.openedAt - b.openedAt)
     })
+  }
+
+  /** `null`: not there any more. */
+  async get(id: string): Promise<Occurrence | null> {
+    const row = await this.kind.get(id)
+    return row === null ? null : (this.parsed(row)[0] ?? null)
+  }
+
+  /** Every occurrence that closed after `since` and holds a poster. `dueAt` is never before the close. */
+  async withPosters(since: number): Promise<readonly Occurrence[]> {
+    const sending = await this.read({ state: 'sending' })
+    const done = await this.read({ state: 'done', dueAt: { gte: since } })
+    return [...sending, ...done].filter((row) => row.posters.length > 0)
   }
 
   /** Done occurrences that closed before `before` and still hold a poster. */

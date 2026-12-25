@@ -27,12 +27,16 @@ import { createReadyRuleSource } from './rule-source.js'
 import { ReadyRuleStore } from './rule-store.js'
 import { notifyText } from './texts.js'
 import { titleKeyOf } from './title-key.js'
+import { titleTokens } from './title-tokens.js'
 
 export { readyRecordKinds } from './record-kinds.js'
 
 export interface NotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
-  readonly store: Pick<LibraryStore, 'queryItems' | 'queryFiles' | 'titleRuleFor' | 'whoMaySeeAll'>
+  readonly store: Pick<
+    LibraryStore,
+    'queryItems' | 'queryFiles' | 'titleRuleFor' | 'audienceOf' | 'accessVersion'
+  >
   readonly follows: Pick<FollowService, 'followedSubject' | 'listFollowed'>
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
@@ -40,6 +44,8 @@ export interface NotificationsDeps {
   readonly targetsApi: Parameters<typeof readAllTargets>[0] & RosterApi
   readonly people: PeopleReads
   readonly notificationSend: NotificationSendDoor
+  /** What the titles in a rule are named by outside this addon; `null`: cannot be read now. */
+  readonly titleSecret: () => Promise<string | null>
   readonly language: () => Locale
   readonly windowMin: () => number
   readonly logger: IScopedLogger
@@ -82,12 +88,12 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
       load: deps.loadPoster,
       peerBytes: deps.peerBytes,
       api: deps.artifacts,
-      logger,
     }),
     subjectOf: (file) => deps.follows.followedSubject(file),
     itemOf: async (id) => (await deps.store.queryItems({ whereIn: { id: [id] }, limit: 1 }))[0],
     readTitle: (occurrence) => readReadyTitle(deps.store, occurrence),
-    whoMaySee: (ids, userIds) => deps.store.whoMaySeeAll(ids, userIds),
+    audienceOf: (ids, userIds) => deps.store.audienceOf(ids, userIds),
+    accessVersion: () => deps.store.accessVersion(),
     people: () =>
       readMediaPeople(deps.people, (error) =>
         logger.warn('who may use Media cannot be read; what is due for them stays owed', {
@@ -102,8 +108,14 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     now,
   })
   return {
-    source: createReadyRuleSource({ store: rules, titles, logger, newId: randomUUID }),
-    answers: createReadyAnswers({ store: rules, logger }),
+    source: createReadyRuleSource({
+      store: rules,
+      titles,
+      tokens: () => titleTokens(deps.titleSecret),
+      logger,
+      newId: randomUUID,
+    }),
+    answers: createReadyAnswers({ store: rules, occurrences, logger }),
     sender,
     expect: (files) => sender.expect(files),
     note: (files) => sender.note(files),

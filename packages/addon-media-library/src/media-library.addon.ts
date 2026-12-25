@@ -36,6 +36,7 @@ import { createAudienceProvider } from './audience-provider.js'
 import { createMediaNotifications, readyRecordKinds } from './notifications/index.js'
 import type { ReadySender } from './notifications/ready-sender.js'
 import { localeOf } from './notifications/texts.js'
+import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
@@ -141,7 +142,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   protected override readonly eventKinds = MEDIA_LIBRARY_EVENTS
 
   /** The per-install playback-link signing secret is a credential kept in the keychain (D1147). */
-  protected override readonly secretStatePaths = [LINK_SECRET_KEY]
+  protected override readonly secretStatePaths = [LINK_SECRET_KEY, TITLE_SECRET_KEY]
 
   constructor() {
     super({})
@@ -416,6 +417,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         },
       },
       notificationSend: ctx.api.notificationSend,
+      titleSecret: createLinkSecret(
+        this.state<string>(TITLE_SECRET_KEY, z.string(), ''),
+        (message) => logger.warn(message),
+        'the key of the titles in notification rules',
+      ),
       language: () => localeOf(serverLanguage.current()),
       windowMin: () => this.readyWindowMin,
       logger,

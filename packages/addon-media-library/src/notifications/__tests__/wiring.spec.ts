@@ -5,6 +5,7 @@ import { recordingLogger } from '../../__tests__/helpers.js'
 import { readAllTargets } from '../all-targets.js'
 import { createMediaNotifications } from '../index.js'
 import { MEDIA_FEATURE, type MediaAccount, readMediaPeople } from '../people.js'
+import { type TokenOf, titleTokens } from '../title-tokens.js'
 import { MOVIE_KEY, recordsWorld, SERIES_KEY } from './support.js'
 
 const MOVIE: Followed = {
@@ -62,16 +63,19 @@ const targetsApi = (
 
 describe('the titles a form offers and a save takes', () => {
   let made: ReturnType<typeof createMediaNotifications>
+  let tokenOf: TokenOf
 
   beforeEach(async () => {
     const { records } = await recordsWorld()
+    tokenOf = await titleTokens(async () => 'k')
     made = createMediaNotifications({
       records,
       store: {
         queryItems: async () => [],
         queryFiles: async () => [],
         titleRuleFor: async (userId) => () => userId === 'boss',
-        whoMaySeeAll: async (_ids, userIds) => userIds,
+        audienceOf: async (_ids, userIds) => ({ seen: userIds, unread: [], unknownIds: 0 }),
+        accessVersion: () => '0',
       },
       follows: {
         followedSubject: async () => ({ followed: false, reason: 'movie-not-followed' }),
@@ -92,6 +96,7 @@ describe('the titles a form offers and a save takes', () => {
         getSupport: { query: () => Promise.reject(new Error('unused')) },
         raise: { mutate: () => Promise.reject(new Error('unused')) },
       },
+      titleSecret: async () => 'k',
       language: () => 'en',
       windowMin: () => 10,
       logger: recordingLogger(),
@@ -106,15 +111,15 @@ describe('the titles a form offers and a save takes', () => {
       ownerUserId: userId,
       name: '',
       enabled: true,
-      config: { scope: 'chosen', titles: [title] },
+      config: { scope: 'chosen', titles: [tokenOf(title)] },
     })
 
   it('are those that person may see; an administrator writes for everyone from all', async () => {
     const offers = async (ownerUserId?: string): Promise<string> =>
       JSON.stringify(await made.source.listKinds(ownerUserId === undefined ? {} : { ownerUserId }))
-    expect(await offers('anna')).toContain(MOVIE_KEY)
+    expect(await offers('anna')).toContain(tokenOf(MOVIE_KEY))
     expect(await offers('anna')).not.toContain('Costa Nord')
-    expect(await offers()).toContain(SERIES_KEY)
+    expect(await offers()).toContain(tokenOf(SERIES_KEY))
     expect(await save('anna', SERIES_KEY)).toMatchObject({ status: 'invalid' })
     expect(await save('anna', MOVIE_KEY)).toMatchObject({ status: 'saved' })
     expect(await save('boss', SERIES_KEY)).toMatchObject({ status: 'saved' })

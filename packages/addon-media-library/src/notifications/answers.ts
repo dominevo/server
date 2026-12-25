@@ -10,12 +10,14 @@ import {
 } from '@dominevo/types'
 import { TITLES_MAX } from './record-kinds.js'
 import { personalRuleId, type ReadyRuleStore } from './rule-store.js'
-import { titleOfOccurrence } from './title-key.js'
+import type { ReadyOccurrences } from './occurrences.js'
+import { occurrenceOfKey } from './title-key.js'
 
 export const STOP_SERIES_CHOICE_ID = 'stop-series'
 
 export function createReadyAnswers(deps: {
   readonly store: Pick<ReadyRuleStore, 'change'>
+  readonly occurrences: Pick<ReadyOccurrences, 'get'>
   readonly logger: IScopedLogger
 }): INotificationAnswersProvider {
   return {
@@ -23,7 +25,6 @@ export function createReadyAnswers(deps: {
       if (!isNotificationAnswersCaller(input)) {
         throw new Error('notification-answers: only the notification centre delivers answers')
       }
-      const titleKey = titleOfOccurrence(input.occurrenceKey)
       const ignored = (reason: string): { status: 'ignored'; reason: string } => {
         deps.logger.info('ready notifications: an answer was ignored', { meta: { reason } })
         return { status: 'ignored', reason }
@@ -31,7 +32,10 @@ export function createReadyAnswers(deps: {
       if (input.kind !== 'choice' || input.choiceId !== STOP_SERIES_CHOICE_ID) {
         return ignored('unknown-choice')
       }
-      if (titleKey === null || !titleKey.startsWith('series:')) return ignored('unknown-title')
+      const occurrenceId = occurrenceOfKey(input.occurrenceKey)
+      const occurrence = occurrenceId === null ? null : await deps.occurrences.get(occurrenceId)
+      if (occurrence?.kind !== 'series') return ignored('unknown-title')
+      const { titleKey } = occurrence
       await deps.store.change(personalRuleId(input.userId), undefined, (rule) => ({
         name: rule.name,
         enabled: rule.enabled,

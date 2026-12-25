@@ -62,6 +62,8 @@ export const StoredPosterSchema = z.object({
   artifactId: z.string(),
   /** `null`: any signed-in person, for a target that belongs to nobody. */
   readers: z.array(z.string()).nullable(),
+  /** `false`: noted, and the hub's store was not known to keep it yet. Never sent. */
+  committed: z.boolean(),
 })
 export type StoredPoster = z.infer<typeof StoredPosterSchema>
 
