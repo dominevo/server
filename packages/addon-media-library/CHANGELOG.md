@@ -9,8 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Playing on a TV: when the TV does not go to the place you left off and starts from the beginning, your saved place is kept instead of being overwritten, and Continue here opens at that place
 - Hub: the list of TVs tells apart one that was not read yet from one that is off. The app does not show it yet
+
+## [0.1.52] - 2026-12-25
+
+### Changed
+
+- Playing on a TV: when the TV does not go to the place you left off and starts from the beginning, your saved place is kept instead of being overwritten, and Continue here opens at that place
 
 ## [0.1.51] - 2026-12-25
 

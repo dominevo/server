@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Device manager: administrators can search for TVs on the network that are not added yet and add one
+## [0.1.146] - 2026-12-25
 
 ### Changed
 
