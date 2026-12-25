@@ -276,9 +276,6 @@ const styles = StyleSheet.create({
   skeleton: { height: 64 },
 })
 
-/** The app-level reload, set by the root: every section toolbar offers it behind `⋯`. */
-export const NcRefreshContext = createContext<(() => void) | null>(null)
-
 /** Set by a drill-in page (Settings): the section toolbar then draws Back. Absent at a section root. */
 export const NcBackContext = createContext<(() => void) | null>(null)
 
@@ -294,13 +291,8 @@ export const NcTabGuardContext = createContext<TabGuardRef | null>(null)
 export interface SectionRootProps {
   readonly title: string
   readonly subtitle?: string
-  /** The section's own actions (a create `+`); the refresh action is added here. */
+  /** The section's own actions (a create `+`). No refresh: the viewer's own menu has Reload, and a list is pulled. */
   readonly actions?: readonly KitHeaderAction[]
-  /**
-   * Refresh stands last among the actions instead of behind `⋯`. An action behind `⋯` limits the bar to two others;
-   * without one the bar shows as many as fit, and moves the last ones (refresh first) when they do not.
-   */
-  readonly refreshInBar?: boolean
   /** `false`: the content is a list that scrolls itself (the kit's `DataList`), so no page scroll wraps it. */
   readonly scroll?: boolean
   readonly children: React.ReactNode
@@ -311,32 +303,17 @@ export function SectionRoot({
   title,
   subtitle,
   actions = [],
-  refreshInBar = false,
   scroll = true,
   children,
 }: SectionRootProps): React.JSX.Element {
-  const t = useNcT()
-  const refresh = useContext(NcRefreshContext)
   const onBack = useContext(NcBackContext)
   const tabs = useContext(NcTabsContext)
-  const refreshAction = (onPress: () => void): KitHeaderAction => ({
-    id: 'refresh',
-    icon: 'refresh',
-    label: t('app.refresh'),
-    onPress,
-  })
-  const all: readonly KitHeaderAction[] =
-    refresh === null
-      ? actions
-      : refreshInBar
-        ? [...actions, refreshAction(refresh)]
-        : [{ ...refreshAction(refresh), overflow: true }, ...actions]
   return (
     <View style={sectionStyles.root}>
       <ScreenToolbar
         title={title}
         subtitle={subtitle}
-        actions={all}
+        actions={actions}
         onBack={tabs === null ? (onBack ?? undefined) : undefined}
       />
       {tabs}

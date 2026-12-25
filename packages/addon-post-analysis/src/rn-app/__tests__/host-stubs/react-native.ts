@@ -41,6 +41,7 @@ interface ListProps {
   readonly data: readonly unknown[]
   readonly renderItem: (info: { readonly item: unknown }) => React.ReactNode
   readonly keyExtractor: (item: unknown) => string
+  readonly onRefresh?: () => void
 }
 /** Every row at once; the last props are kept for the spec that plays the list's events. */
 export const lastList: { props: ListProps | null } = { props: null }

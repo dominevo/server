@@ -4,12 +4,12 @@
  * parameters point (`useNcLaunch`). Each section draws its own `ScreenToolbar` (`SectionRoot`). An admin part
  * slots in as further `NC_SECTIONS` / `NC_SETTINGS_PAGES` rows with `minRole: 'admin'`.
  */
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection, KitScreenScroll } from '@dominevo/viewer-kit'
 import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
-import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
+import { BlockSkeleton, ReadWarning } from './NcUi.js'
 import { GroupsTab } from './GroupsTab.js'
 import { InboxTab } from './InboxTab.js'
 import { HistoryTab } from './HistoryTab.js'
@@ -52,18 +52,6 @@ export function NcPluginApp(): React.JSX.Element {
     setGroupHistory(groupId)
     setGroupJump((n) => n + 1)
   }, [])
-
-  const reloadMe = me.reload
-  const reloadCameras = cameras.reload
-  const reloadRows = rows.reload
-  const refresh = useMemo(
-    () => (): void => {
-      reloadMe()
-      reloadCameras()
-      reloadRows()
-    },
-    [reloadMe, reloadCameras, reloadRows],
-  )
 
   if (me.error !== null) {
     return (
@@ -131,9 +119,8 @@ export function NcPluginApp(): React.JSX.Element {
                   />
                 )
               }
-              if (id === 'exports') return (
-                  <ExportsPage isAdmin={roleOf(meData) === 'admin'} cameras={cameras} />
-                )
+              if (id === 'exports')
+                return <ExportsPage isAdmin={roleOf(meData) === 'admin'} cameras={cameras} />
               return null
             }}
           />
@@ -148,15 +135,13 @@ export function NcPluginApp(): React.JSX.Element {
   }))
 
   return (
-    <NcRefreshContext.Provider value={refresh}>
-      <NcJumpContext.Provider value={jump}>
-        <AppSections
-          sections={sections}
-          initial={kitSectionId(groupJump > 0 ? 'history' : (launch.section ?? 'history'))}
-          stateKey={`${launchStateKey(launch)}|g${groupJump}`}
-        />
-      </NcJumpContext.Provider>
-    </NcRefreshContext.Provider>
+    <NcJumpContext.Provider value={jump}>
+      <AppSections
+        sections={sections}
+        initial={kitSectionId(groupJump > 0 ? 'history' : (launch.section ?? 'history'))}
+        stateKey={`${launchStateKey(launch)}|g${groupJump}`}
+      />
+    </NcJumpContext.Provider>
   )
 }
 

@@ -1856,6 +1856,8 @@ send to it answers `success: false` with `push-lost: <reason>`.
   `nc.getArtifact` only for the file it shows, keeps one size for all of them, and plays a clip or a sound on a tap:
   one player in the whole list, stopped when its card leaves the screen, a page opens or the app is left.
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
+  The list is asked again on a pull and when the person returns after a minute or more (`use-refresh-on-return.ts`);
+  the app declares no refresh action, because the viewer's own menu has Reload.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
   `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a

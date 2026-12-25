@@ -39,7 +39,7 @@ import {
 } from './inbox-model.js'
 import type { InboxEntry } from './inbox-schemas.js'
 import type { NcCamera } from './nc-model.js'
-import { ActionButton, BlockSkeleton, Muted, NcRefreshContext, SectionRoot } from './NcUi.js'
+import { ActionButton, BlockSkeleton, Muted, SectionRoot } from './NcUi.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
 import { useGroupLooks, type GroupLooks } from './group-looks.js'
@@ -48,6 +48,7 @@ import { INBOX_LAYOUTS, useInboxLayout } from './inbox-layout.js'
 import { viewActions } from './inbox-view-actions.js'
 import { FaceChip, RowSwipe } from './kit-33.js'
 import { GroupAvatar } from './GroupAvatar.js'
+import { useRefreshOnReturn } from './use-refresh-on-return.js'
 import { useReadOnView } from './use-read-on-view.js'
 
 const SEARCH_DEBOUNCE_MS = 350
@@ -201,6 +202,7 @@ export function InboxTab({
     list.reload()
     counts.reload()
   }, [flushSeen, list, counts])
+  useRefreshOnReturn(frameActive, selecting || open !== null || menuFor !== null || sheet, refresh)
 
   const stopSelecting = (): void => {
     setSelecting(false)
@@ -264,8 +266,8 @@ export function InboxTab({
   const bottomInset = useKitBottomInset()
 
   return (
-    <NcRefreshContext.Provider value={refresh}>
-      <SectionRoot title={t('app.sections.history')} actions={actions} refreshInBar scroll={false}>
+    <>
+      <SectionRoot title={t('app.sections.history')} actions={actions} scroll={false}>
         {selecting ? (
           <>
             <InboxSelectBar
@@ -346,6 +348,9 @@ export function InboxTab({
                 { paddingBottom: kitScrollBottomPadding(SPACING['3xl'], bottomInset) },
               ]}
               onEndReached={list.loadMore}
+              // The pull starts the list again: its skeleton says that it is loading.
+              refreshing={false}
+              onRefresh={refresh}
               // Pictures load with the cards that mount: about a screen either way, not the default ten.
               initialNumToRender={layout === 'compact' ? 12 : 3}
               windowSize={3}
@@ -440,7 +445,7 @@ export function InboxTab({
           isAdmin={isAdmin}
         />
       )}
-    </NcRefreshContext.Provider>
+    </>
   )
 }
 
