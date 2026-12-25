@@ -31,16 +31,26 @@ Every device belongs to an integration, decided by the device manager BEFORE the
   the lowest-numbered enabled one. There is no "which one?" question; several candidates are logged.
 - An addon whose devices are reached one by one and that has no integration gets one, named after the addon,
   once even when two adoptions arrive together. An addon that needs an address or an account first cannot
-  have one invented: the add is refused with a sentence that says what to create.
+  have one invented: the device goes to the lowest-numbered enabled one it has, and with none the add is
+  refused with a sentence that says what to create.
 - An addon that describes no device integration (phones and personal devices) has none, by declaration.
-- A child has the integration of its parent, always.
+- A child has the integration of its parent, always: the kernel names the parent when it stamps a new child,
+  and registering a child whose row says otherwise corrects it and what is below it.
 - An owner is never replaced silently. `deviceManager.moveToIntegration` (administrators) is the one way.
-- A refusal creates nothing. An owner that cannot be written after the device exists removes the new device
-  and fails the add.
+- A refusal creates nothing. An owner that cannot be written after the device exists, or that was deleted
+  meanwhile, fails the add and takes the new device away again.
+- An add takes away only a device it made itself: newer than its start, under no other integration, and with
+  no other add of the same addon running at the same time. In doubt the device stays and an error names it.
 
-"Reached one by one" is read from what published addons already answer (`isDirectInstance`): the instance
+"Reached one by one" is read from what published addons already answer (`integration-shape.ts`): the instance
 kind brings devices, it has no connection to test (`canTest` is false), and it either scans the network or is
 declared single. No addon has to be published again for the rule to hold.
+
+An addon with both shapes (recorders and single cameras) may list an integration before it has read which of
+the two it is. It says so (`kindUnread`), and the hub decides nothing on such a row: a camera put under a
+recorder would be deleted with it. When no default integration is known and one is unread, the add is refused
+with "try again in a moment". An addon published before that field is recognised by a connection that offers a
+scan.
 
 Rejected: a declaration that each addon adds, because until every addon is published the devices found on the
 network would stay without an owner; and keeping the stamp after creation with a repair pass, because every
@@ -51,6 +61,9 @@ new path could forget it again.
 An add can now fail where it used to leave a device without an owner, so every screen that adds a device must
 show the reason. The answer of `adoptDevice` and `createDevice` names the integration and says whether it was
 created. `deviceManager.previewDeviceOwner` gives the same decision without its effect, for a preview.
+
+Only the hub makes a default integration: an addon that adds a device by itself goes through
+`deviceManager.createDevice` and names none.
 
 An integration created for an add that the provider then fails stays: the next try uses it. A caller that
 names a disabled integration is obeyed; only the default choice refuses a switched-off one. Devices without
@@ -63,5 +76,6 @@ given an integration that reaches nothing. A new provider with a connection must
 
 `DeviceRowFieldPatch` leaves the owner out, so no other row write compiles with it.
 `device-owner.spec.ts` runs the rule on the real SQLite store (no integration, one, several, two adds at once,
-an owner that cannot be written, a child before its parent), `integration-shape.spec.ts` pins the signal, and
-`device-owner-door.spec.ts` in the backend proves that the device manager reaches an addon's integrations.
+an owner that cannot be written or was deleted meanwhile, overlapping adds of one device, a child before its
+parent or stamped with another integration), `integration-shape.spec.ts` pins the signal, and
+`device-owner-door.spec.ts` in the backend proves that the device manager and `core-blocks` reach the hub's create from inside its process.
