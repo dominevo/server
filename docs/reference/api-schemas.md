@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1677 shared schemas.**
+**1690 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7422,6 +7422,12 @@ Enum: `"reach" \| "host-key" \| "sign-in"`
 - `{ kind: "done" }`
 - `NetFilesRefusalSchema`
 
+### `NetFilesInfoResultSchema`
+
+- `{ kind: "info"; name: string; size: number; modifiedAt: number \| null; stamp: string \| null; write: NetFileWriteAccessSchema }`
+- `NetFilesRefusalSchema`
+- `{ kind: "refused"; reason: "node-offline" \| "node-unreachable"; detail: string }`
+
 ### `NetFilesListResultSchema`
 
 - `{ kind: "listed"; path: string; entries: NetFileEntrySchema[] }`
@@ -7436,7 +7442,15 @@ Enum: `"reach" \| "host-key" \| "sign-in"`
 
 - `{ kind: "refused"; reason: "host-key-unknown" }`
 - `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
-- `{ kind: "refused"; reason: "unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "node-outdated" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "read-only" \| "failed"; detail: string }`
+- `{ kind: "refused"; reason: "unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "node-outdated" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "denied" \| "exists" \| "read-only" \| "failed"; detail: string }`
+
+### `NetFileWritableSchema`
+
+Enum: `"yes" \| "denied" \| "unknown"`
+
+### `NetFileWriteAccessSchema`
+
+Enum: `"yes" \| "read-only" \| "denied" \| "unknown"`
 
 ### `NetHostEnvVarSchema`
 
@@ -7550,6 +7564,10 @@ Enum: `"password" \| "key"`
 - `hostKey`: `NetSshHostKeySchema`
 - `pinnedAt`: `number`
 
+### `NetLostAccessSchema`
+
+Enum: `"owner" \| "group" \| "owner-and-group"`
+
 ### `NetReachDoneResultSchema`
 
 - `{ kind: "done" }`
@@ -7570,10 +7588,24 @@ Enum: `"password" \| "key"`
 - `{ kind: "reachable" }`
 - `NetReachRefusalSchema`
 
+### `NetReachReadOfferResultSchema`
+
+- `{ kind: "offered"; name: string; size: number; modifiedAt: number \| null; ranges: boolean; part: { start: number; end: number } \| null; source: { transport: "ticket"; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } } \| { transport: "node-stream"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number } } }`
+- `{ kind: "unsatisfiable"; size: number; modifiedAt: number \| null }`
+- `NetReachRefusalSchema`
+
 ### `NetReachRefusalSchema`
 
 - `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
-- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "kind-not-supported" \| "node-outdated" \| "failed"; detail: string }`
+- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "denied" \| "exists" \| "kind-not-supported" \| "node-outdated" \| "failed"; detail: string; cause?: NetWriteRefusalCauseSchema }`
+
+### `NetReachSaveResultSchema`
+
+- `{ kind: "saved"; name: string; sha256: string; size: number; modifiedAt: number \| null; ownerKept: boolean \| null; lostAccess?: NetLostAccessSchema; leftover: string \| null }`
+- `NetSaveChangedSchema`
+- `NetSaveContentRefusalSchema`
+- `{ kind: "refused"; reason: "outcome-unknown"; detail: string }`
+- `NetReachRefusalSchema`
 
 ### `NetReachScanResultSchema`
 
@@ -7606,7 +7638,7 @@ Enum: `"password" \| "key"`
 
 ### `NetReachStatResultSchema`
 
-- `{ kind: "file"; name: string; size: number }`
+- `{ kind: "file"; name: string; size: number; modifiedAt?: number \| null; writable?: NetFileWritableSchema }`
 - `NetReachRefusalSchema`
 
 ### `NetReachStreamOfferResultSchema`
@@ -7621,12 +7653,43 @@ Enum: `"password" \| "key"`
 
 ### `NetReachWrittenResultSchema`
 
-- `{ kind: "written"; bytes: number }`
+- `{ kind: "written"; bytes: number; lostAccess?: NetLostAccessSchema }`
 - `NetReachRefusalSchema`
+
+### `NetReadRangeSchema`
+
+- `start`: `number \| null`
+- `end`: `number \| null`
+
+### `NetReadTransportSchema`
+
+Enum: `"ticket" \| "node-stream"`
 
 ### `NetRoutableProtocolSchema`
 
 Enum: `"sftp" \| "smb"`
+
+### `NetSaveChangedSchema`
+
+- `kind`: `"changed"`
+- `current`: `{ sha256: string \| null; size: number; modifiedAt: number \| null } \| null`
+
+### `NetSaveContentRefusalSchema`
+
+- `kind`: `"refused"`
+- `reason`: `"too-large" \| "not-text"`
+- `detail`: `string`
+
+### `NetSaveContentSchema`
+
+- `bytes`: `number`
+- `sha256`: `string`
+
+### `NetSaveGuardSchema`
+
+- `{ mode: "replace"; expectSha256: string }`
+- `{ mode: "copy" }`
+- `{ mode: "create" }`
 
 ### `NetShareBackendSchema`
 
@@ -7737,7 +7800,7 @@ Enum: `"required" \| "if-offered"`
 
 ### `NetTransferFailureReasonSchema`
 
-Enum: `"unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "node-outdated" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "exists" \| "read-only" \| "failed" \| "host-key-unknown" \| "host-key-changed" \| "node-offline" \| "node-unreachable" \| "busy" \| "stream-cut" \| "source-changed" \| "type-mismatch" \| "unsupported-entry" \| "too-deep" \| "too-many-items" \| "remove-failed" \| "interrupted" \| "policy-skip"`
+Enum: `"unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable" \| "kind-not-supported" \| "node-outdated" \| "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "denied" \| "exists" \| "read-only" \| "failed" \| "host-key-unknown" \| "host-key-changed" \| "node-offline" \| "node-unreachable" \| "busy" \| "stream-cut" \| "source-changed" \| "type-mismatch" \| "unsupported-entry" \| "too-deep" \| "too-many-items" \| "remove-failed" \| "interrupted" \| "policy-skip"`
 
 ### `NetTransferItemFailureSchema`
 
@@ -7758,6 +7821,7 @@ Enum: `"unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable
 - `conflict`: `{ existing: { kind: "folder" \| "file" \| "link" \| "other"; size: number \| null; modifiedAt: number \| null }; incoming: { size: number \| null; modifiedAt: number \| null } } \| null`
 - `sourceRemoved`: `boolean \| null`
 - `partial`: `"removed" \| "left" \| "unknown" \| null`
+- `lostAccess?`: `NetLostAccessSchema`
 
 ### `NetTransferItemStateSchema`
 
@@ -7854,6 +7918,10 @@ Enum: `"keep-both" \| "skip" \| "replace"`
 - `parentDeviceId?`: `number \| null`
 - `lqi?`: `number \| null`
 - `lastUpdated`: `number`
+
+### `NetWriteRefusalCauseSchema`
+
+Enum: `"owner-not-kept" \| "mode-not-kept"`
 
 ### `NodeDirectoryEntrySchema`
 

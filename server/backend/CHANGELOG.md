@@ -17,8 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - What the hub itself answers for an addon's file route (sign-in needed, not allowed, too many requests, an error) is never kept by a browser cache
-### Fixed
-
 - The images and fonts of the web app are kept by the browser and no longer downloaded again at every opening
 
 ## [0.1.214] - 2026-12-25

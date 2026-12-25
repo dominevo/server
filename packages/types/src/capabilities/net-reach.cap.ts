@@ -626,7 +626,11 @@ export const netReachCapability = {
       NetReachReadOfferResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** Save an edited text from the body behind a peer-bytes ticket minted on this node's host (D613). */
+    /**
+     * Save an edited text from the body behind a one-shot peer-bytes ticket minted on this node's host.
+     *
+     * See D613.
+     */
     shareSaveFromTicket: method(
       z.object({
         hostId: z.string().min(1),
