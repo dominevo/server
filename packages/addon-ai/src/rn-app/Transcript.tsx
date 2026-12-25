@@ -1,18 +1,24 @@
 /** Transcript — the messages and their answers, oldest first. */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { memo, useLayoutEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View, type ViewHandle } from 'react-native'
+import React, { memo, type Ref, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Platform, Pressable, StyleSheet, Text, View, type ViewHandle } from 'react-native'
 import { Answer } from './Answer.js'
 import type { Exchange } from './chat-model.js'
 import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
 
-function Question({ question }: { readonly question: string }): React.JSX.Element {
+function Question({
+  question,
+  ref,
+}: {
+  readonly question: string
+  readonly ref: Ref<ViewHandle>
+}): React.JSX.Element {
   const { colors, mode } = useKitTheme()
   const text = useChatText()
   const backgroundColor = mode === 'dark' ? colors.neutralFill : colors.border
   return (
-    <View style={[styles.question, { backgroundColor }]}>
+    <View ref={ref} style={[styles.question, { backgroundColor }]}>
       <Text
         selectable
         accessibilityLabel={text('chat.said', { text: question })}
@@ -31,10 +37,14 @@ interface Actions {
   readonly onCopy: (exchangeId: number) => void
 }
 
+/** Where each drawn exchange begins, by its id. */
+type Places = Map<number, ViewHandle>
+
 /** Drawn again only when its own exchange changes: a finished one never does. The actions must not change. */
 const ExchangeRow = memo(function ExchangeRow({
   exchange,
   redoable,
+  places,
   onRedo,
   onSettings,
   onMenu,
@@ -42,10 +52,16 @@ const ExchangeRow = memo(function ExchangeRow({
 }: Actions & {
   readonly exchange: Exchange
   readonly redoable: boolean
+  readonly places: Places
 }): React.JSX.Element {
+  const { id } = exchange
+  const place = useCallback(
+    (view: ViewHandle | null) => void (view === null ? places.delete(id) : places.set(id, view)),
+    [places, id],
+  )
   return (
     <>
-      <Question question={exchange.question} />
+      <Question ref={place} question={exchange.question} />
       <Answer
         answer={exchange.answer}
         onRedo={redoable ? onRedo : undefined}
@@ -64,11 +80,14 @@ export interface TranscriptProps extends Actions {
   readonly exchanges: readonly Exchange[]
   /** The last answer may be written again. */
   readonly redoable: boolean
-  /** Earlier messages came in above, this much of them: what the person reads must stay where it is. */
+  /** On the web: earlier messages came in above, this much of them. */
   readonly onEarlier: (height: number) => void
 }
 
-/** Mounted once per chat: what the person opened of it is forgotten with it. */
+/**
+ * Mounted once per chat: what the person opened of it is forgotten with it. No view around it: a phone holds the
+ * reading place to a direct child of the scroller.
+ */
 export const Transcript = memo(function Transcript({
   exchanges,
   redoable,
@@ -82,22 +101,27 @@ export const Transcript = memo(function Transcript({
   const first = opened ?? Math.max(0, exchanges.length - PAGE)
   const last = exchanges.at(-1)
 
-  // The messages already there end where they ended, or lower by what came in above them.
-  const root = useRef<ViewHandle | null>(null)
-  const endedAt = useRef<number | null>(null)
+  // A phone keeps the reading place by itself (see `ChatScreen`). A browser at the very top does not: where the first
+  // message begins is looked at before and after, whatever else is added in the same moment.
+  const [places] = useState<Places>(() => new Map())
+  const read = useRef<{ readonly id: number; readonly top: number } | null>(null)
   const openEarlier = (): void => {
-    endedAt.current = root.current?.getBoundingClientRect().bottom ?? null
+    const id = exchanges[first]?.id
+    const view = id === undefined ? undefined : places.get(id)
+    if (Platform.OS === 'web' && id !== undefined && view !== undefined)
+      read.current = { id, top: view.getBoundingClientRect().top }
     setOpened(Math.max(0, first - PAGE))
   }
   useLayoutEffect(() => {
-    const before = endedAt.current
-    endedAt.current = null
-    if (before === null || root.current === null) return
-    onEarlier(root.current.getBoundingClientRect().bottom - before)
-  }, [opened, onEarlier])
+    const before = read.current
+    read.current = null
+    const view = before === null ? undefined : places.get(before.id)
+    if (before === null || view === undefined) return
+    onEarlier(view.getBoundingClientRect().top - before.top)
+  }, [opened, onEarlier, places])
 
   return (
-    <View ref={root} style={styles.root}>
+    <>
       {first === 0 ? null : (
         <Pressable
           testID="chat-earlier"
@@ -116,17 +140,17 @@ export const Transcript = memo(function Transcript({
           key={exchange.id}
           exchange={exchange}
           redoable={redoable && exchange === last}
+          places={places}
           {...actions}
         />
       ))}
-    </View>
+    </>
   )
 })
 
 const BUBBLE_RADIUS = RADIUS.xl + RADIUS.md
 
 const styles = StyleSheet.create({
-  root: { gap: SPACING.xl },
   earlier: { alignSelf: 'center' },
   earlierText: {
     fontSize: TYPOGRAPHY.size.md,
