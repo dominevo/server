@@ -236,6 +236,9 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcRuleInputSchema = z.object(',
     },
+    // planning#1499: the "Ask me to confirm" option is gone; an app that still sends it saves
+    // normally, the hub drops the key.
+    retiredInViewer: ['askVerdict'],
   },
 ]
 

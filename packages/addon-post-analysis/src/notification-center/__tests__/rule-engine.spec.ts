@@ -12,7 +12,6 @@ import { makeTestNcSystemEventSubject } from './support/nc-test-deps.js'
 import {
   cooldownKey,
   effectiveMediaPolicy,
-  effectiveMediaPolicyForRule,
   evaluateRule,
   isCoolingDown,
   isScheduleActive,
@@ -1091,27 +1090,26 @@ describe('effectiveMediaPolicy — every kind resolves ONE picture mode (D897)',
   it('a sensor rule goes through its own selector now — and keeps its stored extras', () => {
     const rule = makeRule({
       delivery: 'device-event',
-      media: { image: 'scene-boxes', gif: true, clip: true },
+      media: { image: 'crop', gif: true, clip: true },
     })
     expect(effectiveMediaPolicy(rule, 'sensor')).toEqual({
-      image: 'scene-boxes',
+      image: 'crop',
       gif: true,
       clip: true,
     })
   })
 
-  it('a sensor rule stored before D897 keeps the clean snapshot it always shipped', () => {
-    const rule = makeRule({ delivery: 'device-event', media: { attach: 'best' } })
-    expect(effectiveMediaPolicyForRule(rule).image).toBe('clean')
-  })
-
-  it('a detection rule reads its legacy triple through the same mapping as the migration', () => {
-    const detection = makeRule({ media: { attach: 'best-matching', gif: true } })
-    expect(effectiveMediaPolicy(detection, 'detection')).toEqual({
-      attach: 'best-matching',
-      gif: true,
-      image: 'crop',
-    })
+  it.each([
+    'detection',
+    'sensor',
+    'sound',
+    'occupancy',
+    'alarm',
+    'system',
+  ] as const)('a %s rule that stores no choice reads as the clean scene, and its stored media is not changed', (kind) => {
+    const rule = makeRule({ media: { gif: true } })
+    expect(effectiveMediaPolicy(rule, kind)).toEqual({ gif: true, image: 'clean' })
+    expect(rule.media).toEqual({ gif: true })
   })
 })
 

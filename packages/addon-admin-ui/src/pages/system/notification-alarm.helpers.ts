@@ -95,7 +95,7 @@ export function coverageSummary(coverage: NcAlarmModeCoverage, nameOf: AlarmDevi
     return i18n.t('helpers.notificationAlarm.everyDevice', { count: coverage.ruleCount })
   }
   if (coverage.deviceIds.length === 0) {
-    return i18n.t('helpers.notificationAlarm.noRestriction', { count: coverage.ruleCount })
+    return i18n.t('helpers.notificationAlarm.noDevices', { count: coverage.ruleCount })
   }
   return coverage.deviceIds.map(nameOf).join(', ')
 }

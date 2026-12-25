@@ -135,7 +135,7 @@ describe('D62 — a switched-off device never notifies as offline', () => {
           systemEvent: { kinds: ['device-offline', 'stream-offline'] },
         },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })

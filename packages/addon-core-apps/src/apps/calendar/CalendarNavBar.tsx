@@ -30,7 +30,7 @@ export interface CalendarNavBarProps {
 }
 
 function viewLabels(t: CalendarText): Readonly<Record<CalendarView, string>> {
-  return { month: t('v2.calendarApp.view.month'), week: t('v2.calendarApp.view.week'), agenda: t('v2.calendarApp.view.agenda'), day: t('v2.calendarApp.view.day') }
+  return { month: t('v2.calendarApp.view.month'), week: t('v2.calendarApp.view.week'), day: t('v2.calendarApp.view.day') }
 }
 
 export function CalendarNavBar({ wide, view, anchorMs, locale, monthMode, canCreate, onStep, onToday, onChangeView, onToggleMonthMode, onNew }: CalendarNavBarProps): React.JSX.Element {

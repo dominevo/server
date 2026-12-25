@@ -13,14 +13,15 @@ import { type ColumnItem, columnValue } from '../../shell/column-items'
 import { type BottomRow, rowButtons } from '../../shell/bottom-rows'
 import { DeviceCard, type DeviceCardSceneView } from '../../shell/DeviceCard'
 import type { SceneZones } from '../../shell/SceneGrid'
-import type { CardOrientation, CardTone } from '../../shell/model'
-import type {
-  HeatPumpActivity,
-  HeatPumpCardActions,
-  HeatPumpCardModel,
-  HeatPumpCircuitView,
-  HeatPumpSystemModeId,
-  HeatPumpSystemModeView,
+import type { CardOrientation } from '../../shell/model'
+import {
+  type HeatPumpActivity,
+  type HeatPumpCardActions,
+  type HeatPumpCardModel,
+  type HeatPumpCircuitView,
+  type HeatPumpSystemModeId,
+  type HeatPumpSystemModeView,
+  heatPumpToneOf,
 } from './model'
 
 export interface HeatPumpCardProps {
@@ -30,14 +31,6 @@ export interface HeatPumpCardProps {
   readonly showName?: boolean
   /** The scene shown first: `overview` (default), `circuits`, `hotWater` or `system`. */
   readonly initialScene?: string
-}
-
-const TONE: Readonly<Record<HeatPumpActivity, CardTone>> = {
-  heat: 'primary',
-  dhw: 'primary',
-  cool: 'info',
-  defrost: 'info',
-  idle: 'muted',
 }
 
 const SYSTEM_GLYPH: Readonly<Record<HeatPumpSystemModeId, CardGlyph>> = {
@@ -57,6 +50,8 @@ export function heatPumpStateLabel(activity: HeatPumpActivity, t: UiTextFn): str
       return t('uiLibrary.deviceCard.heatPump.cooling', 'Cooling')
     case 'defrost':
       return t('uiLibrary.deviceCard.heatPump.defrost', 'Defrosting')
+    case 'running':
+      return t('uiLibrary.deviceCard.heatPump.running', 'Running')
     case 'idle':
       return t('uiLibrary.deviceCard.heatPump.idle', 'Standby')
   }
@@ -332,13 +327,13 @@ export function HeatPumpCard({
   initialScene,
 }: HeatPumpCardProps): ReactElement {
   const t = useUiText()
-  const cold = model.activity === 'cool' || model.activity === 'defrost'
+  const tone = heatPumpToneOf(model.activity)
   const comp = model.compressorPct
   const overview: SceneZones = {
     fx: (
       <AmbientFx
         role="heat-pump"
-        activity={model.activity === 'idle' ? 'idle' : cold ? 'cool' : 'heat'}
+        activity={tone === 'heat' ? 'heat' : tone === 'info' ? 'cool' : 'idle'}
         swing={false}
       />
     ),
@@ -385,7 +380,7 @@ export function HeatPumpCard({
     },
     image: (
       <div className="grid w-full min-w-26 max-w-52 justify-items-center gap-1.5">
-        <HeatPumpIllustration compressorPct={comp} cold={cold} className="h-auto w-full" />
+        <HeatPumpIllustration compressorPct={comp} tone={tone} className="h-auto w-full" />
         <div
           data-testid="dc-hp-compressor"
           className="grid w-full gap-1 text-center text-xs text-foreground-muted"
@@ -451,7 +446,7 @@ export function HeatPumpCard({
       state={{
         label: heatPumpStateLabel(model.activity, t),
         since: model.since,
-        tone: TONE[model.activity],
+        tone,
       }}
       scene={overview}
       sceneViews={views}

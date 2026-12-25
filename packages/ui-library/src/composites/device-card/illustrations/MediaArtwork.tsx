@@ -46,10 +46,15 @@ export function MediaArtwork({
     : kind === 'tv'
       ? 'bg-foreground text-background'
       : kind === 'music'
-        ? 'bg-linear-135 from-primary to-info text-primary-foreground'
+        ? 'bg-primary-fill text-primary-on'
         : 'bg-surface-hover text-foreground-muted'
   return (
-    <div data-testid="dc-media-art" data-kind={kind} aria-hidden className={cn(TILE, tone, className)}>
+    <div
+      data-testid="dc-media-art"
+      data-kind={kind}
+      aria-hidden
+      className={cn(TILE, tone, className)}
+    >
       {kind === 'tv' && on ? (
         <span className="px-2 text-base font-semibold">{caption ?? ''}</span>
       ) : kind === 'blank' ? null : (

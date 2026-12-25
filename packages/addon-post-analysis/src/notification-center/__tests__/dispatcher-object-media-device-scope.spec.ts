@@ -199,7 +199,7 @@ describe('the notification centre forwards the camera to the media read (D694)',
         delivery: 'package-event',
         targets: [{ targetId: 'tgt-1' }],
         conditions: { packagePhase: 'both' },
-        media: { attach: 'best' },
+        media: {},
       }),
       caller: { userId: 'admin-42', isAdmin: true },
     })

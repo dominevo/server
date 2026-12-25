@@ -225,6 +225,19 @@ export {
   getFeaturePolicy,
   publishFeaturePolicy,
 } from './builtins/local-auth/feature-policy-slot.js'
+export {
+  clearPersonDeviceReach,
+  type DashboardPerson,
+  getPersonDeviceReach,
+  type DeviceSight,
+  type PersonDeviceReach,
+  type PersonDeviceReachOf,
+  publishPersonDeviceReach,
+} from './builtins/local-auth/dashboards/device-reach.js'
+export {
+  isDashboardEventFor,
+  noteDashboardEvent,
+} from './builtins/local-auth/dashboards/dashboard-event-audience.js'
 export type { LokiConfig, LokiStatus } from './builtins/loki-logging/index.js'
 export { LokiDestination, LokiLoggingAddon } from './builtins/loki-logging/index.js'
 export { default as NativeMetricsAddon } from './builtins/native-metrics/native-metrics.addon.js'

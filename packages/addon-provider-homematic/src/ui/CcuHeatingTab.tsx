@@ -170,7 +170,7 @@ export function CcuHeatingTab(props: { readonly trpc: CcuTrpc; readonly integrat
       key: 'activity',
       header: t('heating.colActivity'),
       render: (row) => (
-        <Badge variant={row.activity === 'heating' ? 'warning' : 'default'}>
+        <Badge variant={row.activity === 'heating' ? 'heat' : 'default'}>
           {t(`heating.activity_${row.activity}`)}
         </Badge>
       ),

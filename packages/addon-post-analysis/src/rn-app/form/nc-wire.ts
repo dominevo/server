@@ -31,7 +31,6 @@ import {
   NcDeviceStateConditionSchema,
   NcHookActionIdsSchema,
   NcLinkedCameraModeSchema,
-  NcMediaFrameSchema,
   NcMediaImageSchema,
   NcMediaPolicySchema,
   NcOccupancyConditionSchema,
@@ -106,7 +105,6 @@ export {
   NcDeviceStateConditionSchema,
   NcHookActionIdsSchema,
   NcLinkedCameraModeSchema,
-  NcMediaFrameSchema,
   NcMediaImageSchema,
   NcMediaPolicySchema,
   NcOccupancyConditionSchema,
@@ -299,21 +297,12 @@ export type NcRuleTarget = z.infer<typeof NcRuleTargetSchema>
 /**
  * The notification's PICTURE (mirrors `NcMediaImageSchema`, D897): one mode,
  * rendered by the hub at send time from the clean frame of the moment.
- *  - `scene-boxes` — the whole scene, the subject outlined and every other
- *                    tracked object outlined thin
- *  - `crop`        — the subject cut out of the frame
- *  - `clean`       — the whole scene with nothing drawn on it
- *  - `none`        — no picture
- * It replaces the `attach` × `frame` × `zoneCrop` triple; the editor reads a
- * legacy rule through `rule-media-image.ts` and never writes the triple.
+ *  - `clean` — the whole scene (the default)
+ *  - `crop`  — the subject cut out of the frame
+ *  - `none`  — no picture
+ * Nothing is drawn on it (D1249).
  */
 export type NcMediaImage = z.infer<typeof NcMediaImageSchema>
-
-/**
- * @deprecated D897 — READ only, through `legacyImageMode`. The hub still
- * accepts and serves it on a rule nobody saved since; this editor never writes it.
- */
-export type NcMediaFrame = z.infer<typeof NcMediaFrameSchema>
 
 /**
  * How a SENSOR notification shows the cameras linked to the sensor (mirrors
@@ -329,7 +318,7 @@ export type NcCamProfile = z.infer<typeof NcCamProfileSchema>
 /**
  * Media attachment policy. Mirrors the cap's `NcMediaPolicySchema` IN FULL —
  * it deliberately did not, and because Zod strips unknown keys the viewer used
- * to read a rule, drop `frame`/`zoneCrop`/`gif`/`clip`/`profile` on the way in,
+ * to read a rule, drop `gif`/`clip`/`profile` on the way in,
  * and write them back missing on the way out. Every optional field here is
  * absent-means-default, so a rule the operator never touched round-trips byte
  * identical.

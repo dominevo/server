@@ -56,6 +56,26 @@ export function useCalendarEvents(window: EventWindow): HubRead<readonly Calenda
   return { data, isError: query.isError, paused: query.isPending && !query.isFetching, refetch: useCallback(() => void refetch(), [refetch]) }
 }
 
+const NO_WINDOW: EventWindow = { startMs: 0, endMs: 0 }
+
+/** The events of a window read only to find one event (a link to it); nothing is read while `window` is `null`. */
+export function useCalendarEventLookup(window: EventWindow | null): HubRead<readonly CalendarEvent[]> {
+  const input = useMemo<EventWindow>(() => (window === null ? NO_WINDOW : { startMs: window.startMs, endMs: window.endMs }), [window])
+  const query = useCapQuery<readonly CalendarEvent[] | null>('calendarsRead', 'listEvents', input, { enabled: window !== null, retry: false, staleTimeMs: EVENTS_STALE_MS })
+  const raw = window === null ? undefined : query.data
+  const data = useMemo(() => (raw === undefined ? undefined : (raw ?? [])), [raw])
+  const { refetch } = query
+  return { data, isError: window !== null && query.isError, paused: query.isPending && !query.isFetching, refetch: useCallback(() => void refetch(), [refetch]) }
+}
+
+/**
+ * The events of one of the Agenda's windows past its first; nothing is read while `window` is `null`.
+ * It keeps no previous answer: `data` is always of the window asked, so a caller can tell what has arrived.
+ */
+export function useCalendarEventsFurther(window: EventWindow | null): HubRead<readonly CalendarEvent[]> {
+  return useCalendarEventLookup(window)
+}
+
 /** The events of calendars the person has not hidden on this device. */
 export function useShownEvents(events: readonly CalendarEvent[] | undefined, prefs: CalendarPrefs): readonly CalendarEvent[] {
   return useMemo(() => (events ?? []).filter((event) => !isHidden(prefs, event.calendarId)), [events, prefs])

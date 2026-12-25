@@ -74,7 +74,7 @@ function sampleRule(overrides: Partial<NcRule> = {}): NcRule {
     conditions: { classes: ['person'] },
     schedule: { windows: [{ days: [1], startMinute: 480, endMinute: 1020 }] },
     targets: [{ targetId: 't1' }, { targetId: 't2', params: { sound: 'ping' } }],
-    media: { attach: 'keyFrame' },
+    media: { image: 'clean' },
     throttle: { cooldownSec: 120, scope: 'rule' },
     template: { title: 'Hi', body: 'Body' },
     priority: 4,
@@ -87,11 +87,11 @@ function sampleRule(overrides: Partial<NcRule> = {}): NcRule {
 
 describe('"Live view link" round-trips (D1165)', () => {
   it('keeps media.live through an edit and saves nothing when absent', () => {
-    const on = sampleRule({ media: { attach: 'keyFrame', live: true } })
+    const on = sampleRule({ media: { image: 'clean', live: true } })
     expect(buildRuleInput(ruleToForm(on)).media.live).toBe(true)
     const off = sampleRule()
     expect(buildRuleInput(ruleToForm(off)).media).not.toHaveProperty('live')
-    const explicitOff = sampleRule({ media: { attach: 'keyFrame', live: false } })
+    const explicitOff = sampleRule({ media: { image: 'clean', live: false } })
     expect(buildRuleInput(ruleToForm(explicitOff)).media).not.toHaveProperty('live')
   })
 })
@@ -109,14 +109,14 @@ describe('parseDelivery / parseMediaImage', () => {
   it('narrows known values and rejects unknown ones (no cast)', () => {
     expect(parseDelivery('track-end')).toBe('track-end')
     expect(parseDelivery('bogus')).toBeUndefined()
-    expect(parseMediaImage('scene-boxes')).toBe('scene-boxes')
+    expect(parseMediaImage('clean')).toBe('clean')
     expect(parseMediaImage('crop')).toBe('crop')
-    // The retired attach modes are not picture modes.
-    expect(parseMediaImage('best-matching')).toBeUndefined()
+    // A retired mode is not a picture mode.
+    expect(parseMediaImage('scene-boxes')).toBeUndefined()
   })
 
-  it('offers the four picture modes, each with a description line (D897)', () => {
-    expect(NC_IMAGE_OPTIONS.map((o) => o.value)).toEqual(['scene-boxes', 'crop', 'clean', 'none'])
+  it('offers the three picture modes, the default first, each with a description line (D1249)', () => {
+    expect(NC_IMAGE_OPTIONS.map((o) => o.value)).toEqual(['clean', 'crop', 'none'])
     for (const option of NC_IMAGE_OPTIONS) {
       expect(option.description.length).toBeGreaterThan(0)
     }
@@ -158,28 +158,6 @@ describe('the global-snooze grant round-trips', () => {
     // dropped it on a round-trip would revoke it silently on the next save.
     const rule = sampleRule({ snoozeAllowGlobal: true })
     expect(buildRuleInput(ruleToForm(rule)).snoozeAllowGlobal).toBe(true)
-  })
-})
-
-describe('"Ask me to confirm detections" round-trips (#243)', () => {
-  const form = { ...emptyRuleForm('immediate'), name: 'x', targetIds: ['t1'] }
-
-  it('writes nothing until the operator touches it', () => {
-    expect(buildRuleInput(form).askVerdict).toBeUndefined()
-  })
-
-  it('writes an explicit true, and an explicit false to switch a stored true off', () => {
-    expect(buildRuleInput({ ...form, askVerdict: true }).askVerdict).toBe(true)
-    expect(buildRuleInput({ ...form, askVerdict: false }).askVerdict).toBe(false)
-  })
-
-  it('survives an edit', () => {
-    expect(buildRuleInput(ruleToForm(sampleRule({ askVerdict: true }))).askVerdict).toBe(true)
-  })
-
-  it('never reaches the hub from a rule that reports no track', () => {
-    const system = { ...emptyRuleForm('system-event'), name: 'x', targetIds: ['t1'] }
-    expect(buildRuleInput({ ...system, askVerdict: true }).askVerdict).toBeUndefined()
   })
 })
 
@@ -305,7 +283,6 @@ describe('ruleToForm', () => {
     expect(form.delivery).toBe('track-end')
     expect(form.targetIds).toEqual(['t1', 't2'])
     expect(form.priority).toBe(4)
-    // A pre-D897 `attach: 'keyFrame'` rule reads as the clean scene.
     expect(form.mediaImage).toBe('clean')
     expect(form.templateTitle).toBe('Hi')
     expect(form.templateBody).toBe('Body')
@@ -993,7 +970,7 @@ describe('a system rule builds a system-shaped input', () => {
         },
       },
       schedule: undefined,
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 600, scope: 'rule-device' },
       template: undefined,
       targets: [{ targetId: 'zentik-1784924941052' }],
@@ -1212,13 +1189,13 @@ describe('media.linkedCameras in the admin editor (ADR 0632)', () => {
   it('round-trips each and leaves an untouched rule without the key', () => {
     const rule = sampleRule({
       delivery: 'device-event',
-      media: { attach: 'best', linkedCameras: 'each' },
+      media: { image: 'crop', linkedCameras: 'each' },
     })
     expect(ruleToForm(rule).mediaLinkedCameras).toBe('each')
     expect(
       buildRuleInput(ruleToForm(rule), rulePreservedFields(rule), CATALOG).media.linkedCameras,
     ).toBe('each')
-    const plain = sampleRule({ delivery: 'device-event', media: { attach: 'best' } })
+    const plain = sampleRule({ delivery: 'device-event', media: { image: 'crop' } })
     expect(
       buildRuleInput(ruleToForm(plain), rulePreservedFields(plain), CATALOG).media,
     ).not.toHaveProperty('linkedCameras')
@@ -1232,7 +1209,7 @@ describe('media.linkedCameras in the admin editor (ADR 0632)', () => {
   it('the form is the authority now: back to the default clears a stored each', () => {
     const rule = sampleRule({
       delivery: 'device-event',
-      media: { attach: 'best', linkedCameras: 'each' },
+      media: { image: 'crop', linkedCameras: 'each' },
     })
     const form = { ...ruleToForm(rule), mediaLinkedCameras: undefined }
     expect(buildRuleInput(form, rulePreservedFields(rule), CATALOG).media).not.toHaveProperty(
@@ -1267,7 +1244,7 @@ describe('clip pre/post-roll survive an admin save (final review I5 follow-up)',
   // replaces `media` whole.
   it('an edit carries both through buildRuleInput while footage is cut', () => {
     const rule = sampleRule({
-      media: { attach: 'best', clip: true, clipPreRollSec: 5, clipPostRollSec: 8 },
+      media: { image: 'crop', clip: true, clipPreRollSec: 5, clipPostRollSec: 8 },
     })
     const input = buildRuleInput(ruleToForm(rule), rulePreservedFields(rule), CATALOG)
     expect(input.media.clipPreRollSec).toBe(5)
@@ -1275,7 +1252,7 @@ describe('clip pre/post-roll survive an admin save (final review I5 follow-up)',
   })
 
   it('a Duplicate keeps them too', () => {
-    const rule = sampleRule({ media: { attach: 'best', gif: true, clipPreRollSec: 0 } })
+    const rule = sampleRule({ media: { image: 'crop', gif: true, clipPreRollSec: 0 } })
     const input = buildRuleInput(
       { ...ruleToForm(rule), name: 'copy' },
       rulePreservedFields(rule),
@@ -1286,7 +1263,7 @@ describe('clip pre/post-roll survive an admin save (final review I5 follow-up)',
 
   it('dropped once the admin turns clip and gif off — no footage, no roll (as the viewer)', () => {
     const rule = sampleRule({
-      media: { attach: 'best', clip: true, clipPreRollSec: 5, clipPostRollSec: 8 },
+      media: { image: 'crop', clip: true, clipPreRollSec: 5, clipPostRollSec: 8 },
     })
     const input = buildRuleInput(
       { ...ruleToForm(rule), mediaClip: false },
@@ -1301,7 +1278,7 @@ describe('clip pre/post-roll survive an admin save (final review I5 follow-up)',
 describe('media.audio round-trips through the editor (planning#1172)', () => {
   it('loads, saves and keeps the window an audio-only rule needs', () => {
     const rule = sampleRule({
-      media: { attach: 'best', audio: true, clipPreRollSec: 5, clipPostRollSec: 8 },
+      media: { image: 'crop', audio: true, clipPreRollSec: 5, clipPostRollSec: 8 },
     })
     const form = ruleToForm(rule)
     expect(form.mediaAudio).toBe(true)
@@ -1311,7 +1288,7 @@ describe('media.audio round-trips through the editor (planning#1172)', () => {
   })
 
   it('an unchecked box writes no audio key', () => {
-    const rule = sampleRule({ media: { attach: 'best', audio: true } })
+    const rule = sampleRule({ media: { image: 'crop', audio: true } })
     const input = buildRuleInput(
       { ...ruleToForm(rule), mediaAudio: false },
       rulePreservedFields(rule),
@@ -1424,7 +1401,7 @@ describe('the wake-a-sleeping-camera choice (D998)', () => {
   })
 
   it('round-trips an opted-out rule and leaves an absent one absent', () => {
-    const off = sampleRule({ media: { attach: 'keyFrame', wakeSleepingCamera: false } })
+    const off = sampleRule({ media: { image: 'clean', wakeSleepingCamera: false } })
     expect(ruleToForm(off).mediaWakeSleepingCamera).toBe(false)
     expect(ruleToForm(sampleRule()).mediaWakeSleepingCamera).toBeUndefined()
   })

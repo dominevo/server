@@ -234,10 +234,9 @@ interface VariantStyle {
 }
 
 const VARIANT_STYLES: Record<DialogVariant, VariantStyle> = {
-  // Semantic tokens only: `primary-foreground` is the theme's text-on-accent
-  // colour (dark on the light dark-mode reds, white on the light-mode ones).
-  danger: { button: 'bg-danger hover:bg-danger/90 text-primary-foreground' },
-  warning: { button: 'bg-warning hover:bg-warning/90 text-primary-foreground' },
+  // Each surface carries its own ink: the light primary has a dark one, the light danger a white one.
+  danger: { button: 'bg-danger hover:bg-danger/90 text-danger-on' },
+  warning: { button: 'bg-warning hover:bg-warning/90 text-warning-on' },
   default: { button: 'bg-primary hover:bg-primary/90 text-primary-foreground' },
 }
 

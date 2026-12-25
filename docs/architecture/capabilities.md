@@ -222,6 +222,12 @@ Two consequences when writing a new method:
   middleware walks `element[field]` flat, so a device id under a plain object,
   or two levels down, or spelled anything else, is invisible to the gate — the
   method then reaches the whole fleet for anyone holding the cap.
+- **A field that names a device without asking for it is exempted by name.**
+  Every device a call names must be covered, or the whole call is refused. A
+  field whose entries only annotate the devices of another, gated field
+  (`deviceTiles.getTiles` `choices`, D1242) is listed in `NOT_A_SUBJECT` in the
+  generator, and its handler must drop every entry the gated field does not
+  name. Each line removes a check: add one only with a spec that proves the drop.
 - **A read that names a camera can be `protected` because of it.**
   `recording.getAvailability` / `getDaysWithRecordings` / `getPlaybackManifest`
   are the Viewer's timeline, calendar and playback reads and were re-tiered
@@ -569,8 +575,8 @@ carries the read cap must never reach a write.
   provider error) is present when the calendar is configured and enabled but its events cannot be
   read now; absent means they can. The row keeps its id, name, colour and `instanceId`, `enabled`
   stays the operator's switch, `writes` is empty. A reason a reader does not know parses as
-  `unreachable`. An empty `listEvents` for such a calendar is not "no events": the notification
-  calendar-events producer leaves it out of the digest and logs it. Nothing caches the last
+  `unreachable`. An empty `listEvents` for such a calendar is not "no events": a calendar digest
+  waits for it, then goes out without it and logs that. Nothing caches the last
   events of a calendar; a blocked one returns none. Google lists a calendar of an account that
   needs a sign-in, or whose account call failed this time, and keeps its Google-given name on its
   `calendars` record so a restart does not lose it; a calendar deleted from an answering account is

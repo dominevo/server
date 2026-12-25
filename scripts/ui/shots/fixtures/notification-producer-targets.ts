@@ -1,5 +1,5 @@
 /**
- * System → Notifications → Rules, the summary / timelapse / calendar-events
+ * System → Notifications → Rules, the summary / timelapse / energy-summary
  * editors' per-target settings (#487, D1032): a digest addressing a phone
  * (ntfy) and a title-only speaker (Echo), the speaker carrying its own title.
  * Same targets and kind catalog as `notification-rule-targets`.
@@ -50,12 +50,14 @@ export default defineFixtures({
     ...base.handlers,
     'notificationRules.listRules': { rules: [] },
     'notificationRules.getTemplateCatalog': { vars: [] },
+    'appRules.list': { rules: [], sources: [] },
+    'appRules.listSources': { sources: [], targetOptions: [] },
     'mut:addons.custom': (input: unknown) => {
       const action =
         input !== null && typeof input === 'object' && 'action' in input ? input.action : undefined
       if (action === 'nc.listSummaryRules') return { rules: [SUMMARY], canAuthor: true }
       if (action === 'nc.listTimelapseRules') return { rules: [] }
-      if (action === 'nc.listCalendarEventsRules') return { rules: [], canAuthor: true }
+      if (action === 'nc.listCalendarEventsRules') return { rules: [] }
       return { ok: true }
     },
   },

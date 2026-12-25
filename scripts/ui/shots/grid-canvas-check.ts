@@ -14,7 +14,11 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import type { SectionPos } from '@dominevo/types/client'
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright'
-import { sectionBoxes, toPxRect, widgetBox } from '../../../packages/addon-admin-ui/src/dashboards/grid/geometry.js'
+import {
+  sectionBoxes,
+  toPxRect,
+  widgetBox,
+} from '../../../packages/addon-admin-ui/src/dashboards/grid/geometry.js'
 
 const HARNESS = path.resolve(import.meta.dirname, 'harness')
 const PORT = 5197

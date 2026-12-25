@@ -22,8 +22,6 @@ import {
   NC_CONDITION_CATALOG,
   ruleKindOf,
   ruleKindSpec,
-  ruleTriggerZoneIds,
-  subjectHasPath,
   systemFamilyOfKind,
 } from '@dominevo/types'
 import { pruneSystemEventForSave } from './notification-system-events'
@@ -37,7 +35,6 @@ import {
   type NcRuleFormState,
   systemEventDeliveryForSave,
   alertActionApplies,
-  verdictApplies,
 } from './rule-form-state'
 
 /** True when the descriptor applies to the rule's current trigger. */
@@ -330,23 +327,11 @@ export function buildRuleInput(
     // would do nothing.
     //
     // ONE picture mode (D897) — the hub refuses a mode the kind cannot honour
-    // (`imageModesForKind`) and a `showTriggerZone` on a rule whose trigger is
-    // not a zone, so neither is written: the flag only for a zone rule and a
-    // scene mode.
+    // (`imageModesForKind`).
     media: !spec.carriesMedia
       ? { image: 'none' }
       : {
           image: form.mediaImage,
-          ...(form.mediaShowTriggerZone &&
-          form.mediaImage !== 'crop' &&
-          form.mediaImage !== 'none' &&
-          ruleTriggerZoneIds(conditions).length > 0
-            ? { showTriggerZone: true }
-            : {}),
-          // D903: the subject's path — any picture, a kind with a tracked subject.
-          ...(form.mediaShowSubjectPath && form.mediaImage !== 'none' && subjectHasPath(kind)
-            ? { showSubjectPath: true }
-            : {}),
           ...(form.mediaGif ? { gif: true } : {}),
           ...(form.mediaClip ? { clip: true } : {}),
           ...(form.mediaAudio ? { audio: true } : {}),
@@ -421,11 +406,6 @@ export function buildRuleInput(
     // "no snooze buttons on this rule" and omitting it would hand the rule
     // back the hub's defaults on every save. Absent stays absent.
     ...(form.snoozeOptions !== undefined ? { snoozeOptions: [...form.snoozeOptions] } : {}),
-    // Written only while the rule reports a track, and as an explicit boolean
-    // either way: `false` is what switches a stored `true` off.
-    ...(form.askVerdict !== undefined && verdictApplies(form)
-      ? { askVerdict: form.askVerdict }
-      : {}),
     // Absent = on. Written only once the operator touched it, and only while
     // the trigger is an alert kind; an explicit `true` is what switches a
     // stored `false` back on (a patch merge keeps the stored value otherwise).

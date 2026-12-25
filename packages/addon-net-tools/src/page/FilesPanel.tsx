@@ -197,7 +197,7 @@ export function FilesPanel({
               className="flex min-w-0 items-center gap-2 text-left text-foreground hover:underline"
               onClick={() => onNavigate(share.id, joinPath(path, row.name))}
             >
-              <Folder className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <Folder className="h-4 w-4 shrink-0 text-primary-text" aria-hidden="true" />
               <span className="truncate">{row.name}</span>
             </Button>
           ) : (

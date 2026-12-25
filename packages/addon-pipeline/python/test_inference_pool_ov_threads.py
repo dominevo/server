@@ -48,6 +48,7 @@ if "postprocessors" not in sys.modules:
 from inference_pool import (  # noqa: E402
     OV_COMPILATION_NUM_THREADS,
     _ov_compilation_properties,
+    _ov_compilation_threads,
     _ov_supported_properties,
 )
 
@@ -93,6 +94,25 @@ class OvCompilationPropertiesTest(unittest.TestCase):
             ),
             {"COMPILATION_NUM_THREADS": OV_COMPILATION_NUM_THREADS},
         )
+
+
+class OvCompilationThreadsPerDeviceTest(unittest.TestCase):
+    """The GPU compiles its kernels on one thread, the others keep the bound (D1245)."""
+
+    def test_the_gpu_compiles_on_one_thread(self):
+        for device in ("GPU", "GPU.0", "GPU.1"):
+            self.assertEqual(_ov_compilation_threads(device, None), 1, device)
+
+    def test_other_devices_keep_the_common_bound(self):
+        for device in ("CPU", "NPU", "AUTO:GPU,CPU"):
+            self.assertEqual(
+                _ov_compilation_threads(device, None), OV_COMPILATION_NUM_THREADS, device
+            )
+
+    def test_a_configured_value_wins_on_every_device(self):
+        for device in ("GPU", "CPU"):
+            self.assertEqual(_ov_compilation_threads(device, 6), 6)
+            self.assertEqual(_ov_compilation_threads(device, 0), 0)
 
 
 class OvSupportedPropertiesTest(unittest.TestCase):

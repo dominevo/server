@@ -356,8 +356,8 @@ export function buildArmAnnouncement(
     }
   }
   if (coverage.deviceIds.length === 0) {
-    // Gated rules exist but name no device — they apply to whatever their other
-    // conditions match. Say so rather than printing an empty list.
+    // Every gated rule names devices and excludes all of them (a rule that names
+    // none covers every device, above). Nothing is active, and the body says so.
     return {
       bodyKey: 'alarm.arm.body.noDevices',
       textParams: { rules, mode, active: '0', skipped: '0' },

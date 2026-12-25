@@ -119,7 +119,7 @@ const TONE: Readonly<Record<ClimateActivity, ClimateTone>> = {
   idle: 'muted',
   unknown: 'muted',
   cool: 'info',
-  heat: 'primary',
+  heat: 'heat',
   window: 'warning',
 }
 

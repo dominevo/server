@@ -474,9 +474,8 @@ export function buildSyntheticEvent(
  *   - `fullFrameBoxed` — the clean scene with the operator's bbox drawn on it.
  *   - `crop` / `thumbnail` — that bbox, cut out.
  *
- * With NO bbox only the clean-scene kinds are produced, so a rule asking for
- * `frame: 'cropped'` correctly finds nothing rather than being handed a whole
- * scene it did not ask for. sharp failures degrade the same way: the clean
+ * With NO bbox only the clean-scene kinds are produced, so nothing
+ * claims to be a crop that was never cut. sharp failures degrade the same way: the clean
  * scene always survives.
  */
 export async function deriveSyntheticMedia(

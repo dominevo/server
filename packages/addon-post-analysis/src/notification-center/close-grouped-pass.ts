@@ -74,11 +74,8 @@ export function groupOrderInput(
   }
 }
 export function ruleCropZoneIds(rule: NcRule): readonly string[] | undefined {
-  // ZONE CROP for an occupancy rule. Occupancy scopes its zone INSIDE the
-  // condition (`occupancy.zoneId`) rather than in `conditions.zones`, so a
-  // `zoneCrop` rule counting cars in one bay used to ship the whole scene —
-  // and then hand the whole scene to the confirm gate, which is exactly the
-  // picture that makes "how many cars are in the bay" unanswerable.
+  // An occupancy rule scopes its zone INSIDE the condition (`occupancy.zoneId`) rather than in
+  // `conditions.zones`; the still ladder narrows to either.
   if (rule.conditions.zones !== undefined) return rule.conditions.zones.ids
   const zoneId = rule.conditions.occupancy?.zoneId
   return zoneId !== undefined ? [zoneId] : undefined

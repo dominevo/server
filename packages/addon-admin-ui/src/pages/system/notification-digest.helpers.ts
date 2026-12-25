@@ -12,7 +12,7 @@
  * Everything here is pure and clock-free (the clock is always an argument).
  */
 
-import type { NcRuleTarget, NcSchedule } from '@dominevo/types'
+import { type NcRuleTarget, type NcSchedule, sendTimesOfSchedule } from '@dominevo/types'
 import i18n from '../../i18n/index'
 
 /** Compact duration: 90 → `90s`, 300 → `5m`, 3600 → `1h`, 5400 → `1h30m`. */
@@ -55,6 +55,18 @@ export function scheduleLabel(schedule: NcSchedule): string {
   const more = schedule.windows.length - 1
   const invert = schedule.invert === true ? ' · outside' : ''
   return `${days} ${minutesToHhmm(first.startMinute)}–${minutesToHhmm(first.endMinute)}${overnight}${more > 0 ? ` +${more}` : ''}${invert}`
+}
+
+/** List label of a rule that sends at fixed times: "At HH:MM" when its windows are single minutes. */
+export function sendTimesLabel(schedule: NcSchedule): string {
+  const times = sendTimesOfSchedule(schedule) ?? []
+  const first = times[0]
+  if (first === undefined) return scheduleLabel(schedule)
+  const more = times.length > 1 ? ` +${times.length - 1}` : ''
+  return i18n.t('helpers.notificationDigest.scheduleAt', {
+    time: minutesToHhmm(first.minute),
+    more,
+  })
 }
 
 /**

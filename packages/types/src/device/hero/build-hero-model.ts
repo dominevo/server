@@ -283,6 +283,20 @@ function sceneOf(role: string | null, type: string, fragments: readonly HeroFrag
 }
 
 /**
+ * The tile state the hero carries: a reading of the device's own kind before one another cap brings
+ * (an air-quality sensor bound to a heat pump), whatever the order the caps are listed in.
+ */
+function tileStateReadingOf(
+  type: string,
+  role: string | null,
+  fragments: readonly HeroFragment[],
+): TileStateReading | undefined {
+  const { kind } = tileIdentityOf(type, role)
+  const readings = fragments.flatMap((f) => (f.tileState === undefined ? [] : [f.tileState]))
+  return readings.find((r) => r.kind === kind) ?? readings[0]
+}
+
+/**
  * A hero that names its tile state draws the tile's tone and animation (planning#1282,
  * operator: one table): the scene card and a tile of the same device never disagree.
  * The icon and the backdrop stay the hero's own.
@@ -302,7 +316,7 @@ function adoptTileLook(
   const tileState = tileStateOf(identity, heroState, reading)
   const tile = tileLookOf(identity.kind, identity.role, tileState)
   if (tile === null) return look
-  const tone = tileToneOf(identity.kind, tileState, tile.tone, mode)
+  const tone = tileToneOf(identity.kind, tileState, tile.tone, mode, reading.activity)
   return { ...look, tone, animation: tile.animation }
 }
 
@@ -362,7 +376,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const measurements = measurementsOf(input, fragments)
   const { state, assumed, title } = stateOf(input, readings)
   const scene = sceneOf(device.role, device.type, fragments)
-  const tileState = fragments.find((f) => f.tileState !== undefined)?.tileState
+  const tileState = tileStateReadingOf(device.type, device.role, fragments)
   const thermal = heroThermalOfDevice({
     type: device.type,
     role: device.role,

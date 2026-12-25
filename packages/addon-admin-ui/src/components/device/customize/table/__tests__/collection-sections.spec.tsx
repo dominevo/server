@@ -16,17 +16,20 @@ import {
 } from '../collection-sections'
 import { SectionHeaderActions } from '../SectionHeaderActions'
 
-/** What the three hand-written table variants gave each class of device BEFORE the registry. */
-const SECTIONS_BEFORE: readonly (readonly [DeviceType, readonly CollectionId[]])[] = [
-  [DeviceType.Camera, ['actions', 'devices', 'triggers', 'providers', 'usedBy']],
-  [DeviceType.Switch, ['cameras', 'triggers', 'providers', 'usedBy']],
-  [DeviceType.Container, ['triggers', 'providers', 'usedBy']],
+/**
+ * What the three hand-written table variants gave each class of device before the registry,
+ * plus "Controls" (D1251), which every device gets and an event source shows.
+ */
+const SECTIONS: readonly (readonly [DeviceType, readonly CollectionId[]])[] = [
+  [DeviceType.Camera, ['actions', 'devices', 'triggers', 'controls', 'providers', 'usedBy']],
+  [DeviceType.Switch, ['cameras', 'triggers', 'controls', 'providers', 'usedBy']],
+  [DeviceType.Container, ['triggers', 'controls', 'providers', 'usedBy']],
 ]
 
 describe('the sections each device type gets', () => {
-  for (const [type, before] of SECTIONS_BEFORE) {
-    it(`${type} gets exactly what its hand-written table variant gave it`, () => {
-      expect(collectionIdsFor({ type })).toEqual(before)
+  for (const [type, sections] of SECTIONS) {
+    it(`${type} gets exactly its sections, in table order`, () => {
+      expect(collectionIdsFor({ type })).toEqual(sections)
     })
   }
   it('only the providers section is advanced (collapsed by default)', () => {

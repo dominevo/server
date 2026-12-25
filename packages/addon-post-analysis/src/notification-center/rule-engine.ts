@@ -569,13 +569,6 @@ export interface NcRuleSubject {
    */
   readonly bbox?: BboxRect
   /**
-   * `bbox` was MEASURED at the event instant (an object event, a package
-   * event), set by the builder that measured it. A track subject's `bbox` is
-   * the track's ENVELOPE (the union of its whole walk) and never carries this,
-   * so the verdict buttons freeze no box from it.
-   */
-  readonly bboxAtEventInstant?: true
-  /**
    * OBJECT-EVENT: the confirmed zone crossing this record IS, when it is one.
    * Absent on every other record (a movement-state transition, an appearance,
    * a device event, a closed track), so a rule asking for `exit` fails closed
@@ -647,7 +640,7 @@ export function subjectFromObjectEvent(ev: ObjectEvent): NcRuleSubject {
     source: ev.source ?? 'pipeline',
     ...(ev.importance !== undefined ? { importance: ev.importance } : {}),
     ...(ev.zoneCrossing !== undefined ? { crossing: ev.zoneCrossing } : {}),
-    ...instantBboxPatch(normalizeBbox(ev.bbox, ev.frameWidth, ev.frameHeight)),
+    ...bboxPatch(normalizeBbox(ev.bbox, ev.frameWidth, ev.frameHeight)),
   }
 }
 
@@ -675,14 +668,6 @@ export function subjectLabelFromTiers(tiers: NcLabelTiers): NcSubjectLabel {
     ...(label !== undefined ? { label } : {}),
     ...recognitionPatch(tiers.subLabelMeta),
   }
-}
-
-/** A box measured at the event instant: the box plus the typed claim that it was. */
-function instantBboxPatch(bbox: BboxRect | undefined): {
-  bbox?: BboxRect
-  bboxAtEventInstant?: true
-} {
-  return bbox !== undefined ? { bbox, bboxAtEventInstant: true } : {}
 }
 
 /** Spread an optional normalized bbox onto a subject (present only if set). */
@@ -1051,7 +1036,7 @@ export function subjectFromPackageEvent(ev: ObjectEvent, phase: NcPackagePhase):
     ...(ev.trackId !== undefined ? { trackId: ev.trackId } : {}),
     source: ev.source ?? 'pipeline',
     ...(ev.importance !== undefined ? { importance: ev.importance } : {}),
-    ...instantBboxPatch(normalizeBbox(ev.bbox, ev.frameWidth, ev.frameHeight)),
+    ...bboxPatch(normalizeBbox(ev.bbox, ev.frameWidth, ev.frameHeight)),
     packagePhase: phase,
     ...(ev.packagePossible === true ? { packagePossible: true } : {}),
   }
@@ -2511,7 +2496,7 @@ export function isAnnotatedSceneKind(kind: MediaFileKind): boolean {
  * track that holds no clean frame at all (written before the D654 twin, or a
  * twin write that failed). The picture is rendered from what this picks, by
  * mode (`notification-image.ts`), so a rule no longer chooses a stored KIND:
- * `crop` cuts the subject out of the clean frame, `scene-boxes` draws on it.
+ * `crop` cuts the subject out of the clean frame, `clean` ships it whole.
  *
  * `keyFrame` leads because it is the native best-detection frame — the crop
  * keeps its resolution; the scene modes downscale it once at render. The twins

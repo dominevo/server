@@ -4,6 +4,7 @@ import type { CardTone } from '../shell/model'
 
 const TONE_BG: Readonly<Record<CardTone, string>> = {
   primary: 'bg-primary',
+  heat: 'bg-heat',
   info: 'bg-info',
   warning: 'bg-warning',
   success: 'bg-success',

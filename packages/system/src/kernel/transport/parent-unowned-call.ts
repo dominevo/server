@@ -259,7 +259,13 @@ export interface ParentUnownedCallDeps {
    * Omitted (or returning `false` for a core cap by mistake) ⇒ legacy behaviour
    * exactly: the miss falls straight to the broker fallback with no retry.
    */
-  readonly isCoreServiceCap?: (capName: string) => boolean
+  readonly isCoreServiceCap?: (capName: string, method: string) => boolean
+  /**
+   * Why the hub will NEVER serve this call, or `null`. For a namespace the hub bridges by single
+   * procedure (`auth`), a resolver miss is not a provider still booting: the call is refused at
+   * once with this reason, without the retry window and without the broker's discovery wait.
+   */
+  readonly coreCallRefusal?: (capName: string, method: string) => string | null
   /**
    * Resolve the per-device NATIVE provider for `(capName, deviceId)` — the
    * `native: true` route (see {@link CapCallInput.native}).
@@ -733,6 +739,9 @@ export function createParentUnownedCallHandler(
         })
       }
 
+      const refusal = deps.coreCallRefusal?.(input.capName, input.method) ?? null
+      if (refusal !== null) throw new Error(refusal)
+
       // General provider-not-yet-registered recovery. We reach here unpinned,
       // with no resolvable device-owner and no agent forward — i.e. the last
       // stop before the unpinned broker fallback. That fallback is legitimate
@@ -745,7 +754,10 @@ export function createParentUnownedCallHandler(
       // briefly, then throw a precise error — never the dead broker call.
       // Gated on the predicate being injected so omitting it preserves legacy
       // behaviour exactly (the wiring always injects it in production).
-      if (deps.isCoreServiceCap !== undefined && !deps.isCoreServiceCap(input.capName)) {
+      if (
+        deps.isCoreServiceCap !== undefined &&
+        !deps.isCoreServiceCap(input.capName, input.method)
+      ) {
         for (let attempt = 1; attempt <= ADDON_CAP_RETRY_ATTEMPTS; attempt++) {
           await delay(ADDON_CAP_RETRY_DELAY_MS)
           const retryResolver = deps.getResolver()

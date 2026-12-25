@@ -7,7 +7,7 @@
  */
 import { DeviceRole, DeviceType } from '../device-type.js'
 import type { HeroState } from '../hero/hero-state.js'
-import { TILE_ROLE_STATES, type TileKind } from './tile-vocabulary.js'
+import { TILE_ROLE_STATES, type TileHeatActivity, type TileKind } from './tile-vocabulary.js'
 
 /** The kind and role of a tile; the role is a key of `TILE_ROLE_STATES[kind]`. */
 export interface TileIdentity {
@@ -169,6 +169,8 @@ export function tileIdentityOf(type: string, role: string | null): TileIdentity 
 export interface TileStateReading {
   readonly kind: TileKind
   readonly state: string
+  /** What a device that is on is doing, where its state word does not say it (`tileToneOf`). */
+  readonly activity?: TileHeatActivity
 }
 
 /** The tile state a hero state reads as; a hero state absent from the map says nothing for this kind. */

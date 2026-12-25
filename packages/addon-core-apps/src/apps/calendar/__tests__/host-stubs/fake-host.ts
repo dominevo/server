@@ -5,6 +5,7 @@
  * method, a session feature that can still be pending, launch params that hand a NEW object at every open (host
  * API 25), a confirm that answers what the spec says, and a modal that exists only while visible.
  */
+import { CALENDARS_READ_MAX_RANGE_DAYS, CALENDARS_READ_RANGE_ERROR_CODE } from '@dominevo/types'
 import { createElement, useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode, Ref } from 'react'
 import en from '../../../../../i18n/en.json'
@@ -15,6 +16,13 @@ type Style = unknown
 interface Children {
   readonly children?: ReactNode
 }
+
+interface ScrollMetrics {
+  readonly offsetY: number
+  readonly viewportHeight: number
+  readonly contentHeight: number
+}
+const AT_END: ScrollMetrics = { offsetY: 1200, viewportHeight: 800, contentHeight: 2000 }
 
 /** Everything a spec can steer or read. `setHost` re-renders every consumer. */
 export interface FakeHost {
@@ -35,6 +43,18 @@ export interface FakeHost {
   measured: boolean
   /** Every `scrollTo` a scroller was given, in order. */
   scrolled: number[]
+  /** The handler the app gave the host for Back; a spec presses Back by calling it. */
+  back: (() => boolean) | null
+  /** What the bottom bar covers of the app body. */
+  bottomInset: number
+  /** The section each `AppSections` state key was left on, as the kit remembers it. */
+  sectionMemory: Map<string, string>
+  /** Where a screen scroller is when a spec scrolls it; the default is its very end. */
+  scrollMetrics: ScrollMetrics
+  /** The hub and the person signed in: what the host keys `useKitStorage` by. */
+  scope: string
+  /** The device store per hub and person (`useKitStorage`). */
+  personStored: Map<string, string>
 }
 
 /** The made-up sizes of a measured host: one child of a row, and the width a scroller shows. */
@@ -44,11 +64,11 @@ export const STRIP = 200
 const listeners = new Set<() => void>()
 let version = 0
 
-export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [] }
+export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map(), scrollMetrics: AT_END, scope: 'hub-a/alice', personStored: new Map() }
 export const platform = { OS: 'ios' }
 
 export function resetHost(): void {
-  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [] })
+  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map(), scrollMetrics: AT_END, scope: 'hub-a/alice', personStored: new Map() })
   platform.OS = 'ios'
   bump()
 }
@@ -111,6 +131,13 @@ function backgroundOf(style: Style): string | undefined {
   return typeof style.backgroundColor === 'string' ? style.backgroundColor : undefined
 }
 
+/** The bottom padding a style sets, so a spec can read whether a body clears the bottom bar. */
+function padBottomOf(style: Style): number | undefined {
+  if (Array.isArray(style)) return style.map(padBottomOf).findLast((pad) => pad !== undefined)
+  if (typeof style !== 'object' || style === null || !('paddingBottom' in style)) return undefined
+  return typeof style.paddingBottom === 'number' ? style.paddingBottom : undefined
+}
+
 /** The width a style fixes, so a spec can read how far a press zone reaches. */
 function widthOf(style: Style): number | undefined {
   if (Array.isArray(style)) return style.map(widthOf).findLast((width) => width !== undefined)
@@ -142,16 +169,16 @@ function useLayoutOnce(onLayout: ViewLike['onLayout'], layoutOf: (element: HTMLE
 
 function View({ children, testID, accessibilityLabel, style, onLayout }: ViewLike): ReactNode {
   const ref = useLayoutOnce(onLayout, (element) => ({ x: [...(element.parentElement?.children ?? [])].indexOf(element) * CELL, width: CELL }))
-  return createElement('div', { ref, 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) }, children)
+  return createElement('div', { ref, 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style), 'data-pad-bottom': padBottomOf(style) }, children)
 }
 
 interface ScrollHandle {
   readonly scrollTo: (to: { readonly x?: number }) => void
 }
-function ScrollView({ children, testID, onLayout, ref }: ViewLike & { readonly ref?: Ref<ScrollHandle> }): ReactNode {
+function ScrollView({ children, testID, onLayout, ref, contentContainerStyle }: ViewLike & { readonly ref?: Ref<ScrollHandle>; readonly contentContainerStyle?: Style }): ReactNode {
   const element = useLayoutOnce(onLayout, () => ({ x: 0, width: STRIP }))
   useImperativeHandle(ref, () => ({ scrollTo: ({ x }) => void host.scrolled.push(x ?? 0) }), [])
-  return createElement('div', { ref: element, 'data-testid': testID }, children)
+  return createElement('div', { ref: element, 'data-testid': testID, 'data-pad-bottom': padBottomOf(contentContainerStyle) }, children)
 }
 
 const plain =
@@ -219,8 +246,26 @@ export class HubError extends Error {
 /** The hub mounts a capability under its camelCase name (`calendarsRead`): `calendars-read` answers "no procedure". */
 const MOUNTED_NAME = /^[a-z][a-zA-Z0-9]*$/
 
+interface WindowLike {
+  readonly startMs: number
+  readonly endMs: number
+}
+function isWindow(input: unknown): input is WindowLike {
+  return typeof input === 'object' && input !== null && 'startMs' in input && 'endMs' in input && typeof input.startMs === 'number' && typeof input.endMs === 'number'
+}
+const DAY_MS = 86_400_000
+/** The hub refuses a `calendarsRead.listEvents` window wider than its limit, to the millisecond; so does this one. */
+function refusedWindow(cap: string, method: string, input: unknown): Error | null {
+  if (cap !== 'calendarsRead' || method !== 'listEvents' || !isWindow(input)) return null
+  const spanMs = input.endMs - input.startMs
+  if (input.startMs >= 0 && spanMs >= 0 && spanMs <= CALENDARS_READ_MAX_RANGE_DAYS * DAY_MS) return null
+  return new Error(`${CALENDARS_READ_RANGE_ERROR_CODE}: the window is ${Math.ceil(spanMs / DAY_MS)} days, the limit is ${CALENDARS_READ_MAX_RANGE_DAYS} days`)
+}
+
 function answer(cap: string, method: string, input: unknown): Promise<unknown> {
   if (!MOUNTED_NAME.test(cap)) return Promise.reject(new Error(`No procedure on path "${cap}.${method}"`))
+  const refused = refusedWindow(cap, method, input)
+  if (refused !== null) return Promise.reject(refused)
   const handler = host.hub[`${cap}.${method}`]
   if (handler === undefined) return Promise.resolve(null)
   return new Promise((resolve) => resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler))
@@ -231,9 +276,24 @@ function answer(cap: string, method: string, input: unknown): Promise<unknown> {
  * when a later read fails, and resolves `refetch` with the result: a screen that relies on a new object per read, or on the
  * data going away, must fail here as it would there.
  */
-function useCapQuery(cap: string, method: string, input?: unknown): QueryState & { readonly refetch: () => Promise<QueryState> } {
+interface CapQueryOptions {
+  readonly enabled?: boolean
+  readonly keepPrevious?: boolean
+}
+interface KeyedQueryState extends QueryState {
+  readonly key: string
+}
+const UNANSWERED: QueryState = { data: undefined, error: null, isError: false, isPending: true, isFetching: true }
+
+/**
+ * The host's query. As there, an input that changes starts unanswered at once, in the same render: only
+ * `keepPrevious` leaves the previous input's data up while the next loads (and drops it if that read fails).
+ */
+function useCapQuery(cap: string, method: string, input?: unknown, opts?: CapQueryOptions): QueryState & { readonly refetch: () => Promise<QueryState> } {
+  const enabled = opts?.enabled !== false
+  const keepPrevious = opts?.keepPrevious === true
   const key = JSON.stringify([cap, method, input ?? null])
-  const [state, setState] = useState<QueryState>({ data: undefined, error: null, isError: false, isPending: true, isFetching: true })
+  const [state, setState] = useState<KeyedQueryState>({ ...UNANSWERED, key })
   const latest = useRef<unknown>(undefined)
   const run = useCallback(async (): Promise<QueryState> => {
     setState((previous) => ({ ...previous, isFetching: true }))
@@ -245,16 +305,18 @@ function useCapQuery(cap: string, method: string, input?: unknown): QueryState &
     } catch (error) {
       result = { data: latest.current, error: error instanceof Error ? error : new Error(String(error)), isError: true, isPending: false, isFetching: false }
     }
-    setState(result)
+    setState({ ...result, key })
     return result
     // `key` stands for the input: a new object each render must not re-read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  // A query that is switched off asks nothing, as on the host.
   useEffect(() => {
     latest.current = undefined
-    void run()
-  }, [run])
-  return { ...state, refetch: run }
+    if (enabled) void run()
+  }, [run, enabled])
+  const shown: QueryState = state.key === key ? state : { ...UNANSWERED, data: keepPrevious ? state.data : undefined }
+  return { ...shown, refetch: run }
 }
 
 function useCapMutation(cap: string, method: string): { readonly mutateAsync: (input: unknown) => Promise<unknown>; readonly isPending: boolean } {
@@ -344,7 +406,69 @@ interface SelectorLike {
 const button = ({ label, onPress, disabled, testID }: ButtonLike): ReactNode =>
   createElement(Pressable, { onPress, disabled: disabled === true, testID }, createElement('span', null, label))
 
+/** `useKitStorage`: one store per hub and person, as the host keys it. */
+const personStorage = {
+  ready: true,
+  getItem: (key: string): Promise<string | null> => Promise.resolve(host.personStored.get(`${host.scope}/${key}`) ?? null),
+  setItem: (key: string, value: string): Promise<void> => {
+    host.personStored.set(`${host.scope}/${key}`, value)
+    return Promise.resolve()
+  },
+  removeItem: (key: string): Promise<void> => {
+    host.personStored.delete(`${host.scope}/${key}`)
+    return Promise.resolve()
+  },
+}
+
+interface ScrollEventLike {
+  readonly nativeEvent: { readonly contentOffset: { readonly y: number }; readonly layoutMeasurement: { readonly height: number }; readonly contentSize: { readonly height: number } }
+}
+interface ScreenScrollLike extends Children {
+  readonly testID?: string
+  readonly onScroll?: (event: ScrollEventLike) => void
+}
+/** The kit's screen scroller: a scroll tells `onScroll` where `host.scrollMetrics` says the list is. It measures nothing. */
+function ScreenScroll({ children, testID, onScroll }: ScreenScrollLike): ReactNode {
+  const scrolled = (): void =>
+    onScroll?.({ nativeEvent: { contentOffset: { y: host.scrollMetrics.offsetY }, layoutMeasurement: { height: host.scrollMetrics.viewportHeight }, contentSize: { height: host.scrollMetrics.contentHeight } } })
+  return createElement('div', { 'data-testid': testID, onScroll: scrolled }, children)
+}
+
 const DISMISS_MS = 450
+
+interface SectionLike {
+  readonly id: string
+  readonly label: string
+  readonly render: () => ReactNode
+}
+interface AppSectionsLike {
+  readonly sections: readonly SectionLike[]
+  readonly initial?: string
+  readonly stateKey?: string
+  readonly onChange?: (id: string) => void
+}
+
+/**
+ * The kit's bottom bar, as the host behaves: the active section is its own state, set once at mount from what the
+ * state key remembers, else `initial`, else the first section; only the active section is rendered, in ONE slot (so
+ * two sections that render the same component are the same React instance unless they carry a key); a press on a tab
+ * reports through `onChange`; a section that is no longer listed falls back WITHOUT reporting.
+ */
+function AppSections({ sections, initial, stateKey = 'app', onChange }: AppSectionsLike): ReactNode {
+  const [chosen, setChosen] = useState<string | undefined>(() => host.sectionMemory.get(stateKey) ?? initial)
+  const active = sections.find((section) => section.id === chosen) ?? sections.find((section) => section.id === initial) ?? sections[0]
+  const choose = (id: string): void => {
+    host.sectionMemory.set(stateKey, id)
+    setChosen(id)
+    onChange?.(id)
+  }
+  return createElement(
+    'div',
+    { 'data-testid': 'app-sections', 'data-active': active?.id },
+    createElement('div', null, active?.render()),
+    sections.map((section) => createElement(Pressable, { key: section.id, onPress: () => choose(section.id), testID: `section-tab-${section.id}`, accessibilityLabel: section.label })),
+  )
+}
 
 export const kit = {
   logger,
@@ -363,13 +487,24 @@ export const kit = {
     return host.launch
   },
   useKitHubStorage: () => storage,
+  useKitStorage: () => {
+    useHostVersion()
+    return personStorage
+  },
   useDateLocale: (): string => 'en',
   weekdayInitials: (): readonly string[] => ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
   useKitWideDetailLayout: (): boolean => {
     useHostVersion()
     return host.wide
   },
-  useHostBack: noop,
+  useHostBack: (handler: () => boolean): void => {
+    host.back = handler
+  },
+  AppSections,
+  useKitBottomInset: (): number => {
+    useHostVersion()
+    return host.bottomInset
+  },
   useConfirm: () => async (options: { readonly title: string; readonly message?: string }): Promise<boolean> => {
     host.asked.push(options.title)
     host.askedMessages.push(options.message ?? '')
@@ -396,7 +531,7 @@ export const kit = {
       { 'data-testid': 'swatch-grid', 'data-selected': selected },
       swatches.map((swatch) => createElement('div', { key: swatch.id, 'data-swatch': swatch.id, 'data-color': swatch.color, role: 'button', onClick: () => onSelect(swatch.id) })),
     ),
-  KitScreenScroll: plain('div'),
+  KitScreenScroll: ScreenScroll,
   ScreenToolbar: ({ title, actions }: { readonly title: string; readonly actions?: readonly ActionLike[] }): ReactNode =>
     createElement(
       'div',

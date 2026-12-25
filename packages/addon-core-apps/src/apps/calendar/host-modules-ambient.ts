@@ -27,6 +27,7 @@ declare module 'react-native' {
     readonly paddingHorizontal?: number
     readonly paddingVertical?: number
     readonly marginTop?: number
+    readonly marginBottom?: number
     readonly gap?: number
     readonly backgroundColor?: string
     readonly borderRadius?: number
@@ -93,6 +94,15 @@ declare module 'react-native' {
     readonly onPressIn?: () => void
     readonly onPressOut?: () => void
   }
+  export interface NativeSyntheticEvent<T> {
+    readonly nativeEvent: T
+  }
+  /** Where a scroller is: how far it moved, how much it shows, how much there is. */
+  export interface NativeScrollEvent {
+    readonly contentOffset: { readonly x: number; readonly y: number }
+    readonly layoutMeasurement: { readonly width: number; readonly height: number }
+    readonly contentSize: { readonly width: number; readonly height: number }
+  }
   export interface ScrollViewProps {
     readonly style?: StyleProp<ViewStyle>
     readonly contentContainerStyle?: StyleProp<ViewStyle>
@@ -100,6 +110,10 @@ declare module 'react-native' {
     readonly showsHorizontalScrollIndicator?: boolean
     readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly onLayout?: (e: LayoutChangeEvent) => void
+    readonly onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void
+    readonly scrollEventThrottle?: number
+    readonly onContentSizeChange?: (width: number, height: number) => void
+    readonly testID?: string
     readonly children?: ReactNode
   }
   /** What a ref to a scroller can do. */

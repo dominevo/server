@@ -1,7 +1,7 @@
 /**
  * D692 Task 12 — a grouped message carries a MOSAIC, one tile per subject (§6.2).
  *
- *  - N = 1 is a plain immediate row, byte for byte (zone crop, `frame: 'full'`);
+ *  - N = 1 is a plain immediate row, byte for byte;
  *  - N ≥ 2 → one `mosaic.jpg`, first, at most `NC_GROUPED_MOSAIC_MAX_TILES` tiles, every
  *    member still counted in the text;
  *  - ONE shared still wait across the members, not one per member;

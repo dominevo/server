@@ -10,7 +10,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  */
 
 /** The kinds of resource that can be shared. */
-export const SHARE_RESOURCE_KINDS = ['device', 'notification-target'] as const
+export const SHARE_RESOURCE_KINDS = ['device', 'notification-target', 'dashboard'] as const
 export const ShareResourceKindSchema = z.enum(SHARE_RESOURCE_KINDS)
 export type ShareResourceKind = z.infer<typeof ShareResourceKindSchema>
 
@@ -20,18 +20,29 @@ export const ShareResourceSchema = z.object({
 })
 export type ShareResource = z.infer<typeof ShareResourceSchema>
 
+/** How much a grant gives. Only a `dashboard` has levels. */
+export const ShareLevelSchema = z.enum(['view', 'edit'])
+export type ShareLevel = z.infer<typeof ShareLevelSchema>
+
 /** One grant: `userId` may use `resource`, granted by `grantedBy`. */
 export const ShareGrantSchema = z.object({
   resource: ShareResourceSchema,
   userId: z.string(),
   grantedBy: z.string(),
   grantedAt: z.number().int(),
+  /** Present on a `dashboard` grant; absent = this kind has no levels. */
+  level: ShareLevelSchema.optional(),
 })
 export type ShareGrant = z.infer<typeof ShareGrantSchema>
 
-const GrantInputSchema = z.object({
+const GranteeInputSchema = z.object({
   resource: ShareResourceSchema,
   userId: z.string().min(1),
+})
+
+const GrantInputSchema = GranteeInputSchema.extend({
+  /** Required for a `dashboard`, refused for every other kind (the provider checks). */
+  level: ShareLevelSchema.optional(),
 })
 
 export const sharingCapability = {
@@ -46,7 +57,7 @@ export const sharingCapability = {
       kind: 'query',
       caller: 'required',
     }),
-    /** Share a resource with a user. Owner or admin only; granting twice keeps one grant. */
+    /** Share a resource with a user. Owner or admin only; granting twice keeps one grant, and a new `level` replaces the old one. */
     grant: method(GrantInputSchema, ShareGrantSchema, {
       role: 'baseline',
       auth: 'protected',
@@ -55,7 +66,7 @@ export const sharingCapability = {
       caller: 'required',
     }),
     /** Stop sharing a resource with a user. Owner or admin only; `removed` is false when there was none. */
-    revoke: method(GrantInputSchema, z.object({ removed: z.boolean() }), {
+    revoke: method(GranteeInputSchema, z.object({ removed: z.boolean() }), {
       role: 'baseline',
       auth: 'protected',
       kind: 'mutation',

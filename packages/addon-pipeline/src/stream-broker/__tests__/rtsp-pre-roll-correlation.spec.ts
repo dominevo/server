@@ -101,11 +101,13 @@ function createMockSocket(): MockSocket {
   }
 }
 
-function rtpWithTimestamp(ts: number): Buffer {
+function rtpWithTimestamp(ts: number, keyframe = false): Buffer {
   const pkt = Buffer.alloc(20)
   pkt[0] = 0x80
   pkt[1] = 0x60
   pkt.writeUInt32BE(ts >>> 0, 4)
+  // One H.264 slice, the first of its picture: IDR or P.
+  pkt.set(keyframe ? [0x65, 0x88] : [0x41, 0x9a], 12)
   return pkt
 }
 

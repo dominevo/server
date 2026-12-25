@@ -18,7 +18,7 @@ import type {
   IScopedLogger,
   NetFilesOfferResult,
 } from '@dominevo/types'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createDownloadHandler,
   createUploadHandler,
@@ -34,6 +34,15 @@ import { offerDownloadStream, offerUploadStream } from '../reach/file-stream-off
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
 
 const PAYLOAD = randomBytes(350_000)
+
+/** A moment a spec waits for: `promise` settles when `resolve` is called. */
+function signalled(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve: () => void = () => undefined
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 /** A files service whose reach side is the loopback peer-bytes: real HTTP, real backpressure. */
 function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
@@ -203,6 +212,48 @@ describe('net-files browser byte path', () => {
     )
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(Buffer.from(await response.arrayBuffer()).equals(PAYLOAD)).toBe(true)
+  })
+
+  it('a browser gone while the file is still being opened gives the body up', async () => {
+    const cancelled: string[] = []
+    let gone: Promise<unknown> = Promise.resolve()
+    const reached = signalled()
+    const handler = createDownloadHandler({
+      files: fakeFiles(bytes, 'hub').files,
+      peerBytes: {
+        ...bytes.peerBytes,
+        open: async (ticket) => {
+          reached.resolve()
+          await gone
+          const opened = await bytes.peerBytes.open(ticket)
+          if (opened.kind !== 'body') return opened
+          const { body } = opened
+          return {
+            kind: 'body',
+            body: {
+              ...body,
+              cancel: (reason: string) => {
+                cancelled.push(reason)
+                body.cancel(reason)
+              },
+            },
+          }
+        },
+      },
+      ownNodeId: 'hub',
+      logger: silentLogger(),
+    })
+    const { url, server } = await serve((req, res) => {
+      gone = new Promise((resolve) => res.once('close', resolve))
+      return handler(req, res)
+    })
+    servers.push(server)
+    const controller = new AbortController()
+    const asked = fetch(`${url}/h1/s1?path=a`, { signal: controller.signal }).catch(() => null)
+    await reached.promise
+    controller.abort()
+    await asked
+    await vi.waitFor(() => expect(cancelled).toHaveLength(1))
   })
 
   it('a refused download names its reason and opens nothing', async () => {
@@ -576,6 +627,41 @@ describe('net-files browser byte path, a host reached from another node', () => 
     controller.abort()
     await until(() => share.reads.closed === 1 && share.reads.cut === 1)
     expect(share.produced.total).toBeLessThan(HUGE.length)
+    await until(() => pair.endings.length === 1)
+  })
+
+  it('a browser gone while the node stream is still being opened ends the node side', async () => {
+    const share = memoryShare({ '/big.bin': HUGE })
+    const pair = nodeStreamsPair('node-02')
+    const { files } = remoteFiles(share, pair, silentLogger())
+    let gone: Promise<unknown> = Promise.resolve()
+    const reached = signalled()
+    const handler = createDownloadHandler({
+      files,
+      peerBytes: undefined,
+      nodeStreams: {
+        ...pair.hub,
+        open: async (offer) => {
+          reached.resolve()
+          await gone
+          return pair.hub.open(offer)
+        },
+      },
+      ownNodeId: 'hub',
+      logger: silentLogger(),
+    })
+    const { url, server } = await serve((req, res) => {
+      gone = new Promise((resolve) => res.once('close', resolve))
+      return handler(req, res)
+    })
+    servers.push(server)
+    const controller = new AbortController()
+    const asked = fetch(`${url}/h1/s1?path=%2Fbig.bin`, { signal: controller.signal }).catch(
+      () => null,
+    )
+    await reached.promise
+    controller.abort()
+    await asked
     await until(() => pair.endings.length === 1)
   })
 

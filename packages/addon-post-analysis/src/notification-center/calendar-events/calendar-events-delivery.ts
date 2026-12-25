@@ -41,7 +41,7 @@ export interface CalendarEventsDeliveryInput {
   readonly site?: TimeSite | undefined
 }
 
-function calendarEventsRecordId(ruleId: string, windowEndMs: number): string {
+export function calendarEventsRecordId(ruleId: string, windowEndMs: number): string {
   return `calendar-events:${ruleId}:${windowEndMs}`
 }
 

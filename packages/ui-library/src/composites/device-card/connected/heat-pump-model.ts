@@ -9,7 +9,6 @@ import type { UiTextFn } from '../../../contexts/ui-text'
 import { formatNumeric } from '../../../lib/format-numeric'
 import {
   HEAT_PUMP_SYSTEM_MODES,
-  type HeatPumpActivity,
   type HeatPumpCircuitPicker,
   type HeatPumpCircuitView,
   type HeatPumpOption,
@@ -153,21 +152,4 @@ export function heatPumpSystemModes(
     })
   }
   return out
-}
-
-/**
- * What the pump is doing: idle when the compressor status the gateway reports (else the
- * modulation, else the electrical draw) says it is not running; otherwise the kind of the active circuit. The cap
- * reports no defrost, so the card never invents one.
- */
-export function heatPumpActivityOf(status: HeatPumpStatus): HeatPumpActivity {
-  const { compressorPct, electricalW } = status.power
-  const running =
-    status.compressorRunning ??
-    (compressorPct !== null ? compressorPct > 0 : electricalW !== null ? electricalW > 0 : null)
-  const active = status.circuits.find((c) => c.active === true)
-  if (running === false || (running === null && active === undefined)) return 'idle'
-  if (active?.kind === 'dhw') return 'dhw'
-  if (active?.kind === 'cooling') return 'cool'
-  return 'heat'
 }

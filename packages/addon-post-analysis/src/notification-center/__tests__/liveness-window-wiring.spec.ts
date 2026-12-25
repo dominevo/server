@@ -54,7 +54,7 @@ async function startCenter(world: InMemoryRecords): Promise<NotificationCenter> 
         },
       },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

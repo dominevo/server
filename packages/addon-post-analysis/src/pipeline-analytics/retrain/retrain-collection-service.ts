@@ -151,11 +151,9 @@ export class RetrainCollectionService {
     collectionId: string
     deviceId: number
     epochMs: number
-    /** The subject a notification verdict froze: stored on the still as its own proposal. */
-    verdictSubject?: RetrainVerdictSubject
   }): Promise<AddFromRecordingResult> {
     return this.landStill(input, (withRow) =>
-      this.storeStill(input.deviceId, input.epochMs, withRow, input.verdictSubject),
+      this.storeStill(input.deviceId, input.epochMs, withRow),
     )
   }
 
@@ -309,7 +307,6 @@ export class RetrainCollectionService {
     deviceId: number,
     epochMs: number,
     withRow: readonly PreparedTransactOp[],
-    verdictSubject?: RetrainVerdictSubject,
   ): Promise<
     | { readonly kind: 'stored'; readonly frame: RetrainFrame; readonly reused: boolean }
     | {
@@ -333,7 +330,6 @@ export class RetrainCollectionService {
         deviceId,
         epochMs,
         bytes: still.jpeg,
-        ...(verdictSubject !== undefined ? { verdictSubjects: [verdictSubject] } : {}),
       },
       withRow,
     )

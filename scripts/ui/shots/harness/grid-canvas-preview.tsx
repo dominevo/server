@@ -39,13 +39,13 @@ const at = (device: number, x: number, y: number, w: number, h: number): GridIte
   h,
 })
 
-const section = (
-  id: string,
-  x: number,
-  y: number,
-  w: number,
-  widgets: GridItem[],
-): SectionPos => ({ id, x, y, w, widgets })
+const section = (id: string, x: number, y: number, w: number, widgets: GridItem[]): SectionPos => ({
+  id,
+  x,
+  y,
+  w,
+  widgets,
+})
 
 const DESKTOP: SectionPos[] = [
   section('kitchen1', 0, 0, 6, [

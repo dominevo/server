@@ -15,7 +15,7 @@
  *
  * Every rule of every kind has a cooldown, so this sub-screen is never empty.
  */
-import { Section, ToggleRow } from '@dominevo/viewer-kit'
+import { Section } from '@dominevo/viewer-kit'
 import { View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
 
@@ -26,7 +26,6 @@ import {
   NC_COOLDOWN_UI_MAX_SEC,
   isSnoozeExempt,
 } from '../../form/rule-field-choices.js'
-import { verdictApplies } from '../../form/rule-editor.js'
 import { formActionSteps } from '../../form/rule-action-form.js'
 import { useAdminVerdict } from '../editor-data.js'
 import { useActionsList } from '../editor-data.js'
@@ -72,18 +71,6 @@ export function AdvancedSection(props: RuleSectionProps) {
         onSnoozeOptions={(next) => patch({ snoozeOptions: next })}
         onSnoozeAllowGlobal={(next) => patch({ snoozeAllowGlobal: next })}
       />
-
-      {verdictApplies(form) ? (
-        <Section>
-          <ToggleRow
-            label={t(`${EDITOR}.askVerdictLabel`)}
-            description={t(`${EDITOR}.askVerdictHint`)}
-            value={form.askVerdict === true}
-            onValueChange={(next) => patch({ askVerdict: next })}
-            last
-          />
-        </Section>
-      ) : null}
     </View>
   )
 }

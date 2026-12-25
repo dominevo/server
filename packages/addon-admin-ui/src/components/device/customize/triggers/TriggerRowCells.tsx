@@ -1,6 +1,6 @@
 /**
- * The cells of a "Triggered by" row in the Customize table, in the table's four
- * columns: the source (item), the event it fires on (value), the action as text with
+ * The cells of a "Triggered by" or a "Controls" row in the Customize table, in the table's
+ * four columns: the device at the other end (item), the event it fires on (value), the action as text with
  * its "off again after" time (source column), and the active switch with edit and
  * remove (actions). The row is a summary: the dialog edits it, and nothing here writes.
  */
@@ -19,7 +19,8 @@ import { TriggerHistory } from './TriggerHistory'
 import { linkVocabularyOf } from './link-vocabulary'
 import { canHold, filterSummary } from './linked-triggers-model'
 import { EmptyCollectionCell } from '../kinds/EmptyCollectionCell'
-import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
+import type { LinkSideState, TriggerTableLine, TriggerTableRow } from './link-lines'
+import type { LinkSide } from './link-sides'
 
 function Muted({ children }: { readonly children: ReactNode }): ReactNode {
   return <span className="text-xs text-foreground-subtle">{children}</span>
@@ -34,6 +35,12 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
           {t('customize.triggers.title')}
         </span>
       )
+    case 'controlSection':
+      return (
+        <span className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
+          {t('customize.controls.title')}
+        </span>
+      )
     case 'triggerPending':
       return (
         <span role="status" className="text-xs text-foreground-subtle">
@@ -41,6 +48,7 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
         </span>
       )
     case 'triggerEmpty':
+    case 'controlEmpty':
       return <EmptyCollectionCell />
     case 'triggerNotice':
       return (
@@ -53,10 +61,19 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
       )
     case 'triggerEntry':
       return (
-        <LinkedNameCell name={line.row.name} deviceId={line.row.deviceId} detail={line.row.detail}>
+        <LinkedNameCell
+          name={line.row.name}
+          deviceId={line.row.otherDeviceId}
+          detail={line.row.detail}
+        >
           {line.row.flagged && (
             <span role="alert" className="text-caption text-warning">
               {t('customize.triggers.flagged')}
+            </span>
+          )}
+          {line.side === 'source' && line.row.otherSources > 0 && (
+            <span className="text-caption text-foreground-subtle">
+              {t('customize.controls.shared', { count: line.row.otherSources })}
             </span>
           )}
           <TriggerHistory blockId={line.row.blockId} sourceDeviceId={line.row.deviceId} />
@@ -200,13 +217,13 @@ function TriggerAction({
   state,
 }: {
   readonly row: TriggerTableRow
-  readonly state: TriggeredByState
+  readonly state: LinkSideState
 }): ReactNode {
   const { t } = useTranslation()
   const hold = row.onForSeconds !== null && canHold(row.action.actionId)
   return (
     <span className="min-w-0 break-words text-xs text-foreground-muted">
-      {state.actionLabelOf(row.action)}
+      {state.actionLabelOf(row)}
       {row.onForSeconds !== null && hold && (
         <span className="ml-1 text-foreground-subtle">
           ·{' '}
@@ -221,40 +238,46 @@ function TriggerAction({
 
 export function TriggerSource({
   line,
-  state,
+  states,
 }: {
   readonly line: TriggerTableLine
-  readonly state: TriggeredByState
+  readonly states: Readonly<Record<LinkSide, LinkSideState>>
 }): ReactNode {
   if (line.kind !== 'triggerEntry') return null
-  return <TriggerAction row={line.row} state={state} />
+  return <TriggerAction row={line.row} state={states[line.side]} />
 }
 
 export function TriggerButtons({
   line,
-  state,
+  states,
 }: {
   readonly line: TriggerTableLine
-  readonly state: TriggeredByState
+  readonly states: Readonly<Record<LinkSide, LinkSideState>>
 }): ReactNode {
   const { t } = useTranslation()
   if (line.kind !== 'triggerEntry') return null
   const { row } = line
-  const who = row.name ?? row.deviceId
+  const state = states[line.side]
+  const who = row.name ?? row.otherDeviceId
   return (
     <span className="flex items-center justify-end gap-1">
       <RowActiveSwitch
         title={String(who)}
         checked={row.enabled}
         disabled={state.busy}
-        testId={`trigger-active-${row.key}`}
+        testId={`${line.side === 'target' ? 'trigger' : 'control'}-active-${row.key}`}
         onChange={(enabled) => state.setEnabled(row, enabled)}
       />
       <IconButton
         icon={Pencil}
         variant="ghost"
         size="sm"
-        aria-label={t('customize.triggers.editTrigger', { name: who })}
+        aria-label={t(
+          line.side === 'target'
+            ? 'customize.triggers.editTrigger'
+            : 'customize.controls.editControl',
+          { name: who },
+        )}
         disabled={state.busy}
         onClick={() => state.openEdit(row)}
       />

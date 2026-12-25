@@ -34,7 +34,10 @@ export function ControlColumn({
     return (
       <div
         {...rest}
-        className={cn('inline-flex flex-nowrap items-center justify-end gap-1.5', className)}
+        className={cn(
+          'inline-flex min-w-0 flex-nowrap items-center justify-end gap-1.5',
+          className,
+        )}
       >
         {children}
       </div>

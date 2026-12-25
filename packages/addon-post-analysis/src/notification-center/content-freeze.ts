@@ -13,6 +13,15 @@
 import { type IScopedLogger, NOTIFICATION_CONTENT_MAX_BYTES } from '@dominevo/types'
 import { buildContentSet, type ContentSetRow } from './content-set.js'
 import type { NcOutboxEntry } from './outbox.js'
+import { WithinMsTimeout, withinMs } from './within-ms.js'
+
+/**
+ * How long a send waits for its content to be kept: the row, the trim, the artifact root and the
+ * bytes together. A push is never held by slow storage; past this it goes without the content. A
+ * write that finishes later leaves a set no delivery names, which the hourly sweep drops at its end
+ * of life.
+ */
+export const NC_CONTENT_FREEZE_TIMEOUT_MS = 3_000
 
 /** What the freeze asks of the store. */
 export interface NcContentSetPort {
@@ -58,8 +67,15 @@ export async function freezeNotificationContent(
     ...(content.ask !== undefined ? { asks: true } : {}),
   })
   try {
-    return (await deps.contents.ensureContent(row, bytes)).id
+    const kept = await withinMs(
+      deps.contents.ensureContent(row, bytes),
+      NC_CONTENT_FREEZE_TIMEOUT_MS,
+      'content write',
+    )
+    return kept.id
   } catch (err) {
-    return skip('write-failed', { error: String(err) })
+    return skip(err instanceof WithinMsTimeout ? 'timeout' : 'write-failed', {
+      error: String(err),
+    })
   }
 }

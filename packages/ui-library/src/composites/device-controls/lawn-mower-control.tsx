@@ -48,7 +48,8 @@ interface LawnMowerIconButtonProps {
   readonly active: boolean
   readonly onClick: () => void
   readonly children: ReactNode
-  readonly className?: string
+  /** Off the row below `sm`; the phone sheet brings it back. */
+  readonly hiddenOnPhone?: boolean
 }
 
 function LawnMowerIconButton({
@@ -57,7 +58,7 @@ function LawnMowerIconButton({
   active,
   onClick,
   children,
-  className,
+  hiddenOnPhone = false,
 }: LawnMowerIconButtonProps): ReactNode {
   return (
     <button
@@ -73,8 +74,9 @@ function LawnMowerIconButton({
         'inline-flex h-5 w-5 items-center justify-center rounded text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors',
         active && 'bg-primary text-primary-foreground',
         busy && 'opacity-40 cursor-not-allowed',
-        className,
+        hiddenOnPhone && 'max-sm:hidden',
       )}
+      data-row-fold={hiddenOnPhone ? 'phone' : undefined}
     >
       {children}
     </button>
@@ -109,9 +111,9 @@ export function LawnMowerInlineControl({ trpc, deviceId }: DeviceControlProps): 
         <Play className="h-3 w-3" />
       </LawnMowerIconButton>
       {/* One line, the essential control only: below `sm` just Mow; pause, dock and the
-          battery are on the device page. */}
+          battery are in the row's sheet and on the device page. */}
       <LawnMowerIconButton
-        className="max-sm:hidden"
+        hiddenOnPhone
         label={t('uiLibrary.lawnMowerControl.pause', 'Pause')}
         busy={busy}
         active={activity === 'paused'}
@@ -120,7 +122,7 @@ export function LawnMowerInlineControl({ trpc, deviceId }: DeviceControlProps): 
         <Pause className="h-3 w-3" />
       </LawnMowerIconButton>
       <LawnMowerIconButton
-        className="max-sm:hidden"
+        hiddenOnPhone
         label={t('uiLibrary.lawnMowerControl.dock', 'Dock')}
         busy={busy}
         active={activity === 'docked'}
@@ -129,7 +131,7 @@ export function LawnMowerInlineControl({ trpc, deviceId }: DeviceControlProps): 
         <Home className="h-3.5 w-3.5" />
       </LawnMowerIconButton>
       {slice?.batteryLevel != null && (
-        <span className="ml-1 max-sm:hidden">
+        <span className="ml-1 max-sm:hidden" data-row-fold="phone">
           <BatteryBadge level={slice.batteryLevel} />
         </span>
       )}

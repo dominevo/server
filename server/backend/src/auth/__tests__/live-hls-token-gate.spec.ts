@@ -101,6 +101,7 @@ async function world(users: DirectoryUser[]) {
     getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
+    isPersistedDeviceAbsent: () => false,
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => ({
       getSingleton: (name: string) =>

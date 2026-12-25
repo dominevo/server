@@ -9,7 +9,7 @@
  * persisted at all — an audio confirmation is a claim about sound that has
  * already stopped). The dispatcher's attachment ladder therefore had nothing to
  * resolve and every sound notification shipped text-only, which the admin
- * editor then made permanent by writing `media: { attach: 'none' }` for the
+ * editor then made permanent by writing `media: { image: 'none' }` for the
  * whole kind.
  *
  * ## What fixes it
@@ -83,7 +83,7 @@ function labelRule(overrides: Record<string, unknown> = {}): NcRuleInput {
     delivery: 'immediate',
     targets: [{ targetId: 'zentik' }],
     conditions: { devices: [CAMERA], audio: { labels: ['crying'], confirmHits: 1 } },
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 10, scope: 'rule-device' },
     ...overrides,
   })
@@ -99,7 +99,7 @@ function levelRule(overrides: Record<string, unknown> = {}): NcRuleInput {
       devices: [CAMERA],
       audio: { dbThreshold: -55, hitPercent: 50, samplingSeconds: 4 },
     },
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 10, scope: 'rule-device' },
     ...overrides,
   })
@@ -112,7 +112,7 @@ function legacyClassRule(overrides: Record<string, unknown> = {}): NcRuleInput {
     delivery: 'immediate',
     targets: [{ targetId: 'zentik' }],
     conditions: { devices: [CAMERA], classes: ['audio-dog'] },
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 10, scope: 'rule-device' },
     ...overrides,
   })
@@ -392,7 +392,7 @@ describe('an audio match carries a photograph of its camera', () => {
     // The gate is the RULE's policy, not the trigger: photographing a camera on
     // every confirmed window for a rule that ships text anyway is a snapshot
     // nobody asked for, at whatever rate the sound happens to occur.
-    h = await boot(labelRule({ media: { attach: 'none' } }), camera)
+    h = await boot(labelRule({ media: { image: 'none' } }), camera)
 
     h.center.observeAudio(CAMERA, { timestampMs: NOW, labels: ['crying'] })
     await vi.waitFor(() => expect(h.sends).toHaveLength(1), { timeout: 8_000 })
@@ -407,7 +407,7 @@ describe('an audio match carries a photograph of its camera', () => {
     // roll reach it verbatim.
     h = await boot(
       labelRule({
-        media: { attach: 'best', gif: true, clip: true, clipPreRollSec: 6, clipPostRollSec: 4 },
+        media: { gif: true, clip: true, clipPreRollSec: 6, clipPostRollSec: 4 },
       }),
       camera,
     )

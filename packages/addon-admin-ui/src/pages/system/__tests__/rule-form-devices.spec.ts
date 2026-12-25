@@ -28,21 +28,21 @@ function rule(media: NcRule['media']): NcRule {
 
 describe('rule media.devices — editor round trip', () => {
   it('an absent field reads as ON and saves without the key', () => {
-    const form = ruleToForm(rule({ attach: 'best' }))
+    const form = ruleToForm(rule({ image: 'crop' }))
     expect(form.mediaDevices).toBe(true)
     const saved = buildRuleInput(form, undefined, NC_CONDITION_CATALOG)
     expect(saved.media?.devices).toBeUndefined()
   })
 
   it('devices:false survives load -> save', () => {
-    const form = ruleToForm(rule({ attach: 'best', devices: false }))
+    const form = ruleToForm(rule({ image: 'crop', devices: false }))
     expect(form.mediaDevices).toBe(false)
     const saved = buildRuleInput(form, undefined, NC_CONDITION_CATALOG)
     expect(saved.media?.devices).toBe(false)
   })
 
   it('turning it back on drops the opt-out', () => {
-    const form = ruleToForm(rule({ attach: 'best', devices: false }))
+    const form = ruleToForm(rule({ image: 'crop', devices: false }))
     const saved = buildRuleInput({ ...form, mediaDevices: true }, undefined, NC_CONDITION_CATALOG)
     expect(saved.media?.devices).toBeUndefined()
   })

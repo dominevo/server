@@ -202,7 +202,7 @@ function answered(
   return structuredClone({ ...stored, access })
 }
 
-function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
+function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
   const now = seed.now ?? Date.now
   const found = seed.people.find((person) => person.id === seed.caller)
   if (!found) throw new Error(`the fake hub has no person "${seed.caller}"`)
@@ -210,7 +210,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
 
   /** Undefined when the caller may not open it, as when it does not exist. */
   function open(id: string): readonly [StoredDashboard, DashboardAccess] | undefined {
-    const stored = store.find(id)
+    const stored = memory.find(id)
     const access = stored && accessOf(caller, stored)
     return stored && access ? [stored, access] : undefined
   }
@@ -225,8 +225,8 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
 
   /** Stored as the hub does: what it parsed, and no object of the caller. */
   function add(content: DashboardContent): Dashboard {
-    const stored = store.put({
-      id: store.nextId(),
+    const stored = memory.put({
+      id: memory.nextId(),
       ownerUserId: caller.id,
       revision: 1,
       updatedAt: now(),
@@ -238,10 +238,10 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
   }
 
   return {
-    as: (userId) => portFor(store, { ...seed, caller: userId }),
+    as: (userId) => portFor(memory, { ...seed, caller: userId }),
 
     list: async () =>
-      store.all().flatMap((stored) => {
+      memory.all().flatMap((stored) => {
         const access = accessOf(caller, stored)
         return access ? [summaryOf(stored, access)] : []
       }),
@@ -268,7 +268,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       const opens = devicesOfDashboard(stored.content)
       const refusal = documentRefusal(content) ?? devicesRefusal(caller, access, opens, content)
       if (refusal) return refusal
-      const saved = store.put({
+      const saved = memory.put({
         ...stored,
         revision: stored.revision + 1,
         updatedAt: now(),
@@ -289,7 +289,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       const opened = open(id)
       if (!opened) return NOT_FOUND
       if (opened[1] !== 'owner') return NOT_ALLOWED
-      store.remove(id)
+      memory.remove(id)
       return { status: 'deleted' }
     },
 
@@ -297,14 +297,14 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       const stored = owned(id)
       const grant: DashboardGrant = { userId, level, grantedBy: caller.id, grantedAt: now() }
       const others = stored.grants.filter((other) => other.userId !== userId)
-      store.put({ ...stored, grants: [...others, grant] })
+      memory.put({ ...stored, grants: [...others, grant] })
       return grant
     },
 
     unshare: async ({ id, userId }) => {
       const stored = owned(id)
       const grants = stored.grants.filter((grant) => grant.userId !== userId)
-      store.put({ ...stored, grants })
+      memory.put({ ...stored, grants })
       return { removed: grants.length < stored.grants.length }
     },
 

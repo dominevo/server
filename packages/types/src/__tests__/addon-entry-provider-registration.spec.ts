@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import * as addon from '../addon.js'
 import * as barrel from '../index.js'
+import * as notificationSource from '../notification-source.js'
 
 const CAPABILITY_NAMES = [
   'integrationInstancesCapability',
@@ -28,5 +29,18 @@ describe('@dominevo/types/addon provider-registration surface', () => {
     expect(addon.RecordIntegrationInstances).toBe(barrel.RecordIntegrationInstances)
     expect(addon.defineEntryKind).toBe(barrel.defineEntryKind)
     expect(addon.entryBody).toBe(barrel.entryBody)
+  })
+})
+
+describe('@dominevo/types/notification-source', () => {
+  it('carries the capability of the barrel, and what its provider needs when a rule fires', () => {
+    expect(notificationSource.notificationSourceCapability).toBe(
+      barrel.notificationSourceCapability,
+    )
+    expect(notificationSource.ruleDevicesOf).toBe(barrel.ruleDevicesOf)
+  })
+
+  it('is not on the entry every runner loads (D28)', () => {
+    expect(Object.keys(addon)).not.toContain('notificationSourceCapability')
   })
 })

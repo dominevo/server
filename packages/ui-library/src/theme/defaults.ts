@@ -42,7 +42,7 @@ export const darkColors: DominevoColorTokens = {
 
 export const lightColors: DominevoColorTokens = {
   primary: '#e67e22',
-  primaryForeground: '#ffffff',
+  primaryForeground: '#0c0a09',
   background: '#fafaf9',
   backgroundElevated: '#ffffff',
   surface: '#f5f5f4',
@@ -65,8 +65,8 @@ export const lightColors: DominevoColorTokens = {
   dangerOn: '#ffffff',
   infoFill: '#2563eb',
   infoOn: '#ffffff',
-  primaryFill: '#c2410c',
-  primaryOn: '#ffffff',
+  primaryFill: '#e67e22',
+  primaryOn: '#0c0a09',
   neutralFill: '#57534e',
   neutralOn: '#ffffff',
   provider: providerColors,

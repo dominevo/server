@@ -174,7 +174,7 @@ function FaceBoxOverlay({ box }: { readonly box: NormalizedBox }) {
         height: `${String(box.height * 100)}%`,
       }}
     >
-      <span className="absolute -top-4 left-0 rounded bg-primary px-1 text-caption font-semibold uppercase tracking-wide text-white">
+      <span className="absolute -top-4 left-0 rounded bg-primary px-1 text-caption font-semibold uppercase tracking-wide text-primary-foreground">
         {t('detectionIntelligence.faceDetailPanel.face', 'Face')}
       </span>
     </div>

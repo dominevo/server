@@ -10,14 +10,16 @@ import { type LinkedCamerasState, useLinkedCameras } from '../kinds/LinkedCamera
 import type { LinkedDevicesState } from '../kinds/LinkedDevicesRows'
 import { type ProvidersState, useProviders } from '../kinds/ProviderRows'
 import { useUsedBy, type UsedByState } from '../kinds/UsedByRows'
-import { type TriggeredByState, useTriggeredBy } from '../triggers/useTriggeredBy'
+import type { LinkSideState } from '../triggers/link-lines'
+import { useDeviceLinks } from '../triggers/useDeviceLinks'
 import { type CollectionId, collectionOf } from './collection-sections'
 
 export interface CollectionStates {
   readonly actions: LinkedActionsState | null
   readonly devices: LinkedDevicesState | null
   readonly cameras: LinkedCamerasState | null
-  readonly triggers: TriggeredByState
+  readonly triggers: LinkSideState
+  readonly controls: LinkSideState
   readonly providers: ProvidersState
   readonly usedBy: UsedByState
 }
@@ -31,14 +33,15 @@ export function useCollections(device: DeviceInfo): CollectionStates {
   const actions = useLinkedActions(device, gets.actions)
   const devices = EXTENSION_SLOT_ROWS['linked-devices'].useRows(device, gets.devices)
   const cameras = useLinkedCameras(device, gets.cameras)
-  const triggers = useTriggeredBy(device)
+  const links = useDeviceLinks(device)
   const providers = useProviders(device)
   const usedBy = useUsedBy(device)
   return {
     actions: gets.actions ? actions : null,
     devices: gets.devices ? devices : null,
     cameras: gets.cameras ? cameras : null,
-    triggers,
+    triggers: links.triggeredBy,
+    controls: links.controls,
     providers,
     usedBy,
   }
@@ -72,6 +75,10 @@ export function sectionAddOf(id: CollectionId, states: CollectionStates): Sectio
     case 'triggers':
       return states.triggers.canAdd && !states.triggers.busy
         ? { open: states.triggers.openAdd, disabled: false }
+        : null
+    case 'controls':
+      return states.controls.canAdd && !states.controls.busy
+        ? { open: states.controls.openAdd, disabled: false }
         : null
     case 'providers':
     case 'usedBy':

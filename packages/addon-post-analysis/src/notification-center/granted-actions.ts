@@ -9,14 +9,12 @@ import type {
   NcAlarmArmAnywayGrant,
   NcAlarmBypassInputGrant,
   NcAlarmGrant,
-  NcDetectionVerdictGrant,
   NcRunActionGrant,
   NcServerUpdateGrant,
   NcAlertInvokeGrant,
   NcDeviceCommandGrant,
   NcDeviceFaultAckGrant,
   NcSnoozeGrant,
-  NcVerdictSubject,
 } from './action-token.js'
 import { NcActionRefusedError } from './action-token.js'
 import type { NcAddonUpdateOutcome, NcAddonUpdateReport } from './addon-update-apply.js'
@@ -25,16 +23,14 @@ import type {
   NcAlarmArmAnywayRejection,
   NcAlarmInputBypassRefusal,
 } from './alarm/alarm-panel-device.js'
-import type { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcDispatcher } from './dispatcher.js'
-import type { NcReviewAnswerResult } from './review-answers.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import { NcTextCatalog } from './text-catalog.js'
-import type { IScopedLogger, RetrainVerdictSubject } from '@dominevo/types'
+import type { IScopedLogger } from '@dominevo/types'
 import { alarmPanelCapability, findVocabAction } from '@dominevo/types'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
 
@@ -87,9 +83,6 @@ export interface GrantedActionsHost {
   applyGrantedAlertInvoke(grant: NcAlertInvokeGrant): Promise<void>
   applyGrantedDeviceFaultAck(grant: NcDeviceFaultAckGrant): Promise<void>
   applyGrantedDeviceCommand(grant: NcDeviceCommandGrant): Promise<void>
-  applyGrantedDetectionVerdict(grant: NcDetectionVerdictGrant): Promise<void>
-  /** The review sets (planning#1499): absent on a node without them, and a tap keeps its old path. */
-  readonly reviewAnswers?: (grant: NcDetectionVerdictGrant) => Promise<NcReviewAnswerResult | null>
   applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void>
   readonly deps: NotificationCenterDeps
   readonly dispatcher: NcDispatcher
@@ -100,7 +93,6 @@ export interface GrantedActionsHost {
   readonly actionStepsOf: ActionStepsOf
   readonly snoozes: NcSnoozeStore
   readonly texts: NcTextCatalog
-  readonly verdicts: NcDetectionVerdictLedger
 }
 
 /**
@@ -290,8 +282,6 @@ export async function runGrantedAction(
       return host.applyGrantedDeviceFaultAck(grant)
     case 'device-command':
       return host.applyGrantedDeviceCommand(grant)
-    case 'detection-verdict':
-      return host.applyGrantedDetectionVerdict(grant)
   }
 }
 
@@ -410,213 +400,6 @@ export async function applyGrantedDeviceCommand(
   })
 }
 
-/** What a person is told when the retrain lifecycle refuses the mark. */
-export const VERDICT_REFUSAL_COPY: Readonly<
-  Record<'trained' | 'budget' | 'unknown-track', string>
-> = {
-  trained: 'This track was already used for training — nothing was changed',
-  budget: 'This camera already holds as many tracks for retraining as it may — nothing was changed',
-  'unknown-track': 'This track is no longer available — nothing was changed',
-}
-
-/** What a person is told when the recording fallback refuses too. */
-export const VERDICT_FRAME_REFUSAL_COPY: Readonly<
-  Record<'still-unavailable' | 'still-busy' | 'failed', string>
-> = {
-  'still-unavailable':
-    'The track is gone and the recording has no frame for that moment — nothing was changed',
-  'still-busy': 'The track is gone and the recorder is busy — nothing was changed, try again later',
-  failed: 'The track is gone and its frame could not be saved — nothing was changed',
-}
-
-/** The grant's frozen subject, in the shape the retrain still stores it in. */
-function verdictSubjectOf(
-  grant: NcDetectionVerdictGrant,
-  subject: NcVerdictSubject,
-  at: number,
-): RetrainVerdictSubject {
-  return {
-    trackId: grant.trackId,
-    className: subject.className,
-    ...(subject.label !== undefined ? { label: subject.label } : {}),
-    ...(subject.bbox !== undefined ? { bbox: subject.bbox } : {}),
-    verdict: grant.verdict,
-    ...(grant.suggestedClass !== undefined ? { suggestedClass: grant.suggestedClass } : {}),
-    at,
-  }
-}
-
-/**
- * The track is gone (aged out, or discarded as a still object): the camera's
- * RECORDING still covers the instant, so the verdict lands a frame there
- * instead. Returns when the frame landed; throws a named refusal otherwise —
- * every branch that drops the example logs.
- */
-async function landFrameFromRecording(
-  host: GrantedActionsHost,
-  grant: NcDetectionVerdictGrant,
-): Promise<void> {
-  const tags = { deviceId: grant.deviceId }
-  const addFrame = host.deps.addVerdictFrameFromRecording
-  if (addFrame === undefined || grant.eventAtMs === undefined) {
-    host.logger.warn('detection verdict dropped — the track is gone and no recording fallback', {
-      tags,
-      meta: { trackId: grant.trackId, verdict: grant.verdict, wired: addFrame !== undefined },
-    })
-    throw new NcActionRefusedError(VERDICT_REFUSAL_COPY['unknown-track'])
-  }
-  const landed = await addFrame({
-    deviceId: grant.deviceId,
-    epochMs: grant.eventAtMs,
-    ...(grant.subject !== undefined
-      ? { subject: verdictSubjectOf(grant, grant.subject, host.now()) }
-      : {}),
-  })
-  if (!landed.ok) {
-    host.logger.warn('detection verdict dropped — the track is gone and the recording refused', {
-      tags,
-      meta: {
-        trackId: grant.trackId,
-        verdict: grant.verdict,
-        reason: landed.reason,
-        ...(landed.detail !== undefined ? { detail: landed.detail } : {}),
-      },
-    })
-    throw new NcActionRefusedError(VERDICT_FRAME_REFUSAL_COPY[landed.reason])
-  }
-  host.logger.info('detection verdict landed a recording frame — the track is gone', {
-    tags,
-    meta: { trackId: grant.trackId, verdict: grant.verdict, epochMs: grant.eventAtMs },
-  })
-}
-
-/**
- * Mark the track one notification reported for retraining, and record who was
- * asked and when.
- *
- * Order matters. The MARK goes first and is the authority: a refusal ("already
- * trained", "budget full") means the operator's answer changed nothing, so no
- * ledger row is written for an answer that was not applied. The token is
- * already spent (D47) — the refusal is shown as the reason, not a retry.
- */
-export async function applyGrantedDetectionVerdict(
-  host: GrantedActionsHost,
-  grant: NcDetectionVerdictGrant,
-): Promise<void> {
-  // A notification with a review set answers through the one path the review bar uses, so a box
-  // has one answer whichever door it came by (planning#1499).
-  const reviewed = host.reviewAnswers === undefined ? null : await host.reviewAnswers(grant)
-  if (reviewed !== null) {
-    if (reviewed.status === 'saved') return
-    host.logger.info('detection verdict changed nothing — the review box answered it', {
-      tags: { deviceId: grant.deviceId },
-      meta: { trackId: grant.trackId, verdict: grant.verdict, status: reviewed.status },
-    })
-    throw new NcActionRefusedError(reviewed.text)
-  }
-  const mark = host.deps.markTrackForRetrain
-  if (mark === undefined) throw new Error('no retrain mark is wired on this node')
-  // L2 fusion (D683) may have absorbed the notified id into a survivor: the
-  // mark, the copied frame and the ledger row are all keyed on the survivor,
-  // or the staging row shows a track nobody answered about.
-  const trackId = await survivorOf(host, grant)
-  const outcome = await mark({ deviceId: grant.deviceId, trackId })
-  if (!outcome.ok && outcome.reason === 'unknown-track') {
-    await landFrameFromRecording(host, grant)
-  } else if (!outcome.ok) {
-    host.logger.info('detection verdict changed nothing — the retrain flow refused the mark', {
-      tags: { deviceId: grant.deviceId },
-      meta: { trackId, reason: outcome.reason, verdict: grant.verdict },
-    })
-    throw new NcActionRefusedError(VERDICT_REFUSAL_COPY[outcome.reason])
-  }
-  await host.verdicts.record({
-    trackId,
-    deviceId: grant.deviceId,
-    verdict: grant.verdict,
-    ...(grant.suggestedClass !== undefined ? { suggestedClass: grant.suggestedClass } : {}),
-    userId: grant.userId,
-    ruleId: grant.ruleId,
-    ruleName: grant.ruleName,
-    at: host.now(),
-  })
-  // After the answer is on the record, and detached: the tap's response never
-  // waits on a corpus read/copy (it has no bound of its own). The copy logs
-  // its own failures and cannot reject.
-  if (outcome.ok && grant.sourceMedia?.eventInstant === true) {
-    await landEventInstantFrame(host, grant)
-  } else if (outcome.ok) {
-    void copyTrainingFrame(host, grant, trackId)
-  }
-}
-
-/**
- * The picture the operator judged was a ring frame of the event's own instant
- * (a parcel delivery), so the corpus must hold the frame of THAT instant with
- * the frozen box, never the track's best frame (another moment, the box would
- * not fit). The track is alive here, so the answer stands even when the
- * recording has no such frame: it is kept, no frame is stored, and it is said.
- */
-async function landEventInstantFrame(
-  host: GrantedActionsHost,
-  grant: NcDetectionVerdictGrant,
-): Promise<void> {
-  try {
-    await landFrameFromRecording(host, grant)
-  } catch (err: unknown) {
-    if (!(err instanceof NcActionRefusedError)) throw err
-    host.logger.warn('detection verdict kept without a frame — none at the event instant', {
-      tags: { deviceId: grant.deviceId },
-      meta: { trackId: grant.trackId, verdict: grant.verdict, epochMs: grant.eventAtMs },
-    })
-  }
-}
-
-/** The track the grant's id lives on now: its L2 survivor, or itself. A failed lookup is the id as asked. */
-async function survivorOf(
-  host: GrantedActionsHost,
-  grant: NcDetectionVerdictGrant,
-): Promise<string> {
-  const resolve = host.deps.resolveTrackAlias
-  if (resolve === undefined) return grant.trackId
-  try {
-    return (await resolve(grant.trackId)) ?? grant.trackId
-  } catch (err: unknown) {
-    host.logger.warn('detection verdict — the fusion lookup failed, using the id as notified', {
-      tags: { deviceId: grant.deviceId },
-      meta: { trackId: grant.trackId, error: err instanceof Error ? err.message : String(err) },
-    })
-    return grant.trackId
-  }
-}
-
-/** Copy the judged frame; a failure is logged by the port and never fails the tap. */
-async function copyTrainingFrame(
-  host: GrantedActionsHost,
-  grant: NcDetectionVerdictGrant,
-  trackId: string,
-): Promise<void> {
-  const copy = host.deps.copyVerdictFrame
-  if (copy === undefined) {
-    host.logger.info('detection verdict marked the track but copied no frame — no copy is wired', {
-      tags: { deviceId: grant.deviceId },
-      meta: { trackId, verdict: grant.verdict },
-    })
-    return
-  }
-  try {
-    await copy({
-      deviceId: grant.deviceId,
-      trackId,
-      ...(grant.sourceMedia !== undefined ? { sourceMedia: grant.sourceMedia } : {}),
-    })
-  } catch (err: unknown) {
-    host.logger.warn('detection verdict marked the track but its frame copy threw', {
-      tags: { deviceId: grant.deviceId },
-      meta: { trackId, error: err instanceof Error ? err.message : String(err) },
-    })
-  }
-}
 /**
  * Apply the addon updates one notification was about.
  *

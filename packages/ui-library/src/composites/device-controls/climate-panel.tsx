@@ -6,10 +6,16 @@ import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
 import { cn } from '../../lib/cn.js'
 import { useUiText } from '../../contexts/ui-text.js'
+import { TONE_CLASS, TONE_FILL } from '../hero-scene/scene-map'
 import type { ControlPanelProps } from './types.js'
 import { UnknownPower } from './unknown-power'
 import { useControlState } from './use-unknown-state'
-import type { ClimateControlStatus, HvacMode } from '@dominevo/types'
+import {
+  cameraControlToneOf,
+  type ClimateControlStatus,
+  type HeroTone,
+  type HvacMode,
+} from '@dominevo/types'
 
 /** Step size for target ± buttons; defaults to 1 °C when unset or invalid. */
 export function resolveClimateTempStep(tempStep: number | null | undefined): number {
@@ -87,45 +93,26 @@ export function nextClimateTarget(
 }
 
 /**
- * Exhaustive colour map — one entry per HvacMode. Build will fail if a
- * mode is added to the enum and not reflected here (Record<HvacMode, ...>
- * + `satisfies` means TypeScript enforces full coverage).
+ * The tone of a mode, from the table the tiles and the quick controls read (planning#1422): heat in
+ * the heat tone, cool in info, an automatic mode amber, off and the modes with no colour of their
+ * own (dry, fan) muted.
  */
-export const MODE_COLOR: Record<HvacMode, string> = {
-  heat: 'border-amber-400 bg-amber-50 dark:bg-amber-950',
-  cool: 'border-blue-400 bg-blue-50 dark:bg-blue-950',
-  auto: 'border-purple-400 bg-purple-50 dark:bg-purple-950',
-  heat_cool: 'border-fuchsia-400 bg-fuchsia-50 dark:bg-fuchsia-950',
-  fan_only: 'border-slate-400 bg-slate-50 dark:bg-slate-950',
-  dry: 'border-cyan-400 bg-cyan-50 dark:bg-cyan-950',
-  off: 'border-zinc-300 bg-zinc-50 dark:bg-zinc-900',
-} satisfies Record<HvacMode, string>
+const modeToneOf = (mode: HvacMode): HeroTone =>
+  cameraControlToneOf({ family: 'climate', state: mode })
 
-/**
- * Mode text-accent colour — applied to the compact (inline) temperature value
- * as a subtle cue, replacing the old bordered/filled mode box so the control
- * matches the borderless cover/lock inline visual language.
- */
-export const MODE_TEXT_COLOR: Record<HvacMode, string> = {
-  heat: 'text-amber-600 dark:text-amber-400',
-  cool: 'text-blue-600 dark:text-blue-400',
-  auto: 'text-purple-600 dark:text-purple-400',
-  heat_cool: 'text-fuchsia-600 dark:text-fuchsia-400',
-  fan_only: 'text-slate-600 dark:text-slate-400',
-  dry: 'text-cyan-600 dark:text-cyan-400',
-  off: 'text-foreground',
-} satisfies Record<HvacMode, string>
+/** The temperature of a row, in the tone of the mode. */
+export const climateModeTextClass = (mode: HvacMode): string => TONE_CLASS[modeToneOf(mode)]
 
-/** Active-mode button accent colour (applied to the pressed mode chip). */
-export const MODE_CHIP_ACTIVE: Record<HvacMode, string> = {
-  heat: 'bg-amber-400 text-amber-950',
-  cool: 'bg-blue-400 text-blue-950',
-  auto: 'bg-purple-400 text-purple-950',
-  heat_cool: 'bg-fuchsia-400 text-fuchsia-950',
-  fan_only: 'bg-slate-400 text-slate-950',
-  dry: 'bg-cyan-400 text-cyan-950',
-  off: 'bg-zinc-300 text-zinc-700',
-} satisfies Record<HvacMode, string>
+/** The box of the full panel: a tint and a border in the tone of the mode. */
+const TONE_BOX: Readonly<Record<HeroTone, string>> = {
+  primary: 'border-primary bg-primary/10',
+  heat: 'border-heat bg-heat/10',
+  info: 'border-info bg-info/10',
+  success: 'border-success bg-success/10',
+  warning: 'border-warning bg-warning/10',
+  danger: 'border-danger bg-danger/10',
+  muted: 'border-border bg-surface',
+}
 
 export function ClimatePanel({
   trpc,
@@ -168,12 +155,14 @@ export function ClimatePanel({
     return (
       <div data-mode={display.mode} className="inline-flex items-center gap-1">
         {/* ── Temperature: target prominent (mode-colour text accent), (current) muted ── */}
-        <span className={cn('text-xs tabular-nums font-medium', MODE_TEXT_COLOR[display.mode])}>
+        <span
+          className={cn('text-xs tabular-nums font-medium', climateModeTextClass(display.mode))}
+        >
           {display.target !== null ? (
             <>
               {display.target}°
               {display.currentTemp !== null && (
-                <span className="text-foreground-subtle font-normal">
+                <span className="text-foreground-subtle font-normal" data-row-fold="">
                   {' '}
                   ({display.currentTemp}°)
                 </span>
@@ -227,29 +216,31 @@ export function ClimatePanel({
         )}
 
         {/* ── Mode selector: compact dropdown ── */}
-        <Select
-          aria-label={t('uiLibrary.climatePanel.mode', 'Mode')}
-          bare
-          value={display.mode}
-          disabled={busy}
-          onChange={(e) => {
-            e.stopPropagation()
-            const mode = e.target.value as HvacMode
-            if (!busy) {
-              runCommand(() => cap.setMode({ mode }))
-            }
-          }}
-          className={cn(
-            'bg-transparent px-0.5 text-xs text-foreground-subtle hover:text-foreground cursor-pointer',
-            busy && 'opacity-40 cursor-not-allowed',
-          )}
-        >
-          {display.availableModes.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </Select>
+        <span className="inline-flex" data-row-fold={display.target === null ? undefined : ''}>
+          <Select
+            aria-label={t('uiLibrary.climatePanel.mode', 'Mode')}
+            bare
+            value={display.mode}
+            disabled={busy}
+            onChange={(e) => {
+              e.stopPropagation()
+              const mode = e.target.value as HvacMode
+              if (!busy) {
+                runCommand(() => cap.setMode({ mode }))
+              }
+            }}
+            className={cn(
+              'bg-transparent px-0.5 text-xs text-foreground-subtle hover:text-foreground cursor-pointer',
+              busy && 'opacity-40 cursor-not-allowed',
+            )}
+          >
+            {display.availableModes.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </Select>
+        </span>
       </div>
     )
   }
@@ -265,7 +256,7 @@ export function ClimatePanel({
       data-mode={display.mode}
       className={cn(
         'inline-flex items-center gap-2 rounded border px-2 py-1 transition-colors',
-        MODE_COLOR[display.mode],
+        TONE_BOX[modeToneOf(display.mode)],
         'flex-col items-stretch gap-3',
       )}
     >
@@ -335,7 +326,7 @@ export function ClimatePanel({
             className={cn(
               'rounded px-1.5 py-0.5 text-xs transition-colors',
               m === display.mode
-                ? MODE_CHIP_ACTIVE[m]
+                ? TONE_FILL[modeToneOf(m)]
                 : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover',
               busy && 'opacity-40 cursor-not-allowed',
             )}

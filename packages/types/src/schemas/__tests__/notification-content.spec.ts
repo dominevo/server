@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  judgeNotificationContent,
   NOTIFICATION_CONTENT_MAX_BYTES,
+  NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   NotificationContentSchema,
   WIDGET_RENDERER_VERSION,
   WidgetNodeSchema,
-  judgeNotificationContent,
 } from '../../index.js'
+import vectors from '../notification-content-paged-vectors.json'
 
 const text = (bind: string): Record<string, unknown> => ({ kind: 'text', bind })
 const data = {
@@ -257,5 +259,100 @@ describe('the content of a notification (planning#1502)', () => {
         })
       }
     }
+  })
+})
+
+describe('a list that turns pages (planning#1550)', () => {
+  const overflow = { kind: 'text', bind: '$.moreText' }
+  const paged = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    kind: 'list',
+    of: 'open.items',
+    limit: 4,
+    paged: true,
+    item: { kind: 'row', children: [text('$.name')] },
+    overflow,
+    ...extra,
+  })
+  const rowsOf = (count: number): unknown => ({
+    records: {},
+    collections: {
+      'open.items': Array.from({ length: count }, () => ({ name: { t: 'text', v: 'x' } })),
+    },
+  })
+  const judge = (list: unknown, rows = 9): unknown =>
+    judgeNotificationContent({ tree: column([list]), data: rowsOf(rows) })
+  const refused = (word: string): unknown => ({
+    ok: false,
+    reason: 'bad-shape',
+    detail: expect.stringContaining(`paged list ${word}`),
+  })
+
+  it('answers the frozen vector the phone copies, and asks no newer renderer for it', () => {
+    const { tree, data: held } = vectors.content
+    const verdict = judgeNotificationContent({ tree, data: held })
+    if (!verdict.ok) throw new Error(`${verdict.reason} ${verdict.detail ?? ''}`)
+    expect(verdict.content).toEqual(vectors.content)
+    expect(verdict.content.minRenderer).toBe(1)
+    // Without the pager the overflow mark takes the last slot of the first page.
+    const { rows, limit, withPager, withoutPager } = vectors.expected
+    expect(held.collections['open.items']).toHaveLength(rows)
+    expect(withPager.pages.reduce((sum, page) => sum + page, 0)).toBe(rows)
+    expect(withoutPager.rowsDrawn).toBe(limit - 1)
+    expect(withoutPager.more).toBe(rows - (limit - 1))
+  })
+
+  it('takes several paged lists in one content', () => {
+    const tree = column([paged(), paged({ axis: 'column', cols: 1 })])
+    expect(reasonOf({ tree, data: rowsOf(9) })).toBe('ok')
+  })
+
+  it('refuses a horizontal list and one with columns', () => {
+    expect(judge(paged({ axis: 'row' }))).toEqual(refused('on a horizontal axis'))
+    expect(judge(paged({ cols: 2 }))).toEqual(refused('with columns'))
+    // The same lists are fine without the word.
+    expect(judge(paged({ axis: 'row', paged: undefined }))).toMatchObject({ ok: true })
+    expect(judge(paged({ cols: 2, paged: undefined }))).toMatchObject({ ok: true })
+  })
+
+  it('refuses a paged list inside another list, however deep', () => {
+    const outer = (item: unknown): unknown => ({ kind: 'list', of: 'a.b', limit: 2, item })
+    expect(judge(outer(paged()))).toEqual(refused('inside a list'))
+    expect(judge(outer(column([paged()])))).toEqual(refused('inside a list'))
+    expect(judge(outer(column([paged({ paged: undefined })])))).toMatchObject({ ok: true })
+  })
+
+  it('refuses more rows than a page with no overflow, and takes a list that fits', () => {
+    expect(judge(paged({ overflow: undefined }), 5)).toEqual(refused('without overflow'))
+    expect(judge(paged({ overflow: undefined }), 4)).toMatchObject({ ok: true })
+    // The rows of a record's `items` field are counted like a collection's.
+    const items = Array.from({ length: 5 }, () => ({ name: { t: 'text', v: 'x' } }))
+    expect(
+      judgeNotificationContent({
+        tree: column([paged({ overflow: undefined })]),
+        data: { records: { open: { items: { t: 'items', v: items } } }, collections: {} },
+      }),
+    ).toEqual(refused('without overflow'))
+  })
+
+  it('refuses a condition on the root of its item: the pager counts drawn rows', () => {
+    const item = { kind: 'row', children: [text('$.name')], showIf: '$.on' }
+    expect(judge(paged({ item }))).toEqual(refused('with a conditional item'))
+    expect(judge(paged({ item, paged: undefined }))).toMatchObject({ ok: true })
+    const below = { kind: 'row', children: [{ kind: 'row', children: [], showIf: '$.on' }] }
+    expect(judge(paged({ item: below }))).toMatchObject({ ok: true })
+  })
+
+  it('refuses more rows than the bound', () => {
+    expect(judge(paged(), NOTIFICATION_CONTENT_PAGED_MAX_ROWS)).toMatchObject({ ok: true })
+    expect(judge(paged(), NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1)).toEqual({
+      ok: false,
+      reason: 'too-large',
+      detail: expect.stringContaining('paged list of 201 rows'),
+    })
+  })
+
+  it('is not a word of the widget designs', () => {
+    const parsed = WidgetNodeSchema.parse(paged())
+    expect(parsed).not.toHaveProperty('paged')
   })
 })

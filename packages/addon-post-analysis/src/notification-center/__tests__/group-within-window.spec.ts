@@ -164,7 +164,7 @@ async function systemRule(
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['device-offline', 'device-online'] } },
       targets: [{ targetId }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
       ...extra,
     }),

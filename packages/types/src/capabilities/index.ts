@@ -61,6 +61,64 @@ export {
   appSourceCapability,
 } from './app-source.cap.js'
 export type {
+  RuleKind,
+  SourceRule,
+  RuleTargets,
+  UnreadableSourceRule,
+  SourceRuleList,
+  RuleIssue,
+  RuleChangeResult,
+  ListRuleKindsInput,
+  ListSourceRulesInput,
+  SaveSourceRuleInput,
+  TestSourceRuleInput,
+  INotificationSourceProvider,
+} from './notification-source.cap.js'
+export {
+  RuleKindSchema,
+  SourceRuleSchema,
+  RuleTargetsSchema,
+  UnreadableSourceRuleSchema,
+  SourceRuleListSchema,
+  RuleIssueSchema,
+  RuleChangeResultSchema,
+  ListRuleKindsInputSchema,
+  ListSourceRulesInputSchema,
+  SaveSourceRuleInputSchema,
+  TestSourceRuleInputSchema,
+  notificationSourceCapability,
+} from './notification-source.cap.js'
+export { ruleDevicesOf, unknownConfigFields } from './source-rule-devices.js'
+export type { RuleDevices, SettingsOfKind } from './source-rule-devices.js'
+export type {
+  AppRuleRefusalCode,
+  AppRuleSourceStatus,
+  AppRuleSource,
+  AppRuleTargetOption,
+  AppRuleKnownTarget,
+  AppRuleChangeResult,
+  AppRuleTargets,
+  AppRuleSources,
+  AppRule,
+  AppRuleList,
+  SaveAppRuleInput,
+  IAppRulesProvider,
+} from './app-rules.cap.js'
+export {
+  APP_RULE_REFUSAL_CODES,
+  AppRuleSourceStatusSchema,
+  AppRuleSourceSchema,
+  AppRuleTargetOptionSchema,
+  AppRuleKnownTargetSchema,
+  AppRuleChangeResultSchema,
+  AppRuleTargetsSchema,
+  AppRuleSourcesSchema,
+  AppRuleSchema,
+  AppRuleListSchema,
+  SaveAppRuleInputSchema,
+  appRulesCapability,
+} from './app-rules.cap.js'
+export type {
   IJobSourceProvider,
   JobFailure,
   JobProgress,
@@ -1632,8 +1690,6 @@ export {
   NcHistorySubjectSchema,
   type NcLinkedCameraMode,
   NcLinkedCameraModeSchema,
-  type NcMediaFrame,
-  NcMediaFrameSchema,
   type NcMediaImage,
   NcMediaImageSchema,
   type NcMediaPolicy,
@@ -2438,6 +2494,7 @@ export type {
   WidgetLibraryListResult,
   WidgetLibraryRefusal,
   WidgetLibraryResult,
+  OwnTileChoiceEntry,
   ReadValueItem,
   ReadValueReason,
   ReadValueResult,
@@ -2446,10 +2503,12 @@ export type {
   TileRunRefusal,
   TileRunResult,
   TileSections,
+  TileSource,
 } from './device-tiles.cap.js'
 export {
   DeviceTilesBatchResultSchema,
   DeviceTilesResultSchema,
+  OwnTileChoiceEntrySchema,
   ReadValueItemSchema,
   ReadValueReasonSchema,
   ReadValueResultSchema,
@@ -2458,6 +2517,7 @@ export {
   TileRunRefusalSchema,
   TileRunResultSchema,
   TileSectionsSchema,
+  TileSourceSchema,
   WidgetLibraryListResultSchema,
   WidgetLibraryRefusalSchema,
   WidgetLibraryResultSchema,
@@ -3889,6 +3949,16 @@ export {
   notificationSendCapability,
 } from './notification-send.cap.js'
 export {
+  CALENDAR_DIGEST_ADOPTION_CALLER,
+  CalendarDigestAdoptInputSchema,
+  CalendarDigestAdoptOutputSchema,
+  calendarDigestAdoptionCapability,
+  isCalendarDigestAdoptionCaller,
+  type CalendarDigestAdoptInput,
+  type CalendarDigestAdoptOutput,
+  type ICalendarDigestAdoptionProvider,
+} from './calendar-digest-adoption.cap.js'
+export {
   NOTIFICATION_ANSWERS_CALLER,
   isNotificationAnswersCaller,
   NotificationAnswerDeliverInputSchema,
@@ -4902,26 +4972,14 @@ export {
 export {
   CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
   CalendarAllDayTimeSchema,
-  CalendarNotificationDestinationSchema,
-  CalendarNotificationsAnswerSchema,
-  CalendarNotificationsPatchSchema,
-  CalendarNotificationsRuleSchema,
-  CalendarNotificationsSetForInputSchema,
   DEFAULT_CALENDAR_ALL_DAY_TIME,
   FollowedCalendarSchema,
   MyCalendarNotificationsSchema,
-  calendarNotificationsCapability,
   defaultCalendarNotifications,
   type CalendarAllDayTime,
-  type CalendarNotificationDestination,
-  type CalendarNotificationsAnswer,
-  type CalendarNotificationsPatch,
-  type CalendarNotificationsRule,
-  type CalendarNotificationsSetForInput,
   type FollowedCalendar,
-  type ICalendarNotificationsProvider,
   type MyCalendarNotifications,
-} from './calendar-notifications.cap.js'
+} from './calendar-reminder-settings.js'
 export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
@@ -4953,12 +5011,42 @@ export * from '../notification/face.js'
 export * from '../notification/group-posts.js'
 export * from '../notification/mute.js'
 export * from '../notification/category.js'
+// ── Dashboards ──────────────────────────────────────────────────────
+export {
+  DASHBOARDS_FEATURE,
+  type Dashboard,
+  type DashboardAccess,
+  DashboardAccessSchema,
+  type DashboardCreateResult,
+  DashboardCreateResultSchema,
+  type DashboardDeleteResult,
+  DashboardDeleteResultSchema,
+  type DashboardDuplicateResult,
+  DashboardDuplicateResultSchema,
+  type DashboardGetResult,
+  DashboardGetResultSchema,
+  type DashboardPageSummary,
+  DashboardPageSummarySchema,
+  type DashboardRefused,
+  DashboardRefusedSchema,
+  DashboardSchema,
+  type DashboardSummary,
+  DashboardSummarySchema,
+  type DashboardUpdateResult,
+  DashboardUpdateResultSchema,
+  type DashboardUserCount,
+  DashboardUserCountSchema,
+  dashboardsCapability,
+  type IDashboardsProvider,
+} from './dashboards.cap.js'
 // ── Sharing ─────────────────────────────────────────────────────────
 export {
   type ISharingProvider,
   SHARE_RESOURCE_KINDS,
   type ShareGrant,
   ShareGrantSchema,
+  type ShareLevel,
+  ShareLevelSchema,
   type ShareResource,
   type ShareResourceKind,
   ShareResourceKindSchema,
@@ -5169,6 +5257,7 @@ import type { IReadinessRegistry } from '../interfaces/readiness.js'
 import type { accessoriesCapability } from './accessories.cap.js'
 import type { addonPagesCapability } from './addon-pages.cap.js'
 import type { addonPagesSourceCapability } from './addon-pages-source.cap.js'
+import type { appRulesCapability } from './app-rules.cap.js'
 import type { appSourceCapability } from './app-source.cap.js'
 import type { appsCapability } from './apps.cap.js'
 import type { jobSourceCapability } from './job-source.cap.js'
@@ -5227,7 +5316,6 @@ import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { calendarsEditCapability } from './calendars-edit.cap.js'
 import type { calendarsReadCapability } from './calendars-read.cap.js'
-import type { calendarNotificationsCapability } from './calendar-notifications.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
@@ -5318,7 +5406,9 @@ import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
 import type { artifactsCapability } from './artifacts.cap.js'
 import type { notificationGroupsCapability } from './notification-groups.cap.js'
 import type { notificationSendCapability } from './notification-send.cap.js'
+import type { calendarDigestAdoptionCapability } from './calendar-digest-adoption.cap.js'
 import type { notificationAnswersCapability } from './notification-answers.cap.js'
+import type { notificationSourceCapability } from './notification-source.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -5411,6 +5501,7 @@ import type { updateCapability } from './update.cap.js'
 import type { placesCapability } from './places.cap.js'
 import type { geocoderCapability } from './geocoder.cap.js'
 import type { mapProviderCapability } from './map-provider.cap.js'
+import type { dashboardsCapability } from './dashboards.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
 import type { personalDeviceSelfCapability } from './personal-device-self.cap.js'
@@ -5484,6 +5575,7 @@ type AnyCapability =
   | typeof deviceExportCapability
   | typeof addonPagesCapability
   | typeof addonPagesSourceCapability
+  | typeof appRulesCapability
   | typeof appSourceCapability
   | typeof appsCapability
   | typeof jobSourceCapability
@@ -5504,7 +5596,6 @@ type AnyCapability =
   | typeof calendarsCapability
   | typeof calendarsEditCapability
   | typeof calendarsReadCapability
-  | typeof calendarNotificationsCapability
   | typeof aiAssistCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
@@ -5567,7 +5658,9 @@ type AnyCapability =
   | typeof artifactsCapability
   | typeof notificationGroupsCapability
   | typeof notificationSendCapability
+  | typeof calendarDigestAdoptionCapability
   | typeof notificationAnswersCapability
+  | typeof notificationSourceCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability
@@ -5637,6 +5730,7 @@ type AnyCapability =
   | typeof placesCapability
   | typeof geocoderCapability
   | typeof mapProviderCapability
+  | typeof dashboardsCapability
   | typeof sharingCapability
   | typeof auditCapability
   | typeof auditSourceCapability

@@ -81,7 +81,7 @@ export function UnknownPower({
         title={unknownStateLabel(t)}
         className="inline-flex items-center gap-2"
       >
-        <span className="hidden text-xs text-foreground-muted sm:inline">
+        <span data-row-fold="phone" className="hidden text-xs text-foreground-muted sm:inline">
           {unknownStateLabel(t)}
         </span>
         {buttons}

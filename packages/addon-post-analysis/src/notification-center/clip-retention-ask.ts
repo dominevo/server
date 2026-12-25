@@ -14,7 +14,7 @@
  * | `enabled: false` | nothing — a rule that cannot fire cannot cut |
  * | an `occupancy` condition, whatever it attaches | {@link NC_CLIP_RETENTION_MAX_SEC} (60 s) |
  * | neither `media.gif` nor `media.clip` | **nothing** |
- * | a `package-event` rule drawing or cropping the parcel (`scene-boxes` / `crop`), gif or not | {@link NC_PARCEL_RING_ASK_SEC} (11 s), or the window below when that is more |
+ * | a `package-event` rule whose picture needs the parcel's box (a `crop`, or a notifier with `debugTools`), gif or not | {@link NC_PARCEL_RING_ASK_SEC} (11 s), or the window below when that is more |
  * | grouped (`ruleGroupingApplies`: immediate detection; sound and track-end excluded), with gif/clip | `preRoll + postRoll + `{@link NC_CLIP_DISPATCH_MARGIN_SEC}` + groupingSec`, capped at {@link NC_CLIP_RETENTION_MAX_SEC} |
  * | a rule another enabled rule `replaces` (planning#1481), with gif/clip | the row above `+` the longest wait that names it (10 s by default) |
  * | anything else | `preRoll + postRoll + `{@link NC_CLIP_DISPATCH_MARGIN_SEC} |
@@ -27,8 +27,7 @@
  * never the empty space at commit time. One minute of the cheapest profile is
  * the cost (≈ bitrate × 60 s, bounded by `CLIP_RING_MAX_BYTES`).
  *
- * **Otherwise a still is not footage.** `media.attach` (`best`, `best-matching`,
- * `keyFrame`) is served by the track's own media and the still shelf — it never
+ * **Otherwise a still is not footage.** `media.image` is served by the track's own media and the still shelf — it never
  * reads the broker's clip ring. Only `gif` and `clip` cut from the ring, and on
  * this hub that is the difference between 22 cameras paying a minute each and
  * the handful that actually deliver video paying for what they deliver.
@@ -87,7 +86,7 @@ import { effectiveMediaPolicyForRule } from './rule-engine.js'
 export const NC_CLIP_DISPATCH_MARGIN_SEC = 10
 
 /**
- * What a package-delivery rule that draws or crops the parcel asks the ring to
+ * What a package-delivery rule whose picture needs the parcel's box asks the ring to
  * hold, gif or not (planning#1480): the dispatch lag, then the half window the
  * ring still cuts around the delivery instant. The row is dated when the
  * delivery was confirmed, so the dwell and the vision confirm are already
@@ -95,14 +94,16 @@ export const NC_CLIP_DISPATCH_MARGIN_SEC = 10
  */
 export const NC_PARCEL_RING_ASK_SEC = NC_CLIP_DISPATCH_MARGIN_SEC + NC_RING_STILL_HALF_WINDOW_SEC
 
-/** Does a rule need a ring frame of the delivery instant (a boxed or cropped parcel)? */
+/**
+ * Does a rule need a ring frame of the delivery instant? A cropped parcel does, and so does the
+ * debug still, which draws the parcel's box whatever picture the rule itself ships. Which of the
+ * rule's targets is an app (it draws the review itself, from the rule's own frame) is not known
+ * here, so any target with `debugTools` counts.
+ */
 function wantsParcelRingFrame(rule: NcRule): boolean {
   if (rule.delivery !== 'package-event') return false
-  const media = effectiveMediaPolicyForRule(rule)
-  // A rule that attaches no picture cuts nothing (the dispatcher returns before
-  // the ring), whatever image mode it stores.
-  if (media.attach === 'none') return false
-  return media.image === 'crop' || media.image === 'scene-boxes'
+  if (effectiveMediaPolicyForRule(rule).image === 'crop') return true
+  return Object.values(rule.targetOverrides ?? {}).some((entry) => entry.debugTools === true)
 }
 
 /** Does this media policy ever cut footage from the broker's clip ring? */

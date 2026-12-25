@@ -27,7 +27,10 @@ const logger: IScopedLogger = {
 }
 
 const APP_CAPS: TargetKindCaps = { ...GROUP_CAPS, senderFace: true }
-const CHAT_CAPS: TargetKindCaps = { ...GROUP_CAPS }
+const CHAT_CAPS: TargetKindCaps = {
+  ...GROUP_CAPS,
+  attachments: { mediaTypes: ['image'], mode: 'url', max: 5 },
+}
 
 const NOTIFICATION: Notification = {
   title: 'Door',
@@ -191,6 +194,26 @@ describe('group face and member live view', () => {
     expect(review('phone-a')).toBe('review/dlv_x')
     expect(review('phone-b')).toBeUndefined()
     expect(review('chat')).toBeUndefined()
+  })
+
+  it('a member that is no app keeps its own list and gets no review or content path (planning#1499)', async () => {
+    const still = [{ mediaType: 'image' as const, url: '/debug.jpg' }]
+    for (const kindsUnreadable of [false, true]) {
+      const sent = await run(famiglia.config, {
+        kindsUnreadable,
+        notification: {
+          ...NOTIFICATION,
+          review: 'review/dlv_x',
+          content: 'content/dlv_x',
+          memberAttachments: { ...NOTIFICATION.memberAttachments, chat: still },
+        },
+      })
+      const chat = sent.find((s) => s.targetId === 'chat')?.notification
+      expect(chat?.attachments).toEqual(still)
+      expect(chat).not.toHaveProperty('review')
+      expect(chat).not.toHaveProperty('content')
+      expect(sent.find((s) => s.targetId === 'phone-a')?.notification.review).toBe('review/dlv_x')
+    }
   })
 
   it('the content path reaches only a member the hub registered a delivery for (planning#1502)', async () => {

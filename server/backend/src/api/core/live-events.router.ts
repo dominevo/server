@@ -36,9 +36,9 @@ export function createLiveEventsRouter(eb: EventBusService, ar: AddonRegistrySer
       .query(({ input, ctx }) => {
         // SECURITY (F0.5): a device-restricted scoped token must not read the
         // whole deployment's event history. `scopedEventVisibility` returns null
-        // for admins and broad category-view operators (no filtering), or a
-        // per-event predicate that keeps only events for devices the caller may
-        // view. (Share-view tokens cannot reach this method — not allowlisted.)
+        // for admins (no filtering), or a per-event predicate that keeps only
+        // what the caller may see: events of their devices, hints of their
+        // dashboards. (Share-view tokens cannot reach this method — not allowlisted.)
         // An owner-only category (D224) is not history anyone may read. Both
         // projections run BEFORE the limit (`publicRecent`).
         const keep = scopedEventVisibility(ctx.user, ctx.deviceScopeLookup)
@@ -58,7 +58,7 @@ export function createLiveEventsRouter(eb: EventBusService, ar: AddonRegistrySer
         // unattributable events are dropped).
         const shareScope = shareViewGrantOf(ctx.user.scopes ?? [])
         // Non-share scoped tokens get the SAME projection keyed to what they may
-        // view (F0.5); admins and broad category-view operators are unfiltered.
+        // view (F0.5); admins are unfiltered.
         const scopedKeep = shareScope
           ? null
           : scopedEventVisibility(ctx.user, ctx.deviceScopeLookup)

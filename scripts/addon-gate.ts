@@ -24,6 +24,7 @@ import {
   castFindings,
   consoleFindings,
   hasUnreleasedEntry,
+  LEAN_ENTRIES,
   leanAddonExports,
   linksIntoRoot,
   loggerTagFindings,
@@ -66,8 +67,8 @@ export interface GateDeps {
   readonly runTool: (args: readonly string[]) => ToolResult
   /** `<checkout>/packages`, where a link into the addon would be refused. */
   readonly packagesDir: string
-  /** The lean `@dominevo/types/addon` export names. */
-  readonly leanExports: ReadonlySet<string>
+  /** Each name a lean entry of `@dominevo/types` exports, with that entry. */
+  readonly leanExports: ReadonlyMap<string, string>
   /** Did `src` change since the last release? null = not a git checkout. */
   readonly srcChanged: (root: string) => boolean | null
 }
@@ -410,14 +411,24 @@ export function realSrcChanged(root: string): boolean | null {
   return base === null
 }
 
+function realLeanExports(): ReadonlyMap<string, string> {
+  return new Map(
+    Object.entries(LEAN_ENTRIES).flatMap(([entry, source]) => {
+      const file = path.join(REPO, source)
+      if (!fs.existsSync(file)) return []
+      const names = [...leanAddonExports(fs.readFileSync(file, 'utf8'))]
+      return names.map((name): [string, string] => [name, entry])
+    }),
+  )
+}
+
 export function realDeps(): GateDeps {
-  const addonTs = path.join(REPO, 'packages/types/src/addon.ts')
   return {
     registry: npmRegistryReader(),
     hubVersion: realHubVersion,
     runTool: realRunTool,
     packagesDir: path.join(REPO, 'packages'),
-    leanExports: leanAddonExports(fs.existsSync(addonTs) ? fs.readFileSync(addonTs, 'utf8') : ''),
+    leanExports: realLeanExports(),
     srcChanged: realSrcChanged,
   }
 }

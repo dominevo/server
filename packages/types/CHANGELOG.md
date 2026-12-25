@@ -9,8 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
 - The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
+
+## [0.1.143] - 2026-12-25
+
+### Added
+
+- The rules of the apps say which of a rule's destinations are switched on, switched off or gone (knownTargets), and each destination to choose from says whether it is switched on
+
+### Changed
+
+- New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
+- The calendars take over the calendar digest rules of the notification centre, each exactly once (calendar-digest-adoption)
+- An add-on can name the fields that hold notification targets (targetFields), and a rule can say that its targets are not shown to its reader
+- The examples of the app rules contract are exported for tests (@dominevo/types/testing, appRulesContractFixture)
+- Add-ons that offer notification rules import what they need from @dominevo/types/notification-source, so the other add-ons do not pay memory for it
+- The default seconds of a notification clip are exported for the apps (@dominevo/types/client)
+
+### Removed
+
+- The calendar-notifications capability is removed: the calendar reminder settings are now a rule of the calendars, reached through app-rules. Update the hub and the Calendar app together
+
+## [0.1.142] - 2026-12-25
+
+### Changed
+
+- A notification rule's picture is the clean scene, a crop or nothing; the clean scene is the default for every rule.
+- Contract wording: a notification sent to a person means that person's own phones and tablets; a calendar reminder with no chosen destination is sent to nobody
+- Calendar reminder destinations say whether each device is switched on, and whether all devices could be read
+
+## [0.1.141] - 2026-12-24
+
+### Changed
+
+- A device that is heating has its own colour, heat, instead of the amber of any device that is on: thermostats, heaters, water heaters under their target and heat pumps; a heat pump that cools is blue
+- A heat pump whose gateway reports the compressor as stopped reads as idle on its page and tile
+- A heat pump that runs without saying which circuit is working reads as running, in amber, instead of heating; the hero says cooling when it cools
+- The recording-frame call of the retrain dataset no longer takes a verdict subject: nothing sent it
+- The rule option "Ask me to confirm detections" is removed; a rule that still has it works as before without the buttons
+- A list in a notification's content can turn pages
+- The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
+- The dashboards capability, and a view or edit level when a dashboard is shared
+- A dashboard document that is too large is refused at once, and one person can own at most 50 dashboards
+- A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
+- A dashboard that names one long web address thousands of times is refused at once instead of holding up the hub
+- Device tiles accept a person's own choice of value and controls with each read, and the device sections can name the source of each device and the rooms of folded children
+
 ## [0.1.140] - 2026-12-24
 
 ### Changed

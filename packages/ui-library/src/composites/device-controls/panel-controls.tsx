@@ -118,7 +118,9 @@ export function LightInlineControl({ trpc, deviceId, features }: DeviceControlPr
   return (
     <div className="inline-flex items-center gap-2">
       <SwitchPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
-      <BrightnessPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
+      <span className="inline-flex" data-row-fold="">
+        <BrightnessPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
+      </span>
     </div>
   )
 }
@@ -147,8 +149,8 @@ export function FanInlineControl({ trpc, deviceId, features }: DeviceControlProp
     <div className="inline-flex items-center gap-2">
       <SwitchPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
       {/* A list row is one line with the minimum essential control: below `sm` the
-          on/off switch only; speed and mode live on the device page and quick dialog. */}
-      <span className="hidden sm:inline-flex">
+          on/off switch only; speed and mode are in the row's sheet and on the device page. */}
+      <span className="hidden sm:inline-flex" data-row-fold="phone">
         <FanPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
       </span>
     </div>
@@ -193,7 +195,12 @@ export function ThermostatInlineControl({
       {hasClimate ? (
         <ClimatePanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
       ) : null}
-      {hasValve ? <HeatingValveReadout trpc={trpc} deviceId={deviceId} layout="compact" /> : null}
+      {hasValve ? (
+        // Beside a thermostat the valve is secondary; alone it is what the row shows.
+        <span className="inline-flex" data-row-fold={hasClimate ? '' : undefined}>
+          <HeatingValveReadout trpc={trpc} deviceId={deviceId} layout="compact" />
+        </span>
+      ) : null}
     </span>
   )
 }

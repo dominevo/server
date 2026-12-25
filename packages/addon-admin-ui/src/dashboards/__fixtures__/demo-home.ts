@@ -166,7 +166,7 @@ const climate = tiles.tile(113, {
   kind: 'climate',
   role: 'climate',
   state: 'heating',
-  tone: 'danger',
+  tone: 'heat',
   lit: true,
   icon: 'thermometer',
   name: 'Climate',

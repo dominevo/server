@@ -13,7 +13,7 @@ import { RtpPacketizer } from './rtp-packetizer.js'
 import { reportConsumerEvent } from '../stream-broker/broker-mem-probe.js'
 import { detachFromPool } from '../stream-broker/owned-buffer.js'
 import { holdPacket, isSlabView, releasePacket } from '../stream-broker/slab-pool.js'
-import { type RtpWriteOutcome, RtspSession } from './rtsp-session.js'
+import { type ClientDropReport, type RtpWriteOutcome, RtspSession } from './rtsp-session.js'
 import type { CodecParams, RtpPacket } from './rtsp-types.js'
 import { buildSdp } from './sdp-builder.js'
 
@@ -179,6 +179,9 @@ interface AttachAccounting {
 
 /** Drop/withhold accounting is aggregated and reported at most this often. */
 const DROP_REPORT_INTERVAL_MS = 30_000
+
+/** Clients that left and still wait for the next drop line. */
+const MAX_DEPARTED_REPORTS = 8
 
 /**
  * How often a HISTORY-FREE attach is reported per stream.
@@ -395,6 +398,8 @@ export class RtspRestreamer {
   private dropsPrimeBacklog = 0
   private dropsLiveLatched = 0
   private dropsLiveClosed = 0
+  /** Losses of clients that left since the last report. */
+  private departedDropReports: readonly ClientDropReport[] = []
   private dropReportMs = 0
   /** Last history-free attach reported — see {@link PLAIN_ATTACH_REPORT_INTERVAL_MS}. */
   private plainAttachReportMs = 0
@@ -1358,9 +1363,9 @@ export class RtspRestreamer {
    * the triggering packet); the rest drain on 5 ms ticks sized to finish within
    * ~300 ms. Same bytes, same order, spread over time.
    *
-   * A write the session refuses — a socket already over `MAX_WRITE_BUFFER`, or a
-   * session that went away — aborts the whole replay rather than punching holes
-   * in the GOP: the session is left latched and rejoins at the next keyframe AU.
+   * A write the session refuses — a socket over `MAX_WRITE_BUFFER` where a
+   * picture starts, or a session that went away — aborts the whole replay rather
+   * than punching holes in the GOP: the session is left latched and rejoins at the next keyframe AU.
    */
   private startPrimeReplay(
     sessionId: string,
@@ -1376,8 +1381,9 @@ export class RtspRestreamer {
           return false
         }
         const outcome = session.sendRtp(item.packet, item.prime, item.keyframeAuStart)
-        if (outcome === 'written') return true
-        if (outcome === 'dropped-backlog') this.dropsPrimeBacklog++
+        if (outcome === 'written' || outcome === 'held') return true
+        if (outcome === 'dropped-backlog' || outcome === 'dropped-mid-picture')
+          this.dropsPrimeBacklog++
         else if (outcome === 'closed-backlog') this.dropsLiveClosed++
         replay.abort()
         this.reportDrops(outcome === 'closed-backlog')
@@ -1510,7 +1516,7 @@ export class RtspRestreamer {
 
   /** Count a live-path write outcome; drops are reported, never swallowed. */
   private recordLiveOutcome(outcome: RtpWriteOutcome): void {
-    if (outcome === 'written' || outcome === 'not-playing') return
+    if (outcome === 'written' || outcome === 'held' || outcome === 'not-playing') return
     if (outcome === 'closed-backlog') {
       this.dropsLiveClosed++
       // Terminal for that client — report immediately, not on the next window.
@@ -1519,6 +1525,24 @@ export class RtspRestreamer {
     }
     this.dropsLiveLatched++
     this.reportDrops(false)
+  }
+
+  /**
+   * Who lost what since the last report: the clients still here, and the ones
+   * that left (a client closed on backlog is gone before its line is written).
+   */
+  private takeClientDropReports(): readonly ClientDropReport[] {
+    const departed = this.departedDropReports
+    this.departedDropReports = []
+    const present = [...this.sessions.values()].map((session) => session.takeDropReport())
+    return [...departed, ...present.filter((report) => report !== null)]
+  }
+
+  /** Keep a leaving client's losses for the next report. */
+  private keepDropReport(session: RtspSession): void {
+    const report = session.takeDropReport()
+    if (report === null) return
+    this.departedDropReports = [...this.departedDropReports, report].slice(-MAX_DEPARTED_REPORTS)
   }
 
   /**
@@ -1567,6 +1591,7 @@ export class RtspRestreamer {
         preRollRefusedDeliveredMs: 0,
         liveDroppedUntilKeyframe: this.dropsLiveLatched,
         clientsClosedOnBacklog: this.dropsLiveClosed,
+        clients: this.takeClientDropReports(),
         windowMs: DROP_REPORT_INTERVAL_MS,
       },
     })
@@ -1619,7 +1644,8 @@ export class RtspRestreamer {
     // Idempotent: a second teardown of the same id (socket `error` then
     // `close`) must not log, detach or change the count again — it would
     // hide a session whose own teardown never ran (planning#711).
-    if (!this.sessions.has(sessionId)) {
+    const leaving = this.sessions.get(sessionId)
+    if (leaving === undefined) {
       this.logger?.debug('RTSP session already removed', {
         tags: { deviceId: this.deviceId },
         meta: { streamName: this.streamName, total: this.sessions.size },
@@ -1627,6 +1653,7 @@ export class RtspRestreamer {
       return
     }
     this.abortReplay(sessionId)
+    this.keepDropReport(leaving)
     this.sessions.delete(sessionId)
     this.pendingKeyframe.delete(sessionId)
     this.logger?.info('RTSP client disconnected', {

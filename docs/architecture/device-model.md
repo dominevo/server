@@ -750,8 +750,10 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
   addressed `buttons.0.commands.1.targets`. The form draws a row as a card and
   a nested group as one-line entries (`TemplateInputsForm.tsx`). The former
   "Buttons → devices" template is retired: a press that switches a device is a
-  linked trigger shown on the commanded device's Customize tab
-  ([D1086](../decisions/adr-1086-an-operator-linked-trigger-is-an-automation-template-instance-on-the-target.md)).
+  linked trigger, shown and edited on the Customize tab of both its ends:
+  "Triggered by" on the commanded device, "Controls" on the one that fires it
+  ([D1086](../decisions/adr-1086-an-operator-linked-trigger-is-an-automation-template-instance-on-the-target.md),
+  [D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
 
 ## Composed devices: a device built from other devices' fields
 
@@ -1262,6 +1264,14 @@ Never pick by the order a provider's response listed the children in: that order
 ### Only a Container is shown by a child (planning#1524)
 
 That function answers WHICH child. Whether a device is shown by a child at all is a second question, and one function answers it too: `resolveStandInChild` in `packages/types/src/device/device-grouping.ts`. Only a structural Container (`isStructuralContainerType`) stands in with a child. Every other type is itself, even when its row still carries a `primaryChildPreference` or an operator pick from the time it was a Container: a thermostat, a plug or a shutter that folded (D1204) keeps firmware and diagnostic children, and a tile that answered one of those showed an `update` card in place of the thermostat. The device tiles (`deviceTiles.getTiles`, its denied check and `getTileChoice`), the room's suggestion for a camera (`device-select-filter.ts`) and the device-name formatter (`parentAsksWhichChild`) all apply it. A child of a non-Container parent still counts toward its parent's area and its `childIds`. A pick or a preference left on such a device is not read; the tiles provider says so once per device per process, at debug, with `tags: { deviceId }` (`primary-child choice ignored`, from `standInSourcesIgnored`), never once per read.
+
+### A person's own tile choice (planning#1543)
+
+The operator's choice of value and controls is stored on the device (D1223). A person's own choice is kept by the app and sent with the read (D1242): `choices` on `deviceTiles.getTiles` and `getDeviceDesigns`, `choice` on `getDetail`, `run` and `runControl`. It wins over every stored choice field by field, and a key that is no longer a candidate falls back to the stored one, then to the automatic pick (`mergeOwnTileChoice` in `packages/types/src/device/tile/tile-choice.ts`). An entry names the id that was asked for, also when a child stands in for it; one for a device not asked for or not visible is ignored. `getOwnTileChoiceOptions` lists the candidates to anyone who may view the device, with the stored choice and the automatic pick beside them. A choice never opens a control: the provider also judges the tile without it.
+
+### The sections, their sources and the rooms of folded children (planning#1547)
+
+`deviceTiles.listSections` answers two optional fields beside `locations`. `sources` groups every visible device, containers and folded children included, under the addon that owns it, by the display name in its manifest; it is absent, never empty, when the names cannot be read, and a device whose addon has no name is in no source. `childLocations` lists only the folded children, each under its OWN area, with the area ids of `locations`; a child without an area is in none. An empty `childLocations` means none, an absent one means an older hub.
 
 ## The temperature on a tile (planning#1524)
 

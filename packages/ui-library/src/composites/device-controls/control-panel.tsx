@@ -109,7 +109,7 @@ export function NumericControl({
   }
 
   return (
-    <div className="inline-flex items-center gap-1">
+    <div className="inline-flex min-w-0 items-center gap-1">
       <button
         type="button"
         aria-label={t('uiLibrary.controlPanel.decrement', 'Decrement')}
@@ -146,7 +146,7 @@ export function NumericControl({
           if (e.key === 'Enter') commit()
         }}
         className={cn(
-          'w-16 rounded border border-border bg-surface px-1 py-0.5 text-xs tabular-nums text-center',
+          'w-16 min-w-10 rounded border border-border bg-surface px-1 py-0.5 text-xs tabular-nums text-center',
           busy && 'opacity-40 cursor-not-allowed',
         )}
       />
@@ -199,7 +199,7 @@ export function TextControl({ value, busy, onCommit }: TextControlProps): ReactN
         if (e.key === 'Enter' && !busy) onCommit(draft)
       }}
       className={cn(
-        'rounded border border-border bg-surface px-2 py-0.5 text-xs',
+        'min-w-0 rounded border border-border bg-surface px-2 py-0.5 text-xs',
         busy && 'opacity-40 cursor-not-allowed',
       )}
     />

@@ -34,6 +34,8 @@ export type HomeComHeatPumpSetting = HomeComBridgeSetting
 export interface HomeComHeatPumpCircuitReading {
   readonly id: string
   readonly kind: 'hc' | 'dhw' | 'solar'
+  /** The circuit is cooling now ({@link circuitIsCooling}); false on hot water and solar. */
+  readonly cooling: boolean
   readonly currentTemp: number | null
   readonly targetTemp: number | null
   readonly operationMode: HomeComHeatPumpSetting | null
@@ -131,12 +133,14 @@ function numberValue(s: HomeComHeatPumpSetting | null): number | null {
 }
 
 function hcReading(hc: HomeComBridgeHeatingCircuit): HomeComHeatPumpCircuitReading {
-  const target = circuitIsCooling(hc)
+  const cooling = circuitIsCooling(hc)
+  const target = cooling
     ? (numberValue(hc.coolingRoomSetpoint) ?? numberValue(hc.currentRoomSetpoint))
     : (numberValue(hc.currentRoomSetpoint) ?? numberValue(hc.manualRoomSetpoint))
   return {
     id: hc.id,
     kind: 'hc',
+    cooling,
     currentTemp: hc.roomTemp,
     targetTemp: target,
     operationMode: hc.operationMode,
@@ -160,6 +164,7 @@ function dhwReading(dhw: HomeComBridgeDhwCircuit): HomeComHeatPumpCircuitReading
   return {
     id: dhw.id,
     kind: 'dhw',
+    cooling: false,
     currentTemp: dhw.actualTemp,
     targetTemp: numberValue(dhwTargetSetting(dhw)),
     operationMode: dhw.operationMode,
@@ -183,6 +188,7 @@ function solarReading(sc: HomeComBridgeSolarCircuit): HomeComHeatPumpCircuitRead
   return {
     id: sc.id,
     kind: 'solar',
+    cooling: false,
     currentTemp: sc.collectorTemp,
     targetTemp: null,
     operationMode: null,
@@ -366,8 +372,7 @@ function circuitOf(
 function kindOf(c: HomeComHeatPumpCircuitReading): HeatPumpCircuitKind {
   if (c.kind === 'dhw') return 'dhw'
   if (c.kind === 'solar') return 'solar'
-  const mode = textOf(c.heatCoolMode)
-  return mode !== null && COOLING_VALUES.includes(mode) ? 'cooling' : 'heating'
+  return c.cooling ? 'cooling' : 'heating'
 }
 
 function labelOf(c: HomeComHeatPumpCircuitReading): string {

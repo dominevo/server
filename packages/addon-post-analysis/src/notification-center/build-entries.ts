@@ -31,7 +31,7 @@ import { effectiveMediaPolicyForRule, isLinkedSetSubject } from './rule-engine.j
 import { targetDelivery, targetsInSchedule } from './target-settings.js'
 import { NcRuleStore } from './rule-store.js'
 import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
-import { scheduleNamesUnreadModes } from '@dominevo/types'
+import { NC_MEDIA_IMAGE_DEFAULT, scheduleNamesUnreadModes } from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
 
 /** The user slice the rule→user fan-out needs (what a user may SEE is asked of the hub per device). */
@@ -44,10 +44,7 @@ export type NcMediaPolicyFields = Pick<
   NcOutboxPayload,
   | 'media'
   | 'mediaImage'
-  | 'mediaShowTriggerZone'
-  | 'mediaShowSubjectPath'
   | 'triggerZoneIds'
-  | 'matchedZoneIds'
   | 'mediaProfile'
   | 'mediaGif'
   | 'mediaClip'
@@ -68,33 +65,22 @@ export type NcMediaPolicyFields = Pick<
  * `effectiveMediaPolicyForRule` resolves the picture MODE (D897) — a sensor
  * rule's included: it goes through the same selector and render stage as a
  * detection rule. `triggerZoneIds` are the zones of the rule that owns the
- * media (the SOURCE rule of a combined alarm row), and a zone overlay is
- * frozen only when the rule asked for one AND fired on a zone.
+ * media (the SOURCE rule of a combined alarm row). Nothing is drawn on a rule's
+ * picture (D1249), so no drawing option is frozen here.
  */
 export function mediaPolicyFields(
   mediaRule: NcRule,
   cropZoneIds: readonly string[] | undefined,
-  matchedZoneIds: readonly string[] | undefined,
 ): NcMediaPolicyFields {
   const media = effectiveMediaPolicyForRule(mediaRule)
-  const image = media.image ?? 'crop'
+  const image = media.image ?? NC_MEDIA_IMAGE_DEFAULT
   return {
     // `media` keeps its one remaining meaning on the row: does it ship a still.
     media: image === 'none' ? 'none' : 'best',
     mediaImage: image,
-    ...(media.showTriggerZone === true && cropZoneIds !== undefined && cropZoneIds.length > 0
-      ? { mediaShowTriggerZone: true as const }
-      : {}),
-    ...(media.showSubjectPath === true && image !== 'none'
-      ? { mediaShowSubjectPath: true as const }
-      : {}),
-    // The zones the CONDITION matched on — frozen whether or not the rule
-    // asked for a zone crop, because the still ladder needs them to avoid
-    // attaching a frame from after the subject left. Same source as the crop
-    // ids (the zone condition, or occupancy's own scoped zone).
+    // The zones the CONDITION matched on: the still ladder needs them to avoid attaching a frame from
+    // after the subject left (the zone condition, or occupancy's own scoped zone).
     ...(cropZoneIds !== undefined ? { triggerZoneIds: [...cropZoneIds] } : {}),
-    // The ones of those THIS event triggered — the only zones the overlay draws.
-    ...(matchedZoneIds !== undefined ? { matchedZoneIds: [...matchedZoneIds] } : {}),
     ...(media.profile !== undefined ? { mediaProfile: media.profile } : {}),
     ...(media.gif === true ? { mediaGif: true } : {}),
     ...(media.clip === true ? { mediaClip: true } : {}),
@@ -136,35 +122,6 @@ export function notificationZones(rule: NcRule, subject: NcRuleSubject): readonl
   const allowed = new Set(configured)
   return subject.zones.filter((zoneId) => allowed.has(zoneId))
 }
-/**
- * The zone ids a rule freezes for its crop and its still narrowing (D223): the zone
- * condition's ids, else an occupancy rule's one zone. A grouped member freezes the same
- * ids a plain row of the rule would.
- */
-/**
- * The zones of `cropZoneIds` this subject actually triggered — what the zone
- * condition saw (membership plus the crossed zone, `zonesVisitedBy`), on the
- * rule whose media the row carries. On a combined alarm row the subject is the
- * alarm, so the source match's frozen zones answer. An occupancy rule's one
- * zone is the zone the count edge is ABOUT, so it is its own trigger.
- */
-export function matchedTriggerZoneIds(
-  mediaRule: NcRule,
-  cropZoneIds: readonly string[] | undefined,
-  subject: NcRuleSubject,
-): readonly string[] | undefined {
-  if (cropZoneIds === undefined) return undefined
-  if (mediaRule.conditions.zones === undefined) return [...cropZoneIds]
-  const alarmSource = subject.systemEvent?.alarmSource
-  const visited = new Set<string>(
-    alarmSource !== undefined ? (alarmSource.zones ?? []) : subject.zones,
-  )
-  if (alarmSource === undefined && subject.crossing !== undefined) {
-    visited.add(subject.crossing.zoneId)
-  }
-  return cropZoneIds.filter((id) => visited.has(id))
-}
-
 export interface BuildEntriesHost {
   /** The Actions mirror: an alarm-actuating rule is never held (planning#1481). */
   readonly actionStepsOf?: ActionStepsOf
@@ -247,10 +204,9 @@ export function buildEntries(
   const confirm = frozenConfirmPolicy(rule, isSystemEvent)
   // The zones of the rule whose MEDIA this row carries: on a combined alarm
   // row that is the source rule, not the system rule that says "the alarm
-  // went off" — which has no zone and used to strip the PLACE filter and the
-  // zone overlay from the one push the incident gets (D897).
+  // went off" — which has no zone and used to strip the PLACE filter from
+  // the one push the incident gets (D897).
   const cropZoneIds = ruleCropZoneIds(mediaRule)
-  const matchedZoneIds = matchedTriggerZoneIds(mediaRule, cropZoneIds, subject)
   const allTargets = [...rule.targets, ...userTargets.filter((t) => !direct.has(t.targetId))]
   const linkedOwners =
     !noMedia && subject.linkedStills !== undefined
@@ -289,9 +245,7 @@ export function buildEntries(
         ? { template: { ...rule.template, ...own.texts } }
         : {}),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
-      ...(noMedia
-        ? { media: 'none' as const }
-        : mediaPolicyFields(mediaRule, cropZoneIds, matchedZoneIds)),
+      ...(noMedia ? { media: 'none' as const } : mediaPolicyFields(mediaRule, cropZoneIds)),
       ...(confirm !== undefined
         ? {
             confirm,
@@ -306,6 +260,7 @@ export function buildEntries(
       // the record read it; the dispatcher treats a group of one as a plain row.
       ...(groupV2 !== undefined ? { group: groupV2 } : {}),
       ...(extras?.alarmIntrusion !== undefined ? { alarmIntrusion: extras.alarmIntrusion } : {}),
+      ...(extras?.content !== undefined ? { content: extras.content } : {}),
       ...(own.params !== undefined ? { params: own.params } : {}),
       subject: {
         deviceId: subject.deviceId,
@@ -353,9 +308,7 @@ export function buildEntries(
         // Fall back to the sensor kind for device events (no detection class).
         className: subject.classNames[0] ?? subject.sensorKind ?? 'event',
         ...(subject.label !== undefined ? { label: subject.label } : {}),
-        // Frozen for the verdict buttons (D948): where the subject was.
         ...(subject.bbox !== undefined ? { bbox: subject.bbox } : {}),
-        ...(subject.bboxAtEventInstant === true ? { bboxAtEventInstant: true } : {}),
         // Which SENTENCE this row gets — a recognised person and a read
         // plate are not the same phrase with a different noun in it.
         ...(subject.labelKind !== undefined ? { labelKind: subject.labelKind } : {}),

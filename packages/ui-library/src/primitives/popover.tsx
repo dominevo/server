@@ -166,6 +166,9 @@ export function PopoverContent({
   // One rule for every overlay anchored to a control: by window size, in the selector core.
   const isMobile = useSelectorPresentation() === 'sheet'
   const ref = useRef<HTMLDivElement>(null)
+  /** The last press that started inside: a list or menu opened from the content is
+   *  portalled elsewhere in the DOM, but its press still reaches the content in React. */
+  const insidePress = useRef<Event | null>(null)
   const [coords, setCoords] = useState<PopoverContentCoords | null>(null)
   const [placement, setPlacement] = useState<PopoverPlacement | null>(null)
 
@@ -220,6 +223,7 @@ export function PopoverContent({
   useEffect(() => {
     if (!open || isMobile) return
     const handler = (e: MouseEvent) => {
+      if (insidePress.current === e) return
       const el = ref.current
       const trigger = triggerRef.current
       if (el && !el.contains(e.target as Node) && !trigger?.contains(e.target as Node)) {
@@ -280,6 +284,10 @@ export function PopoverContent({
         className,
       )}
       {...props}
+      onMouseDownCapture={(e) => {
+        insidePress.current = e.nativeEvent
+        props.onMouseDownCapture?.(e)
+      }}
     >
       {children}
     </TopLayerPortal>

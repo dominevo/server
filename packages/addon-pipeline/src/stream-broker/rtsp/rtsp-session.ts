@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto'
 import type { Socket } from 'node:net'
 import { writeHeld } from '../stream-broker/held-write.js'
 import type { RestreamClientFacts } from '../live-viewers.js'
+import { type GateDropStats, PictureGate } from './picture-gate.js'
+import { pictureCodecOf } from './rtp-picture-boundary.js'
 import {
   isLiveEdgeOnlyDial,
   NO_DECLARATION,
@@ -16,7 +18,6 @@ import {
 } from './restream-intent.js'
 import {
   INTERLEAVED_MAGIC,
-  MAX_MISSED_KEYFRAMES,
   MAX_WRITE_BUFFER,
   RTSP_METHODS,
   type RtpPacket,
@@ -38,14 +39,44 @@ export type RtpWriteOutcome =
   | 'written'
   /** Session not in PLAY, closed, or without a SETUP track — nothing to do. */
   | 'not-playing'
+  /** Kept while the session is cut, until the picture it belongs to is known. */
+  | 'held'
   /** Dropped while latched, waiting for the next clean GOP boundary. */
   | 'dropped-latched'
-  /** Dropped because the socket's write backlog is over `MAX_WRITE_BUFFER`. */
+  /** Dropped because the socket's write backlog is over `MAX_WRITE_BUFFER`
+   *  where a picture starts. */
   | 'dropped-backlog'
+  /** Dropped INSIDE a picture: finishing it would have taken the backlog over
+   *  `MAX_PICTURE_BACKLOG`. */
+  | 'dropped-mid-picture'
   /** Unwritable at `MAX_MISSED_KEYFRAMES` CONSECUTIVE keyframe AUs — the
    *  session is treated as a peer that vanished and closed. Never a verdict on
    *  one packet, and never on who the consumer is. */
   | 'closed-backlog'
+
+interface AudioDropStats {
+  readonly packets: number
+  readonly bytes: number
+}
+
+const NO_AUDIO_DROPS: AudioDropStats = { packets: 0, bytes: 0 }
+
+/** One client's losses in one report window, as the drop line prints them. */
+export interface ClientDropReport {
+  readonly sessionId: string
+  /** The client's own `User-Agent`, or `unknown`. */
+  readonly consumer: string
+  /** The purpose its dial declared, else what the client list calls it. */
+  readonly purpose: string
+  readonly droppedPackets: GateDropStats['packets']
+  readonly droppedBytes: GateDropStats['bytes']
+  readonly cuts: GateDropStats['cuts']
+  readonly picturesFinishedOverBacklog: GateDropStats['picturesFinishedOverBacklog']
+  readonly picturesCutInside: GateDropStats['picturesCutInside']
+  readonly resumedWithoutKeyframe: GateDropStats['resumedWithoutKeyframe']
+  readonly droppedAudioPackets: number
+  readonly droppedAudioBytes: number
+}
 
 /**
  * Handles one RTSP client connection.
@@ -119,18 +150,12 @@ export class RtspSession {
   private playAt = 0
 
   /**
-   * Latch for ANY session that has started dropping video packets on socket
-   * backlog — it was written for the `muted` decoder loopback, which was the
-   * only consumer allowed to survive backpressure; since 2026-09-01 every
-   * session takes this path. While set, every non-keyframe
-   * packet is dropped — even after the backlog clears — until the next keyframe
-   * access unit, so the decoder always resumes on a clean GOP boundary instead
-   * of mid-GOP with reference-broken (missing P-frame) packets.
+   * Decides, per packet, what this client is sent while its socket is behind:
+   * whole pictures, or nothing until one a decoder can start from (D1245).
    */
-  private droppingUntilKeyframe = false
-  /** Consecutive keyframe AUs at which this session was still unwritable.
-   *  Reset by any successful write — the bound is CONSECUTIVE misses. */
-  private missedKeyframes = 0
+  private readonly gate: PictureGate
+  /** Audio packets and bytes refused on backlog since the last report. */
+  private audioDrops: AudioDropStats = NO_AUDIO_DROPS
 
   private closeNotified = false
 
@@ -143,6 +168,7 @@ export class RtspSession {
     private readonly onUnrecognisedConsumer?: (userAgent: string) => void,
   ) {
     this.sdp = sdp
+    this.gate = new PictureGate(pictureCodecOf(sdp))
     this.onClose = onClose
     this.muted = muted ?? false
     this.declaration = declaration ?? NO_DECLARATION
@@ -344,70 +370,80 @@ export class RtspSession {
    * The burst is now PACED (`PacedRtpReplay` in the restreamer) precisely so
    * the socket drains between chunks, which makes honouring the gate cheap.
    *
-   * On backlog the BURST is abandoned, never the client — closing a viewer
+   * On backlog the BURST is abandoned, never the client: closing a viewer
    * because our own catch-up outran its socket would be self-inflicted. The
-   * latch then holds the session until the next keyframe AU, so it never
-   * decodes from a half-delivered GOP. The live path keeps its existing, harder
-   * rule: a non-muted client that cannot keep up with the LIVE rate is closed.
+   * session is then cut until the next keyframe, so it never decodes from a
+   * half-delivered GOP.
    *
-   * `isKeyframe` marks a packet that begins a keyframe access unit — the clean
-   * GOP boundary at which a latched session resumes sending.
+   * `isKeyframe` marks a packet that begins a keyframe access unit. It is read
+   * only for a codec the session cannot parse; H.264 and H.265 pictures say
+   * what they are themselves.
+   *
+   * ## Backpressure measures LIVENESS, not identity
+   *
+   * NOBODY is closed for being momentarily behind: the picture in progress is
+   * finished, the next ones are dropped, and the session resumes at a keyframe
+   * ({@link PictureGate}). This used to ask WHO the session was, and every
+   * client but the muted decoder loopback was closed on its FIRST backlogged
+   * packet: on the live hub 2026-09-01 that cost 899 recorder deaths in 24 h.
+   *
+   * A session that still cannot be written at `MAX_MISSED_KEYFRAMES` keyframes
+   * in a row is not behind, it is gone. Closing is how we notice; nothing else
+   * reclaims it. A join burst never counts towards it.
    */
   sendRtp(packet: RtpPacket, prime = false, isKeyframe = false): RtpWriteOutcome {
     if (!this.playing || this.closed) return 'not-playing'
-    if (this.tracks.length === 0) return 'not-playing'
+    const track = this.tracks[0]
+    if (track === undefined) return 'not-playing'
 
-    if (prime) {
-      if (this.socket.writableLength > MAX_WRITE_BUFFER) {
-        this.droppingUntilKeyframe = true
-        return 'dropped-backlog'
-      }
-      this.droppingUntilKeyframe = false
-    } else {
-      if (this.droppingUntilKeyframe) {
-        // Still dropping after an earlier backlog hit: resume only when the next
-        // keyframe AU arrives, so the decoder never resumes mid-GOP.
-        if (!isKeyframe) return 'dropped-latched'
-        this.droppingUntilKeyframe = false
-      }
-
-      if (this.socket.writableLength > MAX_WRITE_BUFFER) {
-        // Backpressure measures LIVENESS, not identity. NOBODY is closed for
-        // being momentarily behind: drop this packet and latch until the next
-        // keyframe, so we resume on a clean GOP boundary with no
-        // reference-broken decode.
-        //
-        // This used to ask WHO the session was — the `muted` decoder loopback
-        // was spared, every other client was closed on its FIRST backlogged
-        // packet. That question is wrong. A recorder 2 MiB behind for forty
-        // milliseconds is coming back; a phone that left the wifi is not. On
-        // the live hub 2026-09-01 it cost 899 recorder deaths in 24 h (898 of
-        // them ffmpeg `exitCode=0` — a clean EOF, because WE closed its input)
-        // and the duplicate-at-respawn: each reconnect was served a pre-roll
-        // that replayed footage already on disk.
-        //
-        // `isKeyframe` is the only honest heartbeat we have. A session that
-        // still cannot be written at a keyframe AU missed its clean resume
-        // point; one that misses MAX_MISSED_KEYFRAMES in a row is not behind,
-        // it is gone. Closing is how we notice — nothing else reclaims it.
-        if (isKeyframe) {
-          this.missedKeyframes += 1
-          if (this.missedKeyframes >= MAX_MISSED_KEYFRAMES) {
-            this.close()
-            return 'closed-backlog'
-          }
-        }
-        this.droppingUntilKeyframe = true
-        return 'dropped-backlog'
-      }
+    const decision = this.gate.offer({
+      packet,
+      backlogBytes: this.socket.writableLength,
+      prime,
+      keyframeStart: isKeyframe,
+    })
+    if (decision.kind === 'held') return 'held'
+    if (decision.kind === 'drop') {
+      if (decision.reason === 'closed-backlog') this.close()
+      return decision.reason
     }
-
-    this.writeInterleaved(this.tracks[0]!.rtpChannel, packet.data, packet.marker)
-    // Proof of life: the budget is CONSECUTIVE misses, so a session that
-    // recovers once per GOP must not accumulate its way to a close — that is
-    // precisely the recorder's pattern under load.
-    this.missedKeyframes = 0
+    for (const held of decision.before) {
+      this.writeInterleaved(track.rtpChannel, held.data, held.marker)
+    }
+    this.writeInterleaved(track.rtpChannel, packet.data, packet.marker)
     return 'written'
+  }
+
+  /**
+   * What this client lost since the last call, or null when nothing. The
+   * restreamer owns the logger, so it asks; the count starts again.
+   */
+  takeDropReport(): ClientDropReport | null {
+    const video = this.gate.takeDropStats()
+    const audio = this.audioDrops
+    this.audioDrops = NO_AUDIO_DROPS
+    if (
+      video.packets +
+        video.picturesFinishedOverBacklog +
+        video.resumedWithoutKeyframe +
+        audio.packets ===
+      0
+    )
+      return null
+    const { attribution } = this.getInfo()
+    return {
+      sessionId: this.sessionId,
+      consumer: this.userAgent ?? 'unknown',
+      purpose: this.declaration.intent ?? attribution.kind,
+      droppedPackets: video.packets,
+      droppedBytes: video.bytes,
+      cuts: video.cuts,
+      picturesFinishedOverBacklog: video.picturesFinishedOverBacklog,
+      picturesCutInside: video.picturesCutInside,
+      resumedWithoutKeyframe: video.resumedWithoutKeyframe,
+      droppedAudioPackets: audio.packets,
+      droppedAudioBytes: audio.bytes,
+    }
   }
 
   /** Send an audio RTP packet via TCP interleaved framing on the audio track channel. */
@@ -418,7 +454,13 @@ export class RtspSession {
     // Audio carries no keyframes, so it cannot tell "behind" from "gone" — it
     // may only drop. Video owns the liveness verdict; closing here would
     // reintroduce the first-packet kill through the back door.
-    if (this.socket.writableLength > MAX_WRITE_BUFFER) return 'dropped-backlog'
+    if (this.socket.writableLength > MAX_WRITE_BUFFER) {
+      this.audioDrops = {
+        packets: this.audioDrops.packets + 1,
+        bytes: this.audioDrops.bytes + packet.data.length,
+      }
+      return 'dropped-backlog'
+    }
 
     // An audio packet is an access unit of its own: it ends the cork at once.
     this.writeInterleaved(this.tracks[1]!.rtpChannel, packet.data, true)
@@ -476,8 +518,7 @@ export class RtspSession {
    * corked across a read.
    *
    * Backpressure sees through the cork: `writableLength` counts corked bytes,
-   * so the `MAX_WRITE_BUFFER` gate, the latch and the missed-keyframe close
-   * (D447) judge exactly what they judged per packet.
+   * so the backlog the {@link PictureGate} judges includes the picture in progress.
    */
   private writeInterleaved(channel: number, payload: Buffer, endOfAccessUnit: boolean): void {
     const header = Buffer.allocUnsafe(4)

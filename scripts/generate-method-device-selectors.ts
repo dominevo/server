@@ -72,6 +72,37 @@ const DEVICE_REF_FIELDS: ReadonlySet<string> = new Set([
   'targetDeviceId',
 ])
 
+/**
+ * Fields that name devices WITHOUT being a request for them, so they are no authorization subject: the
+ * handler reads an entry only when its device is also in the method's own, gated field. Listing one
+ * here removes a check, so each says why, and a line that no longer matches a method (or whose method
+ * has no gated field left) fails the codegen.
+ *
+ * `deviceTiles` `choices` (planning#1543): a person's own tile choices, kept by the app. An entry for a
+ * device not in `deviceIds` is dropped before anything is read; a choice left over from a device the
+ * person lost must not refuse the whole list.
+ */
+const NOT_A_SUBJECT: ReadonlyMap<string, string> = new Map([
+  ['deviceTiles.getTiles', 'choices'],
+  ['deviceTiles.getDeviceDesigns', 'choices'],
+])
+
+/** `fields` without the one {@link NOT_A_SUBJECT} names for this method. */
+function subjectsOf(
+  methodPath: string,
+  fields: readonly DeviceRefField[],
+): readonly DeviceRefField[] {
+  const ignored = NOT_A_SUBJECT.get(methodPath)
+  if (ignored === undefined) return fields
+  const kept = fields.filter((f) => f.name !== ignored)
+  if (kept.length === fields.length || !kept.some((f) => !f.optional)) {
+    throw new Error(
+      `NOT_A_SUBJECT: '${methodPath}' must have '${ignored}' and a required device field`,
+    )
+  }
+  return kept
+}
+
 type DeviceRefForm = 'single' | 'array' | 'object-array'
 
 interface DeviceRefField {
@@ -214,10 +245,15 @@ async function loadCaps(): Promise<MethodEntry[]> {
       // An `internal` method is not on the router: nothing to gate.
       if (m !== null && typeof m === 'object' && Reflect.get(m, 'internal') === true) continue
       const input = m !== null && typeof m === 'object' ? Reflect.get(m, 'input') : undefined
-      const fields = deviceRefsOf(input)
+      const methodPath = `${routerKey}.${methodName}`
+      const fields = subjectsOf(methodPath, deviceRefsOf(input))
       if (fields.length === 0) continue
-      out.push({ path: `${routerKey}.${methodName}`, capScope, fields })
+      out.push({ path: methodPath, capScope, fields })
     }
+  }
+  for (const methodPath of NOT_A_SUBJECT.keys()) {
+    if (!out.some((e) => e.path === methodPath))
+      throw new Error(`NOT_A_SUBJECT: no method '${methodPath}'`)
   }
   out.sort((a, b) => a.path.localeCompare(b.path))
   return out

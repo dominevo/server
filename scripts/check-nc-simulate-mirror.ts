@@ -52,7 +52,7 @@ const BASE: NcRule = {
   delivery: 'immediate',
   conditions: {},
   targets: [{ targetId: 't' }],
-  media: { attach: 'best' },
+  media: { image: 'crop' },
   throttle: { cooldownSec: 60, scope: 'rule-device' },
   priority: 3,
   createdBy: 'u',

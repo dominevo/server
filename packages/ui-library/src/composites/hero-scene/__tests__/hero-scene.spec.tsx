@@ -22,7 +22,7 @@ describe('scene selection', () => {
 
   it.each([
     ['ac', 'cool', 'airflow', 'info'],
-    ['ac', 'heat', 'airflow', 'warning'],
+    ['ac', 'heat', 'airflow', 'heat'],
     ['ac', 'fan', 'airflow', 'muted'],
     ['ac', 'off', 'airflow', 'subtle'],
     ['washer', 'run', 'drum', 'warning'],
@@ -40,7 +40,9 @@ describe('scene selection', () => {
     ['event-stream', 'on', 'stream', 'info'],
     ['gateway', 'online', 'orbit', 'info'],
     ['gateway', 'offline', 'none', 'subtle'],
-    ['heater', 'on', 'rise', 'warning'],
+    ['heater', 'on', 'rise', 'heat'],
+    ['thermostat', 'heat', 'rise', 'heat'],
+    ['heat-pump', 'on', 'rise', 'warning'],
     ['fan', 'on', 'fan', 'muted'],
     ['tv', 'on', 'breathe', 'info'],
   ] as const)('%s / %s → %s (%s)', (scene, state, kind, tone) => {
@@ -67,7 +69,7 @@ describe('scene selection', () => {
   it('draws the backdrop kind on the node and the tone as a theme class', () => {
     const { container } = render(<HeroScene scene="ac" state="heat" />)
     expect(container.querySelector('[data-backdrop="airflow"]')).not.toBeNull()
-    expect(container.querySelector('[data-scene="ac"]')?.className).toContain('text-warning')
+    expect(container.querySelector('[data-scene="ac"]')?.className).toContain('text-heat')
   })
 
   it('the timer track appears only with timer, and reduced motion stops every animation', () => {

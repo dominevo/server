@@ -52,6 +52,10 @@ export const TILE_KINDS = [
 export type TileKind = (typeof TILE_KINDS)[number]
 export const TileKindSchema: z.ZodType<TileKind> = z.enum(TILE_KINDS)
 
+/** What a device that is on is doing, where its state word does not say it (a water heater, a heat pump). */
+export const TileHeatActivitySchema = z.enum(['heat', 'cool', 'idle'])
+export type TileHeatActivity = z.infer<typeof TileHeatActivitySchema>
+
 /**
  * The shape a kind's tile takes in a grid by default (planning#1417): `square` is one column, `wide`
  * two. It is the default, never a lock: the operator mixes sizes in a grid by choice. The weather

@@ -43,7 +43,7 @@ export function sensorLayoutOf(model: SensorLayoutInput): SensorLayout | null {
 /** What a wedge says: no data (dashed, "—"), a reading at rest, or one that is on / alarming (breathes). */
 export type ReadingState = 'empty' | 'idle' | 'active'
 
-const ACTIVE_TONES: ReadonlySet<string> = new Set(['primary', 'warning', 'danger'])
+const ACTIVE_TONES: ReadonlySet<string> = new Set(['primary', 'heat', 'warning', 'danger'])
 
 export function readingStateOf(m: HeroMeasurement): ReadingState {
   const hasData = m.reading !== null || !isNotReported(m.value)

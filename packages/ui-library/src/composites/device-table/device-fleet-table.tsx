@@ -65,8 +65,10 @@ import type { DeviceIntegrationResolution, DeviceIntegrationResolver } from './d
 import {
   COLUMN_BREAKPOINT_CLASS,
   NAME_COLUMN_WIDTH_CLASS,
+  SHEET_WHOLE_CONTROL_CLASS,
   type TableContext,
 } from './fleet-columns'
+import { FleetControlsBound } from './fleet-controls-bound'
 import { groupTopLevelAndAccessories } from './group'
 import { hardwareLabel } from './hardware'
 import { deviceTypeLabel } from '../device-meta'
@@ -238,9 +240,10 @@ interface FleetControlsCellProps {
 }
 
 /**
- * The trailing cell. From `sm` up: the live control, quick actions, the preview
- * (battery, snapshot), the caller's row action, delete and the status dot. On a
- * phone: the main control and the dot (the rest is in the row's sheet).
+ * The trailing cell, under one width bound for every type. From `sm` up: the live
+ * control, quick actions, the preview (battery, snapshot), the caller's row action,
+ * delete and the status dot; a control past the bound folds behind "more controls".
+ * On a phone: the main control, folded, and the dot (the rest is in the row's sheet).
  */
 function FleetControlsCell({
   device,
@@ -254,15 +257,17 @@ function FleetControlsCell({
   const flags = resolveFlags({ trpc: cell.trpc, device })
   const status = displayStatusOf(device, children)
   const isCamera = device.isCamera ?? device.type.toLowerCase() === 'camera'
+  const controls = (
+    <DeviceItemActions
+      trpc={cell.trpc}
+      device={device}
+      flags={flags}
+      controlPlacement="table"
+      part={phone ? 'main' : 'all'}
+    />
+  )
   return (
-    <span className="inline-flex flex-nowrap items-center justify-end gap-1.5">
-      <DeviceItemActions
-        trpc={cell.trpc}
-        device={device}
-        flags={flags}
-        controlPlacement="table"
-        part={phone ? 'main' : 'all'}
-      />
+    <FleetControlsBound phone={phone} controls={controls} allControls={controls}>
       {!phone && cell.onOpenDevice !== undefined && (
         <OpenPageQuickAction deviceId={device.id} onOpenPage={cell.onOpenDevice} />
       )}
@@ -280,7 +285,7 @@ function FleetControlsCell({
         <FleetDeleteButton device={device} table={table} onDelete={onDelete} />
       )}
       <StatusDot status={status} />
-    </span>
+    </FleetControlsBound>
   )
 }
 
@@ -514,7 +519,14 @@ function SheetActions({
 }): JSX.Element {
   const flags = resolveFlags({ trpc: cell.trpc, device })
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className={cn('flex flex-wrap items-center gap-2', SHEET_WHOLE_CONTROL_CLASS)}>
+      <DeviceItemActions
+        trpc={cell.trpc}
+        device={device}
+        flags={flags}
+        controlPlacement="table"
+        part="main"
+      />
       <DeviceItemActions trpc={cell.trpc} device={device} flags={flags} part="lead" />
       {cell.renderRowAction?.(device)}
       <DeviceItemActions trpc={cell.trpc} device={device} flags={flags} part="rest" />

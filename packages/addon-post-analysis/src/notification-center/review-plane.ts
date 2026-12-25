@@ -121,6 +121,7 @@ function viewOf(row: ReviewSetRow, ref: string, texts: NcTextCatalog): Record<st
             ),
     })),
     zones: row.zones.map((z) => ({ id: z.id, name: z.name, points: z.points })),
+    ...(row.path === undefined ? {} : { path: row.path }),
   }
 }
 

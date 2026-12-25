@@ -307,6 +307,7 @@ export type ContextAddonRegistry = Pick<
   | 'getPersistedDeviceList'
   | 'getPersistedOwner'
   | 'getPersistedGrantees'
+  | 'isPersistedDeviceAbsent'
 > &
   HubCredentialVerifierDeps['addonRegistry']
 
@@ -351,6 +352,7 @@ export function makeDeviceScopeLookup(
     getAreas: () => addonRegistry.getPersistedAreas(),
     getOwner: (deviceId: number) => addonRegistry.getPersistedOwner(deviceId),
     getGrantees: (deviceId: number) => addonRegistry.getPersistedGrantees(deviceId),
+    isConfirmedAbsent: (deviceId: number) => addonRegistry.isPersistedDeviceAbsent(deviceId),
   }
 }
 
@@ -367,8 +369,14 @@ export function makeDeviceScopeLookup(
  * addons call working. What is NOT reachable from another node is decided by
  * the bridge itself (`REMOTE_DENIED_NAMESPACES`), and `repl` is not bridged at
  * all. There is no HTTP request behind the call.
+ *
+ * `deviceScopeLookup` is for a procedure that judges SOMEBODY ELSE's grants
+ * (`auth.usersWhoSeeDevice`); the principal itself passes on `'*'`.
  */
-export function createMeshTrpcContext(principal = 'mesh'): TrpcContext {
+export function createMeshTrpcContext(
+  principal = 'mesh',
+  deviceScopeLookup?: DeviceScopeLookup,
+): TrpcContext {
   const user: AuthenticatedAgent = {
     id: principal,
     username: principal,
@@ -378,7 +386,7 @@ export function createMeshTrpcContext(principal = 'mesh'): TrpcContext {
     scopes: ['*'],
     credentialId: principal,
   }
-  return { user }
+  return { user, ...(deviceScopeLookup !== undefined ? { deviceScopeLookup } : {}) }
 }
 
 /** Context factory for HTTP tRPC requests (Fastify adapter). */

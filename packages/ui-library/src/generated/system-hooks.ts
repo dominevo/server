@@ -266,6 +266,27 @@ export const useAlertsDismiss: typeof trpc.alerts.dismiss.useMutation = /*#__PUR
 /** Generated alias around `trpc.ambientLightSensor.getStatus.useQuery`. */
 export const useAmbientLightSensorGetStatus: typeof trpc.ambientLightSensor.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.ambientLightSensor.getStatus.useQuery)
 
+/** Generated alias around `trpc.appRules.listSources.useQuery`. */
+export const useAppRulesListSources: typeof trpc.appRules.listSources.useQuery = /*#__PURE__*/ alias(() => trpc.appRules.listSources.useQuery)
+
+/** Generated alias around `trpc.appRules.list.useQuery`. */
+export const useAppRulesList: typeof trpc.appRules.list.useQuery = /*#__PURE__*/ alias(() => trpc.appRules.list.useQuery)
+
+/** Generated alias around `trpc.appRules.save.useMutation`. */
+export const useAppRulesSave: typeof trpc.appRules.save.useMutation = /*#__PURE__*/ alias(() => trpc.appRules.save.useMutation)
+
+/** Generated alias around `trpc.appRules.setEnabled.useMutation`. */
+export const useAppRulesSetEnabled: typeof trpc.appRules.setEnabled.useMutation = /*#__PURE__*/ alias(() => trpc.appRules.setEnabled.useMutation)
+
+/** Generated alias around `trpc.appRules.delete.useMutation`. */
+export const useAppRulesDelete: typeof trpc.appRules.delete.useMutation = /*#__PURE__*/ alias(() => trpc.appRules.delete.useMutation)
+
+/** Generated alias around `trpc.appRules.test.useMutation`. */
+export const useAppRulesTest: typeof trpc.appRules.test.useMutation = /*#__PURE__*/ alias(() => trpc.appRules.test.useMutation)
+
+/** Generated alias around `trpc.appRules.removeUser.useMutation`. */
+export const useAppRulesRemoveUser: typeof trpc.appRules.removeUser.useMutation = /*#__PURE__*/ alias(() => trpc.appRules.removeUser.useMutation)
+
 /** Generated alias around `trpc.apps.listApps.useQuery`. */
 export const useAppsListApps: typeof trpc.apps.listApps.useQuery = /*#__PURE__*/ alias(() => trpc.apps.listApps.useQuery)
 
@@ -491,17 +512,8 @@ export const useBrokerGetStatus: typeof trpc.broker.getStatus.useQuery = /*#__PU
 /** Generated alias around `trpc.button.press.useMutation`. */
 export const useButtonPress: typeof trpc.button.press.useMutation = /*#__PURE__*/ alias(() => trpc.button.press.useMutation)
 
-/** Generated alias around `trpc.calendarNotifications.getMine.useQuery`. */
-export const useCalendarNotificationsGetMine: typeof trpc.calendarNotifications.getMine.useQuery = /*#__PURE__*/ alias(() => trpc.calendarNotifications.getMine.useQuery)
-
-/** Generated alias around `trpc.calendarNotifications.setMine.useMutation`. */
-export const useCalendarNotificationsSetMine: typeof trpc.calendarNotifications.setMine.useMutation = /*#__PURE__*/ alias(() => trpc.calendarNotifications.setMine.useMutation)
-
-/** Generated alias around `trpc.calendarNotifications.listAll.useQuery`. */
-export const useCalendarNotificationsListAll: typeof trpc.calendarNotifications.listAll.useQuery = /*#__PURE__*/ alias(() => trpc.calendarNotifications.listAll.useQuery)
-
-/** Generated alias around `trpc.calendarNotifications.setFor.useMutation`. */
-export const useCalendarNotificationsSetFor: typeof trpc.calendarNotifications.setFor.useMutation = /*#__PURE__*/ alias(() => trpc.calendarNotifications.setFor.useMutation)
+/** Generated alias around `trpc.calendarDigestAdoption.adopt.useMutation`. */
+export const useCalendarDigestAdoptionAdopt: typeof trpc.calendarDigestAdoption.adopt.useMutation = /*#__PURE__*/ alias(() => trpc.calendarDigestAdoption.adopt.useMutation)
 
 /** Generated alias around `trpc.calendars.listCalendars.useQuery`. */
 export const useCalendarsListCalendars: typeof trpc.calendars.listCalendars.useQuery = /*#__PURE__*/ alias(() => trpc.calendars.listCalendars.useQuery)
@@ -787,6 +799,27 @@ export const useCoverSetTiltPosition: typeof trpc.cover.setTiltPosition.useMutat
 
 /** Generated alias around `trpc.cover.getStatus.useQuery`. */
 export const useCoverGetStatus: typeof trpc.cover.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.cover.getStatus.useQuery)
+
+/** Generated alias around `trpc.dashboards.list.useQuery`. */
+export const useDashboardsList: typeof trpc.dashboards.list.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.list.useQuery)
+
+/** Generated alias around `trpc.dashboards.get.useQuery`. */
+export const useDashboardsGet: typeof trpc.dashboards.get.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.get.useQuery)
+
+/** Generated alias around `trpc.dashboards.create.useMutation`. */
+export const useDashboardsCreate: typeof trpc.dashboards.create.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.create.useMutation)
+
+/** Generated alias around `trpc.dashboards.update.useMutation`. */
+export const useDashboardsUpdate: typeof trpc.dashboards.update.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.update.useMutation)
+
+/** Generated alias around `trpc.dashboards.duplicate.useMutation`. */
+export const useDashboardsDuplicate: typeof trpc.dashboards.duplicate.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.duplicate.useMutation)
+
+/** Generated alias around `trpc.dashboards.delete.useMutation`. */
+export const useDashboardsDelete: typeof trpc.dashboards.delete.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.delete.useMutation)
+
+/** Generated alias around `trpc.dashboards.countForUser.useQuery`. */
+export const useDashboardsCountForUser: typeof trpc.dashboards.countForUser.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.countForUser.useQuery)
 
 /** Generated alias around `trpc.daylightPhase.getPhase.useQuery`. */
 export const useDaylightPhaseGetPhase: typeof trpc.daylightPhase.getPhase.useQuery = /*#__PURE__*/ alias(() => trpc.daylightPhase.getPhase.useQuery)
@@ -1510,6 +1543,9 @@ export const useDeviceTilesGetDeviceDesigns: typeof trpc.deviceTiles.getDeviceDe
 
 /** Generated alias around `trpc.deviceTiles.getTileChoice.useQuery`. */
 export const useDeviceTilesGetTileChoice: typeof trpc.deviceTiles.getTileChoice.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getTileChoice.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.getOwnTileChoiceOptions.useQuery`. */
+export const useDeviceTilesGetOwnTileChoiceOptions: typeof trpc.deviceTiles.getOwnTileChoiceOptions.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getOwnTileChoiceOptions.useQuery)
 
 /** Generated alias around `trpc.deviceTiles.setTileChoice.useMutation`. */
 export const useDeviceTilesSetTileChoice: typeof trpc.deviceTiles.setTileChoice.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.setTileChoice.useMutation)

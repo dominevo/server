@@ -3,14 +3,14 @@
  * track's positions draw over a frame.
  *
  * Two surfaces draw it: the event detail of the debug views (admin-ui, an SVG
- * over the hero frame) and the notification picture (addon-post-analysis, an
- * SVG burnt into the JPEG by `sharp`, when a rule sets
- * `media.showSubjectPath`). They must draw the SAME line for the same track,
+ * over the hero frame) and the review of a notification sent with debug tools
+ * (addon-post-analysis: the path the app draws, and an SVG burnt into the debug
+ * still by `sharp`). They must draw the SAME line for the same track,
  * so the point list, its simplification and the mapping into a crop live here
  * once. `@dominevo/ui-library` re-exports this module for the UI side.
  *
  * It lives in `@dominevo/types` and not in ui-library because the server
- * addon that renders the notification picture cannot take ui-library (a React
+ * addon that renders the debug still cannot take ui-library (a React
  * bundle for the browser), while `@dominevo/types` is already the
  * framework-free contract every side imports — the hub, the admin UI and the
  * viewer (`@dominevo/types/client`). No React, no DOM, no `sharp`: pure.

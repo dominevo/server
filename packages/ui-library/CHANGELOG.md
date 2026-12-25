@@ -13,13 +13,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `@dominevo/sdk` 0.1.4 or later is required as the peer version
 - The segmented switch can draw its icons alone
 
-### Fixed
+## [0.1.105] - 2026-12-25
 
+### Changed
+
+- Generated hooks for the rules of the apps (app-rules)
+
+## [0.1.104] - 2026-12-25
+
+### Changed
+
+- Device lists: the controls column has one maximum width for every device type, so names stay readable; longer controls fold behind More controls, or into the row's sheet on a phone
+- `@dominevo/sdk` 0.1.4 or later is required as the peer version
 - A command started while the hub is known to be unreachable is no longer held and run when the hub returns
 - A live player that connects through the hub's own connection no longer gives up during a long hub outage: it keeps trying, and reconnects as soon as the hub is back. The older direct (WHEP) connection still stops after its 40 attempts
+
+## [0.1.103] - 2026-12-24
+
+### Changed
+
+- Heating is drawn in its own colour on the device cards: thermostats, heaters, heat pumps and water heaters
+- In the light theme a primary button is a lighter orange with dark text; every solid colour now carries its own readable text colour
+- The climate and air conditioner controls and the plug-in heater page use the same mode colours as the device cards: heat, blue for cooling, amber for automatic modes
+- The music tile of a media player is readable in the light theme
+- A water heater at temperature or in away mode is amber, and reads On instead of At temperature while a temperature is not known
+- A heat pump that runs without saying whether it heats or cools shows Running in amber, and the device page picture takes the colour of what the heat pump or heater does
+- Pages can ask what a person may choose for their own device tile
+- Hooks for the dashboards methods
 
 ## [0.1.102] - 2026-12-24
 

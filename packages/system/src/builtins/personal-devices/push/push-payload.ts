@@ -52,8 +52,6 @@ interface PlainAction {
   readonly icon?: string
   readonly destructive?: boolean
   readonly authenticationRequired?: boolean
-  /** A verdict button: the phone, with a review bar on the push, answers it through the bar instead. */
-  readonly verdict?: boolean
 }
 
 /**
@@ -200,7 +198,6 @@ function actionsOf(
       ...(action.icon !== undefined ? { icon: action.icon } : {}),
       ...(action.destructive === true ? { destructive: true } : {}),
       ...(unlocked ? { authenticationRequired: true } : {}),
-      ...(action.verdict === true ? { verdict: true } : {}),
     })
   }
   return actions

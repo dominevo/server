@@ -10,7 +10,7 @@ import {
 import { cn } from '../../../lib/cn'
 import { useCardGating } from '../shell/gating'
 
-export type DialTone = 'primary' | 'info' | 'warning' | 'muted' | 'off'
+export type DialTone = 'primary' | 'heat' | 'info' | 'warning' | 'muted' | 'off'
 
 export interface DialProps {
   readonly value: number
@@ -75,6 +75,7 @@ export const DIAL_BOX_CLASS: string = '@container relative aspect-square w-full 
 
 export const DIAL_TONE_CLASS: Readonly<Record<DialTone, string>> = {
   primary: 'text-primary-text',
+  heat: 'text-heat',
   info: 'text-info',
   warning: 'text-warning',
   muted: 'text-foreground-muted',

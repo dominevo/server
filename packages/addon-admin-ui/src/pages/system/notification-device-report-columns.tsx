@@ -1,11 +1,11 @@
 /**
  * Columns of the device-report (energy summary) rules — the builder the unified
- * Rules table reuses, same cells as the calendar-events columns (planning#1138).
+ * Rules table reuses, same cells as the other producers' (planning#1138).
  */
 import type { DataColumn } from '@dominevo/ui-library'
 import { Badge, DeviceName, Switch, useDeviceNameIndex } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
-import { calendarScheduleLabel } from './notification-calendar-events.helpers'
+import { sendTimesLabel } from './notification-digest.helpers'
 import {
   deviceReportWindowLabel,
   isEditableDeviceReportRule,
@@ -62,9 +62,7 @@ export function deviceReportColumns(
       key: 'schedule',
       header: i18n.t('system.notificationDeviceReportColumns.when', 'When'),
       render: (rule) => (
-        <span className="text-caption text-foreground-subtle">
-          {calendarScheduleLabel(rule.schedule)}
-        </span>
+        <span className="text-caption text-foreground-subtle">{sendTimesLabel(rule.schedule)}</span>
       ),
     },
     {

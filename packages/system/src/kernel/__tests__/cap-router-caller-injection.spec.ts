@@ -314,6 +314,17 @@ describe('caller: required — a share-view principal (camera-controls, planning
     },
   }
 
+  it('marks no other principal as a share link, whatever the client sends', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(cameraControlsCapability, services)
+    const caller = { userId: 'x', isAdmin: true, shareView: true }
+    router.list!.call({ deviceId: 10, caller }, viewerCtx)
+    expect(calls[0]!.args[0]).toEqual({
+      deviceId: 10,
+      caller: { userId: 'user-9', isAdmin: false },
+    })
+  })
+
   it('stamps the token subject as caller.userId on list and run, and discards a spoofed one', () => {
     const { services, calls } = makeServices()
     const router = buildRouter(cameraControlsCapability, services)
@@ -327,8 +338,14 @@ describe('caller: required — a share-view principal (camera-controls, planning
       shareCtx,
     )
     expect(calls.map((c) => c.args[0])).toEqual([
-      expect.objectContaining({ deviceId: 10, caller: { userId: 'u-subject', isAdmin: false } }),
-      expect.objectContaining({ deviceId: 10, caller: { userId: 'u-subject', isAdmin: false } }),
+      expect.objectContaining({
+        deviceId: 10,
+        caller: { userId: 'u-subject', isAdmin: false, shareView: true },
+      }),
+      expect.objectContaining({
+        deviceId: 10,
+        caller: { userId: 'u-subject', isAdmin: false, shareView: true },
+      }),
     ])
   })
 })

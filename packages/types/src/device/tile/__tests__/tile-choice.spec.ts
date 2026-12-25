@@ -6,7 +6,7 @@ import {
   staleTileChoiceKeys,
   tileChoiceOptions,
 } from '../project-device-tile.js'
-import { applyTileChoicePatch, type TileChoice } from '../tile-choice.js'
+import { applyTileChoicePatch, mergeOwnTileChoice, type TileChoice } from '../tile-choice.js'
 import { buildFixture, TILE_FIXTURES } from './tile-fixtures.js'
 
 const ctx = { ref: { kind: 'device', deviceId: 7 } as const, authority: 7, at: 5, talk: false }
@@ -95,5 +95,65 @@ describe('the server-internal choice methods', () => {
     expect(METHOD_ACCESS_MAP['deviceManager.setTileChoice']).toBeUndefined()
     expect(METHOD_ACCESS_MAP['deviceTiles.setTileChoice']?.role).toBe('admin')
     expect(METHOD_ACCESS_MAP['deviceTiles.getTileChoice']?.role).toBe('admin')
+  })
+})
+
+describe("a person's own choice over the stored one (planning#1543)", () => {
+  const offered = {
+    values: [{ key: 'measurement:temperature' }, { key: 'control:setLevel' }],
+    controls: [
+      { id: 'turnOn', slots: ['primary' as const] },
+      { id: 'setLevel', slots: ['secondary' as const] },
+      { id: 'setMode', slots: ['secondary' as const] },
+    ],
+  }
+  const stored: TileChoice = {
+    primaryValue: 'measurement:temperature',
+    primaryControl: 'turnOn',
+    secondaryControls: ['setMode'],
+  }
+
+  it('wins field by field; a field it leaves out keeps the stored one', () => {
+    expect(mergeOwnTileChoice({ primaryValue: 'control:setLevel' }, stored, offered)).toEqual({
+      ...stored,
+      primaryValue: 'control:setLevel',
+    })
+    expect(mergeOwnTileChoice({ secondaryControls: ['setLevel'] }, stored, offered)).toEqual({
+      ...stored,
+      secondaryControls: ['setLevel'],
+    })
+  })
+
+  it('a key the device no longer offers falls back to the stored field, then to automatic', () => {
+    const gone: TileChoice = {
+      primaryValue: 'measurement:power',
+      primaryControl: 'lock',
+      secondaryControls: ['setSpeed'],
+    }
+    expect(mergeOwnTileChoice(gone, stored, offered)).toEqual(stored)
+    expect(mergeOwnTileChoice(gone, null, offered)).toBeNull()
+  })
+
+  it('a control offered for the other slot is not one', () => {
+    const swapped: TileChoice = { primaryControl: 'setLevel', secondaryControls: ['turnOn'] }
+    expect(mergeOwnTileChoice(swapped, stored, offered)).toEqual(stored)
+  })
+
+  it('a secondary key sent twice is one control, at its first place', () => {
+    const twice: TileChoice = { secondaryControls: ['setMode', 'setLevel', 'setMode'] }
+    expect(mergeOwnTileChoice(twice, stored, offered)?.secondaryControls).toEqual([
+      'setMode',
+      'setLevel',
+    ])
+  })
+
+  it('keeps the valid secondary keys in order, and [] is none, not absent', () => {
+    expect(
+      mergeOwnTileChoice({ secondaryControls: ['setSpeed', 'setLevel'] }, stored, offered)
+        ?.secondaryControls,
+    ).toEqual(['setLevel'])
+    expect(
+      mergeOwnTileChoice({ secondaryControls: [] }, stored, offered)?.secondaryControls,
+    ).toEqual([])
   })
 })

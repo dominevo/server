@@ -74,7 +74,7 @@ function doorbellRule(overrides: Record<string, unknown> = {}): NcRuleInput {
     targets: [{ targetId: 'zentik' }],
     conditions: { devices: [CAMERA], sensorKinds: ['doorbell'] },
     // The live rule's own policy.
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 10, scope: 'rule-device' },
     ...overrides,
   })
@@ -216,36 +216,24 @@ describe('a device event carries the marker track’s picture', () => {
     expect(rows[0]?.['payload']).toHaveProperty('subject.eventType', 'double_press')
   })
 
-  it('freezes the rule’s ONE picture mode on the row — a pre-D897 doorbell rule keeps its clean snapshot', async () => {
-    // A sensor rule's stored triple was ignored until D897, so its migration is
-    // what it actually shipped: the clean scene. No legacy field reaches the row.
-    h = await boot(
-      new Map([[MARKER, markerMedia()]]),
-      doorbellRule({
-        media: { attach: 'best', frame: 'full', zoneCrop: true },
-      }),
-    )
+  it.each([
+    ['no stored choice', {}, 'clean'],
+    ['a crop', { image: 'crop' as const }, 'crop'],
+  ])('freezes the rule’s ONE picture mode on the row and no drawing option — %s', async (_name, media, mode) => {
+    h = await boot(new Map([[MARKER, markerMedia()]]), doorbellRule({ media }))
     h.center.onSensorEventPersisted(press(), MARKER)
     await vi.waitFor(() => expect(h.sends).toHaveLength(1))
 
     const rows = [...ncTable(h.world, 'outbox').values()]
     const payload = rows[0]?.['payload']
-    expect(payload).toHaveProperty('mediaImage', 'clean')
-    expect(payload).not.toHaveProperty('mediaFrame')
-    expect(payload).not.toHaveProperty('mediaZoneIds')
-    // A doorbell press is not a zone trigger: no overlay is frozen.
-    expect(payload).not.toHaveProperty('mediaShowTriggerZone')
-  })
-
-  it('a doorbell rule that asks for scene-boxes freezes it — the selector is the sensor’s own now', async () => {
-    h = await boot(
-      new Map([[MARKER, markerMedia()]]),
-      doorbellRule({ media: { image: 'scene-boxes' } }),
-    )
-    h.center.onSensorEventPersisted(press(), MARKER)
-    await vi.waitFor(() => expect(h.sends).toHaveLength(1))
-    const rows = [...ncTable(h.world, 'outbox').values()]
-    expect(rows[0]?.['payload']).toHaveProperty('mediaImage', 'scene-boxes')
+    expect(payload).toHaveProperty('mediaImage', mode)
+    for (const key of [
+      'mediaFrame',
+      'mediaZoneIds',
+      'mediaShowTriggerZone',
+      'mediaShowSubjectPath',
+    ])
+      expect(payload).not.toHaveProperty(key)
   })
 
   it('without a marker it ships text-only, and says so per camera', async () => {
@@ -287,7 +275,7 @@ describe('a device event carries the marker track’s picture', () => {
     h = await boot(
       new Map([[MARKER, markerMedia()]]),
       doorbellRule({
-        media: { attach: 'best', gif: true, clip: true, clipPreRollSec: 5, clipPostRollSec: 5 },
+        media: { gif: true, clip: true, clipPreRollSec: 5, clipPostRollSec: 5 },
       }),
     )
 

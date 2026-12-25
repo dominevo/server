@@ -83,8 +83,6 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
     fields: [
       'priority',
       'mediaImage',
-      'mediaShowTriggerZone',
-      'mediaShowSubjectPath',
       'mediaGif',
       'mediaClip',
       'mediaAudio',
@@ -114,7 +112,6 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
     fields: [
       'snoozeAllowGlobal',
       'snoozeOptions',
-      'askVerdict',
       'offerAlertAction',
       'cooldownSec',
       'cooldownScope',

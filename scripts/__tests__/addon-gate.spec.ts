@@ -7,7 +7,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { runGate, renderGate, type GateDeps, type GateLine } from '../addon-gate.ts'
+import { realDeps, runGate, renderGate, type GateDeps, type GateLine } from '../addon-gate.ts'
 import {
   barrelImportFindings,
   castFindings,
@@ -79,7 +79,7 @@ function deps(over: Partial<GateDeps> = {}): GateDeps {
     hubVersion: undefined,
     runTool: () => ({ status: 0, output: '' }),
     packagesDir: path.join(dir(), 'packages'),
-    leanExports: new Set(['BaseAddon']),
+    leanExports: new Map([['BaseAddon', '@dominevo/types/addon']]),
     srcChanged: () => true,
     ...over,
   }
@@ -340,8 +340,14 @@ describe('casts, console, logger tags, barrel imports', () => {
     expect(loggerTagFindings('a.ts', good)).toEqual([])
   })
 
+  it('barrel: a capability with an entry of its own is told that entry', () => {
+    const bad = "import { notificationSourceCapability } from '@dominevo/types'\n"
+    const [found] = barrelImportFindings('a.ts', bad, realDeps().leanExports)
+    expect(found?.message).toContain("'@dominevo/types/notification-source'")
+  })
+
   it('barrel: a value import of BaseAddon / a capability names the subpath; types pass', () => {
-    const lean = new Set(['BaseAddon'])
+    const lean = new Map([['BaseAddon', '@dominevo/types/addon']])
     const bad = "import { BaseAddon, type Foo, adminUiCapability } from '@dominevo/types'\n"
     const found = barrelImportFindings('a.ts', bad, lean)
     expect(found).toHaveLength(2)

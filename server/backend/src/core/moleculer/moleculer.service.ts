@@ -84,7 +84,11 @@ import {
   pinnedDeviceCollectionCall,
   unpinnedInstancesCreateRefusal,
 } from '../../api/trpc/cap-router-runtime.js'
-import { isCoreServiceCapName } from '../../api/trpc/core-cap-bridge.js'
+import {
+  coreCallRefusal,
+  isCoreServiceCall,
+  remoteForwardRefusal,
+} from '../../api/trpc/core-cap-bridge.js'
 import { CapabilityService } from '../capability/capability.service'
 import { ConfigService } from '../config/config.service'
 import { EventBusService } from '../events/event-bus.service'
@@ -603,7 +607,9 @@ export class MoleculerService {
         // predicate lets it retry the resolver + throw a precise error instead.
         // Derived from the already-maintained core-router list, so a new
         // multi-node addon cap is covered with no change here.
-        isCoreServiceCap: (capName) => isCoreServiceCapName(capName),
+        isCoreServiceCap: (capName, method) => isCoreServiceCall(capName, method),
+        // `auth.<anything but the bridged read>`: no provider will ever register, so say so now.
+        coreCallRefusal: (capName, method) => coreCallRefusal(capName, method),
         logger: {
           debug: (msg, meta) =>
             logger.debug(
@@ -631,6 +637,9 @@ export class MoleculerService {
       // runners expose no Moleculer service). See hub-cap-forward.ts.
       this.broker.createService(
         createHubCapForwardService(onUnownedCall, {
+          // A path bridged for the hub's own runners only: past this point the call would carry
+          // the hub as its origin, so this is the last place that can refuse the agent (D1247).
+          refuseCall: remoteForwardRefusal,
           // The agent stamps WHO is calling (its child's runner id) into the
           // envelope (D787). Believe it only when that runner is on the agent
           // the request came from — a node's registered manifest lists the

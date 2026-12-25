@@ -305,18 +305,16 @@ describe('a verdict still carries the subject the notification reported', () => 
   }
 
   async function landDogStill(
-    verdictSubject: Parameters<
-      RetrainCollectionService['addFrameFromRecording']
-    >[0]['verdictSubject'],
+    verdictSubject: Parameters<RetrainCollectionService['addFrameFromBytes']>[0]['verdictSubject'],
   ) {
     const h = await harness(evidence)
-    h.setStill({ outcome: 'ok', jpeg: jpegOf(3840, 2160), gopStartMs: AT - 400 })
     const id = await newCollection(h, 'Notification verdicts')
-    const result = await h.collections.addFrameFromRecording({
+    const result = await h.collections.addFrameFromBytes({
       collectionId: id,
       deviceId: 615,
       epochMs: AT,
-      ...(verdictSubject !== undefined ? { verdictSubject } : {}),
+      bytes: jpegOf(3840, 2160),
+      verdictSubject,
     })
     if (result.kind !== 'added') throw new Error('expected added')
     return { h, id, frame: result.frame }
@@ -375,7 +373,16 @@ describe('a verdict still carries the subject the notification reported', () => 
   })
 
   it('a still with no verdict subject offers only the neighbours, as before', async () => {
-    const { frame } = await landDogStill(undefined)
+    const h = await harness(evidence)
+    h.setStill({ outcome: 'ok', jpeg: jpegOf(3840, 2160), gopStartMs: AT - 400 })
+    const id = await newCollection(h, 'Night misses')
+    const result = await h.collections.addFrameFromRecording({
+      collectionId: id,
+      deviceId: 615,
+      epochMs: AT,
+    })
+    if (result.kind !== 'added') throw new Error('expected added')
+    const { frame } = result
     expect((frame.pipelineBoxes ?? []).map((b) => b.trackId)).toEqual(['trk-walker'])
     expect(frame.verdict).toBeUndefined()
   })
@@ -391,10 +398,11 @@ describe('a verdict still carries the subject the notification reported', () => 
     const h = await harness(evidence)
     const id = await newCollection(h, 'Notification verdicts')
     await h.collections.addFrameFromRecording({ collectionId: id, deviceId: 615, epochMs: AT })
-    const again = await h.collections.addFrameFromRecording({
+    const again = await h.collections.addFrameFromBytes({
       collectionId: id,
       deviceId: 615,
       epochMs: AT,
+      bytes: jpegOf(3840, 2160),
       verdictSubject: SUBJECT,
     })
     if (again.kind !== 'added') throw new Error('expected added')

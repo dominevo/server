@@ -1,6 +1,5 @@
 /**
- * Device-report bridge narrowing + form model (planning#1138). Same ownership
- * pattern as the calendar-events digest: the schema lives in addon-post-analysis,
+ * Device-report bridge narrowing + form model (planning#1138): the schema lives in addon-post-analysis,
  * this module reads only what the admin draws and sends.
  *
  * v1 ships one preset (`energy-summary`) over one capability (`energy-system`);
@@ -17,6 +16,7 @@ import {
 import { browserTimeZone } from '@dominevo/ui-library'
 import { z } from 'zod'
 import i18n from '../../i18n/index'
+import { NcScheduleViewSchema } from './notification-schedule-view'
 import { NC_ADDON_ID } from './notification-texts.helpers'
 import { overridesForSave, type TargetFieldsOf } from './rule-form-target-settings'
 import { tagsForCreate, tagsForPatch } from './rule-tags-wire'
@@ -37,28 +37,6 @@ export const DEVICE_REPORT_DEFAULT_WINDOW_HOURS = 24
 /** The one capability and preset a report reads in v1. */
 export const DEVICE_REPORT_ENERGY_CAP = 'energy-system'
 export const DEVICE_REPORT_ENERGY_PRESET = 'energy-summary'
-
-const NcScheduleViewSchema = z.object({
-  timezone: z.string().min(1),
-  windows: z
-    .array(
-      z.object({
-        days: z.array(z.number().int().min(0).max(6)).min(1),
-        startMinute: z
-          .number()
-          .int()
-          .min(0)
-          .max(24 * 60 - 1),
-        endMinute: z
-          .number()
-          .int()
-          .min(0)
-          .max(24 * 60 - 1),
-      }),
-    )
-    .min(1),
-  invert: z.boolean().optional(),
-})
 
 const DeviceReportRuleViewSchema = z.object({
   id: z.string().min(1),

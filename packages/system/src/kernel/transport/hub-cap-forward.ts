@@ -71,6 +71,16 @@ export interface HubCapForwardOptions {
    * as the cluster secret already authenticates the node.
    */
   readonly isCallerOnNode?: (nodeId: string, callerAddonId: string) => boolean
+  /**
+   * A call the hub serves to its own runners but not to another node: the error to answer with, or
+   * `null`. It has to be asked HERE. `onUnownedCall` re-issues the call from the hub's broker, so
+   * whatever serves it next sees the hub as the origin and cannot tell an agent sent it.
+   */
+  readonly refuseCall?: (
+    capName: string,
+    method: string,
+    senderNodeId: string | null,
+  ) => Error | null
   /** Told about a dropped stamp — a misrouted or lying runner deserves a line. */
   readonly onRejectedCaller?: (nodeId: string, callerAddonId: string) => void
 }
@@ -179,6 +189,8 @@ export function createHubCapForwardService(
             ctx.params,
           )
           const sender = typeof ctx.nodeID === 'string' ? ctx.nodeID : null
+          const refusal = options.refuseCall?.(capName, method, sender) ?? null
+          if (refusal !== null) throw refusal
           let caller = callerAddonId
           if (
             caller !== undefined &&

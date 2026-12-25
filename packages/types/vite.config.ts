@@ -27,6 +27,9 @@ const preset = buildLibPreset({
     // Filter/global/variable catalogue — the render worker reads argument caps
     // from here without loading the types barrel (D453).
     'device-template-catalogue': 'src/device-template-catalogue.ts',
+    // The capability of the addons that offer notification rules: its schemas stay out of `addon`,
+    // which every forked runner loads (D28).
+    'notification-source': 'src/notification-source.ts',
     // Test doubles for addon authors (fakeAddonContext) — bundles the tRPC
     // client, so it stays off the root entry.
     testing: 'src/testing.ts',

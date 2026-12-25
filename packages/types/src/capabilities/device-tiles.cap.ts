@@ -25,7 +25,11 @@ import {
   GridPresetListResultSchema,
   GridPresetSaveResultSchema,
 } from '../device/tile/grid-preset.js'
-import { TileChoiceOptionsSchema, TileChoicePatchSchema } from '../device/tile/tile-choice.js'
+import {
+  TileChoiceOptionsSchema,
+  TileChoicePatchSchema,
+  TileChoiceSchema,
+} from '../device/tile/tile-choice.js'
 import { WidgetCommandSchema, WidgetControlSchema } from '../device/tile/widget-control.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -112,6 +116,29 @@ export type DeviceDetailResult = z.infer<typeof DeviceDetailResultSchema>
 
 /** The most devices one `getDeviceDesigns` call answers. */
 export const DEVICE_DESIGNS_BATCH_MAX = 32
+/** The most devices one `getTiles` call answers. */
+export const DEVICE_TILES_BATCH_MAX = 64
+
+/**
+ * One device's choice as the CALLER keeps it (planning#1543); the hub stores nothing. `deviceId` is
+ * the id the call asks for (a container's own id, also when its tile is a child's), and the keys are
+ * the ones `getOwnTileChoiceOptions` answers for that same id.
+ */
+export const OwnTileChoiceEntrySchema = z.object({
+  deviceId: DeviceIdSchema,
+  choice: TileChoiceSchema,
+})
+export type OwnTileChoiceEntry = z.infer<typeof OwnTileChoiceEntrySchema>
+
+/** The caller's choices of one batch read: at most one per device; the same device twice is refused. */
+const ownTileChoices = (max: number) =>
+  z
+    .array(OwnTileChoiceEntrySchema)
+    .max(max)
+    .refine((entries) => new Set(entries.map((e) => e.deviceId)).size === entries.length, {
+      message: 'a device is listed twice in choices',
+    })
+    .optional()
 
 /**
  * One device's design at every level (planning#1417): the design, and the commands and controls its
@@ -180,6 +207,16 @@ export const TileContainerSchema = z.object({
 })
 export type TileContainer = z.infer<typeof TileContainerSchema>
 
+/** The add-on some of the caller's devices come from (planning#1547). */
+export const TileSourceSchema = z.object({
+  /** The addon id: a key, never shown. */
+  id: z.string(),
+  /** The add-on's display name, from its manifest. */
+  name: z.string(),
+  deviceIds: z.array(DeviceIdSchema),
+})
+export type TileSource = z.infer<typeof TileSourceSchema>
+
 /**
  * What a small surface lists: the caller's cameras, its other devices, and the rooms with
  * their devices. A container is listed in place of its children, which `containers` names.
@@ -189,6 +226,19 @@ export const TileSectionsSchema = z.object({
   devices: z.array(DeviceIdSchema),
   locations: z.array(TileLocationSchema),
   containers: z.array(TileContainerSchema),
+  /**
+   * The add-ons the devices come from, by name (planning#1547): every device the caller may see,
+   * containers and their children included, each in the one source that owns it (a merged device: the
+   * owner of the merged device). A device whose add-on is not installed any more has no name to give
+   * and is in none. ABSENT when the names could not be read, or on a hub that predates it.
+   */
+  sources: z.array(TileSourceSchema).optional(),
+  /**
+   * The rooms of the FOLDED children only (`containers[].childIds`), each under its OWN area, with the
+   * ids and names `locations` uses. A child without an area is in none. Empty = none; absent = a hub
+   * that predates it. `locations` never lists a child.
+   */
+  childLocations: z.array(TileLocationSchema).optional(),
 })
 export type TileSections = z.infer<typeof TileSectionsSchema>
 
@@ -289,8 +339,16 @@ export const deviceTilesCapability = {
     /** The tiles of many devices in one call, in request order. */
     getTiles: method(
       z.object({
-        deviceIds: z.array(DeviceIdSchema).max(64),
+        deviceIds: z.array(DeviceIdSchema).max(DEVICE_TILES_BATCH_MAX),
         ifChangedSince: TilesChangedSinceSchema,
+        /**
+         * The caller's own choices (planning#1543). Field by field: the caller's when the device
+         * offers that key now, else the stored choice, else automatic; never an error. A value is drawn
+         * also on a tile that is view-only for the caller. A primary control they may not run is dropped,
+         * so it never takes away one they may. An entry for a device not asked for, or not visible, is
+         * ignored, and so is every entry of a share link. The revision covers what was sent.
+         */
+        choices: ownTileChoices(DEVICE_TILES_BATCH_MAX),
         locale: localeField,
       }),
       DeviceTilesBatchResultSchema,
@@ -319,6 +377,8 @@ export const deviceTilesCapability = {
          * the call and the detail use the same stored choice as that tile. Absent = the device's own.
          */
         choiceFrom: DeviceIdSchema.optional(),
+        /** The caller's own choice for this device, as `choices` of `getTiles`; wins over `choiceFrom`'s. */
+        choice: TileChoiceSchema.optional(),
         locale: localeField,
       }),
       DeviceDetailResultSchema,
@@ -337,6 +397,8 @@ export const deviceTilesCapability = {
         deviceIds: z.array(DeviceIdSchema).min(1).max(DEVICE_DESIGNS_BATCH_MAX),
         known: z.record(z.string(), z.string().max(64)).optional(),
         choiceFrom: z.record(z.string(), DeviceIdSchema).optional(),
+        /** As `choices` of `getTiles`. The `designVersion` follows the choice that was applied. */
+        choices: ownTileChoices(DEVICE_DESIGNS_BATCH_MAX),
         locale: localeField,
       }),
       DeviceDesignsResultSchema,
@@ -353,6 +415,20 @@ export const deviceTilesCapability = {
       z.object({ deviceId: DeviceIdSchema, locale: localeField }),
       TileChoiceOptionsSchema.nullable(),
       { auth: 'admin', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * The candidates a person picks their OWN value and controls from (planning#1543): the answer of
+     * `getTileChoice` at the caller's own level, for any device they may see, `null` otherwise. Every
+     * value is listed; a control only when the caller may run it, and none when the tile is view-only
+     * for them, also in `automatic`. What applies WITHOUT an own choice is, per field, `stored` unless
+     * its key is in `stale`, else `automatic`; the labels are in `values` and `controls`. `stored` is the
+     * household's, so it may name a control that is not in `controls`: one this caller may not run. The
+     * person's choice is kept by the app and sent on each read; the hub stores nothing.
+     */
+    getOwnTileChoiceOptions: method(
+      z.object({ deviceId: DeviceIdSchema, locale: localeField }),
+      TileChoiceOptionsSchema.nullable(),
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**
      * Change the choice. Each field given replaces its own; `null` resets that field to automatic;
@@ -404,6 +480,14 @@ export const deviceTilesCapability = {
          * the call and the detail use the same stored choice as that tile. Absent = the device's own.
          */
         choiceFrom: DeviceIdSchema.optional(),
+        /**
+         * The caller's own choice the tile was drawn with (`choices` of `getTiles`): the action is looked
+         * up on, and the answered tile drawn with, that same choice. So it can make available an action
+         * the stored choice leaves out, never one the caller may not run: what they see, their right to
+         * run it and the phone lock are judged the same with it. Ignored for a linked action and for a
+         * share link.
+         */
+        choice: TileChoiceSchema.optional(),
         locale: localeField,
       }),
       TileRunResultSchema,
@@ -426,6 +510,11 @@ export const deviceTilesCapability = {
          * the call and the detail use the same stored choice as that tile. Absent = the device's own.
          */
         choiceFrom: DeviceIdSchema.optional(),
+        /**
+         * The caller's own choice the tile was drawn with (`choices` of `getTiles`): only the answered
+         * tile follows it, the control runs the same without it. Ignored for a share link.
+         */
+        choice: TileChoiceSchema.optional(),
         locale: localeField,
       }),
       TileRunResultSchema,

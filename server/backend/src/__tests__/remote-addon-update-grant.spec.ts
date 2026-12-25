@@ -106,6 +106,11 @@ describe('$core-caps addons.updatePackage from a node', () => {
     hub.createService(
       buildCoreCapService(h.router, new HttpRequestCensus(), {
         ownNodeId: 'hub',
+        deviceScopeLookup: {
+          getAncestors: () => [],
+          getType: () => null,
+          getLocation: () => null,
+        },
         ...(withGrant ? { remoteUpdateGrant: h.grant } : {}),
       }),
     )

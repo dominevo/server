@@ -16,9 +16,8 @@ describe('weekTitle', () => {
 })
 
 describe('viewTitle', () => {
-  it('names the month for month and agenda, the day for day', () => {
+  it('names the month for month, the day for day', () => {
     expect(viewTitle('month', local(2026, 12, 20), 'en')).toBe('December 2026')
-    expect(viewTitle('agenda', local(2026, 12, 20), 'en')).toBe('December 2026')
     expect(viewTitle('day', local(2026, 12, 20), 'en')).toBe('Sunday, Dec 20')
   })
 })

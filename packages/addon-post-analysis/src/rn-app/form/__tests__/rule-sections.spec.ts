@@ -184,7 +184,7 @@ describe('media follows the KIND, not the trigger', () => {
       name: 'Node down',
       delivery: 'system-event' as const,
       targetIds: ['t1'],
-      media: { image: 'scene-boxes', gif: true } satisfies NcMediaPolicy,
+      media: { image: 'crop', gif: true } satisfies NcMediaPolicy,
     }
     expect(formToInput(form, { ownTargetIds: ['t1'], catalog: CATALOG }).media).toEqual({
       image: 'none',
@@ -192,7 +192,7 @@ describe('media follows the KIND, not the trigger', () => {
   })
 
   it('a DETECTION rule keeps every mode, the crop included', () => {
-    for (const image of ['scene-boxes', 'crop', 'clean', 'none'] as const) {
+    for (const image of ['clean', 'crop', 'none'] as const) {
       const form = {
         ...seedFormForKind('detection'),
         name: 'Person',

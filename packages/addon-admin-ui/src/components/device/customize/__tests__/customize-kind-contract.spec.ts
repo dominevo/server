@@ -1,7 +1,8 @@
 /**
  * One contract, every kind (D1098). A kind either implements a piece or says why
  * it does not need it; and every kind whose record names a SOURCE device in
- * another record lists that record on the source ("Used by") and removes it by
+ * another record lists that record on the source ("Used by", or "Controls" for a
+ * linked trigger, D1251) and removes it by
  * editing the owner — planned on a read taken at Save, so two consecutive saves
  * never write over each other and a stale list never resurrects a removed usage.
  */
@@ -10,6 +11,7 @@ import {
   type Composition,
   type CompositionSourceRef,
   LINKED_TRIGGER_TEMPLATE_ID,
+  linkedTriggerActionParamsOf,
   linkedTriggerActionValues,
   type MediaCommandMap,
   type TemplateInstance,
@@ -20,14 +22,15 @@ import { CUSTOMIZE_KINDS, type CustomizeKind, gapsOf, reasonsOf } from '../custo
 import {
   compositionEntries,
   planCompositionRemoval,
-  planTriggerRemoval,
-  triggerEntries,
   USED_BY_KINDS,
   usedByKindOf,
   type UsedByEntry,
   type UsedByKind,
 } from '../kinds/used-by-model'
 import { planRemoteRemoval, remoteEntries } from '../kinds/used-by-remote'
+import { type LinkReads, sideOps, sideRows } from '../triggers/link-sides'
+import { withoutRow } from '../triggers/linked-triggers-model'
+import { EMPTY_DRAFT, withRemoval } from '../triggers/trigger-draft'
 
 const HOST: CompositionSourceRef = { addonId: 'x', stableId: 'host' }
 const SRC: CompositionSourceRef = { addonId: 'x', stableId: 'src' }
@@ -38,9 +41,7 @@ function from(source: CompositionSourceRef, cap: string, fieldPath: string) {
 }
 
 /** A stored composition in which SRC feeds exactly one usage of `kind`, beside a neighbour that must survive. */
-const COMPOSITIONS: Readonly<
-  Record<Exclude<UsedByKind, 'triggered-by' | 'config-extension'>, Composition>
-> = {
+const COMPOSITIONS: Readonly<Record<Exclude<UsedByKind, 'config-extension'>, Composition>> = {
   'field-override': {
     target: { kind: 'existing', device: HOST },
     features: [
@@ -172,9 +173,9 @@ describe.each(CUSTOMIZE_KINDS)('Customize kind %s', (kind: CustomizeKind) => {
     else expect(spec.stamp).toHaveProperty('present.field')
   })
 
-  it('has a linked side that is either the Used by list or a stated reason', () => {
+  it('has a linked side that is the Used by list, its own section or a stated reason', () => {
     if ('present' in spec.linkedSide) {
-      expect(usedByKindOf(kind) || kind === 'linked-devices').toBe(true)
+      expect(usedByKindOf(kind) || kind === 'linked-devices' || kind === 'triggered-by').toBe(true)
     } else if ('notNeeded' in spec.linkedSide) {
       expect(USED_BY_KINDS).not.toContain(kind)
       expect(spec.linkedSide.notNeeded.trim().length).toBeGreaterThan(20)
@@ -185,8 +186,7 @@ describe.each(CUSTOMIZE_KINDS)('Customize kind %s', (kind: CustomizeKind) => {
 })
 
 const COMPOSITION_KINDS = USED_BY_KINDS.flatMap(
-  (k): readonly Exclude<UsedByKind, 'triggered-by' | 'config-extension'>[] =>
-    k === 'triggered-by' || k === 'config-extension' ? [] : [k],
+  (k): readonly Exclude<UsedByKind, 'config-extension'>[] => (k === 'config-extension' ? [] : [k]),
 )
 
 describe.each(COMPOSITION_KINDS)('Used by: %s', (kind) => {
@@ -235,36 +235,46 @@ describe.each(COMPOSITION_KINDS)('Used by: %s', (kind) => {
   })
 })
 
-describe('Used by: triggered-by', () => {
-  it('lists the trigger that watches the source, named after the device it commands', () => {
-    const entries = triggerEntries(SOURCE_ID, [TRIGGER], (id) => `dev${String(id)}`)
-    expect(entries).toEqual([
-      expect.objectContaining({
-        kind: 'triggered-by',
-        blockId: 't1',
-        ownerName: 'dev3',
-      }),
-    ])
-    expect(triggerEntries(99, [TRIGGER], () => 'x')).toEqual([])
+describe('Controls: triggered-by', () => {
+  const reads = (deviceId: number, all: readonly TemplateInstance[]): LinkReads => ({
+    deviceId,
+    commanding: [],
+    all,
+  })
+  /** What Save writes once the source drops its row from `stored`. */
+  const opsAfterRemoval = (stored: TemplateInstance) => {
+    const source = reads(SOURCE_ID, [stored])
+    const draft = withRemoval(EMPTY_DRAFT, stored, withoutRow(stored, SOURCE_ID))
+    return sideOps(source, draft, 'source')
+  }
+
+  it('is not in the Used by list: a link is listed once on its source', () => {
+    expect(usedByKindOf('triggered-by')).toBe(false)
+  })
+
+  it('lists the trigger on each device that fires it, and on no other', () => {
+    const rowsOf = (id: number) => sideRows(reads(id, [TRIGGER]), EMPTY_DRAFT, 'source')?.rows
+    expect(rowsOf(SOURCE_ID)?.map((r) => r.blockId)).toEqual(['t1'])
+    expect(rowsOf(8)?.map((r) => r.blockId)).toEqual(['t1'])
+    expect(rowsOf(99)).toEqual([])
   })
 
   it('removal drops only this source, and deletes a trigger that watched only it', () => {
-    const plan = planTriggerRemoval(TRIGGER, SOURCE_ID)
-    if (plan.kind !== 'update') throw new Error('expected an update')
-    expect(plan.params.sources).toHaveLength(1)
+    const [op, ...rest] = opsAfterRemoval(TRIGGER)
+    expect(rest).toEqual([])
+    if (op?.kind !== 'update') throw new Error('expected an update')
+    expect(linkedTriggerActionParamsOf(op.instance.values)?.sources).toEqual([
+      { kind: 'device-fired', deviceId: 8 },
+    ])
     const only: TemplateInstance = {
       ...TRIGGER,
       values: linkedTriggerActionValues({
-        ...plan.params,
+        targetDeviceId: 3,
+        action: { actionId: 'switch.toggle' },
         sources: [{ kind: 'device-fired', deviceId: SOURCE_ID }],
       }),
     }
-    expect(planTriggerRemoval(only, SOURCE_ID)).toEqual({ kind: 'delete' })
-  })
-
-  it('a trigger that no longer watches the source is gone, never written over', () => {
-    expect(planTriggerRemoval(TRIGGER, 99)).toEqual({ kind: 'gone' })
-    expect(planTriggerRemoval(undefined, SOURCE_ID)).toEqual({ kind: 'gone' })
+    expect(opsAfterRemoval(only)).toEqual([{ kind: 'delete', blockId: 't1', expectedUpdatedAt: 5 }])
   })
 })
 

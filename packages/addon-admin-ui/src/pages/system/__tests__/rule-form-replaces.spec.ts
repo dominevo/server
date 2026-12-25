@@ -17,7 +17,7 @@ const STORED: NcRule = {
   delivery: 'immediate',
   conditions: { classes: ['person'] },
   targets: [{ targetId: 't1' }],
-  media: { attach: 'best' },
+  media: { image: 'crop' },
   throttle: { cooldownSec: 60, scope: 'rule-device' },
   priority: 3,
   createdBy: 'admin',

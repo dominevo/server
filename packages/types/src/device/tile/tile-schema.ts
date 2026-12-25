@@ -13,6 +13,7 @@ import { z } from 'zod'
 import type { Phrase } from '../../i18n/phrase.js'
 import { IconKeySchema, type IconKey } from '../icon-catalog.js'
 import { HeroToneSchema, type HeroTone } from '../hero/hero-state.js'
+import { TileChoiceSchema, type TileChoice } from './tile-choice-shape.js'
 import {
   TileActionIdSchema,
   TileAnimationSchema,
@@ -552,6 +553,11 @@ export interface TileRequest {
    */
   readonly choiceFrom?: number | undefined
   /**
+   * The caller's OWN choice (planning#1543): it wins, field by field, over every stored one,
+   * whichever device that comes from. Absent = the stored choice alone.
+   */
+  readonly ownChoice?: TileChoice | undefined
+  /**
    * A linked action's own name and whether it asks for input: an action is no device, nothing is read for it.
    * `at` is the stamp of its link record, so the tile reads the same until the link changes.
    */
@@ -566,6 +572,7 @@ export const TileRequestSchema: z.ZodType<TileRequest> = z.object({
   iconOverride: IconKeySchema.optional(),
   notification: TileNotificationSchema.optional(),
   choiceFrom: z.number().int().nonnegative().optional(),
+  ownChoice: TileChoiceSchema.optional(),
   action: z
     .object({ name: z.string(), needsInput: z.boolean(), at: z.number().optional() })
     .optional(),

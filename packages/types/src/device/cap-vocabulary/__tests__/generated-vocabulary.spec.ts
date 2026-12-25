@@ -101,8 +101,10 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
  * comparisons against the fixture leave them out.
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
-  // planning#1452: every person's own calendar reminder rule.
-  'calendar-notifications',
+  // planning#1504 (D1244): the rules every addon offers, and the one door to them.
+  'notification-source',
+  'app-rules',
+  'calendar-digest-adoption',
   // planning#1348: one typed picker source for devices, actions and notifiers.
   'pickable-entities',
   // planning#1383 (D1205): geocoding and the map provider as system singletons.
@@ -179,6 +181,7 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'permissions',
   // planning#946: the generic sharing of a resource with users.
   'sharing',
+  'dashboards',
   // planning#946: named places with a radius, served by the orchestrator.
   'places',
   // planning#966 (D1156): Net tools — the host registry, its files and the node-side connector.

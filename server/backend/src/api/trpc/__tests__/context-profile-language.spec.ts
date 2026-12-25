@@ -33,6 +33,7 @@ function setup() {
     getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
+    isPersistedDeviceAbsent: () => false,
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => h.registry,
   }

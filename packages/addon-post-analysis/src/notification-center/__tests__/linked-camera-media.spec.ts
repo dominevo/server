@@ -11,8 +11,8 @@ const stills: NcLinkedStills = {
 
 describe('linked camera media', () => {
   it('defaults to mosaic when the rule says nothing', () => {
-    expect(linkedCameraMode({ attach: 'best' })).toBe('mosaic')
-    expect(linkedCameraMode({ attach: 'best', linkedCameras: 'each' })).toBe('each')
+    expect(linkedCameraMode({})).toBe('mosaic')
+    expect(linkedCameraMode({ linkedCameras: 'each' })).toBe('each')
   })
 
   it('mosaic: the composed picture is the still; the model gets the raw tiles', () => {

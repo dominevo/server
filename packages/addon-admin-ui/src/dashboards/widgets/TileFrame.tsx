@@ -9,6 +9,7 @@ export const TONE_FILL: Readonly<Record<HeroTone, string>> = {
   warning: 'bg-warning-fill text-warning-on',
   danger: 'bg-danger-fill text-danger-on',
   primary: 'bg-primary-fill text-primary-on',
+  heat: 'bg-heat-fill text-heat-on',
   info: 'bg-info-fill text-info-on',
   muted: 'bg-surface-hover text-foreground-muted',
 }

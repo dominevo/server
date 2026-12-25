@@ -14,10 +14,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The menu folds to its icons while a dashboard is edited, and goes back as it was afterwards
+
+## [0.1.171] - 2026-12-25
+
+### Changed
+
+- The calls for the rules of the apps are listed with the other API methods
+- The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone. A new digest has no tags, no title or text of its own, no settings for single targets and no season or holiday schedule; a digest that uses one of these stays in the notification centre as it is.
+- The Apps area says when each rule was last sent, names the app rules that could not be read, and shows the messages in your language
+- An app rule whose targets you may not see says Not shown in the Targets column
+- An app rule that is on but has no destination says so in the rules list: nothing is sent
+- An app rule whose every destination is switched off or gone says so in the rules list: nothing is sent
+
 ### Fixed
 
+- A chosen destination that is not offered right now keeps its name or says that it cannot be checked, and is called not available only when it is really gone
+
+## [0.1.170] - 2026-12-25
+
+### Changed
+
+- The rule editor offers three pictures (clean scene, crop, none); the boxed scene and the zone and path switches are gone, the debug tools of a notifier draw them.
+- Device lists: names stay readable beside devices with long controls (dimmers, fans, thermostats), on a phone too
+- Customize tab: a device that can fire events has a Controls section listing what it commands, where you add, edit, switch off and remove those links
+- Customize tab: saving a linked trigger that someone else changed while you were editing it is refused with a message, instead of overwriting their change
 - A command (unlock, open, arm) given while the page knows the hub is not connected fails with an error instead of running when the hub returns; one given in the first seconds of a silent network drop may still run, and its result is reported as unknown
 - Updating or restarting a node while the hub is not connected says that the command was not sent, instead of that its result is unknown
+
+## [0.1.169] - 2026-12-24
+
+### Changed
+
+- Badges and check marks on the primary colour are readable in the light theme
+- The new heat pump state Running and water heater state On are translated
+- The rule editor no longer offers "Ask me to confirm detections"; use Debug tools on the target instead
+- The Alarm page says no device is active when a mode's rules exclude every device they name; it said there was no device restriction
+- The API explorer lists the dashboards methods
 
 ## [0.1.168] - 2026-12-24
 

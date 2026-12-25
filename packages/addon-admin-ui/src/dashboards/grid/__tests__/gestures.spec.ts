@@ -1,7 +1,14 @@
 import type { GridItem, SectionPos } from '@dominevo/types/client'
 import { describe, expect, it } from 'vitest'
 import { canvasHeight, sectionBoxes, toPxRect, widgetBox, widgetCells } from '../geometry'
-import { arrowEdit, editOf, type GridEdit, type GridLayout, pullCorner, samePlaces } from '../gestures'
+import {
+  arrowEdit,
+  editOf,
+  type GridEdit,
+  type GridLayout,
+  pullCorner,
+  samePlaces,
+} from '../gestures'
 
 /** Twelve columns of 100 px, gap included. */
 const WIDTH = 1182

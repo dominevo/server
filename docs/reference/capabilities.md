@@ -4,7 +4,7 @@
 
 # Capabilities
 
-260 capability definitions in `packages/types/src/capabilities/`.
+263 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (144)
+## System-scoped (147)
 
 Singleton or collection providers, addressed without a device.
 
@@ -160,6 +160,7 @@ Singleton or collection providers, addressed without a device.
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
 | `ai-assist` | 7 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
+| `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |
 | `artifacts` | 9 | — | — | — | — | `artifacts` |
@@ -171,7 +172,7 @@ Singleton or collection providers, addressed without a device.
 | `backup` | 20 | — | — | — | — | `backup-orchestrator` |
 | `board-key-source` | 3 | — | — | — | — | `provider-homeassistant` |
 | `broker` | 6 | ✓ | — | — | — | `google-services` `import-alexa` `matter-broker` `mqtt-broker` `provider-homeassistant` `provider-unraid` `smtp-nodemailer` |
-| `calendar-notifications` | 4 | — | — | — | — | `calendars` |
+| `calendar-digest-adoption` | 1 | — | — | — | — | `calendars` |
 | `calendar-source` | 8 | — | — | — | ✓ | `google-services` `provider-homeassistant` `waste-collections` `calendars` |
 | `calendars` | 5 | — | — | — | — | `calendars` |
 | `calendars-edit` | 4 | — | — | — | — | — |
@@ -182,6 +183,7 @@ Singleton or collection providers, addressed without a device.
 | `composer` | 2 | — | — | — | ✓ | `composer` |
 | `core-blocks` | 28 | — | — | — | — | `core-blocks` |
 | `custom-model-registry` | 2 | — | — | — | ✓ | `model-studio` |
+| `dashboards` | 7 | — | — | — | — | `local-auth` |
 | `data-store-provider` | 18 | — | — | — | ✓ | `sqlite-settings` |
 | `database-snapshot` | 2 | — | — | — | ✓ | `sqlite-settings` |
 | `daylight-phase` | 3 | — | — | — | — | `core-blocks` |
@@ -192,9 +194,9 @@ Singleton or collection providers, addressed without a device.
 | `device-history` | 15 | — | — | — | — | `device-history` |
 | `device-manager` | 139 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
-| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `core-blocks` |
+| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `local-auth` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
-| `device-tiles` | 18 | — | — | — | — | — |
+| `device-tiles` | 19 | — | — | — | — | — |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
 | `egress-routes` | 11 | — | — | — | — | `local-network` |
 | `embedding-encoder` | 4 | — | — | — | ✓ | `embedding-encoder` |
@@ -245,6 +247,7 @@ Singleton or collection providers, addressed without a device.
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
 | `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
 | `notification-send` | 2 | — | — | — | — | `pipeline-analytics` |
+| `notification-source` | 7 | — | — | — | ✓ | `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |

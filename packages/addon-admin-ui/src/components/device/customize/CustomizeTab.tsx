@@ -3,7 +3,7 @@
  * (D663). It stores nothing: the assignment cards merge a feature into the
  * block, identity writes the authorities that already exist, links are the
  * D648 slot. What it claims about the block is one of five answered states
- * (D315). Order: identity, status, the one table (linked devices, linked actions and triggers are rows of it).
+ * (D315). Order: identity, status, the one table (linked devices, linked actions and links by event are rows of it).
  */
 import {
   COMPOSER_ADDON_ID,
@@ -44,6 +44,7 @@ const DRAFT_ORDER: readonly string[] = [
   'linked-cameras',
   'linked-actions',
   'triggers',
+  'controls',
   'config-remote',
   'config-fan-presets',
   'providers',
@@ -55,6 +56,7 @@ const COMPOSED_DRAFT_ORDER: readonly string[] = [
   'owner',
   'linked-actions',
   'triggers',
+  'controls',
   'config-remote',
   'config-fan-presets',
 ]

@@ -2,14 +2,18 @@
  * Who a raise is for (planning#1504): one recipient of the call, turned into the targets a row is
  * written for, or into the typed reason it is not.
  *
- * A `user` recipient is that person's own targets: the ones whose owner is that user. Disabled
- * ones are left out; a person with none left is answered `no-target`. Absent from a catalogue that
+ * A `user` recipient is that person's PERSONAL DEVICES: the targets they own of the app's kind
+ * (`DOMINEVO_APP_TARGET_KIND`, the app on a phone or tablet). Owning a target is not enough: an
+ * administrator owns the speakers, the messaging targets, the e-mail and the groups, and those are
+ * reached only when they are named by id (planning#1574). Disabled devices are left out; a person
+ * with none left is answered `no-target`. Absent from a catalogue that
  * was only partly read is not absent: the holder that did not answer may own the target, so the
  * answer is a failure the caller raises again, never a refusal. That holds for a person too: the
  * targets that were read are queued, and the caller is still told that some may be missing
  * (`partial`), so it raises again and the rows already there answer `duplicate`.
  */
 import type { ArtifactReadPolicy, NotificationSendRecipient } from '@dominevo/types'
+import { DOMINEVO_APP_TARGET_KIND } from '@dominevo/types'
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 
 /** The target catalogue as one read of it answered. */
@@ -55,7 +59,10 @@ export function resolveRaiseRecipient(
     return { kind: 'targets', targets: [target] }
   }
   const own = catalogue.targets.filter(
-    (candidate) => candidate.ownerUserId === recipient.userId && candidate.enabled,
+    (candidate) =>
+      candidate.ownerUserId === recipient.userId &&
+      candidate.kind === DOMINEVO_APP_TARGET_KIND &&
+      candidate.enabled,
   )
   if (own.length > 0) {
     return {

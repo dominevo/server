@@ -4,8 +4,11 @@
 import { addDays, addMonths, monthGridSpan, startOfDay, startOfWeek } from './calendar-dates.js'
 import type { CalendarView } from './calendar-types.js'
 
-/** How far ahead the agenda reads. */
-export const AGENDA_DAYS = 60
+/**
+ * The days of one window of the Agenda. With the day of slack each side that `fetchWindow` adds, and the hour a day
+ * gains when summer time ends, a window stays under the 62 days the hub answers in one read.
+ */
+export const AGENDA_DAYS = 59
 
 export interface DayRange {
   readonly firstDayMs: number
@@ -27,9 +30,19 @@ export function visibleRange(view: CalendarView, anchorMs: number): DayRange {
     }
     case 'day':
       return { firstDayMs: day, endDayMs: addDays(day, 1) }
-    case 'agenda':
-      return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS) }
   }
+}
+
+/** The days the Agenda section lists: from the given day on, `windows` times its window of days. */
+export function agendaRange(fromMs: number, windows = 1): DayRange {
+  const day = startOfDay(fromMs)
+  return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS * windows) }
+}
+
+/** The days of the Agenda's window number `index` (0 is the first): windows follow each other with no day between. */
+export function agendaWindowRange(fromMs: number, index: number): DayRange {
+  const day = startOfDay(fromMs)
+  return { firstDayMs: addDays(day, AGENDA_DAYS * index), endDayMs: addDays(day, AGENDA_DAYS * (index + 1)) }
 }
 
 /** The window asked of the hub: the visible days with a day of slack each side (all-day events are UTC dates). */
@@ -37,13 +50,12 @@ export function fetchWindow(range: DayRange): { readonly startMs: number; readon
   return { startMs: addDays(range.firstDayMs, -1), endMs: addDays(range.endDayMs, 1) }
 }
 
-/** The anchor after a previous / next step: a month, a week, a day, or an agenda page of a week. */
+/** The anchor after a previous / next step: a month, a week or a day. */
 export function stepAnchor(view: CalendarView, anchorMs: number, direction: -1 | 1): number {
   switch (view) {
     case 'month':
       return addMonths(anchorMs, direction)
     case 'week':
-    case 'agenda':
       return addDays(anchorMs, direction * 7)
     case 'day':
       return addDays(anchorMs, direction)

@@ -138,7 +138,7 @@ export const NAME_COLUMN_PIN_CLASS = 'md:sticky md:left-0 md:z-[1]' as const
  * one nowrap line holding the row's ONE main control and the status dot; the
  * row's other actions live in the kebab menu (the phone bottom sheet), so the
  * cell stays narrow enough for the name to keep a readable width
- * (`min-w-[6.5rem]` is the floor).
+ * (`min-w-[6.5rem]` is the floor, `CONTROLS_CELL_MAX_CLASS` the cell's bound).
  *
  * From `md` up the fixed `w-64` width, the one-line truncated name, the pin
  * and the inline actions return.
@@ -152,8 +152,27 @@ export const NAME_COLUMN_TRUNCATE_BREAKPOINT = 'md' as const
 export const NAME_COLUMN_WIDTH_CLASS = 'w-full min-w-[6.5rem] md:w-64 md:max-w-[16rem]' as const
 
 /**
- * The controls cell is one line at every width. It must never wrap: a wrapping
- * cluster stacks its controls one per line and the row grows to several times
- * its height on a phone.
+ * ── The controls cell: one line, one bound ────────────────────────────────
+ *
+ * The table sizes this column to its widest cell, so one long control (a dimmer,
+ * a fan with speed and mode) would take its width from every row's name. The
+ * cell therefore has ONE maximum width, the same for every device type, and what
+ * does not fit folds inside it (`FleetControlsBound`): it never wraps, never
+ * grows the column and never scrolls the page.
  */
-export const PREVIEW_CELL_CLASS = 'whitespace-nowrap' as const
+export const CONTROLS_CELL_MAX_CLASS = 'max-w-[9rem] sm:max-w-[17rem] xl:max-w-[19rem]' as const
+
+/**
+ * What a folded row hides. A control marks its secondary pieces `data-row-fold`
+ * (the slider beside a switch, the mode list beside a thermostat's steps); the
+ * unmarked rest is the row's main control.
+ */
+export const ROW_FOLD_CLASS = '[&_[data-row-fold]]:hidden' as const
+
+/**
+ * Pieces a control hides on a phone wherever its row is drawn (`data-row-fold="phone"`).
+ * The phone sheet shows the whole control, so it brings them back, on a second
+ * line when the control is wider than the sheet.
+ */
+export const SHEET_WHOLE_CONTROL_CLASS =
+  '[&_[data-row-fold=phone]]:inline-flex [&_:has(>[data-row-fold])]:flex-wrap [&_:has(>[data-row-fold])]:justify-end' as const

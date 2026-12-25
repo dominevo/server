@@ -4,8 +4,8 @@
  * `rowsForArea` (see `unified-rules-model`) decides WHICH rows a strip tab
  * shows; this module decides how they are drawn. Every family keeps its own
  * column builder — the event rules' `ruleColumns` / `systemRuleColumns`, and the
- * Summaries / Timelapses / Calendar-events / Energy-summary builders exported from their
- * producer files — and each is lifted onto `UnifiedRuleRow` by narrowing the
+ * Summaries / Timelapses / Energy-summary builders exported from their producer files,
+ * and the apps' rules' — and each is lifted onto `UnifiedRuleRow` by narrowing the
  * row to the family's own view. A cell is therefore the SAME control wherever
  * it appears: a second copy is how two tables start behaving differently.
  *
@@ -16,12 +16,9 @@
 
 import type { NcRule } from '@dominevo/types'
 import { type DataColumn, forwardRowApi } from '@dominevo/ui-library'
-import type { CalendarEventsRuleView } from './notification-calendar-events.helpers'
-import { calendarScheduleLabel } from './notification-calendar-events.helpers'
-import {
-  calendarEventsColumns,
-  type CalendarEventsColumnsDeps,
-} from './NotificationCalendarEventsPage'
+import { sendTimesLabel } from './notification-digest.helpers'
+import { sourceRuleColumns, type SourceRuleColumnsDeps } from './notification-source-rule-columns'
+import type { SourceRuleView } from './source-rules.helpers'
 import {
   deviceReportColumns,
   type DeviceReportColumnsDeps,
@@ -34,7 +31,7 @@ import { isRuleSectionArea, type RulesAreaKey } from './notification-rules-area'
 import { isSystemSectionKey } from './notification-rules.helpers'
 import { summaryWindowLabel, type SummaryRuleView } from './notification-summaries.helpers'
 import { timelapseScheduleLabel, type TimelapseRuleView } from './notification-timelapse.helpers'
-import { unifiedKindLabel, type UnifiedRuleRow } from './unified-rules-model'
+import { unifiedTypeLabel, type UnifiedRuleRow } from './unified-rules-model'
 import i18n from '../../i18n/index'
 
 /** Every family's column deps, supplied by the host page. */
@@ -42,7 +39,7 @@ export interface UnifiedColumnsDeps {
   readonly event: RuleColumnsDeps
   readonly summary: SummaryColumnsDeps
   readonly timelapse: TimelapseColumnsDeps
-  readonly calendar: CalendarEventsColumnsDeps
+  readonly source: SourceRuleColumnsDeps
   readonly deviceReport: DeviceReportColumnsDeps
 }
 
@@ -63,8 +60,8 @@ function summaryOf(row: UnifiedRuleRow): SummaryRuleView | null {
 function timelapseOf(row: UnifiedRuleRow): TimelapseRuleView | null {
   return row.family === 'timelapse' ? row.rule : null
 }
-function calendarOf(row: UnifiedRuleRow): CalendarEventsRuleView | null {
-  return row.family === 'calendar-events' ? row.rule : null
+function sourceOf(row: UnifiedRuleRow): SourceRuleView | null {
+  return row.family === 'source' ? row.rule : null
 }
 function deviceReportOf(row: UnifiedRuleRow): DeviceReportRuleView | null {
   return row.family === 'device-report' ? row.rule : null
@@ -115,7 +112,7 @@ function sharedColumn(
   const event = columnOf(ruleColumns(deps.event), key)
   const summary = columnOf(summaryColumns(deps.summary), key)
   const timelapse = columnOf(timelapseColumns(deps.timelapse), key)
-  const calendar = columnOf(calendarEventsColumns(deps.calendar), key)
+  const source = columnOf(sourceRuleColumns(deps.source), key)
   const deviceReport = columnOf(deviceReportColumns(deps.deviceReport), key)
   return {
     key,
@@ -132,8 +129,8 @@ function sharedColumn(
           return summary?.render(row.rule, index, api) ?? null
         case 'timelapse':
           return timelapse?.render(row.rule, index, api) ?? null
-        case 'calendar-events':
-          return calendar?.render(row.rule, index, api) ?? null
+        case 'source':
+          return source?.render(row.rule, index, api) ?? null
         case 'device-report':
           return deviceReport?.render(row.rule, index, api) ?? null
       }
@@ -150,10 +147,10 @@ function producerWhenLabel(row: UnifiedRuleRow): string | null {
       return summaryWindowLabel(row.rule.window)
     case 'timelapse':
       return timelapseScheduleLabel(row.rule.schedule)
-    case 'calendar-events':
-      return calendarScheduleLabel(row.rule.schedule)
+    case 'source':
+      return row.rule.summary ?? ''
     case 'device-report':
-      return calendarScheduleLabel(row.rule.schedule)
+      return sendTimesLabel(row.rule.schedule)
   }
 }
 
@@ -171,7 +168,17 @@ function whenColumn(deps: UnifiedColumnsDeps): DataColumn<UnifiedRuleRow> {
     render: (row, index, table) => {
       const label = producerWhenLabel(row)
       if (label !== null) {
-        return <span className="text-caption text-foreground-subtle">{label}</span>
+        // An app writes its own summary, of any length: bounded here, whole in the Apps area.
+        return row.family === 'source' ? (
+          <span
+            title={label}
+            className="block max-w-64 truncate text-caption text-foreground-subtle"
+          >
+            {label}
+          </span>
+        ) : (
+          <span className="text-caption text-foreground-subtle">{label}</span>
+        )
       }
       return row.family === 'event'
         ? (trigger?.render(row.rule, index, forwardRowApi(table, row)) ?? null)
@@ -190,7 +197,7 @@ function allColumns(deps: UnifiedColumnsDeps): readonly DataColumn<UnifiedRuleRo
       nowrap: true,
       render: (row) => (
         <span className="text-caption text-foreground-subtle" data-testid={`rule-type-${row.id}`}>
-          {unifiedKindLabel(row.kind)}
+          {unifiedTypeLabel(row)}
         </span>
       ),
     },
@@ -212,7 +219,7 @@ export function columnsForArea(
   if (area === 'all') return allColumns(deps)
   if (area === 'summaries') return liftAll(summaryColumns(deps.summary), summaryOf)
   if (area === 'timelapses') return liftAll(timelapseColumns(deps.timelapse), timelapseOf)
-  if (area === 'calendar-events') return liftAll(calendarEventsColumns(deps.calendar), calendarOf)
+  if (area === 'apps') return liftAll(sourceRuleColumns(deps.source), sourceOf)
   if (area === 'device-reports') {
     return liftAll(deviceReportColumns(deps.deviceReport), deviceReportOf)
   }

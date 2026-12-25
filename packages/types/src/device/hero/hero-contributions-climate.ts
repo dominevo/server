@@ -32,6 +32,7 @@ import {
   reading,
   type HeroContribution,
 } from './hero-contribution-kit.js'
+import { waterHeaterHeatOf } from './heating-activity.js'
 import type { HeroFragment } from './hero-fragment.js'
 import {
   airQualityMeasurement,
@@ -412,8 +413,14 @@ const waterHeaterContribution = contribution(
       ),
     ]
     const level = levelWithin(slice.targetTemp, range)
+    const heat = waterHeaterHeatOf(slice)
     return {
       reading: reading('climate-control', isOff ? 'off' : 'on'),
+      tileState: {
+        kind: 'water-heater',
+        state: isOff ? 'off' : 'heating',
+        ...(heat === undefined ? {} : { activity: heat }),
+      },
       title: label,
       facts: status === null ? [] : [fact('climate', 'flame', status)],
       ...(slice.currentTemp === null

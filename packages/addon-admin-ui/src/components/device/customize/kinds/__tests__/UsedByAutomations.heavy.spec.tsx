@@ -2,7 +2,7 @@
  * "Used by" lists the automations that name the device in a trigger, a
  * condition or an action target — one row per automation, linked to its
  * editor — leaves out the linked trigger that stores a Customize link (it is
- * already a "Trigger" row), and says so when the automations could not be read.
+ * already a "Triggered by" or "Controls" row), and says so when the automations could not be read.
  */
 import {
   type AutomationRecipe,
@@ -103,11 +103,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useCoreBlocksList: () => ({ ...listed.current, refetch }),
     useCoreBlocksListCompositions: () => ({
       data: { state: 'loaded', views: [] },
-      isError: false,
-      refetch,
-    }),
-    useCoreBlocksListTemplateInstances: () => ({
-      data: { instances: [] },
       isError: false,
       refetch,
     }),

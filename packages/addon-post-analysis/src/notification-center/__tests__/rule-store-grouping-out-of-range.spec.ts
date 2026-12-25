@@ -40,7 +40,7 @@ function streamOfflineRule(
       },
     },
     targets: [{ targetId: 'tgt-1' }],
-    media: { attach: 'none' },
+    media: { image: 'none' },
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     createdBy: 'admin',

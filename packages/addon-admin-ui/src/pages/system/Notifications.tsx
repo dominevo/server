@@ -48,7 +48,7 @@ const TABS_WITH_CREATE = new Set([RULES_TAB_ID])
 function producerCreateType(area: RulesAreaKey): CreateRuleType | null {
   if (area === 'summaries') return 'summary'
   if (area === 'timelapses') return 'timelapse'
-  if (area === 'calendar-events') return 'calendar-events'
+  if (area === 'apps') return 'source'
   if (area === 'device-reports') return 'device-report'
   return null
 }
@@ -84,8 +84,8 @@ function rulesHeaderActions(
             ? 'summary-new'
             : area === 'timelapses'
               ? 'timelapse-new'
-              : area === 'calendar-events'
-                ? 'calendar-events-new'
+              : area === 'apps'
+                ? 'source-rule-new'
                 : 'device-report-new'
         }
       >

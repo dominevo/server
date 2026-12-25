@@ -1,6 +1,6 @@
 /**
  * The activation history of one linked trigger, under its name in both
- * directions of the Customize table ("Triggered by" and "Used by"): the last
+ * directions of the Customize table ("Triggered by" and "Controls"): the last
  * activation as one line, and a dialog with the recent ones. Read-only: the
  * runs come from the block's traces and nothing here writes.
  */

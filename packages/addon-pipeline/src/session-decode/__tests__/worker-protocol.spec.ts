@@ -81,6 +81,8 @@ describe('worker protocol guards', () => {
     }
     expect(isWorkerReply({ ...timing, decodeBackend: 'vaapi' })).toBe(true)
     expect(isWorkerReply({ ...timing, decodeBackend: 1 })).toBe(false)
+    expect(isWorkerReply({ ...timing, scalePath: 'cpu' })).toBe(true)
+    expect(isWorkerReply({ ...timing, scalePath: 1 })).toBe(false)
   })
 
   it('accepts nativeCropMiss with and without a reason', () => {

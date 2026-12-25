@@ -6,6 +6,8 @@
  *    call" and "another addon cannot cancel" fail;
  *  - answer a missing target from a partial catalogue as a refusal -> "a partly read catalogue" fails;
  *  - keep disabled targets of a person -> "a person with one device switched off" fails;
+ *  - drop the app-kind check of a person's targets -> "an administrator who owns" and "a person
+ *    who owns no phone" fail (planning#1574);
  *  - drop the hold and deadline checks -> "refuses a hold" and "refuses a deadline" fail;
  *  - drop the open check -> "refuses an open target" fails;
  *  - drop the owner / state / read-policy checks -> the three media tests fail;
@@ -28,6 +30,7 @@
  *  - keep a failed seed as the shared one -> "a seed that failed" fails.
  */
 import type { Alert, ArtifactRow, InMemoryRecords, NotificationRaiseInput } from '@dominevo/types'
+import { DOMINEVO_APP_TARGET_KIND, NOTIFIER_GROUP_KIND } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
@@ -52,6 +55,19 @@ const clock = { now: START }
 function target(id: string, extra: Partial<NcTargetRef> = {}): NcTargetRef {
   return { id, addonId: 'notifier', name: id, kind: 'push', enabled: true, ...extra }
 }
+
+/** The Dominevo app on a person's phone or tablet. */
+function phone(id: string, ownerUserId: string, extra: Partial<NcTargetRef> = {}): NcTargetRef {
+  return target(id, { kind: DOMINEVO_APP_TARGET_KIND, ownerUserId, ...extra })
+}
+
+/** Everything an administrator owns beside a phone (planning#1574). */
+const ADMIN_OTHER_TARGETS: readonly NcTargetRef[] = [
+  target('speaker', { kind: 'speaker', ownerUserId: 'root' }),
+  target('chat', { kind: 'chat', ownerUserId: 'root' }),
+  target('mail', { kind: 'email', ownerUserId: 'root' }),
+  target('family', { kind: NOTIFIER_GROUP_KIND, ownerUserId: 'root', memberIds: ['phone-root'] }),
+]
 
 /** The transport's stamp, as it arrives beside the validated input. */
 function stamped<T extends object>(input: T, addonId: string): T {
@@ -78,6 +94,8 @@ interface World {
   readonly outbox: NcOutbox
   readonly provider: NcRaiseProvider
   readonly alerts: Alert[]
+  /** The warnings of the provider, in order. */
+  readonly warnings: { readonly message: string; readonly meta: unknown }[]
   targets: readonly NcTargetRef[]
   unreadable: readonly NcUnreadableHolder[]
   catalogueFails: boolean
@@ -96,16 +114,18 @@ function makeWorld(records: InMemoryRecords = makeNcRecords()): World {
     now: () => clock.now,
   })
   const alerts: Alert[] = []
+  const warnings: World['warnings'] = []
   const world: World = {
     records,
     outbox,
     alerts,
+    warnings,
     targets: [
-      target('phone-ann', { ownerUserId: 'ann' }),
-      target('tablet-ann', { ownerUserId: 'ann' }),
-      target('phone-bob', { ownerUserId: 'bob', enabled: false }),
-      target('watch-bob', { ownerUserId: 'bob' }),
-      target('phone-dan', { ownerUserId: 'dan', enabled: false }),
+      phone('phone-ann', 'ann'),
+      phone('tablet-ann', 'ann'),
+      phone('phone-bob', 'bob', { enabled: false }),
+      phone('watch-bob', 'bob'),
+      phone('phone-dan', 'dan', { enabled: false }),
       target('hall-panel'),
     ],
     unreadable: [],
@@ -115,7 +135,12 @@ function makeWorld(records: InMemoryRecords = makeNcRecords()): World {
     roster: [{ id: 'agenda', name: 'Agenda' }],
     language: 'en',
     provider: new NcRaiseProvider({
-      logger: makeSilentLogger(),
+      logger: {
+        ...makeSilentLogger(),
+        warn: (message, extras) => {
+          warnings.push({ message, meta: extras?.meta })
+        },
+      },
       outbox,
       now: () => clock.now,
       catalogue: async () => {
@@ -243,6 +268,52 @@ describe('raising through notification-send', () => {
       { recipient: 1, status: 'refused', reason: 'no-target' },
     ])
     expect(rows(world)).toHaveLength(0)
+  })
+
+  it('an administrator who owns a speaker, a chat, an e-mail and a group is reached on the phone only', async () => {
+    clock.now = START
+    const world = makeWorld()
+    world.targets = [phone('phone-root', 'root'), ...ADMIN_OTHER_TARGETS]
+    const answer = await world.provider.raise(
+      stamped(visit({ recipients: [{ kind: 'user', userId: 'root' }] }), 'agenda'),
+    )
+    expect(answer.results).toEqual([
+      { recipient: 0, targetId: 'phone-root', status: 'queued', deliveryId: rowId('phone-root') },
+    ])
+    expect(rows(world).map((row) => row['targetId'])).toEqual(['phone-root'])
+  })
+
+  it('a person who owns no phone is refused no-target, whatever else they own, and it is logged', async () => {
+    clock.now = START
+    const world = makeWorld()
+    world.targets = ADMIN_OTHER_TARGETS
+    const answer = await world.provider.raise(
+      stamped(visit({ recipients: [{ kind: 'user', userId: 'root' }] }), 'agenda'),
+    )
+    expect(answer.results).toEqual([{ recipient: 0, status: 'refused', reason: 'no-target' }])
+    expect(rows(world)).toHaveLength(0)
+    expect(world.warnings).toContainEqual({
+      message: 'raise not queued for a recipient',
+      meta: expect.objectContaining({ recipient: 0, reason: 'no-target' }),
+    })
+    // A partly read catalogue may be missing the phone: raised again, never refused.
+    world.unreadable = [{ addonId: 'other-notifier', error: 'timeout' }]
+    const partly = await world.provider.raise(
+      stamped(visit({ recipients: [{ kind: 'user', userId: 'root' }] }), 'agenda'),
+    )
+    expect(partly.results).toEqual([
+      { recipient: 0, status: 'failed', error: RAISE_CATALOGUE_PARTIAL },
+    ])
+  })
+
+  it('a speaker, a chat, an e-mail or a group is reached when it is chosen by id', async () => {
+    clock.now = START
+    const world = makeWorld()
+    world.targets = [phone('phone-root', 'root'), ...ADMIN_OTHER_TARGETS]
+    const chosen = ADMIN_OTHER_TARGETS.map(({ id }) => ({ kind: 'target' as const, targetId: id }))
+    const answer = await world.provider.raise(stamped(visit({ recipients: chosen }), 'agenda'))
+    expect(answer.results.map((result) => result.status)).toEqual(chosen.map(() => 'queued'))
+    expect(rows(world).map((row) => row['targetId'])).toEqual(chosen.map((c) => c.targetId))
   })
 
   it('a partly read catalogue fails the recipient it cannot place, and never refuses it', async () => {

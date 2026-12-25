@@ -112,6 +112,7 @@ import sharp from 'sharp'
 // schema cap for every attach. `getStepDefinition` is pure data (models,
 // inputClasses, cadence) — no addon context, no runtime state.
 import { getStepDefinition } from '../detection-pipeline/registry/step-definitions.js'
+import { dialTimingMeta } from '../session-decode/dial-timing-meta.js'
 import { forkDecodeWorker } from '../session-decode/fork-decode-worker.js'
 import { RunnerDecodeWorkers } from '../session-decode/live-decode-workers.js'
 import { resolveNativeLeaseKnobs } from '../session-decode/native-lease-config.js'
@@ -5628,15 +5629,9 @@ export default class PipelineRunnerAddon
                 // `avformat_find_stream_info` ran, which is the difference
                 // between two readings of `demuxerOpenMs` that are not the same
                 // measurement (see `session-decode/pull-demuxer-open.ts`).
-                ...(timing.dial
-                  ? {
-                      hwContextMs: timing.dial.hwContextMs,
-                      demuxerOpenMs: timing.dial.demuxerOpenMs,
-                      decoderCreateMs: timing.dial.decoderCreateMs,
-                      firstDecodeMs: timing.dial.firstDecodeMs,
-                      streamInfoProbed: timing.dial.streamInfoProbed,
-                    }
-                  : {}),
+                // `decodeBackend` and `scalePath` say HOW this session decodes:
+                // the hardware or `software`, and a GPU scale filter or `cpu`.
+                ...dialTimingMeta(timing.dial),
                 // What this attach ASKED the broker for (ms of history), off
                 // the dialed url. `0` = it asked for none.
                 preRollRequestMs: preRollRequestOf(source.restreamUrl),

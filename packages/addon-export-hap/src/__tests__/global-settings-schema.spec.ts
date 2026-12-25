@@ -39,6 +39,16 @@ describe('export-hap settings', () => {
     expect(await addon.getScopedSettingsSchema('cluster', CAP)).toBeNull()
     expect(await keysOf(addon)).toEqual(['interfaceName', 'clipRetentionDays'])
   })
+
+  it('says what a blank network interface means, and how to ask for every network', async () => {
+    const schema = await new ExportHapAddon().getScopedSettingsSchema('node', CAP)
+    const field = schema?.sections
+      .flatMap((s) => s.fields)
+      .find((f) => 'key' in f && f.key === 'interfaceName')
+    expect(field).toMatchObject({
+      description: expect.stringMatching(/blank.*internal address.*::.*every network/),
+    })
+  })
 })
 
 class Probe extends ExportHapAddon {

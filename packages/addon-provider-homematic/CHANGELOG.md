@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-24
+
+### Changed
+
+- The heating tab shows a thermostat that is heating now in the heating colour
+
 ## [0.1.26] - 2026-12-24
 
 ### Changed

@@ -11,7 +11,15 @@ export const HERO_SCENE_IDS: typeof HERO_SCENES = HERO_SCENES
 export type { HeroSceneId }
 
 /** Theme-token accent of a scene. Resolved to `text-<tone>`; particles use `currentColor`. */
-export type SceneTone = 'primary' | 'info' | 'success' | 'warning' | 'danger' | 'muted' | 'subtle'
+export type SceneTone =
+  | 'primary'
+  | 'heat'
+  | 'info'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'muted'
+  | 'subtle'
 
 export type SceneSpeed = 'slow' | 'normal' | 'fast'
 

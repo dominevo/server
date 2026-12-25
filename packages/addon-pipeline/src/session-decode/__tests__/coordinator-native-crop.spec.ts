@@ -207,8 +207,12 @@ describe('coordinator native crop (via FrameImage.nativeCrop)', () => {
   it('routes a worker log reply onto the matching scoped-logger level', async () => {
     await firstFrame(fake, logger)
     fake.emit({ kind: 'log', level: 'warn', message: '[dev:1] native crop failed — boom' })
-    expect(logger.warn).toHaveBeenCalledWith('[dev:1] native crop failed — boom')
+    expect(logger.warn).toHaveBeenCalledWith('[dev:1] native crop failed — boom', {
+      tags: { deviceId: source.deviceId },
+    })
     fake.emit({ kind: 'log', level: 'debug', message: '[dev:1] provenance' })
-    expect(logger.debug).toHaveBeenCalledWith('[dev:1] provenance')
+    expect(logger.debug).toHaveBeenCalledWith('[dev:1] provenance', {
+      tags: { deviceId: source.deviceId },
+    })
   })
 })

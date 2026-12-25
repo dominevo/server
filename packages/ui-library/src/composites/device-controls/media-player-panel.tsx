@@ -110,7 +110,7 @@ export function MediaPlayerPanel({
           layout === 'full' && 'flex-col items-stretch gap-3',
         )}
       >
-        <span className="hidden text-xs text-foreground-muted sm:inline">
+        <span data-row-fold="phone" className="hidden text-xs text-foreground-muted sm:inline">
           {unknownStateLabel(t)}
         </span>
         <div className="inline-flex items-center gap-1">

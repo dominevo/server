@@ -75,7 +75,7 @@ export function rule(overrides: Record<string, unknown> = {}): NcRuleInput {
     groupingSec: 20,
     // Text-only: the mosaic has its own spec; a media policy would spend the dispatcher's
     // bounded still-wait on a media store this harness leaves empty.
-    media: { attach: 'none' },
+    media: { image: 'none' },
     ...overrides,
   })
 }

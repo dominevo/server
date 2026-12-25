@@ -465,13 +465,11 @@ export class NcStillShelf {
 /**
  * The photograph, in the three kinds the CLEAN-SCENE ladders ask for.
  *
- * `keyFrameSmall` leads because it is the first rung of both `attach: 'best'`
- * and `attach: 'keyFrame'` on a track owner; `keyFrame` and `fullFrame` answer
- * `frame: 'full'` and `frame: 'boxed'`'s honest degrade. There is deliberately
- * no `crop` / `thumbnail`: nothing was boxed, so `frame: 'cropped'` resolves
- * NOTHING and the notification ships text-only with the ordinary line saying
- * so. Inventing a centre crop would answer a different question from the one
- * the operator asked.
+ * `keyFrameSmall`, `keyFrame` and `fullFrame` are the clean kinds the source
+ * ladder reads. There is deliberately no `crop` / `thumbnail`: nothing was
+ * boxed, so a rule that asks for the crop ships the clean scene and says why.
+ * Inventing a centre crop would answer a different question from the one the
+ * operator asked.
  */
 export function stillShelfMedia(data: Buffer, timestamp: number): readonly MediaFileBytes[] {
   const base64 = data.toString('base64')

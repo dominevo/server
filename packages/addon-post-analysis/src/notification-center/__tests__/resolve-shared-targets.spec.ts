@@ -79,7 +79,7 @@ function ruleFor(...targetUsers: string[]): NcRule {
     conditions: {},
     targets: [],
     targetUsers,
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     createdBy: 'test',

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { Popover, PopoverTrigger, PopoverContent } from '../popover'
+import { Select } from '../select'
 
 describe('PopoverContent portal', () => {
   it('mounts content on document.body outside an overflow ancestor', () => {
@@ -54,5 +55,32 @@ describe('PopoverContent portal', () => {
     const notPrevented = fireEvent.keyDown(document, { key: 'Escape' })
     expect(notPrevented).toBe(false)
     expect(screen.queryByText('Menu body')).toBeNull()
+  })
+
+  it('a press in a list opened from the content keeps the popover open; one outside closes it', () => {
+    render(
+      <Popover>
+        <PopoverTrigger>Open</PopoverTrigger>
+        <PopoverContent>
+          <Select
+            aria-label="Mode"
+            value="a"
+            onChange={() => undefined}
+            options={[
+              { value: 'a', label: 'First' },
+              { value: 'b', label: 'Second' },
+            ]}
+          />
+        </PopoverContent>
+      </Popover>,
+    )
+    fireEvent.click(screen.getByText('Open'))
+    fireEvent.click(screen.getByLabelText('Mode'))
+    const option = screen.getByRole('option', { name: 'Second' })
+    expect(screen.getByRole('dialog').contains(option)).toBe(false)
+    fireEvent.mouseDown(option)
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

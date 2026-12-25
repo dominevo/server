@@ -110,7 +110,7 @@ async function startCenter(read: DirectoryRead, started: 'await' | 'detach'): Pr
         delivery: 'system-event',
         conditions: { systemEvent: { kinds } },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })

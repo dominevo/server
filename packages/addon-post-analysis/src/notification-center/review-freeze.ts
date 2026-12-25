@@ -19,6 +19,7 @@ import {
 } from './review-set.js'
 import type { EnsuredReviewSet } from './review-set-store.js'
 import { isStillShelfId } from './still-shelf.js'
+import type { NcSubjectTrailPoint } from './trigger-zone-still.js'
 
 /** The clean stored frame a flagged row's picture was rendered from. */
 export interface NcReviewSource {
@@ -42,6 +43,11 @@ export interface ReviewFreezeDeps {
     toleranceMs: number,
   ) => Promise<readonly NcTrackAtInstant[]>
   readonly getZones?: (deviceId: number) => Promise<readonly ReviewZoneInput[]>
+  /** The subject's trail, normalised to the frame, oldest first. */
+  readonly getSubjectTrail?: (
+    deviceId: number,
+    trackId: string,
+  ) => Promise<readonly NcSubjectTrailPoint[]>
   readonly now: () => number
 }
 
@@ -109,6 +115,18 @@ export async function freezeReviewSet(
       })
     }
   }
+  let trail: readonly NcSubjectTrailPoint[] | null = []
+  if (deps.getSubjectTrail !== undefined) {
+    try {
+      trail = await deps.getSubjectTrail(cameraDeviceId, subjectTrackId)
+    } catch (err) {
+      trail = null
+      deps.logger.warn('review set trail read failed', {
+        tags: { deviceId: cameraDeviceId },
+        meta: { error: String(err) },
+      })
+    }
+  }
   const built = buildReviewSet({
     recordId: entry.recordId,
     deviceId: cameraDeviceId,
@@ -118,6 +136,7 @@ export async function freezeReviewSet(
     height: size.height,
     tracks,
     zones,
+    trail,
     now: deps.now(),
   })
   if (built.notes.length > 0) {

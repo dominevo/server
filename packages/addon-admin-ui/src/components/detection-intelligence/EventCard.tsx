@@ -156,7 +156,7 @@ export function EventCard<T extends TrackSubject>({
             would be in feed mode; the two never coexist. */}
         {scorePct !== undefined && (
           <span
-            className="absolute left-1 top-1 z-10 rounded bg-primary/85 px-1.5 py-0.5 text-caption font-semibold text-white tabular-nums"
+            className="absolute left-1 top-1 z-10 rounded bg-primary/85 px-1.5 py-0.5 text-caption font-semibold text-primary-foreground tabular-nums"
             title={t(
               'detectionIntelligence.eventCard.clipSemanticMatchScore',
               'CLIP semantic-match score',
@@ -201,7 +201,7 @@ export function EventCard<T extends TrackSubject>({
           <span className="absolute bottom-1 left-1 z-10 flex gap-1">
             {row.markForTrain === true && (
               <span
-                className="rounded bg-primary/85 p-0.5 text-white"
+                className="rounded bg-primary/85 p-0.5 text-primary-foreground"
                 title={t(
                   'detectionIntelligence.eventCard.markedForTraining',
                   'Marked for training',
@@ -241,7 +241,7 @@ export function EventCard<T extends TrackSubject>({
             )}
             {row.favourited === true && (
               <span
-                className="rounded bg-primary/85 p-0.5 text-white"
+                className="rounded bg-primary/85 p-0.5 text-primary-foreground"
                 title={t('detectionIntelligence.eventCard.favourited', 'Favourited')}
                 aria-label={t('detectionIntelligence.eventCard.favourited', 'Favourited')}
               >

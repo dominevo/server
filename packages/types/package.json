@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/types",
-  "version": "0.1.140",
+  "version": "0.1.143",
   "description": "Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem",
   "keywords": [
     "dominevo",
@@ -42,6 +42,12 @@
       "module": "./dist/esm/addon.mjs",
       "import": "./dist/addon.mjs",
       "require": "./dist/addon.js"
+    },
+    "./notification-source": {
+      "types": "./dist/notification-source.d.ts",
+      "module": "./dist/esm/notification-source.mjs",
+      "import": "./dist/notification-source.mjs",
+      "require": "./dist/notification-source.js"
     },
     "./enums": {
       "types": "./dist/enums/index.d.ts",

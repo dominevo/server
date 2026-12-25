@@ -4,17 +4,18 @@ import { NOTIFIER_GROUP_KIND } from '../../nc-model.js'
 
 /**
  * Which `debugTools` switch a notifier gets (planning#1499): `app` = the notifier is the app's own
- * and can draw the review bar; `group` = one drawn picture, plus the review set for the group's app
- * members; `other` = it gets one drawn picture. Absent = not offered.
+ * and draws the review itself; `group` = each member gets what its own kind can show; `second` =
+ * the notifier takes several pictures, so the drawn one follows the rule's own; `instead` = it
+ * takes one, so the drawn one replaces it. Absent = not offered.
  */
-export type DebugToolsOffer = 'app' | 'group' | 'other'
+export type DebugToolsOffer = 'app' | 'group' | 'second' | 'instead'
 
 /**
  * Read from the notifier kind's declaration, like the admin page: the switch needs the kind to
  * deliver `attachments` (`sanitizeTargetOverride` drops the flag otherwise), and an app notifier is
- * the kind declaring the `live-grant` media type (the hub's `liveGrant` trait, dispatcher
- * `oneStillRow`). A group declares it too, but the hub serves a group ONE drawn picture and its app
- * members the review set, so a group reads as `group`. A kind the catalog does not describe (or an
+ * the kind declaring the `live-grant` media type (the hub's `liveGrant` trait). A group declares it
+ * too, but the hub decides per member, so a group reads as `group`. `second` needs a kind that takes
+ * two or more images, the hub's own `severalImages` test. A kind the catalog does not describe (or an
  * unanswered query) offers nothing: the wording would be a guess.
  */
 export function debugToolsOffer(
@@ -30,5 +31,7 @@ export function debugToolsOffer(
   if (declared === undefined) return undefined
   if (!deliverableFields(declared.caps).includes('attachments')) return undefined
   if (target.kind === NOTIFIER_GROUP_KIND) return 'group'
-  return declared.caps.attachments.mediaTypes.includes('live-grant') ? 'app' : 'other'
+  const { mediaTypes, max } = declared.caps.attachments
+  if (mediaTypes.includes('live-grant')) return 'app'
+  return mediaTypes.includes('image') && max >= 2 ? 'second' : 'instead'
 }

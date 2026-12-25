@@ -1,6 +1,6 @@
 /**
  * The ONE registry of the Customize table's collection sections (linked actions, linked
- * devices, linked cameras, "Triggered by", providers, "Used by"). Each kind declares a
+ * devices, linked cameras, "Triggered by", "Controls", providers, "Used by"). Each kind declares a
  * descriptor; the table applies ONE rule to all of them:
  *
  * - a section is listed when it has entries (or a pending / error / notice line) or can add;
@@ -15,7 +15,14 @@ import type { DeviceInfo } from '@dominevo/types'
 import { EXTENSION_SLOT_ROWS } from '../kinds/ExtensionSlotSections'
 import { hasLinkedCameras } from '../kinds/LinkedCamerasRows'
 
-export type CollectionId = 'actions' | 'devices' | 'cameras' | 'triggers' | 'providers' | 'usedBy'
+export type CollectionId =
+  | 'actions'
+  | 'devices'
+  | 'cameras'
+  | 'triggers'
+  | 'controls'
+  | 'providers'
+  | 'usedBy'
 
 export interface CollectionDescriptor {
   readonly id: CollectionId
@@ -65,6 +72,14 @@ export const COLLECTIONS: readonly CollectionDescriptor[] = [
     headerKind: 'triggerSection',
     emptyKind: 'triggerEmpty',
     addTestId: 'trigger-section-add',
+  },
+  {
+    id: 'controls',
+    appliesTo: always,
+    advanced: false,
+    headerKind: 'controlSection',
+    emptyKind: 'controlEmpty',
+    addTestId: 'control-section-add',
   },
   {
     id: 'providers',

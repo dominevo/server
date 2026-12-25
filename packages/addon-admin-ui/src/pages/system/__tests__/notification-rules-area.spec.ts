@@ -18,19 +18,21 @@ describe('parseRulesArea', () => {
     expect(parseRulesArea('detection')).toBe('detection')
     expect(parseRulesArea('summaries')).toBe('summaries')
     expect(parseRulesArea('timelapses')).toBe('timelapses')
-    expect(parseRulesArea('calendar-events')).toBe('calendar-events')
+    expect(parseRulesArea('apps')).toBe('apps')
+    // The calendar digests are app rules now: an old link falls back to All.
+    expect(parseRulesArea('calendar-events')).toBeUndefined()
     expect(parseRulesArea('device-reports')).toBe('device-reports')
     expect(parseRulesArea('nope')).toBeUndefined()
   })
 })
 
 describe('visibleRulesAreas', () => {
-  it('always appends Summaries, Timelapses, Calendar events and Energy summary after the rule sections', () => {
+  it('always appends Summaries, Timelapses, Apps and Energy summary after the rule sections', () => {
     const areas = visibleRulesAreas(new Map())
     const keys = areas.map((a) => a.key)
     expect(keys.at(-4)).toBe('summaries')
     expect(keys.at(-3)).toBe('timelapses')
-    expect(keys.at(-2)).toBe('calendar-events')
+    expect(keys.at(-2)).toBe('apps')
     expect(keys.at(-1)).toBe('device-reports')
     expect(keys[0]).toBe('all')
   })
@@ -48,7 +50,7 @@ describe('create type menu', () => {
       'alarm',
       'summary',
       'timelapse',
-      'calendar-events',
+      'source',
       'device-report',
     ])
   })
@@ -57,12 +59,12 @@ describe('create type menu', () => {
 describe('area predicates', () => {
   it('separates producer areas from event-rule sections', () => {
     expect(isProducerAreaKey('summaries')).toBe(true)
-    expect(isProducerAreaKey('calendar-events')).toBe(true)
+    expect(isProducerAreaKey('apps')).toBe(true)
     expect(isProducerAreaKey('device-reports')).toBe(true)
     expect(isProducerAreaKey('detection')).toBe(false)
     expect(isRuleSectionArea('detection')).toBe(true)
     expect(isRuleSectionArea('timelapses')).toBe(false)
-    expect(isRuleSectionArea('calendar-events')).toBe(false)
+    expect(isRuleSectionArea('apps')).toBe(false)
     expect(isRuleSectionArea('device-reports')).toBe(false)
   })
 })
@@ -71,14 +73,14 @@ describe('strip counts', () => {
   it('exposes producer areas that carry their own counts', () => {
     // The Rules strip renders a count for every shown area. Event sections use
     // `countBySection`; producer tabs use the Summaries / Timelapses /
-    // Calendar-events list lengths — both keys must stay on the strip so the
+    // Apps list lengths — both keys must stay on the strip so the
     // badges are not gated behind `isRuleSectionArea` alone.
     const areas = visibleRulesAreas(new Map([['all', 3]]))
     expect(areas.some((a) => a.key === 'summaries')).toBe(true)
     expect(areas.some((a) => a.key === 'timelapses')).toBe(true)
-    expect(areas.some((a) => a.key === 'calendar-events')).toBe(true)
+    expect(areas.some((a) => a.key === 'apps')).toBe(true)
     expect(isRuleSectionArea('summaries')).toBe(false)
     expect(isRuleSectionArea('timelapses')).toBe(false)
-    expect(isRuleSectionArea('calendar-events')).toBe(false)
+    expect(isRuleSectionArea('apps')).toBe(false)
   })
 })

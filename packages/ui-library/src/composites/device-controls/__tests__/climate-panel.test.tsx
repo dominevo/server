@@ -2,6 +2,7 @@
 import { selectOption, selectOptionValues } from '../../../testing/select-option'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { AcPanel } from '../ac-panel'
 import { ClimatePanel } from '../climate-panel'
 
 const setMode = vi.fn()
@@ -137,16 +138,16 @@ describe('ClimatePanel', () => {
       expect(root.className).not.toContain('rounded border')
       expect(root.className).not.toContain('px-2 py-1')
       // NO mode-colored filled/bordered box on the wrapper
-      expect(root.className).not.toContain('bg-amber')
-      expect(root.className).not.toContain('border-amber')
+      expect(root.className).not.toContain('bg-heat')
+      expect(root.className).not.toContain('border-heat')
     })
 
     it('applies the heat mode color as a TEXT accent (not a box) when mode is heat', () => {
       render(<ClimatePanel trpc={trpc} deviceId={1} features={[]} layout="compact" />)
       // mode cue is a text accent on the temperature value
       const temp = screen.getByText(/^5°/)
-      expect(temp.className).toContain('amber')
-      expect(temp.className).not.toContain('bg-amber')
+      expect(temp.className).toContain('text-heat')
+      expect(temp.className).not.toContain('bg-heat')
       expect(temp.className).not.toContain('border')
     })
 
@@ -292,8 +293,8 @@ describe('ClimatePanel', () => {
       }
       render(<ClimatePanel trpc={trpc} deviceId={1} features={[]} layout="compact" />)
       const temp = screen.getByText(/^5°/)
-      expect(temp.className).toContain('blue')
-      expect(temp.className).not.toContain('bg-blue')
+      expect(temp.className).toContain('text-info')
+      expect(temp.className).not.toContain('bg-info')
     })
   })
 
@@ -474,5 +475,39 @@ describe('ClimatePanel', () => {
         targetHigh: 24,
       })
     })
+  })
+})
+
+describe('the colour of a mode (planning#1422)', () => {
+  const MODES = ['heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only', 'off'] as const
+  const TEXT = {
+    heat: 'text-heat',
+    cool: 'text-info',
+    auto: 'text-primary-text',
+    heat_cool: 'text-primary-text',
+    dry: 'text-foreground-muted',
+    fan_only: 'text-foreground-muted',
+    off: 'text-foreground-muted',
+  } as const
+  const FILL = {
+    heat: 'bg-heat-fill',
+    cool: 'bg-info-fill',
+    auto: 'bg-primary-fill',
+    heat_cool: 'bg-primary-fill',
+    dry: 'bg-neutral-fill',
+    fan_only: 'bg-neutral-fill',
+    off: 'bg-neutral-fill',
+  } as const
+
+  it.each(MODES)('%s is the tone of the shared table, on the row and on the panel', (mode) => {
+    mockResult = { ...mockResult, slice: { ...baseSlice, mode, availableModes: MODES } }
+    const row = render(<ClimatePanel trpc={trpc} deviceId={1} features={[]} layout="compact" />)
+    expect(screen.getByText(/^5°/).className).toContain(TEXT[mode])
+    row.unmount()
+    const ac = render(<AcPanel trpc={trpc} deviceId={1} features={[]} layout="compact" />)
+    expect(screen.getByText(/^5°/).className).toContain(TEXT[mode])
+    ac.unmount()
+    render(<ClimatePanel trpc={trpc} deviceId={1} features={[]} layout="full" />)
+    expect(screen.getByRole('button', { name: mode }).className).toContain(FILL[mode])
   })
 })

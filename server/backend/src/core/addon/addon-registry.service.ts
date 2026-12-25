@@ -1878,6 +1878,10 @@ export class AddonRegistryService {
   getPersistedGrantees = (deviceId: number): readonly string[] =>
     this.deviceMirror.granteesOf(deviceId)
 
+  /** Whether the hub is sure the device does not exist; `false` for one it merely does not know. */
+  isPersistedDeviceAbsent = (deviceId: number): boolean =>
+    this.deviceMirror.isConfirmedAbsent(deviceId)
+
   /** Persisted operator `location` label of a device, or null when unset/unknown. */
   getPersistedLocation = (deviceId: number): string | null => this.deviceMirror.locationOf(deviceId)
 
@@ -3031,6 +3035,21 @@ export class AddonRegistryService {
     // as non-removable because uninstalling the package would tear
     // out both.
     return this.isPackageProtected(entry.packageName)
+  }
+
+  /**
+   * The display name of every loaded addon by its id, from memory: `listAddons()` reads the disk per
+   * call, which a list a client polls cannot afford. An addon that declares no name is left out.
+   */
+  addonDisplayNames(): ReadonlyMap<string, string> {
+    return new Map(
+      [...this.addonEntries.values()].flatMap((entry): [string, string][] => {
+        const manifest = entry.addon?.manifest
+        if (!manifest?.id) return []
+        const { name } = overlayDeclaration(manifest, entry.declaration)
+        return name ? [[manifest.id, name]] : []
+      }),
+    )
   }
 
   listAddons(): Array<{

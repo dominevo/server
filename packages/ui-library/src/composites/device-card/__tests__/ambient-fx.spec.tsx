@@ -137,7 +137,7 @@ describe('ambient layer — one stack per (role, activity)', () => {
       cleanup()
       return cls
     }
-    expect(tone('heat')).toContain('text-primary-text')
+    expect(tone('heat')).toContain('text-heat')
     expect(tone('cool')).toContain('text-info')
     expect(tone('window')).toContain('text-info')
     expect(tone('idle')).toContain('text-foreground-muted')
