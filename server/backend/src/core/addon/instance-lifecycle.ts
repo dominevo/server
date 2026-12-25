@@ -59,6 +59,7 @@ export interface DeviceCascadePort {
   /** Give the addon's devices without an integration the one they can only belong to (D1259). */
   readonly repairOwnership: (input: {
     addonId?: string | undefined
+    unownedOnly?: boolean | undefined
   }) => Promise<DeviceOwnershipRepairResult>
   readonly removeByIntegration: (input: { integrationId: string }) => Promise<{
     readonly removed: number
@@ -410,7 +411,9 @@ async function cascadeDevices(
   const tags = { integrationId: integration.id, addonId: integration.addonId }
   const dm = deps.deviceManager()
   if (dm === null) throw new Error('the device manager is not running')
-  const repaired = await dm.repairOwnership({ addonId: integration.addonId })
+  // Only devices that name NO integration: one that names another, even one that is gone, was never
+  // this one's, and what is claimed here is deleted next.
+  const repaired = await dm.repairOwnership({ addonId: integration.addonId, unownedOnly: true })
   if (repaired.status === 'unreadable') throw new Error(repaired.reason)
   const [unclaimed] = repaired.failed
   if (unclaimed !== undefined) {

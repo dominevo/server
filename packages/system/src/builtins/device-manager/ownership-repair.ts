@@ -5,13 +5,16 @@
  * A pass is asked for (the hub came up, an addon came up, integrations changed, a device registered
  * without one), never timed. It starts over from what is stored, so running it again changes nothing.
  * The hub writes by itself only a day after its first report is on record, or as soon as an
- * administrator asks for the repair: until then the report can be read with nothing changed.
+ * administrator asks for the repair: until then the report can be read with nothing changed. While
+ * it waits, each pass logs what the report says that no pass said before: the first one can run
+ * before the addons are up.
  */
 import {
   type DeviceOwnerIssue,
   type DeviceOwnershipRepairResult,
   type DeviceOwnershipReport,
   errMsg,
+  type IDeviceManagerProvider,
   type RecordKindHandle,
   type RecordsAccess,
 } from '@dominevo/types'
@@ -28,6 +31,9 @@ import { deviceManagerRecordKinds, type OwnershipRepairBody } from './record-kin
 export const REPORT_FIRST_MS: number = 24 * 60 * 60_000
 
 const START_ID = 'start'
+
+/** What one repair is limited to; nothing = the whole hub. */
+export type OwnershipRepairScope = Parameters<IDeviceManagerProvider['repairOwnership']>[0]
 
 /** When the hub starts repairing by itself, across restarts. */
 export class OwnershipRepairStart {
@@ -58,6 +64,8 @@ type Repaired = Extract<DeviceOwnershipRepairResult, { status: 'answered' }>
 export class OwnershipRepair {
   private tail: Promise<unknown> = Promise.resolve()
   private passQueued = false
+  /** What the report was last logged to say of each device. */
+  private readonly toldReport = new Map<number, string>()
   /** What was last logged about each device left alone. */
   private readonly toldLeft = new Map<number, string>()
   private readonly now: () => number
@@ -87,12 +95,18 @@ export class OwnershipRepair {
   }
 
   /** Asked for: by an administrator, or by the delete of an integration for its addon. */
-  repair(addonId?: string): Promise<DeviceOwnershipRepairResult> {
+  repair({
+    addonId,
+    unownedOnly,
+  }: OwnershipRepairScope = {}): Promise<DeviceOwnershipRepairResult> {
     return this.serialized(async () => {
       const survey = await this.survey(addonId)
       if ('reason' in survey) return { status: 'unreadable', reason: survey.reason }
+      if (unownedOnly === true) {
+        return this.apply(survey.issues.filter((issue) => issue.problem === 'unowned'))
+      }
       if (addonId === undefined) await this.deps.start.write(this.now())
-      return this.apply(survey)
+      return this.apply(survey.issues)
     })
   }
 
@@ -118,19 +132,20 @@ export class OwnershipRepair {
   private async pass(): Promise<void> {
     // A start that cannot be read throws: the pass ends with nothing written.
     const repairsFrom = await this.deps.start.read()
-    if (repairsFrom !== null && this.now() < repairsFrom) {
-      this.deps.logger.debug('device ownership: nothing changed, the first report stands', {
-        meta: { repairsFrom: new Date(repairsFrom).toISOString() },
-      })
-      return
-    }
     const survey = await this.survey()
     if ('reason' in survey) return
     if (repairsFrom === null) {
       await this.reportFirst(survey)
       return
     }
-    const { left } = await this.apply(survey)
+    if (this.now() < repairsFrom) {
+      this.deps.logger.debug('device ownership: nothing changed, the first report stands', {
+        meta: { repairsFrom: new Date(repairsFrom).toISOString() },
+      })
+      this.logReport(survey)
+      return
+    }
+    const { left } = await this.apply(survey.issues)
     this.logLeft(left)
     await this.deps.alerts.tell(left)
   }
@@ -146,7 +161,15 @@ export class OwnershipRepair {
         repairsFrom: new Date(repairsFrom).toISOString(),
       },
     })
+    this.logReport(survey)
+  }
+
+  /** Each device once per answer: an addon that came up since changes what is said of its devices. */
+  private logReport(survey: OwnershipSurvey): void {
     for (const issue of survey.issues) {
+      const said = JSON.stringify([issue.problem, issue.repair])
+      if (this.toldReport.get(issue.deviceId) === said) continue
+      this.toldReport.set(issue.deviceId, said)
       this.deps.logger.info('device ownership: a device has no valid integration', {
         tags: { deviceId: issue.deviceId },
         meta: { problem: issue.problem, had: issue.integrationId, repair: issue.repair },
@@ -154,11 +177,11 @@ export class OwnershipRepair {
     }
   }
 
-  private async apply(survey: OwnershipSurvey): Promise<Repaired> {
+  private async apply(issues: readonly DeviceOwnerIssue[]): Promise<Repaired> {
     const assigned: Repaired['assigned'] = []
     const failed: Repaired['failed'] = []
     const created = new Map<string, Promise<string>>()
-    for (const issue of survey.issues) {
+    for (const issue of issues) {
       if (issue.repair.kind === 'none') continue
       const { deviceId } = issue
       try {
@@ -184,7 +207,7 @@ export class OwnershipRepair {
       status: 'answered',
       assigned,
       failed,
-      left: survey.issues.filter((issue) => issue.repair.kind === 'none'),
+      left: issues.filter((issue) => issue.repair.kind === 'none'),
     }
   }
 

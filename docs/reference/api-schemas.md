@@ -2735,12 +2735,12 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceOwnershipRepairResultSchema`
 
-- `{ status: "answered"; assigned: ({ deviceId: number; integrationId: string })[]; failed: ({ deviceId: number; error: string })[]; left: ({ deviceId: number; name: string; addonId: string; problem: "unowned" \| "gone" \| "foreign"; integrationId: string \| null; repair: { kind: "assign"; integrationId: string; name: string } \| { kind: "create"; name: string } \| { kind: "none"; reason: "several-integrations" \| "connection-or-single" \| "needs-integration" \| "other-addon" \| "no-integrations" \| "addon-not-ready" \| "addon-not-installed" \| "being-added" } })[] }`
+- `{ status: "answered"; assigned: ({ deviceId: number; integrationId: string })[]; failed: ({ deviceId: number; error: string })[]; left: ({ deviceId: number; name: string; addonId: string; problem: "unowned" \| "gone" \| "foreign"; integrationId: string \| null; repair: { kind: "assign"; integrationId: string; name: string } \| { kind: "create"; name: string } \| { kind: "none"; reason: "several-integrations" \| "connection-or-single" \| "connection-gone" \| "needs-integration" \| "other-addon" \| "no-integrations" \| "addon-not-ready" \| "addon-not-installed" \| "being-added" } })[] }`
 - `{ status: "unreadable"; reason: string }`
 
 ### `DeviceOwnershipReportSchema`
 
-- `{ status: "answered"; repairsFrom: number \| null; checked: number; owned: number; byDeclaration: ({ addonId: string; devices: number })[]; issues: ({ deviceId: number; name: string; addonId: string; problem: "unowned" \| "gone" \| "foreign"; integrationId: string \| null; repair: { kind: "assign"; integrationId: string; name: string } \| { kind: "create"; name: string } \| { kind: "none"; reason: "several-integrations" \| "connection-or-single" \| "needs-integration" \| "other-addon" \| "no-integrations" \| "addon-not-ready" \| "addon-not-installed" \| "being-added" } })[] }`
+- `{ status: "answered"; repairsFrom: number \| null; checked: number; owned: number; byDeclaration: ({ addonId: string; devices: number })[]; issues: ({ deviceId: number; name: string; addonId: string; problem: "unowned" \| "gone" \| "foreign"; integrationId: string \| null; repair: { kind: "assign"; integrationId: string; name: string } \| { kind: "create"; name: string } \| { kind: "none"; reason: "several-integrations" \| "connection-or-single" \| "connection-gone" \| "needs-integration" \| "other-addon" \| "no-integrations" \| "addon-not-ready" \| "addon-not-installed" \| "being-added" } })[] }`
 - `{ status: "unreadable"; reason: string }`
 
 ### `DeviceReferenceSchema`

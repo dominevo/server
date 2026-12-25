@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1977 methods.**
+**263 capabilities · 1978 methods.**
 
 ## Method index
 
@@ -729,6 +729,7 @@
 | `integrations.get` | query | protected | integrations |
 | `integrations.getByAddonId` | query | protected | integrations |
 | `integrations.listByAddon` | query | protected | integrations |
+| `integrations.listRegistered` | query | admin | integrations |
 | `integrations.adoptInstanceRows` | mutation | admin | integrations |
 | `integrations.update` | mutation | admin | integrations |
 | `integrations.delete` | mutation | admin | integrations |
@@ -3124,7 +3125,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:978`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:980`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -3151,7 +3152,7 @@
 | moveToIntegration | `deviceManager.moveToIntegration` | mutation | admin | `{ deviceId: number; integrationId: string }` | `{ success: true }` |
 | previewDeviceOwner | `deviceManager.previewDeviceOwner` | query | admin | `{ addonId: string; integrationId?: string }` | `DeviceOwnerPreviewSchema` |
 | ownershipReport | `deviceManager.ownershipReport` | query | admin | `void` | `DeviceOwnershipReportSchema` |
-| repairOwnership | `deviceManager.repairOwnership` | mutation | admin | `{ addonId?: string }` | `DeviceOwnershipRepairResultSchema` |
+| repairOwnership | `deviceManager.repairOwnership` | mutation | admin | `{ addonId?: string; unownedOnly?: boolean }` | `DeviceOwnershipRepairResultSchema` |
 | setLinkDeviceId | `deviceManager.setLinkDeviceId` | mutation | admin | `{ deviceId: number; linkDeviceId: number \| null }` | `void` |
 | setOwner | `deviceManager.setOwner` | mutation | admin | `{ deviceId: number; userId: string \| null }` | `void` |
 | setPrimaryChildEntityId | `deviceManager.setPrimaryChildEntityId` | mutation | admin | `{ deviceId: number; primaryChildEntityId: string \| null }` | `void` |
@@ -3921,6 +3922,7 @@
 | get | `integrations.get` | query | protected | `{ id: string }` | `IntegrationWithStateSchema` |
 | getByAddonId | `integrations.getByAddonId` | query | protected | `{ addonId: string }` | `IntegrationLiteSchema \| null` |
 | listByAddon | `integrations.listByAddon` | query | protected | `{ addonId: string }` | `IntegrationLiteSchema[]` |
+| listRegistered | `integrations.listRegistered` | query | admin | `void` | `IntegrationLiteSchema[]` |
 | adoptInstanceRows | `integrations.adoptInstanceRows` | mutation | admin | `{ addonId: string; rows: ({ id: string; name: string; enabled: boolean; stated: boolean })[] }` | `{ created: number; updated: number; conflicts: ({ id: string; ownerAddonId: string })[] }` |
 | update | `integrations.update` | mutation | admin | `UpdateIntegrationInputSchema` | `IntegrationLiteSchema` |
 | delete | `integrations.delete` | mutation | admin | `{ id: string }` | `DeleteIntegrationResultSchema` |

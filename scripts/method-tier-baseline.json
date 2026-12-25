@@ -668,6 +668,7 @@
   "integrations.list": "protected",
   "integrations.listByAddon": "protected",
   "integrations.listExportInstanceKinds": "admin",
+  "integrations.listRegistered": "admin",
   "integrations.previewExportInstance": "admin",
   "integrations.update": "admin",
   "intercom.endTalkSession": "protected",

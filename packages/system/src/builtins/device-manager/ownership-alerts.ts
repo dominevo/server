@@ -19,6 +19,8 @@ const WHY: Readonly<Record<DeviceOwnerLeftReason, string | null>> = {
   'several-integrations': 'The addon has several integrations and they could belong to any.',
   'connection-or-single':
     'They could be part of a recorder or stand alone, and the hub cannot tell which.',
+  'connection-gone':
+    'The integration they came from no longer exists, and the hub does not put them in another one by itself.',
   'needs-integration': 'The addon needs an integration first: create it on the Integrations page.',
   'other-addon': 'The integration they name belongs to another addon.',
   'no-integrations': 'The integration they name no longer exists.',

@@ -220,6 +220,41 @@ describe('the repair', () => {
     expect(await w.ownerOf(tv.id)).toBe(next.id)
   })
 
+  it.each([
+    ['an account', CONNECTION, 'account'],
+    ['the only recorder or default of an addon with both', MIXED, 'default'],
+  ])('a device of a deleted integration never goes to %s that is left', async (_case, description, kind) => {
+    const w = await makeOwnerWorld()
+    w.addon(CAST, description)
+    const gone = await w.integrations.createIntegration({
+      addonId: CAST,
+      name: 'B',
+      info: { kind },
+    })
+    const lamp = await w.adopt(CAST, 'lamp-1', gone.id)
+    await w.integrations.deleteIntegration(gone.id)
+    await w.integrations.createIntegration({ addonId: CAST, name: 'A', info: { kind } })
+    expect((await repair(w)).left).toMatchObject([
+      { deviceId: lamp.id, problem: 'gone', repair: { reason: 'connection-gone' } },
+    ])
+    expect(await w.ownerOf(lamp.id)).toBe(gone.id)
+  })
+
+  it('limited to devices without an integration, one whose integration is gone is not touched', async () => {
+    const w = await makeOwnerWorld()
+    w.addon(CAST, DIRECT)
+    const gone = await w.integrations.createIntegration({ addonId: CAST, name: 'Gone' })
+    const old = await w.adopt(CAST, 'tv-old', gone.id)
+    await w.integrations.deleteIntegration(gone.id)
+    const only = await w.integrations.createIntegration({ addonId: CAST, name: 'Only' })
+    const tv = await w.register(CAST, 'tv-1')
+    expect(await w.h.provider.repairOwnership({ addonId: CAST, unownedOnly: true })).toMatchObject({
+      assigned: [{ deviceId: tv, integrationId: only.id }],
+      left: [],
+    })
+    expect(await w.ownerOf(old.id)).toBe(gone.id)
+  })
+
   it('an integration of another addon is reported and never replaced', async () => {
     const w = await makeOwnerWorld()
     w.addon(CAST, DIRECT)
@@ -335,6 +370,59 @@ describe('by itself', () => {
     vi.setSystemTime(repairsFrom)
     bootHub(w)
     await vi.waitFor(async () => expect(await w.ownerOf(tv)).toBe(only.id))
+  })
+
+  it('an addon that comes up during the wait gets its devices into the logged report, once', async () => {
+    const w = await makeOwnerWorld({ [CAST]: 'Cast' })
+    const tv = await w.register(CAST, 'tv-1')
+    const said = () =>
+      vi
+        .mocked(w.logger.info)
+        .mock.calls.filter(([message]) => message.includes('a device has no valid integration'))
+        .map(([, extra]) => extra)
+    await vi.waitFor(() =>
+      expect(said()).toMatchObject([{ meta: { repair: { reason: 'addon-not-ready' } } }]),
+    )
+    w.addon(CAST, DIRECT)
+    const up = { capName: 'integration-instances', state: 'ready' }
+    w.h.emitBusEvent(EventCategory.SystemReadyState, up)
+    await vi.waitFor(() =>
+      expect(said()).toMatchObject([
+        {},
+        { tags: { deviceId: tv }, meta: { repair: { kind: 'create' } } },
+      ]),
+    )
+    const passes = logged(w, 'debug', 'the first report stands')
+    w.h.emitBusEvent(EventCategory.SystemReadyState, up)
+    await vi.waitFor(() =>
+      expect(logged(w, 'debug', 'the first report stands')).toBeGreaterThan(passes),
+    )
+    expect(said()).toHaveLength(2)
+    expect(await w.ownerOf(tv)).toBeUndefined()
+  })
+
+  it('a restart during the wait neither ends it nor starts it over', async () => {
+    const w = await makeOwnerWorld()
+    w.addon(CAST, DIRECT)
+    const only = await w.integrations.createIntegration({ addonId: CAST, name: 'Mine' })
+    const tv = await w.register(CAST, 'tv-1')
+    await vi.waitFor(() => expect(logged(w, 'info', 'first report')).toBe(1))
+    const { repairsFrom } = await reportOf(w)
+    if (repairsFrom === null) throw new Error('the first report was not recorded')
+
+    vi.setSystemTime(repairsFrom - 60_000)
+    const again = await makeOwnerWorld({}, undefined, { restartOf: w })
+    again.addon(CAST, DIRECT)
+    bootHub(again)
+    await vi.waitFor(() =>
+      expect(logged(again, 'debug', 'the first report stands')).toBeGreaterThan(0),
+    )
+    expect((await reportOf(again)).repairsFrom).toBe(repairsFrom)
+    expect(await again.ownerOf(tv)).toBeUndefined()
+
+    vi.setSystemTime(repairsFrom)
+    bootHub(again)
+    await vi.waitFor(async () => expect(await again.ownerOf(tv)).toBe(only.id))
   })
 
   it('an administrator who asks for the repair ends the wait; one addon repaired does not', async () => {

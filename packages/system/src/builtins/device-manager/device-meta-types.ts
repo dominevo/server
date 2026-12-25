@@ -48,6 +48,23 @@ export interface ContributionShape {
   }>
 }
 
+/**
+ * Is a device the top of its addon's own tree? `parent` is the row its `parentDeviceId` names. A
+ * device under a missing parent, or one of another addon, follows nobody: it has an integration of
+ * its own, and goes with that. The one definition for the ownership report and the delete (D1259).
+ */
+export function isTopOfAddon(
+  meta: Pick<PersistedDeviceMeta, 'addonId' | 'parentDeviceId'>,
+  parent: Pick<PersistedDeviceMeta, 'addonId'> | undefined,
+): boolean {
+  return (
+    meta.parentDeviceId === null ||
+    meta.parentDeviceId === undefined ||
+    parent === undefined ||
+    parent.addonId !== meta.addonId
+  )
+}
+
 export type AggregateTabDecl = NonNullable<ContributionShape['tabs']>[number]
 export type AggregateSection = ContributionShape['sections'][number]
 

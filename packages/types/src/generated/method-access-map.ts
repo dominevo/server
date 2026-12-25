@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1977 method paths across 263 capabilities.
+ * Coverage: 1978 method paths across 263 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -751,6 +751,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'integrations.list': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'integrations.listByAddon': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'integrations.listExportInstanceKinds': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'integrations.listRegistered': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'integrations.previewExportInstance': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'integrations.update': { capName: "integrations", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'intercom.endTalkSession': { capName: "intercom", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,

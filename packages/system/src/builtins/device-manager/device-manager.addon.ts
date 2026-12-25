@@ -435,7 +435,8 @@ export class DeviceManagerAddon extends BaseAddon {
       owners,
       metaStore,
       logger,
-      ...this.integrationReads(),
+      instancesOf: this.integrationReads().instancesOf,
+      listRegistered: () => this.ctx.api.integrations.listRegistered.query(),
       installed: async () =>
         (await this.ctx.api.addons.list.query({})).map(({ manifest }) => ({
           id: manifest.id,
@@ -1344,7 +1345,7 @@ export class DeviceManagerAddon extends BaseAddon {
       moveToIntegration: (input) => metaActions.moveToIntegration(pctx, input),
       previewDeviceOwner: (input) => queries.previewDeviceOwner(pctx, input),
       ownershipReport: () => ownership.report(),
-      repairOwnership: ({ addonId }) => ownership.repair(addonId),
+      repairOwnership: (scope) => ownership.repair(scope),
       setLinkDeviceId: (input) => metaActions.setLinkDeviceId(pctx, input),
       setOwner: (input) => metaActions.setOwner(pctx, input),
       setPrimaryChildEntityId: (input) => metaActions.setPrimaryChildEntityId(pctx, input),

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1961 of 1977 methods.
+ * Coverage: 1962 of 1978 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -480,7 +480,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.renameSiteZone": "Rename a zone, carrying its icon AND its membership.",
   "deviceManager.renderDeviceTemplates": "Render device value templates. The ONE door every consumer uses: an action step, a scheduler point, a notification rule, a generated automation block. Admin-only (an in-process block carries the mesh principal): it reads device state by alias, so a non-admin never calls it directly. allowedDeviceIds is the set the END caller was proven to see; a template naming another device answers out-of-scope. Answers are index-aligned with templates.",
   "deviceManager.repairMigrationSecrets": "Repair a pair a migration left with CROSSED secrets (it ran before the keychain followed the config): each device's config carries markers naming the OTHER device's keychain scope, so removing the leftover device would delete the migrated camera's password. Brings every such value under the number whose config holds it, through staged copies (stage, point both configs at the stage, write the end refs, point at them, delete the stage), so a crash at any step is re-run to the right end state. A pair crossed on one side only is repaired field by field. Idempotent; apply: false (the default) is a dry run that reports counts only. Refs only, never values.",
-  "deviceManager.repairOwnership": "Give every device without a valid integration the one it can only belong to; of one addon when named. A device that could belong to several is left as it is. For the whole hub it also ends the wait before the hub repairs by itself.",
+  "deviceManager.repairOwnership": "Give every device without a valid integration the one it can only belong to; of one addon when named. A device that could belong to several is left as it is. For the whole hub it also ends the wait before the hub repairs by itself. unownedOnly: leave the devices whose row names an integration, even one that is gone (the delete of an integration claims with it).",
   "deviceManager.repointDeviceReferences": "Move everything that refers to fromDeviceId onto toDeviceId before the first is removed: every device-removal-hook implementer is asked through its own repointDeviceReferences (concurrently, bounded by a timeout), and device-manager re-points its own stores (the cameras' linked-device lists, the parent's primary child). dryRun reports only. A provider that throws or times out is failed, one without the method not-implemented — never an empty list standing in for an unknown one.",
   "deviceManager.reportDiscoveryObservations": "Raw passive sightings from local-network; classified by the matching providers.",
   "deviceManager.runDeviceAction": "Run a named action on a device with the given input.",
@@ -726,6 +726,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "integrations.list": "List the integrations with their current state.",
   "integrations.listByAddon": "Every registry row of one addon, services instances included: the addon reads its own switches with it at boot. A pure registry read; the Integrations list (list) hides the rows of a services instance, this does not.",
   "integrations.listExportInstanceKinds": "The export kinds an instance can be created for (Alexa, Google Home, ONVIF, HomeKit), what exists, the form's fields, and why an assistant cannot create one right now. Exports only.",
+  "integrations.listRegistered": "Every registry row of the hub, services instances and the rows list hides included: whether an integration a stored id names still EXISTS is asked here, never of list. A pure registry read.",
   "integrations.previewExportInstance": "What creating this export instance would do, in the user's words. Refuses what the create would refuse: a kind that is not an export, a form that needs a secret, a value for a secret or unknown field, a single-instance addon that already has its instance.",
   "integrations.update": "Change an integration's settings.",
   "intercom.endTalkSession": "Close the raw-PCM talk session. Idempotent.",

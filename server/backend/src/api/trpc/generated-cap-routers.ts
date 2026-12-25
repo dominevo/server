@@ -8572,6 +8572,13 @@ export function createCapRouter_integrations(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listByAddon(methodInput as any)
       }),
+    listRegistered: adminProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(integrationsCapability.methods.listRegistered.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('integrations', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.listRegistered()
+      }),
     adoptInstanceRows: adminProcedure
       .input(integrationsCapability.methods.adoptInstanceRows.input.loose())
       .output(integrationsCapability.methods.adoptInstanceRows.output)

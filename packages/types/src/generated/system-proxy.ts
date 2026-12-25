@@ -160,7 +160,7 @@ export interface SystemProxy {
   readonly geocoder: Pick<InferProvider<typeof geocoderCapability>, 'getStatus' | 'search'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getTiles' | 'resolveTileCall' | 'getLayout'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
-  readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'adoptInstanceRows' | 'update' | 'delete' | 'listExportInstanceKinds' | 'previewExportInstance' | 'createExportInstance' | 'getAvailableTypes'>
+  readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'listRegistered' | 'adoptInstanceRows' | 'update' | 'delete' | 'listExportInstanceKinds' | 'previewExportInstance' | 'createExportInstance' | 'getAvailableTypes'>
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
@@ -781,6 +781,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     get: (input?: unknown) => dispatch('integrations', 'get', 'query', input),
     getByAddonId: (input?: unknown) => dispatch('integrations', 'getByAddonId', 'query', input),
     listByAddon: (input?: unknown) => dispatch('integrations', 'listByAddon', 'query', input),
+    listRegistered: (input?: unknown) => dispatch('integrations', 'listRegistered', 'query', input),
     adoptInstanceRows: (input?: unknown) => dispatch('integrations', 'adoptInstanceRows', 'mutation', input),
     update: (input?: unknown) => dispatch('integrations', 'update', 'mutation', input),
     delete: (input?: unknown) => dispatch('integrations', 'delete', 'mutation', input),

@@ -611,6 +611,8 @@ export const DeviceOwnerLeftReasonSchema = z.enum([
   'several-integrations',
   /** The addon holds connections and single devices: it could be of either. */
   'connection-or-single',
+  /** The integration it had is gone and may have been a connection: another one is not its. */
+  'connection-gone',
   /** The addon needs an address or an account first: only the operator can make its integration. */
   'needs-integration',
   /** The integration it has belongs to another addon. */
@@ -1318,11 +1320,15 @@ export const deviceManagerCapability = {
 
     /** Give every device without a valid integration the one it can only belong to; of one addon when
      *  named. A device that could belong to several is left as it is. For the whole hub it also ends
-     *  the wait before the hub repairs by itself.
+     *  the wait before the hub repairs by itself. `unownedOnly`: leave the devices whose row names an
+     *  integration, even one that is gone (the delete of an integration claims with it).
      *
      *  See D1259. */
     repairOwnership: method(
-      z.object({ addonId: z.string().min(1).optional() }),
+      z.object({
+        addonId: z.string().min(1).optional(),
+        unownedOnly: z.boolean().optional(),
+      }),
       DeviceOwnershipRepairResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),

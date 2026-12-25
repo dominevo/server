@@ -32,15 +32,24 @@ The device manager has one survey and one repair, and nothing else gives an owne
 - An addon whose devices are reached one by one and that has no integration gets its default one, once.
 - An addon that declares no integration for its devices (phones and personal devices) is counted apart in the report,
   not as a fault, and never gets one.
-- An integration that is gone counts as none. One that exists but belongs to another addon is reported and never
+- A device whose integration is gone is repaired only in an addon whose integrations are all plain lists of devices it
+  reaches one by one: there one list is as good as another. Where an integration can be a connection (an account, a
+  recorder), the name of the one that is gone is evidence AGAINST the one that is left. The device stays, reported as
+  `connection-gone`, for the hub's own pass and for an administrator's repair alike.
+- Whether an integration exists is asked of the whole registry (`integrations.listRegistered`), never of the list the
+  Integrations page shows, which hides rows. One that exists but belongs to another addon is reported and never
   replaced: moving a device is the administrator's (`moveToIntegration`).
 - What cannot be known now (the integration list does not answer, the addon has not started) is a reason of its own
   and writes nothing.
 - **The report comes first.** The first pass a hub makes writes down the report and the time it was made, and changes
-  no device. The hub repairs by itself from a day later, or at once when an administrator calls `repairOwnership`.
+  no device. While it waits, each pass logs what the report says that was not logged before: the first pass can run
+  before the addons are up. The hub repairs by itself from a day later, or at once when an administrator calls `repairOwnership`.
 - A pass is asked for by something that can change the answer (the hub is up, an addon's integrations are ready, an
   integration changed, a device registered without one). No timer waits for an addon or a node.
-- Deleting an integration first claims the devices of its addon that can only belong to it, then removes its devices.
+- Deleting an integration first claims the devices of its addon that name NO integration and can only belong to it,
+  then removes its devices. The claim does not wait for the day, so it never takes a device that names another
+  integration, even one that is gone: it would be deleted with an integration it was never part of. A device under a
+  parent of another addon, or a missing one, is the top of its own tree for the delete as for the report.
   When one cannot be removed, or the devices cannot be read, the delete is refused with a sentence that names them and
   the integration stays, so it can be tried again. The devices already removed stay removed.
 
@@ -52,8 +61,8 @@ guessing by name or address between several integrations, because a device under
 A hub that takes this version has the old devices repaired a day later, not at its first boot, on the first event
 after that day.
 
-A device that belonged to a deleted account goes to the one account left of its addon: that is the only place it can
-be, but the account may not reach it. The report shows it before it happens.
+A device left over from a deleted account is never given to the account that is left. It stays reported until an
+administrator moves it (`moveToIntegration`) or removes it.
 
 An integration can be impossible to delete while the device manager is down. It used to disappear and leave devices.
 
@@ -66,4 +75,4 @@ A device left alone raises one alert per addon, closed when the reason is gone. 
 
 `ownership-repair.spec.ts` runs every case on the real SQLite store and the real integration registry, and compares
 each device row, its settings and its state before and after. `integration-delete-devices.spec.ts` in the backend
-deletes an integration over the same store.
+deletes an integration over the same store, and reads the report over the hub's own `integrations` provider.

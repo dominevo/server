@@ -35,6 +35,7 @@ import { CAMERA_SWITCH_ORDER, type CameraSwitchId, type RecordsAccess } from '@d
 import { vi } from 'vitest'
 import { DeviceRegistry } from '../../../kernel/device-registry.js'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
+import type { RegisteredIntegration } from '../ownership-survey.js'
 import { DeviceManagerAddon } from '../device-manager.addon.js'
 import { makeFakeTagsApi } from './fake-tags-api.js'
 import { type FakeSettingsStore, makeSettingsStoreApi } from './settings-store-api.js'
@@ -241,6 +242,8 @@ export interface SetupOptions {
   readonly installedAddons?: readonly string[]
   /** The hub's integrations (`integrations.list`); omitted = none. Throw to make them unreadable. */
   readonly integrations?: () => Promise<readonly HarnessIntegration[]>
+  /** Every row of the registry (`integrations.listRegistered`); omitted = none. */
+  readonly registeredIntegrations?: () => Promise<readonly RegisteredIntegration[]>
   /** Display names `addons.list` answers, by addon id. */
   readonly addonNames?: Readonly<Record<string, string>>
   /** The manifest capabilities `addons.list` answers, by addon id; omitted = the roster has none. */
@@ -413,6 +416,10 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
       },
       integrations: {
         list: { query: async () => (opts.integrations === undefined ? [] : opts.integrations()) },
+        listRegistered: {
+          query: async () =>
+            opts.registeredIntegrations === undefined ? [] : opts.registeredIntegrations(),
+        },
       },
       alerts: {
         list: { query: async () => [...alerts.values()] },

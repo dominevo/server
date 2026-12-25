@@ -1259,11 +1259,13 @@ it made itself; when another add of the addon overlapped, the device stays and a
 nothing. Addons that declare no integration are in `byDeclaration`, not in the issues.
 
 `OwnershipRepair` (`packages/system/src/builtins/device-manager/ownership-repair.ts`) acts on the same survey, and only
-where the device can belong to one integration. The first pass on a hub only reports; it repairs by itself from
+where the device can belong to one integration. A device whose integration is gone is repaired only when the addon
+reaches its devices one by one; where an integration can be a connection it stays (`connection-gone`). The first pass on a hub only reports; it repairs by itself from
 `repairsFrom` (a day later), on the next boot, addon start, integration change or device registered without an
 integration. `repairOwnership` (administrators) repairs at once. What is left raises one alert per addon; the
 administrator settles it with `moveToIntegration`.
 
+The delete of an integration claims with `unownedOnly`: never a device that names another integration.
 `removeByIntegration` answers `{ removed, failed }`. An integration with a device in `failed` is not deleted.
 
 ## A machine an integration talks to is a Host (D1064)

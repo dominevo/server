@@ -16,10 +16,11 @@ import {
   type DeviceOwnerRepair,
   errMsg,
   type IScopedLogger,
+  SERVICE_INSTANCE_INFO_KEY,
 } from '@dominevo/types'
 import { declaresCapability } from '../shared/all-notification-targets.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
+import { hasOwner, isTopOfAddon, type PersistedDeviceMeta } from './device-meta-types.js'
 import {
   type DeviceOwners,
   homeAddonOf,
@@ -39,8 +40,11 @@ export interface OwnershipSurveyDeps {
   readonly owners: DeviceOwners
   readonly metaStore: DeviceMetaStore
   readonly logger: IScopedLogger
-  /** Every integration of the hub. Throws when the registry cannot be read. */
-  readonly listIntegrations: () => Promise<readonly OwnerIntegration[]>
+  /**
+   * Every row of the integration registry, the ones the Integrations page hides included: a row
+   * missing here reads as an integration that is gone. Throws when it cannot be read.
+   */
+  readonly listRegistered: () => Promise<readonly RegisteredIntegration[]>
   readonly instancesOf: (addonId: string) => OwnerInstances | null
   /** The installed addons, running or not. */
   readonly installed: () => Promise<readonly InstalledAddon[]>
@@ -65,11 +69,15 @@ function assignTo(row: OwnerIntegration): DeviceOwnerRepair {
   return { kind: 'assign', integrationId: row.id, name: row.name }
 }
 
-/** The top of its addon's own tree: a child follows its parent, so only the top is judged. */
-function isTop(meta: PersistedDeviceMeta, byId: ReadonlyMap<number, DeviceRow>): boolean {
-  if (meta.parentDeviceId === null || meta.parentDeviceId === undefined) return true
-  const parent = byId.get(meta.parentDeviceId)
-  return parent === undefined || parent.meta.addonId !== meta.addonId
+/** A registry row as the survey reads it: a services instance never holds devices. */
+export interface RegisteredIntegration extends OwnerIntegration {
+  readonly info: Readonly<Record<string, unknown>>
+}
+
+/** A child follows its parent, so only the top is judged. */
+function isTop({ meta }: DeviceRow, byId: ReadonlyMap<number, DeviceRow>): boolean {
+  const { parentDeviceId } = meta
+  return isTopOfAddon(meta, parentDeviceId === null ? undefined : byId.get(parentDeviceId)?.meta)
 }
 
 /** Throws when the integrations or the devices cannot be read. */
@@ -77,14 +85,14 @@ export async function surveyOwnership(
   deps: OwnershipSurveyDeps,
   addonId?: string,
 ): Promise<OwnershipSurvey> {
-  const integrations = await deps.listIntegrations()
+  const integrations = await deps.listRegistered()
   const rows = await deps.metaStore.rows.listAll()
   const byIntegration = new Map(integrations.map((row) => [row.id, row]))
   const byId = new Map(rows.map((row) => [row.meta.id, row]))
   const wanted = addonId === undefined ? null : homeAddonOf(addonId)
   // A reserved row that no device ever registered is not a device.
   const tops = rows
-    .filter((row) => row.registered && isTop(row.meta, byId))
+    .filter((row) => row.registered && isTop(row, byId))
     .map((row) => row.meta)
     .filter((meta) => wanted === null || homeAddonOf(meta.addonId) === wanted)
 
@@ -140,7 +148,13 @@ async function repairOf(
   if (problem === 'foreign') return left('other-addon')
   if (deps.owners.adds.isOpen(meta.addonId)) return left('being-added')
   const verdict = await verdicts.of(meta.addonId)
-  return problem === 'gone' && verdict.kind === 'declared-none' ? left('no-integrations') : verdict
+  if (problem !== 'gone') return verdict
+  if (verdict.kind === 'declared-none') return left('no-integrations')
+  // It names an integration that was not the one left. Only where every integration of the addon
+  // is a mere list of devices it reaches by itself is one as good as the other.
+  return verdict.kind === 'none' || (await verdicts.onlyDirect(meta.addonId))
+    ? verdict
+    : left('connection-gone')
 }
 
 /** One verdict per addon: every device of an addon without a valid integration gets the same. */
@@ -150,7 +164,7 @@ class AddonVerdicts {
 
   constructor(
     private readonly deps: OwnershipSurveyDeps,
-    private readonly integrations: readonly OwnerIntegration[],
+    private readonly integrations: readonly RegisteredIntegration[],
   ) {}
 
   of(addonId: string): Promise<Verdict> {
@@ -165,8 +179,21 @@ class AddonVerdicts {
     return run
   }
 
+  /** Does every integration of the addon hold devices it reaches one by one? Unknown = no. */
+  async onlyDirect(addonId: string): Promise<boolean> {
+    const instances = this.deps.instancesOf(homeAddonOf(addonId))
+    if (instances === null) return false
+    try {
+      return deviceKindsOf(await instances.describe()).every((kind) => kind.shape === 'direct')
+    } catch {
+      return false
+    }
+  }
+
   private async judge(home: string, guest: boolean): Promise<Verdict> {
-    const rows = this.integrations.filter((row) => bareAddonId(row.addonId) === home)
+    const rows = this.integrations.filter(
+      (row) => bareAddonId(row.addonId) === home && row.info[SERVICE_INSTANCE_INFO_KEY] !== true,
+    )
     const instances = this.deps.instancesOf(home)
     if (instances === null) return this.withoutProvider(home, rows)
     try {

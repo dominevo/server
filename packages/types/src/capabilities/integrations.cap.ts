@@ -187,6 +187,14 @@ export const integrationsCapability = {
      */
     listByAddon: method(z.object({ addonId: z.string() }), z.array(IntegrationLiteSchema)),
     /**
+     * Every registry row of the hub, services instances and the rows `list` hides included: whether
+     * an integration a stored id names still EXISTS is asked here, never of `list`. A pure registry
+     * read.
+     *
+     * See D1259.
+     */
+    listRegistered: method(z.void(), z.array(IntegrationLiteSchema), { auth: 'admin' }),
+    /**
      * The one-time move of an addon's switches into the registry: for each instance record the
      * addon holds, an absent row is created as a services row under the addon-minted id, and a row
      * that disagrees with a STATED body switch is corrected (a body that states nothing never moves
