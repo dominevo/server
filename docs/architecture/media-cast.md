@@ -275,6 +275,18 @@ capability and holds no state of its own:
   could not ask and none found are three texts (`castTargetsView`): an unanswered `listTargets`
   is never shown as "no TV", and the button is hidden only when the hub answered that it has
   no such capability.
+- **An administrator also sees the TVs found on the network** (`useFoundTvs`, `MediaFoundTvs`), under
+  the known ones, which stay usable meanwhile. Opening the sheet calls `startTvSearch`; `getTvSearch`
+  is read every 1.5 s until the search is over and no longer once the sheet closes. "None found" is
+  said only of a search that finished and asked every add-on (`foundNote`): failed, not answered,
+  partly done, add-ons off and no add-on each have their own sentence. Anybody else causes no call to
+  the three methods.
+- **Adding from the sheet** keeps the row busy until `listTargets` no longer says
+  `awaitingFirstReading`; the TV is then in the first list, chosen unless the person picked another
+  one meanwhile, and nothing starts. An add without an answer in 45 s is said so and can be repeated:
+  the hub answers the same device. An added TV that `listTargets` does not have after 30 s is said to
+  be late.
+- A known TV with `awaitingFirstReading` reads "Checking", not "Not reachable".
 - The hub says whether a TV can play a file only when `start` is asked. A file refusal
   (`CAST_REFUSALS`) marks that TV "cannot play it" with the reason in plain words for the rest
   of the sheet; `busy` asks before `takeOver`; the other refusals are a sentence under the list.

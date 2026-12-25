@@ -2,23 +2,26 @@
  * MediaCastSheet — "Play on": the TVs the home server can play on, each with what it is doing in
  * plain words (free, busy, not reachable, cannot play this file), and one button that starts the
  * chosen one. Still looking, could not look and found none are three different texts: a list that
- * has not answered is never shown as "no TV".
+ * has not answered is never shown as "no TV". An administrator also sees the TVs found on the
+ * network and adds one from here; it is then chosen, and the film starts only on the main button.
  */
 import React, { useEffect, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Icon,
   SheetHeader,
   SheetModal,
-  StatusPill,
+  type StatusKind,
   useConfirm,
   useKitIsAdmin,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { MediaFoundTvs, MediaSearchAgain } from './components/MediaFoundTvs.js'
 import { MediaSkeleton } from './components/MediaSkeleton.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
+import { MediaTvRow } from './components/MediaTvRow.js'
 import {
   CAST_UNANSWERED,
   castRefusalKey,
@@ -31,14 +34,13 @@ import {
   type CastTarget,
   type CastTargetStatus,
 } from './media-cast.js'
+import { awaitedDevices, foundRows, heldBack } from './media-found-tvs.js'
 import { formatClock } from './media-progress.js'
-import { RADIUS, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
+import { RADIUS, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { useFoundTvs } from './use-found-tvs.js'
 import { useCastActions, useCastSessions, useCastTargets, useMyUserId } from './use-media-cast.js'
 import { useMediaT } from './use-media-t.js'
 
-const TILE = 44
-const DIM_OPACITY = 0.55
-const SELECTED_TINT = 0.12
 const SKELETON_ROWS = [0, 1] as const
 /** Narrower than this, the footer's two buttons are stacked so the TV's name is not cut. */
 const STACK_FOOTER_BELOW = 480
@@ -60,65 +62,12 @@ export interface MediaCastSheetProps {
   readonly onOpenRemote: (sessionId: string) => void
 }
 
-type PillStatus = 'online' | 'degraded' | 'offline' | 'failed'
-const PILL: Readonly<Record<CastTargetStatus, PillStatus>> = {
+const PILL: Readonly<Record<CastTargetStatus, StatusKind>> = {
   free: 'online',
   busy: 'degraded',
+  reading: 'unknown',
   unreachable: 'offline',
   cannot: 'failed',
-}
-
-interface TargetRowProps {
-  readonly target: CastTarget
-  readonly status: CastTargetStatus
-  readonly detail: string
-  readonly selected: boolean
-  readonly onPress: () => void
-}
-
-function TargetRow({
-  target,
-  status,
-  detail,
-  selected,
-  onPress,
-}: TargetRowProps): React.JSX.Element {
-  const t = useMediaT()
-  const { colors } = useKitTheme()
-  const pickable = status === 'free' || status === 'busy'
-  const dim = pickable ? null : styles.dim
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled: !pickable }}
-      accessibilityLabel={`${target.name}, ${t(`media.cast.status.${status}`)}`}
-      disabled={!pickable}
-      testID={`media-cast-target-${target.deviceId}`}
-      onPress={onPress}
-      style={[
-        styles.row,
-        {
-          borderColor: selected ? colors.primary : colors.border,
-          backgroundColor: selected ? withAlpha(colors.primary, SELECTED_TINT) : colors.surface,
-        },
-      ]}
-    >
-      <View style={[styles.tile, { backgroundColor: colors.background }, dim]}>
-        <Icon name="tv" size={22} color={selected ? colors.primary : colors.foregroundMuted} />
-      </View>
-      <View style={styles.rowText}>
-        {/* The state sits beside the name and drops under it when the row is narrow, so it never
-            squeezes the sentence; it keeps its full colour on a TV that cannot be picked. */}
-        <View style={styles.nameLine}>
-          <Text style={[styles.name, { color: colors.foreground }, dim]} numberOfLines={1}>
-            {target.name}
-          </Text>
-          <StatusPill status={PILL[status]} label={t(`media.cast.status.${status}`)} size="sm" />
-        </View>
-        <Text style={[styles.detail, { color: colors.foregroundMuted }]}>{detail}</Text>
-      </View>
-    </Pressable>
-  )
 }
 
 export function MediaCastSheet({
@@ -133,7 +82,9 @@ export function MediaCastSheet({
   const confirm = useConfirm()
   const stacked = useWindowDimensions().width < STACK_FOOTER_BELOW
   const open = request !== null
-  const targets = useCastTargets(open)
+  const isAdmin = useKitIsAdmin()
+  const tvs = useFoundTvs(open && isAdmin)
+  const targets = useCastTargets(open, awaitedDevices(tvs.adds))
   const actions = useCastActions()
   // Whose playback a busy TV runs: asked only while the sheet is open.
   const sessions = useCastSessions(open)
@@ -154,8 +105,14 @@ export function MediaCastSheet({
   }, [open])
 
   const view = castTargetsView(targets)
-  const isAdmin = useKitIsAdmin()
-  const list = view.kind === 'list' ? view.targets : []
+  const known = view.kind === 'list' ? view.targets : []
+  // one just added is still busy in the group below, and not in both
+  const list = known.filter((target) => !heldBack(tvs.adds, target))
+  const rows = foundRows(tvs.found, tvs.adds, known)
+  const noTv = view.kind === 'none' || view.kind === 'absent' || (known.length > 0 && !list.length)
+  // the group carries its own "Search again" where there is nothing else in the sheet
+  const searchInHeader = isAdmin && !(noTv && rows.length === 0 && tvs.note !== 'searching')
+  const justAdded = new Set(awaitedDevices(tvs.adds))
   const statusOf = (target: CastTarget): CastTargetStatus => targetStatus(target, refused)
   // Only this person's own playback is "mine"; an administrator sees everyone's in the list.
   const mineOn = (target: CastTarget): CastSession | null => ownSessionOn(target, sessions.data, me)
@@ -179,12 +136,16 @@ export function MediaCastSheet({
 
   const detailOf = (target: CastTarget, status: CastTargetStatus): string => {
     if (status === 'cannot') return t(castRefusalKey(refused.get(target.deviceId) ?? ''))
+    if (status === 'reading') return t('media.cast.row.reading')
     if (status === 'unreachable') return t('media.cast.row.unreachable')
     if (status === 'busy')
       return t(mineOn(target) !== null ? 'media.cast.row.mine' : 'media.cast.row.busy')
+    const added = justAdded.has(target.deviceId)
     return request !== null && request.positionMs !== null && request.positionMs > 0
-      ? t('media.cast.row.freeAt', { time: formatClock(request.positionMs) })
-      : t('media.cast.row.free')
+      ? t(added ? 'media.cast.row.addedAt' : 'media.cast.row.freeAt', {
+          time: formatClock(request.positionMs),
+        })
+      : t(added ? 'media.cast.row.added' : 'media.cast.row.free')
   }
 
   const startOn = async (target: CastTarget, takeOver: boolean): Promise<void> => {
@@ -257,7 +218,15 @@ export function MediaCastSheet({
         { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.lg },
       ]}
     >
-      <SheetHeader title={t('media.cast.playOn')} onClose={onClose} />
+      <SheetHeader
+        title={t('media.cast.playOn')}
+        actions={
+          searchInHeader ? (
+            <MediaSearchAgain disabled={tvs.note === 'searching'} onPress={tvs.searchAgain} />
+          ) : undefined
+        }
+        onClose={onClose}
+      />
       <Text style={[styles.subtitle, { color: colors.foregroundMuted }]} numberOfLines={1}>
         {request?.title ?? ''}
       </Text>
@@ -284,19 +253,22 @@ export function MediaCastSheet({
             />
           </View>
         ) : null}
-        {view.kind === 'none' || view.kind === 'absent'
-          ? message(t(isAdmin ? 'media.cast.noneAdmin' : 'media.cast.none'), 'media-cast-none')
-          : null}
+        {noTv && !isAdmin ? message(t('media.cast.none'), 'media-cast-none') : null}
         {list.map((target) => {
           const status = statusOf(target)
           return (
-            <TargetRow
+            <MediaTvRow
               key={target.deviceId}
-              target={target}
-              status={status}
+              name={target.name}
               detail={detailOf(target, status)}
-              selected={chosen?.deviceId === target.deviceId}
-              onPress={() => setSelected(target.deviceId)}
+              state={{ status: PILL[status], label: t(`media.cast.status.${status}`) }}
+              testID={`media-cast-target-${target.deviceId}`}
+              choice={{
+                selected: chosen?.deviceId === target.deviceId,
+                disabled: status !== 'free' && status !== 'busy',
+                accessibilityLabel: `${target.name}, ${t(`media.cast.status.${status}`)}`,
+                onPress: () => setSelected(target.deviceId),
+              }}
             />
           )
         })}
@@ -305,7 +277,7 @@ export function MediaCastSheet({
             {problem}
           </Text>
         ) : null}
-        {open && startAt === null && view.kind === 'list' ? (
+        {open && startAt === null && list.length > 0 ? (
           <Text
             style={[styles.message, { color: colors.foregroundMuted }]}
             testID="media-cast-position-unknown"
@@ -313,7 +285,17 @@ export function MediaCastSheet({
             {t('media.cast.positionUnknown')}
           </Text>
         ) : null}
-        {view.kind === 'list' ? (
+        {isAdmin && view.kind !== 'pending' ? (
+          <MediaFoundTvs
+            rows={rows}
+            note={tvs.note}
+            notSearched={tvs.notSearched}
+            alone={noTv}
+            onAdd={(tv) => tvs.add(tv, setSelected)}
+            onSearch={tvs.searchAgain}
+          />
+        ) : null}
+        {list.length > 0 ? (
           <View style={styles.info}>
             <Icon name="info" size={16} color={colors.foregroundMuted} />
             <Text style={[styles.infoText, { color: colors.foregroundMuted }]}>
@@ -356,35 +338,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     maxHeight: '88%',
   },
-  subtitle: { fontSize: TYPOGRAPHY.size.md, paddingTop: SPACING.xs },
+  subtitle: { flexShrink: 0, fontSize: TYPOGRAPHY.size.md, paddingTop: SPACING.xs },
   scroll: { flexGrow: 0 },
   body: { gap: SPACING.md, paddingVertical: SPACING.lg },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.lg,
-    padding: SPACING.lg,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-  },
-  dim: { opacity: DIM_OPACITY },
-  tile: {
-    width: TILE,
-    height: TILE,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowText: { flex: 1, gap: SPACING.xs },
-  nameLine: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: SPACING.md,
-    rowGap: SPACING.xs,
-  },
-  name: { flexShrink: 1, fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
-  detail: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 18 },
   message: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
   skeleton: { height: 68, borderRadius: RADIUS.lg },
   info: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },

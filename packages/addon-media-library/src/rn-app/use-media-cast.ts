@@ -35,24 +35,41 @@ export const CAST_KEY = ['plugin', 'media', 'cast'] as const
 
 /** The TV list is re-read this often while its sheet is open. */
 export const TARGETS_REFRESH_MS = 5_000
+/** And this often while a TV just added has not been read by the hub. */
+export const TARGETS_AWAITED_REFRESH_MS = 1_500
 /** A running playback is re-read this often; with none, the list is checked now and then. */
 export const SESSION_REFRESH_MS = 2_000
 export const SESSIONS_ACTIVE_REFRESH_MS = 3_000
 export const SESSIONS_IDLE_REFRESH_MS = 30_000
 const CAST_DEADLINE_MS = 12_000
 
-/** The TV list is re-read only while its sheet is open. */
-export function targetsRefreshMs(watching: boolean): number | false {
-  return watching ? TARGETS_REFRESH_MS : false
+const NONE_AWAITED: readonly number[] = []
+
+/** The TV list is re-read only while its sheet is open, quicker while an added TV is awaited. */
+export function targetsRefreshMs(
+  watching: boolean,
+  data: readonly CastTarget[] | null | undefined = undefined,
+  awaited: readonly number[] = NONE_AWAITED,
+): number | false {
+  if (!watching) return false
+  const settled = (deviceId: number): boolean =>
+    data?.some((target) => target.deviceId === deviceId && !target.awaitingFirstReading) === true
+  return awaited.every(settled) ? TARGETS_REFRESH_MS : TARGETS_AWAITED_REFRESH_MS
 }
 
-/** The TVs this hub can play on. `data === null`: the hub has no such service. */
-export function useCastTargets(watching: boolean): UseQueryResult<readonly CastTarget[] | null> {
+/**
+ * The TVs this hub can play on. `data === null`: the hub has no such service. `awaited`: the devices
+ * just added, whose first reading is waited for.
+ */
+export function useCastTargets(
+  watching: boolean,
+  awaited: readonly number[] = NONE_AWAITED,
+): UseQueryResult<readonly CastTarget[] | null> {
   const client = useCapClient()
   return useQuery({
     queryKey: [...CAST_KEY, 'targets'],
     staleTime: 0,
-    refetchInterval: targetsRefreshMs(watching),
+    refetchInterval: (query) => targetsRefreshMs(watching, query.state.data, awaited),
     queryFn: async () =>
       parseCastTargets(
         await client.query(CAST_CAP, 'listTargets', {}, { deadlineMs: CAST_DEADLINE_MS }),
