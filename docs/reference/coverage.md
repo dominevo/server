@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**296 units · 11555 source files · 289 units claimed by at least one document (11535 files).**
+**296 units · 11557 source files · 289 units claimed by at least one document (11537 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -128,6 +128,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-net-tools/src/page` | 16 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, `decisions/adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md` | — |
 | `packages/addon-post-analysis/src/embedding-encoder` | 16 | `recognition` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0649-a-clip-model-carries-its-feature-space-contract-and-gets-its-own-index.md`, `decisions/adr-0177-a-python-pool-is-bounded-by-its-own-watchdog-not-the-kernel.md`, +4 more | 2026-10-01 |
 | `packages/addon-remote-storage` | 16 | `storage` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0384-never-ran-must-never-look-like-ran.md`, `decisions/adr-0298-a-storage-kind-declares-how-it-reaches-its-bytes-and-a-provider-that-cannot-is-refused.md` | — |
+| `server/backend/src/device-tiles` | 16 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md`, `decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md`, `decisions/adr-1260-the-hub-works-out-an-automatic-widget-once-for-everybody-and-answers-each-person-with-what-they-may-see.md`, 4 ADRs | — |
 | `packages/addon-ai/src/runtime` | 15 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +5 more, 1 ADR | 2026-08-28 |
 | `packages/addon-cloudflare` | 15 | `remote-access` | `decisions/adr-1013-one-instance-model.md`, `architecture/network.md` _(covers)_, `decisions/adr-0783-secrets-are-declared-by-schema-type-and-never-travel-on-argv-env-or-logs.md`, +2 more | — |
 | `packages/addon-import-alexa/src/speak` | 15 | `ecosystem-exports` | `addons/addon-import-alexa.md` _(covers)_, `decisions/adr-0947-echo-speech-uses-a-long-lived-alexapy-worker.md`, `decisions/adr-0949-echo-speech-signs-in-as-an-import-broker.md`, +5 more | — |
@@ -140,7 +141,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/migrations` | 14 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0987-a-migration-runs-at-boot-under-its-owner.md`, `decisions/adr-1014-the-migration-api-is-append-only.md`, +3 more | — |
 | `packages/types/src/records` | 14 | — | `architecture/records.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0881-records-are-the-third-storage-api-and-a-secret-field-is-a-feature-of-the-kind.md`, +2 more | 2026-10-22 |
 | `packages/types/src/remote` | 14 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0964-a-remote-is-a-customize-extension-over-a-generic-template-collection-binds-roles-to-actions-and-takes-precedence-at-dispatch.md`, `decisions/adr-0973-remote-layout-components-are-data-the-ui-draws-from-closed-vocabularies.md`, +3 more | — |
-| `server/backend/src/device-tiles` | 14 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md`, `decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md`, `decisions/adr-1260-the-hub-works-out-an-automatic-widget-once-for-everybody-and-answers-each-person-with-what-they-may-see.md`, 4 ADRs | — |
 | `packages/addon-model-studio` | 13 | `tooling` | `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, `design/2026-10-05-model-training-playback.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +2 more | — |
 | `packages/types/src/ffmpeg` | 13 | `decode-and-data-planes` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/ffmpeg.md`, `decisions/adr-1121-remux-and-transcode-are-delivered-as-hls-cut-at-keyframes-from-a-stored-index.md`, +7 more, 3 ADRs | 2026-10-13 |
 | `packages/addon-model-studio/src/tabs` | 12 | `tooling` | `decisions/adr-1013-one-instance-model.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, `design/2026-10-05-model-training-playback.md` _(covers)_, +1 more | — |

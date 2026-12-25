@@ -12173,7 +12173,7 @@ Enum: `"xs" \| "sm" \| "md" \| "lg" \| "xl"`
 
 ### `WidgetValueReasonSchema`
 
-Enum: `"unread" \| "formula" \| "mixed"`
+Enum: `"unread" \| "formula" \| "mixed" \| "unknown"`
 
 ### `WindowContactsSchema`
 
