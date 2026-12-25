@@ -1,0 +1,65 @@
+/** The core widgets this version draws, and what each accepts. */
+import { type CoreWidgetId, CoreWidgetIdSchema, type DashboardWidget } from '@dominevo/types/client'
+import type { ComponentType } from 'react'
+import { z } from 'zod'
+import type { GridSize } from '../model/layout'
+import { CameraWidget } from './CameraWidget'
+import { DeviceTileWidget } from './DeviceTileWidget'
+import { MediaPlayerWidget } from './MediaPlayerWidget'
+import { SceneButtonWidget } from './SceneButtonWidget'
+import { SensorChartWidget } from './SensorChartWidget'
+import type { CoreWidgetProps } from './widget-props'
+
+export interface CoreWidgetDefinition {
+  readonly component: ComponentType<CoreWidgetProps>
+  /** The sizes offered when it is added, in cells; it can be drawn at any size. */
+  readonly sizes: readonly GridSize[]
+  readonly defaultSize: GridSize
+  /** The settings it reads; a stored config may hold more, which is kept. */
+  readonly configSchema: z.ZodObject
+}
+
+const TITLE = { title: z.string().max(120).optional() }
+
+const size = (w: number, h: number): GridSize => ({ w, h })
+
+export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> = {
+  'device-tile': {
+    component: DeviceTileWidget,
+    sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
+    // Two beside each other in half a page, whatever the size of the page.
+    defaultSize: size(2, 1),
+    configSchema: z.object(TITLE),
+  },
+  camera: {
+    component: CameraWidget,
+    sizes: [size(2, 1), size(4, 2), size(6, 3)],
+    defaultSize: size(4, 2),
+    configSchema: z.object({ ...TITLE, fit: z.enum(['cover', 'contain']).optional() }),
+  },
+  'sensor-chart': {
+    component: SensorChartWidget,
+    sizes: [size(4, 1), size(4, 2), size(6, 1), size(6, 2)],
+    defaultSize: size(4, 1),
+    configSchema: z.object({ ...TITLE, series: z.string().optional() }),
+  },
+  'scene-button': {
+    component: SceneButtonWidget,
+    sizes: [size(2, 1), size(3, 1)],
+    defaultSize: size(2, 1),
+    configSchema: z.object(TITLE),
+  },
+  'media-player': {
+    component: MediaPlayerWidget,
+    sizes: [size(3, 1), size(4, 1), size(4, 2)],
+    defaultSize: size(4, 1),
+    configSchema: z.object(TITLE),
+  },
+}
+
+/** `null` for a widget this version does not draw: from an addon, or from a newer hub. */
+export function coreWidgetOf(widget: DashboardWidget): CoreWidgetDefinition | null {
+  if (widget.source !== 'core') return null
+  const id = CoreWidgetIdSchema.safeParse(widget.widgetId)
+  return id.success ? CORE_WIDGETS[id.data] : null
+}

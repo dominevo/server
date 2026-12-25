@@ -1,0 +1,97 @@
+/**
+ * The dashboards port of the screenshots: the fake port, holding the demo home. The address says
+ * which answer to show: `?dashboards=empty`, `?dashboards=failed`, `?dashboards=not-ready`; and for
+ * a save of the editor `conflict`, `refused`, `invalid`, `save-not-ready`, `save-slow` (no answer),
+ * `save-away` (the hub is not connected).
+ */
+
+import { DEMO_HOME, DEMO_TABLET, DEMO_USAGE } from '@admin/dashboards/__fixtures__/demo-home'
+import { createFakePort } from '@admin/dashboards/data/fake-port'
+import type {
+  DashboardsPort,
+  DashboardUpdate,
+  DashboardUpdateAnswer,
+} from '@admin/dashboards/data/port'
+import { HubNotConnectedError } from '@dominevo/sdk'
+
+const CALLER = 'u-admin'
+const wanted = new URLSearchParams(window.location.search).get('dashboards')
+const people = [
+  { id: CALLER, admin: wanted === 'admin' },
+  { id: 'u-guest', admin: true },
+]
+
+const reach = new Map(
+  Array.from(
+    { length: 200 },
+    (_, id) => [id, { level: 'command', camera: true, chart: true }] as const,
+  ),
+)
+const port = createFakePort({
+  caller: CALLER,
+  people: people.map((person) => (person.admin ? person : { ...person, reach })),
+})
+
+async function seed(): Promise<void> {
+  if (wanted === 'empty') return
+  const home = await port.create(DEMO_HOME)
+  if (home.status !== 'saved') throw new Error(home.code)
+  const guest = port.as('u-guest')
+  for (const [content, level] of [
+    [DEMO_TABLET, 'edit'],
+    [DEMO_USAGE, 'view'],
+  ] as const) {
+    const made = await guest.create(content)
+    if (made.status !== 'saved') throw new Error(made.code)
+    await guest.share({ id: made.dashboard.id, userId: CALLER, level })
+  }
+}
+const seeded = seed()
+
+const notReady = (): Error =>
+  Object.assign(new Error('no answer'), { data: { i18n: { code: 'system.dashboards-not-ready' } } })
+const failure = (): Error => (wanted === 'not-ready' ? notReady() : new Error('no answer'))
+
+async function ready(): Promise<void> {
+  if (wanted === 'failed' || wanted === 'not-ready') throw failure()
+  await seeded
+}
+
+async function save(update: DashboardUpdate): Promise<DashboardUpdateAnswer> {
+  switch (wanted) {
+    case 'save-slow':
+      return new Promise(() => undefined)
+    case 'save-away':
+      throw new HubNotConnectedError()
+    case 'save-not-ready':
+      throw notReady()
+    case 'invalid':
+      return {
+        status: 'refused',
+        code: 'invalid',
+        message: 'the dashboard has more keys than one can hold',
+      }
+    case 'refused':
+      return { status: 'refused', code: 'device-not-visible', deviceIds: [111, 116] }
+    case 'conflict': {
+      const read = await port.get(update.id)
+      if (read.status === 'ok') return { status: 'conflict', current: read.dashboard }
+      return read
+    }
+    default:
+      return port.update(update)
+  }
+}
+
+export const appPort: DashboardsPort = {
+  ...port,
+  list: async () => {
+    await ready()
+    return port.list()
+  },
+  get: async (id) => {
+    await ready()
+    return port.get(id)
+  },
+  update: save,
+}

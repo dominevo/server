@@ -1,0 +1,219 @@
+/** The page being edited: the grid, with what an editor sees on its sections and widgets. */
+import type { DashboardBreakpoint, DashboardSection, DashboardWidget } from '@dominevo/types/client'
+import { EmptyState, KebabMenu, useConfirm, useOptionalWidgetRegistry } from '@dominevo/ui-library'
+import { LayoutGrid, Pencil, Trash2 } from 'lucide-react'
+import { createContext, type ReactNode, type Ref, useCallback, useContext, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { usePageTilesContext } from '../data/page-tiles'
+import { GridCanvas, type GridCanvasHandle } from '../grid/GridCanvas'
+import { STILL } from '../grid/GridParts'
+import { layoutFor } from '../model/derive'
+import type { GridRect } from '../model/layout'
+import { newId } from '../model/new-id'
+import { usePageParts, useWidgetSizes } from '../view/page-parts'
+import { coreWidgetOf } from '../widgets/registry'
+import { SectionTitle } from '../widgets/SectionHeader'
+import { ControlsHidden } from '../widgets/TileCard'
+import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
+import { WidgetCell } from '../widgets/WidgetCell'
+import { hasAddonSettings } from './AddonWidgetSettings'
+import type { Additions } from './use-additions'
+import type { Editor } from './use-editor'
+import { WidgetActions } from './WidgetActions'
+
+/** Read inside the cell, so selecting another widget draws two of them again and not the page. */
+const SelectedWidget = createContext<string | null>(null)
+
+function EditedCell({
+  id,
+  children,
+}: {
+  readonly id: string
+  readonly children: ReactNode
+}): ReactNode {
+  const selected = useContext(SelectedWidget) === id
+  return <ControlsHidden.Provider value={selected}>{children}</ControlsHidden.Provider>
+}
+
+interface EditedHeaderProps {
+  readonly section: DashboardSection
+  readonly onRename: (section: DashboardSection) => void
+  readonly onDelete: (section: DashboardSection) => void
+}
+
+function EditedHeader({ section, onRename, onDelete }: EditedHeaderProps): ReactNode {
+  const { t } = useTranslation()
+  return (
+    <div className="flex h-full min-w-0 items-center gap-2">
+      <SectionTitle section={section} />
+      <span {...STILL} className="shrink-0 cursor-default">
+        <KebabMenu
+          dots="horizontal"
+          title={
+            section.title === ''
+              ? t('dashboards.edit.sectionMenuUntitled')
+              : t('dashboards.edit.sectionMenu', { title: section.title })
+          }
+          triggerClassName="p-1.5"
+          items={[
+            {
+              id: 'rename',
+              label: t('dashboards.edit.nameAndIcon'),
+              icon: Pencil,
+              onClick: () => onRename(section),
+            },
+            {
+              id: 'delete',
+              label: t('dashboards.edit.deleteSection.menu'),
+              icon: Trash2,
+              danger: true,
+              separatorBefore: true,
+              onClick: () => onDelete(section),
+            },
+          ]}
+        />
+      </span>
+    </div>
+  )
+}
+
+export interface EditorCanvasProps {
+  readonly ref: Ref<GridCanvasHandle>
+  readonly editor: Editor
+  readonly breakpoint: DashboardBreakpoint
+  readonly additions: Additions
+  readonly onRenameSection: (section: DashboardSection) => void
+  readonly onOpenSettings: (widgetId: string) => void
+}
+
+export function EditorCanvas(props: EditorCanvasProps): ReactNode {
+  const { ref, editor, breakpoint, additions, onRenameSection, onOpenSettings } = props
+  const { page, edit, select, selectedId } = editor
+  const { t } = useTranslation()
+  const confirm = useConfirm()
+  const tiles = usePageTilesContext()
+  const { layout } = useMemo(() => layoutFor(page, breakpoint), [page, breakpoint])
+  const { widgets, sections } = usePageParts(page)
+  const sizes = useWidgetSizes(layout)
+  const labelOf = useWidgetLabel(tiles)
+  const registry = useOptionalWidgetRegistry()
+  const { drop, openCatalogue, askSection } = additions
+
+  const deleteSection = useCallback(
+    async (section: DashboardSection): Promise<void> => {
+      const count = section.widgets.length
+      const sure =
+        count === 0 ||
+        (await confirm({
+          title: t('dashboards.edit.deleteSection.title'),
+          message: t('dashboards.edit.deleteSection.message', { count }),
+          confirmLabel: t('dashboards.edit.deleteSection.confirm'),
+          cancelLabel: t('dashboards.edit.cancel'),
+          variant: 'danger',
+        }))
+      if (!sure) return
+      select(null)
+      edit({ type: 'delete-section', sectionId: section.id })
+    },
+    [confirm, t, select, edit],
+  )
+  const renderWidget = useCallback(
+    (id: string): ReactNode => {
+      const widget = widgets.get(id)
+      const size = sizes.get(id)
+      return (
+        widget &&
+        size && (
+          <EditedCell id={id}>
+            <WidgetCell widget={widget} size={size} />
+          </EditedCell>
+        )
+      )
+    },
+    [widgets, sizes],
+  )
+  const renderSectionHeader = useCallback(
+    (id: string): ReactNode => {
+      const section = sections.get(id)
+      return (
+        section && (
+          <EditedHeader
+            section={section}
+            onRename={onRenameSection}
+            onDelete={(one) => void deleteSection(one)}
+          />
+        )
+      )
+    },
+    [sections, onRenameSection, deleteSection],
+  )
+  const nameOf = (id: string): string => {
+    const widget = widgets.get(id)
+    return widget ? labelOf(widget) : ''
+  }
+  const canSet = (widget: DashboardWidget): boolean => {
+    if (widget.source !== 'addon') return coreWidgetOf(widget) !== null
+    const read = readAddonWidget(registry, widget.widgetId)
+    return read.status === 'ok' && hasAddonSettings(read.entry)
+  }
+  const renderWidgetActions = (id: string): ReactNode => {
+    const widget = widgets.get(id)
+    if (!widget) return null
+    return (
+      <WidgetActions
+        name={nameOf(id)}
+        onSettings={canSet(widget) ? () => onOpenSettings(id) : undefined}
+        onCopy={() => {
+          const copyId = newId()
+          edit({ type: 'copy-widget', widgetId: id, copyId })
+          select(copyId)
+        }}
+        onDelete={() => {
+          select(null)
+          edit({ type: 'delete-widget', widgetId: id })
+        }}
+      />
+    )
+  }
+  const resize = (kind: 'widget' | 'section') => (id: string, rect: GridRect) =>
+    edit({ type: 'resize', breakpoint, target: { kind, id }, rect })
+  const gridAdditions = useMemo(
+    () => ({ onDrop: drop, onAddWidget: openCatalogue, onAddSection: askSection }),
+    [drop, openCatalogue, askSection],
+  )
+  const emptyPhone = breakpoint === 'phone' && page.sections.length === 0
+
+  return (
+    <SelectedWidget.Provider value={selectedId}>
+      {emptyPhone && (
+        <EmptyState
+          icon={LayoutGrid}
+          title={t('dashboards.emptyPage.title')}
+          description={t('dashboards.edit.emptyPage')}
+        />
+      )}
+      <GridCanvas
+        ref={ref}
+        sections={layout.sections}
+        breakpoint={breakpoint}
+        editing
+        selectedId={selectedId}
+        onSelect={select}
+        onMoveWidget={(id, sectionId, to) =>
+          edit({ type: 'move', breakpoint, target: { kind: 'widget', id, sectionId }, to })
+        }
+        onResizeWidget={resize('widget')}
+        onMoveSection={(id, to) =>
+          edit({ type: 'move', breakpoint, target: { kind: 'section', id }, to })
+        }
+        onResizeSection={resize('section')}
+        widgetName={nameOf}
+        sectionTitle={(id) => sections.get(id)?.title ?? ''}
+        renderWidget={renderWidget}
+        renderSectionHeader={renderSectionHeader}
+        renderWidgetActions={renderWidgetActions}
+        additions={gridAdditions}
+      />
+    </SelectedWidget.Provider>
+  )
+}

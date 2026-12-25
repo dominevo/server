@@ -9,15 +9,16 @@ import { join } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { NotFoundPage } from '../pages/NotFound'
 import {
   collectPathConstants,
   extractRouteTable,
   isDeclared,
 } from '../../../../scripts/check-admin-paths-declared'
+import { NotFoundPage } from '../pages/NotFound'
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
 const HOME_SOURCE = readFileSync(join(__dirname, '..', 'pages', 'home-routes.tsx'), 'utf8')
+const DASHBOARDS_SOURCE = readFileSync(join(__dirname, '..', 'dashboards', 'routes.tsx'), 'utf8')
 // Mounting the real <App/> needs the tRPC, auth and capability providers; the
 // route table is instead read with the guard's own extractor (the same table the
 // guard judges) and each dead address is checked against it, then rendered through
@@ -26,6 +27,7 @@ const ROUTES = extractRouteTable(
   [
     { rel: 'App.tsx', content: APP_SOURCE },
     { rel: 'home-routes.tsx', content: HOME_SOURCE },
+    { rel: 'dashboards/routes.tsx', content: DASHBOARDS_SOURCE },
   ],
   collectPathConstants([{ rel: 'App.tsx', content: APP_SOURCE }]),
 )
@@ -55,6 +57,8 @@ describe('the admin router after the regroup', () => {
     expect(ROUTES.size).toBeGreaterThan(10)
     expect(isDeclared('/home', ROUTES)).toBe(true)
     expect(isDeclared('/system/access', ROUTES)).toBe(true)
+    // An old address with a new meaning: the dashboards, with the whole window.
+    expect(isDeclared('/dashboard', ROUTES)).toBe(true)
   })
 
   it.each([
@@ -63,7 +67,6 @@ describe('the admin router after the regroup', () => {
     '/system/authentication',
     '/admin/system/settings',
     '/admin',
-    '/dashboard',
     '/cameras',
     '/archive',
     '/locations',

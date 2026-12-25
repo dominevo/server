@@ -139,6 +139,32 @@ through `@reference`, which compiles `bg-surface` to
 is utilities-only; `check-addon-page-css.ts` refuses a scanned package that
 declares `utilitiesCss`.
 
+## An addon widget on a dashboard: `requires.hostApi` and `configSchema`
+
+A widget with `dashboard` in its `hosts` (`addon-widgets-source`) is drawn by the dashboards app in
+one cell, through `WidgetSlot`. Two optional fields of its declaration belong to that host; a widget
+with neither behaves as it always did.
+
+- **`requires.hostApi`**: the version of the dashboard host the widget was built against, an integer
+  from 1; absent means 1. The page's own is `DASHBOARD_HOST_API`
+  (`packages/addon-admin-ui/src/dashboards/widgets/use-addon-widgets.ts`). A widget that asks for
+  more is not mounted: its cell says it needs an update and the browser console names both versions.
+- **`configSchema`**: the settings of one placed widget, a `ConfigUISchema` like every settings form,
+  drawn by `ConfigFormBuilder`. The widget gets the values as `config`, holding only what was set:
+  the defaults and the check of a required field are the widget's.
+
+What an addon sends is not trusted. The hub leaves a declaration that breaks the contract out of the
+list and logs it (`readableWidgets`), because the list is validated as one and would fail for every
+addon. The hub does not judge `configSchema`: the page reads it (`widgets/addon-settings.ts`), and
+one it cannot read means a widget without settings, a notice in its settings dialog and the reason in
+the console. The page draws only fields that hold a plain value. A `password` is refused, because a
+dashboard is stored in clear and can be shared, and so is a field that acts on an addon or picks a
+node, a storage location or another device: the devices of a widget are in its `devices`, never in
+`config`, since access is derived from there.
+
+A widget whose addon is not installed keeps its cell and its settings. The page says so only after
+the hub answered (`WidgetRegistry.listState`).
+
 ## An addon page's strings: JSON bundles, one helper, the host's language
 
 Every user-visible string of an addon page or widget lives in

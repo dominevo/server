@@ -1,0 +1,220 @@
+/** Runs what a person pressed on a tile, through the hub and with the authority the tile names. */
+import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
+import {
+  type DeviceTile,
+  devicePath,
+  type TileConfirm,
+  type TileRowCommand,
+  type TileRunRefusal,
+  type TileRunResult,
+} from '@dominevo/types'
+import { heroLang, useConfirm, useTrpcClient } from '@dominevo/ui-library'
+import type { TFunction } from 'i18next'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { usePageTilesContext } from '../data/page-tiles'
+import { sendNow } from '../data/send-now'
+
+const PROBLEM_SHOWN_MS = 6_000
+
+export interface TileAsk {
+  readonly command: TileRowCommand
+  /** What the button says, also the confirm button of the question. */
+  readonly label: string
+  readonly confirm?: TileConfirm | null
+  readonly needsInput?: boolean
+  readonly value?: number | string
+}
+
+export interface TileCommands {
+  /** A command runs, or the hub is away: nothing else can be pressed. */
+  readonly blocked: boolean
+  readonly connected: boolean
+  /** Why the last command did not run; it leaves by itself. */
+  readonly problem: string | null
+  readonly ask: (ask: TileAsk) => Promise<void>
+  /** The page of the device, for what a tile cannot do. */
+  readonly openDevice: () => void
+}
+
+const REFUSALS: Readonly<Record<TileRunRefusal, string>> = {
+  'not-linked': 'dashboards.tile.refused.noAccess',
+  'no-access': 'dashboards.tile.refused.noAccess',
+  'phone-locked': 'dashboards.tile.refused.phoneLocked',
+  stale: 'dashboards.tile.refused.stale',
+  'invalid-value': 'dashboards.tile.refused.invalidValue',
+  unavailable: 'dashboards.tile.refused.unavailable',
+}
+
+const CONFIRMS: Readonly<Record<TileConfirm, string>> = {
+  unlock: 'dashboards.tile.confirm.unlock',
+  disarm: 'dashboards.tile.confirm.disarm',
+  'garage-open': 'dashboards.tile.confirm.garageOpen',
+  'garage-close': 'dashboards.tile.confirm.garageClose',
+  siren: 'dashboards.tile.confirm.siren',
+}
+
+function useSend(tile: DeviceTile): (ask: TileAsk) => Promise<TileRunResult> {
+  const client = useTrpcClient()
+  const locale = heroLang(useTranslation().i18n.language)
+  return useCallback(
+    ({ command, value }) => {
+      const { choiceFrom, ref, authority } = tile
+      const common = { locale, ...(choiceFrom !== undefined && { choiceFrom }) }
+      if (command.via === 'run') {
+        const input = {
+          ...common,
+          deviceId: authority,
+          ref,
+          action: command.action,
+          ...(value !== undefined && { value }),
+        }
+        return sendNow((signal) => client.deviceTiles.run.mutate(input, { signal }))
+      }
+      const given = value ?? command.operand
+      const input = {
+        ...common,
+        deviceId: ref.kind === 'device' ? ref.deviceId : authority,
+        controlId: command.control,
+        ...(given !== undefined && { value: given }),
+      }
+      return sendNow((signal) => client.deviceTiles.runControl.mutate(input, { signal }))
+    },
+    [client, locale, tile],
+  )
+}
+
+interface Problem {
+  readonly text: string | null
+  readonly tell: (text: string | null) => void
+}
+
+function useProblem(): Problem {
+  const [text, tell] = useState<string | null>(null)
+  useEffect(() => {
+    if (text === null) return undefined
+    const timer = setTimeout(() => tell(null), PROBLEM_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [text])
+  return { text, tell }
+}
+
+/** `null` when it ran, else what to tell the person. */
+function refusalText(result: TileRunResult, t: TFunction): string | null {
+  return result.status === 'ok' ? null : t(REFUSALS[result.reason])
+}
+
+/** `deviceId` is the one the widget names: a tile can stand for another. */
+export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommands {
+  const { t } = useTranslation()
+  const confirm = useConfirm()
+  const navigate = useNavigate()
+  const send = useSend(tile)
+  const { replace, settle, reload, connected } = usePageTilesContext()
+  const { text: problem, tell } = useProblem()
+  const [running, setRunning] = useState(0)
+  const device = tile.ref.kind === 'device' ? tile.ref.deviceId : tile.authority
+
+  const run = useCallback(
+    async (ask: TileAsk): Promise<string | null> => {
+      setRunning((n) => n + 1)
+      try {
+        const result = await send(ask)
+        const refused = refusalText(result, t)
+        if (result.status === 'refused') reload()
+        else {
+          if (result.tile) replace(deviceId, result.tile)
+          if (result.pending || !result.tile) settle()
+        }
+        return refused
+      } catch (error) {
+        if (isHubNotConnectedError(error)) return t('dashboards.tile.notConnected')
+        // The command may have run: what is shown is read again, not guessed.
+        settle()
+        return t(
+          isCommandOutcomeUnknownError(error)
+            ? 'dashboards.tile.outcomeUnknown'
+            : 'dashboards.tile.commandFailed',
+        )
+      } finally {
+        setRunning((n) => n - 1)
+      }
+    },
+    [send, t, reload, replace, settle, deviceId],
+  )
+
+  const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])
+
+  const ask = useCallback(
+    async (asked: TileAsk): Promise<void> => {
+      tell(null)
+      if (asked.needsInput === true) return openDevice()
+      if (!asked.confirm) return tell(await run(asked))
+      await confirm({
+        title: t(CONFIRMS[asked.confirm], { name: tile.name }),
+        message: t('dashboards.tile.confirm.now', { state: tile.stateText.text }),
+        confirmLabel: asked.label,
+        action: async () => {
+          const refused = await run(asked)
+          if (refused !== null) throw new Error(refused)
+        },
+      })
+    },
+    [tell, openDevice, run, confirm, t, tile.name, tile.stateText.text],
+  )
+  return useMemo(
+    () => ({ blocked: running > 0 || !connected, connected, problem, ask, openDevice }),
+    [running, connected, problem, ask, openDevice],
+  )
+}
+
+/** What a stepper asks for while it is pressed again and again: only the last number is sent. */
+export interface SteppedValue {
+  readonly value: number | null
+  readonly step: (by: number) => void
+}
+
+const STEP_WAIT_MS = 400
+
+export function useSteppedValue(
+  reported: number | null,
+  min: number,
+  max: number,
+  send: (value: number) => Promise<void>,
+): SteppedValue {
+  const [asked, setAsked] = useState<number | null>(null)
+  const waiting = useRef<number | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const latest = useRef(send)
+  latest.current = send
+
+  const flush = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    const value = waiting.current
+    waiting.current = null
+    if (value === null) return
+    void latest.current(value).finally(() => {
+      // Pressed again meanwhile: that number is still on its way.
+      if (waiting.current === null) setAsked(null)
+    })
+  }, [])
+  // Leaving the page does not lose what was pressed.
+  useEffect(() => flush, [flush])
+
+  const value = asked ?? reported
+  const step = useCallback(
+    (by: number) => {
+      const from = waiting.current ?? value
+      if (from === null) return
+      const next = Math.min(max, Math.max(min, Number((from + by).toFixed(2))))
+      waiting.current = next
+      setAsked(next)
+      if (timer.current !== null) clearTimeout(timer.current)
+      timer.current = setTimeout(flush, STEP_WAIT_MS)
+    },
+    [value, min, max, flush],
+  )
+  return { value, step }
+}

@@ -38,6 +38,7 @@
     "i18n:get": "tsx scripts/i18n/cli.ts get",
     "i18n:keys": "tsx scripts/i18n/cli.ts keys",
     "ui:shots": "tsx scripts/ui/shots/cli.ts",
+    "ui:shots:grid": "tsx scripts/ui/shots/grid-canvas-check.ts",
     "ui:shots:issue": "tsx scripts/ui/shots-issue.ts",
     "figma-plugin:build": "esbuild tools/figma-plugin/code.ts --bundle --format=iife --target=es2017 --outfile=tools/figma-plugin/dist/code.js",
     "design:setup": "tsx scripts/design/setup.ts",

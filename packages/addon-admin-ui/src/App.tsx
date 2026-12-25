@@ -33,6 +33,9 @@ import { useBootGate } from './hooks/useBootGate'
 import { BootProbeBanner } from './components/system/BootProbeBanner'
 import { useSocketWatchdog } from './hooks/useSocketWatchdog'
 import { AddonPageLoader } from './layouts/AddonPageLoader'
+import { appPort } from './dashboards/data/app-port'
+import { DashboardsPortContext } from './dashboards/data/use-dashboards'
+import { adminDashboardRoutes, standaloneDashboardRoutes } from './dashboards/routes'
 import { bareAppRoutes } from './layouts/BareAppLayout'
 import { PageRequiresCapability } from './components/PageRequiresCapability'
 import { AppLayout } from './layouts/AppLayout'
@@ -299,7 +302,15 @@ function AppShell({ children }: AppShellProps) {
                   {/* One slim fleet for every device name. A row reads its parent
                     from this cache; it does not call getDevice. */}
                   <DeviceFleetFromServer>
-                    {bootReady ? children : <BootSplash />}
+                    {bootReady ? (
+                      // One port for the whole app, above the router: a dashboard being saved
+                      // is still being saved after a change of page.
+                      <DashboardsPortContext.Provider value={appPort}>
+                        {children}
+                      </DashboardsPortContext.Provider>
+                    ) : (
+                      <BootSplash />
+                    )}
                   </DeviceFleetFromServer>
                 </InterfaceSizeFromServer>
               </UnitPreferencesFromServer>
@@ -393,6 +404,8 @@ export function App() {
                                     </ProtectedRoute>
                                   }
                                 />
+                                {/* The dashboards with the whole window, login required. */}
+                                {standaloneDashboardRoutes}
                                 {/* An app opened from the viewer shell: the addon page alone,
                         no sidebar and no top bar. Same admin guard as `/addon/:pagePath`. */}
                                 {bareAppRoutes}
@@ -411,6 +424,7 @@ export function App() {
                           deep-link can still reach pages they DO have
                           access to without a fresh login. */}
                                   <Route path="/access-denied" element={<AccessDeniedPage />} />
+                                  {adminDashboardRoutes}
                                   <Route path="/devices" element={<DevicesPage />} />
                                   <Route path="/integrations" element={<IntegrationsPage />} />
                                   <Route

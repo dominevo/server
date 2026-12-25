@@ -5,6 +5,7 @@ import {
   type InferProvider,
   type UiContributionRemote,
 } from './capability-definition.js'
+import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**
@@ -82,7 +83,10 @@ void _widgetRemoteSchemaCheck
  *                      both on the dashboard and a device tab). `tab`
  *                      is the PRIMARY host; `hosts` is the full set the
  *                      picker filters on.
- *  - `requires`      — host-context requirements validated at mount.
+ *  - `requires`      — what the host must have: context validated at mount,
+ *                      and `hostApi`, the version of the host it was built for.
+ *  - `configSchema`  — the settings of one placed widget; the host draws the
+ *                      form and hands the values back as `config`.
  *  - `defaultSize` / `allowedSizes` / `defaultColumns` / `defaultRows`
  *                    — dashboard placement hints.
  */
@@ -120,7 +124,21 @@ const WidgetMetadataSchema = z.object({
   requires: z.object({
     deviceContext: z.boolean().default(false),
     integrationContext: z.boolean().default(false),
+    /**
+     * The version of the dashboard host the widget was built against; absent
+     * means 1. A page with an older host does not mount it: its cell says it
+     * needs an update.
+     */
+    hostApi: z.number().int().min(1).optional(),
   }),
+  /**
+   * The settings of one placed widget, in the schema every settings form uses.
+   * Absent: the widget has no settings. The values live in the dashboard's
+   * document, in clear and shared with it, so no field may hold a secret. Not
+   * validated here: the page that draws the form reads it first, and a schema
+   * it cannot read leaves the widget without settings.
+   */
+  configSchema: z.custom<ConfigUISchema>().optional(),
   /**
    * Loadable BEFORE authentication. The normal widget registry listing
    * (`addon-widgets.listWidgets`) is auth-gated, so a pre-auth surface

@@ -19,21 +19,13 @@ import {
   DisplayPaletteNotice,
 } from '../components/pipeline/display-palette-gate'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  Activity,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  LogOut,
-  Menu,
-  ShieldCheck,
-  WifiOff,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, LogOut, Menu, ShieldCheck } from 'lucide-react'
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { GlobalSearch } from '../components/search/GlobalSearch'
 import { SettingsDeepLink } from '../components/settings/SettingsDeepLink'
+import { ConnectionBanner } from '../components/system/ConnectionBanner'
 import { PasskeyEnrollmentPrompt } from '../components/system/PasskeyEnrollmentPrompt'
 import { ServerNamePrompt } from '../components/system/ServerNamePrompt'
 import { AlertBell } from '../components/ui/AlertBell'
@@ -44,13 +36,12 @@ import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
 import { CriticalAlertsOnLoadPanel } from '../components/ui/CriticalAlertsOnLoadPanel'
 import { useAuth } from '../contexts/auth-context'
 import { useServerName } from '../hooks/use-server-name'
-import { useConnectionHealth } from '../hooks/useConnectionHealth'
 import { partitionAddonPages } from '../lib/addon-page-sections'
-import { describeConnectionHealth } from '../lib/connection-health'
 import { saveLastLocation } from '../lib/last-location'
 import { ReleaseIdentityFooter } from '../components/release-identity-footer'
 import { hubPath } from '../lib/mount'
 import { useAppShell } from '../hooks/useAppShell'
+import { useMenuFold } from '../hooks/use-menu-fold'
 import { isEmbeddedByViewer } from '../lib/viewer-embed'
 import { ADDON_SECTION_LOOK, sectionLook, type SectionLook } from '../lib/nav-accent'
 import { dockedPages } from '../lib/addon-page-sections'
@@ -87,13 +78,6 @@ export function AppLayout() {
     document.title =
       serverName === null ? 'Dominevo Admin' : `${serverName.name} \u00b7 Dominevo Admin`
   }, [serverName])
-  // Accurate connection model: the store behind this hook verifies hub
-  // liveness with a hub-only probe (`GET /health`, no fan-out to agent
-  // nodes) before classifying a WS drop, so a frozen/slow cluster node
-  // renders a non-alarming "cluster degraded" banner instead of a
-  // misleading "Server unreachable" (see lib/connection-health.ts).
-  const connectionHealth = useConnectionHealth()
-  const connectionBanner = describeConnectionHealth(connectionHealth)
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Persist the current page so login / app-reopen can restore it
   // (last-location.ts filters out auth/utility paths).
@@ -104,15 +88,20 @@ export function AppLayout() {
   // across sessions via localStorage so the user's choice sticks.
   // Default: COLLAPSED on mid (recover canvas), OPEN on lg+ (full sidebar
   // is the desktop default).
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+  const [chosenCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     const stored = window.localStorage.getItem('dominevo:sidebar-collapsed')
     return stored === '1'
   })
   useEffect(() => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem('dominevo:sidebar-collapsed', sidebarCollapsed ? '1' : '0')
-  }, [sidebarCollapsed])
+    window.localStorage.setItem('dominevo:sidebar-collapsed', chosenCollapsed ? '1' : '0')
+  }, [chosenCollapsed])
+  // A page may fold the menu while it is open; that is never stored.
+  const { folded: sidebarCollapsed, toggle: toggleSidebar } = useMenuFold(
+    chosenCollapsed,
+    setSidebarCollapsed,
+  )
 
   // Sidebar sections the operator folded — remembered per browser. The
   // section holding the current route is always open (see `renderSection`).
@@ -430,7 +419,7 @@ export function AppLayout() {
         {!isMobile && (
           <Button
             variant="unstyled"
-            onClick={() => setSidebarCollapsed((c) => !c)}
+            onClick={toggleSidebar}
             className={`p-1.5 rounded-md hover:bg-surface-hover text-foreground-subtle transition-colors flex-shrink-0 ${compact ? '' : 'mr-2'}`}
             aria-label={
               sidebarCollapsed
@@ -604,47 +593,8 @@ export function AppLayout() {
         )}
 
         <div className="flex flex-1 flex-col min-w-0">
-          {/* Connection status banner — severity mirrors the verified
-            condition: danger (red) only when the hub itself failed the
-            hub-only probe or the session expired; warning (amber) when
-            the hub is alive but the live socket dropped (typically a
-            degraded cluster node slowing the hub). */}
-          {connectionBanner !== null && (
-            <div
-              role="status"
-              className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 flex justify-center"
-            >
-              <div
-                className={`pointer-events-auto flex items-center justify-center gap-2 rounded-b-md px-3 py-2 text-label font-medium shadow-lg ${
-                  connectionBanner.severity === 'danger'
-                    ? 'bg-danger text-white'
-                    : 'bg-surface text-warning border border-t-0 border-warning/30'
-                }`}
-              >
-                {connectionBanner.severity === 'danger' ? (
-                  <WifiOff className="h-3.5 w-3.5" />
-                ) : (
-                  <Activity className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {t(connectionBanner.i18nKey, {
-                    defaultValue: connectionBanner.message,
-                    ...connectionBanner.i18nParams,
-                  })}
-                </span>
-                {connectionBanner.action === 'sign-in' && (
-                  <Button
-                    variant="unstyled"
-                    onClick={() => logout()}
-                    className="ml-2 rounded border border-white/40 px-2 py-0.5 text-caption font-semibold hover:bg-white/10"
-                  >
-                    {t('connection.signIn', 'Sign in')}
-                  </Button>
-                )}
-                {connectionBanner.showSpinner && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              </div>
-            </div>
-          )}
+          {/* A dashboard has its controls at the top: the banner must not lie over them. */}
+          <ConnectionBanner ownRow={matchPath('/dashboards/*', location.pathname) !== null} />
 
           {/* Post-login passkey adoption nudge — renders only for users
             with ZERO enrolled passkeys (and an installed user-passkeys

@@ -642,7 +642,7 @@ export type {
 export { findTimezone, TIMEZONES, TimezoneSelector } from './timezone-selector'
 export * from './version-badge'
 export * from './widget-panel.js'
-export type { WidgetSlotProps } from './widget-slot'
+export type { WidgetSlotProblem, WidgetSlotProps } from './widget-slot'
 export { WidgetSlot } from './widget-slot'
 
 // --- Option select (dropdown + pills; single/multi) ---

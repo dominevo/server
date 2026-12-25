@@ -96,6 +96,9 @@ if (window.location.pathname === '/sso-complete') {
 } else if (window.location.pathname.startsWith('/device-module-preview')) {
   const { DeviceModulePreview } = await import('./device-module-preview')
   createRoot(root).render(<DeviceModulePreview />)
+} else if (window.location.pathname.startsWith('/grid-canvas-preview')) {
+  const { GridCanvasPreview } = await import('./grid-canvas-preview')
+  createRoot(root).render(<GridCanvasPreview />)
 } else {
   createRoot(root).render(<App />)
 }

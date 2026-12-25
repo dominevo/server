@@ -68,6 +68,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stays of a personal device can be read for up to 31 days at once
 - A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
 - pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
+### Changed
+
+- The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
+- A widget of an addon can declare the host version it was built for and a form for its settings; nothing uses them yet
 
 ## [0.1.144] - 2026-12-25
 

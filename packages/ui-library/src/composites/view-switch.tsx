@@ -4,8 +4,9 @@
  * The parent owns `value` and `onChange`. A control with one option is not
  * rendered. It remembers nothing: the page stores the choice.
  */
-import { type JSX, type KeyboardEvent, type ReactNode } from 'react'
+
 import { Check, type LucideIcon } from 'lucide-react'
+import { type JSX, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
 export interface ViewSwitchOption<T extends string> {
@@ -59,6 +60,8 @@ export interface ViewSwitchProps<T extends string> {
   readonly size?: 'compact' | 'touch'
   /** `segments`: stretch the strip to its container and share the width between the options. */
   readonly fill?: boolean
+  /** `segments`: draw the icon alone; the label names it. An option without an icon keeps its label. */
+  readonly iconsOnly?: boolean
   /** Prefix for `data-testid` on the group (`${testId}`) and each option (`${testId}-${id}`). */
   readonly testId?: string
 }
@@ -75,6 +78,7 @@ export function ViewSwitch<T extends string>({
   appearance = 'segments',
   size = 'compact',
   fill = false,
+  iconsOnly = false,
   testId,
 }: ViewSwitchProps<T>): JSX.Element | null {
   if (options.length < (allowSingle ? 1 : 2)) return null
@@ -126,6 +130,7 @@ export function ViewSwitch<T extends string>({
       {options.map((option) => {
         const active = value === option.id
         const Icon = option.icon
+        const bare = iconsOnly && !cards && !swatches && Icon !== undefined
         const inert = disabled || option.disabled === true
         return (
           <button // ui-check-ok: segmented view switch; Button padding fights the segment
@@ -134,9 +139,9 @@ export function ViewSwitch<T extends string>({
             role="radio"
             aria-checked={active}
             disabled={inert}
-            title={option.title}
+            title={option.title ?? (bare ? option.label : undefined)}
             tabIndex={tabStop?.id === option.id ? 0 : -1}
-            aria-label={swatches ? option.label : undefined}
+            aria-label={swatches || bare ? option.label : undefined}
             aria-controls={option.controls}
             data-testid={
               option.testId ?? (testId === undefined ? undefined : `${testId}-${option.id}`)
@@ -185,7 +190,7 @@ export function ViewSwitch<T extends string>({
             ) : (
               <>
                 {Icon !== undefined ? <Icon className="h-3.5 w-3.5" aria-hidden /> : null}
-                {option.label}
+                {bare ? null : option.label}
               </>
             )}
           </button>

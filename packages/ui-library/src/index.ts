@@ -52,11 +52,13 @@ export {
   useWidgetMetadata,
   useWidgetRegistry,
   type WidgetHost,
+  type WidgetListState,
   type WidgetMetadataEntry,
   type WidgetProps,
   type WidgetRegistry,
   WidgetRegistryProvider,
   type WidgetRegistryProviderProps,
+  type WidgetRequirements,
   type WidgetSize,
 } from './contexts/widget-registry'
 export * from './contexts/zone-editing'
