@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 import type { NotificationGlyph } from '@dominevo/types'
+import { isArtifactId } from './nc-artifact-thumb.js'
 
 /** The `integrationInstances` row of a group, as far as this tab reads it. */
 export const GroupInstanceSchema = z.object({
@@ -83,22 +84,25 @@ export interface GroupLook {
   readonly glyph: NotificationGlyph | null
   /** `#RRGGBB` the group chose; `null` = the viewer's primary. */
   readonly color: string | null
-  /** The look has an image (shown by the phone; this app draws the glyph or the initial). */
-  readonly hasImage: boolean
+  /** The artifact of the group's image, drawn in place of the glyph; `null` when it has none. */
+  readonly imageId: string | null
 }
 
 function isGlyph(value: unknown): value is NotificationGlyph {
   return GROUP_GLYPHS.some((g) => g === value)
 }
 
+const LookImageSchema = z.object({ artifactId: z.string().refine(isArtifactId) })
+
+/** The look in a group's stored values, or in the `face` the hub lists for a phone (the same three fields). */
 export function lookOf(config: Readonly<Record<string, unknown>>): GroupLook {
   const glyph = config['glyph']
   const color = config['color']
-  const image = config['image']
+  const image = LookImageSchema.safeParse(config['image'])
   return {
     glyph: isGlyph(glyph) ? glyph : null,
     color: typeof color === 'string' && HEX_COLOR.test(color) ? color : null,
-    hasImage: typeof image === 'object' && image !== null,
+    imageId: image.success ? image.data.artifactId : null,
   }
 }
 
@@ -160,6 +164,8 @@ export function buildGroupLists(input: {
   readonly memberships: readonly GroupMembership[]
   readonly instances: readonly GroupInstance[]
   readonly mutes: readonly MuteScope[]
+  /** The looks of the groups whose row the hub does not serve this person (`group-looks`). */
+  readonly faces: ReadonlyMap<string, GroupLook>
   readonly userId: string
   /** The unread counts are not known (the read failed): rows show no number. */
   readonly unreadKnown: boolean
@@ -176,7 +182,8 @@ export function buildGroupLists(input: {
     return {
       id,
       name: instance?.name ?? membership?.name ?? mute?.name ?? id,
-      look: lookOf(instance?.formValues ?? {}),
+      look:
+        instance === undefined ? (input.faces.get(id) ?? lookOf({})) : lookOf(instance.formValues),
       member: membership !== undefined,
       manage: canManage(instance),
       personal: instance?.formValues['ownerUserId'] === input.userId,

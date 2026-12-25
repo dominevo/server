@@ -45,6 +45,9 @@ import {
   exportFileName,
   formatBody,
   type EntryMenuAction,
+  entryName,
+  entryWords,
+  joinWords,
 } from './inbox-detail-model.js'
 import { shareText } from './share-content.js'
 import { NcAnySchema, SNOOZE_DURATIONS, buildSnoozeInput } from './nc-model.js'
@@ -145,11 +148,12 @@ function EntrySheet({
   }, [entry.id])
 
   const sourceLabel = source(entry)
+  const words = entryWords(entry)
   const sentAt = new Date(entry.at).toLocaleString(language)
   const deviceId = entry.deviceId
 
   const share = async (): Promise<void> => {
-    const text = entry.body === '' ? entry.title : `${entry.title}\n\n${entry.body}`
+    const text = joinWords(entry.title, entry.body)
     const outcome = await shareFile.share({
       name: 'notification.txt',
       mimeType: 'text/plain',
@@ -173,7 +177,7 @@ function EntrySheet({
   const tell = (key: string): void => notice({ title: t(key) })
   const copy = async (text: string): Promise<void> => {
     if (await clipboard.copy(text)) return tell('app.activity.send.copied')
-    const outcome = await shareText(text, entry.title)
+    const outcome = await shareText(text, entryName(entry, t('app.inbox.noWords')))
     tell(`app.activity.send.${outcome === 'saved' ? 'saved' : outcome}`)
   }
   const runMenu = async (action: EntryMenuAction): Promise<void> => {
@@ -193,7 +197,7 @@ function EntrySheet({
 
   return (
     <SheetFrame
-      title={entry.title}
+      title={words.title ?? t('app.inbox.detail.title')}
       subtitle={sourceLabel}
       onClose={onClose}
       testID="nc-inbox-detail"
@@ -233,7 +237,16 @@ function EntrySheet({
           </Text>
         </View>
       ) : null}
-      {entry.body === '' ? null : <Body body={entry.body} raw={raw} />}
+      {words.body !== null ? (
+        <Body body={words.body} raw={raw} />
+      ) : words.title === null ? (
+        <Text
+          style={[styles.body, { color: colors.foregroundSubtle }]}
+          testID="nc-inbox-detail-no-words"
+        >
+          {t('app.inbox.noWords')}
+        </Text>
+      ) : null}
       <EntryGallery entry={entry} source={sourceLabel} isAdmin={isAdmin} />
       <Delivery entry={entry} />
       {menu ? (

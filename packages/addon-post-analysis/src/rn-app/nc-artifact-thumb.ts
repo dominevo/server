@@ -6,6 +6,18 @@
  */
 import { z } from 'zod'
 
+/** The hub's artifact ids (`ArtifactIdSchema`; the client entry of `@dominevo/types` does not carry it). */
+const ARTIFACT_ID = /^art_[A-Za-z0-9_-]{22}$/
+
+export function isArtifactId(value: string): boolean {
+  return ARTIFACT_ID.test(value)
+}
+
+/** The one read route of an artifact, relative to the hub. */
+export function artifactReadPath(id: string): string {
+  return `/addon/artifacts/a/${id}`
+}
+
 /** The fields of an artifact record this app reads. */
 export const NcArtifactThumbRecordSchema = z.object({
   id: z.string().min(1),
