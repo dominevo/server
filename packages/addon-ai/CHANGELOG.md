@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added a text-only Chat app for the viewer. It stays hidden until the hub can answer it
+
 ## [0.1.7] - 2026-12-24
 
 ### Changed

@@ -161,7 +161,7 @@ Singleton or collection providers, addressed without a device.
 | `ai-assist` | 7 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-rules` | 7 | — | — | — | — | `app-rules` |
-| `app-source` | 1 | — | — | — | ✓ | `admin-ui` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
+| `app-source` | 1 | — | — | — | ✓ | `admin-ui` `ai` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |
 | `artifacts` | 9 | — | — | — | — | `artifacts` |
 | `audio-analyzer` | 7 | — | — | — | — | `audio-analyzer` |
