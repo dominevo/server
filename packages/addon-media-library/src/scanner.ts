@@ -8,6 +8,7 @@ import {
 } from './arr-client.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { type DbData, type LibraryDb, queryAll } from './db.js'
+import { type HeldParts, heldBefore, heldPartsOf } from './held-parts.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItemsPinned } from './folder-items.js'
@@ -40,7 +41,10 @@ export interface FileStat {
 export type AppearedFile = Pick<
   ItemRow,
   'id' | 'kind' | 'parentId' | 'title' | 'year' | 'seasonNumber' | 'episodeNumber' | 'tmdbId'
->
+> & {
+  /** The library had a file of this film, or of this season and episode, before the scan. */
+  readonly heldBefore: boolean
+}
 
 export interface ScanDeps {
   readonly db: LibraryDb
@@ -271,7 +275,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const errors: string[] = []
   const inserted: string[] = []
   /** Items whose file is new to the library (no row, or a row without one), by id, until the file is seen readable. */
-  const newlyFiled = new Map<string, AppearedFile>()
+  const newlyFiled = new Map<string, NewItem>()
 
   const existingItems = new Map<string, ItemRow>()
   for (const raw of await queryAll(db, ITEMS, 'id')) {
@@ -539,6 +543,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // whoever tells people about it writes it down first and a stop of the hub during the probes loses
   // nothing.
   const appeared: AppearedFile[] = []
+  const harvestedById = new Map(harvests.flatMap(({ items }) => items.map((i) => [i.id, i])))
+  let held: HeldParts | null = null
   for (const [path, id] of filePaths) {
     const fresh = newlyFiled.get(id)
     const stat = fresh === undefined ? null : await deps.stat(path)
@@ -548,8 +554,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     const movedFrom = (storedByIdentity.get(identityOf(stat)) ?? []).find(
       (old) => old !== path && !filePaths.has(old),
     )
-    if (movedFrom === undefined) appeared.push(fresh)
-    else
+    if (movedFrom === undefined) {
+      held ??= heldPartsOf(existingItems.values())
+      const series = harvestedById.get(fresh.parentId ?? '')
+      appeared.push({ ...fresh, heldBefore: heldBefore(held, fresh, series) })
+    } else
       logger.info('new file not announced: it is a file the library already knew, moved', {
         tags: { itemId: id },
         meta: { path, movedFrom, reason: 'moved-file' },

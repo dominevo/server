@@ -6238,12 +6238,17 @@ chosen ones; no recipient means nothing is sent.
   id>:<hash of the parts>`; a part is the film, or a season and episode. It does not name the rule, so
   a person reached by their own rule and by one for everyone gets one notification. It does not name
   the file either: a better file, or the same film in two sources, is told once. What was told is
-  remembered for 30 days. A file that was away when its turn came was not told, and is new when it
+  remembered for three years (`ready-announced`, one small row per part); the occurrence with its
+  posters goes after 30 days. A file that was away when its turn came was not told, and is new when it
   returns.
 - **A new file is written down before its item is stored** (`ready-arrivals`): the scan names it in
   `onFilesExpected`, and looks at it only when it is done measuring, so a restart in between loses
   nothing. Whether its title is followed is asked by the send pass, again for a day if a read fails.
   The merge window counts from when the file appeared.
+- **A new file of what the library already held is not news** (`held-parts.ts`): decided per scan, from
+  the rows it read, before the items are stored. Any source counts; same title means same TMDB id, or
+  same name and year when one of the two has no id. If the older file is still waiting to be told, the
+  new one takes its place. The event `media-library/ready` does not have this rule.
 - **A window and what is owed are stored too** (`ready-occurrences`). What is owed is tried again for a
   day; then the log names it.
 - **Everybody who gets one may use Media now**: the owner of the rule and the owner of each target,

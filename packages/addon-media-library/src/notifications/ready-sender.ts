@@ -169,11 +169,23 @@ export class ReadySender {
         ? MOVIE_PART
         : episodePart(season, episode)
     const windowMs = this.deps.windowMin() * MINUTE_MS
-    if (
-      (await occurrences.note(subject, { id, part }, appearedAt, windowMs)) !== 'already-announced'
+    const noted = await occurrences.note(
+      subject,
+      { id, part },
+      appearedAt,
+      windowMs,
+      file.heldBefore,
     )
-      return
-    logger.info('ready notification not repeated: already announced', { tags })
+    if (noted === 'already-announced') {
+      logger.info('ready notification not repeated: already announced', { tags })
+    } else if (noted === 'held-before') {
+      logger.info(
+        'ready notification not sent: the library already held it, this is another file',
+        {
+          tags,
+        },
+      )
+    }
   }
 
   /** One pass over what is due. Never overlaps itself, never throws. */
@@ -402,7 +414,7 @@ export class ReadySender {
   }
 
   private async finish(occurrence: Occurrence, outcome: string): Promise<void> {
-    await this.deps.occurrences.patch(occurrence.id, { state: 'done', outcome })
+    await this.deps.occurrences.close(occurrence, outcome)
     this.deps.logger.info('ready notification closed', {
       tags: { itemId: occurrence.titleId },
       meta: {

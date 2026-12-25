@@ -58,6 +58,7 @@ function start(
     world.records.kind(readyRecordKinds['ready-occurrences']),
     () => now,
     () => {},
+    world.records.kind(readyRecordKinds['ready-announced']),
   ),
 ): ReadySender {
   return new ReadySender({
@@ -498,6 +499,58 @@ describe('the same film or episode under another file', () => {
     expect(raised.map((r) => r.subject?.ids.length)).toEqual([2])
   })
 
+  it.each([
+    ['a film', film, otherFilm],
+    ['an episode', episodeRow(2, 4, 'A'), otherEpisode],
+  ])('%s that was told is not told again after its row is gone', async (_name, first, better) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(first)])
+    now += 10 * MIN
+    await sender.tick()
+    const kind = world.records.kind(readyRecordKinds['ready-occurrences'])
+    const old = await kind.query({ limit: 10 })
+    await kind.deleteMany(old.records.map(({ id }) => id))
+    now += 700 * 24 * 60 * MIN
+    rows = [...rows, better]
+    await sender.note([appeared(better)])
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it.each([
+    ['a film', otherFilm],
+    ['an episode', otherEpisode],
+  ])('%s the library held before is not news, though nothing was told', async (_name, better) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    rows = [...rows, better]
+    await sender.note([appeared(better, true)])
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    expect(logger.lines.some((l) => l.message.includes('already held'))).toBe(true)
+  })
+
+  it.each([
+    'open',
+    'owed',
+  ])('a file that replaces one still to be told takes its place: %s', async (state) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A'))])
+    await sender.tick()
+    if (state === 'owed') {
+      answer = () => new Error('hub busy')
+      now += 10 * MIN
+      await sender.tick()
+      answer = () => queued
+    }
+    rows = [film, series, otherEpisode]
+    await sender.note([appeared(otherEpisode, true)])
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised.map((r) => r.subject?.ids)).toEqual([[SERIES_ID, otherEpisode.id]])
+  })
+
   it('the film whose first file went away is told with the file that is there', async () => {
     await saveRule('anna', { targetIds: ['anna-phone'] })
     await sender.note([appeared(film), appeared(otherFilm)])
@@ -615,6 +668,7 @@ describe('the passes', () => {
       },
       () => now,
       () => {},
+      world.records.kind(readyRecordKinds['ready-announced']),
     )
     sender = start(occurrences)
     await sender.tick()

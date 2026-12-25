@@ -15,6 +15,9 @@
  *     knows whether the title is followed"
  *   retention="a row goes when it was looked at, at most a day later; the daily sweep deletes what is
  *     older than 2 days"
+ * @durable class=ledger owner=media-library
+ *   write="the send pass closes an occurrence: one row per film or episode that was announced"
+ *   retention="the daily sweep deletes what was announced more than three years ago"
  */
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
@@ -24,6 +27,7 @@ import { isTitleKey } from './title-key.js'
 const DAY_MS = 86_400_000
 export const OCCURRENCE_TTL_MS = 30 * DAY_MS
 export const ARRIVAL_TTL_MS = 2 * DAY_MS
+export const ANNOUNCED_TTL_MS = 3 * 365 * DAY_MS
 export const TITLES_MAX = 500
 export const TARGETS_MAX = 50
 
@@ -90,10 +94,15 @@ export const ArrivalBodySchema = z.object({
     seasonNumber: z.number().nullable(),
     episodeNumber: z.number().nullable(),
     tmdbId: z.number().nullable(),
+    heldBefore: z.boolean(),
   }),
   dueAt: z.number().int(),
 })
 export type ArrivalBody = z.infer<typeof ArrivalBodySchema>
+
+/** The id says it all: `<titleKey>/<part>` was announced, at `at`. */
+export const AnnouncedBodySchema = z.object({})
+export type AnnouncedBody = z.infer<typeof AnnouncedBodySchema>
 
 export const readyRecordKinds = defineRecordKinds({
   'ready-rules': {
@@ -129,5 +138,15 @@ export const readyRecordKinds = defineRecordKinds({
     at: 'required',
     indexes: [{ name: 'due', fields: ['dueAt'] }],
     retention: { ttlMs: ARRIVAL_TTL_MS, from: 'at' },
+  },
+  'ready-announced': {
+    schema: AnnouncedBodySchema,
+    database: 'events',
+    class: 'ledger',
+    writeTrigger:
+      'the send pass closes an occurrence: one row per film or episode that was announced',
+    device: 'none',
+    at: 'required',
+    retention: { ttlMs: ANNOUNCED_TTL_MS, from: 'at' },
   },
 })

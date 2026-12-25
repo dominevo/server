@@ -62,6 +62,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     deps.records.kind(readyRecordKinds['ready-occurrences']),
     now,
     (id) => logger.warn('ready notification row cannot be read', { meta: { id } }),
+    deps.records.kind(readyRecordKinds['ready-announced']),
   )
   const titles = async (
     userId: string | undefined,

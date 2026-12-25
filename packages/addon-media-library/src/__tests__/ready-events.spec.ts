@@ -46,6 +46,7 @@ const episode = (series: string, season: number, number: number): AppearedFile =
   seasonNumber: season,
   episodeNumber: number,
   tmdbId: null,
+  heldBefore: false,
 })
 const movie = (id: string, title: string): AppearedFile => ({
   id,
@@ -56,6 +57,7 @@ const movie = (id: string, title: string): AppearedFile => ({
   seasonNumber: null,
   episodeNumber: null,
   tmdbId: 5,
+  heldBefore: false,
 })
 
 describe('ReadyNotifier', () => {
