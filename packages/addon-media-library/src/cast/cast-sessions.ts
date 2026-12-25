@@ -31,6 +31,8 @@ export const CAST_RECEIVER_GONE_MS = 60_000
 export const CAST_LOAD_GRACE_MS = 30_000
 /** From this fraction of the duration, an idle receiver means the item was finished. */
 const FINISHED_FRACTION = 0.9
+/** A receiver this close before the requested start took it: a seek lands on a key frame. */
+export const CAST_START_TOLERANCE_MS = 15_000
 /** Ended sessions `get` still answers, so a client polling a session learns why it ended. */
 const RECENT_ENDED_LIMIT = 20
 
@@ -141,6 +143,16 @@ interface LiveSession {
   wasPlaying: boolean
   /** True once the receiver reported this session's own link as its contentId. */
   seenOwn: boolean
+  /** The length of the file as the library knows it; a receiver may report another while it loads. */
+  readonly fileDurationMs: number | null
+  /** Where the person asked to be: the start, or a later seek while the start was not taken yet. */
+  requestedMs: number
+  /**
+   * True once the receiver was seen at `requestedMs`. Until then its position is not the person's: a
+   * receiver that refused the start plays from the beginning, and saving that would lose their place.
+   */
+  reachedRequested: boolean
+  heldTold: boolean
   lastWriteAt: number
   unreadableSince: number | null
 }
@@ -170,6 +182,12 @@ function playsLink(status: CastReceiverStatus, link: string): boolean {
 function isForeign(status: CastReceiverStatus, link: string): boolean {
   if (status.contentId !== null) return !playsLink(status, link)
   return status.state === 'on'
+}
+
+/** The place asked for, inside the film: one past the end could never be reached. */
+function requestedPlace(entry: LiveSession): number {
+  const durationMs = entry.fileDurationMs ?? entry.session.durationMs
+  return durationMs === null ? entry.requestedMs : Math.min(entry.requestedMs, durationMs)
 }
 
 function errorText(error: unknown): string {
@@ -202,9 +220,43 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     }
   }
 
-  const writeProgress = async (entry: LiveSession, why: 'tick' | 'end'): Promise<void> => {
+  /** The receiver says where it is: a position at or past the requested one is the person's own. */
+  const notePosition = (entry: LiveSession, positionMs: number | null): void => {
+    if (entry.reachedRequested || positionMs === null) return
+    if (positionMs < requestedPlace(entry) - CAST_START_TOLERANCE_MS) return
+    entry.reachedRequested = true
+    if (entry.heldTold)
+      logger.info('media-cast progress resumed: the receiver reached the requested position', {
+        tags: { deviceId: entry.session.deviceId },
+        meta: { itemId: entry.session.itemId, positionMs, requestedMs: requestedPlace(entry) },
+      })
+  }
+
+  const noteHeld = (entry: LiveSession, why: 'tick' | 'end'): void => {
+    if (entry.heldTold) return
+    entry.heldTold = true
+    logger.info('media-cast progress held: the receiver is not at the requested position', {
+      tags: { deviceId: entry.session.deviceId },
+      meta: {
+        itemId: entry.session.itemId,
+        positionMs: entry.session.positionMs,
+        requestedMs: requestedPlace(entry),
+        why,
+      },
+    })
+  }
+
+  const writeProgress = async (
+    entry: LiveSession,
+    why: 'tick' | 'end' | 'finished',
+  ): Promise<void> => {
     const { session } = entry
     const deviceId = session.deviceId
+    // Watched to its end is watched, wherever it began.
+    if (!entry.reachedRequested && why !== 'finished') {
+      noteHeld(entry, why)
+      return
+    }
     if (session.positionMs === null) {
       logger.debug('media-cast progress not written: the receiver reported no position', {
         tags: { deviceId },
@@ -250,14 +302,22 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     entry.ended = true
     clearInterval(entry.timer)
     live.delete(entry.session.sessionId)
-    entry.session = { ...entry.session, state: 'ended', endedReason: reason }
+    // Whoever continues from the ended session continues at the person's place, not the receiver's.
+    const atRequested = !entry.reachedRequested && reason !== 'finished'
+    if (atRequested) noteHeld(entry, 'end')
+    entry.session = {
+      ...entry.session,
+      state: 'ended',
+      endedReason: reason,
+      positionMs: atRequested ? requestedPlace(entry) : entry.session.positionMs,
+    }
     recent.unshift(entry.session)
     recent.length = Math.min(recent.length, RECENT_ENDED_LIMIT)
     logger.info('media-cast session ended', {
       tags: { deviceId: entry.session.deviceId },
       meta: { reason, itemId: entry.session.itemId, sessionId: entry.session.sessionId },
     })
-    if (options.write) await writeProgress(entry, 'end')
+    if (options.write) await writeProgress(entry, reason === 'finished' ? 'finished' : 'end')
   }
 
   const step = async (entry: LiveSession): Promise<void> => {
@@ -294,6 +354,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
       positionMs: status.position ?? session.positionMs,
       durationMs: status.duration ?? session.durationMs,
     }
+    notePosition(entry, status.position)
     if (HOLDING_STATES.has(status.state)) entry.wasPlaying = true
     if (status.state === 'idle' && entry.wasPlaying) {
       const position = entry.session.positionMs
@@ -456,6 +517,10 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
         ended: false,
         wasPlaying: false,
         seenOwn: false,
+        fileDurationMs: item.durationMs,
+        requestedMs: input.positionMs,
+        reachedRequested: input.positionMs === 0,
+        heldTold: false,
         lastWriteAt: startedAt,
         unreadableSince: null,
       }
@@ -516,6 +581,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
             return { ok: false }
           }
           await receivers.seek(deviceId, input.positionMs)
+          if (!entry.reachedRequested) entry.requestedMs = input.positionMs
         } else if (input.action === 'play') await receivers.play(deviceId)
         else await receivers.pause(deviceId)
         return { ok: true }
@@ -533,9 +599,15 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
       const { deviceId } = entry.session
       const fresh = await readStatus(deviceId)
       if (entry.ended) return { ok: false, reason: 'not-found' }
-      if (fresh !== null && playsLink(fresh, entry.link) && fresh.position !== null)
-        entry.session = { ...entry.session, positionMs: fresh.position }
-      const positionMs = entry.session.positionMs
+      if (fresh !== null && playsLink(fresh, entry.link) && fresh.position !== null) {
+        entry.session = {
+          ...entry.session,
+          positionMs: fresh.position,
+          durationMs: fresh.duration ?? entry.session.durationMs,
+        }
+        notePosition(entry, fresh.position)
+      }
+      const positionMs = entry.reachedRequested ? entry.session.positionMs : requestedPlace(entry)
       try {
         await receivers.stop(deviceId)
       } catch (error) {

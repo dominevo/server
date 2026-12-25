@@ -415,6 +415,141 @@ describe('scan engine batching', () => {
     expect(io.udp.every((u) => u.broadcast === true)).toBe(true)
   })
 
+  it('searches every SSDP target at the same time, and each hit goes to the mode that asked', async () => {
+    const io = new FakeIo()
+    const open: string[] = []
+    let most = 0
+    io.udpExchange = async (req) => {
+      const target = /\r\nST: (.+)\r\n/.exec(req.payload.toString('utf8'))?.[1] ?? ''
+      open.push(target)
+      most = Math.max(most, open.length)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      open.splice(open.indexOf(target), 1)
+      return target.endsWith(':2')
+        ? [
+            {
+              host: '192.168.10.60',
+              port: 1900,
+              data: Buffer.from(
+                `HTTP/1.1 200 OK\r\nST: ${target}\r\nUSN: uuid:tv::${target}\r\nLOCATION: http://192.168.10.60:9000/d.xml\r\n\r\n`,
+              ),
+            },
+          ]
+        : []
+    }
+    const modes: DiscoveryMode[] = [1, 2, 3].map((v) => ({
+      kind: 'ssdp',
+      searchTarget: `urn:schemas-upnp-org:device:MediaRenderer:${v}`,
+    }))
+    const result = await runScan(deps(io), { requests: [{ providerId: 'a', modes }] })
+    expect(most).toBe(3)
+    expect(result.hits).toEqual([
+      {
+        providerId: 'a',
+        hit: {
+          modeIndex: 1,
+          host: '192.168.10.60',
+          port: 1900,
+          http: {
+            status: 200,
+            bodyText: '',
+            headers: {
+              st: 'urn:schemas-upnp-org:device:MediaRenderer:2',
+              usn: 'uuid:tv::urn:schemas-upnp-org:device:MediaRenderer:2',
+              location: 'http://192.168.10.60:9000/d.xml',
+            },
+          },
+        },
+      },
+    ])
+  })
+
+  it('asks each host of a saved subnet for a renderer directly', async () => {
+    const io = new FakeIo()
+    await runScan(
+      { ...deps(io), savedSubnets: () => ['192.168.20.0/30'] },
+      {
+        requests: [
+          {
+            providerId: 'a',
+            modes: [{ kind: 'ssdp', searchTarget: 'urn:schemas-upnp-org:device:MediaRenderer:1' }],
+          },
+        ],
+      },
+    )
+    expect(io.udp.map((u) => u.targets)).toEqual([
+      [{ host: '239.255.255.250', port: 1900 }],
+      [
+        { host: '192.168.20.1', port: 1900 },
+        { host: '192.168.20.2', port: 1900 },
+      ],
+    ])
+  })
+
+  describe('several SSDP targets with a saved subnet', () => {
+    const RENDERER = 'urn:schemas-upnp-org:device:MediaRenderer'
+    const modes: DiscoveryMode[] = [1, 2, 3].map((v) => ({
+      kind: 'ssdp',
+      searchTarget: `${RENDERER}:${v}`,
+    }))
+    const targetOf = (req: UdpExchangeRequest): string =>
+      /\r\nST: (.+)\r\n/.exec(req.payload.toString('utf8'))?.[1] ?? ''
+    const toGroup = (req: UdpExchangeRequest): boolean => req.targets[0]?.host === '239.255.255.250'
+    const answer = (host: string, target: string): UdpReply => ({
+      host,
+      port: 1900,
+      data: Buffer.from(
+        `HTTP/1.1 200 OK\r\nST: ${target}\r\nLOCATION: http://${host}:9000/d.xml\r\n\r\n`,
+      ),
+    })
+
+    it('asks each host of the subnet for one target at a time', async () => {
+      const io = new FakeIo()
+      const asked: string[] = []
+      let open = 0
+      let most = 0
+      io.udpExchange = async (req) => {
+        if (toGroup(req)) return []
+        asked.push(targetOf(req))
+        open += 1
+        most = Math.max(most, open)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        open -= 1
+        return []
+      }
+      await runScan(
+        { ...deps(io), savedSubnets: () => ['192.168.20.0/30'] },
+        { requests: [{ providerId: 'a', modes }] },
+      )
+      expect(asked).toEqual([1, 2, 3].map((v) => `${RENDERER}:${v}`))
+      expect(most).toBe(1)
+    })
+
+    it('a search that fails is reported by name and loses nobody else’s answers', async () => {
+      const io = new FakeIo()
+      io.udpExchange = async (req) => {
+        const target = targetOf(req)
+        if (toGroup(req) && target.endsWith(':1')) throw new Error('socket closed')
+        if (!toGroup(req) && target.endsWith(':2')) throw new Error('no route')
+        return [answer(toGroup(req) ? '192.168.10.60' : '192.168.20.1', target)]
+      }
+      const result = await runScan(
+        { ...deps(io), savedSubnets: () => ['192.168.20.0/30'] },
+        { requests: [{ providerId: 'a', modes }] },
+      )
+      expect(result.errors).toEqual([
+        { mode: 'ssdp', message: `${RENDERER}:1: socket closed` },
+        { mode: 'ssdp', message: `${RENDERER}:2: no route` },
+      ])
+      expect(result.hits.map(({ hit }) => `${hit.modeIndex} ${hit.host}`).sort()).toEqual([
+        '0 192.168.20.1',
+        '1 192.168.10.60',
+        '2 192.168.10.60',
+        '2 192.168.20.1',
+      ])
+    })
+  })
+
   it('a failing mode family is reported and does not stop the others', async () => {
     const io = new FakeIo()
     io.udpExchange = async () => {

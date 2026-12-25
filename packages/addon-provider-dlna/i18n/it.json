@@ -1,0 +1,4 @@
+{
+  "manifest.provider-dlna.name": "DLNA",
+  "manifest.provider-dlna.description": "Trova i lettori DLNA nella rete locale e adotta ciascuna TV come lettore multimediale"
+}

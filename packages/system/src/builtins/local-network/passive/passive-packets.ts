@@ -43,9 +43,13 @@ export function parseSsdpPacket(data: Buffer, from: string): DiscoveryObservatio
   return { kind: 'ssdp', host: from, port: SSDP_PORT, target, headers }
 }
 
-/** What identifies a sighting for de-duplication: who said it and about what. */
+/**
+ * What identifies a sighting for de-duplication: who said it and about what. For SSDP that is also
+ * WHICH device (`USN`) and where its description is (`LOCATION`): one host can carry two devices of a
+ * kind, and one that comes back on another port is news.
+ */
 export function observationKey(o: DiscoveryObservation): string {
   return o.kind === 'mdns'
     ? `mdns|${o.address ?? o.host}|${o.serviceType}|${o.instance}`
-    : `ssdp|${o.host}|${o.target}`
+    : `ssdp|${o.host}|${o.target}|${o.headers['usn'] ?? ''}|${o.headers['location'] ?? ''}`
 }

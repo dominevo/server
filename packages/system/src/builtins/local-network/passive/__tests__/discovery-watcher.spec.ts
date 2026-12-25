@@ -99,6 +99,43 @@ describe('DiscoveryWatcher', () => {
     expect(report).toHaveBeenCalledTimes(1)
   })
 
+  it('two devices on one host, and one that moved to another port, are each a sighting', async () => {
+    const { watcher, report, hear } = setup()
+    const alive = (usn: string, location: string): PassivePacket => ({
+      protocol: 'ssdp',
+      from: '192.0.2.7',
+      data: Buffer.from(
+        `NOTIFY * HTTP/1.1\r\nNT: urn:schemas-upnp-org:device:MediaRenderer:1\r\nNTS: ssdp:alive\r\nUSN: ${usn}\r\nLOCATION: ${location}\r\n\r\n`,
+      ),
+    })
+    await watcher.start({ passive: true })
+    hear(alive('uuid:a::x', 'http://192.0.2.7:9000/a.xml'))
+    hear(alive('uuid:b::x', 'http://192.0.2.7:9000/b.xml'))
+    hear(alive('uuid:a::x', 'http://192.0.2.7:9100/a.xml'))
+    hear(alive('uuid:a::x', 'http://192.0.2.7:9100/a.xml'))
+    await vi.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS)
+    const heard = report.mock.calls[0]?.[0] ?? []
+    expect(heard.map((o) => (o.kind === 'ssdp' ? o.headers['location'] : ''))).toEqual([
+      'http://192.0.2.7:9000/a.xml',
+      'http://192.0.2.7:9000/b.xml',
+      'http://192.0.2.7:9100/a.xml',
+    ])
+  })
+
+  it('a renderer that says goodbye is not a sighting', async () => {
+    const { watcher, report, hear } = setup()
+    await watcher.start({ passive: true })
+    hear({
+      protocol: 'ssdp',
+      from: '192.0.2.7',
+      data: Buffer.from(
+        'NOTIFY * HTTP/1.1\r\nNT: urn:schemas-upnp-org:device:MediaRenderer:1\r\nNTS: ssdp:byebye\r\nUSN: uuid:a::x\r\n\r\n',
+      ),
+    })
+    await vi.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS)
+    expect(report).not.toHaveBeenCalled()
+  })
+
   it('a failed hand-over is said, not thrown', async () => {
     const { watcher, report, hear } = setup()
     report.mockRejectedValueOnce(new Error('hub busy'))
