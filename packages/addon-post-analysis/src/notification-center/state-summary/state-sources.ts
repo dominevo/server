@@ -24,19 +24,21 @@ import {
 } from '../device-directory.js'
 import type { NcLivenessRow } from '../liveness-ledger.js'
 import type { NcSystemEventSubject } from '../rule-engine.js'
+import { type NcUpdateFact, updateOfState } from '../update-list.js'
 import { parseConsumableSubject } from '../alerts/consumable-subject.js'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import { HUB_NODE, type NcSystemStateRow } from './system-state-ledger.js'
 import {
   isEmptyReading,
   type NcStateItem,
-  type NcStateItemNode,
   type NcStateSectionId,
   type NcStateSectionRead,
   type NcStateSources,
 } from './state-model.js'
 
 export interface NcStateSourcePorts {
+  /** The readable name a package declares, when it is known. */
+  readonly packageName?: (packageName: string) => string | undefined
   /** `NcDeviceAlerts.openEpisodes`. */
   readonly alerts: () => readonly NcOpenAlert[] | null
   /** The liveness ledger's rows, or `null` while it has not loaded. */
@@ -66,9 +68,7 @@ export interface NcNodeView {
    * section (D708). Absent, or `undefined` for a node: the id is the name and
    * the hub is the node named `hub`.
    */
-  readonly describe?: (
-    nodeId: string,
-  ) => { readonly name: string; readonly isHub: boolean } | undefined
+  readonly describe?: (nodeId: string) => { readonly name: string } | undefined
 }
 
 const UNREAD_ALERTS = 'the battery / consumable ledger has not been read yet'
@@ -79,13 +79,6 @@ const UNREAD_NODES = 'the node directory did not answer completely'
 
 /** Sections whose items name a node: the node directory must have answered. */
 const NODE_SECTIONS: readonly NcStateSectionId[] = ['nodes', 'addons', 'addon-updates', 'updates']
-
-/**
- * Sections worded ONE HEADING PER NODE (D708): an update is applied per node,
- * so "what is behind on the hub" and "what is behind on the agent" are read
- * as two lists. The lines under a heading no longer name the node.
- */
-const PER_NODE_SECTIONS: readonly NcStateSectionId[] = ['addon-updates', 'updates']
 
 function consumableSummaryLineKey(
   params: Readonly<Record<string, string>>,
@@ -203,7 +196,8 @@ function livenessItem(
 /** The section and the line of an open system-state row. */
 function stateLine(row: NcSystemStateRow): {
   readonly section: NcStateSectionId
-  readonly lineKey: string
+  /** Absent on an update: it is listed from its facts. */
+  readonly lineKey?: string
 } {
   switch (row.kind) {
     case 'device-disabled':
@@ -231,35 +225,30 @@ function stateLine(row: NcSystemStateRow): {
       }
     case 'addon-crash-loop':
       return { section: 'addons', lineKey: 'summary.line.addon-crash-loop' }
-    case 'wrapper-update-available':
-      return { section: 'updates', lineKey: 'summary.line.wrapper-update' }
-    case 'server-updated':
-      // Open only for an update that FAILED (`observeUpdateFailed`).
-      return {
-        section: 'updates',
-        lineKey:
-          row.nodeId !== undefined ? 'summary.line.update-failed' : 'summary.line.update-stopped',
-      }
     case 'addon-update-available':
-      // The node is the line's HEADING (D708), never part of the line.
-      return { section: 'addon-updates', lineKey: 'summary.line.update' }
+      return { section: 'addon-updates' }
     default:
-      return { section: 'updates', lineKey: 'summary.line.update' }
+      return { section: 'updates' }
   }
 }
 
-/** The heading an item of a per-node section is listed under. */
-function itemNode(nodeId: string | undefined, nodes: NcNodeView | null): NcStateItemNode {
-  const id = nodeId ?? HUB_NODE
-  const known = nodes?.describe?.(id)
-  const name = known !== undefined && known.name.length > 0 ? known.name : id
-  return { id, name, isHub: known?.isHub ?? id === HUB_NODE }
+/** The update a row of the update sections stands for, under the operator's name for its node. */
+function itemUpdate(
+  row: NcSystemStateRow,
+  nodes: NcNodeView | null,
+  packageName: NcStateSourcePorts['packageName'],
+): NcUpdateFact {
+  const nodeId = row.nodeId ?? HUB_NODE
+  const name = nodes?.describe?.(nodeId)?.name ?? ''
+  const update = updateOfState(row, { id: nodeId, name: name.length > 0 ? name : nodeId })
+  const displayName = packageName?.(update.packageName)
+  return displayName === undefined ? update : { ...update, displayName }
 }
 
 function stateItem(
   row: NcSystemStateRow,
   lookup: NcStateSourcePorts['lookup'],
-  nodes: NcNodeView | null,
+  { nodes, packageName }: Pick<NcStateSourcePorts, 'nodes' | 'packageName'>,
 ): NcStateItem {
   const identity = row.deviceId !== undefined ? lookup(row.deviceId) : undefined
   // The NAME is read again now — a device renamed since the state opened is
@@ -287,7 +276,7 @@ function stateItem(
     subject,
     params,
     since: row.since,
-    ...(PER_NODE_SECTIONS.includes(line.section) ? { node: itemNode(row.nodeId, nodes) } : {}),
+    ...(line.lineKey === undefined ? { update: itemUpdate(row, nodes, packageName) } : {}),
   }
 }
 
@@ -395,7 +384,7 @@ function readRaw(
       switchedOff.has(row.deviceId)
     )
       continue
-    const item = stateItem(row, ports.lookup, ports.nodes)
+    const item = stateItem(row, ports.lookup, ports)
     if (item.section === section) items.push(item)
   }
   return { answered: true, items }

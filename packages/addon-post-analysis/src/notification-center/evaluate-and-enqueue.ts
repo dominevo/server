@@ -73,6 +73,8 @@ export interface NcBuildEntriesExtras {
   readonly alarmIntrusion?: NcOutboxAlarmIntrusion
   /** The judged content the event came with (planning#1550). */
   readonly content?: JudgedNotificationContent
+  /** The centre's own drawing of the message, left out beside a body the operator wrote. */
+  readonly drawing?: JudgedNotificationContent
 }
 /**
  * D692: the in-process outcome of a grouped admission (the tester report and the specs

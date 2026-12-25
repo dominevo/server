@@ -4,6 +4,7 @@ import { incomingFromAddonUpdates, incomingFromSystemEvent } from '../event-inta
 import type { NcIncomingEvent } from '../event-intake.js'
 import { NcNodeNames } from '../node-names.js'
 import { NcTextCatalog } from '../text-catalog.js'
+import { updateListParam } from '../update-list.js'
 
 /**
  * planning#1360: every system notification about a node names it the way the
@@ -22,7 +23,7 @@ type SystemSubject = NonNullable<NcIncomingEvent['subject']['systemEvent']>
 
 function words(system: SystemSubject | undefined, catalog: NcTextCatalog = en): string {
   if (system === undefined) return ''
-  const vars = system.textParams ?? {}
+  const vars = { ...system.textParams, ...updateListParam(catalog, system.updates) }
   const count = system.textCount
   const lookup = (key: string | undefined) => ({
     key: key ?? '',
@@ -146,7 +147,7 @@ describe('node name in update notifications', () => {
       ],
       nameOf,
     )?.subject.systemEvent
-    expect(words(system)).toContain('(Mac mini)')
+    expect(words(system)).toContain('Mac mini:')
     expect(system?.subject).toContain('agent-bbce9dde')
   })
 })

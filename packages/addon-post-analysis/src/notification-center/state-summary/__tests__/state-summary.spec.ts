@@ -235,7 +235,7 @@ describe('state summary — content', () => {
       ports({ state: () => rows }),
     )
     // D708: an addon update is in the ADDON UPDATES section, under its node's heading.
-    expect(byNode.text).toBe('Addon updates:\nagent-1:\n• @dominevo/addon-notifiers 2.0.0 → 2.1.0')
+    expect(byNode.text).toBe('agent-1:\n• @dominevo/addon-notifiers 2.0.0 → 2.1.0')
     const byPackage = collect(
       rule({ kinds: ['addon-update-available'], packageNames: ['@dominevo/addon-recorder'] }),
       ports({ state: () => rows }),

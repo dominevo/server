@@ -1148,13 +1148,13 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     name: 'list',
     label: 'Updated packages',
     description:
-      'One line per package. `incomingFromUpdateAvailable` fills it for addon-/server-update-available too (the SAME shared textParams object as `nodes`) — `system.addon-update-available.body` reads it; `incomingFromAddonUpdates` fills it again, independently, for the completed `addon-updated` event; a finished update (`server-updated`) has one line per node, then its addons.',
+      'What a message about updates lists: each node by its name, then one line per package with its two versions, and the reason on one that failed.',
     example: 'recorder, notifiers',
     group: 'system',
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['system'],
-    systemEventKinds: [...PACKAGE_UPDATES, 'addon-updated', 'server-updated'],
+    systemEventKinds: [...UPDATES, 'addon-updated', 'server-updated', 'node-updating'],
   },
   {
     name: 'fromVersion',

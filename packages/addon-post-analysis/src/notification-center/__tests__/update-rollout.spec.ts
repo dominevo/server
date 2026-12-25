@@ -5,7 +5,13 @@
 import type { ClusterUpdateJob } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ROLLOUT_NODE_DEADLINE_MS, ROLLOUT_QUIET_MS } from '../update-rollout.js'
-import { MINUTE, rollNode, RolloutWorld, SERVER } from './support/update-rollout-world.js'
+import {
+  MINUTE,
+  rollNode,
+  RolloutWorld,
+  SERVER,
+  UPDATE_KINDS,
+} from './support/update-rollout-world.js'
 
 const DAY = '2026-12-24T10:00:00Z'
 /** 02:00 in the hub's zone, 01:00 UTC. */
@@ -65,7 +71,32 @@ describe('one hub and three agents', () => {
     world.addonUpdated('@dominevo/addon-pipeline', '1.0.1', '1.0.2', 'agent-a')
     await world.pass(SETTLED)
     expect(world.sent).toHaveLength(1)
-    expect(world.sent[0]?.body).toContain('@dominevo/addon-pipeline 1.0.1 → 1.0.2 (Hub, Agent A)')
+    const addon = '• @dominevo/addon-pipeline 1.0.1 → 1.0.2'
+    expect(world.sent[0]?.body).toBe(`Hub:\n• Server ${OLD} → ${NEW}\n${addon}\nAgent A:\n${addon}`)
+  })
+
+  it('is drawn with the same list, each package under the readable name it declares', async () => {
+    const world = await start(DAY)
+    world.packageNames.set('@dominevo/addon-pipeline', 'Pipeline')
+    await world.pass(MINUTE)
+    await rollNode(world, 'hub', NEW)
+    world.addonUpdated('@dominevo/addon-pipeline', '1.0.1', '1.0.2', 'agent-a')
+    await world.pass(SETTLED)
+    expect(world.sent[0]?.body).toBe(
+      `Hub:\n• Server ${OLD} → ${NEW}\nAgent A:\n• Pipeline 1.0.1 → 1.0.2`,
+    )
+    const [drawing] = world.drawings()
+    for (const word of ['Hub', 'Agent A', 'Pipeline', '1.0.1 → 1.0.2']) {
+      expect(drawing).toContain(word)
+    }
+  })
+
+  it('a body the operator wrote stands alone: no list beside it', async () => {
+    const world = await start(DAY, UPDATE_KINDS, { template: { body: 'Done: {{list}}' } })
+    await rollNode(world, 'hub', NEW)
+    await world.pass(SETTLED)
+    expect(world.sent[0]?.body).toBe(`Done: Hub:\n• Server ${OLD} → ${NEW}`)
+    expect(world.drawings()).toEqual([undefined])
   })
 
   it('a rule that names only one of the kinds an update has still gets it', async () => {
@@ -127,7 +158,9 @@ describe('a node that does not make it', () => {
     await world.pass(SETTLED)
     // The rest of the rollout is one message, and it names the one left behind.
     expect(world.sent).toHaveLength(2)
-    expect(world.sent[1]?.body).toMatch(/Not updated: Agent A/)
+    expect(world.sent[1]?.body).toContain(
+      `Agent A:\n• Server ${OLD} → ${NEW} — failed: came back on ${OLD}`,
+    )
     expect(world.sent[1]?.title).toContain('2 nodes')
   })
 

@@ -23,17 +23,17 @@ const SINCE = NOW - 3_600_000
 
 interface ItemInput {
   readonly kind: NcSystemEventKind
-  readonly lineKey: string
+  readonly lineKey?: string
   readonly params?: Readonly<Record<string, string>>
   readonly device?: { readonly id: number; readonly name: string; readonly type?: string }
-  readonly node?: NcStateItem['node']
+  readonly update?: NcStateItem['update']
 }
 
 function item(section: NcStateSectionId, input: ItemInput): NcStateItem {
-  const { kind, lineKey, params = {}, device, node } = input
+  const { kind, lineKey, params = {}, device, update } = input
   return {
     section,
-    lineKey,
+    ...(lineKey === undefined ? {} : { lineKey }),
     params: { ...params, ...(device === undefined ? {} : { deviceName: device.name }) },
     since: SINCE,
     subject: {
@@ -43,7 +43,7 @@ function item(section: NcStateSectionId, input: ItemInput): NcStateItem {
       ...(device === undefined ? {} : { deviceId: device.id }),
       ...(device?.type === undefined ? {} : { deviceType: device.type }),
     },
-    ...(node === undefined ? {} : { node }),
+    ...(update === undefined ? {} : { update }),
   }
 }
 
@@ -156,27 +156,46 @@ describe('the state sections as rows', () => {
     ])
   })
 
-  it('updates stand under their node, with the two versions at the end', () => {
-    const update = (id: string, name: string, isHub: boolean) =>
-      item('addon-updates', {
+  it('updates of every section stand once under their node, a failure with since when', () => {
+    const update = (part: 'server' | 'addon', nodeId: string, failed = false) =>
+      item(part === 'addon' ? 'addon-updates' : 'updates', {
         kind: 'addon-update-available',
-        lineKey: 'summary.line.update',
-        params: { packageName: `pkg-${id}`, currentVersion: '1.0.0', latestVersion: '1.1.0' },
-        node: { id, name, isHub },
+        update: {
+          nodeId,
+          nodeName: nodeId === 'hub' ? 'Main' : 'Attic',
+          part,
+          packageName: 'pkg',
+          fromVersion: '1.0.0',
+          toVersion: '1.1.0',
+          outcome: failed ? 'failed' : 'available',
+        },
       })
+    const versions = '1.0.0 → 1.1.0'
     const sections = draw([
-      read('addon-updates', [update('a', 'Agent', false), update('hub', 'Hub', true)]),
+      read('addon-updates', [update('addon', 'attic'), update('addon', 'hub')]),
+      read('updates', [update('server', 'hub'), update('server', 'attic', true)]),
     ])
     expect(sections).toEqual([
       {
-        title: 'Addon updates · Hub',
-        count: 1,
-        rows: [{ title: 'pkg-hub', value: '1.0.0 → 1.1.0', tone: 'info' }],
+        title: 'Main',
+        count: 2,
+        rows: [
+          { title: 'Server', value: versions, tone: 'info' },
+          { title: 'pkg', value: versions, tone: 'info' },
+        ],
       },
       {
-        title: 'Addon updates · Agent',
-        count: 1,
-        rows: [{ title: 'pkg-a', value: '1.0.0 → 1.1.0', tone: 'info' }],
+        title: 'Attic',
+        count: 2,
+        rows: [
+          {
+            title: 'Server',
+            detail: expect.stringMatching(/^failed since \d/),
+            value: versions,
+            tone: 'danger',
+          },
+          { title: 'pkg', value: versions, tone: 'info' },
+        ],
       },
     ])
   })

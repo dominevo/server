@@ -632,6 +632,8 @@ export interface NotificationCenterDeps {
    * sections (D647 review I2). Absent ⇒ those sections say "unavailable".
    */
   readonly readNodeDirectory?: () => Promise<NcNodeDirectoryAnswer>
+  /** The readable name each installed package declares. Absent = a package is listed by its name. */
+  readonly readPackageNames?: () => Promise<ReadonlyMap<string, string>>
   /**
    * `device-history` for ONE consumable's level — the state summary of a single
    * item says since when it is empty and when it was last refilled

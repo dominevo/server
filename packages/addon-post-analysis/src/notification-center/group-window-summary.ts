@@ -32,7 +32,7 @@ import {
 } from './rule-engine.js'
 import type { NcTextCatalog } from './text-catalog.js'
 import { updatePackages } from './event-intake.js'
-import { HUB_NODE } from './state-summary/system-state-ledger.js'
+import { latestUpdates, type NcUpdateFact, updateOfState } from './update-list.js'
 import {
   NC_STATE_SUMMARY_SECTION_IDS,
   type NcStateItem,
@@ -67,9 +67,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   const built = burstText(input)
   if (built === null) return null
   const kind = summaryKind(input)
-  const title = groupWindowTitleChoice(
-    input.entries.map((entry) => entry.payload.subject.systemEvent?.kind ?? ''),
-  )
+  const title = groupWindowTitleChoice(built.kinds)
   const members = input.entries.map((entry) => entry.payload.subject.systemEvent)
   // One that may make a sound, or that names a failure, decides for the burst (planning#1580).
   const silent = members.every((system) => system?.silent === true)
@@ -153,6 +151,8 @@ interface BurstText {
   readonly text: string
   readonly count: number
   readonly section: string
+  /** The kind of each thing listed: a message that lists several updates counts as many. */
+  readonly kinds: readonly string[]
 }
 
 function burstText(input: GroupWindowSummaryInput): BurstText | null {
@@ -176,7 +176,8 @@ function burstText(input: GroupWindowSummaryInput): BurstText | null {
   // burst is named after its rule, never left as an empty `": 2"`.
   const titles = words?.sections.map((part) => part.title).join(', ') ?? ''
   const section = titles.length > 0 ? titles : input.rule.name
-  return { text, count, section }
+  const kinds = [...items.map(({ subject }) => subject.kind), ...orphans.map(({ kind }) => kind)]
+  return { text, count, section, kinds }
 }
 
 function linesOnly(words: { readonly sections: readonly { readonly body: string }[] }): string {
@@ -187,7 +188,10 @@ function linesOnly(words: { readonly sections: readonly { readonly body: string 
 }
 
 function recoveryOnly(items: readonly NcStateItem[]): boolean {
-  return items.length > 0 && items.every((item) => isRecoveryKind(item.subject.kind))
+  return (
+    items.length > 0 &&
+    items.every((item) => item.update === undefined && isRecoveryKind(item.subject.kind))
+  )
 }
 
 function isRecoveryKind(kind: NcSystemEventKind): boolean {
@@ -212,6 +216,7 @@ function summaryOf(items: readonly NcStateItem[]): NcStateSummary {
 
 /** A member that is in no state section: its words, and the row they are drawn as. */
 interface Orphan {
+  readonly kind: string
   readonly line: string
   readonly row: NotificationListRow
 }
@@ -221,16 +226,22 @@ function itemsOf(input: GroupWindowSummaryInput): {
   readonly orphans: readonly Orphan[]
 } {
   const items: NcStateItem[] = []
+  const updates: BurstUpdate[] = []
   const orphans: Orphan[] = []
   for (const entry of input.entries) {
     const system = entry.payload.subject.systemEvent
     if (system === undefined) {
       const line = plainLine(entry)
-      orphans.push({ line, row: sentenceRow(undefined, line) })
+      orphans.push({ kind: '', line, row: sentenceRow(undefined, line) })
       continue
     }
     const section = sectionOfKind(system.kind)
     const params = system.textParams ?? {}
+    const facts = system.updates ?? queuedUpdate(system, section)
+    if (facts !== undefined) {
+      updates.push(...facts.map((update) => ({ ...update, subject: subjectOf(entry) })))
+      continue
+    }
     const lineKey = lineKeyOf(system.kind, params, system.bodyKey)
     if (section === undefined) {
       const label: Readonly<Record<string, string>> =
@@ -259,11 +270,7 @@ function itemsOf(input: GroupWindowSummaryInput): {
               },
               input.texts.language,
             ).name
-      orphans.push({ line, row: sentenceRow(name, line) })
-      continue
-    }
-    if (system.kind === 'addon-update-available') {
-      items.push(...addonUpdateItems(entry, system, section))
+      orphans.push({ kind: system.kind, line, row: sentenceRow(name, line) })
       continue
     }
     items.push({
@@ -274,32 +281,45 @@ function itemsOf(input: GroupWindowSummaryInput): {
       since: entry.payload.subject.timestamp,
     })
   }
-  return { items, orphans }
+  // No `since`: a failure of this burst happened now.
+  const listed = latestUpdates(updates).map(
+    ({ subject, ...update }): NcStateItem => ({
+      section: update.part === 'addon' ? 'addon-updates' : 'updates',
+      subject,
+      params: subject.textParams ?? {},
+      update,
+    }),
+  )
+  return { items: [...items, ...listed], orphans }
 }
 
-/** One line per package, with its node: a burst may hold the lists of several. */
-function addonUpdateItems(
-  entry: NcOutboxEntry,
+interface BurstUpdate extends NcUpdateFact {
+  readonly subject: NcSystemEventSubject
+}
+
+/** An available update queued before its facts were frozen: read from the words of its row. */
+function queuedUpdate(
   system: NcSystemEventSubject,
-  section: NcStateSectionId,
-): readonly NcStateItem[] {
-  return updatePackages(system.data).map((pkg) => {
-    const nodeId = pkg.nodeId ?? HUB_NODE
-    const nodeName = system.nodeId === nodeId ? system.textParams?.['nodeName'] : undefined
-    return {
-      section,
-      subject: subjectOf(entry),
-      lineKey: 'summary.line.update.onNode',
-      params: {
-        ...system.textParams,
-        nodeName: nodeName ?? nodeId,
-        packageName: pkg.packageName,
-        currentVersion: pkg.currentVersion,
-        latestVersion: pkg.latestVersion,
-      },
-      since: entry.payload.subject.timestamp,
-    }
+  section: NcStateSectionId | undefined,
+): readonly NcUpdateFact[] | undefined {
+  if (section !== 'updates' && section !== 'addon-updates') return undefined
+  const params = system.textParams ?? {}
+  const own = system.nodeId ?? 'hub'
+  const nodeOf = (id: string): { readonly id: string; readonly name: string } => ({
+    id,
+    name: (id === own ? params['nodeName'] : undefined) ?? id,
   })
+  const packages = system.kind === 'addon-update-available' ? updatePackages(system.data) : []
+  if (packages.length > 0) {
+    return packages.map(({ nodeId, packageName, currentVersion, latestVersion }) =>
+      updateOfState(
+        { kind: system.kind, packageName, params: { ...params, currentVersion, latestVersion } },
+        nodeOf(nodeId ?? own),
+      ),
+    )
+  }
+  if (params['latestVersion'] === undefined) return undefined
+  return [updateOfState({ ...system, params }, nodeOf(own))]
 }
 
 function plainLine(entry: NcOutboxEntry): string {
@@ -329,7 +349,6 @@ function lineKeyOf(
   if (kind === 'node-inference-unavailable') return 'summary.line.node-inference-unavailable'
   if (kind === 'node-decode-failed') return 'summary.line.node-decode-failed'
   if (kind === 'addon-crash-loop') return 'summary.line.addon-crash-loop'
-  if (kind === 'wrapper-update-available') return 'summary.line.wrapper-update'
   return bodyKey ?? 'summary.line.device-offline'
 }
 

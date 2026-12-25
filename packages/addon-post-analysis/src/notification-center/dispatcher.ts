@@ -68,6 +68,7 @@ import { WithinMsTimeout, withinMs } from './within-ms.js'
 import { contentPathOf } from './content-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
+import { updateListParam } from './update-list.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
 
 // The gate's OWN input shape, defined where the gate is. Two copies of a shape
@@ -5571,6 +5572,8 @@ export function buildTemplateVars(
       : {}),
     ...systemEventParamsForTemplate(systemEvent?.textParams),
     ...localizedRowParams(texts, systemEvent?.textParams),
+    // Per node, in the reader's language. A row queued without its facts keeps the list it froze.
+    ...updateListParam(texts, systemEvent?.updates),
     ...commandActionLabel(texts, systemEvent?.textParams?.['actionId']),
     ...(deviceLabel !== undefined ? { deviceLabel } : {}),
     // After the frozen params: the type word follows the language the catalog

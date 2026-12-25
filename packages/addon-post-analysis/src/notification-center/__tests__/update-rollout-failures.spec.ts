@@ -110,7 +110,7 @@ describe('a node that starts the next version while the last one settles', () =>
     await world.pass(ROLLOUT_NODE_DEADLINE_MS + 2 * MINUTE)
     expect(failures(world)).toEqual([expect.stringContaining('Agent A')])
     // The version it did reach is still told.
-    expect(world.sent.some((message) => message.body.includes(`(was ${OLD})`))).toBe(true)
+    expect(world.sent.some((message) => message.body.includes(`${OLD} → ${NEW}`))).toBe(true)
   })
 })
 
@@ -140,7 +140,7 @@ describe('a job that stops at a step that is no server', () => {
     expect(world.sent).toHaveLength(2)
     expect(world.sent[1]?.body).toContain('Agent A')
     expect(world.sent[1]?.body).toContain(DETAIL)
-    expect(world.sent[1]?.body).not.toContain('Not updated')
+    expect(world.sent[1]?.body).toMatch(/Hub:\n(• Server .*\n)?• Addons → .* — failed: /)
   })
 
   it('a backup that failed is a backup that failed', async () => {
@@ -176,7 +176,7 @@ describe('a job that stops at a node already on the version', () => {
     expect(failures(world)).toEqual([expect.stringContaining('Agent A')])
     await world.pass(SETTLED)
     expect(world.sent).toHaveLength(2)
-    expect(world.sent[1]?.body).toMatch(/Not updated: Agent A/)
+    expect(world.sent[1]?.body).toMatch(/Agent A:\n• Server .* — failed: /)
   })
 
   it('is reported by a summary-only rule, until an update lands on it', async () => {
@@ -283,7 +283,7 @@ describe('the words of the operator', () => {
     await rollNode(world, 'hub', NEW)
     await world.pass(SETTLED)
     expect(world.sent).toHaveLength(2)
-    expect(world.sent[1]?.body).toMatch(/Not updated: Agent A/)
+    expect(world.sent[1]?.body).toMatch(/Agent A:\n• Server .* — failed: /)
   })
 
   it('name every node of a success', async () => {

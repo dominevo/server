@@ -204,18 +204,25 @@ describe('D708 — system sections of a split state summary', () => {
       ].join('\n'),
     )
     expect(bodyOf(subjects, 'updates')).toBe(
-      [
-        'zz-hub:',
-        '• @dominevo/server 1.2.377 → 1.2.378',
-        'Mac mini:',
-        '• Container 1.0 → 1.1',
-      ].join('\n'),
+      ['zz-hub:', '• Server 1.2.377 → 1.2.378', 'Mac mini:', '• Container 1.0 → 1.1'].join('\n'),
     )
   })
 
-  it('the combined (one-message) text carries the same per-node blocks under the section title', () => {
+  it('the combined (one-message) text lists every update once per node, the server first', () => {
     const { text } = rows('en')
-    expect(text.text).toContain('Addon updates:\nzz-hub:\n• @dominevo/addon-onvif 1.0.0 → 1.0.1')
+    expect(text.text).toContain(
+      [
+        'zz-hub:',
+        '• Server 1.2.377 → 1.2.378',
+        '• @dominevo/addon-onvif 1.0.0 → 1.0.1',
+        'agent-a:',
+        '• @dominevo/addon-recorder 1.0.0 → 1.0.1',
+        'Mac mini:',
+        '• Container 1.0 → 1.1',
+        '• @dominevo/addon-recorder 1.0.0 → 1.0.1',
+      ].join('\n'),
+    )
+    expect(text.text).not.toContain('updates:')
   })
 
   it('a node the directory does not name is headed by its id, and the hub id is first', () => {

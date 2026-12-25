@@ -20,6 +20,7 @@ import { frozenDeviceLabel, type NcDeviceNameResolver } from '../device-director
 import { localizedRowParams } from '../localized-text-params.js'
 import { evaluateRule, NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
+import { type NcUpdateFact, updatesText } from '../update-list.js'
 import type { NcConsumableHistoryFacts } from './consumable-history.js'
 import { singleConsumableText } from './single-consumable.js'
 import {
@@ -27,7 +28,6 @@ import {
   NC_STATE_SECTION_VAR,
   type NcStateItem,
   type NcStateItemDevice,
-  type NcStateItemNode,
   type NcStateSectionId,
   type NcStateSources,
   sectionsOfRule,
@@ -225,6 +225,7 @@ function deviceLabelOf(input: StateWording, item: NcStateItem): string | undefin
 }
 
 export function lineOf(input: StateWording, item: NcStateItem): string {
+  if (item.lineKey === undefined) return ''
   const since =
     item.since !== undefined ? sinceText(input.texts, item.since, input.nowMs, input.timeZone) : ''
   const deviceLabel = deviceLabelOf(input, item)
@@ -271,9 +272,6 @@ export function listedOrder(
   items: readonly NcStateItem[],
   language: string,
 ): readonly NcStateItem[] {
-  if (items.some((item) => item.node !== undefined)) {
-    return groupByNode(items, language).flatMap((group) => group.items)
-  }
   if (items.some((item) => item.device !== undefined)) {
     return groupByDevice(items, language).flatMap((group) => group.items)
   }
@@ -296,17 +294,11 @@ function itemNamesOf(
   return names
 }
 
-/** One bullet per item; an item with a `node` is listed under its node's heading (D708). */
+/** One bullet per item; an update under its node (D708), a consumable under its device. */
 function linesOf(input: NcStateSummaryTextInput, items: readonly NcStateItem[]): string {
   const bullet = (item: NcStateItem): string => `• ${lineOf(input, item)}`
-  if (items.some((item) => item.node !== undefined)) {
-    return groupByNode(items, input.texts.language)
-      .flatMap((group) => [
-        input.texts.text({ key: 'summary.node.heading', vars: { node: group.node.name } }),
-        ...group.items.map(bullet),
-      ])
-      .join('\n')
-  }
+  const updates = updatesOf(input, items)
+  if (updates.length > 0) return updatesText(input.texts, updates)
   if (items.some((item) => item.device !== undefined)) {
     return groupByDevice(items, input.texts.language)
       .flatMap((group) => [`${group.device.name}:`, ...group.items.map(bullet)])
@@ -315,33 +307,17 @@ function linesOf(input: NcStateSummaryTextInput, items: readonly NcStateItem[]):
   return items.map(bullet).join('\n')
 }
 
-interface NcNodeGroup {
-  readonly node: NcStateItemNode
-  readonly items: readonly NcStateItem[]
+/** The updates among the items, a failure with since when it stands. */
+export function updatesOf(
+  { texts, nowMs, timeZone }: StateWording,
+  items: readonly NcStateItem[],
+): readonly NcUpdateFact[] {
+  return items.flatMap(({ update, since }) => {
+    if (update === undefined) return []
+    if (update.outcome !== 'failed' || since === undefined) return [update]
+    return [{ ...update, failedSince: sinceText(texts, since, nowMs, timeZone) }]
+  })
 }
-
-/**
- * The items cut per node, in a STABLE order: the hub first, then by name, then
- * by id. Inside a node the items keep their order (oldest first). An item
- * without a node (none today) is listed under the hub.
- */
-function groupByNode(items: readonly NcStateItem[], language: string): readonly NcNodeGroup[] {
-  const groups = new Map<string, { node: NcStateItemNode; items: NcStateItem[] }>()
-  for (const item of items) {
-    const node = item.node ?? HUB_HEADING
-    const group = groups.get(node.id)
-    if (group === undefined) groups.set(node.id, { node, items: [item] })
-    else group.items.push(item)
-  }
-  return [...groups.values()].toSorted(
-    (a, b) =>
-      Number(b.node.isHub) - Number(a.node.isHub) ||
-      a.node.name.localeCompare(b.node.name, language) ||
-      a.node.id.localeCompare(b.node.id),
-  )
-}
-
-const HUB_HEADING: NcStateItemNode = { id: 'hub', name: 'hub', isHub: true }
 
 interface NcDeviceGroup {
   readonly device: NcStateItemDevice
@@ -415,12 +391,35 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
     })
   }
   return {
-    text: sections.map((section) => section.text).join('\n'),
+    text: combinedText(input, sections),
     count: input.summary.itemCount,
     sectionVars,
     itemNames: [...new Set(sections.flatMap((section) => section.itemNames))],
     sections,
   }
+}
+
+/** Every section, one after the other. All updates are one list per node, where the first stands. */
+function combinedText(
+  input: NcStateSummaryTextInput,
+  sections: readonly NcStateSectionText[],
+): string {
+  const updates = updatesOf(
+    input,
+    input.summary.sections.flatMap(({ items }) => items),
+  )
+  const listed = new Set(
+    input.summary.sections
+      .filter(({ items }) => items.some((item) => item.update !== undefined))
+      .map(({ id }) => id),
+  )
+  const first = sections.find(({ id }) => listed.has(id))
+  return sections
+    .flatMap((section) => {
+      if (section === first) return [updatesText(input.texts, updates)]
+      return listed.has(section.id) ? [] : [section.text]
+    })
+    .join('\n')
 }
 
 function singleSummaryText(input: NcStateSummaryTextInput, item: NcStateItem): NcStateSummaryText {

@@ -49,6 +49,7 @@ import {
   rolloutMessageIncoming,
   rolloutSettledIncoming,
   settledMessageId,
+  nodeFailureOf,
 } from './update-rollout-message.js'
 import { NcRolloutSender, type NcRolloutDelivery } from './update-rollout-sender.js'
 import type {
@@ -287,7 +288,7 @@ export class NcUpdateRollouts {
       if (node?.status === 'failed') announce = false
       if (node?.status !== 'updating') continue
       this.deps.standing.failed({ reason: 'unconfirmed', nodeId }, row.toVersion)
-      this.putNode(row, { ...node, status: 'failed' })
+      this.putNode(row, { ...node, status: 'failed', failure: { reason: 'unconfirmed' } })
     }
     return announce
   }
@@ -414,6 +415,7 @@ export class NcUpdateRollouts {
       since: this.deps.now(),
       ...(node?.fromVersion !== undefined ? { fromVersion: node.fromVersion } : {}),
       status: 'failed',
+      failure: nodeFailureOf(failure),
     })
   }
 

@@ -471,7 +471,9 @@ export class NcSystemStateLedger {
         packageName: '@dominevo/server',
         toVersion: toVersion ?? '',
         reason: failure.reason,
-        ...(step ? { message: failure.detail } : { nodeId: failure.nodeId }),
+        ...(step ? { step: failure.step } : { nodeId: failure.nodeId }),
+        ...('detail' in failure ? { message: failure.detail } : {}),
+        ...('runningVersion' in failure ? { runningVersion: failure.runningVersion } : {}),
       },
     })
   }

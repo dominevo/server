@@ -37,6 +37,7 @@ const IT = flatten(it_)
 const LOANWORD_ALLOW_LIST: readonly string[] = [
   'detection.inZones',
   'summary.body.cameras.one',
+  'update.part.server',
   // Unit symbols (h, min, kWh) are international, not words.
   'appliance.duration.hours',
   'appliance.duration.hoursMinutes',
@@ -49,7 +50,7 @@ const FORMERLY_ENGLISH: readonly string[] = [
   'system.stream-offline.title',
   'system.storage-location-ok.title',
   'timelapse.title',
-  'summary.line.wrapper-update',
+  'update.part.shell',
   'test.prefix',
 ]
 
