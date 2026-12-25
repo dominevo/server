@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1668 shared schemas.**
+**1670 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -594,6 +594,21 @@ Enum: `"deviceNotEligible" \| "appleIntelligenceNotEnabled" \| "modelNotReady" \
 
 Enum: `"admin" \| "user"`
 
+### `AppRuleChangeResultSchema`
+
+- `{ status: "saved"; rule: { id: string; kindId: string; name: string; enabled: boolean; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
+- `{ status: "done" }`
+- `{ status: "invalid"; issues: RuleIssueSchema[] }`
+- `{ status: "conflict"; rule: { id: string; kindId: string; name: string; enabled: boolean; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: string; message: string; deviceIds?: number[] }`
+
+### `AppRuleKnownTargetSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `enabled`: `boolean`
+
 ### `AppRuleListSchema`
 
 - `rules`: `AppRuleSchema[]`
@@ -614,6 +629,7 @@ Enum: `"admin" \| "user"`
 - `lastSentAt?`: `number`
 - `createdAt`: `number`
 - `updatedAt`: `number`
+- `knownTargets?`: `AppRuleKnownTargetSchema[]`
 - `addonId`: `string`
 - `ownerName?`: `string`
 
@@ -642,6 +658,7 @@ Enum: `"admin" \| "user"`
 - `id`: `string`
 - `label`: `string`
 - `kindId?`: `string`
+- `enabled?`: `boolean`
 
 ### `AppRuleTargetsSchema`
 

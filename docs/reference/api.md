@@ -2258,7 +2258,7 @@
 
 ### `app-rules` → `appRules.*`
 
-- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:158`
+- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:205`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppRulesProvider`
@@ -2267,10 +2267,10 @@
 |---|---|---|---|---|---|
 | listSources | `appRules.listSources` | query | protected | `{ locale?: "en" \| "it"; ownerUserId?: string }` | `AppRuleSourcesSchema` |
 | list | `appRules.list` | query | protected | `{ addonId?: string; mine?: boolean; locale?: "en" \| "it" }` | `AppRuleListSchema` |
-| save | `appRules.save` | mutation | protected | `SaveAppRuleInputSchema` | `RuleChangeResultSchema` |
-| setEnabled | `appRules.setEnabled` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it"; enabled: boolean }` | `RuleChangeResultSchema` |
-| delete | `appRules.delete` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
-| test | `appRules.test` | mutation | protected | `{ addonId: string; kindId: string; ownerUserId?: string; config: Record<string, unknown>; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| save | `appRules.save` | mutation | protected | `SaveAppRuleInputSchema` | `AppRuleChangeResultSchema` |
+| setEnabled | `appRules.setEnabled` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it"; enabled: boolean }` | `AppRuleChangeResultSchema` |
+| delete | `appRules.delete` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it" }` | `AppRuleChangeResultSchema` |
+| test | `appRules.test` | mutation | protected | `{ addonId: string; kindId: string; ownerUserId?: string; config: Record<string, unknown>; locale?: "en" \| "it" }` | `AppRuleChangeResultSchema` |
 | removeUser | `appRules.removeUser` | mutation | admin | `{ userId: string }` | `{ unavailable: string[] }` |
 
 ### `app-source` → `appSource.*`
@@ -4859,7 +4859,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4063`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4062`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
