@@ -43,6 +43,7 @@ import { lockPrincipalOf } from './lock-principal.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import type { NcAudienceConcern } from './audience/concerns.js'
+import type { NcUpdateFact } from './update-list.js'
 import {
   canonicalStoredDeviceType,
   consumableLowPercentOf,
@@ -245,6 +246,8 @@ export interface NcSystemEventSubject {
    * row held for a day must not re-count anything at delivery.
    */
   readonly textCount?: number
+  /** What a message about updates lists, per node (`update-list.ts`): its `{{list}}` and its drawing. */
+  readonly updates?: readonly NcUpdateFact[]
   /**
    * `alarm-triggered` only, and only when a RULE's action sequence pressed the
    * button: the rule and the subject that did it.

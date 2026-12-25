@@ -249,7 +249,8 @@ import {
 } from './grouped/nc-group-store.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import { isLinkedStillId, NcLinkedStillShelf, type NcLinkedStills } from './linked-stills.js'
-import { NcNodeNames } from './node-names.js'
+import { NcNames, NcNodeNames } from './node-names.js'
+import { updateBlocks, withPackageNames } from './update-list.js'
 import type { LiveIntakeHost, NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
 import {
   announceLiftAfterEvaluation as runAnnounceLiftAfterEvaluation,
@@ -453,7 +454,7 @@ import { NcContentAnswersStore } from './content-answers-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
 import { NcAudienceGate } from './audience/audience-gate.js'
 import { mayReadRow } from './audience/concerns.js'
-import { moreRowsWords } from './drawn-content.js'
+import { drawnContent, moreRowsWords } from './drawn-content.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { raiseOf } from './raise/raise-row.js'
@@ -629,6 +630,7 @@ export class NotificationCenter implements NcEventConsumer {
    *  no I/O; the reload tick refreshes it — see `device-directory.ts`. */
   private readonly deviceDirectory: NcDeviceDirectory
   private readonly nodeNames: NcNodeNames
+  private readonly packageNames: NcNames
   /** The addon event kinds the registry declares now (planning#855), mirrored off the event path. */
   private readonly addonEventKinds: NcAddonEventKinds
   /** WHICH ZONES each camera owns, so a multi-camera rule scopes its `zones`
@@ -1284,6 +1286,18 @@ export class NotificationCenter implements NcEventConsumer {
       now: () => this.now(),
     })
     this.nodeNames.refresh()
+    const readPackageNames = deps.readPackageNames
+    this.packageNames = new NcNames(
+      {
+        ...(readPackageNames !== undefined
+          ? { read: async () => ({ names: await readPackageNames(), complete: true }) }
+          : {}),
+        logger: this.logger.child('package-names'),
+        now: () => this.now(),
+      },
+      'package',
+    )
+    this.packageNames.refresh()
     this.updateRollouts = new NcUpdateRollouts({
       store: new NcUpdateRolloutStore({
         ...durableStore,
@@ -1516,6 +1530,7 @@ export class NotificationCenter implements NcEventConsumer {
       resolveName: (deviceId) => this.deviceDirectory.displayName(deviceId),
       ensureNames: () => this.warmDeviceNames(),
       ...(deps.readNodeDirectory !== undefined ? { readNodes: deps.readNodeDirectory } : {}),
+      packageName: (packageName) => this.packageNames.name(packageName),
       ...(deps.readConsumableLevels !== undefined
         ? { readConsumableLevels: deps.readConsumableLevels }
         : {}),
@@ -4106,17 +4121,42 @@ export class NotificationCenter implements NcEventConsumer {
     /** D692: what a GROUPED close adds — see {@link NcBuildEntriesExtras}. */
     extras?: NcBuildEntriesExtras,
   ): readonly NcOutboxEnqueueInput[] {
+    const named = this.namedUpdates(subject)
+    const drawing = this.updatesDrawing(rule, named)
     return runBuildEntries(
       this.buildEntriesHost(),
       rule,
-      subject,
+      named,
       kind,
       matchedOn,
       userTargets,
       origin,
       cooldown,
-      extras,
+      drawing === undefined ? extras : { ...extras, drawing },
     )
+  }
+
+  /** The packages of a message about updates, under the readable names they declare. */
+  private namedUpdates(subject: NcRuleSubject): NcRuleSubject {
+    const { systemEvent } = subject
+    if (systemEvent?.updates === undefined) return subject
+    this.packageNames.refresh()
+    const nameOf = (packageName: string): string | undefined => this.packageNames.name(packageName)
+    return { ...subject, systemEvent: withPackageNames(systemEvent, nameOf) }
+  }
+
+  private updatesDrawing(
+    rule: NcRule,
+    { systemEvent, recordId }: NcRuleSubject,
+  ): ReturnType<typeof drawnContent> {
+    const updates = systemEvent?.updates
+    if (updates === undefined) return undefined
+    return drawnContent({
+      logger: this.logger,
+      texts: this.texts,
+      meta: { ruleId: rule.id, recordId },
+      blocks: () => updateBlocks(this.texts, updates),
+    })
   }
 
   /** rule→user fan-out caches (60 s users/targets; device routes immutable). */

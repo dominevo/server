@@ -26,6 +26,17 @@ const NC_UPDATE_ROLLOUTS_COLUMNS = [
   { name: 'row', type: 'JSON' as const, notNull: true },
 ] as const
 
+/** Why the update of one node failed. */
+const NodeUpdateFailureSchema = z.discriminatedUnion('reason', [
+  /** The node came back, on another version. */
+  z.object({ reason: z.literal('other-version'), runningVersion: z.string() }),
+  /** Nothing confirmed the version within the deadline. */
+  z.object({ reason: z.literal('unconfirmed') }),
+  /** The cluster-update job stopped at the node. */
+  z.object({ reason: z.literal('stopped'), detail: z.string() }),
+])
+export type NcNodeUpdateFailure = z.infer<typeof NodeUpdateFailureSchema>
+
 const RolloutNodeSchema = z.object({
   nodeId: z.string(),
   /** `updating`: restarting for it. `failed`: already announced, by name. */
@@ -33,6 +44,8 @@ const RolloutNodeSchema = z.object({
   /** When `status` was entered (epoch ms). */
   since: z.number(),
   fromVersion: z.string().optional(),
+  /** Why, on a `failed` one. */
+  failure: NodeUpdateFailureSchema.optional(),
 })
 export type NcRolloutNode = z.infer<typeof RolloutNodeSchema>
 

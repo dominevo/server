@@ -229,7 +229,7 @@ export function buildEntries(
     subject.deviceId,
     host.scheduleSite?.(),
   )
-  const content = extras?.content ?? subject.content
+  const given = extras?.content ?? subject.content
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
@@ -243,6 +243,14 @@ export function buildEntries(
             params: silentParams(configured.params),
           }
         : configured
+    // A failure is never worded by a template written for a success (planning#1580).
+    const template =
+      subject.systemEvent?.failure !== true &&
+      (own.texts !== undefined || rule.template !== undefined)
+        ? { ...rule.template, ...own.texts }
+        : undefined
+    // The centre's own drawing says what its body says: a body the operator wrote stands alone.
+    const content = given ?? (template?.body === undefined ? extras?.drawing : undefined)
     const base: NcOutboxPayload = {
       ruleName: rule.name,
       delivery: rule.delivery,
@@ -252,11 +260,7 @@ export function buildEntries(
       // reading exactly as it did.
       ...(origin === 'synthetic' ? { synthetic: true as const } : {}),
       priority: own.priority,
-      // A failure is never worded by a template written for a success (planning#1580).
-      ...(subject.systemEvent?.failure !== true &&
-      (own.texts !== undefined || rule.template !== undefined)
-        ? { template: { ...rule.template, ...own.texts } }
-        : {}),
+      ...(template !== undefined ? { template } : {}),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       ...(noMedia ? { media: 'none' as const } : mediaPolicyFields(mediaRule, cropZoneIds)),
       ...(confirm !== undefined

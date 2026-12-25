@@ -20,7 +20,7 @@ import { NODE_LIVENESS_HOLDOFF_MS } from '../../liveness-holdoff.js'
 import { ncDurableRecordKinds } from '../../nc-durable-record-kinds.js'
 import { resolvePruneWindows } from '../../prune-windows.js'
 import { makeFakeDeviceSettings } from '../fake-device-settings.js'
-import { makeNcRecords } from './nc-test-deps.js'
+import { makeNcRecords, ncTable } from './nc-test-deps.js'
 
 export const SERVER = '@dominevo/server'
 export const MINUTE = 60_000
@@ -69,6 +69,8 @@ export class RolloutWorld {
   duringAddonQuestion: (() => void) | null = null
   /** The info lines of the centre. */
   readonly infos: string[] = []
+  /** The readable name each package declares. */
+  readonly packageNames = new Map<string, string>()
   job: ClusterUpdateJob | null = null
   jobReadable = true
   /** The outbox refuses every write; every other record is stored. */
@@ -147,6 +149,7 @@ export class RolloutWorld {
         nodes: Object.entries(NAMES).map(([id, name]) => ({ id, name, isOnline: true })),
         complete: true,
       }),
+      readPackageNames: async () => this.packageNames,
       readSiteReading: async () => ({ location: null, timeZone: 'Europe/Rome' }),
       readRunningServerVersion: async (nodeId) => {
         const version = this.running.get(nodeId)
@@ -196,6 +199,17 @@ export class RolloutWorld {
         const value: unknown = Reflect.get(target, key, target)
         return typeof value === 'function' ? value.bind(target) : value
       },
+    })
+  }
+
+  /** What each queued message is drawn with, as text; `undefined` = its words alone. */
+  drawings(): readonly (string | undefined)[] {
+    return [...ncTable(this.records, 'outbox').values()].map((row) => {
+      const payload = row['payload']
+      if (typeof payload !== 'object' || payload === null || !('content' in payload)) {
+        return undefined
+      }
+      return JSON.stringify(payload.content)
     })
   }
 

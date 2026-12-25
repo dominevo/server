@@ -28,6 +28,7 @@
  */
 
 import type { NcNodeNameLookup } from './node-names.js'
+import type { NcUpdateFact } from './update-list.js'
 import {
   addonEventSubjectIds,
   alertEpisodeKind,
@@ -844,6 +845,8 @@ export function systemSubject(input: {
   readonly packageNames?: readonly string[]
   /** Set when the sentence pluralises — see {@link NcSystemEventFacts}. */
   readonly textCount?: number
+  /** Set on a message about updates: what it lists, per node. */
+  readonly updates?: readonly NcUpdateFact[]
   /** Set only on `alarm-triggered`, and only when a RULE set it off. */
   readonly alarmSource?: NcRuleFireRef
   /** Set only beside `alarmSource` on `alarm-triggered` (D705). */
@@ -893,6 +896,7 @@ export function systemSubject(input: {
         ...(input.nodeIds !== undefined ? { nodeIds: input.nodeIds } : {}),
         ...(input.packageNames !== undefined ? { packageNames: input.packageNames } : {}),
         ...(input.textCount !== undefined ? { textCount: input.textCount } : {}),
+        ...(input.updates !== undefined ? { updates: input.updates } : {}),
         ...(input.alarmSource !== undefined ? { alarmSource: input.alarmSource } : {}),
         ...(input.alarmFollowers !== undefined && input.alarmFollowers.length > 0
           ? { alarmFollowers: input.alarmFollowers }
@@ -1959,6 +1963,15 @@ function incomingFromWrapperUpdate(
       ...(nodeId !== undefined ? { nodeId, nodeName: nodeLabel(facts, nodeId) } : {}),
     },
     textCount: 1,
+    updates: [
+      updateFact(facts, nodeId, {
+        part: 'shell',
+        packageName: head.packageName,
+        fromVersion: head.currentVersion,
+        toVersion: head.latestVersion,
+        outcome: 'available',
+      }),
+    ],
     packageName: head.packageName,
     packageNames: [head.packageName],
     ...(nodeId !== undefined ? { nodeId, nodeIds: [nodeId] } : {}),
@@ -1986,13 +1999,6 @@ function incomingFromUpdateAvailable(
     .join(',')
   const head = packages[0]!
   const oneNode = nodeIds.length === 1 ? nodeIds[0] : undefined
-  // The node is named ONCE. When every row belongs to the same node the TITLE
-  // carries it ("2 aggiornamenti addon disponibili su agent-a") and the
-  // lines under it are just the packages; a list spanning nodes names each one
-  // per line, because there is no single answer to put in the title.
-  const list = packages
-    .map((pkg) => formatAvailableLine(facts, pkg, oneNode !== undefined))
-    .join('\n')
   const nodes = nodeIds.map((id) => nodeLabel(facts, id)).join(', ')
   return systemSubject({
     facts,
@@ -2000,14 +2006,17 @@ function incomingFromUpdateAvailable(
     subject: addon ? `packages:addon:${signature}` : `packages:server:${signature}`,
     titleKey:
       addon && oneNode !== undefined ? `system.${kind}.title.onNode` : `system.${kind}.title`,
-    bodyKey:
-      !addon && oneNode !== undefined
-        ? `system.${kind}.body.onNode`
-        : !addon && nodeIds.length > 1
-          ? `system.${kind}.body.onNodes`
-          : `system.${kind}.body`,
+    bodyKey: addon ? `system.${kind}.body` : `system.${kind}.body.list`,
+    updates: packages.map((pkg) =>
+      updateFact(facts, pkg.nodeId ?? stringField(data, 'nodeId'), {
+        part: addon ? 'addon' : 'server',
+        packageName: pkg.packageName,
+        fromVersion: pkg.currentVersion,
+        toVersion: pkg.latestVersion,
+        outcome: 'available',
+      }),
+    ),
     textParams: {
-      list,
       packageName: head.packageName,
       currentVersion: head.currentVersion,
       latestVersion: head.latestVersion,
@@ -2052,36 +2061,33 @@ export function parseAddonUpdateComplete(
   }
 }
 
+/** One package on one node, under the node's name. An event that names no node is the hub's own. */
+export function updateFact(
+  facts: NcSystemEventFacts,
+  nodeId: string | undefined,
+  update: Omit<NcUpdateFact, 'nodeId' | 'nodeName'>,
+): NcUpdateFact {
+  const id = nodeId ?? 'hub'
+  return { nodeId: id, nodeName: nodeLabel(facts, id), ...update }
+}
+
 /**
- * One line per package and version, naming the nodes it landed on.
- *
- * "0.1.47 → 0.1.51" when the predecessor is known, "→ 0.1.51" when it is not.
- * The arrow stays either way: the line still says an update LANDED and names
- * where it landed. Printing an unknown predecessor as a number is the defect
- * this replaced — "@dominevo/addon-terminal 0.0.0 → latest" was read as two
- * versions, and neither existed.
+ * The addons that landed. The version before is left out when the emitter could not read it: an
+ * unknown one printed as a number ("0.0.0 → latest") was read as two versions, and neither existed.
  */
-export function addonUpdateLines(
+export function installedAddons(
   facts: NcSystemEventFacts,
   updates: readonly AddonUpdateComplete[],
-): readonly string[] {
-  const byLanding = new Map<string, readonly AddonUpdateComplete[]>()
-  for (const update of updates) {
-    const key = `${update.packageName}@${update.toVersion}`
-    byLanding.set(key, [...(byLanding.get(key) ?? []), update])
-  }
-  return [...byLanding.values()].map((landings) => {
-    const head = landings[0]!
-    const fromVersion = landings.find((l) => l.fromVersion !== undefined)?.fromVersion
-    const nodes = unique(
-      landings.map((l) => l.nodeId).filter((id): id is string => id !== undefined),
-    ).map((id) => nodeLabel(facts, id))
-    const transition =
-      fromVersion !== undefined ? `${fromVersion} → ${head.toVersion}` : `→ ${head.toVersion}`
-    return nodes.length > 0
-      ? `${head.packageName} ${transition} (${nodes.join(', ')})`
-      : `${head.packageName} ${transition}`
-  })
+): readonly NcUpdateFact[] {
+  return updates.map(({ nodeId, packageName, fromVersion, toVersion }) =>
+    updateFact(facts, nodeId, {
+      part: 'addon',
+      packageName,
+      outcome: 'installed',
+      toVersion,
+      ...(fromVersion !== undefined ? { fromVersion } : {}),
+    }),
+  )
 }
 
 export function incomingFromAddonUpdates(
@@ -2099,7 +2105,6 @@ export function incomingFromAddonUpdates(
     .map((update) => `${update.nodeId ?? ''}:${update.packageName}@${update.toVersion}`)
     .toSorted()
     .join(',')
-  const list = addonUpdateLines(facts, updates).join('\n')
   const head = updates[0]!
   return systemSubject({
     facts,
@@ -2107,7 +2112,8 @@ export function incomingFromAddonUpdates(
     subject: `packages:addon-updated:${signature}`,
     titleKey: 'system.addon-updated.title',
     bodyKey: 'system.addon-updated.body',
-    textParams: { list, count: String(packageNames.length) },
+    updates: installedAddons(facts, updates),
+    textParams: { count: String(packageNames.length) },
     textCount: packageNames.length,
     packageName: head.packageName,
     packageNames,
@@ -2127,22 +2133,21 @@ function incomingFromServerUpdated(
   const toVersion = stringField(data, 'toVersion') ?? versionFromRequestedBy(requestedBy)
   if (!restartIsUpdate(kind, requestedBy, toVersion)) return null
   const nodeId = stringField(data, 'nodeId') ?? 'hub'
-  // Three sentences, not two: a marker written before the update engine
-  // forwarded `fromVersion` still KNOWS where it landed, and dropping that
-  // because the other half is missing is how "@dominevo/server sul nodo hub è
-  // stato aggiornato" [@dominevo/server on the hub node has been updated] became the only thing the operator ever read.
-  const bodyKey =
-    toVersion === undefined
-      ? 'system.server-updated.body.plain'
-      : fromVersion === undefined
-        ? 'system.server-updated.body.toOnly'
-        : 'system.server-updated.body'
   return systemSubject({
     facts,
     kind: 'server-updated',
     subject: `server-updated:${nodeId}:${toVersion ?? 'unknown'}`,
     titleKey: 'system.server-updated.title',
-    bodyKey,
+    bodyKey: 'system.server-updated.body.list',
+    updates: [
+      updateFact(facts, nodeId, {
+        part: 'server',
+        packageName,
+        outcome: 'installed',
+        ...(fromVersion !== undefined ? { fromVersion } : {}),
+        ...(toVersion !== undefined ? { toVersion } : {}),
+      }),
+    ],
     textParams: {
       packageName,
       nodeId,
@@ -2236,6 +2241,15 @@ function incomingFromNodeRestarting(
         : `node-updating:${nodeId}:${what}:${toVersion ?? 'unknown'}`,
     titleKey: 'system.node-updating.title',
     bodyKey,
+    updates: [
+      updateFact(facts, nodeId, {
+        part: what === undefined || what === 'server' ? 'server' : 'shell',
+        packageName,
+        outcome: 'updating',
+        ...(fromVersion !== undefined ? { fromVersion } : {}),
+        ...(toVersion !== undefined ? { toVersion } : {}),
+      }),
+    ],
     textParams: {
       packageName,
       nodeId,
@@ -2419,23 +2433,6 @@ export function updatePackages(
       ...(nodeId !== undefined ? { nodeId } : {}),
     },
   ]
-}
-
-/**
- * One line of an availability list — the SAME shape the completed-update list
- * uses (`incomingFromAddonUpdates`), and deliberately word-free: the list is a
- * frozen param, so any English in it ("current") is delivered verbatim to an
- * Italian household. An arrow is not a language.
- */
-function formatAvailableLine(
-  facts: NcSystemEventFacts,
-  pkg: UpdatePackageRow,
-  nodeNamedInTitle: boolean,
-): string {
-  const line = `${pkg.packageName} ${pkg.currentVersion} → ${pkg.latestVersion}`
-  return pkg.nodeId !== undefined && !nodeNamedInTitle
-    ? `${line} (${nodeLabel(facts, pkg.nodeId)})`
-    : line
 }
 
 function versionFromRequestedBy(requestedBy: string | undefined): string | undefined {

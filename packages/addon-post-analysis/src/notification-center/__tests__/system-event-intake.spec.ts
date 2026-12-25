@@ -1,5 +1,6 @@
 import type { SystemEvent } from '@dominevo/types'
 import { createEvent, DeviceType } from '@dominevo/types'
+import { updateListParam } from '../update-list.js'
 import { describe, expect, it } from 'vitest'
 import { makeTestSystemEvent } from '../../__tests__/support/events.js'
 import type { NcDeviceLookup } from '../device-directory.js'
@@ -147,9 +148,15 @@ describe('system-event intake normalization', () => {
       textCount: 2,
       bodyKey: 'system.addon-update-available.body',
     })
-    expect(update?.subject.systemEvent?.textParams?.['list']).toContain(
-      '@dominevo/addon-provider-reolink 1.0.0 → 1.0.1',
-    )
+    expect(update?.subject.systemEvent?.updates).toMatchObject([
+      { nodeId: 'hub', packageName: '@dominevo/addon-pipeline' },
+      {
+        nodeId: 'hub',
+        packageName: '@dominevo/addon-provider-reolink',
+        fromVersion: '1.0.0',
+        toVersion: '1.0.1',
+      },
+    ])
 
     const agentUpdate = incomingFromSystemEvent(
       createEvent(
@@ -168,8 +175,7 @@ describe('system-event intake normalization', () => {
     expect(agentUpdate?.subject.systemEvent).toMatchObject({
       nodeId: 'agent-a',
       bodyKey: 'system.addon-update-available.body',
-      // The node is in the TITLE now, so the line is just the package.
-      textParams: expect.objectContaining({ list: '@dominevo/addon-pipeline 1.2.3 → 1.2.4' }),
+      updates: [{ nodeId: 'agent-a', packageName: '@dominevo/addon-pipeline' }],
     })
     expect(agentUpdate?.subject.systemEvent?.subject).not.toBe(update?.subject.systemEvent?.subject)
 
@@ -203,7 +209,7 @@ describe('system-event intake normalization', () => {
     )
     expect(server?.subject.systemEvent).toMatchObject({
       kind: 'server-update-available',
-      bodyKey: 'system.server-update-available.body.onNodes',
+      bodyKey: 'system.server-update-available.body.list',
       nodeIds: ['hub', 'agent-a'],
       textParams: expect.objectContaining({ nodes: 'hub, agent-a' }),
     })
@@ -273,7 +279,7 @@ describe('system-event intake normalization', () => {
     expect(server?.subject.systemEvent).toMatchObject({
       kind: 'server-updated',
       nodeId: 'agent-a',
-      bodyKey: 'system.server-updated.body',
+      bodyKey: 'system.server-updated.body.list',
     })
     expect(
       incomingFromSystemEvent(
@@ -333,7 +339,7 @@ describe('an update notification names the node and the versions', () => {
 
   function sentence(event: SystemEvent): string {
     const system = incomingFromSystemEvent(event, CAMERAS)?.subject.systemEvent
-    const vars = system?.textParams ?? {}
+    const vars = { ...system?.textParams, ...updateListParam(texts, system?.updates) }
     const title = texts.text({
       key: system?.titleKey ?? '',
       vars,
@@ -363,7 +369,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('Server aggiornato — @dominevo/server sul nodo hub è ora 1.2.138 (era 1.2.137)')
+    ).toBe('Server aggiornato — hub:\n• Server 1.2.137 → 1.2.138')
   })
 
   it('never drops a version it HAS because the other one is missing', () => {
@@ -384,7 +390,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('Server aggiornato — @dominevo/server sul nodo hub è ora 1.2.138')
+    ).toBe('Server aggiornato — hub:\n• Server → 1.2.138')
   })
 
   it('a completed ADDON update reads both versions and the node', () => {
@@ -402,7 +408,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('1 addon aggiornato — @dominevo/addon-terminal 0.1.47 → 0.1.51 (hub)')
+    ).toBe('1 addon aggiornato — hub:\n• @dominevo/addon-terminal 0.1.47 → 0.1.51')
   })
 
   it('an UNKNOWN predecessor is left out of the sentence, not printed as a version', () => {
@@ -423,7 +429,7 @@ describe('an update notification names the node and the versions', () => {
         },
       ),
     )
-    expect(rendered).toBe('1 addon aggiornato — @dominevo/addon-terminal → 0.1.51 (hub)')
+    expect(rendered).toBe('1 addon aggiornato — hub:\n• @dominevo/addon-terminal → 0.1.51')
     expect(rendered).not.toContain('0.0.0')
   })
 
@@ -495,17 +501,13 @@ describe('an update notification names the node and the versions', () => {
     const system = incomingFromSystemEvent(event, CAMERAS)?.subject.systemEvent
     expect(system?.nodeId).toBe('agent-a')
     expect(system?.titleKey).toBe('system.addon-update-available.title.onNode')
-    // The node is named ONCE, in the title — the lines below it are the list.
-    expect(system?.textParams?.['list']).toBe(
-      '@dominevo/addon-pipeline 1.2.3 → 1.2.4\n@dominevo/addon-ai 0.4.8 → 0.4.13',
-    )
     expect(sentence(event)).toBe(
       '2 aggiornamenti addon disponibili su agent-a — ' +
-        '@dominevo/addon-pipeline 1.2.3 → 1.2.4\n@dominevo/addon-ai 0.4.8 → 0.4.13',
+        'agent-a:\n• @dominevo/addon-pipeline 1.2.3 → 1.2.4\n• @dominevo/addon-ai 0.4.8 → 0.4.13',
     )
   })
 
-  it('a multi-node list still names each node on its own line', () => {
+  it('a multi-node list has each package under its node', () => {
     const system = incomingFromSystemEvent(
       createEvent(
         'update.available',
@@ -534,9 +536,9 @@ describe('an update notification names the node and the versions', () => {
       CAMERAS,
     )?.subject.systemEvent
     expect(system?.titleKey).toBe('system.addon-update-available.title')
-    expect(system?.textParams?.['list']).toBe(
-      '@dominevo/addon-pipeline 1.2.3 → 1.2.4 (hub)\n@dominevo/addon-ai 0.4.8 → 0.4.13 (agent-a)',
-    )
+    expect(updateListParam(texts, system?.updates)).toEqual({
+      list: 'hub:\n• @dominevo/addon-pipeline 1.2.3 → 1.2.4\nagent-a:\n• @dominevo/addon-ai 0.4.8 → 0.4.13',
+    })
   })
 })
 
@@ -693,7 +695,7 @@ describe('every frozen key resolves, in every language', () => {
         if (system === undefined) continue
         expect(system.titleKey).toBeDefined()
         expect(system.bodyKey).toBeDefined()
-        const vars = system.textParams ?? {}
+        const vars = { ...system.textParams, ...updateListParam(texts, system.updates) }
         expect(texts.text({ key: system.titleKey ?? '', vars })).not.toBe('')
         expect(texts.text({ key: system.bodyKey ?? '', vars })).not.toBe('')
         // …and every placeholder was filled: a leftover gap means a param the

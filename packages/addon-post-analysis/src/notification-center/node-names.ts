@@ -7,28 +7,40 @@ export type NcNodeNameLookup = (nodeId: string) => string | undefined
 /** A refresh is not repeated inside this window: node events arrive in bursts. */
 export const NODE_NAMES_REFRESH_MIN_INTERVAL_MS = 30_000
 
-export interface NcNodeNamesDeps {
-  readonly read?: () => Promise<NcNodeDirectoryAnswer>
+/** What a read of names answered. `complete: false`: names it does not list are kept. */
+export interface NcNamesAnswer {
+  readonly names: ReadonlyMap<string, string>
+  readonly complete: boolean
+}
+
+export interface NcNamesDeps<T> {
+  readonly read?: () => Promise<T>
   readonly logger: Pick<IScopedLogger, 'debug'>
   readonly now: () => number
 }
 
+export type NcNodeNamesDeps = NcNamesDeps<NcNodeDirectoryAnswer>
+
 /**
- * The node directory's display names, mirrored in memory (D49).
+ * Names mirrored in memory (D49).
  *
- * The intake reads {@link NcNodeNames.name} synchronously and never waits: the
- * map is refreshed OFF the event path (`refresh()` is fire-and-forget), a failed
- * read keeps what was known, and an unknown node is worded with its id.
+ * The intake reads {@link NcNames.name} synchronously and never waits: the map
+ * is refreshed OFF the event path (`refresh()` is fire-and-forget), a failed
+ * read keeps what was known, and an unknown one is worded with its id.
  */
-export class NcNodeNames {
+export class NcNames {
   private names: ReadonlyMap<string, string> = new Map()
   private lastRefreshAt = Number.NEGATIVE_INFINITY
   private refreshing = false
 
-  constructor(private readonly deps: NcNodeNamesDeps) {}
+  /** `what` names the mirror in its log line. */
+  constructor(
+    private readonly deps: NcNamesDeps<NcNamesAnswer>,
+    private readonly what: string,
+  ) {}
 
-  name(nodeId: string): string | undefined {
-    return this.names.get(nodeId)
+  name(id: string): string | undefined {
+    return this.names.get(id)
   }
 
   /** Kick a throttled refresh; never throws, never awaited by the event path. */
@@ -45,19 +57,29 @@ export class NcNodeNames {
       .then(read)
       .then((answer) => {
         // A partial answer (`complete: false`) must not drop names it did not list.
-        const next = new Map<string, string>(answer.complete ? [] : this.names)
-        for (const node of answer.nodes) {
-          if (node.name !== undefined && node.name.length > 0) next.set(node.id, node.name)
-        }
-        this.names = next
+        this.names = answer.complete ? answer.names : new Map([...this.names, ...answer.names])
       })
       .catch((err: unknown) => {
-        this.deps.logger.debug('node names unavailable — notifying with the id', {
+        this.deps.logger.debug(`${this.what} names unavailable — notifying with the id`, {
           meta: { error: String(err) },
         })
       })
       .finally(() => {
         this.refreshing = false
       })
+  }
+}
+
+/** The node directory's display names. */
+export class NcNodeNames extends NcNames {
+  constructor({ read, ...deps }: NcNodeNamesDeps) {
+    super(read === undefined ? deps : { ...deps, read: () => read().then(namesOfNodes) }, 'node')
+  }
+}
+
+function namesOfNodes({ nodes, complete }: NcNodeDirectoryAnswer): NcNamesAnswer {
+  return {
+    names: new Map(nodes.flatMap(({ id, name }) => (name ? [[id, name] as const] : []))),
+    complete,
   }
 }

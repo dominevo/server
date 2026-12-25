@@ -19,7 +19,9 @@ import {
   sectionTitle,
   sinceText,
   type StateWording,
+  updatesOf,
 } from './state-summary.js'
+import { updateSections } from '../update-list.js'
 
 /** How the line of one key is drawn. A `*Param` names a param, everything else a catalog key. */
 interface RowShape {
@@ -82,27 +84,6 @@ const ROW_SHAPES: Readonly<Record<string, RowShape>> = {
     detailParam: 'nodeId',
     value: SINCE,
   },
-  'summary.line.update': {
-    tone: 'info',
-    titleParam: 'packageName',
-    value: 'summary.row.versions',
-  },
-  'summary.line.wrapper-update': {
-    tone: 'info',
-    title: 'summary.row.container',
-    value: 'summary.row.versions',
-  },
-  'summary.line.update-failed': {
-    tone: 'danger',
-    title: 'summary.row.update-failed',
-    value: SINCE,
-  },
-  'summary.line.update-stopped': {
-    tone: 'danger',
-    title: 'summary.row.update-stopped',
-    detailParam: 'message',
-    value: SINCE,
-  },
   'summary.line.consumable.part': LEVEL,
   'summary.line.consumable.part.unmeasured': TO_REPLACE,
   'summary.line.consumable.tank': NEARLY_EMPTY,
@@ -146,7 +127,16 @@ export interface StateDrawingInput extends StateWording {
 
 /** The sections as one list, or `undefined` when there is no row to draw. */
 export function stateSummaryBlocks(input: StateDrawingInput): NotificationBlocks | undefined {
-  const sections = input.sections.flatMap((section) => sectionsOf(input, section))
+  // All updates are one section per node, whatever state sections they come from.
+  const updates = updatesOf(
+    input,
+    input.sections.flatMap(({ items }) => items),
+  )
+  const first = input.sections.find(({ items }) => items.some((item) => item.update !== undefined))
+  const sections = input.sections.flatMap((section) => [
+    ...(section === first ? updateSections(input.texts, updates) : []),
+    ...sectionsOf(input, section),
+  ])
   const list = fitNotificationList({
     kind: 'list',
     sections: input.rest === undefined ? sections : [...sections, input.rest],
@@ -165,6 +155,7 @@ function sectionsOf(
   // In the order the text lists them, each heading once.
   const byHeading = new Map<string, NotificationListRow[]>()
   for (const item of listedOrder(section.items, input.texts.language)) {
+    if (item.update !== undefined) continue
     const heading = headingOf(input, section, item)
     const rows = byHeading.get(heading) ?? []
     byHeading.set(heading, [...rows, stateItemRow(input, item)])
@@ -172,19 +163,22 @@ function sectionsOf(
   return [...byHeading].map(([title, rows]) => ({ title, count: rows.length, rows }))
 }
 
+function shapeOf({ lineKey }: NcStateItem): RowShape | undefined {
+  return lineKey === undefined ? undefined : ROW_SHAPES[lineKey]
+}
+
 function headingOf(
   input: StateDrawingInput,
   section: NcStateSectionResult,
   item: NcStateItem,
 ): string {
-  const own = ROW_SHAPES[item.lineKey]?.section
+  const own = shapeOf(item)?.section
   if (own !== undefined) return input.texts.text({ key: own })
   if (section.id === 'consumables') {
     const device = item.device?.name ?? devicePartsOf(input, item)?.name
     if (device !== undefined) return device
   }
-  const title = sectionTitle(input, section)
-  return item.node === undefined ? title : `${title} · ${item.node.name}`
+  return sectionTitle(input, section)
 }
 
 function devicePartsOf(
@@ -207,7 +201,7 @@ function devicePartsOf(
 
 /** One item as a row. A line nobody gave a shape is the device over the line's own words. */
 function stateItemRow(input: StateDrawingInput, item: NcStateItem): NotificationListRow {
-  const shape = ROW_SHAPES[item.lineKey]
+  const shape = shapeOf(item)
   const device = devicePartsOf(input, item)
   if (shape === undefined) return sentenceRow(device?.name, lineOf(input, item))
   const { texts, nowMs, timeZone } = input
@@ -232,8 +226,8 @@ function stateItemRow(input: StateDrawingInput, item: NcStateItem): Notification
     title: title ?? device?.name ?? '',
     ...(detail !== undefined ? { detail } : {}),
     ...(value !== undefined ? { value } : {}),
-    // A time and a version are read, not judged.
-    ...(shape.value === SINCE || shape.value === 'summary.row.versions' ? {} : { valueTone: tone }),
+    // A time is read, not judged.
+    ...(shape.value === SINCE ? {} : { valueTone: tone }),
     tone,
   }
 }

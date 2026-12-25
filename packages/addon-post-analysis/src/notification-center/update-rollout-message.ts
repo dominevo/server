@@ -11,18 +11,20 @@
  */
 import type { NcSystemEventKind } from '@dominevo/types'
 import {
-  addonUpdateLines,
   incomingFromAddonUpdates,
+  installedAddons,
   nodeLabel,
   systemSubject,
+  updateFact,
   type NcIncomingEvent,
   type NcSystemEventFacts,
 } from './event-intake.js'
 import type { NcNodeNameLookup } from './node-names.js'
+import type { NcUpdateFact } from './update-list.js'
 import type {
+  NcNodeUpdateFailure,
   NcRolloutFailure,
   NcRolloutMessageRow,
-  NcRolloutNode,
   NcRolloutRow,
   NcRolloutStep,
 } from './update-rollout-store.js'
@@ -92,17 +94,6 @@ export function rolloutMessageIncoming(
     : rolloutFailureIncoming(message, message.failure, nodeName)
 }
 
-/** The body that lists what landed, and what did not when something did not. */
-function listBodyKey(row: NcRolloutRow, plain: string): string {
-  const someFailed = row.nodes.some((node) => node.status === 'failed')
-  if (row.stopped !== undefined) {
-    return someFailed
-      ? 'system.server-updated.body.someFailedStopped'
-      : 'system.server-updated.body.stopped'
-  }
-  return someFailed ? 'system.server-updated.body.someFailed' : plain
-}
-
 /** `null` when there is nothing good to say: every failure was already announced. */
 export function rolloutSettledIncoming(
   row: NcRolloutRow,
@@ -124,40 +115,20 @@ export function rolloutSettledIncoming(
   }
   const failure = failed.length > 0 || row.stopped !== undefined
   const label = (nodeId: string): string => nodeLabel(facts, nodeId)
-  const failureParams = {
-    ...(failed.length > 0 ? { names: failed.map((node) => label(node.nodeId)).join(', ') } : {}),
-    ...(row.stopped !== undefined ? { message: row.stopped.detail } : {}),
-  }
+  const updates = rolloutUpdates(facts, row)
   if (updated.length === 0) {
     const addonsOnly = incomingFromAddonUpdates(facts, row.addons, ctx.nodeName)
     const system = addonsOnly?.subject.systemEvent
     if (addonsOnly === null || system === undefined) return null
     return rolloutIncoming(
-      {
-        ...addonsOnly,
-        subject: {
-          ...addonsOnly.subject,
-          systemEvent: {
-            ...system,
-            bodyKey: listBodyKey(row, 'system.addon-updated.body'),
-            textParams: { ...system.textParams, ...failureParams },
-          },
-        },
-      },
+      { ...addonsOnly, subject: { ...addonsOnly.subject, systemEvent: { ...system, updates } } },
       { silent: ctx.silent, failure },
     )
   }
   const nodeIds = updated.map((node) => node.nodeId)
   const packageName = row.packageName ?? SERVER_PACKAGE
-  const addonLines = addonUpdateLines(facts, row.addons)
-  const only = updated.length === 1 && addonLines.length === 0 && !failure ? updated[0] : undefined
+  const only = updated.length === 1 && updates.length === 1 ? updated[0] : undefined
   const fromVersions = [...new Set(updated.flatMap((node) => node.fromVersion ?? []))]
-  const list = [
-    ...updated.map(
-      (node) => `${label(node.nodeId)}: ${transition(node.fromVersion, row.toVersion)}`,
-    ),
-    ...addonLines,
-  ].join('\n')
   return rolloutIncoming(
     systemSubject({
       facts,
@@ -167,16 +138,12 @@ export function rolloutSettledIncoming(
         updated.length > 1 && row.toVersion !== undefined
           ? 'system.server-updated.title.nodes'
           : 'system.server-updated.title',
-      bodyKey:
-        only !== undefined
-          ? singleNodeBodyKey(only, row.toVersion)
-          : listBodyKey(row, 'system.server-updated.body.list'),
+      bodyKey: 'system.server-updated.body.list',
+      updates,
       textParams: {
         packageName,
-        list,
         nodes: updated.map((node) => label(node.nodeId)).join(', '),
         count: String(updated.length),
-        ...failureParams,
         // A rule's own words name the node and the version it left: with several, all of them.
         nodeId: nodeIds.join(', '),
         nodeName: updated.map((node) => label(node.nodeId)).join(', '),
@@ -228,7 +195,8 @@ function rolloutFailureIncoming(
       systemSubject({
         ...common,
         titleKey: STEP_TITLE_KEY[failure.step],
-        bodyKey: 'system.update-failed.body.step',
+        bodyKey: 'system.update-failed.body.list',
+        updates: [stoppedStep(facts, row, failure.step, failure.detail)],
         textParams: { packageName, toVersion, message: failure.detail },
         // The hub ran it; it is not what failed.
         nodeIds: ['hub'],
@@ -243,11 +211,22 @@ function rolloutFailureIncoming(
     )
   }
   const { nodeId } = failure
+  const node = row.nodes.find((known) => known.nodeId === nodeId)
   return rolloutIncoming(
     systemSubject({
       ...common,
       titleKey: 'system.update-failed.title',
-      bodyKey: `system.update-failed.body.${failure.reason}`,
+      bodyKey: 'system.update-failed.body.list',
+      updates: [
+        updateFact(facts, nodeId, {
+          part: 'server',
+          packageName,
+          outcome: 'failed',
+          failure: nodeFailureOf(failure),
+          ...(node?.fromVersion !== undefined ? { fromVersion: node.fromVersion } : {}),
+          ...(row.toVersion !== undefined ? { toVersion: row.toVersion } : {}),
+        }),
+      ],
       textParams: {
         packageName,
         nodeId,
@@ -263,15 +242,53 @@ function rolloutFailureIncoming(
   )
 }
 
-function singleNodeBodyKey(node: NcRolloutNode, toVersion: string | undefined): string {
-  if (toVersion === undefined) return 'system.server-updated.body.plain'
-  return node.fromVersion === undefined
-    ? 'system.server-updated.body.toOnly'
-    : 'system.server-updated.body'
+/** Everything the rollout did, and what it did not: every server, every addon, the step it stopped at. */
+function rolloutUpdates(facts: NcSystemEventFacts, row: NcRolloutRow): readonly NcUpdateFact[] {
+  const packageName = row.packageName ?? SERVER_PACKAGE
+  const servers = row.nodes
+    .filter((node) => node.status !== 'updating')
+    .map((node) =>
+      updateFact(facts, node.nodeId, {
+        part: 'server',
+        packageName,
+        ...(node.fromVersion !== undefined ? { fromVersion: node.fromVersion } : {}),
+        ...(row.toVersion !== undefined ? { toVersion: row.toVersion } : {}),
+        ...(node.status === 'updated'
+          ? { outcome: 'installed' }
+          : {
+              outcome: 'failed',
+              ...(node.failure !== undefined ? { failure: node.failure } : {}),
+            }),
+      }),
+    )
+  const { stopped } = row
+  return [
+    ...servers,
+    ...(stopped === undefined ? [] : [stoppedStep(facts, row, stopped.step, stopped.detail)]),
+    ...installedAddons(facts, row.addons),
+  ]
 }
 
-/** "1.2.499 → 1.2.500", or "→ 1.2.500" when the version before is not known (D313). */
-function transition(from: string | undefined, to: string | undefined): string {
-  const target = `→ ${to ?? '?'}`
-  return from === undefined ? target : `${from} ${target}`
+/** A step of the job that is no node's server, under the hub: the hub ran it. */
+function stoppedStep(
+  facts: NcSystemEventFacts,
+  row: NcRolloutRow,
+  step: NcRolloutStep,
+  detail: string,
+): NcUpdateFact {
+  return updateFact(facts, undefined, {
+    part: step,
+    packageName: row.packageName ?? SERVER_PACKAGE,
+    outcome: 'failed',
+    failure: { reason: 'stopped', detail },
+    ...(row.toVersion !== undefined ? { toVersion: row.toVersion } : {}),
+  })
+}
+
+/** Why it failed, without the node: a row that keeps it has its own. */
+export function nodeFailureOf({
+  nodeId: _node,
+  ...failure
+}: Exclude<NcRolloutFailure, { reason: 'step' }>): NcNodeUpdateFailure {
+  return failure
 }

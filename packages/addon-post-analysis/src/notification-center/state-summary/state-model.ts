@@ -19,6 +19,7 @@ import {
 
 export { NC_STATE_SUMMARY_SECTION_IDS }
 import type { NcSystemEventSubject } from '../rule-engine.js'
+import type { NcUpdateFact } from '../update-list.js'
 
 /** One source: the cap's Zod enum (D698 LOW-6). */
 export type NcStateSectionId = NcStateSummarySectionId
@@ -84,17 +85,6 @@ export function summaryCondition(condition: NcSystemEventCondition): NcSystemEve
   return { ...condition, kinds: [...new Set([...condition.kinds, ...kinds])] }
 }
 
-/**
- * The node an update item is ABOUT (D708): an update section is worded one
- * heading per node, the hub first, then by name. `name` is the node
- * directory's (the id when it has none).
- */
-export interface NcStateItemNode {
-  readonly id: string
-  readonly name: string
-  readonly isHub: boolean
-}
-
 /** Heading for a consumables item grouped under its device (D934). */
 export interface NcStateItemDevice {
   readonly id: number
@@ -112,13 +102,13 @@ export interface NcStateItemDevice {
 export interface NcStateItem {
   readonly section: NcStateSectionId
   readonly subject: NcSystemEventSubject
-  /** The line's catalog key and the params that fill it. */
-  readonly lineKey: string
+  /** The line's catalog key and the params that fill it. Absent on an update: see `update`. */
+  readonly lineKey?: string
   readonly params: Readonly<Record<string, string>>
   /** When the state began, as far as the hub observed it. */
   readonly since?: number
-  /** Set on an item of a per-node section (the update sections): its heading. */
-  readonly node?: NcStateItemNode
+  /** Set on an item of the update sections: listed under its node (`update-list.ts`). */
+  readonly update?: NcUpdateFact
   /** Set on a consumables item: grouped under this device name (D934). */
   readonly device?: NcStateItemDevice
   /** Set on a consumables item whose last reading the hub still holds. */

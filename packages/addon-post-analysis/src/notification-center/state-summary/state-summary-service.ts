@@ -80,6 +80,8 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
    * reconcile. Absent = never answered, and the node sections say so.
    */
   readonly readNodes?: () => Promise<NcNodeDirectoryAnswer>
+  /** The readable name a package declares, mirrored in memory. */
+  readonly packageName?: (packageName: string) => string | undefined
   /**
    * The runner state (D708): is a crash-looped runner running again? Read once
    * per summary; only a positive answer closes a crash-loop row. Absent = the
@@ -435,6 +437,7 @@ export class NcStateSummaryService {
         lookup: this.deps.lookup,
         devicesAnswered: this.deps.devicesAnswered,
         nodes,
+        ...(this.deps.packageName !== undefined ? { packageName: this.deps.packageName } : {}),
         livenessHoldoffMs: this.deps.livenessHoldoffMs,
       }),
     })
@@ -482,7 +485,7 @@ export class NcStateSummaryService {
         describe: (nodeId) => {
           const node = byId.get(nodeId)
           if (node === undefined) return undefined
-          return { name: node.name ?? node.id, isHub: node.isHub ?? false }
+          return { name: node.name ?? node.id }
         },
       }
     } catch (err) {

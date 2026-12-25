@@ -201,6 +201,15 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // The state summary's node reconcile (D647 review I2): the cheap node
       // list — registry plus durable history, never `nodes.topology` (D315).
       readNodeDirectory: () => api.nodes.directory.query(),
+      // The short name an update message lists a package under.
+      readPackageNames: async () =>
+        new Map(
+          (await api.addons.list.query({})).flatMap(({ manifest }) =>
+            manifest.packageDisplayName
+              ? [[manifest.packageName, manifest.packageDisplayName] as const]
+              : [],
+          ),
+        ),
       // The state summary of one consumable reads its level history (planning#1498).
       readConsumableLevels: async (query) => {
         const result = await api.deviceHistory.query.query({
