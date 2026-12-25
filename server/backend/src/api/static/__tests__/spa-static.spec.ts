@@ -60,6 +60,20 @@ describe('spaAssetCacheControl', () => {
     )
   })
 
+  it('an image or font with a dotted 32-hex hash is immutable (planning#1586)', () => {
+    const immutable = 'public, max-age=31536000, immutable'
+    const hash = '35ba0eaec5a4f5ed12ca16fabeae451d'
+    expect(spaAssetCacheControl(`assets/src/assets/owl.${hash}.png`)).toBe(immutable)
+    expect(spaAssetCacheControl(`assets/icons/close-icon.${hash}@4x.png`)).toBe(immutable)
+    expect(spaAssetCacheControl(`_expo/fonts/Inter.${hash}.ttf`)).toBe(immutable)
+  })
+
+  it('a name without a whole hash, or outside an asset directory, revalidates', () => {
+    expect(spaAssetCacheControl('assets/owl.png')).toBe('no-cache')
+    expect(spaAssetCacheControl('assets/owl.35ba0eae.png')).toBe('no-cache')
+    expect(spaAssetCacheControl('owl.35ba0eaec5a4f5ed12ca16fabeae451d.png')).toBe('no-cache')
+  })
+
   it('the shell served BY NAME gets the shell policy, not a weaker one', () => {
     // `GET /index.html` reaches the extension branch of the SPA handlers, not
     // the shell branch — it must not end up with a laxer policy than the same

@@ -33,7 +33,9 @@ export function spaShellCacheControl(): string {
  *   - `sw.js` / `registerSW.js` / `workbox-*.js` / `manifest.webmanifest`
  *     → `no-cache, must-revalidate` (PWA update propagation).
  *   - Content-hashed build assets under `assets/` (Vite) or `_expo/` (Expo
- *     web export) → `public, max-age=31536000, immutable`.
+ *     web export) → `public, max-age=31536000, immutable`. Two name forms carry
+ *     a hash: `<name>-<hash>.<ext>` (scripts, styles) and
+ *     `<name>.<32 hex>[@2x].<ext>` (images and fonts of the Expo web export).
  *   - The shell requested BY NAME (`/index.html`) reaches this function rather
  *     than the shell branch of the handler — it gets {@link spaShellCacheControl}
  *     so the same bytes never carry two different policies.
@@ -49,7 +51,8 @@ export function spaAssetCacheControl(rel: string): string {
     rel.startsWith('_expo/') ||
     rel.includes('/assets/') ||
     rel.includes('/_expo/')
-  if (inAssetDir && /-[A-Za-z0-9_-]{8,}\./.test(base)) {
+  const isHashed = /-[A-Za-z0-9_-]{8,}\./.test(base) || /\.[0-9a-f]{32}(@\d+x)?\./.test(base)
+  if (inAssetDir && isHashed) {
     return 'public, max-age=31536000, immutable'
   }
   if (base === 'index.html') return spaShellCacheControl()
