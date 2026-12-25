@@ -136,6 +136,32 @@ export interface ListedAddonEventKind extends AddonEventKind {
   readonly nodeId: string
 }
 
+/** At most this many subject ids on one event: an emitter with more emits more events. */
+export const ADDON_EVENT_MAX_SUBJECT_IDS = 500
+
+/**
+ * What an event is ABOUT, by the emitting addon's own ids (planning#1589). Beside the payload and
+ * never in it: a payload property is a template variable and a rule's filter, an id is neither.
+ * A rule's notification asks the emitting addon who may see all of them
+ * (`notification-audience.whoMaySee`).
+ */
+export const AddonEventSubjectSchema = z.object({
+  ids: z.array(z.string().min(1).max(200)).min(1).max(ADDON_EVENT_MAX_SUBJECT_IDS),
+})
+export type AddonEventSubject = z.infer<typeof AddonEventSubjectSchema>
+
+/**
+ * The subject ids of an event's data: undefined when it states none, and an EMPTY list when it
+ * states one that does not parse, which a reader must take as "nobody may see it".
+ */
+export function addonEventSubjectIds(
+  data: Readonly<Record<string, unknown>>,
+): readonly string[] | undefined {
+  if (data['subject'] === undefined) return undefined
+  const parsed = AddonEventSubjectSchema.safeParse(data['subject'])
+  return parsed.success ? parsed.data.ids : []
+}
+
 /** The `data` of an `addon.event` event. */
 export interface AddonEventData extends Record<string, unknown> {
   readonly kind: string
@@ -143,6 +169,7 @@ export interface AddonEventData extends Record<string, unknown> {
   /** The label as declared when the event was emitted. */
   readonly label: Phrase
   readonly noise: boolean
+  readonly subject?: AddonEventSubject
 }
 
 /** `<addonId>/<kind>` — the id a rule stores and the picker shows. */
@@ -298,12 +325,14 @@ export function emitAddonEvent<S extends z.ZodObject>(
   bus: Pick<IEventBus, 'emit'>,
   event: DefinedAddonEvent<S>,
   payload: z.input<S>,
+  subject?: AddonEventSubject,
 ): void {
   const data: AddonEventData = {
     kind: event.kind,
     payload: scalarPayload(payload),
     label: event.declaration.label,
     noise: event.declaration.noise,
+    ...(subject === undefined ? {} : { subject }),
   }
   bus.emit(createEvent(EventCategory.AddonEvent, { type: 'addon', id: '' }, data))
 }

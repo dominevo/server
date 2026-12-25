@@ -4,7 +4,7 @@
 
 # Addons
 
-110 addon manifests across 57 packages.
+111 addon manifests across 58 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -69,7 +69,7 @@ this column exists to stop.
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `map-provider` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `map-provider` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
-| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `audit-source` `media-cast` `media-library` |
+| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `audit-source` `media-cast` `media-library` `notification-audience` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
 | `motion-wasm` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `motion-detection` |
@@ -83,6 +83,7 @@ this column exists to stop.
 | `platform-probe` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `platform-probe` |
 | `provider-amcrest` | `@dominevo/addon-provider-amcrest` | providers | own runner | `hub-only` | — | unique | `day-night` `device-provider` `image-settings` `integration-instances` `motion-zones` `privacy-mask` `recording-onboard` `stream-params` `videoclips` |
 | `provider-chromecast` | `@dominevo/addon-provider-chromecast` | providers | own runner | `hub-only` | — | multiple | `device-provider` `integration-instances` |
+| `provider-dlna` | `@dominevo/addon-provider-dlna` | providers | own runner | `hub-only` | — | unique | `device-provider` `integration-instances` |
 | `provider-dreame` | `@dominevo/addon-provider-dreame` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `error` `integration-instances` `navigation` `recording-signal` `running-state` |
 | `provider-dreo` | `@dominevo/addon-provider-dreo` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-ecowitt` | `@dominevo/addon-provider-ecowitt` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` `weather-station` |
@@ -136,5 +137,5 @@ this column exists to stop.
 - `messaging` — 6
 - `networking` — 5
 - `pipeline` — 8
-- `providers` — 30
+- `providers` — 31
 - `system` — 53

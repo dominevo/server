@@ -510,6 +510,48 @@ describe('the media of a raise', () => {
   })
 })
 
+describe('the key of a raise in the logs', () => {
+  const TITLED = 'ready:A Secret Title'
+  const about = (overrides: Partial<NotificationRaiseInput> = {}) =>
+    visit({ occurrenceKey: TITLED, subject: { ids: ['title-1'] }, ...overrides })
+
+  /** One world per refusal that writes the key of the raise. */
+  async function warningsOfEveryRefusal(input: NotificationRaiseInput): Promise<string[]> {
+    clock.now = START
+    const unstamped = makeWorld()
+    await unstamped.provider.raise(input)
+    const catalogueDown = makeWorld()
+    catalogueDown.catalogueFails = true
+    await catalogueDown.provider.raise(stamped(input, 'agenda'))
+    const noPhone = makeWorld()
+    noPhone.targets = ADMIN_OTHER_TARGETS
+    await noPhone.provider.raise(
+      stamped({ ...input, recipients: [{ kind: 'user', userId: 'root' }] }, 'agenda'),
+    )
+    const partly = makeWorld()
+    partly.unreadable = [{ addonId: 'other-notifier', error: 'timeout' }]
+    await partly.provider.raise(
+      stamped({ ...input, recipients: [{ kind: 'user', userId: 'ann' }] }, 'agenda'),
+    )
+    const worlds = [unstamped, catalogueDown, noPhone, partly]
+    for (const world of worlds) expect(world.warnings).toHaveLength(1)
+    return worlds.map((world) => JSON.stringify(world.warnings))
+  }
+
+  it('is a digest when the raise names a subject, the same in every line', async () => {
+    const lines = await warningsOfEveryRefusal(about())
+    const digests = lines.map((line) => /sha256:[0-9a-f]{12}/.exec(line)?.[0])
+    for (const line of lines) expect(line).not.toContain('Secret')
+    expect(digests[0]).toBeDefined()
+    expect(new Set(digests).size).toBe(1)
+  })
+
+  it('is written as it is when the raise is about nothing hidden', async () => {
+    const lines = await warningsOfEveryRefusal(visit())
+    for (const line of lines) expect(line).toContain('visit:42')
+  })
+})
+
 describe('the allowance of an addon', () => {
   async function fill(world: World, count: number, from = 0): Promise<void> {
     for (let index = from; index < from + count; index += 1) {

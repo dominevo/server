@@ -107,6 +107,11 @@ describe('adopting a discovered cast receiver', () => {
     expect(second.id).toBe(first.id)
   })
 
+  it('says it finds TVs', async () => {
+    const { addon } = await startedProvider()
+    expect((await addon.getStatus()).findsOnNetwork).toEqual(['video-player'])
+  })
+
   it('serves the discovery surface: one mDNS mode and the classified hits', async () => {
     const { addon } = await startedProvider()
     expect(await addon.supportsDiscovery()).toBe(true)

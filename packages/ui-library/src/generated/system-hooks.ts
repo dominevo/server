@@ -1055,6 +1055,12 @@ export const useDeviceManagerSetType: typeof trpc.deviceManager.setType.useMutat
 /** Generated alias around `trpc.deviceManager.setIntegrationId.useMutation`. */
 export const useDeviceManagerSetIntegrationId: typeof trpc.deviceManager.setIntegrationId.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setIntegrationId.useMutation)
 
+/** Generated alias around `trpc.deviceManager.moveToIntegration.useMutation`. */
+export const useDeviceManagerMoveToIntegration: typeof trpc.deviceManager.moveToIntegration.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.moveToIntegration.useMutation)
+
+/** Generated alias around `trpc.deviceManager.previewDeviceOwner.useQuery`. */
+export const useDeviceManagerPreviewDeviceOwner: typeof trpc.deviceManager.previewDeviceOwner.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.previewDeviceOwner.useQuery)
+
 /** Generated alias around `trpc.deviceManager.setLinkDeviceId.useMutation`. */
 export const useDeviceManagerSetLinkDeviceId: typeof trpc.deviceManager.setLinkDeviceId.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setLinkDeviceId.useMutation)
 
@@ -1402,6 +1408,15 @@ export const useDeviceManagerReportDiscoveryObservations: typeof trpc.deviceMana
 
 /** Generated alias around `trpc.deviceManager.runDiscoverySweep.useMutation`. */
 export const useDeviceManagerRunDiscoverySweep: typeof trpc.deviceManager.runDiscoverySweep.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.runDiscoverySweep.useMutation)
+
+/** Generated alias around `trpc.deviceManager.startTvSearch.useMutation`. */
+export const useDeviceManagerStartTvSearch: typeof trpc.deviceManager.startTvSearch.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.startTvSearch.useMutation)
+
+/** Generated alias around `trpc.deviceManager.getTvSearch.useQuery`. */
+export const useDeviceManagerGetTvSearch: typeof trpc.deviceManager.getTvSearch.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getTvSearch.useQuery)
+
+/** Generated alias around `trpc.deviceManager.addFoundTv.useMutation`. */
+export const useDeviceManagerAddFoundTv: typeof trpc.deviceManager.addFoundTv.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.addFoundTv.useMutation)
 
 /** Generated alias around `trpc.deviceManager.providerCreationType.useQuery`. */
 export const useDeviceManagerProviderCreationType: typeof trpc.deviceManager.providerCreationType.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.providerCreationType.useQuery)
@@ -2897,6 +2912,9 @@ export const useNodesExecuteQuery: typeof trpc.nodes.executeQuery.useMutation = 
 /** Generated alias around `trpc.notificationAnswers.deliver.useMutation`. */
 export const useNotificationAnswersDeliver: typeof trpc.notificationAnswers.deliver.useMutation = /*#__PURE__*/ alias(() => trpc.notificationAnswers.deliver.useMutation)
 
+/** Generated alias around `trpc.notificationAudience.whoMaySee.useQuery`. */
+export const useNotificationAudienceWhoMaySee: typeof trpc.notificationAudience.whoMaySee.useQuery = /*#__PURE__*/ alias(() => trpc.notificationAudience.whoMaySee.useQuery)
+
 /** Generated alias around `trpc.notificationGroups.post.useMutation`. */
 export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.post.useMutation)
 
@@ -3061,6 +3079,9 @@ export const useNotificationRulesGetAlarmSensors: typeof trpc.notificationRules.
 
 /** Generated alias around `trpc.notificationSend.raise.useMutation`. */
 export const useNotificationSendRaise: typeof trpc.notificationSend.raise.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.raise.useMutation)
+
+/** Generated alias around `trpc.notificationSend.getSupport.useQuery`. */
+export const useNotificationSendGetSupport: typeof trpc.notificationSend.getSupport.useQuery = /*#__PURE__*/ alias(() => trpc.notificationSend.getSupport.useQuery)
 
 /** Generated alias around `trpc.notificationSend.cancel.useMutation`. */
 export const useNotificationSendCancel: typeof trpc.notificationSend.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.cancel.useMutation)

@@ -41,6 +41,9 @@ export const MEDIA_PLAYER_IDLE_REASONS = ['finished', 'stopped', 'error', 'inter
  */
 export const MEDIA_PLAYER_NOT_CONNECTED_MESSAGE = 'receiver not connected'
 
+/** `lastChangedAt` of the slice a player starts with, before its device was read. */
+export const MEDIA_PLAYER_NOT_READ_AT = 0
+
 export type MediaPlayerIdleReason = (typeof MEDIA_PLAYER_IDLE_REASONS)[number]
 
 export const MediaPlayerRepeatSchema = z.enum(['off', 'all', 'one'])
@@ -173,7 +176,10 @@ export const MediaPlayerStatusSchema = z.object({
   contentId: z.string().nullable().default(null),
   /** Why an idle receiver went idle, as the receiver says. Null while it is not idle, or when it does not say. */
   idleReason: z.enum(MEDIA_PLAYER_IDLE_REASONS).nullable().default(null),
-  /** Ms epoch when the slice was last updated. */
+  /**
+   * Ms epoch when the slice was last updated. {@link MEDIA_PLAYER_NOT_READ_AT} = the device was not
+   * read yet and every other field is a placeholder.
+   */
   lastChangedAt: z.number(),
 })
 

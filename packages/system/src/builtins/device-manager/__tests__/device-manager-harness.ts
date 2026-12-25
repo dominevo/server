@@ -193,6 +193,14 @@ interface ReloadCall {
   readonly stableId: string
 }
 
+/** One row of the hub's integration registry, as `integrations.list` answers it. */
+export interface HarnessIntegration {
+  readonly id: string
+  readonly addonId: string
+  readonly name: string
+  readonly enabled: boolean
+}
+
 export interface SetupOptions {
   /** The cluster registry's node membership (`kernel.isNodeRegistered`); omitted ⇒ absent. */
   readonly isNodeRegistered?: (nodeId: string) => boolean
@@ -230,6 +238,10 @@ export interface SetupOptions {
   readonly hookListFails?: { current: boolean }
   /** Addon ids installed on the hub besides the hook implementers (`addons.list`). */
   readonly installedAddons?: readonly string[]
+  /** The hub's integrations (`integrations.list`); omitted = none. Throw to make them unreadable. */
+  readonly integrations?: () => Promise<readonly HarnessIntegration[]>
+  /** Display names `addons.list` answers, by addon id. */
+  readonly addonNames?: Readonly<Record<string, string>>
   /** A fake provider's `reloadDevice` throws while this is set. */
   readonly reloadFails?: { current: boolean }
   /** The persisted state of a PREVIOUS addon instance: a restart reads it back. */
@@ -393,6 +405,9 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
           },
         },
       },
+      integrations: {
+        list: { query: async () => (opts.integrations === undefined ? [] : opts.integrations()) },
+      },
       settingsStore: settingsStoreApi,
       tags: makeFakeTagsApi(),
       pipelineOrchestrator: {
@@ -504,9 +519,11 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
         },
         list: {
           query: async () =>
-            [...(opts.hooks ?? []).map((h) => h.addonId), ...(opts.installedAddons ?? [])].map(
-              (id) => ({ manifest: { id } }),
-            ),
+            [
+              ...(opts.hooks ?? []).map((h) => h.addonId),
+              ...(opts.installedAddons ?? []),
+              ...Object.keys(opts.addonNames ?? {}),
+            ].map((id) => ({ manifest: { id, name: opts.addonNames?.[id] ?? id } })),
         },
         restartAddon: {
           mutate: async (input: { addonId: string }) => {
@@ -613,6 +630,29 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
     capabilityNames: (providers ?? []).map((r) => r.capability.name),
     jobsLedgerCalls,
   }
+}
+
+/** One enabled integration, as the harness option `integrations` answers it. */
+export function integrationOf(addonId: string, id: string): HarnessIntegration {
+  return { id, addonId, name: id, enabled: true }
+}
+
+/** What a real provider's `adopt` does besides answering: the device exists in the hub. */
+export async function registerAdopted(
+  h: Pick<Harness, 'provider'>,
+  addonId: string,
+  deviceId: number,
+): Promise<void> {
+  await h.provider.registerDevice({
+    addonId,
+    stableId: `adopted-${deviceId}`,
+    id: deviceId,
+    type: 'sensor',
+    name: `adopted-${deviceId}`,
+    parentDeviceId: null,
+    features: [],
+    config: {},
+  })
 }
 
 export async function registerCamera(

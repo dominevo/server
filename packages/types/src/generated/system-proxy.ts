@@ -69,6 +69,7 @@ import type { networkAccessCapability } from '../capabilities/network-access.cap
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
 import type { notificationAnswersCapability } from '../capabilities/notification-answers.cap.js'
+import type { notificationAudienceCapability } from '../capabilities/notification-audience.cap.js'
 import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
@@ -149,7 +150,7 @@ export interface SystemProxy {
   readonly deviceCredentials: Pick<InferProvider<typeof deviceCredentialsCapability>, 'listDeviceCredentials' | 'startEnrollment' | 'revokeDeviceCredential' | 'getDeviceCertificateSettings' | 'setDeviceCertificateSettings' | 'deleteDeviceCredential' | 'getDeviceCaStatus' | 'renameDeviceCredential'>
   readonly deviceExport: Pick<InferProvider<typeof deviceExportCapability>, 'getStatus' | 'listInstances' | 'listSupportedDeviceKinds' | 'listExposedDevices' | 'exposeDevice' | 'unexposeDevice' | 'setExposedName' | 'listSupportedEntityKinds' | 'listExposedEntities' | 'exposeEntity' | 'unexposeEntity'>
   readonly deviceHistory: Pick<InferProvider<typeof deviceHistoryCapability>, 'listNodeSeries' | 'queryNode' | 'queryMany' | 'declareSeries' | 'record' | 'recordBuckets' | 'getStatus' | 'listOrphanSeries' | 'deleteOrphanSeries'>
-  readonly deviceManager: Pick<InferProvider<typeof deviceManagerCapability>, 'allocateDeviceId' | 'migrateDevice' | 'repairMigrationSecrets' | 'registerDevice' | 'removeDevice' | 'persistConfig' | 'renderDeviceTemplates' | 'checkDeviceTemplates' | 'getRoleDisplayDefaults' | 'setRoleDisplayDefaults' | 'listIdentityCandidates' | 'confirmIdentityLink' | 'dismissIdentityLink' | 'unlinkIdentity' | 'relinkIdentity' | 'ensureRoom' | 'listRooms' | 'updateRoom' | 'deleteRoom' | 'listAreas' | 'previewPlaceDevice' | 'placeDeviceInArea' | 'previewPlaceArea' | 'placeAreaUnder' | 'ensureArea' | 'updateArea' | 'deleteArea' | 'listLocations' | 'addLocation' | 'removeLocation' | 'renameLocation' | 'listLocationIcons' | 'setLocationIcon' | 'listLocationDescriptions' | 'setLocationDescription' | 'listSiteZones' | 'setSiteZone' | 'removeSiteZone' | 'renameSiteZone' | 'setLocationZone' | 'listPersistedByAddon' | 'listAll' | 'search' | 'getDeviceReport' | 'getChildren' | 'getChildrenBatch' | 'previewLinkDevices' | 'linkDevices' | 'getLinkedDevicesBatch' | 'listDeletedSince' | 'cleanupDeletedDevicesData' | 'repointDeviceReferences' | 'removeByIntegration' | 'getBindingsBatch' | 'getAllBindings' | 'listDeviceIdsByCaps' | 'listWrappersForCap' | 'listBindableCapsForDeviceType' | 'discoverDevices' | 'adoptDevice' | 'getCreationSchema' | 'createDevice' | 'testCreationField' | 'adoptionListCandidateFilters' | 'adoptionListCandidates' | 'adoptionRefresh' | 'adoptionRefreshCandidates' | 'adoptionAdopt' | 'adoptionPreviewPicked' | 'adoptionAdoptPicked' | 'adoptionRelease' | 'adoptionStartJob' | 'adoptionListJobs' | 'adoptionCancelJob' | 'adoptionGetMode' | 'adoptionSetMode' | 'adoptionListRecords' | 'adoptionResync' | 'getDeviceForms' | 'setDeviceForm' | 'discoveryProviders' | 'discoverAllProviders' | 'discoverProvider' | 'listDiscoveryProposals' | 'dismissDiscoveryProposal' | 'reportDiscoveryObservations' | 'runDiscoverySweep' | 'providerCreationType' | 'providerDiscoveryParamsSchema' | 'getDeviceStatusAggregateBatch'>
+  readonly deviceManager: Pick<InferProvider<typeof deviceManagerCapability>, 'allocateDeviceId' | 'migrateDevice' | 'repairMigrationSecrets' | 'registerDevice' | 'removeDevice' | 'persistConfig' | 'renderDeviceTemplates' | 'checkDeviceTemplates' | 'previewDeviceOwner' | 'getRoleDisplayDefaults' | 'setRoleDisplayDefaults' | 'listIdentityCandidates' | 'confirmIdentityLink' | 'dismissIdentityLink' | 'unlinkIdentity' | 'relinkIdentity' | 'ensureRoom' | 'listRooms' | 'updateRoom' | 'deleteRoom' | 'listAreas' | 'previewPlaceDevice' | 'placeDeviceInArea' | 'previewPlaceArea' | 'placeAreaUnder' | 'ensureArea' | 'updateArea' | 'deleteArea' | 'listLocations' | 'addLocation' | 'removeLocation' | 'renameLocation' | 'listLocationIcons' | 'setLocationIcon' | 'listLocationDescriptions' | 'setLocationDescription' | 'listSiteZones' | 'setSiteZone' | 'removeSiteZone' | 'renameSiteZone' | 'setLocationZone' | 'listPersistedByAddon' | 'listAll' | 'search' | 'getDeviceReport' | 'getChildren' | 'getChildrenBatch' | 'previewLinkDevices' | 'linkDevices' | 'getLinkedDevicesBatch' | 'listDeletedSince' | 'cleanupDeletedDevicesData' | 'repointDeviceReferences' | 'removeByIntegration' | 'getBindingsBatch' | 'getAllBindings' | 'listDeviceIdsByCaps' | 'listWrappersForCap' | 'listBindableCapsForDeviceType' | 'discoverDevices' | 'adoptDevice' | 'getCreationSchema' | 'createDevice' | 'testCreationField' | 'adoptionListCandidateFilters' | 'adoptionListCandidates' | 'adoptionRefresh' | 'adoptionRefreshCandidates' | 'adoptionAdopt' | 'adoptionPreviewPicked' | 'adoptionAdoptPicked' | 'adoptionRelease' | 'adoptionStartJob' | 'adoptionListJobs' | 'adoptionCancelJob' | 'adoptionGetMode' | 'adoptionSetMode' | 'adoptionListRecords' | 'adoptionResync' | 'getDeviceForms' | 'setDeviceForm' | 'discoveryProviders' | 'discoverAllProviders' | 'discoverProvider' | 'listDiscoveryProposals' | 'dismissDiscoveryProposal' | 'reportDiscoveryObservations' | 'runDiscoverySweep' | 'startTvSearch' | 'getTvSearch' | 'addFoundTv' | 'providerCreationType' | 'providerDiscoveryParamsSchema' | 'getDeviceStatusAggregateBatch'>
   readonly deviceProvider: Pick<InferProvider<typeof deviceProviderCapability>, 'start' | 'stop' | 'getStatus' | 'getDevices' | 'reloadDevice' | 'supportsDiscovery' | 'discoverDevices' | 'getDiscoveryModes' | 'classifyDiscoveryHits' | 'getDiscoveryParamsSchema' | 'getManualCreationType' | 'adoptDiscoveredDevice' | 'supportsManualCreation' | 'getChildCreationSchema' | 'createDevice' | 'testCreationField'>
   readonly deviceState: Pick<InferProvider<typeof deviceStateCapability>, 'getAllSnapshots' | 'listClaims'>
   readonly deviceTiles: Pick<InferProvider<typeof deviceTilesCapability>, 'getTiles' | 'readValues' | 'getDetail' | 'getDeviceDesigns' | 'getTileChoice' | 'getOwnTileChoiceOptions' | 'setTileChoice' | 'getCameraTiles' | 'listSections' | 'run' | 'runControl' | 'listSharedDesigns' | 'listPresets' | 'publishDesign' | 'unpublishDesign' | 'listGridPresets' | 'getGridPreset' | 'saveGridPreset' | 'deleteGridPreset'>
@@ -180,11 +181,12 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationAnswers: Pick<InferProvider<typeof notificationAnswersCapability>, 'deliver'>
+  readonly notificationAudience: Pick<InferProvider<typeof notificationAudienceCapability>, 'whoMaySee'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
-  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'cancel'>
+  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'getSupport' | 'cancel'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
   readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'listStays' | 'getMovement' | 'unregister'>
@@ -572,6 +574,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     persistConfig: (input?: unknown) => dispatch('deviceManager', 'persistConfig', 'mutation', input),
     renderDeviceTemplates: (input?: unknown) => dispatch('deviceManager', 'renderDeviceTemplates', 'query', input),
     checkDeviceTemplates: (input?: unknown) => dispatch('deviceManager', 'checkDeviceTemplates', 'query', input),
+    previewDeviceOwner: (input?: unknown) => dispatch('deviceManager', 'previewDeviceOwner', 'query', input),
     getRoleDisplayDefaults: (input?: unknown) => dispatch('deviceManager', 'getRoleDisplayDefaults', 'query', input),
     setRoleDisplayDefaults: (input?: unknown) => dispatch('deviceManager', 'setRoleDisplayDefaults', 'mutation', input),
     listIdentityCandidates: (input?: unknown) => dispatch('deviceManager', 'listIdentityCandidates', 'query', input),
@@ -651,6 +654,9 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     dismissDiscoveryProposal: (input?: unknown) => dispatch('deviceManager', 'dismissDiscoveryProposal', 'mutation', input),
     reportDiscoveryObservations: (input?: unknown) => dispatch('deviceManager', 'reportDiscoveryObservations', 'mutation', input),
     runDiscoverySweep: (input?: unknown) => dispatch('deviceManager', 'runDiscoverySweep', 'mutation', input),
+    startTvSearch: (input?: unknown) => dispatch('deviceManager', 'startTvSearch', 'mutation', input),
+    getTvSearch: (input?: unknown) => dispatch('deviceManager', 'getTvSearch', 'query', input),
+    addFoundTv: (input?: unknown) => dispatch('deviceManager', 'addFoundTv', 'mutation', input),
     providerCreationType: (input?: unknown) => dispatch('deviceManager', 'providerCreationType', 'query', input),
     providerDiscoveryParamsSchema: (input?: unknown) => dispatch('deviceManager', 'providerDiscoveryParamsSchema', 'query', input),
     getDeviceStatusAggregateBatch: (input?: unknown) => dispatch('deviceManager', 'getDeviceStatusAggregateBatch', 'query', input),
@@ -1054,6 +1060,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     deliver: (input?: unknown) => dispatch('notificationAnswers', 'deliver', 'mutation', input),
   }
 
+  const notificationAudienceInterface = {
+    whoMaySee: (input?: unknown) => dispatch('notificationAudience', 'whoMaySee', 'query', input),
+  }
+
   const notificationGroupsInterface = {
     post: (input?: unknown) => dispatch('notificationGroups', 'post', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationGroups', 'history', 'query', input),
@@ -1121,6 +1131,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const notificationSendInterface = {
     raise: (input?: unknown) => dispatch('notificationSend', 'raise', 'mutation', input),
+    getSupport: (input?: unknown) => dispatch('notificationSend', 'getSupport', 'query', input),
     cancel: (input?: unknown) => dispatch('notificationSend', 'cancel', 'mutation', input),
   }
 
@@ -1660,6 +1671,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
     notificationAnswers: notificationAnswersInterface,
+    notificationAudience: notificationAudienceInterface,
     notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
     notificationOwnHistory: notificationOwnHistoryInterface,

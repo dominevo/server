@@ -48,6 +48,7 @@ describe('cast discovery', () => {
           port: 8009,
           model: 'Chromecast with Google TV',
         },
+        model: 'Chromecast with Google TV',
       },
       {
         stableId: `cast:${kitchen.id}`,
@@ -59,6 +60,7 @@ describe('cast discovery', () => {
           port: 8010,
           model: 'Chromecast',
         },
+        model: 'Chromecast',
       },
     ])
   })
@@ -94,6 +96,18 @@ describe('cast discovery', () => {
     const out = classifyCastHits([hit('192.0.2.10', living), hit('192.0.2.99', living)])
     expect(out).toHaveLength(1)
     expect(out[0]?.prefilledConfig['host']).toBe('192.0.2.99')
+  })
+
+  it('says whether the receiver has a screen, when it announces it', () => {
+    const video = (ca?: string): boolean | undefined =>
+      classifyCastHits([hit('192.0.2.10', { ...living, ...(ca === undefined ? {} : { ca }) })])[0]
+        ?.playsVideo
+    expect(video('4101')).toBe(true)
+    expect(video('464901')).toBe(true)
+    expect(video('2052')).toBe(false)
+    expect(video()).toBeUndefined()
+    expect(video('')).toBeUndefined()
+    expect(video('many')).toBeUndefined()
   })
 
   it('stores a null model when none is announced', () => {

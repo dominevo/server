@@ -1,10 +1,11 @@
 import {
-  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
   type CastSession,
   type HubAddressBook,
   type IScopedLogger,
-  type LogExtras,
   type LibraryStream,
+  type LogExtras,
+  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerAcceptedFormats,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,9 +15,9 @@ import {
   type CastPlayMediaInput,
   type CastReceiverStatus,
   type CastReceivers,
+  type CastSessions,
   type CastSourceItem,
   createCastSessions,
-  type CastSessions,
 } from '../cast/cast-sessions.js'
 import type { ProbeResult } from '../probe.js'
 
@@ -104,6 +105,7 @@ class Rig {
   origins: readonly string[] | undefined = [ORIGIN]
   probe: ProbeResult | null = PLAYABLE
   playMediaError: Error | null = null
+  seekError: Error | null = null
   readonly manager: CastSessions
 
   constructor() {
@@ -143,6 +145,7 @@ class Rig {
         this.controls.push('pause')
       },
       seek: async (_deviceId, positionMs) => {
+        if (this.seekError !== null) throw this.seekError
         this.controls.push(`seek:${String(positionMs)}`)
       },
       stop: async (deviceId) => {
@@ -172,7 +175,14 @@ class Rig {
 }
 
 function playing(position: number, contentId: string | null = ABSOLUTE_VIDEO): CastReceiverStatus {
-  return { state: 'playing', position, duration: 7_200_000, contentId, idleReason: null }
+  return {
+    state: 'playing',
+    position,
+    duration: 7_200_000,
+    contentId,
+    idleReason: null,
+    lastChangedAt: 1,
+  }
 }
 
 function rig(): Rig {
@@ -312,7 +322,14 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(2_000)
-    r.status = { state: 'off', position: null, duration: null, contentId: null, idleReason: null }
+    r.status = {
+      state: 'off',
+      position: null,
+      duration: null,
+      contentId: null,
+      idleReason: null,
+      lastChangedAt: 1,
+    }
     await vi.advanceTimersByTimeAsync(58_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
     await vi.advanceTimersByTimeAsync(4_000)
@@ -333,7 +350,14 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(4_000)
-    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null, idleReason: null }
+    r.status = {
+      state: 'on',
+      position: 3_000,
+      duration: 60_000,
+      contentId: null,
+      idleReason: null,
+      lastChangedAt: 1,
+    }
     await vi.advanceTimersByTimeAsync(20_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'taken-over',
@@ -342,7 +366,14 @@ describe('cast sessions', () => {
   })
 
   it('a receiver running another app (state on, no contentId) is busy without takeOver', async () => {
-    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null, idleReason: null }
+    r.status = {
+      state: 'on',
+      position: 3_000,
+      duration: 60_000,
+      contentId: null,
+      idleReason: null,
+      lastChangedAt: 1,
+    }
     expect(await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0 })).toEqual({
       ok: false,
       reason: 'busy',
@@ -397,6 +428,7 @@ describe('cast sessions', () => {
       duration: null,
       contentId: ABSOLUTE_VIDEO,
       idleReason: null,
+      lastChangedAt: 1,
     }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
@@ -415,6 +447,7 @@ describe('cast sessions', () => {
       duration: null,
       contentId: ABSOLUTE_VIDEO,
       idleReason: 'finished',
+      lastChangedAt: 1,
     }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
@@ -425,7 +458,7 @@ describe('cast sessions', () => {
 
   it('an idle that is not FINISHED, early in the film, still ends it stopped', async () => {
     const session = await started(r)
-    r.status = playing(1_000)
+    r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(2_000)
     r.status = {
       state: 'idle',
@@ -433,12 +466,13 @@ describe('cast sessions', () => {
       duration: null,
       contentId: ABSOLUTE_VIDEO,
       idleReason: 'stopped',
+      lastChangedAt: 1,
     }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'stopped',
     )
-    expect(r.writes.at(-1)).toMatchObject({ positionMs: 1_000 })
+    expect(r.writes.at(-1)).toMatchObject({ positionMs: 100_000 })
   })
 
   it('FINISHED from a status that predates our own link is not ours and ends nothing', async () => {
@@ -449,6 +483,7 @@ describe('cast sessions', () => {
       duration: null,
       contentId: 'https://example.test/previous.mp4',
       idleReason: 'finished',
+      lastChangedAt: 1,
     }
     await vi.advanceTimersByTimeAsync(4_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
@@ -529,6 +564,7 @@ describe('cast sessions', () => {
       duration: null,
       contentId: ABSOLUTE_VIDEO,
       idleReason: null,
+      lastChangedAt: 1,
     }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
@@ -563,9 +599,29 @@ describe('cast sessions', () => {
         deviceId: DEVICE,
         name: 'Living room',
         state: 'unknown',
+        awaitingFirstReading: false,
         busy: true,
         sessionId: second.sessionId,
       },
+    ])
+  })
+
+  it('a TV the hub has not read yet is not shown as off; one that reads off is', async () => {
+    const placeholder: CastReceiverStatus = {
+      state: 'off',
+      position: null,
+      duration: null,
+      contentId: null,
+      idleReason: null,
+      lastChangedAt: MEDIA_PLAYER_NOT_READ_AT,
+    }
+    r.status = placeholder
+    expect(await r.manager.listTargets(ANN)).toMatchObject([
+      { state: 'unknown', awaitingFirstReading: true },
+    ])
+    r.status = { ...placeholder, lastChangedAt: 5 }
+    expect(await r.manager.listTargets(ANN)).toMatchObject([
+      { state: 'off', awaitingFirstReading: false },
     ])
   })
 
@@ -664,6 +720,166 @@ describe('cast sessions', () => {
           l.message === 'media-cast tick skipped, previous read still running',
       ),
     ).toBe(true)
+  })
+
+  describe('a receiver that does not go to the requested start', () => {
+    const HOUR = 3_600_000
+    const idle = (idleReason: CastReceiverStatus['idleReason']): CastReceiverStatus => ({
+      state: 'idle',
+      position: null,
+      duration: null,
+      contentId: ABSOLUTE_VIDEO,
+      idleReason,
+      lastChangedAt: 1,
+    })
+    async function startedAt(positionMs: number): Promise<string> {
+      const result = await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs })
+      if (!result.ok) throw new Error(`start refused: ${result.reason}`)
+      return result.session.sessionId
+    }
+    const held = (): number =>
+      r.logs.filter((l) => l.message.startsWith('media-cast progress held')).length
+
+    it('writes nothing, says so once, and stop answers the requested start', async () => {
+      const sessionId = await startedAt(HOUR)
+      r.status = playing(0)
+      await vi.advanceTimersByTimeAsync(4_000)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(r.writes).toEqual([])
+      expect(held()).toBe(1)
+      // What the film really shows is still told.
+      expect((await r.manager.get(ANN, { sessionId }))?.positionMs).toBe(30_000)
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: HOUR })
+      expect(r.writes).toEqual([])
+    })
+
+    it('stop before the film shows any position answers the requested start', async () => {
+      const sessionId = await startedAt(HOUR)
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: HOUR })
+      expect(r.writes).toEqual([])
+    })
+
+    it('stopped from the remote, taken over or gone: the saved place is left alone', async () => {
+      await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.status = idle('stopped')
+      await vi.advanceTimersByTimeAsync(2_000)
+      await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await started(r, BOB, true)
+      expect(r.writes).toEqual([])
+    })
+
+    it('stopped from the remote, the ended session answers the requested start to continue from', async () => {
+      const sessionId = await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.status = idle('stopped')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(await r.manager.get(ANN, { sessionId })).toMatchObject({
+        state: 'ended',
+        endedReason: 'stopped',
+        positionMs: HOUR,
+      })
+      expect(r.writes).toEqual([])
+      // What the receiver really showed stays readable in the log.
+      expect(
+        r.logs.find((l) => l.message.startsWith('media-cast progress held'))?.meta,
+      ).toMatchObject({ positionMs: 30_000, requestedMs: HOUR })
+    })
+
+    it('a start past the end of the film is the end of the film', async () => {
+      const sessionId = await startedAt(3 * HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(r.writes).toEqual([])
+      r.status = playing(7_195_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(r.writes.map((w) => w.positionMs)).toEqual([7_195_000])
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: 7_195_000 })
+    })
+
+    it('a length only the receiver knows bounds the start as soon as it says it', async () => {
+      r.sourceFor = () => ({ ...item(), durationMs: null })
+      const sessionId = await startedAt(3 * HOUR)
+      r.status = { ...playing(30_000), duration: null }
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.status = playing(30_000)
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: 7_200_000 })
+      expect(r.writes).toEqual([])
+    })
+
+    it('a wrong short length from the receiver does not make the start look reached', async () => {
+      await startedAt(HOUR)
+      r.status = { ...playing(0), duration: 10_000 }
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(r.writes).toEqual([])
+    })
+
+    it('watched to its end all the same, it counts as watched', async () => {
+      await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.status = idle('finished')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(r.writes.map((w) => w.positionMs)).toEqual([7_200_000])
+    })
+
+    it('watched past the requested start, it is saved again', async () => {
+      const sessionId = await startedAt(HOUR)
+      r.status = playing(HOUR - 60_000)
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(r.writes).toEqual([])
+      r.status = playing(HOUR + 1_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(r.writes.map((w) => w.positionMs)).toEqual([HOUR + 1_000])
+      // Once there, going back is the person's own doing.
+      r.status = playing(60_000)
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: 60_000 })
+      expect(r.writes.at(-1)?.positionMs).toBe(60_000)
+    })
+
+    it('a start that lands a little early on a key frame was taken', async () => {
+      await startedAt(HOUR)
+      r.status = playing(HOUR - 9_000)
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(r.writes[0]?.positionMs).toBe(HOUR - 9_000)
+    })
+
+    it('a place the person goes to replaces the requested start once the receiver is there', async () => {
+      const sessionId = await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await r.manager.control(ANN, { sessionId, action: 'seek', positionMs: 600_000 })
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(r.writes).toEqual([])
+      r.status = playing(600_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(r.writes.map((w) => w.positionMs)).toEqual([600_000])
+    })
+
+    it('a seek the receiver refuses changes nothing', async () => {
+      const sessionId = await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.seekError = new Error('no seek')
+      expect(
+        await r.manager.control(ANN, { sessionId, action: 'seek', positionMs: 600_000 }),
+      ).toEqual({ ok: false })
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: HOUR })
+      expect(r.writes).toEqual([])
+    })
+
+    it('a start at the beginning is saved from its first position', async () => {
+      const sessionId = await startedAt(0)
+      r.status = playing(5_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: 5_000 })
+      expect(r.writes.map((w) => w.positionMs)).toEqual([5_000])
+    })
   })
 
   it('control seek needs a position; play, pause and seek reach the receiver', async () => {

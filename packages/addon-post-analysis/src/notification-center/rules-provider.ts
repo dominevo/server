@@ -23,6 +23,7 @@ import { assertPatchKeepsAddressee, assertRuleHasAddressee } from './nc-actions.
 import type { NcOutboxEntry, NcOutboxPayload, NcOutboxRecordKind } from './outbox.js'
 import { NcOutbox } from './outbox.js'
 import { ADDON_RAISE_KIND } from './raise/raise-row.js'
+import { withoutSubjectWords } from './audience/concerns.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import { guardPatchFamily, guardRuleFamily } from './rule-family-guard.js'
 import { NC_RULE_LAST_RUNS_SCAN_LIMIT, summariseRuleLastRuns } from './rule-last-runs.js'
@@ -520,6 +521,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         ...(liveUserId !== undefined ? { liveUserId } : {}),
       }),
     applyPushAction: async (input) => host.applyPushAction(input),
+    // No reader is named here, so a row about what an addon limits is shown without its words.
     getHistory: async ({ filter }) => {
       if (filter.trackIds !== undefined) {
         if (filter.deviceId === undefined) throw new Error('getHistory: trackIds needs a deviceId')
@@ -527,7 +529,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         const tracked: NcHistoryEntry[] = []
         for (const entry of read.entries) {
           try {
-            const item = outboxEntryToHistory(host.texts, entry)
+            const item = outboxEntryToHistory(host.texts, withoutSubjectWords(entry))
             if (
               (filter.ruleId === undefined || item.ruleId === filter.ruleId) &&
               (filter.status === undefined || item.status === filter.status) &&
@@ -571,7 +573,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       const mapped: NcHistoryEntry[] = []
       for (const entry of entries) {
         try {
-          mapped.push(outboxEntryToHistory(host.texts, entry))
+          mapped.push(outboxEntryToHistory(host.texts, withoutSubjectWords(entry)))
         } catch {
           host.logger.debug('getHistory: skipping malformed outbox row', {
             meta: { id: entry.id },

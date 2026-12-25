@@ -20,7 +20,18 @@ interface FakeProposal {
 }
 
 const state: { proposals: FakeProposal[] | undefined } = { proposals: undefined }
-const adoptMutate = vi.fn(async (_input: unknown) => ({}))
+interface AdoptAnswer {
+  readonly id: number
+  readonly name: string
+  readonly integration: {
+    readonly id: string
+    readonly name: string
+    readonly created: boolean
+  } | null
+}
+const adoptMutate = vi.fn(
+  async (_input: unknown): Promise<AdoptAnswer> => ({ id: 1, name: 'Board', integration: null }),
+)
 const dismissMutate = vi.fn(async (_input: unknown) => ({ dismissed: true }))
 const refetch = vi.fn()
 
@@ -128,5 +139,48 @@ describe('discovered proposals', () => {
     expect(onSetup).toHaveBeenCalledWith(
       expect.objectContaining({ addonId: 'provider-esphome', originStableId: 'esp-9' }),
     )
+  })
+
+  it('says under which integration the device went, even once the list is empty', async () => {
+    const answers: readonly AdoptAnswer['integration'][] = [
+      { id: 'i1', name: 'Boards', created: false },
+      { id: 'i2', name: 'ESPHome', created: true },
+      null,
+    ]
+    const shown: string[] = []
+    for (const integration of answers) {
+      adoptMutate.mockResolvedValueOnce({ id: 7, name: 'Kitchen', integration })
+      refetch.mockImplementationOnce(() => {
+        state.proposals = []
+      })
+      state.proposals = [proposal(1)]
+      const view = render(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Adopt' }))
+      shown.push((await screen.findByRole('status')).textContent ?? '')
+      expect(screen.queryAllByTestId('discovery-proposal')).toHaveLength(0)
+      view.unmount()
+    }
+    expect(shown).toEqual([
+      'Kitchen was added to the integration Boards.',
+      'Kitchen was added. The integration ESPHome was created for it.',
+      'Kitchen was added.',
+    ])
+  })
+
+  it('a refusal shows its reason on the row, and the next try clears it', async () => {
+    adoptMutate.mockRejectedValueOnce(new Error('The integration "Boards" is switched off.'))
+    state.proposals = [proposal(1), proposal(2)]
+    render(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />)
+    const row = at(screen.getAllByTestId('discovery-proposal'), 0)
+    fireEvent.click(within(row).getByRole('button', { name: 'Adopt' }))
+    expect((await within(row).findByRole('alert')).textContent).toContain(
+      'The integration "Boards" is switched off.',
+    )
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.queryByRole('status')).toBeNull()
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Adopt' }))
+    await screen.findByRole('status')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

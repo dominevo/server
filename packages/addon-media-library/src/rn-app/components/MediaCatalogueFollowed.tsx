@@ -54,7 +54,11 @@ export function MediaCatalogueFollowed({
   const say = usePhrases()
   const now = Date.now()
   return (
-    <CatalogueList query={query} failedTitle={t('media.catalogue.followedFailed')}>
+    <CatalogueList
+      query={query}
+      failedTitle={t('media.catalogue.followedFailed')}
+      shape={{ poster: true }}
+    >
       {(all) => {
         if (all.length === 0)
           return (
@@ -135,6 +139,9 @@ const HIT_WORDS = {
   movie: { heading: 'media.nav.movies', kind: 'media.catalogue.kindMovie' },
 } as const
 
+/** The two groups of a search share the page. */
+const HIT_GROUP_SHARE = 0.5
+
 function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.Element | null {
   const t = useMediaT()
   const urls = useMediaUrls()
@@ -146,7 +153,11 @@ function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.E
   return (
     <View>
       <CatalogueHeading text={t(HIT_WORDS[kind].heading)} />
-      <CatalogueList query={query} failedTitle={t('media.search.failed')}>
+      <CatalogueList
+        query={query}
+        failedTitle={t('media.search.failed')}
+        shape={{ poster: true, share: HIT_GROUP_SHARE }}
+      >
         {(hits) =>
           hits.map((hit, index) => {
             const key = titleKey(kind, hit.tmdbId)

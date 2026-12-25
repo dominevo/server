@@ -1,6 +1,9 @@
 ---
 title: Notifications
 applies-to:
+  - packages/addon-post-analysis/src/notification-center/audience/concerns.ts
+  - packages/addon-post-analysis/src/notification-center/audience/audience-gate.ts
+  - packages/addon-post-analysis/src/notification-center/audience/audience-at-send.ts
   - packages/addon-post-analysis/src/notification-center/replace-cover.ts
   - packages/addon-post-analysis/src/notification-center/replaces-guard.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-state-machine.ts
@@ -1310,6 +1313,23 @@ its failure stands: one that arrives late on the version it was asked for, its l
 lost, is no longer reported. Only for `unconfirmed` and `other-version`: a node the job
 stopped at may already run the version, so its failure ends on a landing or a later update.
 
+**An available addon is checked on its node before it is said.** An addon that reaches an
+agent with its server update announces no `addon.updated`, so `nodes.getNodeAddons` is
+asked which versions the node has. What it already has is dropped, from the scheduled
+summary too. The nodes of a settled rollout are asked as well, for an addon whose
+availability was said long before the update.
+
+- A node that does not answer (an error, a timeout, an empty list) decides nothing: its
+  list stays held, no notification of its own is sent, and it is asked again every 5 min
+  (`ADDONS_ASK_AGAIN_MS`) until it answers or is removed. Logged once per silence.
+- A node that answers without one of the addons may still be loading it: that one waits,
+  the others go at once. 3 h after it was heard (`ROLLOUT_MAX_MS`) it is said anyway, as an
+  addon that is not loaded there.
+- **A scheduled summary does not wait.** It lists what the system-state ledger holds open,
+  so while the node is silent a summary rule does list the addon, as available.
+- A newer list of the same node replaces a held one. In a grouped message each available
+  addon names its node.
+
 **A message is a row until the outbox has it.** What was decided to be said is stored
 in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten
 only when the outbox stored the rows. A stop, a throw or a refused write is offered
@@ -1339,6 +1359,8 @@ Logs: `update rollout: node joined`, `update rollout: node failed, announced now
 `update rollout: the job stopped at a step, announced now`,
 `update rollout settled`, `update available held`, `update available not announced`
 (with the reason), `update message not stored yet, kept`, `update message given up`,
+`the node did not say which addons it has: asked again until it does`,
+`update available kept: the node does not list the addon`,
 `update failure over: the node runs the version it was asked for`,
 `update event ignored: it names no node or no package`.
 
@@ -6179,6 +6201,46 @@ Snooze and the target's own off switch apply to a raised row like any other. The
 behind a raised row, so nobody can opt one target out of one addon's notifications today. A
 late, cancelled or source-less row stays in admin history with its frozen words and its reason
 (`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.
+
+## Who may be told about a subject: `notification-audience` ([D1257](../decisions/adr-1257-an-addon-that-limits-its-subjects-is-asked-who-may-be-told-at-every-send.md), planning#1589)
+
+Some addons hold things not everybody may see (a library with hidden titles and age limits). Such an
+addon names `notification-audience` in its manifest, and from then on every notification of its own
+is judged by it at the send, person by person (`audience/`).
+
+| Question | Answer |
+| --- | --- |
+| Which rows | a raise of that addon (`subject.ids`, 1 to 50, frozen as `payload.raise.subjectIds`), and a rule's delivery of one of its events (`emitAddonEvent(bus, kind, payload, { ids })`, at most 500, frozen as `systemEvent.subjectIds`); a grouped summary carries the ids of every event in it (`concerns`) |
+| Who is asked | the addon the hub recorded: the raise's caller stamp, the event's stamped source |
+| What | one `whoMaySee({ ids, userIds })` per row and attempt with every person of the hub, 5 s at most (`NcAudienceGate`) |
+| Where | `NcDispatcher.deliver`, before the snooze gate and before anything is built: a refused person gets no push, no snooze count, no stored file, no inbox row |
+| A group | member by member; only the allowed ones are named to the group (`metadata.retryMembers`, on the first pass too); the others (`metadata.barredMembers`) are reported as skipped, `subject-not-allowed`, and count as not delivered for a fallback member |
+| A target nobody owns | sent only when EVERY person may see the subject; an unowned group member the same |
+| No, an unknown id, no ids | final: the row, and the rows folded into it, become tombstones |
+| No answer | nobody now; asked again with the outbox's backoff, erased when the attempts run out |
+| Addon that does not name the cap | as before, nothing is asked. With ids and no provider: no answer |
+| The rule tester's sample event | carries no ids and is about nothing real: sent |
+
+"Names the cap" is read from the roster of what is INSTALLED (`NcRaiseAddonState.asksAudience`), so
+an addon that is restarting is still asked. A read is waited for 1.5 s, then the last roster serves.
+With none ever read, a row that states no subject is sent and logged (`notification sent unchecked`):
+an addon that limits its things states the ids each time, every other one must not lose its
+notifications. A row that states a subject never depends on the roster.
+
+**Old and new together.** A centre older than this check drops `subject` without a word and sends to
+everybody. So raise through `raiseAboutSubject(ctx.api.notificationSend, input)`: it asks
+`notification-send.getSupport` first and answers `failed` (raise again later) when the centre does
+not honour the field. Events have no such door: with an old `addon-post-analysis`, a rule on an
+addon's event reaches all its targets.
+
+**The cooldown is the rule's.** It is taken when the event matches, before anybody is judged, and all
+the targets of the rule share it. After a title a person may not see, one they may see that comes
+within the cooldown is not announced to them. A rule on such events should have no cooldown.
+
+The allowed people are frozen on the row (`payload.audience`), and every reader of its words goes
+through `audience/concerns.ts`: the inbox and `nc.listHistory` show it only to them, administrators
+included. `getHistory` is given no reader, so it shows such a row without title, text and files.
+Each refusal is one log line with the rule, the reason and how many people, never a title.
 
 ## The rules of the apps: `notification-source` and `app-rules` ([D1244](../decisions/adr-1244-an-addon-offers-its-notification-rules-through-one-capability-and-people-reach-them-through-one-door.md), planning#1504)
 

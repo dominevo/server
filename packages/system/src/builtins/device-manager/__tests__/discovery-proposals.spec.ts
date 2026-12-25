@@ -8,6 +8,7 @@ import {
   type RecordsAccess,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
+import { parseSsdpPacket } from '../../local-network/passive/passive-packets.js'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import type { DiscoveryProvider } from '../discovery-orchestrator.js'
 import { DiscoveryProposalService, hitsForObservation } from '../discovery-proposal-service.js'
@@ -97,7 +98,56 @@ function service(
   })
 }
 
+/** What a renderer says on the wire, as an announcement and as the answer to a search. */
+const RENDERER = 'urn:schemas-upnp-org:device:MediaRenderer'
+const announcement = (version: number, nts = 'ssdp:alive'): Buffer =>
+  Buffer.from(
+    `NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nLOCATION: http://192.0.2.60:9000/d.xml\r\nNT: ${RENDERER}:${version}\r\nNTS: ${nts}\r\nUSN: uuid:tv::${RENDERER}:${version}\r\n\r\n`,
+  )
+
+describe('an SSDP sighting', () => {
+  const modes: DiscoveryMode[] = [1, 2, 3].map((v) => ({
+    kind: 'ssdp',
+    searchTarget: `${RENDERER}:${v}`,
+  }))
+  const byLocation: DiscoveryProvider = {
+    getDiscoveryModes: async () => modes,
+    classifyDiscoveryHits: async ({ hits }) =>
+      hits.map((h) => candidate(h.http?.headers['location'] ?? 'no location')),
+    discoverDevices: async () => [],
+  }
+
+  it('reaches the provider with its headers from an announcement of any version it declares', async () => {
+    const { open } = await openWorld()
+    for (const version of [1, 2, 3]) {
+      const heard = parseSsdpPacket(announcement(version), '192.0.2.60')
+      if (heard === null) throw new Error('the announcement was not read')
+      const [hit] = hitsForObservation(modes, heard)
+      expect(hit).toMatchObject({ modeIndex: version - 1, host: '192.0.2.60' })
+    }
+    const store = DiscoveryProposalStore.of(await open())
+    const svc = service(store, async () => nothingOwned, byLocation)
+    const heard = [1, 2].map((v) => parseSsdpPacket(announcement(v), '192.0.2.60'))
+    await svc.reportObservations(heard.filter((o) => o !== null))
+    const shown = await store.listVisible(nothingOwned)
+    expect(shown.map((p) => p.candidate.stableId)).toEqual(['http://192.0.2.60:9000/d.xml'])
+  })
+
+  it('a goodbye never becomes a proposal', () => {
+    expect(parseSsdpPacket(announcement(1, 'ssdp:byebye'), '192.0.2.60')).toBeNull()
+  })
+})
+
 describe('discovery proposals', () => {
+  it('a read of everything holds the hidden ones too, and uses up no report', async () => {
+    const { open } = await openWorld()
+    const store = DiscoveryProposalStore.of(await open())
+    await store.observe('provider-esphome', [candidate('esp-1'), candidate('esp-2')])
+    await store.dismiss('provider-esphome::esp-1')
+    expect((await store.listReadable()).map((p) => p.dismissed).sort()).toEqual([false, true])
+    expect(await store.listVisible(nothingOwned)).toHaveLength(1)
+  })
+
   it('a proposal persists and survives a restart on the real store', async () => {
     const { open } = await openWorld()
     const first = DiscoveryProposalStore.of(await open(), () => 1_000)

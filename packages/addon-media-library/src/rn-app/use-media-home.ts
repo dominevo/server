@@ -71,8 +71,12 @@ export interface HomeShelves {
   readonly series: BrowsePage | null
   /** The hub answered that it can browse: a shelf then has a full list behind it. */
   readonly canBrowse: boolean
-  /** Not one of them is still on its way. */
-  readonly settled: boolean
+  /** The ones still on their way. Comedies wait for the films, which say how the genre is spelt. */
+  readonly waiting: {
+    readonly movies: boolean
+    readonly comedies: boolean
+    readonly series: boolean
+  }
 }
 
 /** The home's own shelves. Each stands alone: one that fails or is empty is simply not there. */
@@ -87,7 +91,11 @@ export function useHomeShelves(): HomeShelves {
     comedy,
     series: series.data ?? null,
     canBrowse: (movies.data ?? series.data ?? null) !== null,
-    settled: !movies.isPending && !series.isPending,
+    waiting: {
+      movies: movies.isPending,
+      comedies: movies.isPending || (comedy !== null && comedies.isPending),
+      series: series.isPending,
+    },
   }
 }
 

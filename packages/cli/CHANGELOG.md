@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The API catalogue lists the notification-audience capability.
+
+### Changed
+
+- The API catalogue lists the search for TVs on the network
+
+## [0.1.85] - 2026-12-25
+
+### Changed
+
+- The camera tools let the hub choose the integration instead of refusing when a provider has several
+- Adding a camera on a hub older than the tool says to update the hub instead of a technical error
+
 ## [0.1.84] - 2026-12-25
 
 ### Changed

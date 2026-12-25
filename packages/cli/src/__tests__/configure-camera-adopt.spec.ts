@@ -49,6 +49,11 @@ const base = (extra: { [path: string]: unknown } = {}): { [path: string]: unknow
       },
     ],
   },
+  'deviceManager.previewDeviceOwner': {
+    kind: 'integration',
+    integrationId: 'int-reolink',
+    name: 'Reolink - Home',
+  },
   'integrations.listByAddon': [{ id: 'int-reolink', name: 'Reolink - Home' }],
   'integrationInstances.describe': {
     kinds: [{ id: 'reolink', functionCap: 'device-provider' }],
@@ -207,7 +212,11 @@ describe('configure_camera_adopt', () => {
   it('adopts into the existing integration and reads the device back', async () => {
     const hub = gatedHub(
       base({
-        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.adoptDevice': {
+          id: 31,
+          name: 'Garage',
+          integration: { id: 'int-reolink', name: 'Reolink - Home', created: false },
+        },
         'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
       }),
     )
@@ -218,10 +227,8 @@ describe('configure_camera_adopt', () => {
     )
     const done = await adoptCameras(hub.ctx, args, dry.token)
     const adopt = hub.calls.find((c) => c.path === 'deviceManager.adoptDevice')
-    expect(adopt?.input).toMatchObject({
-      addonId: 'provider-reolink',
-      integrationId: 'int-reolink',
-    })
+    expect(adopt?.input).toMatchObject({ addonId: 'provider-reolink' })
+    expect(adopt?.input).not.toHaveProperty('integrationId')
     expect(done).toMatchObject({
       status: 'executed',
       result: {
@@ -356,57 +363,56 @@ describe('configure_camera_adopt', () => {
     })
   })
 
-  it('with several integrations and no integrationId the candidate is skipped at preview, options listed', async () => {
+  it('a candidate the hub refuses an integration is skipped at preview with the reason', async () => {
+    const hub = gatedHub(
+      base({ 'deviceManager.previewDeviceOwner': new Error('the integration is switched off') }),
+    )
+    const dry = dryRunOf(await adoptCameras(hub.ctx, { candidateIds: [id('mac-aa')] }, undefined))
+    expect(dry.token).toBeUndefined()
+    expect(dry.describe).toMatchObject({ willAdopt: [], skipped: [{ status: 'blocked' }] })
+    expect(JSON.stringify(dry.describe)).toContain('the integration is switched off')
+  })
+
+  it('passes the integration the caller names to the preview and to the adopt', async () => {
     const hub = gatedHub(
       base({
-        'integrations.listByAddon': [
-          { id: 'int-a', name: 'A' },
-          { id: 'int-b', name: 'B' },
-        ],
         'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
         'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
       }),
     )
-    const dry = dryRunOf(await adoptCameras(hub.ctx, { candidateIds: [id('mac-aa')] }, undefined))
-    expect(dry.token).toBeUndefined()
-    expect(dry.describe).toMatchObject({
-      willAdopt: [],
-      skipped: [{ status: 'ambiguous' }],
-    })
-    expect(JSON.stringify(dry.describe)).toContain('int-b')
-    const picked = dryRunOf(
-      await adoptCameras(
-        hub.ctx,
-        { candidateIds: [id('mac-aa')], integrationId: 'int-b' },
-        undefined,
-      ),
-    )
-    expect(picked.token).toBeDefined()
-    expect(picked.describe).toMatchObject({ willAdopt: [id('mac-aa')], skipped: [] })
+    const args = { candidateIds: [id('mac-aa')], integrationId: 'int-b' }
+    const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
+    await adoptCameras(hub.ctx, args, dry.token)
+    for (const path of ['deviceManager.previewDeviceOwner', 'deviceManager.adoptDevice']) {
+      expect(hub.calls.findLast((c) => c.path === path)?.input).toMatchObject({
+        integrationId: 'int-b',
+      })
+    }
   })
 
-  it('creates the integration first when the provider has none', async () => {
+  it('creates no integration itself when the provider has none: the hub does, and says which', async () => {
     const hub = gatedHub(
       base({
-        'integrations.listByAddon': [],
-        'integrationInstances.createInstance': { id: 'int-new' },
-        'deviceManager.adoptDevice': { id: 31, name: 'Garage' },
+        'deviceManager.previewDeviceOwner': { kind: 'create', name: 'Reolink - Home' },
+        'deviceManager.adoptDevice': {
+          id: 31,
+          name: 'Garage',
+          integration: { id: 'int-new', name: 'Reolink - Home', created: true },
+        },
         'deviceManager.listAll': [{ id: 31, name: 'Garage' }],
       }),
     )
     const args = { candidateIds: [id('mac-aa')] }
     const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
-    await adoptCameras(hub.ctx, args, dry.token)
-    const paths = hub.calls.filter((c) => c.method === 'POST').map((c) => c.path)
-    expect(paths.indexOf('integrationInstances.createInstance')).toBeLessThan(
-      paths.indexOf('deviceManager.adoptDevice'),
+    const done = await adoptCameras(hub.ctx, args, dry.token)
+    expect(hub.calls.map((c) => c.path)).not.toContain('integrationInstances.createInstance')
+    expect(hub.calls.find((c) => c.path === 'deviceManager.adoptDevice')?.input).not.toHaveProperty(
+      'integrationId',
     )
-    expect(hub.calls.find((c) => c.path === 'deviceManager.adoptDevice')?.input).toMatchObject({
-      integrationId: 'int-new',
-    })
+    expect(done).toMatchObject({ result: { results: [{ integrationId: 'int-new' }] } })
   })
 
-  it('a manual add goes through createDevice with the integrationId and is verified', async () => {
+  it('a manual add goes through createDevice and answers the integration the hub put it in', async () => {
     const form = {
       sections: [
         {
@@ -430,7 +436,12 @@ describe('configure_camera_adopt', () => {
         ],
         'deviceManager.discoveryProviders': { providers: [] },
         'deviceManager.getCreationSchema': form,
-        'deviceManager.createDevice': { id: 40, name: 'Hand', stableId: 's' },
+        'deviceManager.createDevice': {
+          id: 40,
+          name: 'Hand',
+          stableId: 's',
+          integration: { id: 'int-reolink', name: 'Reolink - Home', created: false },
+        },
         'deviceManager.listAll': [{ id: 40, name: 'Hand' }],
       }),
     )
@@ -439,11 +450,14 @@ describe('configure_camera_adopt', () => {
     }
     const dry = dryRunOf(await adoptCameras(hub.ctx, args, undefined))
     const done = await adoptCameras(hub.ctx, args, dry.token)
-    expect(hub.calls.find((c) => c.path === 'deviceManager.createDevice')?.input).toMatchObject({
-      integrationId: 'int-reolink',
-    })
+    expect(
+      hub.calls.find((c) => c.path === 'deviceManager.createDevice')?.input,
+    ).not.toHaveProperty('integrationId')
     expect(done).toMatchObject({
-      result: { adopted: 1, results: [{ status: 'adopted', verified: true }] },
+      result: {
+        adopted: 1,
+        results: [{ status: 'adopted', verified: true, integrationId: 'int-reolink' }],
+      },
     })
   })
 

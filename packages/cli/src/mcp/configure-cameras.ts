@@ -39,11 +39,9 @@ import {
   type SecretRequired,
 } from './configure-support.js'
 import {
-  createInstanceFor,
-  defaultInstanceName,
   deviceReadBack,
   findExistingDevice,
-  resolveLanding,
+  readLanding,
   type Landing,
 } from './configure-camera-landing.js'
 import { rejectionReason } from './configure-secret-drop.js'
@@ -453,32 +451,28 @@ export interface AddCameraResult {
   readonly error?: string
 }
 
-const CreatedShape = z.looseObject({ id: z.number(), name: z.string() })
+/** The device the hub answers to an add, with the integration it put it in. */
+export const AddedDeviceShape = z.looseObject({
+  id: z.number(),
+  name: z.string(),
+  integration: z.looseObject({ id: z.string() }).nullish(),
+})
 
 /** A one-line description of where the camera would land, for the preview. */
 export function describeLanding(landing: Landing): {
   readonly [key: string]: unknown
 } {
   switch (landing.kind) {
-    case 'instance':
+    case 'integration':
       return { integrationId: landing.integrationId, name: landing.name }
-    case 'new-instance':
-      return { createsIntegration: true }
-    case 'choose':
-      return { options: landing.options }
+    case 'create':
+      return { createsIntegration: true, name: landing.name }
     case 'none':
       return {
         integrationId: null,
         note: 'this provider has no integrations; the device is created without one',
       }
   }
-}
-
-/** The problem text of a landing that cannot take a device yet, or null when it can. */
-export function landingProblem(landing: Landing): string | null {
-  return landing.kind === 'choose'
-    ? `the provider has several integrations (${landing.options.map((o) => `${o.id} "${o.name}"`).join(', ')}); pass integrationId to say which one`
-    : null
 }
 
 export interface ManualAddOutcome {
@@ -491,70 +485,43 @@ export interface ManualAddOutcome {
 }
 
 /**
- * The write of a manual add: the integration first (created when the provider needs one),
- * then `createDevice` WITH its `integrationId`, then a read of the device list. `created`
- * is true only for a device that was read back.
+ * The write of a manual add: `createDevice`, which puts the device in its integration, then a read
+ * of the device list. `created` is true only for a device that was read back.
  */
 export async function manualAdd(
   client: HubClient,
   args: AddCameraArgs,
-  providerName: string,
   safe: { readonly [key: string]: unknown },
-  landing: Landing,
   /** Secret form values read from creation drops (D1179); sent in the body of the one write, nowhere else. */
   secretValues: { readonly [field: string]: string } = {},
 ): Promise<ManualAddOutcome> {
-  let integrationId: string | null = null
-  if (landing.kind === 'instance') integrationId = landing.integrationId
-  if (landing.kind === 'choose') {
-    return {
-      created: false,
-      integrationId: null,
-      verified: false,
-      error: landingProblem(landing) ?? '',
-    }
-  }
-  if (landing.kind === 'new-instance') {
-    const made = await createInstanceFor(client, args.addonId, {
-      name: defaultInstanceName(providerName),
-      kind: landing.instanceKind,
-    })
-    if (!made.ok) {
-      return {
-        created: false,
-        integrationId: null,
-        verified: false,
-        error: `the integration could not be created: ${made.reason}`,
-      }
-    }
-    integrationId = made.id
-  }
   let raw: unknown
   try {
     raw = await client.call('POST', 'deviceManager.createDevice', {
       addonId: args.addonId,
       type: 'camera',
       config: { ...safe, ...secretValues },
-      ...(integrationId !== null ? { integrationId } : {}),
+      ...(args.integrationId !== undefined ? { integrationId: args.integrationId } : {}),
     })
   } catch (err) {
     return {
       created: false,
-      integrationId,
+      integrationId: null,
       verified: false,
       // The hub's own message can repeat the request body, password included.
       error: Object.keys(secretValues).length > 0 ? rejectionReason(err) : reasonOf(err),
     }
   }
-  const created = CreatedShape.safeParse(raw)
+  const created = AddedDeviceShape.safeParse(raw)
   if (!created.success) {
     return {
       created: false,
-      integrationId,
+      integrationId: null,
       verified: false,
       error: 'the hub answered in an unexpected shape; check the Devices page before retrying',
     }
   }
+  const integrationId = created.data.integration?.id ?? null
   const seen = await deviceReadBack(client, args.addonId, created.data.id)
   if (seen !== 'present') {
     return {
@@ -598,18 +565,8 @@ export function addCameraSpec(client: HubClient): GatedToolSpec<AddCameraArgs> {
           },
         }
       }
-      const landing = await resolveLanding(client, args.addonId, args.integrationId)
+      const landing = await readLanding(client, args.addonId, args.integrationId)
       if (!landing.ok) return { confirmable: false, describe: { problems: [landing.reason] } }
-      const problem = landingProblem(landing.value)
-      if (problem !== null) {
-        return {
-          confirmable: false,
-          describe: {
-            problems: [problem],
-            lands: describeLanding(landing.value),
-          },
-        }
-      }
       return {
         confirmable: true,
         describe: {
@@ -630,16 +587,7 @@ export function addCameraSpec(client: HubClient): GatedToolSpec<AddCameraArgs> {
       if (!plan.ok) throw new Error(plan.problems.join('; '))
       const link = await providerPage(client, args.addonId)
       const needs = plan.secretNeeds.map((f) => secretRequired(f, link))
-      const landing = await resolveLanding(client, args.addonId, args.integrationId)
-      if (!landing.ok) {
-        return {
-          created: false,
-          adminUi: link,
-          incompleteUntilSecretSet: needs,
-          error: landing.reason,
-        }
-      }
-      const out = await manualAdd(client, args, plan.providerName, plan.safe, landing.value)
+      const out = await manualAdd(client, args, plan.safe)
       if (!out.created || out.deviceId === undefined) {
         return {
           created: false,
@@ -701,7 +649,7 @@ export function registerCameraTools(server: McpServer, ctx: McpContext): void {
 
   server.tool(
     ADD_CAMERA_TOOL,
-    "Add a camera through a provider's creation form (the fields are the provider's own schema). Two steps: call without confirm_token for a preview and a one-shot token, then again with the SAME arguments and that token. The camera is written into the provider's integration (created when it has none; `integrationId` picks one when it has several) and is read back from the device list before the answer says `created`. `config` takes NON-secret fields only; a password is refused and the answer carries the admin-UI link where the operator types it (`secret-required`). A provider that is not installed or has no manual form is `unsupported`.",
+    "Add a camera through a provider's creation form (the fields are the provider's own schema). Two steps: call without confirm_token for a preview and a one-shot token, then again with the SAME arguments and that token. The camera is written into the provider's integration (the hub decides which: its default one, created when it has none; `integrationId` names another) and is read back from the device list before the answer says `created`. `config` takes NON-secret fields only; a password is refused and the answer carries the admin-UI link where the operator types it (`secret-required`). A provider that is not installed or has no manual form is `unsupported`.",
     {
       addonId: z.string().min(1),
       config: z.record(z.string(), z.unknown()),

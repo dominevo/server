@@ -30,6 +30,7 @@ import { useTitleProgress } from '../use-title-progress.js'
 import { MediaOutlineButton } from './MediaOutlineButton.js'
 import { MediaPausedOnCard } from './MediaPausedOnCard.js'
 import { MediaPrimaryButton } from './MediaPrimaryButton.js'
+import { MediaSkeleton } from './MediaSkeleton.js'
 import { MediaTitleMeta } from './MediaTitleMeta.js'
 
 const HEIGHT = 336
@@ -193,6 +194,11 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
   )
 }
 
+/** The card while it is not known which title it is about. */
+export function MediaHomeHeroSkeleton(): React.JSX.Element {
+  return <MediaSkeleton testID="media-home-hero-pending" style={styles.shadow} />
+}
+
 const FADE_FROM = { x: 0, y: 0 } as const
 const FADE_TO = { x: 1, y: 0 } as const
 
@@ -205,6 +211,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xl,
     overflow: 'hidden',
   },
+  shadow: { height: HEIGHT, marginHorizontal: SCREEN_GUTTER },
   picture: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '62%' },
   body: { marginHorizontal: SPACING['3xl'], paddingVertical: SPACING['2xl'], gap: SPACING.lg },
   label: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold },

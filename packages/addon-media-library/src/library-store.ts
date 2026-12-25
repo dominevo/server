@@ -330,6 +330,44 @@ export class LibraryStore {
           )
   }
 
+  /**
+   * Those of `userIds` who may see EVERY item of `ids`, by the rule everything else is cut by. An id
+   * the library does not hold bars everybody: nobody can tell whom it is hidden from. A person whose
+   * own rule cannot be read is left out and the others are answered; when nobody's can be read this
+   * throws, so a store that is down is never told as "may not".
+   */
+  async whoMaySeeAll(
+    ids: readonly string[],
+    userIds: readonly string[],
+  ): Promise<readonly string[]> {
+    const wanted = [...new Set(ids)]
+    const rows: ItemRow[] = []
+    for (const part of chunksOf(wanted, PARENT_BATCH))
+      rows.push(...(await this.queryItems({ whereIn: { id: part }, limit: part.length })))
+    const unknown = wanted.length - new Set(rows.map((row) => row.id)).size
+    if (unknown > 0) {
+      this.logger.info('nobody may be told about a subject the library does not hold', {
+        meta: { ids: wanted.length, unknown },
+      })
+      return []
+    }
+    const seen: string[] = []
+    const failures: unknown[] = []
+    for (const userId of userIds) {
+      try {
+        if ((await this.visible(userId, rows)).length === rows.length) seen.push(userId)
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    if (failures.length === 0) return seen
+    if (failures.length === userIds.length) throw failures[0]
+    this.logger.warn('some people are told about nothing: what they may see could not be read', {
+      meta: { count: failures.length, error: String(failures[0]) },
+    })
+    return seen
+  }
+
   /** `rows` without what the caller may not see. */
   private async visible(userId: string, rows: readonly ItemRow[]): Promise<ItemRow[]> {
     const rule = await this.ruleFor(userId)

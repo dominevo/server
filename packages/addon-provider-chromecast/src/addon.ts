@@ -10,6 +10,7 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
+  type DiscoverySubject,
   type IDevice,
 } from '@dominevo/types'
 import { chromecastDeviceConfigSchema } from './config.js'
@@ -29,6 +30,7 @@ import {
 export class ChromecastProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-chromecast'
   protected readonly providerName = 'Chromecast'
+  protected override readonly findsOnNetwork: readonly DiscoverySubject[] = ['video-player']
   private instances: ReturnType<typeof buildChromecastInstances> | undefined
   /** The announced name of a receiver being adopted, read once by `onCreateDevice`. */
   private readonly pendingNames = new Map<string, string>()

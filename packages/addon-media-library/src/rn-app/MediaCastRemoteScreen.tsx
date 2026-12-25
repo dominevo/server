@@ -5,12 +5,13 @@
  */
 import React, { useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { EmptyState, haptics, Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import { EmptyState, haptics, Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaCastSeekBar } from './components/MediaCastSeekBar.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
+import { MediaSkeleton, MediaSkeletonText } from './components/MediaSkeleton.js'
 import {
   castEndKey,
   castRefusalKey,
@@ -127,7 +128,17 @@ export function MediaCastRemoteScreen({
     return page(
       <MediaErrorState title={t('media.cast.loadFailed')} onRetry={() => void query.refetch()} />,
     )
-  if (query.isPending) return page(<SkeletonBox style={styles.loading} />)
+  if (query.isPending)
+    return page(
+      <View style={styles.content}>
+        <View style={styles.column}>
+          <MediaSkeletonText style={styles.whereText} width={140} />
+          <MediaSkeleton style={styles.poster} />
+          <MediaSkeleton style={styles.titleSkeleton} />
+          <MediaSkeleton style={styles.controls} />
+        </View>
+      </View>,
+    )
   if (session === null) return page(<EmptyState icon="tv" title={t('media.cast.gone')} />)
 
   const remote = remoteView(session)
@@ -215,7 +226,7 @@ export function MediaCastRemoteScreen({
         />
         <View style={styles.titles}>
           {item.isPending ? (
-            <SkeletonBox style={styles.titleSkeleton} />
+            <MediaSkeleton style={styles.titleSkeleton} />
           ) : (
             <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
               {detail?.title ?? ''}
@@ -304,7 +315,8 @@ export function MediaCastRemoteScreen({
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  loading: { height: POSTER_HEIGHT, margin: SCREEN_GUTTER, borderRadius: RADIUS.lg },
+  poster: { width: POSTER_WIDTH, height: POSTER_HEIGHT },
+  controls: { alignSelf: 'stretch', height: 120 },
   content: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.xl, alignItems: 'center' },
   column: { width: '100%', maxWidth: MAX_WIDTH, alignItems: 'center', gap: SPACING.xl },
   where: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },

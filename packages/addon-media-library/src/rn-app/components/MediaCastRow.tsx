@@ -13,9 +13,11 @@ import { castInitials, castRowVisible } from '../media-watchlist.js'
 import type { MediaCastMember, MediaItemDetails } from '../media-model.js'
 import { SheetHeader, SheetModal, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from '../use-media-t.js'
+import { MediaSkeleton, MediaSkeletonText, fillCount, skeletonKeys } from './MediaSkeleton.js'
 
 const PHOTO = 64
 const PHOTO_LIST = 48
+const TITLE_SHADOW = 60
 
 export interface MediaPersonPhotoProps {
   /** Whose photo: the name gives the initials when there is none. */
@@ -118,6 +120,25 @@ export function MediaCastRow({
   )
 }
 
+/** The cast on its way: the row's height, its discs running out of the page. */
+export function MediaCastRowSkeleton(): React.JSX.Element {
+  const { width } = useWindowDimensions()
+  return (
+    <View style={styles.block} testID="media-cast-row-pending">
+      <MediaSkeletonText style={styles.title} width={TITLE_SHADOW} />
+      <View style={[styles.row, styles.shadows]}>
+        {skeletonKeys(fillCount(width, PHOTO + 2 * SPACING.xl)).map((key) => (
+          <View key={key} style={[styles.person, styles.shadow]}>
+            <MediaSkeleton style={styles.disc} />
+            <MediaSkeletonText style={styles.name} width={PHOTO} />
+            <MediaSkeletonText style={styles.character} width={PHOTO_LIST} />
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
 interface CastSheetProps extends MediaCastRowProps {
   readonly visible: boolean
   readonly details: MediaItemDetails
@@ -209,6 +230,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: TYPOGRAPHY.weight.medium },
   guests: { paddingTop: SPACING.lg },
   row: { gap: SPACING.xl },
+  shadows: { flexDirection: 'row', overflow: 'hidden' },
+  shadow: { flexShrink: 0 },
+  disc: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2 },
   person: { width: PHOTO + SPACING.xl, alignItems: 'center', gap: SPACING.xs },
   photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   initials: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.medium },

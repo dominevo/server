@@ -4,7 +4,7 @@
 
 # Capabilities
 
-263 capability definitions in `packages/types/src/capabilities/`.
+264 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (147)
+## System-scoped (148)
 
 Singleton or collection providers, addressed without a device.
 
@@ -192,8 +192,8 @@ Singleton or collection providers, addressed without a device.
 | `device-credentials` | 8 | — | — | — | — | `local-auth` |
 | `device-export` | 14 | ✓ | — | — | — | `export-alexa` `export-google` `export-hap` `export-onvif` `homeassistant-export` |
 | `device-history` | 15 | — | — | — | — | `device-history` |
-| `device-manager` | 139 | — | — | — | — | `device-manager` |
-| `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
+| `device-manager` | 144 | — | — | — | — | `device-manager` |
+| `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
 | `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `local-auth` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `device-tiles` | 19 | — | — | — | — | — |
@@ -206,7 +206,7 @@ Singleton or collection providers, addressed without a device.
 | `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
 | `geocoder` | 3 | — | — | — | — | `geocoder` |
 | `hero-layout` | 8 | — | — | — | — | `core-blocks` |
-| `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `provider-personal-devices` `terminal` `calendars` `core-notifier` `core-blocks` |
+| `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `provider-personal-devices` `terminal` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 11 | — | — | — | — | — |
 | `ir-library` | 5 | — | — | — | — | `core-blocks` |
 | `job-source` | 3 | — | — | — | ✓ | — |
@@ -242,11 +242,12 @@ Singleton or collection providers, addressed without a device.
 | `node-streams` | 1 | — | — | — | ✓ | — |
 | `nodes` | 15 | — | — | — | — | — |
 | `notification-answers` | 1 | — | — | — | — | — |
+| `notification-audience` | 1 | — | — | — | — | `media-library` |
 | `notification-groups` | 11 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
 | `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
-| `notification-send` | 2 | — | — | — | — | `pipeline-analytics` |
+| `notification-send` | 3 | — | — | — | — | `pipeline-analytics` |
 | `notification-source` | 7 | — | — | — | ✓ | `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |

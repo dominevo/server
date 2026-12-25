@@ -9,6 +9,7 @@ import {
   type IMediaPlayerProvider,
   type IScopedLogger,
   makeInMemoryRecords,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerStatus,
   type SystemEvent,
 } from '@dominevo/types'
@@ -201,13 +202,14 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
     devices: {},
     api: {},
   } as unknown as DeviceContext
-  const device = new ChromecastPlayerDevice(ctx, async (host, port) => {
+  const openLink = async (host: string, port: number): Promise<FakeLink> => {
     opened.push({ host, port, at: Date.now() })
     if (failOpens.value) throw new Error('connect refused')
     const link = new FakeLink(host, onConnect.value)
     links.push(link)
     return link
-  })
+  }
+  const device = new ChromecastPlayerDevice(ctx, openLink)
   return {
     device,
     links,
@@ -331,12 +333,14 @@ describe('ChromecastPlayerDevice', () => {
     const r = rig()
     await r.device.onActivate()
     await flush()
-    r.links[0]?.emit(snapshot({
+    r.links[0]?.emit(
+      snapshot({
         playerState: 'PLAYING',
         currentTimeMs: 3000,
         positionReportedAtMs: NOW - 400,
         contentId: 'u',
-      }),)
+      }),
+    )
     expect(r.slice()).toMatchObject({
       state: 'playing',
       position: 3000,
@@ -454,6 +458,31 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.links).toHaveLength(2)
     expect(states).not.toContain('idle')
     expect(r.slice()?.state).toBe('playing')
+  })
+
+  it('is marked as not read until the receiver answers', async () => {
+    const r = rig()
+    r.onConnect.value = null
+    await r.device.onActivate()
+    await flush()
+    expect(r.slice()).toMatchObject({ state: 'off', lastChangedAt: MEDIA_PLAYER_NOT_READ_AT })
+    r.links[0]?.emit(snapshot({}))
+    expect(r.slice()?.lastChangedAt).toBe(NOW)
+  })
+
+  it('a receiver that never answers ends up read as off', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+    expect(r.slice()?.state).toBe('off')
+    expect(r.slice()?.lastChangedAt).toBe(NOW + OFFLINE_AFTER_GONE_MS)
+  })
+
+  it('a device disabled from the start is read as off, not as waiting', async () => {
+    const r = rig(CONFIG, true)
+    await r.device.onActivate()
+    expect(r.slice()).toMatchObject({ state: 'off', lastChangedAt: NOW })
   })
 
   it('a device disabled at activation stays shut until it is enabled, then connects', async () => {

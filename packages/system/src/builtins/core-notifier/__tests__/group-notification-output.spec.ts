@@ -1064,6 +1064,23 @@ describe('a member whose push never left is retried alone (planning#1406)', () =
     expect(result.success).toBe(true)
   })
 
+  it('a member whose person may not see the subject is skipped for that reason, and its fallback fires', async () => {
+    const r = rig()
+    const { provider } = r.build(targets, [
+      group([{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }]),
+    ])
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { retryMembers: ['b'], barredMembers: ['a'] } },
+    })
+    expect(r.sent.map((s) => s.targetId)).toEqual(['b'])
+    expect(r.sent[0]?.notification.metadata).not.toHaveProperty('barredMembers')
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'skipped', reason: 'subject-not-allowed' },
+      { targetId: 'b', status: 'sent' },
+    ])
+  })
+
   it('a member named for the retry is judged again: a disabled one is skipped, not pushed', async () => {
     const r = rig()
     const { provider } = r.build(

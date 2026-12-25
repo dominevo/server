@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 764 methods carry a device reference, of which
- * 278 are on SYSTEM-scope caps.
+ * Coverage: 765 methods carry a device reference, of which
+ * 279 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -174,6 +174,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.loadConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.loadMeta': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.loadRuntimeState': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.moveToIntegration': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.persistConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.placeDeviceInArea': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.previewPlaceDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -190,7 +191,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.setDisabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setDisplay': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setIdentifiers': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'deviceManager.setIntegrationId': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.setIntegrationId': [{ name: "deviceId", form: "single", optional: false }, { name: "parentDeviceId", form: "single", optional: true }] as const,
   'deviceManager.setLinkDeviceId': [{ name: "deviceId", form: "single", optional: false }, { name: "linkDeviceId", form: "single", optional: true }] as const,
   'deviceManager.setLocation': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setMetadata': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -865,6 +866,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.loadConfig",
   "deviceManager.loadMeta",
   "deviceManager.loadRuntimeState",
+  "deviceManager.moveToIntegration",
   "deviceManager.persistConfig",
   "deviceManager.placeDeviceInArea",
   "deviceManager.previewPlaceDevice",

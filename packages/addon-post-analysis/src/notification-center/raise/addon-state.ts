@@ -24,6 +24,8 @@ import { errMsg } from '@dominevo/types'
 export interface NcAddonRosterEntry {
   readonly id: string
   readonly name: string
+  /** Its manifest names `notification-audience`: it must be asked who may see a subject. */
+  readonly asksAudience?: boolean
 }
 
 /** The source of a raise as it is frozen on the row. */
@@ -32,6 +34,8 @@ export interface NcRaiseSource {
   readonly name: string
   /** Whether the roster listed the addon; `null` when the roster could not be read. */
   readonly listed: boolean | null
+  /** See {@link NcAddonRosterEntry.asksAudience}. Absent when it does not, or was not read. */
+  readonly asksAudience?: true
 }
 
 export interface NcRaiseAddonStateDeps {
@@ -44,6 +48,11 @@ export interface NcRaiseAddonStateDeps {
 export const RAISE_ROSTER_TTL_MS = 60_000
 /** How long one roster answer serves the "was it removed" question: a drain asks it per row. */
 export const RAISE_ROSTER_FRESH_MS = 5_000
+/**
+ * How long one roster read is waited for. Well under the bound of the audience question it is part
+ * of (`NOTIFICATION_AUDIENCE_TIMEOUT_MS`), so the last answer still serves when the read hangs.
+ */
+export const RAISE_ROSTER_WAIT_MS = 1_500
 /** How long an addon must stay off the roster before its waiting rows are ended. */
 export const RAISE_SOURCE_GONE_CONFIRM_MS = 60_000
 /**
@@ -55,11 +64,14 @@ export const RAISE_ROSTER_WATCH_MS = RAISE_SOURCE_GONE_CONFIRM_MS + RAISE_ROSTER
 interface RosterRead {
   readonly at: number
   readonly byId: ReadonlyMap<string, string>
+  readonly askingAudience: ReadonlySet<string>
 }
 
 export class NcRaiseAddonState {
   private readonly now: () => number
   private cached: RosterRead | null = null
+  /** When a read last outlived its wait: the next one is not tried at once, or each row would wait. */
+  private hungAt: number | null = null
   /** The roster read in progress: every caller that needs one meanwhile shares it. */
   private reading: Promise<RosterRead | null> | null = null
   /** When each addon was first read as absent; cleared when a read lists it again. */
@@ -74,9 +86,41 @@ export class NcRaiseAddonState {
   /** The name and the listed state to freeze on a new row. Never throws. */
   async describe(addonId: string): Promise<NcRaiseSource> {
     const roster = await this.read(RAISE_ROSTER_TTL_MS)
-    if (roster === null) return { name: addonId, listed: null }
+    if (roster === null) {
+      return {
+        name: addonId,
+        listed: null,
+        ...(this.knownToAsk(addonId) ? { asksAudience: true as const } : {}),
+      }
+    }
     const name = roster.byId.get(addonId)
-    return name === undefined ? { name: addonId, listed: false } : { name, listed: true }
+    if (name === undefined) return { name: addonId, listed: false }
+    return {
+      name,
+      listed: true,
+      ...(roster.askingAudience.has(addonId) ? { asksAudience: true as const } : {}),
+    }
+  }
+
+  /**
+   * Whether this addon must be asked who may see its subjects. Read from what is INSTALLED, never
+   * from what runs: an addon that is restarting still says yes. A roster that does not answer
+   * leaves the last one that did; `null` = none ever did.
+   */
+  async asksAudience(addonId: string): Promise<boolean | null> {
+    const roster = (await this.read(RAISE_ROSTER_FRESH_MS)) ?? this.cached
+    return roster === null ? null : roster.askingAudience.has(addonId)
+  }
+
+  /** Read the roster ahead of the first question. Never throws, waits a bounded time. */
+  async warm(): Promise<void> {
+    await this.read(RAISE_ROSTER_TTL_MS)
+  }
+
+  /** The last roster's word, without waiting; an old one is refreshed for the next question. */
+  knownToAsk(addonId: string): boolean {
+    void this.read(RAISE_ROSTER_TTL_MS)
+    return this.cached?.askingAudience.has(addonId) === true
   }
 
   /**
@@ -125,11 +169,30 @@ export class NcRaiseAddonState {
   private async read(maxAgeMs: number): Promise<RosterRead | null> {
     if (this.cached !== null && this.now() - this.cached.at < maxAgeMs) return this.cached
     if (this.reading !== null) return this.reading
-    const reading = this.readOnce().finally(() => {
+    if (this.hungAt !== null && this.now() - this.hungAt < RAISE_ROSTER_FRESH_MS) return null
+    const reading = this.readInTime().finally(() => {
       this.reading = null
     })
     this.reading = reading
     return reading
+  }
+
+  /** `null` for a read that hangs; a late answer still becomes the cached one. */
+  private readInTime(): Promise<RosterRead | null> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.hungAt = this.now()
+        this.deps.logger.warn('the addon roster did not answer in time: the last one serves', {
+          meta: { waitedMs: RAISE_ROSTER_WAIT_MS, everRead: this.cached !== null },
+        })
+        resolve(null)
+      }, RAISE_ROSTER_WAIT_MS)
+      void this.readOnce().then((read) => {
+        clearTimeout(timer)
+        if (read !== null) this.hungAt = null
+        resolve(read)
+      })
+    })
   }
 
   private async readOnce(): Promise<RosterRead | null> {
@@ -140,6 +203,9 @@ export class NcRaiseAddonState {
       const read: RosterRead = {
         at: this.now(),
         byId: new Map(entries.map((entry) => [entry.id, entry.name])),
+        askingAudience: new Set(
+          entries.filter((entry) => entry.asksAudience === true).map((entry) => entry.id),
+        ),
       }
       // An addon that is listed again was not removed, whoever this read was made for.
       for (const addonId of [...this.absentSince.keys()]) {

@@ -17,6 +17,7 @@
  * `pickMode="fill"`, hands its prefilled config to `onSetupIntegration`.
  */
 import {
+  ErrorBox,
   ConfigFormBuilder,
   Button,
   Checkbox,
@@ -31,6 +32,7 @@ import {
   useDeviceManagerDiscoverProvider,
   useDeviceManagerListAll,
   useDeviceManagerProviderDiscoveryParamsSchema,
+  errorMessageOf,
 } from '@dominevo/ui-library'
 import { AlertTriangle, Check, Download, Loader2, Radar, RefreshCw } from 'lucide-react'
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
@@ -105,6 +107,7 @@ export function ScanNetworkModal({
   // clicking a second row must not clear the first row's in-flight state.
   const [adopting, setAdopting] = useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
 
   // Candidates whose stableId already exists as a device are shown as
   // "Already added" (not offered for re-adoption) instead of a live Add
@@ -121,6 +124,7 @@ export function ScanNetworkModal({
   const adoptOne = useCallback(
     async (addonId: string, candidate: Candidate) => {
       setAdopting((prev) => new Set(prev).add(candidate.stableId))
+      setFailures((prev) => new Map([...prev].filter(([key]) => key !== candidate.stableId)))
       try {
         await adopt.mutateAsync({ addonId, candidate })
         onAdopted?.()
@@ -130,8 +134,17 @@ export function ScanNetworkModal({
           next.delete(candidate.stableId)
           return next
         })
-      } catch {
-        // surfaced via the row staying actionable
+      } catch (error) {
+        // The row stays actionable, with the hub's reason under it.
+        setFailures((prev) =>
+          new Map(prev).set(
+            candidate.stableId,
+            errorMessageOf(
+              error,
+              t('integrations.discoveryProposals.unknownError', 'Unknown error'),
+            ),
+          ),
+        )
       } finally {
         setAdopting((prev) => {
           const next = new Set(prev)
@@ -140,7 +153,7 @@ export function ScanNetworkModal({
         })
       }
     },
-    [adopt, onAdopted],
+    [adopt, onAdopted, t],
   )
 
   const handlePick = useCallback(
@@ -171,6 +184,7 @@ export function ScanNetworkModal({
   const reset = useCallback(() => {
     setAdopted(new Set())
     setSelected(new Set())
+    setFailures(new Map())
   }, [])
 
   const rowContext = useMemo<RowContext>(
@@ -178,12 +192,13 @@ export function ScanNetworkModal({
       existingStableIds,
       adopted,
       adopting,
+      failures,
       selection: { selected, toggle },
       pick: handlePick,
       adoptOne,
       fill: pickMode === 'fill',
     }),
-    [existingStableIds, adopted, adopting, selected, toggle, handlePick, pickMode],
+    [existingStableIds, adopted, adopting, failures, selected, toggle, handlePick, pickMode],
   )
 
   const title = scope
@@ -232,6 +247,8 @@ interface RowContext {
   readonly existingStableIds: ReadonlySet<string>
   readonly adopted: ReadonlySet<string>
   readonly adopting: ReadonlySet<string>
+  /** Why the hub refused a row, by stable id. */
+  readonly failures: ReadonlyMap<string, string>
   readonly selection: ScanSelection
   readonly pick: (addonId: string, candidate: Candidate) => Promise<void>
   readonly adoptOne: (addonId: string, candidate: Candidate) => Promise<void>
@@ -262,6 +279,9 @@ function CandidateRows({
       {nodes.map((node) => (
         <div key={node.candidate.stableId} className="space-y-1.5">
           <CandidateRow addonId={addonId} candidate={node.candidate} row={row} />
+          {row.failures.has(node.candidate.stableId) && (
+            <ErrorBox message={row.failures.get(node.candidate.stableId)} />
+          )}
           {node.children.length > 0 && (
             <CandidateRows addonId={addonId} nodes={node.children} row={row} depth={depth + 1} />
           )}

@@ -8,14 +8,17 @@
  */
 import { claimDevicesToDefaultIntegration, type ClaimDevicesPorts } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { setup } from './device-manager-harness.js'
+import { integrationOf, setup } from './device-manager-harness.js'
+import { DEVICE_ROWS_COLLECTION } from '../device-row-store.js'
 import { readDeviceRow } from './settings-store-api.js'
 
 const ADDON = 'provider-spec'
 const MARK = 'marked-field-the-claim-does-not-know'
 
 async function world() {
-  const h = await setup()
+  const h = await setup({
+    integrations: async () => ['int_0031', 'int_0012'].map((id) => integrationOf(ADDON, id)),
+  })
   const make = async (
     stableId: string,
     config: Record<string, unknown>,
@@ -30,6 +33,20 @@ async function world() {
       name: stableId,
       parentDeviceId,
       config,
+    })
+    return id
+  }
+  /** A child as an older hub left it: a registration takes the parent's integration now. */
+  const makeLegacyChild = async (
+    stableId: string,
+    config: Record<string, unknown>,
+    parentDeviceId: number,
+  ) => {
+    const id = await make(stableId, config, parentDeviceId)
+    await h.settingsStore.backend.updateWhere({
+      collection: DEVICE_ROWS_COLLECTION,
+      filter: { where: { id: String(id) } },
+      data: { integrationId: null },
     })
     return id
   }
@@ -63,7 +80,7 @@ async function world() {
       warnings.push({ message: m, deviceId })
     },
   }
-  return { h, make, ports, infoLog, warnings }
+  return { h, make, makeLegacyChild, ports, infoLog, warnings }
 }
 
 describe('claimDevicesToDefaultIntegration', () => {
@@ -130,8 +147,8 @@ describe('claimDevicesToDefaultIntegration', () => {
     const rootB = await w.make('cam:b', {})
     await w.h.provider.setIntegrationId({ deviceId: rootA, integrationId: 'int_0012' })
     await w.h.provider.setIntegrationId({ deviceId: rootB, integrationId: 'int_0031' })
-    const childA = await w.make('cam:a:siren', { mark: MARK }, rootA)
-    const childB = await w.make('cam:b:siren', { mark: MARK }, rootB)
+    const childA = await w.makeLegacyChild('cam:a:siren', { mark: MARK }, rootA)
+    const childB = await w.makeLegacyChild('cam:b:siren', { mark: MARK }, rootB)
     const result = await claimDevicesToDefaultIntegration(w.ports, {
       addonId: ADDON,
       eligible: (i) => i.info['migratedFromHub'] === undefined,
@@ -161,7 +178,7 @@ describe('claimDevicesToDefaultIntegration', () => {
     const w = await world()
     const root = await w.make('cam:a', {})
     await w.h.provider.setIntegrationId({ deviceId: root, integrationId: 'int_0031' })
-    const child = await w.make('cam:a:light', {}, root)
+    const child = await w.makeLegacyChild('cam:a:light', {}, root)
     const result = await claimDevicesToDefaultIntegration(
       { ...w.ports, listIntegrations: async () => [] },
       { addonId: ADDON },

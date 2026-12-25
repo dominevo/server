@@ -27,6 +27,7 @@ const tv = (over: Partial<CastTarget> = {}): CastTarget => ({
   deviceId: 7,
   name: 'Living room TV',
   state: 'idle',
+  awaitingFirstReading: false,
   busy: false,
   sessionId: null,
   ...over,
@@ -128,6 +129,10 @@ describe('the words of a refusal', () => {
 describe('parsing what the hub says', () => {
   it('reads the targets and drops a malformed one', () => {
     expect(parseCastTargets([tv(), { name: 'x' }, 4])).toEqual([tv()])
+    const added = tv({ state: 'unknown', awaitingFirstReading: true })
+    expect(parseCastTargets([added])).toEqual([added])
+    const { awaitingFirstReading: _, ...older } = tv()
+    expect(parseCastTargets([older])).toEqual([tv()])
     expect(parseCastTargets(null)).toBeNull()
     expect(parseCastTargets('x')).toBeNull()
   })

@@ -905,7 +905,8 @@
         "targetDisabled": "Il notificatore è disattivato",
         "escalationNotNeeded": "Non necessario: il membro di cui è riserva l'ha ricevuta",
         "recipientMuted": "La persona ha silenziato questo gruppo",
-        "memberNotOwned": "Saltato: questo notificatore non appartiene più al proprietario del gruppo"
+        "memberNotOwned": "Saltato: questo notificatore non appartiene più al proprietario del gruppo",
+        "subjectNotAllowed": "Saltato: questa persona non può vedere di cosa si tratta"
       },
       "memberPending": "Consegna in corso: esito non ancora noto",
       "attachmentsRelativeHint": "Un percorso che inizia con / viene risolto rispetto al Public endpoint dell'hub. Usa un URL completo se chi riceve non lo raggiunge."
@@ -2235,7 +2236,11 @@
     "discoveryProposals": {
       "title": "Trovati in background",
       "dismiss": "Ignora",
-      "adopt": "Adotta"
+      "adopt": "Adotta",
+      "added": "{{name}} è stato aggiunto.",
+      "addedTo": "{{name}} è stato aggiunto all'integrazione {{integration}}.",
+      "addedToNew": "{{name}} è stato aggiunto. È stata creata per lui l'integrazione {{integration}}.",
+      "unknownError": "Errore sconosciuto"
     },
     "filters": "Filtri delle integrazioni",
     "clearFilters": "Azzera i filtri",

@@ -13,6 +13,7 @@ import {
   FakeDevice,
   type Harness,
   asDevice,
+  integrationOf,
   registerCamera,
   setup,
 } from './device-manager-harness.js'
@@ -57,7 +58,7 @@ afterEach(() => {
 
 describe('setCapSlice resolves a child to its integration through the parent row (D1099)', () => {
   it('holds a child offline while the broker policy awaits its first read', async () => {
-    const h = await setup()
+    const h = await setup({ integrations: async () => [integrationOf(ADDON, 'ha-1')] })
     const broker = await registerCamera(h, ADDON, 'broker')
     await h.provider.setIntegrationId({ deviceId: broker, integrationId: 'ha-1' })
     // The child carries NO integrationId of its own — only its parent does.

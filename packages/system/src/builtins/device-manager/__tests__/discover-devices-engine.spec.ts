@@ -8,7 +8,7 @@
  * Disarm: call `dp.discoverDevices({})` directly again and the engine row answers `[]`.
  */
 import type { DiscoveryHit, DiscoveryMode, IScopedLogger, LogExtras } from '@dominevo/types'
-import { DeviceType } from '@dominevo/types'
+import { DeviceType, normaliseIdentifiers } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { DiscoveryOrchestratorDeps } from '../discovery-orchestrator.js'
 import { type DiscoverDevicesContext, discoverDevices } from '../device-queries.js'
@@ -70,6 +70,25 @@ describe('discoverDevices on an engine-discovery provider', () => {
     }))
     const found = await discoverDevices(pctx, { addonId: 'chromecast' })
     expect(found.map((c) => c.stableId)).toEqual(['found-10.0.0.7'])
+  })
+
+  it('hands on what the device says of itself', async () => {
+    const said = {
+      model: 'TV 1',
+      playsVideo: false,
+      identifiers: normaliseIdentifiers({ ip: '192.0.2.10' }).identifiers,
+    }
+    const provider = {
+      ...engineProvider(),
+      classifyDiscoveryHits: async () => [{ ...candidate('tv'), ...said }],
+    }
+    const pctx = contextOf(provider, async () => ({
+      hits: [{ providerId: 'x', hit }],
+      subnetsScanned: [],
+      errors: [],
+      stats: emptyStats,
+    }))
+    expect(await discoverDevices(pctx, { addonId: 'x' })).toEqual([{ ...candidate('tv'), ...said }])
   })
 
   it('a scan that failed is an error the caller sees, never a silent []', async () => {

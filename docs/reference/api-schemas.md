@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1692 shared schemas.**
+**1704 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -54,6 +54,15 @@ Enum: `"unknown-route" \| "wrong-node" \| "not-ready" \| "leak" \| "failed"`
 - `username?`: `string`
 - `password?`: `string`
 - `clientIdPrefix?`: `string`
+
+### `AddFoundTvRefusalSchema`
+
+Enum: `"not-found" \| "integration-off" \| "integration-unavailable" \| "addon-unavailable" \| "failed"`
+
+### `AddFoundTvResultSchema`
+
+- `{ ok: true; deviceId: number; alreadyAdded: boolean }`
+- `{ ok: false; reason: AddFoundTvRefusalSchema }`
 
 ### `AddonAutoUpdateSchema`
 
@@ -1745,6 +1754,7 @@ Enum: `"loading" \| "playing" \| "paused" \| "buffering" \| "ended"`
 - `deviceId`: `number`
 - `name`: `string`
 - `state`: `MediaPlayerStateSchema \| "unknown"`
+- `awaitingFirstReading`: `boolean`
 - `busy`: `boolean`
 - `sessionId`: `string \| null`
 
@@ -2727,6 +2737,12 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `streams`: `Record<string, StreamNetworkStatsSchema>`
 - `client?`: `ClientNetworkStatsSchema`
 
+### `DeviceOwnerPreviewSchema`
+
+- `{ kind: "integration"; integrationId: string; name: string }`
+- `{ kind: "create"; name: string }`
+- `{ kind: "none" }`
+
 ### `DeviceReferenceSchema`
 
 - `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
@@ -3084,10 +3100,14 @@ Enum: `"online" \| "sleeping" \| "offline" \| "unknown"`
 
 - `id`: `string`
 - `addonId`: `string`
-- `candidate`: `{ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean }`
+- `candidate`: `{ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean; model?: string; playsVideo?: boolean; identifiers?: { mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } } }`
 - `firstSeenAt`: `number`
 - `lastSeenAt`: `number`
 - `dismissed`: `boolean`
+
+### `DiscoverySubjectSchema`
+
+Enum: `"video-player"`
 
 ### `DishwasherAccessSchema`
 
@@ -4041,6 +4061,15 @@ Enum: `"replace" \| "add"`
 - `airDate`: `string \| null`
 - `hasFile`: `boolean`
 
+### `FoundTvSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `model`: `string \| null`
+- `addonId`: `string`
+- `addonName`: `string`
+- `playsVideo`: `true \| null`
+
 ### `FrameHandleSchema`
 
 - `shmId`: `string`
@@ -4268,7 +4297,7 @@ Enum: `"session" \| "token" \| "magic-code"`
 
 ### `GroupSkipReasonSchema`
 
-Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned"`
+Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned" \| "subject-not-allowed"`
 
 ### `GroupStatusSchema`
 
@@ -4659,6 +4688,7 @@ Enum: `"devices" \| "services"`
 - `configured`: `boolean`
 - `enabled?`: `boolean`
 - `kind`: `string`
+- `kindUnread?`: `boolean`
 - `allows?`: `{ edit: boolean; delete: boolean }`
 - `formValues`: `Record<string, unknown>`
 - `status?`: `IntegrationInstanceStatusSchema`
@@ -8045,6 +8075,15 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `status`: `"accepted" \| "ignored"`
 - `reason?`: `string`
 
+### `NotificationAudienceInputSchema`
+
+- `ids`: `string[]`
+- `userIds`: `string[]`
+
+### `NotificationAudienceOutputSchema`
+
+- `userIds`: `string[]`
+
 ### `NotificationCancelInputSchema`
 
 - `occurrenceKeys`: `string[]`
@@ -8152,6 +8191,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `notAfter?`: `number`
 - `content?`: `<custom>`
 - `choices?`: `NotificationRaiseChoiceSchema[]`
+- `subject?`: `NotificationRaiseSubjectSchema`
 
 ### `NotificationRaiseOutputSchema`
 
@@ -8167,6 +8207,10 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `{ recipient: number; targetId?: string; status: "duplicate"; deliveryId: string }`
 - `{ recipient: number; targetId?: string; status: "refused"; reason: NotificationRaiseRefusedReasonSchema; retryAfterMs?: number; contentRefusal?: NotificationRaiseContentRefusalSchema }`
 - `{ recipient: number; targetId?: string; status: "failed"; error: string }`
+
+### `NotificationRaiseSubjectSchema`
+
+- `ids`: `string[]`
 
 ### `NotificationSchema`
 
@@ -8215,6 +8259,10 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 
 - `{ kind: "target"; targetId: string }`
 - `{ kind: "user"; userId: string }`
+
+### `NotificationSendSupportSchema`
+
+- `subject`: `boolean`
 
 ### `NotificationSendTranslationSchema`
 
@@ -9122,6 +9170,7 @@ Enum: `"pending" \| "starting" \| "running" \| "succeeded" \| "failed" \| "cance
 - `deviceCount`: `number`
 - `error?`: `string`
 - `motionSliceWriter?`: `"orchestrator"`
+- `findsOnNetwork?`: `DiscoverySubjectSchema[]`
 
 ### `PtzAutotrackRuntimeStateSchema`
 
@@ -11745,6 +11794,23 @@ Enum: `"http" \| "ws" \| "mesh" \| "unknown"`
 - `urls`: `string \| string[]`
 - `username?`: `string`
 - `credential?`: `string`
+
+### `TvProviderAvailabilitySchema`
+
+Enum: `"available" \| "off" \| "none" \| "unknown"`
+
+### `TvSearchSchema`
+
+- `state`: `TvSearchStateSchema`
+- `startedAt`: `number \| null`
+- `finishedAt`: `number \| null`
+- `providers`: `TvProviderAvailabilitySchema`
+- `found`: `FoundTvSchema[] \| null`
+- `notSearched`: `string[]`
+
+### `TvSearchStateSchema`
+
+Enum: `"idle" \| "searching" \| "finished" \| "failed"`
 
 ### `TypedPushActionSchema`
 

@@ -183,6 +183,36 @@ describe('device-manager aggregator via tRPC router', () => {
     expect(admin.ok).toBe(true)
   })
 
+  it('only an administrator searches for TVs, reads what was found and adds one', async () => {
+    const search = {
+      state: 'finished' as const,
+      startedAt: 1,
+      finishedAt: 2,
+      providers: 'available' as const,
+      found: [],
+      notSearched: [],
+    }
+    const tvs = {
+      startTvSearch: vi.fn(async () => search),
+      getTvSearch: vi.fn(async () => search),
+      addFoundTv: vi.fn(async () => ({ ok: true as const, deviceId: 7, alreadyAdded: false })),
+    }
+    const router = buildCapRouterForTest('device-manager', () => ({ ...makeProvider(), ...tvs }))
+    const calls = [
+      ['startTvSearch', {}],
+      ['getTvSearch', {}],
+      ['addFoundTv', { id: 'provider-x::tv' }],
+    ] as const
+    for (const [name, input] of calls) {
+      const refused = await invokeProcedure(router, name, makeCtx('user'), input)
+      expect(refused).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+      expect(tvs[name]).not.toHaveBeenCalled()
+      expect(await invokeProcedure(router, name, makeCtx('admin'), input)).toMatchObject({
+        ok: true,
+      })
+    }
+  })
+
   it('router returns PRECONDITION_FAILED when the provider is missing', async () => {
     const router = buildCapRouterForTest('device-manager', () => null)
     const result = await invokeProcedure(router, 'getDeviceSettingsAggregate', makeCtx('admin'), {

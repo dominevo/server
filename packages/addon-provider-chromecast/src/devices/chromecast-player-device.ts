@@ -6,6 +6,7 @@ import {
   EventCategory,
   type IMediaPlayerProvider,
   MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
   type IScopedLogger,
   type InferNativeProvider,
   type MediaPlayerStatus,
@@ -88,7 +89,7 @@ function mapOff(): MediaPlayerStatus {
     positionUpdatedAt: null,
     contentId: null,
     idleReason: null,
-    lastChangedAt: 0,
+    lastChangedAt: MEDIA_PLAYER_NOT_READ_AT,
   }
 }
 
@@ -157,6 +158,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     if (!this.enabled) {
       // The flag is read once at construction; a later enable arrives as an event (above).
       this.log('info', 'cast receiver disabled, not connecting')
+      this.runtimeState.setCapState('media-player', { ...COLD_STATUS, lastChangedAt: Date.now() })
       return
     }
     await this.connectNow()

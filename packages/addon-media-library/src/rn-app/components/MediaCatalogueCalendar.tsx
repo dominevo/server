@@ -20,9 +20,13 @@ import {
   CatalogueList,
   CataloguePill,
   episodeName,
+  type CatalogueShape,
   type ListQuery,
 } from './MediaCatalogueParts.js'
 import { MediaCatalogueRow } from './MediaCatalogueRow.js'
+
+/** Most days bring out one title, some two. */
+export const CALENDAR_SHAPE: CatalogueShape = { headingEvery: 2 }
 
 const ARRIVED: FollowPill = { tone: 'online', key: 'media.catalogue.arrived' }
 const UPCOMING: FollowPill = { tone: 'unknown', key: 'media.catalogue.upcoming' }
@@ -42,7 +46,11 @@ export function MediaCatalogueCalendar({
     return day.today ? t('media.catalogue.todayHeading', { day: words }) : capitalized(words)
   }
   return (
-    <CatalogueList query={query} failedTitle={t('media.catalogue.calendarFailed')}>
+    <CatalogueList
+      query={query}
+      failedTitle={t('media.catalogue.calendarFailed')}
+      shape={CALENDAR_SHAPE}
+    >
       {(items) => {
         const days = calendarDays(items, now)
         if (days.length === 0)

@@ -1,7 +1,8 @@
 ---
-title: Casting library media to a TV — media-cast sessions, the Chromecast provider, the LAN origin rule
+title: Casting library media to a TV — media-cast sessions, the Chromecast and DLNA providers, the LAN origin rule
 covers:
   - packages/addon-provider-chromecast/**
+  - packages/addon-provider-dlna/**
   - packages/addon-media-library/src/cast/**
   - packages/addon-media-library/src/rn-app/media-cast.ts
   - packages/addon-media-library/src/rn-app/use-media-cast.ts
@@ -35,7 +36,10 @@ covers:
   - packages/addon-media-library/src/rn-app/use-start-tracks.ts
   - packages/addon-media-library/src/rn-app/use-kept-scroll.ts
   - packages/types/src/capabilities/media-cast.cap.ts
-last-verified: 2026-12-24
+  - packages/types/src/capabilities/schemas/tv-search.ts
+  - packages/system/src/builtins/device-manager/tv-search.ts
+  - packages/system/src/builtins/device-manager/tv-providers.ts
+last-verified: 2026-12-25
 ---
 
 # Casting library media to a TV
@@ -52,10 +56,49 @@ are in [D1197](../decisions/adr-1197-the-hub-casts-a-cast-target-is-a-media-play
 | `media-cast` capability (the contract) | `packages/types/src/capabilities/media-cast.cap.ts` |
 | Sessions, delivery decision, origin, progress writes | `packages/addon-media-library/src/cast/` |
 | CastV2 client, mDNS discovery, device adoption | `packages/addon-provider-chromecast/` |
+| UPnP client, SSDP discovery, device adoption | `packages/addon-provider-dlna/` |
 | The cast target device | a `DeviceType.MediaPlayer` device, through the `media-player` capability |
 
 A cast target is a `media-player` device that declares the accepted-formats
 feature. `listTargets` returns exactly those devices.
+
+A target the hub has not read yet (it was just added, or the hub just started) is listed with
+`awaitingFirstReading: true` and state `unknown`, never `off`. In the slice this is `lastChangedAt`
+equal to `MEDIA_PLAYER_NOT_READ_AT`. It ends with a reading, or with `off` when the receiver does
+not answer or is disabled.
+
+## TVs on the network that are not devices yet
+
+`device-manager` serves the search, because it owns discovery, the proposals, identity and adoption.
+All three methods are for administrators only.
+
+| Method | What it answers |
+| --- | --- |
+| `startTvSearch({})` | the search as it stands, at once; one that runs is not started twice |
+| `getTvSearch({})` | `state` (`idle`, `searching`, `finished`, `failed`), `providers`, `found`, `notSearched` |
+| `addFoundTv({ id })` | the device id and `alreadyAdded`, or a `reason` |
+
+- **Who is asked.** Only the providers whose status says `findsOnNetwork: ['video-player']`.
+  `providers` is `none` or `off` only when every provider answered; otherwise `unknown`.
+- **`found: null` is not an empty list.** It means no search of the last 5 minutes has an answer. A
+  failed search keeps the last answer while it is that fresh. A search that some add-ons could not
+  do is `finished` and names them in `notSearched`. An error of the network scan counts as not done
+  here; every other discovery still ignores it.
+- **What was found is the discovery proposals.** There is no second store. A read takes the ones
+  seen since the last finished search began, so a TV that did not answer it is not offered. A
+  dismissed proposal is not offered either.
+- **A TV that answers to both add-ons is listed twice**, and each row names its add-on. Nothing such
+  a TV says proves it is one: a cast receiver tells no MAC (its own information page answers all
+  zeros), a renderer at most holds one in its UDN, and the same address proves nothing.
+- **When there is proof** (the same MAC and the same IP, the grade a link is made at without asking)
+  two finds of different add-ons are one entry, and a TV that is a device through one add-on is not
+  offered through the other. Two finds of ONE add-on are always two TVs, so a match with both of them
+  proves neither.
+- **Speakers.** A cast receiver announces whether it has a screen (`ca`), a renderer lists what it
+  takes. One that says it shows no video is left out; one that does not say has `playsVideo: null`.
+- **Adding** goes through the same adoption as every other device, with its owner rule
+  ([D1256](../decisions/adr-1256-the-hub-decides-the-owning-integration-before-the-device-is-created.md)). Adds run one after the other, so the same find added twice
+  is one device.
 
 ## Flow
 
@@ -71,6 +114,17 @@ feature. `listTargets` returns exactly those devices.
    writes the STARTING user's progress at most every 10 s, and once at the end.
    Taken-over and load-failed sessions write nothing. Each write logs
    `media-cast progress written`.
+
+**A start the receiver did not take never costs the person their place.** Until the receiver was
+once seen at the requested start (15 s before it counts: a seek lands on a key frame), its position
+is not the person's. Nothing is written, `media-cast progress held` is logged once, and `stop`
+answers the requested start, and so does the ended session, which is what "Continue here" opens at. A
+requested start past the end of the film means its end. This holds for every kind of receiver and every way a session ends.
+Saving resumes when the film gets to the requested start. A seek through the hub before that
+replaces the requested start. A film played to its end counts as watched wherever it began. A start
+at 0 is saved from its first position. The session still reports the position the receiver really
+shows. A place chosen with the TV's own remote before the requested start cannot be told from a
+refused start, so it is not saved.
 
 Track selection does not exist yet: the receiver plays the file's default-flagged
 audio stream, else the first, and the delivery check judges that stream.
@@ -155,12 +209,59 @@ silently and writes no progress, so no ghost writes are left behind.
   connecting.
 - Enable and disable follow the `DeviceEnabled` and `DeviceDisabled` events live.
 
+## The DLNA provider
+
+A second kind of cast target behind the same `media-player` capability; the sessions do not know
+which one they drive. What differs from the Chromecast provider:
+
+- **Discovery** is SSDP: `getDiscoveryModes` declares a search for `MediaRenderer` versions 1, 2 and
+  3, because a loosely built TV answers only for its own version and announces only that one. An
+  answer and an announcement carry an address and nothing else, so classification reads the
+  description at `LOCATION`, six at a time and at most 25 s per batch. A TV that does not answer is
+  logged and dropped until its next sighting. A renderer whose list of formats holds no video (a
+  speaker) is dropped and logged.
+- **Identity** is the UDN (`dlna:<udn>`), checked on every connection, so a device with another UDN
+  that took over the address is never driven.
+- **A change of address** is followed by itself, narrowly, because the protocol authenticates nobody
+  and home addresses do change. The present address is always asked first, twice when it fails. The
+  device moves only when that address no longer leads to the TV, and never while something plays. When
+  two addresses answer with the same UDN the present one stays, with one warning that names both. When
+  the new address falls silent and the former one answers, the device goes back (remembered until the
+  addon restarts; after that the TV's next announcement does it). Every move is logged at info with
+  the old and the new address.
+- **Accepted risk:** a device on the home network that copies the UDN of a TV that is off can be
+  taken for it, and stays in its place while it answers. What it can receive is a film somebody
+  starts on that TV: a link to that one title, which expires.
+- **Untrusted network.** Descriptions and answers have a size and a time limit, a document type
+  declaration is refused, a redirect is an error, and every address asked must be plain HTTP on the
+  host that answered discovery. What a TV writes in an error is not logged: it can hold the link.
+- **Status is polled.** While nothing plays the core's scheduler looks once a minute
+  (`device-state-refresh`), which also shows that another sender began. While something plays or is
+  starting the device asks on its own timer, every 1 to 2 s, and every 5 s for a TV that fell silent.
+  That timer is an exception to D1062: the scheduler runs a device at one fixed cadence, and a film
+  needs a faster one only while it lasts. Asking for the accepted formats reads the TV first, so a
+  start on a TV somebody else uses is refused `busy`. A TV silent for 15 s reads as off.
+- **Published address.** What a TV names as playing is published only when it is an http(s) address
+  of a sane length, and without its query. Anything else reads as `on`: taken, by something unnamed.
+- **Accepted formats** come from the TV (`GetProtocolInfo`). H.264 and AAC come with any video
+  container it lists; HEVC, AC-3, E-AC-3, MP3 and 4K only when an entry names them; HDR is never
+  claimed. A TV that does not say is taken to play mp4 with H.264 and AAC up to 1080p, and the log
+  says so.
+- **Start position** is a seek once the TV reports playing (25 s for that, 15 s to arrive). Until it
+  is over the player reads `buffering` with no position, so the zero of a film that is loading is
+  never saved as progress. A TV that refuses the seek plays from the beginning, and the saved place
+  is kept (see Flow).
+- **The end** has no reason on this protocol. Stopped within 5 s of the end is `finished`, else
+  `stopped`, or `error` when the TV says so. An idle TV names no film and no position.
+- A TV that does not name the address it plays is taken to play the film it was handed, until it
+  stops or shows another length.
+- Subtitles are sent only to a TV that lists WebVTT.
+
 ## Next slices
 
 - **1b** — copy-only remux through an HLS service, for files the receiver cannot
   play as they are and that need no re-encode.
 - **2** — transcoding for the rest.
-- **3** — a DLNA provider on the same `media-cast` capability.
 
 "Paused on <device>" is built: see [Continuity between devices](#continuity-between-devices).
 

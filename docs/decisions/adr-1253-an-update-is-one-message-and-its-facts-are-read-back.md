@@ -65,7 +65,11 @@ After a day of refusals it is given up, and logged.
 failure for as long as it stands.
 
 **"Available" is held for the same quiet time**, dropped for what the rollout
-installed and released for the rest.
+installed and released for the rest. An addon that arrives with an agent's server update
+is announced by nobody, so before the release the node is asked which versions it has.
+While it does not answer the news is neither sent nor dropped: it waits for the answer,
+or for the removal of the node. A scheduled summary does not wait: it lists the addon as
+available until the node proves otherwise, which the end of a rollout asks it to do.
 
 **A successful update makes no sound between 22:00 and 07:00 in the hub's zone.**
 The ceiling is on the notification priority, which every notifier already maps to
@@ -92,6 +96,9 @@ Rejected:
   be a second authority over loudness.
 - **A longer grouping window in RAM** (what the addon-update batch did). The hub's
   own restart empties it, which is exactly the case that matters.
+- **Asking `addons.listUpdates` before the release.** It leaves out a package whose
+  registry lookup failed, so an outage would read as "nothing available". The installed
+  version needs no registry.
 - **An event for the end of a cluster-update job.** It would be telemetry, and the
   failure it carries is the one message that must not be lost. The job is durable
   and already readable.
@@ -115,7 +122,7 @@ Rejected:
 that fails, two rollouts close together, availability, the night),
 `update-rollout-failures.spec.ts` (overlapping versions, a job step, an unreadable
 job, operator templates, a stop before the write, the default grouping, a summary-only
-rule), `update-rollout-sender.spec.ts`,
+rule), `update-rollout-sender.spec.ts`, `update-rollout-addons.spec.ts`,
 `restart-baseline.spec.ts`, `durable-gate.spec.ts`, `quiet-night.spec.ts`,
 `device-presumed-online.spec.ts`, `recording-stall-monitor.spec.ts` and
 `post-boot-restart.spec.ts` (the landing says which version really runs).

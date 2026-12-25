@@ -22,7 +22,12 @@ import { userError } from '@dominevo/types'
  * `pctx.provider`. Pure refactor — no behavior change.
  */
 
-import type { ConfigUISchemaWithValues, IDevice, StreamSourceEntry } from '@dominevo/types'
+import type {
+  ConfigUISchemaWithValues,
+  DeviceOwner,
+  IDevice,
+  StreamSourceEntry,
+} from '@dominevo/types'
 import {
   DeviceType,
   deviceManagerCapability,
@@ -44,6 +49,8 @@ import {
 import { refuseUnknownForms } from './adoption-forms.js'
 import { persistedOnlineFallback } from './device-online-fallback.js'
 import { secretConfigPathsField } from './secret-config-paths.js'
+import type { OwningIntegration } from './device-owner.js'
+import { adoptOwned, createOwned, type OwnedCreationDeps } from './owned-creation.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import type { DeviceRow } from './device-row-store.js'
@@ -1231,6 +1238,9 @@ export async function discoverDevices(
     ...(d.onboardedName !== undefined ? { onboardedName: d.onboardedName } : {}),
     ...(d.needsParams !== undefined ? { needsParams: [...d.needsParams] } : {}),
     ...(d.multiLens === true ? { multiLens: true } : {}),
+    ...(d.model !== undefined ? { model: d.model } : {}),
+    ...(d.playsVideo !== undefined ? { playsVideo: d.playsVideo } : {}),
+    ...(d.identifiers !== undefined ? { identifiers: d.identifiers } : {}),
   }))
 }
 
@@ -1249,26 +1259,58 @@ export async function adoptDevice(
     )
   }
 
-  // Same operator-action bypass as `createDevice` (D376).
-  const summary = await pctx.removalFence.runUnfenced(() =>
-    dp.adoptDiscoveredDevice({
-      candidate: input.candidate as Parameters<
-        IDeviceProviderCap['adoptDiscoveredDevice']
-      >[0]['candidate'],
-      ...(input.integrationId !== undefined ? { integrationId: input.integrationId } : {}),
-    }),
+  // A candidate may name the integration it was found through.
+  const found = input.candidate.prefilledConfig['integrationId']
+  const { device, integration } = await createOwned(
+    ownedCreationOf(pctx),
+    {
+      addonId: input.addonId,
+      stableId: input.candidate.stableId,
+      requested:
+        input.integrationId ?? (typeof found === 'string' && found !== '' ? found : undefined),
+    },
+    // Same operator-action bypass as `createDevice` (D376).
+    (integrationId) =>
+      pctx.removalFence.runUnfenced(() =>
+        dp.adoptDiscoveredDevice({
+          candidate: input.candidate as Parameters<
+            IDeviceProviderCap['adoptDiscoveredDevice']
+          >[0]['candidate'],
+          ...(integrationId !== undefined ? { integrationId } : {}),
+        }),
+      ),
   )
-  if (input.integrationId !== undefined) {
-    try {
-      await pctx.stampIntegrationId(summary.id, input.integrationId)
-    } catch (err) {
-      pctx.host.ctx.logger.warn('adoptDevice: integrationId stamp failed (device adopted)', {
-        tags: { deviceId: summary.id, integrationId: input.integrationId },
-        meta: { error: errMsg(err) },
-      })
-    }
+  return { ...device, integration: ownerView(integration) }
+}
+
+/** What the owner rule needs to add a device and to take it away again (D1256). */
+export function ownedCreationOf(pctx: ProviderContext): OwnedCreationDeps {
+  return {
+    owners: pctx.owners,
+    metaStore: pctx.metaStore,
+    logger: pctx.host.ctx.logger,
+    remove: (deviceId) => pctx.provider.remove({ deviceId }),
   }
-  return summary
+}
+
+function ownerView(owner: OwningIntegration | null): DeviceOwner | null {
+  return owner === null ? null : { id: owner.id, name: owner.name, created: owner.created }
+}
+
+/** Where a new device of the addon would go, creating nothing (D1256). */
+export async function previewDeviceOwner(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['previewDeviceOwner']>[0],
+): ReturnType<IDeviceManagerProvider['previewDeviceOwner']> {
+  const plan = await pctx.owners.plan({ addonId: input.addonId, requested: input.integrationId })
+  switch (plan.kind) {
+    case 'none':
+      return { kind: 'none' }
+    case 'create':
+      return { kind: 'create', name: plan.name }
+    case 'integration':
+      return { kind: 'integration', integrationId: plan.id, name: plan.name }
+  }
 }
 
 export async function getCreationSchema(
@@ -1305,24 +1347,19 @@ export async function createDevice(
   // An operator re-adding hardware they just deleted must not meet the
   // removal fence (D376) — the provider derives the stableId, so the whole
   // fence comes down for the duration of the operator's own action.
-  const summary = await pctx.removalFence.runUnfenced(() =>
-    dp.createDevice({
-      type: input.type,
-      config: input.config,
-      ...(input.integrationId !== undefined ? { integrationId: input.integrationId } : {}),
-    }),
+  const { device, integration } = await createOwned(
+    ownedCreationOf(pctx),
+    { addonId: input.addonId, requested: input.integrationId },
+    (integrationId) =>
+      pctx.removalFence.runUnfenced(() =>
+        dp.createDevice({
+          type: input.type,
+          config: input.config,
+          ...(integrationId !== undefined ? { integrationId } : {}),
+        }),
+      ),
   )
-  if (input.integrationId !== undefined) {
-    try {
-      await pctx.stampIntegrationId(summary.id, input.integrationId)
-    } catch (err) {
-      pctx.host.ctx.logger.warn('createDevice: integrationId stamp failed (device created)', {
-        tags: { deviceId: summary.id, integrationId: input.integrationId },
-        meta: { error: errMsg(err) },
-      })
-    }
-  }
-  return summary
+  return { ...device, integration: ownerView(integration) }
 }
 
 export async function testCreationField(
@@ -1428,7 +1465,11 @@ export async function adoptionAdopt(
   // `allocateDeviceId` itself, and that is the call the fence refuses. The
   // lookup stays outside the window so a missing provider does not suspend
   // the fence for the wait.
-  const result = await pctx.removalFence.runUnfenced(() => adoptionProvider.adopt(rest))
+  const result = await adoptOwned(
+    ownedCreationOf(pctx),
+    { addonId, integrationId: rest.integrationId },
+    () => pctx.removalFence.runUnfenced(() => adoptionProvider.adopt(rest)),
+  )
   for (const entry of result.adopted) {
     try {
       await pctx.host.adoptionAutopilot.recordAdopted({

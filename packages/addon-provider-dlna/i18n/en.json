@@ -1,0 +1,4 @@
+{
+  "manifest.provider-dlna.name": "DLNA",
+  "manifest.provider-dlna.description": "Find DLNA media renderers on the local network and adopt each TV as a media player"
+}

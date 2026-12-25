@@ -93,6 +93,8 @@ async function waitForGate(gates: Map<string, Deferred>, id: string): Promise<De
 function makeEngine(provider: AdoptionJobProvider, logger = makeLogger()): AdoptionJobEngine {
   let n = 0
   return new AdoptionJobEngine({
+    // The owner rule has its own spec (device-owner.spec.ts).
+    underOwner: (_owner, adopt) => adopt(),
     resolveProvider: async () => provider,
     logger,
     now: () => 1_000,

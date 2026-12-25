@@ -65,6 +65,11 @@ export interface NcOutboxRaise {
    * is judged against this list.
    */
   readonly choices?: readonly NotificationRaiseChoice[]
+  /**
+   * What it is about, by the addon's own ids (planning#1589): judged by the addon at every send.
+   * EMPTY when an addon that must state a subject stated none: such a raise reaches nobody.
+   */
+  readonly subjectIds?: readonly string[]
 }
 
 /** What the open-target decision is asked for a raise: its web address, or its app screen. */

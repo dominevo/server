@@ -177,3 +177,35 @@ describe('a retry that ends (planning#1481: only a send that reached everyone co
     expect(r).toMatchObject({ ok: false, error: 'b: timeout' })
   })
 })
+
+describe('a group send about what some of its people may not see (planning#1589)', () => {
+  it('files the stored picture for no barred person: a member, the rule owner', async () => {
+    const readers: (readonly string[] | undefined)[] = []
+    const app = { addonId: 'notifiers', kind: 'app', enabled: true }
+    const d = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () => [
+        { ...app, id: 'tgt-1', name: 'Family', kind: 'group', memberIds: ['a', 'b'] },
+        { ...app, id: 'a', name: 'A', ownerUserId: 'alice' },
+        { ...app, id: 'b', name: 'B', ownerUserId: 'bob' },
+      ],
+      send: async () => ({ success: true }),
+      getMediaForOwner: async () => [
+        makeTestMediaFile({ kind: 'keyFrame', base64: STILL, sizeBytes: 7, timestamp: 1 }),
+      ],
+      getDeviceName: async () => 'Parking',
+      ruleOwnerOf: async () => 'carol',
+      audience: {
+        judge: async () => ({ kind: 'judged', allowed: new Set(['alice']), everyone: false }),
+      },
+      indexArtifact: async (_bytes, _mime, meta) => {
+        readers.push(meta.readerUserIds)
+        return { artifactId: '0b0f6f0e-9a53-4c8e-8a3e-1f2d3c4b5a69' }
+      },
+      now: () => 1_753_000_001_000,
+      sleep: async () => undefined,
+    })
+    await d.deliver(makeEntry())
+    expect(readers).toEqual([['alice']])
+  })
+})

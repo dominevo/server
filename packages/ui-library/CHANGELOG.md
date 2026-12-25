@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Hooks for the notification-audience capability.
+- Hooks for the search for TVs on the network
+
+## [0.1.108] - 2026-12-25
+
+### Changed
+
+- Generated hooks for moving a device to another integration
+
 ## [0.1.107] - 2026-12-25
 
 ### Changed

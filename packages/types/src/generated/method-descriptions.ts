@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1957 of 1973 methods.
+ * Coverage: 1964 of 1980 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -378,6 +378,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceHistory.recordBuckets": "Producer: CLOSED five-minute buckets. Idempotent upsert keyed (series, bucketStart).",
   "deviceHistory.recordCapSamples": "Add samples of a capability's state to a device's history at the times they were observed: a device that was out of reach delivers older readings later, and the history must hold them at THEIR time, not at the delivery. Each sample is a state of that capability and goes through the same recording rules as a live change (a change too small to matter or no change is not recorded), except the minimum interval between two points; a refusal is reported per series. Administrators and add-ons only; nothing checks that the caller owns the device. A sample dated ahead of the hub clock is out-of-range; one older than the newest point already recorded or pending for its series is out-of-order (a series never goes back). An unknown capability is unknown-cap, a state with no field that keeps history no-history-field, and a series whose newest stored point cannot be read unverifiable: the batch is refused, never accepted blindly.",
   "deviceHistory.setDeviceEnabled": "Turn history recording on or off for one device.",
+  "deviceManager.addFoundTv": "Add a found TV. One that is a device already answers that device; through another add-on, only when their identifiers prove it is the same TV.",
   "deviceManager.addLocation": "Add a label to the curated location registry. No-op when the label (case-insensitive, trimmed) is already present. Empty / whitespace-only inputs throw.",
   "deviceManager.adoptDevice": "Adopt a discovered device via the device-provider capability.",
   "deviceManager.adoptionAdopt": "Adopt one or more discovered candidates via the device-adoption provider.",
@@ -435,6 +436,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.getSettingsSchema": "Get the ConfigUISchema for a device's settings (for admin UI rendering).",
   "deviceManager.getStreamProfileMap": "Get quality→streamId mapping for a camera. Derived from profileHint if not explicitly set.",
   "deviceManager.getStreamSources": "Get stream sources for a camera device.",
+  "deviceManager.getTvSearch": "The last search for TVs and the ones it found that are not devices yet.",
   "deviceManager.getWireableFields": "The readable state fields of one device, per capability: what a picker offers as a source, for example when composing a device from others. Capabilities without a state are omitted. A capability that holds a list of items (e.g. consumables) also gives the fields of each item, marked item: true, plus the itemArray descriptor. includeSynthesizable: true adds the capabilities the device does not have yet but that fit its type and can start empty.",
   "deviceManager.getWrapperActivation": "The STORED wrapper activation for one (device, capName) pair, three-way (value / missing / failed, see WrapperActivationReadSchema).",
   "deviceManager.linkDevices": "Link devices to ONE camera, or unlink some, by explicit id (at most LINK_PICK_LIMIT each way). Show the preview to the user and wait for their yes before confirming. Only the ids named are linked; same-location devices are suggestions the user picks from, never linked on their own. Writes the same linked-devices list the camera's page edits.",
@@ -457,9 +459,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.loadMeta": "Load operator-organisational meta surface for a device. Called by the kernel proxy to populate DeviceContext.deviceMeta before the device class constructor runs. Returns null when the id doesn't resolve to a persisted row.",
   "deviceManager.loadRuntimeState": "Load persisted runtime state. Called at device adopt time.",
   "deviceManager.migrateDevice": "Replace a camera: the new hardware inherits the number the system knows.",
+  "deviceManager.moveToIntegration": "Move a top-level device, with its descendants, to another integration of its addon. The only way to change an owner once it is set.",
   "deviceManager.persistConfig": "Persist device config blob. Called by DeviceConfig.set/setAll().",
   "deviceManager.placeAreaUnder": "Move an existing area (a room) under another existing area (a zone), or make it a root with parent: null. Show the preview to the user and wait for their yes before confirming. Names resolve against existing areas only, a cycle is refused.",
   "deviceManager.placeDeviceInArea": "Put ONE device in an area (a zone or a room) by the area's name or id. Show the preview to the user and wait for their yes before confirming. An unknown area is refused with the closest names; making one needs the explicit create input shown in the preview.",
+  "deviceManager.previewDeviceOwner": "Which integration a device of addonId would be added to, creating nothing. A device that cannot be added is refused with the same reason adoptDevice and createDevice give.",
   "deviceManager.previewLinkDevices": "Dry run of linkDevices: the camera, the devices that would be linked and unlinked by name, and the ids already linked or not linked. A container, the camera itself, an unknown device or a diagnostic-only one is refused; a container's linkable children are listed in the refusal so the user can pick them.",
   "deviceManager.previewPlaceArea": "Dry run of placeAreaUnder: the area's path now and after the move; a cycle or an unknown area or parent is refused.",
   "deviceManager.previewPlaceDevice": "Dry run of placeDeviceInArea: the device, where it is now, where it would go, whether an area would be made and how many descendant devices move with it. An unknown area name is refused with the closest existing names, unless create was asked for.",
@@ -490,7 +494,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setDisabled": "Soft-disable / re-enable the device. Drivers consult BaseDevice.disabled to gate lifecycle hooks.",
   "deviceManager.setDisplay": "Set (or clear) the per-device display override on the meta row. Mirrors setChildLayout persistence; null clears the override entirely. The override unit(s) are normalized (normalizeUnit) at write so the render path's UNIT_TABLE lookups always hit canonical spellings. Persisted, projected, and preserved across re-register/restore. Idempotent.",
   "deviceManager.setIdentifiers": "Declare the device's identifiers — the typed, normalised keys (mac, serial, machine-uuid, vendor-uid, hostname, ip) a later step matches across integrations. Each kind is REPLACED by what this call says (absent = read and found absent, removed) EXCEPT the kinds listed in unread — the reads that FAILED this time — which keep their stored value. An unchanged value keeps its first readAt; a call that changes nothing writes and emits nothing. null clears every read kind. Accepted only from the provider that OWNS the device: the caller stamp the transport sets (callerAddonId) must equal the row's addonId, so an operator session — which carries no stamp — is refused. Build the value with normaliseIdentifiers (@dominevo/types); a device calls it through BaseDevice.declareIdentifiers.",
-  "deviceManager.setIntegrationId": "Stamp (or update) the owning integration id on the device's meta row. Called by the kernel's create() pre-seed path when initialMeta.integrationId is set (analogous to setName / setType). Idempotent.",
+  "deviceManager.setIntegrationId": "Give a device that has no owner its integration (and its descendants with it). Called by the kernel's create() pre-seed path when initialMeta.integrationId is set. The same owner is a no-op; an integration that does not exist or cannot hold the device, and a device another integration already owns, are refused. A child gets the integration of its parent, whatever is asked: parentDeviceId names it while the child's own row does not yet. A move is moveToIntegration.",
   "deviceManager.setLinkDeviceId": "Stamp (or update) the soft-link device id on the device's meta row. Called by the kernel create() pre-seed when initialMeta.linkDeviceId !== undefined. Idempotent.",
   "deviceManager.setLocation": "Update the operator-organisational location label. null clears it. Legacy: an id or name that is an area sets the device's areaId (use setDeviceArea); only a name no area owns falls to the legacy room.",
   "deviceManager.setLocationDescription": "Set (or clear) a location's description. description: null, or a blank string, removes it — an empty description and no description are the same thing to every reader, and storing the first would send an empty line to the model.",
@@ -508,6 +512,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setTags": "Replace the operator tags of one device. The list is normalised on write (trimmed, deduplicated case-insensitively); [] clears them. Tags are not inherited: unlike setLocation, nothing cascades to descendants.",
   "deviceManager.setType": "Update the device type. Writes the meta row, emits a DeviceMetaChanged event. Used by the kernel to apply initialMeta.type before device construction so the device constructs with its real type instead of the allocateDeviceId placeholder 'generic'.",
   "deviceManager.setWrapperActive": "Activate (or deactivate) a wrapper addon for a (device, cap) pair — the per-camera function switch's ONE authority.",
+  "deviceManager.startTvSearch": "Look for TVs now. Answers at once with the search as it stands; getTvSearch follows it. While one runs, that one is answered and no second one starts.",
   "deviceManager.testCreationField": "Test a single form field value during device creation (no device exists yet). formValues carries the live snapshot of every field in the form so probes that depend on multiple fields (e.g. Reolink autodetect needs host + credentials + UID together) can run without a separate round-trip per field. Optional for backwards compatibility.",
   "deviceManager.testField": "Test a field value on an existing device (e.g. probe an RTSP URL). Routes through the device-provider for the owning addon.",
   "deviceManager.unlinkIdentity": "Unlink a linked link: it becomes dismissed (sticky) and its stamped contributions are removed.",
@@ -1091,6 +1096,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
   "notificationAnswers.deliver": "Hand one answer to the addon that raised the notification. A throw is retried.",
+  "notificationAudience.whoMaySee": "Which of these people may see all of these ids.",
   "notificationGroups.clearImage": "Remove the group's image (the original too); the group falls back to its glyph.",
   "notificationGroups.history": "The external posts to groups, newest first, with every member's outcome.",
   "notificationGroups.importImageUrl": "Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original.",
@@ -1146,6 +1152,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.testRule": "Dry-run a rule against recently persisted records (object events for immediate, closed tracks for track-end). Mutation kind only to carry the full rule object safely; no side effects.",
   "notificationRules.updateRule": "Update a notification rule; the full rule must be sent.",
   "notificationSend.cancel": "Cancel the caller's own not-yet-sent notifications by occurrence key.",
+  "notificationSend.getSupport": "What this centre honours of a raise. Raise with a subject through raiseAboutSubject.",
   "notificationSend.raise": "Raise one notification for named recipients. Every recipient gets its own answer; the caller is the transport's stamp (an unstamped call is refused: caller-required).",
   "notificationSource.deleteRule": "Delete one rule.",
   "notificationSource.listKinds": "The rule kinds this addon offers, with their form, in the asked language.",

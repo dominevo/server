@@ -37,6 +37,8 @@ export interface OwnHistoryQuery {
    * it (`nc.listHistory` refuses it from anyone else); a `targetIds` filter still narrows.
    */
   readonly allTargets?: boolean
+  /** Who reads: a row whose subject they were not allowed is left out. Absent = every such row is. */
+  readonly viewerUserId?: string
   readonly limit: number
 }
 
@@ -74,6 +76,8 @@ export interface OwnHistoryDeps {
   }) => Promise<readonly NcHistoryEntry[]>
   /** The target ids the caller owns. */
   readonly ownTargetIds: () => Promise<readonly string[]>
+  /** Whether a row {@link readBatch} answered is hidden from the reader; asked after paging. */
+  readonly isHidden?: (rowId: string) => boolean
 }
 
 export interface OwnHistoryPage {
@@ -146,6 +150,7 @@ export async function listOwnHistory(
       if (!pastCursor(row, query.until, query.untilId)) continue
       if (query.kinds !== undefined && !query.kinds.includes(row.recordKind)) continue
       if (query.targetIds !== undefined && !query.targetIds.includes(row.targetId)) continue
+      if (deps.isHidden?.(row.id) === true) continue
       if (out.length >= query.limit) continue
       if (query.allTargets === true || own.has(row.targetId)) out.push(row)
     }

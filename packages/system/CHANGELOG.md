@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
 - The push to the Dominevo app carries what each alarm button does; an oversized push gives that up before any picture or button
+- A question about who may be told of a subject carries the verified id of the addon that asks.
+- Hub: administrators can search for TVs on the network that are not added yet, and add one. A TV that answers to both the Chromecast and the DLNA add-on is listed once for each
 
 ### Changed
 
@@ -298,6 +300,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule of an add-on says which of its destinations are switched off or gone, only to a person who may see all of them
 - The hub proxy drops every caller and share header a client sends to an addon and writes its own, on HTTP as on WebSocket
 - A phone that loses the answer while it renews its sign-in can ask again and stays signed in; apps that do not use this see no change
+- A device added while another add of its addon runs is never removed by mistake, and a camera is never put under a recorder whose kind is not known yet
+- Network discovery: asking the hosts of a saved subnet for several device types is spread out instead of sent all at once, and one search that fails no longer loses what the others found
 
 ### Removed
 
@@ -347,6 +351,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person who is no longer an administrator can change, mute and switch off a rule that names another person's destination; only a destination that is added is checked
 - A form for a notification rule keeps offering the destinations that can be read while an add-on that holds others is switched off or broken; one that cannot be checked says so, it is not called not allowed
 - A file an addon stops sending half-way now ends as a cut download; before, the browser waited for ever
+- A media renderer that comes back on another port, or shares its host with another one, is noticed at once by passive discovery; a scan for several UPnP device versions takes no longer than one
 
 ## [1.2.537] - 2026-11-01
 

@@ -70,6 +70,20 @@ describe('stampCallerAddonId', () => {
     ).toEqual({ answerId: 'a' })
   })
 
+  it('notification-audience is a stamped cap: the asked addon sees who asks, never a claim (planning#1589)', () => {
+    const asked = { ids: ['a'], userIds: ['u'] }
+    expect(
+      stampCallerForCap('notification-audience', { ...asked, callerAddonId: 'spoof' }, 'real'),
+    ).toEqual({ ...asked, callerAddonId: 'real' })
+    expect(
+      stampCallerForCap(
+        'notification-audience',
+        { ...asked, callerAddonId: 'pipeline-analytics' },
+        undefined,
+      ),
+    ).toEqual(asked)
+  })
+
   it('leaves unclaimed args and non-objects alone', () => {
     const args = { ref: 'r' }
     expect(stampCallerAddonId(args, undefined)).toBe(args)

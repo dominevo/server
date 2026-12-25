@@ -1,5 +1,6 @@
+import { normaliseIdentifiers } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { classifyIdentityMatch } from '../device-identity-index.js'
+import { classifyIdentityMatch, isProvenSame } from '../device-identity-index.js'
 
 const mac = { key: 'mac', value: 'aa:bb:cc:00:11:22' } as const
 const mac2 = { key: 'mac', value: '00:11:22:33:44:55' } as const
@@ -23,5 +24,17 @@ describe('classifyIdentityMatch — the pair rule (planning#593)', () => {
   it('weak keys alone, or nothing, → no candidate', () => {
     expect(classifyIdentityMatch([ip, hostname])).toBeNull()
     expect(classifyIdentityMatch([])).toBeNull()
+  })
+})
+
+describe('isProvenSame', () => {
+  const of = (mac: string | null, address: string) =>
+    normaliseIdentifiers({ mac, ip: address }).identifiers
+  it('takes the grade a link is made at by itself, and nothing less', () => {
+    const one = of('02:00:5e:10:00:01', '192.0.2.10')
+    expect(isProvenSame(one, of('02:00:5e:10:00:01', '192.0.2.10'))).toBe(true)
+    expect(isProvenSame(one, of('02:00:5e:10:00:01', '192.0.2.11'))).toBe(false)
+    expect(isProvenSame(one, of(null, '192.0.2.10'))).toBe(false)
+    expect(isProvenSame(one, null)).toBe(false)
   })
 })

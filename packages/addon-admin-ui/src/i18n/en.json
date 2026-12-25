@@ -905,7 +905,8 @@
         "targetDisabled": "The notifier is disabled",
         "escalationNotNeeded": "Not needed: the member it backs up received it",
         "recipientMuted": "The person muted this group",
-        "memberNotOwned": "Skipped: this notifier no longer belongs to the group owner"
+        "memberNotOwned": "Skipped: this notifier no longer belongs to the group owner",
+        "subjectNotAllowed": "Skipped: this person may not see what it is about"
       },
       "memberPending": "Still delivering: the outcome is not known yet",
       "attachmentsRelativeHint": "A path starting with / is resolved against the hub's Public endpoint. Use a full URL if the receiving end cannot reach it."
@@ -2235,7 +2236,11 @@
     "discoveryProposals": {
       "title": "Found in the background",
       "dismiss": "Dismiss",
-      "adopt": "Adopt"
+      "adopt": "Adopt",
+      "added": "{{name}} was added.",
+      "addedTo": "{{name}} was added to the integration {{integration}}.",
+      "addedToNew": "{{name}} was added. The integration {{integration}} was created for it.",
+      "unknownError": "Unknown error"
     },
     "filters": "Integration filters",
     "clearFilters": "Clear filters",

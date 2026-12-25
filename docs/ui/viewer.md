@@ -40,7 +40,7 @@ styles:
 | A Library page's header | `LibraryFilterBar` — chips, then sort (⇅), `⋯` (`HeaderOverflowMenu` items via `more`) and the primary "+" (`primary`) in ONE row, the count as `summary` |
 | A Library grid tile | `LibraryTile` + `useLibraryGrid` (`library-grid.ts`: 2 / 3 / 4 / 5 columns by list width; People: `shape="square"` + the events column rule) |
 | Filter chips | `FilterChip`, `ChipMultiselect`, `ScopeBar` |
-| Loading / progress / connecting | `SkeletonBox`, `ProgressStrip`, `ConnectingIndicator` |
+| Loading / progress / connecting | `SkeletonBox` (absolute: it fills its parent, so put each one in a parent that has the size of the result, never a size on the box itself), `ProgressStrip`, `ConnectingIndicator` |
 | A crash boundary | `RenderErrorBoundary` |
 | A tooltip | `Tooltip` |
 | A screen header | `ScreenHeader` (`src/components/ScreenHeader.tsx`) |

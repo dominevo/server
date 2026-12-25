@@ -188,6 +188,22 @@ interface DeviceStateProviderLike {
   }) => Promise<Record<string, unknown> | null>
 }
 
+/** The integrations the specs below hand to their devices: the owner rule refuses any other. */
+const INTEGRATIONS: Readonly<Record<string, readonly string[]>> = {
+  rtsp: ['ha-integration-1', 'int-X', 'int-Y'],
+  ha: ['integ-A', 'integ-B', 'integ-AA', 'integ-BB', 'int_x', 'int_keep', 'int_idem', 'int_p'],
+  'provider-rtsp': ['int_0007'],
+  'provider-onvif': ['int_0008'],
+}
+
+/** `integrations.list` of a hub holding those of `addonIds`. */
+function integrationsApi(addonIds: readonly string[]) {
+  const rows = addonIds.flatMap((addonId) =>
+    (INTEGRATIONS[addonId] ?? []).map((id) => ({ id, addonId, name: id, enabled: true })),
+  )
+  return { list: { query: async () => rows } }
+}
+
 async function setup(
   registryOrNull?: DeviceRegistry | null,
   extraApi?: Record<string, unknown>,
@@ -209,7 +225,11 @@ async function setup(
   const settingsStoreApi = store.api
   const records = await makeRecordsAccessForOwner('device-manager')
   const ctx = {
-    api: { settingsStore: settingsStoreApi, ...extraApi },
+    api: {
+      settingsStore: settingsStoreApi,
+      integrations: integrationsApi(['rtsp', 'ha']),
+      ...extraApi,
+    },
     id: 'device-manager',
     logger: makeLogger(),
     eventBus,
@@ -1997,7 +2017,7 @@ describe('DeviceManagerAddon', () => {
       const { provider } = await setup(null)
       await expect(
         provider.setIntegrationId({ deviceId: 99999, integrationId: 'x' }),
-      ).rejects.toThrow(/stampIntegrationId: unknown device id=99999/)
+      ).rejects.toThrow(/unknown device id=99999/)
     })
   })
 
@@ -3162,7 +3182,7 @@ describe('DeviceManagerAddon', () => {
   // ── applyInitialMeta (batched meta pre-seed) ─────────────────────────────────
 
   describe('applyInitialMeta', () => {
-    it('applies every provided field in ONE row write', async () => {
+    it('applies every provided field in ONE row write, after the owner by its own rule', async () => {
       const { provider, store } = await setup(null)
 
       const { id } = await provider.allocateDeviceId({ addonId: 'ha', stableId: 'acc-1' })
@@ -3187,18 +3207,12 @@ describe('DeviceManagerAddon', () => {
         role: 'numeric-sensor',
       })
 
-      // Exactly one row write — the whole point of the batch setter.
+      // One write for the fields (the whole point of the batch setter) and the owner's (D1256).
       const rowWrites = deviceRowWrites(store, before)
-      expect(rowWrites).toHaveLength(1)
-      expect(rowWrites[0]?.columns).toEqual(
-        expect.arrayContaining([
-          'name',
-          'locationId',
-          'type',
-          'integrationId',
-          'linkDeviceId',
-          'role',
-        ]),
+      expect(rowWrites).toHaveLength(2)
+      expect(rowWrites[0]?.columns).toEqual(['integrationId'])
+      expect(rowWrites[1]?.columns).toEqual(
+        expect.arrayContaining(['name', 'locationId', 'type', 'linkDeviceId', 'role']),
       )
 
       const info = await provider.getDevice({ deviceId: id })
@@ -3421,7 +3435,9 @@ describe('DeviceManagerAddon', () => {
    * call back into the device-manager provider to persist the device (mirroring
    * what a real addon provider does before returning the summary).
    */
-  async function setupWithDeviceProvider(): Promise<{
+  async function setupWithDeviceProvider(
+    owners: readonly string[] = ['provider-rtsp', 'provider-onvif'],
+  ): Promise<{
     provider: IDeviceManagerProvider
     settings: ReturnType<typeof makeSettings>
     emitted: unknown[]
@@ -3527,7 +3543,7 @@ describe('DeviceManagerAddon', () => {
     const settingsStoreApi = store.api
     const records = await makeRecordsAccessForOwner('device-manager')
     const ctx = {
-      api: { settingsStore: settingsStoreApi },
+      api: { settingsStore: settingsStoreApi, integrations: integrationsApi(owners) },
       id: 'device-manager',
       logger: makeLogger(),
       eventBus,
@@ -3543,6 +3559,7 @@ describe('DeviceManagerAddon', () => {
           getNativeCapsForDevice: vi.fn(() => []),
           unregisterAllNativeForDevice: vi.fn(),
           setStatusOverlay: vi.fn(),
+          getProviderByAddon: vi.fn(() => null),
         },
       },
     }
@@ -3609,8 +3626,8 @@ describe('DeviceManagerAddon', () => {
       expect(info?.integrationId).toBe('int_0007')
     })
 
-    it('does not set integrationId when omitted (back-compat)', async () => {
-      const { provider } = await setupWithDeviceProvider()
+    it('an addon with no integrations gets a device with none', async () => {
+      const { provider } = await setupWithDeviceProvider([])
       const summary = await provider.createDevice({
         addonId: 'provider-rtsp',
         type: DeviceType.Camera,
@@ -3646,131 +3663,14 @@ describe('DeviceManagerAddon', () => {
       expect(info?.integrationId).toBe('int_0008')
     })
 
-    it('does not set integrationId when omitted (back-compat)', async () => {
-      const { provider } = await setupWithDeviceProvider()
+    it('an addon with no integrations gets a device with none', async () => {
+      const { provider } = await setupWithDeviceProvider([])
       const summary = await provider.adoptDevice({
         addonId: 'provider-onvif',
         candidate: sampleCandidate,
       })
       const info = await provider.getDevice({ deviceId: summary.id })
       expect(info?.integrationId).toBeUndefined()
-    })
-  })
-
-  // ── stamp-failure best-effort (createDevice: warn + still returns summary) ──
-
-  describe('createDevice forwarder — stamp failure is best-effort', () => {
-    it('still returns the device summary and calls logger.warn when the stamp write throws', async () => {
-      const addon = new DeviceManagerAddon()
-      const settings = makeSettings()
-      const { bus: eventBus } = makeEventBus()
-      const logger = makeLogger()
-
-      const providerRef: { current: IDeviceManagerProvider | null } = { current: null }
-      let fakeSeq = 0
-
-      const fakeDeviceProvider = {
-        supportsManualCreation: vi.fn(async () => true),
-        supportsDiscovery: vi.fn(async () => false),
-        createDevice: vi.fn(
-          async ({ type, config }: { type: string; config: Record<string, unknown> }) => {
-            const stableId = `fake-stamp-fail-${fakeSeq++}`
-            const { id } = await providerRef.current!.allocateDeviceId({
-              addonId: 'provider-rtsp',
-              stableId,
-            })
-            await providerRef.current!.registerDevice({
-              addonId: 'provider-rtsp',
-              stableId,
-              id,
-              type,
-              name: stableId,
-              parentDeviceId: null,
-              config,
-            })
-            return {
-              id,
-              stableId,
-              addonId: 'provider-rtsp',
-              type,
-              name: stableId,
-              parentDeviceId: null,
-              online: true,
-              features: [],
-              config,
-            }
-          },
-        ),
-      }
-
-      const waitForProvider = vi.fn(async (_capName: string, addonId: string) => {
-        if (addonId === 'provider-rtsp') return fakeDeviceProvider
-        return null
-      })
-
-      const store = await makeSettingsStoreApi()
-      const settingsStoreApi = store.api
-      const records = await makeRecordsAccessForOwner('device-manager')
-      const ctx = {
-        api: { settingsStore: settingsStoreApi },
-        id: 'device-manager',
-        logger,
-        eventBus,
-        addonConfig: {},
-        dataDir: '/tmp',
-        settings,
-        records,
-        kernel: {
-          deviceRegistry: null,
-          capabilityRegistry: {
-            waitForProvider,
-            getNativeProvider: vi.fn(() => null),
-            getNativeCapsForDevice: vi.fn(() => []),
-            unregisterAllNativeForDevice: vi.fn(),
-            setStatusOverlay: vi.fn(),
-          },
-        },
-      }
-
-      const initResult = await addon.initialize(ctx as unknown as AddonContext)
-      let providers: readonly ProviderRegistration[] | undefined
-      if (Array.isArray(initResult)) providers = initResult
-      else if (initResult) providers = initResult.providers
-      const first = providers?.[0]
-      if (!first) throw new Error('DeviceManagerAddon did not return provider registrations')
-
-      const provider = first.provider as IDeviceManagerProvider
-      providerRef.current = provider
-
-      // Inject a failure on the stamp write: the row write that NAMES the
-      // `integrationId` column (i.e. `stampIntegrationId`) throws. All other
-      // writes — `allocateDeviceId`'s upsert, `registerDevice`'s registration
-      // upsert — pass through normally.
-      const realUpdateWhere = store.api.updateWhere.mutate
-      store.api.updateWhere.mutate = async (
-        input: Parameters<typeof realUpdateWhere>[0],
-      ): Promise<Awaited<ReturnType<typeof realUpdateWhere>>> => {
-        const data = input.data
-        if (data !== null && typeof data === 'object' && 'integrationId' in data) {
-          throw new Error('simulated stamp write failure')
-        }
-        return realUpdateWhere(input)
-      }
-
-      // createDevice MUST resolve (not throw) and return a valid summary.
-      const summary = await provider.createDevice({
-        addonId: 'provider-rtsp',
-        type: DeviceType.Camera,
-        config: { host: '5.6.7.8' },
-        integrationId: 'int_fail_test',
-      })
-      expect(summary.id).toBeTypeOf('number')
-
-      // The scoped logger warn must have been called with the stamp-failure message.
-      expect(logger.warn).toHaveBeenCalledWith(
-        'createDevice: integrationId stamp failed (device created)',
-        expect.objectContaining({ meta: expect.objectContaining({ error: expect.any(String) }) }),
-      )
     })
   })
 

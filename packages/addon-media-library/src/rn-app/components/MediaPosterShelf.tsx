@@ -8,7 +8,12 @@ import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaUrls } from '../use-media.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaPoster } from './MediaPoster.js'
-import { MediaRail, type MediaRailProps } from './MediaRail.js'
+import {
+  MediaRail,
+  MediaRailSkeleton,
+  type MediaRailProps,
+  type MediaRailSkeletonProps,
+} from './MediaRail.js'
 
 export interface MediaPosterShelfProps<T extends MediaItemSummary>
   extends Omit<MediaRailProps, 'children'> {
@@ -67,6 +72,13 @@ export function MediaPosterShelf<T extends MediaItemSummary>({
       })}
     </MediaRail>
   )
+}
+
+/** A shelf of posters on its way. */
+export function MediaPosterShelfSkeleton(
+  props: Omit<MediaRailSkeletonProps, 'lines'>,
+): React.JSX.Element {
+  return <MediaRailSkeleton {...props} lines={[styles.name]} />
 }
 
 const styles = StyleSheet.create({

@@ -4,13 +4,15 @@
  * list, and the pill of a title.
  */
 import React from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { haptics, Icon, SkeletonBox, StatusPill, useKitTheme } from '@dominevo/viewer-kit'
-import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { haptics, Icon, StatusPill, useKitTheme } from '@dominevo/viewer-kit'
+import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import type { FollowPill, Phrase } from '../media-catalogue.js'
 import { episodeCode } from '../media-progress.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaErrorState } from '../MediaErrorState.js'
+import { CATALOGUE_ROW_HEIGHT, MediaCatalogueRowSkeleton } from './MediaCatalogueRow.js'
+import { MediaSkeletonText, fillCount, skeletonKeys } from './MediaSkeleton.js'
 
 /** What a list needs of its query. */
 export interface ListQuery<T> {
@@ -19,13 +21,51 @@ export interface ListQuery<T> {
   readonly refetch: () => unknown
 }
 
+/** What a list looks like while it is read. */
+export interface CatalogueShape {
+  /** Its rows have a picture. */
+  readonly poster?: boolean
+  /** It has headings, one every so many rows. */
+  readonly headingEvery?: number
+  /** How much of the page is its own: all of it, unless other lists stand under it. */
+  readonly share?: number
+}
+
 export interface CatalogueListProps<T> {
   readonly query: ListQuery<T>
   readonly failedTitle: string
+  readonly shape?: CatalogueShape
   readonly children: (rows: readonly T[]) => React.ReactNode
 }
 
-const SHADOWS = [0, 1, 2, 3]
+const HEADING_WIDTH = 140
+
+/** As many rows as fill the list's part of the page, each where a row will be. */
+export function CatalogueListSkeleton({
+  poster = false,
+  headingEvery,
+  share = 1,
+}: CatalogueShape): React.JSX.Element {
+  const { height } = useWindowDimensions()
+  const rowHeight = poster ? CATALOGUE_ROW_HEIGHT.poster : CATALOGUE_ROW_HEIGHT.plain
+  return (
+    <View testID="media-catalogue-loading">
+      {skeletonKeys(fillCount(height * share, rowHeight)).map((row) => {
+        const headed = headingEvery !== undefined && row % headingEvery === 0
+        return (
+          <View key={row}>
+            {headed ? (
+              <View style={styles.headingSpace}>
+                <MediaSkeletonText style={styles.headingText} width={HEADING_WIDTH} />
+              </View>
+            ) : null}
+            <MediaCatalogueRowSkeleton poster={poster} first={row === 0 || headed} />
+          </View>
+        )
+      })}
+    </View>
+  )
+}
 
 /**
  * A list once it is known. While it is read there are shadows; one that could not be read says so,
@@ -34,19 +74,13 @@ const SHADOWS = [0, 1, 2, 3]
 export function CatalogueList<T>({
   query,
   failedTitle,
+  shape,
   children,
 }: CatalogueListProps<T>): React.JSX.Element {
   const { data } = query
   if (query.isError && (data === undefined || data.length === 0))
     return <MediaErrorState title={failedTitle} onRetry={() => void query.refetch()} />
-  if (data === undefined)
-    return (
-      <View style={styles.shadows} testID="media-catalogue-loading">
-        {SHADOWS.map((row) => (
-          <SkeletonBox key={row} style={styles.shadow} />
-        ))}
-      </View>
-    )
+  if (data === undefined) return <CatalogueListSkeleton {...shape} />
   return <>{children(data)}</>
 }
 
@@ -64,7 +98,11 @@ export function CatalogueHeading({
   return (
     <Text
       accessibilityRole="header"
-      style={[styles.heading, { color: strong ? colors.primary : colors.foregroundMuted }]}
+      style={[
+        styles.headingText,
+        styles.headingSpace,
+        { color: strong ? colors.primary : colors.foregroundMuted },
+      ]}
     >
       {text}
     </Text>
@@ -137,8 +175,6 @@ export function usePhrases(): (phrases: readonly Phrase[]) => string {
 }
 
 const styles = StyleSheet.create({
-  shadows: { gap: SPACING.lg, paddingVertical: SPACING.md },
-  shadow: { height: 66, borderRadius: RADIUS.xl },
   notice: { flexDirection: 'row', gap: SPACING.md, paddingTop: SPACING.lg },
   noticeText: { flex: 1, fontSize: TYPOGRAPHY.size.sm, lineHeight: 17 },
   noticeAction: {
@@ -146,10 +182,6 @@ const styles = StyleSheet.create({
     fontWeight: TYPOGRAPHY.weight.bold,
     lineHeight: 17,
   },
-  heading: {
-    fontSize: TYPOGRAPHY.size.sm,
-    fontWeight: TYPOGRAPHY.weight.bold,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.sm,
-  },
+  headingText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold },
+  headingSpace: { paddingTop: SPACING.xl, paddingBottom: SPACING.sm },
 })

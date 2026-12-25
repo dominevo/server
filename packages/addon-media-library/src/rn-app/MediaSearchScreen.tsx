@@ -8,9 +8,10 @@ import { MediaErrorState } from './MediaErrorState.js'
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useBottomInset } from './media-bottom-inset.js'
-import { RADIUS, SCREEN_GUTTER, SPACING } from './media-tokens.js'
+import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaElsewhereSection } from './MediaElsewhereSection.js'
-import { MediaPosterGrid } from './MediaPosterGrid.js'
+import { MediaPosterGrid, MediaPosterGridSkeleton } from './MediaPosterGrid.js'
+import { MediaSkeletonText } from './components/MediaSkeleton.js'
 import {
   SEARCH_ALL_SIZE,
   SEARCH_QUERY_MAX,
@@ -105,7 +106,16 @@ export function MediaSearchScreen(): React.JSX.Element {
           )}
           onRetry={() => void results.refetch()}
         />
-      ) : short === undefined || titles === null ? null : resultCount(short) === 0 ? (
+      ) : short === undefined || titles === null ? (
+        <MediaPosterGridSkeleton
+          testID="media-search-pending"
+          header={
+            <View style={styles.titlesHeading}>
+              <MediaSkeletonText style={styles.headingShadow} width={120} />
+            </View>
+          }
+        />
+      ) : resultCount(short) === 0 ? (
         // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
         <ScrollView
           contentContainerStyle={{
@@ -155,6 +165,7 @@ export function MediaSearchScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
+  headingShadow: { fontSize: TYPOGRAPHY.size.lg },
   titlesHeading: { paddingBottom: SPACING.md },
   // The grid pads its rows; the groups under it carry their own gutter.
   footer: { marginHorizontal: -SCREEN_GUTTER },

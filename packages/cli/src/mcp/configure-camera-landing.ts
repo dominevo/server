@@ -1,14 +1,17 @@
 /**
- * Where a camera lands (planning#1206): the integration (instance) that owns it.
+ * Where a camera lands (planning#1206, D1256): the integration (instance) that owns it.
  *
- * A device created or adopted without an `integrationId` is an orphan: the
- * Integrations page does not list it and a cascade delete never reaches it. This
- * file reads the integrations a provider already has, decides which one a new
- * device goes into, creates the instance when the provider needs one that does not
- * exist yet, and reads the device list back so no tool claims a device it did not see.
+ * The HUB decides it: `deviceManager.previewDeviceOwner` answers it here, for a preview, with the
+ * same rule `adoptDevice` and `createDevice` apply when they add the device. This file asks it,
+ * creates the instance of an integration candidate (a hub or an account, which only its own form
+ * can describe), and reads the lists back so no tool claims a device it did not see.
  */
 import type { HubClient } from '@dominevo/develop'
-import { defaultIntegrationName } from '@dominevo/types'
+import {
+  defaultIntegrationName,
+  type DeviceOwnerPreview,
+  DeviceOwnerPreviewSchema,
+} from '@dominevo/types'
 import { z } from 'zod'
 import type { FormField } from './configure-support.js'
 import { readQuery, reasonOf, type Read } from './ops-hub.js'
@@ -30,17 +33,8 @@ export interface IntegrationRow {
   readonly name: string
 }
 
-/** The integration a new device is written into. */
-export type Landing =
-  | {
-      readonly kind: 'instance'
-      readonly integrationId: string
-      readonly name: string
-    }
-  | { readonly kind: 'new-instance'; readonly instanceKind: string | undefined }
-  | { readonly kind: 'choose'; readonly options: readonly IntegrationRow[] }
-  /** The provider has no integration concept (it describes no instance kind). */
-  | { readonly kind: 'none' }
+/** Where the hub would add a new device. */
+export type Landing = DeviceOwnerPreview
 
 export async function readIntegrationRows(
   client: HubClient,
@@ -85,41 +79,25 @@ export async function resolveInstanceKind(
   return { ok: true, value: first.id }
 }
 
-export async function resolveLanding(
+/** What a hub released before `previewDeviceOwner` answers. */
+const MISSING_METHOD = /no procedure found|has no method "/i
+
+const HUB_TOO_OLD =
+  'this hub is older than this tool and cannot say which integration a new device goes to (deviceManager.previewDeviceOwner). Nothing was added: update the hub first (`serverManagement.applyServerUpdate`), then run this again'
+
+/** Ask the hub where a new device of the provider goes; its refusal is the reason. Creates nothing. */
+export async function readLanding(
   client: HubClient,
   addonId: string,
   requested: string | undefined,
 ): Promise<Read<Landing>> {
-  const rows = await readIntegrationRows(client, addonId)
-  if (!rows.ok) return rows
-  if (requested !== undefined) {
-    const found = rows.value.find((r) => r.id === requested)
-    if (found === undefined) {
-      return {
-        ok: false,
-        reason: `integrationId "${requested}" is not an integration of ${addonId} (it has: ${rows.value.map((r) => r.id).join(', ') || 'none'})`,
-      }
-    }
-    return {
-      ok: true,
-      value: { kind: 'instance', integrationId: found.id, name: found.name },
-    }
-  }
-  const only = rows.value[0]
-  if (rows.value.length === 1 && only !== undefined) {
-    return {
-      ok: true,
-      value: { kind: 'instance', integrationId: only.id, name: only.name },
-    }
-  }
-  if (rows.value.length > 1) return { ok: true, value: { kind: 'choose', options: rows.value } }
-  const kind = await resolveInstanceKind(client, addonId)
-  if (!kind.ok) return kind
-  if (kind.value === null) return { ok: true, value: { kind: 'none' } }
-  return {
-    ok: true,
-    value: { kind: 'new-instance', instanceKind: kind.value },
-  }
+  const read = await readQuery(
+    client,
+    'deviceManager.previewDeviceOwner',
+    { addonId, ...(requested !== undefined ? { integrationId: requested } : {}) },
+    DeviceOwnerPreviewSchema,
+  )
+  return !read.ok && MISSING_METHOD.test(read.reason) ? { ok: false, reason: HUB_TOO_OLD } : read
 }
 
 export type InstanceCreated =

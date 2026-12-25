@@ -19,15 +19,22 @@ import {
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import type { Followed } from '@dominevo/types'
-import { MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
+import { CALENDAR_SHAPE, MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
 import { MediaCatalogueFollowed, MediaCatalogueHits } from './components/MediaCatalogueFollowed.js'
+import { CatalogueCard, CatalogueStack } from './components/MediaCatalogueFrame.js'
 import { MediaFollowSheet } from './components/MediaFollowSheet.js'
-import { CatalogueList, CatalogueNotice, usePhrases } from './components/MediaCatalogueParts.js'
+import {
+  CatalogueListSkeleton,
+  CatalogueNotice,
+  usePhrases,
+} from './components/MediaCatalogueParts.js'
+import { MediaSkeleton } from './components/MediaSkeleton.js'
+import { MediaErrorState } from './MediaErrorState.js'
 import { useBottomInset } from './media-bottom-inset.js'
 import { CALENDAR_DAYS, followedLine, isForbidden, lacksSomething } from './media-catalogue.js'
 import { useMediaFrame } from './media-frame.js'
 import { moviePath, seriesPath } from './media-routes.js'
-import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { useCatalogueWrites, useFollowCalendar, useFollowed } from './use-catalogue.js'
 import { useDebounced } from './use-debounced.js'
 import { useKeptScroll } from './use-kept-scroll.js'
@@ -52,18 +59,19 @@ export function MediaCatalogueScreen(): React.JSX.Element {
   if (!refused && (confirmed || first.data !== undefined)) return <Catalogue />
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      {refused ? (
+      {first.isError && !refused ? (
+        <MediaErrorState
+          title={t('media.catalogue.followedFailed')}
+          onRetry={() => void first.refetch()}
+        />
+      ) : refused ? (
         <EmptyState
           icon="library"
           title={t('media.catalogue.adminOnly')}
           body={t('media.catalogue.adminOnlyBody')}
         />
       ) : (
-        <View style={styles.content}>
-          <CatalogueList query={first} failedTitle={t('media.catalogue.followedFailed')}>
-            {() => null}
-          </CatalogueList>
-        </View>
+        <CatalogueShadows />
       )}
     </View>
   )
@@ -150,7 +158,7 @@ function Catalogue(): React.JSX.Element {
     ) : (
       <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
     )
-  const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]
+  const daysAhead = t('media.catalogue.daysAhead', { count: CALENDAR_DAYS })
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
@@ -167,24 +175,24 @@ function Catalogue(): React.JSX.Element {
       >
         {framed ? (
           <>
-            <View style={styles.left}>
-              <View style={card}>
-                <View style={styles.cardHead}>
-                  <CardTitle title={t('media.catalogue.tabTitles')} count={shownCount} />
-                  {filter === null ? null : <View style={styles.headFilter}>{filter}</View>}
-                  <View style={styles.search}>{search}</View>
-                </View>
+            <CatalogueStack>
+              <CatalogueCard
+                title={t('media.catalogue.tabTitles')}
+                count={shownCount}
+                end={
+                  <>
+                    {filter === null ? null : <View style={styles.headFilter}>{filter}</View>}
+                    <View style={styles.search}>{search}</View>
+                  </>
+                }
+              >
                 {unread}
                 {titles}
-              </View>
-            </View>
-            <View style={[card, styles.right]}>
-              <CardTitle
-                title={t('media.catalogue.tabCalendar')}
-                count={t('media.catalogue.daysAhead', { count: CALENDAR_DAYS })}
-              />
+              </CatalogueCard>
+            </CatalogueStack>
+            <CatalogueCard column title={t('media.catalogue.tabCalendar')} count={daysAhead}>
               <MediaCatalogueCalendar query={calendar} />
-            </View>
+            </CatalogueCard>
           </>
         ) : (
           <>
@@ -238,21 +246,41 @@ function Catalogue(): React.JSX.Element {
   )
 }
 
-interface CardTitleProps {
-  readonly title: string
-  readonly count: string | null
-}
-
-function CardTitle({ title, count }: CardTitleProps): React.JSX.Element {
-  const { colors } = useKitTheme()
+/**
+ * The page before it is known whether this person may see it: laid out as the Catalogue, with nothing
+ * to press and nothing asked of the hub, so the page that follows takes its place without a jump.
+ */
+function CatalogueShadows(): React.JSX.Element {
+  const t = useMediaT()
+  const { framed } = useMediaFrame()
+  if (!framed)
+    return (
+      <View style={[styles.content, styles.shadows]}>
+        <MediaSkeleton style={styles.tabsShadow} />
+        <View style={styles.phoneSearch}>
+          <MediaSkeleton style={styles.searchShadow} />
+        </View>
+        <CatalogueListSkeleton poster />
+      </View>
+    )
   return (
-    <View style={styles.cardTitle}>
-      <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
-        {title}
-      </Text>
-      {count === null ? null : (
-        <Text style={[styles.count, { color: colors.foregroundMuted }]}>{count}</Text>
-      )}
+    <View style={[styles.columns, styles.shadows]}>
+      <CatalogueStack>
+        <CatalogueCard
+          title={t('media.catalogue.tabTitles')}
+          count={null}
+          end={<MediaSkeleton style={[styles.search, styles.searchShadow]} />}
+        >
+          <CatalogueListSkeleton poster />
+        </CatalogueCard>
+      </CatalogueStack>
+      <CatalogueCard
+        column
+        title={t('media.catalogue.tabCalendar')}
+        count={t('media.catalogue.daysAhead', { count: CALENDAR_DAYS })}
+      >
+        <CatalogueListSkeleton {...CALENDAR_SHAPE} />
+      </CatalogueCard>
     </View>
   )
 }
@@ -274,20 +302,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING['2xl'],
     paddingTop: SPACING.md,
   },
-  left: { flex: 1.3, gap: SPACING['2xl'] },
-  right: { flex: 1 },
-  card: { borderWidth: 1, borderRadius: RADIUS.xl, padding: SPACING.xl, gap: SPACING.sm },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xl },
-  cardTitle: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: SPACING.md,
-  },
   // the heading and the chip keep their words on one line: the field is what gives way
   search: { width: 300, flexShrink: 1 },
   headFilter: { flexGrow: 0, flexShrink: 0 },
-  title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   count: { fontSize: TYPOGRAPHY.size.sm },
+  shadows: { flex: 1, overflow: 'hidden' },
+  tabsShadow: { height: 40 },
+  searchShadow: { height: 44 },
 })

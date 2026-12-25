@@ -1,8 +1,13 @@
 import { z } from 'zod'
+import { DeviceIdentifiersSchema } from '../device/device-identifiers.js'
 import { DeviceType } from '../device/device-type.js'
 import { SourceInfoSchema } from '../device/source-info.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+
+/** What a provider's network discovery can find, where a caller searches for one kind of thing only. */
+export const DiscoverySubjectSchema = z.enum(['video-player'])
+export type DiscoverySubject = z.infer<typeof DiscoverySubjectSchema>
 
 const ProviderStatusSchema = z.object({
   connected: z.boolean(),
@@ -18,6 +23,12 @@ const ProviderStatusSchema = z.object({
    * — the provider twin of the runner's `getLocalLoad().motionSliceWriter`.
    */
   motionSliceWriter: z.literal('orchestrator').optional(),
+  /**
+   * What its discovery finds: `video-player` = devices the hub can play a film on. ABSENT = none of
+   * these, or a provider built before the field. A status that could not be read is neither: the
+   * caller does not know.
+   */
+  findsOnNetwork: z.array(DiscoverySubjectSchema).readonly().optional(),
 })
 
 const DiscoveredDeviceSchema = z.object({
@@ -165,6 +176,18 @@ const DiscoveryCandidateSchema = z.object({
    * A model hint, confirmed at adopt; absent = unknown (never "known single-lens").
    */
   multiLens: z.boolean().optional(),
+  /** The model it announces, for a person to read. Absent = it did not say. */
+  model: z.string().optional(),
+  /**
+   * Whether it shows video: `false` = it said it does not (a speaker). Absent = not known, which a
+   * caller never reads as either.
+   */
+  playsVideo: z.boolean().optional(),
+  /**
+   * What the found device IS, in the terms a device declares (D1059), so the hub can tell that two
+   * providers found the same one, or that it is already a device. Absent = nothing was read.
+   */
+  identifiers: DeviceIdentifiersSchema.optional(),
 })
 
 /**

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An addon can say what a notification or an event is about, and the hub asks it who may be told (capability notification-audience).
+
+### Changed
+
+- raiseAboutSubject and notification-send.getSupport: an addon raises a notification about something not everybody may see only when the notification centre checks it.
+- Device manager: administrators can search for TVs on the network that are not added yet and add one
+
+## [0.1.146] - 2026-12-25
+
+### Changed
+
+- Adding a device answers the integration it was put in; new methods to preview that choice and to move a device to another integration
+- An integration can say that its kind is not known yet, and a new child device can name its parent when it is given an integration
+
 ## [0.1.145] - 2026-12-25
 
 ### Added

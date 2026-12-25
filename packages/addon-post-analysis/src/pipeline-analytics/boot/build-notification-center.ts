@@ -14,6 +14,7 @@ import {
   errMsg,
   instanceSourceOverApi,
   kebabToCamel,
+  notificationAudienceCapability,
   readCalendarPeople,
   readDeviceStateFrom,
   sensorLevelCapOf,
@@ -47,6 +48,7 @@ import {
   NC_TRACKS_AT_INSTANT_LIMIT,
   tracksAtInstant,
 } from '../../notification-center/tracks-at-instant.js'
+import { namesCapability } from '../../notification-center/audience/names-capability.js'
 import { userGrantsOf } from '../../notification-center/user-grants.js'
 import {
   createDisplayPalettePainter,
@@ -135,11 +137,17 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           (await api.addons.list.query({})).map((item) => ({
             id: item.manifest.id,
             name: item.manifest.name ?? item.manifest.id,
+            asksAudience: namesCapability(
+              item.manifest.capabilities ?? [],
+              notificationAudienceCapability.name,
+            ),
           })),
         alert: (alert) => api.alerts.emit.mutate(alert),
         // An answer to a raised notification goes back to the addon that raised it.
         deliverAnswer: (addonId, input) =>
           api.notificationAnswers.deliver.mutate({ addonId, ...input }),
+        whoMaySee: (addonId, input) =>
+          api.notificationAudience.whoMaySee.query({ addonId, ...input }),
       },
       records,
       reviewBlobs: reviewSetBlobsOn(() => this.mediaLocationStorage),
@@ -219,6 +227,15 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       readAlerts: () => api.alerts.list.query({ limit: 5000 }),
       readRunningServerVersion: async (nodeId: string) =>
         (await api.serverManagement.getServerPackageStatus.query({ nodeId })).runningVersion,
+      readInstalledAddons: async (nodeId: string) =>
+        new Map(
+          (await api.nodes.getNodeAddons.query({ nodeId })).flatMap(
+            (addon): (readonly [string, string])[] =>
+              addon.packageName !== undefined && addon.version !== undefined
+                ? [[addon.packageName, addon.version]]
+                : [],
+          ),
+        ),
       readClusterUpdateJob: () => api.clusterUpdate.getClusterUpdateJob.query({}),
       // Sun-relative schedule windows: read at start and on the reload tick, never per event.
       readSiteReading: () => api.system.getSiteLocation.query(),

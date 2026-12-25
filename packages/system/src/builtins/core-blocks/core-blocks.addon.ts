@@ -57,7 +57,6 @@ import {
   resolveCoreBlockEntry,
   SUPPORTED_LOCALES,
   schedulersCapability,
-  seedInstanceOnce,
   siteModesCapability,
   tagsCapability,
   templateCapability,
@@ -84,6 +83,7 @@ import {
 } from './block-supervisor.js'
 import { type BlockTypeLib, loadBlockTypeDefs } from './block-type-defs.js'
 import { blocksInstanceRecordKinds, buildBlocksInstances } from './blocks-instances.js'
+import { blocksIntegrationPorts } from './blocks-integration-wiring.js'
 import { armBlocksIntegration, reconcileBlocksIntegration } from './blocks-integration.js'
 import { CapLinksService } from './cap-links.js'
 import type { ClimateWindowService } from './climate-window-service.js'
@@ -1075,33 +1075,16 @@ export class CoreBlocksAddon extends BaseAddon {
     // the failure this sees during boot is the transient one (`$core-caps` not
     // registered yet). Swallowing it into `null` would make the first, doomed
     // attempt look like a final answer.
-    return reconcileBlocksIntegration({
-      logger: this.ctx.logger.child('integration'),
-      devices: this.ctx.kernel.devices,
-      localNodeId: this.ctx.kernel.localNodeId,
-      getIntegration: async (addonId) => api.integrations.getByAddonId.query({ addonId }),
-      createIntegration: async (input) =>
-        api.integrationInstances.createInstance.mutate({
-          addonId: input.addonId,
-          name: input.name,
-          seed: { info: input.info },
-        }),
-      updateIntegration: async ({ id, info }) => {
-        await api.integrations.update.mutate({ id, info, skipRestart: true })
-      },
-      // THE OWNER FILTER IS LOAD-BEARING. `core-blocks` declares no devices,
-      // so every row this returns under the shared integration is a
-      // withdrawal candidate — omit the filter and the sweep would delete
-      // every block-declared device on the cluster.
-      listOwnDevices: async () =>
-        api.deviceManager.listAll.query({ addonId: CORE_BLOCKS_ADDON_ID }),
-      // The integration keeps a name-only instance record under its registry id. A seed never
-      // overwrites, so an existing install gains the record once and keeps it afterwards.
-      // Not initialised is a refusal the bounded arm retry sees and logs, never a silent skip.
-      seedInstance: async (seed) => {
-        await seedInstanceOnce(this.requireBlocksInstances().toProvider(), seed)
-      },
-    })
+    return reconcileBlocksIntegration(
+      blocksIntegrationPorts({
+        api,
+        registry: this.ctx.kernel.capabilityRegistry,
+        logger: this.ctx.logger.child('integration'),
+        devices: this.ctx.kernel.devices,
+        localNodeId: this.ctx.kernel.localNodeId,
+        instances: () => this.requireBlocksInstances().toProvider(),
+      }),
+    )
   }
 
   /**

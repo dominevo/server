@@ -92,6 +92,13 @@ export const NotificationRaiseChoiceSchema = z.object({
 })
 export type NotificationRaiseChoice = z.infer<typeof NotificationRaiseChoiceSchema>
 
+/** What a raise is about: ids of the raising addon's own things. The hub never reads them. */
+export const NOTIFICATION_RAISE_MAX_SUBJECT_IDS = 50
+export const NotificationRaiseSubjectSchema = z.object({
+  ids: z.array(z.string().min(1).max(200)).min(1).max(NOTIFICATION_RAISE_MAX_SUBJECT_IDS),
+})
+export type NotificationRaiseSubject = z.infer<typeof NotificationRaiseSubjectSchema>
+
 export const NotificationRaiseInputSchema = z.object({
   /** The caller's own key for this occurrence: raising it again answers `duplicate`. */
   occurrenceKey: z.string().min(1).max(200),
@@ -127,6 +134,14 @@ export const NotificationRaiseInputSchema = z.object({
     .min(1)
     .max(NOTIFICATION_RAISE_MAX_CHOICES)
     .optional(),
+  /**
+   * What the notification is about, by the caller's own ids. At every send the centre asks the
+   * calling addon (`notification-audience.whoMaySee`) who may see ALL of them, and nobody else
+   * gets it. An addon that provides that cap MUST send a subject: without one nobody is notified.
+   * One that states a subject without providing the cap reaches nobody either. A centre that does
+   * not know this field sends to everybody: raise through `raiseAboutSubject`, never directly.
+   */
+  subject: NotificationRaiseSubjectSchema.optional(),
 })
 export type NotificationRaiseInput = z.infer<typeof NotificationRaiseInputSchema>
 
@@ -225,6 +240,17 @@ export const NotificationCancelOutputSchema = z.object({
 })
 export type NotificationCancelOutput = z.infer<typeof NotificationCancelOutputSchema>
 
+/**
+ * What the running centre honours of a raise. An older centre drops a field it does not know
+ * without a word, so a caller for whom the field matters asks first. A centre older than this
+ * method fails the call: that is a no.
+ */
+export const NotificationSendSupportSchema = z.object({
+  /** It asks `notification-audience` who may see `subject` before every send. */
+  subject: z.boolean(),
+})
+export type NotificationSendSupport = z.infer<typeof NotificationSendSupportSchema>
+
 export const notificationSendCapability = {
   name: 'notification-send',
   scope: 'system',
@@ -238,6 +264,8 @@ export const notificationSendCapability = {
       kind: 'mutation',
       auth: 'admin',
     }),
+    /** What this centre honours of a raise. Raise with a `subject` through `raiseAboutSubject`. */
+    getSupport: method(z.object({}), NotificationSendSupportSchema, { auth: 'admin' }),
     /** Cancel the caller's own not-yet-sent notifications by occurrence key. */
     cancel: method(NotificationCancelInputSchema, NotificationCancelOutputSchema, {
       kind: 'mutation',

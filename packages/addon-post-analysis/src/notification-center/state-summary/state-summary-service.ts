@@ -277,6 +277,10 @@ export class NcStateSummaryService {
     this.ledger.observeAddonUpdated(update)
   }
 
+  observeAddonsInstalled(nodeId: string, installed: ReadonlyMap<string, string>): void {
+    this.ledger.observeAddonsInstalled(nodeId, installed)
+  }
+
   /** An update failure that stands until {@link observeNodeUpdated} / {@link observeUpdateStepsDone}. */
   observeUpdateFailed(
     failure: NcRolloutFailure,

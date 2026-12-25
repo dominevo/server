@@ -27,6 +27,7 @@ import { decideOpenTarget, errMsg, judgeNotificationContent } from '@dominevo/ty
 import type { NcTargetRef } from '../dispatcher.js'
 import type { NcOutbox, NcOutboxPayload, NcRaiseRowResult } from '../outbox.js'
 import type { NcRaiseAddonState } from './addon-state.js'
+import { loggedOccurrenceKey } from './logged-key.js'
 import { NcRaiseLimits, RAISE_DAY_MS, type NcRaiseLimitVerdict } from './limits.js'
 import { repeatedChoiceId } from './raise-choices.js'
 import {
@@ -165,6 +166,7 @@ export class NcRaiseProvider {
     return {
       raise: (input) => this.raise(input),
       cancel: (input) => this.cancel(input),
+      getSupport: async () => ({ subject: true }),
     }
   }
 
@@ -172,7 +174,10 @@ export class NcRaiseProvider {
     const caller = stampOf(input)
     if (caller === null) {
       this.deps.logger.warn('raise refused: the call carries no addon stamp', {
-        meta: { occurrenceKey: input.occurrenceKey, recipients: input.recipients.length },
+        meta: {
+          occurrenceKey: loggedOccurrenceKey(input.occurrenceKey, input.subject !== undefined),
+          recipients: input.recipients.length,
+        },
       })
       return this.answerAll(input, { status: 'refused', reason: 'caller-required' })
     }
@@ -182,7 +187,11 @@ export class NcRaiseProvider {
       const planned = await this.plan(caller, input)
       if (!planned.ok) {
         this.deps.logger.warn('raise not queued', {
-          meta: { addonId: caller, occurrenceKey: input.occurrenceKey, ...planned.verdict },
+          meta: {
+            addonId: caller,
+            occurrenceKey: loggedOccurrenceKey(input.occurrenceKey, input.subject !== undefined),
+            ...planned.verdict,
+          },
         })
         return this.answerAll(input, planned.verdict)
       }
@@ -207,7 +216,12 @@ export class NcRaiseProvider {
             : { recipient, ...targetId, status: 'failed', error: resolved.error },
         )
         this.deps.logger.warn('raise not queued for a recipient', {
-          meta: { addonId: caller, occurrenceKey: input.occurrenceKey, recipient, ...resolved },
+          meta: {
+            addonId: caller,
+            occurrenceKey: loggedOccurrenceKey(input.occurrenceKey, input.subject !== undefined),
+            recipient,
+            ...resolved,
+          },
         })
         continue
       }
@@ -220,7 +234,7 @@ export class NcRaiseProvider {
         this.deps.logger.warn('raise queued for the targets that were read only', {
           meta: {
             addonId: caller,
-            occurrenceKey: input.occurrenceKey,
+            occurrenceKey: loggedOccurrenceKey(input.occurrenceKey, input.subject !== undefined),
             recipient,
             queuedFor: resolved.targets.map((target) => target.id),
             unreadable: plan.catalogue.unreadable.map((holder) => holder.addonId),
@@ -322,6 +336,11 @@ export class NcRaiseProvider {
       ...(due > now ? { notBefore: due } : {}),
       ...(source.listed !== null ? { sourceListed: source.listed } : {}),
       ...(input.choices !== undefined ? { choices: input.choices } : {}),
+      ...(input.subject !== undefined
+        ? { subjectIds: input.subject.ids }
+        : source.asksAudience === true
+          ? { subjectIds: [] }
+          : {}),
     }
     return {
       ok: true,
@@ -432,7 +451,11 @@ export class NcRaiseProvider {
   ): Promise<NotificationRaiseResult> {
     const { raise } = plan
     const base = { recipient, targetId: target.id }
-    const meta = { addonId: raise.addonId, occurrenceKey: raise.occurrenceKey, targetId: target.id }
+    const meta = {
+      addonId: raise.addonId,
+      occurrenceKey: loggedOccurrenceKey(raise.occurrenceKey, raise.subjectIds !== undefined),
+      targetId: target.id,
+    }
     if (plan.media.some((media) => !raisedMediaReadableBy(media.row.read, target))) {
       this.deps.logger.warn('raise not queued: the recipient may not read its media', { meta })
       return { ...base, status: 'refused', reason: 'media-not-readable' }

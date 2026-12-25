@@ -533,6 +533,7 @@
   "summary.line.node-decode-failed": "{{nodeId}} — video decode not producing frames (since {{since}})",
   "summary.line.addon-crash-loop": "{{nodeId}} — {{addons}} stopped after repeated crashes (since {{since}})",
   "summary.line.update": "{{packageName}} {{currentVersion}} → {{latestVersion}}",
+  "summary.line.update.onNode": "{{nodeName}} — {{packageName}} {{currentVersion}} → {{latestVersion}}",
   "summary.line.update-failed": "Update to {{toVersion}} failed (since {{since}})",
   "summary.line.update-stopped": "Update to {{toVersion}} stopped: {{message}} (since {{since}})",
   "summary.line.wrapper-update": "Container {{currentVersion}} → {{latestVersion}}",

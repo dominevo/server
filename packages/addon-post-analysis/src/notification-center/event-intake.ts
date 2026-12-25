@@ -29,6 +29,7 @@
 
 import type { NcNodeNameLookup } from './node-names.js'
 import {
+  addonEventSubjectIds,
   alertEpisodeKind,
   parseAlertEpisodePayload,
   deviceAttentionKind,
@@ -857,6 +858,8 @@ export function systemSubject(input: {
   readonly faultSeverity?: DeviceErrorSeverity
   /** Set only on `addon-event`: the qualified id `<addonId>/<kind>` (planning#855). */
   readonly addonEventKind?: string
+  /** Set only on `addon-event`: what the event said it is about (planning#1589). */
+  readonly subjectIds?: readonly string[]
   readonly command?: {
     readonly action: string
     readonly outcome: string
@@ -901,6 +904,7 @@ export function systemSubject(input: {
         ...(input.faultCodes !== undefined ? { faultCodes: input.faultCodes } : {}),
         ...(input.faultSeverity !== undefined ? { faultSeverity: input.faultSeverity } : {}),
         ...(input.addonEventKind !== undefined ? { addonEventKind: input.addonEventKind } : {}),
+        ...(input.subjectIds !== undefined ? { subjectIds: input.subjectIds } : {}),
         ...(input.command !== undefined
           ? {
               commandAction: input.command.action,
@@ -2326,6 +2330,7 @@ function incomingFromAddonEvent(
       payloadParams[`payload_${key}`] = String(value)
     }
   }
+  const subjectIds = addonEventSubjectIds(event.data)
   return systemSubject({
     facts,
     kind: 'addon-event',
@@ -2334,6 +2339,7 @@ function incomingFromAddonEvent(
     bodyKey: 'system.addon-event.body',
     textParams: { eventLabel: label, ...eventLabelTextParams(labelKey), addonId, ...payloadParams },
     addonEventKind: id,
+    ...(subjectIds !== undefined ? { subjectIds } : {}),
   })
 }
 
