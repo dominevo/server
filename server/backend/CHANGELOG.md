@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Personal notification settings are listed only to their owner: a signed-in person no longer sees the entries of other people, administrators still see all of them. An entry is switched off or deleted only by its owner or an administrator, and an access token without administrator rights no longer reads the names of these entries.
+- An access token without administrator rights no longer reads the personal notification settings of people, and cannot switch them off or delete them. Administrators see and change them as before.
 
 ## [0.1.218] - 2026-12-25
 
