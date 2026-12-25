@@ -4,7 +4,7 @@
 
 # Decisions
 
-1220 architecture decision records. One file per decision, never
+1221 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1235,6 +1235,7 @@ that rots.
 | D1256 | [The hub decides which integration owns a device before the device is created](adr-1256-the-hub-decides-the-owning-integration-before-the-device-is-created.md) | ✅ accepted | 2026-12-25 |
 | D1257 | [An addon that limits its subjects is asked who may be told at every send, and no answer is nobody](adr-1257-an-addon-that-limits-its-subjects-is-asked-who-may-be-told-at-every-send.md) | ✅ accepted | 2026-12-25 |
 | D1259 | [A device without an integration is reported first and repaired only when it can belong to one](adr-1259-a-device-without-an-integration-is-reported-first-and-repaired-only-when-it-can-belong-to-one.md) | ✅ accepted | 2026-12-25 |
+| D1262 | [A notification carries blocks of plain data, and the hub draws, says and closes them](adr-1262-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md) | ✅ accepted | 2026-12-25 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

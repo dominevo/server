@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1706 shared schemas.**
+**1708 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4272,6 +4272,7 @@ Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-
 - `priority?`: `number`
 - `clickUrl?`: `string`
 - `imageUrl?`: `string`
+- `blocks?`: `<custom>`
 
 ### `GroupPostMemberOutcomeSchema`
 
@@ -8153,6 +8154,17 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `magicCode?`: `string`
 - `message`: `GroupMessageSchema`
 
+### `NotificationKeepContentInputSchema`
+
+- `deliveryId`: `string`
+- `blocks`: `<custom>`
+- `refs`: `({ ref: string; ownerUserId: string })[]`
+
+### `NotificationKeepContentOutputSchema`
+
+- `{ ok: true }`
+- `{ ok: false; reason: "bad-shape" \| "interactive-node" \| "needs-source" \| "unsupported-node" \| "tree-too-large" \| "root-box" \| "unknown-field-type" \| "bad-field" \| "reserved-head" \| "bad-ask" \| "unknown-block" \| "too-large" \| "not-allowed" \| "not-kept"; detail?: string }`
+
 ### `NotificationOwnHistoryInputSchema`
 
 - `cursor?`: `string`
@@ -8184,7 +8196,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 
 ### `NotificationRaiseContentRefusalSchema`
 
-- `reason`: `"bad-shape" \| "interactive-node" \| "needs-source" \| "unsupported-node" \| "tree-too-large" \| "root-box" \| "unknown-field-type" \| "bad-field" \| "reserved-head" \| "bad-ask" \| "too-large"`
+- `reason`: `"bad-shape" \| "interactive-node" \| "needs-source" \| "unsupported-node" \| "tree-too-large" \| "root-box" \| "unknown-field-type" \| "bad-field" \| "reserved-head" \| "bad-ask" \| "unknown-block" \| "too-large"`
 - `detail?`: `string`
 
 ### `NotificationRaiseInputSchema`
@@ -8201,6 +8213,8 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `notBefore?`: `number`
 - `notAfter?`: `number`
 - `content?`: `<custom>`
+- `blocks?`: `<custom>`
+- `bodyRepeatsContent?`: `boolean`
 - `choices?`: `NotificationRaiseChoiceSchema[]`
 - `subject?`: `NotificationRaiseSubjectSchema`
 
@@ -8210,7 +8224,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 
 ### `NotificationRaiseRefusedReasonSchema`
 
-Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target" \| "too-late" \| "too-early" \| "bad-open" \| "media-unavailable" \| "media-not-yours" \| "media-not-readable" \| "rate-limited" \| "content-refused" \| "bad-choices"`
+Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target" \| "too-late" \| "too-early" \| "bad-open" \| "media-unavailable" \| "media-not-yours" \| "media-not-readable" \| "rate-limited" \| "content-refused" \| "content-and-blocks" \| "bad-choices"`
 
 ### `NotificationRaiseResultSchema`
 
@@ -8245,6 +8259,7 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `deliveryRef?`: `string`
 - `review?`: `string`
 - `content?`: `string`
+- `closed?`: `{ title?: string; body: string }`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 
@@ -8274,11 +8289,13 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 ### `NotificationSendSupportSchema`
 
 - `subject`: `boolean`
+- `blocks?`: `boolean`
 
 ### `NotificationSendTranslationSchema`
 
 - `title`: `string`
 - `body`: `string`
+- `blocks?`: `<custom>`
 
 ### `NotifierStatusSchema`
 
