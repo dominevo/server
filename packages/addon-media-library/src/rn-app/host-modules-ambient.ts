@@ -11,6 +11,7 @@ declare module 'react-native' {
   type Size = number | string
 
   export interface ViewStyle {
+    readonly display?: 'none' | 'flex'
     readonly flex?: number
     readonly flexDirection?: 'row' | 'column'
     readonly flexWrap?: 'wrap' | 'nowrap'
@@ -150,6 +151,12 @@ declare module 'react-native' {
     readonly contentContainerStyle?: StyleProp<ViewStyle>
     readonly horizontal?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
+    readonly onScroll?: (event: {
+      readonly nativeEvent: { readonly contentOffset: { readonly y: number } }
+    }) => void
+    readonly scrollEventThrottle?: number
+    /** Off while a bar inside the page is dragged: the native scroll would take the finger. */
+    readonly scrollEnabled?: boolean
     readonly children?: ReactNode
   }
   /** The imperative handle of a ScrollView ref. */
@@ -292,6 +299,9 @@ declare module 'expo-linear-gradient' {
   import type { StyleProp, ViewStyle } from 'react-native'
   export interface LinearGradientProps {
     readonly colors: readonly [string, string, ...string[]]
+    /** Where the gradient runs from and to, as fractions of the box; top to bottom when left out. */
+    readonly start?: { readonly x: number; readonly y: number }
+    readonly end?: { readonly x: number; readonly y: number }
     readonly style?: StyleProp<ViewStyle>
     readonly pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
   }
@@ -315,6 +325,11 @@ declare module 'react-native-video' {
   export interface VideoSource {
     readonly uri: string
     readonly headers?: Readonly<Record<string, string>> | undefined
+    /**
+     * Where the picture starts, in ms. Android prepares the file there; an iPhone and a browser open the
+     * file and jump once it is ready, so a position before it can be reported first.
+     */
+    readonly startPosition?: number
     /** Text tracks the player loads beside the file's own. */
     readonly textTracks?: readonly {
       readonly title: string
@@ -378,6 +393,8 @@ declare module 'react-native-video' {
     readonly onAudioTracks?: (data: OnAudioTracksData) => void
     readonly onTextTracks?: (data: OnTextTracksData) => void
     readonly onEnd?: () => void
+    /** The picture waits for data (`true`) or has enough to go on. A platform may not report the first load. */
+    readonly onBuffer?: (data: { readonly isBuffering: boolean }) => void
     readonly onError?: (error: unknown) => void
   }
   const Video: ComponentType<VideoProps & RefAttributes<VideoRef>>
@@ -417,6 +434,7 @@ declare module '@react-navigation/native' {
     readonly isReady: () => boolean
     readonly canGoBack: () => boolean
     readonly goBack: () => void
+    readonly navigate: (name: string, params: object) => void
   }
   export function createNavigationContainerRef(): NavigationContainerRefHandle
   export interface NavigationContainerProps {
@@ -436,6 +454,8 @@ declare module '@react-navigation/native-stack' {
   export interface NativeStackScreenOptions {
     readonly headerShown?: boolean
     readonly animation?: 'default' | 'fade' | 'none' | 'slide_from_right'
+    /** The iOS back swipe. From iOS 26 it can begin anywhere on the page, not only at its edge. */
+    readonly gestureEnabled?: boolean
     readonly contentStyle?: { readonly backgroundColor?: string }
   }
   export interface ScreenComponentProps<TParams> {

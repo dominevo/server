@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { useIsFocused, useNavigation } from '@react-navigation/native'
 import * as ViewerKit from '@dominevo/viewer-kit'
+import { useMediaFrame } from './media-frame.js'
 import { parseMediaPath, type MediaRoute } from './media-routes.js'
 
 const { haptics, useKitShellHeader, useKitShellImmersive } = ViewerKit
@@ -47,13 +49,20 @@ export function useMediaNav(): MediaNav {
 /** What the host's `useKitShellHeader` takes (the title, subtitle and actions, plus the deprecated `form` / `overlay`). */
 type MediaHeaderSpec = NonNullable<Parameters<typeof useKitShellHeader>[0]>
 
-export function useMediaHeader(spec: MediaHeaderSpec): void {
+export function useMediaHeader(spec: MediaHeaderSpec | null): void {
   const focused = useIsFocused()
   useKitShellHeader(focused ? spec : null)
 }
 
-/** No shell bars while this focused screen is on top (the player). */
+/** No shell bars and no side column while this focused screen is on top (the player). */
 export function useMediaImmersive(on: boolean): void {
   const focused = useIsFocused()
-  useKitShellImmersive(on && focused)
+  const whole = on && focused
+  const { setImmersive } = useMediaFrame()
+  useKitShellImmersive(whole)
+  useEffect(() => {
+    if (!whole) return
+    setImmersive(true)
+    return () => setImmersive(false)
+  }, [whole, setImmersive])
 }

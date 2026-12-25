@@ -4,8 +4,9 @@
  * the saved position and goes to the player; a movie the hub cannot open says so.
  */
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { PROGRESS_REREAD_INTERVAL_MS } from '../../progress-cadence.js'
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { formatClock, resumePositionMs } from '../media-progress.js'
 import { fakeHost } from './host-stubs/fake-host.js'
@@ -69,6 +70,142 @@ describe('MediaMovieScreen', () => {
     }
     const view = mount({ 'mediaLibrary.getItem': movie, 'mediaLibrary.getProgress': progress })
     await view.findByText(`Resume at ${formatClock(resumePositionMs(progress, movie.durationMs))}`)
+  })
+
+  describe('a position that could not be read', () => {
+    const left = {
+      itemId: 'm1',
+      positionMs: 603_000,
+      durationMs: 10_200_000,
+      watched: false,
+      updatedAt: 5,
+    }
+    const refuse = () => Promise.reject(new Error('down'))
+    const trailer = {
+      'mediaLibrary.getItemDetails': {
+        itemId: 'm1',
+        genres: [],
+        runtimeMinutes: null,
+        certification: '12+',
+        creators: [],
+        directors: [],
+        writers: [],
+        cast: [],
+        guestStars: [],
+        trailerUrl: 'https://video.example/trailer',
+      },
+    }
+    const TV = {
+      'auth.me': { id: 'u1' },
+      'mediaCast.listTargets': [
+        { deviceId: 1, name: 'Living room TV', state: 'idle', busy: false, sessionId: null },
+      ],
+      'mediaCast.start': { ok: false, reason: 'receiver-unavailable' },
+    }
+    const openCast = async (): Promise<void> => {
+      const declared = () => fakeHost.header?.actions?.find((a) => a.id === 'media-movie-cast')
+      await waitFor(() => expect(declared()).toBeDefined())
+      act(() => declared()?.onPress())
+    }
+
+    it('is not a film to begin: no Play and no trailer, but Retry', async () => {
+      const view = mount({
+        'mediaLibrary.getItem': movie,
+        'mediaLibrary.getProgress': refuse,
+        ...trailer,
+      })
+      const retry = await view.findByTestId('media-position-retry')
+      await view.findByText('12+')
+      expect(view.getByTestId('media-position-unknown').textContent).toBe(
+        'Could not read where you left off',
+      )
+      expect(view.queryByText('Play')).toBeNull()
+      expect(view.queryByTestId('media-trailer')).toBeNull()
+      fakeHost.hub['mediaLibrary.getProgress'] = left
+      fireEvent.click(retry)
+      await view.findByText('Resume at 10:00')
+      expect(view.queryByTestId('media-position-unknown')).toBeNull()
+    })
+
+    it('leaves "Start over", which is asked for on purpose', async () => {
+      const view = mount({ 'mediaLibrary.getItem': movie, 'mediaLibrary.getProgress': refuse })
+      fireEvent.click(await view.findByTestId('media-from-start'))
+      expect(fakeHost.navCalls).toContainEqual({
+        method: 'push',
+        args: ['Play', { id: 'm1', at: 0 }],
+      })
+    })
+
+    it('a film nobody began has Play and its trailer', async () => {
+      const view = mount({
+        'mediaLibrary.getItem': movie,
+        'mediaLibrary.getProgress': null,
+        ...trailer,
+      })
+      await view.findByText('Play')
+      expect(await view.findByTestId('media-trailer')).toBeTruthy()
+      expect(view.queryByTestId('media-position-retry')).toBeNull()
+    })
+
+    it('still says a film marked watched on its own row is watched', async () => {
+      const view = mount({
+        'mediaLibrary.getItem': { ...movie, progress: { ...left, watched: true } },
+        'mediaLibrary.getProgress': refuse,
+      })
+      await view.findByTestId('media-position-retry')
+      await waitFor(() => expect(fakeHost.header?.actions).toHaveLength(1))
+      act(() => pressDeclaredMenu())
+      await view.findByTestId('media-watch-unwatched')
+    })
+
+    it('is asked again when a TV is chosen, and the TV starts from the answer', async () => {
+      const view = mount({
+        'mediaLibrary.getItem': movie,
+        'mediaLibrary.getProgress': refuse,
+        ...TV,
+      })
+      await view.findByTestId('media-position-retry')
+      await openCast()
+      expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+      await view.findByTestId('media-position-retry')
+      fireEvent.click(view.getByTestId('media-cast-start'))
+      expect(fakeHost.mutations).toEqual([])
+      fireEvent.click(view.getByTestId('media-cast-cancel'))
+      fakeHost.hub['mediaLibrary.getProgress'] = left
+      await openCast()
+      await waitFor(() => expect(view.queryByTestId('media-cast-position-unknown')).toBeNull())
+      fireEvent.click(await view.findByTestId('media-cast-start'))
+      await waitFor(() =>
+        expect(fakeHost.mutations[0]?.input).toMatchObject({ positionMs: 600_000 }),
+      )
+    })
+
+    it('a re-read that fails keeps the last answer, on the page and for a TV', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] })
+      try {
+        let asked = 0
+        const view = mount({
+          'mediaLibrary.getItem': movie,
+          'mediaLibrary.getProgress': () => {
+            asked += 1
+            return asked === 1 ? left : refuse()
+          },
+          ...TV,
+        })
+        await view.findByText('Resume at 10:00')
+        await act(async () => vi.advanceTimersByTime(PROGRESS_REREAD_INTERVAL_MS + 100))
+        await waitFor(() => expect(asked).toBeGreaterThan(1))
+        await act(() => new Promise((done) => setTimeout(done, 20)))
+        expect(view.getByText('Resume at 10:00')).toBeTruthy()
+        await openCast()
+        fireEvent.click(await view.findByTestId('media-cast-start'))
+        await waitFor(() =>
+          expect(fakeHost.mutations[0]?.input).toMatchObject({ positionMs: 600_000 }),
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 
   it('ignores the progress carried by the item and waits for the saved one', async () => {

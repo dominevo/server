@@ -109,6 +109,13 @@ export function usePlayerGestures({
         if (Math.abs(g.dx) < TAP_SLOP_PX && Math.abs(g.dy) < TAP_SLOP_PX)
           resolver.tap(startX, size.current.width)
       },
+      // The system took the finger: the level reached stays, the hint does not.
+      onPanResponderTerminate: () => {
+        if (!swiping) return
+        swiping = false
+        base = null
+        setVolume(null)
+      },
     })
   }, [resolver])
 

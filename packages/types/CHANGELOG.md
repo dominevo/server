@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
 - A widget of an addon can declare the host version it was built for and a form for its settings; nothing uses them yet
 
+## [0.1.144] - 2026-12-25
+
+### Added
+
+- mediaLibrary: absent episodes of a series, the trailer link of a film, and the watched state on list rows
+
+### Changed
+
+- mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
+
 ## [0.1.143] - 2026-12-25
 
 ### Added
@@ -1920,6 +1930,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Remote: the source last sent by an infrared remote is no longer kept as state
+
 ## [1.2.566] - 2026-11-14
 
 ### Changed
@@ -1961,6 +1972,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification history can show the title and body that were sent.
 - Email images travel as peerBytes tickets on smtp-provider.sendEmail.
 - A cluster update can name a server install that stalled or hit its time limit.
+
 ## [1.2.562] - 2026-11-13
 
 ### Added
@@ -2027,6 +2039,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - IR transmitters can learn a code and replay device-native (Tuya) codes: ir-transmitter gains learn, send takes a native code, and a remote command can store one
+
 ## [1.2.554] - 2026-11-12
 
 ### Changed
@@ -2222,6 +2235,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Removed the unused claimAction from the account-sign-in config field.
+
 ## [1.2.532] - 2026-11-09
 
 ### Changed

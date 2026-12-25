@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-25
+
+### Added
+
+- Media home: every shelf has See all, My list shows how many titles it holds and opens whole with a mark on what is watched, and new shelves for films and comedies not watched yet and series to finish
+- Film and series pages show rating, genres, file data and the audio and subtitle choice before you start; a series lists missing and upcoming episodes; on a computer the sections are a column and the home opens with what you are watching
+
+### Changed
+
+- Playing on a TV with none set up now says where a Chromecast is added, or to ask an administrator
+- Media home: Continue watching and Recently added open the same titles as their shelf, and shelves leave out what has no file to play yet
+- A series whose available episodes are all watched counts as watched, even while other episodes are missing
+- Playing on a TV from the home starts where you left off, and a film nobody started can be sent to a TV
+- A library scan keeps a title's poster and plot when the metadata service does not answer
+- Media app: when where you left a title cannot be read, the player, the film page and Next episode on a TV ask again instead of starting over and losing your place
+- Media app: a title you just watched resumes where you left it even when the home server cannot be asked again
+- Media app: a title you played on a TV, left on a weak connection or marked with its whole series no longer starts again from an old position
+- Media app: the seek bar of the player and of the TV remote follows the finger without moving the page, a video that does not start says it is loading and offers Retry from the same point after 30 seconds, and a film brought back from a TV opens in a new player where the TV was
+- Media app: a film that loads but does not start no longer loses its saved position, Retry goes back to where it was to start, and the TV remote's bar keeps the place you chose until the TV gets there
+- Media app: a video that cannot resume where you left it now plays from the start, says so and keeps your place instead of stopping after 30 seconds; a video that takes too long also offers From the beginning; a place chosen while paused is kept when you close
+
 ## [0.1.49] - 2026-12-24
 
 ### Changed

@@ -2,7 +2,7 @@
  * media-series — the pure choices of a series page: which season opens first
  * and what the main button plays.
  */
-import { SPACING } from './media-tokens.js'
+import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import type { MediaContinueEntry, MediaItemSummary, MediaSeason } from './media-model.js'
 
 /**
@@ -111,6 +111,30 @@ export function seasonCardPoster(
 export const EPISODE_THUMB = { width: 148, height: 84 } as const
 export const EPISODE_ROW_HEIGHT = EPISODE_THUMB.height + 2 * SPACING.xl
 
+export interface EpisodeRowSize {
+  readonly thumb: { readonly width: number; readonly height: number }
+  readonly height: number
+  /** What the row leaves free at its sides. */
+  readonly left: number
+  readonly right: number
+}
+export const PHONE_EPISODE_ROW: EpisodeRowSize = {
+  thumb: EPISODE_THUMB,
+  height: EPISODE_ROW_HEIGHT,
+  left: SCREEN_GUTTER,
+  right: SCREEN_GUTTER,
+}
+/** A computer's page has room for a larger still, and a poster on its left (`left` clears it). */
+const WIDE_THUMB = { width: 175, height: 98 } as const
+export function computerEpisodeRow(left: number): EpisodeRowSize {
+  return {
+    thumb: WIDE_THUMB,
+    height: WIDE_THUMB.height + 2 * SPACING.lg,
+    left,
+    right: SPACING['3xl'],
+  }
+}
+
 export interface EpisodeItemLayout {
   readonly length: number
   readonly offset: number
@@ -118,10 +142,10 @@ export interface EpisodeItemLayout {
 }
 
 /** `getItemLayout` of the episode list: rows are fixed and sit below the list header. */
-export function episodeItemLayout(index: number, headerHeight: number): EpisodeItemLayout {
-  return {
-    length: EPISODE_ROW_HEIGHT,
-    offset: headerHeight + index * EPISODE_ROW_HEIGHT,
-    index,
-  }
+export function episodeItemLayout(
+  index: number,
+  headerHeight: number,
+  rowHeight: number = EPISODE_ROW_HEIGHT,
+): EpisodeItemLayout {
+  return { length: rowHeight, offset: headerHeight + index * rowHeight, index }
 }

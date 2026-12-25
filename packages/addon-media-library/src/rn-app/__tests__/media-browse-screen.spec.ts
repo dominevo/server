@@ -474,6 +474,7 @@ describe('a watched mark', () => {
       ),
       createElement('button', { onClick: () => void pages.fetchNextPage() }, 'more'),
       createElement('button', { onClick: () => void writer.markWatched('z', true) }, 'mark'),
+      createElement('button', { onClick: () => void writer.markWatched('z', false) }, 'unmark'),
     )
   }
 
@@ -502,5 +503,23 @@ describe('a watched mark', () => {
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(hub.asked).toHaveLength(2)
     expect(view.getByText('Amber Road: new')).toBeTruthy()
+  })
+
+  it('shows what the hub kept of the title itself, also when it is not what was asked', async () => {
+    const hub = hubWith(() => pageOf([title('z', 'Zinc')]))
+    const view = mountScreen(createElement(Marked), {
+      ...hub.answers,
+      // a later mark made elsewhere won: the film stays watched
+      'mediaLibrary.markWatched': {
+        itemId: 'z',
+        positionMs: 0,
+        durationMs: 9,
+        updatedAt: 5,
+        watched: true,
+      },
+    })
+    await view.findByText('Zinc: new')
+    fireEvent.click(view.getByText('unmark'))
+    expect(await view.findByText('Zinc: seen')).toBeTruthy()
   })
 })

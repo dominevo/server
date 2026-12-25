@@ -13,17 +13,24 @@ import { MediaAlbumScreen } from './MediaAlbumScreen.js'
 import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
+import { MediaListScreen } from './MediaListScreen.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
 import { MediaPlayerScreen } from './MediaPlayerScreen.js'
 import { MediaPersonScreen } from './MediaPersonScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
 import { MediaSeriesScreen } from './MediaSeriesScreen.js'
 import { MediaSettingsScreen } from './MediaSettingsScreen.js'
-import { popStack } from './media-back.js'
+import { popStack, popToRoot } from './media-back.js'
+import { MediaFrameProvider } from './media-frame.js'
 import {
+  MEDIA_SETTINGS,
   initialStateFor,
+  linkedSection,
+  openingSection,
+  parseMediaPath,
   type BrowseParams,
   type ItemParams,
+  type MediaListParams,
   type NoParams,
   type PersonParams,
   type PlayParams,
@@ -31,6 +38,12 @@ import {
 } from './media-routes.js'
 
 const Stack = createNativeStackNavigator()
+
+/**
+ * The two pages with a bar to drag. From iOS 26 the back swipe can begin anywhere on a page and takes
+ * the finger from the bar, so it is off here: the player's own Back and the shell's bar leave them.
+ */
+const DRAG_PAGE = { gestureEnabled: false } as const
 
 interface RouteProps<TParams> {
   readonly route: { readonly name: string; readonly params: TParams }
@@ -83,6 +96,11 @@ function PersonRoute({ route }: RouteProps<PersonParams>): React.JSX.Element {
   return withCastBar(<MediaPersonScreen personId={route.params.id} />)
 }
 
+function ListRoute({ route }: RouteProps<MediaListParams>): React.JSX.Element {
+  const { id, genre } = route.params
+  return withCastBar(<MediaListScreen list={id} {...(genre !== undefined ? { genre } : {})} />)
+}
+
 function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return withCastBar(<MediaSettingsScreen />)
 }
@@ -101,26 +119,42 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
   // read at mount only: the host never changes a running plugin's path
   const initialState = useMemo(() => initialStateFor(initialPath), [])
   useHostBack(() => popStack(navRef.current))
+  const openSettings = (): void => {
+    const route = parseMediaPath(MEDIA_SETTINGS)
+    if (route !== null) navRef.current?.navigate(route.name, route.params)
+  }
   return (
-    <NavigationContainer ref={navRef} initialState={initialState}>
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          animation: 'slide_from_right',
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="Browse" component={MediaBrowseRoot} initialParams={HOME_PARAMS} />
-        <Stack.Screen name="Series" component={SeriesRoute} />
-        <Stack.Screen name="Album" component={AlbumRoute} />
-        <Stack.Screen name="Movie" component={MovieRoute} />
-        <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
-        <Stack.Screen name="Cast" component={CastRoute} />
-        <Stack.Screen name="Search" component={SearchRoute} />
-        <Stack.Screen name="Person" component={PersonRoute} />
-        <Stack.Screen name="Settings" component={SettingsRoute} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <MediaFrameProvider
+      initial={openingSection(initialPath)}
+      linked={linkedSection(initialPath)}
+      onRoot={() => popToRoot(navRef.current)}
+      onSettings={openSettings}
+    >
+      <NavigationContainer ref={navRef} initialState={initialState}>
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            animation: 'slide_from_right',
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="Browse" component={MediaBrowseRoot} initialParams={HOME_PARAMS} />
+          <Stack.Screen name="Series" component={SeriesRoute} />
+          <Stack.Screen name="Album" component={AlbumRoute} />
+          <Stack.Screen name="Movie" component={MovieRoute} />
+          <Stack.Screen
+            name="Play"
+            component={PlayRoute}
+            options={{ ...DRAG_PAGE, animation: 'fade' }}
+          />
+          <Stack.Screen name="Cast" component={CastRoute} options={DRAG_PAGE} />
+          <Stack.Screen name="Search" component={SearchRoute} />
+          <Stack.Screen name="Person" component={PersonRoute} />
+          <Stack.Screen name="List" component={ListRoute} />
+          <Stack.Screen name="Settings" component={SettingsRoute} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </MediaFrameProvider>
   )
 }
 

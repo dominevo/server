@@ -29,6 +29,15 @@ export const ItemDetailsSchema = z.object({
   writers: z.array(StoredPersonSchema),
   cast: z.array(StoredCastSchema),
   guestStars: z.array(StoredCastSchema),
+  /**
+   * The YouTube key of the trailer; `null` when the source lists none, absent when it was never
+   * asked (details stored before trailers were kept, or a source that has none to give).
+   */
+  trailer: z
+    .string()
+    .regex(/^[\w-]{6,20}$/)
+    .nullable()
+    .optional(),
 })
 export type ItemDetails = z.infer<typeof ItemDetailsSchema>
 
@@ -41,6 +50,11 @@ export const EMPTY_DETAILS: ItemDetails = {
   writers: [],
   cast: [],
   guestStars: [],
+}
+
+/** The web page of a stored trailer: it is opened in a browser, never played in the app. */
+export function trailerUrlOf(details: ItemDetails): string | null {
+  return details.trailer == null ? null : `https://www.youtube.com/watch?v=${details.trailer}`
 }
 
 /** What the image plane serves for an item: its two artworks, and a person of its credits (`person-<id>`). */

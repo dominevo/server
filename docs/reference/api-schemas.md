@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1670 shared schemas.**
+**1673 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5737,6 +5737,19 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 
 Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
+### `MediaAbsentEpisodeSchema`
+
+- `seasonNumber`: `number`
+- `episodeNumber`: `number`
+- `title`: `string \| null`
+- `airDate`: `string`
+- `state`: `"missing" \| "upcoming"`
+
+### `MediaAbsentEpisodesSchema`
+
+- `episodes`: `MediaAbsentEpisodeSchema[]`
+- `seasons`: `({ seasonNumber: number; missing: number; upcoming: number })[]`
+
 ### `MediaBrowseFacetsSchema`
 
 - `states`: `({ value: MediaWatchStateSchema; count: number })[]`
@@ -5768,6 +5781,10 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 ### `MediaBrowseSectionSchema`
 
 Enum: `"series" \| "movies" \| "videos" \| "titles"`
+
+### `MediaBrowseShelfSchema`
+
+Enum: `"continue" \| "recent"`
 
 ### `MediaBrowseSortBySchema`
 
@@ -5820,6 +5837,7 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `seriesTitle`: `string \| null`
 
 ### `MediaEpisodeSummarySchema`
@@ -5839,6 +5857,7 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `overview`: `string \| null`
 
 ### `MediaFileInfoSchema`
@@ -5883,6 +5902,7 @@ Enum: `"off" \| "button" \| "auto"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `overview`: `string \| null`
 - `ids`: `{ tvdb: number \| null; tmdb: number \| null; imdb: string \| null }`
 - `fanartPath`: `string \| null`
@@ -5904,6 +5924,7 @@ Enum: `"off" \| "button" \| "auto"`
 - `writers`: `MediaPersonSchema[]`
 - `cast`: `MediaCastMemberSchema[]`
 - `guestStars`: `MediaCastMemberSchema[]`
+- `trailerUrl?`: `string \| null`
 
 ### `MediaItemKindSchema`
 
@@ -5931,6 +5952,7 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 
 ### `MediaMarkersSchema`
 
@@ -6059,6 +6081,7 @@ Enum: `"reported" \| "assumed"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `reason`: `MediaRecentReasonSchema`
 - `newEpisodeCount`: `number \| null`
 - `targetEpisode`: `MediaRecentTargetSchema \| null`

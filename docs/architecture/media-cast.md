@@ -24,6 +24,16 @@ covers:
   - packages/addon-media-library/src/language-text.ts
   - packages/addon-media-library/src/rn-app/media-browse.ts
   - packages/addon-media-library/src/rn-app/use-media-browse.ts
+  - packages/addon-media-library/src/rn-app/media-home.ts
+  - packages/addon-media-library/src/rn-app/use-media-home.ts
+  - packages/addon-media-library/src/rn-app/media-frame.tsx
+  - packages/addon-media-library/src/rn-app/media-absent.ts
+  - packages/addon-media-library/src/rn-app/use-absent-episodes.ts
+  - packages/addon-media-library/src/rn-app/media-file-facts.ts
+  - packages/addon-media-library/src/rn-app/use-title-facts.ts
+  - packages/addon-media-library/src/rn-app/media-start-tracks.ts
+  - packages/addon-media-library/src/rn-app/use-start-tracks.ts
+  - packages/addon-media-library/src/rn-app/use-kept-scroll.ts
   - packages/types/src/capabilities/media-cast.cap.ts
 last-verified: 2026-12-24
 ---
@@ -182,6 +192,49 @@ capability and holds no state of its own:
   picture reported a duration; before that, the position the player was asked to open at or
   the saved progress. While the saved progress has not answered the sheet says so and keeps
   the start button off, because `positionMs` is required and a `0` would overwrite the progress.
+- **"Never begun" and "not known" are two answers.** `getProgress` answers `null` when the person
+  never began the title; a failed or unanswered read is `undefined` in the app and is never drawn
+  or played as the start. The player opens no picture, and so writes no position, until it knows
+  (`startPositionMs`); after a failure it offers Retry or "Start over", the one way to begin at
+  zero without an answer. The film page shows Retry in the place of Play, "Next episode" on the
+  remote asks again and sends nothing if that fails too. A re-read that fails keeps the last
+  answer, so that answer is kept as new as this app's own writes (`media-progress-cache.ts`): the
+  hub's answer to `setProgress` is cached when playback stops and at the first position of a title
+  that had none, a mark at once, and the later `updatedAt` wins. A stop
+  keeps the last write that landed before its own answer, which may never come. A mark on a series
+  forgets the position of every other episode, also under an open page, and the cached rows take the
+  mark that was asked, except a row newer than it, which the hub keeps too (`media-mark-cache.ts`).
+- **A position counts once the picture went on from its start.** A player reports positions that are
+  nobody's: an iPhone opens the top of the file, says 0 and only then jumps to the start. Until the
+  picture moved on from the place it was asked to be at (`media-player-wait.ts`), a position far from
+  that place is neither shown nor written, whatever ends the wait (Retry after 30 seconds, an error,
+  a pause, the way out, the background), and Retry, a subtitle change and a TV go by the place asked
+  for (`use-player-progress.ts`). A seek is held the same way. A landing up to 30 seconds past the
+  place (a file with few places to start from) is one. A picture that steadily plays on elsewhere for
+  3 seconds did not take the start or the seek, and runs there: a film that plays is never given up.
+- **A start the player ignored does not cost the saved position.** The film plays from the top, the
+  person is told once, and the place it was left at is held: nothing is written until playback
+  reaches it, the person goes somewhere themselves (a seek the player takes, "From the beginning") or
+  the film ends. An intro skipped by itself is not the person's choice, a Retry keeps what is held,
+  and a TV is sent to it. A landing up to 30 seconds early is held the same way, without a word.
+- **A place the person chose is written on the way out**, also when the picture never got there
+  (paused, dragged, closed).
+- **What the hub log has of a wait.** The log of the hub has the waits that say
+  something: `playback wait lasts` from 5 seconds, `playback wait ended` when it was long or the person
+  closed or paused it, `playback wait given up`, each with `cause` and `loaded`.
+- **The remote's bar shows the place asked for until the TV went there**: a report nearer the asked
+  place than the old one (`MediaCastSeekBar`), for 5 seconds at most.
+- **A title on a TV has no remembered position.** The hub writes it, so the app drops its cached
+  copy when a TV takes the title, when this person stops it, when `get` says it ended, and when `get`
+  answers `null` (the hub no longer knows the session, so nobody will say where it got to; when the
+  app does not know what that session played, every title it sent to a TV is dropped). The
+  closing player's last write is not cached either, until this device plays the title again, and a
+  position written before a TV took or left the title is never cached after it. The
+  app does not hear of an end while no remote is open, nor of a playback another device started:
+  there it learns the position from its next read. The film page, the series page and the
+  home's top title ask `getProgress` whatever the list says, "not begun" included, and send no
+  start position until it answered: the list's copy may be old. The position is tied to its title,
+  so a sheet left open while the page moves on to another episode does not start at that one's.
 - **Polling** stops when nobody looks: the sheet asks `listTargets` and `list` only while open,
   the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none
@@ -282,9 +335,9 @@ The app never holds the library: it sends the section, the filters, the sort and
   that was overtaken by a write serves the caller who started it and is not kept over a newer
   one. A build that fails is an error for the caller and is not kept: a library that could not
   be read never looks empty.
-- **What a person may see** is one function, `LibraryBrowser.viewFor(userId, language)`. Both
-  methods, the facet counts and the person pages go through it, so a later rule (an age limit)
-  has one place to land. The user is the caller's; the provider picks named fields from the
+- **What a person may see** is one rule, `LibraryBrowser.mayShow(userId)`. Both methods, the
+  facet counts and the person pages take it with the index (`viewFor`), My list without it
+  (`seenAmong`), so a later rule (an age limit) has one place to land. The user is the caller's; the provider picks named fields from the
   input and never spreads it.
 - **Watched state** (not watched, in progress, watched) is computed from that person's progress
   rows only and cached per person (`WatchStates`); a progress write or a new index drops it.
@@ -326,3 +379,39 @@ The app never holds the library: it sends the section, the filters, the sort and
 Measured with 5,000 titles and 50,000 episodes on a desktop machine: the build takes about
 half a second and about 31 MB, a page 3 to 5 ms, a search 3 to 6 ms. Every write to an item
 costs one rebuild on the next question.
+
+## Home and title pages
+
+- **Shelves.** Continue watching, My list and Recently added have their own methods; the films
+  and comedies not watched and the series to finish are `mediaLibrary.browse` with a filter, so
+  they hold only what the library has and only what the person may see. A shelf is drawn when its
+  answer arrives and has titles; the home says it is empty only when every shelf has answered.
+  The comedy genre is the one the hub's own facets name (`comedyGenre`).
+- **"See all"** opens the browse list with the shelf's filters (`listPreset`), without touching
+  the choice kept for the section. Two inputs of `browse` make that list hold what the shelf
+  holds: `shelf` (`continue`, `recent`) is the whole of a shelf whatever its kinds, and `playable`
+  keeps the titles with something to play. An older hub ignores both and lists the closest
+  section.
+- **My list** has a page of its own, read 60 at a time. It is read from the list's own rows
+  through `LibraryBrowser.seenAmong`: it builds no index and does not fail with it, and what the
+  person may see is the same rule as in every other list (`mayShow`). Its green mark reads
+  `watchState`, sent on the rows of `browse` and `listWatchlist`; a row without it is not marked.
+- **On a computer** (`media-frame.tsx`) the sections stand in a column and the home opens with
+  what is being watched, else what was added last. It is chosen only after Continue watching has
+  answered, so it never swaps under the pointer.
+- **File data** (resolution, audio and subtitle languages) is what the scan stored for the file;
+  a page never probes a disk. A file whose probe failed or has not run shows no data. On a series
+  page it is the data of the episode the main button opens.
+- **Audio and subtitles before the start.** The choice is held in memory for that title and is
+  what the player opens with. A browser cannot select a track inside the file, so there only
+  subtitle files are offered; subtitles that are pictures are left to the player. A cast does not
+  take the choice.
+- **Absent episodes.** `mediaLibrary.listAbsentEpisodes` answers `null` when it is not known what
+  a series should hold. Only an answer puts a "Missing" or "Out on" row in the list; a failure,
+  a `null` and an older hub all show the episodes the library has and nothing more. A number the
+  library holds is never listed as absent.
+- **Trailer** opens the link outside the app; nothing plays in the page.
+- **Back.** A browser forgets the scroll of a page the stack covers; `useKeptScroll` puts the home
+  back where it was.
+- **Older hub.** Without `browse` the home has the three shelves it had and "See all" on My list
+  only.

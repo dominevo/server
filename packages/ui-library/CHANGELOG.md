@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A page that hosts addon widgets can tell a list not read yet from a missing widget, and draw its own message for a widget that cannot be shown
 - The sheet an actions menu opens in on a phone can be titled with the thing it acts on
 
+## [0.1.106] - 2026-12-25
+
+### Changed
+
+- Generated hook for the media library's absent episodes
+
 ## [0.1.105] - 2026-12-25
 
 ### Changed
@@ -1086,6 +1092,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device card footer trend now shows its scale: min and max with the unit, the time span (start to now) and the latest value
+
 ## [1.2.489] - 2026-11-21
 
 ### Changed
@@ -1210,6 +1217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Generated hooks for the new pipeline step switch methods.
+
 ## [1.2.471] - 2026-11-18
 
 ### Changed
@@ -1409,6 +1417,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device pickers' phone sheet keeps the filter panel above the search box instead of painting over it, and the sheet can be dismissed by dragging its handle down.
+
 ## [1.2.443] - 2026-11-14
 
 ### Changed
@@ -1472,6 +1481,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A device card restores a fountain's pump cycle and water volume, a feeder's own battery, a valve position only when the device is positionable, weather in the chosen units, Open door on an unlocked lock, and an unknown pump or siren that is not drawn as off.
+
 ## [1.2.438] - 2026-11-13
 
 ### Changed
@@ -1538,6 +1548,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device card of a container (and any card in a narrow column) stacks its controls under the drawing instead of cutting them off
 - System hooks include the ir-transmitter learn method
+
 ## [1.2.430] - 2026-11-12
 
 ### Changed

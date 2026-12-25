@@ -100,7 +100,10 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   running makes it incomplete. A destination that could not be looked at, or that the send door
   could not store, stays owed until the reminder is 15 minutes late: the others get theirs at once,
   the row stays `planned` and names them in `handedTo`, and only the rest are asked again. What is
-  given up is logged with the destinations and the reason. A digest does the same per destination,
+  given up is logged with each destination and its own reason. A destination that was not looked at
+  is not handed to the send door, which does not know who may use a target: its addon could have
+  started in between, and a former administrator would still send to somebody else's device. Whether
+  the person is an administrator is read when the destinations are checked, not once per pass. A digest does the same per destination,
   until a newer digest is due or it is 36 hours old; a mute is about reminders and stops no digest.
   The owner of a destination is checked when it is ADDED too, by `app-rules`, so nobody can choose
   one that is not theirs to use; one that was theirs to use stays until they take it out. One that is switched off can be chosen, and is marked.

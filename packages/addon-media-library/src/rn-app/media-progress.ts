@@ -68,6 +68,20 @@ export function resumePositionMs(
   return Math.max(0, progress.positionMs - RESUME_REWIND_MS)
 }
 
+/**
+ * Where the player starts: the asked position when there is one (`0` = the person chose to start
+ * over), else the saved one. `null` while the hub has not said where the title was left
+ * (`saved === undefined`): that is not the start, and nothing may be played or written from it.
+ */
+export function startPositionMs(
+  askedMs: number | null,
+  saved: MediaProgress | null | undefined,
+  durationMs: number | null,
+): number | null {
+  if (askedMs !== null) return askedMs
+  return saved === undefined ? null : resumePositionMs(saved, durationMs)
+}
+
 /** Watched fraction in 0..1 for a progress bar; 0 with no progress, 1 when watched. */
 export function progressFraction(
   progress: MediaProgress | null,
@@ -199,4 +213,26 @@ export function stampedWrite<T extends object>(
   now: number,
 ): T & { readonly updatedAt: number } {
   return { ...input, updatedAt: now }
+}
+
+export interface PlayerTitles {
+  readonly title: string
+  readonly subtitle: string
+}
+
+/** The two lines over the picture: the series and its episode, or the title and its year. */
+export function playerTitles(
+  detail: Pick<
+    MediaItemSummary,
+    'kind' | 'title' | 'year' | 'seasonNumber' | 'episodeNumber'
+  > | null,
+  seriesTitle: string | null,
+): PlayerTitles {
+  if (detail === null) return { title: '', subtitle: '' }
+  if (detail.kind !== 'episode')
+    return { title: detail.title, subtitle: detail.year?.toString() ?? '' }
+  return {
+    title: seriesTitle ?? detail.title,
+    subtitle: `${episodeCode(detail)} · ${detail.title}`,
+  }
 }

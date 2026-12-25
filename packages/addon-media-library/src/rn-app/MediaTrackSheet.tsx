@@ -1,12 +1,13 @@
 /**
- * MediaTrackSheet — "Audio & subtitles" of the player: the embedded audio tracks,
- * and the subtitle tracks with an Off entry. A pick applies
- * at once to this playback only (the preferred languages live in the media
- * settings).
+ * MediaTrackSheet — "Audio & subtitles": the audio tracks, and the subtitles with an Off entry.
+ * The player shows it with the file's own tracks and a pick applies at once; a title's page shows
+ * it before the start, with the subtitle files beside the title too, and the player opens with the
+ * pick. Either way it is this title only (the preferred languages live in the media settings).
  */
 import React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { externalLabel, type ExternalSubtitle } from './media-subtitles.js'
 import { trackLabel, type PlayerTrack } from './media-tracks.js'
 import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
@@ -21,6 +22,10 @@ export interface MediaTrackSheetProps {
   readonly text: number | null
   /** An external subtitle file is showing: no embedded track, and not Off. */
   readonly externalActive?: boolean | undefined
+  /** The subtitle files to list after the tracks, and the one that is on. */
+  readonly externalSubtitles?: readonly ExternalSubtitle[]
+  readonly externalId?: string | null
+  readonly onExternal?: (id: string, language: string | null) => void
   readonly onAudio: (index: number) => void
   readonly onText: (index: number | null) => void
   readonly onClose: () => void
@@ -32,6 +37,9 @@ export function MediaTrackSheet({
   audio,
   text,
   externalActive = false,
+  externalSubtitles = [],
+  externalId = null,
+  onExternal,
   onAudio,
   onText,
   onClose,
@@ -68,7 +76,7 @@ export function MediaTrackSheet({
             ))}
           </View>
         ) : null}
-        {textTracks.length > 0 ? (
+        {textTracks.length + externalSubtitles.length > 0 ? (
           <View>
             {heading(t('media.player.subtitles'))}
             <MenuRow
@@ -84,6 +92,15 @@ export function MediaTrackSheet({
                 selected={!externalActive && text === track.index}
                 trailing={mark(!externalActive && text === track.index)}
                 onPress={() => onText(track.index)}
+              />
+            ))}
+            {externalSubtitles.map((file) => (
+              <MenuRow
+                key={`e${file.id}`}
+                label={`${externalLabel(file, language, numbered)} · ${t('media.player.subtitleFile')}`}
+                selected={externalId === file.id}
+                trailing={mark(externalId === file.id)}
+                onPress={() => onExternal?.(file.id, file.language)}
               />
             ))}
           </View>

@@ -11,6 +11,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { DEFAULT_MEDIA_PREFS, useMediaPrefsStore } from '../media-prefs-store.js'
 import { resetUnsentPlaybackPrefsForTests } from '../use-playback-prefs.js'
 import { usePlayerTracks } from '../use-player-tracks.js'
+import { forgetStartPicks, startPickOf, useStartTracksStore } from '../media-start-tracks.js'
 import { resetAsyncStorage } from './host-stubs/async-storage.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
 
@@ -58,6 +59,7 @@ function openEpisode(series: unknown) {
 
 beforeEach(() => {
   resetFakeHost()
+  forgetStartPicks()
   resetAsyncStorage()
   resetUnsentPlaybackPrefsForTests()
   useMediaPrefsStore.setState({ ...DEFAULT_MEDIA_PREFS, hydrated: false })
@@ -126,5 +128,48 @@ describe('a pick in the sheet is remembered for the series', () => {
     act(() => view.result.current.pickExternal('sub-9', null))
     expect(view.result.current.externalId).toBe('sub-9')
     expect(remembered()).toEqual([])
+  })
+})
+
+describe('a track picked on the page before the start', () => {
+  const NOTHING = { audioLanguage: null, subtitleMode: null, subtitleLanguage: null }
+  const pick = useStartTracksStore.getState().pick
+
+  it('is what the player opens with, over the preferences and the series', async () => {
+    pick('e1', { audio: { language: 'ja', nth: 0 }, subtitles: { kind: 'off' } })
+    const { result } = openEpisode({
+      audioLanguage: 'it',
+      subtitleMode: 'language',
+      subtitleLanguage: 'it',
+    })
+    await waitFor(() => expect(result.current.audio).toBe(1))
+    expect(result.current.text).toBeNull()
+  })
+
+  it('a subtitle file is in the first source, so nothing reloads', () => {
+    pick('e1', { subtitles: { kind: 'file', id: 'file-1' } })
+    const { result } = openEpisode(NOTHING)
+    expect(result.current.externalId).toBe('file-1')
+    expect(result.current.reloadAt.current).toBeNull()
+  })
+
+  it('a pick in the player wins, and the page then says that one', async () => {
+    pick('e1', { audio: { language: 'it', nth: 0 }, subtitles: { kind: 'off' } })
+    const { result } = openEpisode(NOTHING)
+    await waitFor(() => expect(result.current.audio).toBe(0))
+    act(() => result.current.pickAudio(1))
+    act(() => result.current.pickText(0))
+    expect(result.current).toMatchObject({ audio: 1, text: 0 })
+    expect(startPickOf('e1')).toEqual({
+      audio: { language: 'ja', nth: 0 },
+      subtitles: { kind: 'track', track: { language: 'en', nth: 0 } },
+    })
+  })
+
+  it('a title nobody picked for keeps nothing of a pick in the player', async () => {
+    const { result } = openEpisode(NOTHING)
+    await waitFor(() => expect(result.current.text).toBe(0))
+    act(() => result.current.pickAudio(1))
+    expect(startPickOf('e1')).toBeUndefined()
   })
 })

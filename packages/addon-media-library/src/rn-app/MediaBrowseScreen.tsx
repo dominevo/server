@@ -8,7 +8,7 @@
  * always did, without the controls.
  */
 import React, { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import {
   EmptyState,
   FilterChips,
@@ -18,6 +18,7 @@ import {
   haptics,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { useMediaFrame } from './media-frame.js'
 import { FILTER_COLUMN_WIDTH, MediaFilterColumn } from './components/MediaFilterColumn.js'
 import { MediaFilterSheet } from './components/MediaFilterSheet.js'
 import { LETTER_RAIL_WIDTH, MediaLetterRail } from './components/MediaLetterRail.js'
@@ -31,6 +32,7 @@ import {
   toggled,
   withoutFilters,
   type BrowseChoice,
+  type BrowseScope,
   type BrowseStart,
   type BrowsePage,
   type MediaBrowseSection,
@@ -58,6 +60,10 @@ export interface MediaBrowseScreenProps {
   readonly section: MediaBrowseSection
   /** With the `titles` section: whose titles. */
   readonly personId?: number
+  /** The order and filters to open on (the list behind a shelf), instead of the section's own. */
+  readonly preset?: BrowseChoice
+  /** With `preset`: the shelf the list is behind. */
+  readonly scope?: BrowseScope
   /** Told who the list is about, once the hub named them. */
   readonly onPerson?: (person: MediaPerson) => void
 }
@@ -83,15 +89,22 @@ function isStatePill(id: string): id is `state:${MediaWatchState}` {
 export function MediaBrowseScreen({
   section,
   personId,
+  preset,
+  scope,
   onPerson,
 }: MediaBrowseScreenProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  const { width } = useWindowDimensions()
+  const { contentWidth: width } = useMediaFrame()
   const bottomInset = useBottomInset(SPACING['2xl'])
   const wide = width >= KIT_WIDE_BREAKPOINT
-  // The titles of one person are not a section: what is chosen there lasts as long as the screen.
-  const { choice, ready, setChoice } = useBrowseChoice(section, personId === undefined)
+  // The titles of one person and the list behind a shelf are not the section: what is chosen there
+  // lasts as long as the screen, and leaves the section's own choice as it was.
+  const { choice, ready, setChoice } = useBrowseChoice(
+    section,
+    personId === undefined && preset === undefined,
+    preset,
+  )
   const [picked, setFrom] = useState<BrowseStart | null>(null)
   // The letters are a phone's: a wide window has no rail, and no letter to be stuck behind.
   const from = wide ? null : picked
@@ -100,6 +113,7 @@ export function MediaBrowseScreen({
     section,
     choice,
     personId: personId ?? null,
+    ...(scope !== undefined ? { scope } : {}),
     from: from?.cursor ?? null,
     enabled: ready,
   })
@@ -406,7 +420,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   active: { flex: 1 },
-  count: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
+  // On the web a text shrinks by default: the order gives way, never the count.
+  count: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium, flexShrink: 0 },
   sort: {
     flexDirection: 'row',
     alignItems: 'center',

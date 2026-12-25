@@ -12,23 +12,28 @@ import { useMediaNav } from './use-media-nav.js'
 import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
 
+/** Where one title is: a page may move on to another title while the sheet is open. */
+export interface CastPosition {
+  readonly itemId: string
+  readonly positionMs: number
+}
+
 export interface CastSheetOptions {
   /** The remote takes this screen's place (the player), so Back does not return to it. */
   readonly replace?: boolean
   /** Runs when a TV took the title, before the remote opens (the player stops its own picture). */
   readonly onStarted?: () => void
   /**
-   * Where the title is NOW on this device, when this screen plays it: it wins over the position
-   * the ask was opened with, which goes stale while the sheet is open. `null` = not known yet.
+   * Where the title is NOW, followed while the sheet is open. `null` = not known yet. The position
+   * of a title other than the one asked for is not known either: it is never sent in its place.
    */
-  readonly positionMs?: number | null
+  readonly position: CastPosition | null
 }
 
-/** What a page asks to play on a TV. `positionMs: null` = where to start is not known yet. */
+/** What a page asks to play on a TV. */
 export interface CastAsk {
   readonly itemId: string
   readonly title: string
-  readonly positionMs?: number | null
 }
 
 export interface CastSheet {
@@ -39,12 +44,11 @@ export interface CastSheet {
   readonly sheet: React.JSX.Element
 }
 
-export function useCastSheet(options: CastSheetOptions = {}): CastSheet {
-  const { replace = false, onStarted } = options
+export function useCastSheet(options: CastSheetOptions): CastSheet {
+  const { replace = false, onStarted, position } = options
   const nav = useMediaNav()
   const targets = useCastTargets(false)
   const [request, setRequest] = useState<CastAsk | null>(null)
-  const live = options.positionMs
   const offered = castOffered(castTargetsView(targets))
   const close = useCallback((): void => setRequest(null), [])
   const toRemote = (sessionId: string): void => {
@@ -60,7 +64,7 @@ export function useCastSheet(options: CastSheetOptions = {}): CastSheet {
           : {
               itemId: request.itemId,
               title: request.title,
-              positionMs: live !== undefined ? live : (request.positionMs ?? null),
+              positionMs: position?.itemId === request.itemId ? position.positionMs : null,
             }
       }
       onClose={close}
@@ -101,7 +105,7 @@ export function useContinueHere(options: ContinueHereOptions = {}): ContinueHere
     if (busy.current) return
     busy.current = true
     setPending(true)
-    void (session.state === 'ended' ? Promise.resolve(null) : actions.stop(session.sessionId))
+    void (session.state === 'ended' ? Promise.resolve(null) : actions.stop(session))
       .then((stoppedAt) => {
         // A title that played to its end has no second to continue at: the player's own rule decides.
         const at = remoteView(session).canContinueHere ? (stoppedAt ?? session.positionMs) : null

@@ -1,15 +1,17 @@
 /**
  * MediaBrowseRoot — the frame of the media sections: the page under the shell's top bar (which
- * this DECLARES — title, Search, Settings) and the kit's `AppSections` (the viewer's bottom
- * section bar, width-capped on a large window). Home, Series, Movies and Videos are one route; the selector
- * switches the section without growing the stack.
+ * this DECLARES — title, Search, Settings) and the section selector: the kit's `AppSections` (the
+ * viewer's bottom section bar), or on a computer the side column of `media-frame`. Home, Series,
+ * Movies and Videos are one route; the selector switches the section without growing the stack.
  */
 import { MediaCastBar } from './MediaCastBar.js'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { useIsFocused } from '@react-navigation/native'
 import { AppSections, useKitTheme, type KitAppSection } from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
 import { MediaHomeScreen } from './MediaHomeScreen.js'
+import { useMediaFrame } from './media-frame.js'
 import {
   MEDIA_SEARCH,
   MEDIA_SECTIONS,
@@ -24,13 +26,17 @@ import { useMediaT } from './use-media-t.js'
 const RESUME_KEY = 'media'
 let requestedMounts = 0
 
+function requestKey(requestId: number): string {
+  return `${RESUME_KEY}-request-${requestId}`
+}
+
 /**
  * A route that names a section (a deep link to Series, Movies or Videos) must open on it; one that
  * names none (Home, the default) resumes the section the operator last used. The kit's memory beats
  * `initial`, so a requested section gets a key of its own that remembers nothing yet.
  */
 export function browseStateKey(section: MediaSection, requestId: number): string {
-  return section === 'home' ? RESUME_KEY : `${RESUME_KEY}-request-${requestId}`
+  return section === 'home' ? RESUME_KEY : requestKey(requestId)
 }
 
 export interface MediaBrowseRootProps {
@@ -41,9 +47,16 @@ export interface MediaBrowseRootProps {
  * The active section's page. It declares the shell's top bar itself, so the title follows whichever
  * section the kit shows, including one it restored.
  */
-function MediaSectionPage({ id }: { readonly id: MediaSection }): React.JSX.Element {
+interface MediaSectionPageProps {
+  readonly id: MediaSection
+  /** Kept behind another section: it holds its place and leaves the bar alone. */
+  readonly hidden?: boolean
+}
+
+function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.JSX.Element {
   const t = useMediaT()
   const nav = useMediaNav()
+  const { framed, noteSection } = useMediaFrame()
   const title = t(MEDIA_SECTIONS.find((s) => s.id === id)?.labelKey ?? 'media.nav.home')
   const searchLabel = t('media.search.open')
   const settingsLabel = t('media.settings.title')
@@ -55,25 +68,62 @@ function MediaSectionPage({ id }: { readonly id: MediaSection }): React.JSX.Elem
         label: searchLabel,
         onPress: () => nav.open(MEDIA_SEARCH),
       },
-      {
-        id: 'media-settings',
-        icon: 'settings',
-        label: settingsLabel,
-        onPress: () => nav.open(MEDIA_SETTINGS),
-      },
+      // on a computer the settings are at the foot of the side column
+      ...(framed
+        ? []
+        : [
+            {
+              id: 'media-settings',
+              icon: 'settings',
+              label: settingsLabel,
+              onPress: () => nav.open(MEDIA_SETTINGS),
+            },
+          ]),
     ],
     // `nav` is rebuilt on every render; its calls read the live navigation object
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchLabel, settingsLabel],
+    [searchLabel, settingsLabel, framed],
   )
-  useMediaHeader({ form: 'root', title, actions })
+  useMediaHeader(hidden ? null : { form: 'root', title, actions })
+  // the kit's bar restores and switches sections by itself: the page it shows says which one it is
+  useEffect(() => {
+    if (!hidden) noteSection(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, hidden])
   return id === 'home' ? <MediaHomeScreen /> : <MediaBrowseScreen section={id} />
 }
 
-export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Element {
-  const { colors } = useKitTheme()
+/** The sections of a computer: every one that was opened stays as it was left, one is on screen. */
+function ColumnSections(): React.JSX.Element {
+  const { section } = useMediaFrame()
+  const [opened, setOpened] = useState<readonly MediaSection[]>([section])
+  const mounted = opened.includes(section) ? opened : [...opened, section]
+  useEffect(() => setOpened(mounted), [section])
+  return (
+    <>
+      {mounted.map((id) => (
+        <View key={id} style={[styles.page, id === section ? null : styles.hidden]}>
+          <MediaSectionPage id={id} hidden={id !== section} />
+        </View>
+      ))}
+      <MediaCastBar />
+    </>
+  )
+}
+
+interface BarSectionsProps {
+  readonly initial: MediaSection
+  /** Open on `initial` even where the kit remembers another section. */
+  readonly forced: boolean
+}
+
+/** The sections everywhere else: the kit's own section bar. */
+function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
   const t = useMediaT()
-  const [requestId] = useState(() => ++requestedMounts)
+  const [stateKey] = useState(() => {
+    requestedMounts += 1
+    return forced ? requestKey(requestedMounts) : browseStateKey(initial, requestedMounts)
+  })
   const sections = useMemo<readonly KitAppSection[]>(
     () =>
       MEDIA_SECTIONS.map((spec) => ({
@@ -85,17 +135,40 @@ export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Elem
     [t],
   )
   return (
+    <AppSections
+      sections={sections}
+      initial={initial}
+      stateKey={stateKey}
+      persistent={<MediaCastBar />}
+    />
+  )
+}
+
+export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const { framed, section, noteRoot } = useMediaFrame()
+  const onTop = useIsFocused()
+  useEffect(() => {
+    if (onTop) noteRoot()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onTop])
+  // A window made narrow keeps the section the column was on.
+  const [wasFramed, setWasFramed] = useState(framed)
+  useEffect(() => {
+    if (framed) setWasFramed(true)
+  }, [framed])
+  return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <AppSections
-        sections={sections}
-        initial={route.params.section}
-        stateKey={browseStateKey(route.params.section, requestId)}
-        persistent={<MediaCastBar />}
-      />
+      {framed ? (
+        <ColumnSections />
+      ) : (
+        <BarSections initial={wasFramed ? section : route.params.section} forced={wasFramed} />
+      )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
+  hidden: { display: 'none' },
 })
