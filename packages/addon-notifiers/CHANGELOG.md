@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification sent outside the app no longer carries the name of the sensor an alarm button leaves out
+
 ## [0.1.12] - 2026-12-25
 
 ### Changed

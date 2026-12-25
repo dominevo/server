@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device status says when an online is only assumed after a restart (#1580)
 - A rule on finished server updates can use the count, nodes and list variables in its text (#1580)
 
+### Added
+
+- Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
+- Addon data planes can ask who is calling: a person, a share link, or not known (dataPlaneCallerOf)
+- mediaLibrary: an age limit per person (getAgeLimit, listAgeLimits, setAgeLimit)
+- mediaLibrary.browse: filter by age, with a count for each (ages)
+- mediaLibrary: an age limit has a switch for what has no rating (showUnrated), set with the limit or alone
+
 ## [0.1.144] - 2026-12-25
 
 ### Added
@@ -21,13 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
-### Added
-
-- Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
-- Addon data planes can ask who is calling: a person, a share link, or not known (dataPlaneCallerOf)
-- mediaLibrary: an age limit per person (getAgeLimit, listAgeLimits, setAgeLimit)
-- mediaLibrary.browse: filter by age, with a count for each (ages)
-- mediaLibrary: an age limit has a switch for what has no rating (showUnrated), set with the limit or alone
 
 ## [0.1.143] - 2026-12-25
 

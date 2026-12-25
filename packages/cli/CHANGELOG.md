@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the alarm marker a notification button can carry
+
 ## [0.1.83] - 2026-12-25
 
 ### Changed
 
 - API catalogue: the media library's absent episodes, watched state and shelf lists
-### Changed
-
-- The API catalogue lists the alarm marker a notification button can carry
 
 ## [0.1.82] - 2026-12-25
 
@@ -371,8 +372,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - API catalogue lists the camera-controls capability
 
-### Changed
-
 ## [0.1.30] - 2026-12-12
 
 ### Changed
@@ -627,8 +626,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - dominevo deploy, deploy-server, dev, watch, cluster-update, mcp and login no longer accept --token or --token-file; log in once with dominevo login.
-
-### Changed
 
 ## [1.2.241] - 2026-11-24
 

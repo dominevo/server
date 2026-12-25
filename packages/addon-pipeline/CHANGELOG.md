@@ -125,9 +125,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A live camera session now steps down a quality rung when the viewer's reported bandwidth stays below the stream's bitrate for 10 s, holds there for a minute, and a startup speed probe can no longer raise it back; the stream debug overlay shows the viewer's bandwidth estimate
-### Added
-
-### Changed
 
 ## [0.1.19] - 2026-12-16
 

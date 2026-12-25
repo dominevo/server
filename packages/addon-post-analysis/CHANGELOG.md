@@ -13,13 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An update that stops at its backup or its addons is announced as that and blames no node; a failure is always worded by Dominevo, never by a rule's own text for a finished update, and a rule that only sends a summary reports it there (#1580)
 - A successful update makes no sound between 22:00 and 07:00, and "update available" is no longer sent for what an update is already installing (#1580)
 - After a restart a camera is no longer announced as back online or not recording when nothing about it changed (#1580)
+- Alarm notifications: in the Dominevo app and in notifiers that can ask for the phone's unlock, Disarm, Bypass until disarm and Arm anyway ask for it first; other notifiers and plain arming work as before
+
 ### Added
 
 - Alarm notifications tell the app what each alarm button does, so a coming app version can draw its own alarm controls
-
-### Changed
-
-- Alarm notifications: in the Dominevo app and in notifiers that can ask for the phone's unlock, Disarm, Bypass until disarm and Arm anyway ask for it first; other notifiers and plain arming work as before
 
 ## [0.1.94] - 2026-12-25
 
@@ -413,10 +411,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A notification rule can attach the audio of the event; when the audio is missing the reason is logged
-
-### Changed
-
-### Fixed
 
 ## [0.1.47] - 2026-12-12
 
@@ -902,8 +896,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A notification rule on a device fault can be narrowed to fault codes; the message can use {{faultCode}}, {{faultLabel}} and {{faults}}
-
-### Changed
 
 ## [1.2.718] - 2026-11-19
 
