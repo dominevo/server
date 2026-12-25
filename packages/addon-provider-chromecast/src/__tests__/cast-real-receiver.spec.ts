@@ -353,11 +353,15 @@ describe('ChromecastPlayerDevice across a reconnect to a receiver that kept play
       devices: {},
       api: {},
     } as unknown as DeviceContext
-    device = new ChromecastPlayerDevice(ctx, async (_host, _port, deviceId, log) => {
-      const transport = receiver.connect()
-      transports.push(transport)
-      return new CastConnection(transport, log, deviceId)
-    })
+    device = new ChromecastPlayerDevice(
+      ctx,
+      async (_host, _port, deviceId, log) => {
+        const transport = receiver.connect()
+        transports.push(transport)
+        return new CastConnection(transport, log, deviceId)
+      },
+      async () => null,
+    )
     const setCapState = device.runtimeState.setCapState.bind(device.runtimeState)
     vi.spyOn(device.runtimeState, 'setCapState').mockImplementation((cap, value) => {
       if (cap === 'media-player') {

@@ -56,6 +56,8 @@ export interface Rig {
   look(): Promise<void>
   /** What the device asked of the core's scheduler. */
   readonly policies: unknown[]
+  /** What the device told the hub it is. */
+  readonly declared: unknown[]
   toggle(category: EventCategory.DeviceEnabled | EventCategory.DeviceDisabled): void
 }
 
@@ -72,6 +74,7 @@ export function rig(
   const persisted: Record<string, unknown>[] = []
   const slices: MediaPlayerStatus[] = []
   const policies: unknown[] = []
+  const declared: unknown[] = []
   const providers = new Map<string, unknown>()
   const handlers = new Map<string, Set<(e: SystemEvent) => void>>()
   let runtime: IDeviceRuntimeState | null = null
@@ -120,7 +123,11 @@ export function rig(
         )
     },
     devices: {},
-    api: {},
+    api: {
+      deviceManager: {
+        setIdentifiers: { mutate: async (input: unknown) => void declared.push(input) },
+      },
+    },
   } as unknown as DeviceContext
   const device = new DlnaPlayerDevice(ctx, { ...FAST, ...options.timing })
   const write = device.runtimeState.setCapState.bind(device.runtimeState)
@@ -135,6 +142,7 @@ export function rig(
     persisted,
     slices,
     policies,
+    declared,
     look: async () => {
       const core = providers.get('device-state-refresh') as IDeviceStateRefreshProvider
       await core.refresh({ deviceId: 41, deviceIds: [41], reason: 'schedule' })

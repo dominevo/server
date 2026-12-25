@@ -10,11 +10,15 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
+  type DiscoverySubject,
+  errMsg,
   type IDevice,
+  normaliseIdentifiers,
 } from '@dominevo/types'
 import { chromecastDeviceConfigSchema } from './config.js'
 import { ChromecastPlayerDevice } from './devices/chromecast-player-device.js'
 import { castDiscoveryModes, classifyCastHits } from './discovery.js'
+import { type ReadReceiverMac, readReceiverMac, receiverIdentity } from './identity.js'
 import {
   buildChromecastInstances,
   chromecastConnectionsEntryKind,
@@ -29,6 +33,7 @@ import {
 export class ChromecastProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-chromecast'
   protected readonly providerName = 'Chromecast'
+  protected override readonly findsOnNetwork: readonly DiscoverySubject[] = ['video-player']
   private instances: ReturnType<typeof buildChromecastInstances> | undefined
   /** The announced name of a receiver being adopted, read once by `onCreateDevice`. */
   private readonly pendingNames = new Map<string, string>()
@@ -36,7 +41,10 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
     [DeviceType.MediaPlayer]: ChromecastPlayerDevice,
   }
 
-  constructor() {
+  /** The MAC of each receiver that told it. It never changes, and receivers announce themselves often. */
+  private readonly macs = new Map<string, string>()
+
+  constructor(private readonly readMac: ReadReceiverMac = readReceiverMac) {
     super({})
   }
 
@@ -78,7 +86,30 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
   }): Promise<readonly DiscoveryCandidate[]> {
     const candidates = classifyCastHits(input.hits, this.ctx.logger)
     await this.refreshKnownReceivers(candidates)
-    return candidates
+    return Promise.all(candidates.map((candidate) => this.identified(candidate)))
+  }
+
+  private async identified(candidate: DiscoveryCandidate): Promise<DiscoveryCandidate> {
+    const config = chromecastDeviceConfigSchema.parse(candidate.prefilledConfig)
+    const { identifiers } = normaliseIdentifiers(
+      receiverIdentity(config, await this.macOf(config.castId, config.host)),
+    )
+    return { ...candidate, identifiers }
+  }
+
+  private async macOf(castId: string, host: string): Promise<string | null> {
+    const told = this.macs.get(castId)
+    if (told !== undefined) return told
+    try {
+      const mac = await this.readMac(host)
+      if (mac !== null) this.macs.set(castId, mac)
+      return mac
+    } catch (err) {
+      this.ctx.logger.info('cast receiver found without its MAC', {
+        meta: { castId, host, error: errMsg(err) },
+      })
+      return null
+    }
   }
 
   /** A receiver already adopted that shows up at a new address keeps its device and gets the address. */

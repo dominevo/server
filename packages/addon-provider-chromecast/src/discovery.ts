@@ -12,6 +12,15 @@ export const CAST_MDNS_SERVICE = '_googlecast._tcp'
 /** The model string a speaker group announces; a group is not a receiver of its own. */
 const GROUP_MODEL = 'Google Cast Group'
 
+/** The bit of the announced capabilities (`ca`) a receiver with a screen sets. */
+const VIDEO_OUT = 1
+
+/** Whether it has a screen, as it announces it; `null` when it does not say. */
+function playsVideo(capabilities: string | undefined): boolean | null {
+  const text = (capabilities ?? '').trim()
+  return /^\d{1,15}$/.test(text) ? (Number(text) & VIDEO_OUT) !== 0 : null
+}
+
 /** How the scan engine finds a receiver: one mDNS browse for the cast service. */
 export function castDiscoveryModes(): readonly DiscoveryMode[] {
   return [{ kind: 'mdns', serviceType: CAST_MDNS_SERVICE }]
@@ -51,6 +60,7 @@ export function classifyCastHits(
     }
     const port = mdns.port > 0 ? mdns.port : hit.port
     const name = (mdns.txt['fn'] ?? '').trim()
+    const video = playsVideo(mdns.txt['ca'])
     // Re-insert so the map order follows the newest sighting.
     byId.delete(id)
     byId.set(id, {
@@ -63,6 +73,8 @@ export function classifyCastHits(
         port,
         model: model.length > 0 ? model : null,
       },
+      ...(model.length > 0 ? { model } : {}),
+      ...(video === null ? {} : { playsVideo: video }),
     })
   }
   return [...byId.values()]

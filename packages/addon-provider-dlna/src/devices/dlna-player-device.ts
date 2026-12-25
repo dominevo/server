@@ -10,6 +10,7 @@ import {
   type InferNativeProvider,
   isEvent,
   MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerAcceptedFormats,
   type MediaPlayerStatus,
   mediaPlayerCapability,
@@ -17,6 +18,7 @@ import {
 } from '@dominevo/types'
 import { type DlnaDeviceConfig, dlnaDeviceConfigSchema } from '../config.js'
 import { acceptedFormats, type ReadSink, readSink, takesContentType } from '../formats.js'
+import { RENDERER_IDENTITY_ORIGIN, rendererIdentity } from '../identity.js'
 import { HttpError } from '../net/http.js'
 import { descriptionUrl } from '../upnp/address.js'
 import { didlFor } from '../upnp/didl.js'
@@ -156,8 +158,10 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
         }
       }),
     ]
+    void this.declareIdentity()
     if (!this.enabled) {
       this.log('info', 'dlna renderer disabled, not asked')
+      this.publish({ ...OFF_STATUS, lastChangedAt: Date.now() })
       return
     }
     // Not awaited: a renderer that is off must not hold up the others at boot.
@@ -221,6 +225,7 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
     const from = hostOf(this.config.values)
     await this.config.setAll({ host: next.host, location: next.location })
     this.conflictTold = false
+    void this.declareIdentity()
     this.log('info', 'dlna renderer moved to another address', { from, to: hostOf(next), why })
   }
 
@@ -250,8 +255,18 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
     return this.runtimeState.getCapState<MediaPlayerStatus>('media-player') ?? OFF_STATUS
   }
 
+  /** Never rejects. */
+  private async declareIdentity(): Promise<void> {
+    await this.declareIdentifiers(rendererIdentity(this.config.values), {
+      originByKey: RENDERER_IDENTITY_ORIGIN,
+    })
+  }
+
   private publish(next: MediaPlayerStatus): void {
-    if (!sameStatus(this.status(), next)) this.runtimeState.setCapState('media-player', next)
+    const now = this.status()
+    // The first reading is news even when it says what the placeholder says: off.
+    const isFirst = now.lastChangedAt === MEDIA_PLAYER_NOT_READ_AT
+    if (isFirst || !sameStatus(now, next)) this.runtimeState.setCapState('media-player', next)
   }
 
   /** Forget the renderer's present state and stop asking; a later `refresh` starts clean. */
@@ -460,6 +475,9 @@ export class DlnaPlayerDevice extends BaseDevice<typeof dlnaDeviceConfigSchema> 
         this.log('info', 'dlna renderer does not answer', { error: errMsg(err) })
       }
       this.missingSince = null
+      // It was asked and is not there: that is its first reading.
+      if (this.status().lastChangedAt === MEDIA_PLAYER_NOT_READ_AT)
+        this.publish({ ...OFF_STATUS, lastChangedAt: now })
       this.markOnline(false)
       return
     }

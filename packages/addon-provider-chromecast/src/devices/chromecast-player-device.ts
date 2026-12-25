@@ -4,8 +4,10 @@ import {
   type DeviceContext,
   DeviceFeature,
   EventCategory,
+  errMsg,
   type IMediaPlayerProvider,
   MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
   type IScopedLogger,
   type InferNativeProvider,
   type MediaPlayerStatus,
@@ -20,6 +22,7 @@ import {
 } from '../cast/messages.js'
 import { type ChromecastDeviceConfig, chromecastDeviceConfigSchema } from '../config.js'
 import { acceptedFormatsForModel } from '../formats.js'
+import { type ReadReceiverMac, readReceiverMac, receiverIdentity } from '../identity.js'
 import { mapSnapshot } from './status-mapping.js'
 
 /** How long a receiver may stay unreachable before the player reads as off. */
@@ -88,7 +91,7 @@ function mapOff(): MediaPlayerStatus {
     positionUpdatedAt: null,
     contentId: null,
     idleReason: null,
-    lastChangedAt: 0,
+    lastChangedAt: MEDIA_PLAYER_NOT_READ_AT,
   }
 }
 
@@ -125,6 +128,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   constructor(
     ctx: DeviceContext,
     private readonly openLink: CastLinkFactory = openCastLink,
+    private readonly readMac: ReadReceiverMac = readReceiverMac,
   ) {
     super(ctx, chromecastDeviceConfigSchema, { type: ctx.deviceMeta.type })
     this.ctx.registerNativeCap(mediaPlayerCapability, this.buildProvider())
@@ -157,6 +161,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     if (!this.enabled) {
       // The flag is read once at construction; a later enable arrives as an event (above).
       this.log('info', 'cast receiver disabled, not connecting')
+      this.runtimeState.setCapState('media-player', { ...COLD_STATUS, lastChangedAt: Date.now() })
       return
     }
     await this.connectNow()
@@ -246,6 +251,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
         this.failures = 0
         this.clearOffTimer()
         this.markOnline(true)
+        void this.declareIdentity()
       }
       this.applySnapshot(s)
     })
@@ -255,6 +261,17 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     link.connect()
     this.link = link
     this.log('info', 'cast receiver connected', { host, port })
+  }
+
+  /** Asked whenever the receiver is reached: then it can tell its MAC. Never rejects. */
+  private async declareIdentity(): Promise<void> {
+    const config = this.config.values
+    try {
+      await this.declareIdentifiers(receiverIdentity(config, await this.readMac(config.host)))
+    } catch (err) {
+      this.log('info', 'cast receiver did not tell its MAC', { error: errMsg(err) })
+      await this.declareIdentifiers(receiverIdentity(config, null), { unread: ['mac'] })
+    }
   }
 
   private onGone(): void {

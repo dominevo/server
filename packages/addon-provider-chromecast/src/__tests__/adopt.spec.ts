@@ -8,6 +8,7 @@ import { fakeAddonContext } from '@dominevo/types/testing'
 import { describe, expect, it } from 'vitest'
 import { ChromecastProviderAddon } from '../addon.js'
 import { classifyCastHits } from '../discovery.js'
+import { macOfReceiverInfo, type ReadReceiverMac } from '../identity.js'
 
 /**
  * A test double standing in for the kernel's registered device. The kernel's `create` is the
@@ -31,7 +32,7 @@ interface Created {
   readonly config: Record<string, unknown>
 }
 
-async function startedProvider() {
+async function startedProvider(readMac: ReadReceiverMac = async () => null) {
   const live: RegisteredDevice[] = []
   const created: Created[] = []
   const base = fakeAddonContext({ id: 'provider-chromecast' })
@@ -57,7 +58,7 @@ async function startedProvider() {
       },
     },
   }
-  const addon = new ChromecastProviderAddon()
+  const addon = new ChromecastProviderAddon(readMac)
   await addon.initialize(ctx)
   return { addon, created }
 }
@@ -105,6 +106,57 @@ describe('adopting a discovered cast receiver', () => {
     const second = await addon.adoptDiscoveredDevice({ candidate })
     expect(created).toHaveLength(1)
     expect(second.id).toBe(first.id)
+  })
+
+  describe('what a found receiver is', () => {
+    const hits = [
+      {
+        modeIndex: 0,
+        host: '192.0.2.10',
+        port: 8009,
+        mdns: { instance: 'a', host: 'a.local', port: 8009, txt: living },
+      },
+    ]
+
+    it('carries its MAC and address, and asks for the MAC once', async () => {
+      const asked: string[] = []
+      const { addon } = await startedProvider(async (host) => {
+        asked.push(host)
+        return '02:00:5E:10:00:01'
+      })
+      const [found] = await addon.classifyDiscoveryHits({ hits })
+      expect(found?.identifiers).toMatchObject({
+        mac: [{ value: '02:00:5e:10:00:01' }],
+        ip: { value: '192.0.2.10' },
+      })
+      await addon.classifyDiscoveryHits({ hits })
+      expect(asked).toEqual(['192.0.2.10'])
+    })
+
+    it('is still found without a MAC, which is asked for again the next time', async () => {
+      let answers = false
+      const { addon } = await startedProvider(async () => {
+        if (!answers) throw new Error('no answer')
+        return '02:00:5E:10:00:01'
+      })
+      const [found] = await addon.classifyDiscoveryHits({ hits })
+      expect(found?.stableId).toBe(`cast:${living.id}`)
+      expect(found?.identifiers?.mac ?? []).toEqual([])
+      answers = true
+      const [again] = await addon.classifyDiscoveryHits({ hits })
+      expect(again?.identifiers?.mac).toHaveLength(1)
+    })
+
+    it('reads the MAC out of the information page, or nothing', () => {
+      expect(macOfReceiverInfo('{"device_info":{"mac_address":"AA"}}')).toBe('AA')
+      expect(macOfReceiverInfo('{"name":"x"}')).toBeNull()
+      expect(() => macOfReceiverInfo('<html>')).toThrow()
+    })
+
+    it('says it finds TVs', async () => {
+      const { addon } = await startedProvider()
+      expect((await addon.getStatus()).findsOnNetwork).toEqual(['video-player'])
+    })
   })
 
   it('serves the discovery surface: one mDNS mode and the classified hits', async () => {

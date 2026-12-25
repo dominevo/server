@@ -9,6 +9,7 @@ import {
   type IMediaPlayerProvider,
   type IScopedLogger,
   makeInMemoryRecords,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerStatus,
   type SystemEvent,
 } from '@dominevo/types'
@@ -27,6 +28,7 @@ import {
   RECONNECT_START_MS,
   type CastLink,
 } from '../devices/chromecast-player-device.js'
+import type { ReadReceiverMac } from '../identity.js'
 
 const NOW = 1_800_000_000_000
 
@@ -112,6 +114,9 @@ interface Rig {
   readonly opened: Array<{ host: string; port: number; at: number }>
   readonly logs: Array<{ msg: string; opts: unknown }>
   readonly persisted: unknown[]
+  /** What the device told the hub it is. */
+  readonly declared: unknown[]
+  readonly readMac: { value: ReadReceiverMac }
   readonly failOpens: { value: boolean }
   readonly onConnect: { value: CastReceiverSnapshot | null }
   /** The operator flips the switch: the kernel emits this event on the bus. */
@@ -148,6 +153,8 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
   const opened: Rig['opened'] = []
   const logs: Rig['logs'] = []
   const persisted: unknown[] = []
+  const declared: unknown[] = []
+  const readMac: Rig['readMac'] = { value: async () => null }
   const failOpens = { value: false }
   const onConnect: { value: CastReceiverSnapshot | null } = { value: snapshot({}) }
   const providers = new Map<string, unknown>()
@@ -199,21 +206,28 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
       }
     }),
     devices: {},
-    api: {},
+    api: {
+      deviceManager: {
+        setIdentifiers: { mutate: async (input: unknown) => void declared.push(input) },
+      },
+    },
   } as unknown as DeviceContext
-  const device = new ChromecastPlayerDevice(ctx, async (host, port) => {
+  const openLink = async (host: string, port: number): Promise<FakeLink> => {
     opened.push({ host, port, at: Date.now() })
     if (failOpens.value) throw new Error('connect refused')
     const link = new FakeLink(host, onConnect.value)
     links.push(link)
     return link
-  })
+  }
+  const device = new ChromecastPlayerDevice(ctx, openLink, (host) => readMac.value(host))
   return {
     device,
     links,
     opened,
     logs,
     persisted,
+    declared,
+    readMac,
     failOpens,
     onConnect,
     subscriptions,
@@ -331,12 +345,14 @@ describe('ChromecastPlayerDevice', () => {
     const r = rig()
     await r.device.onActivate()
     await flush()
-    r.links[0]?.emit(snapshot({
+    r.links[0]?.emit(
+      snapshot({
         playerState: 'PLAYING',
         currentTimeMs: 3000,
         positionReportedAtMs: NOW - 400,
         contentId: 'u',
-      }),)
+      }),
+    )
     expect(r.slice()).toMatchObject({
       state: 'playing',
       position: 3000,
@@ -456,6 +472,55 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.slice()?.state).toBe('playing')
   })
 
+  it('is marked as not read until the receiver answers', async () => {
+    const r = rig()
+    r.onConnect.value = null
+    await r.device.onActivate()
+    await flush()
+    expect(r.slice()).toMatchObject({ state: 'off', lastChangedAt: MEDIA_PLAYER_NOT_READ_AT })
+    r.links[0]?.emit(snapshot({}))
+    expect(r.slice()?.lastChangedAt).toBe(NOW)
+  })
+
+  it('a receiver that never answers ends up read as off', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+    expect(r.slice()?.state).toBe('off')
+    expect(r.slice()?.lastChangedAt).toBe(NOW + OFFLINE_AFTER_GONE_MS)
+  })
+
+  it('a device disabled from the start is read as off, not as waiting', async () => {
+    const r = rig(CONFIG, true)
+    await r.device.onActivate()
+    expect(r.slice()).toMatchObject({ state: 'off', lastChangedAt: NOW })
+  })
+
+  it('tells the hub what it is once the receiver is reached', async () => {
+    const r = rig()
+    r.readMac.value = async () => '02:00:5E:10:00:01'
+    await r.device.onActivate()
+    await flush()
+    expect(r.declared).toHaveLength(1)
+    expect(r.declared[0]).toMatchObject({
+      deviceId: 41,
+      identifiers: { mac: [{ value: '02:00:5e:10:00:01' }], ip: { value: '192.0.2.10' } },
+    })
+    expect(r.declared[0]).not.toHaveProperty('unread')
+  })
+
+  it('a MAC that could not be read is said to be unread, not absent', async () => {
+    const r = rig()
+    r.readMac.value = async () => {
+      throw new Error('no answer')
+    }
+    await r.device.onActivate()
+    await flush()
+    expect(r.declared).toHaveLength(1)
+    expect(r.declared[0]).toMatchObject({ unread: ['mac'] })
+  })
+
   it('a device disabled at activation stays shut until it is enabled, then connects', async () => {
     const r = rig(CONFIG, true)
     await r.device.onActivate()
@@ -543,7 +608,7 @@ describe('a re-sighted receiver (discovery)', () => {
         },
       },
     }
-    const addon = new ChromecastProviderAddon()
+    const addon = new ChromecastProviderAddon(async () => null)
     await addon.initialize(ctx)
     const out = await addon.classifyDiscoveryHits({
       hits: [

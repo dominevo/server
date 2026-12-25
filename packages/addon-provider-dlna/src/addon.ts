@@ -10,6 +10,7 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
+  type DiscoverySubject,
   errMsg,
   type IDevice,
   integrationInstancesCapability,
@@ -35,6 +36,7 @@ import { normalizeUdn } from './upnp/description.js'
 export class DlnaProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-dlna'
   protected readonly providerName = 'DLNA'
+  protected override readonly findsOnNetwork: readonly DiscoverySubject[] = ['video-player']
   private instances: ReturnType<typeof buildDlnaInstances> | undefined
   /** The announced name of a renderer being adopted, read once by `onCreateDevice`. */
   private readonly pendingNames = new Map<string, string>()
