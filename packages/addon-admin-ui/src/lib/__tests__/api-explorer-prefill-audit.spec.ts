@@ -63,6 +63,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'tags.setStyle',
   'ir-transmitter.send',
   'media-library.follow',
+  // At least one of maxAge / showUnrated is given (a refine); the seed names neither.
+  'media-library.setAgeLimit',
   // The window must be ordered and at most the raw history tier, checked by refines.
   'personal-device-app.listStays',
   'pipeline-orchestrator.setAgentReachableHost',
