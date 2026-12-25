@@ -43,11 +43,11 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected override scopedSettingsCapabilities(): readonly string[] {
-    return [SETTINGS_CAP]
+    return ['media-transcode']
   }
 
   protected override async clusterSettingsSchema(cap: string): Promise<ConfigUISchema | null> {
-    return cap === SETTINGS_CAP ? CONVERSION_CLUSTER_SCHEMA : null
+    return cap === 'media-transcode' ? CONVERSION_CLUSTER_SCHEMA : null
   }
 
   override async updateScopedSettings(
