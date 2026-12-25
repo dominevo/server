@@ -30,6 +30,7 @@ import {
   useDeviceManagerGetDevice,
   type ResolvedSensorDisplay,
 } from '@dominevo/ui-library'
+import { vocabularyValueLabel } from '../../../components/device/customize/vocabulary-field-label'
 import type { WireableField } from './recipe-parts'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -93,8 +94,19 @@ export function PickOrCustomInput({ value, options, onChange }: PickOrCustomInpu
   )
 }
 
+/** What a declared value reads as; the value itself is what is stored. */
+function declaredLabel(
+  field: WireableField | undefined,
+  cap: string | undefined,
+  value: string,
+  language: string,
+): string {
+  if (field === undefined || cap === undefined) return value
+  return vocabularyValueLabel(cap, field.path, value, language)
+}
+
 export function ScalarValueInput({ value, field, deviceId, cap, onChange }: ScalarValueInputProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const bridge = useReadingBridge(field, deviceId, cap)
   if (field?.kind === 'boolean') {
     return (
@@ -115,7 +127,10 @@ export function ScalarValueInput({ value, field, deviceId, cap, onChange }: Scal
     return (
       <PickOrCustomInput
         value={String(value)}
-        options={field.enumValues.map((v) => ({ value: v, label: v }))}
+        options={field.enumValues.map((v) => ({
+          value: v,
+          label: declaredLabel(field, cap, v, i18n.language),
+        }))}
         onChange={onChange}
       />
     )
@@ -165,7 +180,7 @@ export interface ListValueInputProps {
 /** `is one of` — a comma-separated list, parsed to the field's own type so a
  *  numeric field is not compared against strings that can never equal it. */
 export function ListValueInput({ value, field, deviceId, cap, onChange }: ListValueInputProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const bridge = useReadingBridge(field, deviceId, cap)
   const shown = bridge
     ? value.map((part) => (typeof part === 'number' ? bridge.toDisplayValue(part) : part))
@@ -196,7 +211,10 @@ export function ListValueInput({ value, field, deviceId, cap, onChange }: ListVa
     <div className="flex flex-col gap-1">
       <MultiSelectDropdown
         label={t('automation.valueInput.pickValues', 'Pick values')}
-        options={declared.map((v) => ({ id: v, label: v }))}
+        options={declared.map((v) => ({
+          id: v,
+          label: declaredLabel(field, cap, v, i18n.language),
+        }))}
         selected={value.map(String)}
         onChange={(next) =>
           // The dropdown knows only the catalog: a value already in the list that the

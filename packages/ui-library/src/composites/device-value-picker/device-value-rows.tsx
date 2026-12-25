@@ -2,7 +2,6 @@ import type { DeviceSearchItem, DeviceValueOption } from '@dominevo/types'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
-import { humanizeIdentifier } from '../../lib/capability-label'
 import { cn } from '../../lib/cn'
 import { Button } from '../../primitives/button'
 import { Badge } from '../../primitives/badge'
@@ -12,6 +11,7 @@ import { Skeleton } from '../../primitives/skeleton'
 import { useDeviceNameIndex } from '../device-name/device-fleet'
 import { foldDeviceName } from '../device-name/format-device-name'
 import { resolveDeviceLabel, useDeviceNameNouns } from '../device-name/use-device-label'
+import { deviceTypeLabel } from '../device-meta'
 import { ErrorBox } from '../error-box'
 import {
   isPicked,
@@ -67,7 +67,7 @@ function SectionHeading({ section }: { readonly section: ListSection }): JSX.Ele
         ? t('uiLibrary.deviceValuePicker.suggested', 'Suggested')
         : section.kind === 'recent'
           ? t('uiLibrary.deviceValuePicker.recent', 'Recently used')
-          : humanizeIdentifier(section.heading ?? '')
+          : deviceTypeLabel(section.heading ?? '', t)
   return (
     <div className="sticky top-0 z-10 border-b border-border-subtle bg-background-elevated px-3 py-1 text-caption font-medium uppercase tracking-wide text-foreground-subtle">
       {text}
@@ -139,7 +139,7 @@ function DeviceRow({
   const isOn = mode === 'pick' && isPicked(picked, own)
   const reading = item.values.length === 1 ? item.values[0]?.reading : null
   // The area first, then the kind: "Soggiorno · Cover" — the name above stays whole.
-  const subline = [item.location, showType ? humanizeIdentifier(item.type) : null]
+  const subline = [item.location, showType ? deviceTypeLabel(item.type, t) : null]
     .filter((part): part is string => part !== null && part !== '')
     .join(' · ')
   const body: ReactNode = (

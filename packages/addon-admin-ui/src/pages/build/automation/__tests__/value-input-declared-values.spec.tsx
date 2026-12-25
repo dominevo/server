@@ -62,3 +62,23 @@ describe('ListValueInput with declared values', () => {
     expect(screen.queryByRole('button', { name: /Pick values/ })).toBeNull()
   })
 })
+
+describe('declared values the vocabulary names', () => {
+  const STATE: WireableField = { path: 'state', kind: 'enum', enumValues: ['locked', 'unlocked'] }
+
+  it('are read by their name and written as they are stored', () => {
+    const onChange = vi.fn()
+    render(<ScalarValueInput value="locked" field={STATE} cap="lock-control" onChange={onChange} />)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: 'Unlocked' }))
+    expect(onChange).toHaveBeenCalledWith('unlocked')
+  })
+
+  it('are read by their name in the list too', () => {
+    const onChange = vi.fn()
+    render(<ListValueInput value={[]} field={STATE} cap="lock-control" onChange={onChange} />)
+    fireEvent.click(screen.getByRole('button', { name: /Pick values/ }))
+    fireEvent.click(screen.getByText('Unlocked'))
+    expect(onChange).toHaveBeenCalledWith(['unlocked'])
+  })
+})

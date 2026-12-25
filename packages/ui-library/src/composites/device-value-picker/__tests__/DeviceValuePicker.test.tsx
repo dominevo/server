@@ -11,6 +11,7 @@
  *  - a schema form keeps storing the device id as a string.
  */
 import type { DeviceSearchItem, DeviceSearchResult } from '@dominevo/types'
+import type { UiTextFn } from '../../../contexts/ui-text'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -136,6 +137,7 @@ vi.mock('../../../generated/system-hooks', () => ({
   }),
 }))
 
+const { defaultUiText, UiTextProvider } = await import('../../../contexts/ui-text')
 const { DeviceValuePicker } = await import('../DeviceValuePicker')
 const { DeviceSelectFormField } = await import('../device-value-form-fields')
 const { DeviceFleetProvider } = await import('../../device-name/device-fleet')
@@ -400,6 +402,31 @@ describe('device-picker UX', () => {
     expect(recentNames()).toHaveLength(1)
     expect(recentNames()[0]).toContain('Stazione meteo')
     expect(window.localStorage.getItem('dominevo.deviceValuePicker.recent.k')).toBe('[1,2]')
+  })
+
+  it('names a kind, in its heading and beside a device, in the language of the page', () => {
+    const italian: UiTextFn = (key, fallback, vars) =>
+      key === 'uiLibrary.deviceMeta.type.sensor' ? 'Sensore' : defaultUiText(key, fallback, vars)
+    window.localStorage.setItem('dominevo.deviceValuePicker.recent.k', JSON.stringify([2]))
+    state.resolved = { data: result([stazione, cucina]) }
+    state.resolveByIds = true
+    render(
+      <UiTextProvider t={italian}>
+        <DeviceValuePicker
+          multiple
+          requires={requires}
+          recentKey="k"
+          value={[]}
+          onChange={vi.fn()}
+        />
+      </UiTextProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /add device/i }))
+    const list = Array.from(document.querySelectorAll('[role=listbox]'))
+      .map((el) => el.textContent ?? '')
+      .join(' ')
+    expect(list).toContain('Sensore')
+    expect(list).not.toMatch(/Sensor(?!e)/)
   })
 
   it('offers the stored recents again on the next open', () => {

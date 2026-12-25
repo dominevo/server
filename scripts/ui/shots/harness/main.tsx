@@ -33,6 +33,9 @@ localStorage.setItem('dominevo:sidebar-collapsed-groups', '[]')
 // After the storage writes: the theme provider and the sidebar read them at import.
 await import('./harness.css')
 await import('@admin/i18n')
+// The same boot as `main.tsx`: the names of values and kinds come from these catalogs.
+const { bootFrameworkCatalogs } = await import('@admin/i18n/framework-catalogs')
+await bootFrameworkCatalogs()
 const { App } = await import('@admin/App')
 const { mountSsoComplete } = await import('@admin/pages/SsoComplete')
 const root = document.getElementById('root')
