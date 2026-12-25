@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { MediaStreamStateSchema, MediaTranscodeRefusalSchema } from './media-transcode.cap.js'
 
 /**
  * `media-library` — the catalogue of the self-hosted media stack (D1120) and each
@@ -850,6 +852,87 @@ const PageInputSchema = z.object({
   offset: z.number().int().nonnegative().optional(),
 })
 
+/** The players a film is judged for: each accepts its own containers, pictures and sounds. */
+export const MEDIA_STREAM_PLAYERS = ['ios', 'android', 'web'] as const
+export const MediaStreamPlayerSchema = z.enum(MEDIA_STREAM_PLAYERS)
+export type MediaStreamPlayer = z.infer<typeof MediaStreamPlayerSchema>
+
+export const MEDIA_STREAM_QUALITIES = ['automatic', 'original', '720p', '480p', '360p'] as const
+export const MediaStreamQualitySchema = z.enum(MEDIA_STREAM_QUALITIES)
+export type MediaStreamQuality = z.infer<typeof MediaStreamQualitySchema>
+
+/**
+ * What kept the film from being played as it is. `player-failed`: the player was given the film and
+ * gave up. `dynamic-range`: the picture's colours cannot be carried over safely.
+ */
+export const MEDIA_STREAM_CAUSES = [
+  'container',
+  'video-codec',
+  'dynamic-range',
+  'audio-codec',
+  'audio-track',
+  'quality',
+  'player-failed',
+] as const
+export const MediaStreamCauseSchema = z.enum(MEDIA_STREAM_CAUSES)
+export type MediaStreamCause = z.infer<typeof MediaStreamCauseSchema>
+
+/**
+ * Why a film cannot be delivered as asked. `picture-conversion-needed`: only a new picture would do,
+ * and the hub does not make one; `cause` says what for. `not-probed`: its streams are not known.
+ * `no-keyframe-index`: the file does not say where its keyframes are. The rest is the converter's.
+ */
+export const MEDIA_STREAM_REFUSALS = [
+  'picture-conversion-needed',
+  'not-probed',
+  'no-keyframe-index',
+  'file-unreadable',
+  'unknown-audio-track',
+  'converter-unavailable',
+] as const
+export const MediaStreamRefusalSchema = z.union([
+  z.enum(MEDIA_STREAM_REFUSALS),
+  MediaTranscodeRefusalSchema,
+])
+export type MediaStreamRefusal = z.infer<typeof MediaStreamRefusalSchema>
+
+export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
+  /** Play the file as it is, by the path or the links the item already has. */
+  z.object({ delivery: z.literal('original') }),
+  z.object({
+    delivery: z.literal('stream'),
+    streamId: z.string(),
+    /**
+     * Hub-relative address of the playlist. It carries its own proof and needs no `Authorization`.
+     * Its times are the film's own: a position in it is a position in the film.
+     */
+    url: z.string(),
+    renewEveryMs: NonNegativeInt,
+    cause: MediaStreamCauseSchema,
+    soundConverted: z.boolean(),
+    /** The sound track the stream carries, by its index in the file. */
+    audioStream: NonNegativeInt.nullable(),
+  }),
+  z.object({
+    delivery: z.literal('refused'),
+    reason: MediaStreamRefusalSchema,
+    cause: MediaStreamCauseSchema.nullable(),
+  }),
+])
+export type MediaStreamOpenResult = z.infer<typeof MediaStreamOpenResultSchema>
+
+/** What the converter is told about a film: where it is now, or that this person may not see it. */
+export const MediaConversionSourceSchema = z.discriminatedUnion('state', [
+  z.object({
+    state: z.literal('visible'),
+    path: z.string(),
+    size: NonNegativeInt,
+    mtimeMs: NonNegativeInt,
+  }),
+  z.object({ state: z.literal('hidden') }),
+])
+export type MediaConversionSource = z.infer<typeof MediaConversionSourceSchema>
+
 export const mediaLibraryCapability = {
   name: 'media-library',
   scope: 'system',
@@ -920,6 +1003,46 @@ export const mediaLibraryCapability = {
       z.object({ itemId: z.string().min(1) }),
       PlaybackLinksSchema.nullable(),
       { caller: 'required' },
+    ),
+    /**
+     * How this device should play a film. The hub picks the first way that works: the file as it is,
+     * else the same picture in a segmented stream with the sound converted only if it must be. When
+     * the player then gives up, ask again with `failed` naming what was tried. A stream replaces the
+     * one this device had. `null` when the id is unknown, hidden from the caller, or has no file.
+     */
+    openStream: method(
+      z.object({
+        itemId: NonEmptyString,
+        /** An id the device minted for itself. */
+        clientId: z.string().min(1).max(64),
+        player: MediaStreamPlayerSchema,
+        quality: MediaStreamQualitySchema.optional(),
+        /** The sound track to play, by its index in the file. Absent: the file's own first choice. */
+        audioStream: NonNegativeInt.optional(),
+        positionMs: NonNegativeInt.optional(),
+        failed: z.enum(['original', 'stream']).optional(),
+      }),
+      MediaStreamOpenResultSchema.nullable(),
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** Keep a stream of the caller converting; call it every `renewEveryMs` while the player is open. */
+    renewStream: method(z.object({ streamId: NonEmptyString }), MediaStreamStateSchema, {
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /** End a stream of the caller. */
+    closeStream: method(z.object({ streamId: NonEmptyString }), MediaStreamStateSchema, {
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /**
+     * The file of a film as one person may see it NOW, for the hub's own converter, which asks again
+     * while it serves them. It throws when that cannot be read: an unreadable answer is not "hidden".
+     */
+    conversionSource: method(
+      z.object({ itemId: NonEmptyString, userId: NonEmptyString }),
+      MediaConversionSourceSchema,
+      { auth: 'admin', role: 'admin' },
     ),
     /**
      * The episodes of one season the metadata source lists and the library holds no file for, and how

@@ -1,0 +1,133 @@
+import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
+import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+
+/**
+ * `media-transcode` — a library film that a player cannot take as it is, delivered as a segmented
+ * playlist. A hub-placed singleton owned by `addon-media-transcode`; `media-library` is its only
+ * caller, and stays the only judge of who may see a title: this side asks it again while a session
+ * is being read (`conversionSource`), at most ten seconds late (D1261).
+ *
+ * The picture is COPIED, never encoded. The sound is copied, or converted when it alone is what the
+ * player cannot take.
+ *
+ * A session is a random token in the path of its playlist. It lives in memory: a restart of the
+ * addon ends every session.
+ */
+
+/** Why a start was refused. `disk-unknown`: the free space could not be read, which is not "enough". */
+export const MEDIA_TRANSCODE_REFUSALS = [
+  'conversion-off',
+  'converter-busy',
+  'disk-full',
+  'disk-unknown',
+  'file-changed',
+  'not-found',
+  'access-unreadable',
+] as const
+export const MediaTranscodeRefusalSchema = z.enum(MEDIA_TRANSCODE_REFUSALS)
+export type MediaTranscodeRefusal = z.infer<typeof MediaTranscodeRefusalSchema>
+
+/** How a session ended: exactly one reason each. */
+export const MEDIA_STREAM_END_REASONS = [
+  'closed',
+  'replaced',
+  'lease-expired',
+  'title-hidden',
+  'file-changed',
+  'disk-full',
+  'format-changed',
+  'converter-failed',
+  'max-age',
+  'shutdown',
+] as const
+export const MediaStreamEndReasonSchema = z.enum(MEDIA_STREAM_END_REASONS)
+export type MediaStreamEndReason = z.infer<typeof MediaStreamEndReasonSchema>
+
+/**
+ * `running`: the session holds a conversion slot. `sleeping`: nobody renewed it, its slot is free
+ * and its address still works: the next segment asked for wakes it. An ended session, and one this
+ * caller does not own, is `ended`; `endReason` is `null` when it is not known here any more.
+ */
+export const MediaStreamStateSchema = z.object({
+  state: z.enum(['running', 'sleeping', 'ended']),
+  endReason: MediaStreamEndReasonSchema.nullable(),
+})
+export type MediaStreamState = z.infer<typeof MediaStreamStateSchema>
+
+/** What to make of the file. Decided by the library; nothing here names a path. */
+export const MediaTranscodePlanSchema = z.object({
+  /** The index of the picture in the file, and what it is: it is copied bit for bit. */
+  videoStream: NonNegativeInt,
+  videoCodec: z.enum(['h264', 'hevc']),
+  /** The sound track to carry, by its index in the file; `null` for a film without sound. */
+  audioStream: NonNegativeInt.nullable(),
+  convertSound: z.boolean(),
+  /** Where each segment starts, in the file's own time: 0, then keyframes only. */
+  segmentStartsSec: z.array(z.number()).min(1).max(20_000),
+  durationSec: z.number().positive(),
+  startSec: z.number(),
+  /** The file the segments were read from. Another size or date is another film. */
+  size: NonNegativeInt,
+  mtimeMs: NonNegativeInt,
+  /** Why the film is not played as it is; for the log. */
+  cause: z.string(),
+})
+export type MediaTranscodePlan = z.infer<typeof MediaTranscodePlanSchema>
+
+export const MediaTranscodeStartResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    streamId: z.string(),
+    /** Hub-relative, and its own proof: it is written to no log. */
+    url: z.string(),
+    /** How often to renew. */
+    renewEveryMs: NonNegativeInt,
+  }),
+  z.object({ ok: z.literal(false), reason: MediaTranscodeRefusalSchema }),
+])
+export type MediaTranscodeStartResult = z.infer<typeof MediaTranscodeStartResultSchema>
+
+const SessionOfInputSchema = z.object({ streamId: NonEmptyString, userId: NonEmptyString })
+
+export const mediaTranscodeCapability = {
+  name: 'media-transcode',
+  scope: 'system',
+  mode: 'singleton',
+  internal: true,
+  mount: { kind: 'hub-only' },
+  methods: {
+    /**
+     * Open a stream of one title for one person on one device; the one that device had is replaced.
+     * For the media library's own use.
+     */
+    start: method(
+      z.object({
+        itemId: NonEmptyString,
+        userId: NonEmptyString,
+        /** What the device calls itself: one conversion per person and device. */
+        clientId: NonEmptyString,
+        plan: MediaTranscodePlanSchema,
+      }),
+      MediaTranscodeStartResultSchema,
+      { kind: 'mutation', auth: 'admin', role: 'admin' },
+    ),
+    /** Keep a stream's conversion slot. For the media library's own use. */
+    renew: method(SessionOfInputSchema, MediaStreamStateSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+    }),
+    /** End a stream and delete what it wrote. For the media library's own use. */
+    close: method(SessionOfInputSchema, MediaStreamStateSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+    }),
+  },
+  vocabulary: {
+    notOperatorFacing: 'converting a film is how the media app plays it, not a device action',
+  },
+} as const satisfies CapabilityDefinition
+
+export type IMediaTranscodeProvider = InferProvider<typeof mediaTranscodeCapability>

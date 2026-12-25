@@ -3271,6 +3271,21 @@ export {
   CastTargetSchema,
   mediaCastCapability,
 } from './media-cast.cap.js'
+export {
+  MEDIA_STREAM_END_REASONS,
+  MEDIA_TRANSCODE_REFUSALS,
+  MediaStreamStateSchema,
+  MediaTranscodePlanSchema,
+  mediaTranscodeCapability,
+} from './media-transcode.cap.js'
+export type {
+  IMediaTranscodeProvider,
+  MediaStreamEndReason,
+  MediaStreamState,
+  MediaTranscodePlan,
+  MediaTranscodeRefusal,
+  MediaTranscodeStartResult,
+} from './media-transcode.cap.js'
 export type {
   CastEndReason,
   CastRefusal,
@@ -3286,6 +3301,12 @@ export type {
   IMediaLibraryProvider,
   LibraryFileInfo,
   LibraryStream,
+  MediaConversionSource,
+  MediaStreamCause,
+  MediaStreamOpenResult,
+  MediaStreamPlayer,
+  MediaStreamQuality,
+  MediaStreamRefusal,
   MediaCastMember,
   MediaChapter,
   MediaMarkers,
@@ -3351,6 +3372,12 @@ export {
   LibraryFileInfoSchema,
   LibraryStreamSchema,
   MEDIA_ITEM_KINDS,
+  MEDIA_STREAM_CAUSES,
+  MEDIA_STREAM_PLAYERS,
+  MEDIA_STREAM_QUALITIES,
+  MEDIA_STREAM_REFUSALS,
+  MediaConversionSourceSchema,
+  MediaStreamOpenResultSchema,
   MediaCastMemberSchema,
   MediaChapterSchema,
   MEDIA_TRICKPLAY_STATUSES,
@@ -5436,6 +5463,7 @@ import type { calendarsReadCapability } from './calendars-read.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
+import type { mediaTranscodeCapability } from './media-transcode.cap.js'
 import type { cameraCredentialsCapability } from './camera-credentials.cap.js'
 import type { cameraGridLayoutCapability } from './camera-grid-layout.cap.js'
 import type { cameraPipelineConfigCapability } from './camera-pipeline-config.cap.js'
@@ -5717,6 +5745,7 @@ type AnyCapability =
   | typeof aiAssistCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
+  | typeof mediaTranscodeCapability
   | typeof motionDetectionCapability
   | typeof pipelineExecutorCapability
   | typeof detectionPipelineCapability

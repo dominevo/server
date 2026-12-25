@@ -2411,6 +2411,18 @@ export const useMediaLibraryGetItem: typeof trpc.mediaLibrary.getItem.useQuery =
 /** Generated alias around `trpc.mediaLibrary.getPlaybackLinks.useQuery`. */
 export const useMediaLibraryGetPlaybackLinks: typeof trpc.mediaLibrary.getPlaybackLinks.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getPlaybackLinks.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.openStream.useMutation`. */
+export const useMediaLibraryOpenStream: typeof trpc.mediaLibrary.openStream.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.openStream.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.renewStream.useMutation`. */
+export const useMediaLibraryRenewStream: typeof trpc.mediaLibrary.renewStream.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.renewStream.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.closeStream.useMutation`. */
+export const useMediaLibraryCloseStream: typeof trpc.mediaLibrary.closeStream.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.closeStream.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.conversionSource.useQuery`. */
+export const useMediaLibraryConversionSource: typeof trpc.mediaLibrary.conversionSource.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.conversionSource.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.listAbsentEpisodes.useQuery`. */
 export const useMediaLibraryListAbsentEpisodes: typeof trpc.mediaLibrary.listAbsentEpisodes.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listAbsentEpisodes.useQuery)
 

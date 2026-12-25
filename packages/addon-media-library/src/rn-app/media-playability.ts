@@ -28,7 +28,7 @@ export type Playability =
   | { readonly verdict: 'unsure'; readonly part: FilePart }
   | { readonly verdict: 'cannot'; readonly part: FilePart }
 
-type Support = 'yes' | 'no' | 'depends'
+export type Support = 'yes' | 'no' | 'depends'
 
 interface FormatSets {
   readonly plays: readonly string[]
@@ -91,6 +91,12 @@ function support(sets: FormatSets, name: string): Support {
   const key = name.toLowerCase()
   if (sets.plays.includes(key)) return 'yes'
   return sets.never.includes(key) ? 'no' : 'depends'
+}
+
+/** What a kind of device does with one format; an unknown kind of device is known nothing about. */
+export function formatSupport(platform: string, part: FilePart, name: string): Support {
+  const profile = PROFILES[platform]
+  return profile === undefined ? 'depends' : support(profile[part], name)
 }
 
 /** The sound plays when ANY track does: the player can switch track. */
