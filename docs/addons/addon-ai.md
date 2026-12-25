@@ -229,6 +229,24 @@ no retry, under a request id the hub mints.
 The gates, the reach rules, the bounds and the chat's wire are in
 `docs/architecture/ai-for-people.md`.
 
+## The Chat app (`src/rn-app`)
+
+The text-only Chat of the viewer: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
+`dist/rn-app/` and declares through `app-source`, on the hub only.
+
+- **Hidden by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `false`: `listApps` answers nothing, so nobody sees
+  an app the hub cannot answer yet. Turn it on in the change that ships the hub's half of the chat, after the viewer
+  release that offers the assistant (host API 29) is out.
+- **It talks to the shell's assistant and to nothing else** (`useKitAi`). Who answers, consent, limits and the choice
+  of engine are the shell's; the app draws what the kit answers. It has no cap call, store, file or log:
+  `__tests__/privacy.spec.ts` fails on the first one.
+- **The model is apart from the screens.** `chat-model.ts` is a pure reducer (one run at a time, every event carries
+  its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
+  React, so a second tap on Send finds the first one's run already there. The screens only draw.
+- **Leaving ends it.** The app does not use `useKitKeepFrame`: closing it unmounts the screen, which stops the run and
+  forgets the conversation.
+- **The specs steer a fake assistant** (`__tests__/host-stubs/fake-engine.ts`); the pictures of the app use the same one.
+
 ## Testing
 
 `runTestChatStream` takes every seam as an injected dep (`TestChatStreamDeps`),

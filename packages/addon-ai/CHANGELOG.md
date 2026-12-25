@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chat with the hub's model: a question sent after a stopped or failed answer no longer breaks the conversation on local models that want the turns to alternate
 - A limit reached by a person says which one it is, the requests of a minute or the tokens of a day; an outage that a service reports only after a long wait counts against the day
 - The alert about a broken AI default closes by itself when a restart finds the default working again
+### Changed
+
+- Added a text-only Chat app for the viewer. It stays hidden until the hub can answer it
 
 ## [0.1.7] - 2026-12-24
 
