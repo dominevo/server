@@ -766,6 +766,7 @@ describe('the removal hook', () => {
         cancelForPhone: () => 0,
       },
       { revoke: () => 0, forget: () => undefined },
+      { removeDevice: async () => 0 },
     )
     const removed = {
       deviceId: DEVICE,
@@ -793,6 +794,7 @@ describe('the removal hook', () => {
         cancelForPhone: () => 0,
       },
       { revoke: () => 0, forget: () => undefined },
+      { removeDevice: async () => 0 },
     )
     const removed = {
       deviceId: DEVICE,

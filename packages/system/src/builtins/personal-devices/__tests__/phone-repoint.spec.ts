@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DoorbellCallSettingsStore } from '../call/doorbell-call-settings.js'
 import { PhoneMuteStore } from '../notify/phone-mutes.js'
 import type { PersonalDeviceHandle, PersonalDeviceSnapshot } from '../personal-device-ports.js'
-import { withPhoneRepoint } from '../phone-repoint.js'
+import { type PhoneRepointDeps, withPhoneRepoint } from '../phone-repoint.js'
 import { WalkieDndStore } from '../walkie/walkie-dnd-store.js'
 
 const logger: IScopedLogger = {
@@ -33,7 +33,7 @@ function backend() {
       new Map(ids.map((id) => [id, blobs.get(id) ?? {}] as const)),
     listDeviceStoreIds: async () => [...blobs.keys()],
     writeDeviceStore: async (id: number, patch: Record<string, unknown>) => {
-      const next = { ...(blobs.get(id) ?? {}), ...patch }
+      const next = { ...blobs.get(id), ...patch }
       for (const [key, value] of Object.entries(next)) if (value === undefined) delete next[key]
       blobs.set(id, next)
     },
@@ -58,6 +58,7 @@ function handle(
     appVersion: '',
     lastReportAt: null,
     pairedWith: null,
+    positionAccess: null,
     ...over,
   }
   const live: PersonalDeviceHandle = {
@@ -67,6 +68,7 @@ function handle(
     rebind: async () => undefined,
     pairWith: async () => undefined,
     repointPairedWith: repoint,
+    dropFormerOwnerPosition: async () => false,
     applyReport: async () => {
       throw new Error('not used')
     },
@@ -74,7 +76,13 @@ function handle(
   return { live, repoint }
 }
 
-async function world(handles: readonly ReturnType<typeof handle>[]) {
+const noStays = { moveTo: async () => 'none' as const }
+
+async function world(
+  handles: readonly ReturnType<typeof handle>[],
+  stays: PhoneRepointDeps['stays'] = noStays,
+  ownership: PhoneRepointDeps['ownership'] = async () => ({ userId: 'u1', since: null }),
+) {
   const settings = backend()
   const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
   const dnd = new WalkieDndStore({ settings, logger })
@@ -91,6 +99,8 @@ async function world(handles: readonly ReturnType<typeof handle>[]) {
       mutes,
       dnd,
       callLists,
+      stays,
+      ownership,
     },
   )
   return { settings, mutes, dnd, callLists, hook }
@@ -117,6 +127,52 @@ describe('phone re-point', () => {
     expect(w.mutes.readAt(TO, 'g2')).toMatchObject({ muted: true, until: NOW + 900 })
     expect(w.mutes.readAt(FROM, 'g1').muted).toBe(false)
     expect(w.settings.blobs.get(FROM)?.['groupMutes']).toBeUndefined()
+  })
+
+  it('moves the saved stays to the survivor, and only says so on a dry run', async () => {
+    const moveTo = vi.fn(async () => 'merged' as const)
+    const w = await world(standard(), { moveTo })
+    const dry = await w.hook.repointDeviceReferences({ ...run, dryRun: true })
+    expect(moveTo).toHaveBeenLastCalledWith(FROM, TO, true, null)
+    expect(dry.references.map((r) => [r.label, r.outcome])).toEqual([
+      ['saved stays', 'would-repoint'],
+    ])
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(moveTo).toHaveBeenLastCalledWith(FROM, TO, false, null)
+    expect(out.references.map((r) => [r.label, r.outcome])).toEqual([['saved stays', 'merged']])
+  })
+
+  it('refuses two records whose CURRENT owners differ, whoever registered them', async () => {
+    const moveTo = vi.fn(async () => 'merged' as const)
+    const w = await world(standard(), { moveTo }, async (id) => ({
+      userId: id === FROM ? 'alice' : 'bob',
+      since: null,
+    }))
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
+    expect(moveTo).not.toHaveBeenCalled()
+  })
+
+  it('an owner that cannot be read is a failed read, and moves nothing', async () => {
+    const moveTo = vi.fn(async () => 'merged' as const)
+    const w = await world(standard(), { moveTo }, async () => {
+      throw new Error('down')
+    })
+    expect(await w.hook.repointDeviceReferences(run)).toMatchObject({
+      read: 'failed',
+      references: [],
+    })
+    expect(moveTo).not.toHaveBeenCalled()
+  })
+
+  it('tells the stays from when the phone had its owner', async () => {
+    const moveTo = vi.fn(async () => 'merged' as const)
+    const w = await world(standard(), { moveTo }, async (id) => ({
+      userId: 'u1',
+      since: id === FROM ? 500 : null,
+    }))
+    await w.hook.repointDeviceReferences(run)
+    expect(moveTo).toHaveBeenLastCalledWith(FROM, TO, false, 500)
   })
 
   it('moves the do-not-disturb only when the survivor has none of its own', async () => {
@@ -197,11 +253,14 @@ describe('phone re-point', () => {
   })
 
   it.each([
-    ['two users', [handle(FROM), handle(TO, { userId: 'u2' })]],
+    [
+      'two records nobody owns, registered by two users',
+      [handle(FROM), handle(TO, { userId: 'u2' })],
+    ],
     ['a watch as the duplicate', [handle(FROM, {}, 'watch'), handle(TO)]],
     ['a target that is no personal device', [handle(FROM)]],
   ])('refuses %s and moves nothing', async (_name, handles) => {
-    const w = await world(handles)
+    const w = await world(handles, noStays, async () => ({ userId: null, since: null }))
     await w.mutes.set(FROM, 'g1', { mode: 'forever' })
     const out = await w.hook.repointDeviceReferences(run)
     expect(out.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
@@ -227,6 +286,8 @@ describe('phone re-point', () => {
         mutes: new PhoneMuteStore({ settings, logger, now: () => NOW }),
         dnd: new WalkieDndStore({ settings, logger }),
         callLists,
+        stays: noStays,
+        ownership: async () => ({ userId: 'u1', since: null }),
       },
     )
     expect((await hook.repointDeviceReferences(run)).read).toBe('failed')
@@ -249,6 +310,8 @@ describe('phone re-point', () => {
         mutes: new PhoneMuteStore({ settings: down, logger, now: () => NOW }),
         dnd,
         callLists,
+        stays: noStays,
+        ownership: async () => ({ userId: 'u1', since: null }),
       },
     )
     const out = await hook.repointDeviceReferences(run)
@@ -273,6 +336,8 @@ describe('phone re-point', () => {
         mutes,
         dnd: new WalkieDndStore({ settings: down, logger }),
         callLists,
+        stays: noStays,
+        ownership: async () => ({ userId: 'u1', since: null }),
       },
     )
     const out = await hook.repointDeviceReferences(run)

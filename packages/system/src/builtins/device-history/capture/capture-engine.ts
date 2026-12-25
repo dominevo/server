@@ -23,7 +23,7 @@ import {
   type CapabilityHistoryItems,
   type DeviceHistoryRefusalReason,
   type DeviceHistorySubject,
-  type DeviceType,
+  DeviceType,
   type IScopedLogger,
   historyItemFieldPath,
 } from '@dominevo/types'
@@ -31,10 +31,14 @@ import type { HistoryCounters } from '../status/counters.js'
 import type { SeriesRegistry } from '../store/series-registry.js'
 import { identityOf, subjectIdOf } from '../store/series-registry.js'
 import type { HistoryStore, MetricRecord } from '../store/history-store.js'
+import { isPositionCap, positionWrittenAt } from '../position-series.js'
+import { CAP_KEY_PREFIX, capSeriesKey } from './cap-series-key.js'
 import { type RecordedState, decideCapture, minIntervalOf } from './capture-filter.js'
 import { type DeviceDirectory, isRealDeviceType } from './device-directory.js'
 import { readNumeric, readPath } from './field-path.js'
 import type { PointWriter } from './point-writer.js'
+
+export { CAP_KEY_PREFIX, capSeriesKey } from './cap-series-key.js'
 
 export type HistoryCatalog = Readonly<
   Record<string, Readonly<Record<string, CapabilityHistoryField>>>
@@ -43,8 +47,6 @@ export type HistoryCatalog = Readonly<
 /** Keyed-array series per cap (D917): the item key is the series scope. */
 export type HistoryItemCatalog = Readonly<Record<string, CapabilityHistoryItems>>
 
-export const CAP_KEY_PREFIX = 'cap:'
-
 /**
  * Items read from one slice's keyed array; beyond this the rest are not
  * captured (counted `item-overflow`). A consumables list holds a handful.
@@ -52,10 +54,6 @@ export const CAP_KEY_PREFIX = 'cap:'
 export const MAX_ITEMS_PER_SLICE = 64
 /** The longest item key that becomes a series scope (counted `item-key-invalid` beyond). */
 export const MAX_ITEM_KEY_LENGTH = 128
-
-export function capSeriesKey(capName: string, fieldPath: string): string {
-  return `${CAP_KEY_PREFIX}${capName}.${fieldPath}`
-}
 
 /** The series key of an item field: `cap:<capName>.<path>[].<field>`. */
 export function capItemSeriesKey(
@@ -114,6 +112,14 @@ export function catalogMetrics(
     ),
   )
   return [...fields, ...items]
+}
+
+/**
+ * Only a personal device changes owner with its position (D1250), so only its places are dated by
+ * their slice and dropped with it. Any other source is healed like every other series.
+ */
+function isOwnedPosition(type: DeviceType, capName: string): boolean {
+  return type === DeviceType.PersonalDevice && isPositionCap(capName)
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -192,6 +198,8 @@ export interface CaptureEngineDeps {
 export class CaptureEngine {
   private readonly recorded = new Map<string, RecordedState>()
   private readonly pending = new Map<string, PendingPoint>()
+  /** Position series whose slice was emptied: the next point is compared with nothing (D1250). */
+  private readonly emptied = new Set<string>()
   private readonly parked = new Map<number, Map<string, ParkedSlice>>()
   /** Set only while {@link backfill} runs (synchronously): the refusals it collects, by series. */
   private backfilling: RefusalTally | null = null
@@ -266,8 +274,10 @@ export class CaptureEngine {
     if (this.deps.catalog[capName] === undefined && this.deps.itemCatalog[capName] === undefined) {
       return refuseAll(capKey, 'unknown-cap')
     }
-    const type = this.deps.directory.typeOf(deviceId)
     const optedOut = this.deps.optedOut().has(deviceId)
+    // The live path parks a device it does not know and looks it up; a batch asks here, or the
+    // first trail of a device registered since the last listing would be refused.
+    const type = optedOut ? undefined : await this.deps.directory.ensure(deviceId)
     if (optedOut || type === undefined || !isRealDeviceType(type)) {
       const reason = optedOut ? 'opted-out' : 'not-a-real-device'
       this.deps.counters.skip(reason, samples.length)
@@ -341,15 +351,53 @@ export class CaptureEngine {
       }
       const key = capSeriesKey(capName, path)
       const value = this.readValue(slice, key, path, spec)
-      if (value === null) continue
+      if (value === null) {
+        // A phone's position that is gone takes the one still waiting for its floor with it (D1250).
+        if (isOwnedPosition(type, capName)) {
+          this.pending.delete(identityOf(key, `d:${deviceId}`, ''))
+        }
+        continue
+      }
       read = true
+      if (
+        reconciling &&
+        isOwnedPosition(type, capName) &&
+        !this.isNewer(deviceId, key, value, at)
+      ) {
+        continue
+      }
       this.consider(deviceId, key, '', spec, value, at, reconciling)
     }
+    if (!read && isOwnedPosition(type, capName)) this.markEmptied(deviceId, capName)
     const items = this.deps.itemCatalog[capName]
     if (items !== undefined) {
       if (this.captureItems(deviceId, type, capName, items, slice, at, reconciling)) read = true
     }
     return read
+  }
+
+  /**
+   * A phone's position was emptied, as a change of owner does. The next place is recorded even when
+   * it is the one before: the new owner reads nothing older, and a point skipped as unchanged would
+   * leave them with no position. The time of the newest point still counts for the order.
+   */
+  private markEmptied(deviceId: number, capName: string): void {
+    for (const path of Object.keys(this.deps.catalog[capName] ?? {})) {
+      this.emptied.add(identityOf(capSeriesKey(capName, path), `d:${deviceId}`, ''))
+    }
+  }
+
+  /** False (and counted) for a value a reconcile found that is older than the newest point known. */
+  private isNewer(deviceId: number, key: string, value: number, at: number): boolean {
+    const identity = identityOf(key, `d:${deviceId}`, '')
+    const recorded = this.recorded.get(identity)
+    const newestTs = Math.max(
+      recorded?.ts ?? Number.NEGATIVE_INFINITY,
+      this.pending.get(identity)?.at ?? Number.NEGATIVE_INFINITY,
+    )
+    if (at >= newestTs || recorded?.value === value) return true
+    this.deps.counters.skip('position-not-newer')
+    return false
   }
 
   /**
@@ -438,7 +486,8 @@ export class CaptureEngine {
       this.backfilling.add(key, 'out-of-order', 1)
       return
     }
-    const decision = decideCapture(spec, this.recorded.get(identity) ?? null, value, at, {
+    const last = this.emptied.has(identity) ? null : (this.recorded.get(identity) ?? null)
+    const decision = decideCapture(spec, last, value, at, {
       ignoreFloor: reconciling || this.backfilling !== null,
     })
     if (decision.action === 'emit') {
@@ -465,6 +514,7 @@ export class CaptureEngine {
   ): void {
     this.recorded.set(identity, { value, ts })
     this.pending.delete(identity)
+    this.emptied.delete(identity)
     this.deps.counters.pointsEmitted += 1
     this.deps.writer.enqueue({ key, subject, scope, ts, value })
   }
@@ -521,7 +571,10 @@ export class CaptureEngine {
 
   /**
    * Restore a missed change from the state mirror's whole snapshot: a field whose
-   * value differs from the last recorded one gets a point stamped `now`.
+   * value differs from the last recorded one gets a point stamped `now`. A position of a personal device is stamped
+   * with the time its slice was written instead, and left out when that is not known or older than
+   * the newest point: stamped `now`, the last place of a former owner would be read as the new
+   * owner's (D1250).
    * Additive only — it never removes anything, and a snapshot that could not be
    * read is the CALLER's failure to count (D49), not an empty snapshot.
    */
@@ -533,7 +586,12 @@ export class CaptureEngine {
       const type = this.deps.directory.typeOf(deviceId)
       if (type === undefined || !isRealDeviceType(type)) continue
       for (const [capName, slice] of Object.entries(caps)) {
-        this.captureSlice(deviceId, type, capName, slice, now, true)
+        const at = isOwnedPosition(type, capName) ? positionWrittenAt(slice) : now
+        if (at === null) {
+          this.deps.counters.skip('position-not-newer')
+          continue
+        }
+        this.captureSlice(deviceId, type, capName, slice, Math.min(at, now), true)
       }
     }
   }
@@ -562,6 +620,7 @@ export class CaptureEngine {
     const identity = identityOf(series.key, series.subject, series.scope)
     this.recorded.delete(identity)
     this.pending.delete(identity)
+    this.emptied.delete(identity)
   }
 
   /** For status and specs. */

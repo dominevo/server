@@ -3,6 +3,7 @@ import type {
   DeviceRepointInput,
   DeviceRepointReport,
   IScopedLogger,
+  PersonalDevicePositionAccess,
   PersonalDeviceRegisterInput,
   PersonalDeviceReportInput,
 } from '@dominevo/types'
@@ -12,6 +13,7 @@ import type {
   PersonalDeviceHandle,
   PersonalDeviceMergePorts,
   PersonalDevicePorts,
+  PersonalReportOutcome,
   PushMoveOutcome,
 } from '../personal-device-ports.js'
 import { PersonalDeviceService } from '../personal-device-service.js'
@@ -34,7 +36,12 @@ function registration(installationId: string, name = 'Alice phone'): PersonalDev
   }
 }
 
-function logger(): IScopedLogger & { readonly warn: ReturnType<typeof vi.fn> } {
+type FakeLogger = IScopedLogger & {
+  readonly info: ReturnType<typeof vi.fn>
+  readonly warn: ReturnType<typeof vi.fn>
+}
+
+function logger(): FakeLogger {
   const log = {
     debug: vi.fn(),
     info: vi.fn(),
@@ -44,7 +51,7 @@ function logger(): IScopedLogger & { readonly warn: ReturnType<typeof vi.fn> } {
     withTags: vi.fn(),
   }
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- IScopedLogger test double
-  return log as unknown as IScopedLogger & { readonly warn: ReturnType<typeof vi.fn> }
+  return log as unknown as FakeLogger
 }
 
 interface FakeDevice extends PersonalDeviceHandle {
@@ -53,6 +60,8 @@ interface FakeDevice extends PersonalDeviceHandle {
   lastReportAt: number | null
   readonly applied: PersonalDeviceReportInput[]
   ignoreLocation: boolean
+  trail: PersonalReportOutcome['trail']
+  positionAccess: PersonalDevicePositionAccess | null
   failRebind: boolean
 }
 
@@ -129,6 +138,7 @@ function harness(): Harness {
   const merge = fakeMerge()
   let nextId = 100
   const ports: PersonalDevicePorts = {
+    trailRecorded: vi.fn(),
     logger: log,
     handles: () => [...devices.values()],
     handle: (id) => devices.get(id) ?? null,
@@ -141,6 +151,8 @@ function harness(): Harness {
         lastReportAt: null,
         applied: [],
         ignoreLocation: false,
+        trail: 'recorded',
+        positionAccess: null,
         failRebind: false,
         snapshot: () => ({
           installationId: device.installationId,
@@ -151,6 +163,7 @@ function harness(): Harness {
           appVersion: input.appVersion,
           lastReportAt: device.lastReportAt,
           pairedWith: null,
+          positionAccess: device.positionAccess,
         }),
         refreshInfo: async () => {},
         pairWith: async () => {},
@@ -159,12 +172,15 @@ function harness(): Harness {
           if (device.failRebind) throw new Error('rebind failed')
           device.installationId = installationId
         },
+        dropFormerOwnerPosition: async () => false,
         applyReport: async (report, now) => {
           // The real device awaits storage before it records the time of the report.
           await new Promise<void>((resolve) => setImmediate(resolve))
           device.applied.push(report)
           device.lastReportAt = now
+          device.positionAccess = report.positionAccess ?? device.positionAccess
           return {
+            trail: device.trail,
             locationsIgnored: device.ignoreLocation ? { stale: 2, future: 1 } : null,
             locationsApplied: 4,
             locationsSorted: false,
@@ -289,6 +305,17 @@ describe('register', () => {
     expect(theirs.deviceId).not.toBe(mine.deviceId)
     expect(h.owners.get(theirs.deviceId)).toBe('bob')
     expect(h.owners.get(mine.deviceId)).toBe('alice')
+  })
+
+  it('gives the new owner of a reassigned device a NEW record, and still takes a report on the old one', async () => {
+    const h = harness()
+    const old = await h.service.register({ ...registration('inst-a'), caller: alice })
+    h.owners.set(old.deviceId, 'bob')
+    const own = await h.service.register({ ...registration('inst-a'), caller: bob })
+    expect(own.deviceId).not.toBe(old.deviceId)
+    expect(
+      await h.service.report({ ...old, installationId: 'inst-a', at: T0, caller: bob }),
+    ).toEqual({ accepted: true })
   })
 
   it('serialises two concurrent registrations of one key into one device', async () => {
@@ -736,6 +763,84 @@ describe('report', () => {
         tags: { deviceId },
         meta: expect.objectContaining({ stale: 2, future: 1, applied: 4 }),
       }),
+    ])
+  })
+})
+
+describe('report: a trail the history cannot take now (planning#1317)', () => {
+  async function registered() {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const device = h.devices.get(deviceId)
+    if (device === undefined) throw new Error('device not created')
+    return { h, deviceId, device }
+  }
+
+  it('asks for the stays only when the history took the trail', async () => {
+    const { h, deviceId, device } = await registered()
+    const input = { ...report(deviceId, 'inst-a'), caller: alice }
+    for (const trail of ['none', 'refused', 'not-recorded'] as const) {
+      device.trail = trail
+      h.clock.now += 60_000
+      await h.service.report(input)
+    }
+    expect(h.ports.trailRecorded).not.toHaveBeenCalled()
+    device.trail = 'recorded'
+    h.clock.now += 60_000
+    await h.service.report(input)
+    expect(h.ports.trailRecorded).toHaveBeenCalledExactlyOnceWith(deviceId)
+  })
+
+  it('answers trail-not-recorded, and a retry after the spacing goes through', async () => {
+    const { h, deviceId, device } = await registered()
+    device.trail = 'not-recorded'
+    const input = { ...report(deviceId, 'inst-a'), caller: alice }
+    expect(await h.service.report(input)).toEqual({
+      accepted: false,
+      reason: 'trail-not-recorded',
+    })
+    device.trail = 'recorded'
+    h.clock.now += PERSONAL_DEVICE_MIN_REPORT_SPACING_MS
+    expect(await h.service.report(input)).toEqual({ accepted: true })
+  })
+
+  it.each(['none', 'refused'] as const)('accepts a report whose trail is %s', async (trail) => {
+    const { h, deviceId, device } = await registered()
+    device.trail = trail
+    expect(await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })).toEqual({
+      accepted: true,
+    })
+  })
+
+  it('logs one info line when the background position access changes, none when it does not', async () => {
+    const { h, deviceId } = await registered()
+    const send = async (background: boolean) => {
+      h.clock.now += PERSONAL_DEVICE_MIN_REPORT_SPACING_MS
+      await h.service.report({
+        ...report(deviceId, 'inst-a', {
+          positionAccess: { background, permission: background ? 'always' : 'when-in-use' },
+        }),
+        caller: alice,
+      })
+    }
+    await send(true)
+    await send(true)
+    await send(false)
+    h.clock.now += PERSONAL_DEVICE_MIN_REPORT_SPACING_MS
+    await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
+    const lines = h.log.info.mock.calls.filter(([m]) => String(m).includes('position access'))
+    expect(lines.map(([, extra]) => extra)).toEqual([
+      {
+        tags: { deviceId },
+        meta: { from: null, to: { background: true, permission: 'always' } },
+      },
+      {
+        tags: { deviceId },
+        meta: {
+          from: { background: true, permission: 'always' },
+          to: { background: false, permission: 'when-in-use' },
+        },
+      },
     ])
   })
 })

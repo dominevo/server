@@ -19,7 +19,7 @@ import {
   resolveMethodAuth,
   type TokenScope,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
 
 const def: CapabilityDefinition = deviceHistoryCapability
@@ -104,6 +104,22 @@ describe('device-history: live router', () => {
         result.ok,
         `admin refused on device-history.${method}: ${JSON.stringify(result)}`,
       ).toBe(true)
+    }
+  })
+
+  it('the reads hand the provider the session that asks, never the one it claims to be (D1250)', async () => {
+    for (const [method, input] of [
+      ['listSeries', { deviceId: 7 }],
+      ['query', { deviceId: 7, key: 'cap:location.latitude', from: 0, to: 1 }],
+    ] as const) {
+      const seen = vi.fn(async (_input: unknown) => [])
+      const router = buildCapRouterForTest('device-history', () => ({ [method]: seen }))
+      await invokeProcedure(router, method, makeCtx('user', { scopes: roleScopes('viewer') }), {
+        ...input,
+        caller: { userId: 'someone', isAdmin: true },
+      })
+      expect(seen, method).toHaveBeenCalledOnce()
+      expect(seen.mock.calls[0]?.[0], method).toMatchObject({ caller: { isAdmin: false } })
     }
   })
 })

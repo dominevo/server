@@ -3,6 +3,7 @@ import type {
   DeviceRepointReport,
   IScopedLogger,
   PersonalDeviceKind,
+  PersonalDevicePositionAccess,
   PersonalDeviceRegisterInput,
   PersonalDeviceReportInput,
 } from '@dominevo/types'
@@ -20,6 +21,8 @@ export interface PersonalDeviceSnapshot {
   readonly lastReportAt: number | null
   /** A watch: the phone it is paired with. */
   readonly pairedWith: number | null
+  /** What the phone last said about its position in the background; null = it never said. */
+  readonly positionAccess: PersonalDevicePositionAccess | null
 }
 
 /** How many fixes of a batch were left out, and why: older than the stored one, or ahead of the hub clock. */
@@ -28,8 +31,20 @@ export interface LocationsIgnored {
   readonly future: number
 }
 
+/**
+ * What the device history did with the trail of a report:
+ *  - `none`: the report brought no fix to record;
+ *  - `recorded`: it took the fixes (a fix the capture rules skip counts as taken);
+ *  - `refused`: it will never take them (recording off for the device, older than the stored ones),
+ *    or it has not answered for longer than the bound: the live position moved and they are lost;
+ *  - `not-recorded`: it cannot take them NOW; the live position was not moved, so the same fixes
+ *    can come again.
+ */
+export type TrailOutcome = 'none' | 'recorded' | 'refused' | 'not-recorded'
+
 /** What applying one report did on the device. */
 export interface PersonalReportOutcome {
+  readonly trail: TrailOutcome
   /** Set when a fix of the report was not applied. */
   readonly locationsIgnored: LocationsIgnored | null
   /** Fixes applied (and handed to the device history at their own time). */
@@ -52,6 +67,12 @@ export interface PersonalDeviceHandle {
   pairWith(phoneId: number, installationId: string): Promise<void>
   /** A watch whose phone was folded into another record of the same phone: it follows the survivor. */
   repointPairedWith(phoneId: number): Promise<void>
+  /**
+   * Empty the live position when it is from before the present owner had the device (D1250); true
+   * when it was. Decided from the stored fix, so asking again is free. Never throws: an owner that
+   * cannot be read changes nothing and is logged.
+   */
+  dropFormerOwnerPosition(): Promise<boolean>
   /** Write the report's slices; `now` is the hub clock. */
   applyReport(report: PersonalDeviceReportInput, now: number): Promise<PersonalReportOutcome>
 }
@@ -91,6 +112,8 @@ export interface PersonalDevicePorts {
     userId: string,
     pairedWith?: number,
   ): Promise<PersonalDeviceHandle>
+  /** The history took the trail of a report: the stays are computed later, off the report. */
+  trailRecorded(deviceId: number): void
   /** The owner device-manager holds for a device; null = unowned or unknown. */
   ownerOf(deviceId: number): Promise<string | null>
   /** The owner as device-manager answers it, keeping a missing row apart from an unowned one. */

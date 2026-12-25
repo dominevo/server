@@ -15,6 +15,7 @@ const quiet = {
 
 const noPairings = { cancelForPhone: () => 0 }
 const noWalkie = { revoke: () => 0, forget: () => undefined }
+const noStays = { removeDevice: async () => 0 }
 const noPush = { revokeForRemoval: async () => 0 }
 
 const REMOVED = { deviceId: 31, deletedAt: 1, providerAddonId: 'provider-personal-devices' }
@@ -27,6 +28,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
     rebind: vi.fn(),
     pairWith: vi.fn(),
     repointPairedWith: vi.fn(),
+    dropFormerOwnerPosition: vi.fn(async () => false),
     applyReport: vi.fn(),
   }
 }
@@ -34,7 +36,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
 describe('personal device removal hook', () => {
   it('drops the live handle of a removed device, and is idempotent', async () => {
     personalDeviceRegistry.addDevice(handle(31))
-    const hook = buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie)
+    const hook = buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie, noStays)
     const first = await hook.onDeviceRemoved(REMOVED)
     expect(first.counts['live-handles']).toBe(1)
     expect(personalDeviceRegistry.device(31)).toBeNull()
@@ -50,6 +52,7 @@ describe('personal device removal hook', () => {
       { revokeForRemoval: async (id) => (revoked.push(id), 0) },
       { cancelForPhone: (id) => (cancelled.push(id), 2) },
       noWalkie,
+      noStays,
     )
     const out = await hook.onDeviceRemoved(REMOVED)
     expect(cancelled).toEqual([31])
@@ -57,9 +60,46 @@ describe('personal device removal hook', () => {
     expect(out.counts['watch-pairings']).toBe(2)
   })
 
+  it('deletes the saved stays of a removed device, after its credential', async () => {
+    const order: string[] = []
+    const hook = buildPersonalDeviceRemovalHook(
+      quiet,
+      { revokeForRemoval: async () => (order.push('push'), 0) },
+      noPairings,
+      noWalkie,
+      { removeDevice: async (id) => (order.push(`stays:${id}`), 3) },
+    )
+    const out = await hook.onDeviceRemoved(REMOVED)
+    expect(order).toEqual(['push', 'stays:31'])
+    expect(out.counts['saved-stays']).toBe(3)
+  })
+
+  it('deletes the saved stays also when the revoke fails, and still throws to be retried', async () => {
+    const removed: number[] = []
+    const hook = buildPersonalDeviceRemovalHook(
+      quiet,
+      {
+        revokeForRemoval: async () => {
+          throw new Error('relay down')
+        },
+      },
+      noPairings,
+      noWalkie,
+      { removeDevice: async (id) => (removed.push(id), 1) },
+    )
+    await expect(hook.onDeviceRemoved(REMOVED)).rejects.toThrow('relay down')
+    expect(removed).toEqual([31])
+  })
+
   it('has no data to list for the cleanup', async () => {
     expect(
-      await buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie).listDeviceData(),
+      await buildPersonalDeviceRemovalHook(
+        quiet,
+        noPush,
+        noPairings,
+        noWalkie,
+        noStays,
+      ).listDeviceData(),
     ).toEqual([])
   })
 
@@ -79,6 +119,7 @@ describe('personal device removal hook', () => {
       },
       noPairings,
       { revoke: (id) => sessions.revoke(id), forget: (id) => void forgotten.push(id) },
+      noStays,
     )
     const out = await hook.onDeviceRemoved(REMOVED)
     expect(order).toEqual(['push:revoked'])

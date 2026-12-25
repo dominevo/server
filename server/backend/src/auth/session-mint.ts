@@ -124,7 +124,8 @@ export interface SessionBacking {
   revoke(sessionId: string, reason: 'credential-revoked' | 'credential-expired'): Promise<boolean>
   /** Slide an active session's expiry; `null` when it is not active. */
   extend(sessionId: string): Promise<OpenedSession | null>
-  rotate(refreshToken: string): Promise<RotatedSession>
+  /** With `retryKey`, the same token asked again gets the same new one until that is used. */
+  rotate(refreshToken: string, retryKey?: string): Promise<RotatedSession>
   /** Access-token lifetime for a refreshing client, seconds. */
   accessSec(): number
 }
@@ -180,8 +181,11 @@ export interface SessionMinter {
    * Throws {@link SessionRefreshRefusedError} when the session is not active.
    */
   continueSession(userId: string, sessionId: string): Promise<MintedSession>
-  /** Swap a refresh token for a rotated one and a new access token. */
-  refresh(refreshToken: string): Promise<MintedSession>
+  /**
+   * Swap a refresh token for a rotated one and a new access token. A repeat with
+   * the same `retryKey` passes every check again and gets the same refresh token.
+   */
+  refresh(refreshToken: string, retryKey?: string): Promise<MintedSession>
 }
 
 /** The device-credential registry, as the refresh path asks it (synchronous). */
@@ -317,7 +321,7 @@ export function createSessionMinter(deps: {
         sessionExpiresAt: session.expiresAt,
       }
     },
-    refresh: async (refreshToken) => {
+    refresh: async (refreshToken, retryKey) => {
       const live = backing()
       if (live === null) throw new SessionRefreshRefusedError('unknown')
       // A session opened by a device certificate lives only while that
@@ -344,7 +348,7 @@ export function createSessionMinter(deps: {
         const owner = await findUserOrNull(peeked.userId)
         if (owner?.disabled === true) throw new SessionRefreshRefusedError('user-disabled')
       }
-      const rotated = await live.rotate(refreshToken)
+      const rotated = await live.rotate(refreshToken, retryKey)
       if (!rotated.ok) throw new SessionRefreshRefusedError(rotated.reason)
       const record = await findUserOrNull(rotated.session.userId)
       if (record === null) throw new SessionRefreshRefusedError('user-gone')

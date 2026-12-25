@@ -1696,6 +1696,22 @@ export async function setLinkDeviceId(
 }
 
 /**
+ * The `ownerSince` a write of the owner carries (D1250); undefined = leave it. It dates every move
+ * AWAY from an owner, so clearing the owner dates it too. A device with no owner that has a date had
+ * one before: whoever takes it next is dated again, the same user included, because the row no
+ * longer says who it was. Only the first owner a device ever has gets no date.
+ */
+function ownerSinceOf(
+  before: Pick<PersistedDeviceMeta, 'ownerUserId' | 'ownerSince'>,
+  next: string | null,
+  now: number,
+): number | undefined {
+  const previous = before.ownerUserId ?? null
+  if (previous === next) return undefined
+  return previous === null && before.ownerSince === undefined ? undefined : now
+}
+
+/**
  * Set (or clear) the owner of a device (planning#946). Admin-only at the cap;
  * the event names the field so the hub's device mirror re-reads the one row.
  */
@@ -1707,7 +1723,11 @@ export async function setOwner(
   await pctx.metaStore.withMetaWriteLock(async () => {
     const persisted = await pctx.metaStore.resolvePersistedById(deviceId)
     if (!persisted) throw new Error(`[device-manager] setOwner: unknown device id=${deviceId}`)
-    await pctx.metaStore.rows.patch(deviceId, { ownerUserId: userId })
+    const ownerSince = ownerSinceOf(persisted.meta, userId, Date.now())
+    await pctx.metaStore.rows.patch(deviceId, {
+      ownerUserId: userId,
+      ...(ownerSince === undefined ? {} : { ownerSince }),
+    })
   })
   pctx.host.ctx.eventBus.emit({
     id: randomUUID(),

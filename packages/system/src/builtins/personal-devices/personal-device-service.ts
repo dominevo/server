@@ -2,6 +2,7 @@ import {
   type CapCaller,
   PERSONAL_DEVICE_MIN_REPORT_SPACING_MS,
   type PersonalDeviceAdoptInput,
+  type PersonalDevicePositionAccess,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterInput,
   type PersonalDeviceReportInput,
@@ -23,6 +24,18 @@ export const SWEEP_CONFIRM_DELAY_MS = 30_000
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 interface Called {
   readonly caller: CapCaller
+}
+
+function samePositionAccess(
+  a: PersonalDevicePositionAccess | null,
+  b: PersonalDevicePositionAccess,
+): boolean {
+  return (
+    a !== null &&
+    a.background === b.background &&
+    a.permission === b.permission &&
+    a.precise === b.precise
+  )
 }
 
 /**
@@ -160,6 +173,7 @@ export class PersonalDeviceService {
       return { accepted: false, reason: 'too-soon' }
     }
     const outcome = await handle.applyReport(input, now)
+    this.logPositionAccess(handle, snapshot.positionAccess)
     if (outcome.locationsSorted) {
       this.ports.logger.debug('personal device report: fixes were out of order, sorted by fixAt', {
         tags: { deviceId: handle.deviceId },
@@ -175,7 +189,24 @@ export class PersonalDeviceService {
         },
       })
     }
+    // The phone keeps the fixes and sends them again: the live position was not moved, so they are
+    // still newer than the stored one. The spacing rule holds the retry for its few seconds only.
+    if (outcome.trail === 'not-recorded') return { accepted: false, reason: 'trail-not-recorded' }
+    if (outcome.trail === 'recorded') this.ports.trailRecorded(handle.deviceId)
     return { accepted: true }
+  }
+
+  /** One line when the phone says something else than last time about its background position. */
+  private logPositionAccess(
+    handle: PersonalDeviceHandle,
+    before: PersonalDevicePositionAccess | null,
+  ): void {
+    const after = handle.snapshot().positionAccess
+    if (after === null || samePositionAccess(before, after)) return
+    this.ports.logger.info('personal device position access changed', {
+      tags: { deviceId: handle.deviceId },
+      meta: { from: before, to: after },
+    })
   }
 
   async unregister(input: PersonalDeviceRef & Called): Promise<{ removed: boolean }> {

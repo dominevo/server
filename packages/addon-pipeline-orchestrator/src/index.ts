@@ -873,6 +873,8 @@ export default class PipelineOrchestratorAddon
       },
       writePresenceSlice: (deviceId, slice) =>
         this.ctx.api.deviceState.setCapSlice.mutate({ deviceId, capName: 'presence', slice }),
+      readLocationSlice: (deviceId) =>
+        this.ctx.api.deviceState.getCapSlice.query({ deviceId, capName: 'location' }),
     })
     this.places = places
 

@@ -1529,6 +1529,9 @@ export {
 } from './device/battery-presence.js'
 // "Sleeps and must be woken" — the `low-power-sleep` cap (#459, Q2).
 export { deviceSleeps, sleepSliceOfBattery } from './device/low-power-sleep.js'
+// Whose past the positions of a device are, after a change of owner (D1250).
+export type { OwnedDeviceRow } from './device/position-owner-since.js'
+export { ownerSinceInChain, positionPastCut } from './device/position-owner-since.js'
 export {
   type AdoptionResyncClient,
   resyncThroughAdoption,

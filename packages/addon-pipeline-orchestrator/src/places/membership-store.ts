@@ -28,6 +28,10 @@ export class MembershipStore {
     await this.kind.put({ id: String(deviceId), deviceId, data: body })
   }
 
+  async delete(deviceId: number): Promise<void> {
+    await this.kind.delete(String(deviceId))
+  }
+
   /** Every stored membership, by device id. */
   async all(): Promise<ReadonlyMap<number, MembershipBody>> {
     const page = await this.kind.query({ limit: LOAD_LIMIT })

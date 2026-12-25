@@ -1,8 +1,8 @@
 import { makeInMemoryRecords } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CredentialTokenService } from '../../../core/auth/credential-token.service.js'
 import { coreAuthRecordKinds } from '../../../core/auth/record-kinds.js'
-import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
+import { type HarnessUser, sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { HandoffCodeService, pkceChallenge } from '../../../core/auth/handoff-code.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthLimiters } from '../auth-limits.js'
@@ -16,6 +16,9 @@ import { NativeLinkCompletions } from '../../../auth/native-link-completions.js'
  * that keep working for one release.
  */
 
+/** 32 bytes, base64url: 43 characters. */
+const RETRY_KEY = Buffer.alloc(32, 0xa7).toString('base64url')
+
 function decodeExp(token: string): number {
   const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString())
   return payload.exp * 1000
@@ -25,7 +28,9 @@ function setup(
   native: NativeLinkRouterDeps | null = null,
   credentialTokens: CredentialTokenService | null = null,
 ) {
-  const users = [{ id: 'u-alice', username: 'alice', isAdmin: false, password: 'pw-alice-1' }]
+  const users: HarnessUser[] = [
+    { id: 'u-alice', username: 'alice', isAdmin: false, password: 'pw-alice-1' },
+  ]
   const h = sessionHarness(users)
   const handoffs = new HandoffCodeService()
   const router = createAuthRouter(h.auth, h.registry as never, null, handoffs, undefined, native, {
@@ -87,6 +92,63 @@ describe('auth sessions', () => {
     expect(refreshed.sessionId).toBe(login.sessionId)
     expect(refreshed.refreshToken).not.toBe(login.refreshToken)
     expect(auth.verifyToken(refreshed.token).sid).toBe(login.sessionId)
+  })
+
+  it('a renewal repeated with the same retry key gets the same refresh token and a working access token', async () => {
+    const { anon, auth } = setup()
+    const login = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    const ask = { refreshToken: login.refreshToken ?? '', retryKey: RETRY_KEY }
+    const first = await anon.refreshSession(ask)
+    const repeat = await anon.refreshSession(ask)
+    expect(repeat.refreshToken).toBe(first.refreshToken)
+    expect(auth.verifyToken(repeat.token).sid).toBe(login.sessionId)
+  })
+
+  it('SECURITY: a retry key that is not 32 bytes base64url is refused, never echoed, and spends nothing', async () => {
+    const { anon } = setup()
+    const login = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    const refreshToken = login.refreshToken ?? ''
+    for (const retryKey of ['', RETRY_KEY.slice(1), `${RETRY_KEY}A`, `${RETRY_KEY.slice(1)}+`]) {
+      const error: unknown = await anon
+        .refreshSession({ refreshToken, retryKey })
+        .catch((e: unknown) => e)
+      expect(error).toMatchObject({ code: 'BAD_REQUEST' })
+      expect(String(error)).not.toContain(RETRY_KEY.slice(1, 30))
+    }
+    const renewed = await anon.refreshSession({ refreshToken, retryKey: RETRY_KEY })
+    expect(renewed.sessionId).toBe(login.sessionId)
+  })
+
+  it('a renewal the hub could not save is an error to try again, not a sign-out', async () => {
+    const { anon, store } = setup()
+    const login = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    const ask = { refreshToken: login.refreshToken ?? '', retryKey: RETRY_KEY }
+    const write = vi.spyOn(store.update, 'mutate').mockRejectedValue(new Error('disk I/O error'))
+    await expect(anon.refreshSession(ask)).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' })
+    write.mockRestore()
+    expect((await anon.refreshSession(ask)).sessionId).toBe(login.sessionId)
+  })
+
+  it('SECURITY: a repeat with the retry key by a disabled user is refused; enabled again, it works', async () => {
+    const { anon, users } = setup()
+    const login = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    const ask = { refreshToken: login.refreshToken ?? '', retryKey: RETRY_KEY }
+    const first = await anon.refreshSession(ask)
+    const alice = users[0]
+    if (alice === undefined) throw new Error('no user')
+    alice.disabled = true
+    await expect(anon.refreshSession(ask)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    alice.disabled = false
+    expect((await anon.refreshSession(ask)).refreshToken).toBe(first.refreshToken)
+  })
+
+  it('SECURITY: a repeat with the retry key is refused once the session was logged out', async () => {
+    const { anon, as } = setup()
+    const login = await anon.login({ username: 'alice', password: 'pw-alice-1', refreshable: true })
+    const ask = { refreshToken: login.refreshToken ?? '', retryKey: RETRY_KEY }
+    await anon.refreshSession(ask)
+    await as(login.token).logout()
+    await expect(anon.refreshSession(ask)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
   it('SECURITY: logout revokes on the server — the access token is refused at once, refresh too', async () => {

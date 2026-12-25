@@ -88,6 +88,11 @@ export interface QueryInput {
   readonly to: number
   readonly resolution: Tier | 'auto'
   readonly maxPoints: number
+  /**
+   * Nothing older is answered: no point, no bucket that opened before it, no held value, nor the
+   * first bucket after it when an older value was held into that one.
+   */
+  readonly notBefore?: number
 }
 
 export interface QueryBefore {
@@ -188,7 +193,14 @@ export class HistoryQuery {
     this.itemFields = itemFieldsByKey(deps.itemCatalog)
   }
 
-  async query(input: QueryInput): Promise<QueryOutput> {
+  async query(asked: QueryInput): Promise<QueryOutput> {
+    const { notBefore } = asked
+    if (notBefore !== undefined && asked.to < notBefore) {
+      const resolution = asked.resolution === 'auto' ? 'raw' : asked.resolution
+      return { resolution, series: [], truncated: false }
+    }
+    const input: QueryInput =
+      notBefore === undefined ? asked : { ...asked, from: Math.max(asked.from, notBefore) }
     if (input.key === DEVICE_HISTORY_ENERGY_KEY) return this.queryEnergy(input)
     const { registry } = this.deps
     const wanted = this.seriesOf(input)
@@ -205,11 +217,18 @@ export class HistoryQuery {
     )
     const series: QuerySeries[] = []
     for (const [s, read] of reads) {
-      const before = await this.before(chosen, s, input.from, meaning)
+      const held = await this.before(chosen, s, input.from, meaning)
+      const heldIsOlder = held !== null && held.t < (notBefore ?? -Infinity)
+      const before = heldIsOlder ? null : held
       const points =
         read.tier === 'raw'
           ? rawPoints(read.rows, meaning, before?.value ?? null)
-          : rollupPoints(read.rows, meaning, before?.value ?? null)
+          : rollupPoints(
+              // The first bucket counts the time and the extremes of the value held into it.
+              heldIsOlder && !read.overflow ? read.rows.slice(1) : read.rows,
+              meaning,
+              before?.value ?? null,
+            )
       series.push({ scope: s.scope, before, points, derivedFrom: null })
     }
     return {
@@ -311,7 +330,7 @@ export class HistoryQuery {
       const rows = await store.readRaw(series.id, input.from, input.to, limit, 'desc')
       return { tier, ...bounded(rows, input.maxPoints) }
     }
-    const lower = bucketStartOf(tier, input.from)
+    const lower = Math.max(bucketStartOf(tier, input.from), input.notBefore ?? -Infinity)
     const rows = await store.readRollups(tier, series.id, lower, input.to, limit, 'desc')
     return { tier, ...bounded(rows, input.maxPoints) }
   }

@@ -13,11 +13,7 @@ import {
 import { z } from 'zod'
 import { geocoderRecordKinds } from './geocoder-records.js'
 import { createGeocoderService } from './geocoder-service.js'
-import {
-  DEFAULT_GEOCODER_URL,
-  GEOCODER_MAX_PENDING,
-  GEOCODER_MIN_SPACING_MS,
-} from './nominatim.js'
+import { DEFAULT_GEOCODER_URL, GEOCODER_MAX_PENDING, GEOCODER_MIN_SPACING_MS } from './nominatim.js'
 import { SpacedQueue } from './spaced-queue.js'
 
 const GeocoderSettingsSchema = z.object({ url: z.string().optional() })
@@ -51,7 +47,7 @@ export class GeocoderAddon extends BaseAddon<Record<string, unknown>> {
               label: 'Address search URL',
               labelKey: 'server:globalSettings.s_geocoder.url.label',
               description:
-                'A Nominatim-compatible search address. Defaults to OpenStreetMap Nominatim (max one request per second, kept by the hub). Clear the field to turn address lookups off. The service receives each address you search for and the position of a place or device whose location is opened.',
+                'A Nominatim-compatible search address (ending in /search). Defaults to the public OpenStreetMap Nominatim. The hub sends this service, without being asked, the position of every place where a phone, tablet or watch of any user has stayed for at least five minutes, to save its address; it also sends each address you search for. Clear the field to turn address lookups off: nothing is sent.',
               descriptionKey: 'server:globalSettings.s_geocoder.url.description',
               default: DEFAULT_GEOCODER_URL,
             },

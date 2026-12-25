@@ -221,6 +221,22 @@ describe('revocation', () => {
     expect(s.sessions.check(session.sessionId ?? '').state).toBe('revoked')
   })
 
+  it('SECURITY: a repeat with the retry key is judged on the credential like a first request', async () => {
+    const s = setup()
+    const device = await newTestDevice()
+    const enrolled = await enrollByQr(s, device)
+    const session = await signIn(s, device, enrolled.certPem)
+    const ask = {
+      refreshToken: session.refreshToken ?? '',
+      retryKey: Buffer.alloc(32, 9).toString('base64url'),
+    }
+    const first = await s.anon.refreshSession(ask)
+    expect((await s.anon.refreshSession(ask)).refreshToken).toBe(first.refreshToken)
+    await s.devices.revoke(enrolled.credentialId, 'admin:root')
+    const error = await s.anon.refreshSession(ask).catch((e: unknown) => e)
+    expect(deviceRefusalFromMessage(error instanceof Error ? error.message : '')).toBe('revoked')
+  })
+
   it('a deleted credential row refuses a refresh as `unknown-credential`', async () => {
     const s = setup()
     const device = await newTestDevice()

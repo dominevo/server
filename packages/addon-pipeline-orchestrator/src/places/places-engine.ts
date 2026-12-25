@@ -36,6 +36,8 @@ export interface PlacesEngineDeps {
   readonly listPlaces: () => Promise<readonly Place[]>
   readonly store: MembershipStore
   readonly emit: (kind: PlaceEventKind, payload: PlaceEventPayload) => void
+  /** The `location` slice of a device as it is now; null = there is none. Throws when it cannot tell. */
+  readonly readLocation: (deviceId: number) => Promise<LocationStatus | null>
   /** Write the presence verdict of a personal device. */
   readonly writePresence: (deviceId: number, state: string) => Promise<void>
   /** Null = the lookup could not tell (device unknown): asked again next time. */
@@ -66,6 +68,12 @@ export function locationUpdateOf(
   }
   return { deviceId, status: parsed.data }
 }
+
+/** The presence of a personal device whose position was forgotten: nobody knows where it is. */
+export const PRESENCE_UNKNOWN = 'unknown'
+
+const hasNoFix = (status: LocationStatus): boolean =>
+  status.latitude === null || status.longitude === null
 
 const EMPTY_STATE: MembershipState = { placeIds: [], lastFixAt: null }
 
@@ -118,6 +126,25 @@ export class PlacesEngine {
     )
   }
 
+  /**
+   * Forget the devices whose location is empty now: the state change that said so can be lost
+   * (D8), and the presence would keep the last place of a former owner. A location that does not
+   * answer, or that a device does not have, forgets nothing (D49).
+   */
+  async reconcile(): Promise<void> {
+    for (const deviceId of (await this.deps.store.all()).keys()) {
+      try {
+        const status = await this.deps.readLocation(deviceId)
+        if (status !== null && hasNoFix(status)) await this.onLocation(deviceId, status)
+      } catch (error: unknown) {
+        this.deps.logger.warn('place membership not checked against the location of the device', {
+          tags: { deviceId },
+          meta: { error: error instanceof Error ? error.message : String(error) },
+        })
+      }
+    }
+  }
+
   async getMembership(deviceId: number): Promise<PlaceMembership> {
     const stored = await this.deps.store.get(deviceId)
     if (stored === null) return { placeIds: [], lastFixAt: null, presence: null }
@@ -128,7 +155,36 @@ export class PlacesEngine {
     }
   }
 
+  /**
+   * The position of a personal device was forgotten (its owner changed, D1250): the row goes, so
+   * the next verdict is written even when it is the same place. A failed write keeps the row, and
+   * the reconcile does it again. Any other device only lost its fix for a while.
+   */
+  private async forget(deviceId: number): Promise<void> {
+    const known = (await this.deps.store.get(deviceId)) !== null
+    if (!known || (await this.isPersonal(deviceId)) !== true) {
+      this.deps.logger.debug('location without a fix ignored: there is no place to forget', {
+        tags: { deviceId },
+      })
+      return
+    }
+    try {
+      await this.deps.writePresence(deviceId, PRESENCE_UNKNOWN)
+    } catch (error: unknown) {
+      this.deps.logger.warn('presence not forgotten: retried at the next reconcile', {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return
+    }
+    await this.deps.store.delete(deviceId)
+    this.deps.logger.info('place membership forgotten: the device has no position any more', {
+      tags: { deviceId },
+    })
+  }
+
   private async applyFix(deviceId: number, status: LocationStatus): Promise<void> {
+    if (hasNoFix(status)) return this.forget(deviceId)
     const places = await this.places()
     const stored = await this.deps.store.get(deviceId)
     const prev: MembershipState =

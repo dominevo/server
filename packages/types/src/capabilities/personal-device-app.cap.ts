@@ -110,6 +110,31 @@ export const PersonalDeviceReadingsSchema = z.object({
 })
 export type PersonalDeviceReadings = z.infer<typeof PersonalDeviceReadingsSchema>
 
+/** What the phone's operating system lets the app do with the position. */
+export const PERSONAL_DEVICE_POSITION_PERMISSIONS = [
+  'always',
+  'when-in-use',
+  'denied',
+  'not-determined',
+] as const
+export const PersonalDevicePositionPermissionSchema = z.enum(PERSONAL_DEVICE_POSITION_PERMISSIONS)
+export type PersonalDevicePositionPermission = z.infer<
+  typeof PersonalDevicePositionPermissionSchema
+>
+
+/**
+ * Whether the phone may report its position while the app is not on screen (planning#1317). Only
+ * the phone knows; a phone that never said it is unknown, never "off".
+ */
+export const PersonalDevicePositionAccessSchema = z.object({
+  /** The app can and does report the position in the background. */
+  background: z.boolean(),
+  permission: PersonalDevicePositionPermissionSchema,
+  /** False when the phone gives the app only an approximate position; absent when it cannot tell. */
+  precise: z.boolean().optional(),
+})
+export type PersonalDevicePositionAccess = z.infer<typeof PersonalDevicePositionAccessSchema>
+
 /** Most fixes one report may carry. */
 export const PERSONAL_DEVICE_MAX_LOCATIONS_PER_REPORT = 500
 
@@ -134,11 +159,23 @@ export const PersonalDeviceReportInputSchema = z.object({
   network: PersonalDeviceNetworkReportSchema.optional(),
   appState: PersonalDeviceAppStateSchema.optional(),
   readings: PersonalDeviceReadingsSchema.optional(),
+  /** Absent = this report says nothing about it: the hub keeps what it was last told. */
+  positionAccess: PersonalDevicePositionAccessSchema.optional(),
 })
 export type PersonalDeviceReportInput = z.infer<typeof PersonalDeviceReportInputSchema>
 
-/** Why a report that was understood was not applied. */
-export const PERSONAL_DEVICE_REPORT_DROP_REASONS = ['too-soon'] as const
+/**
+ * Why a report that was understood was not applied. In both cases the phone keeps its fixes and
+ * sends them again:
+ *  - `too-soon`: within {@link PERSONAL_DEVICE_MIN_REPORT_SPACING_MS} of the last one; nothing of
+ *    it was applied;
+ *  - `trail-not-recorded`: the device history cannot take the trail NOW (it is starting, or did not
+ *    answer). Battery, network and readings WERE applied, the live position was not moved, so the
+ *    same fixes are still good on the next report. Never answered for a trail that can never be
+ *    recorded (history switched off for the device, fixes older than the stored ones): resending
+ *    would change nothing, so that report is accepted.
+ */
+export const PERSONAL_DEVICE_REPORT_DROP_REASONS = ['too-soon', 'trail-not-recorded'] as const
 export const PersonalDeviceReportResultSchema = z.object({
   accepted: z.boolean(),
   /** Set when `accepted` is false. */
@@ -648,8 +685,8 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
-/** The longest window `listStays` reads: the raw tier of the position history keeps 7 days at least. */
-export const PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+/** The longest window `listStays` reads. The closed stays are saved (D1250), so it is a month. */
+export const PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS = 31 * 24 * 60 * 60 * 1000
 
 /**
  * How the address of a stay was answered: the geocoder's four states, kept apart (D393), plus
@@ -705,7 +742,7 @@ export const PersonalDeviceListStaysInputSchema = z
     path: ['untilMs'],
   })
   .refine((input) => input.untilMs - input.sinceMs <= PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS, {
-    message: 'the window is at most 7 days',
+    message: 'the window is at most 31 days',
     path: ['untilMs'],
   })
 export type PersonalDeviceListStaysInput = z.infer<typeof PersonalDeviceListStaysInputSchema>
@@ -919,8 +956,9 @@ export const personalDeviceAppCapability = {
       },
     ),
     /**
-     * The stays of the device in a window (at most 7 days), oldest first, with an address from the
-     * `geocoder` and the places they fall in. The device's owner or an admin.
+     * The stays of the device in a window (at most 31 days), oldest first, with their address and the
+     * places they fall in. A closed stay is saved with its address; the open one is computed on
+     * request. The device's owner or an admin.
      */
     listStays: method(PersonalDeviceListStaysInputSchema, PersonalDeviceListStaysResultSchema, {
       role: 'baseline',

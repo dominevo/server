@@ -174,6 +174,9 @@ export interface PersistedDeviceMeta {
   /** The user who owns the device (planning#946), set only through `setOwner`.
    *  Absent = unowned: today's scope rules apply unchanged. */
   ownerUserId?: string
+  /** When the device last passed from one owner to another (D1250), written in the same row patch
+   *  as `ownerUserId`. Absent = it never changed owner. */
+  ownerSince?: number
   /** Durable primary-child override for a CONTAINER device, set via
    *  `setPrimaryChildEntityId`. Keyed on the chosen child's
    *  re-sync/rename-stable `entityId` (its `sourceInfo.id`, falling back to

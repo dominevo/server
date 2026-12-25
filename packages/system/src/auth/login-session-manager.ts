@@ -13,7 +13,9 @@
  *    refresh token (`csr_…`, stored hashed). `refresh` rotates the refresh
  *    token and slides the session's expiry; presenting a rotated-out refresh
  *    token after a short grace window is treated as theft and revokes the
- *    whole session.
+ *    whole session. A client that sends a retry key may repeat a renewal whose
+ *    answer it lost: the same token with the same key gets the same new token
+ *    until that one is used (D812, amended).
  *  - **legacy** — a client from before refresh tokens: its access token lives
  *    as long as the session, and it renews through the handoff-code pair
  *    (`extend`). Kept for one release so installed viewer apps keep working.
@@ -81,6 +83,8 @@ export const LOGIN_SESSIONS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'refreshHash', type: 'TEXT' as const },
   { name: 'previousRefreshHash', type: 'TEXT' as const },
   { name: 'rotatedAt', type: 'INTEGER' as const },
+  { name: 'retryKeyHash', type: 'TEXT' as const },
+  { name: 'retrySalt', type: 'TEXT' as const },
   { name: 'client', type: 'TEXT' as const },
   { name: 'ip', type: 'TEXT' as const },
   { name: 'credentialId', type: 'TEXT' as const },
@@ -145,16 +149,20 @@ export interface LoginSessionRecord {
   readonly refreshHash: string | null
   readonly previousRefreshHash: string | null
   readonly rotatedAt: number | null
+  /** Hash of the retry key the token of `previousRefreshHash` was renewed with; `null` = renewed without one. */
+  readonly retryKeyHash: string | null
+  /** The random salt of that renewal: with the key and the replaced token it gives the current token again. */
+  readonly retrySalt: string | null
   readonly client: string | null
   readonly ip: string | null
   /** The device credential (D855) that opened this session; `null` for every other login. */
   readonly credentialId: string | null
 }
 
-/** A session as the UI sees it — no refresh hashes. */
+/** A session as the UI sees it — no refresh hashes, nothing of the retry key. */
 export type LoginSessionSummary = Omit<
   LoginSessionRecord,
-  'refreshHash' | 'previousRefreshHash' | 'rotatedAt'
+  'refreshHash' | 'previousRefreshHash' | 'rotatedAt' | 'retryKeyHash' | 'retrySalt'
 >
 
 export interface CreateLoginSessionInput {
@@ -193,6 +201,25 @@ function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex')
 }
 
+/**
+ * The refresh token a renewal with a retry key hands out. It is computed, not
+ * stored: asking again with the same key and the same replaced token gives it
+ * again. The row alone (salt, hashes) does not: the key and the replaced token
+ * are only the client's.
+ */
+function retryableRefreshToken(input: {
+  readonly retryKey: string
+  readonly salt: string
+  readonly sessionId: string
+  readonly replaced: string
+}): string {
+  const mac = crypto
+    .createHmac('sha256', input.retryKey)
+    .update(`${input.salt}|${input.sessionId}|${input.replaced}`)
+    .digest('base64url')
+  return `${REFRESH_TOKEN_PREFIX}${mac}`
+}
+
 function str(data: Record<string, unknown>, key: string): string | null {
   const value = data[key]
   return typeof value === 'string' && value.length > 0 ? value : null
@@ -227,6 +254,8 @@ function parseSession(data: Record<string, unknown>): LoginSessionRecord | null 
     refreshHash: str(data, 'refreshHash'),
     previousRefreshHash: str(data, 'previousRefreshHash'),
     rotatedAt: num(data, 'rotatedAt'),
+    retryKeyHash: str(data, 'retryKeyHash'),
+    retrySalt: str(data, 'retrySalt'),
     client: str(data, 'client'),
     ip: str(data, 'ip'),
     credentialId: str(data, 'credentialId'),
@@ -234,7 +263,14 @@ function parseSession(data: Record<string, unknown>): LoginSessionRecord | null 
 }
 
 export function toLoginSessionSummary(record: LoginSessionRecord): LoginSessionSummary {
-  const { refreshHash: _r, previousRefreshHash: _p, rotatedAt: _t, ...summary } = record
+  const {
+    refreshHash: _r,
+    previousRefreshHash: _p,
+    rotatedAt: _t,
+    retryKeyHash: _k,
+    retrySalt: _s,
+    ...summary
+  } = record
   return summary
 }
 
@@ -332,6 +368,8 @@ export class LoginSessionManager {
       refreshHash: refreshToken === null ? null : hashToken(refreshToken),
       previousRefreshHash: null,
       rotatedAt: null,
+      retryKeyHash: null,
+      retrySalt: null,
       client: input.client === undefined ? null : input.client.slice(0, MAX_CLIENT_LABEL),
       ip: input.ip ?? null,
       credentialId: input.credentialId ?? null,
@@ -381,8 +419,18 @@ export class LoginSessionManager {
     return sessionId === undefined ? null : (this.sessions.get(sessionId) ?? null)
   }
 
-  /** Swap a refresh token for a rotated one, sliding the session's expiry to now + `lifetimeMs`. */
-  async refresh(refreshToken: string, lifetimeMs: number): Promise<LoginSessionRefresh> {
+  /**
+   * Swap a refresh token for a rotated one, sliding the session's expiry to now + `lifetimeMs`.
+   *
+   * With a `retryKey` the same (token, key) may be asked again until the new
+   * token is used: it answers the same new token and changes nothing. Such a
+   * token is handed out only once its row is written; a failed write throws.
+   */
+  async refresh(
+    refreshToken: string,
+    lifetimeMs: number,
+    retryKey?: string,
+  ): Promise<LoginSessionRefresh> {
     if (!refreshToken.startsWith(REFRESH_TOKEN_PREFIX)) return { ok: false, reason: 'unknown' }
     const presented = hashToken(refreshToken)
     const sessionId = this.byRefreshHash.get(presented)
@@ -391,7 +439,34 @@ export class LoginSessionManager {
     if (session.revokedAt !== null) return { ok: false, reason: 'revoked' }
     const at = this.now()
     if (session.expiresAt <= at) return { ok: false, reason: 'expired' }
-    if (presented !== session.refreshHash) {
+    const replaced = presented !== session.refreshHash
+    if (replaced) {
+      if (
+        retryKey !== undefined &&
+        session.retrySalt !== null &&
+        presented === session.previousRefreshHash &&
+        hashToken(retryKey) === session.retryKeyHash
+      ) {
+        this.logger?.info('A session renewal was repeated with its retry key', {
+          meta: {
+            sessionId: session.id,
+            userId: session.userId,
+            sinceRotationMs: session.rotatedAt === null ? null : at - session.rotatedAt,
+          },
+        })
+        // Written again, not trusted to be there: the first write may have failed or still be running.
+        await this.persistRetryable(session)
+        return {
+          ok: true,
+          session,
+          refreshToken: retryableRefreshToken({
+            retryKey,
+            salt: session.retrySalt,
+            sessionId: session.id,
+            replaced: refreshToken,
+          }),
+        }
+      }
       const inGrace =
         presented === session.previousRefreshHash &&
         session.rotatedAt !== null &&
@@ -404,16 +479,33 @@ export class LoginSessionManager {
         return { ok: false, reason: 'reused' }
       }
     }
-    const next = this.newRefreshToken()
+    // A replaced token inside the grace names the token in between as the previous
+    // one, so its key belongs to no token the row still knows: none is kept.
+    const retry =
+      retryKey === undefined || replaced
+        ? null
+        : { key: retryKey, salt: crypto.randomBytes(32).toString('base64url') }
+    const next =
+      retry === null
+        ? this.newRefreshToken()
+        : retryableRefreshToken({
+            retryKey: retry.key,
+            salt: retry.salt,
+            sessionId: session.id,
+            replaced: refreshToken,
+          })
     const updated: LoginSessionRecord = {
       ...session,
       expiresAt: at + lifetimeMs,
       previousRefreshHash: session.refreshHash,
       refreshHash: hashToken(next),
       rotatedAt: at,
+      retryKeyHash: retry === null ? null : hashToken(retry.key),
+      retrySalt: retry === null ? null : retry.salt,
     }
     this.replace(session, updated)
-    await this.persist(updated)
+    if (retry === null) await this.persist(updated)
+    else await this.persistRetryable(updated)
     return { ok: true, session: updated, refreshToken: next }
   }
 
@@ -625,6 +717,15 @@ export class LoginSessionManager {
       })
       // A use stamp must hear about it (the recorder retries); a revocation must not.
       if (options.throwOnFailure === true) throw error
+    }
+  }
+
+  /** Write a renewal made with a retry key, or throw: its token must survive a restart (the cause is logged by `persist`). */
+  private async persistRetryable(session: LoginSessionRecord): Promise<void> {
+    try {
+      await this.persist(session, { throwOnFailure: true })
+    } catch {
+      throw new Error('The renewed session could not be saved — try again')
     }
   }
 

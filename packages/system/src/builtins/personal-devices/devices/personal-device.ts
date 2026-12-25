@@ -6,6 +6,7 @@ import {
   NETWORK_LINK_UNKNOWN,
   type AccessoryChildSpec,
   type BatteryStatus,
+  type ConfigUISchemaWithValues,
   type DeviceContext,
   type InferNativeProvider,
   type LocationStatus,
@@ -17,6 +18,7 @@ import {
   emptyLocationStatus,
   locationCapability,
   networkLinkCapability,
+  ownerSinceInChain,
 } from '@dominevo/types'
 import { personalDeviceSchema } from '../config.js'
 import type {
@@ -26,14 +28,15 @@ import type {
 } from '../personal-device-ports.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import {
-  planLocationBatch,
   batteryStatusOf,
   networkLinkStatusOf,
   newReadings,
   readingValue,
   readingsCarriedBy,
 } from '../personal-device-state.js'
+import { LivePosition } from './live-position.js'
 import { personalReadingChildren } from './personal-reading-children.js'
+import { positionAccessSections } from './position-access-section.js'
 
 const LOCATION_CAP = locationCapability.name
 const BATTERY_CAP = batteryCapability.name
@@ -70,6 +73,7 @@ export class PersonalDevice
   implements PersonalDeviceHandle
 {
   readonly features: readonly DeviceFeature[] = []
+  private readonly position: LivePosition
 
   constructor(ctx: DeviceContext) {
     const cfg = personalDeviceSchema.parse(ctx.persistedConfig ?? {})
@@ -78,15 +82,39 @@ export class PersonalDevice
       role: roleOfKind(cfg.kind),
     })
     void this.updateSourceInfo({ id: cfg.installationId, system: 'personal-device' })
+    this.position = new LivePosition({
+      deviceId: this.id,
+      logger: this.ctx.logger,
+      read: () => this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
+      write: (status, now) =>
+        this.runtimeState.setCapState(LOCATION_CAP, { ...status, lastFetchedAt: now }),
+      record: (samples) =>
+        this.ctx.api.deviceHistory.recordCapSamples.mutate({
+          deviceId: this.id,
+          capName: LOCATION_CAP,
+          samples: [...samples],
+        }),
+      ownerSince: () =>
+        ownerSinceInChain(
+          (deviceId) => this.ctx.api.deviceManager.getDevice.query({ deviceId }),
+          this.id,
+        ),
+      dropNetworkNameBefore: (since) => this.dropNetworkNameBefore(since),
+      trailRecorded: () => personalDeviceRegistry.trailRecorded(this.id),
+    })
   }
 
   override async onActivate(): Promise<void> {
     await super.onActivate()
     this.registerCaps()
     personalDeviceRegistry.addDevice(this)
+    // The owner may have changed while this process was down.
+    void this.dropFormerOwnerPosition()
   }
 
+  /** Also the shutdown of the provider: it decommissions every device through here. */
   override async removeDevice(): Promise<void> {
+    this.position.dispose()
     personalDeviceRegistry.removeDevice(this.id)
     await super.removeDevice()
   }
@@ -112,6 +140,14 @@ export class PersonalDevice
       appVersion: this.config.get('appVersion'),
       lastReportAt: this.config.get('lastReportAt'),
       pairedWith: this.config.get('pairedWith'),
+      positionAccess: this.config.get('positionAccess'),
+    }
+  }
+
+  /** Read-only: what the phone said of itself. Nothing on it is saved from the page. */
+  override getSettingsUISchema(): ConfigUISchemaWithValues {
+    return {
+      sections: positionAccessSections(this.config.get('kind'), this.config.get('positionAccess')),
     }
   }
 
@@ -140,11 +176,29 @@ export class PersonalDevice
     void this.updateSourceInfo({ id: installationId })
   }
 
+  dropFormerOwnerPosition(): Promise<boolean> {
+    return this.position.dropFormerOwner()
+  }
+
+  /**
+   * The name of a Wi-Fi says where the phone was. Only the name goes: a `type` that went to
+   * `unknown` and back would read as a change of link to an automation.
+   */
+  private dropNetworkNameBefore(since: number): void {
+    const link = this.runtimeState.getCapState<NetworkLinkStatus>(NETWORK_CAP)
+    if (link?.ssid === undefined || link.lastUpdated >= since) return
+    const { ssid: _forgotten, ...rest } = link
+    this.runtimeState.setCapState(NETWORK_CAP, rest)
+    this.ctx.logger.info("personal device Wi-Fi name forgotten: it was a former owner's", {
+      tags: { deviceId: this.id },
+    })
+  }
+
   async applyReport(
     report: PersonalDeviceReportInput,
     now: number,
   ): Promise<PersonalReportOutcome> {
-    const trail = await this.applyLocations(report.locations, now)
+    const trail = await this.position.apply(report.locations, now)
     if (report.battery !== undefined) {
       this.runtimeState.setCapState(BATTERY_CAP, batteryStatusOf(report.battery, now))
     }
@@ -158,71 +212,12 @@ export class PersonalDevice
     await this.config.setAll({
       lastReportAt: now,
       ...(fresh.length > 0 ? { readings: [...seen, ...fresh] } : {}),
+      ...(report.positionAccess !== undefined ? { positionAccess: report.positionAccess } : {}),
     })
     // The accessory list follows the stored readings: re-run the reconcile once, on the first sight.
     if (fresh.length > 0) await this.reprobe()
     this.pushReadings(report, carried, now)
     return { ...trail, newReadings: fresh }
-  }
-
-  /**
-   * The trail goes to the device history FIRST, each fix at its own `fixAt`; then the live state
-   * moves once, to the newest fix. In the other order the live change (stamped at report time)
-   * would be the newest point of the series and the older fixes would be refused as out of order.
-   * A history that cannot take the trail does not stop the live position.
-   */
-  private async applyLocations(
-    locations: PersonalDeviceReportInput['locations'],
-    now: number,
-  ): Promise<Omit<PersonalReportOutcome, 'newReadings'>> {
-    if (locations === undefined) {
-      return { locationsIgnored: null, locationsApplied: 0, locationsSorted: false }
-    }
-    const plan = planLocationBatch(
-      locations,
-      this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
-      now,
-    )
-    const newest = plan.applied[plan.applied.length - 1]
-    if (newest !== undefined) {
-      await this.recordTrail(plan.applied, now)
-      this.runtimeState.setCapState(LOCATION_CAP, { ...newest, lastFetchedAt: now })
-    }
-    return {
-      locationsIgnored:
-        plan.stale + plan.future > 0 ? { stale: plan.stale, future: plan.future } : null,
-      locationsApplied: plan.applied.length,
-      locationsSorted: plan.sorted,
-    }
-  }
-
-  private async recordTrail(fixes: readonly LocationStatus[], now: number): Promise<void> {
-    const samples = fixes.flatMap((fix) =>
-      fix.fixAt === null ? [] : [{ at: fix.fixAt, slice: { ...fix, lastFetchedAt: now } }],
-    )
-    if (samples.length === 0) return
-    try {
-      const result = await this.ctx.api.deviceHistory.recordCapSamples.mutate({
-        deviceId: this.id,
-        capName: LOCATION_CAP,
-        samples,
-      })
-      if (result.refused.length > 0 || result.accepted < samples.length) {
-        const byReason: Record<string, number> = {}
-        for (const refusal of result.refused) {
-          byReason[refusal.reason] = (byReason[refusal.reason] ?? 0) + refusal.count
-        }
-        this.ctx.logger.warn('personal device location trail refused by the history', {
-          tags: { deviceId: this.id },
-          meta: { sent: samples.length, accepted: result.accepted, refused: byReason },
-        })
-      }
-    } catch (err: unknown) {
-      this.ctx.logger.warn('personal device location trail not recorded in the history', {
-        tags: { deviceId: this.id },
-        meta: { fixes: samples.length, error: err instanceof Error ? err.message : String(err) },
-      })
-    }
   }
 
   private pushReadings(

@@ -355,6 +355,7 @@ export async function listAll(
       ...(m.integrationId !== undefined ? { integrationId: m.integrationId } : {}),
       ...(m.linkDeviceId !== undefined ? { linkDeviceId: m.linkDeviceId } : {}),
       ...(m.ownerUserId !== undefined ? { ownerUserId: m.ownerUserId } : {}),
+      ...(m.ownerSince !== undefined ? { ownerSince: m.ownerSince } : {}),
       ...(m.primaryChildEntityId !== undefined
         ? { primaryChildEntityId: m.primaryChildEntityId }
         : {}),
@@ -498,6 +499,7 @@ export async function getDevice(
     ...(m.integrationId !== undefined ? { integrationId: m.integrationId } : {}),
     ...(m.linkDeviceId !== undefined ? { linkDeviceId: m.linkDeviceId } : {}),
     ...(m.ownerUserId !== undefined ? { ownerUserId: m.ownerUserId } : {}),
+    ...(m.ownerSince !== undefined ? { ownerSince: m.ownerSince } : {}),
     ...(m.primaryChildEntityId !== undefined
       ? { primaryChildEntityId: m.primaryChildEntityId }
       : {}),
@@ -636,6 +638,7 @@ function projectChildren(
       ...(m.integrationId !== undefined ? { integrationId: m.integrationId } : {}),
       ...(m.linkDeviceId !== undefined ? { linkDeviceId: m.linkDeviceId } : {}),
       ...(m.ownerUserId !== undefined ? { ownerUserId: m.ownerUserId } : {}),
+      ...(m.ownerSince !== undefined ? { ownerSince: m.ownerSince } : {}),
       ...(m.primaryChildEntityId !== undefined
         ? { primaryChildEntityId: m.primaryChildEntityId }
         : {}),

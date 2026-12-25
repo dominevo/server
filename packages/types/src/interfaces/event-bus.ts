@@ -1152,7 +1152,7 @@ export interface EventCatalog {
   }
   'device.meta-changed': {
     deviceId: number
-    field: 'name' | 'location' | 'disabled'
+    field: 'name' | 'location' | 'disabled' | 'ownerUserId'
     value: string | null | boolean
   }
   'device.source-info-changed': {

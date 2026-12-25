@@ -28,6 +28,7 @@ import {
   personalDeviceAppCapability,
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
+  ownerSinceInChain,
 } from '@dominevo/types'
 import {
   purgeRetiredBuckets,
@@ -41,7 +42,11 @@ import { createIntercomAppSource } from './app-source.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
-import { STAY_HISTORY_MAX_POINTS, StayService, type CoordinateRead } from './stays/stay-service.js'
+import { personalDeviceStayRecordKinds } from './stays/stay-record-kinds.js'
+import { STAY_ADDRESS_PASS_MS, StayRecorder } from './stays/stay-recorder.js'
+import { STAY_HISTORY_MAX_POINTS, type StayPorts, StayService } from './stays/stay-service.js'
+import { StayStore } from './stays/stay-store.js'
+import type { CoordinateRead } from './stays/stay-trail.js'
 import { PhoneMuteService } from './notify/phone-mute-service.js'
 import { PhoneMuteStore } from './notify/phone-mutes.js'
 import { neutralBodyPort, readDoorbellCallTexts } from './call/doorbell-call-texts.js'
@@ -126,6 +131,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private callLists: DoorbellCallSettingsStore | null = null
   private phoneMutes: PhoneMuteStore | null = null
   private walkieDnd: WalkieDndStore | null = null
+  private stayRecorder: StayRecorder | null = null
 
   constructor() {
     super({})
@@ -143,6 +149,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await records.declare(personalDevicePushRecordKinds)
     await records.declare(personalDevicePushHubRecordKinds)
     await records.declare(retiredBucketRecordKinds)
+    await records.declare(personalDeviceStayRecordKinds)
     void purgeRetiredBuckets({
       kinds: retiredKindPorts(records),
       dataDir: this.ctx.dataDir,
@@ -236,8 +243,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const walkie = await this.buildWalkie(settings, pushStore, relay, push)
     this.walkieRemoval = walkie.removal
     this.walkieDnd = walkie.dnd
+    const stayStore = new StayStore(records)
+    this.stayRecorder = this.buildStayRecorder(stayStore)
+    this.watchOwnerChanges()
     const removalHook = this.buildRemovalHook(push, walkie.removal)
-    const stays = this.buildStays()
+    const stays = this.buildStays(stayStore)
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
       listMine: (input) => service.listMine(input),
@@ -443,6 +453,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     })
+    // The devices activated before the hub answered could not read their owner.
+    this.dropFormerOwnerPositions()
     // A load that failed at boot (the hub was not reachable yet) is repeated here.
     void this.callLists?.load()
     const push = this.push
@@ -767,14 +779,73 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
-  /** Stays: the trail from the device history, the address from `geocoder`, the places from `places`. */
-  private buildStays(): StayService {
-    const api = this.ctx.api
+  /** Saves every closed stay with its address (D1250); its timers go with the addon. */
+  private buildStayRecorder(store: StayStore): StayRecorder {
+    const recorder = new StayRecorder({
+      ...this.stayPorts(),
+      store,
+      // As the hub has it: the geocoder answers in languages the UI does not ship.
+      language: async () => (await this.ctx.api.system.info.query()).defaultLanguage ?? 'en',
+      devices: () => personalDeviceRegistry.all().map((handle) => handle.deviceId),
+      schedule: (ms, run) => {
+        const timer = setTimeout(run, ms)
+        return () => clearTimeout(timer)
+      },
+    })
+    const pass = setInterval(() => {
+      void recorder.pass()
+      this.dropFormerOwnerPositions()
+    }, STAY_ADDRESS_PASS_MS)
+    // A trail the history took on the device's own retry: no report comes back to say so.
+    personalDeviceRegistry.onTrailRecorded((deviceId) => recorder.trailRecorded(deviceId))
+    this.ctx.addDisposer(() => {
+      clearInterval(pass)
+      personalDeviceRegistry.onTrailRecorded(null)
+      recorder.dispose()
+    })
+    return recorder
+  }
+
+  /**
+   * The last place of a former owner leaves the live state (D1250). The event only makes it quick:
+   * each device decides from its own fix and the date the hub holds, so a lost event is made good
+   * by its activation and by the hourly pass. Every device is asked, not only the one named: the
+   * ownership can be that of a parent.
+   */
+  private watchOwnerChanges(): void {
+    this.subscribe({ category: EventCategory.DeviceMetaChanged }, (event) => {
+      if (event.data.field === 'ownerUserId') this.dropFormerOwnerPositions()
+    })
+  }
+
+  private dropFormerOwnerPositions(): void {
+    for (const handle of personalDeviceRegistry.all()) void handle.dropFormerOwnerPosition()
+  }
+
+  /** Since when a device belongs to its present owner, its own or a parent's; null = always. */
+  private ownerSince(deviceId: number): Promise<number | null> {
+    return ownerSinceInChain(
+      (id) => this.ctx.api.deviceManager.getDevice.query({ deviceId: id }),
+      deviceId,
+    )
+  }
+
+  private buildStays(saved: StayStore): StayService {
     return new StayService({
+      ...this.stayPorts(),
+      saved,
+      ownerOf: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      ownerSinceOf: (deviceId) => this.ownerSince(deviceId),
+    })
+  }
+
+  /** The trail from the device history, the address from `geocoder`, the places from `places`. */
+  private stayPorts(): Pick<StayPorts, 'logger' | 'now' | 'readCoordinate' | 'places' | 'reverse'> {
+    const api = this.ctx.api
+    return {
       logger: this.ctx.logger,
       now: () => Date.now(),
-      ownerOf: async (deviceId) =>
-        (await api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
       readCoordinate: async (deviceId, key, fromMs, toMs): Promise<CoordinateRead> => {
         const result = await api.deviceHistory.query.query({
           deviceId,
@@ -786,10 +857,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         })
         const series = result.series[0]
         const held = series?.before?.value ?? null
+        const heldAtMs = series?.before?.t ?? null
         const points = (series?.points ?? []).flatMap((point) =>
           point.last === null ? [] : [{ atMs: point.t, value: point.last }],
         )
-        return { held, points, truncated: result.truncated }
+        return { held, heldAtMs, points, truncated: result.truncated }
       },
       places: () => api.places.list.query({}),
       reverse: async (deviceId, latitude, longitude, locale) => {
@@ -803,7 +875,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
           return { state: 'failed' }
         }
       },
-    })
+    }
   }
 
   /** The removal hook, plus the re-point that folds a duplicate phone record into the survivor (planning#1301). */
@@ -811,19 +883,25 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const mutes = this.phoneMutes
     const dnd = this.walkieDnd
     const callLists = this.callLists
-    if (mutes === null || dnd === null || callLists === null) {
+    const stays = this.stayRecorder
+    if (mutes === null || dnd === null || callLists === null || stays === null) {
       throw new Error('provider-personal-devices: the phone stores are not built')
     }
     const ports = this.buildPorts()
     return withPhoneRepoint(
-      buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkie),
+      buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkie, stays),
       {
         logger: this.ctx.logger,
         handles: ports.handles,
         handle: ports.handle,
+        ownership: async (deviceId) => {
+          const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+          return { userId: info?.ownerUserId ?? null, since: info?.ownerSince ?? null }
+        },
         mutes,
         dnd,
         callLists,
+        stays,
       },
     )
   }
@@ -861,6 +939,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         )
         return created
       },
+      trailRecorded: (deviceId) => this.stayRecorder?.trailRecorded(deviceId),
       ownerOf: async (deviceId) => {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null

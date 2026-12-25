@@ -3193,7 +3193,9 @@ export const pipelineAnalyticsCapability = {
      * Sensor-event history for a camera: state changes of LINKED sensor
      * devices, attributed to the camera at ingest time (one row per linked
      * camera). Mirrors `getAudioEvents` query semantics; `kinds` narrows to
-     * a kind subset.
+     * a kind subset. After a change of owner of a linked phone, its presence
+     * rows from before the change are left out for everyone but an
+     * administrator (D1250), so a page can hold fewer rows than `limit`.
      */
     getSensorEvents: method(
       z.object({
@@ -3209,6 +3211,7 @@ export const pipelineAnalyticsCapability = {
           .default(DEFAULT_EVENT_QUERY_LIMIT),
       }),
       z.array(SensorEventSchema).readonly(),
+      { caller: 'required', systemCaller: true },
     ),
 
     // ── Key events (importance-ranked highlights) ─────────────

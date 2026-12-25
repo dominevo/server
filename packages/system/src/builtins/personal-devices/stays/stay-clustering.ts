@@ -11,6 +11,8 @@
  * {@link STAY_MIN_RADIUS_M}; the accuracy term is kept (and specced) for when it does.
  */
 
+import type { Place } from '@dominevo/types'
+
 /** Smallest radius of a stay, metres. */
 export const STAY_MIN_RADIUS_M: number = 75
 /** Shortest time a stay is held, ms. */
@@ -66,6 +68,13 @@ export function distanceM(aLat: number, aLon: number, bLat: number, bLon: number
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/** Placement is the circle of the place: the stay's centre is inside it. */
+export function placeIdsAt(places: readonly Place[], lat: number, lon: number): string[] {
+  return places
+    .filter((place) => distanceM(place.latitude, place.longitude, lat, lon) <= place.radiusM)
+    .map((place) => place.id)
 }
 
 function radiusOf(fix: TrailFix): number {

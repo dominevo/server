@@ -84,6 +84,8 @@ export type LoginSessionBody = {
   readonly refreshHash?: string | null
   readonly previousRefreshHash?: string | null
   readonly rotatedAt?: number | null
+  readonly retryKeyHash?: string | null
+  readonly retrySalt?: string | null
   readonly client?: string | null
   readonly ip?: string | null
   readonly credentialId?: string | null
@@ -103,6 +105,8 @@ const _loginSessionBody: z.ZodType<LoginSessionBody> = z.object({
   refreshHash: z.string().nullish(),
   previousRefreshHash: z.string().nullish(),
   rotatedAt: z.number().nullish(),
+  retryKeyHash: z.string().nullish(),
+  retrySalt: z.string().nullish(),
   client: z.string().nullish(),
   ip: z.string().nullish(),
   credentialId: z.string().nullish(),

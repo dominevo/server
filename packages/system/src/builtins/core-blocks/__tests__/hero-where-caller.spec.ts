@@ -20,7 +20,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { callerRequiredLink } from '../../../kernel/moleculer/caller-required-link.js'
 import { localProviderLink } from '../../../kernel/moleculer/trpc-links.js'
-import { StayService, STAY_LATITUDE_KEY } from '../../personal-devices/stays/stay-service.js'
+import { StayService } from '../../personal-devices/stays/stay-service.js'
+import { STAY_LATITUDE_KEY } from '../../personal-devices/stays/stay-trail.js'
 import { HeroLayoutService, movementReader } from '../hero-layout-service.js'
 
 /** What the stay provider receives off the wire: the fields `getMovement` reads. */
@@ -60,8 +61,11 @@ function harness() {
     logger,
     now: () => NOW,
     ownerOf: async (deviceId) => (deviceId === 5 ? 'alice' : null),
+    ownerSinceOf: async () => null,
+    saved: { first: async () => null, last: async () => null, overlapping: async () => [] },
     readCoordinate: async (_deviceId, key) => ({
       held: null,
+      heldAtMs: null,
       points: [
         { atMs: NOW - 10 * HOUR, value: key === STAY_LATITUDE_KEY ? 45 : 9 },
         { atMs: NOW - 2 * HOUR, value: key === STAY_LATITUDE_KEY ? 45 : 9 },

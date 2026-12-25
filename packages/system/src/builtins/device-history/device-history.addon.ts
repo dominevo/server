@@ -41,10 +41,15 @@ import {
   nodeRemovalHookCapability,
   type IRetentionSourceProvider,
   type ProviderRegistration,
+  type CapCaller,
+  type DeviceHistorySeriesInfo,
+  ownerSinceInChain,
+  positionPastCut,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import { parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import type { SnapshotMap } from './capture/capture-engine.js'
+import { isPositionKey } from './position-series.js'
 import { DEFAULT_RETENTION, type RetentionPolicy } from './retention/retention.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import { HistoryRuntime } from './runtime/history-runtime.js'
@@ -83,6 +88,13 @@ const DEFAULT_CONFIG: DeviceHistoryConfig = {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** A position series as someone who may read it from `cut` on sees it; none when all of it is older. */
+function seriesFrom(series: DeviceHistorySeriesInfo, cut: number): DeviceHistorySeriesInfo[] {
+  if (!isPositionKey(series.key)) return [series]
+  if (series.lastTs < cut) return []
+  return [{ ...series, firstTs: Math.max(series.firstTs, cut) }]
 }
 
 /** The caller the transport stamped (never in an input schema); `null` when unstamped. */
@@ -177,6 +189,22 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     return scales
   }
 
+  /**
+   * From when `caller` may read the positions of a device ({@link positionPastCut}); `null` = all.
+   * Read from the hub every time, never kept: an owner read that fails fails the query.
+   */
+  private async positionCut(
+    deviceId: number,
+    caller: CapCaller | undefined,
+  ): Promise<number | null> {
+    if (caller === undefined || caller.isAdmin) return null
+    const since = await ownerSinceInChain(
+      (id) => this.ctx.api.deviceManager.getDevice.query({ deviceId: id }),
+      deviceId,
+    )
+    return positionPastCut(caller, since)
+  }
+
   private requireRuntime(): HistoryRuntime {
     if (this.runtime === null) {
       throw new Error('device-history is starting — the history store is not open yet')
@@ -200,21 +228,25 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IDeviceHistoryProvider = {
-      listSeries: async (input) =>
-        this.requireRuntime().query.listSeries({
-          kind: 'device',
-          deviceId: input.deviceId,
-        }),
+      listSeries: async ({ deviceId, caller }) => {
+        const series = await this.requireRuntime().query.listSeries({ kind: 'device', deviceId })
+        if (!series.some((s) => isPositionKey(s.key))) return series
+        const cut = await this.positionCut(deviceId, caller)
+        return cut === null ? series : series.flatMap((s) => seriesFrom(s, cut))
+      },
       listNodeSeries: async (input) =>
         this.requireRuntime().query.listSeries({
           kind: 'node',
           nodeId: input.forNodeId,
         }),
-      query: async ({ deviceId, ...window }) =>
-        this.requireRuntime().query.query({
+      query: async ({ deviceId, caller, ...window }) => {
+        const cut = isPositionKey(window.key) ? await this.positionCut(deviceId, caller) : null
+        return this.requireRuntime().query.query({
           ...window,
           subject: { kind: 'device', deviceId },
-        }),
+          ...(cut === null ? {} : { notBefore: cut }),
+        })
+      },
       queryNode: async ({ forNodeId, ...window }) =>
         this.requireRuntime().query.query({
           ...window,

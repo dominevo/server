@@ -1,12 +1,7 @@
 import type { CapCaller, GeocoderReverseResult, IScopedLogger, Place } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  type CoordinateRead,
-  STAY_LATITUDE_KEY,
-  STAY_LONGITUDE_KEY,
-  StayService,
-  type StayPorts,
-} from '../stays/stay-service.js'
+import { StayService, type StayPorts } from '../stays/stay-service.js'
+import { type CoordinateRead, STAY_LATITUDE_KEY, STAY_LONGITUDE_KEY } from '../stays/stay-trail.js'
 
 const HOUR = 3_600_000
 const NOW = 1_800_000_000_000
@@ -71,6 +66,7 @@ function harness(
         : key === STAY_LATITUDE_KEY
           ? options.held.lat
           : options.held.lon,
+    heldAtMs: options.held === undefined ? null : 0,
     points: trail.map((t) => ({ atMs: t.at, value: key === STAY_LATITUDE_KEY ? t.lat : t.lon })),
     truncated: options.truncated ?? false,
   })
@@ -78,8 +74,10 @@ function harness(
     logger: log,
     now: () => NOW,
     ownerOf: async (deviceId) => (deviceId === 7 ? 'alice' : null),
+    ownerSinceOf: async () => null,
     readCoordinate: async (_deviceId, key) =>
       key === STAY_LATITUDE_KEY || key === STAY_LONGITUDE_KEY ? read(key) : read(key),
+    saved: { first: async () => null, last: async () => null, overlapping: async () => [] },
     places: async () => options.places ?? [HOME_PLACE],
     reverse: async (_deviceId, lat, _lon, locale) => {
       reverseCalls.push(lat)

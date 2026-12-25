@@ -65,6 +65,7 @@ function harness(
         appVersion: '1',
         lastReportAt: null,
         pairedWith: device.pairedWith,
+        positionAccess: null,
       }),
       refreshInfo: async () => {},
       rebind: async () => {},
@@ -73,7 +74,9 @@ function harness(
         device.pairedWith = phoneId
         device.installationId = installationId
       },
+      dropFormerOwnerPosition: async () => false,
       applyReport: async () => ({
+        trail: 'none',
         locationsIgnored: null,
         locationsApplied: 0,
         locationsSorted: false,

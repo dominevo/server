@@ -435,6 +435,29 @@ describe('DeviceManagerAddon — device-settings aggregator', () => {
     expect(brokerField['writerAddonId']).toBe('stream-broker')
   })
 
+  it("keeps the translation keys of a driver's own section (planning#1317)", async () => {
+    const { provider, deviceId, capabilityRegistry } = await setupScenario()
+    capabilityRegistry.registerNativeProvider('device-ops', deviceId, 'motion-wasm', {
+      getSettingsSchema: async () => ({
+        sections: [
+          {
+            id: 'driver-own',
+            title: 'Own section',
+            titleKey: 'server:demo.title',
+            description: 'About it',
+            descriptionKey: 'server:demo.description',
+            fields: [{ type: 'info', key: 'note', label: 'Note', content: 'Text' }],
+          },
+        ],
+      }),
+    })
+    const aggregate = await provider.getDeviceSettingsAggregate({ deviceId })
+    expect(aggregate?.sections.find((s) => s.id === 'driver-own')).toMatchObject({
+      titleKey: 'server:demo.title',
+      descriptionKey: 'server:demo.description',
+    })
+  })
+
   it('live aggregate marks every field readonly regardless of contributor intent', async () => {
     const { provider, deviceId } = await setupScenario()
 

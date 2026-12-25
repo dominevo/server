@@ -523,7 +523,9 @@ export async function buildBaseDeviceSection(
         tab: section.tab ?? 'general',
         order: section.order ?? 1,
         fields: [...section.fields],
+        ...(section.titleKey !== undefined ? { titleKey: section.titleKey } : {}),
         ...(section.description !== undefined ? { description: section.description } : {}),
+        ...(section.descriptionKey !== undefined ? { descriptionKey: section.descriptionKey } : {}),
         ...(section.columns !== undefined ? { columns: section.columns } : {}),
       })
     }
