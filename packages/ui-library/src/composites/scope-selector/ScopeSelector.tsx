@@ -63,6 +63,11 @@ export interface ScopeListProps<Id extends AddManyId> {
   readonly searchPlaceholder?: string
   /** What the items are grouped by when it is not an area (Camera for zones, Category for classes). */
   readonly groupLabel?: string
+  /**
+   * Items of a kind that never carries a type, a role or an area (people): only the search is drawn.
+   * A list of devices keeps its filter row even when there is nothing to choose (D1158).
+   */
+  readonly searchOnly?: boolean
   /** A test hook on the list's box. */
   readonly testId?: string
 }
@@ -103,6 +108,7 @@ export function ScopeList<Id extends AddManyId>({
   emptyMessage,
   searchPlaceholder,
   groupLabel,
+  searchOnly = false,
   testId,
 }: ScopeListProps<Id>): ReactNode {
   const t = useUiText()
@@ -203,7 +209,7 @@ export function ScopeList<Id extends AddManyId>({
       <SelectionShell
         testId="scope-selector-list"
         search={listing.search}
-        filters={listing.filterControl}
+        {...(!searchOnly && { filters: listing.filterControl })}
         {...(note !== undefined ? { note } : {})}
         selected={picked}
         onRemove={(id) => onChange(value.filter((x) => x !== id))}
