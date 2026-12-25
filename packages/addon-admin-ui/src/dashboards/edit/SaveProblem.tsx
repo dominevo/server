@@ -1,5 +1,5 @@
 /** Why nothing was saved, and what the person can do. The draft is never touched here. */
-import type { DashboardContent } from '@dominevo/types/client'
+import { DASHBOARD_BOUNDS, type DashboardContent } from '@dominevo/types/client'
 import { Button, ErrorBox } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -31,6 +31,17 @@ export function refusedNames(
   })
 }
 
+const kilobytes = (bytes: number): number => Math.ceil(bytes / 1024)
+
+/** The hub says what is wrong with a document in its own words; too large is known here as well. */
+function invalidText(content: DashboardContent, message: string, t: TFunction): string {
+  const { bytes: most } = DASHBOARD_BOUNDS
+  const bytes = new TextEncoder().encode(JSON.stringify(content)).length
+  if (bytes <= most) return t('dashboards.edit.problem.invalid', { message })
+  const sizes = { size: kilobytes(bytes), max: kilobytes(most) }
+  return t('dashboards.edit.problem.tooLarge', sizes)
+}
+
 interface ProblemText {
   readonly title: string
   readonly message: string
@@ -39,6 +50,7 @@ interface ProblemText {
 
 function textOf(
   problem: Problem,
+  content: DashboardContent,
   names: (ids: readonly number[]) => string,
   t: TFunction,
 ): ProblemText {
@@ -53,7 +65,7 @@ function textOf(
   if (problem.status === 'refused') {
     switch (problem.code) {
       case 'invalid':
-        return { title, message: problem.message, variant: 'danger' }
+        return { title, message: invalidText(content, problem.message, t), variant: 'danger' }
       case 'not-allowed':
         return { title, message: t('dashboards.edit.problem.notAllowed'), variant: 'danger' }
       case 'device-not-visible':
@@ -71,6 +83,15 @@ function textOf(
   switch (problem.cause.code) {
     case 'not-ready':
       return { title, message: t('dashboards.edit.problem.notReady'), variant: 'warning' }
+    case 'not-sent':
+      return { title, message: t('dashboards.edit.problem.notSent'), variant: 'warning' }
+    case 'no-access':
+      return { title, message: t('dashboards.edit.problem.noAccess'), variant: 'danger' }
+    case 'hub-error': {
+      const { message } = problem.cause
+      const said = t('dashboards.edit.problem.hubError', { message })
+      return { title, message: said, variant: 'danger' }
+    }
     case 'not-found':
       return { title, message: t('dashboards.edit.problem.notFound'), variant: 'danger' }
     case 'error':
@@ -90,7 +111,7 @@ export function SaveProblem(props: SaveProblemProps): ReactNode {
   const { problem, content, tiles, onReload, onKeepMine } = props
   const { t } = useTranslation()
   const names = (ids: readonly number[]): string => refusedNames(content, ids, tiles, t).join(', ')
-  const { title, message, variant } = textOf(problem, names, t)
+  const { title, message, variant } = textOf(problem, content, names, t)
   return (
     <div className="mb-4">
       <ErrorBox

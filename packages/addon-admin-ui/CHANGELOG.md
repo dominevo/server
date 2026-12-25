@@ -7,13 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Dashboards: pages of sections and widgets for lights, climate, cameras, energy and scenes, with an editor for the phone, tablet and computer layouts
-
 ### Changed
 
-- The menu folds to its icons while a dashboard is edited, and goes back as it was afterwards
+- Preparation for the dashboards: they are not in the menu yet, and nothing changes for you until they are
 
 ## [0.1.171] - 2026-12-25
 

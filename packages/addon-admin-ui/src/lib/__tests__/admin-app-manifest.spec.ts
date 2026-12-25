@@ -48,7 +48,7 @@ describe('Admin manifest sections (planning#959)', () => {
       {
         id: 'top',
         label: null,
-        paths: ['/home', '/dashboards', '/devices', '/automations', '/history'],
+        paths: ['/home', '/devices', '/automations', '/history'],
       },
       { id: 'cameras', label: 'Cameras', paths: ['/library', '/recordings', '/detection'] },
       {
@@ -71,6 +71,18 @@ describe('Admin manifest sections (planning#959)', () => {
         ],
       },
     ])
+  })
+
+  // planning#765: nothing leads to the dashboards until sharing, addon widgets and the live proof
+  // are done. The entry goes in as the last step of that work, and this spec goes with it.
+  it.each([true, false])('does not offer the dashboards yet (admin: %s)', (isAdmin) => {
+    const places = [
+      ...buildAdminNavManifest().flatMap((section) => section.items),
+      ...buildNavSections({ t, isAdmin }).flatMap((section) => section.items),
+    ].map((item) => item.path)
+    expect(places).toContain('/home')
+    expect(places.filter((path) => path.startsWith('/dashboard'))).toEqual([])
+    expect(JSON.stringify(buildAdminApp())).not.toContain('/dashboard')
   })
 
   it('labels the renamed pages and keeps their old labels as keywords', () => {

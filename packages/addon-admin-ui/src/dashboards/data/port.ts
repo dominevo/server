@@ -77,7 +77,7 @@ export type DashboardReadAnswer =
   | { readonly status: 'ok'; readonly dashboard: Dashboard }
   | DashboardNotFound
 
-export type DashboardCreateAnswer = DashboardSaved | DashboardInvalid | DashboardDevicesRefused
+export type DashboardCreateAnswer = DashboardSaved | DashboardRefused
 
 export type DashboardUpdateAnswer =
   | DashboardSaved

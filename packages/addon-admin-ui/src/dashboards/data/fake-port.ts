@@ -1,8 +1,9 @@
 /**
- * The dashboards of a hub in memory, for the specs and for building the app before the hub has them.
+ * The dashboards of a hub in memory, for the specs and the screenshots.
  * It decides access, revisions and refusals as the hub does.
  */
 import {
+  DASHBOARDS_PER_OWNER,
   type DashboardContent,
   DashboardContentSchema,
   type DashboardDeviceUse,
@@ -17,8 +18,8 @@ import {
   type DashboardDevicesRefused,
   type DashboardGrant,
   type DashboardInvalid,
-  type DashboardsPort,
   type DashboardSummary,
+  type DashboardsPort,
 } from './port'
 
 export interface FakePerson {
@@ -47,6 +48,12 @@ interface StoredDashboard extends Omit<Dashboard, 'access'> {
 
 const NOT_FOUND = { status: 'not-found' } as const
 const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
+const TOO_MANY: DashboardInvalid = {
+  status: 'refused',
+  code: 'invalid',
+  // i18n-ignore: the words of the hub, which the page puts in its own
+  message: `one person can own ${DASHBOARDS_PER_OWNER} dashboards; delete one first`,
+}
 
 /** The hub's memory, shared by everybody who calls it. */
 class FakeStore {
@@ -223,6 +230,11 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     return stored
   }
 
+  function limitRefusal(): DashboardInvalid | null {
+    const own = memory.all().filter((stored) => stored.ownerUserId === caller.id)
+    return own.length < DASHBOARDS_PER_OWNER ? null : TOO_MANY
+  }
+
   /** Stored as the hub does: what it parsed, and no object of the caller. */
   function add(content: DashboardContent): Dashboard {
     const stored = memory.put({
@@ -253,7 +265,9 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
 
     create: async (content) => {
       const refusal =
-        documentRefusal(content) ?? devicesRefusal(caller, 'owner', NOTHING_OPEN, content)
+        documentRefusal(content) ??
+        limitRefusal() ??
+        devicesRefusal(caller, 'owner', NOTHING_OPEN, content)
       return refusal ?? { status: 'saved', dashboard: add(content) }
     },
 
@@ -282,7 +296,7 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       const opened = open(id)
       if (!opened) return NOT_FOUND
       const copy = { ...visibleContent(caller, opened[0].content), title }
-      return documentRefusal(copy) ?? { status: 'saved', dashboard: add(copy) }
+      return documentRefusal(copy) ?? limitRefusal() ?? { status: 'saved', dashboard: add(copy) }
     },
 
     delete: async (id) => {

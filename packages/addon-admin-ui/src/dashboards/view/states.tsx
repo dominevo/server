@@ -1,9 +1,10 @@
 /** What the page shows while there is no dashboard to draw. A failed read never reads as "none". */
 import { Button, EmptyState, ErrorBox, Skeleton } from '@dominevo/ui-library'
+import type { TFunction } from 'i18next'
 import { LayoutDashboard, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isNotReady } from '../data/read-errors'
+import { callFailureOf } from '../data/call-failure'
 
 export function LoadingPage(): ReactNode {
   const { t } = useTranslation()
@@ -16,6 +17,21 @@ export function LoadingPage(): ReactNode {
   )
 }
 
+function readFailure(error: unknown, t: TFunction): string {
+  const failure = callFailureOf(error)
+  switch (failure.code) {
+    case 'not-ready':
+      return t('dashboards.notReady')
+    case 'no-access':
+      return t('dashboards.noAccess')
+    case 'hub-error':
+      return t('dashboards.hubError', { message: failure.message })
+    case 'not-sent':
+    case 'no-answer':
+      return t('dashboards.readFailed')
+  }
+}
+
 export interface ReadFailedProps {
   readonly error: unknown
   readonly onRetry: () => void
@@ -23,13 +39,13 @@ export interface ReadFailedProps {
 
 export function ReadFailed({ error, onRetry }: ReadFailedProps): ReactNode {
   const { t } = useTranslation()
-  const waiting = isNotReady(error)
+  const waiting = callFailureOf(error).code === 'not-ready'
   return (
     <div className="p-4">
       <ErrorBox
         variant={waiting ? 'warning' : 'danger'}
         title={t(waiting ? 'dashboards.notReadyTitle' : 'dashboards.readFailedTitle')}
-        message={t(waiting ? 'dashboards.notReady' : 'dashboards.readFailed')}
+        message={readFailure(error, t)}
         onRetry={onRetry}
       />
     </div>

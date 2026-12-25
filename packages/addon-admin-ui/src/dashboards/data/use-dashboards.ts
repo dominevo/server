@@ -2,6 +2,7 @@
 
 import type { DashboardContent } from '@dominevo/types/client'
 import {
+  type Query,
   type QueryClient,
   type UseQueryResult,
   useIsMutating,
@@ -12,6 +13,7 @@ import {
 import { createContext, useCallback, useContext, useState } from 'react'
 import type { DashboardDraft } from '../model/draft'
 import type { EditorKey, SaveDraftOutcome } from './draft-saver'
+import { SAFETY_READ_MS } from './page-tiles'
 import type {
   Dashboard,
   DashboardCreateAnswer,
@@ -32,15 +34,22 @@ export function useDashboardsPort(): DashboardsPort {
   return port
 }
 
+/** What was read once is read again while it is on screen: a hint of a change can get lost. */
+const KEPT_CURRENT = {
+  refetchInterval: ({ state }: Pick<Query, 'state'>): number | false =>
+    state.data === undefined ? false : SAFETY_READ_MS,
+  refetchIntervalInBackground: false,
+  refetchOnWindowFocus: 'always',
+} as const
+
 /** The default waits for the browser to be online, and a hub at home answers without internet. */
 const networkMode = 'always'
 
 // `callerId`, here and below, is the id of the signed-in person: what one may see is not for the next.
 const listKey = (callerId: string): readonly string[] => ['dashboards', callerId, 'list']
+const everyDashboardKey = (callerId: string): readonly string[] => ['dashboards', callerId, 'one']
 const dashboardKey = (callerId: string, id: string): readonly string[] => [
-  'dashboards',
-  callerId,
-  'one',
+  ...everyDashboardKey(callerId),
   id,
 ]
 const saveKey = (callerId: string): readonly string[] => ['dashboards', callerId, 'save']
@@ -51,6 +60,7 @@ export function useDashboardList(callerId: string): UseQueryResult<readonly Dash
     queryKey: listKey(callerId),
     queryFn: () => port.list(),
     networkMode,
+    ...KEPT_CURRENT,
     ...NOT_READY_RETRY,
   })
 }
@@ -61,6 +71,7 @@ export function useDashboard(callerId: string, id: string): UseQueryResult<Dashb
     queryKey: dashboardKey(callerId, id),
     queryFn: () => port.get(id),
     networkMode,
+    ...KEPT_CURRENT,
     ...NOT_READY_RETRY,
   })
 }
@@ -82,9 +93,10 @@ async function remember(
   void queries.invalidateQueries({ queryKey: list })
 }
 
-/** After a save that failed nobody knows what the hub holds. */
-function readAgain(queries: QueryClient, callerId: string, id: string): void {
-  void queries.invalidateQueries({ queryKey: dashboardKey(callerId, id) })
+/** What the hub holds may not be what was read: of one dashboard, or of every one, and of the list. */
+export function readAgain(queries: QueryClient, callerId: string, id?: string): void {
+  const queryKey = id === undefined ? everyDashboardKey(callerId) : dashboardKey(callerId, id)
+  void queries.invalidateQueries({ queryKey })
   void queries.invalidateQueries({ queryKey: listKey(callerId) })
 }
 
@@ -96,9 +108,15 @@ export function useCreateDashboard(
   const queries = useQueryClient()
   return useCallback(
     async (content) => {
-      const answer = await port.create(content)
-      if (answer.status === 'saved') await remember(queries, callerId, answer.dashboard)
-      return answer
+      try {
+        const answer = await port.create(content)
+        if (answer.status === 'saved') await remember(queries, callerId, answer.dashboard)
+        return answer
+      } catch (error) {
+        // The hub may have made it all the same.
+        void queries.invalidateQueries({ queryKey: listKey(callerId) })
+        throw error
+      }
     },
     [port, queries, callerId],
   )

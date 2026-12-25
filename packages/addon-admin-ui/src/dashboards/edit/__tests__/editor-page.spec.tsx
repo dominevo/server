@@ -1,5 +1,6 @@
 /** The editor: a draft in the page, which the hub hears of once, when the person saves. */
 
+import { HubNotConnectedError } from '@dominevo/sdk'
 import type { TileSections } from '@dominevo/types'
 import type { DashboardContent } from '@dominevo/types/client'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -214,12 +215,38 @@ describe('saving', () => {
     expect(screen.getAllByRole('group', { name: 'Lamp' })).toHaveLength(2)
   })
 
+  const answered = (code: string): Error =>
+    Object.assign(new Error('the disk is full'), { data: { code } })
+  it.each<readonly [string, () => Promise<DashboardUpdateAnswer>, RegExp]>([
+    [
+      'no right to edit any more',
+      async () => ({ status: 'refused', code: 'not-allowed' }),
+      /can no longer edit this dashboard/,
+    ],
+    ['a dashboard that is gone', async () => ({ status: 'not-found' }), /was deleted, or is no/],
+    [
+      'a hub that is away',
+      () => Promise.reject(new HubNotConnectedError()),
+      /nothing was sent\. Your changes are here/,
+    ],
+    ['no answer', () => Promise.reject(new Error('gone')), /did not answer\. Your changes are/],
+    ['no dashboards for the role', () => Promise.reject(answered('FORBIDDEN')), /Your role does/],
+    ['an error', () => Promise.reject(answered('INTERNAL')), /with an error: the disk is full/],
+  ])('%s has words of its own, and the draft stays', async (_what, answer, said) => {
+    await openEditor(answer)
+    await copyLamp()
+    press('Save')
+    expect(await screen.findByText(said)).toBeTruthy()
+    expect(screen.getAllByRole('group', { name: 'Lamp' })).toHaveLength(2)
+    expect(saveButton()).toHaveProperty('disabled', false)
+  })
+
   it('an invalid document is told in the words of the hub', async () => {
     const message = 'the dashboard has more keys than one can hold'
     await openEditor(async () => ({ status: 'refused', code: 'invalid', message }))
     await copyLamp()
     press('Save')
-    expect(await screen.findByText(message)).toBeTruthy()
+    expect(await screen.findByText(`The hub refused the dashboard: ${message}`)).toBeTruthy()
   })
 
   it('a hub not ready is asked again only by the person', async () => {
@@ -339,7 +366,7 @@ describe('leaving', () => {
     press('Cancel')
     const saving = await screen.findByRole('dialog')
     fail()
-    await screen.findByText('too many keys')
+    await screen.findByText(/too many keys/)
     fireEvent.click(within(saving).getByRole('button', { name: 'Leave' }))
     expect(await screen.findByText('The changes you made are lost.')).toBeTruthy()
     expect(address()).toContain('?edit')

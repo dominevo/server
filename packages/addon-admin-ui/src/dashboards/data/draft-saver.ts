@@ -7,6 +7,7 @@
 import type { DashboardContent } from '@dominevo/types/client'
 import type { DashboardDraft } from '../model/draft'
 import { sameContent } from '../model/same-content'
+import { type CallFailure, callFailureOf } from './call-failure'
 import type {
   Dashboard,
   DashboardConflict,
@@ -15,14 +16,13 @@ import type {
   DashboardsPort,
   DashboardUpdateAnswer,
 } from './port'
-import { isNotReady } from './read-errors'
 
 export type SaveFailure =
   /** Deleted, or no longer shared with the caller. */
   | { readonly code: 'not-found' }
-  /** The hub does not know its devices yet, and wrote nothing. */
-  | { readonly code: 'not-ready' }
+  /** Nobody answered: the hub may hold the draft. */
   | { readonly code: 'error'; readonly message: string }
+  | Exclude<CallFailure, { code: 'no-answer' }>
 
 export interface SaveFailed {
   readonly status: 'failed'
@@ -66,6 +66,7 @@ function waitingSave(editor: EditorKey, draft: DashboardDraft): WaitingSave {
   return { editor, draft, outcome, answer }
 }
 
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : `${error}`)
 const failed = (cause: SaveFailure): SaveFailed => ({ status: 'failed', cause })
 
 export class DraftSaver {
@@ -129,9 +130,20 @@ export class DraftSaver {
     try {
       answer = await this.options.port.update({ id, baseRevision, content })
     } catch (error) {
-      if (isNotReady(error)) return failed({ code: 'not-ready' })
-      this.leaveUnanswered({ editor, content })
-      return failed({ code: 'error', message: error instanceof Error ? error.message : `${error}` })
+      const failure = callFailureOf(error)
+      switch (failure.code) {
+        case 'not-ready':
+        case 'not-sent':
+        case 'no-access':
+          return failed(failure)
+        case 'hub-error':
+          // It can come after the write.
+          this.leaveUnanswered({ editor, content })
+          return failed(failure)
+        case 'no-answer':
+          this.leaveUnanswered({ editor, content })
+          return failed({ code: 'error', message: errorText(error) })
+      }
     }
     if (answer.status === 'refused') return answer
     if (answer.status === 'not-found') {

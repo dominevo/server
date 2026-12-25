@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
 import type { Dashboard } from '../data/port'
+import { useDashboardChanges } from '../data/use-dashboard-changes'
 import { useDashboard, useDashboardList } from '../data/use-dashboards'
 import { EditorPage } from '../edit/EditorPage'
 import { breakpointOf } from '../model/breakpoints'
@@ -129,6 +130,12 @@ function DashboardById({ id, ...view }: DashboardByIdProps): ReactNode {
   return <OpenDashboard {...view} dashboard={read.data.dashboard} />
 }
 
+/** Of the view and of the editor alike; the editor's draft is not touched by what is read. */
+function ReadChanges({ callerId }: Pick<ViewProps, 'callerId'>): ReactNode {
+  useDashboardChanges(callerId)
+  return null
+}
+
 export interface DashboardPageProps {
   readonly base: DashboardBase
 }
@@ -141,6 +148,7 @@ export function DashboardPage({ base }: DashboardPageProps): ReactNode {
   if (!user) return null
   return (
     <div ref={ref} data-testid="dashboard-page" className="flex min-h-full flex-col bg-background">
+      <ReadChanges callerId={user.id} />
       {size === null ? null : id === undefined ? (
         <FirstDashboard callerId={user.id} base={base} breakpoint={breakpointOf(size.width)} />
       ) : (

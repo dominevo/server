@@ -1,8 +1,10 @@
 /**
  * The dashboards port of the screenshots: the fake port, holding the demo home. The address says
  * which answer to show: `?dashboards=empty`, `?dashboards=failed`, `?dashboards=not-ready`; and for
- * the first save of the editor `conflict`, `refused`, `invalid`, `save-not-ready`, `save-slow` (no answer).
+ * a save of the editor `conflict`, `refused`, `invalid`, `save-not-ready`, `save-slow` (no answer),
+ * `save-away` (the hub is not connected).
  */
+
 import { DEMO_HOME, DEMO_TABLET, DEMO_USAGE } from '@admin/dashboards/__fixtures__/demo-home'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
 import type {
@@ -10,6 +12,7 @@ import type {
   DashboardUpdate,
   DashboardUpdateAnswer,
 } from '@admin/dashboards/data/port'
+import { HubNotConnectedError } from '@dominevo/sdk'
 
 const CALLER = 'u-admin'
 const wanted = new URLSearchParams(window.location.search).get('dashboards')
@@ -58,6 +61,8 @@ async function save(update: DashboardUpdate): Promise<DashboardUpdateAnswer> {
   switch (wanted) {
     case 'save-slow':
       return new Promise(() => undefined)
+    case 'save-away':
+      throw new HubNotConnectedError()
     case 'save-not-ready':
       throw notReady()
     case 'invalid':

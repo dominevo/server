@@ -6,12 +6,12 @@ export const DASHBOARDS_NOT_READY = 'system.dashboards-not-ready'
 const RETRIES = 3
 const FIRST_DELAY_MS = 1_000
 
-function field(value: unknown, key: string): unknown {
+export function fieldOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
 }
 
 export function isNotReady(error: unknown): boolean {
-  return field(field(field(error, 'data'), 'i18n'), 'code') === DASHBOARDS_NOT_READY
+  return fieldOf(fieldOf(fieldOf(error, 'data'), 'i18n'), 'code') === DASHBOARDS_NOT_READY
 }
 
 /** The options of a read: only "not ready" is asked again on its own, a few times, further apart. */

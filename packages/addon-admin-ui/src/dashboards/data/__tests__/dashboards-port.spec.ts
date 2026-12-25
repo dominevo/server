@@ -1,8 +1,17 @@
-import type { DashboardContent, DashboardDeviceUse } from '@dominevo/types/client'
-import { beforeEach, describe, expect, it } from 'vitest'
+/** What every port answers: the fake one, and the hub's over a socket. */
+import type { System } from '@dominevo/sdk'
+import {
+  DASHBOARDS_PER_OWNER,
+  type DashboardContent,
+  type DashboardDeviceUse,
+} from '@dominevo/types/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { WebSocket } from 'ws'
 import { at, HOME, HOME_PAGE, LAMP, OVEN, pos, widget } from '../../__fixtures__/documents'
 import { createFakePort, type FakeDashboardsPort } from '../fake-port'
+import { createHubPort } from '../hub-port'
 import type { Dashboard, DashboardCreateAnswer, DashboardUpdateAnswer } from '../port'
+import { DashboardsHub } from './dashboards-hub'
 
 function savedOf(answer: DashboardCreateAnswer): Dashboard {
   if (answer.status !== 'saved') throw new Error(`refused: ${answer.code}`)
@@ -36,14 +45,49 @@ const withCameraAs = (widgetId: string, ...devices: number[]): DashboardContent 
   ],
 })
 
-describe('createFakePort', () => {
+type Through = (fake: FakeDashboardsPort) => Promise<FakeDashboardsPort>
+
+/** What a spec opened, closed after it. */
+let opened: readonly (() => void | Promise<void>)[] = []
+
+const throughHub: Through = async (fake) => {
+  const hub = await DashboardsHub.start(fake)
+  const as = (userId: string): FakeDashboardsPort => {
+    let system: System | null = null
+    const client = (): System['trpcClient'] => {
+      if (system === null) {
+        system = hub.open(userId)
+        opened = [() => system?.close(), ...opened]
+      }
+      return system.trpcClient
+    }
+    return { ...createHubPort(client), as }
+  }
+  opened = [...opened, () => hub.goAway()]
+  return as('alice')
+}
+
+const PORTS: readonly (readonly [string, Through])[] = [
+  ['the fake port', async (fake) => fake],
+  ['the port of the hub', throughHub],
+]
+
+// The socket of Node refuses the events of the test page.
+beforeEach(() => vi.stubGlobal('WebSocket', WebSocket))
+afterEach(async () => {
+  for (const close of opened) await close()
+  opened = []
+  vi.unstubAllGlobals()
+})
+
+describe.each(PORTS)('%s', (_name, through) => {
   let alice: FakeDashboardsPort
   let bob: FakeDashboardsPort
   let home: Dashboard
 
   beforeEach(async () => {
     let clock = 100
-    alice = createFakePort({
+    const fake = createFakePort({
       caller: 'alice',
       now: () => (clock += 1),
       people: [
@@ -61,6 +105,7 @@ describe('createFakePort', () => {
         { id: 'root', admin: true },
       ],
     })
+    alice = await through(fake)
     bob = alice.as('bob')
     home = savedOf(await alice.create(HOME))
   })
@@ -150,6 +195,28 @@ describe('createFakePort', () => {
     })
   })
 
+  it('refuses one dashboard more than a person may own, made or copied, and keeps the others', async () => {
+    for (let made = 1; made < DASHBOARDS_PER_OWNER; made += 1) savedOf(await alice.create(HOME))
+    const tooMany = {
+      status: 'refused',
+      code: 'invalid',
+      message: 'one person can own 50 dashboards; delete one first',
+    }
+    // The limit is said after a broken document and before the devices.
+    expect(await alice.create({ ...HOME, pages: [] })).toEqual(invalid)
+    expect(await alice.create(withCameraAs('camera', 9))).toEqual(tooMany)
+    expect(await alice.duplicate({ id: home.id, title: 'x'.repeat(121) })).toMatchObject({
+      message: 'the dashboard has a title over 120 characters',
+    })
+    expect(await alice.duplicate({ id: home.id, title: 'One more' })).toEqual(tooMany)
+    expect(await alice.list()).toHaveLength(DASHBOARDS_PER_OWNER)
+
+    // The limit is of each person, and an owner who deletes one can make another.
+    expect(await alice.as('root').create(HOME)).toMatchObject({ status: 'saved' })
+    await alice.delete(home.id)
+    expect(await alice.create(HOME)).toMatchObject({ status: 'saved' })
+  })
+
   it('shares no object with its callers, in or out, and keeps unknown keys', async () => {
     const filter = { rooms: ['Kitchen'] }
     const later = { ...HOME, theme: { accent: 'warm' } }
@@ -232,7 +299,8 @@ describe('createFakePort', () => {
 
   it('an owner keeps a device already there that they no longer see, and opens it no further', async () => {
     const reach = new Map([1, 2, 3].map((device) => [device, all('command')]))
-    const hub = createFakePort({ caller: 'bob', people: [{ id: 'bob', reach }] })
+    const fake = createFakePort({ caller: 'alice', people: [{ id: 'alice', reach }] })
+    const hub = await through(fake)
     const own = savedOf(await hub.create(HOME))
     reach.delete(2)
     const save = (content: DashboardContent, baseRevision: number) =>
