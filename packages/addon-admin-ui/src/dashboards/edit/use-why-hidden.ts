@@ -68,6 +68,8 @@ export function useWhyHidden(options: WhyHiddenOptions): WhyHidden {
             ? t('dashboards.edit.hidden.forOthers')
             : t('dashboards.edit.hidden.onlyFor', { names })
         }
+        case 'empty':
+          return t('dashboards.edit.hidden.empty')
         case 'condition':
           return stateNow(visible?.when, tiles) ?? t('dashboards.edit.hidden.condition')
       }

@@ -1,4 +1,5 @@
 /** The tiles and the history of the demo dashboards; the dashboards are in `stubs/dashboards-port.ts`. */
+import { demoAnswerOf } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-auto'
 import { DEMO_TILES } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-home'
 import brokerEn from '../../../../packages/addon-pipeline/i18n/en.json'
 import brokerIt from '../../../../packages/addon-pipeline/i18n/it.json'
@@ -6,6 +7,7 @@ import { streamBrokerWidgets } from '../../../../packages/addon-pipeline/src/str
 import analyticsEn from '../../../../packages/addon-post-analysis/i18n/en.json'
 import analyticsIt from '../../../../packages/addon-post-analysis/i18n/it.json'
 import { createAnalyticsWidgetsProvider } from '../../../../packages/addon-post-analysis/src/pipeline-analytics/runtime/widget-manifest'
+import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
 import type { WidgetMetadata } from '../../../../packages/types/src/capabilities/addon-widgets-source.cap'
 import { defineFixtures } from './_define'
 
@@ -99,6 +101,14 @@ const ROOMS = {
   ],
   containers: [],
 }
+
+const AREAS = ROOMS.locations.map(({ id, name, icon }) => ({
+  id,
+  name,
+  icon,
+  type: 'room',
+  parentId: null,
+}))
 
 const addonWidget = (stableId: string, label: string, over: object = {}) => ({
   addonId: 'demo',
@@ -213,6 +223,16 @@ export default defineFixtures({
       revision: 'r1',
       tiles: deviceIds.map((id) => DEMO_TILES.get(id) ?? null),
     }),
+    // `?auto=old`: a hub that does not know the question; `?auto=failed`: no answer.
+    'deviceTiles.resolveWidgets': ({ items }: { readonly items: readonly ResolveWidgetItem[] }) => {
+      const wanted = new URLSearchParams(window.location.search).get('auto')
+      if (wanted === 'old') {
+        return { __error: 'No procedure found on path "deviceTiles.resolveWidgets"' }
+      }
+      if (wanted === 'failed') return { __error: 'no answer' }
+      return { unchanged: false, revision: 'r1', widgets: items.map(demoAnswerOf), watch: [] }
+    },
+    'deviceManager.listAreas': AREAS,
     'deviceTiles.listSections': ROOMS,
     'deviceManager.search': search,
     'mut:deviceTiles.run': { status: 'ok', pending: false },

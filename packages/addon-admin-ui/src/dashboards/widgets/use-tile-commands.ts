@@ -33,7 +33,8 @@ export interface TileCommands {
   readonly connected: boolean
   /** Why the last command did not run; it leaves by itself. */
   readonly problem: string | null
-  readonly ask: (ask: TileAsk) => Promise<void>
+  /** `true` when the hub said that it ran: not when it was refused, called off, or nobody can tell. */
+  readonly ask: (ask: TileAsk) => Promise<boolean>
   /** The page of the device, for what a tile cannot do. */
   readonly openDevice: () => void
 }
@@ -147,11 +148,18 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
   const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])
 
   const ask = useCallback(
-    async (asked: TileAsk): Promise<void> => {
+    async (asked: TileAsk): Promise<boolean> => {
       tell(null)
-      if (asked.needsInput === true) return openDevice()
-      if (!asked.confirm) return tell(await run(asked))
-      await confirm({
+      if (asked.needsInput === true) {
+        openDevice()
+        return false
+      }
+      if (!asked.confirm) {
+        const refused = await run(asked)
+        tell(refused)
+        return refused === null
+      }
+      return confirm({
         title: t(CONFIRMS[asked.confirm], { name: tile.name }),
         message: t('dashboards.tile.confirm.now', { state: tile.stateText.text }),
         confirmLabel: asked.label,
@@ -181,7 +189,7 @@ export function useSteppedValue(
   reported: number | null,
   min: number,
   max: number,
-  send: (value: number) => Promise<void>,
+  send: (value: number) => Promise<unknown>,
 ): SteppedValue {
   const [asked, setAsked] = useState<number | null>(null)
   const waiting = useRef<number | null>(null)

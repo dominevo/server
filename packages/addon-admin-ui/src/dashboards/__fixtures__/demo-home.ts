@@ -7,6 +7,7 @@ import type {
   DashboardSection,
   DashboardWidget,
 } from '@dominevo/types/client'
+import { DEMO_AUTO_PAGE, DEMO_AUTO_TILES } from './demo-auto'
 import { at, pos, widget } from './documents'
 import * as tiles from './tiles'
 
@@ -149,6 +150,12 @@ export const DEMO_HOME: DashboardContent = {
   ],
 }
 
+/** With the page of what the hub works out, which only an admin can make. */
+export const DEMO_ADMIN_HOME: DashboardContent = {
+  ...DEMO_HOME,
+  pages: [...DEMO_HOME.pages, DEMO_AUTO_PAGE],
+}
+
 const other = (title: string, icon: string, id: string): DashboardContent => ({
   title,
   icon,
@@ -226,5 +233,6 @@ export const DEMO_TILES: ReadonlyMap<number, DeviceTile> = new Map(
     tiles.lockUnknown(121),
     tiles.offline(122),
     tiles.playerOff(123, 'Kitchen TV'),
+    ...DEMO_AUTO_TILES,
   ].map((one): readonly [number, DeviceTile] => [one.authority, one]),
 )

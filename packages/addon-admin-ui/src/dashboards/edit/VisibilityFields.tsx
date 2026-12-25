@@ -50,6 +50,9 @@ export interface VisibilityFieldsProps {
 
 type PartProps = Pick<VisibilityFieldsProps, 'draft' | 'onChange'>
 
+/** What an empty list does is set, and said, with the list itself. */
+const neverEmpty = (): boolean => false
+
 /** The rule as it stands here, judged now: nothing needs to be saved to see what it does. */
 function HiddenNotice({ widget, draft, editing }: Omit<VisibilityFieldsProps, 'onChange'>) {
   const { t } = useTranslation()
@@ -66,7 +69,7 @@ function HiddenNotice({ widget, draft, editing }: Omit<VisibilityFieldsProps, 'o
   const verdictOf = useVerdicts(callerId, conditions)
   const namesPeople = draft.audience !== 'all'
   const whyHidden = useWhyHidden({ ...editing, namesPeople, screen: breakpoint })
-  const because = hiddenBecause(asked, { breakpoint, callerId, verdictOf })
+  const because = hiddenBecause(asked, { breakpoint, callerId, verdictOf, isEmpty: neverEmpty })
   if (because === null || showsToNobody(draft)) return null
   return (
     <p

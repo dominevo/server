@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type PageTiles, SAFETY_READ_MS } from '../data/page-tiles'
 import { coreWidgetOf } from './registry'
+import { autoName } from './rule-texts'
 import { textSetting } from './widget-props'
 
 /** The version of what a dashboard gives a widget of an addon; a widget may ask for a newer one. */
@@ -78,7 +79,7 @@ export function useAddonWidgetsReread(page: DashboardPage): void {
 export function useWidgetLabel(
   tiles: Pick<PageTiles, 'tileOf'>,
 ): (widget: DashboardWidget) => string {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const registry = useOptionalWidgetRegistry()
   return (widget) => {
     const title = textSetting(widget, 'title')
@@ -86,6 +87,8 @@ export function useWidgetLabel(
     if (widget.source === 'addon') {
       return registry?.metadata(widget.widgetId)?.label ?? t('dashboards.widget.unknown')
     }
+    const auto = autoName(widget, { t, language: i18n.language })
+    if (auto !== undefined) return auto
     const core = coreWidgetOf(widget)
     if (core && core.devices !== 'one') return t(`dashboards.widget.${widget.widgetId}`)
     const [device] = widget.devices

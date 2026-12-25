@@ -26,6 +26,11 @@ const rowAction = (action: TileAction): TileRowAction => ({
   needsInput: action.needsInput,
 })
 
+/** The one thing a tile is pressed for; `null` where there is none, or it cannot say which way. */
+export const mainAction = ({ primary }: DeviceTile): TileRowAction | null =>
+  // A local action (a snapshot) runs on a phone, never through the hub.
+  primary === null || primary.local ? null : rowAction(primary)
+
 const actionsOf = (part: TileRowPart): readonly TileRowAction[] => {
   if (part.type === 'action') return [part]
   return part.type === 'toggle' ? [part.turnOn, part.turnOff] : []

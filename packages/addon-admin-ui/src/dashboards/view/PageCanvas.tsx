@@ -8,11 +8,12 @@ import { Button, EmptyState } from '@dominevo/ui-library'
 import { EyeOff, LayoutGrid, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AutoWidgetsContext, autoItemsOf, useAutoWidgetsRead } from '../data/auto-widgets'
 import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-tiles'
 import { useVerdicts } from '../data/use-verdicts'
 import { GridCanvas } from '../grid/GridCanvas'
 import { layoutFor } from '../model/derive'
-import { conditionsOf, hiddenOn, shownLayout } from '../model/visibility'
+import { conditionsOf, hiddenOn, shownLayout, widgetsOf } from '../model/visibility'
 import { SectionHeader } from '../widgets/SectionHeader'
 import { useAddonWidgetsReread, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
@@ -44,16 +45,23 @@ export interface PageCanvasProps {
 
 export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): ReactNode {
   const { t } = useTranslation()
-  const deviceIds = useMemo(() => devicesOf(page), [page])
+  const autoItems = useMemo(() => autoItemsOf(widgetsOf(page)), [page])
+  const auto = useAutoWidgetsRead(callerId, autoItems)
+  const deviceIds = useMemo(() => [...devicesOf(page), ...auto.deviceIds], [page, auto.deviceIds])
   const tiles = usePageTiles(callerId, deviceIds)
   useAddonWidgetsReread(page)
   const conditions = useMemo(() => conditionsOf(page), [page])
   const verdictOf = useVerdicts(callerId, conditions)
   const layout = useMemo(() => {
-    const hidden = hiddenOn(page, { breakpoint, callerId, verdictOf })
+    const hidden = hiddenOn(page, {
+      breakpoint,
+      callerId,
+      verdictOf,
+      isEmpty: auto.isEmpty,
+    })
     const stored = layoutFor(page, breakpoint).layout
     return shownLayout(stored, hidden, DASHBOARD_COLUMNS[breakpoint])
-  }, [page, breakpoint, callerId, verdictOf])
+  }, [page, breakpoint, callerId, verdictOf, auto.isEmpty])
   // What is said of a room counts what is hidden in it too.
   const { widgets, sections } = usePageParts(page)
   const sizes = useWidgetSizes(layout)
@@ -99,23 +107,25 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
     )
   }
   return (
-    <PageTilesContext.Provider value={tiles}>
-      {tiles.stale && <StaleNotice tiles={tiles} />}
-      <GridCanvas
-        sections={layout.sections}
-        breakpoint={breakpoint}
-        editing={false}
-        selectedId={null}
-        onSelect={nothing}
-        onMoveWidget={nothing}
-        onResizeWidget={nothing}
-        onMoveSection={nothing}
-        onResizeSection={nothing}
-        widgetName={widgetName}
-        sectionTitle={(id) => sections.get(id)?.title ?? ''}
-        renderWidget={renderWidget}
-        renderSectionHeader={renderSectionHeader}
-      />
-    </PageTilesContext.Provider>
+    <AutoWidgetsContext.Provider value={auto}>
+      <PageTilesContext.Provider value={tiles}>
+        {tiles.stale && <StaleNotice tiles={tiles} />}
+        <GridCanvas
+          sections={layout.sections}
+          breakpoint={breakpoint}
+          editing={false}
+          selectedId={null}
+          onSelect={nothing}
+          onMoveWidget={nothing}
+          onResizeWidget={nothing}
+          onMoveSection={nothing}
+          onResizeSection={nothing}
+          widgetName={widgetName}
+          sectionTitle={(id) => sections.get(id)?.title ?? ''}
+          renderWidget={renderWidget}
+          renderSectionHeader={renderSectionHeader}
+        />
+      </PageTilesContext.Provider>
+    </AutoWidgetsContext.Provider>
   )
 }

@@ -10349,7 +10349,11 @@
       "nounPerson": "person",
       "pluralPeople": "people",
       "personRemoved": "A person not in the list",
-      "personUnread": "A person"
+      "personUnread": "A person",
+      "nounArea": "area",
+      "pluralAreas": "areas",
+      "areaRemoved": "An area that is gone",
+      "areaUnread": "An area"
     },
     "deviceFilterBar": {
       "groupBy": "Group by",
@@ -16276,7 +16280,8 @@
       "clock": "Date and time",
       "note": "Note",
       "camera-events": "Latest events",
-      "device-card": "Device card"
+      "device-card": "Device card",
+      "auto-list": "Automatic list"
     },
     "tile": {
       "device": "Device",
@@ -16431,6 +16436,10 @@
           "title": "Device card",
           "description": "The large card: weather, energy, alarm, climate",
           "pick": "Which device?"
+        },
+        "auto-list": {
+          "title": "Automatic list",
+          "description": "The devices that match a rule now, like the lights left on"
         }
       },
       "settings": {
@@ -16546,7 +16555,8 @@
         "forOthers": "Only for other people",
         "notForYou": "Not for you",
         "condition": "Condition not true",
-        "hasRule": "Shows by a rule"
+        "hasRule": "Shows by a rule",
+        "empty": "The list is empty"
       }
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",
@@ -16597,6 +16607,133 @@
     },
     "card": {
       "none": "This device has no large card"
+    },
+    "auto": {
+      "kind": {
+        "light": "Lights",
+        "switch": "Switches",
+        "contact": "Doors and windows",
+        "lock": "Locks",
+        "cover": "Covers",
+        "battery": "Batteries",
+        "temperature": "Temperature",
+        "humidity": "Humidity",
+        "power": "Power",
+        "energy": "Energy",
+        "motion": "Motion sensors",
+        "occupancy": "Presence sensors",
+        "leak": "Leak sensors",
+        "smoke": "Smoke sensors",
+        "fan": "Fans",
+        "climate": "Climate",
+        "valve": "Valves",
+        "media-player": "Players",
+        "illuminance": "Light level",
+        "pressure": "Pressure",
+        "binary": "On/off sensors",
+        "numeric": "Number sensors"
+      },
+      "active": {
+        "light": "on",
+        "switch": "on",
+        "contact": "open",
+        "lock": "locked",
+        "cover": "open",
+        "motion": "with motion",
+        "occupancy": "with someone",
+        "leak": "that are wet",
+        "smoke": "in alarm",
+        "fan": "on",
+        "climate": "on",
+        "valve": "open",
+        "media-player": "playing",
+        "binary": "on"
+      },
+      "inactive": {
+        "light": "off",
+        "switch": "off",
+        "contact": "closed",
+        "lock": "not locked",
+        "cover": "closed",
+        "motion": "without motion",
+        "occupancy": "with nobody",
+        "leak": "that are dry",
+        "smoke": "that are clear",
+        "fan": "off",
+        "climate": "off",
+        "valve": "closed",
+        "media-player": "not playing",
+        "binary": "off"
+      },
+      "limit": {
+        "lt": "{{name}} under {{value}}",
+        "lte": "{{name}} at most {{value}}",
+        "gt": "{{name}} over {{value}}",
+        "gte": "{{name}} at least {{value}}",
+        "between": "{{name}} between {{value}} and {{high}}",
+        "outside": "{{name}} outside {{value}} to {{high}}"
+      },
+      "allOff": "All off",
+      "allClosed": "All closed",
+      "allLocked": "All locked",
+      "allClear": "No alarm",
+      "none": "None now",
+      "noDevice": "You have no device of this kind here",
+      "noneButUnread": "None found, {{count}} of {{total}} cannot be read",
+      "checked_one": "{{count}} checked",
+      "checked_other": "{{count}} checked",
+      "more_one": "{{count}} more",
+      "more_other": "{{count}} more",
+      "unread": "{{count}} of {{total}} cannot be read",
+      "hubNeedsUpdate": "The hub needs an update to show this",
+      "notUnderstood": "This version cannot read this rule",
+      "edit": {
+        "preview": "Result now",
+        "previewFailed": "The result could not be read",
+        "finds": "Now it finds {{count}} of {{total}}",
+        "eachTheirOwn": "Each person sees only the devices they may see.",
+        "adminOnly": "Only an administrator can change what it looks for.",
+        "kind": "What to look for",
+        "test": "When it appears",
+        "any": "Always",
+        "limit": "Limit",
+        "lowest": "From",
+        "highest": "To",
+        "operator": {
+          "lt": "Under",
+          "lte": "At most",
+          "gt": "Over",
+          "gte": "At least",
+          "between": "Between",
+          "outside": "Outside"
+        },
+        "where": "Where",
+        "in": {
+          "all": "Whole house",
+          "only": "Only in",
+          "except": "Except"
+        },
+        "newOnes": "Also the rooms and devices added in the future.",
+        "findRoom": "Find a room",
+        "noRoom": "Choose at least one room",
+        "sort": "Order",
+        "by": {
+          "room": "By room",
+          "name": "By name",
+          "changed": "Last changed first",
+          "value": "By value"
+        },
+        "most": "At most",
+        "rows_one": "{{count}} row",
+        "rows_other": "{{count}} rows",
+        "empty": "If there is nothing",
+        "emptyHelp": "It is hidden only when every device could be read.",
+        "whenEmpty": {
+          "say": "Say so",
+          "hide": "Hide the widget"
+        },
+        "badRange": "The first number must be the lower one"
+      }
     }
   }
 }
