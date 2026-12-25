@@ -7,12 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.111] - 2026-12-25
-
 ### Changed
 
-- The figures in the centre of the energy card no longer overlap their names in any language
-- The device picker names the kinds of device in your language
 - The segmented switch can draw its icons alone
 - A page that hosts addon widgets can tell a list not read yet from a missing widget, and draw its own message for a widget that cannot be shown
 - The sheet an actions menu opens in on a phone can be titled with the thing it acts on
@@ -26,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The actions menu can show its dots in a row as well as in a column
+
+## [0.1.111] - 2026-12-25
+
+### Changed
+
+- The figures in the centre of the energy card no longer overlap their names in any language
+- The device picker names the kinds of device in your language
 
 ## [0.1.110] - 2026-12-25
 

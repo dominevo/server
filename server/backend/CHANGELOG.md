@@ -7,18 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.219] - 2026-12-25
-
-### Fixed
-
-- An access token without administrator rights no longer reads the personal notification settings of people, and cannot switch them off or delete them. Administrators see and change them as before.
-
 ### Changed
 
 - A formula of a dashboard never gets the credentials in an address
 - The names, descriptions and settings of addon widgets are answered in the reader's language
 - The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
+
+## [0.1.219] - 2026-12-25
+
+### Fixed
+
+- An access token without administrator rights no longer reads the personal notification settings of people, and cannot switch them off or delete them. Administrators see and change them as before.
 
 ## [0.1.218] - 2026-12-25
 

@@ -7,17 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.149] - 2026-12-25
-
 ### Changed
 
-- An add-on that offers several kinds of personal entries answers and changes an entry only for the person it belongs to
 - One rule for what may be read of a device by naming a field: only what the device offers, and addresses without their credentials
 - The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
 - A widget of an addon can declare the host version it was built for and a form for its settings: a dashboard shows the form, and says when the hub is too old for the widget
 - An addon can name its widgets and their settings in every language it ships, beside the English text
 - Rules over devices and values worked out of several of them, for the new dashboard widgets
 - Addresses lose their login also when they are relative, broken or inside a text; a status field declared secret is never offered for a condition or a value
+
+## [0.1.149] - 2026-12-25
+
+### Changed
+
+- An add-on that offers several kinds of personal entries answers and changes an entry only for the person it belongs to
 
 ## [0.1.148] - 2026-12-25
 

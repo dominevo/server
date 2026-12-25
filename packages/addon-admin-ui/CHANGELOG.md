@@ -7,11 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.177] - 2026-12-25
-
 ### Changed
 
-- Conditions show the states of a device by their name in your language, for example a lock that is unlocked
 - Dashboards: a calculation says when one of its devices was removed, and lets you go on without it
 - Preparation for the dashboards: they are not in the menu yet, and nothing changes for you until they are
 - The row type of an automation condition stays on one line on a phone.
@@ -21,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a list that fills itself with the devices that match a rule now, like the lights left on or the batteries running low
 - Dashboards: one number out of several devices, such as a sum, a mean, a formula or how many are on, with colours by threshold
 - Editing a dashboard: the place for a new section is no longer drawn over another section
+
+## [0.1.177] - 2026-12-25
+
+### Changed
+
+- Conditions show the states of a device by their name in your language, for example a lock that is unlocked
 
 ## [0.1.176] - 2026-12-25
 
