@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
+
 ## [0.1.143] - 2026-12-25
 
 ### Added
@@ -503,6 +504,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
+
 ## [0.1.97] - 2026-12-16
 
 ### Changed
@@ -1926,6 +1928,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Remote: the source last sent by an infrared remote is no longer kept as state
+
 ## [1.2.566] - 2026-11-14
 
 ### Changed
@@ -1967,6 +1970,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification history can show the title and body that were sent.
 - Email images travel as peerBytes tickets on smtp-provider.sendEmail.
 - A cluster update can name a server install that stalled or hit its time limit.
+
 ## [1.2.562] - 2026-11-13
 
 ### Added
@@ -2033,6 +2037,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - IR transmitters can learn a code and replay device-native (Tuya) codes: ir-transmitter gains learn, send takes a native code, and a remote command can store one
+
 ## [1.2.554] - 2026-11-12
 
 ### Changed
@@ -2228,6 +2233,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Removed the unused claimAction from the account-sign-in config field.
+
 ## [1.2.532] - 2026-11-09
 
 ### Changed
