@@ -27,6 +27,7 @@ import {
   PayloadTooLargeError,
   buildRelayPush,
 } from './push-payload.js'
+import { closedNotificationOf } from './closed-notification.js'
 import type { PushDeliveryStore } from './delivery-store.js'
 import { signPushActionToken } from './push-action-token.js'
 import { pushExpirationOf } from './push-ttl.js'
@@ -692,7 +693,7 @@ export class PersonalPushService {
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
-        notification: notification,
+        notification: closedNotificationOf(notification, row.body.platform),
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,

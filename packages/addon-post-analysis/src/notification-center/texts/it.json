@@ -607,6 +607,10 @@
   "calendar-events.where": " @ {{location}}",
   "calendar-events.more": "…e altri {{count}}",
   "blocks.more": "…e altri {{count}}",
+  "blocks.closedMore": {
+    "one": "e un altro",
+    "other": "e altri {{count}}"
+  },
   "device-report.na": "n/d",
   "device-report.energy.title": "Riepilogo energia: {{device}}",
   "device-report.energy.line.window": "Ultime {{windowHours}} h",
@@ -712,6 +716,7 @@
   "update.outcome.available": "disponibile",
   "update.outcome.updating": "in aggiornamento",
   "update.outcome.installed": "installato",
+  "update.closed.failed": "Non riuscito: {{name}}",
   "update.outcome.failed": "non riuscito",
   "update.outcome.failed.since": "non riuscito da {{since}}",
   "update.reason.other-version": "ripartito con la {{version}}",

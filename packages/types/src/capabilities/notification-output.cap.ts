@@ -380,6 +380,12 @@ export const NotificationSchema = z.object({
    * made. Set only on an app notification whose content the hub accepted and stored.
    */
   content: z.string().optional(),
+  /**
+   * What the app shows while the notification is CLOSED (banner, lock screen, watch), when it draws
+   * its `content`: `title` and `body` say everything, for a destination that draws nothing. Set
+   * only when the hub worded the body itself; a body somebody wrote stays the one shown.
+   */
+  closed: z.object({ title: z.string().optional(), body: z.string() }).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   /**
    * Values for the parameters the target's kind DECLARES in

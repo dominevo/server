@@ -32,7 +32,9 @@ import {
   errMsg,
   judgeNotificationBlocks,
   judgeNotificationContent,
+  notificationBlocksClosed,
   notificationBlocksText,
+  type NotificationClosedLines,
 } from '@dominevo/types'
 import type { NcTargetRef } from '../dispatcher.js'
 import type { NcOutbox, NcOutboxPayload, NcRaiseRowResult } from '../outbox.js'
@@ -75,6 +77,8 @@ export interface NcRaiseProviderDeps {
   readonly language: () => string
   /** The closing line of blocks with more rows than fit, in the hub's language. */
   readonly more: BlockMoreWords
+  /** The same, for a notification nobody opened. */
+  readonly closedMore: BlockMoreWords
   /** The row of one hub artifact, `null` for an id the store does not hold. */
   readonly describeArtifact: (artifactId: string) => Promise<ArtifactRow | null>
   readonly addonState: NcRaiseAddonState
@@ -108,6 +112,8 @@ interface RaisedContent {
   readonly content: JudgedNotificationContent
   /** Bytes of the content as it is frozen. */
   readonly bytes: number
+  /** What its blocks say in a closed notification; absent for a content the addon drew itself. */
+  readonly closed?: NotificationClosedLines
 }
 
 /** Everything of a raise that is the same for each of its recipients. */
@@ -118,6 +124,7 @@ interface RaisePlan {
   readonly notBefore?: number
   readonly media: readonly RaisedMedia[]
   readonly content?: RaisedContent
+  readonly closed?: NotificationClosedLines
   readonly catalogue: NcRaiseCatalogue
 }
 
@@ -175,6 +182,7 @@ function judgeRaisedContent(
   input: Pick<NotificationRaiseInput, 'content' | 'blocks' | 'translations'>,
   language: string,
   more: BlockMoreWords,
+  closedMore: BlockMoreWords,
 ): RaiseContentJudged {
   const given = entryFor(input, language)?.blocks ?? input.blocks
   if (input.content === undefined && given === undefined) return { ok: true }
@@ -200,7 +208,13 @@ function judgeRaisedContent(
   }
   return {
     ok: true,
-    content: { content: judged.content, bytes: Buffer.byteLength(judged.json, 'utf8') },
+    content: {
+      content: judged.content,
+      bytes: Buffer.byteLength(judged.json, 'utf8'),
+      ...(blocks?.ok === true
+        ? { closed: notificationBlocksClosed(blocks.blocks, closedMore) }
+        : {}),
+    },
     ...(blocks?.ok === true
       ? { said: notificationBlocksText(blocks.blocks, undefined, more) }
       : {}),
@@ -387,7 +401,12 @@ export class NcRaiseProvider {
     }
     // Judged once, before anything is read or written: every row of the raise then holds the
     // same judged value, and a draft the judge refuses queues nothing.
-    const judged = judgeRaisedContent(input, this.deps.language(), this.deps.more)
+    const judged = judgeRaisedContent(
+      input,
+      this.deps.language(),
+      this.deps.more,
+      this.deps.closedMore,
+    )
     if (!judged.ok) return judged
     const { content } = judged
     const described = await this.describeMedia(caller, input)
@@ -400,6 +419,7 @@ export class NcRaiseProvider {
     } catch (err) {
       return failedWhole(errMsg(err))
     }
+    const ownBody = (entryFor(input, this.deps.language()) ?? input).body.trim()
     const source = await this.deps.addonState.describe(caller)
     const raise: NcOutboxRaise = {
       addonId: caller,
@@ -427,6 +447,10 @@ export class NcRaiseProvider {
         ...(due > now ? { notBefore: due } : {}),
         media,
         ...(content !== undefined ? { content } : {}),
+        // A body the addon wrote is shown as it is, unless it says it is the blocks again.
+        ...(content?.closed !== undefined && (ownBody === '' || input.bodySaysBlocks === true)
+          ? { closed: content.closed }
+          : {}),
         catalogue,
       },
     }
@@ -580,6 +604,7 @@ export class NcRaiseProvider {
           ...(notBefore !== undefined ? { notBefore } : {}),
           artifacts: plan.media.map((media) => media.artifact),
           ...(plan.content !== undefined ? { content: plan.content.content } : {}),
+          ...(plan.closed !== undefined ? { closed: plan.closed } : {}),
         }),
       )
       queued = answer.status === 'queued'

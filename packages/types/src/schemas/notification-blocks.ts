@@ -7,8 +7,18 @@
  * A new kind is one schema in {@link NotificationBlockSchema} and one entry in {@link BLOCK_KINDS}.
  */
 import { z } from 'zod'
-import type { DrawnBlock, NotificationBlockKind, SpokenLine } from './notification-block.js'
-import { type BlockMoreWords, type BlockPages, plainMore } from './notification-block-pages.js'
+import type {
+  ClosedRow,
+  DrawnBlock,
+  NotificationBlockKind,
+  SpokenLine,
+} from './notification-block.js'
+import {
+  type BlockMoreWords,
+  type BlockPages,
+  cutText,
+  plainMore,
+} from './notification-block-pages.js'
 import {
   NotificationListBlockSchema,
   notificationListBlockKind,
@@ -212,4 +222,76 @@ export function notificationBlocksText(
     if (line.row === true) left -= 1
   }
   return whole
+}
+
+/** The lines a phone shows of a closed notification, and what fits on one of them. */
+export const NOTIFICATION_CLOSED_LINES = 4
+export const NOTIFICATION_CLOSED_LINE_MAX = 44
+const CLOSED_SECTION_MAX = 18
+/** However long the rest of the line is, this much of a row's title is said. */
+const CLOSED_TITLE_MIN = 12
+
+/** What a closed notification says of its blocks; its title is the message's own. */
+export const NotificationClosedLinesSchema = z.object({
+  total: z.number().int().nonnegative(),
+  noun: z.string().optional(),
+  body: z.string(),
+})
+export type NotificationClosedLines = z.infer<typeof NotificationClosedLinesSchema>
+
+const URGENCY = { danger: 0, warning: 1 } as const
+const urgencyOf = ({ urgency }: ClosedRow): number => (urgency === undefined ? 2 : URGENCY[urgency])
+
+function closedLine(row: ClosedRow): string {
+  const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+  const section =
+    row.section === undefined ? undefined : cutText(oneLine(row.section), CLOSED_SECTION_MAX)
+  const around = [section, row.before, row.after].filter((part) => part !== undefined)
+  const left = NOTIFICATION_CLOSED_LINE_MAX - around.reduce((sum, part) => sum + part.length + 1, 0)
+  const title = cutText(oneLine(row.title), Math.max(left, CLOSED_TITLE_MIN))
+  const line = [section, row.before, title, row.after].filter((part) => part !== undefined)
+  return cutText(oneLine(line.join(' ')), NOTIFICATION_CLOSED_LINE_MAX)
+}
+
+/**
+ * The blocks as the few lines a phone shows of a notification nobody opened: the urgent rows first,
+ * then the others in their order, and how many are not said. For a destination that DRAWS the
+ * blocks; one that does not gets {@link notificationBlocksText}, whole.
+ */
+export function notificationBlocksClosed(
+  blocks: readonly NotificationBlock[],
+  more: BlockMoreWords = plainMore,
+): NotificationClosedLines {
+  const closed = blocks.map((block, at) => BLOCK_KINDS[block.kind].close(block, at === 0))
+  const total = closed.reduce((sum, block) => sum + block.total, 0)
+  const [noun, ...others] = new Set(closed.map((block) => block.noun))
+  // `toSorted` is stable: rows of the same urgency keep their order.
+  const rows = closed.flatMap((block) => block.rows).toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
+  const all = total <= NOTIFICATION_CLOSED_LINES && rows.length === total
+  const shown = rows.slice(0, all ? NOTIFICATION_CLOSED_LINES : NOTIFICATION_CLOSED_LINES - 1)
+  const left = total - shown.length
+  return {
+    total,
+    ...(noun === undefined || others.length > 0 ? {} : { noun }),
+    body: [...shown.map(closedLine), ...(left > 0 ? [more(left)] : [])].join('\n'),
+  }
+}
+
+/** The number as a word of its own: "5" is in "5 events" and not in "15" or "5.2". */
+const holdsNumber = (text: string, value: number): boolean =>
+  new RegExp(`(?<!\\d|\\d[.,:])${value}(?!\\d|[.,:]\\d)`).test(text)
+
+/** A closed notification: the sender's title with the total, and the lines. */
+export interface ClosedNotificationText {
+  readonly title?: string
+  readonly body: string
+}
+
+export function closedNotificationText(
+  title: string | undefined,
+  { total, noun, body }: NotificationClosedLines,
+): ClosedNotificationText {
+  if (title === undefined || title.trim() === '') return { body }
+  if (total <= 1 || holdsNumber(title, total)) return { title, body }
+  return { title: `${title} \u00B7 ${total}${noun === undefined ? '' : ` ${noun}`}`, body }
 }

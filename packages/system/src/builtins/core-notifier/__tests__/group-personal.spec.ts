@@ -149,7 +149,10 @@ async function world(options: WorldOptions = {}) {
   let post = 0
   const provider = createNotificationGroupsProvider({
     keepContent: async () => ({ ok: true }),
-    moreWords: async () => (left) => `and ${left} more`,
+    moreWords: async () => ({
+      text: (left: number) => `and ${left} more`,
+      closed: (left: number) => `plus ${left}`,
+    }),
     groups: store,
     deliver: output.deliver,
     posts: GroupPostStore.of(memory.records),

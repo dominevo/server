@@ -15,8 +15,10 @@ import {
   type IScopedLogger,
   judgeNotificationBlocks,
   type NotificationBlocks,
+  type NotificationClosedLines,
   type NotificationKeepContentInput,
   type NotificationKeepContentOutput,
+  notificationBlocksClosed,
   notificationBlocksText,
   POST_BODY_MAX,
   NOTIFIER_GROUP_ADDON_ID,
@@ -71,10 +73,23 @@ export interface GroupPostsDeps {
     input: NotificationKeepContentInput,
   ) => Promise<NotificationKeepContentOutput>
   /** The closing line of blocks with more rows than fit, in the hub's language. */
-  readonly moreWords: () => Promise<BlockMoreWords>
+  readonly moreWords: () => Promise<GroupPostMoreWords>
   readonly now: () => number
   readonly newId: () => string
   readonly logger: IScopedLogger
+}
+
+/** How the rows left out are counted: at the end of the whole text, and of the closed one. */
+export interface GroupPostMoreWords {
+  readonly text: BlockMoreWords
+  readonly closed: BlockMoreWords
+}
+
+interface JudgedPost {
+  readonly message: GroupMessage
+  readonly blocks?: NotificationBlocks
+  /** Only for a body the hub worded. */
+  readonly closed?: NotificationClosedLines
 }
 
 /** How long a post waits for its drawing to be kept before it goes with its text. */
@@ -193,7 +208,7 @@ export function createNotificationGroupsProvider(
     groupId: string,
     given: GroupMessage,
     sender: string,
-  ): Promise<{ readonly message: GroupMessage; readonly blocks?: NotificationBlocks }> {
+  ): Promise<JudgedPost> {
     if (given.blocks === undefined) return { message: given }
     const refuse = (code: 'blocks-refused' | 'content-and-blocks', detail?: string): Error => {
       deps.logger.warn('notification group post refused: its blocks were not accepted', {
@@ -211,8 +226,12 @@ export function createNotificationGroupsProvider(
     }
     const { blocks } = judged
     if (given.body.trim() !== '') return { message: given, blocks }
-    const body = notificationBlocksText(blocks, POST_BODY_MAX, await deps.moreWords())
-    return { message: { ...given, body }, blocks }
+    const more = await deps.moreWords()
+    return {
+      message: { ...given, body: notificationBlocksText(blocks, POST_BODY_MAX, more.text) },
+      blocks,
+      closed: notificationBlocksClosed(blocks, more.closed),
+    }
   }
 
   /** Keeps the drawing in the notification centre; `false` (logged) = the push goes with its text. */
@@ -348,7 +367,7 @@ export function createNotificationGroupsProvider(
       try {
         report = await deps.deliver(
           group,
-          groupPostNotification(message, id, image?.attachment),
+          groupPostNotification(message, id, image?.attachment, drawn.closed),
           false,
           undefined,
           {

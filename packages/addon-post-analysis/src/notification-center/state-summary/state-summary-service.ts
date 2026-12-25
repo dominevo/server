@@ -536,7 +536,7 @@ export class NcStateSummaryService {
     const only = stateSummarySectionOf(subject)
     const timeZone = this.deps.scheduleSite?.()?.timeZone
     const texts = this.deps.texts()
-    const content = drawnContent({
+    const drawn = drawnContent({
       logger: this.deps.logger,
       texts,
       meta: { ruleId: rule.id, recordId: subject.recordId },
@@ -549,7 +549,7 @@ export class NcStateSummaryService {
           ...(this.deps.resolveName !== undefined ? { resolveName: this.deps.resolveName } : {}),
         }),
     })
-    return content === undefined ? subject : { ...subject, content }
+    return { ...subject, ...drawn }
   }
 
   /**

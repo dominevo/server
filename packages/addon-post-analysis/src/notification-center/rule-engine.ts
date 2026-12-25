@@ -13,6 +13,7 @@
 
 import type {
   JudgedNotificationContent,
+  NotificationClosedLines,
   AudioEvent,
   DeviceErrorSeverity,
   DevicePrincipal,
@@ -408,6 +409,8 @@ export interface NcRuleSubject {
   readonly deviceId: number
   /** What the notification draws when it is expanded (planning#1607). No rule matches on it. */
   readonly content?: JudgedNotificationContent
+  /** What a phone that draws it shows before it is expanded. */
+  readonly closed?: NotificationClosedLines
   /**
    * DEVICE-EVENT: the device whose state actually changed — the contact, the
    * button, the doorbell — when that is not `deviceId`.

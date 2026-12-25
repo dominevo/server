@@ -494,6 +494,8 @@ export class CalendarDigestProducer {
             occurrenceKey: digestOccurrenceKey(rule.id, window.endMs),
             recipients: [{ kind: 'target', targetId }],
             ...message,
+            // The body is the list in words: a phone that draws the list shows its first events.
+            bodySaysBlocks: true,
             category: 'home',
             priority: config.priority,
             notAfter: window.endMs + DIGEST_LOOKBACK_MS,

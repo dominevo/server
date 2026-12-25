@@ -56,7 +56,10 @@ const NOTIFICATION: Notification = {
   deliveryRef: 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H',
 }
 
-async function run(groupConfig: Record<string, unknown>) {
+async function run(
+  groupConfig: Record<string, unknown>,
+  notification: Notification = NOTIFICATION,
+) {
   const memory = makeInMemoryRecords(ADDON, { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
   await memory.records.declare(groupRecordKinds)
@@ -127,7 +130,7 @@ async function run(groupConfig: Record<string, unknown>) {
     now: () => 0,
     logger: quiet,
   })
-  const result = await provider.send({ targetId: group.id, notification: NOTIFICATION })
+  const result = await provider.send({ targetId: group.id, notification })
   const sealed = relay.send.mock.calls.map((call) =>
     openEnvelope(call[0].payload.e, key.privateKey),
   )
@@ -156,5 +159,23 @@ describe('a group with an image, fanned out to a phone', () => {
     const { sealed } = await run({ glyph: 'home', image: LEGACY_IMAGE })
     expect(sealed[0]).toMatchObject({ bid: 'g-1', bi: 'glyph:home' })
     expect(JSON.stringify(sealed[0])).not.toContain('asset:')
+  })
+})
+
+describe('a list fanned out to a phone (planning#1607)', () => {
+  it('is sealed with its closed lines, not with the whole text', async () => {
+    const { sealed } = await run(
+      { glyph: 'home' },
+      {
+        ...NOTIFICATION,
+        body: 'every row of the list',
+        content: `content/${NOTIFICATION.deliveryRef}`,
+        // The hub registered a delivery for this member, so it may open the content.
+        memberAttachments: { [appTargetId(DEVICE)]: [] },
+        closed: { title: 'Doors · 5', body: 'Front\nand 4 more' },
+      },
+    )
+    expect(sealed[0]).toMatchObject({ tit: 'Doors · 5', bdy: 'Front\nand 4 more' })
+    expect(JSON.stringify(sealed[0])).not.toContain('every row of the list')
   })
 })

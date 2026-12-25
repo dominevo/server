@@ -89,6 +89,9 @@ describe('one hub and three agents', () => {
     for (const word of ['Hub', 'Agent A', 'Pipeline', '1.0.1 → 1.0.2']) {
       expect(drawing).toContain(word)
     }
+    expect(world.closed()).toEqual([
+      { total: 2, body: `Server ${OLD} → ${NEW}\nAgent A Pipeline 1.0.1 → 1.0.2` },
+    ])
   })
 
   it('a body the operator wrote stands alone: no list beside it', async () => {
@@ -97,6 +100,7 @@ describe('one hub and three agents', () => {
     await world.pass(SETTLED)
     expect(world.sent[0]?.body).toBe(`Done: Hub:\n• Server ${OLD} → ${NEW}`)
     expect(world.drawings()).toEqual([undefined])
+    expect(world.closed()).toEqual([undefined])
   })
 
   it('a rule that names only one of the kinds an update has still gets it', async () => {

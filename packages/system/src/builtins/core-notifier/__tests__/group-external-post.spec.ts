@@ -138,7 +138,10 @@ async function setup(options: SetupOptions = {}) {
   const provider = createNotificationGroupsProvider({
     ownerActive: async () => true,
     keepContent: options.keepContent ?? (async () => ({ ok: true })),
-    moreWords: async () => (left) => `and ${left} more`,
+    moreWords: async () => ({
+      text: (left: number) => `and ${left} more`,
+      closed: (left: number) => `plus ${left}`,
+    }),
     groups: store,
     deliver: output.deliver,
     posts,
@@ -277,7 +280,10 @@ describe('a post image', () => {
     const sent: number[] = []
     const accepting = createNotificationGroupsProvider({
       keepContent: async () => ({ ok: true }),
-      moreWords: async () => (left) => `and ${left} more`,
+      moreWords: async () => ({
+        text: (left: number) => `and ${left} more`,
+        closed: (left: number) => `plus ${left}`,
+      }),
       ownerActive: async () => true,
       groups: {
         getById: async (id) => (id === 'grp-1' ? GROUP : null),
@@ -335,7 +341,10 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
   const setOwnedCalls: { recordId: string; ids: readonly string[] }[] = []
   const provider = createNotificationGroupsProvider({
     keepContent: async () => ({ ok: true }),
-    moreWords: async () => (left) => `and ${left} more`,
+    moreWords: async () => ({
+      text: (left: number) => `and ${left} more`,
+      closed: (left: number) => `plus ${left}`,
+    }),
     ownerActive: async () => true,
     groups: {
       getById: async (id) => (id === 'grp-1' ? GROUP : null),
@@ -461,6 +470,19 @@ describe('blocks on a post (planning#1607)', () => {
     expect(sent[0]?.body).toContain('Nightly copy')
     const history = await provider.history({ limit: 10, caller: ADMIN })
     expect(history.posts[0]?.body).toBe(sent[0]?.body)
+  })
+
+  it('say their first rows on a closed phone when the post wrote no body, never beside its own', async () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ title: `Copy ${i + 1}`, value: 'done' }))
+    const five = [{ kind: 'list' as const, noun: 'copies', sections: [{ rows }] }]
+    const { provider, sent } = await setup()
+    await provider.post(post({ title: 'Backups', body: '', blocks: five }))
+    await provider.post(post({ title: 'Backups', body: 'All done', blocks: five }))
+    expect(sent[0]?.closed).toEqual({
+      title: 'Backups · 5 copies',
+      body: 'Copy 1 done\nCopy 2 done\nCopy 3 done\nplus 2',
+    })
+    expect(sent[1]).not.toHaveProperty('closed')
   })
 
   it('of any length are said within the body, closed with how many rows are left out', async () => {

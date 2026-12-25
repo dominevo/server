@@ -4,7 +4,9 @@
  */
 import {
   DEFAULT_LOCALE,
+  closedNotificationText,
   judgeNotificationBlocks,
+  notificationBlocksClosed,
   SUPPORTED_LOCALES,
   type CalendarEvent,
   type CalendarPerson,
@@ -612,6 +614,19 @@ describe('a digest drawn (planning#1607)', () => {
       { title: expect.stringMatching(/Jun 3/), rows: [{ title: 'Bins', value: 'All day' }] },
     ])
     expect(judgeNotificationBlocks(blocks).ok).toBe(true)
+  })
+
+  it('says its first events on a closed phone: its body is only the list in words', async () => {
+    const { w, blocks } = await sentWith([
+      event({}),
+      event({ id: 'f', title: 'Bins', startMs: W0 + 2 * DAY, endMs: W0 + 2 * DAY + HOUR }),
+    ])
+    expect(w.raised[0]?.bodySaysBlocks).toBe(true)
+    const closed = notificationBlocksClosed(blocks ?? [])
+    expect(closed.body).toMatch(/^\d\d:\d\d [AP]M Shift\nWed, Jun 3 \d\d:\d\d [AP]M Bins$/)
+    const title = w.raised[0]?.translations?.['en']?.title
+    // The title holds the number already.
+    expect(closedNotificationText(title, closed).title).toBe('2 events upcoming')
   })
 
   it('draws every event, where the words stop at forty', async () => {
