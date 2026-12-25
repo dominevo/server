@@ -6421,7 +6421,8 @@ and `bad-ask` ("A notification's own content").
 | `rows[].remark` | no | `true` for a row that is a word about the others ("The state could not be read"): drawn, in no total |
 
 **Pages.** All sections turn pages as one list, and a page that opens inside a section repeats its
-heading. A page holds up to `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` rows, fewer when two-line rows or
+heading. A title, a detail or a value that needs more than one line gets up to `NOTIFICATION_TEXT_LINES_MAX`.
+A page holds up to `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` rows, fewer when tall rows or
 several blocks would not fit the height the phone draws. **Length refuses nothing.** What is kept is
 `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` rows a list and `NOTIFICATION_CONTENT_MAX_BYTES` of drawing;
 past that each block is cut at a whole row and ends with "…and N more", N being every row left out.
@@ -6469,16 +6470,28 @@ same rows twice, so the push says `rep: 1` beside `content` and the app leaves t
 drawing is on the screen; when the drawing cannot be fetched or read, the body comes back. The hub
 sets `rep` in one place (`push-payload.ts`), for a message that has closed lines and for no other.
 
+**A drawing that is not whole hides nothing.** The closed lines and `rep` are sent only when the phone
+shows every row and every word of the drawing. `judgeNotificationBlocks` answers that as `whole`: false
+when rows were left out (past 200, or past the bytes), when a text is longer than what is drawn of it,
+and when it needs more than four lines on the narrowest phone at the largest ordinary text size
+(`notification-text-lines.ts`, measured on the renderer of iPhone 0.1.222). The message then goes with
+its whole text, closed and opened, and with the drawing under it.
+
 | The body | Closed | Opened |
 | --- | --- | --- |
+| the same, with a drawing that is not whole | the body | the body and the drawing |
 | empty, or `bodyRepeatsContent`; the hub's own list | the closed lines | the drawing |
 | words of the sender, an operator's text or the AI's | the body | the body and the drawing |
 | an operator's text that holds the list (`{{list}}` among other words) | the body | the body, with no drawing |
+| the same, when the drawing says more (why the alarm skips a device) | the body | the body and the drawing |
 
-The last two rows are told apart for the centre's own messages in `body-over-content.ts`. A new
+The last three rows are told apart for the centre's own messages in `body-over-content.ts`. A new
 message of the hub that draws something must be listed in
 `scripts/__tests__/notification-body-not-repeated.spec.ts`, which sends every one of them and is red
 when the body says rows of the drawing and the push does not say so.
+
+A message that became a list kept its former sentence as `formerBodyKey` (`systemBodyKey`): words an
+operator gave that sentence are still used, until he words the list.
 
 **Which app gets the closed lines** (`push/closed-notification.ts`, by the version the device
 registered): the iPhone app from 0.1.222, the first that turns the pages of a list. The drawing
@@ -6513,9 +6526,9 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | `NOTIFICATION_MAX_BLOCKS` | 4 | blocks in one notification |
 | `NOTIFICATION_LIST_MAX_ROWS` | 5 000 | rows, and sections, a list may be sent with |
 | `NOTIFICATION_LIST_MAX_SENT_TEXT` | 2 000 | characters of any text of a list as sent |
-| `NOTIFICATION_LIST_MAX_TEXT` | 120 | characters shown of a title or a detail |
-| `NOTIFICATION_LIST_MAX_VALUE` | 40 | characters shown of a value |
-| `NOTIFICATION_LIST_MAX_BRIEF` | 240 | characters kept of a `brief` |
+| `NOTIFICATION_LIST_MAX_TEXT` | 240 | characters drawn of a title or a detail |
+| `NOTIFICATION_TEXT_LINES_MAX` | 4 | lines the phone gives a drawn text |
+| `NOTIFICATION_LIST_MAX_VALUE` | 40 | characters drawn of a value |
 | `NOTIFICATION_BLOCKS_SENT_LIMITS.characters` | 524 288 | characters of all blocks as sent |
 | `NOTIFICATION_BLOCKS_SENT_LIMITS.values` | 65 536 | values in all blocks as sent |
 | `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` | 200 | rows drawn of one list |

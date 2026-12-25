@@ -35,7 +35,9 @@ says the true number of rows left out. Text a sender wrote is never replaced.
 
 An opened notification never shows the same rows as text and as a drawing. When the body only repeats
 the drawing the push says so (`rep`), in the one place that also puts the closed lines in, and the
-app leaves the body out for as long as the drawing is on the screen.
+app leaves the body out for as long as the drawing is on the screen. A drawing takes the place of the
+text only when the phone shows all of it: with a row left out or a word cut, on any text size of the
+ordinary slider, the whole text stays, closed and opened (`whole`).
 
 ## Consequences
 
@@ -45,7 +47,8 @@ one table of first versions, in `closed-notification.ts`, and an app that starts
 be added to it. An older or unknown app gets the whole text. Rows past the drawn ones cannot be read
 on the phone. Drawings of group posts are kept under a bound of their own, so outside senders cannot
 push out an alarm's. An operator who edits a message so that the list stands among other words loses
-its drawing: the text is theirs, and the rows would be there twice.
+its drawing: the text is theirs, and the rows would be there twice. It keeps it when the drawing says
+more than the text, as why the alarm skips a device.
 
 ## Enforcement
 

@@ -106,6 +106,30 @@ describe('a body the opened notification leaves out', () => {
   })
 })
 
+describe('a drawing that is not whole', () => {
+  const long = 'The keeper comes home and nobody is there to light the lamp. '.repeat(5).trim()
+
+  it.each([
+    [
+      'a long title of a film',
+      { kind: 'movie' as const, row: film({ translations: null, title: long }), minutes: 112 },
+    ],
+    [
+      'a long name of an episode',
+      {
+        kind: 'series' as const,
+        row: series,
+        episodes: [
+          { ...ep(1, 1), row: episodeRow(1, 1, long) },
+          { ...ep(1, 2), row: episodeRow(1, 2, 'Short') },
+        ],
+      },
+    ],
+  ])('leaves the body where it is: %s', (_, title) => {
+    expect(readyMessage(title, 'en').bodyRepeatsContent).toBe(false)
+  })
+})
+
 describe('episodes', () => {
   it('names the season, the range and each episode with its runtime', () => {
     const message = readyMessage(

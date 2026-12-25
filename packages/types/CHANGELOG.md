@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
+- A list in a notification draws long titles, details and values on several lines, up to four
 
 ## [0.1.148] - 2026-12-25
 

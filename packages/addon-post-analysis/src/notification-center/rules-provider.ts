@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link RulesProviderHost}.
  */
 
+import { systemBodyKey } from './body-over-content.js'
 import { requireCapCaller } from './cap-caller.js'
 import { buildClipRetentionPlan } from './clip-retention-ask.js'
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
@@ -127,7 +128,7 @@ export function historySystemEvent(
     subject: systemEvent.subject,
     // The title exactly as it was SENT: authored template, catalog key, frozen.
     title: renderRowTitle(texts, entry, vars),
-    body: resolve(systemEvent.bodyKey, systemEvent.body),
+    body: resolve(systemBodyKey(texts, systemEvent), systemEvent.body),
     data: { ...systemEvent.data },
   }
 }

@@ -2,10 +2,12 @@
  * An opened notification never shows the same rows twice, once as text and once drawn
  * (planning#1607). Every message of the hub that sends a content goes out here as in production:
  * when its body says rows of the content, it must say so (`closed`, the `rep` of the push), so the
- * phone leaves the body out. The last case reads the sources: a new file that makes a drawing is
- * red until its message is listed here.
+ * phone leaves the body out. And only then: a drawing that is cut never hides the text it is cut
+ * from. The last case reads the sources: a new file that makes a drawing is red until its message
+ * is listed here.
  *
- * Disarm: drop `...rowDrawing(…)`, or the `bodyRepeatsContent` of a producer -> its case is red.
+ * Disarm: drop the `rowDrawing(…)` of the centre's own rows, or the `bodyRepeatsContent` of a
+ * producer -> its case is red.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -84,6 +86,9 @@ import { groupPostRecordKinds } from '../../packages/system/src/builtins/core-no
 import { GroupPostStore } from '../../packages/system/src/builtins/core-notifier/group-post-store.js'
 import { createNotificationGroupsProvider } from '../../packages/system/src/builtins/core-notifier/group-posts-provider.js'
 import { GroupSendLimiter } from '../../packages/system/src/builtins/core-notifier/group-send-limiter.js'
+import { closedNotificationOf } from '../../packages/system/src/builtins/personal-devices/push/closed-notification.js'
+import { shrinkingSteps } from '../../packages/system/src/builtins/personal-devices/push/push-payload.js'
+import { type CentreSent, refusedArm, scheduledSummary } from './support/centre-world.js'
 
 const texts = new NcTextCatalog({ language: 'en' })
 const NAMES: Readonly<Record<number, string>> = { 1: 'Barn door', 2: 'Attic window', 3: 'Cellar' }
@@ -167,8 +172,18 @@ function rowOf(system: NcSystemEventSubject, drawing: NcRowDrawing): NcOutboxEnq
   }
 }
 
-async function queued(system: NcSystemEventSubject, drawing: NcRowDrawing): Promise<Sent> {
-  const world = makeAskWorld()
+/** A message only the centre itself can queue, with what its row was given to draw. */
+async function fromCentre(send: () => Promise<CentreSent>): Promise<Sent> {
+  const { notification, content } = await send()
+  return { notification: { ...notification, content }, drawn: textsOf(content) }
+}
+
+async function queued(
+  system: NcSystemEventSubject,
+  drawing: NcRowDrawing,
+  worded: NcTextCatalog = texts,
+): Promise<Sent> {
+  const world = makeAskWorld(undefined, undefined, { texts: worded })
   await world.outbox.enqueue([rowOf(system, drawing)])
   return sentBy(world)
 }
@@ -195,6 +210,7 @@ async function alarm(
   body?: NcArmAnnouncementText,
   coverage = COVERAGE,
   bypassed: readonly number[] = [],
+  worded?: NcTextCatalog,
 ): Promise<Sent> {
   const whole: NcAlarmTransition = {
     ...transition,
@@ -217,7 +233,7 @@ async function alarm(
     ...(body === undefined ? {} : { body }),
   }).subject.systemEvent
   if (system === undefined) throw new Error('no message')
-  return queued(system, rowDrawing(drawn ?? {}))
+  return queued(system, rowDrawing(drawn ?? {}), worded)
 }
 
 const blocking = [1, 2].map((deviceId) => ({ deviceId, name: nameOf(deviceId), state: 'open' }))
@@ -250,7 +266,7 @@ function updates(bodyKey: string, facts: readonly NcUpdateFact[]): Promise<Sent>
     meta: {},
     blocks: () => updateBlocks(texts, facts),
   })
-  return queued(system, drawing ?? {})
+  return queued(system, rowDrawing(drawing ?? {}))
 }
 
 const RULE: NcRule = NcRuleSchema.parse({
@@ -266,7 +282,7 @@ const RULE: NcRule = NcRuleSchema.parse({
   updatedAt: 1,
 })
 
-function burst(): Promise<Sent> {
+function burst(alert = 'The recording disk is full'): Promise<Sent> {
   const systems: readonly NcSystemEventSubject[] = [
     {
       kind: 'device-offline',
@@ -280,7 +296,7 @@ function burst(): Promise<Sent> {
       kind: 'alert-critical',
       subject: 'alert:disk',
       bodyKey: 'system.alert-critical.body',
-      textParams: { message: 'The recording disk is full' },
+      textParams: { message: alert },
       data: { severity: 'critical' },
     },
   ]
@@ -307,7 +323,7 @@ function burst(): Promise<Sent> {
   return queued(system, rowDrawing(drawing ?? {}))
 }
 
-async function digest(): Promise<Sent> {
+async function digest(title = 'Dentist'): Promise<Sent> {
   const w = await digestWorld()
   await w.store.create('r1', digestBodyRow())
   const event = (id: string, title: string, from: number) => ({
@@ -317,14 +333,14 @@ async function digest(): Promise<Sent> {
     startMs: from,
     endMs: from + HOUR,
   })
-  w.events = [event('e', 'Dentist', W0 + 3 * HOUR), event('f', 'Bins', W0 + 2 * DAY)]
+  w.events = [event('e', title, W0 + 3 * HOUR), event('f', 'Bins', W0 + 2 * DAY)]
   await w.producer().tick()
   const input = w.raised[0]
   if (input === undefined) throw new Error('no digest')
   return raised(input)
 }
 
-const reminder = (): Promise<Sent> =>
+const reminder = (title = 'Dentist'): Promise<Sent> =>
   raised(
     reminderNotification(
       'k',
@@ -336,7 +352,7 @@ const reminder = (): Promise<Sent> =>
         occurrenceStartMs: W0,
         dueMs: W0,
         state: 'planned',
-        title: 'Dentist',
+        title,
         startMs: W0,
         endMs: W0 + HOUR,
         allDay: false,
@@ -472,9 +488,11 @@ const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => P
     'undrawn',
     () => updates('system.node-updating.body.plain', [update({ outcome: 'updating' })]),
   ],
-  ['a burst', 'list', burst],
-  ['calendar: digest', 'list', digest],
-  ['calendar: reminder', 'facts', reminder],
+  ['a burst', 'list', () => burst()],
+  ['a scheduled summary, from the centre', 'list', () => fromCentre(scheduledSummary)],
+  ['alarm: refused, from the centre', 'list', () => fromCentre(refusedArm)],
+  ['calendar: digest', 'list', () => digest()],
+  ['calendar: reminder', 'facts', () => reminder()],
   ['media: a film', 'list', () => media({ kind: 'movie', row: film, minutes: 90 })],
   [
     'media: episodes',
@@ -535,8 +553,6 @@ const SOURCES: readonly string[] = [
 ]
 const DRAWS =
   /\b(fitNotificationList|judgeNotificationContent|judgeNotificationBlocks|notificationBlocksClosed|NotificationContentDraft|NotificationBlocks)\b/
-/** The two doors where a drawing gets on a row; the outbox only types what it keeps. */
-const ROW_FILES = [`${NC}/build-entries.ts`, `${NC}/alarm-runtime.ts`]
 
 describe('the body of a message that draws a content', () => {
   it.each(PRODUCERS)('%s', async (_name, says, send) => {
@@ -578,6 +594,102 @@ describe('the body of a message that draws a content', () => {
     const read = (file: string): string => readFileSync(resolve(root, file), 'utf8')
     const drawing = files.filter((file) => DRAWS.test(read(file)) && !file.endsWith('/outbox.ts'))
     expect(drawing.toSorted()).toEqual(SOURCES.toSorted())
-    for (const file of ROW_FILES) expect(read(file), file).toContain('rowDrawing(')
   }, 60_000)
+})
+
+/** 200 and 191 characters, and an event nobody would call short. */
+const REASON =
+  'The package could not be unpacked because the disk is full, and the temporary folder could not be emptied before the third attempt was stopped by the hub, which went back to the version it had before it.'
+const DISK =
+  'The recording disk of the second node has less than two gigabytes left, so the oldest recordings of every camera on it are being removed ahead of the days that were set for them, until it is so'
+const LONG_EVENT = `Quarterly review of the shared budget, ${'with the whole planning group and the guests of the other two offices, '.repeat(2)}and lunch`
+
+/** What the app of a phone is handed, before it is sealed. */
+function pushTo(appVersion: string, { notification }: Sent) {
+  const { title, body, closed } = notification
+  const whole: Notification = {
+    format: 'text',
+    priority: 3,
+    title: title ?? '',
+    body,
+    content: 'content/dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H',
+    ...(closed === undefined ? {} : { closed }),
+  }
+  const [step] = shrinkingSteps(closedNotificationOf(whole, { platform: 'ios', appVersion }))
+  if (step === undefined) throw new Error('no push')
+  return { title: step.plain.tit, body: step.plain.bdy, repeats: step.plain.rep }
+}
+
+const failed = (detail: string): Promise<Sent> =>
+  updates('system.update-failed.body.list', [
+    update({ outcome: 'failed', failure: { reason: 'stopped', detail } }),
+  ])
+
+describe('a text that is longer than its drawing', () => {
+  it.each<readonly [string, string, (words: string) => Promise<Sent>]>([
+    ['the reason of a failed update', REASON, failed],
+    ['a disk alert in a burst', DISK, (words) => burst(words)],
+    ['a long event of the digest', LONG_EVENT, (words) => digest(words)],
+    ['a long event of a reminder', LONG_EVENT, (words) => reminder(words)],
+  ])('is all in the push, on an app that draws and on an older one: %s', async (_name, words, send) => {
+    expect(words.length).toBeGreaterThan(180)
+    const sent = await send(words)
+    expect(sent.drawn.length).toBeGreaterThan(0)
+    for (const version of ['0.1.222', '0.1.221']) {
+      const push = pushTo(version, sent)
+      // A reminder has the event for its title, which every phone shows whole.
+      expect(`${push.title}\n${push.body}`, version).toContain(words)
+      expect(push.repeats, version).toBeUndefined()
+    }
+    // The same message with short words: closed lines for the app that draws, and only for it.
+    const short = await send('Short')
+    expect(pushTo('0.1.222', short).repeats).toBe(1)
+    const { title, body } = short.notification
+    expect(pushTo('0.1.221', short)).toEqual({ title, body, repeats: undefined })
+  })
+
+  it('is not hidden by a list whose rows did not all travel', async () => {
+    const rows = Array.from({ length: 1000 }, (_, i) => ({ title: `Barn door ${String(i + 1)}` }))
+    const sent = await raised({
+      occurrenceKey: 'k',
+      recipients: [],
+      title: 'Open',
+      body: '',
+      blocks: [{ kind: 'list', sections: [{ title: 'Doors', count: 1000, rows }] }],
+    })
+    // The last page of the drawing, and the last line of the text, both say how many are left out.
+    expect(sent.drawn.at(-1)).toBe('and 800 more')
+    expect(sent.notification.body).toMatch(/\nand \d+ more$/)
+    const { title, body } = sent.notification
+    expect(pushTo('0.1.222', sent)).toEqual({ title, body, repeats: undefined })
+  })
+})
+
+describe("an alarm text of the operator's own", () => {
+  const worded = (key: string, text: string): NcTextCatalog =>
+    new NcTextCatalog({ language: 'en', overrides: { en: { [key]: text } } })
+  const armed = (own: NcTextCatalog): Promise<Sent> =>
+    alarm({ kind: 'alarm-armed' }, buildArmAnnouncement(COVERAGE, nameOf), COVERAGE, [], own)
+
+  it('that lists the devices among other words keeps why one is skipped, drawn under it', async () => {
+    const sent = await armed(
+      worded('alarm.arm.body.devicesSkipped', 'Good night. Watching {{names}}'),
+    )
+    expect(sent.notification.body).toMatch(/^Good night\. Watching/)
+    expect(sent.notification.content).toBeDefined()
+    expect(sent.drawn).toContain('muted')
+    expect(sent.notification.closed).toBeUndefined()
+  })
+
+  it('that lists them when none is skipped is not said twice', async () => {
+    const none: NcAlarmModeCoverage = { ...COVERAGE, skippedDevices: [] }
+    const sent = await alarm(
+      { kind: 'alarm-armed' },
+      buildArmAnnouncement(none, nameOf),
+      none,
+      [],
+      worded('alarm.arm.body.devices', 'Good night. Watching {{names}}'),
+    )
+    expect(sent.notification.content).toBeUndefined()
+  })
 })

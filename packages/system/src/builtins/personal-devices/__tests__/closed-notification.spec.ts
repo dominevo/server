@@ -13,6 +13,9 @@ const LISTED: Notification = {
   closed: { title: 'Agenda · 5 events', body: '09:00 Dentist\nand 4 more' },
 }
 
+/** As an app that does not draw all of it gets it: the text whole, and nothing that says to hide it. */
+const { closed: _closed, ...WHOLE } = LISTED
+
 /** The first iPhone app that draws every page of a content. */
 const DRAWS = { platform: 'ios', appVersion: '0.1.222' } as const
 
@@ -50,16 +53,24 @@ describe('a push of a notification that draws a list', () => {
     'dev',
     '0.1',
   ])('an iPhone app %j keeps the whole text: no area, no pages, or not known', (appVersion) => {
-    expect(closedNotificationOf(LISTED, { platform: 'ios', appVersion })).toBe(LISTED)
+    expect(closedNotificationOf(LISTED, { platform: 'ios', appVersion })).toEqual(WHOLE)
+  })
+
+  it('never tells an older app that its text may be left out', () => {
+    const older = closedNotificationOf(LISTED, { platform: 'ios', appVersion: '0.1.221' })
+    for (const { plain } of shrinkingSteps(older)) expect(plain.rep).toBeUndefined()
   })
 
   it('keeps the whole text on a phone that does not draw', () => {
-    expect(closedNotificationOf(LISTED, { platform: 'android', appVersion: '9.9.9' })).toBe(LISTED)
+    expect(closedNotificationOf(LISTED, { platform: 'android', appVersion: '9.9.9' })).toEqual(
+      WHOLE,
+    )
   })
 
   it('keeps the whole text when the content could not be kept: there is nothing to open', () => {
     const { content: _content, ...undrawn } = LISTED
-    expect(closedNotificationOf(undrawn, DRAWS)).toEqual(undrawn)
+    const { closed: _closed, ...whole } = undrawn
+    expect(closedNotificationOf(undrawn, DRAWS)).toEqual(whole)
   })
 
   it('leaves a notification with no closed text as it is', () => {

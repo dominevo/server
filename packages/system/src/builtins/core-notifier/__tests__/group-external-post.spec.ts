@@ -485,6 +485,16 @@ describe('blocks on a post (planning#1607)', () => {
     expect(sent[1]).not.toHaveProperty('closed')
   })
 
+  it('keep the whole text on a closed phone when the drawing cuts a row', async () => {
+    const reason = 'The copy stopped because the disk of the second node is full. '.repeat(4).trim()
+    const rows = [{ title: 'Nightly copy', detail: reason }]
+    const { provider, sent } = await setup()
+    await provider.post(post({ body: '', blocks: [{ kind: 'list', sections: [{ rows }] }] }))
+    expect(sent[0]?.content).toMatch(/^content\/dlv_/)
+    expect(sent[0]?.body).toContain(reason)
+    expect(sent[0]).not.toHaveProperty('closed')
+  })
+
   it('of any length are said within the body, closed with how many rows are left out', async () => {
     const { provider, sent } = await setup()
     const rows = Array.from({ length: 1000 }, (_, i) => ({ title: `Copy ${i + 1}` }))

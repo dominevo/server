@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcRuleFireRef } from '../../rule-engine.js'
 import { NcTextCatalog } from '../../text-catalog.js'
-import { alarmContentOf, type NcAlarmDrawn } from '../alarm-content.js'
+import type { NcDrawnMessage } from '../../drawn-content.js'
+import { alarmContentOf } from '../alarm-content.js'
 import type { NcAlarmModeCoverage } from '../alarm-mode-coverage.js'
 import {
   NC_ALARM_INCIDENT_MAX_FOLLOWERS,
@@ -63,7 +64,7 @@ interface DrawInput {
   readonly warnings?: Warning[]
 }
 
-function drawn(input: DrawInput = {}): NcAlarmDrawn | undefined {
+function drawn(input: DrawInput = {}): NcDrawnMessage | undefined {
   return alarmContentOf(recordingLogger(input.warnings ?? []), PANEL_ID, {
     transition: input.transition ?? ARMED,
     coverage: () => input.coverage ?? coverage(),
@@ -365,6 +366,18 @@ describe('what is said of it while it is closed (planning#1607)', () => {
     const transition: NcAlarmTransition = { ...ARMED, kind, source: fire({}) }
     expect(drawn({ transition })?.content).toBeDefined()
     expect(drawn({ transition })).not.toHaveProperty('closed')
+  })
+
+  it('a name the phone would cut keeps its text, with the drawing under it', () => {
+    const armed = coverage({ deviceIds: [1, 2] })
+    expect(drawn({ coverage: armed })?.closed).toBeDefined()
+    const long = drawn({
+      coverage: armed,
+      name: (id) => `${'Garden gate contact '.repeat(12)}${id}`,
+    })
+    expect(long?.content).toBeDefined()
+    expect(long).not.toHaveProperty('closed')
+    expect(long?.besideBody).toBe(true)
   })
 
   it('a list too long to draw keeps its text: its names are nowhere else', () => {

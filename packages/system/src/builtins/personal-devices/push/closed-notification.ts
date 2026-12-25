@@ -29,8 +29,9 @@ export function closedNotificationOf(
   notification: CanonicalNotification,
   app: NotifiedApp,
 ): CanonicalNotification {
-  const { closed, content } = notification
-  if (closed === undefined || content === undefined || !drawsWholeContent(app)) return notification
+  const { closed, ...whole } = notification
+  // Without `closed` the push does not say either that its text may be left out.
+  if (closed === undefined || whole.content === undefined || !drawsWholeContent(app)) return whole
   return {
     ...notification,
     ...(closed.title === undefined ? {} : { title: closed.title }),

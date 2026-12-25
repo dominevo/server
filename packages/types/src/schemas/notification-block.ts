@@ -11,6 +11,8 @@ export interface DrawnBlock {
   readonly points: number
   /** It draws a pager. */
   readonly paged: boolean
+  /** The phone shows every row and every word of it, on some page: no text cut, no row left out. */
+  readonly whole: boolean
 }
 
 /** One line of a block said as text. */
@@ -47,8 +49,6 @@ export interface ClosedBlock {
 }
 
 export interface NotificationBlockKind<Block> {
-  /** The block with its long texts cut to what a line shows. */
-  readonly trim: (block: Block) => Block
   /** How many rows it has; 0 for a kind that has none. */
   readonly rows: (block: Block) => number
   /**

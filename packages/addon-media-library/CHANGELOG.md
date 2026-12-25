@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification of a title that is ready no longer shows its plot or its episodes twice when it is opened
+- The notification of a title that is ready keeps its text when a long title, plot or episode name does not fit the drawing
 
 ## [0.1.54] - 2026-12-25
 

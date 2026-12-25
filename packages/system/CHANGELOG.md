@@ -306,6 +306,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
 - Hub: a search for TVs names the add-ons not asked because they are switched off, apart from the ones that could not search
 - A post to a notifier group can carry a list; the calendar agenda is drawn as a list; a closed notification on iPhone says the first rows and the total, on an app new enough to draw the whole list, and every other phone keeps the whole text
+- A notification to a group keeps its whole text when the drawn list would cut a word or leave out a row
 
 ### Removed
 

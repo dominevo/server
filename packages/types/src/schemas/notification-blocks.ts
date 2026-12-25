@@ -85,7 +85,10 @@ const BLOCK_GAP_POINTS = 16
 const drawBlock = (block: NotificationBlock, head: string, pages: BlockPages): DrawnBlock =>
   BLOCK_KINDS[block.kind].draw(block, head, pages)
 
-function fits(drawn: readonly DrawnBlock[]): boolean {
+/** Whether the phone draws these blocks, one under the other, without cutting the area. */
+export function notificationDrawingFits(
+  drawn: readonly Pick<DrawnBlock, 'points' | 'paged'>[],
+): boolean {
   const points = drawn.reduce(
     (sum, block) => sum + block.points,
     CARD_POINTS + BLOCK_GAP_POINTS * (drawn.length - 1),
@@ -101,6 +104,12 @@ interface Drawing {
   readonly more: BlockMoreWords
 }
 
+/** A drawing, and whether the phone shows all of it. */
+interface DrawnDraft {
+  readonly draft: NotificationContentDraft
+  readonly whole: boolean
+}
+
 /**
  * The blocks as one content that fits the height of a notification. First every block turns pages,
  * of fewer and fewer rows; when that is still too tall, the pagers go, the last block's first: such
@@ -109,7 +118,7 @@ interface Drawing {
 function draftOf(
   blocks: readonly NotificationBlock[],
   { keep, compact, more }: Drawing,
-): NotificationContentDraft {
+): DrawnDraft {
   const drawn = (perPage: number, turning: number): readonly DrawnBlock[] =>
     blocks.map((block, at) =>
       drawBlock(block, `b${at}`, {
@@ -122,32 +131,44 @@ function draftOf(
   for (let turning = blocks.length; turning >= 0; turning -= 1) {
     for (let perPage = NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE; perPage >= 1; perPage -= 1) {
       const tried = drawn(perPage, turning)
-      if (fits(tried)) return composed(tried)
+      if (notificationDrawingFits(tried)) return composed(tried, true)
     }
   }
   // One row of each, however tall: a notification is never refused for its length.
-  return composed(drawn(1, 0))
+  return composed(drawn(1, 0), false)
 }
 
-function composed(drawn: readonly DrawnBlock[]): NotificationContentDraft {
+function composed(drawn: readonly DrawnBlock[], fits: boolean): DrawnDraft {
   return {
-    tree: { kind: 'column', space: 'xl', pad: 'l', children: drawn.map((block) => block.node) },
-    data: {
-      records: Object.assign({}, ...drawn.map((block) => block.records)),
-      collections: Object.assign({}, ...drawn.map((block) => block.collections)),
+    draft: {
+      tree: { kind: 'column', space: 'xl', pad: 'l', children: drawn.map((block) => block.node) },
+      data: {
+        records: Object.assign({}, ...drawn.map((block) => block.records)),
+        collections: Object.assign({}, ...drawn.map((block) => block.collections)),
+      },
     },
+    whole: fits && drawn.every((block) => block.whole),
   }
+}
+
+type DrawnVerdict =
+  | (Extract<NotificationContentVerdict, { ok: true }> & Pick<DrawnDraft, 'whole'>)
+  | Extract<NotificationContentVerdict, { ok: false }>
+
+function judgeDrawn({ draft, whole }: DrawnDraft): DrawnVerdict {
+  const verdict = judgeNotificationContent(draft)
+  return verdict.ok ? { ...verdict, whole } : verdict
 }
 
 function drawKeeping(
   blocks: readonly NotificationBlock[],
   keep: number,
   more: BlockMoreWords,
-): NotificationContentVerdict {
-  const full = judgeNotificationContent(draftOf(blocks, { keep, compact: false, more }))
+): DrawnVerdict {
+  const full = judgeDrawn(draftOf(blocks, { keep, compact: false, more }))
   return full.ok || full.reason !== 'tree-too-large'
     ? full
-    : judgeNotificationContent(draftOf(blocks, { keep, compact: true, more }))
+    : judgeDrawn(draftOf(blocks, { keep, compact: true, more }))
 }
 
 /**
@@ -155,10 +176,7 @@ function drawKeeping(
  * may have, fewer when their texts are heavier than a content may weigh. The same bound for every
  * block, so a short one beside a long one stays whole.
  */
-function drawWhatFits(
-  blocks: readonly NotificationBlock[],
-  more: BlockMoreWords,
-): NotificationContentVerdict {
+function drawWhatFits(blocks: readonly NotificationBlock[], more: BlockMoreWords): DrawnVerdict {
   const longest = Math.max(1, ...blocks.map((block) => BLOCK_KINDS[block.kind].rows(block)))
   const most = Math.min(longest, NOTIFICATION_CONTENT_PAGED_MAX_ROWS)
   let best = drawKeeping(blocks, most, more)
@@ -187,7 +205,15 @@ function unknownBlockAt(blocks: readonly unknown[]): number {
 }
 
 export type NotificationBlocksVerdict =
-  | (Extract<NotificationContentVerdict, { ok: true }> & { readonly blocks: NotificationBlocks })
+  | (Extract<NotificationContentVerdict, { ok: true }> & {
+      /** As they were sent: nothing of their texts is cut. */
+      readonly blocks: NotificationBlocks
+      /**
+       * The phone shows every row and every word of them. Only then may the drawing stand for the
+       * text of the message, closed or opened: any other keeps its whole text beside the drawing.
+       */
+      readonly whole: boolean
+    })
   | Extract<NotificationContentVerdict, { ok: false }>
 
 /**
@@ -208,9 +234,8 @@ export function judgeNotificationBlocks(
     const path = parsed.error.issues[0]?.path.map(String) ?? []
     return { ok: false, reason: 'bad-shape', detail: ['blocks', ...path].join('.') }
   }
-  const trimmed = parsed.data.map((block) => BLOCK_KINDS[block.kind].trim(block))
-  const judged = drawWhatFits(trimmed, more)
-  return judged.ok ? { ...judged, blocks: trimmed } : judged
+  const judged = drawWhatFits(parsed.data, more)
+  return judged.ok ? { ...judged, blocks: parsed.data } : judged
 }
 
 /** The longest text {@link notificationBlocksText} answers when asked for no other. */
@@ -237,14 +262,24 @@ export function notificationBlocksText(
   const room = max - more(left).length - 1
   let whole = ''
   let kept = ''
+  let rowSaid = false
   for (const line of lines) {
     whole = join(whole, line)
     if (whole.length > room) {
-      if (whole.length > max) return `${kept}\n${more(left)}`.trim()
+      if (whole.length > max) {
+        // The first row is past the bound alone: it is said as far as it goes.
+        if (!rowSaid && line.row === true) {
+          return left === 1 ? cutText(whole, max) : `${cutText(whole, room)}\n${more(left - 1)}`
+        }
+        return `${kept}\n${more(left)}`.trim()
+      }
       continue
     }
     kept = whole
-    if (line.row === true) left -= 1
+    if (line.row === true) {
+      left -= 1
+      rowSaid = true
+    }
   }
   return whole
 }

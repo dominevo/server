@@ -226,6 +226,11 @@ export interface NcSystemEventSubject {
    */
   readonly titleKey?: string
   readonly bodyKey?: string
+  /**
+   * The sentence this message had before it became a list (planning#1607). Used in place of
+   * `bodyKey` when the operator worded it: his words outlive a change of ours.
+   */
+  readonly formerBodyKey?: string
   readonly textParams?: Readonly<Record<string, string>>
   /**
    * LEGACY frozen sentences — written before the keys existed, READ forever.
@@ -411,6 +416,8 @@ export interface NcRuleSubject {
   readonly content?: JudgedNotificationContent
   /** What a phone that draws it shows before it is expanded. */
   readonly closed?: NotificationClosedLines
+  /** That content goes under a text that lists the same things: one of them says more. */
+  readonly besideBody?: true
   /**
    * DEVICE-EVENT: the device whose state actually changed — the contact, the
    * button, the doorbell — when that is not `deviceId`.

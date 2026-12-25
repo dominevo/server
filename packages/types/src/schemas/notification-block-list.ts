@@ -25,6 +25,13 @@ import {
   pagedNode,
   tallestPage,
 } from './notification-block-pages.js'
+import {
+  DRAWN_WIDTH,
+  type DrawnWidth,
+  drawnTextLines,
+  drawnTextWidth,
+  NOTIFICATION_TEXT_LINES_MAX,
+} from './notification-text-lines.js'
 import type {
   NotificationContentField,
   NotificationContentInk,
@@ -36,13 +43,11 @@ import type {
  * drawn. What does not fit the drawing is left out from the end and counted.
  */
 export const NOTIFICATION_LIST_MAX_ROWS = 5000
-/** The longest text a list may be sent with; a line shows the lengths below. */
+/** The longest text a list may be sent with; the drawing holds the lengths below. */
 export const NOTIFICATION_LIST_MAX_SENT_TEXT = 2000
-/** What is shown of a section's title, and of a row's title or second line. */
-export const NOTIFICATION_LIST_MAX_TEXT = 120
-/** What is shown of a row's one line for the closed notification. */
-export const NOTIFICATION_LIST_MAX_BRIEF = 240
-/** What is shown of the value at the end of a row. */
+/** What is drawn of a section's title, and of a row's title or second line: four lines hold less. */
+export const NOTIFICATION_LIST_MAX_TEXT = 240
+/** What is drawn of the value at the end of a row. */
 export const NOTIFICATION_LIST_MAX_VALUE = 40
 
 export const NotificationListToneSchema = z.enum(['success', 'warning', 'danger', 'info', 'muted'])
@@ -109,7 +114,8 @@ function rowsOf(list: {
 
 /** A text that says something, or nothing. */
 function said(text: string | undefined): string | undefined {
-  return (text?.trim() ?? '') === '' ? undefined : text?.trim()
+  const words = text?.trim() ?? ''
+  return words === '' ? undefined : cutText(words, NOTIFICATION_LIST_MAX_SENT_TEXT)
 }
 
 /**
@@ -144,43 +150,14 @@ export function fitNotificationList(
     const { title: _title, ...rest } = section
     return [{ ...rest, ...(title !== undefined ? { title } : {}), rows }]
   })
-  return sections.length === 0 ? undefined : trimList({ ...list, sections })
+  return sections.length === 0 ? undefined : { ...list, sections }
 }
 
-/** The list with its texts cut to what is shown of them. */
-function trimList(list: NotificationListBlock): NotificationListBlock {
-  return {
-    ...list,
-    sections: list.sections.map((section) => ({
-      ...section,
-      ...(section.title !== undefined
-        ? { title: cutText(section.title, NOTIFICATION_LIST_MAX_TEXT) }
-        : {}),
-      rows: section.rows.map((row) => ({
-        ...row,
-        title: cutText(row.title, NOTIFICATION_LIST_MAX_TEXT),
-        ...(row.detail !== undefined
-          ? { detail: cutText(row.detail, NOTIFICATION_LIST_MAX_TEXT) }
-          : {}),
-        ...(row.value !== undefined
-          ? { value: cutText(row.value, NOTIFICATION_LIST_MAX_VALUE) }
-          : {}),
-        ...(row.brief !== undefined
-          ? { brief: cutText(row.brief, NOTIFICATION_LIST_MAX_BRIEF) }
-          : {}),
-      })),
-    })),
-  }
-}
-
-/** What the parts of a row measure, as {@link PAGE_POINTS}; every text of the template is one line. */
-const POINTS = {
-  apart: 8,
-  heading: 15,
-  line: 1,
-  single: 17,
-  double: 34,
-} as const
+/** What the parts of a row measure, as {@link PAGE_POINTS}; a text by its lines. */
+const POINTS = { apart: 8, line: 1, title: 17, small: 15, between: 2 } as const
+/** The mark in front of a row, and the gap between the parts of a row. */
+const MARK_WIDTH = 8
+const PART_GAP = 8
 type Fields = Record<string, NotificationContentField>
 
 const text = (v: string): NotificationContentField => ({ t: 'text', v })
@@ -198,6 +175,66 @@ interface RowTraits {
   readonly marked: 'all' | 'some' | 'none'
   readonly detailed: 'all' | 'some' | 'none'
   readonly inked: boolean
+  /** Which texts of some row do not fit one line. */
+  readonly tall: Readonly<Record<'title' | 'detail' | 'value', boolean>>
+}
+
+/** How a row lies on the phone, at one width. */
+interface RowLay {
+  readonly title: number
+  readonly detail: number
+  readonly value: number
+}
+
+/** A row is laid out once, however many page sizes are tried with it. */
+const LAID: Readonly<Record<DrawnWidth, WeakMap<NotificationListRow, RowLay>>> = {
+  usual: new WeakMap(),
+  large: new WeakMap(),
+}
+
+function layOf(row: NotificationListRow, width: DrawnWidth): RowLay {
+  const laid = LAID[width].get(row) ?? layRow(row, width)
+  LAID[width].set(row, laid)
+  return laid
+}
+
+/** The value takes its own width, up to half of what the mark leaves; the title gets the rest. */
+function layRow(row: NotificationListRow, width: DrawnWidth): RowLay {
+  const line = DRAWN_WIDTH[width] - (isMarked(row) ? MARK_WIDTH + PART_GAP : 0) - PART_GAP
+  const value = drawnTextWidth(row.value ?? '', 's')
+  const beside = line - Math.min(value, line / 2)
+  return {
+    title: drawnTextLines(row.title, 'm', beside),
+    detail: row.detail === undefined ? 0 : drawnTextLines(row.detail, 's', beside),
+    value: drawnTextLines(row.value ?? '', 's', line / 2),
+  }
+}
+
+const mostLines = (lines: number): number => Math.min(lines, NOTIFICATION_TEXT_LINES_MAX)
+
+/** Whether the phone shows every word of a row, whatever text size its owner reads at. */
+function isRowWhole(row: NotificationListRow): boolean {
+  const { title, detail, value } = layOf(row, 'large')
+  return (
+    Math.max(title, detail, value) <= NOTIFICATION_TEXT_LINES_MAX &&
+    Math.max(row.title.length, row.detail?.length ?? 0) <= NOTIFICATION_LIST_MAX_TEXT &&
+    (row.value?.length ?? 0) <= NOTIFICATION_LIST_MAX_VALUE
+  )
+}
+
+function headingLines(title: string, count: string, width: DrawnWidth): number {
+  return drawnTextLines(title, 's', DRAWN_WIDTH[width] - PART_GAP - drawnTextWidth(count, 's'))
+}
+
+const isHeadingWhole = (title: string, count: string): boolean =>
+  title.length <= NOTIFICATION_LIST_MAX_TEXT &&
+  headingLines(title, count, 'large') <= NOTIFICATION_TEXT_LINES_MAX
+
+/** The height of a row alone, in points at the default text size. */
+function rowPoints(row: NotificationListRow): number {
+  const { title, detail, value } = layOf(row, 'usual')
+  const second = detail === 0 ? 0 : POINTS.between + mostLines(detail) * POINTS.small
+  return Math.max(mostLines(title) * POINTS.title + second, mostLines(value) * POINTS.small)
 }
 
 function traitsOf(rows: readonly NotificationListRow[]): RowTraits {
@@ -209,21 +246,28 @@ function traitsOf(rows: readonly NotificationListRow[]): RowTraits {
     marked: share(isMarked),
     detailed: share((row) => row.detail !== undefined),
     inked: rows.some((row) => row.valueTone !== undefined),
+    tall: {
+      title: rows.some((row) => layOf(row, 'large').title > 1),
+      detail: rows.some((row) => layOf(row, 'large').detail > 1),
+      value: rows.some((row) => layOf(row, 'large').value > 1),
+    },
   }
 }
 
 /** The fields of one row, by the names {@link rowNode} binds. */
 function rowFields(row: NotificationListRow, traits: RowTraits): Fields {
   return {
-    name: text(row.title),
+    name: text(cutText(row.title, NOTIFICATION_LIST_MAX_TEXT)),
     ...(row.color !== undefined
       ? { dot: { t: 'color', v: row.color } }
       : row.tone !== undefined
         ? { dot: ink(row.tone) }
         : {}),
-    note: text(row.value ?? ''),
+    note: text(cutText(row.value ?? '', NOTIFICATION_LIST_MAX_VALUE)),
     ...(row.valueTone !== undefined ? { noteInk: ink(row.valueTone) } : {}),
-    ...(row.detail !== undefined ? { detail: text(row.detail) } : {}),
+    ...(row.detail !== undefined
+      ? { detail: text(cutText(row.detail, NOTIFICATION_LIST_MAX_TEXT)) }
+      : {}),
     ...(traits.marked === 'some' && isMarked(row) ? { marked: YES } : {}),
     ...(traits.detailed === 'some'
       ? { [row.detail === undefined ? 'single' : 'double']: YES }
@@ -231,14 +275,23 @@ function rowFields(row: NotificationListRow, traits: RowTraits): Fields {
   }
 }
 
-function headingNode(title: string, count: string, showIf?: string): NotificationContentNode {
+/** The lines a text may take; a text that needs one says nothing of it. */
+const linesOf = (tall: boolean): { lines?: number } =>
+  tall ? { lines: NOTIFICATION_TEXT_LINES_MAX } : {}
+
+function headingNode(
+  title: string,
+  count: string,
+  tall: boolean,
+  showIf?: string,
+): NotificationContentNode {
   return {
     kind: 'row',
     space: 'm',
     align: 'center',
     ...(showIf !== undefined ? { showIf } : {}),
     children: [
-      { kind: 'text', bind: title, size: 's', ink: 'muted', grow: true },
+      { kind: 'text', bind: title, size: 's', ink: 'muted', grow: true, ...linesOf(tall) },
       { kind: 'text', bind: count, size: 's', ink: 'muted' },
     ],
   }
@@ -255,6 +308,7 @@ function lineNode(
     bind: '$.detail',
     size: 's',
     ink: 'muted',
+    ...linesOf(traits.tall.detail),
   }
   const mark: NotificationContentNode = {
     kind: 'column',
@@ -272,13 +326,13 @@ function lineNode(
           space: 'xs',
           grow: true,
           children: [
-            { kind: 'text', bind: '$.name', size: 'm' },
+            { kind: 'text', bind: '$.name', size: 'm', ...linesOf(traits.tall.title) },
             detailed === 'some'
               ? { kind: 'column', showIf: '$.double', children: [detail] }
               : detail,
           ],
         }
-      : { kind: 'text', bind: '$.name', size: 'm', grow: true }
+      : { kind: 'text', bind: '$.name', size: 'm', grow: true, ...linesOf(traits.tall.title) }
   return {
     kind: 'row',
     space: 'm',
@@ -293,6 +347,7 @@ function lineNode(
         size: 's',
         ink: 'muted',
         ...(traits.inked ? { inkBind: '$.noteInk' } : {}),
+        ...linesOf(traits.tall.value),
       },
     ],
   }
@@ -342,13 +397,14 @@ function placed(
 function pointsOf({ row, heads, apart, lined, left }: PlacedRow): number {
   const around = [
     ...(apart ? [POINTS.apart] : []),
-    ...(heads !== undefined ? [POINTS.heading] : []),
+    ...(heads !== undefined ? [headingPoints(heads.title ?? '', countText(heads))] : []),
     ...(lined ? [POINTS.line] : []),
     ...(left > 0 ? [PAGE_POINTS.closing] : []),
   ]
-  const own: number = row.detail === undefined ? POINTS.single : POINTS.double
-  return around.reduce<number>((sum, part) => sum + part + PAGE_POINTS.gap, own)
+  return around.reduce<number>((sum, part) => sum + part + PAGE_POINTS.gap, rowPoints(row))
 }
+const headingPoints = (title: string, count: string): number =>
+  mostLines(headingLines(title, count, 'usual')) * POINTS.small
 
 /** Room above a section that does not open its page. */
 const APART_NODE: NotificationContentNode = {
@@ -368,6 +424,8 @@ const LINE_NODE: NotificationContentNode = {
 function drawList(block: NotificationListBlock, head: string, pages: BlockPages): DrawnBlock {
   const rows = placed(block, pages)
   const traits = traitsOf(rows.map(({ row }) => row))
+  const headings = rows.flatMap(({ heads }) => (heads === undefined ? [] : [heads]))
+  const tallHeading = headings.some((s) => headingLines(s.title ?? '', countText(s), 'large') > 1)
   return {
     node: pagedNode({
       of: `${head}.items`,
@@ -375,8 +433,8 @@ function drawList(block: NotificationListBlock, head: string, pages: BlockPages)
       divided: false,
       item: [
         ...(rows.some(({ apart }) => apart) ? [APART_NODE] : []),
-        ...(rows.some(({ heads }) => heads !== undefined)
-          ? [headingNode('$.title', '$.count', '$.headed')]
+        ...(headings.length > 0
+          ? [headingNode('$.title', '$.count', tallHeading, '$.headed')]
           : []),
         ...(rows.some(({ lined }) => lined) ? [LINE_NODE] : []),
         ...rowNodes(traits, pages.compact),
@@ -387,7 +445,7 @@ function drawList(block: NotificationListBlock, head: string, pages: BlockPages)
     collections: {
       [`${head}.items`]: rows.map(({ row, heads, apart, lined, left }) => ({
         ...(heads !== undefined
-          ? { headed: YES, title: text(heads.title ?? ''), count: text(countText(heads)) }
+          ? { headed: YES, title: headingText(heads.title ?? ''), count: text(countText(heads)) }
           : {}),
         ...(apart ? { apart: YES } : {}),
         ...(lined ? { lined: YES } : {}),
@@ -397,8 +455,14 @@ function drawList(block: NotificationListBlock, head: string, pages: BlockPages)
     },
     points: tallestPage(rows.map(pointsOf), pages.perPage),
     paged: rows.length > pages.perPage,
+    whole:
+      rows.length === rowsOf(block) &&
+      rows.every(({ row }) => isRowWhole(row)) &&
+      headings.every((section) => isHeadingWhole(section.title ?? '', countText(section))),
   }
 }
+const headingText = (title: string): NotificationContentField =>
+  text(cutText(title, NOTIFICATION_LIST_MAX_TEXT))
 
 /** One heading with a paged list of its own under it: a part of a drawing its author composes. */
 export interface NotificationListPart {
@@ -416,9 +480,14 @@ export interface NotificationListPart {
 export function drawListPart(
   { head, title, count, rows }: NotificationListPart,
   limit: number | null,
-): Pick<DrawnBlock, 'node' | 'records' | 'collections'> {
+): DrawnBlock {
   const traits = traitsOf(rows)
-  const heading = headingNode(`${head}.title`, `${head}.count`)
+  const heading = headingNode(
+    `${head}.title`,
+    `${head}.count`,
+    headingLines(title, count, 'large') > 1,
+  )
+  const page = rows.map((row) => rowPoints(row) + POINTS.line + PAGE_POINTS.gap)
   const list = (perPage: number): NotificationContentNode =>
     pagedNode({
       of: `${head}.items`,
@@ -433,9 +502,14 @@ export function drawListPart(
       space: 'm',
       children: limit === null ? [heading] : [heading, list(limit)],
     },
-    records: { [head]: { title: text(title), count: text(count) } },
+    records: { [head]: { title: headingText(title), count: text(count) } },
     collections:
       limit === null ? {} : { [`${head}.items`]: rows.map((row) => rowFields(row, traits)) },
+    points:
+      headingPoints(title, count) +
+      (limit === null ? 0 : PAGE_POINTS.gap + tallestPage(page, limit)),
+    paged: limit !== null && rows.length > limit,
+    whole: limit !== null && rows.every(isRowWhole) && isHeadingWhole(title, count),
   }
 }
 
@@ -492,7 +566,6 @@ function closeList(block: NotificationListBlock, leads: boolean): ClosedBlock {
 }
 
 export const notificationListBlockKind: NotificationBlockKind<NotificationListBlock> = {
-  trim: trimList,
   rows: rowsOf,
   draw: drawList,
   say: sayList,

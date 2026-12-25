@@ -178,6 +178,8 @@ export interface NcIncomingEvent {
   readonly content?: JudgedNotificationContent
   /** What is said of `content` while the message is closed; absent = its body says more than it. */
   readonly closed?: NotificationClosedLines
+  /** That content goes under a text that lists the same things: one of them says more. */
+  readonly besideBody?: true
 }
 
 /**
@@ -850,6 +852,8 @@ export function systemSubject(input: {
   readonly textCount?: number
   /** Set on a message about updates: what it lists, per node. */
   readonly updates?: readonly NcUpdateFact[]
+  /** The key of the sentence it was before it became a list: see `NcSystemEventSubject`. */
+  readonly formerBodyKey?: string
   /** Set only on `alarm-triggered`, and only when a RULE set it off. */
   readonly alarmSource?: NcRuleFireRef
   /** Set only beside `alarmSource` on `alarm-triggered` (D705). */
@@ -891,6 +895,7 @@ export function systemSubject(input: {
         subject: input.subject,
         titleKey: input.titleKey,
         bodyKey: input.bodyKey,
+        ...(input.formerBodyKey !== undefined ? { formerBodyKey: input.formerBodyKey } : {}),
         textParams: input.textParams,
         ...(input.deviceId !== undefined ? { deviceId: input.deviceId } : {}),
         ...(input.deviceType !== undefined ? { deviceType: input.deviceType } : {}),
@@ -2010,6 +2015,16 @@ function incomingFromUpdateAvailable(
     titleKey:
       addon && oneNode !== undefined ? `system.${kind}.title.onNode` : `system.${kind}.title`,
     bodyKey: addon ? `system.${kind}.body` : `system.${kind}.body.list`,
+    ...(addon
+      ? {}
+      : {
+          formerBodyKey:
+            oneNode !== undefined
+              ? `system.${kind}.body.onNode`
+              : nodeIds.length > 1
+                ? `system.${kind}.body.onNodes`
+                : `system.${kind}.body`,
+        }),
     updates: packages.map((pkg) =>
       updateFact(facts, pkg.nodeId ?? stringField(data, 'nodeId'), {
         part: addon ? 'addon' : 'server',
@@ -2125,6 +2140,17 @@ export function incomingFromAddonUpdates(
   })
 }
 
+/** The sentence of one server that landed, by which of its versions are known. */
+export function serverUpdatedSentence(
+  fromVersion: string | undefined,
+  toVersion: string | undefined,
+): string {
+  if (toVersion === undefined) return 'system.server-updated.body.plain'
+  return fromVersion === undefined
+    ? 'system.server-updated.body.toOnly'
+    : 'system.server-updated.body'
+}
+
 function incomingFromServerUpdated(
   facts: NcSystemEventFacts,
   data: Readonly<Record<string, unknown>>,
@@ -2142,6 +2168,7 @@ function incomingFromServerUpdated(
     subject: `server-updated:${nodeId}:${toVersion ?? 'unknown'}`,
     titleKey: 'system.server-updated.title',
     bodyKey: 'system.server-updated.body.list',
+    formerBodyKey: serverUpdatedSentence(fromVersion, toVersion),
     updates: [
       updateFact(facts, nodeId, {
         part: 'server',

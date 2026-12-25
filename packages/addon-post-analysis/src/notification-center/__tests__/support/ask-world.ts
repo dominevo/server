@@ -37,6 +37,7 @@ import {
   NcReviewSetStore,
   type ReviewSetBlobs,
 } from '../../review-set-store.js'
+import type { NcTextCatalog } from '../../text-catalog.js'
 import { makeNcRecords } from './nc-test-deps.js'
 
 /** A little before the instants of the contract examples, so a delivery made now is still live at them. */
@@ -157,7 +158,7 @@ const noFrames: ReviewSetBlobs = {
 export function makeAskWorld(
   records: InMemoryRecords = makeNcRecords(),
   clock: { now: number } = { now: ASK_T0 },
-  options: { readonly askIndexWriteWaitMs?: number } = {},
+  options: { readonly askIndexWriteWaitMs?: number; readonly texts?: NcTextCatalog } = {},
 ): AskWorld {
   const sends: NcSendInput[] = []
   const logs: LogLine[] = []
@@ -255,6 +256,7 @@ export function makeAskWorld(
     getMediaForOwner: async () => [],
     getDeviceName: async () => 'Hub',
     deliveryIndex: index,
+    ...(options.texts !== undefined ? { texts: options.texts } : {}),
     ...(options.askIndexWriteWaitMs !== undefined
       ? { askIndexWriteWaitMs: options.askIndexWriteWaitMs }
       : {}),

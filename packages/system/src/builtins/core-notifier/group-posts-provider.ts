@@ -220,13 +220,14 @@ export function createNotificationGroupsProvider(
       })
       throw groupError('blocks-refused', 0, detail)
     }
-    const { blocks } = judged
+    const { blocks, whole } = judged
     if (given.body.trim() !== '') return { message: given, blocks }
     const more = await deps.moreWords()
     return {
       message: { ...given, body: notificationBlocksText(blocks, POST_BODY_MAX, more.text) },
       blocks,
-      closed: notificationBlocksClosed(blocks, more.closed),
+      // A drawing with something cut or left out never stands for the text.
+      ...(whole ? { closed: notificationBlocksClosed(blocks, more.closed) } : {}),
     }
   }
 

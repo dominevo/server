@@ -66,7 +66,7 @@ import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './re
 import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewPathOf } from './review-plane.js'
-import { bodyOverContent } from './body-over-content.js'
+import { bodyOverContent, systemBodyKey } from './body-over-content.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
 import { WithinMsTimeout, withinMs } from './within-ms.js'
 import { contentPathOf } from './content-plane.js'
@@ -2878,7 +2878,7 @@ export class NcDispatcher {
     if (
       entry.payload.content !== undefined &&
       raiseOf(entry) === undefined &&
-      bodyOverContent(this.texts, entry, bodyKeyFor(entry)) === 'mixed'
+      bodyOverContent(this.texts, entry, bodyKeyFor(this.texts, entry)) === 'mixed'
     ) {
       this.deps.logger.info('notification sent without its drawing: its text says the list too', {
         tags: { deviceId: entry.deviceId },
@@ -3233,7 +3233,7 @@ export class NcDispatcher {
     const renderBody = (aiText: string): string => {
       const rendered = this.renderText({
         template: authoredBody,
-        key: bodyKeyFor(entry),
+        key: bodyKeyFor(this.texts, entry),
         vars: { ...vars, ai: aiText },
         ...systemCount,
         ...(systemEvent?.body !== undefined ? { frozen: systemEvent.body } : {}),
@@ -3396,7 +3396,7 @@ export class NcDispatcher {
     const notification: NcNotificationInput = {
       body,
       title,
-      ...(bodyOverContent(this.texts, entry, bodyKeyFor(entry)) === 'list'
+      ...(bodyOverContent(this.texts, entry, bodyKeyFor(this.texts, entry)) === 'list'
         ? closedField(entry, title)
         : {}),
       priority: clampPriority(
@@ -5717,7 +5717,7 @@ function closedField(
  * catalog stays a flat list of finished sentences). Everything else is
  * occupancy, a closed visit, or a plain detection.
  */
-function bodyKeyFor(entry: NcOutboxEntry): string {
+function bodyKeyFor(texts: NcTextCatalog, entry: NcOutboxEntry): string {
   const subject = entry.payload.subject
   if (subject.sensorDwell !== undefined) {
     return subject.sensorDwell.phase === 'end' ? 'sensor.dwell.end.body' : 'sensor.dwell.body'
@@ -5726,7 +5726,7 @@ function bodyKeyFor(entry: NcOutboxEntry): string {
   // resolves to nothing, which is exactly what sends `renderText` to the
   // sentence frozen on the row — a system row must never borrow the detection
   // default, which would deliver the rule's name in place of the event.
-  if (subject.systemEvent !== undefined) return subject.systemEvent.bodyKey ?? ''
+  if (subject.systemEvent !== undefined) return systemBodyKey(texts, subject.systemEvent) ?? ''
   if (subject.occupancy !== undefined) return 'occupancy.body'
   if (subject.applianceCycle !== undefined) return 'appliance.finished.body'
   // A parcel has two halves and they are not the same news. Without this the

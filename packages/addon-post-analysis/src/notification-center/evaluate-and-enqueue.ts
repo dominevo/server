@@ -77,6 +77,8 @@ export interface NcBuildEntriesExtras {
   readonly content?: JudgedNotificationContent
   /** What is said of that content while the message is closed. */
   readonly closed?: NotificationClosedLines
+  /** That content goes under a text that lists the same things: one of them says more. */
+  readonly besideBody?: true
   /** The centre's own drawing of the message, left out beside a body the operator wrote. */
   readonly drawing?: NcDrawnMessage
 }
