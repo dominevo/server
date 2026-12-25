@@ -50,6 +50,17 @@ export default defineFixtures({
         },
       ],
     },
+    // One proposal is added (the hub made its integration), the other is refused with a reason.
+    'mut:deviceManager.adoptDevice': (input: { addonId: string }) =>
+      input.addonId === 'provider-esphome'
+        ? {
+            id: 41,
+            name: 'Kitchen board',
+            integration: { id: 'int_esphome', name: 'ESPHome', created: true },
+          }
+        : {
+            __error: 'The integration "Gree" is switched off. Turn it on, then add the device.',
+          },
     'mut:deviceManager.discoverAllProviders': {
       groups: [
         {

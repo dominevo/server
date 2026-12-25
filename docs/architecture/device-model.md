@@ -1233,6 +1233,25 @@ test and a LAN scan that pre-fills the form; the old standalone path is removed,
 
 The cloud-account integrations offer a Gateway the same way and register no action, because the account API has none to give: Bosch SHC and Bosch HomeCom (`gateway:0`, always the first pick). HomeCom's circuits, hot water and heat pump stay siblings.
 
+## Every device has an integration, decided first (D1256)
+
+`adoptDevice` and `createDevice` ask `DeviceOwners`
+(`packages/system/src/builtins/device-manager/device-owner.ts`) for the integration BEFORE they call the provider,
+pass it down and write it. A refusal leaves nothing behind. A caller normally names no integration: it reads the
+one used in the answer (`integration: { id, name, created }`) and shows a refusal's text as it comes.
+`previewDeviceOwner` gives the decision without its effect; `moveToIntegration` (administrators) changes it later.
+
+| The addon | Where the device goes |
+| --- | --- |
+| Reached one by one (`integration-shape.ts`: brings devices, `canTest` false, scans the network or is `single`) | its default integration, created and named after the addon when there is none |
+| Needs an address or an account first | the integration the caller works in, else the lowest-numbered enabled one, else a refusal that says what to create |
+| Has not read yet what its integration is (`kindUnread`) | a refusal, try again in a moment; never that integration |
+| Composer, a core block | the integration of `core-blocks` |
+| No device kind in `describe()` (personal devices) | none |
+
+A child always has its parent's integration: registering it corrects its row. A failed add removes only a device
+it made itself; when another add of the addon overlapped, the device stays and an error names it. Only `DeviceOwners` writes the column: never patch it on the row.
+
 ## A machine an integration talks to is a Host (D1064)
 
 A Gateway exists only when necessary: a bridge box (D976). An account-only integration whose account has no machine to stand for (VeSync) creates none: its connection state is the integration's status.

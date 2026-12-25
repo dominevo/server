@@ -37,12 +37,12 @@ import {
   integrationReadBack,
   readDeviceIds,
   resolveInstanceKind,
-  resolveLanding,
+  readLanding,
   type Landing,
 } from './configure-camera-landing.js'
 import {
+  AddedDeviceShape,
   describeLanding,
-  landingProblem,
   manualAdd,
   planAdd,
   providerPage,
@@ -67,7 +67,14 @@ import {
   withAdminHub,
   type RefusedToolResult,
 } from './configure-support.js'
-import { cap, noSessionResult, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
+import {
+  cap,
+  noSessionResult,
+  readQuery,
+  reasonOf,
+  type NoSessionResult,
+  type Read,
+} from './ops-hub.js'
 import type { DeviceCreationSecretTarget, DropRead, SecretDrop } from './secret-drop.js'
 import { text } from './tool-result.js'
 
@@ -105,8 +112,6 @@ const ScanShape = z.looseObject({
     }),
   ),
 })
-
-const AdoptedDeviceShape = z.looseObject({ id: z.number(), name: z.string() })
 
 type ScanCandidate = z.infer<typeof ScanCandidateShape>
 
@@ -306,14 +311,19 @@ function blockedReasonOf(verdict: CandidateVerdict): string | null {
   }
 }
 
+/** An integration candidate is not a device: setting it up creates its own integration. */
+function setupLanding(item: Pick<ScannedCandidate, 'label'>): Landing {
+  return { kind: 'create', name: defaultInstanceName(item.label) }
+}
+
 async function landingOf(
   client: HubClient,
   cache: Map<string, Landing | null>,
   item: ScannedCandidate,
 ): Promise<Landing | null> {
-  if (isSetupCandidate(item.candidate)) return { kind: 'new-instance', instanceKind: undefined }
+  if (isSetupCandidate(item.candidate)) return setupLanding(item)
   if (cache.has(item.addonId)) return cache.get(item.addonId) ?? null
-  const landing = await resolveLanding(client, item.addonId, undefined)
+  const landing = await readLanding(client, item.addonId, undefined)
   const value = landing.ok ? landing.value : null
   cache.set(item.addonId, value)
   return value
@@ -396,7 +406,6 @@ export type AdoptStatus =
   | 'needs-params'
   | 'blocked'
   | 'not-found'
-  | 'ambiguous'
 
 export interface AdoptItemResult {
   readonly candidateId: string
@@ -703,8 +712,6 @@ async function adoptOne(
   client: HubClient,
   plan: PlannedItem,
   requested: string | undefined,
-  providerName: (addonId: string) => string,
-  made: Map<string, { id: string } | { reason: string }>,
   secretValues: SecretValues,
 ): Promise<AdoptItemResult> {
   const item = plan.item
@@ -753,45 +760,6 @@ async function adoptOne(
           }),
     }
   }
-  const landing = await resolveLanding(client, addonId, requested)
-  if (!landing.ok) {
-    return {
-      candidateId: plan.candidateId,
-      status: 'failed',
-      reason: landing.reason,
-      verified: false,
-    }
-  }
-  if (landing.value.kind === 'choose') {
-    return {
-      candidateId: plan.candidateId,
-      status: 'ambiguous',
-      reason: landingProblem(landing.value) ?? '',
-      verified: false,
-    }
-  }
-  let integrationId: string | null = null
-  if (landing.value.kind === 'instance') integrationId = landing.value.integrationId
-  if (landing.value.kind === 'new-instance') {
-    let entry = made.get(addonId)
-    if (entry === undefined) {
-      const created = await createInstanceFor(client, addonId, {
-        name: defaultInstanceName(providerName(addonId)),
-        kind: landing.value.instanceKind,
-      })
-      entry = created.ok ? { id: created.id } : { reason: created.reason }
-      made.set(addonId, entry)
-    }
-    if ('reason' in entry) {
-      return {
-        candidateId: plan.candidateId,
-        status: 'failed',
-        reason: `the integration could not be created: ${entry.reason}`,
-        verified: false,
-      }
-    }
-    integrationId = entry.id
-  }
   const carriesSecret = Object.keys(secretValues).length > 0
   const body =
     carriesSecret || Object.keys(plan.extra).length > 0
@@ -809,7 +777,7 @@ async function adoptOne(
     raw = await client.call('POST', 'deviceManager.adoptDevice', {
       addonId,
       candidate: body,
-      ...(integrationId !== null ? { integrationId } : {}),
+      ...(requested !== undefined ? { integrationId: requested } : {}),
     })
   } catch (err) {
     return {
@@ -817,20 +785,19 @@ async function adoptOne(
       status: 'failed',
       // The hub's own message can repeat the request body, password included.
       reason: carriesSecret ? rejectionReason(err) : reasonOf(err),
-      integrationId,
       verified: false,
     }
   }
-  const device = AdoptedDeviceShape.safeParse(raw)
+  const device = AddedDeviceShape.safeParse(raw)
   if (!device.success) {
     return {
       candidateId: plan.candidateId,
       status: 'failed',
       reason: 'the hub answered in an unexpected shape; check the Devices page before retrying',
-      integrationId,
       verified: false,
     }
   }
+  const integrationId = device.data.integration?.id ?? null
   const seen = await deviceReadBack(client, addonId, device.data.id)
   if (seen === 'present') {
     return {
@@ -997,26 +964,21 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
           if (skip !== null) skipped.push(skip)
           continue
         }
-        const landing = isSetupCandidate(plan.item.candidate)
-          ? ({
-              ok: true,
-              value: { kind: 'new-instance', instanceKind: undefined },
-            } as const)
-          : await resolveLanding(client, plan.item.addonId, args.integrationId)
-        if (landing.ok && landing.value.kind === 'choose') {
+        const landing: Read<Landing> = isSetupCandidate(plan.item.candidate)
+          ? { ok: true, value: setupLanding(plan.item) }
+          : await readLanding(client, plan.item.addonId, args.integrationId)
+        if (!landing.ok) {
           skipped.push({
             candidateId: plan.candidateId,
-            status: 'ambiguous',
-            reason: landingProblem(landing.value) ?? '',
+            status: 'blocked',
+            reason: landing.reason,
             verified: false,
           })
           continue
         }
         willAdopt.push(plan.candidateId)
         sendsTo[plan.candidateId] = plan.sendsTo
-        lands[plan.candidateId] = landing.ok
-          ? describeLanding(landing.value)
-          : { problem: landing.reason }
+        lands[plan.candidateId] = describeLanding(landing.value)
         if (plan.fills.length > 0) {
           secrets[plan.candidateId] = Object.fromEntries(
             plan.fills.map((f) => [f.drop.field, states.get(f.drop.id)?.state ?? 'unreadable']),
@@ -1077,8 +1039,6 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
         const problems = batchProblems(plans, params)
         if (problems.length > 0) throw new DropBatchError(problems.join('; '))
         const values = await dropValues(door, loaded.drops)
-        const names = new Map(scan.candidates.map((c) => [c.addonId, c.label]))
-        const made = new Map<string, { id: string } | { reason: string }>()
         const providers = [
           ...new Set(
             plans.flatMap((p) =>
@@ -1100,8 +1060,6 @@ export function adoptCameraSpec(client: HubClient, door: DropDoor): GatedToolSpe
                 client,
                 plan,
                 args.integrationId,
-                (a) => names.get(a) ?? a,
-                made,
                 secretValuesOf(plan.fills, values),
               )),
           )
@@ -1163,10 +1121,8 @@ async function manualDryRun(
   const args = manualArgs(manual, adopt.integrationId, adopt.params ?? {})
   const plan = await planAdd(client, args)
   if (!plan.ok) return notConfirmable(plan.problems)
-  const landing = await resolveLanding(client, args.addonId, adopt.integrationId)
+  const landing = await readLanding(client, args.addonId, adopt.integrationId)
   if (!landing.ok) return notConfirmable([landing.reason])
-  const problem = landingProblem(landing.value)
-  if (problem !== null) return notConfirmable([problem])
   const fills = fillsOf(manualId(manual), args.addonId, CAMERA_TYPE, drops)
   const states = await dropStates(door, drops)
   const problems: string[] = []
@@ -1216,31 +1172,9 @@ async function manualExecute(
   const candidateId = manualId(manual)
   const plan = await planAdd(client, args)
   if (!plan.ok) throw new Error(plan.problems.join('; '))
-  const landing = await resolveLanding(client, args.addonId, adopt.integrationId)
-  if (!landing.ok) {
-    return {
-      adopted: 0,
-      requested: 1,
-      results: [
-        {
-          candidateId,
-          status: 'failed',
-          reason: landing.reason,
-          verified: false,
-        },
-      ],
-    }
-  }
   const fills = fillsOf(candidateId, args.addonId, CAMERA_TYPE, drops)
   const secretValues = secretValuesOf(fills, await dropValues(door, drops))
-  const out = await manualAdd(
-    client,
-    args,
-    plan.providerName,
-    plan.safe,
-    landing.value,
-    secretValues,
-  )
+  const out = await manualAdd(client, args, plan.safe, secretValues)
   const link = await providerPage(client, args.addonId)
   const filled = new Set(fills.map((f) => f.drop.field))
   const needs = plan.secretNeeds
@@ -1296,14 +1230,14 @@ export async function adoptCameras(
 export function registerCameraAdoptTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     SCAN_CAMERA_TOOL,
-    'Scan the network through EVERY discovery-capable camera provider (the admin UI "scan network") and list each candidate: its provider, `candidateId`, where it would land (an existing integration, a new one, or a choice), `selectable`, `blockedReason`, and `needsParams` (parameter names only; `needsSecret` when one is a secret). Changes nothing on the hub. Pass the candidateIds to configure_camera_adopt. Needs an admin `dominevo login`.',
+    'Scan the network through EVERY discovery-capable camera provider (the admin UI "scan network") and list each candidate: its provider, `candidateId`, where it would land (an existing integration or a new one, as the hub decides it), `selectable`, `blockedReason`, and `needsParams` (parameter names only; `needsSecret` when one is a secret). Changes nothing on the hub. Pass the candidateIds to configure_camera_adopt. Needs an admin `dominevo login`.',
     {},
     async (): Promise<ToolTextResult> => text(await configureCameraScan(ctx)),
   )
 
   server.tool(
     ADOPT_CAMERA_TOOL,
-    'Add cameras: `candidateIds` from configure_camera_scan (a discovered device is adopted, an integration candidate is set up), or `manual` {addonId, config} for a camera typed by hand. Each lands in its provider\'s integration (created when the provider has none; `integrationId` picks one when it has several). Two steps: call without confirm_token for a preview and ONE one-shot token for the whole batch, then again with the SAME arguments and that token. The answer lists every candidate as adopted (a device) / integration-created (an integration) / failed / not-found-after-adopt, and `created` counts the devices the hub gained (a multi-lens camera is a container plus its lenses; `countMismatch` when fewer appeared than were acknowledged). `params` carries non-secret form values for every candidate. A camera PASSWORD is never an argument: ask for it with configure_secret_request kind="device-creation" (addonId = the provider, field = its password field), then name the returned dropId in `secretDrops` (optionally scoped to some `candidateIds`, so one batch can carry several passwords). The preview says whether each drop is filled, never what it holds; the drop is destroyed once the batch ran. Over a non-https hub the drop is refused. A candidate that needs a secret nobody supplied is `needs-secret`.',
+    'Add cameras: `candidateIds` from configure_camera_scan (a discovered device is adopted, an integration candidate is set up), or `manual` {addonId, config} for a camera typed by hand. Each lands in its provider\'s integration (the hub decides which: its default one, created when it has none; `integrationId` names another). Two steps: call without confirm_token for a preview and ONE one-shot token for the whole batch, then again with the SAME arguments and that token. The answer lists every candidate as adopted (a device) / integration-created (an integration) / failed / not-found-after-adopt, and `created` counts the devices the hub gained (a multi-lens camera is a container plus its lenses; `countMismatch` when fewer appeared than were acknowledged). `params` carries non-secret form values for every candidate. A camera PASSWORD is never an argument: ask for it with configure_secret_request kind="device-creation" (addonId = the provider, field = its password field), then name the returned dropId in `secretDrops` (optionally scoped to some `candidateIds`, so one batch can carry several passwords). The preview says whether each drop is filled, never what it holds; the drop is destroyed once the batch ran. Over a non-https hub the drop is refused. A candidate that needs a secret nobody supplied is `needs-secret`.',
     {
       candidateIds: z.array(z.string().min(1)).min(1).max(50).optional(),
       manual: z

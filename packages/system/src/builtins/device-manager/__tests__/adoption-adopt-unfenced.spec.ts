@@ -8,7 +8,7 @@
  */
 import type { ICapabilityRegistry, IDeviceManagerProvider } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { asDevice, FakeDevice, setup } from './device-manager-harness.js'
+import { asDevice, FakeDevice, integrationOf, setup } from './device-manager-harness.js'
 
 const ADDON = 'provider-dreame'
 const STABLE = 'dreame:int_0009:2045106661'
@@ -66,6 +66,7 @@ describe('deviceAdoption.adopt lifts the removal fence', () => {
   it('adopts a device that was removed moments ago, and still refuses an unrelated allocate', async () => {
     const holder: { provider: IDeviceManagerProvider | null } = { provider: null }
     const h = await setup({
+      integrations: async () => [integrationOf(ADDON, 'int_0009')],
       capabilityRegistry: adoptionRegistry(async (provider) => {
         const allocated = await provider.allocateDeviceId({ addonId: ADDON, stableId: STABLE })
         return {

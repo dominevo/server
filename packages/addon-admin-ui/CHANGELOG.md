@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- Scan network says under which integration a found device was added, and shows the reason when the hub refuses it
 
 ## [0.1.172] - 2026-12-25
 

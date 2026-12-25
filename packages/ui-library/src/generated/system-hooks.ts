@@ -1055,6 +1055,12 @@ export const useDeviceManagerSetType: typeof trpc.deviceManager.setType.useMutat
 /** Generated alias around `trpc.deviceManager.setIntegrationId.useMutation`. */
 export const useDeviceManagerSetIntegrationId: typeof trpc.deviceManager.setIntegrationId.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setIntegrationId.useMutation)
 
+/** Generated alias around `trpc.deviceManager.moveToIntegration.useMutation`. */
+export const useDeviceManagerMoveToIntegration: typeof trpc.deviceManager.moveToIntegration.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.moveToIntegration.useMutation)
+
+/** Generated alias around `trpc.deviceManager.previewDeviceOwner.useQuery`. */
+export const useDeviceManagerPreviewDeviceOwner: typeof trpc.deviceManager.previewDeviceOwner.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.previewDeviceOwner.useQuery)
+
 /** Generated alias around `trpc.deviceManager.setLinkDeviceId.useMutation`. */
 export const useDeviceManagerSetLinkDeviceId: typeof trpc.deviceManager.setLinkDeviceId.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setLinkDeviceId.useMutation)
 

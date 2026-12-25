@@ -298,6 +298,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule of an add-on says which of its destinations are switched off or gone, only to a person who may see all of them
 - The hub proxy drops every caller and share header a client sends to an addon and writes its own, on HTTP as on WebSocket
 - A phone that loses the answer while it renews its sign-in can ask again and stays signed in; apps that do not use this see no change
+- A device added while another add of its addon runs is never removed by mistake, and a camera is never put under a recorder whose kind is not known yet
 
 ### Removed
 

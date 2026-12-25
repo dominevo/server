@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1692 shared schemas.**
+**1693 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2727,6 +2727,12 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `streams`: `Record<string, StreamNetworkStatsSchema>`
 - `client?`: `ClientNetworkStatsSchema`
 
+### `DeviceOwnerPreviewSchema`
+
+- `{ kind: "integration"; integrationId: string; name: string }`
+- `{ kind: "create"; name: string }`
+- `{ kind: "none" }`
+
 ### `DeviceReferenceSchema`
 
 - `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
@@ -4659,6 +4665,7 @@ Enum: `"devices" \| "services"`
 - `configured`: `boolean`
 - `enabled?`: `boolean`
 - `kind`: `string`
+- `kindUnread?`: `boolean`
 - `allows?`: `{ edit: boolean; delete: boolean }`
 - `formValues`: `Record<string, unknown>`
 - `status?`: `IntegrationInstanceStatusSchema`

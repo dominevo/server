@@ -88,7 +88,11 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
         },
       ],
     },
-    'integrations.listByAddon': [{ id: 'int-reolink', name: 'Reolink - Home' }],
+    'deviceManager.previewDeviceOwner': {
+      kind: 'integration',
+      integrationId: 'int-reolink',
+      name: 'Reolink - Home',
+    },
     'integrationInstances.describe': {
       kinds: [{ id: 'reolink', functionCap: 'device-provider' }],
     },

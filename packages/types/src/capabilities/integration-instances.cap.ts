@@ -224,6 +224,12 @@ export const IntegrationInstanceSchema = z.object({
   /** The kind of this instance: exactly one of `describe().kinds[].id` (D1013 rule 2). */
   kind: z.string().min(1),
   /**
+   * The provider has not read yet which of its kinds this instance is, so `kind` is only the form it
+   * shows meanwhile. Nothing may be decided on it: the hub never puts a device under such an
+   * instance by itself (D1256).
+   */
+  kindUnread: z.boolean().optional(),
+  /**
    * Which writes the provider accepts on this instance. Absent means both (a provider that says
    * nothing is unchanged); `false` hides the action in the UI, and the provider still refuses it.
    */
@@ -260,6 +266,9 @@ const IntegrationInstanceRedirectSchema = z.object({
   model: z.string().optional(),
 })
 export type IntegrationInstanceRedirect = z.infer<typeof IntegrationInstanceRedirectSchema>
+
+/** A redirect logs in to the typed address (20 s) and then adds the device through the hub (60 s). */
+const INSTANCE_REDIRECT_TIMEOUT_MS = 90_000
 
 export const integrationInstancesCapability = {
   name: 'integration-instances',
@@ -350,7 +359,12 @@ export const integrationInstancesCapability = {
         kind: z.string().min(1).optional(),
       }),
       IntegrationInstanceRedirectSchema.nullable(),
-      { kind: 'mutation', auth: 'protected', caller: 'scoped' },
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        caller: 'scoped',
+        timeoutMs: INSTANCE_REDIRECT_TIMEOUT_MS,
+      },
     ),
     /** Create or change an integration instance. */
     updateInstance: method(IntegrationInstancePatchSchema, z.object({ ok: z.literal(true) }), {

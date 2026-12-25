@@ -6,12 +6,14 @@
 import type { DiscoveredChildDevice, ICapabilityRegistry } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { setup } from './device-manager-harness.js'
+import { integrationOf, registerAdopted, setup } from './device-manager-harness.js'
 
 const ids = { addonId: 'provider-fuel', integrationId: 'int_1' }
 
 class Source {
   private next = 300
+  /** Puts the adopted device in the hub, as a real provider does. */
+  register: (deviceId: number) => Promise<void> = async () => {}
   async listCandidates(): Promise<{ candidates: DiscoveredChildDevice[] }> {
     return {
       candidates: ['a', 'b'].map((id) => ({
@@ -27,7 +29,9 @@ class Source {
   }
   async adopt(input: { childNativeIds: readonly string[] }) {
     const id = input.childNativeIds[0] ?? ''
-    return { adopted: [{ childNativeId: id, parentDeviceId: this.next++, accessoryDeviceIds: [] }] }
+    const parentDeviceId = this.next++
+    await this.register(parentDeviceId)
+    return { adopted: [{ childNativeId: id, parentDeviceId, accessoryDeviceIds: [] }] }
   }
 }
 
@@ -42,7 +46,12 @@ function registryServing(source: Source): ICapabilityRegistry {
 
 describe('adoption jobs do not use the jobs ledger', () => {
   it('runs a job to completion, visible through adoptionListJobs, with no ledger call', async () => {
-    const h = await setup({ capabilityRegistry: registryServing(new Source()) })
+    const source = new Source()
+    const h = await setup({
+      capabilityRegistry: registryServing(source),
+      integrations: async () => [integrationOf(ids.addonId, ids.integrationId)],
+    })
+    source.register = (deviceId) => registerAdopted(h, ids.addonId, deviceId)
     const { jobId } = await h.provider.adoptionStartJob({
       ...ids,
       childNativeIds: ['a', 'b'],

@@ -4,7 +4,7 @@
  * default integration instead of making an empty hub.
  */
 import type { IntegrationInstanceRedirect } from '@dominevo/types'
-import { makeInMemoryRecords } from '@dominevo/types'
+import { integrationInstancesCapability, makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { redirectCameraHost } from '../reolink-camera-redirect.js'
 import {
@@ -18,6 +18,7 @@ import {
   type ReolinkHostInfo,
   type ReolinkHubProbeFactory,
   testReolinkHubConnection,
+  REOLINK_HUB_TEST_DEADLINE_MS,
 } from '../reolink-connection-test.js'
 
 const VALUES = {
@@ -156,6 +157,13 @@ describe('redirectCameraHost', () => {
 })
 
 describe('the integration provider handed to the hub', () => {
+  it('the hub waits for the whole redirect: the login, then the add through the hub', () => {
+    const addThroughHubMs = 60_000 // the transport default, which `createDevice` keeps
+    expect(integrationInstancesCapability.methods.redirectInstance.timeoutMs).toBeGreaterThan(
+      REOLINK_HUB_TEST_DEADLINE_MS + addThroughHubMs,
+    )
+  })
+
   async function providerWith(
     redirect: Parameters<typeof reolinkInstancesProvider>[1]['cameraRedirect'],
   ) {
