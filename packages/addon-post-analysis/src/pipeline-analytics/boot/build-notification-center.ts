@@ -217,6 +217,9 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // reaches the operator through a system-event rule, and this read is the
       // reconcile that covers a dropped `alert.episode` announcement (D11).
       readAlerts: () => api.alerts.list.query({ limit: 5000 }),
+      readRunningServerVersion: async (nodeId: string) =>
+        (await api.serverManagement.getServerPackageStatus.query({ nodeId })).runningVersion,
+      readClusterUpdateJob: () => api.clusterUpdate.getClusterUpdateJob.query({}),
       // Sun-relative schedule windows: read at start and on the reload tick, never per event.
       readSiteReading: () => api.system.getSiteLocation.query(),
       readSiteModes: async () => (await api.siteModes.getModes.query({})).modes,

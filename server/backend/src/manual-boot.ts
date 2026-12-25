@@ -503,7 +503,12 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
     createNodeRootPackageLookup(moleculerService, serverUpdateService),
     (nodeId) => moleculerService.isNodeRegistered(nodeId),
   )
-  const postBootService = new PostBootService(addonRegistryService, eventBusService, loggingService)
+  const postBootService = new PostBootService(
+    addonRegistryService,
+    eventBusService,
+    loggingService,
+    () => serverUpdateService.getRunningRootPackage(),
+  )
 
   // ---- Update availability poller ---------------------------------------
   // "Tell me, don't install." Deliberately NOT gated on the auto-update

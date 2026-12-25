@@ -21,6 +21,7 @@
  *    in the {@link RootRestartUpdate} the update engine hands to the restart
  *    seam.
  */
+import type { PendingRestartMarker } from '@dominevo/server/system'
 import type { PendingRestartMarkerPayload } from '@dominevo/types'
 import type { RootRestartUpdate } from '../../server-root/index.js'
 
@@ -57,6 +58,36 @@ export function buildRestartMarker(input: RestartMarkerInput): PendingRestartMar
     packageName: update?.packageName ?? ROOT_PACKAGE_NAME,
     ...(update?.fromVersion !== undefined ? { fromVersion: update.fromVersion } : {}),
     ...(toVersion !== undefined ? { toVersion } : {}),
+  }
+}
+
+/** The root package this process runs, read once at boot (`getRunningRootPackage`). */
+export interface RunningRootPackage {
+  readonly name: string
+  readonly version: string | null
+}
+
+/**
+ * The landing: the marker as it was written, plus the version this process
+ * really runs (planning#1580). `toVersion` is what was ASKED; only a boot that
+ * reads itself back can say the update did not take. Absent when it could not
+ * be read, or when the marker is about another package (D393).
+ */
+export function restartCompletedPayload(
+  marker: PendingRestartMarker,
+  nodeId: string,
+  running: RunningRootPackage | null,
+): PendingRestartMarkerPayload {
+  const runningVersion = running?.name === marker.packageName ? running?.version : null
+  return {
+    kind: marker.kind,
+    requestedAt: marker.requestedAt,
+    nodeId,
+    ...(marker.packageName !== undefined ? { packageName: marker.packageName } : {}),
+    ...(marker.fromVersion !== undefined ? { fromVersion: marker.fromVersion } : {}),
+    ...(marker.toVersion !== undefined ? { toVersion: marker.toVersion } : {}),
+    ...(marker.requestedBy !== undefined ? { requestedBy: marker.requestedBy } : {}),
+    ...(typeof runningVersion === 'string' ? { runningVersion } : {}),
   }
 }
 

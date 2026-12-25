@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The device status says when an online is only assumed after a restart (#1580)
+
 ## [0.1.143] - 2026-12-25
 
 ### Added

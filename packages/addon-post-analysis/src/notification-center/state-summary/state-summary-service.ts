@@ -22,7 +22,7 @@ import type { NcLivenessRow } from '../liveness-ledger.js'
 import type { NcRuleSubject, NcSystemEventSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
-import type { AddonUpdateComplete } from '../update-complete-coalescer.js'
+import type { AddonUpdateComplete } from '../addon-update-complete.js'
 import { type NcRunnerStateReads, readRunningRunners } from './runner-recovery.js'
 import {
   type NcConsumableHistoryFacts,

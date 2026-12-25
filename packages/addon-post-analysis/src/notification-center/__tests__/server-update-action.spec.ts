@@ -21,6 +21,7 @@ import { ncPruneWindowsPort, makeNcRecords, ncTable } from './support/nc-test-de
 import { buildActionUrl } from '../action-token.js'
 import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
 import { NotificationCenter } from '../index.js'
+import { ROLLOUT_QUIET_MS, ROLLOUT_TICK_MS } from '../update-rollout.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 
 const BASE = 'https://dominevo.example.top'
@@ -74,6 +75,7 @@ async function makeHarness(options: HarnessOptions = {}): Promise<Harness> {
   }
   const baseUrl = options.baseUrl === undefined ? BASE : options.baseUrl
 
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   let built: NotificationCenter | null = null
   const center = new NotificationCenter({
     deviceSettings: makeFakeDeviceSettings(),
@@ -176,6 +178,8 @@ function serverAvailable(node: string) {
 
 async function deliver(h: Harness, event: ReturnType<typeof serverAvailable>): Promise<void> {
   h.center.onSystemEvent(event)
+  // An available update is held for the quiet time of a rollout (planning#1580).
+  await vi.advanceTimersByTimeAsync(ROLLOUT_QUIET_MS + ROLLOUT_TICK_MS)
   await vi.waitFor(() => {
     expect(h.rows()).toBeGreaterThan(0)
   })
@@ -196,6 +200,7 @@ async function tap(h: Harness, url: string): Promise<string> {
 afterEach(async () => {
   await Promise.all(centers.map((center) => center.stop()))
   centers.length = 0
+  vi.useRealTimers()
 })
 
 describe('a server-update notification carries a button that stages it on the named node', () => {
@@ -317,6 +322,7 @@ describe('what the server-update button REFUSES to be', () => {
         },
       ),
     )
+    await vi.advanceTimersByTimeAsync(ROLLOUT_QUIET_MS + ROLLOUT_TICK_MS)
     await vi.waitFor(() => {
       expect(h.rows()).toBeGreaterThan(0)
     })

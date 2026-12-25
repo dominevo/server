@@ -42,6 +42,7 @@ async function startCenter(world: InMemoryRecords): Promise<NotificationCenter> 
   })
   centers.push(center)
   await center.start({ evaluation: true })
+  await center.whenHydrated()
   return center
 }
 

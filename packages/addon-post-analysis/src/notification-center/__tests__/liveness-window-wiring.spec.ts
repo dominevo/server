@@ -43,6 +43,7 @@ async function startCenter(world: InMemoryRecords): Promise<NotificationCenter> 
   })
   centers.push(center)
   await center.start({ evaluation: true })
+  await center.whenHydrated()
   await center.buildProvider().createRule({
     caller: { userId: 'admin', isAdmin: true },
     rule: NcRuleInputSchema.parse({

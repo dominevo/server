@@ -190,6 +190,14 @@ export interface NcRuleFireRef {
 /** Normalized infrastructure event frozen through evaluation and delivery. */
 export interface NcSystemEventSubject {
   readonly kind: NcSystemEventKind
+  /**
+   * Other kinds this ONE message also stands for (planning#1580): a settled
+   * update speaks for the `node-updating` of each node, so a rule that names only
+   * that kind still hears it. A rule matches on the first of its own kinds.
+   */
+  readonly alsoKinds?: readonly NcSystemEventKind[]
+  /** Good news in the night: delivered without a sound, whatever the rule's priority. */
+  readonly silent?: true
   readonly subject: string
   /**
    * The catalog keys and the params to fill them, frozen at intake.
@@ -1580,9 +1588,10 @@ function systemEventExclusion(
   condition: NcSystemEventCondition,
   subject: NcSystemEventSubject,
 ): NcSystemEventExclusion | undefined {
-  if (!condition.kinds.includes(subject.kind)) return 'kinds'
+  const kind = matchedSystemEventKind(condition.kinds, subject)
+  if (kind === undefined) return 'kinds'
   const applies = (filter: NcSystemEventFilterKey): boolean =>
-    systemEventFilterApplies(subject.kind, filter)
+    systemEventFilterApplies(kind, filter)
   if (condition.deviceIds !== undefined && applies('deviceIds')) {
     if (subject.deviceId === undefined || !condition.deviceIds.includes(subject.deviceId)) {
       return 'deviceIds'
@@ -1698,6 +1707,14 @@ function systemEventExclusion(
     }
   }
   return undefined
+}
+
+/** The kind of `kinds` this subject is matched as: its own first, then what it also stands for. */
+export function matchedSystemEventKind(
+  kinds: readonly NcSystemEventKind[],
+  subject: Pick<NcSystemEventSubject, 'kind' | 'alsoKinds'>,
+): NcSystemEventKind | undefined {
+  return [subject.kind, ...(subject.alsoKinds ?? [])].find((kind) => kinds.includes(kind))
 }
 
 function subjectNodes(subject: NcSystemEventSubject): readonly string[] {

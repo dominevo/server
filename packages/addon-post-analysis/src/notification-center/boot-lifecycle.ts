@@ -32,7 +32,8 @@ import { NcSummaryProducer } from './summary/summary-producer.js'
 import { NcSummaryStore } from './summary/summary-store.js'
 import { TimelapseScheduler } from './timelapse/timelapse-scheduler.js'
 import { TimelapseStore } from './timelapse/timelapse-store.js'
-import { AddonUpdateCoalescer } from './update-complete-coalescer.js'
+import type { NcRecordingEpisodes } from './recording-episodes.js'
+import type { NcUpdateRollouts } from './update-rollout.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { IScopedLogger } from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
@@ -43,7 +44,8 @@ export const DEFAULT_RULE_RELOAD_INTERVAL_MS = 30_000
 export const NC_ALERT_RECONCILE_INTERVAL_MS = 5 * 60_000
 
 export interface BootLifecycleHost {
-  readonly addonUpdates: AddonUpdateCoalescer
+  readonly updateRollouts: NcUpdateRollouts
+  readonly recordingEpisodes: NcRecordingEpisodes
   alertReconcileTimer: ReturnType<typeof setInterval> | null
   readonly alertStore: NcAlertStore
   armBootBackfill(): void
@@ -320,6 +322,10 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   ) {
     return
   }
+  // Before the liveness ledger: its overdue "did not come back" asks the rollout
+  // whether that node was already announced (planning#1580).
+  if (!(await phase('updateRollouts', () => host.updateRollouts.start()))) return
+  if (!(await phase('recordingEpisodes', () => host.recordingEpisodes.load()))) return
   if (!(await phase('liveness', () => host.hydrateLiveness()))) return
   // The alert episodes already notified, then ONE reconcile from the alerts
   // store: an open critical alert raised while this centre was down (or whose
@@ -439,7 +445,7 @@ export async function stop(host: BootLifecycleHost): Promise<void> {
   // nothing else — the same trade the group buffer makes.
   host.stills?.clear()
   host.linkedStills?.clear()
-  host.addonUpdates.dispose()
+  host.updateRollouts.dispose()
   host.livenessHoldoff.dispose()
   host.sensorDwell.dispose()
   host.nodeLivenessHoldoff.dispose()

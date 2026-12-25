@@ -33,6 +33,7 @@ export interface NcDeviceRowKind {
 /** The kinds whose rows can be about a device. */
 export const NC_DEVICE_ROW_KINDS: readonly NcDeviceRowKind[] = [
   { key: 'nc-liveness', kind: ncDurableRecordKinds.liveness },
+  { key: 'nc-recording-episodes', kind: ncDurableRecordKinds['recording-episodes'] },
   { key: 'nc-device-alerts', kind: ncDurableRecordKinds['device-alerts'] },
   { key: 'nc-system-state', kind: ncDurableRecordKinds['system-state'] },
   {

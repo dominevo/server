@@ -38,7 +38,7 @@ import { BootWindowRows } from '../boot-window-rows.js'
 import { DurableLedger, type DurableLedgerSpec } from '../../durable/durable-ledger.js'
 import { type DurableKindDeps } from '../../durable/durable-wiring.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
-import type { AddonUpdateComplete } from '../update-complete-coalescer.js'
+import type { AddonUpdateComplete } from '../addon-update-complete.js'
 import type { NcSystemEventSubject } from '../rule-engine.js'
 
 /**

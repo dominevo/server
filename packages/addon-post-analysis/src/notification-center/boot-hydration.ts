@@ -21,6 +21,7 @@ import { discardedLivenessEvent } from './event-intake.js'
 import { NcLivenessLedger } from './liveness-ledger.js'
 import type { DeviceLivenessHoldoff } from './liveness-holdoff.js'
 import type { NcPlannedUpdateReturn } from './planned-update-return.js'
+import type { NcRecordingEpisodes } from './recording-episodes.js'
 import { OccupancyStore } from './occupancy-store.js'
 import type { NcOutboxEnqueueInput } from './outbox.js'
 import { NcOutbox } from './outbox.js'
@@ -64,6 +65,7 @@ export interface BootHydrationHost {
   readonly now: () => number
   readonly occupancyStore: OccupancyStore
   readonly sensorDwell: NcSensorDwellWatch
+  readonly recordingEpisodes: NcRecordingEpisodes
   readonly outbox: NcOutbox
   panelGateWords: NcPanelGateWords | null
   readonly pruner: NcDeletedSubjectPruner
@@ -274,6 +276,7 @@ export async function removeDeviceData(
         host.stateSummary.evictDevice(id)
         host.occupancyStore.evictDevice(id)
         host.sensorDwell.evictDevice(id)
+        host.recordingEpisodes.evictDevice(id)
       },
     },
     deviceId,

@@ -1278,12 +1278,40 @@ never an update on one side and a restart on the other. The runner declares
 the category in `NC_SYSTEM_EVENT_CATEGORIES`, or an agent's announcement is
 filtered out (D718).
 
-A hub restart can leave its own "updating" undelivered; the outbox retries it
-after the reboot. `restart-supersede.ts` records every `server-updated` heard
-(node + version) and the outbox executor drops a `node-updating` row whose
-update already landed: `node-updating not sent — the update already landed`
-(INFO, `nodeId`, `toVersion`). The viewer mirrors both kinds (1.0.667), so they
-are served in the template catalog again.
+The viewer mirrors both kinds (1.0.667), so they are served in the template
+catalog again.
+
+#### An update is one message ([D1253](../decisions/adr-1253-an-update-is-one-message-and-its-facts-are-read-back.md), 2026-12-25)
+
+`node-updating`, `server-updated`, `addon-updated` and the two
+`*-update-available` server and addon kinds are not sent when heard:
+`takenByRollout` (`system-events.ts`) hands them to `NcUpdateRollouts`
+(`update-rollout.ts`), a durable ledger (records kind `update-rollouts`).
+
+| Situation | What is sent |
+| --- | --- |
+| every node landed, the job over, `ROLLOUT_QUIET_MS` (5 min) without activity | one `server-updated`: the version, each node, the addons that landed |
+| only addons landed | one `addon-updated` |
+| a node returns on another version (`runningVersion` of `system.restart-completed`, or `getServerPackageStatus`) | `system.update-failed.*` at once |
+| nothing confirms a node within `ROLLOUT_NODE_DEADLINE_MS` (12 min) | the same, `unconfirmed`; not repeated if the missed return was already announced |
+| the cluster-update job failed (read by RPC every 30 s) | the same, `stopped`, with the job's detail |
+| a version or addon became available | after the same 5 min, and only what no rollout installed |
+
+A success between 22:00 and 07:00 in the hub's zone (`quiet-night.ts`) has its
+priority capped at 2, which every notifier delivers without a sound. Failures are
+not capped. `alsoKinds` on the subject lets a rule that names only one of the
+replaced kinds match the one message.
+
+Logs: `update rollout: node joined`, `update rollout: node failed, announced now`,
+`update rollout settled`, `update available held`, `update available not announced`
+(with the reason).
+
+**After a restart, device and recording states are a baseline.** The hub's mirror
+marks an online nobody confirmed, over a stored offline, `presumed` on the
+`device-status` slice; the centre drops it (`presumed-online`) and after 30 min
+takes it as the baseline without a notification. `recording-episodes.ts` remembers
+which cameras were announced as not recording: a stall the recorder cannot date
+(`sinceStart`) is not said twice, and "recording again" needs an announced stall.
 
 **A node that announced an update is told about, never silenced.**
 `planned-update-window.ts` records the last `node-updating` / `node-restarting`

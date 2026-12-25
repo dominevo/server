@@ -60,7 +60,7 @@ import {
   announceProductVersionChange,
   buildNodeUpdateAnnouncement,
 } from '../core/updates/node-update-announcement.js'
-import { buildRestartMarker } from '../core/updates/restart-marker.js'
+import { buildRestartMarker, restartCompletedPayload } from '../core/updates/restart-marker.js'
 import { killSelfHard } from './agent-shutdown.js'
 
 /**
@@ -400,15 +400,7 @@ export class AgentUpdateService extends RootUpdateService {
     if (bus === null) return
     const marker = readPendingRestart(this.agentDataDir)
     if (marker === null) return
-    const payload: PendingRestartMarkerPayload = {
-      kind: marker.kind,
-      requestedAt: marker.requestedAt,
-      nodeId: this.nodeId,
-      ...(marker.packageName !== undefined ? { packageName: marker.packageName } : {}),
-      ...(marker.fromVersion !== undefined ? { fromVersion: marker.fromVersion } : {}),
-      ...(marker.toVersion !== undefined ? { toVersion: marker.toVersion } : {}),
-      ...(marker.requestedBy !== undefined ? { requestedBy: marker.requestedBy } : {}),
-    }
+    const payload = restartCompletedPayload(marker, this.nodeId, this.getRunningRootPackage())
     bus.emit({
       id: randomUUID(),
       timestamp: new Date(),

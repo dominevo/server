@@ -10,6 +10,9 @@ applies-to:
   - packages/types/src/capabilities/notification-rules.cap.ts
 ---
 
+Amended by [D1253](adr-1253-an-update-is-one-message-and-its-facts-are-read-back.md): the addon updates of one rollout are
+batched by the rollout ledger, not by a sliding 30 s window.
+
 ## Context
 
 On 2026-11-12 the hub delivered a notification for every device that flipped,

@@ -8,7 +8,7 @@ applies-to:
   - packages/system/src/kernel/lifecycle/lifecycle-job-engine.ts
   - server/backend/src/core/addon/addon-package.service.ts
   - server/backend/src/core/addon/addon-registry.service.ts
-  - packages/addon-post-analysis/src/notification-center/update-complete-coalescer.ts
+  - packages/addon-post-analysis/src/notification-center/addon-update-complete.ts
   - packages/addon-post-analysis/src/notification-center/system-event-tap-url.ts
 ---
 

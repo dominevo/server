@@ -16,6 +16,7 @@ import type { NcEventOrigin, NcRuleOutcome } from './event-intake.js'
 import { linkedCameraMode, linkedMediaOwners } from './linked-camera-media.js'
 import { noMatchReportKey } from './no-match-report-key.js'
 import type { NcOutboxEnqueueInput, NcOutboxOccupancySubject, NcOutboxPayload } from './outbox.js'
+import { SILENT_PRIORITY, silentParams } from './quiet-night.js'
 import { coverHoldMs, coverWinnersFor } from './replace-cover.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { frozenRuleAiPolicy } from './rule-ai-policy.js'
@@ -231,7 +232,16 @@ export function buildEntries(
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
-    const own = targetDelivery(rule, target, subject.systemEvent?.faultSeverity)
+    const configured = targetDelivery(rule, target, subject.systemEvent?.faultSeverity)
+    // planning#1580: good news in the night is delivered, without a sound.
+    const own =
+      subject.systemEvent?.silent === true
+        ? {
+            ...configured,
+            priority: Math.min(configured.priority, SILENT_PRIORITY),
+            params: silentParams(configured.params),
+          }
+        : configured
     const base: NcOutboxPayload = {
       ruleName: rule.name,
       delivery: rule.delivery,

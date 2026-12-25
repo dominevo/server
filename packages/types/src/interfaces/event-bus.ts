@@ -750,6 +750,12 @@ export interface PendingRestartMarkerPayload {
   readonly requestedAt: number
   /** Node that completed the restart, when known. */
   readonly nodeId?: string
+  /**
+   * The version the process that completed the restart really RUNS. Only on
+   * `system.restart-completed`; absent when it could not be read. Different
+   * from `toVersion` means the update did not take.
+   */
+  readonly runningVersion?: string
   readonly [key: string]: unknown
 }
 
@@ -1196,7 +1202,17 @@ export interface EventCatalog {
     deviceId: number
     idleMs: number
     thresholdMs: number
+    /**
+     * The recorder has seen no segment of this camera since it STARTED: this may
+     * be a stall it already reported before the restart (planning#1580). Absent
+     * means the stall began under the running recorder.
+     */
+    sinceStart?: true
   }
+  /**
+   * Segments land again after a reported stall, and once per recorder start on
+   * the first segment it writes itself (it cannot know what it reported before).
+   */
   'recording.health.ok': { deviceId: number }
   'recording.storage.critical': { deviceId: number; usagePercent?: number }
   'storage.location.low': {

@@ -15,6 +15,8 @@ interface Emitted {
 interface Subject {
   online: boolean
   readonly emitted: Emitted[]
+  /** Every `markOnline` call, an unchanged value included. */
+  readonly marked: boolean[]
   readonly reachability: {
     readonly noteFailure: ReturnType<typeof vi.fn>
     readonly noteReachable: ReturnType<typeof vi.fn>
@@ -25,6 +27,7 @@ interface Subject {
 
 function makeSubject(opts: { online: boolean; isBattery?: boolean; hubChild?: boolean }): Subject {
   const emitted: Emitted[] = []
+  const marked: boolean[] = []
   const warn = vi.fn()
   const subject = {
     id: 108,
@@ -36,6 +39,7 @@ function makeSubject(opts: { online: boolean; isBattery?: boolean; hubChild?: bo
     reconnectAttempts: 0,
     lastEventAt: 0,
     emitted,
+    marked,
     warn,
     reachability: {
       noteFailure: vi.fn(),
@@ -48,6 +52,7 @@ function makeSubject(opts: { online: boolean; isBattery?: boolean; hubChild?: bo
     ownsReachability: ReolinkCamera.prototype['ownsReachability'],
     noteUnreachable: ReolinkCamera.prototype['noteUnreachable'],
     markOnline(next: boolean): void {
+      marked.push(next)
       subject.online = next
     },
     markPassiveContact: vi.fn(),
@@ -113,5 +118,38 @@ describe('ReolinkCamera — offline from sustained unreachability (D904)', () =>
     expect(s.emitted.map((e) => e.category)).toEqual([EventCategory.DeviceOffline])
     expect(s.emitted[0]?.data).toMatchObject({ reason: 'firmware-push' })
     expect(s.reachability.reset).toHaveBeenCalled()
+  })
+})
+
+// planning#1580: after a restart the driver already reads itself online, by
+// assumption. The camera's own word has to be said, or nothing confirms it.
+describe('ReolinkCamera — an online assumed at start is confirmed by contact (planning#1580)', () => {
+  it('an answered login says online even though the driver already believed it', () => {
+    const s = makeSubject({ online: true })
+    ReolinkCamera.prototype['noteContact'].call(s)
+    expect(s.marked).toEqual([true])
+    expect(s.reachability.noteReachable).toHaveBeenCalledOnce()
+    expect(s.emitted).toEqual([])
+  })
+
+  it('a battery camera that answered says online, and opens no reachability verdict', () => {
+    const s = makeSubject({ online: true, isBattery: true })
+    ReolinkCamera.prototype['noteContact'].call(s)
+    expect(s.marked).toEqual([true])
+    expect(s.reachability.noteReachable).not.toHaveBeenCalled()
+  })
+
+  it('a camera marked offline comes back through the reachability verdict, not a second path', () => {
+    const s = makeSubject({ online: false })
+    ReolinkCamera.prototype['noteContact'].call(s)
+    expect(s.marked).toEqual([])
+    expect(s.reachability.noteReachable).toHaveBeenCalledOnce()
+  })
+
+  it('a firmware online push on a camera believed online confirms it and announces nothing', () => {
+    const s = makeSubject({ online: true })
+    ReolinkCamera.prototype.handleSimpleEvent.call(s, { type: 'online', channel: 0, timestamp: 5 })
+    expect(s.marked).toEqual([true])
+    expect(s.emitted).toEqual([])
   })
 })

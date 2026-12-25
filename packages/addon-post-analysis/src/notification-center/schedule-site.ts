@@ -42,6 +42,11 @@ export class ScheduleSiteCache {
     return siteWithModes(base, this.modes === undefined ? null : { modes: this.modes })
   }
 
+  /** The hub's time zone, once the site was read; `undefined` before. */
+  timeZone(): string | undefined {
+    return this.zone
+  }
+
   /**
    * Re-read the site, waiting at most `ms` for the answer. The read keeps running past the bound
    * and still lands in the cache; this only stops `start()` waiting on a slow one.

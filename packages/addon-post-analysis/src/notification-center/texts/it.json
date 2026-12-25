@@ -220,6 +220,16 @@
   "system.server-updated.body": "{{packageName}} sul nodo {{nodeName}} è ora {{toVersion}} (era {{fromVersion}})",
   "system.server-updated.body.toOnly": "{{packageName}} sul nodo {{nodeName}} è ora {{toVersion}}",
   "system.server-updated.body.plain": "{{packageName}} sul nodo {{nodeName}} è stato aggiornato",
+  "system.server-updated.title.nodes": {
+    "one": "{{count}} nodo aggiornato a {{toVersion}}",
+    "other": "{{count}} nodi aggiornati a {{toVersion}}"
+  },
+  "system.server-updated.body.list": "{{list}}",
+  "system.server-updated.body.someFailed": "{{list}}\nNon aggiornati: {{names}}",
+  "system.update-failed.title": "Aggiornamento non riuscito — {{nodeName}}",
+  "system.update-failed.body.other-version": "{{nodeName}} dovrebbe avere la {{toVersion}} ma è tornato con la {{currentVersion}}",
+  "system.update-failed.body.unconfirmed": "{{nodeName}} non ha confermato la {{toVersion}} dopo il riavvio",
+  "system.update-failed.body.stopped": "L'aggiornamento alla {{toVersion}} si è fermato su {{nodeName}}: {{message}}",
   "system.node-restarting.title": "Nodo in riavvio — {{nodeName}}",
   "system.node-restarting.body": "{{nodeName}} si sta riavviando e tornerà a breve",
   "system.node-updating.title": "Nodo in aggiornamento — {{nodeName}}",

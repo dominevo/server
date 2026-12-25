@@ -2897,6 +2897,7 @@ Enum: `"open" \| "closed"`
 - `online`: `boolean`
 - `lastChangedAt`: `number`
 - `unknown?`: `true`
+- `presumed?`: `true`
 - `lastSeenAt?`: `number`
 - `missingSecrets?`: `string[]`
 
