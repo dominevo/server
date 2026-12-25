@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.216] - 2026-12-25
+
 ### Changed
 
 - A device is always added under an integration: the hub picks the default one, creates it when the addon has none, and refuses with a reason instead of leaving the device without one

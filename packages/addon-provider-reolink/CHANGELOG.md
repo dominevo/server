@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-25
+
 ### Changed
 
 - A camera typed into the NVR form is added by the hub like any other, under the one default Reolink integration, and an NVR is never taken for it

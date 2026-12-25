@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.85] - 2026-12-25
+
 ### Changed
 
 - The camera tools let the hub choose the integration instead of refusing when a provider has several
