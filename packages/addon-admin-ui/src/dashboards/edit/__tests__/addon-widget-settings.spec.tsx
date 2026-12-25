@@ -1,19 +1,28 @@
 /** The settings of a widget of an addon: the form its schema draws, and nothing it did not ask. */
 import type { WidgetMetadataEntry } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addonWidget, listed } from '../../__fixtures__/addon-widgets'
 import { AddonWidgetSettings } from '../AddonWidgetSettings'
 import type { WidgetContent } from '../WidgetSettings'
 
-vi.mock('@dominevo/ui-library', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
-    <button type="button" onClick={() => props.onChange({ deviceId: 102 })}>
-      Pick 102
-    </button>
-  ),
-}))
+const form = vi.hoisted(() => ({ broken: false }))
+vi.mock('@dominevo/ui-library', async (importOriginal) => {
+  const library = await importOriginal<typeof import('@dominevo/ui-library')>()
+  return {
+    ...library,
+    ConfigFormBuilder: (props: ComponentProps<typeof library.ConfigFormBuilder>) => {
+      if (form.broken) throw new Error('boom')
+      return <library.ConfigFormBuilder {...props} />
+    },
+    DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
+      <button type="button" onClick={() => props.onChange({ deviceId: 102 })}>
+        Pick 102
+      </button>
+    ),
+  }
+})
 
 const SCHEMA: NonNullable<WidgetMetadataEntry['configSchema']> = {
   sections: [
@@ -75,4 +84,32 @@ it('says why there are no settings when they cannot be read, and keeps what is s
   expect(screen.getByRole('alert').textContent).toContain('settings of this widget cannot be read')
   expect(vi.mocked(console.warn).mock.calls[0]?.join(' ')).toContain('demo/clock')
   expect(done()).toEqual({ config: { kept: 1 }, devices: [101] })
+})
+
+it('stores nothing for a value that was left undefined: a dashboard is JSON', () => {
+  const widget = addonWidget('clock001', [101], { kept: 1, city: undefined })
+  expect(open(listed({ configSchema: SCHEMA }), widget)()).toStrictEqual({
+    config: { kept: 1 },
+    devices: [101],
+  })
+})
+
+it('draws a form that broke again once the addon declares another one', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const settings = (configSchema: typeof SCHEMA) => (
+    <AddonWidgetSettings
+      widget={addonWidget('clock001')}
+      entry={listed({ configSchema })}
+      name="Clock"
+      onDone={() => undefined}
+      onClose={() => undefined}
+    />
+  )
+  form.broken = true
+  const { rerender } = render(settings(SCHEMA))
+  form.broken = false
+  rerender(settings(SCHEMA))
+  expect(screen.getByRole('alert')).toBeTruthy()
+  rerender(settings({ sections: [...SCHEMA.sections] }))
+  expect(screen.getByRole('textbox')).toBeTruthy()
 })

@@ -43,7 +43,7 @@ export interface TileLinkProps {
 export function TileLink({ onPress, children }: TileLinkProps): ReactNode {
   return (
     // ui-check-ok: a text link inside the line of a tile
-    <button type="button" className="cursor-pointer underline" onClick={onPress}>
+    <button type="button" className="cursor-pointer text-left underline" onClick={onPress}>
       {children}
     </button>
   )

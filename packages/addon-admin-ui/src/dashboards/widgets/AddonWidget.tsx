@@ -5,13 +5,14 @@ import {
   type WidgetMetadataEntry,
   WidgetSlot,
 } from '@dominevo/ui-library'
-import { ArrowUpCircle, Puzzle, RefreshCw } from 'lucide-react'
+import { ArrowUpCircle, Hourglass, Puzzle, RefreshCw } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useInstalledAddons } from '../data/use-installed-addons'
 import type { GridSize } from '../model/layout'
 import { CrashedTile } from './CrashedTile'
-import { MissingTile, TileLink, Waiting } from './TileCard'
-import { DASHBOARD_HOST_API, readAddonWidget } from './use-addon-widgets'
+import { MissingTile, TileLink, TileOfDevice, Waiting } from './TileCard'
+import { addonOf, DASHBOARD_HOST_API, readAddonWidget } from './use-addon-widgets'
 import { textSetting } from './widget-props'
 
 interface NewerWidgetProps {
@@ -31,6 +32,38 @@ function NewerWidget({ widgetId, name, hostApi }: NewerWidgetProps): ReactNode {
   return <MissingTile icon={ArrowUpCircle} name={name} line={t('dashboards.widget.needsUpdate')} />
 }
 
+interface MissingWidgetProps {
+  readonly widgetId: string
+  readonly name: string
+  readonly lookAgain: () => void
+}
+
+/** The hub lists nothing of its addon: gone only when the addon is, else it is still starting. */
+function MissingWidget({ widgetId, name, lookAgain }: MissingWidgetProps): ReactNode {
+  const { t } = useTranslation()
+  const installed = useInstalledAddons({ watch: true })
+  if (installed.status === 'pending') return <Waiting />
+  if (installed.status === 'failed') {
+    return (
+      <MissingTile
+        icon={RefreshCw}
+        name={name}
+        line={<TileLink onPress={installed.reload}>{t('dashboards.tile.readFailed')}</TileLink>}
+      />
+    )
+  }
+  if (installed.addons.some(({ id }) => id === addonOf(widgetId))) {
+    return (
+      <MissingTile
+        icon={Hourglass}
+        name={name}
+        line={<TileLink onPress={lookAgain}>{t('dashboards.widget.notReady')}</TileLink>}
+      />
+    )
+  }
+  return <MissingTile icon={Puzzle} name={name} line={t('dashboards.widget.notDrawn')} />
+}
+
 export interface AddonWidgetProps {
   readonly widget: DashboardWidget
   /** In cells. */
@@ -43,14 +76,10 @@ interface MountedWidgetProps extends AddonWidgetProps {
 }
 
 function MountedWidget({ widget, size, entry, name }: MountedWidgetProps): ReactNode {
-  const { t } = useTranslation()
   // A new mount is what loads its code again.
   const [mount, setMount] = useState(0)
   const [deviceId] = widget.devices
-  if (entry.requires.deviceContext && deviceId === undefined) {
-    return <MissingTile name={name} line={t('dashboards.tile.unavailable')} />
-  }
-  return (
+  const mounted = (
     <div className="h-full overflow-auto bg-surface">
       <WidgetSlot
         key={mount}
@@ -64,6 +93,13 @@ function MountedWidget({ widget, size, entry, name }: MountedWidgetProps): React
         renderProblem={() => <CrashedTile name={name} retry={() => setMount((n) => n + 1)} />}
       />
     </div>
+  )
+  if (deviceId === undefined && !entry.requires.deviceContext) return mounted
+  // The widget would ask about a device this person may not see, and draw it as one with no news.
+  return (
+    <TileOfDevice deviceId={deviceId} title={name}>
+      {() => mounted}
+    </TileOfDevice>
   )
 }
 
@@ -85,6 +121,14 @@ export function AddonWidget({ widget, size }: AddonWidgetProps): ReactNode {
               {t('dashboards.tile.readFailed')}
             </TileLink>
           }
+        />
+      )
+    case 'missing':
+      return (
+        <MissingWidget
+          widgetId={widget.widgetId}
+          name={title ?? t('dashboards.widget.unknown')}
+          lookAgain={() => registry?.reload()}
         />
       )
     case 'not-here':

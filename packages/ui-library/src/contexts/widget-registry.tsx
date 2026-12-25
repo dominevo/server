@@ -173,13 +173,33 @@ const bundleModuleCache = new Map<string, Record<string, ComponentType<WidgetPro
 const bundleInflight = new Map<string, Promise<Record<string, ComponentType<WidgetProps>>>>()
 
 /**
- * Set of MF remote names already passed to `registerRemotes`. Calling
- * `registerRemotes` twice with the same name is a no-op (`force` is
- * intentionally left `false`) but the bookkeeping makes intent clear
- * and avoids a chunk of plugin-internal work on every aggregator
+ * MF remote names passed to `registerRemotes` and not failed since: a second
+ * registration would only repeat plugin-internal work on every aggregator
  * update.
  */
 const registeredRemotes = new Set<string>()
+
+/** How many loads of a remote failed in this page; the next one asks another address. */
+const failedLoads = new Map<string, number>()
+
+const VERSION_SEGMENT_RE = /\/v([0-9a-f]{6,})\//
+
+/**
+ * The address of the next try. The browser keeps a module that failed to load
+ * as failed until the page is reloaded, so the same address can never recover.
+ * The hub ignores the version in the path (hex digits), and what the entry
+ * imports is relative to it: another version makes the whole bundle new.
+ */
+function entryForTry(entryUrl: string, failures: number): string {
+  if (failures === 0) return entryUrl
+  if (VERSION_SEGMENT_RE.test(entryUrl)) {
+    return entryUrl.replace(
+      VERSION_SEGMENT_RE,
+      (_segment, version: string) => `/v${version}${failures.toString(16)}/`,
+    )
+  }
+  return `${entryUrl}${entryUrl.includes('?') ? '&' : '?'}retry=${failures}`
+}
 
 /** Cache key for `bundleModuleCache` — one entry per `(remote, module)`. */
 function bundleCacheKey(remoteName: string, exposedModule: string): string {
@@ -238,7 +258,8 @@ function describeRemoteShape(mod: unknown): RemoteShapeDescription {
 /**
  * Register the MF remote (idempotent) and load one of its exposed
  * modules. Returns the resolved `Record<componentKey, Component>` map
- * (the exposed module's `default` export).
+ * (the exposed module's `default` export). After a failure the next call
+ * starts over: the hub may have been restarting.
  *
  * Exported so the unified `ContributionRenderer` `kind:'remote'` path
  * can load an arbitrary `{ remoteName, exposedModule }` descriptor —
@@ -263,9 +284,10 @@ export async function loadRemoteBundle(
     // load script resource" on any module-formatted entry.
     // The aggregator stamps `bundleUrl` relative to the hub ROOT; under a
     // path-mounted relay the page has to put it back under its mount.
-    registerRemotes([{ name: remoteName, entry: hubPath(entryUrl), type: 'module' }], {
-      force: false,
-    })
+    const failures = failedLoads.get(remoteName) ?? 0
+    const entry = hubPath(entryForTry(entryUrl, failures))
+    // The runtime keeps a failed load too: only `force` makes it forget the remote.
+    registerRemotes([{ name: remoteName, entry, type: 'module' }], { force: failures > 0 })
     registeredRemotes.add(remoteName)
   }
 
@@ -289,6 +311,8 @@ export async function loadRemoteBundle(
     })
     .catch((err: unknown) => {
       bundleInflight.delete(cacheKey)
+      failedLoads.set(remoteName, (failedLoads.get(remoteName) ?? 0) + 1)
+      registeredRemotes.delete(remoteName)
       throw err
     })
   bundleInflight.set(cacheKey, promise)

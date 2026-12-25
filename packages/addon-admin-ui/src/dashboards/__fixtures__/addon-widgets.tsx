@@ -1,6 +1,7 @@
 /** Widgets of an addon as the hub lists them, and a registry that knows them. */
 import type { DashboardWidget } from '@dominevo/types/client'
 import type { WidgetMetadataEntry, WidgetRegistry } from '@dominevo/ui-library'
+import type { PageTiles, TileRead } from '../data/page-tiles'
 import { widget } from './documents'
 
 export const addonWidget = (
@@ -17,7 +18,7 @@ export const listed = (over: Partial<WidgetMetadataEntry> = {}): WidgetMetadataE
   label: 'Clock',
   kind: 'remote',
   remote: { remoteName: 'demo_widgets', exposedModule: './widgets', componentKey: 'clock' },
-  bundleUrl: '/api/addon-widgets/demo/remoteEntry.js',
+  bundleUrl: '/api/addon-widgets/demo/remoteEntry.js', // hub-path-ok: as the hub lists it; the registry mounts it
   hosts: ['dashboard'],
   requires: { deviceContext: false, integrationContext: false },
   defaultSize: 'md',
@@ -37,4 +38,14 @@ export const registryOf = (
   metadata: (widgetId) => entries.find((one) => one.widgetId === widgetId),
   listAll: () => entries,
   entryUrlFor: () => undefined,
+})
+
+/** A page where every device reads the same. */
+export const tilesOf = (read: TileRead, reload = (): void => undefined): PageTiles => ({
+  tileOf: () => read,
+  stale: false,
+  connected: true,
+  reload,
+  replace: () => undefined,
+  settle: () => undefined,
 })
