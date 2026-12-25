@@ -227,6 +227,15 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       readAlerts: () => api.alerts.list.query({ limit: 5000 }),
       readRunningServerVersion: async (nodeId: string) =>
         (await api.serverManagement.getServerPackageStatus.query({ nodeId })).runningVersion,
+      readInstalledAddons: async (nodeId: string) =>
+        new Map(
+          (await api.nodes.getNodeAddons.query({ nodeId })).flatMap(
+            (addon): (readonly [string, string])[] =>
+              addon.packageName !== undefined && addon.version !== undefined
+                ? [[addon.packageName, addon.version]]
+                : [],
+          ),
+        ),
       readClusterUpdateJob: () => api.clusterUpdate.getClusterUpdateJob.query({}),
       // Sun-relative schedule windows: read at start and on the reload tick, never per event.
       readSiteReading: () => api.system.getSiteLocation.query(),

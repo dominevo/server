@@ -100,6 +100,8 @@ const HeldRowSchema = z.object({
   type: z.literal('held'),
   id: z.string(),
   heldAt: z.number(),
+  /** When it was first offered to the rules: the time it may be refused counts from here. */
+  offeredAt: z.number().optional(),
   /** The `update.available` payload, rebuilt into its event on release. */
   eventId: z.string(),
   data: z.record(z.string(), z.unknown()),

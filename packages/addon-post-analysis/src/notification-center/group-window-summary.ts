@@ -21,6 +21,8 @@ import {
   type NcSystemEventSubject,
 } from './rule-engine.js'
 import type { NcTextCatalog } from './text-catalog.js'
+import { updatePackages } from './event-intake.js'
+import { HUB_NODE } from './state-summary/system-state-ledger.js'
 import {
   NC_STATE_SUMMARY_SECTION_IDS,
   type NcStateItem,
@@ -216,6 +218,10 @@ function itemsOf(input: GroupWindowSummaryInput): {
       orphans.push(`• ${input.texts.text({ key: lineKey, vars: { ...params, ...label } })}`)
       continue
     }
+    if (system.kind === 'addon-update-available') {
+      items.push(...addonUpdateItems(entry, system, section))
+      continue
+    }
     items.push({
       section,
       subject: subjectOf(entry),
@@ -225,6 +231,31 @@ function itemsOf(input: GroupWindowSummaryInput): {
     })
   }
   return { items, orphans }
+}
+
+/** One line per package, with its node: a burst may hold the lists of several. */
+function addonUpdateItems(
+  entry: NcOutboxEntry,
+  system: NcSystemEventSubject,
+  section: NcStateSectionId,
+): readonly NcStateItem[] {
+  return updatePackages(system.data).map((pkg) => {
+    const nodeId = pkg.nodeId ?? HUB_NODE
+    const nodeName = system.nodeId === nodeId ? system.textParams?.['nodeName'] : undefined
+    return {
+      section,
+      subject: subjectOf(entry),
+      lineKey: 'summary.line.update.onNode',
+      params: {
+        ...system.textParams,
+        nodeName: nodeName ?? nodeId,
+        packageName: pkg.packageName,
+        currentVersion: pkg.currentVersion,
+        latestVersion: pkg.latestVersion,
+      },
+      since: entry.payload.subject.timestamp,
+    }
+  })
 }
 
 function plainBullet(entry: NcOutboxEntry): string {
@@ -256,7 +287,6 @@ function lineKeyOf(
   if (kind === 'node-decode-failed') return 'summary.line.node-decode-failed'
   if (kind === 'addon-crash-loop') return 'summary.line.addon-crash-loop'
   if (kind === 'wrapper-update-available') return 'summary.line.wrapper-update'
-  if (kind === 'addon-update-available') return 'summary.line.update'
   return bodyKey ?? 'summary.line.device-offline'
 }
 

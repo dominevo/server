@@ -1303,6 +1303,8 @@ export class NotificationCenter implements NcEventConsumer {
         nodes: () => this.stateSummary.failedUpdateNodes(),
         nodeUpdated: (nodeId) => this.stateSummary.observeNodeUpdated(nodeId),
         stepsDone: () => this.stateSummary.observeUpdateStepsDone(),
+        addonsInstalled: (nodeId, installed) =>
+          this.stateSummary.observeAddonsInstalled(nodeId, installed),
       },
       availableIncoming: (event) =>
         incomingFromSystemEvent(event, this.deviceDirectory.lookup(), undefined, (nodeId) =>
@@ -1311,6 +1313,9 @@ export class NotificationCenter implements NcEventConsumer {
       isNight: (atMs) => isQuietNight(atMs, this.scheduleSiteCache.timeZone()),
       ...(deps.readRunningServerVersion !== undefined
         ? { readRunningVersion: deps.readRunningServerVersion }
+        : {}),
+      ...(deps.readInstalledAddons !== undefined
+        ? { readInstalledAddons: deps.readInstalledAddons }
         : {}),
       ...(deps.readClusterUpdateJob !== undefined
         ? { readUpdateJob: deps.readClusterUpdateJob }
@@ -4335,8 +4340,12 @@ export class NotificationCenter implements NcEventConsumer {
     return this.pruner.repointDeviceReferences(from, to, dryRun, NC_OWNER_ADDON_ID)
   }
 
-  /** The `node-removal-hook` half (#265): close the open system states of a forgotten node. */
+  /**
+   * The `node-removal-hook` half (#265): close the open system states of a forgotten node,
+   * and drop the updates held for it, which it can never confirm.
+   */
   removeNodeData(nodeId: string): number {
+    this.updateRollouts.forgetNode(nodeId)
     return this.stateSummary.closeNodeState(nodeId)
   }
 

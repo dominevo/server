@@ -660,6 +660,14 @@ export interface NotificationCenterDeps {
    */
   readonly readRunningServerVersion?: (nodeId: string) => Promise<string | null>
   /**
+   * The addon packages a node reports as installed, with their versions
+   * (`nodes.getNodeAddons`). An agent announces no `addon.updated` for an addon it
+   * gets with a server update, so an "update available" is checked here before it is
+   * said (planning#1580). A node that did not answer is a throw or an EMPTY map: the
+   * route answers an empty list for one it could not reach.
+   */
+  readonly readInstalledAddons?: (nodeId: string) => Promise<ReadonlyMap<string, string>>
+  /**
    * The latest cluster-update job (`clusterUpdate.getClusterUpdateJob`): it says
    * nothing on the bus, so its end and its failure are read. Absent ⇒ no job.
    */

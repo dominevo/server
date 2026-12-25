@@ -34,7 +34,7 @@
  * "unavailable", never "none" (D49).
  */
 import { isDeepStrictEqual } from 'node:util'
-import type { IScopedLogger, NcSystemEventKind } from '@dominevo/types'
+import { compareVersions, type IScopedLogger, type NcSystemEventKind } from '@dominevo/types'
 import { BootWindowRows } from '../boot-window-rows.js'
 import { DurableLedger, type DurableLedgerSpec } from '../../durable/durable-ledger.js'
 import { type DurableKindDeps } from '../../durable/durable-wiring.js'
@@ -424,6 +424,29 @@ export class NcSystemStateLedger {
   /** `addon.updated` — the package is current on that node. */
   observeAddonUpdated(update: AddonUpdateComplete): void {
     this.close(updateStateKey('addon', update.nodeId, update.packageName), 'addon-updated')
+  }
+
+  /**
+   * What a node says it has installed: closes its addon updates that it proves done
+   * (planning#1580). Compared with the version the row asks for NOW, so an answer never
+   * closes a newer update. A package the node does not list proves nothing.
+   */
+  observeAddonsInstalled(nodeId: string, installed: ReadonlyMap<string, string>): void {
+    const prefix = updateStateKey('addon', nodeId, '')
+    this.closeWhere(
+      `addons-installed:${nodeId}`,
+      (row) => {
+        const version = installed.get(row.packageName ?? '')
+        const wanted = row.params['latestVersion']
+        return (
+          row.key.startsWith(prefix) &&
+          version !== undefined &&
+          wanted !== undefined &&
+          compareVersions(version, wanted) >= 0
+        )
+      },
+      'addon-installed',
+    )
   }
 
   /**
