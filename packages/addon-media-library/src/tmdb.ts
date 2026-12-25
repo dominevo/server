@@ -374,11 +374,12 @@ function itemDetailsOf(
     return name === null ? [] : [name]
   })
   const key = languageKey(language)
-  const certification = ratingFor(details, region) ?? ratingFor(details, FALLBACK_RATING_REGION)
+  const country = [region, FALLBACK_RATING_REGION].find((at) => ratingFor(details, at) !== null)
   return {
     genres: key === undefined || names.length === 0 ? {} : { [key]: names },
     runtimeMinutes: positive(details.runtime ?? details.episode_run_time?.[0]),
-    certification,
+    certification: country === undefined ? null : ratingFor(details, country),
+    ...(country === undefined ? {} : { certificationCountry: country }),
     creators: (details.created_by ?? []).flatMap((entry) => {
       const name = displayNameOf(entry)
       return name === null ? [] : [{ id: entry.id, name, photo: photoOf(entry.profile_path) }]
