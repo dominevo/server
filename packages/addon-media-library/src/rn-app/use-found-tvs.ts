@@ -15,10 +15,14 @@ import {
   type FoundTv,
   type FoundTvAdd,
   type FoundTvAdds,
+  newerSearch,
   parseAddFoundTv,
   parseTvSearch,
   type SearchPhase,
+  type TvSearch,
+  unansweredAdds,
 } from './media-found-tvs.js'
+import type { CastTarget } from './media-cast.js'
 import { CAST_KEY } from './use-media-cast.js'
 
 export const TV_SEARCH_CAP = 'deviceManager'
@@ -83,6 +87,8 @@ export function useFoundTvs(enabled: boolean): FoundTvs {
       client.mutate(TV_SEARCH_CAP, 'startTvSearch', {}),
       SEARCH_DEADLINE_MS,
     ).then(parseTvSearch, () => null)
+    // a read of the search before, still on its way, must not land on this one
+    if (answer !== null) await queryClient.cancelQueries({ queryKey: SEARCH_KEY })
     if (opening.current !== mine) return
     starting.current = false
     if (answer !== null) queryClient.setQueryData(SEARCH_KEY, answer)
@@ -115,17 +121,12 @@ export function useFoundTvs(enabled: boolean): FoundTvs {
     staleTime: TV_SEARCH_POLL_MS,
     refetchInterval: (query) =>
       query.state.data?.state === 'searching' ? TV_SEARCH_POLL_MS : false,
-    queryFn: async () =>
-      parseTvSearch(
-        await client.query(
-          TV_SEARCH_CAP,
-          'getTvSearch',
-          {},
-          {
-            deadlineMs: SEARCH_DEADLINE_MS,
-          },
-        ),
-      ),
+    queryFn: async () => {
+      const read = parseTvSearch(
+        await client.query(TV_SEARCH_CAP, 'getTvSearch', {}, { deadlineMs: SEARCH_DEADLINE_MS }),
+      )
+      return newerSearch(queryClient.getQueryData<TvSearch | null>(SEARCH_KEY) ?? null, read)
+    },
   })
 
   const put = (add: FoundTvAdd): void => setAdds((prev) => new Map(prev).set(add.tv.id, add))
@@ -169,4 +170,18 @@ export function useFoundTvs(enabled: boolean): FoundTvs {
     },
     add,
   }
+}
+
+/**
+ * An add without an answer may have worked. The hub no longer offers a TV that is a device, so it is
+ * asked again when such an add is given up, and each time the known TVs change after that: a TV that
+ * was added after all loses its "Not added" row.
+ */
+export function useUnansweredAddCheck(adds: FoundTvAdds, known: readonly CastTarget[]): void {
+  const queryClient = useQueryClient()
+  const unanswered = unansweredAdds(adds).join(' ')
+  const devices = known.map((target) => target.deviceId).join(' ')
+  useEffect(() => {
+    if (unanswered !== '') void queryClient.invalidateQueries({ queryKey: SEARCH_KEY })
+  }, [unanswered, devices, queryClient])
 }

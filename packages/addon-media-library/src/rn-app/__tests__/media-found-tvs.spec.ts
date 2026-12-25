@@ -18,6 +18,7 @@ import {
   foundNote,
   foundRows,
   heldBack,
+  newerSearch,
   parseAddFoundTv,
   parseTvSearch,
 } from '../media-found-tvs.js'
@@ -67,6 +68,19 @@ describe('the answer of the search', () => {
   })
   it('an availability it does not know is unknown, never "none"', () => {
     expect(parseTvSearch({ ...search(), providers: 'new' })?.providers).toBe('unknown')
+  })
+})
+
+describe('two reads of the search', () => {
+  it('a read of an older search does not replace a newer one, any other read does', () => {
+    const [older, newer] = [search({ startedAt: 1 }), search({ startedAt: 2 })]
+    const idle = search({ state: 'idle', startedAt: null, found: null })
+    expect(newerSearch(newer, older)).toBe(newer)
+    expect(newerSearch(older, newer)).toBe(newer)
+    expect(newerSearch(null, older)).toBe(older)
+    // the hub started again and knows of no search
+    expect(newerSearch(newer, idle)).toBe(idle)
+    expect(newerSearch(newer, null)).toBeNull()
   })
 })
 

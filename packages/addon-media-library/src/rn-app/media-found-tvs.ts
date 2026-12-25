@@ -59,6 +59,15 @@ export function parseTvSearch(raw: unknown): TvSearch | null {
   }
 }
 
+/** A read that left before a newer search began says nothing of that one: the newer stays. */
+export function newerSearch(known: TvSearch | null, read: TvSearch | null): TvSearch | null {
+  const isOlder =
+    typeof known?.startedAt === 'number' &&
+    typeof read?.startedAt === 'number' &&
+    read.startedAt < known.startedAt
+  return isOlder ? known : read
+}
+
 /** Whether this opening of the sheet has its search: asked for, running or over, or not accepted. */
 export type SearchPhase = 'starting' | 'started' | 'refused'
 
@@ -139,6 +148,13 @@ export function awaitedDevices(adds: FoundTvAdds): readonly number[] {
   return [...adds.values()].flatMap((add) => (add.step === 'added' ? [add.deviceId] : []))
 }
 
+/** The TVs whose add had no answer: the hub may have added them all the same. */
+export function unansweredAdds(adds: FoundTvAdds): readonly string[] {
+  return [...adds.values()].flatMap((add) =>
+    add.step === 'failed' && add.reason === ADD_UNANSWERED.reason ? [add.tv.id] : [],
+  )
+}
+
 export function foundRows(
   found: readonly FoundTv[] | null,
   adds: FoundTvAdds,
@@ -162,7 +178,10 @@ export type AddFoundTvAnswer =
   | { readonly ok: false; readonly reason: string }
 
 /** No readable answer: the hub may have added it all the same, and adding it again is safe. */
-export const ADD_UNANSWERED: AddFoundTvAnswer = { ok: false, reason: 'unanswered' }
+export const ADD_UNANSWERED = {
+  ok: false,
+  reason: 'unanswered',
+} as const satisfies AddFoundTvAnswer
 
 export function parseAddFoundTv(raw: unknown): AddFoundTvAnswer {
   if (!isWire(raw)) return ADD_UNANSWERED

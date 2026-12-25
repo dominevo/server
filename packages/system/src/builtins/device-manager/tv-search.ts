@@ -268,6 +268,8 @@ export class TvSearchService {
     const failed = outcomes.filter((o) => o.error !== null || o.scanErrors.length > 0)
     this.reportFailed(failed)
     const silent = await this.silentTvAddons(census)
+    // With nobody left to search, `providers` says it.
+    const off = census.ready.length > 0 ? census.off : []
     const nothingHeard =
       failed.length === outcomes.length && outcomes.every((o) => o.candidates.length === 0)
     return {
@@ -275,7 +277,7 @@ export class TvSearchService {
       providers,
       searched: census.ready,
       notSearched: await Promise.all(
-        [...failed.map((o) => o.addonId), ...silent].map((id) => this.deps.addonName(id)),
+        [...failed.map((o) => o.addonId), ...silent, ...off].map((id) => this.deps.addonName(id)),
       ),
     }
   }

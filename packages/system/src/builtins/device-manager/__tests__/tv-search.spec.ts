@@ -411,6 +411,20 @@ describe('which add-ons look for TVs', () => {
     expect(await w.search()).toMatchObject({ state: 'finished', found: [] })
   })
 
+  it('one switched off is named beside one that searched; when all are, `providers` says it', async () => {
+    const w = await World.open()
+    w.provider(CAST)
+    w.states.set(RENDER, 'off')
+    expect(await w.search()).toMatchObject({
+      state: 'finished',
+      providers: 'available',
+      found: [],
+      notSearched: [`Name of ${RENDER}`],
+    })
+    w.states.set(CAST, 'off')
+    expect(await w.search()).toMatchObject({ providers: 'off', notSearched: [] })
+  })
+
   it('one that has TVs and is silent is named, any other silent one is not', async () => {
     const w = await World.open()
     w.provider(CAST, found('a'))

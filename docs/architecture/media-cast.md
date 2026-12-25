@@ -82,7 +82,8 @@ All three methods are for administrators only.
   `providers` is `none` or `off` only when every provider answered; otherwise `unknown`.
 - **`found: null` is not an empty list.** It means no search of the last 5 minutes has an answer. A
   failed search keeps the last answer while it is that fresh. A search that some add-ons could not
-  do is `finished` and names them in `notSearched`. An error of the network scan counts as not done
+  do is `finished` and names them in `notSearched`, the ones switched off included; when all are off,
+  `providers` alone says it. An error of the network scan counts as not done
   here; every other discovery still ignores it.
 - **What was found is the discovery proposals.** There is no second store. A read takes the ones
   seen since the last finished search began, so a TV that did not answer it is not offered. A
@@ -283,8 +284,9 @@ capability and holds no state of its own:
   the three methods.
 - **Adding from the sheet** keeps the row busy until `listTargets` no longer says
   `awaitingFirstReading`; the TV is then in the first list, chosen unless the person picked another
-  one meanwhile, and nothing starts. An add without an answer in 45 s is said so and can be repeated:
-  the hub answers the same device. An added TV that `listTargets` does not have after 30 s is said to
+  one before or meanwhile, and nothing starts. An add without an answer in 45 s is said so and can be
+  repeated: the hub answers the same device. It may also have worked, so `getTvSearch` is read again
+  then and whenever the known TVs change, and a TV that is a device loses its "Not added" row. An added TV that `listTargets` does not have after 30 s is said to
   be late.
 - A known TV with `awaitingFirstReading` reads "Checking", not "Not reachable".
 - The hub says whether a TV can play a file only when `start` is asked. A file refusal

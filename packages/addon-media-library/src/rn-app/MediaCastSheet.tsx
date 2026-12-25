@@ -37,7 +37,7 @@ import {
 import { awaitedDevices, foundRows, heldBack } from './media-found-tvs.js'
 import { formatClock } from './media-progress.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './media-tokens.js'
-import { useFoundTvs } from './use-found-tvs.js'
+import { useFoundTvs, useUnansweredAddCheck } from './use-found-tvs.js'
 import { useCastActions, useCastSessions, useCastTargets, useMyUserId } from './use-media-cast.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -60,6 +60,12 @@ export interface MediaCastSheetProps {
   readonly onStarted: (session: CastSession) => void
   /** A TV in the list already plays this title for this person: the caller opens its remote. */
   readonly onOpenRemote: (sessionId: string) => void
+}
+
+/** The TV chosen by a tap, or because it was added from here: the second gives way to the first. */
+interface Selection {
+  readonly deviceId: number
+  readonly picked: boolean
 }
 
 const PILL: Readonly<Record<CastTargetStatus, StatusKind>> = {
@@ -89,7 +95,7 @@ export function MediaCastSheet({
   // Whose playback a busy TV runs: asked only while the sheet is open.
   const sessions = useCastSessions(open)
   const me = useMyUserId()
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<Selection | null>(null)
   const [refused, setRefused] = useState<ReadonlyMap<number, string>>(new Map())
   const [problem, setProblem] = useState<string | null>(null)
   const itemId = request?.itemId ?? null
@@ -106,6 +112,7 @@ export function MediaCastSheet({
 
   const view = castTargetsView(targets)
   const known = view.kind === 'list' ? view.targets : []
+  useUnansweredAddCheck(tvs.adds, known)
   // one just added is still busy in the group below, and not in both
   const list = known.filter((target) => !heldBack(tvs.adds, target))
   const rows = foundRows(tvs.found, tvs.adds, known)
@@ -131,8 +138,12 @@ export function MediaCastSheet({
   // one TV that can take it is chosen without a tap
   const only = pickable.length === 1 ? pickable[0] : undefined
   const chosen =
-    pickable.find((target) => target.deviceId === selected) ??
+    pickable.find((target) => target.deviceId === selected?.deviceId) ??
     (selected === null ? only : undefined)
+
+  // the add is answered seconds after the tap: a TV the person picked themselves stays
+  const chooseAdded = (deviceId: number): void =>
+    setSelected((prev) => (prev?.picked === true ? prev : { deviceId, picked: false }))
 
   const detailOf = (target: CastTarget, status: CastTargetStatus): string => {
     if (status === 'cannot') return t(castRefusalKey(refused.get(target.deviceId) ?? ''))
@@ -267,7 +278,7 @@ export function MediaCastSheet({
                 selected: chosen?.deviceId === target.deviceId,
                 disabled: status !== 'free' && status !== 'busy',
                 accessibilityLabel: `${target.name}, ${t(`media.cast.status.${status}`)}`,
-                onPress: () => setSelected(target.deviceId),
+                onPress: () => setSelected({ deviceId: target.deviceId, picked: true }),
               }}
             />
           )
@@ -291,7 +302,7 @@ export function MediaCastSheet({
             note={tvs.note}
             notSearched={tvs.notSearched}
             alone={noTv}
-            onAdd={(tv) => tvs.add(tv, setSelected)}
+            onAdd={(tv) => tvs.add(tv, chooseAdded)}
             onSearch={tvs.searchAgain}
           />
         ) : null}

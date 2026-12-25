@@ -260,6 +260,51 @@ describe('the state of the search', () => {
     expect(asked.length).toBe(before)
   })
 
+  it('a late read of the search before does not end the new one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let reads = 0
+    let starts = 0
+    let answerLate: (raw: unknown) => void = () => undefined
+    const { view, asked } = mount({
+      'mediaCast.listTargets': [LIVING],
+      'deviceManager.startTvSearch': () => {
+        starts += 1
+        return { ...SEARCHING, startedAt: starts }
+      },
+      'deviceManager.getTvSearch': () => {
+        reads += 1
+        if (reads === 1) throw new Error('offline')
+        if (reads === 2)
+          return new Promise((resolve) => {
+            answerLate = resolve
+          })
+        return reads < 5
+          ? { ...SEARCHING, startedAt: starts }
+          : search({ startedAt: starts, found: [found('a', 'Bedroom TV')] })
+      },
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * TV_SEARCH_POLL_MS + 200)
+    })
+    expect(reads).toBe(2)
+    fireEvent.click(view.getByTestId('media-cast-search-again'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(starts).toBe(2)
+    answerLate(search({ startedAt: 1 }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(view.getByText(text('media.cast.found.searching'))).toBeTruthy()
+    const before = asked.length
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * TV_SEARCH_POLL_MS)
+    })
+    expect(asked.length).toBeGreaterThan(before)
+    expect(view.getByText('Bedroom TV')).toBeTruthy()
+  })
+
   it('is no longer read once the sheet is closed, and searched anew when it opens again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { asked, setRequest } = mount({
@@ -386,6 +431,68 @@ describe('adding a found TV', () => {
     expect(view.getByText('Play on Study TV')).toBeTruthy()
   })
 
+  it.each([
+    ['before the add', 'before', 'Play on Study TV'],
+    ['while the add has not answered', 'during', 'Play on Study TV'],
+    ['never', 'never', 'Play on Bedroom TV'],
+  ])('another TV picked %s: the main button is for the right one', async (_name, when, label) => {
+    let targets: unknown[] = [LIVING, STUDY]
+    let answer: (raw: unknown) => void = () => undefined
+    const { view } = mount({
+      'mediaCast.listTargets': () => targets,
+      'deviceManager.startTvSearch': FOUND,
+      'deviceManager.addFoundTv': () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    })
+    const button = await view.findByLabelText('Add Bedroom TV')
+    const pick = (): void => void fireEvent.click(view.getByTestId('media-cast-target-2'))
+    if (when === 'before') pick()
+    fireEvent.click(button)
+    await settle()
+    if (when === 'during') pick()
+    targets = [LIVING, STUDY, NEW]
+    answer({ ok: true, deviceId: 9, alreadyAdded: false })
+    expect(await view.findByTestId('media-cast-target-9')).toBeTruthy()
+    expect(view.getByTestId('media-cast-start').textContent).toBe(label)
+  })
+
+  it('the only TV, chosen without a tap, is not a pick: the added one is chosen', async () => {
+    let targets: unknown[] = [LIVING]
+    const { view } = mount({
+      'mediaCast.listTargets': () => targets,
+      'deviceManager.startTvSearch': FOUND,
+      'deviceManager.addFoundTv': () => {
+        targets = [LIVING, NEW]
+        return { ok: true, deviceId: 9, alreadyAdded: false }
+      },
+    })
+    const button = await view.findByLabelText('Add Bedroom TV')
+    expect(view.getByTestId('media-cast-start').textContent).toBe('Play on Living room TV')
+    fireEvent.click(button)
+    expect(await view.findByTestId('media-cast-target-9')).toBeTruthy()
+    expect(view.getByTestId('media-cast-start').textContent).toBe('Play on Bedroom TV')
+  })
+
+  it('of two TVs added with no pick, the last one is chosen', async () => {
+    let targets: unknown[] = [LIVING, STUDY]
+    const { view } = mount({
+      'mediaCast.listTargets': () => targets,
+      'deviceManager.startTvSearch': FOUND,
+      'deviceManager.addFoundTv': ({ id }: Readonly<Record<string, unknown>>) => {
+        const added = id === 'a' ? NEW : tv(10, 'Kitchen TV')
+        targets = [...targets, added]
+        return { ok: true, deviceId: added.deviceId, alreadyAdded: false }
+      },
+    })
+    fireEvent.click(await view.findByLabelText('Add Bedroom TV'))
+    await view.findByTestId('media-cast-target-9')
+    fireEvent.click(view.getByLabelText('Add Kitchen TV'))
+    await view.findByTestId('media-cast-target-10')
+    expect(view.getByTestId('media-cast-start').textContent).toBe('Play on Kitchen TV')
+  })
+
   it('a refusal says why on its row, and Retry adds again', async () => {
     let refuse = true
     const { view } = mount({
@@ -409,6 +516,7 @@ describe('adding a found TV', () => {
     const { view } = mount({
       'mediaCast.listTargets': [LIVING],
       'deviceManager.startTvSearch': FOUND,
+      'deviceManager.getTvSearch': FOUND,
       'deviceManager.addFoundTv': () => new Promise(() => undefined),
     })
     fireEvent.click(await view.findByLabelText('Add Bedroom TV'))
@@ -419,6 +527,37 @@ describe('adding a found TV', () => {
     fireEvent.click(view.getByLabelText('Retry adding Bedroom TV'))
     await settle()
     expect(adds().length).toBe(2)
+  })
+
+  it.each([
+    ['while its row says it was not added', ADD_DEADLINE_MS + 5_000],
+    ['before the wait for the answer is over', 5_000],
+  ])('an add with no answer that worked, listed %s, is in one list only', async (_name, at) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let added = false
+    const { view } = mount({
+      'mediaCast.listTargets': () => (added ? [LIVING, NEW] : [LIVING]),
+      'deviceManager.startTvSearch': FOUND,
+      // the hub no longer offers a TV that is a device
+      'deviceManager.getTvSearch': () =>
+        added ? search({ found: [found('b', 'Kitchen TV')] }) : FOUND,
+      'deviceManager.addFoundTv': () => new Promise(() => undefined),
+    })
+    fireEvent.click(await view.findByLabelText('Add Bedroom TV'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(at)
+    })
+    added = true
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ADD_DEADLINE_MS + 20_000)
+    })
+    // what the last draw asked the hub
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(view.getByTestId('media-cast-target-9')).toBeTruthy()
+    expect(view.queryByTestId('media-cast-found-a')).toBeNull()
+    expect(view.getByTestId('media-cast-found-b')).toBeTruthy()
   })
 
   it('an added TV the hub does not list in time is said so, not busy for ever', async () => {
