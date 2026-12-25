@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Notifications about films and episodes respect hidden titles and age limits, the "Ready to watch" rules included.
 
+### Changed
+
+- Hub: the list of TVs tells apart one that was not read yet from one that is off. The app does not show it yet
+
 ## [0.1.52] - 2026-12-25
 
 ### Changed

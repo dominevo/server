@@ -479,7 +479,8 @@ export class DeviceOwners {
     })
   }
 
-  private async nameOf(addonId: string): Promise<string> {
+  /** The addon's display name; its id when the name is not known. */
+  async nameOf(addonId: string): Promise<string> {
     const bare = bareAddonId(addonId)
     try {
       return (await this.deps.addonName(bare)) ?? bare

@@ -64,6 +64,7 @@ function parseTarget(raw: unknown): CastTarget | null {
     deviceId,
     name,
     state: raw.state,
+    awaitingFirstReading: raw.awaitingFirstReading === true,
     busy: raw.busy === true,
     sessionId: str(raw.sessionId),
   }

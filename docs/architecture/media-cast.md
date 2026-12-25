@@ -36,6 +36,9 @@ covers:
   - packages/addon-media-library/src/rn-app/use-start-tracks.ts
   - packages/addon-media-library/src/rn-app/use-kept-scroll.ts
   - packages/types/src/capabilities/media-cast.cap.ts
+  - packages/types/src/capabilities/schemas/tv-search.ts
+  - packages/system/src/builtins/device-manager/tv-search.ts
+  - packages/system/src/builtins/device-manager/tv-providers.ts
 last-verified: 2026-12-25
 ---
 
@@ -58,6 +61,44 @@ are in [D1197](../decisions/adr-1197-the-hub-casts-a-cast-target-is-a-media-play
 
 A cast target is a `media-player` device that declares the accepted-formats
 feature. `listTargets` returns exactly those devices.
+
+A target the hub has not read yet (it was just added, or the hub just started) is listed with
+`awaitingFirstReading: true` and state `unknown`, never `off`. In the slice this is `lastChangedAt`
+equal to `MEDIA_PLAYER_NOT_READ_AT`. It ends with a reading, or with `off` when the receiver does
+not answer or is disabled.
+
+## TVs on the network that are not devices yet
+
+`device-manager` serves the search, because it owns discovery, the proposals, identity and adoption.
+All three methods are for administrators only.
+
+| Method | What it answers |
+| --- | --- |
+| `startTvSearch({})` | the search as it stands, at once; one that runs is not started twice |
+| `getTvSearch({})` | `state` (`idle`, `searching`, `finished`, `failed`), `providers`, `found`, `notSearched` |
+| `addFoundTv({ id })` | the device id and `alreadyAdded`, or a `reason` |
+
+- **Who is asked.** Only the providers whose status says `findsOnNetwork: ['video-player']`.
+  `providers` is `none` or `off` only when every provider answered; otherwise `unknown`.
+- **`found: null` is not an empty list.** It means no search of the last 5 minutes has an answer. A
+  failed search keeps the last answer while it is that fresh. A search that some add-ons could not
+  do is `finished` and names them in `notSearched`. An error of the network scan counts as not done
+  here; every other discovery still ignores it.
+- **What was found is the discovery proposals.** There is no second store. A read takes the ones
+  seen since the last finished search began, so a TV that did not answer it is not offered. A
+  dismissed proposal is not offered either.
+- **A TV that answers to both add-ons is listed twice**, and each row names its add-on. Nothing such
+  a TV says proves it is one: a cast receiver tells no MAC (its own information page answers all
+  zeros), a renderer at most holds one in its UDN, and the same address proves nothing.
+- **When there is proof** (the same MAC and the same IP, the grade a link is made at without asking)
+  two finds of different add-ons are one entry, and a TV that is a device through one add-on is not
+  offered through the other. Two finds of ONE add-on are always two TVs, so a match with both of them
+  proves neither.
+- **Speakers.** A cast receiver announces whether it has a screen (`ca`), a renderer lists what it
+  takes. One that says it shows no video is left out; one that does not say has `playsVideo: null`.
+- **Adding** goes through the same adoption as every other device, with its owner rule
+  ([D1256](../decisions/adr-1256-the-hub-decides-the-owning-integration-before-the-device-is-created.md)). Adds run one after the other, so the same find added twice
+  is one device.
 
 ## Flow
 

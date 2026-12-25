@@ -9,6 +9,7 @@ import {
   type HubAddressBook,
   type IScopedLogger,
   MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerAcceptedFormats,
   type MediaPlayerIdleReason,
   type MediaPlayerState,
@@ -55,6 +56,8 @@ export interface CastReceiverStatus {
   readonly contentId: string | null
   /** Why an idle receiver went idle, as it says; `null` while it is not idle or does not say. */
   readonly idleReason: MediaPlayerIdleReason | null
+  /** `MEDIA_PLAYER_NOT_READ_AT` while the receiver was not read yet. */
+  readonly lastChangedAt: number
 }
 
 export interface CastPlayer {
@@ -550,10 +553,12 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
         players.map(async (player): Promise<CastTarget> => {
           const status = await readStatus(player.deviceId)
           const holder = liveOnDevice(player.deviceId)
+          const awaitingFirstReading = status?.lastChangedAt === MEDIA_PLAYER_NOT_READ_AT
           return {
             deviceId: player.deviceId,
             name: player.name,
-            state: status?.state ?? 'unknown',
+            state: awaitingFirstReading ? 'unknown' : (status?.state ?? 'unknown'),
+            awaitingFirstReading,
             busy: holder !== undefined,
             sessionId:
               holder !== undefined && visible(caller, holder.session)

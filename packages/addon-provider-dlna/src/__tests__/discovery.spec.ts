@@ -9,6 +9,7 @@ import { fakeAddonContext } from '@dominevo/types/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DlnaProviderAddon } from '../addon.js'
 import { dlnaDiscoveryModes, readSightings, sightingsOf } from '../discovery.js'
+import { macOfUdn } from '../identity.js'
 import { type FakeOptions, FakeRenderer } from './support/fake-renderer.js'
 import { configOf, type LogLine, recordingLogger, rig } from './support/rig.js'
 
@@ -105,12 +106,17 @@ describe('finding renderers', () => {
     const { addon } = await provider()
     const [searched] = await addon.classifyDiscoveryHits({ hits: [answer(one.location)] })
     const [announced] = await addon.classifyDiscoveryHits({ hits: [announcement(one.location)] })
-    expect(searched).toEqual(announced)
+    expect({ ...announced, identifiers: null }).toEqual({ ...searched, identifiers: null })
     expect(searched).toEqual({
       stableId: `dlna:${one.udn}`,
       type: DeviceType.MediaPlayer,
       suggestedName: 'Living & Dining',
       prefilledConfig: configOf(one),
+      model: 'TV 1',
+      playsVideo: true,
+      identifiers: {
+        'vendor-uid': expect.objectContaining({ value: `upnp:${one.udn}` }),
+      },
     })
     one.requests.length = 0
     const both = await addon.classifyDiscoveryHits({
@@ -141,6 +147,7 @@ describe('finding renderers', () => {
       hits: [answer(speaker.location), answer(silent.location)],
     })
     expect(found.map((c) => c.stableId)).toEqual(['dlna:silent'])
+    expect(found[0]).not.toHaveProperty('playsVideo')
     expect(logs.some((l) => l.msg.includes('takes no video'))).toBe(true)
   })
 
@@ -185,6 +192,25 @@ describe('finding renderers', () => {
     expect(Date.now() - started).toBeLessThan(1_500)
     expect(seen.map((s) => s.config.udn)).toEqual(['good'])
     expect(logs.some((l) => l.msg.includes('left for the next time'))).toBe(true)
+  })
+})
+
+describe('what a renderer is', () => {
+  it('has the MAC inside a time-based id, and none otherwise', () => {
+    expect(macOfUdn('f0a1b2c3-1dd2-11b2-8000-02005e100001')).toBe('02005e100001')
+    expect(macOfUdn('f0a1b2c3-1dd2-41b2-8000-02005e100001')).toBeNull()
+    expect(macOfUdn('f0a1b2c3-1dd2-11b2-8000-03005e100001')).toBeNull()
+    expect(macOfUdn('living-room')).toBeNull()
+  })
+
+  it('is told with what was found, and the MAC as worked out, not read', async () => {
+    const one = await tv({ udn: 'f0a1b2c3-1dd2-11b2-8000-02005e100001' })
+    const { addon } = await provider()
+    const [found] = await addon.classifyDiscoveryHits({ hits: [answer(one.location)] })
+    expect(found?.identifiers?.mac).toMatchObject([
+      { value: '02:00:5e:10:00:01', origin: 'derived' },
+    ])
+    expect((await addon.getStatus()).findsOnNetwork).toEqual(['video-player'])
   })
 })
 

@@ -79,6 +79,11 @@ export function readSink(sink: string): ReadSink {
 const isAnything = (entry: SinkEntry): boolean => entry.mime === '*' || entry.mime === '*/*'
 const isVideo = (entry: SinkEntry): boolean => entry.mime.startsWith('video/')
 
+/** The renderer names a kind of video it takes. */
+export function listsVideo(sink: ReadSink): boolean {
+  return sink.entries.some(isVideo)
+}
+
 /** The renderer listed what it takes, and there is no video in it: a speaker, a photo frame. */
 export function takesNoVideo(sink: ReadSink): boolean {
   return (

@@ -149,6 +149,25 @@ describe('discoverProviders', () => {
     })
   })
 
+  it('tells each provider what failed of the scan in the modes it declares', async () => {
+    const mdns = fakeProvider([{ kind: 'mdns', serviceType: '_x._tcp' }])
+    const probing = fakeProvider([probe])
+    const { deps } = setup(
+      { mdns, probing },
+      {
+        hits: [],
+        subnetsScanned: [],
+        errors: [{ mode: 'mdns', message: 'no socket' }],
+        stats: emptyStats,
+      },
+    )
+    const out = await discoverProviders(deps, { addonIds: ['mdns', 'probing'] })
+    expect(out.map((o) => [o.addonId, o.scanErrors])).toEqual([
+      ['mdns', ['no socket']],
+      ['probing', []],
+    ])
+  })
+
   it('a failed scan fails only the providers that needed it', async () => {
     const a = fakeProvider([probe])
     const legacy = fakeProvider([])

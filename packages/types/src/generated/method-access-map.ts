@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1977 method paths across 264 capabilities.
+ * Coverage: 1980 method paths across 264 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -402,6 +402,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceHistory.recordBuckets': { capName: "device-history", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceHistory.recordCapSamples': { capName: "device-history", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceHistory.setDeviceEnabled': { capName: "device-history", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.addFoundTv': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.addLocation': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.adoptDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.adoptionAdopt': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -459,6 +460,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.getSettingsSchema': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'deviceManager.getStreamProfileMap': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'deviceManager.getStreamSources': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
+  'deviceManager.getTvSearch': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.getWireableFields': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'deviceManager.getWrapperActivation': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'deviceManager.linkDevices': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -534,6 +536,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.setTags': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.setType': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.setWrapperActive': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.startTvSearch': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.testCreationField': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.testField': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.unlinkIdentity': { capName: "device-manager", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,

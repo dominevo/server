@@ -1238,6 +1238,9 @@ export async function discoverDevices(
     ...(d.onboardedName !== undefined ? { onboardedName: d.onboardedName } : {}),
     ...(d.needsParams !== undefined ? { needsParams: [...d.needsParams] } : {}),
     ...(d.multiLens === true ? { multiLens: true } : {}),
+    ...(d.model !== undefined ? { model: d.model } : {}),
+    ...(d.playsVideo !== undefined ? { playsVideo: d.playsVideo } : {}),
+    ...(d.identifiers !== undefined ? { identifiers: d.identifiers } : {}),
   }))
 }
 

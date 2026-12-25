@@ -960,6 +960,8 @@ export {
   DiscoveryHitSchema,
   type DiscoveryMode,
   DiscoveryModeSchema,
+  type DiscoverySubject,
+  DiscoverySubjectSchema,
   deviceProviderCapability,
   ProviderStatusSchema,
 } from './device-provider.cap.js'
@@ -4098,6 +4100,7 @@ export {
   type MediaPlayerSubtitleTrack,
   MediaPlayerSubtitleTrackSchema,
   MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerIdleReason,
   type MediaPlayerState,
   MediaPlayerStateSchema,
@@ -4690,6 +4693,20 @@ export {
   PackageLlmVerdictSchema,
 } from './schemas/package-llm-verdict.js'
 export { type AudioHeard, type AudioHeardOrigin, AudioHeardSchema } from './schemas/audio-heard.js'
+export {
+  type AddFoundTvRefusal,
+  AddFoundTvRefusalSchema,
+  type AddFoundTvResult,
+  AddFoundTvResultSchema,
+  type FoundTv,
+  FoundTvSchema,
+  type TvProviderAvailability,
+  TvProviderAvailabilitySchema,
+  type TvSearch,
+  TvSearchSchema,
+  type TvSearchState,
+  TvSearchStateSchema,
+} from './schemas/tv-search.js'
 export {
   type ZoneRule,
   type ZoneRuleMode,

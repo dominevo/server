@@ -1,5 +1,6 @@
 import {
   addressWithoutSecrets,
+  MEDIA_PLAYER_NOT_READ_AT,
   type MediaPlayerIdleReason,
   type MediaPlayerState,
   type MediaPlayerStatus,
@@ -46,7 +47,7 @@ export const OFF_STATUS: MediaPlayerStatus = {
   positionUpdatedAt: null,
   contentId: null,
   idleReason: null,
-  lastChangedAt: 0,
+  lastChangedAt: MEDIA_PLAYER_NOT_READ_AT,
 }
 
 /** One reading of the renderer. `position` is read only while something plays or loads. */

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1961 of 1977 methods.
+ * Coverage: 1964 of 1980 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -378,6 +378,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceHistory.recordBuckets": "Producer: CLOSED five-minute buckets. Idempotent upsert keyed (series, bucketStart).",
   "deviceHistory.recordCapSamples": "Add samples of a capability's state to a device's history at the times they were observed: a device that was out of reach delivers older readings later, and the history must hold them at THEIR time, not at the delivery. Each sample is a state of that capability and goes through the same recording rules as a live change (a change too small to matter or no change is not recorded), except the minimum interval between two points; a refusal is reported per series. Administrators and add-ons only; nothing checks that the caller owns the device. A sample dated ahead of the hub clock is out-of-range; one older than the newest point already recorded or pending for its series is out-of-order (a series never goes back). An unknown capability is unknown-cap, a state with no field that keeps history no-history-field, and a series whose newest stored point cannot be read unverifiable: the batch is refused, never accepted blindly.",
   "deviceHistory.setDeviceEnabled": "Turn history recording on or off for one device.",
+  "deviceManager.addFoundTv": "Add a found TV. One that is a device already answers that device; through another add-on, only when their identifiers prove it is the same TV.",
   "deviceManager.addLocation": "Add a label to the curated location registry. No-op when the label (case-insensitive, trimmed) is already present. Empty / whitespace-only inputs throw.",
   "deviceManager.adoptDevice": "Adopt a discovered device via the device-provider capability.",
   "deviceManager.adoptionAdopt": "Adopt one or more discovered candidates via the device-adoption provider.",
@@ -435,6 +436,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.getSettingsSchema": "Get the ConfigUISchema for a device's settings (for admin UI rendering).",
   "deviceManager.getStreamProfileMap": "Get quality→streamId mapping for a camera. Derived from profileHint if not explicitly set.",
   "deviceManager.getStreamSources": "Get stream sources for a camera device.",
+  "deviceManager.getTvSearch": "The last search for TVs and the ones it found that are not devices yet.",
   "deviceManager.getWireableFields": "The readable state fields of one device, per capability: what a picker offers as a source, for example when composing a device from others. Capabilities without a state are omitted. A capability that holds a list of items (e.g. consumables) also gives the fields of each item, marked item: true, plus the itemArray descriptor. includeSynthesizable: true adds the capabilities the device does not have yet but that fit its type and can start empty.",
   "deviceManager.getWrapperActivation": "The STORED wrapper activation for one (device, capName) pair, three-way (value / missing / failed, see WrapperActivationReadSchema).",
   "deviceManager.linkDevices": "Link devices to ONE camera, or unlink some, by explicit id (at most LINK_PICK_LIMIT each way). Show the preview to the user and wait for their yes before confirming. Only the ids named are linked; same-location devices are suggestions the user picks from, never linked on their own. Writes the same linked-devices list the camera's page edits.",
@@ -510,6 +512,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setTags": "Replace the operator tags of one device. The list is normalised on write (trimmed, deduplicated case-insensitively); [] clears them. Tags are not inherited: unlike setLocation, nothing cascades to descendants.",
   "deviceManager.setType": "Update the device type. Writes the meta row, emits a DeviceMetaChanged event. Used by the kernel to apply initialMeta.type before device construction so the device constructs with its real type instead of the allocateDeviceId placeholder 'generic'.",
   "deviceManager.setWrapperActive": "Activate (or deactivate) a wrapper addon for a (device, cap) pair — the per-camera function switch's ONE authority.",
+  "deviceManager.startTvSearch": "Look for TVs now. Answers at once with the search as it stands; getTvSearch follows it. While one runs, that one is answered and no second one starts.",
   "deviceManager.testCreationField": "Test a single form field value during device creation (no device exists yet). formValues carries the live snapshot of every field in the form so probes that depend on multiple fields (e.g. Reolink autodetect needs host + credentials + UID together) can run without a separate round-trip per field. Optional for backwards compatibility.",
   "deviceManager.testField": "Test a field value on an existing device (e.g. probe an RTSP URL). Routes through the device-provider for the owning addon.",
   "deviceManager.unlinkIdentity": "Unlink a linked link: it becomes dismissed (sticky) and its stamped contributions are removed.",

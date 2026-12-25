@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - raiseAboutSubject and notification-send.getSupport: an addon raises a notification about something not everybody may see only when the notification centre checks it.
+- Device manager: administrators can search for TVs on the network that are not added yet and add one
 
 ## [0.1.146] - 2026-12-25
 

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A group member who may not see what a notification is about is reported as skipped for that reason, and its fallback member is notified.
+- Hub: administrators can search for TVs on the network that are not added yet, and add one
 
 ## [0.1.216] - 2026-12-25
 

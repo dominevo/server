@@ -5,9 +5,11 @@ import {
   type DiscoveryMode,
   errMsg,
   type IScopedLogger,
+  normaliseIdentifiers,
 } from '@dominevo/types'
 import type { DlnaDeviceConfig } from './config.js'
-import { readSink, takesNoVideo } from './formats.js'
+import { listsVideo, readSink, takesNoVideo } from './formats.js'
+import { RENDERER_IDENTITY_ORIGIN, rendererIdentity } from './identity.js'
 import { descriptionUrl } from './upnp/address.js'
 import { describeRenderers, type RendererDescription } from './upnp/description.js'
 import { RendererClient } from './upnp/renderer-client.js'
@@ -80,28 +82,36 @@ export interface SeenRenderer {
   readonly config: DlnaDeviceConfig
 }
 
-/** Speakers and photo frames are renderers too. One that does not say what it takes is kept. */
+/**
+ * Speakers and photo frames are renderers too. `null` when the renderer did not say what it takes, or
+ * said it takes anything.
+ */
 async function rendersVideo(
   renderer: RendererDescription,
   sighting: Sighting,
   timing: DescribeTiming,
   logger: DiscoveryLog,
-): Promise<boolean> {
+): Promise<boolean | null> {
   const meta = { host: sighting.host, name: renderer.name }
   try {
-    const sink = await RendererClient.sinkProtocolsOf(renderer, timing.requestMs)
-    if (!takesNoVideo(readSink(sink ?? ''))) return true
+    const sink = readSink((await RendererClient.sinkProtocolsOf(renderer, timing.requestMs)) ?? '')
+    if (listsVideo(sink)) return true
+    if (!takesNoVideo(sink)) return null
     logger.info('dlna renderer dropped: it takes no video', { meta })
     return false
   } catch (err) {
     logger.info('dlna renderer kept without knowing what it takes', {
       meta: { ...meta, error: errMsg(err) },
     })
-    return true
+    return null
   }
 }
 
-function seenRenderer(renderer: RendererDescription, sighting: Sighting): SeenRenderer {
+function seenRenderer(
+  renderer: RendererDescription,
+  sighting: Sighting,
+  playsVideo: boolean | null,
+): SeenRenderer {
   const config: DlnaDeviceConfig = {
     udn: renderer.udn,
     host: sighting.host,
@@ -115,6 +125,11 @@ function seenRenderer(renderer: RendererDescription, sighting: Sighting): SeenRe
       type: DeviceType.MediaPlayer,
       suggestedName: renderer.name,
       prefilledConfig: config,
+      ...(renderer.model === null ? {} : { model: renderer.model }),
+      ...(playsVideo === null ? {} : { playsVideo }),
+      identifiers: normaliseIdentifiers(rendererIdentity(config), {
+        originByKey: RENDERER_IDENTITY_ORIGIN,
+      }).identifiers,
     },
   }
 }
@@ -145,8 +160,10 @@ async function readSighting(
   const seen: SeenRenderer[] = []
   for (const renderer of renderers) {
     // One the operator adopted already proved itself: only its address is of interest.
-    if (isKnown(renderer.udn) || (await rendersVideo(renderer, sighting, timing, logger)))
-      seen.push(seenRenderer(renderer, sighting))
+    const playsVideo = isKnown(renderer.udn)
+      ? null
+      : await rendersVideo(renderer, sighting, timing, logger)
+    if (playsVideo !== false) seen.push(seenRenderer(renderer, sighting, playsVideo))
   }
   return seen
 }

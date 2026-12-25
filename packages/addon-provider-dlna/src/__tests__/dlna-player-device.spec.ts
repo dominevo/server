@@ -1,4 +1,8 @@
-import { EventCategory, MEDIA_PLAYER_NOT_CONNECTED_MESSAGE } from '@dominevo/types'
+import {
+  EventCategory,
+  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  MEDIA_PLAYER_NOT_READ_AT,
+} from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DlnaTiming } from '../devices/dlna-timing.js'
 import { type FakeOptions, FakeRenderer } from './support/fake-renderer.js'
@@ -407,6 +411,41 @@ describe('where the renderer is', () => {
     ])
     await plays(r)
     expect(tv.uri).toBe(LINK)
+  })
+
+  it('a renderer that is off from the start is read as off, not left waiting', async () => {
+    const tv = await new FakeRenderer().on()
+    const config = configOf(tv)
+    await tv.off()
+    const r = rig(config)
+    rigs.push(r)
+    expect(r.slice()).toMatchObject({ state: 'off', lastChangedAt: MEDIA_PLAYER_NOT_READ_AT })
+    await r.device.onActivate()
+    await until('it is read', () => r.slice().lastChangedAt !== MEDIA_PLAYER_NOT_READ_AT)
+    expect(r.slice().state).toBe('off')
+  })
+
+  it('a device disabled from the start is read as off', async () => {
+    const tv = await new FakeRenderer().on()
+    tvs.push(tv)
+    const r = rig(configOf(tv), { disabled: true })
+    rigs.push(r)
+    await r.device.onActivate()
+    expect(r.slice().state).toBe('off')
+    expect(r.slice().lastChangedAt).not.toBe(MEDIA_PLAYER_NOT_READ_AT)
+  })
+
+  it('tells the hub what it is, again when it moved', async () => {
+    const { tv, r } = await setup()
+    expect(r.declared).toHaveLength(1)
+    expect(r.declared[0]).toMatchObject({
+      deviceId: 41,
+      identifiers: { 'vendor-uid': { value: `upnp:${tv.udn}` } },
+    })
+    await tv.off()
+    await tv.on()
+    await r.device.seenAt(configOf(tv))
+    await until('it is told again', () => r.declared.length === 2)
   })
 
   it('another device at the kept address is not taken for this one', async () => {

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue lists the notification-audience capability.
 
+### Changed
+
+- The API catalogue lists the search for TVs on the network
+
 ## [0.1.85] - 2026-12-25
 
 ### Changed

@@ -48,6 +48,8 @@ export interface ProviderDiscoveryOutcome {
   readonly addonId: string
   readonly candidates: Candidates
   readonly error: string | null
+  /** What failed of the network scan in the modes this provider declares: its hits may be missing. */
+  readonly scanErrors: readonly string[]
 }
 
 export interface DiscoverRequest {
@@ -79,6 +81,17 @@ function hasCustom(modes: readonly DiscoveryMode[]): boolean {
 
 function hasEngineMode(modes: readonly DiscoveryMode[]): boolean {
   return modes.some((m) => m.kind !== 'custom')
+}
+
+function scanErrorsFor(
+  scan: ScanNetworkResult | null,
+  addonId: string,
+  modes: readonly DiscoveryMode[],
+): readonly string[] {
+  return (scan?.errors ?? [])
+    .filter((e) => e.providerId === undefined || e.providerId === addonId)
+    .filter((e) => e.mode === undefined || modes.some((m) => m.kind === e.mode))
+    .map((e) => e.message)
 }
 
 function mergeByStableId(lists: readonly Candidates[]): Candidates {
@@ -154,14 +167,14 @@ export async function discoverProviders(
     loaded.map(async (l): Promise<ProviderDiscoveryOutcome> => {
       const { addonId, provider } = l
       if (provider === null) {
-        return { addonId, candidates: [], error: l.error }
+        return { addonId, candidates: [], error: l.error, scanErrors: [] }
       }
       try {
         if (l.modes.length === 0) {
           const candidates = await provider.discoverDevices(
             request.params === undefined ? {} : { params: request.params },
           )
-          return { addonId, candidates, error: null }
+          return { addonId, candidates, error: null, scanErrors: [] }
         }
         const lists: Candidates[] = []
         if (hasEngineMode(l.modes)) {
@@ -185,12 +198,17 @@ export async function discoverProviders(
             }),
           )
         }
-        return { addonId, candidates: mergeByStableId(lists), error: null }
+        return {
+          addonId,
+          candidates: mergeByStableId(lists),
+          error: null,
+          scanErrors: scanErrorsFor(scan, addonId, l.modes),
+        }
       } catch (err) {
         deps.logger.warn('discovery provider scan failed', {
           meta: { addonId, error: errMsg(err) },
         })
-        return { addonId, candidates: [], error: errMsg(err) }
+        return { addonId, candidates: [], error: errMsg(err), scanErrors: [] }
       }
     }),
   )
