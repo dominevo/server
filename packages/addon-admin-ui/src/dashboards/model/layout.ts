@@ -1,5 +1,5 @@
 /**
- * Where grid items go. The grid library only reports gestures; every position is decided here.
+ * Where grid items go. The grid canvas only reports gestures; every position is decided here.
  * All functions return new items, in the order they were given.
  */
 import { DASHBOARD_BOUNDS, type GridItem } from '@dominevo/types/client'
@@ -117,6 +117,16 @@ export function moveItem(
   return raise(separate(replace(items, landed), columns, id))
 }
 
+/** Puts in an item that comes from elsewhere. It starts under all the others, so it passes none. */
+export function insertItem(
+  items: readonly GridItem[],
+  item: GridItem,
+  to: GridPoint,
+  columns: number,
+): readonly GridItem[] {
+  return moveItem([...items, { ...item, x: 0, y: bottomOf(items) }], item.id, to, columns)
+}
+
 /** One axis of a resize: only the edge that moved moves, within `limit` and from 1 to `longest`. */
 function resizeSpan(
   from: number,
@@ -190,4 +200,42 @@ export function reflow(items: readonly GridItem[], columns: number): readonly Gr
     from = rect
   }
   return placed
+}
+
+/** Kept in the columns, its height as it is: a section is taller than any widget may be. */
+function within(item: GridItem, columns: number): GridItem {
+  const w = clamp(item.w, 1, columns)
+  return { ...item, w, x: clamp(item.x, 0, columns - w) }
+}
+
+/** `item` directly under the ones of `placed` that share its columns. */
+const under = (placed: readonly GridItem[], item: GridItem): GridItem => ({
+  ...item,
+  y: bottomOf(placed.filter((other) => shareColumns(item, other))),
+})
+
+/** Packs items upwards in the order they are given: none passes one before it in its columns. */
+export function stack(items: readonly GridItem[], columns: number): readonly GridItem[] {
+  return items.reduce<readonly GridItem[]>(
+    (placed, item) => [...placed, under(placed, within(item, columns))],
+    [],
+  )
+}
+
+/**
+ * Lays items out in other columns, packed and read in the order they are given, whatever their
+ * heights: each takes the first place that is read after the one before it.
+ */
+export function flow(items: readonly GridItem[], columns: number): readonly GridItem[] {
+  return items.reduce<readonly GridItem[]>((placed, item) => {
+    const fitted = within(item, columns)
+    const last = placed.at(-1)
+    const [first] = Array.from({ length: columns - fitted.w + 1 }, (_, x) =>
+      under(placed, { ...fitted, x }),
+    )
+      .filter((place) => !last || readingOrder(last, place) < 0)
+      .sort(readingOrder)
+    // There is always one: under the last item is after it.
+    return [...placed, first ?? { ...fitted, x: 0, y: bottomOf(placed) }]
+  }, [])
 }

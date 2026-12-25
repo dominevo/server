@@ -13802,7 +13802,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/kebab-menu.tsx",
-      "summary": "KebabMenu — vertical-dots dropdown for secondary device actions.",
+      "summary": "KebabMenu — three-dots dropdown for secondary device actions.",
       "props": [
         {
           "name": "items",
@@ -13833,6 +13833,18 @@
           "type": "string",
           "optional": true,
           "doc": "A visible label on the trigger, beside the dots (\"More\"). For a menu that stands in for several labelled buttons — a page header on a phone "
+        },
+        {
+          "name": "sheetTitle",
+          "type": "string",
+          "optional": true,
+          "doc": "Compact windows only: the title of the sheet the items open in, when it is not the trigger's."
+        },
+        {
+          "name": "dots",
+          "type": "'vertical' | 'horizontal'",
+          "optional": true,
+          "doc": "How the dots of the trigger lie (default `vertical`)."
         }
       ]
     },
@@ -26302,6 +26314,12 @@
           "doc": "`segments`: stretch the strip to its container and share the width between the options."
         },
         {
+          "name": "iconsOnly",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`segments`: draw the icon alone; the label names it. An option without an icon keeps its label."
+        },
+        {
           "name": "testId",
           "type": "string",
           "optional": true,
@@ -26712,6 +26730,12 @@
           "type": "number",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "renderProblem",
+          "type": "(problem: WidgetSlotProblem) => ReactNode",
+          "optional": true,
+          "doc": "Drawn instead of the slot's own message when there is no widget to show."
         }
       ]
     },

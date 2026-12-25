@@ -16180,5 +16180,275 @@
       "rejectedCode": "The lock rejected the change (code {{code}})."
     },
     "rowActions": "Actions for {{name}}"
+  },
+  "dashboards": {
+    "grid": {
+      "hint": "Drag to move. Press Enter or Space to select it: then the arrow keys move it, and Shift with the arrow keys resizes it.",
+      "moveSection": "Move the section {{title}}",
+      "sectionHint": "The arrow keys move the section. Shift with the left or right arrow changes its width.",
+      "moveSectionNumber": "Move section {{number}}"
+    },
+    "back": "Back",
+    "loading": "Loading the dashboards",
+    "pages": "Pages",
+    "retry": "Try again",
+    "stale": "The states could not be read again: what you see may be old.",
+    "notReadyTitle": "The dashboards are not ready yet",
+    "notReady": "The hub is still getting its devices ready. Try again in a moment.",
+    "readFailedTitle": "The dashboards could not be read",
+    "readFailed": "The hub did not answer. Nothing was changed.",
+    "empty": {
+      "title": "No dashboards yet",
+      "description": "Put the devices you use most on one page, for this phone, a tablet or a computer."
+    },
+    "emptyPage": {
+      "title": "This page is empty",
+      "description": "Nothing was added to it yet."
+    },
+    "notFound": {
+      "title": "This dashboard is not available",
+      "description": "It was deleted, or it is not shared with you.",
+      "showAll": "Open my dashboards"
+    },
+    "list": {
+      "title": "My dashboards",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "personal": "Personal",
+      "someoneElses": "Someone else's",
+      "shared": "Shared with you",
+      "canEdit": "can edit",
+      "viewOnly": "view only",
+      "actions": "Actions of {{title}}"
+    },
+    "new": {
+      "title": "New dashboard",
+      "name": "Name",
+      "create": "Create",
+      "firstPage": "Home",
+      "nameLength": "Write a name of 1 to {{max}} characters.",
+      "failed": "The dashboard was not created",
+      "noAnswer": "The hub did not answer. Look at the list before you try again.",
+      "invalid": "The hub refused it: {{message}}",
+      "limit": "You already have {{max}} dashboards, the most one person can own.",
+      "notAllowed": "You are not allowed to make dashboards.",
+      "notVisible": "It has devices that are not available to you.",
+      "deviceNotAllowed": "It has devices you are not allowed to use.",
+      "notSent": "The hub is not connected: nothing was created. Try again when it is back."
+    },
+    "camera": {
+      "noStill": "No picture",
+      "openLive": "{{name}}, open the live view",
+      "still": "Latest picture of {{name}}"
+    },
+    "chart": {
+      "title": "{{name}}, 24 hours",
+      "failed": "The history could not be read.",
+      "none": "No history is kept for this reading."
+    },
+    "fact": {
+      "temperature": "Temperature",
+      "humidity": "Humidity",
+      "power": "Power",
+      "lights": "Lights on",
+      "presence": "Presence"
+    },
+    "widget": {
+      "unknown": "Widget",
+      "needsUpdate": "Needs an update to be shown",
+      "notDrawn": "Cannot be shown here",
+      "crashed": "Something went wrong here",
+      "device-tile": "Device",
+      "camera": "Camera",
+      "sensor-chart": "Chart",
+      "scene-button": "Scene",
+      "media-player": "Media player"
+    },
+    "tile": {
+      "device": "Device",
+      "unknown": "State unknown",
+      "offline": "Not reachable",
+      "unavailable": "Not available",
+      "readFailed": "Not read, try again",
+      "remote": "Remote control",
+      "commandFailed": "No answer from the hub",
+      "kind": {
+        "scene": "Scene",
+        "script": "Script",
+        "button": "Button"
+      },
+      "confirm": {
+        "now": "State now: {{state}}.",
+        "unlock": "Unlock {{name}}?",
+        "disarm": "Disarm {{name}}?",
+        "garageOpen": "Open {{name}}?",
+        "garageClose": "Close {{name}}?",
+        "siren": "Sound {{name}}?"
+      },
+      "refused": {
+        "noAccess": "You cannot do this",
+        "phoneLocked": "Unlock the phone first",
+        "stale": "The state has changed, try again",
+        "invalidValue": "Value not accepted",
+        "unavailable": "Not possible now"
+      },
+      "notConnected": "Not sent: the hub is not connected",
+      "outcomeUnknown": "No answer: it may have run"
+    },
+    "edit": {
+      "dragHere": "Drag a tile here",
+      "addHere": "Add a tile here",
+      "newSection": "New section",
+      "title": "Edit",
+      "titleOf": "Edit “{{title}}”",
+      "open": "Edit the dashboard",
+      "cancel": "Cancel",
+      "save": "Save",
+      "done": "Done",
+      "section": "Section",
+      "add": "Add",
+      "addTo": "Add to {{section}}",
+      "addDone": "Add",
+      "newPage": "New page",
+      "nameAndIcon": "Name and icon",
+      "pageMenu": "Page {{title}}: actions",
+      "sectionMenu": "Section {{title}}: actions",
+      "sectionMenuUntitled": "Section without a name: actions",
+      "copy": "Make a copy of {{name}}",
+      "delete": "Delete {{name}}",
+      "search": "Search",
+      "noMatches": "Nothing with this name.",
+      "emptyPage": "Add a device, or start from a room.",
+      "size": {
+        "label": "Page size",
+        "phone": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "icon": {
+        "change": "Choose the icon",
+        "title": "Icon",
+        "search": "Search icons",
+        "none": "No icon",
+        "noMatches": "No icon matches"
+      },
+      "rename": {
+        "dashboard": "Name and icon of the dashboard",
+        "page": "Name and icon of the page",
+        "section": "Name and icon of the section"
+      },
+      "deletePage": {
+        "menu": "Delete the page",
+        "title": "Delete the page “{{title}}”?",
+        "message": "Its sections go with it. The devices stay as they are.",
+        "confirm": "Delete"
+      },
+      "deleteSection": {
+        "menu": "Delete the section",
+        "title": "Delete the section?",
+        "message_one": "Its widget goes with it. The device stays as it is.",
+        "message_other": "Its {{count}} widgets go with it. The devices stay as they are.",
+        "confirm": "Delete"
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "message": "The changes you made are lost.",
+        "confirm": "Leave",
+        "stay": "Keep editing"
+      },
+      "room": {
+        "title": "Create from a room",
+        "description": "A widget for every device",
+        "devices_one": "{{count}} device",
+        "devices_other": "{{count}} devices",
+        "none": "No room has devices you can see."
+      },
+      "sectionHeader": {
+        "title": "Room header",
+        "description": "Temperature, lights, presence"
+      },
+      "offer": {
+        "device-tile": {
+          "title": "Device",
+          "description": "Large, medium, small or icon only",
+          "pick": "Which device?"
+        },
+        "camera": {
+          "title": "Camera",
+          "description": "Live or image",
+          "pick": "Which camera?"
+        },
+        "sensor-chart": {
+          "title": "Chart",
+          "description": "History of a sensor",
+          "pick": "Which sensor?"
+        },
+        "scene-button": {
+          "title": "Scene or automation",
+          "description": "A button",
+          "pick": "Which scene or automation?"
+        },
+        "media-player": {
+          "title": "Music and TV",
+          "description": "Volume and source",
+          "pick": "Which player?"
+        }
+      },
+      "settings": {
+        "open": "Settings of {{name}}",
+        "title": "{{name}}",
+        "name": "Name on the dashboard",
+        "device": "Device",
+        "size": "Size, columns × rows",
+        "cells": "{{w}} × {{h}}",
+        "fit": "Image",
+        "cover": "Fills the widget",
+        "contain": "Shown whole",
+        "series": "Reading",
+        "mainSeries": "The main one",
+        "unreadable": "The settings of this widget cannot be read, so it is shown without them. An update of its addon may bring them back."
+      },
+      "problem": {
+        "title": "The changes were not saved",
+        "conflictTitle": "Somebody else changed this dashboard",
+        "conflict": "Your changes are still here, not saved. Take the other version, or save yours over it.",
+        "reload": "Take the other version",
+        "keepMine": "Keep mine",
+        "notAllowed": "You can no longer edit this dashboard.",
+        "notVisible": "These devices are not available to you: {{devices}}. Remove them, then save.",
+        "deviceNotAllowed": "You are not allowed to use these devices: {{devices}}. Remove them, then save.",
+        "deviceOnPage": "device {{id}} on “{{page}}”",
+        "notReady": "The hub is still getting its devices ready. Your changes are here: save again in a moment.",
+        "notFound": "The dashboard was deleted, or is no longer shared with you.",
+        "noAnswer": "The hub did not answer. Your changes are here: save again.",
+        "invalid": "The hub refused the dashboard: {{message}}",
+        "tooLarge": "The dashboard is too large: {{size}} KB, and at most {{max}} KB fit. Remove widgets or pages, then save.",
+        "notSent": "The hub is not connected: nothing was sent. Your changes are here: save again when it is back.",
+        "noAccess": "Your role does not have the dashboards any more. Your changes are here, not saved.",
+        "hubError": "Your changes are here, not saved. The hub answered with an error: {{message}}"
+      },
+      "leaveSaving": {
+        "title": "The dashboard is being saved",
+        "message": "If you leave, the save goes on, but you will not see whether it worked. Changes made after you pressed Save are lost.",
+        "stay": "Stay here"
+      }
+    },
+    "noAccess": "Your role does not have the dashboards. Ask an administrator.",
+    "hubError": "The hub answered with an error: {{message}}",
+    "duplicate": {
+      "menu": "Duplicate",
+      "name": "{{title}} (copy)",
+      "failed": "The dashboard was not duplicated",
+      "notSent": "The hub is not connected: nothing was duplicated. Try again when it is back."
+    },
+    "delete": {
+      "menu": "Delete",
+      "title": "Delete “{{title}}”?",
+      "message": "Whoever uses it because you shared it loses it too. This cannot be undone.",
+      "messageOfOther": "It belongs to somebody else, who loses it with everyone it is shared with. This cannot be undone.",
+      "confirm": "Delete",
+      "notAllowed": "You are not allowed to delete it.",
+      "notSent": "The hub is not connected: nothing was deleted. Try again when it is back."
+    }
   }
 }

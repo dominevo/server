@@ -68,6 +68,26 @@ describe('the route table', () => {
     )
   })
 
+  it('reads an optional segment as the address with it and without', () => {
+    const routes = extractRouteTable(
+      [{ rel: 'r.tsx', content: '<Route path="/dashboard/:id?/:pageId?" element={<D />} />' }],
+      new Map(),
+    )
+    for (const one of ['/dashboard', '/dashboard/${id}', '/dashboard/${id}/${pageId}']) {
+      expect(isDeclared(one, routes)).toBe(true)
+    }
+    expect(isDeclared('/dashboard/a/b/c', routes)).toBe(false)
+  })
+
+  it('knows the dashboards, whose routes are declared outside App.tsx', () => {
+    const rel = 'packages/addon-admin-ui/src/dashboards/routes.tsx'
+    expect(isAdminCallerFile(rel)).toBe(false)
+    const content = readFileSync(path.join(ROOT, rel), 'utf8')
+    const routes = extractRouteTable([{ rel, content }], new Map())
+    expect(isDeclared('/dashboard', routes)).toBe(true)
+    expect(isDeclared('/dashboards/${id}', routes)).toBe(true)
+  })
+
   it('matches a :param segment against any segment and ignores the query', () => {
     expect(isDeclared('/devices/42?tab=stream', ROUTES)).toBe(true)
     expect(isDeclared('/devices/${id}/x', ROUTES)).toBe(false)

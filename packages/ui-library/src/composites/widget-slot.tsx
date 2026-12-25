@@ -24,6 +24,13 @@ import {
 } from '../contexts/widget-registry.js'
 import { HOST_WIDGETS } from '../widgets/host-widgets.js'
 
+/** Why a slot has no widget to show. */
+export type WidgetSlotProblem =
+  | 'unknown'
+  | 'missing-export'
+  | 'missing-device-context'
+  | 'missing-integration-context'
+
 export interface WidgetSlotProps {
   /** `<addonId>/<stableId>` — the public widget identifier. */
   readonly widgetId: string
@@ -40,6 +47,8 @@ export interface WidgetSlotProps {
   readonly size?: WidgetProps['size']
   readonly columns?: number
   readonly rows?: number
+  /** Drawn instead of the slot's own message when there is no widget to show. */
+  readonly renderProblem?: (problem: WidgetSlotProblem) => ReactNode
 }
 
 export function WidgetSlot(props: WidgetSlotProps): ReactNode {
@@ -52,7 +61,7 @@ export function WidgetSlot(props: WidgetSlotProps): ReactNode {
   const HostComponent = HOST_WIDGETS[widgetId]
   if (HostComponent !== undefined) {
     if (deviceId === undefined) {
-      return <WidgetMissingError widgetId={widgetId} reason="missing-device-context" />
+      return <SlotProblem {...props} reason="missing-device-context" />
     }
     return (
       <Suspense fallback={<WidgetSkeleton />}>
@@ -76,7 +85,7 @@ function RemoteWidgetSlot(props: WidgetSlotProps): ReactNode {
   // `remote` to feed the MF loader. Render the error before mounting
   // the inner host (which calls `useRemoteComponent` unconditionally).
   if (metadata === undefined) {
-    return <WidgetMissingError widgetId={widgetId} reason="unknown" />
+    return <SlotProblem {...props} reason="unknown" />
   }
   return <ResolvedWidgetSlot {...props} metadata={metadata} />
 }
@@ -113,16 +122,16 @@ function ResolvedWidgetSlot(props: ResolvedWidgetSlotProps): ReactNode {
   }
   if (Component === undefined) {
     // Bundle resolved but the requested componentKey isn't exported.
-    return <WidgetMissingError widgetId={widgetId} reason="missing-export" />
+    return <SlotProblem {...props} reason="missing-export" />
   }
 
   // Host-context validation — gate AFTER load so a required-but-missing
   // context renders a clear message instead of a blank slot.
   if (metadata.requires.deviceContext && deviceId === undefined) {
-    return <WidgetMissingError widgetId={widgetId} reason="missing-device-context" />
+    return <SlotProblem {...props} reason="missing-device-context" />
   }
   if (metadata.requires.integrationContext && integrationId === undefined) {
-    return <WidgetMissingError widgetId={widgetId} reason="missing-integration-context" />
+    return <SlotProblem {...props} reason="missing-integration-context" />
   }
 
   return (
@@ -151,11 +160,17 @@ function WidgetSkeleton(): ReactNode {
 
 interface WidgetMissingErrorProps {
   readonly widgetId: string
-  readonly reason:
-    | 'unknown'
-    | 'missing-export'
-    | 'missing-device-context'
-    | 'missing-integration-context'
+  readonly reason: WidgetSlotProblem
+}
+
+type SlotProblemProps = WidgetMissingErrorProps & Pick<WidgetSlotProps, 'renderProblem'>
+
+function SlotProblem({ widgetId, reason, renderProblem }: SlotProblemProps): ReactNode {
+  return renderProblem ? (
+    renderProblem(reason)
+  ) : (
+    <WidgetMissingError widgetId={widgetId} reason={reason} />
+  )
 }
 
 function WidgetMissingError({ widgetId, reason }: WidgetMissingErrorProps): ReactNode {

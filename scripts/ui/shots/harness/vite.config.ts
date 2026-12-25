@@ -26,6 +26,7 @@ const STUBS: Readonly<Record<string, string>> = {
   [path.join(ADMIN, 'contexts/auth-context.tsx')]: path.join(HERE, 'stubs/auth-context.tsx'),
   [path.join(ADMIN, 'lib/backend.ts')]: path.join(HERE, 'stubs/backend.ts'),
   [path.join(ADMIN, 'layouts/AddonPageLoader.tsx')]: path.join(HERE, 'stubs/AddonPageLoader.tsx'),
+  [path.join(ADMIN, 'dashboards/data/app-port.ts')]: path.join(HERE, 'stubs/dashboards-port.ts'),
   [path.join(ADMIN, 'hooks/useSocketWatchdog.ts')]: path.join(HERE, 'stubs/useSocketWatchdog.ts'),
 }
 

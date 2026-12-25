@@ -1,0 +1,71 @@
+/** The cell of a widget and what every tile starts with: its icon, its name and a line of state. */
+import type { HeroTone } from '@dominevo/types'
+import { cn, useDisplayIconResolver } from '@dominevo/ui-library'
+import { type LucideIcon, SlidersHorizontal } from 'lucide-react'
+import type { ReactNode, Ref } from 'react'
+
+export const TONE_FILL: Readonly<Record<HeroTone, string>> = {
+  success: 'bg-success-fill text-success-on',
+  warning: 'bg-warning-fill text-warning-on',
+  danger: 'bg-danger-fill text-danger-on',
+  primary: 'bg-primary-fill text-primary-on',
+  heat: 'bg-heat-fill text-heat-on',
+  info: 'bg-info-fill text-info-on',
+  muted: 'bg-surface-hover text-foreground-muted',
+}
+
+export interface TileFrameProps {
+  readonly ref?: Ref<HTMLDivElement>
+  /** How the state is drawn: a specimen of what is known, for the specs and for styling. */
+  readonly look: 'lit' | 'plain' | 'unknown' | 'offline' | 'missing'
+  readonly icon: ReactNode
+  readonly name: string
+  readonly line: ReactNode
+  readonly children?: ReactNode
+}
+
+export function TileFrame({ ref, look, icon, name, line, children }: TileFrameProps): ReactNode {
+  return (
+    <div ref={ref} data-look={look} className="relative h-full bg-surface p-3">
+      <div className="flex min-w-0 items-start gap-2.5">
+        {icon}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold leading-4.5 text-foreground">{name}</p>
+          <div
+            className={cn(
+              'mt-0.5 text-xs leading-4 text-foreground-muted',
+              // What is wrong is read whole: nothing else is in the cell.
+              look === 'missing' || look === 'offline' ? 'line-clamp-3' : 'truncate',
+            )}
+          >
+            {line}
+          </div>
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export interface IconTileProps {
+  readonly icon: LucideIcon
+  readonly className?: string
+}
+
+export function IconTile({ icon: Icon, className }: IconTileProps): ReactNode {
+  return (
+    <span
+      className={cn(
+        'grid size-9 shrink-0 place-items-center rounded-lg',
+        className ?? TONE_FILL.muted,
+      )}
+    >
+      <Icon className="size-4.5" aria-hidden />
+    </span>
+  )
+}
+
+/** The icon of a stored key; a key without a glyph (or not loaded yet) is drawn as a control. */
+export function useIcon(key: string): LucideIcon {
+  return useDisplayIconResolver()(key) ?? SlidersHorizontal
+}

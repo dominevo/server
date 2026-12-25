@@ -46,7 +46,7 @@ import {
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { registerRemotes, loadRemote } from '@module-federation/runtime'
-import type { UiContributionRemote, EnrichedWidgetMetadata } from '@dominevo/types'
+import type { ConfigUISchema, UiContributionRemote, EnrichedWidgetMetadata } from '@dominevo/types'
 
 import { createSharedContext } from '../lib/shared-context'
 import { ensureMfHostInit } from '../lib/mf-runtime-init'
@@ -72,8 +72,17 @@ export interface WidgetProps {
   readonly rows?: number
 }
 
+/**
+ * What is known of the list of widgets. Only `answered` lets a page say that a
+ * widget is not there; a list read once stays `answered` if a later read fails.
+ */
+export type WidgetListState = 'pending' | 'failed' | 'answered'
+
 /** Public registry surface. */
 export interface WidgetRegistry {
+  readonly listState: WidgetListState
+  /** Read the list again. */
+  reload(): void
   /**
    * Returns the resolved widget component for `<addonId>/<stableId>`,
    * or `undefined` when the widget id is unknown to the registry, or
@@ -103,6 +112,14 @@ export interface WidgetRegistry {
 /** Widget host kinds — a widget can run on more than one host. */
 export type WidgetHost = 'device-tab' | 'dashboard' | 'integration-detail'
 
+/** What a widget needs from the page that mounts it. */
+export interface WidgetRequirements {
+  readonly deviceContext: boolean
+  readonly integrationContext: boolean
+  /** The dashboard host it was built against; absent means 1. */
+  readonly hostApi?: number
+}
+
 /** Dashboard sizing hints. */
 export type WidgetSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
@@ -129,7 +146,9 @@ export interface WidgetMetadataEntry {
   readonly icon?: string
   readonly bundleUrl: string
   readonly hosts: readonly WidgetHost[]
-  readonly requires: { readonly deviceContext: boolean; readonly integrationContext: boolean }
+  readonly requires: WidgetRequirements
+  /** The settings of one placed widget, as the addon sent them: read before drawing a form. */
+  readonly configSchema?: ConfigUISchema
   readonly defaultSize: WidgetSize
   readonly allowedSizes: readonly WidgetSize[]
   readonly defaultColumns: number
@@ -284,6 +303,7 @@ function peekBundle(
 
 const BOOT_WINDOW_MS = 30_000
 const POLL_INTERVAL_MS = 2_000
+const LIST_QUERY_KEY = [['addonWidgets', 'listWidgets']] as const
 
 export interface WidgetRegistryProviderProps {
   readonly children: ReactNode
@@ -295,7 +315,7 @@ export function WidgetRegistryProvider({
   const queryClient = useQueryClient()
   const mountedAtRef = useRef(Date.now())
 
-  const { data: rawWidgets } = useAddonWidgetsListWidgets(undefined, {
+  const { data: rawWidgets, isError } = useAddonWidgetsListWidgets(undefined, {
     // Same boot-time race protection as AppLayout's addon-pages
     // query — see the extensive note there for the bug a long
     // staleTime introduces.
@@ -313,8 +333,11 @@ export function WidgetRegistryProvider({
   // Re-emit on `addon.widget-ready` so newly-loaded addons surface
   // their widgets without a page reload. Same key shape as AppLayout.
   useLiveEvent('addon.widget-ready', () => {
-    queryClient.invalidateQueries({ queryKey: [['addonWidgets', 'listWidgets']] })
+    void queryClient.invalidateQueries({ queryKey: LIST_QUERY_KEY })
   })
+
+  const listState: WidgetListState =
+    rawWidgets !== undefined ? 'answered' : isError ? 'failed' : 'pending'
 
   // Force a re-render whenever a bundle finishes loading — the
   // resolved component lives in the global cache; the registry surface
@@ -388,12 +411,17 @@ export function WidgetRegistryProvider({
       bundleUrl: entry.bundleUrl,
       hosts: entry.hosts,
       requires: entry.requires,
+      configSchema: entry.configSchema,
       defaultSize: entry.defaultSize,
       allowedSizes: entry.allowedSizes,
       defaultColumns: entry.defaultColumns,
       defaultRows: entry.defaultRows,
     })
     return {
+      listState,
+      reload: () => {
+        void queryClient.invalidateQueries({ queryKey: LIST_QUERY_KEY })
+      },
       resolve: (widgetId: string): ComponentType<WidgetProps> | null | undefined => {
         const entry = byId.get(widgetId)
         if (!entry) return undefined
@@ -419,7 +447,7 @@ export function WidgetRegistryProvider({
     }
     // resolvedTick is intentionally in deps — flips re-memo when a bundle
     // finishes loading so `resolve()` returns the component instead of `null`.
-  }, [widgets, resolvedTick])
+  }, [widgets, resolvedTick, listState, queryClient])
 
   return (
     <WidgetRegistryContext.Provider value={registry}>{children}</WidgetRegistryContext.Provider>

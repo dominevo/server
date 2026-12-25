@@ -5,6 +5,8 @@ dist/
 .env.reolink*
 *.tsbuildinfo
 data/
+# Source, not runtime data.
+!packages/addon-admin-ui/src/dashboards/data/
 dominevo-data/
 dominevo-agent-*/
 .nx/

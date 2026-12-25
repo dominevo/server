@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- Preparation for the dashboards: they are not in the menu yet, and nothing changes for you until they are
 
 ## [0.1.172] - 2026-12-25
 
@@ -1988,6 +1991,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ## [1.2.679] - 2026-11-15
 
 ### Changed
@@ -2193,6 +2197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Creating an integration whose kind brings devices leaves the id to the hub, so it is no longer refused
 - The remote editor gets a Learn button for IR transmitters that can learn a code
+
 ## [1.2.650] - 2026-11-12
 
 ### Changed
@@ -2214,6 +2219,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ## [1.2.647] - 2026-11-12
 
 ### Changed
@@ -2399,6 +2405,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The account sign-in paste hint asks for the address the browser stopped on, or only its code
+
 ## [1.2.625] - 2026-11-09
 
 ### Changed
