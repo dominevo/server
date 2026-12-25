@@ -82,21 +82,23 @@ All three methods are for administrators only.
   `providers` is `none` or `off` only when every provider answered; otherwise `unknown`.
 - **`found: null` is not an empty list.** It means no search of the last 5 minutes has an answer. A
   failed search keeps the last answer while it is that fresh. A search that some add-ons could not
-  do is `finished` and names them in `notSearched`; a failed network scan counts as not done.
+  do is `finished` and names them in `notSearched`. An error of the network scan counts as not done
+  here; every other discovery still ignores it.
 - **What was found is the discovery proposals.** There is no second store. A read takes the ones
   seen since the last finished search began, so a TV that did not answer it is not offered. A
   dismissed proposal is not offered either.
-- **One entry per TV.** Two finds, or a find and a device, are one TV when their identifiers prove it
-  at the grade a link is made at without asking (the same MAC and the same IP). An address alone
-  proves nothing, so a TV whose UDN holds no MAC, or that uses another network card for each
-  protocol, is listed twice.
-- **Where the MAC comes from.** A cast receiver is asked for it on its information page (port 8443).
-  A renderer with a time-based UDN has it in the last twelve digits.
+- **A TV that answers to both add-ons is listed twice**, and each row names its add-on. Nothing such
+  a TV says proves it is one: a cast receiver tells no MAC (its own information page answers all
+  zeros), a renderer at most holds one in its UDN, and the same address proves nothing.
+- **When there is proof** (the same MAC and the same IP, the grade a link is made at without asking)
+  two finds of different add-ons are one entry, and a TV that is a device through one add-on is not
+  offered through the other. Two finds of ONE add-on are always two TVs, so a match with both of them
+  proves neither.
 - **Speakers.** A cast receiver announces whether it has a screen (`ca`), a renderer lists what it
   takes. One that says it shows no video is left out; one that does not say has `playsVideo: null`.
 - **Adding** goes through the same adoption as every other device, with its owner rule
-  ([D1256](../decisions/adr-1256-the-hub-decides-the-owning-integration-before-the-device-is-created.md)). Adds run one after the other, so the same TV added twice, also
-  through two add-ons, is one device.
+  ([D1256](../decisions/adr-1256-the-hub-decides-the-owning-integration-before-the-device-is-created.md)). Adds run one after the other, so the same find added twice
+  is one device.
 
 ## Flow
 

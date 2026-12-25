@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A found receiver says its model, whether it has a screen and its MAC, so the same TV found by another add-on is recognised; a TV just added no longer reads as off before it answers
+- A found receiver says its model and whether it has a screen
 
 ## [0.1.5] - 2026-12-25
 

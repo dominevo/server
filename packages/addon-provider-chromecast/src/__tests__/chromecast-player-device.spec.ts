@@ -28,7 +28,6 @@ import {
   RECONNECT_START_MS,
   type CastLink,
 } from '../devices/chromecast-player-device.js'
-import type { ReadReceiverMac } from '../identity.js'
 
 const NOW = 1_800_000_000_000
 
@@ -114,9 +113,6 @@ interface Rig {
   readonly opened: Array<{ host: string; port: number; at: number }>
   readonly logs: Array<{ msg: string; opts: unknown }>
   readonly persisted: unknown[]
-  /** What the device told the hub it is. */
-  readonly declared: unknown[]
-  readonly readMac: { value: ReadReceiverMac }
   readonly failOpens: { value: boolean }
   readonly onConnect: { value: CastReceiverSnapshot | null }
   /** The operator flips the switch: the kernel emits this event on the bus. */
@@ -153,8 +149,6 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
   const opened: Rig['opened'] = []
   const logs: Rig['logs'] = []
   const persisted: unknown[] = []
-  const declared: unknown[] = []
-  const readMac: Rig['readMac'] = { value: async () => null }
   const failOpens = { value: false }
   const onConnect: { value: CastReceiverSnapshot | null } = { value: snapshot({}) }
   const providers = new Map<string, unknown>()
@@ -206,11 +200,7 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
       }
     }),
     devices: {},
-    api: {
-      deviceManager: {
-        setIdentifiers: { mutate: async (input: unknown) => void declared.push(input) },
-      },
-    },
+    api: {},
   } as unknown as DeviceContext
   const openLink = async (host: string, port: number): Promise<FakeLink> => {
     opened.push({ host, port, at: Date.now() })
@@ -219,15 +209,13 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
     links.push(link)
     return link
   }
-  const device = new ChromecastPlayerDevice(ctx, openLink, (host) => readMac.value(host))
+  const device = new ChromecastPlayerDevice(ctx, openLink)
   return {
     device,
     links,
     opened,
     logs,
     persisted,
-    declared,
-    readMac,
     failOpens,
     onConnect,
     subscriptions,
@@ -497,30 +485,6 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.slice()).toMatchObject({ state: 'off', lastChangedAt: NOW })
   })
 
-  it('tells the hub what it is once the receiver is reached', async () => {
-    const r = rig()
-    r.readMac.value = async () => '02:00:5E:10:00:01'
-    await r.device.onActivate()
-    await flush()
-    expect(r.declared).toHaveLength(1)
-    expect(r.declared[0]).toMatchObject({
-      deviceId: 41,
-      identifiers: { mac: [{ value: '02:00:5e:10:00:01' }], ip: { value: '192.0.2.10' } },
-    })
-    expect(r.declared[0]).not.toHaveProperty('unread')
-  })
-
-  it('a MAC that could not be read is said to be unread, not absent', async () => {
-    const r = rig()
-    r.readMac.value = async () => {
-      throw new Error('no answer')
-    }
-    await r.device.onActivate()
-    await flush()
-    expect(r.declared).toHaveLength(1)
-    expect(r.declared[0]).toMatchObject({ unread: ['mac'] })
-  })
-
   it('a device disabled at activation stays shut until it is enabled, then connects', async () => {
     const r = rig(CONFIG, true)
     await r.device.onActivate()
@@ -608,7 +572,7 @@ describe('a re-sighted receiver (discovery)', () => {
         },
       },
     }
-    const addon = new ChromecastProviderAddon(async () => null)
+    const addon = new ChromecastProviderAddon()
     await addon.initialize(ctx)
     const out = await addon.classifyDiscoveryHits({
       hits: [

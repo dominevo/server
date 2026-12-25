@@ -103,6 +103,7 @@ describe('cast discovery', () => {
       classifyCastHits([hit('192.0.2.10', { ...living, ...(ca === undefined ? {} : { ca }) })])[0]
         ?.playsVideo
     expect(video('4101')).toBe(true)
+    expect(video('464901')).toBe(true)
     expect(video('2052')).toBe(false)
     expect(video()).toBeUndefined()
     expect(video('')).toBeUndefined()

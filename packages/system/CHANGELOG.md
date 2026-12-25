@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
 - The push to the Dominevo app carries what each alarm button does; an oversized push gives that up before any picture or button
-- Administrators can search for TVs on the network that are not added yet; a TV found by two add-ons is offered once when its identifiers prove it is the same
+- Hub: administrators can search for TVs on the network that are not added yet, and add one. A TV that answers to both the Chromecast and the DLNA add-on is listed once for each
 
 ### Changed
 

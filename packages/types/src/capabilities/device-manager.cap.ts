@@ -2819,11 +2819,12 @@ export const deviceManagerCapability = {
      */
     startTvSearch: method(z.object({}), TvSearchSchema, { kind: 'mutation', auth: 'admin' }),
 
-    /** The last search for TVs and the ones it found that are not devices yet, one entry per TV. */
+    /** The last search for TVs and the ones it found that are not devices yet. */
     getTvSearch: method(z.object({}), TvSearchSchema, { auth: 'admin' }),
 
     /**
-     * Add a found TV. A TV that is a device already, through whatever add-on, answers that device.
+     * Add a found TV. One that is a device already answers that device; through another add-on, only
+     * when their identifiers prove it is the same TV.
      */
     addFoundTv: method(z.object({ id: z.string().min(1) }), AddFoundTvResultSchema, {
       kind: 'mutation',

@@ -11,6 +11,7 @@ import {
   type IScopedLogger,
   normaliseIdentifiers,
   type TvSearch,
+  userError,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
@@ -325,6 +326,43 @@ describe('what is offered', () => {
     expect(ids(await w.offered())).toEqual([`${RENDER}::b`])
   })
 
+  describe('two renderers of one host, whose ids hold the same MAC', () => {
+    const twins = [
+      found('left', { identifiers: identity(MAC) }),
+      found('right', { identifiers: identity(MAC) }),
+    ]
+
+    it('are both offered', async () => {
+      const w = await World.open()
+      w.provider(RENDER, ...twins)
+      expect(ids(await w.offered())).toEqual([`${RENDER}::left`, `${RENDER}::right`])
+    })
+
+    it('the second is offered, and added as itself, once the first is a device', async () => {
+      const w = await World.open()
+      w.provider(RENDER, ...twins)
+      await w.search()
+      expect(await w.service.add(`${RENDER}::left`)).toMatchObject({ deviceId: 41 })
+      expect(ids((await w.service.read()).found)).toEqual([`${RENDER}::right`])
+      expect(await w.service.add(`${RENDER}::right`)).toEqual({
+        ok: true,
+        deviceId: 42,
+        alreadyAdded: false,
+      })
+      expect(w.adopted).toEqual(['left', 'right'])
+    })
+
+    it('are not told apart by a find of another add-on, so all three stay', async () => {
+      const w = await World.open()
+      w.provider(RENDER, ...twins)
+      w.provider(CAST, found('a', { identifiers: identity(MAC) }))
+      expect(await w.offered()).toHaveLength(3)
+      expect(await w.service.add(`${CAST}::a`)).toMatchObject({ alreadyAdded: false })
+      expect(await w.offered()).toHaveLength(2)
+      expect(await w.service.add(`${RENDER}::right`)).toMatchObject({ alreadyAdded: false })
+    })
+  })
+
   it('both when nothing proves they are one', async () => {
     const w = await World.open()
     w.provider(CAST, found('a', { identifiers: identity(MAC) }))
@@ -426,6 +464,19 @@ describe('adding a found TV', () => {
     w.states.set(CAST, 'unanswered')
     expect(await refusal(`${CAST}::a`)).toEqual({ ok: false, reason: 'addon-unavailable' })
     expect(w.adopted).toEqual([])
+  })
+
+  it.each([
+    ['system.device-owner-disabled', 'integration-off'],
+    ['system.device-owner-unreadable', 'integration-unavailable'],
+    ['system.device-owner-required', 'integration-unavailable'],
+    ['system.device-owner-unknown', 'failed'],
+  ] as const)('%s while adding is told as %s', async (code, reason) => {
+    const w = await World.open()
+    w.provider(CAST, found('a'))
+    await w.search()
+    w.adoptError = userError(code, {}, 'refused')
+    expect(await w.service.add(`${CAST}::a`)).toEqual({ ok: false, reason })
   })
 
   it('a refusal while adding answers a code, and the next add still runs', async () => {
