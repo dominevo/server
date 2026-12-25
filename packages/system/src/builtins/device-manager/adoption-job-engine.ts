@@ -125,6 +125,14 @@ export interface AdoptionJobEngineDeps {
    * Optional: absent means exactly the previous behaviour.
    */
   readonly removalFence?: RemovalFence
+  /**
+   * Runs one candidate's adoption under the owner rule (D1256): the integration is checked before
+   * the provider is called and written on what it created; a refusal fails the candidate.
+   */
+  readonly underOwner: (
+    owner: { readonly addonId: string; readonly integrationId: string },
+    adopt: () => Promise<AdoptResult>,
+  ) => Promise<AdoptResult>
   readonly now?: () => number
   readonly newId?: () => string
 }
@@ -135,7 +143,10 @@ export interface StartAdoptionJobInput {
   readonly childNativeIds: readonly string[]
   readonly filter?: string
   readonly importLocations?: boolean
-  readonly perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[]; form?: string }>
+  readonly perCandidate?: Record<
+    string,
+    { name?: string; hiddenChildIds?: string[]; form?: string }
+  >
   /** Who started the job; omitted = a person's pick. The `auto` mode passes `auto`. */
   readonly adoptedBy?: AdoptedBy
 }
@@ -453,8 +464,10 @@ export class AdoptionJobEngine {
           ...(per !== undefined ? { perCandidate: { [childNativeId]: per } } : {}),
         })
       const fence = this.deps.removalFence
-      const res =
-        fence === undefined ? await adoptCandidate() : await fence.runUnfenced(adoptCandidate)
+      const res = await this.deps.underOwner(
+        { addonId: input.addonId, integrationId: input.integrationId },
+        () => (fence === undefined ? adoptCandidate() : fence.runUnfenced(adoptCandidate)),
+      )
       const entry = res.adopted[0]
       if (!entry) {
         // The provider returned success with nothing adopted. A branch that

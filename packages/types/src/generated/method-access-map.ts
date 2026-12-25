@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1973 method paths across 263 capabilities.
+ * Coverage: 1975 method paths across 263 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -481,9 +481,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.loadMeta': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'deviceManager.loadRuntimeState': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.migrateDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.moveToIntegration': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.persistConfig': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.placeAreaUnder': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.placeDeviceInArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.previewDeviceOwner': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.previewLinkDevices': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.previewPlaceArea': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.previewPlaceDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,

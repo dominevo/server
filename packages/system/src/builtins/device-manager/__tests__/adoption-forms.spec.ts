@@ -9,6 +9,8 @@ import {
   asDevice,
   FakeDevice,
   type Harness,
+  integrationOf,
+  registerAdopted,
   registryServing,
   setup,
 } from './device-manager-harness.js'
@@ -19,6 +21,8 @@ const INTEGRATION = 'int_1'
 class Source {
   listed: DiscoveredChildDevice[] = []
   readonly adoptCalls: string[][] = []
+  /** Puts the adopted device in the hub, as a real provider does. */
+  register: (deviceId: number) => Promise<void> = async () => {}
   async listCandidates(): Promise<{
     candidates: DiscoveredChildDevice[]
     totalCount: number
@@ -29,6 +33,7 @@ class Source {
   }
   async adopt(input: { childNativeIds: readonly string[] }) {
     this.adoptCalls.push([...input.childNativeIds])
+    for (const [i] of input.childNativeIds.entries()) await this.register(300 + i)
     return {
       adopted: input.childNativeIds.map((id, i) => ({
         childNativeId: id,
@@ -59,7 +64,11 @@ function candidate(id: string, withForms: boolean): DiscoveredChildDevice {
 
 async function world(): Promise<{ h: Harness; source: Source }> {
   const source = new Source()
-  const h = await setup({ capabilityRegistry: registryServing(source) })
+  const h = await setup({
+    capabilityRegistry: registryServing(source),
+    integrations: async () => [integrationOf(ADDON, INTEGRATION)],
+  })
+  source.register = (deviceId) => registerAdopted(h, ADDON, deviceId)
   return { h, source }
 }
 

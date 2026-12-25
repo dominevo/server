@@ -8,7 +8,7 @@ import type { DiscoveredChildDevice, RecordsAccess } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { deviceManagerRecordKinds } from '../record-kinds.js'
-import { registryServing, setup } from './device-manager-harness.js'
+import { integrationOf, registerAdopted, registryServing, setup } from './device-manager-harness.js'
 
 const ADDON = 'provider-fuel'
 const INTEGRATION = 'int_1'
@@ -28,6 +28,8 @@ class FuelSource {
   hangList = false
   declaredDefault: 'auto' | 'manual' | undefined = undefined
   private next = 200
+  /** Puts the adopted device in the hub, as a real provider does. */
+  register: (deviceId: number) => Promise<void> = async () => {}
 
   async refresh(): Promise<{
     lastDiscoveryAt: number
@@ -67,6 +69,7 @@ class FuelSource {
     this.adoptCalls.push(id)
     const parentDeviceId = this.next++
     this.adopted.set(id, parentDeviceId)
+    await this.register(parentDeviceId)
     return { adopted: [{ childNativeId: id, parentDeviceId, accessoryDeviceIds: [] }] }
   }
 
@@ -128,7 +131,9 @@ async function world(): Promise<{
   const h = await setup({
     capabilityRegistry: registryServing(source),
     wrapRecords: (base) => failingRecords(base, failing),
+    integrations: async () => [integrationOf(ADDON, INTEGRATION)],
   })
+  source.register = (deviceId) => registerAdopted(h, ADDON, deviceId)
   const settle = async (): Promise<void> => {
     // The post-refresh pass is detached from the refresh call: wait for the
     // pass's own "finished" line, then for its jobs.

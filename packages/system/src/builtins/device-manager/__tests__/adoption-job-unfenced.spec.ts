@@ -74,6 +74,8 @@ describe('an adoption job is the operator’s own action', () => {
     fence.record({ deviceId: 318, addonId: ADDON, stableId: STABLE })
     const blocked: string[] = []
     const engine = new AdoptionJobEngine({
+      // The owner rule has its own spec (device-owner.spec.ts).
+      underOwner: (_owner, adopt) => adopt(),
       resolveProvider: async () => makeProvider(blocked, fence),
       logger: makeLogger(),
       removalFence: fence,
@@ -101,6 +103,8 @@ describe('an adoption job is the operator’s own action', () => {
     const fence = createRemovalFence()
     fence.record({ deviceId: 318, addonId: ADDON, stableId: STABLE })
     const engine = new AdoptionJobEngine({
+      // The owner rule has its own spec (device-owner.spec.ts).
+      underOwner: (_owner, adopt) => adopt(),
       resolveProvider: async () => makeProvider([], fence),
       logger: makeLogger(),
       removalFence: fence,
@@ -119,6 +123,8 @@ describe('an adoption job is the operator’s own action', () => {
     const fence = createRemovalFence()
     fence.record({ deviceId: 318, addonId: ADDON, stableId: STABLE })
     const engine = new AdoptionJobEngine({
+      // The owner rule has its own spec (device-owner.spec.ts).
+      underOwner: (_owner, adopt) => adopt(),
       resolveProvider: async () => ({
         listCandidates: async () => ({ candidates: [], totalCount: 0 }),
         adopt: async () => {
@@ -140,6 +146,8 @@ describe('an adoption job is the operator’s own action', () => {
   /** Absent fence ⇒ exactly the old behaviour. Nothing else has to change. */
   it('runs unchanged when no fence is wired', async () => {
     const engine = new AdoptionJobEngine({
+      // The owner rule has its own spec (device-owner.spec.ts).
+      underOwner: (_owner, adopt) => adopt(),
       resolveProvider: async () => ({
         listCandidates: async () => ({ candidates: [], totalCount: 0 }),
         adopt: async (input) => ({

@@ -8,8 +8,8 @@
  * `ProviderHost` is the narrow slice of the addon instance the extracted
  * functions reach (mostly private fields exposed through a host object the
  * addon builds). `ProviderContext` bundles that host with the meta store, the
- * settings surface, the hub registry, and the two shared closures
- * (`requireDeviceOps`, `stampIntegrationId`). Behavior is unchanged — the
+ * settings surface, the hub registry, and the shared closure
+ * (`requireDeviceOps`) and the owner rule. Behavior is unchanged — the
  * functions read/write exactly the same state the closures did.
  */
 import type {
@@ -29,6 +29,7 @@ import type { RoomStore } from './room-store.js'
 import type { BindingsDeps } from './device-bindings-store.js'
 import type { DeviceConfigReads } from './device-config-memo.js'
 import type { DeviceManagerSettings, DeviceMetaStore } from './device-meta-store.js'
+import type { DeviceOwners } from './device-owner.js'
 import type { DiscoveryOrchestratorDeps } from './discovery-orchestrator.js'
 import type { FieldClaimsIndex } from './field-claims-index.js'
 import type { OwnedCaps } from './field-ownership.js'
@@ -172,8 +173,8 @@ export interface ProviderContext {
   readonly secretConfigPaths: SecretConfigPathRegistry
   /** Resolve the per-device `device-ops` native provider (throws when absent). */
   requireDeviceOps(deviceId: number): IDeviceOpsProvider
-  /** Stamp an integration id onto a device's meta row + emit DeviceMetaChanged. */
-  stampIntegrationId(deviceId: number, integrationId: string): Promise<void>
+  /** Which integration owns a device: the one place that decides and writes it (D1256). */
+  readonly owners: DeviceOwners
   /** The assembled `IDeviceManagerProvider`, resolved lazily so the few methods
    *  that self-call sibling cap methods (`remove` → `removeDevice`,
    *  `removeByIntegration` → `remove`, `enable`/`disable` → `setDisabled`,

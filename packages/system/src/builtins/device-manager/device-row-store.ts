@@ -333,6 +333,9 @@ export interface DeviceRowPatch {
   readonly metadata?: Record<string, unknown> | null
 }
 
+/** What {@link DeviceRowStore.patch} takes: the owner has its own write, `setIntegration`. */
+export type DeviceRowFieldPatch = Omit<DeviceRowPatch, 'integrationId'>
+
 /**
  * Every column `registerDevice` writes.
  *
@@ -1119,9 +1122,24 @@ export class DeviceRowStore {
    * between the resolve and the write — the patch is lost, and a lost write
    * that says nothing reads as a write that happened.
    */
-  async patch(deviceId: number, patch: DeviceRowPatch): Promise<void> {
+  async patch(deviceId: number, patch: DeviceRowFieldPatch): Promise<void> {
+    await this.writePatch(deviceId, patch)
+  }
+
+  /**
+   * Write the integration that owns the device. A method of its own so that `device-owner.ts`, its
+   * only caller, stays the one place that decides an owner (D1256). A device that is gone is an
+   * error: the caller must not report an owner that was not written.
+   */
+  async setIntegration(deviceId: number, integrationId: string): Promise<void> {
+    if (!(await this.writePatch(deviceId, { integrationId }))) {
+      throw new Error(`device ${deviceId} was removed before its integration was written`)
+    }
+  }
+
+  private async writePatch(deviceId: number, patch: DeviceRowPatch): Promise<boolean> {
     const columns = encodeDeviceRowPatch(patch)
-    if (Object.keys(columns).length === 0) return
+    if (Object.keys(columns).length === 0) return true
     await this.declare()
     const { updated } = await this.writing(deviceId, () =>
       this.backend.updateWhere({
@@ -1135,9 +1153,10 @@ export class DeviceRowStore {
         tags: { deviceId },
         meta: { columns: Object.keys(columns) },
       })
-      return
+      return false
     }
     this.observer?.rowPatched(deviceId, patch)
+    return true
   }
 
   /**

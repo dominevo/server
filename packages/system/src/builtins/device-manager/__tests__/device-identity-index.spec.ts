@@ -223,7 +223,7 @@ describe('DeviceIdentityIndex — maintained from the row writes', () => {
       { id: 2, addonId: 'a', integrationId: 'int_1', identifiers: ids({ mac: MAC }) },
     ])
     expect(answered(index).pairs).toEqual([])
-    await rows.patch(2, { integrationId: 'int_2' })
+    await rows.setIntegration(2, 'int_2')
     expect(answered(index).pairs).toHaveLength(1)
   })
 

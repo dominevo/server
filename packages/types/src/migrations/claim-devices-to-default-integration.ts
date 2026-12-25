@@ -61,10 +61,10 @@ function ordinalOf(id: string): number {
 }
 
 /** The lowest-numbered eligible integration, or null. */
-export function defaultIntegrationOf(
-  integrations: readonly ClaimIntegration[],
-  eligible: ClaimDevicesSpec['eligible'],
-): ClaimIntegration | null {
+export function defaultIntegrationOf<T extends Pick<ClaimIntegration, 'id'>>(
+  integrations: readonly T[],
+  eligible?: (integration: T) => boolean,
+): T | null {
   const pool = eligible === undefined ? integrations : integrations.filter(eligible)
   const sorted = [...pool].sort(
     (a, b) => ordinalOf(a.id) - ordinalOf(b.id) || (a.id < b.id ? -1 : 1),

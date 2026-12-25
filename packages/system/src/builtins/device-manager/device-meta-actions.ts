@@ -25,7 +25,6 @@ import {
   composedBlockIdOf,
   renameCompositionBlock,
 } from '../core-blocks/rename-composition-block.js'
-import type { AddonContext } from '@dominevo/types'
 import {
   type DeviceBindingEntry,
   type DeviceCapDisplayOverride,
@@ -57,7 +56,7 @@ import {
   secureRawDeclaredSecrets,
 } from './device-config-secrets.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import type { PersistedDeviceMeta } from './device-meta-types.js'
+import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { removalHookStep } from './device-removal-hooks.js'
 import { splitRuntimeBlob } from './field-ownership.js'
@@ -83,36 +82,6 @@ type IDeviceManagerProvider = InferProvider<typeof deviceManagerCapability>
 /** The mirror write hold a migration takes at `swapIds` and releases when its body ends. */
 interface MirrorHoldSlot {
   current: MirrorWriteHold | null
-}
-
-/**
- * Stamp (or update) the owning integration id on a device's meta row + emit
- * `DeviceMetaChanged`. The device-manager chokepoint shared by the
- * `setIntegrationId` cap handler AND the create/adopt forwarders (queries)
- * that stamp an integration's ownership onto every device it materializes.
- * Idempotent. Takes its low-level deps directly (not the full `ProviderContext`)
- * because `ProviderContext.stampIntegrationId` delegates HERE — passing the
- * context would be a capture cycle.
- */
-export async function stampIntegrationId(
-  metaStore: DeviceMetaStore,
-  ctx: AddonContext,
-  deviceId: number,
-  integrationId: string,
-): Promise<void> {
-  await metaStore.withMetaWriteLock(async () => {
-    const persisted = await metaStore.resolvePersistedById(deviceId)
-    if (!persisted)
-      throw new Error(`[device-manager] stampIntegrationId: unknown device id=${deviceId}`)
-    await metaStore.rows.patch(deviceId, { integrationId })
-  })
-  ctx.eventBus.emit({
-    id: randomUUID(),
-    timestamp: new Date(),
-    source: { type: 'device', id: deviceId },
-    category: EventCategory.DeviceMetaChanged,
-    data: { deviceId, field: 'integrationId', value: integrationId },
-  })
 }
 
 export async function allocateDeviceId(
@@ -491,6 +460,7 @@ export async function registerDevice(
     inheritedAreaId,
     areaFilledIds,
     filledRole,
+    inheritedOwner,
   } = await pctx.metaStore.withMetaWriteLock(async () => {
     // Persist the full meta record. The kernel's `create()`
     // shortcut writes operator-supplied `name` + `location`
@@ -710,7 +680,12 @@ export async function registerDevice(
         }
       }
     }
+    // A child registered with no integration takes the one of its parent (D1256).
+    const inheritedOwner = hasOwner(existingMeta)
+      ? null
+      : await pctx.owners.inherit(id, addonId, resolvedParentId)
     return {
+      inheritedOwner,
       isFirstRegistration: isFirst,
       storedFeatures: settledFeatures,
       exportFingerprint: fingerprint,
@@ -724,6 +699,7 @@ export async function registerDevice(
     }
   })
 
+  if (inheritedOwner !== null) pctx.owners.announce(id, inheritedOwner)
   if (filledRole !== null) {
     pctx.host.ctx.eventBus.emit({
       id: randomUUID(),
@@ -1655,16 +1631,23 @@ export async function setType(
 }
 
 /**
- * Stamp (or update) the owning integration id on the device's
- * meta row. Called by the kernel's `create()` pre-seed path
- * when `initialMeta.integrationId` is set (analogous to
- * `setName` / `setType`). Idempotent.
+ * Give a device with no owner its integration, through the one rule (D1256). Called by the
+ * kernel's `create()` pre-seed when `initialMeta.integrationId` is set. The same owner is a no-op.
  */
 export async function setIntegrationId(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['setIntegrationId']>[0],
 ): ReturnType<IDeviceManagerProvider['setIntegrationId']> {
-  await pctx.stampIntegrationId(input.deviceId, input.integrationId)
+  await pctx.owners.assign(input.deviceId, input.integrationId)
+}
+
+/** The administrator's explicit move to another integration of the addon (D1256). */
+export async function moveToIntegration(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['moveToIntegration']>[0],
+): ReturnType<IDeviceManagerProvider['moveToIntegration']> {
+  await pctx.owners.move(input.deviceId, input.integrationId)
+  return { success: true as const }
 }
 
 /**
@@ -2012,6 +1995,11 @@ export async function applyInitialMeta(
       : await resolveRoomId(pctx, input)
   const tagIds =
     tags === undefined && input.tagIds === undefined ? undefined : await resolveTagIds(pctx, input)
+  // First, and outside the write below: a refused owner fails the create before anything lands. The
+  // row of a new child does not name its parent yet, the link does.
+  if (integrationId !== undefined) {
+    await pctx.owners.assign(deviceId, integrationId, linkDeviceId)
+  }
   let seedName = false
   await pctx.metaStore.withMetaWriteLock(async () => {
     const persisted = await pctx.metaStore.resolvePersistedById(deviceId)
@@ -2034,7 +2022,6 @@ export async function applyInitialMeta(
       ...(locationId !== undefined ? { locationId } : {}),
       ...(tagIds !== undefined ? { tagIds } : {}),
       ...(type !== undefined ? { type } : {}),
-      ...(integrationId !== undefined ? { integrationId } : {}),
       ...(linkDeviceId !== undefined ? { linkDeviceId } : {}),
       ...(role !== undefined ? { role } : {}),
     })
@@ -2057,7 +2044,6 @@ export async function applyInitialMeta(
     emitMetaChanged('tags', tagNamesOf(pctx, tagIds) ?? [])
   }
   if (type !== undefined) emitMetaChanged('type', type)
-  if (integrationId !== undefined) emitMetaChanged('integrationId', integrationId)
   if (linkDeviceId !== undefined) emitMetaChanged('linkDeviceId', linkDeviceId)
   if (role !== undefined) emitMetaChanged('role', role)
 }

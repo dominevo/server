@@ -1521,14 +1521,10 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           )
         }
         if (initialMeta.integrationId !== undefined) {
+          // Not best effort: a device whose integration was refused is not created (D1256).
           await callDeviceManager(api, 'setIntegrationId', {
             deviceId: id,
             integrationId: initialMeta.integrationId,
-          }).catch((err: unknown) => {
-            opts.logger.warn('create: setIntegrationId pre-seed failed', {
-              tags: { stableId, deviceId: id },
-              meta: { error: err instanceof Error ? err.message : String(err) },
-            })
           })
         }
         if (initialMeta.linkDeviceId !== undefined) {

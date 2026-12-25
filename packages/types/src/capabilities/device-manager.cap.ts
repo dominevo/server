@@ -595,6 +595,32 @@ export const DeviceRegisterPayloadSchema = z.object({
   forms: DeviceFormsDeclarationSchema.optional(),
 })
 
+/** Where `previewDeviceOwner` says a new device would go. */
+export const DeviceOwnerPreviewSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('integration'), integrationId: z.string(), name: z.string() }),
+  /** The addon has no integration yet: the hub creates its default one, with this name. */
+  z.object({ kind: z.literal('create'), name: z.string() }),
+  /** The addon has no integrations that bring devices, so its devices have no owner. */
+  z.object({ kind: z.literal('none') }),
+])
+export type DeviceOwnerPreview = z.infer<typeof DeviceOwnerPreviewSchema>
+
+/** The integration a device was added to. */
+export const DeviceOwnerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The hub created the integration for this device: the addon had none. */
+  created: z.boolean(),
+})
+export type DeviceOwner = z.infer<typeof DeviceOwnerSchema>
+
+/** What `adoptDevice` and `createDevice` answer: the device and the integration it went to. */
+export const OwnedDeviceSummarySchema = DeviceSummarySchema.extend({
+  /** Null only for an addon with no integrations that bring devices. */
+  integration: DeviceOwnerSchema.nullable(),
+})
+export type OwnedDeviceSummary = z.infer<typeof OwnedDeviceSummarySchema>
+
 /** One deleted device, kept by device-manager so an addon that missed the
  *  deletion can still learn of it (D865). Written by the delete path ONLY. */
 export const DeviceTombstoneSchema = z.object({
@@ -1174,14 +1200,36 @@ export const deviceManagerCapability = {
       auth: 'admin',
     }),
 
-    /** Stamp (or update) the owning integration id on the device's meta
-     *  row. Called by the kernel's `create()` pre-seed path when
-     *  `initialMeta.integrationId` is set (analogous to `setName` /
-     *  `setType`). Idempotent. */
+    /** Give a device that has no owner its integration (and its descendants with it). Called by
+     *  the kernel's `create()` pre-seed path when `initialMeta.integrationId` is set. The same
+     *  owner is a no-op; an integration that does not exist or cannot hold the device, and a
+     *  device another integration already owns, are refused. A move is `moveToIntegration`.
+     *
+     *  See D1256. */
     setIntegrationId: method(
       z.object({ deviceId: z.number(), integrationId: z.string() }),
       z.void(),
       { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /** Move a top-level device, with its descendants, to another integration of its addon. The
+     *  only way to change an owner once it is set.
+     *
+     *  See D1256. */
+    moveToIntegration: method(
+      z.object({ deviceId: z.number(), integrationId: z.string().min(1) }),
+      z.object({ success: z.literal(true) }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /** Which integration a device of `addonId` would be added to, creating nothing. A device that
+     *  cannot be added is refused with the same reason `adoptDevice` and `createDevice` give.
+     *
+     *  See D1256. */
+    previewDeviceOwner: method(
+      z.object({ addonId: z.string(), integrationId: z.string().min(1).optional() }),
+      DeviceOwnerPreviewSchema,
+      { auth: 'admin' },
     ),
 
     /** Stamp (or update) the soft-link device id on the device's meta
@@ -2383,12 +2431,11 @@ export const deviceManagerCapability = {
       z.object({
         addonId: z.string(),
         candidate: DiscoveryCandidateSchema,
-        /** Owning integration id, stamped onto the new device's meta by the
-         *  device-manager forwarder so `removeByIntegration` can cascade it.
-         *  Optional for back-compat (omitted = no stamp = pre-existing behavior). */
+        /** The integration to add the device to. Omitted: the hub decides (the addon's default
+         *  integration, created when it has none). See D1256. */
         integrationId: z.string().optional(),
       }),
-      DeviceSummarySchema,
+      OwnedDeviceSummarySchema,
       { kind: 'mutation', auth: 'admin' },
     ),
 
@@ -2413,12 +2460,11 @@ export const deviceManagerCapability = {
         addonId: z.string(),
         type: z.enum(DeviceType),
         config: z.record(z.string(), z.unknown()),
-        /** Owning integration id, stamped onto the new device's meta by the
-         *  device-manager forwarder so `removeByIntegration` can cascade it.
-         *  Optional for back-compat (omitted = no stamp = pre-existing behavior). */
+        /** The integration to add the device to. Omitted: the hub decides (the addon's default
+         *  integration, created when it has none). See D1256. */
         integrationId: z.string().optional(),
       }),
-      DeviceSummarySchema,
+      OwnedDeviceSummarySchema,
       { kind: 'mutation', auth: 'admin' },
     ),
 

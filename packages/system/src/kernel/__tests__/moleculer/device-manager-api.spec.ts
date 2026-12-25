@@ -75,6 +75,20 @@ function makeFakeApi(): { api: AddonApi; calls: ApiCall[] } {
   return { api, calls }
 }
 
+/** The fake api with the owner rule saying no to every `setIntegrationId`. */
+function refusingIntegration(api: AddonApi): AddonApi {
+  const refuse = async (): Promise<never> => {
+    throw new Error('The integration does not exist')
+  }
+  const deviceManager = new Proxy(api.deviceManager, {
+    get: (target, method) =>
+      method === 'setIntegrationId' ? { mutate: refuse } : Reflect.get(target, method),
+  })
+  return new Proxy(api, {
+    get: (target, cap) => (cap === 'deviceManager' ? deviceManager : Reflect.get(target, cap)),
+  })
+}
+
 function makeFakeLogger(): IScopedLogger {
   const logger: IScopedLogger = {
     info: vi.fn(),
@@ -843,6 +857,32 @@ describe('createBrokerDeviceManagerApi (worker-side)', () => {
     const loadMetaIdx = calls.findIndex((c) => c.method === 'loadMeta')
     expect(integrationIdx).toBeGreaterThanOrEqual(0)
     expect(integrationIdx).toBeLessThan(loadMetaIdx)
+  })
+
+  it('create() fails when the integration is refused, and the device is never constructed (D1256)', async () => {
+    const constructed = vi.fn()
+    const deviceApi = createBrokerDeviceManagerApi({
+      api: refusingIntegration(api),
+      addonId: 'provider-ha',
+      nodeId: 'worker-ha-1',
+      logger: makeFakeLogger(),
+      eventBus: bus,
+      registry,
+      capabilityRegistry,
+    })
+    const Ctor = class {
+      constructor() {
+        constructed()
+      }
+    } as unknown as import('@dominevo/types').DeviceConstructor<IDevice>
+    await expect(
+      deviceApi.create('ha-cam-refused', Ctor, {}, null, {
+        type: 'camera' as import('@dominevo/types').DeviceType,
+        name: 'Refused',
+        integrationId: 'int_gone',
+      }),
+    ).rejects.toThrow('does not exist')
+    expect(constructed).not.toHaveBeenCalled()
   })
 
   it('create() does NOT call setIntegrationId when initialMeta.integrationId is absent', async () => {

@@ -435,3 +435,10 @@ function decodeStringMap(raw: unknown): Record<string, string> | null {
 function isRoleDisplayDefaults(value: unknown): value is Record<string, RoleDisplayDefault> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
+
+/** Does the row name an integration? It may be one that no longer exists. */
+export function hasOwner(meta: PersistedDeviceMeta | undefined): meta is PersistedDeviceMeta & {
+  readonly integrationId: string
+} {
+  return meta?.integrationId !== undefined && meta.integrationId !== ''
+}

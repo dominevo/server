@@ -119,6 +119,8 @@ function setup(): {
   const logger = makeLogger()
   const holder: { autopilot: AdoptionAutopilot | null } = { autopilot: null }
   const engine = new AdoptionJobEngine({
+    // The owner rule has its own spec (device-owner.spec.ts).
+    underOwner: (_owner, adopt) => adopt(),
     resolveProvider: async () => source,
     logger,
     now: () => clock.t,

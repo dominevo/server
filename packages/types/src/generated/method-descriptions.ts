@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1957 of 1973 methods.
+ * Coverage: 1959 of 1975 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -457,9 +457,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.loadMeta": "Load operator-organisational meta surface for a device. Called by the kernel proxy to populate DeviceContext.deviceMeta before the device class constructor runs. Returns null when the id doesn't resolve to a persisted row.",
   "deviceManager.loadRuntimeState": "Load persisted runtime state. Called at device adopt time.",
   "deviceManager.migrateDevice": "Replace a camera: the new hardware inherits the number the system knows.",
+  "deviceManager.moveToIntegration": "Move a top-level device, with its descendants, to another integration of its addon. The only way to change an owner once it is set.",
   "deviceManager.persistConfig": "Persist device config blob. Called by DeviceConfig.set/setAll().",
   "deviceManager.placeAreaUnder": "Move an existing area (a room) under another existing area (a zone), or make it a root with parent: null. Show the preview to the user and wait for their yes before confirming. Names resolve against existing areas only, a cycle is refused.",
   "deviceManager.placeDeviceInArea": "Put ONE device in an area (a zone or a room) by the area's name or id. Show the preview to the user and wait for their yes before confirming. An unknown area is refused with the closest names; making one needs the explicit create input shown in the preview.",
+  "deviceManager.previewDeviceOwner": "Which integration a device of addonId would be added to, creating nothing. A device that cannot be added is refused with the same reason adoptDevice and createDevice give.",
   "deviceManager.previewLinkDevices": "Dry run of linkDevices: the camera, the devices that would be linked and unlinked by name, and the ids already linked or not linked. A container, the camera itself, an unknown device or a diagnostic-only one is refused; a container's linkable children are listed in the refusal so the user can pick them.",
   "deviceManager.previewPlaceArea": "Dry run of placeAreaUnder: the area's path now and after the move; a cycle or an unknown area or parent is refused.",
   "deviceManager.previewPlaceDevice": "Dry run of placeDeviceInArea: the device, where it is now, where it would go, whether an area would be made and how many descendant devices move with it. An unknown area name is refused with the closest existing names, unless create was asked for.",
@@ -490,7 +492,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setDisabled": "Soft-disable / re-enable the device. Drivers consult BaseDevice.disabled to gate lifecycle hooks.",
   "deviceManager.setDisplay": "Set (or clear) the per-device display override on the meta row. Mirrors setChildLayout persistence; null clears the override entirely. The override unit(s) are normalized (normalizeUnit) at write so the render path's UNIT_TABLE lookups always hit canonical spellings. Persisted, projected, and preserved across re-register/restore. Idempotent.",
   "deviceManager.setIdentifiers": "Declare the device's identifiers — the typed, normalised keys (mac, serial, machine-uuid, vendor-uid, hostname, ip) a later step matches across integrations. Each kind is REPLACED by what this call says (absent = read and found absent, removed) EXCEPT the kinds listed in unread — the reads that FAILED this time — which keep their stored value. An unchanged value keeps its first readAt; a call that changes nothing writes and emits nothing. null clears every read kind. Accepted only from the provider that OWNS the device: the caller stamp the transport sets (callerAddonId) must equal the row's addonId, so an operator session — which carries no stamp — is refused. Build the value with normaliseIdentifiers (@dominevo/types); a device calls it through BaseDevice.declareIdentifiers.",
-  "deviceManager.setIntegrationId": "Stamp (or update) the owning integration id on the device's meta row. Called by the kernel's create() pre-seed path when initialMeta.integrationId is set (analogous to setName / setType). Idempotent.",
+  "deviceManager.setIntegrationId": "Give a device that has no owner its integration (and its descendants with it). Called by the kernel's create() pre-seed path when initialMeta.integrationId is set. The same owner is a no-op; an integration that does not exist or cannot hold the device, and a device another integration already owns, are refused. A move is moveToIntegration.",
   "deviceManager.setLinkDeviceId": "Stamp (or update) the soft-link device id on the device's meta row. Called by the kernel create() pre-seed when initialMeta.linkDeviceId !== undefined. Idempotent.",
   "deviceManager.setLocation": "Update the operator-organisational location label. null clears it. Legacy: an id or name that is an area sets the device's areaId (use setDeviceArea); only a name no area owns falls to the legacy room.",
   "deviceManager.setLocationDescription": "Set (or clear) a location's description. description: null, or a blank string, removes it — an empty description and no description are the same thing to every reader, and storing the first would send an empty line to the model.",

@@ -5,7 +5,7 @@
 import type { DiscoveredChildDevice } from '@dominevo/types'
 import { ADOPTION_PICK_LIMIT, AdoptionPickInputSchema, DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { registryServing, setup } from './device-manager-harness.js'
+import { integrationOf, registerAdopted, registryServing, setup } from './device-manager-harness.js'
 
 const ADDON = 'provider-hub'
 const INTEGRATION = 'int_1'
@@ -16,6 +16,8 @@ class Source {
   /** What the source says it holds in total; absent means it answered everything. */
   totalCount: number | undefined = undefined
   readonly adoptCalls: string[][] = []
+  /** Puts the adopted device in the hub, as a real provider does. */
+  register: (deviceId: number) => Promise<void> = async () => {}
   async listCandidates(): Promise<{
     candidates: DiscoveredChildDevice[]
     totalCount: number
@@ -34,6 +36,7 @@ class Source {
     adopted: { childNativeId: string; parentDeviceId: number; accessoryDeviceIds: number[] }[]
   }> {
     this.adoptCalls.push([...input.childNativeIds])
+    for (const [i] of input.childNativeIds.entries()) await this.register(300 + i)
     return {
       adopted: input.childNativeIds.map((id, i) => ({
         childNativeId: id,
@@ -58,7 +61,11 @@ function candidate(id: string, adopted = false): DiscoveredChildDevice {
 
 async function world(): Promise<{ h: Awaited<ReturnType<typeof setup>>; source: Source }> {
   const source = new Source()
-  const h = await setup({ capabilityRegistry: registryServing(source) })
+  const h = await setup({
+    capabilityRegistry: registryServing(source),
+    integrations: async () => [integrationOf(ADDON, INTEGRATION)],
+  })
+  source.register = (deviceId) => registerAdopted(h, ADDON, deviceId)
   return { h, source }
 }
 
