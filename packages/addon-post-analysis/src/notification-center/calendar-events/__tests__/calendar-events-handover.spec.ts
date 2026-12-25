@@ -102,7 +102,7 @@ async function both(rules: readonly Partial<NcCalendarEventsRule>[] = [{}]): Pro
       if (w.failUsers) throw new Error('users are down')
       return w.users
     },
-    targets: async () => ({ targets: [...w.targets], unreadable: [] }),
+    targets: () => w.hub.read(),
     logger: w.logger,
     now: () => w.now,
   })
