@@ -123,6 +123,14 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   // The size the person was looking at. The menu, folded or opened, changes the width of the page:
   // only the size switch changes what is edited.
   const [breakpoint, setBreakpoint] = useState(() => breakpointOf(width))
+  // A narrow page edits the phone size alone, until another one was opened in this visit: from then
+  // on the switch stays, to say which size is edited and to go back to the other.
+  const [otherSizeOpened, setOtherSizeOpened] = useState(breakpoint !== 'phone')
+  const hasSizes = !narrow || otherSizeOpened
+  const showSize = (size: DashboardBreakpoint): void => {
+    setBreakpoint(size)
+    if (size !== 'phone') setOtherSizeOpened(true)
+  }
 
   const leaveTo = useRef<(pageId: string) => void>(() => undefined)
   const onSaved = useCallback((shown: string) => leaveTo.current(shown), [])
@@ -164,8 +172,9 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
       <EditorHeader
         title={draft.content.title}
         narrow={narrow}
+        hasSizes={hasSizes}
         breakpoint={breakpoint}
-        onBreakpoint={setBreakpoint}
+        onBreakpoint={showSize}
         saving={editor.saving}
         dirty={dirty}
         onRename={questions.renameDashboard}
@@ -189,6 +198,7 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
             currentId={page.id}
             onShow={editor.showPage}
             onRename={questions.renamePage}
+            onRenameDashboard={narrow && hasSizes ? questions.renameDashboard : undefined}
             onDelete={(one) => void questions.deletePage(one)}
             onAdd={() => ask({ kind: 'new-page' })}
           />

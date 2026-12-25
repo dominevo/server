@@ -421,6 +421,7 @@ describe('the menu of the admin layout', () => {
 })
 
 describe('the size the editor opens on', () => {
+  const DASHBOARD_NAME = 'Name and icon of the dashboard'
   const OPEN_MENU_PX = 224
   const FOLDED_MENU_PX = 48
   /** The page beside the menu, in a window of this width. */
@@ -500,15 +501,44 @@ describe('the size the editor opens on', () => {
     expect(shown()).toBe('Tablet')
   })
 
-  it('is said on a narrow page when it is not the phone, and can be changed to it', async () => {
+  /** The tablet size opened on a page that then gets as narrow as a phone. */
+  async function openTabletSizeOnNarrowPage(): Promise<void> {
     await openWithPencil(820)
     fireEvent.click(screen.getByRole('radio', { name: 'Tablet' }))
     pressAndMeasure('Menu arrow')
-    expect(screen.getByRole('radio', { checked: true }).getAttribute('aria-label')).toBe('Tablet')
-    fireEvent.click(screen.getByRole('radio', { name: 'Phone' }))
+  }
+  const chosen = (): string | null =>
+    screen.getByRole('radio', { checked: true }).getAttribute('aria-label')
+
+  it('can be changed on a narrow page to the phone and back, with the focus kept', async () => {
+    await openTabletSizeOnNarrowPage()
+    expect(chosen()).toBe('Tablet')
+    screen.getByRole('radio', { name: 'Tablet' }).focus()
+    fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowLeft' })
     expect(screen.queryByRole('button', { name: 'Drag a tile here' })).toBeNull()
-    // On a phone the phone is the only size: there is nothing to say.
+    expect(chosen()).toBe('Phone')
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Phone' }))
+    fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowRight' })
+    expect(chosen()).toBe('Tablet')
+  })
+
+  it('takes no place from the title on a narrow page that only had the phone size', async () => {
+    await openWithPencil(820)
+    pressAndMeasure('Menu arrow')
     expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Edit' })).toBeTruthy()
+    press('Page Home: actions')
+    await screen.findByRole('button', { name: 'Delete the page' })
+    expect(screen.queryByRole('button', { name: DASHBOARD_NAME })).toBeNull()
+  })
+
+  it('leaves a way to name the dashboard where the switch has the place of the title', async () => {
+    await openTabletSizeOnNarrowPage()
+    expect(screen.queryByRole('heading', { name: 'Edit' })).toBeNull()
+    press('Page Home: actions')
+    fireEvent.click(await screen.findByRole('button', { name: DASHBOARD_NAME }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('textbox')).toHaveProperty('value', 'Our home')
   })
 })
 

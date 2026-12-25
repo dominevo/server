@@ -1,7 +1,7 @@
 /** The pages of the dashboard being edited: choose one, name it, delete it, add another. */
 import type { DashboardPage } from '@dominevo/types/client'
 import { Button, cn, IconButton, KebabMenu } from '@dominevo/ui-library'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { LayoutDashboard, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -10,12 +10,14 @@ export interface EditorPagesProps {
   readonly currentId: string
   readonly onShow: (pageId: string) => void
   readonly onRename: (page: DashboardPage) => void
+  /** Given while the header has no room for the title, which is where a dashboard is named. */
+  readonly onRenameDashboard: (() => void) | undefined
   readonly onDelete: (page: DashboardPage) => void
   readonly onAdd: () => void
 }
 
 export function EditorPages(props: EditorPagesProps): ReactNode {
-  const { pages, currentId, onShow, onRename, onDelete, onAdd } = props
+  const { pages, currentId, onShow, onRename, onRenameDashboard, onDelete, onAdd } = props
   const { t } = useTranslation()
   return (
     <nav
@@ -54,10 +56,22 @@ export function EditorPages(props: EditorPagesProps): ReactNode {
                 items={[
                   {
                     id: 'rename',
-                    label: t('dashboards.edit.nameAndIcon'),
+                    label: onRenameDashboard
+                      ? t('dashboards.edit.rename.page')
+                      : t('dashboards.edit.nameAndIcon'),
                     icon: Pencil,
                     onClick: () => onRename(page),
                   },
+                  ...(onRenameDashboard
+                    ? [
+                        {
+                          id: 'rename-dashboard',
+                          label: t('dashboards.edit.rename.dashboard'),
+                          icon: LayoutDashboard,
+                          onClick: onRenameDashboard,
+                        },
+                      ]
+                    : []),
                   {
                     id: 'delete',
                     label: t('dashboards.edit.deletePage.menu'),

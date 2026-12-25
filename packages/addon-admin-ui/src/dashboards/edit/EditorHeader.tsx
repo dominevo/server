@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next'
 export interface EditorHeaderProps {
   readonly title: string
   readonly narrow: boolean
+  /** The sizes can be switched. A narrow page then has no room for the title. */
+  readonly hasSizes: boolean
   readonly breakpoint: DashboardBreakpoint
   readonly onBreakpoint: (breakpoint: DashboardBreakpoint) => void
   readonly saving: boolean
@@ -40,8 +42,7 @@ function SizeSwitch(
 }
 
 export function EditorHeader(props: EditorHeaderProps): ReactNode {
-  const { title, narrow, breakpoint, saving, dirty, onRename, onAddSection, onCancel, onSave } =
-    props
+  const { title, narrow, hasSizes, saving, dirty, onRename, onAddSection, onCancel, onSave } = props
   const { t } = useTranslation()
   const cancel = (
     <Button type="button" variant="secondary" size="md" onClick={onCancel}>
@@ -75,8 +76,7 @@ export function EditorHeader(props: EditorHeaderProps): ReactNode {
       )}
     >
       <div className="flex min-w-0 justify-start">{narrow ? cancel : name}</div>
-      {/* A phone edits its own size; another one, squeezed in here, must say what it is. */}
-      {narrow && breakpoint === 'phone' ? name : <SizeSwitch {...props} />}
+      {hasSizes ? <SizeSwitch {...props} /> : name}
       <div className="flex justify-end gap-2">
         {!narrow && (
           <>
