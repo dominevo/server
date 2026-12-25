@@ -124,6 +124,12 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/stream-broker/stream-broker-manager.ts
   - packages/types/src/notification/alarm-settings.ts
 covers:
+  - packages/types/src/capabilities/notification-send.cap.ts
+  - packages/types/src/notification/group-posts.ts
+  - packages/types/src/schemas/notification-block-list.ts
+  - packages/types/src/schemas/notification-blocks.ts
+  - packages/system/src/builtins/personal-devices/push/closed-notification.ts
+  - server/backend/src/api/notify-route.ts
   - packages/addon-media-library/src/notifications/**
   - packages/addon-post-analysis/src/notification-center/**
   - packages/addon-notifiers/src/**
@@ -5461,7 +5467,7 @@ surface; it replaces what the deleted notification-bucket cap offered senders.
 ### Outside senders: token, magic code, one flat route ([D1200](../decisions/adr-1200-an-outside-sender-posts-to-a-group-with-a-scoped-token-or-the-groups-magic-code.md))
 
 `POST /api/notify` (hub, `server/backend/src/api/notify-route.ts`) takes a FLAT body
-(`{ groupId, title?, body, priority?, clickUrl?, imageUrl? }`) with a bearer token whose scope allows
+(`{ groupId, title?, body?, priority?, clickUrl?, imageUrl?, blocks? }`) with a bearer token whose scope allows
 `notificationGroups.post`, or the same with `magicCode` instead of `groupId` and no header. The token is verified by the one `CredentialVerifier`; the code is the group's keychain
 secret (`group-magic-code.ts`, revealed / rotated / revoked by an administrator or the group's owner through
 `revealMagicCode` / `rotateMagicCode` / `revokeMagicCode`). Failures are charged to the public-plane
@@ -5472,17 +5478,7 @@ no history row. Each history row records `via`, derived by the hub (never sent b
 failure limiter is charged when the response finishes, so a burst of parallel wrong codes can pass
 the check at the start of each request: the limit is soft by design.
 
-```bash
-# token read from a file, never inline
-curl -sS -X POST "https://<hub>/api/notify" \
-  -H "Authorization: Bearer $(cat ~/.dominevo/notify.token)" \
-  -H "Content-Type: application/json" \
-  -d '{"groupId":"<group id>","title":"Garage","body":"Door left open"}'
-
-# magic code, no header
-curl -sS -X POST "https://<hub>/api/notify" -H "Content-Type: application/json" \
-  -d "{\"magicCode\":\"$(cat ~/.dominevo/group.code)\",\"body\":\"Backup done\"}"
-```
+The fields, the answers and the examples: "The notification API", "The outside door".
 
 ### Personal groups: a person's own, one gate ([D1218](../decisions/adr-1218-a-person-keeps-personal-notifier-groups-one-gate-lets-an-administrator-or-the-owner-act-on-a-group.md))
 
@@ -6226,6 +6222,293 @@ Snooze and the target's own off switch apply to a raised row like any other. The
 behind a raised row, so nobody can opt one target out of one addon's notifications today. A
 late, cancelled or source-less row stays in admin history with its frozen words and its reason
 (`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.
+
+## The notification API: a reference for both doors (planning#1607, [D1261](../decisions/adr-1261-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md))
+
+Two doors send a notification that no rule made. Both take the same `blocks`.
+
+| | The outside door | The addon door |
+| --- | --- | --- |
+| Call | `POST /api/notify` | `ctx.api.notificationSend.raise.mutate(input)` |
+| Who | a script or a service with a token or a group's magic code | an installed addon |
+| For whom | one notifier group | named people and targets |
+| Kept waiting, retried, cancelled | no: sent at once | yes |
+| Buttons, own drawing, more than one file | no | yes |
+
+`scripts/__tests__/notification-api-docs.spec.ts` compares the tables below with the schemas and the
+constants, and the examples are run by `notify-route.spec.ts` and `raise-example.spec.ts`: a change
+to a door without this page is a red spec.
+
+### The outside door: `POST /api/notify`
+
+A flat JSON body.
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `groupId` | with a token | the group to post to |
+| `magicCode` | without a token | the group's code, in place of `groupId` and of the header |
+| `title` | no | one line |
+| `body` | unless there are `blocks` | the text. Left out or empty beside `blocks`: the hub says the blocks as text |
+| `blocks` | no | what the expanded notification shows, see "Blocks" |
+| `priority` | no | 1 to 5, absent = 3 |
+| `clickUrl` | no | where a tap goes, `https:` only |
+| `imageUrl` | no | an `https:` address the hub fetches once and attaches |
+| `content` | never | not drawn from this door; beside `blocks` the post is refused, alone it is ignored |
+
+```bash
+# token read from a file, never inline
+curl -sS -X POST "https://<hub>/api/notify" \
+  -H "Authorization: Bearer $(cat ~/.dominevo/notify.token)" \
+  -H "Content-Type: application/json" \
+  -d '{"groupId":"<group id>","title":"Garage","body":"Door left open"}'
+
+# magic code, no header
+curl -sS -X POST "https://<hub>/api/notify" -H "Content-Type: application/json" \
+  -d "{\"magicCode\":\"$(cat ~/.dominevo/group.code)\",\"body\":\"Backup done\"}"
+
+# a list the app draws; every other member of the group gets it as text
+curl -sS -X POST "https://<hub>/api/notify" \
+  -H "Authorization: Bearer $(cat ~/.dominevo/notify.token)" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "groupId": "<group id>",
+    "title": "Nightly jobs",
+    "blocks": [
+      {
+        "kind": "list",
+        "noun": "jobs",
+        "sections": [
+          {
+            "title": "Failed",
+            "rows": [{ "title": "Copy to the archive", "detail": "Disk full", "value": "03:10", "tone": "danger" }]
+          },
+          {
+            "title": "Done",
+            "rows": [
+              { "title": "Database", "value": "02:00", "tone": "success" },
+              { "title": "Photos", "value": "02:25", "tone": "success" }
+            ]
+          }
+        ]
+      }
+    ]
+  }'
+```
+
+The answer is `200` with the number of members in each state: `sent`, `failed`, `skipped` (muted, or
+its schedule or the group's escalation left it out) and `pending` (still running when the group's
+wait ended: unknown, not a failure). Anything else is `{ "error": "<text>" }` and nothing was sent:
+
+| Status | Why |
+| --- | --- |
+| 400 | not the shape above; both or neither of `groupId` and `magicCode`; a token and a code together |
+| 401 | no credential, an unknown token, a wrong code |
+| 403 | the token has no scope for `notificationGroups.post`, or its person is neither an administrator nor the owner of the group |
+| 404 | no such group, or it is switched off |
+| 422 | the image, or the blocks, were refused. For blocks the text holds the word and the place (`unknown-block: blocks.0.kind`) |
+| 429 | too many messages, or too many failures from this address; `retry-after` holds the seconds |
+| 503 | the notifier is not up yet |
+
+### The addon door: `notification-send.raise`
+
+The addon that raises is the transport's stamp, never a field.
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `occurrenceKey` | yes | the addon's own key for this occurrence, up to 200 characters. The same key again is `duplicate` |
+| `recipients` | yes | 1 to 20 of `{ kind: 'user', userId }` (the app on that person's devices) or `{ kind: 'target', targetId }` (any one target, a group included) |
+| `title` | yes | up to 200 characters, sent as written: a `{{placeholder}}` is text |
+| `body` | yes | up to 4000 characters. Empty beside `blocks`: the hub says the blocks as text |
+| `translations` | no | per language `title`, `body` and `blocks`; the hub's language is picked, `blocks` absent there means the raise's own |
+| `blocks` | no | what the expanded notification shows, see "Blocks" |
+| `bodySaysBlocks` | no | `true` when `body` only repeats the blocks, see "The closed notification" |
+| `content` | no | a drawing of the addon's own ("A notification's own content"), in place of `blocks` |
+| `category` | no | `home`, `media` or `system` |
+| `open` | no | where a tap goes: `{ app, target }` or `{ url }` |
+| `media` | no | up to 4 `{ artifactId, mediaType }` of the addon's own artifacts, `mediaType` one of `image`, `gif`, `video`, `audio` |
+| `priority` | no | 1 to 5, absent = 3 |
+| `notBefore` | no | epoch ms, at most 24 h ahead: held until then |
+| `notAfter` | no | epoch ms: not sent later than this, absent = 24 h after it is due |
+| `choices` | no | buttons, `{ id, label, icon? }`, on a person's own app alone |
+| `subject` | no | `{ ids }`, what it is about: who may see it is asked at every send. Raise through `raiseAboutSubject` |
+
+```ts
+async function tellWhatIsOpen(api: NotificationApi, userId: string, day: string) {
+  const { results } = await api.notificationSend.raise.mutate({
+    occurrenceKey: `open:${day}`,
+    recipients: [{ kind: 'user', userId }],
+    title: 'Still open',
+    body: '',
+    blocks: [
+      {
+        kind: 'list',
+        noun: 'openings',
+        sections: [
+          {
+            title: 'Doors',
+            rows: [
+              { title: 'Front door', value: '21:40', tone: 'danger' },
+              { title: 'Back door', detail: 'Open since this morning', value: '09:15' },
+            ],
+          },
+          { title: 'Windows', rows: [{ title: 'Attic', value: '18:02', tone: 'warning' }] },
+        ],
+      },
+    ],
+  })
+  // `failed` was not stored: raise the same key again later. `refused` says why and is final.
+  return results.filter((result) => result.status === 'failed').length === 0
+}
+```
+
+`raise` answers `results`, one per recipient and, for a person, one per device:
+
+- `queued` with a `deliveryId`; `duplicate`, the first words stand;
+- `failed`: the hub could not read or write something. Nothing was stored, raise the same key again;
+- `refused` with a `reason`, final unless it says when to come back:
+
+| Reason | Why |
+| --- | --- |
+| `caller-required` | the call does not come from an addon |
+| `unknown-target`, `target-disabled`, `no-target` | the target is gone or switched off; the person has no device |
+| `too-early`, `too-late` | `notBefore` is more than 24 h ahead; `notAfter` has passed or is before `notBefore` |
+| `bad-open`, `bad-choices` | the tap goes nowhere valid; two choices share an id |
+| `media-unavailable`, `media-not-yours`, `media-not-readable` | an artifact is gone, belongs to another addon, or the recipient may not read it |
+| `rate-limited` | over an allowance below, with `retryAfterMs` |
+| `content-refused` | `content` or `blocks` were refused; `contentRefusal` holds `reason` and `detail` (word and place) |
+| `content-and-blocks` | both were sent: one message has one drawing |
+
+`cancel({ occurrenceKeys })` takes back up to 100 of the addon's own keys and answers per key
+`cancelled`, `already-sent`, `sending`, `not-found` or `failed`. `getSupport()` says what the running
+centre knows (`subject`, `blocks`): an older one drops a field it does not know without a word.
+`keepContent` is not for addons: only the core notifier may call it, to have the blocks of a group
+post kept and served by the centre.
+
+### Blocks
+
+`blocks` is an ordered array of plain data, each with a `kind`. The sender lays out nothing. Today
+there is one kind, `list`. A later kind is one schema and one entry in the table of
+`schemas/notification-blocks.ts` (how it is drawn, said as text and closed); no sender and no producer changes.
+
+What is refused, by the word the judge answers (`content-refused` on the addon door, 422 outside):
+
+| Word | Why |
+| --- | --- |
+| `bad-shape` | a field is missing, unknown, of the wrong type or too long; the place is given |
+| `unknown-block` | a `kind` this hub does not draw |
+| `blocks-too-tall` | the blocks do not fit one notification even at one row a page: in practice four long lists of two-line rows |
+| `too-large` | more was sent than the "sent" limits below |
+
+An addon's own `content` can also be answered `interactive-node`, `needs-source`,
+`unsupported-node`, `tree-too-large`, `root-box`, `unknown-field-type`, `bad-field`, `reserved-head`
+and `bad-ask` ("A notification's own content").
+
+### The `list` block
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `kind` | yes | `list` |
+| `noun` | no | what the rows are, in the plural ("events"): the closed notification counts with it |
+| `sections` | yes | 1 or more, with at least one row in all |
+| `sections[].title` | no | the heading |
+| `sections[].count` | no | beside the heading: a number, or a short text when a number is not the truth ("15+") |
+| `sections[].rows` | yes | may be empty: the section is then not drawn |
+| `rows[].title` | yes | the row |
+| `rows[].detail` | no | a second line |
+| `rows[].value` | no | at the end of the row: a time, a percentage, a state |
+| `rows[].valueTone` | no | the ink of `value`, one of the tones |
+| `rows[].tone` | no | the dot in front: `success`, `warning`, `danger`, `info`, `muted`. `danger` and `warning` rows also come first in the closed text |
+| `rows[].color` | no | the dot as `#RRGGBB`, wins over `tone` |
+| `rows[].closed` | no | what the closed notification says of this row, when title and value alone would mislead ("Failed: Media") |
+
+**Pages.** All sections turn pages as one list, and a page that opens inside a section repeats its
+heading. A page holds up to `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` rows, fewer when two-line rows or
+several blocks would not fit the height the phone draws. A long list is never refused for its length: what
+is kept is `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` rows a list or `NOTIFICATION_CONTENT_MAX_BYTES` of
+drawing, whichever is reached first, and the last row drawn closes with "…and N more". Turning a
+page calls nothing.
+
+### What each destination shows
+
+| Destination | What it shows |
+| --- | --- |
+| iPhone, iPad, Apple Watch: closed | the closed text below |
+| the same, expanded | the blocks, drawn, with pages |
+| the app on another platform | title and whole text: it draws no content yet |
+| any other notifier | title and whole text |
+| a group | each member as above; a member gets the drawing only when its push has a delivery of its own |
+| the notification history | title and whole text |
+
+The whole text is the sender's `body`, or, when that is empty, the blocks said line by line: the
+heading, then a row a line, "• title · detail · value". It is cut at a whole line and closed with "…and N more" at
+`NOTIFICATION_BLOCKS_TEXT_MAX` characters (`POST_BODY_MAX` for a post to a group). When the drawing cannot be
+kept, the push goes with title and whole text.
+
+**The icon.** A post to a group carries the group's face. A raise carries the raising app's icon and
+name (`apps.faceOf`, `raise/raised-face.ts`), except inside a group, whose own face wins. A face that is
+missing or does not arrive in 500 ms is left out and the notification goes.
+
+### The closed notification
+
+What a phone shows before anybody opens it, made on the hub (`notificationBlocksClosed`,
+`closedNotificationText`), so a released app needs no update:
+
+- **Title**: the sender's title and the true total, "Agenda · 5 events" with a `noun`, else
+  "Open doors · 4". No total when it is 1 or when the title already holds that number.
+- **Body**: the first three rows, one a line, then "and 2 more". With four rows in all, all four. Never
+  more than `NOTIFICATION_CLOSED_LINES` lines.
+- **A line**: "09:00 Dentist" when the value is a time, else "Calendar 1.4.0 → 1.5.0". A row of a
+  later section starts with that section's title.
+- `danger` rows come first, then `warning`; the drawn list keeps its order.
+- **The sender's own text wins.** With a non-empty `body` neither title nor body is touched, unless
+  the raise says `bodySaysBlocks`. The hub's own messages follow the rule when their text is only
+  the list (digests, summaries, updated addons); one with a sentence around it, and one whose text an
+  operator or the AI wrote, keeps it.
+- It is used only where the blocks are drawn (`push/closed-notification.ts`); everywhere else the
+  whole text goes.
+
+### Limits
+
+Read from the constants by the spec. The two allowances of the addon door count rows, not calls.
+
+| Constant | Value | What it bounds |
+| --- | --- | --- |
+| `POST_TITLE_MAX` | 120 | characters of a post's title |
+| `POST_BODY_MAX` | 1 000 | characters of a post's body, and of blocks said as text for a group |
+| `GROUP_SEND_BURST` | 5 | posts one group takes in a row |
+| `GROUP_SEND_REFILL_MS` | 6 000 | ms until the group takes one more |
+| `SENDER_SEND_BURST` | 20 | posts one sender makes in a row, over every group |
+| `SENDER_SEND_REFILL_MS` | 3 000 | ms until the sender may post one more |
+| `PUBLIC_PLANE_FAILURE_RATE.max` | 60 | failed requests a minute from one address before 429 |
+| `RAISE_WINDOW_MS` | 600 000 | ms of the two windows below |
+| `RAISE_ADDON_WINDOW_MAX` | 30 | notifications of one addon leaving in a window |
+| `RAISE_TARGET_WINDOW_MAX` | 10 | the same, to one target |
+| `RAISE_TARGET_DAY_MAX` | 60 | notifications of one addon due at one target in 24 h |
+| `RAISE_PENDING_MAX` | 200 | notifications of one addon waiting at once |
+| `RAISE_PENDING_CONTENT_MAX_BYTES` | 4 194 304 | bytes of drawing in them |
+| `NOTIFICATION_RAISE_MAX_CHOICES` | 3 | buttons |
+| `NOTIFICATION_RAISE_MAX_SUBJECT_IDS` | 50 | ids of a `subject` |
+| `NOTIFICATION_MAX_BLOCKS` | 4 | blocks in one notification |
+| `NOTIFICATION_LIST_MAX_ROWS` | 5 000 | rows, and sections, a list may be sent with |
+| `NOTIFICATION_LIST_MAX_SENT_TEXT` | 2 000 | characters of any text of a list as sent |
+| `NOTIFICATION_LIST_MAX_TEXT` | 120 | characters shown of a title or a detail |
+| `NOTIFICATION_LIST_MAX_VALUE` | 40 | characters shown of a value; the longest `noun` |
+| `NOTIFICATION_BLOCKS_SENT_LIMITS.characters` | 524 288 | characters of all blocks as sent |
+| `NOTIFICATION_BLOCKS_SENT_LIMITS.values` | 65 536 | values in all blocks as sent |
+| `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` | 200 | rows drawn of one list |
+| `NOTIFICATION_CONTENT_MAX_BYTES` | 65 536 | bytes of the whole drawing |
+| `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` | 6 | rows of one page |
+| `NOTIFICATION_BLOCKS_TEXT_MAX` | 2 000 | characters of blocks said as text |
+| `NOTIFICATION_CLOSED_LINES` | 4 | lines of the closed text |
+| `NOTIFICATION_CLOSED_LINE_MAX` | 44 | characters of one of them |
+
+### Who uses blocks
+
+Each producer builds blocks from its own facts; none draws. The calendar agenda
+(`calendars/digest`), the state summaries and grouped notifications of the centre, and the update
+notifications of addons and servers, one section per node (`update-list.ts`). The
+alarm keeps its own `content` ("What an alarm message draws"), which has more than lists in it, and
+draws its sections with the same list code. Its text is its own sentence, closed or not.
 
 ## Who may be told about a subject: `notification-audience` ([D1257](../decisions/adr-1257-an-addon-that-limits-its-subjects-is-asked-who-may-be-told-at-every-send.md), planning#1589)
 
