@@ -1,5 +1,5 @@
 /** The two questions of the catalogue: which device a widget is for, and which room to copy. */
-import type { TileLocation, TileSections } from '@dominevo/types'
+import { DeviceType, type TileLocation, type TileSections } from '@dominevo/types'
 import {
   Button,
   DeviceValuePicker,
@@ -48,9 +48,9 @@ export interface DevicePickDialogProps {
 /** The hub offers the devices the person may see, and no other. */
 export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogProps): ReactNode {
   const { t } = useTranslation()
-  // An addon does not say which devices its widget is for: all are offered.
-  const kind = offer.source === 'core' ? offer.id : 'device-tile'
-  const deviceTypes = offer.source === 'core' ? offer.deviceTypes : undefined
+  const { deviceTypes } = offer
+  const camerasOnly = deviceTypes?.every((type) => type === DeviceType.Camera) === true
+  const kind = offer.source === 'core' ? offer.id : camerasOnly ? 'camera' : 'device-tile'
   return (
     <PickDialog title={t(`dashboards.edit.offer.${kind}.pick`)} onClose={onClose}>
       <DeviceValuePicker
@@ -59,7 +59,7 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
         value={null}
         onChange={(picked) => picked !== null && onPick(picked.deviceId)}
         recentKey={`dashboard-${offer.id}`}
-        {...(offer.id === 'camera' && { noun: 'camera' as const })}
+        {...(camerasOnly && { noun: 'camera' as const })}
         {...(deviceTypes && { fixedTypes: deviceTypes })}
       />
     </PickDialog>

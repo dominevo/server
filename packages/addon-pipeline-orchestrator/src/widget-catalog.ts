@@ -11,7 +11,7 @@
  * Extracted verbatim from `index.ts` (S1 refactor slice — zero behavior
  * change).
  */
-import type { WidgetMetadata } from '@dominevo/types'
+import { DeviceType, type WidgetMetadata } from '@dominevo/types'
 
 export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
   {
@@ -31,7 +31,7 @@ export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
     icon: 'activity',
     bundle: 'remoteEntry.js',
     hosts: ['device-tab', 'dashboard'] as const,
-    requires: { deviceContext: true, integrationContext: false },
+    requires: { deviceContext: true, integrationContext: false, deviceTypes: [DeviceType.Camera] },
     defaultSize: 'md' as const,
     allowedSizes: ['sm', 'md', 'lg'] as const,
     defaultColumns: 6,
@@ -54,7 +54,7 @@ export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
     icon: 'shapes',
     bundle: 'remoteEntry.js',
     hosts: ['device-tab'] as const,
-    requires: { deviceContext: true, integrationContext: false },
+    requires: { deviceContext: true, integrationContext: false, deviceTypes: [DeviceType.Camera] },
     defaultSize: 'xl' as const,
     allowedSizes: ['lg', 'xl'] as const,
     defaultColumns: 12,
