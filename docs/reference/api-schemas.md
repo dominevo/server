@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1675 shared schemas.**
+**1677 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2316,6 +2316,17 @@ Enum: `"owner" \| "edit" \| "view"`
 - `id`: `string`
 - `title`: `string`
 - `icon?`: `string`
+
+### `DashboardPeopleResultSchema`
+
+- `{ status: "ok"; people: DashboardPersonNameSchema[] }`
+- `{ status: "not-found" }`
+
+### `DashboardPersonNameSchema`
+
+- `userId`: `string`
+- `displayName`: `string \| null`
+- `isOwner`: `boolean`
 
 ### `DashboardRefusedSchema`
 

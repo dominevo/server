@@ -264,6 +264,7 @@
   "dashboards.get": "protected",
   "dashboards.judgeConditions": "protected",
   "dashboards.list": "protected",
+  "dashboards.listPeople": "protected",
   "dashboards.update": "protected",
   "databaseSnapshot.listDatabases": "admin",
   "databaseSnapshot.writeSnapshot": "admin",

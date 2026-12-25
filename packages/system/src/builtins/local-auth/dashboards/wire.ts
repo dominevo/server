@@ -10,7 +10,7 @@ import {
   type RecordsAccess,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
-import type { UserManager } from '../../../auth/user-manager.js'
+import type { UserManager, UserRecord } from '../../../auth/user-manager.js'
 import { readConditionSite } from '../../core-blocks/step-condition-door.js'
 import type { SharingStore } from '../sharing-store.js'
 import { noteDashboardEvent } from './dashboard-event-audience.js'
@@ -46,15 +46,22 @@ function conditionReadsOver(
 export async function createDashboards(wiring: DashboardsWiring): Promise<DashboardsService> {
   const { records, sharing, users, eventBus, api, logger } = wiring
   await records.declare(dashboardRecordKinds)
+  const userOf = async (userId: string): Promise<UserRecord | null> => {
+    const manager = users()
+    if (manager === null) throw new Error('local-auth: user manager not initialized')
+    return manager.findById(userId)
+  }
   return new DashboardsService({
     rows: new DashboardRows(records.kind(dashboardRecordKinds.dashboards), sharing),
     shares: sharing,
     person: async (userId) => {
-      const manager = users()
-      if (manager === null) throw new Error('local-auth: user manager not initialized')
-      const user = await manager.findById(userId)
+      const user = await userOf(userId)
       if (user === null || user.disabled === true) return null
       return { userId: user.id, isAdmin: user.isAdmin, scopes: user.scopes }
+    },
+    nameOf: async (userId) => {
+      const user = await userOf(userId)
+      return user && { username: user.username, displayName: user.displayName ?? null }
     },
     reachOf: getPersonDeviceReach,
     conditionReads: () => conditionReadsOver(api(), logger),

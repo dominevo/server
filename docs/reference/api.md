@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1967 methods.**
+**263 capabilities · 1968 methods.**
 
 ## Method index
 
@@ -304,6 +304,7 @@
 | `dashboards.duplicate` | mutation | protected | dashboards |
 | `dashboards.delete` | mutation | protected | dashboards |
 | `dashboards.judgeConditions` | query | protected | dashboards |
+| `dashboards.listPeople` | query | protected | dashboards |
 | `dashboards.countForUser` | query | admin | dashboards |
 | `dataStoreProvider.getEngineInfo` | query | admin | data-store-provider |
 | `dataStoreProvider.get` | query | admin | data-store-provider |
@@ -2895,7 +2896,7 @@
 
 ### `dashboards` → `dashboards.*`
 
-- **Source:** `packages/types/src/capabilities/dashboards.cap.ts:148`
+- **Source:** `packages/types/src/capabilities/dashboards.cap.ts:163`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDashboardsProvider`
@@ -2909,6 +2910,7 @@
 | duplicate | `dashboards.duplicate` | mutation | protected | `{ id: string; title: string }` | `DashboardDuplicateResultSchema` |
 | delete | `dashboards.delete` | mutation | protected | `{ id: string }` | `DashboardDeleteResultSchema` |
 | judgeConditions | `dashboards.judgeConditions` | query | protected | `{ conditions: DashboardConditionSchema[] }` | `DashboardVerdictSchema[]` |
+| listPeople | `dashboards.listPeople` | query | protected | `{ id: string }` | `DashboardPeopleResultSchema` |
 | countForUser | `dashboards.countForUser` | query | admin | `{ userId: string }` | `DashboardUserCountSchema` |
 
 ### `data-store-provider` → `dataStoreProvider.*`

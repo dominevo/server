@@ -129,6 +129,21 @@ export const DashboardUserCountSchema = z.object({
 })
 export type DashboardUserCount = z.infer<typeof DashboardUserCountSchema>
 
+/** A person of a dashboard: what an editor needs to choose who sees a widget, and nothing else. */
+export const DashboardPersonNameSchema = z.object({
+  userId: z.string(),
+  /** `null` = they gave no name. Only an administrator is told the username in its place. */
+  displayName: z.string().nullable(),
+  isOwner: z.boolean(),
+})
+export type DashboardPersonName = z.infer<typeof DashboardPersonNameSchema>
+
+export const DashboardPeopleResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), people: z.array(DashboardPersonNameSchema) }),
+  NotFoundSchema,
+])
+export type DashboardPeopleResult = z.infer<typeof DashboardPeopleResultSchema>
+
 /** One visibility condition, asked for the widget it belongs to. */
 export const DashboardConditionSchema = z.object({
   /** The widget, or any other name the page gave it: it only comes back with the answer. */
@@ -220,6 +235,16 @@ export const dashboardsCapability = {
       z.array(DashboardVerdictSchema),
       { auth: 'protected', kind: 'query', caller: 'required' },
     ),
+    /**
+     * The people of one dashboard: its owner first, then who it is shared with. For whoever may
+     * edit it; for anybody else, a person who may only view it included, it is `not-found`. An
+     * account that is gone is left out.
+     */
+    listPeople: method(DashboardIdInputSchema, DashboardPeopleResultSchema, {
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
     /** How many dashboards go with a user who is deleted, and how many of them are shared. */
     countForUser: method(z.object({ userId: z.string().min(1) }), DashboardUserCountSchema, {
       role: 'admin',
