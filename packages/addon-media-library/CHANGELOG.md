@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Notifications about films and episodes respect hidden titles and age limits, the "Ready to watch" rules included.
+
 ### Changed
 
 - A title hidden from a person can no longer be opened by them through a saved address: video, subtitles, scrub thumbnails and pictures answer as if it did not exist, and the next requests of a TV that already has a link are refused; a film the TV has already taken whole still plays

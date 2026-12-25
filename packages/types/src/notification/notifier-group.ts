@@ -88,7 +88,9 @@ export const NOTIFICATION_META_DELIVERY_ID = 'deliveryId'
 /**
  * The `metadata` key of an outbox retry of a group send: the ids of the members whose push
  * certainly never left. Only those are sent again; every other member counts as already handled,
- * whatever the group remembers (the memory is lost at a restart, the row is not).
+ * whatever the group remembers (the memory is lost at a restart, the row is not). A first pass
+ * carries it too when the subject may only be shown to some people (planning#1589): the members
+ * left out are the ones it must not reach.
  */
 export const NOTIFICATION_META_RETRY_MEMBERS = 'retryMembers'
 

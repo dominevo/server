@@ -6,6 +6,8 @@ import type {
   ArtifactRow,
   NotificationAnswerDeliverInput,
   NotificationAnswerDeliverOutput,
+  NotificationAudienceInput,
+  NotificationAudienceOutput,
 } from '@dominevo/types'
 import type { NcAddonRosterEntry } from './addon-state.js'
 
@@ -24,4 +26,12 @@ export interface NcRaiseCentreDeps {
     addonId: string,
     input: NotificationAnswerDeliverInput,
   ) => Promise<NotificationAnswerDeliverOutput>
+  /**
+   * `notification-audience.whoMaySee` of one addon: who may be told about a subject of its own.
+   * Throws when the addon did not answer. Absent: a notification with a subject reaches nobody.
+   */
+  readonly whoMaySee?: (
+    addonId: string,
+    input: NotificationAudienceInput,
+  ) => Promise<NotificationAudienceOutput>
 }

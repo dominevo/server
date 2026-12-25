@@ -13,6 +13,7 @@
  * grouped addon stamped with its group was refused its own rows and its migration blocked it.
  * `notification-send`: an occurrence key and a rate limit belong to one addon, never to the group.
  * `notification-answers`: the owner checks that the notification centre hands over, by its addon id.
+ * `notification-audience`: the same check, for the question who may be told about a subject.
  * `calendar-digest-adoption`: the same check, for the one hand-over of the digest rules.
  */
 export const ADDON_KEYED_CAPS: readonly string[] = [
@@ -21,6 +22,7 @@ export const ADDON_KEYED_CAPS: readonly string[] = [
   'integrations',
   'notification-send',
   'notification-answers',
+  'notification-audience',
   'calendar-digest-adoption',
 ]
 

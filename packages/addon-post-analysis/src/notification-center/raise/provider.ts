@@ -322,6 +322,11 @@ export class NcRaiseProvider {
       ...(due > now ? { notBefore: due } : {}),
       ...(source.listed !== null ? { sourceListed: source.listed } : {}),
       ...(input.choices !== undefined ? { choices: input.choices } : {}),
+      ...(input.subject !== undefined
+        ? { subjectIds: input.subject.ids }
+        : source.asksAudience === true
+          ? { subjectIds: [] }
+          : {}),
     }
     return {
       ok: true,

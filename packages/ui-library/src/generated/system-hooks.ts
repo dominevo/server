@@ -2897,6 +2897,9 @@ export const useNodesExecuteQuery: typeof trpc.nodes.executeQuery.useMutation = 
 /** Generated alias around `trpc.notificationAnswers.deliver.useMutation`. */
 export const useNotificationAnswersDeliver: typeof trpc.notificationAnswers.deliver.useMutation = /*#__PURE__*/ alias(() => trpc.notificationAnswers.deliver.useMutation)
 
+/** Generated alias around `trpc.notificationAudience.whoMaySee.useQuery`. */
+export const useNotificationAudienceWhoMaySee: typeof trpc.notificationAudience.whoMaySee.useQuery = /*#__PURE__*/ alias(() => trpc.notificationAudience.whoMaySee.useQuery)
+
 /** Generated alias around `trpc.notificationGroups.post.useMutation`. */
 export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.post.useMutation)
 

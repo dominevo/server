@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1973 methods.**
+**264 capabilities · 1974 methods.**
 
 ## Method index
 
@@ -1110,6 +1110,7 @@
 | `nodes.setProcessLogLevel` | mutation | admin | nodes |
 | `nodes.executeQuery` | mutation | admin | nodes |
 | `notificationAnswers.deliver` | mutation | admin | notification-answers |
+| `notificationAudience.whoMaySee` | query | admin | notification-audience |
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
 | `notificationGroups.revealMagicCode` | query | protected | notification-groups |
@@ -4821,6 +4822,17 @@
 |---|---|---|---|---|---|
 | deliver | `notificationAnswers.deliver` | mutation | admin | `NotificationAnswerDeliverInputSchema` | `NotificationAnswerDeliverOutputSchema` |
 
+### `notification-audience` → `notificationAudience.*`
+
+- **Source:** `packages/types/src/capabilities/notification-audience.cap.ts:54`
+- **Meta:** scope: `system` · mode: `collection` · mount: `collection`
+- **Archetypes:** —
+- **Provider interface:** `INotificationAudienceProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| whoMaySee | `notificationAudience.whoMaySee` | query | admin | `NotificationAudienceInputSchema` | `NotificationAudienceOutputSchema` |
+
 ### `notification-groups` → `notificationGroups.*`
 
 - **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
@@ -4917,7 +4929,7 @@
 
 ### `notification-send` → `notificationSend.*`
 
-- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:228`
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:242`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationSendProvider`

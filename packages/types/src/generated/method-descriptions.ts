@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1957 of 1973 methods.
+ * Coverage: 1958 of 1974 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1091,6 +1091,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
   "notificationAnswers.deliver": "Hand one answer to the addon that raised the notification. A throw is retried.",
+  "notificationAudience.whoMaySee": "Which of these people may see all of these ids.",
   "notificationGroups.clearImage": "Remove the group's image (the original too); the group falls back to its glyph.",
   "notificationGroups.history": "The external posts to groups, newest first, with every member's outcome.",
   "notificationGroups.importImageUrl": "Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original.",

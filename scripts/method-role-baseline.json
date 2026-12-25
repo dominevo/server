@@ -1073,6 +1073,7 @@
   "nodes.topology": "admin",
   "nodes.undeployAddon": "admin",
   "notificationAnswers.deliver": "admin",
+  "notificationAudience.whoMaySee": "admin",
   "notificationGroups.clearImage": "baseline",
   "notificationGroups.history": "baseline",
   "notificationGroups.importImageUrl": "baseline",

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1692 shared schemas.**
+**1695 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8045,6 +8045,15 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `status`: `"accepted" \| "ignored"`
 - `reason?`: `string`
 
+### `NotificationAudienceInputSchema`
+
+- `ids`: `string[]`
+- `userIds`: `string[]`
+
+### `NotificationAudienceOutputSchema`
+
+- `userIds`: `string[]`
+
 ### `NotificationCancelInputSchema`
 
 - `occurrenceKeys`: `string[]`
@@ -8152,6 +8161,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `notAfter?`: `number`
 - `content?`: `<custom>`
 - `choices?`: `NotificationRaiseChoiceSchema[]`
+- `subject?`: `NotificationRaiseSubjectSchema`
 
 ### `NotificationRaiseOutputSchema`
 
@@ -8167,6 +8177,10 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `{ recipient: number; targetId?: string; status: "duplicate"; deliveryId: string }`
 - `{ recipient: number; targetId?: string; status: "refused"; reason: NotificationRaiseRefusedReasonSchema; retryAfterMs?: number; contentRefusal?: NotificationRaiseContentRefusalSchema }`
 - `{ recipient: number; targetId?: string; status: "failed"; error: string }`
+
+### `NotificationRaiseSubjectSchema`
+
+- `ids`: `string[]`
 
 ### `NotificationSchema`
 

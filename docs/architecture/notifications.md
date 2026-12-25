@@ -1,6 +1,9 @@
 ---
 title: Notifications
 applies-to:
+  - packages/addon-post-analysis/src/notification-center/audience/concerns.ts
+  - packages/addon-post-analysis/src/notification-center/audience/audience-gate.ts
+  - packages/addon-post-analysis/src/notification-center/audience/audience-at-send.ts
   - packages/addon-post-analysis/src/notification-center/replace-cover.ts
   - packages/addon-post-analysis/src/notification-center/replaces-guard.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-state-machine.ts
@@ -6179,6 +6182,33 @@ Snooze and the target's own off switch apply to a raised row like any other. The
 behind a raised row, so nobody can opt one target out of one addon's notifications today. A
 late, cancelled or source-less row stays in admin history with its frozen words and its reason
 (`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.
+
+## Who may be told about a subject: `notification-audience` ([D1257](../decisions/adr-1257-an-addon-that-limits-its-subjects-is-asked-who-may-be-told-at-every-send.md), planning#1589)
+
+Some addons hold things not everybody may see (a library with hidden titles and age limits). Such an
+addon names `notification-audience` in its manifest, and from then on every notification of its own
+is judged by it at the send, person by person (`audience/`).
+
+| Question | Answer |
+| --- | --- |
+| Which rows | a raise of that addon (`subject.ids`, 1 to 50, frozen as `payload.raise.subjectIds`), and a rule's delivery of one of its events (`emitAddonEvent(bus, kind, payload, { ids })`, at most 500, frozen as `systemEvent.subjectIds`); a grouped summary carries the ids of every event in it (`concerns`) |
+| Who is asked | the addon the hub recorded: the raise's caller stamp, the event's stamped source |
+| What | one `whoMaySee({ ids, userIds })` per row and attempt with every person of the hub, 5 s at most (`NcAudienceGate`) |
+| Where | `NcDispatcher.deliver`, before the snooze gate and before anything is built: a refused person gets no push, no snooze count, no stored file, no inbox row |
+| A group | member by member; only the allowed ones are named to the group (`metadata.retryMembers`, on the first pass too) |
+| A target nobody owns | sent only when EVERY person may see the subject; an unowned group member the same |
+| No, an unknown id, no ids | final: the row, and the rows folded into it, become tombstones |
+| No answer | nobody now; asked again with the outbox's backoff, erased when the attempts run out |
+| Addon that does not name the cap | as before, nothing is asked. With ids and no provider: no answer |
+| The rule tester's sample event | carries no ids and is about nothing real: sent |
+
+"Names the cap" is read from the roster of what is INSTALLED (`NcRaiseAddonState.asksAudience`), so
+an addon that is restarting is still asked. A roster never read since the start holds the row.
+
+The allowed people are frozen on the row (`payload.audience`), and every reader of its words goes
+through `audience/concerns.ts`: the inbox and `nc.listHistory` show it only to them, administrators
+included. `getHistory` is given no reader, so it shows such a row without title, text and files.
+Each refusal is one log line with the rule, the reason and how many people, never a title.
 
 ## The rules of the apps: `notification-source` and `app-rules` ([D1244](../decisions/adr-1244-an-addon-offers-its-notification-rules-through-one-capability-and-people-reach-them-through-one-door.md), planning#1504)
 

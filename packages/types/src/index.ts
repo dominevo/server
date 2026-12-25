@@ -2148,12 +2148,15 @@ export {
 // Addon-declared event kinds (planning#855)
 export {
   ADDON_EVENT_KIND_PATTERN,
+  ADDON_EVENT_MAX_SUBJECT_IDS,
   ADDON_EVENT_SECRET_SEGMENT_PATTERN,
   isSecretPayloadKey,
   payloadKeySegments,
   AddonEventDeclarationError,
   AddonEventKindSchema,
   addonEventDeclarations,
+  addonEventSubjectIds,
+  AddonEventSubjectSchema,
   defineAddonEvents,
   emitAddonEvent,
   MAX_ADDON_EVENT_KINDS,
@@ -2166,6 +2169,7 @@ export type {
   AddonEventData,
   AddonEventKind,
   AddonEventSpec,
+  AddonEventSubject,
   DefinedAddonEvent,
   ListedAddonEventKind,
 } from './events/addon-event-kinds.js'

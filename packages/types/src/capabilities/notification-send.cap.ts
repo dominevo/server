@@ -92,6 +92,13 @@ export const NotificationRaiseChoiceSchema = z.object({
 })
 export type NotificationRaiseChoice = z.infer<typeof NotificationRaiseChoiceSchema>
 
+/** What a raise is about: ids of the raising addon's own things. The hub never reads them. */
+export const NOTIFICATION_RAISE_MAX_SUBJECT_IDS = 50
+export const NotificationRaiseSubjectSchema = z.object({
+  ids: z.array(z.string().min(1).max(200)).min(1).max(NOTIFICATION_RAISE_MAX_SUBJECT_IDS),
+})
+export type NotificationRaiseSubject = z.infer<typeof NotificationRaiseSubjectSchema>
+
 export const NotificationRaiseInputSchema = z.object({
   /** The caller's own key for this occurrence: raising it again answers `duplicate`. */
   occurrenceKey: z.string().min(1).max(200),
@@ -127,6 +134,13 @@ export const NotificationRaiseInputSchema = z.object({
     .min(1)
     .max(NOTIFICATION_RAISE_MAX_CHOICES)
     .optional(),
+  /**
+   * What the notification is about, by the caller's own ids. At every send the centre asks the
+   * calling addon (`notification-audience.whoMaySee`) who may see ALL of them, and nobody else
+   * gets it. An addon that provides that cap MUST send a subject: without one nobody is notified.
+   * One that states a subject without providing the cap reaches nobody either.
+   */
+  subject: NotificationRaiseSubjectSchema.optional(),
 })
 export type NotificationRaiseInput = z.infer<typeof NotificationRaiseInputSchema>
 

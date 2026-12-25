@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New capability notification-audience: an addon with limited content is asked before each notification who may see it.
+
 ### Changed
 
 - A node that restarts for an update reports the version it really runs, and an online nobody confirmed after a restart is marked as assumed (#1580)

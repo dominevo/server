@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
+- Net tools: file info, reading a part of a file and saving a text without losing somebody else's change
+- Method descriptions are plain text: no internal links and no internal decision numbers
+- More method descriptions say what the method does in plain words, and the pet feeder ones name the models again
+- Personal device reports may say whether the phone can report its position in the background, and a report whose trail could not be recorded is answered trail-not-recorded
+- An addon can say what a notification or an event is about, and the hub asks it who may be told (capability notification-audience).
+
 ### Changed
 
 - The device status says when an online is only assumed after a restart (#1580)
@@ -20,14 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stays of a personal device can be read for up to 31 days at once
 - A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
 - pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
-
-### Added
-
-- Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
-- Net tools: file info, reading a part of a file and saving a text without losing somebody else's change
-- Method descriptions are plain text: no internal links and no internal decision numbers
-- More method descriptions say what the method does in plain words, and the pet feeder ones name the models again
-- Personal device reports may say whether the phone can report its position in the background, and a report whose trail could not be recorded is answered trail-not-recorded
 
 ## [0.1.144] - 2026-12-25
 

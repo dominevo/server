@@ -57,7 +57,9 @@ capability, `notification-source`. It changes no core code, no web admin page an
 6. `setRuleEnabled`, `deleteRule`, `testRule` (sends once, stores nothing), `removeUser`. Every
    change takes an optional `locale`: answer issues, refusals and `summary` in that language.
 7. When a rule fires, raise with `notification-send` under an occurrence key that names the rule
-   and the moment, so a restart does not send twice.
+   and the moment, so a restart does not send twice. If not everybody may see what it is about, name
+   `notification-audience` in the manifest, answer it, and send `subject: { ids }` with every raise
+   ([notifications.md](notifications.md)).
 8. **Judge the owner again when you send.** A rule outlives its owner's access. The owner must
    exist, be enabled and be an administrator or hold the kind's feature, and must still see the
    devices the rule names. If not: do not send, say it once in the log, keep the rule. If that

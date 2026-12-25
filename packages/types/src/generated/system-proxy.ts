@@ -69,6 +69,7 @@ import type { networkAccessCapability } from '../capabilities/network-access.cap
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
 import type { notificationAnswersCapability } from '../capabilities/notification-answers.cap.js'
+import type { notificationAudienceCapability } from '../capabilities/notification-audience.cap.js'
 import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
@@ -180,6 +181,7 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationAnswers: Pick<InferProvider<typeof notificationAnswersCapability>, 'deliver'>
+  readonly notificationAudience: Pick<InferProvider<typeof notificationAudienceCapability>, 'whoMaySee'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
@@ -1054,6 +1056,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     deliver: (input?: unknown) => dispatch('notificationAnswers', 'deliver', 'mutation', input),
   }
 
+  const notificationAudienceInterface = {
+    whoMaySee: (input?: unknown) => dispatch('notificationAudience', 'whoMaySee', 'query', input),
+  }
+
   const notificationGroupsInterface = {
     post: (input?: unknown) => dispatch('notificationGroups', 'post', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationGroups', 'history', 'query', input),
@@ -1660,6 +1666,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
     notificationAnswers: notificationAnswersInterface,
+    notificationAudience: notificationAudienceInterface,
     notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
     notificationOwnHistory: notificationOwnHistoryInterface,

@@ -7,6 +7,7 @@ import type {
   MediaBrowseFilters,
   StreamingTitle,
 } from '@dominevo/types'
+import { createAudienceProvider } from '../audience-provider.js'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
 import type { LibraryDb } from '../db.js'
 import { FollowService } from '../follow-service.js'
@@ -241,6 +242,50 @@ describe('an age limit holds wherever the library is read', () => {
     await limit('kid', 12)
   })
   afterEach(() => real.close())
+
+  it('who may be told about a title is the same rule (planning#1589)', async () => {
+    const audience = createAudienceProvider(store)
+    const ask = async (
+      asked: readonly string[],
+      callerAddonId = 'pipeline-analytics',
+    ): Promise<readonly string[]> =>
+      (
+        await audience.whoMaySee(
+          Object.assign({ ids: [...asked], userIds: ['kid', 'ann', 'root'] }, { callerAddonId }),
+        )
+      ).userIds
+    await limit('kid', 12)
+    expect(await ask(['m-ten'])).toEqual(['kid', 'ann', 'root'])
+    expect(await ask(['m-adult'])).toEqual(['ann', 'root'])
+    // One title out of reach is enough.
+    expect(await ask(['m-ten', 'm-adult'])).toEqual(['ann', 'root'])
+    // An episode: its own rating, else its series'.
+    expect(await ask(['s-kid', 'e-k1'])).toEqual(['kid', 'ann', 'root'])
+    expect(await ask(['s-kid', 'e-k2'])).toEqual(['ann', 'root'])
+    expect(await ask(['e-a1'])).toEqual(['ann', 'root'])
+    // An administrator with a limit has it here too.
+    await limit('root', 12)
+    expect(await ask(['m-adult'])).toEqual(['ann'])
+    // A title hidden by hand, from its episodes too.
+    await real.db.upsertMany(
+      BLOCKS,
+      ['userId', 'itemId'],
+      [{ userId: 'ann', itemId: 's-kid', blockedAt: 1 }],
+    )
+    expect(await ask(['e-k1'])).toEqual(['kid', 'root'])
+    // One person whose rule cannot be read does not silence the others.
+    await real.db.upsertMany(
+      BLOCKS,
+      ['userId', 'itemId'],
+      [{ userId: 'root', itemId: '[]', blockedAt: 1 }],
+    )
+    expect(await ask(['e-k1'])).toEqual(['kid'])
+    expect(await ask(['m-all', 'not-held'])).toEqual([])
+    await expect(ask(['m-all'], 'another-addon')).rejects.toThrow(/notification centre/)
+    broken = true
+    clock.now += ACCESS_MAX_AGE_MS + 1
+    await expect(ask(['m-all'])).rejects.toThrow()
+  })
 
   it('the lists of a kind, and the browsed ones with their counts', async () => {
     expect(ids((await provider.listMovies({ caller: KID })).items)).toEqual(['m-all', 'm-ten'])

@@ -1028,6 +1028,7 @@
   "nodes.undeployAddon": "admin",
   "nodeStreams.open": "admin",
   "notificationAnswers.deliver": "admin",
+  "notificationAudience.whoMaySee": "admin",
   "notificationGroups.clearImage": "protected",
   "notificationGroups.history": "protected",
   "notificationGroups.importImageUrl": "protected",

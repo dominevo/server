@@ -24,6 +24,8 @@ import { errMsg } from '@dominevo/types'
 export interface NcAddonRosterEntry {
   readonly id: string
   readonly name: string
+  /** Its manifest names `notification-audience`: it must be asked who may see a subject. */
+  readonly asksAudience?: boolean
 }
 
 /** The source of a raise as it is frozen on the row. */
@@ -32,6 +34,8 @@ export interface NcRaiseSource {
   readonly name: string
   /** Whether the roster listed the addon; `null` when the roster could not be read. */
   readonly listed: boolean | null
+  /** See {@link NcAddonRosterEntry.asksAudience}. Absent when it does not, or was not read. */
+  readonly asksAudience?: true
 }
 
 export interface NcRaiseAddonStateDeps {
@@ -55,6 +59,7 @@ export const RAISE_ROSTER_WATCH_MS = RAISE_SOURCE_GONE_CONFIRM_MS + RAISE_ROSTER
 interface RosterRead {
   readonly at: number
   readonly byId: ReadonlyMap<string, string>
+  readonly askingAudience: ReadonlySet<string>
 }
 
 export class NcRaiseAddonState {
@@ -76,7 +81,22 @@ export class NcRaiseAddonState {
     const roster = await this.read(RAISE_ROSTER_TTL_MS)
     if (roster === null) return { name: addonId, listed: null }
     const name = roster.byId.get(addonId)
-    return name === undefined ? { name: addonId, listed: false } : { name, listed: true }
+    if (name === undefined) return { name: addonId, listed: false }
+    return {
+      name,
+      listed: true,
+      ...(roster.askingAudience.has(addonId) ? { asksAudience: true as const } : {}),
+    }
+  }
+
+  /**
+   * Whether this addon must be asked who may see its subjects. Read from what is INSTALLED, never
+   * from what runs: an addon that is restarting still says yes. A roster that does not answer
+   * leaves the last one that did; `null` = none ever did.
+   */
+  async asksAudience(addonId: string): Promise<boolean | null> {
+    const roster = (await this.read(RAISE_ROSTER_FRESH_MS)) ?? this.cached
+    return roster === null ? null : roster.askingAudience.has(addonId)
   }
 
   /**
@@ -140,6 +160,9 @@ export class NcRaiseAddonState {
       const read: RosterRead = {
         at: this.now(),
         byId: new Map(entries.map((entry) => [entry.id, entry.name])),
+        askingAudience: new Set(
+          entries.filter((entry) => entry.asksAudience === true).map((entry) => entry.id),
+        ),
       }
       // An addon that is listed again was not removed, whoever this read was made for.
       for (const addonId of [...this.absentSince.keys()]) {

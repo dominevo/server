@@ -12,6 +12,7 @@ const MIN = 60_000
 const EmittedSchema = z.object({
   kind: z.string(),
   payload: z.record(z.string(), z.unknown()),
+  subject: z.object({ ids: z.array(z.string()) }),
 })
 
 /** A clock the spec owns: timers fire only when `advance` passes them. */
@@ -62,7 +63,7 @@ describe('ReadyNotifier', () => {
   const logger = recordingLogger()
   let clock: ReturnType<typeof fakeClock>
   let windowMin: number
-  let emitted: { data: { kind: string; payload: Record<string, unknown> } }[]
+  let emitted: { data: z.infer<typeof EmittedSchema> }[]
   let followed: Set<string>
   let notifier: ReadyNotifier
 
@@ -157,6 +158,19 @@ describe('ReadyNotifier', () => {
     expect(alpha).toMatchObject({ count: 2, range: 'S01E09–S02E02' })
     expect(alpha).not.toHaveProperty('season')
     expect(alpha).not.toHaveProperty('episodeTitle')
+  })
+
+  it('names every item it is about beside the payload (planning#1589)', async () => {
+    await notifier.note([movie('m1', 'Gamma'), episode('sa', 1, 1), episode('sa', 1, 2)])
+    clock.advance(10 * MIN)
+    expect(emitted.map((e) => e.data.subject.ids)).toEqual([['m1'], ['sa', 'sa:e:1x1', 'sa:e:1x2']])
+  })
+
+  it('a batch over the bound of one event takes several, and none names too many', async () => {
+    await notifier.note(Array.from({ length: 600 }, (_, n) => episode('sa', 1, n + 1)))
+    clock.advance(10 * MIN)
+    expect(emitted.map((e) => e.data.subject.ids.length)).toEqual([500, 102])
+    expect(payloads().map((p) => p['count'])).toEqual([499, 101])
   })
 
   it('a movie is announced at once', async () => {
