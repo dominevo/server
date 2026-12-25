@@ -866,7 +866,7 @@ export {
   ExtensionSourceSchema,
   unreachableExtensionSlotRow,
 } from './device-extension.cap.js'
-export { CONTAINER_FOLD_STATUSES } from './device-manager.cap.js'
+export { CONTAINER_FOLD_STATUSES, DeviceOwnerPreviewSchema } from './device-manager.cap.js'
 export type {
   CleanupDeletedDevicesResult,
   ContainerFoldReport,
