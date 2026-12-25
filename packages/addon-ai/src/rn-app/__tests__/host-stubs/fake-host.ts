@@ -5,7 +5,7 @@
  */
 import type { KitTextVars } from '@dominevo/viewer-kit'
 import type { ReactNode, Ref } from 'react'
-import { createElement, useImperativeHandle, useSyncExternalStore } from 'react'
+import { createElement, useImperativeHandle, useMemo, useSyncExternalStore } from 'react'
 import { FakeEngine } from './fake-engine.js'
 
 interface Common {
@@ -22,6 +22,8 @@ export interface FakeHost {
   confirms: number
   /** Each `scrollToEnd` of the conversation. */
   toEnd: number
+  /** Who is signed in; `null` = nobody, or not known yet. */
+  person: string | null
 }
 
 const blank = (): FakeHost => ({
@@ -31,6 +33,7 @@ const blank = (): FakeHost => ({
   sure: true,
   confirms: 0,
   toEnd: 0,
+  person: 'anna',
 })
 export const host: FakeHost = blank()
 
@@ -187,6 +190,11 @@ export const kit = {
       chat: engine.chat,
       openSettings: () => void (host.settingsOpened += 1),
     }
+  },
+  // As the kit does: another object for another person, not ready while nobody is known.
+  useKitStorage: () => {
+    const { person } = host
+    return useMemo(() => ({ ready: person !== null }), [person])
   },
   waitMs: () => Promise.resolve(),
   MODAL_DISMISS_SETTLE_MS: 450,

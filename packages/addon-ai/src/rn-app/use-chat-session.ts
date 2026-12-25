@@ -1,6 +1,6 @@
 /**
- * use-chat-session — the conversation of this mount, and who answers it. Leaving the app unmounts this: the run stops
- * and the conversation is gone, nothing is kept anywhere.
+ * use-chat-session — the conversation of this mount, and who answers it. Leaving the app unmounts this, and
+ * signing out or another person empties it: the run stops and the conversation is gone, nothing is kept anywhere.
  */
 import { useKitLanguage } from '@dominevo/viewer-kit'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -13,6 +13,7 @@ import {
   createChatSession,
 } from './chat-session.js'
 import { useKitAi } from './kit-parts.js'
+import { usePersonGone } from './use-person-gone.js'
 
 /** How long "nobody has said yet" is drawn as loading before it becomes a question with a button. */
 const CHECKING_MS = 8_000
@@ -48,6 +49,7 @@ export function useChatSession(): ChatView {
   )
   const state = useSyncExternalStore(session.subscribe, session.state, session.state)
   useEffect(() => () => session.leave(), [session])
+  usePersonGone(session.leave)
 
   // Asked in every render, as the kit wants it: `askAgain` is a render more, and the hub is read again.
   const [asked, setAsked] = useState(0)
