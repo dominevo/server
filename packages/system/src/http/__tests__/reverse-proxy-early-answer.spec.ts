@@ -279,7 +279,7 @@ describe.each(
     const upstream = refusingUpstream(framing)
     const hub = await hubFor(upstream.handler, NO_BYTE_LIMIT)
     const client = rawHttpClient(hub.port)
-    await client.write(chunkedPutHead('/up'))
+    await client.write(chunkedPutHead('/addon/x/stream/SECRET/up'))
     await client.write(chunkOf(MEGABYTE))
     await client.waitFor(whole)
     await hub.discarding
@@ -294,7 +294,7 @@ describe.each(
       'data-plane proxy: cut a request body that outlived its answer',
     )
     expect(hub.warn.mock.calls[0]?.[1]).toMatchObject({
-      meta: { exit: 'idle', status: 413, path: '/up' },
+      meta: { exit: 'idle', status: 413, path: '/addon/x/stream/...' },
     })
     expect(hub.request().listenerCount('timeout')).toBe(0)
   })

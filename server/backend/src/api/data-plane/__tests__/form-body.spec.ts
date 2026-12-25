@@ -95,8 +95,11 @@ describe('data-plane form body', () => {
     const log = logger()
     const raw = new IncomingMessage(new Socket())
     raw.headers['content-type'] = 'application/x-www-form-urlencoded'
+    raw.url = '/addon/media-transcode/stream/SECRET/index.m3u8?key=SECRET'
     expect(dataPlaneReplayBody(raw, { a: '1' }, log)).toBeNull()
     expect(log.error).toHaveBeenCalledTimes(1)
+    // The path of a public plane is its own proof.
+    expect(JSON.stringify(vi.mocked(log.error).mock.calls)).not.toContain('SECRET')
   })
 
   it('still hands the parsed object to hub routes (oauth2 consent / token)', async () => {

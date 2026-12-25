@@ -9,6 +9,7 @@
  * raw bytes per request; the data-plane branch replays them.
  */
 import type { IncomingMessage } from 'node:http'
+import { loggablePath } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import type { FastifyInstance } from 'fastify'
 
@@ -60,7 +61,7 @@ export function dataPlaneReplayBody(
     return Buffer.from(JSON.stringify(body))
   }
   logger.error('data-plane request body was parsed but its raw bytes were not recorded', {
-    tags: { contentType: String(raw.headers['content-type'] ?? ''), url: raw.url ?? '' },
+    tags: { contentType: String(raw.headers['content-type'] ?? ''), url: loggablePath(raw.url) },
   })
   return null
 }

@@ -27,6 +27,7 @@ import {
   type DiscardLimits,
   type StartDiscardTimer,
 } from './discard-request-body.js'
+import { loggablePath } from './loggable-path.js'
 
 export interface ReverseProxyOptions {
   /** Addon listener base, e.g. `http://127.0.0.1:54123`. */
@@ -227,7 +228,12 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
           return
         }
         opts.logger?.warn('data-plane proxy: cut a request body that outlived its answer', {
-          meta: { exit, discardedBytes: bytes, status: clientRes.statusCode, path: clientReq.url },
+          meta: {
+            exit,
+            discardedBytes: bytes,
+            status: clientRes.statusCode,
+            path: loggablePath(clientReq.url),
+          },
         })
         // The body never ended, so this connection can carry nothing else.
         socket.destroy()
