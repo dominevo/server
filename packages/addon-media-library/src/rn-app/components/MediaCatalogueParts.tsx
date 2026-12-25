@@ -1,12 +1,14 @@
 /**
  * MediaCatalogueParts — what the lists of the Catalogue share: the rows shown while one is read, the
- * page of one that could not be, a heading inside a list, and the pill of a title.
+ * page of one that could not be, the line that says a part of it could not be read, a heading inside a
+ * list, and the pill of a title.
  */
 import React from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import { SkeletonBox, StatusPill, useKitTheme } from '@dominevo/viewer-kit'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { haptics, Icon, SkeletonBox, StatusPill, useKitTheme } from '@dominevo/viewer-kit'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import type { FollowPill, Phrase } from '../media-catalogue.js'
+import { episodeCode } from '../media-progress.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaErrorState } from '../MediaErrorState.js'
 
@@ -69,6 +71,51 @@ export function CatalogueHeading({
   )
 }
 
+export interface CatalogueNoticeProps {
+  readonly text: string
+  readonly onRetry: () => void
+  readonly testID: string
+}
+
+/** The list is there and a part of what its rows say is not: which one, and a way to read it again. */
+export function CatalogueNotice({
+  text,
+  onRetry,
+  testID,
+}: CatalogueNoticeProps): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  return (
+    <View style={styles.notice} testID={testID}>
+      <Icon name="info" size={TYPOGRAPHY.size.lg} color={colors.foregroundMuted} />
+      <Text style={[styles.noticeText, { color: colors.foregroundMuted }]}>{text}</Text>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={SPACING.lg}
+        testID={`${testID}-retry`}
+        onPress={() => {
+          haptics.tap()
+          onRetry()
+        }}
+      >
+        <Text style={[styles.noticeAction, { color: colors.primary }]}>
+          {t('media.common.retry')}
+        </Text>
+      </Pressable>
+    </View>
+  )
+}
+
+/** "S02E05 · The red signal"; an episode without a title is its number. */
+export function episodeName(row: {
+  readonly season: number
+  readonly episode: number
+  readonly title: string | null
+}): string {
+  const code = episodeCode({ seasonNumber: row.season, episodeNumber: row.episode })
+  return row.title === null ? code : `${code} · ${row.title}`
+}
+
 const PILL_ICON = 'calendar'
 
 export function CataloguePill({ pill }: { readonly pill: FollowPill }): React.JSX.Element {
@@ -92,6 +139,13 @@ export function usePhrases(): (phrases: readonly Phrase[]) => string {
 const styles = StyleSheet.create({
   shadows: { gap: SPACING.lg, paddingVertical: SPACING.md },
   shadow: { height: 66, borderRadius: RADIUS.xl },
+  notice: { flexDirection: 'row', gap: SPACING.md, paddingTop: SPACING.lg },
+  noticeText: { flex: 1, fontSize: TYPOGRAPHY.size.sm, lineHeight: 17 },
+  noticeAction: {
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.bold,
+    lineHeight: 17,
+  },
   heading: {
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.bold,

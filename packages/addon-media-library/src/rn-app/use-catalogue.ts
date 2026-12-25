@@ -18,14 +18,13 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { useCapClient } from '@dominevo/viewer-kit'
-import type { Followed, FollowCalendarItem, Wanted } from '@dominevo/types'
+import type { Followed, FollowCalendarItem } from '@dominevo/types'
 import {
   CALENDAR_DAYS,
   parseCalendarItem,
   parseFollowed,
   parseHit,
   parseList,
-  parseWanted,
   refusalOf,
   titleKey,
   type CatalogueHit,
@@ -43,7 +42,6 @@ const FRESH_MS = 30_000
 
 const CATALOGUE_KEY = [...MEDIA_KEY, 'catalogue'] as const
 const FOLLOWED_KEY = [...CATALOGUE_KEY, 'followed'] as const
-const WANTED_KEY = [...CATALOGUE_KEY, 'wanted'] as const
 const CALENDAR_KEY = [...CATALOGUE_KEY, 'calendar'] as const
 const HITS_KEY = [...CATALOGUE_KEY, 'hits'] as const
 const WRITE_KEY = [...CATALOGUE_KEY, 'write'] as const
@@ -72,16 +70,6 @@ export function useFollowed(enabled: boolean): UseQueryResult<readonly Followed[
     enabled,
     staleTime: FRESH_MS,
     queryFn: async () => parseList(await ask(client, 'listFollowed', {}), parseFollowed),
-  })
-}
-
-export function useWantedTitles(enabled: boolean): UseQueryResult<readonly Wanted[]> {
-  const client = useCapClient()
-  return useQuery({
-    queryKey: WANTED_KEY,
-    enabled,
-    staleTime: FRESH_MS,
-    queryFn: async () => parseList(await ask(client, 'wanted', {}), parseWanted),
   })
 }
 
@@ -184,10 +172,9 @@ function keepWritten(queryClient: QueryClient, key: string, written: Written): v
     ),
   )
   if (written.what !== 'unfollowed') return
-  for (const list of [WANTED_KEY, CALENDAR_KEY])
-    queryClient.setQueryData<readonly { readonly followId: string }[]>(list, (rows) =>
-      rows?.filter((row) => row.followId !== written.id),
-    )
+  queryClient.setQueryData<readonly FollowCalendarItem[]>(CALENDAR_KEY, (rows) =>
+    rows?.filter((row) => row.followId !== written.id),
+  )
 }
 
 export interface CatalogueWrites {
@@ -226,7 +213,6 @@ export function useCatalogueWrites(): CatalogueWrites {
     // Also after a failure: the hub may have done what it did not manage to say.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: FOLLOWED_KEY })
-      void queryClient.invalidateQueries({ queryKey: WANTED_KEY })
       void queryClient.invalidateQueries({ queryKey: CALENDAR_KEY })
       void queryClient.invalidateQueries({ queryKey: [...MEDIA_KEY, 'absent-episodes'] })
     },

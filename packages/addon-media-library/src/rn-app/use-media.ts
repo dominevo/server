@@ -108,7 +108,6 @@ export const MEDIA_METHODS = [
   'fetchSubtitle',
   'subtitleQuota',
   'listFollowed',
-  'wanted',
   'calendar',
   'searchSeries',
   'lookupMovies',

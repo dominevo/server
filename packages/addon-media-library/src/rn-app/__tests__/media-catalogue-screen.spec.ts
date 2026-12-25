@@ -36,16 +36,6 @@ const FOLLOWED = {
   ended: false,
   nextAirDate: null,
 }
-const WANTED = {
-  kind: 'series',
-  followId: 'f1',
-  tmdbId: 7,
-  seriesTitle: 'Cinder Bay',
-  season: 1,
-  title: null,
-  airDate: '2020-01-01',
-  absolute: null,
-}
 const HIT = {
   tmdbId: 7,
   title: 'Cinder Bay',
@@ -81,7 +71,6 @@ const open = (hub: Record<string, HubAnswer>, tweak = admin) =>
     Object.fromEntries(
       Object.entries({
         listFollowed: [],
-        wanted: [],
         calendar: [],
         searchSeries: [],
         lookupMovies: [],
@@ -167,10 +156,7 @@ describe('who may use it', () => {
         asked.push(method)
         return forbid()
       }
-    open(
-      { listFollowed: note('listFollowed'), wanted: note('wanted'), calendar: note('calendar') },
-      unconfirmed,
-    )
+    open({ listFollowed: note('listFollowed'), calendar: note('calendar') }, unconfirmed)
     expect(screen.queryByText(REFUSED)).toBeNull()
     await screen.findByText(REFUSED)
     expect(screen.queryByTestId('media-catalogue-search')).toBeNull()
@@ -218,12 +204,9 @@ describe('a list that could not be read', () => {
       if (!up) throw new Error('no answer')
       return []
     }
-    open({ listFollowed: flaky, wanted: flaky, calendar: flaky })
+    open({ listFollowed: flaky, calendar: flaky })
     await screen.findByText('Could not load the titles you follow')
     expect(screen.queryByText('You do not follow anything yet')).toBeNull()
-    tab('Missing')
-    await screen.findByText('Could not load what is missing')
-    expect(screen.queryByText('Nothing is missing')).toBeNull()
     tab('Calendar')
     await screen.findByText('Could not load the calendar')
     expect(screen.queryByText(/Nothing announced/)).toBeNull()
@@ -391,14 +374,95 @@ describe('a followed title', () => {
   })
 })
 
-describe('what is missing', () => {
-  it('a long list shows its first rows and then all of them', async () => {
-    const wanted = Array.from({ length: 12 }, (_, n) => ({ ...WANTED, episode: n + 1 }))
-    open({ wanted })
-    tab('Missing')
-    await screen.findByText('S01E08')
-    expect(screen.queryByText('S01E09')).toBeNull()
-    fireEvent.click(screen.getByText('Show all 12'))
-    expect(await screen.findByText('S01E12')).toBeTruthy()
+describe('the titles and what they lack', () => {
+  const title = (tmdbId: number, name: string, over = {}): unknown => ({
+    ...FOLLOWED,
+    id: `f${tmdbId}`,
+    tmdbId,
+    title: name,
+    seasonCount: 3,
+    airedCount: 20,
+    ...over,
+  })
+  const airing = (followId: string, episode: number): unknown => ({
+    kind: 'series',
+    followId,
+    seriesTitle: 'x',
+    season: 3,
+    episode,
+    title: null,
+    airDate: '2099-01-01',
+    hasFile: false,
+  })
+  const LIST = [
+    title(1, 'Amber Station', { missingCount: 3, nextAirDate: '2099-01-01' }),
+    title(2, 'Border Line'),
+    title(3, 'Cold Harbour', { missingCount: 1 }),
+  ]
+  const only = (): void => void fireEvent.click(screen.getByText(/^With missing/))
+  const names = (): readonly (string | undefined)[] =>
+    screen
+      .queryAllByTestId(/^media-followed-/)
+      .map((row) => /^[A-Z][a-z]+ [A-Z][a-z]+/.exec(row.textContent ?? '')?.[0])
+
+  it('has two tabs, says how many it follows, and what each one brings next', async () => {
+    open({ listFollowed: LIST, calendar: [airing('f1', 6)] })
+    const row = within(await screen.findByTestId('media-followed-series:1'))
+    await row.findByText(/next: S03E06/)
+    expect(row.getByText('3 missing')).toBeTruthy()
+    expect(screen.getAllByRole('tab').map((e) => e.textContent)).toEqual(['Titles', 'Calendar'])
+    expect(screen.getByText('3 titles')).toBeTruthy()
+  })
+
+  it('“With missing” counts the titles that lack something, shows only them, and lets go', async () => {
+    open({ listFollowed: LIST })
+    await screen.findByText('With missing 2')
+    only()
+    expect(names()).toEqual(['Amber Station', 'Cold Harbour'])
+    expect(screen.getByText('2 of 3 titles')).toBeTruthy()
+    only()
+    expect(names()).toEqual(['Amber Station', 'Border Line', 'Cold Harbour'])
+  })
+
+  it('with nothing missing it says so and offers all the titles', async () => {
+    open({ listFollowed: [LIST[1]] })
+    await screen.findByText('With missing 0')
+    only()
+    expect(screen.getByText('Nothing is missing')).toBeTruthy()
+    expect(screen.getByText('Everything that is out is in your library.')).toBeTruthy()
+    fireEvent.click(screen.getByText('Show all titles'))
+    expect(names()).toEqual(['Border Line'])
+  })
+
+  it('does not say that everything is there while a title was never read', async () => {
+    open({ listFollowed: [LIST[1], title(4, 'Dry River', { catalogRefreshedAt: null })] })
+    await screen.findByText('With missing 0')
+    only()
+    expect(screen.getByText('Nothing is missing')).toBeTruthy()
+    expect(screen.queryByText('Everything that is out is in your library.')).toBeNull()
+  })
+
+  it('has no filter while nothing is followed', async () => {
+    open({})
+    await screen.findByText('You do not follow anything yet')
+    expect(screen.queryByText(/^With missing/)).toBeNull()
+  })
+
+  it('when the next releases cannot be read the titles stay, a line says so and reads them again', async () => {
+    let up = false
+    open({
+      listFollowed: LIST,
+      calendar: () => {
+        if (!up) throw new Error('no answer')
+        return [airing('f1', 6)]
+      },
+    })
+    await screen.findByTestId('media-catalogue-next-unread')
+    const row = within(screen.getByTestId('media-followed-series:1'))
+    expect(row.queryByText(/next/)).toBeNull()
+    up = true
+    fireEvent.click(screen.getByTestId('media-catalogue-next-unread-retry'))
+    await row.findByText(/next: S03E06/)
+    expect(screen.queryByTestId('media-catalogue-next-unread')).toBeNull()
   })
 })

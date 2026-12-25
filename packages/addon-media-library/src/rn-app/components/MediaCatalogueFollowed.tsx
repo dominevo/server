@@ -1,5 +1,6 @@
 /**
- * MediaCatalogueFollowed — the titles the household follows, each with what it lacks; and, while
+ * MediaCatalogueFollowed — the titles the household follows, each with what it lacks and what comes next,
+ * all of them or only the ones with something missing; and, while
  * there is a text in the search field, the titles found online to follow instead.
  */
 import React from 'react'
@@ -9,6 +10,7 @@ import type { Followed, FollowCalendarItem } from '@dominevo/types'
 import {
   followedLine,
   followedPill,
+  lacksSomething,
   refusalOf,
   titleKey,
   type CatalogueHit,
@@ -29,8 +31,11 @@ import { MediaOutlineButton } from './MediaOutlineButton.js'
 
 export interface MediaCatalogueFollowedProps {
   readonly query: ListQuery<Followed>
-  /** What comes out next, as far as it is known: it tells a weekly series. */
-  readonly calendar: readonly FollowCalendarItem[]
+  /** What comes out next; `null` while it is not known. */
+  readonly calendar: readonly FollowCalendarItem[] | null
+  /** Only the titles with something missing. */
+  readonly onlyMissing: boolean
+  readonly onShowAll: () => void
   readonly writes: CatalogueWrites
   readonly onOpen: (entry: Followed) => void
 }
@@ -38,6 +43,8 @@ export interface MediaCatalogueFollowedProps {
 export function MediaCatalogueFollowed({
   query,
   calendar,
+  onlyMissing,
+  onShowAll,
   writes,
   onOpen,
 }: MediaCatalogueFollowedProps): React.JSX.Element {
@@ -48,35 +55,48 @@ export function MediaCatalogueFollowed({
   const now = Date.now()
   return (
     <CatalogueList query={query} failedTitle={t('media.catalogue.followedFailed')}>
-      {(rows) =>
-        rows.length === 0 ? (
-          <EmptyState
-            icon="library"
-            title={t('media.catalogue.empty')}
-            body={t('media.catalogue.emptyBody')}
-          />
-        ) : (
-          rows.map((entry, index) => {
-            const key = titleKey(entry.kind, entry.tmdbId)
-            return (
-              <MediaCatalogueRow
-                key={key}
-                testID={`media-followed-${key}`}
-                first={index === 0}
-                title={entry.title}
-                line={say(followedLine(entry, calendar, { now, language }))}
-                poster={{
-                  uri: urls.resolve(entry.posterPath ?? entry.onlinePosterUrl ?? null),
-                  headersFor: urls.headersFor,
-                }}
-                busy={writes.pending.has(key)}
-                end={<CataloguePill pill={followedPill(entry, now)} />}
-                onPress={() => onOpen(entry)}
-              />
-            )
-          })
-        )
-      }
+      {(all) => {
+        if (all.length === 0)
+          return (
+            <EmptyState
+              icon="library"
+              title={t('media.catalogue.empty')}
+              body={t('media.catalogue.emptyBody')}
+            />
+          )
+        const rows = onlyMissing ? all.filter((entry) => lacksSomething(entry, now)) : all
+        if (rows.length === 0)
+          return (
+            <EmptyState
+              icon="check"
+              title={t('media.catalogue.nothingMissing')}
+              // a title never read online may lack something: then this is not said
+              {...(all.some((entry) => entry.catalogRefreshedAt === null)
+                ? {}
+                : { body: t('media.catalogue.nothingMissingBody') })}
+              action={{ label: t('media.catalogue.showAllTitles'), onPress: onShowAll }}
+            />
+          )
+        return rows.map((entry, index) => {
+          const key = titleKey(entry.kind, entry.tmdbId)
+          return (
+            <MediaCatalogueRow
+              key={key}
+              testID={`media-followed-${key}`}
+              first={index === 0}
+              title={entry.title}
+              line={say(followedLine(entry, calendar, { now, language }))}
+              poster={{
+                uri: urls.resolve(entry.posterPath ?? entry.onlinePosterUrl ?? null),
+                headersFor: urls.headersFor,
+              }}
+              busy={writes.pending.has(key)}
+              end={<CataloguePill pill={followedPill(entry, now)} />}
+              onPress={() => onOpen(entry)}
+            />
+          )
+        })
+      }}
     </CatalogueList>
   )
 }

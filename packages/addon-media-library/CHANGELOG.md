@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the library lists have an age filter, next to genre and year
 - Media app: on a phone, a filter that is on and out of view is scrolled into view; My list and the empty list of blocked titles no longer say something untrue to or about a person with an age limit
 - Media app: for an administrator, Settings are in four tabs: You, Library, Services and People. A change that was not saved stays in its tab
+- Media app: the Catalogue has two tabs, Titles and Calendar. Each followed title says how much is missing and which episode comes next, and "With missing" shows only the titles that lack something
 
 ## [0.1.51] - 2026-12-25
 

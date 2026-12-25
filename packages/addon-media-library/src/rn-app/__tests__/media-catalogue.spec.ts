@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import type { Followed, FollowCalendarItem, Wanted } from '@dominevo/types'
+import type { Followed, FollowCalendarItem } from '@dominevo/types'
 import { EN, IT } from '../i18n/index.js'
 import {
   calendarDays,
   dayHeading,
   followedLine,
   followedPill,
+  lacksSomething,
   parseCalendarItem,
   parseFollowed,
   parseHit,
   parseList,
-  parseWanted,
   refusalOf,
-  wantedGroups,
   weeklyFrom,
 } from '../media-catalogue.js'
 import { parseMediaPath, sectionsWithin } from '../media-routes.js'
@@ -74,7 +73,7 @@ const airing = (airDate: string, over: Readonly<Record<string, unknown>> = {}) =
   if (item === null) throw new Error('fixture')
   return item
 }
-const keys = (entry: Followed, calendar: readonly FollowCalendarItem[] = []) =>
+const keys = (entry: Followed, calendar: readonly FollowCalendarItem[] | null = []) =>
   followedLine(entry, calendar, clock).map((p) => p.key.replace('media.catalogue.', ''))
 const pill = (entry: Followed) => {
   const { tone, key } = followedPill(entry, now)
@@ -115,11 +114,49 @@ describe('what a followed series says of itself', () => {
     // across the end of the year, and two episodes on one day are one day
     const weekly = ['2026-12-24', '2026-12-24', '2026-12-31', '2027-01-07'].map((d) => airing(d))
     expect(keys(next, weekly)).toContain('everyWeekday')
-    expect(followedLine(next, weekly, clock).at(-1)?.values).toEqual({ weekday: 'Thursday' })
-    expect(keys(next, [airing('2026-12-24')])).toContain('nextEpisodeOn')
-    expect(keys(next, [airing('2026-12-24'), airing('2027-01-07')])).toContain('nextEpisodeOn')
+    expect(followedLine(next, weekly, clock).at(-2)?.values).toEqual({ weekday: 'Thursday' })
+    expect(keys(next, [airing('2026-12-24')])).not.toContain('everyWeekday')
+    expect(keys(next, [airing('2026-12-24'), airing('2027-01-07')])).not.toContain('everyWeekday')
     // the episodes of another series say nothing of this one
     expect(weeklyFrom('f2', weekly)).toBeNull()
+  })
+})
+
+describe('the next episode of a followed series', () => {
+  const next = series({ nextAirDate: '2026-12-31' })
+  const last = (calendar: readonly FollowCalendarItem[] | null) =>
+    followedLine(next, calendar, clock).at(-1)
+
+  it('is the soonest the library does not hold, by number on one day, and of this title', () => {
+    const calendar = [
+      airing('2027-01-07', { episode: 9 }),
+      airing('2026-12-31', { episode: 7 }),
+      airing('2026-12-31', { episode: 6 }),
+      airing('2026-12-23', { episode: 5, hasFile: true }),
+      airing('2026-12-24', { episode: 1, followId: 'f2' }),
+    ]
+    expect(last(calendar)?.values?.code).toBe('S03E06')
+    expect(last(calendar)?.values?.date).toMatch(/Thursday.*31/)
+    expect(last([airing('2026-12-23', { episode: 5 })])).toEqual({
+      key: 'media.catalogue.nextEpisodeCodeToday',
+      values: { code: 'S03E05' },
+    })
+  })
+  it('further ahead than the calendar looks is a date alone; with no calendar it is not said', () => {
+    expect(last([])?.key).toBe('media.catalogue.nextEpisodeOn')
+    expect(keys(next, null)).toEqual(['kindSeries', 'seasons'])
+  })
+})
+
+describe('what lacks something', () => {
+  it('is what is out and not in the library, and not what is unread or not out yet', () => {
+    const lacks = (entry: Followed) => lacksSomething(entry, now)
+    expect(lacks(series({ missingCount: 1 }))).toBe(true)
+    expect(lacks(movie())).toBe(true)
+    expect(lacks(series())).toBe(false)
+    expect(lacks(series({ catalogRefreshedAt: null }))).toBe(false)
+    expect(lacks(movie({ releaseDate: '2026-12-24' }))).toBe(false)
+    expect(lacks(movie({ hasFile: true }))).toBe(false)
   })
 })
 
@@ -144,30 +181,6 @@ describe('the lists', () => {
   })
   it('a series without its count of missing episodes is not read as missing none', () => {
     expect(parseFollowed({ kind: 'series', id: 'a', title: 'A', tmdbId: 1 })).toBeNull()
-  })
-  it('groups what is missing by series, by number and not by date', () => {
-    const wanted = [
-      ['f1', 2, 10, '2026-01-01'],
-      ['f2', 1, 1, '2026-01-02'],
-      ['f1', 2, 9, '2026-01-03'],
-    ].flatMap(([followId, season, episode, airDate]): Wanted[] => {
-      const row = parseWanted({
-        kind: 'series',
-        tmdbId: 1,
-        seriesTitle: 'S',
-        followId,
-        season,
-        episode,
-        airDate,
-      })
-      return row === null ? [] : [row]
-    })
-    const groups = wantedGroups(wanted)
-    expect(groups.series.map((g) => [g.followId, g.episodes.map((e) => e.episode)])).toEqual([
-      ['f1', [9, 10]],
-      ['f2', [1]],
-    ])
-    expect(groups.movies).toEqual([])
   })
   it('puts the calendar in days from today on, and marks today', () => {
     const days = calendarDays(

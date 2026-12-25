@@ -19,10 +19,10 @@ import {
   CatalogueHeading,
   CatalogueList,
   CataloguePill,
+  episodeName,
   type ListQuery,
 } from './MediaCatalogueParts.js'
 import { MediaCatalogueRow } from './MediaCatalogueRow.js'
-import { episodeName } from './MediaCatalogueWanted.js'
 
 const ARRIVED: FollowPill = { tone: 'online', key: 'media.catalogue.arrived' }
 const UPCOMING: FollowPill = { tone: 'unknown', key: 'media.catalogue.upcoming' }
