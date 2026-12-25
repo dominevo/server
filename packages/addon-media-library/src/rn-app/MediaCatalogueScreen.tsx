@@ -130,8 +130,8 @@ function Catalogue(): React.JSX.Element {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
+      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <ScrollView
-        // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
         ref={scroll.ref}
         onScroll={scroll.onScroll}
         scrollEventThrottle={64}

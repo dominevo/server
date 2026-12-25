@@ -71,6 +71,7 @@ function FollowMenu({
     return (
       <View style={styles.body}>
         <SheetHeader title={t('media.catalogue.whichSeasons')} onClose={onClose} />
+        {/* scroll-inset-ok: a bounded list inside a sheet */}
         <ScrollView style={styles.seasons}>
           {seasons.map((season) => (
             <MenuRow

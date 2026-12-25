@@ -31,6 +31,7 @@ export function FilePathBar({
   const { colors } = useKitTheme()
   const last = steps.length - 1
   return (
+    // scroll-inset-ok: a horizontal strip, not a screen scroller
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
