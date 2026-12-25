@@ -198,6 +198,21 @@ function decodeId(raw: string | undefined): string | null {
   }
 }
 
+/**
+ * The path a link opens on. A notification opens the app with the target it carries
+ * (`/?target=item:<id>`), and the letter inside the id says whether that is a series, an album or a
+ * movie; an episode opens as the player would. Anything else is a path already.
+ */
+export function landingPath(path: string): string {
+  const target = decodeId(/[?&]target=([^&]*)/.exec(path)?.[1])
+  const found = /^item:([a-z-]+:([smeav]):[A-Za-z0-9]+)$/.exec(target ?? '')
+  const [, id, letter] = found ?? []
+  if (id === undefined) return path
+  if (letter === 's') return seriesPath(id)
+  if (letter === 'a') return albumPath(id)
+  return letter === 'e' ? playPath(id) : moviePath(id)
+}
+
 /** The route a path names; `null` for a path the app does not know (the host then opens Home). */
 export function parseMediaPath(path: string): MediaRoute | null {
   const [pathname = '', query = ''] = path.split('?')

@@ -32,6 +32,8 @@ export function buildApp(version: string | null): AppDeclaration {
             hostApi: PLUGIN_HOST_API,
             version,
           },
+    /** A title, by its library id (`item:<id>`): `landingPath` turns it into the title's page. */
+    acceptsTargets: ['item'],
     reach: { kind: 'hub' },
     adminOnly: false,
     nav: [],

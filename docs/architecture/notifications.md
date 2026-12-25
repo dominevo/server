@@ -124,6 +124,7 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/stream-broker/stream-broker-manager.ts
   - packages/types/src/notification/alarm-settings.ts
 covers:
+  - packages/addon-media-library/src/notifications/**
   - packages/addon-post-analysis/src/notification-center/**
   - packages/addon-notifiers/src/**
 last-verified: 2026-11-12
@@ -1918,13 +1919,13 @@ and the external group post call it.
 | --- | --- |
 | A rule-authored or sender-supplied click URL | `{url, icon: 'external-link'}` (wins over everything) |
 | A detection (a device with a camera id) | `{app: 'viewer', target: 'camera:<deviceId>@<epochMs>', icon: 'camera'}` |
-| A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
+| A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}`, given by the media library in its raise |
 | A calendar reminder or digest | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}`, given by the calendars builtin in its raise |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
 | A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, saved on the post before the push and credited to that owner's inbox row) |
 | An external group post with no link | none: the app does what `tap` does |
 
-`app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`; `media` and `notifications` none yet). `open` is the first thing the relay budget gives up (a `no-open` step before any media, button, Delete or body is cut; it costs the phone nothing visible, so the push is not marked trimmed), and it reaches only the personal app's kind, and only where the target carries a link. `{url}` is http(s) only: any other scheme gives no `open` and `tap` is unchanged. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries carry `tap` only.
+`app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`, `media` `item`; `notifications` none yet). `open` is the first thing the relay budget gives up (a `no-open` step before any media, button, Delete or body is cut; it costs the phone nothing visible, so the push is not marked trimmed), and it reaches only the personal app's kind, and only where the target carries a link. `{url}` is http(s) only: any other scheme gives no `open` and `tap` is unchanged. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries carry `tap` only.
 
 ## What a rule is doing right now — `nc.getRuleStatus`
 
@@ -6269,3 +6270,29 @@ whoever holds the rule, within 36 hours.
   until a newer digest is due or 36 hours have passed; then the log names who missed it and why. The
   other destinations are not made to wait and get it once. The mute of the calendar reminders stops
   no digest.
+
+### Media: "Ready to watch" (planning#1597)
+
+`packages/addon-media-library/src/notifications/`. Two kinds, because a level belongs to a kind:
+`ready` (one per person) and `ready-everyone` (administrators). Both name all followed titles or
+chosen ones; no recipient means nothing is sent.
+
+- **One raise per target, about one title.** The occurrence key is `ready:v1:<series|movie>:<tmdb
+  id>:<hash of the items>`. It does not name the rule, so a person reached by their own rule and by
+  one for everyone gets one notification. The items announced in the last 30 days are not announced
+  again.
+- **The row is stored when the first file appears** (`ready-occurrences`), so a restart loses neither
+  an open merge window nor a target that is owed. What is owed is tried again for a day.
+- **`subject`** names the film, or the series and at most 49 episodes; only those are in the text.
+  `notification-send.raise` does not have the field yet and drops it without a word:
+  `raise-subject.ts` is the one place to swap.
+- **The poster** is an artifact of the media library (`/addon/artifacts/a/<id>`): one body readable by
+  the owners of the targets, and a second one for any signed-in person only when a target belongs to
+  nobody. It is released 7 days after the send. Without a poster the notification goes all the same.
+- **"Stop for this series"** adds the series to `exceptTitles` of the rule of the person who tapped.
+  That list also counts for the rules for everyone, and while the person's own rule is off. The hub
+  sends the button only to a person's own app, never to a shared target.
+- **Rules on the event `media-library/ready` stay where they are** and the event is still emitted. A
+  person with such a rule who also turns this one on gets two. The addon does not move them: what a
+  rule's AI section says is not in `notification-rules`, and deleting a rule cancels its waiting
+  deliveries.

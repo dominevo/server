@@ -19,8 +19,10 @@ import {
   type AddonInitResult,
   auditSourceCapability,
   notificationAudienceCapability,
+  notificationAnswersCapability,
   type IAuditSourceProvider,
 } from '@dominevo/types'
+import { notificationSourceCapability } from '@dominevo/types/notification-source'
 import { buildAddressRoles } from './address-roles.js'
 import {
   createCastProgressSink,
@@ -31,6 +33,9 @@ import {
 import { type CastSessions, createCastSessions } from './cast/cast-sessions.js'
 import { buildApp } from './app-source.js'
 import { createAudienceProvider } from './audience-provider.js'
+import { createMediaNotifications, readyRecordKinds } from './notifications/index.js'
+import type { ReadySender } from './notifications/ready-sender.js'
+import { localeOf } from './notifications/texts.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
@@ -70,7 +75,13 @@ import { createTmdbClient, createTmdbProvider, tmdbLanguageOf, type TmdbClient }
 import { createTvdbProvider } from './tvdb.js'
 import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
-import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
+import {
+  createImageLoader,
+  createImagePlaneHandler,
+  type ImagePlaneDeps,
+  httpImageFetch,
+  httpRemoteFetch,
+} from './img-plane.js'
 import {
   FILE_PLANE_PREFIX,
   IMG_PLANE_PREFIX,
@@ -122,6 +133,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private followService: FollowService | null = null
   private castSessions: CastSessions | null = null
   private readyNotifier: ReadyNotifier | null = null
+  private readySender: ReadySender | null = null
   /** The quiet window of the "ready to watch" grouping, held in memory: read each time a batch is armed. */
   private readyWindowMin = 10
 
@@ -163,7 +175,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const db = settingsStoreDb(ctx.api.settingsStore)
     const records = ctx.records
     if (records === undefined) throw new Error('media-library: ctx.records is required')
-    await records.declare(mediaLibraryRecordKinds)
+    await records.declare({ ...mediaLibraryRecordKinds, ...readyRecordKinds })
     const auditKind = records.kind(mediaLibraryRecordKinds.audit)
     const audit = createAuditWriter({ kind: auditKind, logger, now: () => Date.now() })
     // The server's default language: read off the hot path, answered from memory, English when unknown.
@@ -259,7 +271,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         db,
         logger,
         audit,
-        onFilesAppeared: (files) => void ready.note(files),
+        onFilesAppeared: (files) => {
+          void ready.note(files)
+          void notifications.note(files)
+        },
         arrFetch: httpArrFetch,
         walk: walkFolder,
         stat: async (path) => {
@@ -366,6 +381,47 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     })
     this.followService = follows
     follows.start()
+
+    const imageDeps: ImagePlaneDeps = {
+      source: (itemId, which, userId) => store.imageSource(userId, itemId, which),
+      arrSource: async (sourceId) => posterArrSourceOf(await this.readSettings(), sourceId),
+      cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
+      fetchImage: httpImageFetch,
+      fetchRemote: httpRemoteFetch,
+      roots,
+      grabFrame: createFfmpegFrameGrabber(ffmpeg),
+      logger,
+    }
+    const loadImage = createImageLoader(imageDeps)
+    const notifications = createMediaNotifications({
+      records,
+      store,
+      follows,
+      loadPoster: async (itemId) => {
+        const image = await loadImage(itemId, 'poster', await store.posterSources(itemId))
+        return image === null ? null : { bytes: image.bytes, mime: image.contentType }
+      },
+      peerBytes: ctx.peerBytes,
+      artifacts: ctx.api.artifacts,
+      targetsApi: ctx.api,
+      people: {
+        accounts: () => ctx.api.userManagement.listUsers.query(),
+        features: async () => {
+          const [catalog, overrides] = await Promise.all([
+            ctx.api.permissions.getCatalog.query(),
+            ctx.api.permissions.getRoleOverrides.query(),
+          ])
+          return { catalog: catalog.entries, roleOverrides: overrides.viewer }
+        },
+      },
+      raise: (input) => ctx.api.notificationSend.raise.mutate(input),
+      language: () => localeOf(serverLanguage.current()),
+      windowMin: () => this.readyWindowMin,
+      logger,
+      now: () => Date.now(),
+    })
+    this.readySender = notifications.sender
+    notifications.sender.start()
 
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
@@ -546,19 +602,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     await ctx.dataPlane?.serve({
       prefix: IMG_PLANE_PREFIX,
       access: 'viewer',
-      handler: forPerson(
-        access,
-        createImagePlaneHandler({
-          source: (itemId, which, userId) => store.imageSource(userId, itemId, which),
-          arrSource: async (sourceId) => posterArrSourceOf(await this.readSettings(), sourceId),
-          cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
-          fetchImage: httpImageFetch,
-          fetchRemote: httpRemoteFetch,
-          roots,
-          grabFrame: createFfmpegFrameGrabber(ffmpeg),
-          logger,
-        }),
-      ),
+      handler: forPerson(access, createImagePlaneHandler(imageDeps, loadImage)),
     })
 
     const settings = await this.readSettings()
@@ -618,6 +662,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         { capability: mediaCastCapability, provider: createMediaCastProvider(castSessions) },
         { capability: auditSourceCapability, provider: auditSource },
         { capability: notificationAudienceCapability, provider: createAudienceProvider(store) },
+        { capability: notificationSourceCapability, provider: notifications.source },
+        { capability: notificationAnswersCapability, provider: notifications.answers },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },
       ],
@@ -660,6 +706,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.followService = null
     this.readyNotifier?.dispose()
     this.readyNotifier = null
+    this.readySender?.stop()
+    this.readySender = null
     this.trickplayService = null
     this.markerService = null
   }

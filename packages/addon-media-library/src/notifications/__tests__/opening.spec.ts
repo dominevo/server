@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { buildApp } from '../../app-source.js'
+import { initialStateFor, landingPath, linkedSection } from '../../rn-app/media-routes.js'
+
+const link = (id: string): string => `/?target=${encodeURIComponent(`item:${id}`)}`
+
+describe('the open button of a notification', () => {
+  it('the app takes the target the raise carries', () => {
+    expect(buildApp('1').acceptsTargets).toEqual(['item'])
+  })
+
+  it.each([
+    ['folder:s:ab12', 'Series'],
+    ['arr-movies:m:7', 'Movie'],
+    ['folder:a:x', 'Album'],
+  ])('%s opens its own page over Home', (id, name) => {
+    const path = landingPath(link(id))
+    expect(initialStateFor(path).routes.map((r) => r.name)).toEqual(['Browse', name])
+    expect(linkedSection(path)).not.toBeNull()
+  })
+
+  it('anything else stays the path it was', () => {
+    for (const path of ['/', '/series/s1?season=2', '/?target=day:2026', link('../x')]) {
+      expect(landingPath(path)).toBe(path)
+    }
+  })
+})
