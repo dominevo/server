@@ -9,8 +9,8 @@ import {
   type PersonalDeviceMovement,
   type Place,
   type Stay,
+  positionPastCut,
 } from '@dominevo/types'
-import { positionPastCut } from '../../../auth/scope-access.js'
 import { personalDeviceError } from '../personal-device-errors.js'
 import { placeIdsAt, type StayWindow } from './stay-clustering.js'
 import { rowsFrom, trailFrom } from './stay-owner-cut.js'

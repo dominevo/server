@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- After a change of owner of a phone linked to a camera, the camera's sensor events no longer show the new owner where the former owner was
+
 ## [0.1.94] - 2026-12-25
 
 ### Changed

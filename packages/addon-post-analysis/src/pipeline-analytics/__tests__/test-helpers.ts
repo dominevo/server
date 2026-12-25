@@ -1269,12 +1269,22 @@ export interface FakeDeviceManager {
    * `no-camera`, which is indistinguishable from a working drop.
    */
   setLinkedCamera(cameraId: number, linked: readonly FakeLinkedDevice[]): void
+  /** The row `getDevice` answers (`null` when never set); an Error makes the read fail. */
+  setDeviceRow(deviceId: number, row: FakeOwnedRow | Error): void
+}
+
+/** What an owner check reads of a device row. */
+export interface FakeOwnedRow {
+  readonly ownerUserId: string | null
+  readonly ownerSince: number | null
+  readonly parentDeviceId: number | null
 }
 
 export function makeFakeDeviceManager(): FakeDeviceManager {
   const state = new Map<number, Set<string>>()
   const linked = new Map<number, readonly FakeLinkedDevice[]>()
   const runtime = new Map<number, Record<string, unknown>>()
+  const rows = new Map<number, FakeOwnedRow | Error>()
 
   const setActive = (deviceId: number, capName: string, active: boolean) => {
     const set = state.get(deviceId) ?? new Set<string>()
@@ -1325,6 +1335,13 @@ export function makeFakeDeviceManager(): FakeDeviceManager {
           }
         },
       },
+      getDevice: {
+        query: async (input: { deviceId: number }) => {
+          const row = rows.get(input.deviceId) ?? null
+          if (row instanceof Error) throw row
+          return row
+        },
+      },
       loadRuntimeState: {
         query: async (input: { deviceId: number }) => runtime.get(input.deviceId) ?? {},
       },
@@ -1348,7 +1365,11 @@ export function makeFakeDeviceManager(): FakeDeviceManager {
     runtime.set(deviceId, slices)
   }
 
-  return { api, setActive, getActive, setLinkedCamera, setRuntimeState }
+  const setDeviceRow = (deviceId: number, row: FakeOwnedRow | Error) => {
+    rows.set(deviceId, row)
+  }
+
+  return { api, setActive, getActive, setLinkedCamera, setRuntimeState, setDeviceRow }
 }
 
 // ── Fake AddonApi (settingsStore + deviceManager) ───────────────────

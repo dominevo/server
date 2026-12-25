@@ -30,3 +30,15 @@ export async function ownerSinceInChain(
   }
   return since
 }
+
+/**
+ * From when this caller may read where the device was (D1250): after a change of owner the past
+ * belongs to the former one. `null` = all of it: an administrator, a call with no caller (an
+ * addon's own), or a device that never changed owner. A `sharing` grantee is cut like the owner.
+ */
+export function positionPastCut(
+  caller: { readonly isAdmin: boolean } | undefined,
+  ownerSince: number | null | undefined,
+): number | null {
+  return caller === undefined || caller.isAdmin ? null : (ownerSince ?? null)
+}

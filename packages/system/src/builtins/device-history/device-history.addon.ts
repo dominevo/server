@@ -43,10 +43,10 @@ import {
   type ProviderRegistration,
   type CapCaller,
   type DeviceHistorySeriesInfo,
+  ownerSinceInChain,
+  positionPastCut,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
-import { ownerSinceInChain } from '../../auth/position-owner-since.js'
-import { positionPastCut } from '../../auth/scope-access.js'
 import { parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import type { SnapshotMap } from './capture/capture-engine.js'
 import { isPositionKey } from './position-series.js'

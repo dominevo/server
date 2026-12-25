@@ -198,6 +198,8 @@ export interface CaptureEngineDeps {
 export class CaptureEngine {
   private readonly recorded = new Map<string, RecordedState>()
   private readonly pending = new Map<string, PendingPoint>()
+  /** Position series whose slice was emptied: the next point is compared with nothing (D1250). */
+  private readonly emptied = new Set<string>()
   private readonly parked = new Map<number, Map<string, ParkedSlice>>()
   /** Set only while {@link backfill} runs (synchronously): the refusals it collects, by series. */
   private backfilling: RefusalTally | null = null
@@ -366,11 +368,23 @@ export class CaptureEngine {
       }
       this.consider(deviceId, key, '', spec, value, at, reconciling)
     }
+    if (!read && isOwnedPosition(type, capName)) this.markEmptied(deviceId, capName)
     const items = this.deps.itemCatalog[capName]
     if (items !== undefined) {
       if (this.captureItems(deviceId, type, capName, items, slice, at, reconciling)) read = true
     }
     return read
+  }
+
+  /**
+   * A phone's position was emptied, as a change of owner does. The next place is recorded even when
+   * it is the one before: the new owner reads nothing older, and a point skipped as unchanged would
+   * leave them with no position. The time of the newest point still counts for the order.
+   */
+  private markEmptied(deviceId: number, capName: string): void {
+    for (const path of Object.keys(this.deps.catalog[capName] ?? {})) {
+      this.emptied.add(identityOf(capSeriesKey(capName, path), `d:${deviceId}`, ''))
+    }
   }
 
   /** False (and counted) for a value a reconcile found that is older than the newest point known. */
@@ -472,7 +486,8 @@ export class CaptureEngine {
       this.backfilling.add(key, 'out-of-order', 1)
       return
     }
-    const decision = decideCapture(spec, this.recorded.get(identity) ?? null, value, at, {
+    const last = this.emptied.has(identity) ? null : (this.recorded.get(identity) ?? null)
+    const decision = decideCapture(spec, last, value, at, {
       ignoreFloor: reconciling || this.backfilling !== null,
     })
     if (decision.action === 'emit') {
@@ -499,6 +514,7 @@ export class CaptureEngine {
   ): void {
     this.recorded.set(identity, { value, ts })
     this.pending.delete(identity)
+    this.emptied.delete(identity)
     this.deps.counters.pointsEmitted += 1
     this.deps.writer.enqueue({ key, subject, scope, ts, value })
   }
@@ -604,6 +620,7 @@ export class CaptureEngine {
     const identity = identityOf(series.key, series.subject, series.scope)
     this.recorded.delete(identity)
     this.pending.delete(identity)
+    this.emptied.delete(identity)
   }
 
   /** For status and specs. */

@@ -170,6 +170,7 @@ import {
   readDisplayPalette,
 } from '../shared/display-palette-painter.js'
 import { MotionEpisodeTracker } from './motion-episode-tracker.js'
+import { cutFormerOwnerRows } from './sensor-events-owner-cut.js'
 import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-operation-settle.js'
 
 /** The `storage-occupancy` request shape, derived from the cap's provider
@@ -11810,8 +11811,13 @@ export default class PipelineAnalyticsAddon
     until?: number
     kinds?: string[]
     limit?: number
+    /** Server-injected (`caller: 'required'`); absent on an addon's own call, which is not cut. */
+    caller?: CapCaller
   }): Promise<readonly SensorEvent[]> {
-    return this.queryFacade.getSensorEvents(input)
+    const { caller, ...query } = input
+    return cutFormerOwnerRows(await this.queryFacade.getSensorEvents(query), caller, (id) =>
+      this.ctx.api.deviceManager.getDevice.query({ deviceId: id }),
+    )
   }
 
   /**

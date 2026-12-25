@@ -18,8 +18,8 @@ import {
   emptyLocationStatus,
   locationCapability,
   networkLinkCapability,
+  ownerSinceInChain,
 } from '@dominevo/types'
-import { ownerSinceInChain } from '../../../auth/position-owner-since.js'
 import { personalDeviceSchema } from '../config.js'
 import type {
   PersonalDeviceHandle,

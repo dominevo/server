@@ -80,15 +80,27 @@ had in the hub's language. The open stay is never saved: it is computed on reque
   new owner is there; an hourly check of the rows against the locations makes good a lost state
   change. The reconcile of the device history dates a place of a personal device by the time its slice was written, never
   by the time of the reconcile, and leaves out one that is older than the newest point.
-- **A presence that flips is accepted.** Emptying the live position makes the presence of a phone that lies
-  at a place go place, `unknown`, place, with nobody moving, once per change of owner. The second change
-  is not marked, so an automation, a notification rule or an external system that waits for "becomes
-  Home" can take it for an arrival. Three ways out were rejected. A baseline stamp on presence has to be
+- **A presence that flips is accepted.** Emptying the live position makes the presence of a phone go to
+  `unknown` and back, with nobody moving, once per change of owner: Home, `unknown`, Home at a place, and
+  `not_home`, `unknown`, `not_home` away from one. No step is marked, so an automation, a notification rule
+  or an external system can take the second for an arrival ("becomes Home") or a departure ("becomes
+  `not_home`": lock up, arm the alarm), and the first already makes "not at Home" true. Three ways out were rejected. A baseline stamp on presence has to be
   read by every trigger, and the comparison is written into each saved automation, so those saved
   earlier would need regenerating and the ones edited by hand would stay exposed. Restarting every
   automation that names the phone aborts the running ones. Neither reaches a rule in an external system.
   Refusing the change of owner would close it, but the operator wants the change to stay possible. It
   is documented instead (`docs/architecture/device-model.md`, "After a change of owner").
+- **The first place of the new owner is compared with nothing.** The device history records changes only,
+  so a phone that did not move would get no point after the change, and with the past cut its new owner
+  would have a live position and an empty history. An emptied `location` or `presence` slice of a personal
+  device therefore makes the capture record the next value even when it equals the last one; the time of the
+  last point still orders the series. When the event of the emptying is lost and the phone has reported
+  again before the next reconcile, the series starts at its next real change instead.
+- **The rows a linked camera keeps are cut too.** A phone linked to a camera with tracked events on writes
+  its presence slice there. `pipelineAnalytics.getSensorEvents` takes the caller and leaves out presence
+  rows from before the date, by the same rule as the history (an administrator and an addon's own call read
+  all; an owner that cannot be read fails the query). The camera's timeline marker is not cut: it has the
+  device name, the time and a picture of that camera, no place.
 - **What has no date.** A change of owner made before this version has no date: nothing is cut or
   emptied for it. A device owned through a parent is cut by the date of the nearest ancestor that
   carries an owner (the newest date on the way up counts), but moving a device under another parent

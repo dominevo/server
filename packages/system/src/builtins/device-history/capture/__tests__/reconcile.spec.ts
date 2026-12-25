@@ -136,6 +136,56 @@ describe('reconcile', () => {
     expect((await rawOf(h, 'cap:location.latitude', 1)).map((p) => p.value)).toEqual([10])
   })
 
+  // A former owner's last place must not hide the first one of the new owner (D1250): with the past
+  // cut, a point skipped as "unchanged" leaves the new owner with no position at all.
+  it.each([
+    'live',
+    'trail',
+  ] as const)('records the first place after the position was forgotten, the same as before it (%s)', async (path) => {
+    h = await makeHarness({ devices: { 1: DeviceType.PersonalDevice } })
+    const place = { latitude: 10, longitude: 20, speed: null }
+    emitState(h, 1, 'location', place)
+    h.advance(FIVE_MIN)
+    emitState(h, 1, 'location', { latitude: null, longitude: null, speed: null })
+    h.advance(FIVE_MIN)
+    const back = h.now()
+    if (path === 'live') emitState(h, 1, 'location', place)
+    else await h.runtime.capture.backfill(1, 'location', [{ at: back, slice: place }], back)
+    h.advance(FIVE_MIN)
+    // Compared again from here on: the same place once more is no point.
+    emitState(h, 1, 'location', place)
+    await h.settle()
+    for (const field of ['latitude', 'longitude']) {
+      const points = await rawOf(h, `cap:location.${field}`, 1)
+      expect(points).toHaveLength(2)
+      expect(points[1]?.ts).toBe(back)
+    }
+  })
+
+  it('never takes a fix from before the newest point, also after the position was forgotten', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.PersonalDevice } })
+    const old = h.now()
+    h.advance(FIVE_MIN)
+    emitState(h, 1, 'location', { latitude: 10, longitude: 20 })
+    emitState(h, 1, 'location', { latitude: null, longitude: null })
+    const late = [{ at: old, slice: { latitude: 10, longitude: 20 } }]
+    const result = await h.runtime.capture.backfill(1, 'location', late, h.now())
+    await h.settle()
+    expect(result.refused.map((r) => r.reason)).toEqual(['out-of-order', 'out-of-order'])
+    expect(await rawOf(h, 'cap:location.latitude', 1)).toHaveLength(1)
+  })
+
+  it('still compares a field that one fix lacks: only a position that is gone starts again', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.PersonalDevice } })
+    emitState(h, 1, 'location', { latitude: 10, longitude: 20, speed: 3 })
+    h.advance(FIVE_MIN)
+    emitState(h, 1, 'location', { latitude: 11, longitude: 21, speed: null })
+    h.advance(FIVE_MIN)
+    emitState(h, 1, 'location', { latitude: 12, longitude: 22, speed: 3 })
+    await h.settle()
+    expect(await rawOf(h, 'cap:location.speed', 1)).toHaveLength(1)
+  })
+
   // Only a personal device changes owner with its position: everyone else is healed as before.
   it.each([
     ['its newest state is hours old', { lastChangedAt: 1 }],

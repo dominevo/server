@@ -28,8 +28,8 @@ import {
   personalDeviceAppCapability,
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
+  ownerSinceInChain,
 } from '@dominevo/types'
-import { ownerSinceInChain } from '../../auth/position-owner-since.js'
 import {
   purgeRetiredBuckets,
   retiredBucketRecordKinds,
