@@ -8,6 +8,7 @@ import {
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type PageTiles, SAFETY_READ_MS } from '../data/page-tiles'
+import { coreWidgetOf } from './registry'
 import { textSetting } from './widget-props'
 
 /** The version of what a dashboard gives a widget of an addon; a widget may ask for a newer one. */
@@ -73,7 +74,7 @@ export function useAddonWidgetsReread(page: DashboardPage): void {
   }, [missing])
 }
 
-/** What a widget is called: its title, else its own name for one of an addon, else its device. */
+/** What a widget is called: its title, else its device, else its own name when it is of none. */
 export function useWidgetLabel(
   tiles: Pick<PageTiles, 'tileOf'>,
 ): (widget: DashboardWidget) => string {
@@ -85,6 +86,7 @@ export function useWidgetLabel(
     if (widget.source === 'addon') {
       return registry?.metadata(widget.widgetId)?.label ?? t('dashboards.widget.unknown')
     }
+    if (coreWidgetOf(widget)?.ofDevice === false) return t(`dashboards.widget.${widget.widgetId}`)
     const [device] = widget.devices
     const read = device === undefined ? undefined : tiles.tileOf(device)
     return read?.status === 'ok' ? read.tile.name : t('dashboards.tile.device')
