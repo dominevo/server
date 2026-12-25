@@ -4,6 +4,7 @@ import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
 import { AgendaWidget } from './AgendaWidget'
+import { CameraEventsWidget } from './CameraEventsWidget'
 import { CameraWidget } from './CameraWidget'
 import { ClockWidget } from './ClockWidget'
 import { DeviceTileWidget } from './DeviceTileWidget'
@@ -18,8 +19,8 @@ export interface CoreWidgetDefinition {
   /** The sizes offered when it is added, in cells; it can be drawn at any size. */
   readonly sizes: readonly GridSize[]
   readonly defaultSize: GridSize
-  /** It is of one device, asked for when it is added. */
-  readonly ofDevice: boolean
+  /** How many devices it is of. The first is asked for when it is added. */
+  readonly devices: 'one' | 'many' | 'none'
   /** It always draws its name, which can be taken off. */
   readonly named: boolean
   /** The icon it draws, which can be another one: of its device, or its own. */
@@ -33,12 +34,12 @@ const TITLE = { title: z.string().max(120).optional() }
 const size = (w: number, h: number): GridSize => ({ w, h })
 
 /** The core widgets the page draws; one the schema knows and this list leaves out reads as "needs an update". */
-export type DrawnWidgetId = Exclude<CoreWidgetId, 'device-card' | 'camera-events'>
+export type DrawnWidgetId = Exclude<CoreWidgetId, 'device-card'>
 
 export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
-    ofDevice: true,
+    devices: 'one',
     named: true,
     icon: 'device',
     sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
@@ -48,7 +49,7 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   camera: {
     component: CameraWidget,
-    ofDevice: true,
+    devices: 'one',
     named: true,
     icon: null,
     sizes: [size(2, 1), size(4, 2), size(6, 3)],
@@ -57,7 +58,7 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   'sensor-chart': {
     component: SensorChartWidget,
-    ofDevice: true,
+    devices: 'one',
     named: true,
     icon: null,
     sizes: [size(4, 1), size(4, 2), size(6, 1), size(6, 2)],
@@ -66,7 +67,7 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   'scene-button': {
     component: SceneButtonWidget,
-    ofDevice: true,
+    devices: 'one',
     named: true,
     icon: 'device',
     sizes: [size(2, 1), size(3, 1)],
@@ -75,16 +76,25 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   'media-player': {
     component: MediaPlayerWidget,
-    ofDevice: true,
+    devices: 'one',
     named: true,
     icon: 'device',
     sizes: [size(3, 1), size(4, 1), size(4, 2)],
     defaultSize: size(4, 1),
     configSchema: z.object(TITLE),
   },
+  'camera-events': {
+    component: CameraEventsWidget,
+    devices: 'many',
+    named: true,
+    icon: 'widget',
+    sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
+    defaultSize: size(4, 3),
+    configSchema: z.object(TITLE),
+  },
   agenda: {
     component: AgendaWidget,
-    ofDevice: false,
+    devices: 'none',
     named: true,
     icon: 'widget',
     sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
@@ -93,7 +103,7 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   clock: {
     component: ClockWidget,
-    ofDevice: false,
+    devices: 'none',
     named: false,
     icon: null,
     sizes: [size(2, 1), size(4, 1), size(6, 1)],
@@ -102,7 +112,7 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   note: {
     component: NoteWidget,
-    ofDevice: false,
+    devices: 'none',
     named: false,
     icon: null,
     sizes: [size(2, 1), size(4, 1), size(4, 2), size(6, 1)],

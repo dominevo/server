@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
+import { CamerasField } from './CamerasField'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
@@ -39,7 +40,8 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const { t } = useTranslation()
   const { title, options, unfinished, tabs } = useOptionTabs(props)
   const [picked, setPicked] = useState(size)
-  const [deviceId, setDeviceId] = useState(widget.devices[0])
+  const [devices, setDevices] = useState(widget.devices)
+  const [deviceId] = devices
   const [config, setConfig] = useState(widget.config)
   const setSetting: WidgetFieldsProps['onChange'] = (key, value) =>
     setConfig((old) => withSetting(old, key, value))
@@ -52,20 +54,20 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
 
   const pickDevice = (next: number): void => {
     if (next === deviceId) return
-    setDeviceId(next)
+    setDevices([next, ...devices.slice(1)])
     // A reading belongs to its device: the new one may not have it.
     setSetting('series', '')
   }
 
-  const devices = deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)]
   const submit = (): void =>
     onDone({ config: withSetting(config, 'title', title.trim()), devices, options, size: picked })
 
   const icon = core?.icon ?? null
-  const ofDevice = core?.ofDevice !== false
+  const count = core?.devices ?? 'one'
   const content = (
     <>
-      {ofDevice && (
+      {count === 'many' && <CamerasField value={devices} onChange={setDevices} />}
+      {count === 'one' && (
         <FormField label={t('dashboards.edit.settings.device')}>
           <DeviceValuePicker
             pick="device"
@@ -101,7 +103,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       name={name}
       onDone={submit}
       onClose={onClose}
-      unfinished={unfinished}
+      unfinished={count === 'many' && devices.length === 0 ? 'content' : unfinished}
       tabs={{
         content,
         ...tabs({
@@ -109,7 +111,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           title: true,
           icon,
           accent: icon !== null,
-          device: isAdmin && deviceId !== undefined,
+          device: isAdmin && count === 'one' && deviceId !== undefined,
         }),
       }}
     />
