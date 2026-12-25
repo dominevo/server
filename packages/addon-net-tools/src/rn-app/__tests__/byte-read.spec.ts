@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseContentRange, rangeHeader, readRange } from '../byte-read.js'
+import { READ_TIMEOUT_MS } from '../file-limits.js'
 import { scriptedPlane, type ScriptedAnswer } from './fake-request.js'
 
 const FILE = { hostId: 'h1', shareId: 's1', path: 'logs/app.log' }
@@ -77,6 +78,18 @@ describe('what comes back', () => {
       body: 'abc',
     })
     expect(cut.result).toMatchObject({ reason: 'network' })
+  })
+  it('a read nobody answers is given up after its time, and cut off', async () => {
+    vi.useFakeTimers()
+    try {
+      const plane = scriptedPlane([{ status: 0, end: 'never' }])
+      const reading = readRange(plane.deps, FILE, { from: 0 }).catch((e: unknown) => e)
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
+      expect(await reading).toMatchObject({ reason: 'timeout' })
+      expect(plane.sent()[0]).toMatchObject({ aborted: true, timeout: READ_TIMEOUT_MS })
+    } finally {
+      vi.useRealTimers()
+    }
   })
   it('stops when the screen goes away', async () => {
     const plane = scriptedPlane([{ status: 0, end: 'never' }])

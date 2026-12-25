@@ -1,24 +1,27 @@
 import type { PlainLogLine } from '@dominevo/viewer-kit'
 import { describe, expect, it } from 'vitest'
 import type { ByteRange } from '../byte-read.js'
-import { TEXT_CHUNK_BYTES } from '../file-limits.js'
+import { TEXT_CHUNK_BYTES, TEXT_KEEP_BYTES } from '../file-limits.js'
 import { NetBytesError } from '../net-transfer.js'
 import { createTextReader, type LineOps } from '../text-reader.js'
-import type { RangeBytes } from '../text-window.js'
+import { heldBytes, type RangeBytes } from '../text-window.js'
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
 const line = (id: number, text: string): PlainLogLine => ({ id, text })
-const split = (text: string): readonly string[] => text.replace(/\n$/, '').split('\n')
+/** As the kit joins them: the first and the last line are open, and a text that ends a line leaves an empty one. */
 const LINES: LineOps = {
-  whole: (text) => (text === '' ? [] : split(text).map((t, i) => line(i, t))),
+  whole: (text) => text.split('\n').map((t, i) => line(i, t)),
   append: (lines, text) => {
-    const next = (lines.at(-1)?.id ?? -1) + 1
-    return text === '' ? lines : [...lines, ...split(text).map((t, i) => line(next + i, t))]
+    const last = lines.at(-1) ?? line(0, '')
+    const [joined = '', ...rest] = text.split('\n')
+    const more = rest.map((t, i) => line(last.id + 1 + i, t))
+    return [...lines.slice(0, -1), line(last.id, last.text + joined), ...more]
   },
   prepend: (lines, text) => {
-    const added = split(text)
-    const first = lines[0]?.id ?? 0
-    return [...added.map((t, i) => line(first - added.length + i, t)), ...lines]
+    const first = lines[0] ?? line(0, '')
+    const pieces = text.split('\n')
+    const before = pieces.slice(0, -1).map((t, i) => line(first.id - pieces.length + 1 + i, t))
+    return [...before, line(first.id, (pieces.at(-1) ?? '') + first.text), ...lines.slice(1)]
   },
 }
 
@@ -57,7 +60,8 @@ function readerOf(
   })
   const shown = (): readonly string[] => {
     const state = reader.get()
-    return state.phase === 'ready' ? state.lines.map((l) => l.text) : []
+    const texts = state.phase === 'ready' ? state.lines.map((l) => l.text) : []
+    return texts.at(-1) === '' ? texts.slice(0, -1) : texts
   }
   return { reader, shown, failed }
 }
@@ -152,6 +156,29 @@ describe('following', () => {
     await reader.poll()
     expect(shown()).toEqual(['new'])
     expect(reader.get()).toMatchObject({ run: 2, restarted: true })
+  })
+  it('a log with no line break at all is held up to the limit, text and bytes alike', async () => {
+    const step = 'x'.repeat(TEXT_CHUNK_BYTES - 1) + '\r'
+    let file = step
+    const { reader } = readerOf(machine(() => bytes(file)).read)
+    await reader.load()
+    for (let i = 0; i < 7; i += 1) {
+      file += step
+      await reader.poll()
+    }
+    const state = reader.get()
+    if (state.phase !== 'ready') throw new Error(state.phase)
+    expect(heldBytes(state.window)).toBeLessThanOrEqual(TEXT_KEEP_BYTES)
+    expect(state.window.to).toBe(file.length)
+    expect(state.lines.map((l) => l.text).join('\n').length).toBe(heldBytes(state.window))
+  })
+  it('one question at a time: a second one while the first is awaited reads nothing', async () => {
+    const { read, asked } = machine(() => bytes('a\n'))
+    const { reader } = readerOf(read)
+    await reader.load()
+    const before = asked.length
+    await Promise.all([reader.poll(), reader.poll()])
+    expect(asked).toHaveLength(before + 1)
   })
   it('a read that fails keeps the text, says so, and recovers', async () => {
     let down = false

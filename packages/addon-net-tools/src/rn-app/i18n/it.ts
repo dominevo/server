@@ -557,6 +557,8 @@ export const IT: NetCatalog = {
     'net.edit.bar.clean': 'Nessuna modifica',
     'net.edit.bar.dirty': 'Modifiche non salvate',
     'net.edit.bar.busy': 'Salvataggio sulla macchina',
+    'net.edit.bar.reading': 'Lettura dalla macchina',
+    'net.edit.bar.uncertain': 'Non si sa se è stato salvato',
     'net.edit.bar.saved': 'Salvato sulla macchina',
     'net.edit.bar.copied': 'Salvato come copia',
     'net.edit.stillHere': 'Le tue modifiche sono ancora qui.',
@@ -564,6 +566,13 @@ export const IT: NetCatalog = {
       'Sulla macchina è rimasta una copia temporanea che non si è potuta eliminare: {{path}}',
     'net.edit.note.denied':
       'L’utente con cui accedi a questa macchina non può scrivere questo file: puoi salvare il testo come copia.',
+    'net.edit.note.uncertain':
+      'Non si sa se l’ultimo salvataggio è arrivato alla macchina. Salva controlla prima il file, Annulla lo rilegge.',
+    'net.edit.marks.title': 'Salvare queste virgolette e trattini?',
+    'net.edit.marks.message':
+      'Nel testo ci sono segni che nel file non c’erano: {{marks}} (dalla riga {{line}}). Può averli messi la tastiera al posto di quelli semplici, e un file di configurazione può smettere di funzionare.',
+    'net.edit.marks.back': 'Torna al testo',
+    'net.edit.marks.keep': 'Salva così',
     'net.edit.saveCopy': 'Salva come copia',
     'net.edit.leaveTitle': 'Uscire senza salvare?',
     'net.edit.leaveMessage': 'Le modifiche a {{name}} vanno perse.',
@@ -604,7 +613,6 @@ export const IT: NetCatalog = {
       'La versione salvata sulla macchina il {{when}} viene sostituita con la tua. Non si può recuperare.',
     'net.conflict.overwriteMessage.unknown':
       'La versione sulla macchina viene sostituita con la tua. Non si può recuperare.',
-    'net.conflict.cancel': 'Annulla',
     'net.problem.openFile.title': 'Il file non si è aperto',
     'net.problem.share.title': 'Il file non è stato condiviso',
     'net.problem.outcome.title': 'Non si sa se è stato salvato',

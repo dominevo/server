@@ -61,6 +61,7 @@ const CAUSE_OF: Readonly<Record<string, ProblemCause>> = {
   'dial-failed': 'bridge',
   'peer-never-dialled': 'bridge',
   unreachable: 'silent',
+  timeout: 'silent',
   'sign-in-failed': 'signIn',
   'no-sign-in': 'signIn',
   'sign-in-unavailable': 'signIn',

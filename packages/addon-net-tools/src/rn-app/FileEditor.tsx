@@ -6,7 +6,13 @@ import React, { memo, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
 import { ActionSheet, Icon, SaveDiscardBar, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import type { ActionSheetAction } from '@dominevo/viewer-kit'
-import { isDirty, type EditConflict, type EditStore, type ReadyEdit } from './edit-store.js'
+import {
+  isDirty,
+  isUncertain,
+  type EditConflict,
+  type EditStore,
+  type ReadyEdit,
+} from './edit-store.js'
 import {
   conflictChoices,
   lostAccessKey,
@@ -48,7 +54,7 @@ const DraftField = memo(
         multiline
         accessibilityLabel={label}
         autoCapitalize="none"
-        // Also what keeps a phone from turning straight quotes into curly ones.
+        // Neither this nor any other property stops an iPhone from curling quotes: Save asks about them (`edit-marks`).
         autoCorrect={false}
         spellCheck={false}
         smartInsertDelete={false}
@@ -181,12 +187,14 @@ function Notes({
   readonly state: ReadyEdit
 }): React.JSX.Element | null {
   const t = useNetT()
-  const { note, write, busy } = state
+  const { note, write, busy, reading } = state
+  const uncertain = isUncertain(state)
   const lines = [
     note === null || note.lostAccess === null ? null : t(lostAccessKey(note.lostAccess)),
     note === null || note.leftover === null
       ? null
       : t('net.edit.leftover', { path: note.leftover }),
+    uncertain ? t('net.edit.note.uncertain') : null,
     write === 'denied' ? t('net.edit.note.denied') : null,
   ].filter((line): line is string => line !== null)
   if (lines.length === 0) return null
@@ -195,10 +203,10 @@ function Notes({
       {lines.map((line) => (
         <NoteLine key={line} text={line} />
       ))}
-      {write === 'denied' ? (
+      {write === 'denied' || uncertain ? (
         <ActionButton
           label={t('net.edit.saveCopy')}
-          disabled={busy}
+          disabled={busy && !reading}
           onPress={() => void store.saveCopy()}
         />
       ) : null}
@@ -228,7 +236,7 @@ function ReadyEditor({
           onSave={() => void store.save()}
           onDiscard={store.discard}
           message={t(saveLineKey(state))}
-          dirty={isDirty(state)}
+          dirty={isDirty(state) || isUncertain(state)}
           saving={state.busy}
           testID="net-edit-bar"
         />

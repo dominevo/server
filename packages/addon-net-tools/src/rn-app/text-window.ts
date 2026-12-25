@@ -141,9 +141,35 @@ export interface TrimmedWindow {
   readonly window: TextWindow
   /** How many lines left the top. */
   readonly lines: number
+  /** What is left of the first line that stays, when it was cut too; `null` when it is whole. */
+  readonly head: string | null
 }
 
-/** Lets go of the first lines of a window that grew past `keep`, down to about `to`. `null`: nothing to let go. */
+/** The most bytes that can follow a character's first one. */
+const CONTINUATIONS = 3
+
+/**
+ * Cuts a line that alone is longer than the limit: progress written with carriage returns, or one endless record.
+ * Nothing after the cut ends a line, except perhaps the last byte.
+ */
+function cutInLine(window: TextWindow, atLeast: number, lines: number): TrimmedWindow {
+  const held = window.chunks.reduce(joined, NOTHING)
+  let at = atLeast
+  while (at < atLeast + CONTINUATIONS && isContinuation(held[at] ?? 0)) at += 1
+  const kept = held.slice(at)
+  const lineBreak = kept.indexOf(LINE_BREAK)
+  const end = lineBreak === -1 ? kept.length - window.waiting.length : lineBreak
+  return {
+    lines,
+    head: decode(kept.subarray(0, end)),
+    window: { ...window, from: window.from + at, chunks: [kept] },
+  }
+}
+
+/**
+ * Lets go of the start of a window that grew past `keep`, down to about `to`: whole lines, and part of one only when
+ * no line ends after that. `null`: within the limit.
+ */
 export function trimWindow(
   window: TextWindow,
   limit: { readonly keep: number; readonly to: number } = {
@@ -155,19 +181,22 @@ export function trimWindow(
   if (held <= limit.keep) return null
   const atLeast = held - limit.to
   let lines = 0
+  /** The lines that end before the cut. */
+  let before = 0
   let passed = 0
   for (const [index, chunk] of window.chunks.entries()) {
     for (let at = chunk.indexOf(LINE_BREAK); at !== -1; at = chunk.indexOf(LINE_BREAK, at + 1)) {
       lines += 1
       const dropped = passed + at + 1
+      if (dropped <= atLeast) before = lines
       if (dropped < atLeast) continue
-      if (dropped === held) return null
+      if (dropped === held) return cutInLine(window, atLeast, before)
       const chunks = [chunk.slice(at + 1), ...window.chunks.slice(index + 1)]
-      return { lines, window: { ...window, from: window.from + dropped, chunks } }
+      return { lines, head: null, window: { ...window, from: window.from + dropped, chunks } }
     }
     passed += chunk.length
   }
-  return null
+  return cutInLine(window, atLeast, before)
 }
 
 /** What the plane answered a read of a part (`byte-read`), without its refusals. */
@@ -211,12 +240,36 @@ export function followStep(window: TextWindow, answer: RangeBytes): FollowStep {
   }
 }
 
-/** The bytes are valid UTF-8 from the first to the last: only such a text can be edited without damage. */
+/** The lowest and highest second byte after a lead: what keeps out overlong forms, surrogates and past U+10FFFF. */
+function secondByte(lead: number): readonly [number, number] {
+  if (lead === 0xe0) return [0xa0, 0xbf]
+  if (lead === 0xed) return [0x80, 0x9f]
+  if (lead === 0xf0) return [0x90, 0xbf]
+  return lead === 0xf4 ? [0x80, 0x8f] : [0x80, 0xbf]
+}
+
+/**
+ * The bytes are valid UTF-8 from the first to the last: only such a text can be edited without damage. Checked here,
+ * byte by byte: `TextDecoder`'s `fatal` is an optional part of the phone's engine, and one that ignored it would let a
+ * damaged text through.
+ */
 export function isUtf8(chunks: readonly Uint8Array[]): boolean {
-  try {
-    new TextDecoder('utf-8', { fatal: true }).decode(chunks.reduce(joined, NOTHING))
-    return true
-  } catch {
-    return false
+  let missing = 0
+  let low = 0x80
+  let high = 0xbf
+  for (const chunk of chunks) {
+    for (const byte of chunk) {
+      if (missing > 0) {
+        if (byte < low || byte > high) return false
+        missing -= 1
+        low = 0x80
+        high = 0xbf
+      } else if (byte >= 0x80) {
+        if (byte < 0xc2 || byte > 0xf4) return false
+        missing = charLength(byte) - 1
+        ;[low, high] = secondByte(byte)
+      }
+    }
   }
+  return missing === 0
 }

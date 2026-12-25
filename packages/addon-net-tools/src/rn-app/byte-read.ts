@@ -3,7 +3,7 @@
  * answers with the whole file, which is taken only when it is small enough and cut off otherwise.
  */
 import { bodyText, callPlane, type AnswerHead, type ByteHttpDeps } from './byte-http.js'
-import { TEXT_CHUNK_BYTES } from './file-limits.js'
+import { READ_TIMEOUT_MS, TEXT_CHUNK_BYTES } from './file-limits.js'
 import { NetBytesError, planePath, reasonOfBody, type ShareFileAddress } from './net-transfer.js'
 import type { RangeBytes } from './text-window.js'
 
@@ -49,11 +49,13 @@ export async function readRange(
   address: ShareFileAddress,
   range: ByteRange,
   signal?: AbortSignal,
+  timeoutMs: number = READ_TIMEOUT_MS,
 ): Promise<RangeBytes> {
   const answer = await callPlane(deps, {
     method: 'GET',
     path: planePath('download', address),
     headers: { Range: rangeHeader(range) },
+    timeoutMs,
     ...(signal === undefined ? {} : { signal }),
     // A whole file of unknown length may be anything: not wanted either.
     unwanted: (head) =>

@@ -43,7 +43,6 @@ function PdfPage({ files, file }: FilePageProps): React.JSX.Element | null {
       <KitPdfView
         source={source}
         maxBytes={PDF_MAX_BYTES}
-        webLinks
         failureActions={failureActions}
         failureText={failureText}
         testID="net-file-pdf"

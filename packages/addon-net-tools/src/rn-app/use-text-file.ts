@@ -78,7 +78,8 @@ export function useTextFile({ file, probe, grows, follow }: TextFileOptions): Te
   const { address } = file
   const reader = useMemo((): TextReader => {
     const made: TextReader = createTextReader({
-      read: (range, signal) => readRange(live.current, address, range, signal),
+      read: (range, signal, timeoutMs) =>
+        readRange(live.current, address, range, signal, timeoutMs),
       lines: LINES,
       probe,
       grows,

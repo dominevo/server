@@ -24,6 +24,14 @@ export const FOLLOW_EVERY_MS = 2_000
 export const FOLLOW_RETRY_MS = 10_000
 
 /**
+ * How long a read may take, its whole body included. The hub's own limits add up to about 75 seconds (sign-in, then
+ * the work).
+ */
+export const READ_TIMEOUT_MS = 90_000
+/** The same for what a followed file gained: past it the screen says that nothing comes, and asks again. */
+export const FOLLOW_TIMEOUT_MS = 30_000
+
+/**
  * How long a save may take before the app stops waiting. The hub's own limits add up to about 180 seconds for a
  * copy, so it is never below 200. Reaching it does not mean "not written": the file may have been.
  */

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   appendBytes,
   canLoadEarlier,
@@ -6,6 +6,7 @@ import {
   followStep,
   isUtf8,
   laterRange,
+  heldBytes,
   openWindow,
   prependBytes,
   trimWindow,
@@ -88,11 +89,31 @@ describe('a log that keeps growing', () => {
     expect(cut?.window.from).toBe(6)
     expect(new TextDecoder().decode(concat(...(cut?.window.chunks ?? [])))).toBe('cc\ndd\n')
   })
-  it('keeps everything within the limit, and a line it would have to cut', () => {
+  it('keeps everything within the limit', () => {
     const { window } = openWindow({ bytes: bytes('aa\nbb\n'), from: 0, size: 6 }, true)
     expect(trimWindow(window, { keep: 10, to: 7 })).toBeNull()
-    const one = openWindow({ bytes: bytes('aaaaaaaaaaaa'), from: 0, size: 12 }, true).window
-    expect(trimWindow(one, { keep: 10, to: 7 })).toBeNull()
+  })
+  it('a line longer than the limit is cut itself, between two characters', () => {
+    const one = openWindow({ bytes: bytes('aaaaèbbbbbb'), from: 0, size: 12 }, true).window
+    const cut = trimWindow(one, { keep: 10, to: 7 })
+    expect(cut).toMatchObject({ lines: 0, head: 'bbbbbb', window: { from: 6, to: 12 } })
+  })
+  it('progress written with carriage returns only stays within the limit', () => {
+    let window = openWindow({ bytes: bytes('start\n10%\r'), from: 0, size: 10 }, true).window
+    for (let i = 0; i < 200; i += 1) {
+      window = appendBytes(window, bytes('20%\r'), window.to + 4).window
+      window = trimWindow(window, { keep: 40, to: 30 })?.window ?? window
+      expect(heldBytes(window)).toBeLessThanOrEqual(40)
+    }
+    expect(window.to).toBe(10 + 200 * 4)
+  })
+  it('a long line whose break has just come is cut, and its break kept', () => {
+    const { window } = openWindow({ bytes: bytes('a\nbbbbbbbbbbb\n'), from: 0, size: 14 }, true)
+    expect(trimWindow(window, { keep: 10, to: 7 })).toMatchObject({
+      lines: 1,
+      head: 'bbbbbb',
+      window: { from: 7 },
+    })
   })
   it('counts lines across the pieces it arrived in', () => {
     const a = openWindow({ bytes: bytes('aa\nb'), from: 0, size: 4 }, true).window
@@ -155,6 +176,36 @@ describe('UTF-8 or not', () => {
   it('tells a Latin-1 text apart', () => {
     expect(isUtf8([bytes('perché')])).toBe(true)
     expect(isUtf8([new Uint8Array([0x61, 0xe9, 0x0a])])).toBe(false)
+  })
+  it('agrees with the platform on every pair of bytes and on the ends of each range', () => {
+    const agrees = (raw: Uint8Array): void => {
+      let valid = true
+      try {
+        new TextDecoder('utf-8', { fatal: true }).decode(raw)
+      } catch {
+        valid = false
+      }
+      if (isUtf8([raw]) !== valid) throw new Error(`differs on ${[...raw].join(' ')}`)
+    }
+    for (let a = 0; a < 256; a += 1)
+      for (let b = 0; b < 256; b += 1) {
+        agrees(new Uint8Array([a, b]))
+        if (a >= 0xe0) for (const c of [0x7f, 0x80, 0xbf, 0xc0]) agrees(new Uint8Array([a, b, c]))
+        if (a >= 0xf0) for (const c of [0x7f, 0x80, 0xc0]) agrees(new Uint8Array([a, b, 0x80, c]))
+      }
+  })
+  it('does not lean on the engine: one that ignores `fatal` changes nothing', () => {
+    vi.stubGlobal(
+      'TextDecoder',
+      class {
+        decode = (): string => ''
+      },
+    )
+    try {
+      expect(isUtf8([new Uint8Array([0x61, 0xe9, 0x0a])])).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
   it('a character split between two pieces is still valid', () => {
     const euro = bytes('€')

@@ -21,6 +21,7 @@ const ready = (over: Partial<ReadyEdit> = {}): ReadyEdit => ({
   draft: 'a',
   epoch: 0,
   busy: false,
+  reading: false,
   reread: false,
   unconfirmed: null,
   note: null,
@@ -43,6 +44,10 @@ describe('the line beside Save', () => {
     expect(saveLineKey(ready({ note: { ...saved, how: 'copied' } }))).toBe('net.edit.bar.copied')
     expect(saveLineKey(ready({ note: saved, draft: 'b' }))).toBe('net.edit.bar.dirty')
     expect(saveLineKey(ready({ busy: true, draft: 'b' }))).toBe('net.edit.bar.busy')
+    expect(saveLineKey(ready({ busy: true, reading: true }))).toBe('net.edit.bar.reading')
+  })
+  it('never says "no changes" of a file nobody knows the state of', () => {
+    expect(saveLineKey(ready({ unconfirmed: 'b' }))).toBe('net.edit.bar.uncertain')
   })
 })
 

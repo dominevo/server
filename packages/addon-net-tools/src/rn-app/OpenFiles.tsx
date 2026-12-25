@@ -108,6 +108,8 @@ function useEditor(
   set: (s: OpenState | null) => void,
   tell: ShowProblem,
 ) {
+  const t = useNetT()
+  const confirm = useConfirm()
   const hubUrl = useHubUrl()
   const headers = useAuthHeaders()
   const wire = useRef({ hubUrl, headers })
@@ -123,6 +125,13 @@ function useEditor(
         target: { path: file.address.path, name: file.name },
         open: (path) => openEdit(wire.current, { ...file.address, path }),
         save: (path, text, mode) => saveEdit(wire.current, { ...file.address, path }, text, mode),
+        acceptMarks: ({ marks, line }) =>
+          confirm({
+            title: t('net.edit.marks.title'),
+            message: t('net.edit.marks.message', { marks: marks.join(' '), line }),
+            cancelLabel: t('net.edit.marks.back'),
+            confirmLabel: t('net.edit.marks.keep'),
+          }),
         onSaved: (saved) => {
           setRevision((n) => n + 1)
           const state = get()
@@ -145,7 +154,7 @@ function useEditor(
       setEditor(store)
       void store.load()
     },
-    [get, set, tell],
+    [confirm, get, set, t, tell],
   )
   const drop = useCallback((): void => {
     now.current = null

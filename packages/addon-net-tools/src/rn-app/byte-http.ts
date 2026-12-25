@@ -47,7 +47,8 @@ export interface ByteCall {
   readonly path: string
   readonly headers?: Readonly<Record<string, string>>
   readonly body?: string
-  readonly timeoutMs?: number
+  /** The whole call, its body included; then it is cut off and rejects with `timeout`. Every call has one. */
+  readonly timeoutMs: number
   readonly signal?: AbortSignal
   /** Asked once, when the status is known: `true` cuts the answer off there. */
   readonly unwanted?: (head: AnswerHead) => boolean
@@ -78,12 +79,13 @@ export function callPlane(deps: ByteHttpDeps, call: ByteCall): Promise<ByteAnswe
     })
     const stop = (): void => request.abort()
     const settle = (end: () => void) => (): void => {
+      clearTimeout(late)
       call.signal?.removeEventListener('abort', stop)
       end()
     }
     request.open(call.method, url)
     request.responseType = 'arraybuffer'
-    if (call.timeoutMs !== undefined) request.timeout = call.timeoutMs
+    request.timeout = call.timeoutMs
     for (const [name, value] of Object.entries({ ...deps.headers(url), ...call.headers }))
       request.setRequestHeader(name, value)
     request.addEventListener('readystatechange', () => {
@@ -122,6 +124,11 @@ export function callPlane(deps: ByteHttpDeps, call: ByteCall): Promise<ByteAnswe
       settle(() => reject(failed('aborted'))),
     )
     call.signal?.addEventListener('abort', stop)
+    // The platform's own limit may count from the last byte, or not be kept: this one always ends the call.
+    const late = setTimeout(() => {
+      settle(() => reject(failed('timeout')))()
+      request.abort()
+    }, call.timeoutMs)
     request.send(call.body)
   })
 }

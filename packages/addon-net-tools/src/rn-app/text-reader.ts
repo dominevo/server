@@ -7,7 +7,13 @@ import type { PlainLogLine } from '@dominevo/viewer-kit'
 import type { ByteRange } from './byte-read.js'
 import { isAborted } from './byte-http.js'
 import { looksLikeText, type NoPreview } from './file-kind.js'
-import { EDIT_MAX_BYTES, PROBE_BYTES, TEXT_CHUNK_BYTES } from './file-limits.js'
+import {
+  EDIT_MAX_BYTES,
+  FOLLOW_TIMEOUT_MS,
+  PROBE_BYTES,
+  READ_TIMEOUT_MS,
+  TEXT_CHUNK_BYTES,
+} from './file-limits.js'
 import { saidBy } from './net-problem.js'
 import {
   appendBytes,
@@ -53,7 +59,8 @@ export type TextState =
   | ReadyText
 
 export interface TextReaderDeps {
-  readonly read: (range: ByteRange, signal: AbortSignal) => Promise<RangeBytes>
+  /** Rejects after `timeoutMs` without the whole answer. */
+  readonly read: (range: ByteRange, signal: AbortSignal, timeoutMs: number) => Promise<RangeBytes>
   readonly lines: LineOps
   /** The name says nothing about the file: its first bytes decide. */
   readonly probe: boolean
@@ -93,6 +100,12 @@ function pieceOf(answer: RangeBytes): ReadPiece | null {
   }
 }
 
+/** The lines after a cut inside the first of them. */
+function withHead(lines: readonly PlainLogLine[], head: string | null): readonly PlainLogLine[] {
+  const [first, ...rest] = lines
+  return head === null || first === undefined ? lines : [{ ...first, text: head }, ...rest]
+}
+
 export function createTextReader(deps: TextReaderDeps): TextReader {
   let state: TextState = { phase: 'loading' }
   let reading = new AbortController()
@@ -110,12 +123,14 @@ export function createTextReader(deps: TextReaderDeps): TextReader {
 
   const open = async (signal: AbortSignal): Promise<Opened> => {
     if (deps.probe) {
-      const head = pieceOf(await deps.read({ from: 0, to: PROBE_BYTES - 1 }, signal))
+      const head = pieceOf(
+        await deps.read({ from: 0, to: PROBE_BYTES - 1 }, signal, READ_TIMEOUT_MS),
+      )
       if (head === null) return none('no-parts')
       if (!looksLikeText(head.bytes.subarray(0, PROBE_BYTES))) return none('binary')
       if (head.bytes.length >= head.size) return { kind: 'text', piece: head }
     }
-    const piece = pieceOf(await deps.read({ last: TEXT_CHUNK_BYTES }, signal))
+    const piece = pieceOf(await deps.read({ last: TEXT_CHUNK_BYTES }, signal, READ_TIMEOUT_MS))
     return piece === null ? none('no-parts') : { kind: 'text', piece }
   }
 
@@ -162,7 +177,7 @@ export function createTextReader(deps: TextReaderDeps): TextReader {
     const { from } = state.window
     change({ loadingEarlier: true })
     try {
-      const answer = await deps.read(range, signal)
+      const answer = await deps.read(range, signal, READ_TIMEOUT_MS)
       if (signal.aborted || state.phase !== 'ready') return
       // Meanwhile the first lines may have been let go: the piece no longer touches what is held.
       if (answer.kind !== 'part' || state.window.from !== from)
@@ -183,9 +198,10 @@ export function createTextReader(deps: TextReaderDeps): TextReader {
     const lines = deps.lines.append(ready.lines, text)
     const trimmed = trimWindow(window)
     const held = trimmed?.window ?? window
+    const left = trimmed === null ? lines : lines.slice(trimmed.lines)
     change({
       window: held,
-      lines: trimmed === null ? lines : lines.slice(trimmed.lines),
+      lines: withHead(left, trimmed?.head ?? null),
       // Longer than what was checked: the hub has the last word if it is edited.
       ...(held.size > EDIT_MAX_BYTES ? { utf8: null } : {}),
       stalled: false,
@@ -196,7 +212,7 @@ export function createTextReader(deps: TextReaderDeps): TextReader {
   const follow = async (signal: AbortSignal): Promise<boolean> => {
     for (;;) {
       if (state.phase !== 'ready') return true
-      const answer = await deps.read(laterRange(state.window), signal)
+      const answer = await deps.read(laterRange(state.window), signal, FOLLOW_TIMEOUT_MS)
       if (signal.aborted || state.phase !== 'ready') return true
       const step = followStep(state.window, answer)
       switch (step.kind) {

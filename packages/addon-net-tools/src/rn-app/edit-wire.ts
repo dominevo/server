@@ -5,8 +5,8 @@
  */
 import { z } from 'zod'
 import { bodyText, callPlane, type ByteAnswer, type ByteHttpDeps } from './byte-http.js'
-import { SAVE_TIMEOUT_MS } from './file-limits.js'
-import { NetBytesError, planePath, reasonOfBody, type ShareFileAddress } from './net-transfer.js'
+import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from './file-limits.js'
+import { planePath, reasonOfBody, type ShareFileAddress } from './net-transfer.js'
 
 export interface NamedRefusal {
   readonly kind: 'refused'
@@ -104,6 +104,7 @@ export async function openEdit(
   const answer = await callPlane(deps, {
     method: 'GET',
     path: planePath('edit', address),
+    timeoutMs: READ_TIMEOUT_MS,
     ...(signal === undefined ? {} : { signal }),
   })
   if (!isOk(answer.status)) return refusalOf(answer)
@@ -150,8 +151,8 @@ export async function saveEdit(
         timeoutMs: SAVE_TIMEOUT_MS,
       }),
     )
-  } catch (err: unknown) {
-    if (err instanceof NetBytesError) return { kind: 'unknown', detail: null }
-    throw err
+  } catch {
+    // Whatever went wrong, the request may have left.
+    return { kind: 'unknown', detail: null }
   }
 }

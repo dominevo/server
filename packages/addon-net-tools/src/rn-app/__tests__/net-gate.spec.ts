@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  FILE_SCREEN_KIT_EXPORTS,
-  MULTI_HOST_KIT_EXPORTS,
-  supportsFileScreens,
-  supportsMultiHost,
-} from '../net-gate.js'
+import { MULTI_HOST_KIT_EXPORTS, supportsFileScreens, supportsMultiHost } from '../net-gate.js'
 
 const fn = (): void => undefined
 const NINE: Record<string, unknown> = {
@@ -37,13 +32,24 @@ describe('the host API 9 gate', () => {
 })
 
 describe('the gate of the file screens', () => {
-  const full: Record<string, unknown> = Object.fromEntries(
-    FILE_SCREEN_KIT_EXPORTS.map((name) => [name, fn]),
-  )
+  // Written out here: a name that leaves the gate's own list must turn this red.
+  const NEEDED = [
+    'plainLogLines',
+    'appendLogText',
+    'prependLogText',
+    'KitPdfView',
+    'SaveDiscardBar',
+    'ActionSheet',
+    'ErrorState',
+    'SheetIconButton',
+    'ProgressStrip',
+    'useKitShareMedia',
+  ]
+  const full: Record<string, unknown> = Object.fromEntries(NEEDED.map((name) => [name, fn]))
   it('opens on a viewer that can show, share and edit a file', () => {
     expect(supportsFileScreens(full)).toBe(true)
   })
-  it.each(FILE_SCREEN_KIT_EXPORTS)('keeps the download on a viewer without %s', (name) => {
+  it.each(NEEDED)('keeps the download on a viewer without %s', (name) => {
     expect(supportsFileScreens({ ...full, [name]: undefined })).toBe(false)
   })
 })

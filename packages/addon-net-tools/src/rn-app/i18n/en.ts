@@ -553,6 +553,8 @@ export const EN: NetCatalog = {
     'net.edit.bar.clean': 'No changes',
     'net.edit.bar.dirty': 'Unsaved changes',
     'net.edit.bar.busy': 'Saving on the machine',
+    'net.edit.bar.reading': 'Reading from the machine',
+    'net.edit.bar.uncertain': 'Not known whether it was saved',
     'net.edit.bar.saved': 'Saved on the machine',
     'net.edit.bar.copied': 'Saved as a copy',
     'net.edit.stillHere': 'Your changes are still here.',
@@ -560,6 +562,13 @@ export const EN: NetCatalog = {
       'The machine still holds a temporary copy that could not be deleted: {{path}}',
     'net.edit.note.denied':
       'The user you sign in with on this machine cannot write this file: you can save your text as a copy.',
+    'net.edit.note.uncertain':
+      'It is not known whether your last save reached the machine. Save checks the file first, Discard reads it again.',
+    'net.edit.marks.title': 'Save these quotes and dashes?',
+    'net.edit.marks.message':
+      'The text has marks that were not in the file: {{marks}} (from line {{line}}). The keyboard may have put them in place of the plain ones, and a configuration file may stop working with them.',
+    'net.edit.marks.back': 'Back to the text',
+    'net.edit.marks.keep': 'Save as it is',
     'net.edit.saveCopy': 'Save as a copy',
     'net.edit.leaveTitle': 'Leave without saving?',
     'net.edit.leaveMessage': 'Your changes to {{name}} are lost.',
@@ -597,7 +606,6 @@ export const EN: NetCatalog = {
       'The version saved on the machine on {{when}} is replaced with yours. It cannot be recovered.',
     'net.conflict.overwriteMessage.unknown':
       'The version on the machine is replaced with yours. It cannot be recovered.',
-    'net.conflict.cancel': 'Cancel',
     'net.problem.openFile.title': 'The file did not open',
     'net.problem.share.title': 'The file was not shared',
     'net.problem.outcome.title': 'It is not known whether it was saved',

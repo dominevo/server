@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openEdit, saveEdit, type SaveMode } from '../edit-wire.js'
-import { SAVE_TIMEOUT_MS } from '../file-limits.js'
+import { READ_TIMEOUT_MS, SAVE_TIMEOUT_MS } from '../file-limits.js'
 import { scriptedPlane, type ScriptedAnswer } from './fake-request.js'
 
 const FILE = { hostId: 'h1', shareId: 's1', path: 'etc/app.conf' }
@@ -84,6 +84,30 @@ describe('saving', () => {
       reason: 'unreachable',
     })
     expect((await save({ status: 401, body: '' })).result).toMatchObject({ reason: 'http-401' })
+  })
+  it('never rejects: a request that could not even be made is not known either', async () => {
+    const deps = {
+      ...scriptedPlane([]).deps,
+      request: () => {
+        throw new Error('no request here')
+      },
+    }
+    expect(await saveEdit(deps, FILE, 'x', { mode: 'copy' })).toEqual({
+      kind: 'unknown',
+      detail: null,
+    })
+  })
+  it('opening a text gives up after its time', async () => {
+    vi.useFakeTimers()
+    try {
+      const opening = openEdit(scriptedPlane([{ status: 0, end: 'never' }]).deps, FILE).catch(
+        (err: unknown) => err,
+      )
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS)
+      expect(await opening).toMatchObject({ reason: 'timeout' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
   it('not known: the hub says so, the link broke, the time ran out, a gateway answered', async () => {
     const body = '{"kind":"refused","reason":"outcome-unknown","detail":"at /etc/a.part"}'

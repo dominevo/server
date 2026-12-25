@@ -5,8 +5,10 @@
  *
  * - a file that changed on the machine writes nothing and waits for a choice (`conflict`);
  * - when nobody knows whether a save went through, the file is read again before the next one (`reread`);
- * - a text saved while the person kept typing is saved as it was, and the rest is still a draft.
+ * - a text saved while the person kept typing is saved as it was, and the rest is still a draft;
+ * - marks the phone may have typed by itself are told before they are written, never changed.
  */
+import { newMarks, type NewMarks } from './edit-marks.js'
 import { fromShown, toShown, type TextShape } from './edit-text.js'
 import type {
   CurrentFile,
@@ -53,6 +55,8 @@ export interface ReadyEdit {
   /** Changes when the draft is replaced from outside the field, which then starts afresh. */
   readonly epoch: number
   readonly busy: boolean
+  /** Busy with a read alone: nothing is being written, so a copy need not wait for it. */
+  readonly reading: boolean
   /** Read the file again before the next save over it. */
   readonly reread: boolean
   /** The text of a save nobody answered for: when the machine holds it, that save went through. */
@@ -75,7 +79,8 @@ export type EditState =
 /** A step that did not work; the draft is still there. */
 export interface EditProblem {
   /** `unknown`: the file may have been written. */
-  readonly kind: 'refused' | 'unknown' | 'reload'
+  /** `unchecked`: the file could not be read after a save nobody answered for. */
+  readonly kind: 'refused' | 'unknown' | 'unchecked' | 'reload'
   readonly reason: string | null
   readonly detail: string | null
   readonly retry: () => void
@@ -87,6 +92,8 @@ export interface EditStoreDeps {
   readonly save: (path: string, text: string, mode: SaveMode) => Promise<SaveAnswer>
   readonly onSaved: (saved: SavedFile, how: SaveNote['how']) => void
   readonly onProblem: (problem: EditProblem) => void
+  /** The text has marks the file had not. `false`: the person goes back to it, and nothing is written. */
+  readonly acceptMarks: (found: NewMarks) => Promise<boolean>
 }
 
 export interface EditStore {
@@ -95,6 +102,7 @@ export interface EditStore {
   /** Reads the file (again): on start, after a refusal, and for "Reload from the machine". */
   readonly load: () => Promise<void>
   readonly write: (draft: string) => void
+  /** Back to what the machine holds: read again when a save nobody answered for may have changed it. */
   readonly discard: () => void
   readonly save: () => Promise<void>
   readonly saveCopy: () => Promise<void>
@@ -107,6 +115,10 @@ export interface EditStore {
 
 export const isDirty = (state: EditState): boolean =>
   state.phase === 'ready' && state.draft !== state.base
+
+/** What the machine holds is not known: a save got no answer and the file was not read since. */
+export const isUncertain = (state: EditState): boolean =>
+  state.phase === 'ready' && state.unconfirmed !== null
 
 /** Leaving now would lose something: changes, or a save that has not answered. */
 export const holdsWork = (state: EditState): boolean =>
@@ -125,6 +137,7 @@ function readyFrom(target: EditTarget, text: EditText, epoch: number): ReadyEdit
     draft: shown,
     epoch,
     busy: false,
+    reading: false,
     reread: false,
     unconfirmed: null,
     note: null,
@@ -148,6 +161,11 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 export function createEditStore(deps: EditStoreDeps): EditStore {
   let state: EditState = { phase: 'opening', target: deps.target }
   const listeners = new Set<() => void>()
+  /** The step that may still speak: a copy asked for during a read takes over from it. */
+  let step = 0
+  let asking = false
+  /** The draft whose marks the person accepted. */
+  let accepted: string | null = null
 
   const set = (next: EditState): void => {
     state = next
@@ -170,21 +188,31 @@ export function createEditStore(deps: EditStoreDeps): EditStore {
     }
   }
 
+  /** Ends a step whatever happened in it: the editor never stays busy with nothing under way. */
+  const release = (mine: number): void => {
+    if (mine === step && state.phase === 'ready' && state.busy)
+      change({ busy: false, reading: false })
+  }
+
   const load = async (): Promise<void> => {
     const before = state
+    const mine = step + 1
     if (before.phase === 'ready') {
       if (before.busy) return
-      change({ busy: true, conflict: null })
+      step = mine
+      change({ busy: true, reading: true, conflict: null })
     } else {
+      step = mine
       set({ phase: 'opening', target: before.target })
     }
     const opened = await read(before.target.path)
+    if (mine !== step) return
     if (opened.kind === 'text')
       return set(readyFrom(before.target, opened, before.phase === 'ready' ? before.epoch + 1 : 0))
     const { reason, detail } = opened
     if (before.phase !== 'ready')
       return set({ phase: 'refused', target: before.target, reason, detail })
-    change({ busy: false })
+    release(mine)
     deps.onProblem({ kind: 'reload', reason, detail, retry: () => void load() })
   }
 
@@ -195,6 +223,7 @@ export function createEditStore(deps: EditStoreDeps): EditStore {
       ...rebased(state, text, answer, answer.sha256),
       target: { path: answer.path, name: answer.name },
       busy: false,
+      reading: false,
       // Without its time, the next question about it could not say when it was saved: it is read first.
       reread: answer.modifiedAt === null,
       note: { how, lostAccess, leftover },
@@ -207,13 +236,18 @@ export function createEditStore(deps: EditStoreDeps): EditStore {
    * Reads the file before a save over it. `null`: the save must not go on (there is a conflict or a problem, already
    * told, or the machine already holds the text).
    */
-  const reopened = async (text: string, again: () => void): Promise<ReadyEdit | null> => {
+  const reopened = async (
+    text: string,
+    mine: number,
+    again: () => void,
+  ): Promise<ReadyEdit | null> => {
     if (state.phase !== 'ready') return null
     const { target } = state
+    change({ reading: true })
     const now = await read(target.path)
-    if (state.phase !== 'ready') return null
+    if (mine !== step || state.phase !== 'ready') return null
     const conflict = (current: StandingFile | null): null => {
-      change({ busy: false, reread: false, conflict: { current } })
+      change({ busy: false, reading: false, reread: false, conflict: { current } })
       return null
     }
     if (now.kind === 'text') {
@@ -229,25 +263,62 @@ export function createEditStore(deps: EditStoreDeps): EditStore {
       }
       if (now.text === state.unconfirmed) set(rebased(state, now.text, now, now.sha256))
       else if (now.sha256 !== state.sha256) return conflict(now)
-      change({ reread: false, modifiedAt: now.modifiedAt })
+      change({ reading: false, reread: false, modifiedAt: now.modifiedAt })
       return state
     }
     if (now.reason === 'not-found') return conflict(null)
     if (now.reason === 'too-large' || now.reason === 'not-text')
       return conflict({ sha256: null, modifiedAt: null })
-    change({ busy: false })
-    deps.onProblem({ kind: 'refused', reason: now.reason, detail: now.detail, retry: again })
+    release(mine)
+    const { reason, detail } = now
+    const kind = state.unconfirmed === null ? 'refused' : 'unchecked'
+    deps.onProblem({ kind, reason, detail, retry: again })
     return null
+  }
+
+  const accepts = async (found: NewMarks, draft: string): Promise<boolean> => {
+    if (asking) return false
+    asking = true
+    try {
+      if (!(await deps.acceptMarks(found))) return false
+      accepted = draft
+      return true
+    } finally {
+      asking = false
+    }
   }
 
   type Kind = 'replace' | 'copy' | 'create'
   const run = async (kind: Kind, expect: string | null, checked: boolean): Promise<void> => {
-    if (state.phase !== 'ready' || state.busy) return
-    const again = (): void => void run(kind, expect, checked)
+    if (state.phase !== 'ready') return
+    const { base, draft } = state
+    const found = draft === accepted ? null : newMarks(base, draft)
+    if (found !== null && !(await accepts(found, draft))) return
+    if (state.phase !== 'ready') return
+    // A copy writes another file: it waits for a write, not for a read.
+    if (state.busy && !(kind === 'copy' && state.reading)) return
+    step += 1
+    const mine = step
     const text = fromShown(state.shape, state.draft)
-    change({ busy: true, conflict: null, note: null })
+    change({ busy: true, reading: false, conflict: null, note: null })
+    try {
+      await write(kind, expect, checked, text, mine)
+    } finally {
+      release(mine)
+    }
+  }
+
+  const write = async (
+    kind: Kind,
+    expect: string | null,
+    checked: boolean,
+    text: string,
+    mine: number,
+  ): Promise<void> => {
+    if (state.phase !== 'ready') return
+    const again = (): void => void run(kind, expect, checked)
     if (kind === 'replace' && state.reread && !checked) {
-      const ready = await reopened(text, again)
+      const ready = await reopened(text, mine, again)
       if (ready === null) return
     }
     const mode: SaveMode =
@@ -270,10 +341,9 @@ export function createEditStore(deps: EditStoreDeps): EditStore {
       case 'refused':
         // The name is taken: by the save before, when nobody knew how it ended, or by somebody else.
         if (kind === 'create' && answer.reason === 'exists') {
-          if ((await reopened(text, again)) === null) return
+          if ((await reopened(text, mine, again)) === null) return
           // It is there again as it was opened: an ordinary save.
-          change({ busy: false })
-          return run('replace', null, true)
+          return write('replace', null, true, text, mine)
         }
         change({ busy: false })
         return deps.onProblem({
@@ -296,8 +366,9 @@ export function createEditStore(deps: EditStoreDeps): EditStore {
     load,
     write: (draft) => change({ draft }),
     discard: () => {
-      if (state.phase === 'ready' && !state.busy)
-        change({ draft: state.base, epoch: state.epoch + 1, note: null })
+      if (state.phase !== 'ready' || state.busy) return
+      if (isUncertain(state)) return void load()
+      change({ draft: state.base, epoch: state.epoch + 1, note: null })
     },
     save: () => run('replace', null, false),
     saveCopy: () => run('copy', null, true),

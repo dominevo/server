@@ -3,10 +3,12 @@ import {
   createEditStore,
   holdsWork,
   isDirty,
+  isUncertain,
   type EditProblem,
   type EditState,
   type ReadyEdit,
 } from '../edit-store.js'
+import type { NewMarks } from '../edit-marks.js'
 import type { EditOpened, SaveAnswer, SaveMode } from '../edit-wire.js'
 
 const TARGET = { path: 'etc/config.yml', name: 'config.yml' }
@@ -38,7 +40,12 @@ interface Sent {
 }
 
 /** The machine answers from two scripts, one per kind of call; running out of either fails the test. */
-function setup(opens: readonly (EditOpened | Error)[], saves: readonly SaveAnswer[]) {
+function setup(
+  opens: readonly (EditOpened | Error | Promise<EditOpened>)[],
+  saves: readonly SaveAnswer[],
+  accept = false,
+) {
+  const asked: NewMarks[] = []
   const sent: Sent[] = []
   const problems: EditProblem[] = []
   const landed: string[] = []
@@ -60,13 +67,17 @@ function setup(opens: readonly (EditOpened | Error)[], saves: readonly SaveAnswe
     },
     onSaved: (answer, how) => landed.push(`${how}:${answer.path}`),
     onProblem: (problem) => problems.push(problem),
+    acceptMarks: async (found) => {
+      asked.push(found)
+      return accept
+    },
   })
   const ready = (): ReadyEdit => {
     const state: EditState = store.get()
     if (state.phase !== 'ready') throw new Error(`the editor is ${state.phase}`)
     return state
   }
-  return { store, ready, sent, problems, landed, opens: () => opened }
+  return { store, ready, sent, problems, landed, asked, opens: () => opened }
 }
 
 const refused = (reason: string): EditOpened & SaveAnswer => ({
@@ -213,7 +224,7 @@ describe('the file changed meanwhile', () => {
 describe('a save nobody answered for', () => {
   const lost: SaveAnswer = { kind: 'unknown', detail: 'the text may be at /etc/a.part' }
   const unknown = async (
-    opens: readonly (EditOpened | Error)[],
+    opens: readonly (EditOpened | Error | Promise<EditOpened>)[],
     saves: readonly SaveAnswer[] = [],
   ) => {
     const e = setup([file('a', 's1'), ...opens], [lost, ...saves])
@@ -269,6 +280,49 @@ describe('a save nobody answered for', () => {
     await new Promise((done) => setTimeout(done, 0))
     expect(e.sent).toHaveLength(2)
   })
+  const never = new Promise<EditOpened>(() => undefined)
+  it('while the file is being read a copy can be saved, and the read then says nothing', async () => {
+    const late: { answer: (opened: EditOpened) => void } = { answer: () => undefined }
+    const reading = new Promise<EditOpened>((done) => {
+      late.answer = done
+    })
+    const copy = { path: 'etc/config (copy).yml', name: 'config (copy).yml' }
+    const e = await unknown([reading], [savedAs('s2', copy)])
+    const saving = e.store.save()
+    expect(e.ready()).toMatchObject({ busy: true, reading: true })
+    await e.store.saveCopy()
+    expect(e.sent[1]).toMatchObject({ text: 'b', mode: { mode: 'copy' } })
+    late.answer(file('other', 's9'))
+    await saving
+    expect(e.ready()).toMatchObject({ target: copy, busy: false, reading: false, conflict: null })
+    expect(e.sent).toHaveLength(2)
+  })
+  it('an ordinary save still waits for the read', async () => {
+    const e = await unknown([never])
+    void e.store.save()
+    await e.store.save()
+    expect(e.opens()).toBe(2)
+    expect(e.sent).toHaveLength(1)
+  })
+  it('a check that fails says that nothing is known, not that nothing was saved', async () => {
+    const e = await unknown([new Error('timeout')])
+    await e.store.save()
+    expect(e.problems[1]).toMatchObject({ kind: 'unchecked' })
+    expect(e.ready()).toMatchObject({ busy: false, reading: false })
+  })
+  it('Discard reads the machine: it may hold the new text', async () => {
+    const e = await unknown([file('b', 's2')])
+    e.store.discard()
+    await new Promise((done) => setTimeout(done, 0))
+    expect(e.ready()).toMatchObject({ base: 'b', draft: 'b', sha256: 's2', unconfirmed: null })
+  })
+  it('Discard with a machine that does not answer keeps the text and the doubt', async () => {
+    const e = await unknown([refused('unreachable')])
+    e.store.discard()
+    await new Promise((done) => setTimeout(done, 0))
+    expect(e.ready()).toMatchObject({ draft: 'b', busy: false })
+    expect(isUncertain(e.store.get())).toBe(true)
+  })
   it('Retry reads the file first as well, after an overwrite too', async () => {
     const e = setup(
       [file('a', 's1'), file('b', 's2')],
@@ -285,7 +339,36 @@ describe('a save nobody answered for', () => {
   })
 })
 
+describe('marks the phone may have typed', () => {
+  it('are asked about before the first write, and a no writes nothing and changes nothing', async () => {
+    const e = setup([file('a: "x"', 's1')], [])
+    await e.store.load()
+    e.store.write('a: \u201cx\u201d')
+    await e.store.save()
+    await e.store.saveCopy()
+    expect(e.asked).toHaveLength(2)
+    expect(e.sent).toEqual([])
+    expect(e.ready()).toMatchObject({ draft: 'a: \u201cx\u201d', busy: false })
+  })
+  it('a yes saves the text as it is, and the same text is not asked about twice', async () => {
+    const e = setup([file('a', 's1')], [refused('denied'), savedAs('s2')], true)
+    await e.store.load()
+    e.store.write('\u2014a')
+    await e.store.save()
+    await e.store.save()
+    expect(e.asked).toHaveLength(1)
+    expect(e.sent.map((s) => s.text)).toEqual(['\u2014a', '\u2014a'])
+  })
+})
+
 describe('the smaller cases', () => {
+  it('a save that breaks in an unforeseen way does not leave the editor busy', async () => {
+    const e = setup([file('a', 's1')], [])
+    await e.store.load()
+    e.store.write('b')
+    await expect(e.store.save()).rejects.toThrow('unexpected save')
+    expect(e.ready()).toMatchObject({ draft: 'b', busy: false })
+  })
   it('a save with no time is followed by a read before the next one', async () => {
     const e = setup(
       [file('a', 's1'), file('b', 's2', 500)],
