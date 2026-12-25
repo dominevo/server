@@ -43,6 +43,7 @@ import { updatePackages, type NcIncomingEvent } from './event-intake.js'
 import type { AddonUpdateComplete } from './addon-update-complete.js'
 import type { NcNodeNameLookup } from './node-names.js'
 import type { NcSystemEventSubject } from './rule-engine.js'
+import type { NcStandingNodeFailure } from './state-summary/system-state-ledger.js'
 import {
   failureMessageId,
   rolloutMessageIncoming,
@@ -72,7 +73,9 @@ export const ROLLOUT_UNREAD_JOB_DEADLINE_MS = 35 * 60_000
 export const ROLLOUT_AFTER_BOOT_MS = 3 * 60_000
 /** A restart takes about this long: asking the version earlier only times out. */
 const ROLLOUT_FIRST_READ_MS = 60_000
-/** A rollout whose job can never be read is not kept open for ever. */
+/** The running version of a node whose failure still stands is read again this often. */
+export const STANDING_FAILURE_READ_MS = 10 * 60_000
+/** A rollout with no activity whose job can never be read is not kept open for ever. */
 const ROLLOUT_MAX_MS = 3 * 60 * 60_000
 /** An old failure found at the first read is history, not news. */
 const FAILED_JOB_FRESH_MS = 30 * 60_000
@@ -107,6 +110,8 @@ export interface NcUpdateRolloutsDeps {
 /** The failures a scheduled summary reports for as long as they are true. */
 export interface NcUpdateFailureLedger {
   failed(failure: NcRolloutFailure, toVersion: string | undefined): void
+  /** The nodes whose failure still stands. */
+  nodes(): readonly NcStandingNodeFailure[]
   /** The node runs a version it was asked to. */
   nodeUpdated(nodeId: string): void
   /** An update went through with no step left behind. */
@@ -126,6 +131,7 @@ export class NcUpdateRollouts {
   private timer: ReturnType<typeof setInterval> | null = null
   private ticking = false
   private jobReadFailed = false
+  private standingReadAt = 0
   private readonly sender: NcRolloutSender
 
   constructor(private readonly deps: NcUpdateRolloutsDeps) {
@@ -242,7 +248,9 @@ export class NcUpdateRollouts {
     for (const row of this.deps.store.rollouts()) {
       const node = row.nodes.find((known) => known.nodeId === nodeId)
       if (node?.status === 'failed') announce = false
-      if (node?.status === 'updating') this.putNode(row, { ...node, status: 'failed' })
+      if (node?.status !== 'updating') continue
+      this.deps.standing.failed({ reason: 'unconfirmed', nodeId }, row.toVersion)
+      this.putNode(row, { ...node, status: 'failed' })
     }
     return announce
   }
@@ -257,6 +265,7 @@ export class NcUpdateRollouts {
       const job = await this.readJob()
       if (job !== null && job !== undefined) this.applyJob(job)
       await Promise.all(this.deps.store.rollouts().map((row) => this.checkNodes(row, job)))
+      await this.checkStandingFailures()
       for (const row of this.deps.store.rollouts()) this.settleIfOver(row, job)
       await this.sendMessages()
       await this.releaseHeld(job)
@@ -390,7 +399,7 @@ export class NcUpdateRollouts {
     await Promise.all(
       this.deps.store.messages().map(async (message) => {
         const incoming = rolloutMessageIncoming(message, this.deps.nodeName)
-        if (incoming === null || (await this.sender.offer(message.id, incoming))) {
+        if (incoming === null || (await this.sender.offer(message.id, incoming, message.at))) {
           this.deps.store.forget(message.id)
         }
       }),
@@ -438,6 +447,37 @@ export class NcUpdateRollouts {
     )
   }
 
+  /**
+   * A node that failed may still arrive, and its landing may be lost: read it
+   * again, slowly, or its failure would stand in every summary for ever. A read
+   * that fails, or another version, changes nothing.
+   */
+  private async checkStandingFailures(): Promise<void> {
+    const read = this.deps.readRunningVersion
+    const now = this.deps.now()
+    if (read === undefined || now - this.standingReadAt < STANDING_FAILURE_READ_MS) return
+    this.standingReadAt = now
+    await Promise.all(
+      this.deps.standing.nodes().map(async ({ nodeId, toVersion }) => {
+        const running = await this.runningVersionOf(nodeId)
+        if (running !== toVersion) return
+        // Asked for another version while the read was out: that failure is not this one.
+        const stands = this.deps.standing
+          .nodes()
+          .some((known) => known.nodeId === nodeId && known.toVersion === toVersion)
+        if (!stands) return
+        this.deps.logger.info('update failure over: the node runs the version it was asked for', {
+          meta: { nodeId, runningVersion: running },
+        })
+        const row = this.deps.store.rollout(rolloutId(SERVER_PACKAGE, toVersion))
+        const node = row?.nodes.find((known) => known.nodeId === nodeId)
+        if (row !== undefined && node?.status === 'failed') {
+          this.putNode(row, { ...node, status: 'updated', since: this.deps.now() })
+        } else this.deps.standing.nodeUpdated(nodeId)
+      }),
+    )
+  }
+
   private deadlineOf(node: NcRolloutNode, jobUnread: boolean): number {
     return Math.max(
       node.since + (jobUnread ? ROLLOUT_UNREAD_JOB_DEADLINE_MS : ROLLOUT_NODE_DEADLINE_MS),
@@ -447,13 +487,17 @@ export class NcUpdateRollouts {
 
   /** The version a node runs, `null` when it cannot be told (D49: that decides nothing). */
   private async runningVersion(row: NcRolloutRow, nodeId: string): Promise<string | null> {
+    return row.packageName === SERVER_PACKAGE ? this.runningVersionOf(nodeId) : null
+  }
+
+  private async runningVersionOf(nodeId: string): Promise<string | null> {
     const read = this.deps.readRunningVersion
-    if (read === undefined || row.packageName !== SERVER_PACKAGE) return null
+    if (read === undefined) return null
     try {
       return await bounded(read(nodeId), VERSION_READ_BOUND_MS)
     } catch (err: unknown) {
       this.deps.logger.debug('update rollout: running version not readable', {
-        meta: { rollout: row.id, nodeId, error: errMsg(err) },
+        meta: { nodeId, error: errMsg(err) },
       })
       return null
     }
@@ -551,9 +595,12 @@ export class NcUpdateRollouts {
 
   private settleIfOver(row: NcRolloutRow, job: ClusterUpdateJob | null | undefined): void {
     const now = this.deps.now()
-    if (now - row.startedAt < ROLLOUT_MAX_MS) {
+    // However long it takes: settled now, the rest of the job would be a second message.
+    if (row.jobId !== undefined && job !== undefined && isRunning(job, row.jobId)) return
+    // Counted from the last activity: one failed read late in a long job ends nothing.
+    if (now - row.lastActivityAt < ROLLOUT_MAX_MS) {
       if (row.nodes.some((node) => node.status === 'updating')) return
-      if (row.jobId !== undefined && (job === undefined || isRunning(job, row.jobId))) return
+      if (row.jobId !== undefined && job === undefined) return
       if (now - row.lastActivityAt < ROLLOUT_QUIET_MS) return
     }
     this.dropTakenAvailability(row)
@@ -599,9 +646,15 @@ export class NcUpdateRollouts {
 
   private async releaseHeld(job: ClusterUpdateJob | null | undefined): Promise<void> {
     const now = this.deps.now()
+    // Unread is not over: the rollout it drives is still open, and has its own bound.
+    const jobMayRun =
+      job === undefined
+        ? this.deps.store.rollouts().some((row) => row.jobId !== undefined)
+        : job?.state === 'running'
     for (const held of this.deps.store.held()) {
       if (now - held.heldAt < ROLLOUT_QUIET_MS) continue
-      if (now - held.heldAt < ROLLOUT_MAX_MS && this.rolloutMayTake(held, job)) continue
+      const tooLong = !jobMayRun && now - held.heldAt >= ROLLOUT_MAX_MS
+      if (!tooLong && this.rolloutMayTake(held, job)) continue
       await this.dropAlreadyRunning(held)
       const current = this.deps.store.held().find((row) => row.id === held.id)
       if (current === undefined) continue
@@ -612,7 +665,7 @@ export class NcUpdateRollouts {
         category: EventCategory.UpdateAvailable,
         data: current.data,
       })
-      if (incoming === null || (await this.sender.offer(held.id, incoming))) {
+      if (incoming === null || (await this.sender.offer(held.id, incoming, held.heldAt))) {
         this.deps.store.forget(held.id)
       }
     }

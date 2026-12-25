@@ -214,6 +214,12 @@ export interface NcCrashLoopRunner {
 
 const CRASH_SUBJECT_PREFIX = 'addon-crash:'
 
+/** A node whose update failed, and nothing confirmed it since. */
+export interface NcStandingNodeFailure {
+  readonly nodeId: string
+  readonly toVersion: string
+}
+
 const UPDATE_STEP_FAILED_KEY = 'update-failed:step'
 
 function updateFailedKey(nodeId: string): string {
@@ -443,6 +449,15 @@ export class NcSystemStateLedger {
         toVersion: toVersion ?? '',
         ...(step ? { message: failure.detail } : { nodeId: failure.nodeId }),
       },
+    })
+  }
+
+  /** The nodes whose failed update still stands, with the version each was asked for. */
+  failedUpdateNodes(): readonly NcStandingNodeFailure[] {
+    return (this.openRows() ?? []).flatMap((row) => {
+      const toVersion = row.params['toVersion']
+      if (row.nodeId === undefined || row.key !== updateFailedKey(row.nodeId)) return []
+      return toVersion === undefined || toVersion === '' ? [] : [{ nodeId: row.nodeId, toVersion }]
     })
   }
 

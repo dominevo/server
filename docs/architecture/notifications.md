@@ -1301,31 +1301,44 @@ catalog again.
 **A read that fails decides nothing.** While the job cannot be read it may still be
 driving a node, so the deadline of that node is `ROLLOUT_UNREAD_JOB_DEADLINE_MS`
 (35 min, more than the 30 min a job gives a server). A job is read again after it
-ended: a step older than what the node did since is ignored.
+ended: a step older than what the node did since is ignored. While it reads as running
+the rollout stays open, however long that takes; the 3 h bound (`ROLLOUT_MAX_MS`, from
+the last activity) is for a job that can no longer be read.
+
+**A failed node is read again** every `STANDING_FAILURE_READ_MS` (10 min) for as long as
+its failure stands: one that arrives late on the version it was asked for, its landing
+lost, is no longer reported.
 
 **A message is a row until the outbox has it.** What was decided to be said is stored
 in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten
 only when the outbox stored the rows. A stop, a throw or a refused write is offered
 again, by the next process too, under the same event id, so it is one notification.
+After a throw or a refusal it waits 90 s and does not run the rule's actions again; a
+message still not stored after a day is given up, with an error in the log.
 
 **A failure is worded by the catalogue.** The subject carries `failure`, also on a
 final message that names one, and `buildEntries` then freezes no rule template: a
-template written for "updated" would report a failed node as updated. On a success
+template written for "updated" would report a failed node as updated. The "did not come
+back" message (`planned-update-return.ts`) carries it too, since it also reaches rules on
+`server-updated`. On a success
 `{{nodeName}}`, `{{nodeId}}` and `{{fromVersion}}` name every node, comma-joined.
 
 **A summary-only rule** reports the failure in its summary: it is an open row of the
 system-state ledger until the node is confirmed on a version it was asked for (for a
-job step, until an update goes through).
+job step, until an update goes through). A node that did not come back counts too.
 
 A success between 22:00 and 07:00 in the hub's zone (`quiet-night.ts`) has its
 priority capped at 2, which every notifier delivers without a sound. A burst a rule
-groups is capped when every message in it is. Failures are not capped. `alsoKinds` on the subject lets a rule that names only one of the
+groups is capped when every message in it is. A failure is announced at once and is not
+capped. The one exception is the final message at night: it is capped even when it names
+a failed node or step, because that failure was already announced on its own. `alsoKinds` on the subject lets a rule that names only one of the
 replaced kinds match the one message.
 
 Logs: `update rollout: node joined`, `update rollout: node failed, announced now`,
 `update rollout: the job stopped at a step, announced now`,
 `update rollout settled`, `update available held`, `update available not announced`
-(with the reason), `update message not stored yet, kept`,
+(with the reason), `update message not stored yet, kept`, `update message given up`,
+`update failure over: the node runs the version it was asked for`,
 `update event ignored: it names no node or no package`.
 
 **After a restart, device and recording states are a baseline.** The hub's mirror

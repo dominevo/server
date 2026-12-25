@@ -1298,6 +1298,7 @@ export class NotificationCenter implements NcEventConsumer {
       standing: {
         failed: (failure, toVersion) =>
           this.stateSummary.observeUpdateFailed(failure, toVersion, this.now()),
+        nodes: () => this.stateSummary.failedUpdateNodes(),
         nodeUpdated: (nodeId) => this.stateSummary.observeNodeUpdated(nodeId),
         stepsDone: () => this.stateSummary.observeUpdateStepsDone(),
       },

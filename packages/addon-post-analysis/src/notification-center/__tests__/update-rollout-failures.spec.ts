@@ -5,6 +5,7 @@
  */
 import { type ClusterUpdateJob, scheduleForSendTimes } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PLANNED_UPDATE_RETURN_DEADLINE_MS } from '../planned-update-return.js'
 import { ROLLOUT_NODE_DEADLINE_MS, ROLLOUT_QUIET_MS } from '../update-rollout.js'
 import { ncTable } from './support/nc-test-deps.js'
 import {
@@ -64,6 +65,13 @@ function job(state: ClusterUpdateJob['state'], steps: ClusterUpdateJob['steps'])
     steps,
     skippedOffline: [],
   }
+}
+
+/** It restarts for the update and stays offline; it was online before. */
+function notComingBack(world: RolloutWorld): void {
+  world.agent('agent-a', true)
+  world.updating('agent-a', OLD, NEW)
+  world.agent('agent-a', false)
 }
 
 const failures = (world: RolloutWorld): readonly string[] =>
@@ -166,6 +174,36 @@ describe('a job that cannot be read', () => {
   })
 })
 
+describe('a job that runs for hours', () => {
+  it('is one message, when it is over: neither the time nor one failed read ends it', async () => {
+    const world = await start(DAY)
+    const steps = (done: number): ClusterUpdateJob['steps'] => [
+      step('hub-server', 'ok', 'hub'),
+      step('agent-server', done > 0 ? 'ok' : 'running', 'agent-a'),
+      step('agent-server', done > 1 ? 'ok' : done > 0 ? 'running' : 'pending', 'agent-b'),
+      step('agent-server', done > 2 ? 'ok' : done > 1 ? 'running' : 'pending', 'agent-c'),
+    ]
+    world.job = job('running', steps(0))
+    world.available('addon', '@example/addon-x', '2.0.0', ['hub'])
+    await world.pass(100 * MINUTE)
+    world.job = { ...world.job, steps: steps(1) }
+    await world.pass(100 * MINUTE)
+    world.job = { ...world.job, steps: steps(2) }
+    await world.pass(30 * MINUTE)
+    world.jobReadable = false
+    await world.pass(MINUTE)
+    world.jobReadable = true
+    // Longer than the bound, with nothing new: the job still reads as running.
+    await world.pass(200 * MINUTE)
+    expect(world.sent).toEqual([])
+    world.job = { ...world.job, state: 'succeeded', finishedAt: Date.now(), steps: steps(3) }
+    await world.pass(30 * MINUTE)
+    const settled = world.sent.filter((message) => message.body.includes('Agent A'))
+    expect(settled).toHaveLength(1)
+    expect(settled[0]?.body).toContain('Agent C')
+  })
+})
+
 describe('the words of the operator', () => {
   const template = {
     title: '{{nodeName}} done',
@@ -180,6 +218,19 @@ describe('the words of the operator', () => {
     expect(world.sent).toHaveLength(1)
     expect(world.sent[0]?.title).toMatch(/failed.*Agent A/)
     expect(world.sent[0]?.body).not.toContain('updated to')
+  })
+
+  it.each([
+    'server-updated',
+    'node-updating',
+  ] as const)('are not put on a node that did not come back (rule on %s)', async (kind) => {
+    const world = await start(DAY, [kind], { template })
+    notComingBack(world)
+    await world.pass(PLANNED_UPDATE_RETURN_DEADLINE_MS + 5_000)
+    expect(world.sent).toHaveLength(1)
+    expect(world.sent[0]?.title).toContain('Agent A')
+    expect(world.sent[0]?.title).not.toContain('done')
+    expect(world.sent[0]?.body).toContain('did not come back')
   })
 
   it('are not put on a final message that names a failure', async () => {
@@ -250,12 +301,21 @@ describe('a stop before the message was written', () => {
 
   it('a message the queue holds is not sent again when its mark was lost', async () => {
     const world = await start(DAY)
+    // Refused at first, so that the mark is really stored before it is removed.
+    world.outboxRefuses = true
     world.updating('agent-a', OLD, NEW)
     world.landed('agent-a', OLD, NEW, OLD)
-    // The mark as it stands before the queue answers: the write that removes it is lost.
-    const marks = [...ncTable(world.records, 'update-rollouts').entries()]
-    await world.pass(5_000)
+    await world.pass(2_000)
+    const stored = (): [string, Record<string, unknown>][] =>
+      [...ncTable(world.records, 'update-rollouts').entries()].filter(([id]) =>
+        id.startsWith('update-failed:'),
+      )
+    const marks = stored()
+    expect(marks).toHaveLength(1)
+    world.outboxRefuses = false
+    await world.pass(3 * MINUTE)
     expect(world.sent).toHaveLength(1)
+    expect(stored()).toEqual([])
     await world.stop()
     for (const [id, data] of marks) world.records.seed('update-rollouts', { id, data })
     await world.boot()
@@ -324,6 +384,24 @@ describe('a rule that only sends a summary', () => {
     await rollNode(world, 'agent-a', NEW)
     await world.pass(24 * 60 * MINUTE)
     expect(world.sent.slice(1).some((message) => /failed/i.test(message.body))).toBe(false)
+  })
+
+  it('reports a node that did not come back', async () => {
+    const world = await start(DAY, ['server-updated'], summary)
+    notComingBack(world)
+    await world.pass(61 * MINUTE)
+    expect(world.sent).toHaveLength(1)
+    expect(world.sent[0]?.body).toMatch(/failed/i)
+    expect(world.sent[0]?.body).toContain(NEW)
+  })
+
+  it('no longer reports a node that came late on the version, its landing lost', async () => {
+    const world = await start(DAY, UPDATE_KINDS, summary)
+    world.updating('agent-a', OLD, NEW)
+    await world.pass(ROLLOUT_NODE_DEADLINE_MS + 10 * MINUTE)
+    world.running.set('agent-a', NEW)
+    await world.pass(24 * 60 * MINUTE)
+    expect(world.sent.filter((message) => /failed/i.test(message.body))).toEqual([])
   })
 
   it('reports a step that failed too', async () => {

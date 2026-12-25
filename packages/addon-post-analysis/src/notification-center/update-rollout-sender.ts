@@ -5,7 +5,8 @@
  * The caller keeps the message durably and forgets it only on `true`, so a stop, a
  * throw or a refused write is offered again, by this process or the next one. The
  * same event id makes the same outbox row, so an offer that repeats is no second
- * notification.
+ * notification. What cannot be handed over for {@link OFFER_MAX_AGE_MS} is given up,
+ * and that is logged.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
@@ -16,6 +17,8 @@ export type NcRolloutDelivery = 'stored' | 'refused' | 'inactive'
 
 /** The queue tries a refused row for about a minute by itself; asked again after that. */
 const REFUSED_GAP_MS = 90_000
+/** Past this a message is no news any more; a failure still stands in the state summary. */
+export const OFFER_MAX_AGE_MS = 24 * 60 * 60_000
 
 export interface NcRolloutSenderDeps {
   readonly deliver: (event: NcIncomingEvent) => Promise<NcRolloutDelivery>
@@ -25,13 +28,16 @@ export interface NcRolloutSenderDeps {
 
 export class NcRolloutSender {
   private readonly inFlight = new Set<string>()
-  /** Refused here before: when to ask again. */
+  /** Refused or failed here before: when to ask again. */
   private readonly refusedUntil = new Map<string, number>()
 
   constructor(private readonly deps: NcRolloutSenderDeps) {}
 
-  /** `true` once the message is the queue's; `false` = keep it, it is offered again. */
-  async offer(id: string, event: NcIncomingEvent): Promise<boolean> {
+  /**
+   * `true` = done with it: the queue has it, or it was given up. `false` = keep it, it is
+   * offered again. `since`: when the message was decided.
+   */
+  async offer(id: string, event: NcIncomingEvent, since: number): Promise<boolean> {
     if (this.inFlight.has(id)) return false
     const refusedUntil = this.refusedUntil.get(id)
     if (refusedUntil !== undefined && this.deps.now() < refusedUntil) return false
@@ -47,16 +53,28 @@ export class NcRolloutSender {
         this.refusedUntil.delete(id)
         return true
       }
-      if (outcome === 'refused') this.refusedUntil.set(id, this.deps.now() + REFUSED_GAP_MS)
+      if (outcome === 'refused') return this.waitOrGiveUp(id, since, outcome)
+      // Not evaluating (a stop, a boot): nothing was tried.
       this.deps.logger.warn('update message not stored yet, kept', { meta: { id, outcome } })
       return false
     } catch (err: unknown) {
-      this.deps.logger.warn('update message not evaluated, kept', {
-        meta: { id, error: errMsg(err) },
-      })
-      return false
+      // How far the rules got is not known: their actions are not run a second time.
+      return this.waitOrGiveUp(id, since, errMsg(err))
     } finally {
       this.inFlight.delete(id)
     }
+  }
+
+  private waitOrGiveUp(id: string, since: number, reason: string): boolean {
+    const now = this.deps.now()
+    const meta = { id, reason, ageMs: now - since }
+    if (now - since >= OFFER_MAX_AGE_MS) {
+      this.refusedUntil.delete(id)
+      this.deps.logger.error('update message given up: it could not be stored', { meta })
+      return true
+    }
+    this.refusedUntil.set(id, now + REFUSED_GAP_MS)
+    this.deps.logger.warn('update message not stored yet, kept', { meta })
+    return false
   }
 }

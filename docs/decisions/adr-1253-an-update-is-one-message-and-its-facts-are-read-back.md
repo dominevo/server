@@ -38,7 +38,9 @@ Another version is another rollout.
 **Its facts are read back, not only heard.** An event may be lost (D8), so a node
 still "updating" is asked which version it runs, and the job is read by RPC. A
 failed read changes nothing (D49); only the deadline fails a node, and while the job
-cannot be read the deadline is the longer one a job gives a server.
+cannot be read the deadline is the longer one a job gives a server. A node whose failure
+still stands is read again every ten minutes, so a late arrival nobody heard ends it. A
+job that reads as running keeps its rollout open, however long it takes.
 
 **A failure is never grouped, and is named for what it is.** A node that returns on
 another version, that nothing confirms in time, or at which the job stopped, is
@@ -50,10 +52,13 @@ node, and stays in the final message too.
 template.** It shares the kind `server-updated` with the success, so
 "{{nodeName}} updated to {{toVersion}}" would report a failed node as updated. A
 template keeps its use on every success, where the node and version variables name
-all the nodes.
+all the nodes. The same holds for "did not come back after the update", which also
+reaches the rules on `server-updated`; a rule on `node-offline` gets the catalogue's
+words for that one message too.
 
 **A message is forgotten only when the outbox has it.** It is a durable row first;
 the same event id makes the same outbox row, so offering it again is no second one.
+After a day of refusals it is given up, and logged.
 
 **A rule that only sends a summary keeps its silence**, and its summary reports the
 failure for as long as it stands.
@@ -63,7 +68,9 @@ installed and released for the rest.
 
 **A successful update makes no sound between 22:00 and 07:00 in the hub's zone.**
 The ceiling is on the notification priority, which every notifier already maps to
-a silent delivery. Failures keep the priority of their rule.
+a silent delivery. A failure is announced with the priority of its rule. The final
+message is silent at night even when it repeats a failure: that one was already
+announced aloud, and the repeat is not worth waking anybody.
 
 **After a restart a device's first state is a baseline.** An online the driver has
 not confirmed, over a stored offline, is marked `presumed` on the slice and is no

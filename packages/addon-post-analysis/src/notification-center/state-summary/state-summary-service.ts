@@ -56,6 +56,7 @@ import {
   isUpdateTarget,
   NcSystemStateLedger,
   NcSystemStateStore,
+  type NcStandingNodeFailure,
   type NcUpdateList,
 } from './system-state-ledger.js'
 
@@ -283,6 +284,10 @@ export class NcStateSummaryService {
     atMs: number,
   ): void {
     this.ledger.observeUpdateFailed(failure, toVersion, atMs)
+  }
+
+  failedUpdateNodes(): readonly NcStandingNodeFailure[] {
+    return this.ledger.failedUpdateNodes()
   }
 
   observeNodeUpdated(nodeId: string): void {

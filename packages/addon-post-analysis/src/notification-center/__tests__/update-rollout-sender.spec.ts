@@ -5,7 +5,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { systemSubject, type NcIncomingEvent } from '../event-intake.js'
-import { NcRolloutSender, type NcRolloutDelivery } from '../update-rollout-sender.js'
+import {
+  NcRolloutSender,
+  OFFER_MAX_AGE_MS,
+  type NcRolloutDelivery,
+} from '../update-rollout-sender.js'
 import { NcUpdateRollouts } from '../update-rollout.js'
 import { NcUpdateRolloutStore } from '../update-rollout-store.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -25,46 +29,65 @@ function sender(answers: readonly (() => Promise<NcRolloutDelivery>)[]) {
   let now = 0
   const seen: NcIncomingEvent[] = []
   const queue = [...answers]
+  const error = vi.fn()
   const subject = new NcRolloutSender({
-    logger: makeSilentLogger(),
+    logger: { ...makeSilentLogger(), error },
     now: () => now,
     deliver: async (event) => {
       seen.push(event)
       return (queue.shift() ?? (async () => 'stored' as const))()
     },
   })
-  return { subject, seen, wait: (ms: number) => (now += ms) }
+  return { subject, seen, error, wait: (ms: number) => (now += ms) }
 }
 
 describe('offering a message', () => {
-  it('is over only when the queue stored it: not on a stop, not on a throw', async () => {
-    const { subject, seen } = sender([
-      async () => 'inactive',
-      async () => {
-        throw new Error('the store closed')
-      },
-    ])
-    expect(await subject.offer('m-1', EVENT)).toBe(false)
-    expect(await subject.offer('m-1', EVENT)).toBe(false)
-    expect(await subject.offer('m-1', EVENT)).toBe(true)
-    expect(seen).toHaveLength(3)
+  it('is not over on a stop, which tried nothing: it is offered again at once', async () => {
+    const { subject, seen } = sender([async () => 'inactive'])
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(false)
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(true)
+    expect(seen.map((event) => event.controls?.runActions)).toEqual([undefined, undefined])
   })
 
-  it('leaves a refused row to the queue first, and never runs the actions twice', async () => {
-    const { subject, seen, wait } = sender([async () => 'refused'])
-    expect(await subject.offer('m-1', EVENT)).toBe(false)
-    expect(await subject.offer('m-1', EVENT)).toBe(false)
+  const refused = async (): Promise<NcRolloutDelivery> => 'refused'
+  const thrown = async (): Promise<NcRolloutDelivery> => {
+    throw new Error('the store closed')
+  }
+
+  it.each([
+    ['refused', refused],
+    ['thrown', thrown],
+  ] as const)('waits after an offer that was %s, and never runs the actions twice', async (_name, answer) => {
+    const { subject, seen, wait } = sender([answer])
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(false)
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(false)
     expect(seen).toHaveLength(1)
     wait(2 * MINUTE)
-    expect(await subject.offer('m-1', EVENT)).toBe(true)
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(true)
     expect(seen.map((event) => event.controls?.runActions)).toEqual([undefined, false])
+  })
+
+  it.each([
+    ['refused', refused],
+    ['thrown', thrown],
+  ] as const)('gives up a message %s for a day, and says so', async (_name, answer) => {
+    const { subject, error, wait } = sender([answer, answer])
+    wait(OFFER_MAX_AGE_MS - 2 * MINUTE)
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(false)
+    expect(error).not.toHaveBeenCalled()
+    wait(2 * MINUTE)
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(true)
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('given up'),
+      expect.objectContaining({ meta: expect.objectContaining({ id: 'm-1' }) }),
+    )
   })
 
   it('does not offer a message that is still being offered', async () => {
     let answer: (value: NcRolloutDelivery) => void = () => undefined
     const { subject, seen } = sender([() => new Promise((resolve) => (answer = resolve))])
-    const first = subject.offer('m-1', EVENT)
-    expect(await subject.offer('m-1', EVENT)).toBe(false)
+    const first = subject.offer('m-1', EVENT, 0)
+    expect(await subject.offer('m-1', EVENT, 0)).toBe(false)
     answer('stored')
     expect(await first).toBe(true)
     expect(seen).toHaveLength(1)
@@ -81,7 +104,7 @@ describe('an update event that names no node or no package', () => {
       now: () => 0,
       nodeName: () => undefined,
       deliver: async () => 'stored',
-      standing: { failed: vi.fn(), nodeUpdated: vi.fn(), stepsDone: vi.fn() },
+      standing: { failed: vi.fn(), nodes: () => [], nodeUpdated: vi.fn(), stepsDone: vi.fn() },
       availableIncoming: () => null,
       isNight: () => false,
     })
