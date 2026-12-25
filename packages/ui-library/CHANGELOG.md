@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The figures in the centre of the energy card no longer overlap their names in any language
 - The device picker names the kinds of device in your language
+### Changed
+
+- Generated hooks for the icon and name of an app, and for keeping the content of a notification
 
 ## [0.1.110] - 2026-12-25
 

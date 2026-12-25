@@ -66,6 +66,7 @@ import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './re
 import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewPathOf } from './review-plane.js'
+import { bodyOverContent } from './body-over-content.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
 import { WithinMsTimeout, withinMs } from './within-ms.js'
 import { contentPathOf } from './content-plane.js'
@@ -2874,6 +2875,17 @@ export class NcDispatcher {
 
   /** The content of a row, frozen (never judged here) when an app delivery is about to register (planning#1502). */
   private contentOf(entry: NcOutboxEntry): Promise<string | undefined> {
+    if (
+      entry.payload.content !== undefined &&
+      raiseOf(entry) === undefined &&
+      bodyOverContent(this.texts, entry, bodyKeyFor(entry)) === 'mixed'
+    ) {
+      this.deps.logger.info('notification sent without its drawing: its text says the list too', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, targetId: entry.targetId, eventId: entry.recordId },
+      })
+      return Promise.resolve(undefined)
+    }
     return freezeNotificationContent(
       {
         logger: this.deps.logger,
@@ -3384,7 +3396,9 @@ export class NcDispatcher {
     const notification: NcNotificationInput = {
       body,
       title,
-      ...(this.bodyIsTheList(entry) ? closedField(entry, title) : {}),
+      ...(bodyOverContent(this.texts, entry, bodyKeyFor(entry)) === 'list'
+        ? closedField(entry, title)
+        : {}),
       priority: clampPriority(
         paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority,
       ),
@@ -3437,17 +3451,6 @@ export class NcDispatcher {
         return { ...rest, body: renderBody(aiText) }
       },
     }
-  }
-
-  /**
-   * Whether the body is the hub's own list and nothing else: no template, and a catalog text that
-   * is one placeholder. A sentence of the catalog, and a text an operator changed, are shown whole.
-   */
-  private bodyIsTheList(entry: NcOutboxEntry): boolean {
-    return (
-      entry.payload.template?.body === undefined &&
-      LONE_PLACEHOLDER.test(this.texts.raw(bodyKeyFor(entry)) ?? '')
-    )
   }
 
   /** Only a definite answer drops a file: a read that failed keeps it (D49). */
@@ -5696,16 +5699,6 @@ function alarmChangesText(
   return phrases.join(', ')
 }
 
-/**
- * Which catalog key supplies the DEFAULT body for a row.
- *
- * A system event names its own at intake (the variant selection — profiled or
- * not, agent or worker, on a node or not — happens where the data is, so the
- * catalog stays a flat list of finished sentences). Everything else is
- * occupancy, a closed visit, or a plain detection.
- */
-const LONE_PLACEHOLDER = /^\s*\{\{\s*[\w.-]+\s*\}\}\s*$/
-
 /** The closed text of a row that froze one, under the title it is sent with. */
 function closedField(
   { payload }: NcOutboxEntry,
@@ -5716,6 +5709,14 @@ function closedField(
     : { closed: closedNotificationText(title, payload.closed) }
 }
 
+/**
+ * Which catalog key supplies the DEFAULT body for a row.
+ *
+ * A system event names its own at intake (the variant selection — profiled or
+ * not, agent or worker, on a node or not — happens where the data is, so the
+ * catalog stays a flat list of finished sentences). Everything else is
+ * occupancy, a closed visit, or a plain detection.
+ */
 function bodyKeyFor(entry: NcOutboxEntry): string {
   const subject = entry.payload.subject
   if (subject.sensorDwell !== undefined) {

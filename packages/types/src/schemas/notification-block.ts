@@ -25,6 +25,8 @@ export interface SpokenLine {
 /** One thing a block lists, for the line it gets in a notification nobody opened. */
 export interface ClosedRow {
   readonly title: string
+  /** The title is a line its sender wrote to stand alone: alone in danger, it may take a second line. */
+  readonly sentence?: true
   /** Said before the title: a time. */
   readonly before?: string
   /** Said after the title: any other value. */
@@ -33,14 +35,14 @@ export interface ClosedRow {
   readonly section?: string
   /** It is said before the rows that have none. */
   readonly urgency?: 'danger' | 'warning'
+  /** Not one of the things counted: said last, and only when there is room. */
+  readonly remark?: true
 }
 
 /** What a block gives the closed notification. */
 export interface ClosedBlock {
-  /** How many things it is about, those the sender left out included. */
-  readonly total: number
-  /** What those things are, in the plural. */
-  readonly noun?: string
+  /** How many things it is about, those the sender left out included. Null = the sender does not know. */
+  readonly total: number | null
   readonly rows: readonly ClosedRow[]
 }
 

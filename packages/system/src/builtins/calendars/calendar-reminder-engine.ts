@@ -239,6 +239,8 @@ export function reminderNotification(
       }),
     ),
     category: 'home',
+    // Its day, its hours and its place: all of it is drawn.
+    bodyRepeatsContent: true,
     open: { app: OPEN_APP_CALENDAR, target: `event:${body.eventId}` },
     ...(body.dueMs > nowMs ? { notBefore: body.dueMs } : {}),
     notAfter: body.dueMs + REMINDER_LATE_MS,
@@ -258,7 +260,8 @@ function reminderBlocks(
     // An all-day event is a calendar date, the same everywhere.
     timeZone: body.allDay ? 'UTC' : drawing.timeZone,
   }).format(body.startMs)
-  return calendarDayBlocks([{ heading, events: [{ ...body, title }] }], drawing)
+  const brief = bodyText(body, drawing.locale, drawing.timeZone)
+  return calendarDayBlocks([{ heading, events: [{ ...body, title, brief }] }], drawing)
 }
 
 function rowOf(wanted: WantedReminder, nowMs: number): CalendarReminderLedgerBody {

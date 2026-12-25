@@ -3,14 +3,25 @@
  * a grouped message seen live: three identical lines "• @scope/addon X → Y" that named no node, with
  * the lines of a server update run together with them.
  */
-import { createEvent, NcRuleInputSchema, NcRuleSchema } from '@dominevo/types'
+import {
+  createEvent,
+  NcRuleInputSchema,
+  NcRuleSchema,
+  notificationBlocksClosed,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { incomingFromAddonUpdates, incomingFromSystemEvent } from '../event-intake.js'
 import { groupWindowBlocks, groupWindowSubject } from '../group-window-summary.js'
 import type { NcOutboxEntry } from '../outbox.js'
 import { NC_SYSTEM_DEVICE_ID, type NcSystemEventSubject } from '../rule-engine.js'
 import { NcTextCatalog } from '../text-catalog.js'
-import { updateBlocks, updatesText, withPackageNames } from '../update-list.js'
+import {
+  latestUpdates,
+  type NcUpdateFact,
+  updateBlocks,
+  updatesText,
+  withPackageNames,
+} from '../update-list.js'
 import { rolloutMessageIncoming } from '../update-rollout-message.js'
 import type { NcRolloutMessageRow, NcRolloutRow } from '../update-rollout-store.js'
 
@@ -170,6 +181,37 @@ describe('a grouped message about updates', () => {
   })
 })
 
+describe('a failed update and the next one, on one node', () => {
+  const fact = (over: Partial<NcUpdateFact>): NcUpdateFact => ({
+    nodeId: 'hub',
+    nodeName: 'Main',
+    part: 'addon',
+    packageName: ADDON,
+    fromVersion: '1.0.0',
+    toVersion: '1.1.0',
+    outcome: 'available',
+    ...over,
+  })
+  const failed = fact({ outcome: 'failed', failure: { reason: 'stopped', detail: 'disk full' } })
+  const next = fact({ toVersion: '1.2.0' })
+  const outcomes = (...facts: readonly NcUpdateFact[]) =>
+    latestUpdates(facts).map(({ outcome, toVersion }) => `${outcome} ${String(toVersion)}`)
+
+  it('both stand, whichever was said last, and both are listed', () => {
+    expect(outcomes(failed, next)).toEqual(['failed 1.1.0', 'available 1.2.0'])
+    expect(outcomes(next, failed)).toEqual(['available 1.2.0', 'failed 1.1.0'])
+    expect(updateBlocks(en, [failed, next])?.[0]?.sections[0]).toMatchObject({
+      count: 2,
+      rows: [{ tone: 'danger' }, { value: '1.0.0 → 1.2.0', tone: 'info' }],
+    })
+  })
+
+  it('said twice is one of each; an update that landed ends both', () => {
+    expect(outcomes(failed, next, failed, next)).toEqual(['failed 1.1.0', 'available 1.2.0'])
+    expect(outcomes(failed, next, fact({ outcome: 'installed' }))).toEqual(['installed 1.1.0'])
+  })
+})
+
 describe('a single message about updates', () => {
   it('one update on one node is a list of one section', () => {
     const system = available('addon', 'agent-a')
@@ -248,7 +290,7 @@ describe('a single message about updates', () => {
             title: 'Server',
             detail: 'failed: came back on 1.9.0',
             value: '1.9.0 → 2.0.0',
-            closed: 'Failed: Server',
+            brief: 'Server (Barn) not updated: came back on 1.9.0',
             tone: 'danger',
           },
         ],
@@ -257,11 +299,14 @@ describe('a single message about updates', () => {
     expect(textOf(system)).toContain('Barn:\n• Server 1.9.0 → 2.0.0 — failed: came back on 1.9.0')
   })
 
-  it('a failure on its own: the node, and what stopped it', () => {
+  it('a failure on its own: the node, and what stopped it, on a closed phone too', () => {
     const system = said({
       rollout: row({}),
       failure: { reason: 'stopped', nodeId: 'agent-b', detail: 'disk full' },
     })
+    expect(notificationBlocksClosed(updateBlocks(en, system?.updates ?? []) ?? []).body).toBe(
+      'Server not updated: disk full',
+    )
     expect(system?.bodyKey).toBe('system.update-failed.body.list')
     expect(textOf(system)).toBe('Barn:\n• Server → 2.0.0 — failed: disk full')
   })

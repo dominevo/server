@@ -74,7 +74,6 @@ function refusalOf(err: unknown): Refusal {
       return { status: 422, error: 'The image was not accepted; nothing was posted' }
     // The reason and the place are the sender's own input: they are told, so it can be corrected.
     case 'notification-group.blocks-refused':
-    case 'notification-group.content-and-blocks':
       return { status: 422, error: err instanceof Error ? err.message : 'Blocks not accepted' }
     case 'notification-group.rate-limited': {
       const retryAfter = i18n.params?.['retryAfter']

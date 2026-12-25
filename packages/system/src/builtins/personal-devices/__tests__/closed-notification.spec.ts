@@ -13,31 +13,66 @@ const LISTED: Notification = {
   closed: { title: 'Agenda · 5 events', body: '09:00 Dentist\nand 4 more' },
 }
 
+/** The first iPhone app that draws every page of a content. */
+const DRAWS = { platform: 'ios', appVersion: '0.1.222' } as const
+
 describe('a push of a notification that draws a list', () => {
   it('carries the closed text as its title and body, in every size it may be cut to', () => {
-    for (const { plain } of shrinkingSteps(closedNotificationOf(LISTED, 'ios'))) {
+    for (const { plain } of shrinkingSteps(closedNotificationOf(LISTED, DRAWS))) {
       expect(plain).toMatchObject({ tit: 'Agenda · 5 events', bdy: '09:00 Dentist\nand 4 more' })
     }
   })
 
+  it('marks its body as repeated wherever the drawing can still be fetched, and nowhere else', () => {
+    const steps = shrinkingSteps(closedNotificationOf(LISTED, DRAWS))
+    expect(steps.some(({ plain }) => plain.content !== undefined)).toBe(true)
+    for (const { plain } of steps) {
+      expect(plain.rep).toBe(plain.content === undefined ? undefined : 1)
+    }
+  })
+
+  it.each([
+    '0.1.222',
+    '0.1.223',
+    '0.2.0',
+    '1.0.0',
+  ])('an iPhone app %s gets the closed lines', (appVersion) => {
+    expect(closedNotificationOf(LISTED, { platform: 'ios', appVersion }).body).toBe(
+      LISTED.closed?.body,
+    )
+  })
+
+  it.each([
+    '0.1.213',
+    '0.1.214',
+    '0.1.221',
+    '',
+    'dev',
+    '0.1',
+  ])('an iPhone app %j keeps the whole text: no area, no pages, or not known', (appVersion) => {
+    expect(closedNotificationOf(LISTED, { platform: 'ios', appVersion })).toBe(LISTED)
+  })
+
   it('keeps the whole text on a phone that does not draw', () => {
-    expect(closedNotificationOf(LISTED, 'android')).toBe(LISTED)
+    expect(closedNotificationOf(LISTED, { platform: 'android', appVersion: '9.9.9' })).toBe(LISTED)
   })
 
   it('keeps the whole text when the content could not be kept: there is nothing to open', () => {
     const { content: _content, ...undrawn } = LISTED
-    expect(closedNotificationOf(undrawn, 'ios')).toEqual(undrawn)
+    expect(closedNotificationOf(undrawn, DRAWS)).toEqual(undrawn)
   })
 
   it('leaves a notification with no closed text as it is', () => {
     const { closed: _closed, ...own } = LISTED
-    expect(closedNotificationOf(own, 'ios')).toEqual(own)
+    expect(closedNotificationOf(own, DRAWS)).toEqual(own)
+    // Its body says something of its own: an opened notification keeps it over the drawing.
+    for (const { plain } of shrinkingSteps(own)) expect(plain).not.toHaveProperty('rep')
   })
 })
 
 describe('a member of a group with words of its own', () => {
   const shown = (member: Parameters<typeof shapeForMember>[0]) =>
-    closedNotificationOf(shapeForMember(member, LISTED), 'ios')
+    closedNotificationOf(shapeForMember(member, LISTED), DRAWS)
 
   it('gets the closed text like anybody when it has none', () => {
     expect(shown({ targetId: 'a' })).toMatchObject(LISTED.closed ?? {})
@@ -46,6 +81,9 @@ describe('a member of a group with words of its own', () => {
   it('keeps its own body, and its own title over the closed lines', () => {
     expect(shown({ targetId: 'a', templates: { body: 'Look: {{title}}' } }).body).toBe(
       'Look: Agenda',
+    )
+    expect(shown({ targetId: 'a', templates: { body: 'Look: {{title}}' } })).not.toHaveProperty(
+      'closed',
     )
     expect(shown({ targetId: 'a', templates: { title: 'Mine' } })).toMatchObject({
       title: 'Mine',

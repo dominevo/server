@@ -18,6 +18,7 @@ import type { ContentSetRow } from '../content-set.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
+import { NcTextCatalog } from '../text-catalog.js'
 
 const T0 = 1_792_593_648_000
 const DRAFT = {
@@ -69,7 +70,12 @@ function entry(content?: JudgedNotificationContent): NcOutboxEntry {
 function harness(
   target: NcTargetRef = app,
   members: readonly NcTargetRef[] = [],
-  over: { failWrite?: boolean; noIndex?: boolean; storeWait?: Promise<void> } = {},
+  over: {
+    failWrite?: boolean
+    noIndex?: boolean
+    storeWait?: Promise<void>
+    texts?: NcTextCatalog
+  } = {},
 ) {
   const sends: NcSendInput[] = []
   const kept: Array<{ row: ContentSetRow; json: string }> = []
@@ -93,6 +99,7 @@ function harness(
         return { ...row, ready: true }
       },
     },
+    ...(over.texts === undefined ? {} : { texts: over.texts }),
     releaseCooldown: () => undefined,
     now: () => T0,
     sleep: async () => undefined,
@@ -349,11 +356,40 @@ describe('the closed text of a row that draws a list (planning#1607)', () => {
 
   it.each([
     ['a body an operator wrote', listed({ body: 'Look at the updates' })],
-    ['a sentence of the catalog', listed(undefined, 'system.node-updating.body.plain')],
   ])('is left out beside %s', async (_what, row) => {
     const h = harness()
     await h.dispatcher.deliver(row)
     expect(h.sends[0]?.notification).not.toHaveProperty('closed')
+    // Words the drawing does not hold: both are shown.
+    expect(h.sends[0]?.notification.content).toBeDefined()
+  })
+
+  it.each([
+    ['a sentence of the catalog', listed(undefined, 'system.node-updating.body.plain')],
+    ['the list among the words of an operator', listed({ body: 'New today:\n{{list}}' })],
+  ])('and %s go out without the drawing: nothing is shown twice', async (_what, row) => {
+    const h = harness()
+    await h.dispatcher.deliver(row)
+    expect(h.sends[0]?.notification.body).not.toBe('')
+    expect(h.sends[0]?.notification).not.toHaveProperty('closed')
+    expect(h.sends[0]?.notification).not.toHaveProperty('content')
+    expect(h.logs.some((l) => l.message.includes('without its drawing'))).toBe(true)
+  })
+
+  it('a text its producer vouches for is closed as the drawing, until an operator edits it', async () => {
+    const vouched = listed(undefined, 'alarm.arming.body.allDevices')
+    const row = { ...vouched, payload: { ...vouched.payload, bodyRepeatsContent: true as const } }
+    const shipped = harness()
+    await shipped.dispatcher.deliver(row)
+    expect(shipped.sends[0]?.notification.closed?.body).toBe(CLOSED.body)
+    const texts = new NcTextCatalog({
+      language: 'en',
+      overrides: { en: { 'alarm.arming.body.allDevices': 'Good night' } },
+    })
+    const edited = harness(app, [], { texts })
+    await edited.dispatcher.deliver(row)
+    expect(edited.sends[0]?.notification.body).toBe('Good night')
+    expect(edited.sends[0]?.notification).not.toHaveProperty('closed')
   })
 
   it('reaches a group for its phones, and no destination that draws nothing', async () => {

@@ -17,6 +17,7 @@ import type {
   SpokenLine,
 } from './notification-block.js'
 import {
+  addKnown,
   type BlockPages,
   closingFields,
   cutText,
@@ -39,6 +40,8 @@ export const NOTIFICATION_LIST_MAX_ROWS = 5000
 export const NOTIFICATION_LIST_MAX_SENT_TEXT = 2000
 /** What is shown of a section's title, and of a row's title or second line. */
 export const NOTIFICATION_LIST_MAX_TEXT = 120
+/** What is shown of a row's one line for the closed notification. */
+export const NOTIFICATION_LIST_MAX_BRIEF = 240
 /** What is shown of the value at the end of a row. */
 export const NOTIFICATION_LIST_MAX_VALUE = 40
 
@@ -57,10 +60,16 @@ export const NotificationListRowSchema = z.strictObject({
   /** At the end of the row: a time, a percentage, a state. */
   value: words.optional(),
   /**
-   * What a closed notification says of the row, in place of its title and value: for a row those two
-   * alone would misstate ("Failed: Media", not "Media 1.0 → 1.1").
+   * The row in one line, said while the notification is closed in place of its title and value: for
+   * a row those two alone would misstate ("Media not updated: disk full", not "Media 1.0 → 1.1").
+   * It stands alone, so it also says what its section says when the reader needs that.
    */
-  closed: words.optional(),
+  brief: words.optional(),
+  /**
+   * Not one of the things the list counts, but a word about them ("could not be read"). It is drawn
+   * like any row, in no total.
+   */
+  remark: z.literal(true).optional(),
   /** The ink of `value`. Absent = quiet: the mark says it already. */
   valueTone: NotificationListToneSchema.optional(),
   /** The mark in front of the row. Neither `tone` nor `color` = no mark; `color` wins. */
@@ -83,11 +92,6 @@ export type NotificationListSection = z.infer<typeof NotificationListSectionSche
 export const NotificationListBlockSchema = z
   .strictObject({
     kind: z.literal('list'),
-    /**
-     * What the rows are, in the plural ("events"): the closed notification counts with it. Absent =
-     * the number alone.
-     */
-    noun: words.max(NOTIFICATION_LIST_MAX_VALUE).optional(),
     sections: z.array(NotificationListSectionSchema).min(1).max(NOTIFICATION_LIST_MAX_ROWS),
   })
   .refine((list) => rowsOf(list) > 0, { path: ['sections'], message: 'a list needs a row' })
@@ -119,17 +123,19 @@ export function fitNotificationList(
 ): NotificationListBlock | undefined {
   const sections = list.sections.flatMap((section): NotificationListSection[] => {
     const rows = section.rows.flatMap((row): NotificationListRow[] => {
-      const { title, detail, value, ...marks } = row
+      const { title, detail, value, brief, ...marks } = row
       const name = said(title)
       if (name === undefined) return []
       const second = said(detail)
       const end = said(value)
+      const line = said(brief)
       return [
         {
           ...marks,
           title: name,
           ...(second !== undefined ? { detail: second } : {}),
           ...(end !== undefined ? { value: end } : {}),
+          ...(line !== undefined ? { brief: line } : {}),
         },
       ]
     })
@@ -159,8 +165,8 @@ function trimList(list: NotificationListBlock): NotificationListBlock {
         ...(row.value !== undefined
           ? { value: cutText(row.value, NOTIFICATION_LIST_MAX_VALUE) }
           : {}),
-        ...(row.closed !== undefined
-          ? { closed: cutText(row.closed, NOTIFICATION_LIST_MAX_TEXT) }
+        ...(row.brief !== undefined
+          ? { brief: cutText(row.brief, NOTIFICATION_LIST_MAX_BRIEF) }
           : {}),
       })),
     })),
@@ -225,11 +231,12 @@ function rowFields(row: NotificationListRow, traits: RowTraits): Fields {
   }
 }
 
-function headingNode(title: string, count: string): NotificationContentNode {
+function headingNode(title: string, count: string, showIf?: string): NotificationContentNode {
   return {
     kind: 'row',
     space: 'm',
     align: 'center',
+    ...(showIf !== undefined ? { showIf } : {}),
     children: [
       { kind: 'text', bind: title, size: 's', ink: 'muted', grow: true },
       { kind: 'text', bind: count, size: 's', ink: 'muted' },
@@ -238,7 +245,17 @@ function headingNode(title: string, count: string): NotificationContentNode {
 }
 
 /** The mark, the title (with its second line when `detailed`) and the value of a row. */
-function lineNode(traits: RowTraits, detailed: boolean, showIf?: string): NotificationContentNode {
+function lineNode(
+  traits: RowTraits,
+  detailed: boolean | 'some',
+  showIf?: string,
+): NotificationContentNode {
+  const detail: NotificationContentNode = {
+    kind: 'text',
+    bind: '$.detail',
+    size: 's',
+    ink: 'muted',
+  }
   const mark: NotificationContentNode = {
     kind: 'column',
     fillBind: '$.dot',
@@ -248,17 +265,20 @@ function lineNode(traits: RowTraits, detailed: boolean, showIf?: string): Notifi
     children: [],
   }
   // One line: the title itself grows. The watch gives the value its whole width only then.
-  const title: NotificationContentNode = detailed
-    ? {
-        kind: 'column',
-        space: 'xs',
-        grow: true,
-        children: [
-          { kind: 'text', bind: '$.name', size: 'm' },
-          { kind: 'text', bind: '$.detail', size: 's', ink: 'muted' },
-        ],
-      }
-    : { kind: 'text', bind: '$.name', size: 'm', grow: true }
+  const title: NotificationContentNode =
+    detailed !== false
+      ? {
+          kind: 'column',
+          space: 'xs',
+          grow: true,
+          children: [
+            { kind: 'text', bind: '$.name', size: 'm' },
+            detailed === 'some'
+              ? { kind: 'column', showIf: '$.double', children: [detail] }
+              : detail,
+          ],
+        }
+      : { kind: 'text', bind: '$.name', size: 'm', grow: true }
   return {
     kind: 'row',
     space: 'm',
@@ -278,7 +298,8 @@ function lineNode(traits: RowTraits, detailed: boolean, showIf?: string): Notifi
   }
 }
 
-function rowNodes(traits: RowTraits): NotificationContentNode[] {
+function rowNodes(traits: RowTraits, compact = false): NotificationContentNode[] {
+  if (compact && traits.detailed === 'some') return [lineNode(traits, 'some')]
   if (traits.detailed !== 'some') return [lineNode(traits, traits.detailed === 'all')]
   return [lineNode(traits, false, '$.single'), lineNode(traits, true, '$.double')]
 }
@@ -294,7 +315,10 @@ interface PlacedRow {
   readonly left: number
 }
 
-function placed(list: NotificationListBlock, { perPage, keep }: BlockPages): readonly PlacedRow[] {
+function placed(
+  list: NotificationListBlock,
+  { perPage, keep, compact }: BlockPages,
+): readonly PlacedRow[] {
   const total = rowsOf(list)
   const drawn = Math.min(total, keep)
   const rows: PlacedRow[] = []
@@ -306,8 +330,8 @@ function placed(list: NotificationListBlock, { perPage, keep }: BlockPages): rea
       rows.push({
         row,
         ...(headed ? { heads: section } : {}),
-        apart: headed && !opensPage,
-        lined: headed || !opensPage,
+        apart: headed && !opensPage && !compact,
+        lined: (headed || !opensPage) && !compact,
         left: rows.length === drawn - 1 ? total - drawn : 0,
       })
     }
@@ -326,6 +350,20 @@ function pointsOf({ row, heads, apart, lined, left }: PlacedRow): number {
   return around.reduce<number>((sum, part) => sum + part + PAGE_POINTS.gap, own)
 }
 
+/** Room above a section that does not open its page. */
+const APART_NODE: NotificationContentNode = {
+  kind: 'column',
+  pad: 's',
+  showIf: '$.apart',
+  children: [],
+}
+/** Drawn by the row and not by `divided`, which would put it above a heading, never under it. */
+const LINE_NODE: NotificationContentNode = {
+  kind: 'column',
+  showIf: '$.lined',
+  children: [{ kind: 'divider' }],
+}
+
 /** Every section in one paged list. A section with no row draws nothing. */
 function drawList(block: NotificationListBlock, head: string, pages: BlockPages): DrawnBlock {
   const rows = placed(block, pages)
@@ -336,12 +374,12 @@ function drawList(block: NotificationListBlock, head: string, pages: BlockPages)
       limit: pages.perPage,
       divided: false,
       item: [
-        // Room above a section that does not open its page.
-        { kind: 'column', pad: 's', showIf: '$.apart', children: [] },
-        { kind: 'column', showIf: '$.headed', children: [headingNode('$.title', '$.count')] },
-        // Drawn by the row and not by `divided`, which would put it above a heading, never under it.
-        { kind: 'column', showIf: '$.lined', children: [{ kind: 'divider' }] },
-        ...rowNodes(traits),
+        ...(rows.some(({ apart }) => apart) ? [APART_NODE] : []),
+        ...(rows.some(({ heads }) => heads !== undefined)
+          ? [headingNode('$.title', '$.count', '$.headed')]
+          : []),
+        ...(rows.some(({ lined }) => lined) ? [LINE_NODE] : []),
+        ...rowNodes(traits, pages.compact),
       ],
       closed: rowsOf(block) > rows.length,
     }),
@@ -410,7 +448,7 @@ function sayList(block: NotificationListBlock): readonly SpokenLine[] {
       ...heading,
       ...section.rows.map((row) => ({
         text: `• ${[row.title, row.detail, row.value].filter((part) => part !== undefined).join(' · ')}`,
-        row: true,
+        row: row.remark !== true,
       })),
     ]
   })
@@ -423,26 +461,30 @@ const HOUR = /^[\u2013-]?\d{1,2}:\d{2}(?:\s?[ap]\.?m\b\.?)?/i
 const headOf = (title: string): string => title.split(' \u2014 ')[0] ?? title
 
 function closedRow(row: NotificationListRow, section: string | undefined): ClosedRow {
-  const value = row.closed === undefined ? row.value : undefined
+  const value = row.brief === undefined ? row.value : undefined
   const hour = value === undefined ? undefined : HOUR.exec(value)?.[0]
   return {
-    title: row.closed ?? row.title,
+    title: row.brief ?? row.title,
+    ...(row.brief === undefined ? {} : { sentence: true }),
     ...(hour !== undefined ? { before: hour } : value !== undefined ? { after: value } : {}),
-    ...(section === undefined ? {} : { section: headOf(section) }),
+    // A line its sender wrote stands alone: nothing is put before it or after it.
+    ...(section === undefined || row.brief !== undefined ? {} : { section: headOf(section) }),
     ...(row.tone === 'danger' || row.tone === 'warning' ? { urgency: row.tone } : {}),
+    ...(row.remark === true ? { remark: true } : {}),
   }
+}
+
+/** How many things a section is about: what its sender says, never fewer than it sent. */
+function countOf({ count, rows }: NotificationListSection): number | null {
+  const sent = rows.filter((row) => row.remark !== true).length
+  if (count === undefined) return sent
+  return typeof count === 'number' ? Math.max(count, sent) : null
 }
 
 function closeList(block: NotificationListBlock, leads: boolean): ClosedBlock {
   const sections = block.sections.filter(({ rows }) => rows.length > 0)
   return {
-    // A sender that left rows out may say so in a section's count.
-    total: sections.reduce(
-      (sum, { count, rows }) =>
-        sum + (typeof count === 'number' ? Math.max(count, rows.length) : rows.length),
-      0,
-    ),
-    ...(block.noun === undefined ? {} : { noun: block.noun }),
+    total: sections.map(countOf).reduce(addKnown, 0),
     rows: sections.flatMap(({ title, rows }, at) =>
       rows.map((row) => closedRow(row, leads && at === 0 ? undefined : title)),
     ),

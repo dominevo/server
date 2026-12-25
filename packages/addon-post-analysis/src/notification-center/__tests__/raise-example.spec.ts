@@ -31,7 +31,6 @@ async function tellWhatIsOpen(api: NotificationApi, userId: string, day: string)
     blocks: [
       {
         kind: 'list',
-        noun: 'openings',
         sections: [
           {
             title: 'Doors',
@@ -83,7 +82,7 @@ describe('the addon example of the notification API reference', () => {
     const sent = world.sends[0]?.notification
     expect(sent?.content).toMatch(/^content\/dlv_/)
     expect(sent?.body).toContain('Back door')
-    expect(sent?.closed?.title).toBe('Still open \u00B7 3 openings')
+    expect(sent?.closed?.title).toBe('Still open \u00B7 3')
     expect(sent?.closed?.body.split('\n')).toHaveLength(3)
   })
 })

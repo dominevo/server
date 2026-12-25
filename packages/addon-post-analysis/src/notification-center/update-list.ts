@@ -104,13 +104,22 @@ export function withPackageNames<T extends { readonly updates?: readonly NcUpdat
   return { ...subject, updates }
 }
 
-/** One fact per package and node: the last one said is how it stands. */
+/**
+ * One fact per package and node: the last one said is how it stands. A failure and an update that is
+ * available are two facts, both still true: the one that failed is not the one that waits.
+ */
 export function latestUpdates<T extends NcUpdateFact>(facts: readonly T[]): readonly T[] {
-  const byPackage = new Map<string, T>()
+  const standing = new Map<string, readonly T[]>()
   for (const fact of facts) {
-    byPackage.set(JSON.stringify([fact.nodeId, fact.part, fact.packageName]), fact)
+    const key = JSON.stringify([fact.nodeId, fact.part, fact.packageName])
+    const kept = (standing.get(key) ?? []).filter((earlier) => standBoth(earlier, fact))
+    standing.set(key, [...kept, fact])
   }
-  return [...byPackage.values()]
+  return [...standing.values()].flat()
+}
+
+function standBoth({ outcome: a }: NcUpdateFact, { outcome: b }: NcUpdateFact): boolean {
+  return (a === 'failed' && b === 'available') || (a === 'available' && b === 'failed')
 }
 
 interface NodeUpdates {
@@ -138,20 +147,23 @@ function perNode(texts: NcTextCatalog, facts: readonly NcUpdateFact[]): readonly
       name,
       rows: own
         .toSorted((a, b) => PARTS.indexOf(a.part) - PARTS.indexOf(b.part))
-        .map((fact) => rowOf(texts, fact, outcomes.size > 1)),
+        .map((fact) => rowOf(texts, fact, { outcome: outcomes.size > 1, node: byNode.size > 1 })),
     }))
 }
 
-function rowOf(
-  texts: NcTextCatalog,
-  fact: NcUpdateFact,
-  saysOutcome: boolean,
-): NotificationListRow {
+/** What the rows of one message have to say because it is not the same for all of them. */
+interface RowSays {
+  readonly outcome: boolean
+  /** Only in the brief: the section says it where the list is drawn. */
+  readonly node: boolean
+}
+
+function rowOf(texts: NcTextCatalog, fact: NcUpdateFact, says: RowSays): NotificationListRow {
   const value = versionsOf(fact)
   const detail =
     fact.outcome === 'failed'
       ? failureText(texts, fact)
-      : saysOutcome
+      : says.outcome
         ? texts.text({ key: `update.outcome.${fact.outcome}` })
         : undefined
   const title =
@@ -164,7 +176,7 @@ function rowOf(
     ...(value !== undefined ? { value } : {}),
     // Its versions alone would read as an update that landed.
     ...(fact.outcome === 'failed'
-      ? { closed: texts.text({ key: 'update.closed.failed', vars: { name: title } }) }
+      ? { brief: failedBrief(texts, says.node ? `${title} (${fact.nodeName})` : title, fact) }
       : {}),
     tone: TONES[fact.outcome],
   }
@@ -181,15 +193,21 @@ function failureText(texts: NcTextCatalog, { failure, failedSince }: NcUpdateFac
     failedSince === undefined
       ? texts.text({ key: 'update.outcome.failed' })
       : texts.text({ key: 'update.outcome.failed.since', vars: { since: failedSince } })
-  if (failure === undefined) return failed
-  const why =
-    failure.reason === 'stopped'
-      ? failure.detail
-      : texts.text({
-          key: `update.reason.${failure.reason}`,
-          vars: failure.reason === 'other-version' ? { version: failure.runningVersion } : {},
-        })
-  return `${failed}: ${why}`
+  return failure === undefined ? failed : `${failed}: ${whyText(texts, failure)}`
+}
+
+/** What failed and why, in one line. */
+function failedBrief(texts: NcTextCatalog, name: string, { failure }: NcUpdateFact): string {
+  const failed = texts.text({ key: 'update.brief.failed', vars: { name } })
+  return failure === undefined ? failed : `${failed}: ${whyText(texts, failure)}`
+}
+
+function whyText(texts: NcTextCatalog, failure: NcNodeUpdateFailure): string {
+  if (failure.reason === 'stopped') return failure.detail
+  return texts.text({
+    key: `update.reason.${failure.reason}`,
+    vars: failure.reason === 'other-version' ? { version: failure.runningVersion } : {},
+  })
 }
 
 export function updateSections(

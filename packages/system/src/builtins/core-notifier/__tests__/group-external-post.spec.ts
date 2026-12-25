@@ -140,7 +140,7 @@ async function setup(options: SetupOptions = {}) {
     keepContent: options.keepContent ?? (async () => ({ ok: true })),
     moreWords: async () => ({
       text: (left: number) => `and ${left} more`,
-      closed: (left: number) => `plus ${left}`,
+      closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     groups: store,
     deliver: output.deliver,
@@ -282,7 +282,7 @@ describe('a post image', () => {
       keepContent: async () => ({ ok: true }),
       moreWords: async () => ({
         text: (left: number) => `and ${left} more`,
-        closed: (left: number) => `plus ${left}`,
+        closed: (left: number | null) => `plus ${left ?? 'some'}`,
       }),
       ownerActive: async () => true,
       groups: {
@@ -343,7 +343,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
     keepContent: async () => ({ ok: true }),
     moreWords: async () => ({
       text: (left: number) => `and ${left} more`,
-      closed: (left: number) => `plus ${left}`,
+      closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     ownerActive: async () => true,
     groups: {
@@ -474,12 +474,12 @@ describe('blocks on a post (planning#1607)', () => {
 
   it('say their first rows on a closed phone when the post wrote no body, never beside its own', async () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ title: `Copy ${i + 1}`, value: 'done' }))
-    const five = [{ kind: 'list' as const, noun: 'copies', sections: [{ rows }] }]
+    const five = [{ kind: 'list' as const, sections: [{ rows }] }]
     const { provider, sent } = await setup()
     await provider.post(post({ title: 'Backups', body: '', blocks: five }))
     await provider.post(post({ title: 'Backups', body: 'All done', blocks: five }))
     expect(sent[0]?.closed).toEqual({
-      title: 'Backups · 5 copies',
+      title: 'Backups · 5',
       body: 'Copy 1 done\nCopy 2 done\nCopy 3 done\nplus 2',
     })
     expect(sent[1]).not.toHaveProperty('closed')
@@ -509,16 +509,13 @@ describe('blocks on a post (planning#1607)', () => {
     }
   })
 
-  it('are refused by name when they do not hold, or beside a content: nothing goes out', async () => {
+  it('are refused by name when they do not hold: nothing goes out', async () => {
     const { provider, sent } = await setup()
     const unknown: GroupMessage = JSON.parse('{"body":"x","blocks":[{"kind":"hologram"}]}')
     await expect(provider.post(post(unknown))).rejects.toMatchObject({
       i18nCode: 'notification-group.blocks-refused',
       message: expect.stringContaining('unknown-block'),
     })
-    await expect(
-      provider.post(post({ body: 'x', blocks, content: { tree: {} } })),
-    ).rejects.toMatchObject({ i18nCode: 'notification-group.content-and-blocks' })
     expect(sent).toEqual([])
     expect((await provider.history({ limit: 10, caller: ADMIN })).posts).toEqual([])
   })

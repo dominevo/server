@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcRuleFireRef } from '../../rule-engine.js'
 import { NcTextCatalog } from '../../text-catalog.js'
-import { alarmContentOf } from '../alarm-content.js'
+import { alarmContentOf, type NcAlarmDrawn } from '../alarm-content.js'
 import type { NcAlarmModeCoverage } from '../alarm-mode-coverage.js'
 import {
   NC_ALARM_INCIDENT_MAX_FOLLOWERS,
@@ -63,7 +63,7 @@ interface DrawInput {
   readonly warnings?: Warning[]
 }
 
-function draw(input: DrawInput = {}): JudgedNotificationContent | undefined {
+function drawn(input: DrawInput = {}): NcAlarmDrawn | undefined {
   return alarmContentOf(recordingLogger(input.warnings ?? []), PANEL_ID, {
     transition: input.transition ?? ARMED,
     coverage: () => input.coverage ?? coverage(),
@@ -73,6 +73,8 @@ function draw(input: DrawInput = {}): JudgedNotificationContent | undefined {
     timeZone: 'UTC',
   })
 }
+
+const draw = (input?: DrawInput): JudgedNotificationContent | undefined => drawn(input)?.content
 
 /** `name | dot | note` per row of a section, and its heading. */
 function section(content: JudgedNotificationContent | undefined, head: string): readonly string[] {
@@ -305,6 +307,71 @@ describe('an incident', () => {
   it('a trigger pressed by hand has nothing to list', () => {
     const { source: _source, ...byHand } = incident('alarm-triggered')
     expect(draw({ transition: byHand })).toBeUndefined()
+  })
+})
+
+describe('what is said of it while it is closed (planning#1607)', () => {
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i)
+
+  it('three skipped and 34 active: the total, the skipped with why, and how many more', () => {
+    const message = drawn({
+      bypassed: [1],
+      coverage: coverage({
+        deviceIds: range(1, 37),
+        skippedDevices: [
+          { deviceId: 2, reason: 'muted' },
+          { deviceId: 3, reason: 'offline' },
+        ],
+      }),
+    })
+    expect(message?.closed).toEqual({
+      total: 37,
+      body: 'Device 1 was open\nDevice 2 muted\nDevice 3 offline\nand 34 more',
+    })
+  })
+
+  it('a refused arm says what is open, and where Arm anyway is in the drawing alone', () => {
+    const blocking = [1, 2].map((id) => ({ deviceId: id, name: `Window ${id}`, state: 'open' }))
+    const transition: NcAlarmTransition = {
+      kind: 'alarm-arm-refused',
+      state: 'disarmed',
+      previous: 'disarmed',
+      mode: 'away',
+      at: 0,
+      blocking,
+    }
+    expect(drawn({ transition })?.closed).toEqual({
+      total: 2,
+      body: 'Window 1 open\nWindow 2 open',
+    })
+    const hinted = drawn({ transition: { ...transition, refusalId: 'refusal:1' } })
+    // The text of a message with the button tells how to use it: so must its drawing.
+    expect(sentence(hinted?.content)).toContain('Arm anyway')
+    expect(sentence(draw({ transition }))).toBeUndefined()
+  })
+
+  it('a coverage that is a sentence is that sentence, and counts nothing', () => {
+    expect(drawn({ coverage: coverage({ allDevices: true }) })?.closed).toEqual({
+      total: 0,
+      body: 'Active: all devices',
+    })
+  })
+
+  it.each([
+    'alarm-pending',
+    'alarm-triggered',
+  ] as const)('%s keeps its own sentence: it says more than the rows', (kind) => {
+    const transition: NcAlarmTransition = { ...ARMED, kind, source: fire({}) }
+    expect(drawn({ transition })?.content).toBeDefined()
+    expect(drawn({ transition })).not.toHaveProperty('closed')
+  })
+
+  it('a list too long to draw keeps its text: its names are nowhere else', () => {
+    const over = NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1
+    expect(drawn({ coverage: coverage({ deviceIds: range(1, over) }) })).not.toHaveProperty(
+      'closed',
+    )
   })
 })
 

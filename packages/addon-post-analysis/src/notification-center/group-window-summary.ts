@@ -14,6 +14,7 @@
 import {
   type NotificationBlocks,
   type NotificationListRow,
+  type NotificationListTone,
   NC_SYSTEM_EVENT_CLASS_SPECS,
   type NcRule,
   type NcSystemEventKind,
@@ -198,6 +199,17 @@ function isRecoveryKind(kind: NcSystemEventKind): boolean {
   return NC_SYSTEM_EVENT_CLASS_SPECS.some((spec) => spec.recovery.some((edge) => edge === kind))
 }
 
+/** How a member that is in no state section is marked: what went wrong is said first. */
+function toneOf({ kind, data }: NcSystemEventSubject): NotificationListTone {
+  if (isRecoveryKind(kind)) return 'success'
+  const severity = data['severity']
+  if (severity === 'critical' || severity === 'error') return 'danger'
+  if (severity === 'warning') return 'warning'
+  return NC_SYSTEM_EVENT_CLASS_SPECS.some((spec) => spec.bad.some((edge) => edge === kind))
+    ? 'danger'
+    : 'info'
+}
+
 function summaryOf(items: readonly NcStateItem[]): NcStateSummary {
   const sections: NcStateSectionResult[] = []
   for (const id of NC_STATE_SUMMARY_SECTION_IDS) {
@@ -270,7 +282,7 @@ function itemsOf(input: GroupWindowSummaryInput): {
               },
               input.texts.language,
             ).name
-      orphans.push({ kind: system.kind, line, row: sentenceRow(name, line) })
+      orphans.push({ kind: system.kind, line, row: sentenceRow(name, line, toneOf(system)) })
       continue
     }
     items.push({

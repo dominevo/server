@@ -127,7 +127,7 @@ async function setup(
     keepContent: async () => ({ ok: true }),
     moreWords: async () => ({
       text: (left: number) => `and ${left} more`,
-      closed: (left: number) => `plus ${left}`,
+      closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     ownerActive: async () => true,
     groups: store,

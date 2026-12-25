@@ -156,6 +156,12 @@ interface PlainPayload {
   readonly review?: string
   /** The hub path of the content exchange (`content/<delivery>`); kept until the last shrink step. */
   readonly content?: string
+  /**
+   * Beside `content` alone: 1 = the body only repeats what the content draws, so an opened
+   * notification that draws it does not show the body too. Absent = the body says something of its
+   * own and stays.
+   */
+  readonly rep?: 1
   /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
   readonly [PUSH_EXPIRY_PLAIN_KEY]?: number
 }
@@ -414,7 +420,10 @@ export function shrinkingSteps(
       : { review: notification.review }),
     ...(parts.content === false || notification.content === undefined
       ? {}
-      : { content: notification.content }),
+      : {
+          content: notification.content,
+          ...(notification.closed === undefined ? {} : { rep: 1 as const }),
+        }),
     ...(parts.mediaList === false || mediaList.length === 0 ? {} : { media: mediaList }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,

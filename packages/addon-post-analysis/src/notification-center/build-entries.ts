@@ -15,6 +15,7 @@ import type { NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
 import type { NcEventOrigin, NcRuleOutcome } from './event-intake.js'
 import { linkedCameraMode, linkedMediaOwners } from './linked-camera-media.js'
 import { noMatchReportKey } from './no-match-report-key.js'
+import { rowDrawing } from './drawn-content.js'
 import type { NcOutboxEnqueueInput, NcOutboxOccupancySubject, NcOutboxPayload } from './outbox.js'
 import { SILENT_PRIORITY, silentParams } from './quiet-night.js'
 import { coverHoldMs, coverWinnersFor } from './replace-cover.js'
@@ -229,15 +230,7 @@ export function buildEntries(
     subject.deviceId,
     host.scheduleSite?.(),
   )
-  const given: Pick<NcOutboxPayload, 'content' | 'closed'> | undefined =
-    extras?.content !== undefined
-      ? { content: extras.content }
-      : subject.content !== undefined
-        ? {
-            content: subject.content,
-            ...(subject.closed !== undefined ? { closed: subject.closed } : {}),
-          }
-        : undefined
+  const given = rowDrawing(extras?.content !== undefined ? extras : subject)
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
@@ -258,7 +251,8 @@ export function buildEntries(
         ? { ...rule.template, ...own.texts }
         : undefined
     // The centre's own drawing says what its body says: a body the operator wrote stands alone.
-    const drawn = given ?? (template?.body === undefined ? extras?.drawing : undefined)
+    const drawn =
+      given.content === undefined && template?.body === undefined ? extras?.drawing : given
     const base: NcOutboxPayload = {
       ruleName: rule.name,
       delivery: rule.delivery,

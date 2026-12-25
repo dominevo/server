@@ -29,6 +29,7 @@ import type { NcAlarmOpenings } from './alarm/alarm-panel-device.js'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
 import type { NcMediaPolicyFields } from './build-entries.js'
 import { mediaPolicyFields } from './build-entries.js'
+import { rowDrawing } from './drawn-content.js'
 import { ruleCropZoneIds } from './close-grouped-pass.js'
 import { NcDeviceDirectory } from './device-directory.js'
 import type { NcIncomingEvent, NcIntakeReport, NcRuleOutcome } from './event-intake.js'
@@ -386,7 +387,7 @@ export async function enqueueAlarmAnnouncement(
       ruleName: 'alarm',
       delivery: 'system-event' as const,
       priority: 2,
-      ...(incoming.content !== undefined ? { content: incoming.content } : {}),
+      ...rowDrawing(incoming),
       ...media,
       subject: {
         deviceId: mediaDeviceId,
@@ -645,7 +646,7 @@ export function scheduleAlarmTransition(
   transition: NcAlarmTransition,
 ): void {
   const announcement = host.alarmAnnouncement(panel, transition)
-  const content = alarmContentOf(host.logger, panel.deviceId, {
+  const drawn = alarmContentOf(host.logger, panel.deviceId, {
     transition,
     coverage: (mode) => coverageOfMode(host, panel, mode),
     bypassed: () => panel.excludedDevices(),
@@ -659,7 +660,7 @@ export function scheduleAlarmTransition(
       lookup: host.deviceDirectory.lookup(),
       ...(announcement.text !== null ? { body: announcement.text } : {}),
     }),
-    ...(content !== undefined ? { content } : {}),
+    ...drawn,
   }
   host.evalChain = host.evalChain.then(async () => {
     try {

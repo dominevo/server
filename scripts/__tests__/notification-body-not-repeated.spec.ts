@@ -1,0 +1,583 @@
+/**
+ * An opened notification never shows the same rows twice, once as text and once drawn
+ * (planning#1607). Every message of the hub that sends a content goes out here as in production:
+ * when its body says rows of the content, it must say so (`closed`, the `rep` of the push), so the
+ * phone leaves the body out. The last case reads the sources: a new file that makes a drawing is
+ * red until its message is listed here.
+ *
+ * Disarm: drop `...rowDrawing(…)`, or the `bodyRepeatsContent` of a producer -> its case is red.
+ */
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import {
+  makeInMemoryRecords,
+  NcRuleInputSchema,
+  type NcRule,
+  NcRuleSchema,
+  NotificationContentSchema,
+  type Notification,
+  type NotificationRaiseInput,
+  type Target,
+} from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import {
+  episodeRow,
+  itemRow,
+  MOVIE_ID,
+  SERIES_ID,
+} from '../../packages/addon-media-library/src/notifications/__tests__/support.js'
+import { readyMessage } from '../../packages/addon-media-library/src/notifications/ready-message.js'
+import { makeRecordingLogger } from '../../packages/addon-post-analysis/src/pipeline-analytics/__tests__/boot-analytics.js'
+import {
+  ASK_ADDON,
+  type AskWorld,
+  makeAskWorld,
+  stamped,
+} from '../../packages/addon-post-analysis/src/notification-center/__tests__/support/ask-world.js'
+import { alarmContentOf } from '../../packages/addon-post-analysis/src/notification-center/alarm/alarm-content.js'
+import {
+  buildArmAnnouncement,
+  buildArmingAnnouncement,
+  buildArmRefusedAnnouncement,
+  type NcAlarmModeCoverage,
+  type NcArmAnnouncementText,
+} from '../../packages/addon-post-analysis/src/notification-center/alarm/alarm-mode-coverage.js'
+import type { NcAlarmTransition } from '../../packages/addon-post-analysis/src/notification-center/alarm/alarm-transitions.js'
+import {
+  drawnContent,
+  type NcRowDrawing,
+  rowDrawing,
+} from '../../packages/addon-post-analysis/src/notification-center/drawn-content.js'
+import { incomingFromAlarmTransition } from '../../packages/addon-post-analysis/src/notification-center/event-intake.js'
+import {
+  groupWindowBlocks,
+  groupWindowSubject,
+} from '../../packages/addon-post-analysis/src/notification-center/group-window-summary.js'
+import type {
+  NcOutboxEnqueueInput,
+  NcOutboxEntry,
+} from '../../packages/addon-post-analysis/src/notification-center/outbox.js'
+import {
+  NC_SYSTEM_DEVICE_ID,
+  type NcRuleFireRef,
+  type NcSystemEventSubject,
+} from '../../packages/addon-post-analysis/src/notification-center/rule-engine.js'
+import { NcTextCatalog } from '../../packages/addon-post-analysis/src/notification-center/text-catalog.js'
+import {
+  type NcUpdateFact,
+  updateBlocks,
+} from '../../packages/addon-post-analysis/src/notification-center/update-list.js'
+import { reminderNotification } from '../../packages/system/src/builtins/calendars/calendar-reminder-engine.js'
+import {
+  DAY,
+  digestBodyRow,
+  digestWorld,
+  HOUR,
+  W0,
+} from '../../packages/system/src/builtins/calendars/__tests__/support/digest-world.js'
+import {
+  createGroupMagicCodeService,
+  groupMagicCodeRecordKinds,
+} from '../../packages/system/src/builtins/core-notifier/group-magic-code.js'
+import { groupPostRecordKinds } from '../../packages/system/src/builtins/core-notifier/group-post-records.js'
+import { GroupPostStore } from '../../packages/system/src/builtins/core-notifier/group-post-store.js'
+import { createNotificationGroupsProvider } from '../../packages/system/src/builtins/core-notifier/group-posts-provider.js'
+import { GroupSendLimiter } from '../../packages/system/src/builtins/core-notifier/group-send-limiter.js'
+
+const texts = new NcTextCatalog({ language: 'en' })
+const NAMES: Readonly<Record<number, string>> = { 1: 'Barn door', 2: 'Attic window', 3: 'Cellar' }
+const nameOf = (id: number): string => NAMES[id] ?? `Sensor ${String(id)}`
+
+/** What a phone gets, and every text its content draws. */
+interface Sent {
+  readonly notification: Pick<Notification, 'title' | 'body' | 'content' | 'closed'>
+  readonly drawn: readonly string[]
+}
+
+async function sentBy(world: AskWorld): Promise<Sent> {
+  await world.outbox.drainOnce()
+  await world.outbox.idle()
+  const notification = world.sends[0]?.notification
+  if (notification === undefined) throw new Error('nothing was sent')
+  const found = world.index.lookup((notification.content ?? '').replace('content/', ''), 'ann')
+  const kept =
+    found.ok && found.record.contentId !== undefined
+      ? await world.store.getContent(found.record.contentId)
+      : null
+  const json = kept === null ? '' : (await world.store.readContent(kept)).toString('utf8')
+  return { notification, drawn: textsOf(json) }
+}
+
+/** What the rows of a content say; their headings and counts name them, and are no row. */
+function textsOf(json: string): readonly string[] {
+  if (json === '') return []
+  const { data } = NotificationContentSchema.parse(JSON.parse(json))
+  return [...Object.values(data.records), ...Object.values(data.collections).flat()].flatMap(
+    (fields) =>
+      Object.entries(fields)
+        .filter(([name]) => name !== 'title' && name !== 'count')
+        .map(([, field]) => String(field.v))
+        .filter((text) => text.length > 3),
+  )
+}
+
+/** The lines of a body that are a drawn text again, its bullet and its hour aside. */
+function repeated({ notification, drawn }: Sent): readonly string[] {
+  return notification.body.split('\n').filter((line) => {
+    const said = line.replace(
+      /^[\u2022\s-]*(\d\d?:\d\d( [AP]M)?(\u2013\d\d?:\d\d( [AP]M)?)?\s+)?/,
+      '',
+    )
+    return drawn.some((text) => said.startsWith(text))
+  })
+}
+
+async function raised(input: NotificationRaiseInput): Promise<Sent> {
+  const world = makeAskWorld()
+  const recipients = [{ kind: 'target' as const, targetId: 'phone-ann' }]
+  // Sent at once, whatever the day of the example.
+  const { notBefore: _notBefore, notAfter: _notAfter, ...rest } = input
+  const { results } = await world.provider.raise(stamped({ ...rest, recipients }, ASK_ADDON))
+  expect(results).toMatchObject([{ status: 'queued' }])
+  return sentBy(world)
+}
+
+function rowOf(system: NcSystemEventSubject, drawing: NcRowDrawing): NcOutboxEnqueueInput {
+  return {
+    ruleId: 'rule-1',
+    targetId: 'phone-ann',
+    deviceId: NC_SYSTEM_DEVICE_ID,
+    recordKind: 'system-event',
+    recordId: 'ev-1',
+    payload: {
+      ruleName: 'Rule',
+      delivery: 'system-event',
+      priority: 3,
+      media: 'none',
+      ...drawing,
+      subject: {
+        deviceId: NC_SYSTEM_DEVICE_ID,
+        className: 'system',
+        zones: [],
+        timestamp: 1_000,
+        systemEvent: system,
+      },
+    },
+  }
+}
+
+async function queued(system: NcSystemEventSubject, drawing: NcRowDrawing): Promise<Sent> {
+  const world = makeAskWorld()
+  await world.outbox.enqueue([rowOf(system, drawing)])
+  return sentBy(world)
+}
+
+const COVERAGE: NcAlarmModeCoverage = {
+  mode: 'away',
+  ruleCount: 1,
+  allDevices: false,
+  allDevicesExcept: [],
+  deviceIds: [1, 2, 3, 4, 5, 6],
+  skippedDevices: [{ deviceId: 2, reason: 'muted' }],
+}
+const AT = Date.UTC(2027, 0, 4, 22, 4)
+const FIRE: NcRuleFireRef = {
+  ruleId: 'r',
+  ruleName: 'Night watch',
+  deviceId: 1,
+  recordId: 'rec',
+  timestamp: AT,
+}
+
+async function alarm(
+  transition: Omit<NcAlarmTransition, 'state' | 'previous' | 'mode' | 'at'>,
+  body?: NcArmAnnouncementText,
+  coverage = COVERAGE,
+  bypassed: readonly number[] = [],
+): Promise<Sent> {
+  const whole: NcAlarmTransition = {
+    ...transition,
+    state: 'arming',
+    previous: 'disarmed',
+    mode: 'away',
+    at: AT,
+  }
+  const drawn = alarmContentOf(makeRecordingLogger([]), 9, {
+    transition: whole,
+    coverage: () => coverage,
+    bypassed: () => bypassed,
+    name: nameOf,
+    texts,
+  })
+  const system = incomingFromAlarmTransition({
+    transition: whole,
+    panelDeviceId: 9,
+    lookup: () => undefined,
+    ...(body === undefined ? {} : { body }),
+  }).subject.systemEvent
+  if (system === undefined) throw new Error('no message')
+  return queued(system, rowDrawing(drawn ?? {}))
+}
+
+const blocking = [1, 2].map((deviceId) => ({ deviceId, name: nameOf(deviceId), state: 'open' }))
+const refusedNames = blocking.map(({ name }) => name)
+
+const update = (over: Partial<NcUpdateFact>): NcUpdateFact => ({
+  nodeId: 'hub',
+  nodeName: 'Main',
+  part: 'addon',
+  packageName: '@dominevo/addon-ai',
+  fromVersion: '1.0.0',
+  toVersion: '1.1.0',
+  outcome: 'installed',
+  ...over,
+})
+
+function updates(bodyKey: string, facts: readonly NcUpdateFact[]): Promise<Sent> {
+  const system: NcSystemEventSubject = {
+    kind: 'addon-updated',
+    subject: 'x',
+    titleKey: 'system.server-updated.title',
+    bodyKey,
+    textParams: { packageName: '@dominevo/addon-ai', nodeName: 'Main', toVersion: '1.1.0' },
+    updates: facts,
+    data: {},
+  }
+  const drawing = drawnContent({
+    logger: makeRecordingLogger([]),
+    texts,
+    meta: {},
+    blocks: () => updateBlocks(texts, facts),
+  })
+  return queued(system, drawing ?? {})
+}
+
+const RULE: NcRule = NcRuleSchema.parse({
+  ...NcRuleInputSchema.parse({
+    name: 'Alerts',
+    delivery: 'system-event',
+    conditions: { systemEvent: { kinds: ['alert-critical'] } },
+    targets: [{ targetId: 'phone-ann' }],
+  }),
+  id: 'rule-1',
+  createdBy: 'admin',
+  createdAt: 1,
+  updatedAt: 1,
+})
+
+function burst(): Promise<Sent> {
+  const systems: readonly NcSystemEventSubject[] = [
+    {
+      kind: 'device-offline',
+      subject: 'device:1',
+      bodyKey: 'system.device-offline.body',
+      textParams: { deviceName: 'Barn door' },
+      deviceId: 1,
+      data: {},
+    },
+    {
+      kind: 'alert-critical',
+      subject: 'alert:disk',
+      bodyKey: 'system.alert-critical.body',
+      textParams: { message: 'The recording disk is full' },
+      data: { severity: 'critical' },
+    },
+  ]
+  const entries = systems.map(
+    (system, at): NcOutboxEntry => ({
+      ...rowOf(system, {}),
+      id: `row-${String(at)}`,
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    }),
+  )
+  const input = { rule: RULE, entries, texts, nowMs: 2_000, openedAt: 1_000, targetId: 't' }
+  const system = groupWindowSubject(input)?.systemEvent
+  if (system === undefined) throw new Error('nothing to say')
+  const drawing = drawnContent({
+    logger: makeRecordingLogger([]),
+    texts,
+    meta: {},
+    blocks: () => groupWindowBlocks(input),
+  })
+  return queued(system, rowDrawing(drawing ?? {}))
+}
+
+async function digest(): Promise<Sent> {
+  const w = await digestWorld()
+  await w.store.create('r1', digestBodyRow())
+  const event = (id: string, title: string, from: number) => ({
+    id,
+    calendarId: 'work',
+    title,
+    startMs: from,
+    endMs: from + HOUR,
+  })
+  w.events = [event('e', 'Dentist', W0 + 3 * HOUR), event('f', 'Bins', W0 + 2 * DAY)]
+  await w.producer().tick()
+  const input = w.raised[0]
+  if (input === undefined) throw new Error('no digest')
+  return raised(input)
+}
+
+const reminder = (): Promise<Sent> =>
+  raised(
+    reminderNotification(
+      'k',
+      {
+        userId: 'ann',
+        calendarId: 'work',
+        eventId: 'e',
+        eventKey: 'e',
+        occurrenceStartMs: W0,
+        dueMs: W0,
+        state: 'planned',
+        title: 'Dentist',
+        startMs: W0,
+        endMs: W0 + HOUR,
+        allDay: false,
+        location: 'High street',
+        absentReads: 0,
+        updatedAt: 1,
+      },
+      [{ kind: 'target', targetId: 'phone-ann' }],
+      W0,
+      'UTC',
+      () => '#112233',
+    ),
+  )
+
+const film = itemRow({ id: MOVIE_ID, kind: 'movie', title: 'The Keeper', overview: 'He returns.' })
+const series = itemRow({ id: SERIES_ID, kind: 'series', title: 'North Coast', filePath: null })
+function media(title: Parameters<typeof readyMessage>[0]): Promise<Sent> {
+  // Who may still see the subject is asked of the library, which is not here.
+  const { subject: _subject, ...message } = readyMessage(title, 'en')
+  return raised({
+    ...message,
+    occurrenceKey: 'ready:1',
+    recipients: [],
+    category: 'media',
+  })
+}
+
+const LIST: NonNullable<NotificationRaiseInput['blocks']> = [
+  { kind: 'list', sections: [{ rows: [{ title: 'Barn door' }, { title: 'Attic window' }] }] },
+]
+
+/** A post into a group, as the group hands it to its members. */
+async function post(body: string): Promise<Sent> {
+  const memory = makeInMemoryRecords('core-notifier', { now: () => 1_000 })
+  await memory.records.declare(groupPostRecordKinds)
+  await memory.records.declare(groupMagicCodeRecordKinds)
+  const group: Target = {
+    id: 'grp-1',
+    name: 'Home',
+    kind: 'group',
+    addonId: 'core-notifier',
+    enabled: true,
+    config: { members: [{ targetId: 'phone-ann' }] },
+  }
+  const logger = makeRecordingLogger([])
+  const handed: Notification[] = []
+  const none = { ok: false, reason: 'no-image' } as const
+  const provider = createNotificationGroupsProvider({
+    keepContent: async () => ({ ok: true }),
+    moreWords: async () => ({
+      text: (left) => `and ${String(left)} more`,
+      closed: (left) => (left === null ? 'and more' : `and ${String(left)} more`),
+    }),
+    ownerActive: async () => true,
+    groups: { getById: async () => group, list: async () => [group] },
+    deliver: async (_groupId, notification) => {
+      handed.push(notification)
+      return { groupId: 'grp-1', outcomes: [], refs: [] }
+    },
+    posts: GroupPostStore.of(memory.records),
+    limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
+    senderLimiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
+    images: {
+      requestUpload: async () => none,
+      importUrl: async () => none,
+      setImage: async () => none,
+      setCrop: async () => none,
+      clear: async () => ({ ok: true, image: null }),
+      release: async () => undefined,
+      reconcile: async () => undefined,
+    },
+    codes: createGroupMagicCodeService(memory.records, {
+      groups: { getById: async () => group },
+      now: () => 1,
+      logger,
+    }),
+    artifacts: {
+      importUrl: async () => {
+        throw new Error('no image is posted')
+      },
+      setOwned: async () => ({ committed: [], deleted: 0, skipped: [] }),
+    },
+    now: () => 5_000,
+    newId: () => 'post-1',
+    logger,
+  })
+  await provider.post({
+    groupId: 'grp-1',
+    message: { title: 'Open', body, blocks: LIST },
+    caller: { userId: 'root', isAdmin: true },
+  })
+  const [notification] = handed
+  if (notification === undefined) throw new Error('nothing was delivered')
+  return { notification, drawn: ['Barn door', 'Attic window'] }
+}
+
+/**
+ * `list`: the hub's text is the drawing in words. `facts`: it says the same facts in one line of
+ * its own. `own`: it says more. `undrawn`: text alone.
+ */
+type Says = 'list' | 'facts' | 'own' | 'undrawn'
+const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => Promise<Sent>]> = [
+  [
+    'alarm: arming',
+    'list',
+    () => alarm({ kind: 'alarm-arming' }, buildArmingAnnouncement(COVERAGE, 30, nameOf)),
+  ],
+  [
+    'alarm: armed',
+    'list',
+    () => alarm({ kind: 'alarm-armed' }, buildArmAnnouncement(COVERAGE, nameOf)),
+  ],
+  [
+    'alarm: armed around an open one',
+    'list',
+    () =>
+      alarm({ kind: 'alarm-armed' }, buildArmAnnouncement(COVERAGE, nameOf, [1]), COVERAGE, [1]),
+  ],
+  [
+    'alarm: refused',
+    'list',
+    () =>
+      alarm(
+        { kind: 'alarm-arm-refused', blocking, refusalId: 'r:1' },
+        buildArmRefusedAnnouncement('away', refusedNames, true),
+      ),
+  ],
+  ['alarm: entry delay', 'own', () => alarm({ kind: 'alarm-pending', source: FIRE })],
+  ['alarm: triggered', 'own', () => alarm({ kind: 'alarm-triggered', source: FIRE })],
+  ['updates: a list', 'list', () => updates('system.server-updated.body.list', [update({})])],
+  [
+    'updates: a sentence',
+    'undrawn',
+    () => updates('system.node-updating.body.plain', [update({ outcome: 'updating' })]),
+  ],
+  ['a burst', 'list', burst],
+  ['calendar: digest', 'list', digest],
+  ['calendar: reminder', 'facts', reminder],
+  ['media: a film', 'list', () => media({ kind: 'movie', row: film, minutes: 90 })],
+  [
+    'media: episodes',
+    'list',
+    () =>
+      media({
+        kind: 'series',
+        row: series,
+        episodes: Array.from({ length: 8 }, (_, i) => ({
+          row: episodeRow(1, i + 1, `Fog ${String(i)}`),
+          season: 1,
+          episode: i + 1,
+          minutes: 48,
+        })),
+      }),
+  ],
+  [
+    'an addon: blocks with no words',
+    'list',
+    () => raised({ occurrenceKey: 'k', recipients: [], title: 'Open', body: '', blocks: LIST }),
+  ],
+  [
+    'an addon: blocks beside its words',
+    'own',
+    () =>
+      raised({
+        occurrenceKey: 'k',
+        recipients: [],
+        title: 'Open',
+        body: 'Shut them before the rain',
+        blocks: LIST,
+      }),
+  ],
+  ['a group post: blocks with no words', 'list', () => post('')],
+  ['a group post: blocks beside its words', 'own', () => post('Shut them before the rain')],
+]
+
+const NC = 'packages/addon-post-analysis/src/notification-center'
+const SYSTEM = 'packages/system/src/builtins'
+/**
+ * Every source that makes, judges or closes a drawing. A new one: add its message to PRODUCERS,
+ * then its file here.
+ */
+const SOURCES: readonly string[] = [
+  'packages/addon-media-library/src/notifications/ready-message.ts',
+  `${NC}/alarm/alarm-content.ts`,
+  `${NC}/content-freeze.ts`,
+  `${NC}/drawn-content.ts`,
+  `${NC}/group-window-summary.ts`,
+  `${NC}/raise/keep-content.ts`,
+  `${NC}/raise/provider.ts`,
+  `${NC}/state-summary/state-summary-blocks.ts`,
+  `${NC}/update-list.ts`,
+  `${SYSTEM}/calendars/calendar-blocks.ts`,
+  `${SYSTEM}/calendars/calendar-reminder-engine.ts`,
+  `${SYSTEM}/calendars/digest/digest-text.ts`,
+  `${SYSTEM}/core-notifier/group-posts-provider.ts`,
+]
+const DRAWS =
+  /\b(fitNotificationList|judgeNotificationContent|judgeNotificationBlocks|notificationBlocksClosed|NotificationContentDraft|NotificationBlocks)\b/
+/** The two doors where a drawing gets on a row; the outbox only types what it keeps. */
+const ROW_FILES = [`${NC}/build-entries.ts`, `${NC}/alarm-runtime.ts`]
+
+describe('the body of a message that draws a content', () => {
+  it.each(PRODUCERS)('%s', async (_name, says, send) => {
+    const sent = await send()
+    const { body, content, closed } = sent.notification
+    expect(body).not.toBe('')
+    if (says === 'undrawn') {
+      expect(content).toBeUndefined()
+      return
+    }
+    expect(sent.drawn.length).toBeGreaterThan(0)
+    if (says === 'list' || says === 'facts') {
+      // The words are there twice, so the message has to say it; nothing is cut in its closed lines.
+      expect(closed?.body.split('\n').length).toBeLessThanOrEqual(4)
+      expect(closed?.body).not.toMatch(/\u2026$/)
+      // Proof that a repeated row is seen here, so the other branch would see one too.
+      expect(repeated(sent).length > 0).toBe(says === 'list')
+    } else {
+      expect(repeated(sent)).toEqual([])
+      expect(closed).toBeUndefined()
+    }
+  })
+
+  it('is judged here for every source that makes a drawing', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const files = execFileSync(
+      'git',
+      ['ls-files', 'packages/*/src/*.ts', 'server/backend/src/*.ts'],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+      },
+    )
+      .split('\n')
+      .filter(
+        (file) => file !== '' && !/__tests__|\.spec\.|generated|^packages\/types\//.test(file),
+      )
+    const read = (file: string): string => readFileSync(resolve(root, file), 'utf8')
+    const drawing = files.filter((file) => DRAWS.test(read(file)) && !file.endsWith('/outbox.ts'))
+    expect(drawing.toSorted()).toEqual(SOURCES.toSorted())
+    for (const file of ROW_FILES) expect(read(file), file).toContain('rowDrawing(')
+  }, 60_000)
+})

@@ -13,9 +13,25 @@ import { REVIEW_SET_TTL_MS } from './review-set.js'
 
 /** The most frozen contents kept; the oldest go first. Its own cap: review sets are counted apart. */
 export const CONTENT_SET_MAX = 500
+/**
+ * The same for the contents of group posts, which come from outside: counted apart, so no number of
+ * them drops the content of an alarm or of a digest.
+ */
+export const CONTENT_SET_POSTS_MAX = 100
 
 /** A content id starts with this; a review set id is bare hex, so the two never meet. */
 const CONTENT_SET_ID_PREFIX = 'c-'
+/** The content of a group post; what follows the other prefix is hex, so the two never meet. */
+const POST_CONTENT_ID_PREFIX = `${CONTENT_SET_ID_PREFIX}p`
+
+const GROUP_POST_PREFIX = 'group-post:'
+/** What a post into a notifier group is delivered under, here and in the delivery index. */
+export function groupPostDeliveryId(postId: string): string {
+  return `${GROUP_POST_PREFIX}${postId}`
+}
+export function isGroupPostDelivery(deliveryId: string): boolean {
+  return deliveryId.startsWith(GROUP_POST_PREFIX)
+}
 
 export const ContentSetRowSchema = z.object({
   kind: z.literal('content'),
@@ -50,7 +66,12 @@ export type ContentSetState =
 /** The content id of a delivery: derived, so a retry of the send finds the first. */
 export function contentSetIdOf(deliveryId: string): string {
   const hash = createHash('sha256').update(`content|${deliveryId}`).digest('hex')
-  return `${CONTENT_SET_ID_PREFIX}${hash.slice(0, 30)}`
+  const prefix = isGroupPostDelivery(deliveryId) ? POST_CONTENT_ID_PREFIX : CONTENT_SET_ID_PREFIX
+  return `${prefix}${hash.slice(0, 30)}`
+}
+
+export function isPostContentId(id: string): boolean {
+  return id.startsWith(POST_CONTENT_ID_PREFIX)
 }
 
 export function isContentSetId(id: string): boolean {

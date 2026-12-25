@@ -18,7 +18,10 @@ export type CalendarColorOf = (calendarId: string) => CalendarColor
 export type DrawnEvent = Pick<
   CalendarEvent,
   'calendarId' | 'title' | 'startMs' | 'endMs' | 'allDay' | 'location'
->
+> & {
+  /** The event in one line, for a closed notification whose title is already the event's. */
+  readonly brief?: string
+}
 
 export interface DrawnDay {
   readonly heading: string
@@ -65,6 +68,7 @@ function rowOf(event: DrawnEvent, day: DrawnDay, drawing: DayDrawing): Notificat
     ...(event.location === undefined ? {} : { detail: event.location }),
     value: event.allDay === true ? calendarText(locale, 'allDay') : hoursOf(event, day, drawing),
     color: colorOf(event.calendarId),
+    ...(event.brief === undefined ? {} : { brief: event.brief }),
   }
 }
 

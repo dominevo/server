@@ -73,7 +73,7 @@ async function run(
     relay,
     relayBaseUrl: 'https://relay.example.com',
     hubId: async () => '5b0c2f0e-9a1c-4f55-8e0a-3d1f6a7b9c10',
-    device: (id) => ({ deviceId: id, installationId: 'install-1', appVersion: '0.1.83' }),
+    device: (id) => ({ deviceId: id, installationId: 'install-1', appVersion: '0.1.222' }),
     ownerOf: async () => 'alice',
     emit: () => undefined,
     now: () => T0,

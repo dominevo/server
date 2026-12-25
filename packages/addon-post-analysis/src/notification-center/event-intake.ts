@@ -48,6 +48,7 @@ import {
   type AudioEvent,
   type ConsumableForm,
   type JudgedNotificationContent,
+  type NotificationClosedLines,
   type NcDelivery,
   type NcSystemEventKind,
   type ObjectEvent,
@@ -175,6 +176,8 @@ export interface NcIncomingEvent {
   readonly controls?: NcIntakeControls
   /** What the rows of this event draw when expanded (planning#1550); set by the alarm only. */
   readonly content?: JudgedNotificationContent
+  /** What is said of `content` while the message is closed; absent = its body says more than it. */
+  readonly closed?: NotificationClosedLines
 }
 
 /**

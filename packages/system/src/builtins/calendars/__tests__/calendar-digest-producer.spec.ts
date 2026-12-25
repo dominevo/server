@@ -621,7 +621,7 @@ describe('a digest drawn (planning#1607)', () => {
       event({}),
       event({ id: 'f', title: 'Bins', startMs: W0 + 2 * DAY, endMs: W0 + 2 * DAY + HOUR }),
     ])
-    expect(w.raised[0]?.bodySaysBlocks).toBe(true)
+    expect(w.raised[0]?.bodyRepeatsContent).toBe(true)
     const closed = notificationBlocksClosed(blocks ?? [])
     expect(closed.body).toMatch(/^\d\d:\d\d [AP]M Shift\nWed, Jun 3 \d\d:\d\d [AP]M Bins$/)
     const title = w.raised[0]?.translations?.['en']?.title

@@ -1370,6 +1370,7 @@ describe('what an alarm row DRAWS (planning#1550)', () => {
       { name: { v: 'Cancello' } },
     ])
     expect(payload?.subject.systemEvent?.textParams).toMatchObject({ names: '• Cancello' })
+    expect(payload).toMatchObject({ closed: { total: 1 }, bodyRepeatsContent: true })
   })
 
   it('a refused arm carries what is open', async () => {

@@ -151,7 +151,7 @@ async function world(options: WorldOptions = {}) {
     keepContent: async () => ({ ok: true }),
     moreWords: async () => ({
       text: (left: number) => `and ${left} more`,
-      closed: (left: number) => `plus ${left}`,
+      closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     groups: store,
     deliver: output.deliver,

@@ -14,8 +14,10 @@ import type {
   SpokenLine,
 } from './notification-block.js'
 import {
+  addKnown,
   type BlockMoreWords,
   type BlockPages,
+  type ClosedMoreWords,
   cutText,
   plainMore,
 } from './notification-block-pages.js'
@@ -91,27 +93,50 @@ function fits(drawn: readonly DrawnBlock[]): boolean {
   return points <= (drawn.some((block) => block.paged) ? MAX_PAGED_POINTS : MAX_PLAIN_POINTS)
 }
 
+/** What of the blocks is drawn. */
+interface Drawing {
+  /** The most rows of each. */
+  readonly keep: number
+  readonly compact: boolean
+  readonly more: BlockMoreWords
+}
+
 /**
- * The blocks as one content, each with its first `keep` rows, or null when no page size makes them
- * fit the notification's height.
+ * The blocks as one content that fits the height of a notification. First every block turns pages,
+ * of fewer and fewer rows; when that is still too tall, the pagers go, the last block's first: such
+ * a block is cut to one page and closes with the number of rows it left out.
  */
 function draftOf(
   blocks: readonly NotificationBlock[],
-  keep: number,
-  more: BlockMoreWords,
-): NotificationContentDraft | null {
-  for (let perPage = NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE; perPage >= 1; perPage -= 1) {
-    const drawn = blocks.map((block, at) => drawBlock(block, `b${at}`, { perPage, keep, more }))
-    if (!fits(drawn)) continue
-    return {
-      tree: { kind: 'column', space: 'xl', pad: 'l', children: drawn.map((block) => block.node) },
-      data: {
-        records: Object.assign({}, ...drawn.map((block) => block.records)),
-        collections: Object.assign({}, ...drawn.map((block) => block.collections)),
-      },
+  { keep, compact, more }: Drawing,
+): NotificationContentDraft {
+  const drawn = (perPage: number, turning: number): readonly DrawnBlock[] =>
+    blocks.map((block, at) =>
+      drawBlock(block, `b${at}`, {
+        perPage,
+        keep: at < turning ? keep : Math.min(keep, perPage),
+        compact,
+        more,
+      }),
+    )
+  for (let turning = blocks.length; turning >= 0; turning -= 1) {
+    for (let perPage = NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE; perPage >= 1; perPage -= 1) {
+      const tried = drawn(perPage, turning)
+      if (fits(tried)) return composed(tried)
     }
   }
-  return null
+  // One row of each, however tall: a notification is never refused for its length.
+  return composed(drawn(1, 0))
+}
+
+function composed(drawn: readonly DrawnBlock[]): NotificationContentDraft {
+  return {
+    tree: { kind: 'column', space: 'xl', pad: 'l', children: drawn.map((block) => block.node) },
+    data: {
+      records: Object.assign({}, ...drawn.map((block) => block.records)),
+      collections: Object.assign({}, ...drawn.map((block) => block.collections)),
+    },
+  }
 }
 
 function drawKeeping(
@@ -119,10 +144,10 @@ function drawKeeping(
   keep: number,
   more: BlockMoreWords,
 ): NotificationContentVerdict {
-  const draft = draftOf(blocks, keep, more)
-  return draft === null
-    ? { ok: false, reason: 'blocks-too-tall', detail: 'blocks' }
-    : judgeNotificationContent(draft)
+  const full = judgeNotificationContent(draftOf(blocks, { keep, compact: false, more }))
+  return full.ok || full.reason !== 'tree-too-large'
+    ? full
+    : judgeNotificationContent(draftOf(blocks, { keep, compact: true, more }))
 }
 
 /**
@@ -224,17 +249,17 @@ export function notificationBlocksText(
   return whole
 }
 
-/** The lines a phone shows of a closed notification, and what fits on one of them. */
+/** The lines a phone shows of a closed notification, and what surely fits on one of them. */
 export const NOTIFICATION_CLOSED_LINES = 4
-export const NOTIFICATION_CLOSED_LINE_MAX = 44
+export const NOTIFICATION_CLOSED_LINE_MAX = 36
 const CLOSED_SECTION_MAX = 18
 /** However long the rest of the line is, this much of a row's title is said. */
 const CLOSED_TITLE_MIN = 12
 
 /** What a closed notification says of its blocks; its title is the message's own. */
 export const NotificationClosedLinesSchema = z.object({
-  total: z.number().int().nonnegative(),
-  noun: z.string().optional(),
+  /** How many things the blocks list; null = their sender does not know. */
+  total: z.number().int().nonnegative().nullable(),
   body: z.string(),
 })
 export type NotificationClosedLines = z.infer<typeof NotificationClosedLinesSchema>
@@ -242,15 +267,16 @@ export type NotificationClosedLines = z.infer<typeof NotificationClosedLinesSche
 const URGENCY = { danger: 0, warning: 1 } as const
 const urgencyOf = ({ urgency }: ClosedRow): number => (urgency === undefined ? 2 : URGENCY[urgency])
 
-function closedLine(row: ClosedRow): string {
+/** `max`: the characters of the lines of the screen this row may fill. */
+function closedLine(row: ClosedRow, max: number): string {
   const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
   const section =
     row.section === undefined ? undefined : cutText(oneLine(row.section), CLOSED_SECTION_MAX)
   const around = [section, row.before, row.after].filter((part) => part !== undefined)
-  const left = NOTIFICATION_CLOSED_LINE_MAX - around.reduce((sum, part) => sum + part.length + 1, 0)
+  const left = max - around.reduce((sum, part) => sum + part.length + 1, 0)
   const title = cutText(oneLine(row.title), Math.max(left, CLOSED_TITLE_MIN))
   const line = [section, row.before, title, row.after].filter((part) => part !== undefined)
-  return cutText(oneLine(line.join(' ')), NOTIFICATION_CLOSED_LINE_MAX)
+  return cutText(oneLine(line.join(' ')), max)
 }
 
 /**
@@ -260,26 +286,72 @@ function closedLine(row: ClosedRow): string {
  */
 export function notificationBlocksClosed(
   blocks: readonly NotificationBlock[],
-  more: BlockMoreWords = plainMore,
+  more: ClosedMoreWords = plainMore,
 ): NotificationClosedLines {
   const closed = blocks.map((block, at) => BLOCK_KINDS[block.kind].close(block, at === 0))
-  const total = closed.reduce((sum, block) => sum + block.total, 0)
-  const [noun, ...others] = new Set(closed.map((block) => block.noun))
+  const total = closed.map((block) => block.total).reduce(addKnown, 0)
+  const rows = closed.flatMap((block) => block.rows)
   // `toSorted` is stable: rows of the same urgency keep their order.
-  const rows = closed.flatMap((block) => block.rows).toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
-  const all = total <= NOTIFICATION_CLOSED_LINES && rows.length === total
-  const shown = rows.slice(0, all ? NOTIFICATION_CLOSED_LINES : NOTIFICATION_CLOSED_LINES - 1)
-  const left = total - shown.length
-  return {
-    total,
-    ...(noun === undefined || others.length > 0 ? {} : { noun }),
-    body: [...shown.map(closedLine), ...(left > 0 ? [more(left)] : [])].join('\n'),
+  const things = rows
+    .filter((row) => row.remark !== true)
+    .toSorted((a, b) => urgencyOf(a) - urgencyOf(b))
+  const remarks = rows.filter((row) => row.remark === true)
+  if (things.length === total) {
+    const whole = saidLines(things, 0)
+    if (whole.length === things.length) {
+      const room = NOTIFICATION_CLOSED_LINES - linesOf(whole)
+      return { total, body: [...whole, ...saidLines(remarks, 0, room)].join('\n') }
+    }
   }
+  const said = saidLines(things, 1)
+  return { total, body: [...said, more(total === null ? null : total - said.length)].join('\n') }
 }
 
-/** The number as a word of its own: "5" is in "5 events" and not in "15" or "5.2". */
-const holdsNumber = (text: string, value: number): boolean =>
-  new RegExp(`(?<!\\d|\\d[.,:])${value}(?!\\d|[.,:]\\d)`).test(text)
+const heightOf = (line: string): number => Math.ceil(line.length / NOTIFICATION_CLOSED_LINE_MAX)
+const linesOf = (lines: readonly string[]): number =>
+  lines.reduce((sum, line) => sum + heightOf(line), 0)
+
+/**
+ * The first rows that fit the screen beside `closing` lines of the hub's own. A row takes one line.
+ * Few rows leave lines free, and each may then run on to the next; so may a lone row of danger whose
+ * sender wrote its line, at the cost of a row after it: the one thing that went wrong is said whole.
+ */
+function saidLines(
+  rows: readonly ClosedRow[],
+  closing: number,
+  room: number = NOTIFICATION_CLOSED_LINES - closing,
+): readonly string[] {
+  const [first, second] = rows
+  const alone = first?.urgency === 'danger' && second?.urgency !== 'danger' ? first : undefined
+  const each = Math.max(1, Math.floor((room + closing) / Math.max(1, rows.length + closing)))
+  const said: string[] = []
+  let left = room
+  for (const row of rows) {
+    if (left <= 0) break
+    const wanted = Math.max(each, row === alone && row.sentence === true ? 2 : 1)
+    const line = closedLine(row, Math.min(wanted, left) * NOTIFICATION_CLOSED_LINE_MAX)
+    said.push(line)
+    left -= heightOf(line)
+  }
+  return said
+}
+
+/**
+ * The same for a text whose drawing has no blocks to close: its first lines. What a line of it
+ * stands for is not known, so nothing is counted.
+ */
+export function notificationTextClosed(
+  text: string,
+  more: ClosedMoreWords = plainMore,
+): NotificationClosedLines {
+  const rows = text
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((title): ClosedRow => ({ title }))
+  const whole = saidLines(rows, 0)
+  const body = whole.length === rows.length ? whole : [...saidLines(rows, 1), more(null)]
+  return { total: null, body: body.join('\n') }
+}
 
 /** A closed notification: the sender's title with the total, and the lines. */
 export interface ClosedNotificationText {
@@ -287,11 +359,12 @@ export interface ClosedNotificationText {
   readonly body: string
 }
 
+/** A title that holds a number of any kind gets no second one: it may be counting other things. */
 export function closedNotificationText(
   title: string | undefined,
-  { total, noun, body }: NotificationClosedLines,
+  { total, body }: NotificationClosedLines,
 ): ClosedNotificationText {
   if (title === undefined || title.trim() === '') return { body }
-  if (total <= 1 || holdsNumber(title, total)) return { title, body }
-  return { title: `${title} \u00B7 ${total}${noun === undefined ? '' : ` ${noun}`}`, body }
+  if (total === null || total <= 1 || /\p{N}/u.test(title)) return { title, body }
+  return { title: `${title} \u00B7 ${total}`, body }
 }

@@ -106,13 +106,14 @@ describe('a grouped window - the device label follows the rendering language', (
     })
     expect(blocks?.[0]?.sections).toEqual([
       {
-        title: 'Offline',
+        title: 'Non raggiungibili',
         count: 1,
         rows: [
           {
             title: 'Serratura cucina nuova',
             detail: 'Serratura',
             value: expect.stringMatching(/^da /),
+            brief: expect.stringMatching(/^Serratura cucina nuova .*offline/),
             tone: 'danger',
           },
         ],
@@ -124,7 +125,8 @@ describe('a grouped window - the device label follows the rendering language', (
           {
             title: 'Serratura cucina nuova',
             detail: expect.stringMatching(/\S/),
-            tone: 'info',
+            brief: expect.stringMatching(/^Serratura cucina nuova/),
+            tone: 'success',
           },
         ],
       },

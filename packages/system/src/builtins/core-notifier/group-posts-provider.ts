@@ -4,6 +4,7 @@ import {
   type Attachment,
   type ArtifactReadPolicy,
   type BlockMoreWords,
+  type ClosedMoreWords,
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
   type GroupPostVia,
@@ -82,7 +83,7 @@ export interface GroupPostsDeps {
 /** How the rows left out are counted: at the end of the whole text, and of the closed one. */
 export interface GroupPostMoreWords {
   readonly text: BlockMoreWords
-  readonly closed: BlockMoreWords
+  readonly closed: ClosedMoreWords
 }
 
 interface JudgedPost {
@@ -210,19 +211,14 @@ export function createNotificationGroupsProvider(
     sender: string,
   ): Promise<JudgedPost> {
     if (given.blocks === undefined) return { message: given }
-    const refuse = (code: 'blocks-refused' | 'content-and-blocks', detail?: string): Error => {
-      deps.logger.warn('notification group post refused: its blocks were not accepted', {
-        meta: { groupId, by: sender, reason: code, detail },
-      })
-      return groupError(code, 0, detail)
-    }
-    if (given.content !== undefined) throw refuse('content-and-blocks')
     const judged = judgeNotificationBlocks(given.blocks)
     if (!judged.ok) {
-      throw refuse(
-        'blocks-refused',
-        judged.detail === undefined ? judged.reason : `${judged.reason}: ${judged.detail}`,
-      )
+      const detail =
+        judged.detail === undefined ? judged.reason : `${judged.reason}: ${judged.detail}`
+      deps.logger.warn('notification group post refused: its blocks were not accepted', {
+        meta: { groupId, by: sender, reason: 'blocks-refused', detail },
+      })
+      throw groupError('blocks-refused', 0, detail)
     }
     const { blocks } = judged
     if (given.body.trim() !== '') return { message: given, blocks }
