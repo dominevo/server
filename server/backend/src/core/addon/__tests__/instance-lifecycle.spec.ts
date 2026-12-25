@@ -79,10 +79,6 @@ async function makeKit(
   mode: 'single' | 'multiple' = 'multiple',
   override: Partial<IntegrationInstanceDescription> = {},
   manifestRole: InstanceLifecycleDeps['manifestRole'] = () => undefined,
-  extraDeviceManager: Omit<
-    NonNullable<ReturnType<InstanceLifecycleDeps['deviceManager']>>,
-    'removeByIntegration'
-  > = {},
 ): Promise<Kit> {
   const world = makeRecordsWorld()
   await world.provider.init()
@@ -142,14 +138,17 @@ async function makeKit(
   }
   const removeByIntegration = vi.fn(async () => {
     calls.push('removeByIntegration')
-    return { removed: 3 }
+    return { removed: 3, failed: [] }
   })
   const emit = vi.fn<EmitEvent>()
   const holders: InstanceHolder[] = []
   const deps: InstanceLifecycleDeps = {
     logger: silentLogger(),
     integrations: () => registry,
-    deviceManager: () => ({ ...extraDeviceManager, removeByIntegration }),
+    deviceManager: () => ({
+      repairOwnership: async () => ({ status: 'answered', assigned: [], failed: [], left: [] }),
+      removeByIntegration,
+    }),
     eventBus: { emit },
     providerFor: () => provider,
     holders: () => holders,
@@ -398,18 +397,6 @@ describe('the connection test follows the kind that is created', () => {
   })
 })
 
-describe('deleteInstance claims legacy devices with a read scoped to the integration', () => {
-  it('asks the device list for the integration’s own addon, slim — never the whole fleet', async () => {
-    const listAll = vi.fn(async () => [])
-    const setIntegrationId = vi.fn(async () => undefined)
-    const kit = await makeKit('multiple', {}, () => undefined, { listAll, setIntegrationId })
-    const id = (await kit.wrapped.createInstance({ name: 'Home', kind: 'connection' })).id
-    await kit.wrapped.deleteInstance({ id })
-    expect(listAll).toHaveBeenCalledTimes(1)
-    expect(listAll).toHaveBeenCalledWith({ addonId: ADDON, projection: 'slim' })
-  })
-})
-
 describe('deleteInstance of an integration', () => {
   let kit: Kit
   let id: string
@@ -434,14 +421,12 @@ describe('deleteInstance of an integration', () => {
     )
   })
 
-  it('does not abort the delete when the device cascade throws: the record, the row and the event still follow', async () => {
+  it('stops when the devices cannot be checked: the record and the row stay, nothing is announced', async () => {
     kit.removeByIntegration.mockRejectedValueOnce(new Error('device-manager transient error'))
-    await kit.wrapped.deleteInstance({ id })
-    expect(await kit.registry.getIntegration(id)).toBeNull()
-    expect(kit.stored.has(id)).toBe(false)
-    expect(kit.emit).toHaveBeenCalledWith(
-      expect.objectContaining({ category: EventCategory.IntegrationDeleted }),
-    )
+    await expect(kit.wrapped.deleteInstance({ id })).rejects.toThrow(/was not deleted/)
+    expect(await kit.registry.getIntegration(id)).not.toBeNull()
+    expect(kit.stored.has(id)).toBe(true)
+    expect(kit.emit).not.toHaveBeenCalled()
   })
 
   it('refuses a fixed builtin before touching any device', async () => {

@@ -4939,6 +4939,23 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.previewDeviceOwner(methodInput as any)
       }),
+    ownershipReport: adminProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(deviceManagerCapability.methods.ownershipReport.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('device-manager', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.ownershipReport()
+      }),
+    repairOwnership: adminProcedure
+      .input(deviceManagerCapability.methods.repairOwnership.input.loose())
+      .output(deviceManagerCapability.methods.repairOwnership.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.repairOwnership(methodInput as any)
+      }),
     setLinkDeviceId: adminProcedure
       .input(deviceManagerCapability.methods.setLinkDeviceId.input.loose())
       .output(deviceManagerCapability.methods.setLinkDeviceId.output)

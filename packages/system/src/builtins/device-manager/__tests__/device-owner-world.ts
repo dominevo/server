@@ -23,7 +23,13 @@ import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { integrationRegistryRecordKinds } from '../../sqlite-storage/integration-record-kinds.js'
 import { IntegrationRegistry } from '../../sqlite-storage/integration-registry.js'
-import { asDevice, FakeDevice, type Harness, setup } from './device-manager-harness.js'
+import {
+  asDevice,
+  FakeDevice,
+  type Harness,
+  type SetupOptions,
+  setup,
+} from './device-manager-harness.js'
 import { readDeviceRow } from './settings-store-api.js'
 
 /** A cast-like addon as published today: found on the network, nothing to test, several allowed. */
@@ -81,6 +87,8 @@ export interface OwnerWorld {
   readonly logger: IScopedLogger
   addon(addonId: string, description: IntegrationInstanceDescription): FakeAddon
   adopt(addonId: string, stableId: string, integrationId?: string): Promise<OwnedDeviceSummary>
+  /** A device an addon registers by itself, naming no integration. */
+  register(addonId: string, stableId: string, parentDeviceId?: number): Promise<number>
   ownerOf(deviceId: number): Promise<string | undefined>
   deviceIds(): Promise<readonly number[]>
   /** Make the next reads of the integration registry fail. */
@@ -154,6 +162,7 @@ export type HubHalf = (
 export async function makeOwnerWorld(
   names: Readonly<Record<string, string>> = {},
   hubHalf?: HubHalf,
+  more: Pick<SetupOptions, 'addonCapabilities' | 'alerts'> = {},
 ): Promise<OwnerWorld> {
   const logger = silentLogger()
   const registry = new CapabilityRegistry(logger)
@@ -163,6 +172,7 @@ export async function makeOwnerWorld(
   const integrations = await makeIntegrations()
   const unreadable = { current: false }
   const h = await setup({
+    ...more,
     capabilityRegistry: registry,
     addonNames: names,
     integrations: async () => {
@@ -274,6 +284,12 @@ export async function makeOwnerWorld(
           prefilledConfig: {},
         },
         ...(integrationId === undefined ? {} : { integrationId }),
+      }),
+    register: (addonId, stableId, parentDeviceId) =>
+      kernelCreate(h.provider, h, {
+        addonId,
+        stableId,
+        ...(parentDeviceId === undefined ? {} : { parentDeviceId }),
       }),
     ownerOf: async (deviceId) => {
       const id = (await readDeviceRow(h.settingsStore, deviceId))['integrationId']

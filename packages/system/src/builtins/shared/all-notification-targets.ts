@@ -29,7 +29,10 @@ export interface RosterApi {
   }
 }
 
-function declares(capabilities: readonly unknown[] | undefined, cap: string): boolean {
+export function declaresCapability(
+  capabilities: readonly unknown[] | undefined,
+  cap: string,
+): boolean {
   return (capabilities ?? []).some(
     (entry) =>
       entry === cap ||
@@ -41,7 +44,7 @@ function declares(capabilities: readonly unknown[] | undefined, cap: string): bo
 export async function installedHoldersOf(api: RosterApi, cap: string): Promise<readonly string[]> {
   const roster = await api.addons.list.query({})
   return roster
-    .filter((item) => declares(item.manifest.capabilities, cap))
+    .filter((item) => declaresCapability(item.manifest.capabilities, cap))
     .map((item) => item.manifest.id)
 }
 

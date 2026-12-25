@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1959 of 1975 methods.
+ * Coverage: 1961 of 1977 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -458,6 +458,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.loadRuntimeState": "Load persisted runtime state. Called at device adopt time.",
   "deviceManager.migrateDevice": "Replace a camera: the new hardware inherits the number the system knows.",
   "deviceManager.moveToIntegration": "Move a top-level device, with its descendants, to another integration of its addon. The only way to change an owner once it is set.",
+  "deviceManager.ownershipReport": "The top-level devices without a valid integration, and what the hub would do about each. Writes nothing.",
   "deviceManager.persistConfig": "Persist device config blob. Called by DeviceConfig.set/setAll().",
   "deviceManager.placeAreaUnder": "Move an existing area (a room) under another existing area (a zone), or make it a root with parent: null. Show the preview to the user and wait for their yes before confirming. Names resolve against existing areas only, a cycle is refused.",
   "deviceManager.placeDeviceInArea": "Put ONE device in an area (a zone or a room) by the area's name or id. Show the preview to the user and wait for their yes before confirming. An unknown area is refused with the closest names; making one needs the explicit create input shown in the preview.",
@@ -471,7 +472,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.registerDevice": "Register a device in the DB + in-memory registry. Called by DeviceManagerApi.register().",
   "deviceManager.relinkIdentity": "Relink a dismissed link: it becomes linked by the operator and its default contributions are added, exactly as on a confirm. Refused by name when the link is unknown (unknown-link), not dismissed (wrong-state), or its devices no longer declare the pair (evidence-gone).",
   "deviceManager.remove": "Remove a device and all children: calls device.removeDevice() then removes from registry + DB.",
-  "deviceManager.removeByIntegration": "Cascade-delete every top-level device whose integrationId matches. Children cascade automatically via the per-parent remove path. Idempotent: a device whose integrationId was never set never matches. Returns the count of top-level parents actually removed.",
+  "deviceManager.removeByIntegration": "Cascade-delete every top-level device whose integrationId matches. Children cascade automatically via the per-parent remove path. Idempotent: a device whose integrationId was never set never matches. Returns the count of top-level parents actually removed, and the ones that could not be: one that fails never stops the others.",
   "deviceManager.removeDevice": "Remove a device from the DB + in-memory registry. Called by DeviceManagerApi.remove().",
   "deviceManager.removeLocation": "Remove a label from the curated registry. Devices that still reference this label keep their meta.location value — the registry is purely a suggestion list. To purge from devices, iterate them and call setLocation(deviceId, null) separately (or pass cascade: true to do it in one shot).",
   "deviceManager.removeSiteZone": "Delete a zone. Its LOCATIONS survive — they simply stop belonging to anything. Deleting a grouping must never delete what was grouped.",
@@ -479,6 +480,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.renameSiteZone": "Rename a zone, carrying its icon AND its membership.",
   "deviceManager.renderDeviceTemplates": "Render device value templates. The ONE door every consumer uses: an action step, a scheduler point, a notification rule, a generated automation block. Admin-only (an in-process block carries the mesh principal): it reads device state by alias, so a non-admin never calls it directly. allowedDeviceIds is the set the END caller was proven to see; a template naming another device answers out-of-scope. Answers are index-aligned with templates.",
   "deviceManager.repairMigrationSecrets": "Repair a pair a migration left with CROSSED secrets (it ran before the keychain followed the config): each device's config carries markers naming the OTHER device's keychain scope, so removing the leftover device would delete the migrated camera's password. Brings every such value under the number whose config holds it, through staged copies (stage, point both configs at the stage, write the end refs, point at them, delete the stage), so a crash at any step is re-run to the right end state. A pair crossed on one side only is repaired field by field. Idempotent; apply: false (the default) is a dry run that reports counts only. Refs only, never values.",
+  "deviceManager.repairOwnership": "Give every device without a valid integration the one it can only belong to; of one addon when named. A device that could belong to several is left as it is. For the whole hub it also ends the wait before the hub repairs by itself.",
   "deviceManager.repointDeviceReferences": "Move everything that refers to fromDeviceId onto toDeviceId before the first is removed: every device-removal-hook implementer is asked through its own repointDeviceReferences (concurrently, bounded by a timeout), and device-manager re-points its own stores (the cameras' linked-device lists, the parent's primary child). dryRun reports only. A provider that throws or times out is failed, one without the method not-implemented — never an empty list standing in for an unknown one.",
   "deviceManager.reportDiscoveryObservations": "Raw passive sightings from local-network; classified by the matching providers.",
   "deviceManager.runDeviceAction": "Run a named action on a device with the given input.",

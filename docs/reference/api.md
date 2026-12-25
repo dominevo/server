@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1975 methods.**
+**263 capabilities · 1977 methods.**
 
 ## Method index
 
@@ -404,6 +404,8 @@
 | `deviceManager.setIntegrationId` | mutation | admin | device-manager |
 | `deviceManager.moveToIntegration` | mutation | admin | device-manager |
 | `deviceManager.previewDeviceOwner` | query | admin | device-manager |
+| `deviceManager.ownershipReport` | query | admin | device-manager |
+| `deviceManager.repairOwnership` | mutation | admin | device-manager |
 | `deviceManager.setLinkDeviceId` | mutation | admin | device-manager |
 | `deviceManager.setOwner` | mutation | admin | device-manager |
 | `deviceManager.setPrimaryChildEntityId` | mutation | admin | device-manager |
@@ -3122,7 +3124,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:906`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:978`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -3148,6 +3150,8 @@
 | setIntegrationId | `deviceManager.setIntegrationId` | mutation | admin | `{ deviceId: number; integrationId: string; parentDeviceId?: number \| null }` | `void` |
 | moveToIntegration | `deviceManager.moveToIntegration` | mutation | admin | `{ deviceId: number; integrationId: string }` | `{ success: true }` |
 | previewDeviceOwner | `deviceManager.previewDeviceOwner` | query | admin | `{ addonId: string; integrationId?: string }` | `DeviceOwnerPreviewSchema` |
+| ownershipReport | `deviceManager.ownershipReport` | query | admin | `void` | `DeviceOwnershipReportSchema` |
+| repairOwnership | `deviceManager.repairOwnership` | mutation | admin | `{ addonId?: string }` | `DeviceOwnershipRepairResultSchema` |
 | setLinkDeviceId | `deviceManager.setLinkDeviceId` | mutation | admin | `{ deviceId: number; linkDeviceId: number \| null }` | `void` |
 | setOwner | `deviceManager.setOwner` | mutation | admin | `{ deviceId: number; userId: string \| null }` | `void` |
 | setPrimaryChildEntityId | `deviceManager.setPrimaryChildEntityId` | mutation | admin | `{ deviceId: number; primaryChildEntityId: string \| null }` | `void` |
@@ -3217,7 +3221,7 @@
 | cleanupDeletedDevicesData | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | `{ confirm: boolean }` | `CleanupDeletedDevicesResultSchema` |
 | getDeviceUse | `deviceManager.getDeviceUse` | query | admin | `{ deviceId: number }` | `{ references: DeviceReferenceSchema[]; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[] }` |
 | repointDeviceReferences | `deviceManager.repointDeviceReferences` | mutation | admin | `{ fromDeviceId: number; toDeviceId: number; dryRun: boolean }` | `{ from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] }` |
-| removeByIntegration | `deviceManager.removeByIntegration` | mutation | admin | `{ integrationId: string }` | `{ removed: number }` |
+| removeByIntegration | `deviceManager.removeByIntegration` | mutation | admin | `{ integrationId: string }` | `{ removed: number; failed: ({ deviceId: number; name: string; error: string })[] }` |
 | getStreamProfileMap | `deviceManager.getStreamProfileMap` | query | protected | `{ deviceId: number }` | `Record<string, string \| null>` |
 | setStreamProfileMap | `deviceManager.setStreamProfileMap` | mutation | admin | `{ deviceId: number; profileMap: Record<string, string \| null> }` | `{ success: true }` |
 | probeStreams | `deviceManager.probeStreams` | mutation | admin | `{ deviceId: number }` | `({ streamId: string; width?: number; height?: number; codec?: string; fps?: number; bitrateKbps?: number })[]` |
@@ -3886,7 +3890,7 @@
 
 ### `integration-instances` → `integrationInstances.*`
 
-- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:273`
+- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:280`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IIntegrationInstancesProvider`

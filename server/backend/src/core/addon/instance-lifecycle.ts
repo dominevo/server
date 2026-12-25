@@ -7,7 +7,8 @@
  *    D984), then the addon's record, and a rollback that leaves nothing behind;
  *  - delete: refuse a fixed builtin and an instance a link still names BEFORE anything is
  *    destroyed, remove the integration's devices through the device manager (its tombstone path,
- *    D865), then the record, the registry row and the `IntegrationDeleted` event.
+ *    D865), then the record, the registry row and the `IntegrationDeleted` event. When a device
+ *    could not be removed, or the devices cannot be read, the record and the row stay (D1259).
  *
  * There is ONE create door: the registered `integration-instances` provider
  * ({@link withInstanceLifecycle}), which calls {@link createRegisteredInstance}. A seed (an
@@ -17,6 +18,7 @@
  */
 import { IntegrationRegistry } from '@dominevo/server/system'
 import type {
+  DeviceOwnershipRepairResult,
   IIntegrationInstancesProvider,
   IIntegrationRegistry,
   Integration,
@@ -35,7 +37,6 @@ import {
   SERVICE_INSTANCE_INFO_KEY,
 } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
-import { planDeleteTimeStamps } from '../../boot/integration-id-backfill'
 import { bringsDevices, describedRoleOf } from '../../api/core/integration-role'
 import { trpcUserError } from '../../api/trpc/user-error'
 import type { EventBusService } from '../events/event-bus.service'
@@ -45,19 +46,25 @@ import {
   type InstanceLifecycleWrap,
   InstanceLinksIndex,
 } from './instance-links.service'
+import type { RetireDeviceRow } from './retire-undeclared-fixed-integrations'
+
+/** A device that could not be removed with its integration. */
+export interface RemainingDevice {
+  readonly deviceId: number
+  readonly name: string
+}
 
 /** The slice of the `device-manager` singleton the delete cascade uses. */
 export interface DeviceCascadePort {
-  readonly removeByIntegration?: (input: { integrationId: string }) => Promise<{ removed: number }>
-  readonly listAll?: (input: { addonId?: string; projection?: 'slim' }) => Promise<
-    readonly {
-      id: number
-      addonId: string
-      parentDeviceId: number | null
-      integrationId?: string
-    }[]
-  >
-  readonly setIntegrationId?: (input: { deviceId: number; integrationId: string }) => Promise<void>
+  /** Give the addon's devices without an integration the one they can only belong to (D1259). */
+  readonly repairOwnership: (input: {
+    addonId?: string | undefined
+  }) => Promise<DeviceOwnershipRepairResult>
+  readonly removeByIntegration: (input: { integrationId: string }) => Promise<{
+    readonly removed: number
+    readonly failed: readonly RemainingDevice[]
+  }>
+  readonly listAll?: (input: { addonId?: string }) => Promise<readonly RetireDeviceRow[]>
 }
 
 /** What the lifecycle needs from the hub. Every member is read when used. */
@@ -355,9 +362,75 @@ export async function createRegisteredInstance(
 }
 
 /**
+ * The devices of an integration being deleted, first of all the ones of its addon that carry no
+ * integration and can only belong to this one. A device that could not be removed keeps its
+ * integration: without the row nothing in the hub would say whose it is, and the delete could not be
+ * tried again (D1259).
+ */
+async function removeOwnedDevices(
+  deps: InstanceLifecycleDeps,
+  integration: Integration,
+): Promise<void> {
+  const tags = { integrationId: integration.id, addonId: integration.addonId }
+  let remaining: readonly RemainingDevice[]
+  try {
+    remaining = await cascadeDevices(deps, integration)
+  } catch (err) {
+    deps.logger.warn('not deleted: its devices could not be checked', {
+      tags,
+      meta: { phase: 'delete', error: errMsg(err) },
+    })
+    throw trpcUserError(
+      'PRECONDITION_FAILED',
+      'system.integration-devices-unknown',
+      { integration: integration.name },
+      `"${integration.name}" was not deleted: its devices could not be checked. Try again in a moment.`,
+    )
+  }
+  if (remaining.length === 0) return
+  deps.logger.warn('not deleted: some of its devices could not be removed', {
+    tags,
+    meta: { phase: 'delete', deviceIds: remaining.map((device) => device.deviceId) },
+  })
+  const devices = remaining.map((device) => device.name).join(', ')
+  throw trpcUserError(
+    'PRECONDITION_FAILED',
+    'system.integration-devices-remain',
+    { integration: integration.name, devices },
+    `"${integration.name}" was not deleted, because these devices could not be removed: ${devices}. Try again.`,
+  )
+}
+
+/** Removes the devices and answers the ones that are still there. */
+async function cascadeDevices(
+  deps: InstanceLifecycleDeps,
+  integration: Integration,
+): Promise<readonly RemainingDevice[]> {
+  const { logger } = deps
+  const tags = { integrationId: integration.id, addonId: integration.addonId }
+  const dm = deps.deviceManager()
+  if (dm === null) throw new Error('the device manager is not running')
+  const repaired = await dm.repairOwnership({ addonId: integration.addonId })
+  if (repaired.status === 'unreadable') throw new Error(repaired.reason)
+  const [unclaimed] = repaired.failed
+  if (unclaimed !== undefined) {
+    throw new Error(`device ${unclaimed.deviceId} was not claimed: ${unclaimed.error}`)
+  }
+  if (repaired.left.length > 0) {
+    logger.warn('devices of the addon without an integration stay: nothing says whose they are', {
+      tags,
+      meta: { phase: 'delete', deviceIds: repaired.left.map((device) => device.deviceId) },
+    })
+  }
+  const { removed, failed } = await dm.removeByIntegration({ integrationId: integration.id })
+  logger.info('cascade-removed devices', { tags, meta: { phase: 'delete', removed } })
+  return failed
+}
+
+/**
  * Delete the integration `integration`: the devices it owns, its record, its registry row, and
  * announce it. A fixed builtin and an instance a link still names are refused BEFORE the first
- * mutation: the device cascade is best-effort and cannot be undone.
+ * mutation: the device cascade cannot be undone.
  */
 export async function deleteRegisteredInstance(
   deps: InstanceLifecycleDeps,
@@ -381,66 +454,7 @@ export async function deleteRegisteredInstance(
     meta: { phase: 'delete', name: integration.name },
   })
 
-  // Cascade-delete every live device whose integrationId matches. Best-effort: a device-removal
-  // hiccup must not abort the integration delete; log and continue so the record and the event
-  // always fire.
-  const dm = deps.deviceManager()
-
-  // Claim legacy un-tagged devices BEFORE the cascade. Devices created before stamping carry no
-  // integrationId, so `removeByIntegration` would leave them orphaned once the integration is
-  // gone. While the row still exists, stamp the unambiguous ones.
-  if (dm?.listAll && dm?.setIntegrationId) {
-    try {
-      const [integrations, devices] = await Promise.all([
-        reg.listIntegrations(),
-        dm.listAll({ addonId: integration.addonId, projection: 'slim' }),
-      ])
-      const stamps = planDeleteTimeStamps(
-        id,
-        integrations.map((i) => ({ id: i.id, addonId: i.addonId })),
-        devices.map((d) => ({
-          id: d.id,
-          addonId: d.addonId,
-          parentDeviceId: d.parentDeviceId,
-          ...(d.integrationId !== undefined ? { integrationId: d.integrationId } : {}),
-        })),
-      )
-      for (const stamp of stamps) {
-        await dm.setIntegrationId({ deviceId: stamp.deviceId, integrationId: stamp.integrationId })
-      }
-      if (stamps.length > 0) {
-        logger.info('claimed legacy un-tagged devices for cascade', {
-          tags: { integrationId: id, addonId: integration.addonId },
-          meta: { phase: 'delete', claimed: stamps.length },
-        })
-      }
-    } catch (err) {
-      logger.warn('legacy device claim failed (best-effort — continuing)', {
-        tags: { integrationId: id },
-        meta: { phase: 'delete', error: errMsg(err) },
-      })
-    }
-  }
-
-  if (dm?.removeByIntegration) {
-    try {
-      const result = await dm.removeByIntegration({ integrationId: id })
-      logger.info('cascade-removed devices', {
-        tags: { integrationId: id },
-        meta: { phase: 'delete', removed: result.removed },
-      })
-    } catch (err) {
-      logger.warn('device cascade-remove failed (best-effort — continuing)', {
-        tags: { integrationId: id },
-        meta: { phase: 'delete', error: errMsg(err) },
-      })
-    }
-  } else {
-    logger.warn('device-manager not available — skipping cascade device removal', {
-      tags: { integrationId: id },
-      meta: { phase: 'delete' },
-    })
-  }
+  await removeOwnedDevices(deps, integration)
 
   // The record and its keychain refs go first; a refusal stops here, with the registry row still
   // naming what was not removed.

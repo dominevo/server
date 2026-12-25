@@ -9,4 +9,8 @@ export {
   type FakeAddonContextOptions,
   type FakeSettings,
 } from './addon/fake-addon-context.js'
+export {
+  type ProviderOwnershipContract,
+  providerOwnershipViolations,
+} from './addon/provider-ownership-contract.js'
 export { appRulesContractFixture } from './capabilities/__tests__/fixtures/app-rules-contract.js'

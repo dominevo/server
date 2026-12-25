@@ -776,5 +776,7 @@
   "app-rules.refused.devices-unreadable": "The access to the chosen devices cannot be checked right now; try again in a moment.",
   "app-rules.refused.bad-answer": "The add-on gave an answer that does not belong to this rule.",
   "app-rules.invalid-device": "Choose devices from the list.",
-  "calendars.rules.cannotTest": "Calendar rules cannot be tested."
+  "calendars.rules.cannotTest": "Calendar rules cannot be tested.",
+  "system.integration-devices-remain": "\"{integration}\" was not deleted, because these devices could not be removed: {devices}. Try again.",
+  "system.integration-devices-unknown": "\"{integration}\" was not deleted: its devices could not be checked. Try again in a moment."
 }

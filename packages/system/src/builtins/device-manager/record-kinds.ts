@@ -41,6 +41,13 @@ const AdoptionModeBodySchema: z.ZodType<AdoptionModeBody> = z.object({
   integrationId: z.string(),
   adoptMode: AdoptModeSchema,
 })
+/** When the hub starts giving devices their missing integration by itself (D1259). */
+export interface OwnershipRepairBody {
+  readonly repairsFrom: number
+}
+const OwnershipRepairBodySchema: z.ZodType<OwnershipRepairBody> = z.object({
+  repairsFrom: z.number(),
+})
 const AdoptionRecordBodySchema: z.ZodType<AdoptionRecord> = AdoptionRecordSchema
 
 const _deviceManagerRecordKinds = defineRecordKinds({
@@ -142,6 +149,18 @@ const _deviceManagerRecordKinds = defineRecordKinds({
       none: 'a link lives as long as both its devices; a dismissal is sticky (operator intent)',
     },
   },
+  'ownership-repair': {
+    schema: OwnershipRepairBodySchema,
+    class: 'config',
+    writeTrigger:
+      'the first report of the devices without an integration sets when the hub starts repairing them by itself; `repairOwnership` for the whole hub sets it to now (D1259)',
+    device: 'none',
+    at: 'none',
+    indexes: [],
+    retention: {
+      none: 'one row for the life of the hub',
+    },
+  },
 }) satisfies IsolatedRecordKinds
 
 export type DeviceManagerRecordKindsMap = {
@@ -150,6 +169,7 @@ export type DeviceManagerRecordKindsMap = {
   readonly tombstones: DefinedRecordKind<z.ZodType<DeviceTombstoneBody>>
   readonly 'discovery-proposals': DefinedRecordKind<z.ZodType<DiscoveryProposalBody>>
   readonly 'identity-links': DefinedRecordKind<z.ZodType<IdentityLinkBody>>
+  readonly 'ownership-repair': DefinedRecordKind<z.ZodType<OwnershipRepairBody>>
   readonly rooms: DefinedRecordKind<z.ZodType<RoomBody>>
   readonly areas: DefinedRecordKind<z.ZodType<AreaBody>>
   readonly zones: DefinedRecordKind<z.ZodType<ZoneBody>>

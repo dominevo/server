@@ -33,6 +33,7 @@ import type {
   IDeviceAdoptionProvider,
   IDeviceOpsProvider,
   InferProvider,
+  RecordsAccess,
 } from '@dominevo/types'
 import {
   BaseAddon,
@@ -101,7 +102,7 @@ import { DeviceEventPropagator } from './device-event-propagator.js'
 import { createDeviceManagerExtensionProvider } from './device-extension-linked-slot.js'
 import { setAttachedIdentifiers, setIdentifiers } from './device-identifiers-action.js'
 import { DeviceIdentityIndex } from './device-identity-index.js'
-import { DeviceOwners } from './device-owner.js'
+import { DeviceOwners, type DeviceOwnersDeps } from './device-owner.js'
 import { adoptOwned, type OwnedCreationDeps } from './owned-creation.js'
 import { getLinkedDevices, getLinkedDevicesBatch } from './device-linked-devices.js'
 import * as linkedPicks from './device-linked-picks.js'
@@ -153,6 +154,8 @@ import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-ba
 import { runLocationBackfillAtBoot } from './location-alignment.js'
 import { applyChildNativeCapsChange, ownerCapListing } from './child-native-caps.js'
 import { createMigrationGuard } from './migrate-guard.js'
+import { OwnershipAlerts } from './ownership-alerts.js'
+import { OwnershipRepair, OwnershipRepairStart } from './ownership-repair.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 import { createRemovalCleanup, type RemovalCleanup } from './removal-cleanup.js'
 import { createRemovalFence, type RemovalFence } from './removal-fence.js'
@@ -394,12 +397,7 @@ export class DeviceManagerAddon extends BaseAddon {
     return new DeviceOwners({
       metaStore,
       logger: this.ctx.logger,
-      listIntegrations: () => this.ctx.api.integrations.list.query(),
-      instancesOf: (addonId) =>
-        this.capabilityRegistry?.getProviderByAddon<IIntegrationInstancesProvider>(
-          'integration-instances',
-          addonId,
-        ) ?? null,
+      ...this.integrationReads(),
       addonName: async (addonId) => {
         const roster = await this.ctx.api.addons.list.query({})
         return roster.find((item) => item.manifest.id === addonId)?.manifest.name ?? null
@@ -413,6 +411,59 @@ export class DeviceManagerAddon extends BaseAddon {
           data: { deviceId, field: 'integrationId', value: integrationId },
         }),
     })
+  }
+
+  private integrationReads(): Pick<DeviceOwnersDeps, 'listIntegrations' | 'instancesOf'> {
+    return {
+      listIntegrations: () => this.ctx.api.integrations.list.query(),
+      instancesOf: (addonId) =>
+        this.capabilityRegistry?.getProviderByAddon<IIntegrationInstancesProvider>(
+          'integration-instances',
+          addonId,
+        ) ?? null,
+    }
+  }
+
+  /** Repairs the devices that have no valid integration, on what can change the answer (D1259). */
+  private makeOwnershipRepair(
+    owners: DeviceOwners,
+    metaStore: DeviceMetaStore,
+    records: Pick<RecordsAccess, 'kind'>,
+  ): OwnershipRepair {
+    const logger = this.ctx.logger.child('device-ownership')
+    const ownership = new OwnershipRepair({
+      owners,
+      metaStore,
+      logger,
+      ...this.integrationReads(),
+      installed: async () =>
+        (await this.ctx.api.addons.list.query({})).map(({ manifest }) => ({
+          id: manifest.id,
+          capabilities: manifest.capabilities,
+        })),
+      start: OwnershipRepairStart.of(records),
+      alerts: new OwnershipAlerts({
+        list: (limit) => this.ctx.api.alerts.list.query({ limit }),
+        raise: (alert) => this.ctx.api.alerts.emit.mutate(alert),
+        close: (alertId, at) =>
+          this.ctx.api.alerts.update.mutate({
+            alertId,
+            patch: { status: 'completed', updatedAt: at },
+          }),
+        addonName: (addonId) => owners.nameOf(addonId),
+        logger,
+      }),
+    })
+    this.subscribe({ category: EventCategory.SystemBoot }, () => ownership.requestPass())
+    this.subscribe({ category: EventCategory.IntegrationInstancesChanged }, () =>
+      ownership.requestPass(),
+    )
+    this.subscribe({ category: EventCategory.SystemReadyState }, (event) => {
+      if (event.data.capName === 'integration-instances' && event.data.state === 'ready') {
+        ownership.requestPass()
+      }
+    })
+    return ownership
   }
 
   /** Wait for a device-provider by addonId, returning null on timeout. */
@@ -1103,6 +1154,7 @@ export class DeviceManagerAddon extends BaseAddon {
 
     // Which integration owns a device (D1256): every door that adds one asks this.
     const owners = this.makeDeviceOwners(metaStore)
+    const ownership = this.makeOwnershipRepair(owners, metaStore, records)
 
     // Dependency context the extracted provider-method modules
     // (`device-meta-actions`, `device-queries`) consume. Bundles the meta store,
@@ -1138,6 +1190,7 @@ export class DeviceManagerAddon extends BaseAddon {
       secretConfigPaths: this.secretConfigPaths,
       requireDeviceOps,
       owners,
+      ownership,
       get provider(): IDeviceManagerProvider {
         return provider
       },
@@ -1290,6 +1343,8 @@ export class DeviceManagerAddon extends BaseAddon {
       setIntegrationId: (input) => metaActions.setIntegrationId(pctx, input),
       moveToIntegration: (input) => metaActions.moveToIntegration(pctx, input),
       previewDeviceOwner: (input) => queries.previewDeviceOwner(pctx, input),
+      ownershipReport: () => ownership.report(),
+      repairOwnership: ({ addonId }) => ownership.repair(addonId),
       setLinkDeviceId: (input) => metaActions.setLinkDeviceId(pctx, input),
       setOwner: (input) => metaActions.setOwner(pctx, input),
       setPrimaryChildEntityId: (input) => metaActions.setPrimaryChildEntityId(pctx, input),

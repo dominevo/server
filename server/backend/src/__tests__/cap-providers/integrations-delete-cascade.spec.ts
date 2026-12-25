@@ -61,11 +61,19 @@ function makeLoggingService(log = makeLogger()) {
 
 function makeCapabilityRegistry(
   removeByIntegration:
-    | ((input: { integrationId: string }) => Promise<{ removed: number }>)
-    | null = vi.fn(async () => ({ removed: 2 })),
+    | ((input: { integrationId: string }) => Promise<{ removed: number; failed: never[] }>)
+    | null = vi.fn(async () => ({ removed: 2, failed: [] })),
 ): CapabilityRegistry {
+  const repairOwnership = async () => ({
+    status: 'answered',
+    assigned: [],
+    failed: [],
+    left: [],
+  })
   return {
-    getSingleton: vi.fn((_cap: string) => (removeByIntegration ? { removeByIntegration } : null)),
+    getSingleton: vi.fn((_cap: string) =>
+      removeByIntegration ? { removeByIntegration, repairOwnership } : null,
+    ),
   } as unknown as CapabilityRegistry
 }
 
@@ -111,7 +119,7 @@ describe('integrations.delete cascade-removes devices via removeByIntegration', 
     const fixed = { ...makeIntegration(), info: { fixed: true } } as unknown as Integration
     integrationReg = makeIntegrationRegistry(fixed)
     addonReg = makeAddonRegistry(integrationReg)
-    const removeByIntegration = vi.fn(async () => ({ removed: 1 }))
+    const removeByIntegration = vi.fn(async () => ({ removed: 1, failed: [] }))
     const capReg = makeCapabilityRegistry(removeByIntegration)
 
     const provider = build(capReg)
@@ -124,7 +132,7 @@ describe('integrations.delete cascade-removes devices via removeByIntegration', 
   })
 
   it('calls removeByIntegration with the integration id before deleteIntegration', async () => {
-    const removeByIntegration = vi.fn(async () => ({ removed: 3 }))
+    const removeByIntegration = vi.fn(async () => ({ removed: 3, failed: [] }))
     const capReg = makeCapabilityRegistry(removeByIntegration)
 
     const provider = build(capReg)
@@ -155,7 +163,7 @@ describe('integrations.delete cascade-removes devices via removeByIntegration', 
   })
 
   it('logs the removed count from removeByIntegration', async () => {
-    const removeByIntegration = vi.fn(async () => ({ removed: 5 }))
+    const removeByIntegration = vi.fn(async () => ({ removed: 5, failed: [] }))
     const capReg = makeCapabilityRegistry(removeByIntegration)
 
     const provider = build(capReg)
@@ -167,58 +175,31 @@ describe('integrations.delete cascade-removes devices via removeByIntegration', 
     )
   })
 
-  it('does NOT abort the integration delete when removeByIntegration throws (best-effort)', async () => {
-    const removeByIntegration = vi.fn(async () => {
-      throw new Error('device-manager transient error')
-    })
-    const capReg = makeCapabilityRegistry(removeByIntegration)
-
-    const provider = build(capReg)
-
-    // Should NOT throw
-    await expect(provider.delete({ id: INTEGRATION_ID })).resolves.toEqual({
-      success: true,
-      deletedId: INTEGRATION_ID,
-    })
-
-    // Integration record deletion and event still fire
-    expect(integrationReg.deleteIntegration).toHaveBeenCalledOnce()
-    expect(eb.emit).toHaveBeenCalledOnce()
-
-    // A warning is logged
+  it.each([
+    [
+      'removeByIntegration throws',
+      () =>
+        makeCapabilityRegistry(
+          vi.fn(async () => {
+            throw new Error('device-manager transient error')
+          }),
+        ),
+    ],
+    ['there is no capability registry', () => null],
+    ['the device manager is not registered', () => makeCapabilityRegistry(null)],
+  ])('keeps the integration when %s', async (_case, registry) => {
+    const provider = build(registry())
+    await expect(provider.delete({ id: INTEGRATION_ID })).rejects.toThrow(/was not deleted/)
+    expect(integrationReg.deleteIntegration).not.toHaveBeenCalled()
+    expect(eb.emit).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledWith(
-      'device cascade-remove failed (best-effort — continuing)',
-      expect.anything(),
-    )
-  })
-
-  it('warns and skips cascade when capabilityRegistry is null', async () => {
-    const provider = build(null)
-    await provider.delete({ id: INTEGRATION_ID })
-
-    expect(integrationReg.deleteIntegration).toHaveBeenCalledOnce()
-    expect(eb.emit).toHaveBeenCalledOnce()
-    expect(log.warn).toHaveBeenCalledWith(
-      'device-manager not available — skipping cascade device removal',
-      expect.anything(),
-    )
-  })
-
-  it('warns and skips cascade when device-manager singleton is not registered', async () => {
-    const capReg = makeCapabilityRegistry(null)
-
-    const provider = build(capReg)
-    await provider.delete({ id: INTEGRATION_ID })
-
-    expect(integrationReg.deleteIntegration).toHaveBeenCalledOnce()
-    expect(log.warn).toHaveBeenCalledWith(
-      'device-manager not available — skipping cascade device removal',
+      'not deleted: its devices could not be checked',
       expect.anything(),
     )
   })
 
   it('deletes an integration whose addon is installed but down (no provider): record row, cascade, event', async () => {
-    const removeByIntegration = vi.fn(async () => ({ removed: 1 }))
+    const removeByIntegration = vi.fn(async () => ({ removed: 1, failed: [] }))
     const provider = build(makeCapabilityRegistry(removeByIntegration))
     // makeAddonRegistry answers no provider for any addon: the addon crashed.
     await expect(provider.delete({ id: INTEGRATION_ID })).resolves.toEqual({
@@ -228,55 +209,6 @@ describe('integrations.delete cascade-removes devices via removeByIntegration', 
     expect(removeByIntegration).toHaveBeenCalledWith({ integrationId: INTEGRATION_ID })
     expect(integrationReg.deleteIntegration).toHaveBeenCalledWith(INTEGRATION_ID)
     expect(eb.emit).toHaveBeenCalledOnce()
-  })
-
-  it('stamps legacy un-tagged devices of the addon BEFORE cascade so they are removed too', async () => {
-    const removeByIntegration = vi.fn(async () => ({ removed: 1 }))
-    const setIntegrationId = vi.fn(
-      async (_input: { deviceId: number; integrationId: string }) => undefined,
-    )
-    // One un-tagged top-level device of the integration's addon (claimable),
-    // one already-tagged (skip), one child (skip), one other-addon (skip).
-    const listAll = vi.fn(async () => [
-      { id: 4, addonId: ADDON_ID, parentDeviceId: null },
-      { id: 5, addonId: ADDON_ID, parentDeviceId: null, integrationId: INTEGRATION_ID },
-      { id: 6, addonId: ADDON_ID, parentDeviceId: 4 },
-      { id: 7, addonId: 'provider-other', parentDeviceId: null },
-    ])
-    const capReg = {
-      getSingleton: vi.fn(() => ({ removeByIntegration, listAll, setIntegrationId })),
-    } as unknown as CapabilityRegistry
-
-    const provider = build(capReg)
-    await provider.delete({ id: INTEGRATION_ID })
-
-    // Only device 4 is claimed (untagged, top-level, this addon's single integration).
-    expect(setIntegrationId).toHaveBeenCalledOnce()
-    expect(setIntegrationId).toHaveBeenCalledWith({ deviceId: 4, integrationId: INTEGRATION_ID })
-    // Cascade still runs after the claim.
-    expect(removeByIntegration).toHaveBeenCalledWith({ integrationId: INTEGRATION_ID })
-  })
-
-  it('claim failure does not abort the integration delete (best-effort)', async () => {
-    const removeByIntegration = vi.fn(async () => ({ removed: 0 }))
-    const setIntegrationId = vi.fn(async () => {
-      throw new Error('stamp boom')
-    })
-    const listAll = vi.fn(async () => [{ id: 4, addonId: ADDON_ID, parentDeviceId: null }])
-    const capReg = {
-      getSingleton: vi.fn(() => ({ removeByIntegration, listAll, setIntegrationId })),
-    } as unknown as CapabilityRegistry
-
-    const provider = build(capReg)
-    await expect(provider.delete({ id: INTEGRATION_ID })).resolves.toEqual({
-      success: true,
-      deletedId: INTEGRATION_ID,
-    })
-    expect(integrationReg.deleteIntegration).toHaveBeenCalledOnce()
-    expect(log.warn).toHaveBeenCalledWith(
-      'legacy device claim failed (best-effort — continuing)',
-      expect.anything(),
-    )
   })
 
   it('throws when the integration is not found (guard still fires before cascade)', async () => {

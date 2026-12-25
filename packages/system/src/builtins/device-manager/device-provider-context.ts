@@ -34,6 +34,7 @@ import type { DiscoveryOrchestratorDeps } from './discovery-orchestrator.js'
 import type { FieldClaimsIndex } from './field-claims-index.js'
 import type { OwnedCaps } from './field-ownership.js'
 import type { MigrationGuard } from './migrate-guard.js'
+import type { OwnershipRepair } from './ownership-repair.js'
 import type { DeviceTombstoneStore } from './device-tombstone-store.js'
 import type { RemovalHookDeps } from './device-removal-hooks.js'
 import type { RemovalCleanup } from './removal-cleanup.js'
@@ -175,6 +176,8 @@ export interface ProviderContext {
   requireDeviceOps(deviceId: number): IDeviceOpsProvider
   /** Which integration owns a device: the one place that decides and writes it (D1256). */
   readonly owners: DeviceOwners
+  /** Repairs a device that ended up without an integration (D1259). */
+  readonly ownership: Pick<OwnershipRepair, 'requestPass'>
   /** The assembled `IDeviceManagerProvider`, resolved lazily so the few methods
    *  that self-call sibling cap methods (`remove` → `removeDevice`,
    *  `removeByIntegration` → `remove`, `enable`/`disable` → `setDisabled`,

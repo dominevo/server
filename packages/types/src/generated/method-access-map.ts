@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1975 method paths across 263 capabilities.
+ * Coverage: 1977 method paths across 263 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -482,6 +482,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.loadRuntimeState': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.migrateDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.moveToIntegration': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.ownershipReport': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.persistConfig': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.placeAreaUnder': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.placeDeviceInArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -503,6 +504,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.renameSiteZone': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.renderDeviceTemplates': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.repairMigrationSecrets': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.repairOwnership': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.repointDeviceReferences': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.reportDiscoveryObservations': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.runDeviceAction': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,

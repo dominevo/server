@@ -56,7 +56,7 @@ import {
   secureRawDeclaredSecrets,
 } from './device-config-secrets.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import type { PersistedDeviceMeta } from './device-meta-types.js'
+import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { removalHookStep } from './device-removal-hooks.js'
 import { splitRuntimeBlob } from './field-ownership.js'
@@ -461,6 +461,7 @@ export async function registerDevice(
     areaFilledIds,
     filledRole,
     inheritedOwner,
+    withoutOwner,
   } = await pctx.metaStore.withMetaWriteLock(async () => {
     // Persist the full meta record. The kernel's `create()`
     // shortcut writes operator-supplied `name` + `location`
@@ -689,6 +690,7 @@ export async function registerDevice(
     })
     return {
       inheritedOwner,
+      withoutOwner: resolvedParentId === null && !hasOwner(existingMeta),
       isFirstRegistration: isFirst,
       storedFeatures: settledFeatures,
       exportFingerprint: fingerprint,
@@ -706,6 +708,8 @@ export async function registerDevice(
     for (const ownedId of inheritedOwner.deviceIds) {
       pctx.owners.announce(ownedId, inheritedOwner.integrationId)
     }
+  } else if (withoutOwner) {
+    pctx.ownership.requestPass()
   }
   if (filledRole !== null) {
     pctx.host.ctx.eventBus.emit({

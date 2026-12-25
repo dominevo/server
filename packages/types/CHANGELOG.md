@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An integration's kind can declare how its devices are added; the hub reports the devices that have no valid integration, and repairs them on request
+
 ## [0.1.146] - 2026-12-25
 
 ### Changed

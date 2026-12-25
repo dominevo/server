@@ -68,7 +68,7 @@ Only the hub makes a default integration: an addon that adds a device by itself 
 An integration created for an add that the provider then fails stays: the next try uses it. A manual add
 that fails after the provider reserved its row leaves that empty row, without an owner; a retry uses it. A caller that
 names a disabled integration is obeyed; only the default choice refuses a switched-off one. Devices without
-an owner from before this rule are still repaired by the boot backfill.
+an owner from before this rule are reported and repaired as [D1259](adr-1259-a-device-without-an-integration-is-reported-first-and-repaired-only-when-it-can-belong-to-one.md) says.
 
 An addon that declares its connection wrongly (a kind that cannot be tested, yet needs an address) would be
 given an integration that reaches nothing. A new provider with a connection must declare `canTest`.

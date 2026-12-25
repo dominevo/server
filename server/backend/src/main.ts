@@ -234,7 +234,6 @@ import { UsedBridgeIds } from './auth/used-bridge-ids.js'
 import { NativeLinkCompletions } from './auth/native-link-completions.js'
 import { loadBootstrapConfig, setupInfra } from './boot/boot-config'
 import { loadPlatformKeychainKey } from './boot/platform-keychain-key'
-import { runIntegrationIdBackfill } from './boot/integration-id-backfill'
 import { PostBootService } from './boot/post-boot.service'
 import { dropRetiredHubAddressEnv } from './boot/retired-public-url-env'
 import { AddonPackageService } from './core/addon/addon-package.service'
@@ -2471,64 +2470,6 @@ async function bootstrap() {
     addonRoot: process.env['DOMINEVO_ADDONS_DIR'] ?? path.join(dataPath, 'addons'),
     log: (line) => logger.info(line),
   })
-
-  // One-time backfill: stamp integrationId on devices created before the
-  // device-manager forwarder started stamping it (legacy camera providers),
-  // so deleting their integration cascades them. Idempotent — only touches
-  // untagged top-level devices of single-instance addons.
-  try {
-    const dmForBackfill = capabilityRegistry.getSingleton('device-manager') as {
-      listAll?: (input: { addonId?: string }) => Promise<
-        readonly {
-          id: number
-          addonId: string
-          parentDeviceId: number | null
-          integrationId?: string
-        }[]
-      >
-      setIntegrationId?: (input: { deviceId: number; integrationId: string }) => Promise<void>
-    } | null
-    const integrationRegistry = addonRegistry.getIntegrationRegistry()
-    if (dmForBackfill?.listAll && dmForBackfill?.setIntegrationId && integrationRegistry) {
-      const listAll = dmForBackfill.listAll
-      const setIntegrationId = dmForBackfill.setIntegrationId
-      const backfillLogger = loggingService.createLogger('integration-backfill')
-      await runIntegrationIdBackfill({
-        listIntegrations: async () =>
-          (await integrationRegistry.listIntegrations()).map((i) => ({
-            id: i.id,
-            addonId: i.addonId,
-          })),
-        listDevices: async () =>
-          (await listAll({})).map((d) => ({
-            id: d.id,
-            addonId: d.addonId,
-            parentDeviceId: d.parentDeviceId,
-            integrationId: d.integrationId,
-          })),
-        setIntegrationId: (deviceId, integrationId) =>
-          setIntegrationId({ deviceId, integrationId }),
-        logger: {
-          info: (message, meta) => backfillLogger.info(message, { meta }),
-          warn: (message, meta) => backfillLogger.warn(message, { meta }),
-        },
-      })
-    } else {
-      // Silence reads as "never happened": the registry is wired asynchronously, so a skip here is
-      // a backfill that did not run this boot.
-      loggingService.createLogger('integration-backfill').warn('integrationId backfill skipped', {
-        meta: {
-          deviceManager: dmForBackfill !== null,
-          integrationRegistry: integrationRegistry !== null,
-          reason: addonRegistry.getIntegrationRegistryUnavailableReason(),
-        },
-      })
-    }
-  } catch (err) {
-    loggingService.createLogger('integration-backfill').warn('integrationId backfill failed', {
-      meta: { error: err instanceof Error ? err.message : String(err) },
-    })
-  }
 }
 
 /**

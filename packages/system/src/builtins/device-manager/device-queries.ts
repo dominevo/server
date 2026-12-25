@@ -1082,14 +1082,23 @@ export async function removeByIntegration(
     (row) => row.meta.parentDeviceId === null,
   )
   let removed = 0
-  for (const parent of parents) {
+  const failed: Awaited<ReturnType<IDeviceManagerProvider['removeByIntegration']>>['failed'] = []
+  for (const { meta } of parents) {
     // Use `remove` so the full cascade (children + live device teardown +
     // persistence cleanup + events) happens exactly once per parent. A parent
     // a concurrent remove already took is a no-op inside it.
-    await pctx.provider.remove({ deviceId: parent.meta.id })
-    removed++
+    try {
+      await pctx.provider.remove({ deviceId: meta.id })
+      removed++
+    } catch (err) {
+      failed.push({ deviceId: meta.id, name: meta.name, error: errMsg(err) })
+      pctx.host.ctx.logger.warn('a device of a deleted integration could not be removed', {
+        tags: { deviceId: meta.id, integrationId },
+        meta: { error: errMsg(err) },
+      })
+    }
   }
-  return { removed }
+  return { removed, failed }
 }
 
 export async function getStreamProfileMap(

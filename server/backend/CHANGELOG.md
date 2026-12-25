@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Deleting an integration is refused, and says which devices, when some of its devices could not be removed: before, it left them without an integration
+
 ## [0.1.216] - 2026-12-25
 
 ### Changed

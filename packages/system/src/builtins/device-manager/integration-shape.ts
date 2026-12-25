@@ -10,8 +10,13 @@
  * The signal: a kind is `direct` when it has no connection to test AND the addon finds its devices
  * on the network or can hold only one integration. "No test" alone is not enough: a broker-backed
  * addon may leave its test to the broker; such an addon holds several and discovers nothing.
+ * A kind that declares `addDevice` is taken at its word.
  */
-import type { IntegrationInstance, IntegrationInstanceDescription } from '@dominevo/types'
+import type {
+  IntegrationInstance,
+  IntegrationInstanceDescription,
+  IntegrationInstanceKind,
+} from '@dominevo/types'
 
 export type DeviceKindShape = 'direct' | 'connection'
 
@@ -22,6 +27,11 @@ export interface DeviceKind {
   readonly addonDefault: boolean
 }
 
+function shapeOfKind(kind: IntegrationInstanceKind, inferredDirect: boolean): DeviceKindShape {
+  const direct = kind.addDevice === undefined ? inferredDirect : kind.addDevice !== 'children'
+  return direct ? 'direct' : 'connection'
+}
+
 /** The kinds that bring devices. Empty: the addon declares its devices have no integration. */
 export function deviceKindsOf(description: IntegrationInstanceDescription): readonly DeviceKind[] {
   const direct = description.discovery?.mode === 'lan' || description.instanceMode === 'single'
@@ -29,7 +39,7 @@ export function deviceKindsOf(description: IntegrationInstanceDescription): read
     .filter((kind) => (kind.role ?? description.role) === 'devices')
     .map((kind) => ({
       id: kind.id,
-      shape: direct && !(kind.canTest ?? description.canTest) ? 'direct' : 'connection',
+      shape: shapeOfKind(kind, direct && !(kind.canTest ?? description.canTest)),
       addonDefault: kind.creatable === false,
     }))
 }
