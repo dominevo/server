@@ -7,7 +7,7 @@
  *  - drop `raiseSuppressed` on the snooze branch -> "a snoozed raise" fails;
  *  - drop the `suppressed` check of `isReallySent` -> "the inbox skips" fails.
  */
-import { DOMINEVO_APP_TARGET_KIND } from '@dominevo/types'
+import { DOMINEVO_APP_TARGET_KIND, type NotificationFace } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { categoryOf } from '../category-of.js'
@@ -64,6 +64,7 @@ function harness(
     snoozeId?: string
     target?: Partial<NcTargetRef>
     media?: Record<string, NcRaisedMediaState>
+    face?: NotificationFace
   } = {},
 ) {
   const sends: NcSendInput[] = []
@@ -91,6 +92,7 @@ function harness(
     now: () => NOW,
     snoozeGate: async () => opts.snoozeId ?? null,
     categoryOf: (entry) => categoryOf(entry, { ruleFor: () => null }),
+    ...(opts.face !== undefined ? { raisedFace: async () => opts.face } : {}),
     ...(opts.media !== undefined
       ? { raisedMediaState: async (id: string) => opts.media?.[id] ?? 'unknown' }
       : {}),
@@ -143,6 +145,30 @@ describe('a raised row at delivery', () => {
     const h = harness({ media: {} })
     await h.dispatcher.deliver(entryOf({}, true))
     expect(h.sends[0]!.notification.attachments).toHaveLength(2)
+  })
+
+  const FACE: NotificationFace = { id: 'face-1', name: 'Agenda', glyph: 'bell', color: '#336699' }
+  const OWN_APP = { kind: DOMINEVO_APP_TARGET_KIND, liveGrant: true }
+
+  it('wears the face of its app on a phone it reaches directly', async () => {
+    const h = harness({ face: FACE, target: OWN_APP })
+    await h.dispatcher.deliver(entryOf())
+    expect(h.sends[0]!.notification.face).toEqual(FACE)
+  })
+
+  it.each([
+    ['a group, which puts its own on', { ...OWN_APP, memberIds: ['tgt-2'] }],
+    ['a destination that is not the app', { kind: 'ntfy' }],
+  ])('names no face to %s', async (_who, target) => {
+    const h = harness({ face: FACE, target })
+    await h.dispatcher.deliver(entryOf())
+    expect(h.sends[0]!.notification).not.toHaveProperty('face')
+  })
+
+  it('is sent the same when its app has no face', async () => {
+    const h = harness({ target: OWN_APP })
+    expect((await h.dispatcher.deliver(entryOf())).ok).toBe(true)
+    expect(h.sends[0]!.notification).not.toHaveProperty('face')
   })
 
   it('a snoozed raise sends nothing and is marked suppressed', async () => {

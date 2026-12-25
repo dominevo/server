@@ -146,6 +146,12 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         // An answer to a raised notification goes back to the addon that raised it.
         deliverAnswer: (addonId, input) =>
           api.notificationAnswers.deliver.mutate({ addonId, ...input }),
+        appFace: (addonId, appId, language) =>
+          api.apps.faceOf.query({
+            addonId,
+            ...(appId !== undefined ? { appId } : {}),
+            language,
+          }),
         whoMaySee: (addonId, input) =>
           api.notificationAudience.whoMaySee.query({ addonId, ...input }),
       },

@@ -457,6 +457,7 @@ import { mayReadRow } from './audience/concerns.js'
 import { drawnContent, moreRowsWords } from './drawn-content.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
+import { NcRaisedFaces } from './raise/raised-face.js'
 import { raiseOf } from './raise/raise-row.js'
 import { choiceRowOf, type NcRaiseChoicePorts } from './raise-choice-plane.js'
 
@@ -1580,8 +1581,19 @@ export class NotificationCenter implements NcEventConsumer {
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })
     const { listUsers } = deps
+    const appFace = deps.raise?.appFace
+    const raisedFaces =
+      appFace === undefined
+        ? undefined
+        : new NcRaisedFaces({
+            logger: this.logger.child('raised-face'),
+            language: () => this.texts.language,
+            read: (addonId, appId) => appFace(addonId, appId, this.texts.language),
+            ...(deps.now !== undefined ? { now: deps.now } : {}),
+          })
     this.dispatcher = new NcDispatcher({
       ...deps.dispatcher,
+      ...(raisedFaces !== undefined ? { raisedFace: (raise) => raisedFaces.faceOf(raise) } : {}),
       // Who may be told about what an addon limits (planning#1589), asked at every send.
       audience: new NcAudienceGate({
         declares: async (addonId) =>
@@ -1720,6 +1732,7 @@ export class NotificationCenter implements NcEventConsumer {
             more: (left) => moreRowsWords(this.texts)(left),
             describeArtifact: deps.raise.describeArtifact,
             addonState: raiseAddonState,
+            ...(raisedFaces !== undefined ? { warmFace: (raise) => raisedFaces.warm(raise) } : {}),
             ...(this.reviewSets !== null &&
             deps.contentBlobs !== undefined &&
             deps.dispatcher.deliveryIndex !== undefined

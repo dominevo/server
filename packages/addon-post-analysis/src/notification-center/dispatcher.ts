@@ -42,6 +42,7 @@ import {
   NOTIFIER_GROUP_KIND,
   type NotificationAction,
   type NotificationCategory,
+  type NotificationFace,
   type NotificationField,
   resolveDeliveryParams,
   type ViewerLinkBase,
@@ -146,6 +147,7 @@ import {
   type NcRaiseSuppressedMark,
 } from './raise/raise-row.js'
 import { raisedChoiceActions } from './raise/raise-choices.js'
+import type { RaisedFaceSubject } from './raise/raised-face.js'
 import type {
   NcConfirmTileCounts,
   NcDeliverResult,
@@ -397,6 +399,13 @@ export interface NcRuleAiBodyInput {
   readonly templateNamesAi: boolean
 }
 
+/** One person's own app, reached directly and not through a group. */
+function isOwnApp(target: NcTargetRef): boolean {
+  return (
+    target.liveGrant === true && target.ownerUserId !== undefined && target.memberIds === undefined
+  )
+}
+
 /** Canonical notification input handed to `notification-output.send`. */
 export interface NcNotificationInput {
   readonly body: string
@@ -434,6 +443,8 @@ export interface NcNotificationInput {
    * (planning#1259, #1285).
    */
   readonly memberAttachments?: Readonly<Record<string, ReadonlyArray<NcNotificationAttachment>>>
+  /** The sender the phone shows: set only on a raised row sent straight to a person's own app. */
+  readonly face?: NotificationFace
   /** Declared delivery parameters the rule set for THIS target (D938). */
   readonly delivery?: Readonly<Record<string, DeliveryParamValue>>
   /** What the notification is about (rule, event kind, class) plus a system event's own data. */
@@ -966,6 +977,11 @@ export interface NcDispatcherDeps {
    * out of the send; `unknown` (a failed read) keeps it. Absent = never checked.
    */
   readonly raisedMediaState?: (artifactId: string) => Promise<NcRaisedMediaState>
+  /**
+   * The face of the app behind a raised row (planning#1607), for a person's own app: a group puts
+   * its own on. Bounded by its owner and never rejects. Absent = no face.
+   */
+  readonly raisedFace?: (raise: RaisedFaceSubject) => Promise<NotificationFace | undefined>
   /**
    * AI CONFIRM gate. Injected for the same reason the snooze gate is — and
    * called from a different place for a reason that matters: AFTER the
@@ -3436,6 +3452,7 @@ export class NcDispatcher {
     target: NcTargetRef,
   ): Promise<NcBuiltNotification> {
     const actions = this.raisedChoiceButtons(entry, raise, target)
+    const face = isOwnApp(target) ? await this.deps.raisedFace?.(raise) : undefined
     const attachments: NcNotificationAttachment[] = []
     for (const attachment of this.frozenArtifactAttachments(entry)) {
       const id = attachment.artifactId
@@ -3463,6 +3480,7 @@ export class NcDispatcher {
       ...(open !== undefined ? { open } : {}),
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       metadata: contentMetadataOf(entry),
+      ...(face !== undefined ? { face } : {}),
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(actions.length > 0 ? { actions } : {}),
     }
@@ -3489,12 +3507,8 @@ export class NcDispatcher {
   ): readonly NotificationAction[] {
     const choices = raise.choices ?? []
     if (choices.length === 0) return []
-    const ownApp =
-      target.liveGrant === true &&
-      target.ownerUserId !== undefined &&
-      target.memberIds === undefined &&
-      this.deps.deliveryIndex !== undefined
-    if (ownApp) return raisedChoiceActions(choices)
+    if (isOwnApp(target) && this.deps.deliveryIndex !== undefined)
+      return raisedChoiceActions(choices)
     this.deps.logger.info('raised choices left out', {
       tags: { deviceId: entry.deviceId },
       meta: {

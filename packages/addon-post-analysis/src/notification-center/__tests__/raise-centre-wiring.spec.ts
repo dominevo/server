@@ -119,6 +119,57 @@ describe('the centre serves notification-send', () => {
     expect(row(wired.world)).toMatchObject({ status: 'sent' })
   })
 
+  it('a raise sent straight to a phone wears the face of the app it opens', async () => {
+    const world = makeNcRecords()
+    const faces: (string | undefined)[] = []
+    const asked: unknown[] = []
+    const center = new NotificationCenter({
+      deviceSettings: makeFakeDeviceSettings(),
+      records: world.records,
+      logger: makeSilentLogger(),
+      pruneWindows: ncPruneWindowsPort(),
+      dispatcher: {
+        listTargets: async () => [
+          {
+            id: 'phone-ann',
+            addonId: 'notifier',
+            name: 'Phone',
+            kind: 'dominevo-app',
+            enabled: true,
+            liveGrant: true,
+            ownerUserId: 'ann',
+          },
+        ],
+        send: async (input) => {
+          faces.push(input.notification.face?.name)
+          return { success: true }
+        },
+        getMediaForOwner: async () => [],
+        getDeviceName: async () => null,
+      },
+      raise: {
+        describeArtifact: async () => null,
+        listAddons: async () => [{ id: 'agenda', name: 'Agenda' }],
+        appFace: async (...query) => {
+          asked.push(query)
+          return { id: 'face-1', name: 'Agenda', color: '#336699' }
+        },
+      },
+      listObjectEventsSince: async () => [],
+      listRecentTracks: async () => [],
+      drainIntervalMs: 10,
+      ruleReloadIntervalMs: 3_600_000,
+    })
+    centers.push(center)
+    await center
+      .buildSendProvider()
+      ?.raise({ ...visit, open: { app: 'calendar', target: 'day:1' } })
+    // Asked for when the raise is taken, before anything is sent.
+    expect(asked).toEqual([['agenda', 'calendar', 'en']])
+    await center.start({ evaluation: true })
+    await vi.waitFor(() => expect(faces).toEqual(['Agenda']))
+  })
+
   it('a row whose addon was removed is not sent once the removal is confirmed; one due before that still leaves', async () => {
     const wired = wire(true)
     const door = wired.center.buildSendProvider()

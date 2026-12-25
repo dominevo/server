@@ -127,7 +127,7 @@ export interface SystemProxy {
   readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
-  readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
+  readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'faceOf' | 'getNavBadges'>
   readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
   readonly audioCodec: Pick<InferProvider<typeof audioCodecCapability>, 'listSupportedCodecs' | 'canHandle' | 'createDecodeSession' | 'createEncodeSession' | 'closeSession' | 'pushEncodedFrame' | 'pullPcm' | 'pushPcm' | 'pullEncoded' | 'flushEncode' | 'listActiveSessions'>
@@ -343,6 +343,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const appsInterface = {
     listApps: (input?: unknown) => dispatch('apps', 'listApps', 'query', input),
+    faceOf: (input?: unknown) => dispatch('apps', 'faceOf', 'query', input),
     getNavBadges: (input?: unknown) => dispatch('apps', 'getNavBadges', 'query', input),
   }
 
