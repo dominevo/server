@@ -67,7 +67,9 @@ failure for as long as it stands.
 **"Available" is held for the same quiet time**, dropped for what the rollout
 installed and released for the rest. An addon that arrives with an agent's server update
 is announced by nobody, so before the release the node is asked which versions it has.
-While it does not answer the news is neither sent nor dropped: it waits for the answer.
+While it does not answer the news is neither sent nor dropped: it waits for the answer,
+or for the removal of the node. A scheduled summary does not wait: it lists the addon as
+available until the node proves otherwise, which the end of a rollout asks it to do.
 
 **A successful update makes no sound between 22:00 and 07:00 in the hub's zone.**
 The ceiling is on the notification priority, which every notifier already maps to

@@ -6,6 +6,7 @@
 import type {
   ClusterUpdateJob,
   InMemoryRecords,
+  IScopedLogger,
   NcSystemEventKind,
   RecordsAccess,
   SystemEvent,
@@ -60,8 +61,14 @@ export class RolloutWorld {
   readonly running = new Map<string, string>()
   /** The addon versions each node has; what a spec announces as available is installed at 1.0.0. */
   readonly addons = new Map<string, Map<string, string>>()
-  /** Nodes that do not answer: the route then answers an empty list. */
-  readonly silentNodes = new Set<string>()
+  /** Nodes that do not answer: the route then answers an empty list, throws, or hangs. */
+  readonly silentNodes = new Map<string, 'empty' | 'throws' | 'hangs'>()
+  /** Every question about the addons of a node, answered or not. */
+  readonly addonQuestions: string[] = []
+  /** Runs while a node is being asked, before it answers. */
+  duringAddonQuestion: (() => void) | null = null
+  /** The info lines of the centre. */
+  readonly infos: string[] = []
   job: ClusterUpdateJob | null = null
   jobReadable = true
   /** The outbox refuses every write; every other record is stored. */
@@ -97,12 +104,26 @@ export class RolloutWorld {
     return world
   }
 
+  private logger(): IScopedLogger {
+    const logger: IScopedLogger = {
+      ...makeSilentLogger(),
+      info: (message) => void this.infos.push(message),
+      child: () => logger,
+      withTags: () => logger,
+    }
+    return logger
+  }
+
+  removeNode(nodeId: string): void {
+    this.center?.removeNodeData(nodeId)
+  }
+
   /** The process that runs the centre starts (again), over the same records. */
   async boot(): Promise<NotificationCenter> {
     const center = new NotificationCenter({
       deviceSettings: makeFakeDeviceSettings(),
       records: this.outboxGate(this.records.records),
-      logger: makeSilentLogger(),
+      logger: this.logger(),
       nodeLivenessHoldoffMs: NODE_LIVENESS_HOLDOFF_MS,
       dispatcher: {
         listTargets: async () => [
@@ -132,8 +153,15 @@ export class RolloutWorld {
         if (version === undefined) throw new Error('node not reachable')
         return version
       },
-      readInstalledAddons: async (nodeId) =>
-        this.silentNodes.has(nodeId) ? new Map() : new Map(this.addons.get(nodeId)),
+      readInstalledAddons: async (nodeId) => {
+        this.addonQuestions.push(nodeId)
+        const answer = new Map(this.addons.get(nodeId))
+        this.duringAddonQuestion?.()
+        const silence = this.silentNodes.get(nodeId)
+        if (silence === 'throws') throw new Error('node not reachable')
+        if (silence === 'hangs') return new Promise(() => undefined)
+        return silence === 'empty' ? new Map() : answer
+      },
       readClusterUpdateJob: async () => {
         if (!this.jobReadable) throw new Error('hub not reachable')
         return this.job
@@ -258,6 +286,28 @@ export class RolloutWorld {
           currentVersion: '1.0.0',
           latestVersion,
           packages: nodeIds.map((nodeId) => ({
+            packageName,
+            currentVersion: '1.0.0',
+            latestVersion,
+            nodeId,
+          })),
+        },
+      ),
+    )
+  }
+
+  /** One list with several addons; what the node has installed is left to the spec. */
+  availableList(nodeId: string, packageNames: readonly string[], latestVersion: string): void {
+    this.emit(
+      createEvent(
+        'update.available',
+        { type: 'core', id: 'update-availability' },
+        {
+          target: 'addon',
+          packageName: packageNames[0] ?? '',
+          currentVersion: '1.0.0',
+          latestVersion,
+          packages: packageNames.map((packageName) => ({
             packageName,
             currentVersion: '1.0.0',
             latestVersion,

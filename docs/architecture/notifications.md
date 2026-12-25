@@ -1313,10 +1313,19 @@ stopped at may already run the version, so its failure ends on a landing or a la
 **An available addon is checked on its node before it is said.** An addon that reaches an
 agent with its server update announces no `addon.updated`, so `nodes.getNodeAddons` is
 asked which versions the node has. What it already has is dropped, from the scheduled
-summary too. A node that does not answer (or answers an empty list) decides nothing: the
-list stays held, unsaid, and the node is asked again every 5 min (`ADDONS_ASK_AGAIN_MS`)
-until it does. A newer list of the same node replaces a held one. In a grouped message each
-available addon names its node.
+summary too. The nodes of a settled rollout are asked as well, for an addon whose
+availability was said long before the update.
+
+- A node that does not answer (an error, a timeout, an empty list) decides nothing: its
+  list stays held, no notification of its own is sent, and it is asked again every 5 min
+  (`ADDONS_ASK_AGAIN_MS`) until it answers or is removed. Logged once per silence.
+- A node that answers without one of the addons may still be loading it: that one waits,
+  the others go at once. 3 h after it was heard (`ROLLOUT_MAX_MS`) it is said anyway, as an
+  addon that is not loaded there.
+- **A scheduled summary does not wait.** It lists what the system-state ledger holds open,
+  so while the node is silent a summary rule does list the addon, as available.
+- A newer list of the same node replaces a held one. In a grouped message each available
+  addon names its node.
 
 **A message is a row until the outbox has it.** What was decided to be said is stored
 in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten
@@ -1347,7 +1356,8 @@ Logs: `update rollout: node joined`, `update rollout: node failed, announced now
 `update rollout: the job stopped at a step, announced now`,
 `update rollout settled`, `update available held`, `update available not announced`
 (with the reason), `update message not stored yet, kept`, `update message given up`,
-`update available kept: the node did not say which addons it has`,
+`the node did not say which addons it has: asked again until it does`,
+`update available kept: the node does not list the addon`,
 `update failure over: the node runs the version it was asked for`,
 `update event ignored: it names no node or no package`.
 

@@ -120,8 +120,8 @@ export interface NcUpdateFailureLedger {
   nodeUpdated(nodeId: string): void
   /** An update went through with no step left behind. */
   stepsDone(): void
-  /** The node already has the addon version that was announced as available. */
-  addonCurrent(update: AddonUpdateComplete): void
+  /** The addon versions a node has: what was available and it proves installed is over. */
+  addonsInstalled(nodeId: string, installed: ReadonlyMap<string, string>): void
 }
 
 /** A restart announcement or a landing, as the intake froze it. */
@@ -132,14 +132,22 @@ interface NodeUpdateFact {
   readonly toVersion?: string
 }
 
+type AvailablePackage = ReturnType<typeof updatePackages>[number]
+
 export class NcUpdateRollouts {
   private readonly gate: DurableGate
   private timer: ReturnType<typeof setInterval> | null = null
   private ticking = false
   private jobReadFailed = false
   private standingReadAt = 0
-  /** Nodes that did not say which addons they have: when to ask again. */
-  private readonly addonsAskAt = new Map<string, number>()
+  /** Held lists a node has not proven yet: when to ask again. */
+  private readonly heldAskAt = new Map<string, number>()
+  /** Held lists already logged as waiting for an addon the node does not list. */
+  private readonly unlistedSaid = new Set<string>()
+  /** Nodes that do not say which addons they have, logged once until they do. */
+  private readonly silentNodes = new Set<string>()
+  /** Nodes whose rollout settled, still to be asked for their addons, and when. */
+  private readonly addonsToCheck = new Map<string, number>()
   private readonly sender: NcRolloutSender
 
   constructor(private readonly deps: NcUpdateRolloutsDeps) {
@@ -249,6 +257,17 @@ export class NcUpdateRollouts {
     })
   }
 
+  /** A node was removed: it never confirms anything, so nothing is held for it. */
+  forgetNode(nodeId: string): void {
+    this.addonsToCheck.delete(nodeId)
+    this.silentNodes.delete(nodeId)
+    this.gate.run(() => {
+      for (const held of this.deps.store.held()) {
+        this.keepPackages(held, 'the node was removed', (pkg) => (pkg.nodeId ?? 'hub') !== nodeId)
+      }
+    })
+  }
+
   /**
    * The node did not come back within its own deadline and is about to be
    * announced offline. `false` when its failure was already announced: one node
@@ -287,6 +306,7 @@ export class NcUpdateRollouts {
       for (const row of this.deps.store.rollouts()) this.settleIfOver(row, job)
       await this.sendMessages()
       await this.releaseHeld(job)
+      await this.checkUpdatedNodes()
     } catch (err: unknown) {
       this.deps.logger.warn('update rollout check failed', { meta: { error: errMsg(err) } })
     } finally {
@@ -637,6 +657,9 @@ export class NcUpdateRollouts {
       if (row.stopped === undefined) this.deps.standing.stepsDone()
     }
     this.deps.store.forget(row.id)
+    if (row.packageName === SERVER_PACKAGE && this.deps.readInstalledAddons !== undefined) {
+      for (const node of row.nodes) this.addonsToCheck.set(node.nodeId, now)
+    }
     this.deps.logger.info('update rollout settled', {
       meta: {
         rollout: row.id,
@@ -670,14 +693,16 @@ export class NcUpdateRollouts {
       job === undefined
         ? this.deps.store.rollouts().some((row) => row.jobId !== undefined)
         : job?.state === 'running'
+    const heldIds = new Set(this.deps.store.held().map((row) => row.id))
+    for (const id of this.heldAskAt.keys()) if (!heldIds.has(id)) this.heldAskAt.delete(id)
+    for (const id of this.unlistedSaid) if (!heldIds.has(id)) this.unlistedSaid.delete(id)
     for (const held of this.deps.store.held()) {
       if (now - held.heldAt < ROLLOUT_QUIET_MS) continue
       const tooLong = !jobMayRun && now - held.heldAt >= ROLLOUT_MAX_MS
       if (!tooLong && this.rolloutMayTake(held, job)) continue
       await this.dropAlreadyRunning(held)
-      if (!(await this.dropInstalledAddons(held.id))) continue
-      const current = this.deps.store.held().find((row) => row.id === held.id)
-      if (current === undefined) continue
+      const current = await this.provenList(held.id)
+      if (current === null) continue
       const incoming = this.deps.availableIncoming({
         id: current.eventId,
         timestamp: new Date(current.heldAt),
@@ -685,7 +710,10 @@ export class NcUpdateRollouts {
         category: EventCategory.UpdateAvailable,
         data: current.data,
       })
-      if (incoming === null || (await this.sender.offer(held.id, incoming, held.heldAt))) {
+      // However long it was held, the queue gets its full time to store it.
+      const offeredAt = current.offeredAt ?? this.deps.now()
+      if (current.offeredAt === undefined) this.deps.store.put({ ...current, offeredAt })
+      if (incoming === null || (await this.sender.offer(held.id, incoming, offeredAt))) {
         this.deps.store.forget(held.id)
       }
     }
@@ -735,72 +763,129 @@ export class NcUpdateRollouts {
 
   /**
    * An addon that came with a node's server update is announced by nobody, so ask the
-   * node what it has. `false` = it did not say: the list is neither said (it may be
-   * out of date) nor dropped (it may be true), and stays held until the node answers.
+   * node what it has. Answers the list that can be said, or `null`: what the node has is
+   * dropped, and what it does not prove either way stays held, on its own row when the
+   * rest can go. A package it does not list may still be loading; past
+   * {@link ROLLOUT_MAX_MS} it is an addon that is not loaded there, and it is said.
    */
-  private async dropInstalledAddons(heldId: string): Promise<boolean> {
-    const read = this.deps.readInstalledAddons
-    const held = this.deps.store.held().find((row) => row.id === heldId)
-    if (read === undefined || held === undefined || held.data['target'] !== 'addon') return true
-    const packages = updatePackages(held.data)
-    const nodeIds = [...new Set(packages.map((pkg) => pkg.nodeId ?? 'hub'))]
-    const installed = new Map<string, ReadonlyMap<string, string>>()
-    for (const nodeId of nodeIds) {
-      const addons = await this.installedAddons(read, nodeId)
-      if (addons !== null) installed.set(nodeId, addons)
+  private async provenList(heldId: string): Promise<NcHeldAvailableRow | null> {
+    const find = (): NcHeldAvailableRow | null =>
+      this.deps.store.held().find((row) => row.id === heldId) ?? null
+    const asked = find()
+    if (this.deps.readInstalledAddons === undefined || asked?.data['target'] !== 'addon') {
+      return asked
     }
-    const versionOf = (pkg: (typeof packages)[number]): string | undefined =>
+    if (this.deps.now() < (this.heldAskAt.get(heldId) ?? 0)) return null
+    const installed = new Map<string, ReadonlyMap<string, string> | null>()
+    for (const pkg of updatePackages(asked.data)) {
+      const nodeId = pkg.nodeId ?? 'hub'
+      if (!installed.has(nodeId)) installed.set(nodeId, await this.askAddons(nodeId))
+    }
+    const versionOf = (pkg: AvailablePackage): string | undefined =>
       installed.get(pkg.nodeId ?? 'hub')?.get(pkg.packageName)
-    const isCurrent = (pkg: (typeof packages)[number]): boolean => {
+    // Read again: a newer list, or the removal of the node, may have come meanwhile.
+    const latest = find()
+    if (latest === null) return null
+    this.keepPackages(latest, 'the node already has it', (pkg) => {
       const version = versionOf(pkg)
-      return version !== undefined && compareVersions(version, pkg.latestVersion) >= 0
-    }
-    for (const pkg of packages.filter(isCurrent)) {
-      this.deps.standing.addonCurrent({
-        packageName: pkg.packageName,
-        toVersion: pkg.latestVersion,
-        nodeId: pkg.nodeId ?? 'hub',
-      })
-    }
-    // Read again: a newer list may have replaced this one while the node was asked.
-    const latest = this.deps.store.held().find((row) => row.id === heldId)
-    if (latest === undefined) return true
-    this.keepPackages(latest, 'the node already has it', (pkg) => !isCurrent(pkg))
-    // A node that answers without the package may still be starting; past the bound it is
-    // an addon it has not loaded, and the list stands.
-    const settled = this.deps.now() - held.heldAt >= ROLLOUT_MAX_MS
-    return packages.every(
-      (pkg) => versionOf(pkg) !== undefined || (settled && installed.has(pkg.nodeId ?? 'hub')),
-    )
+      return version === undefined || compareVersions(version, pkg.latestVersion) < 0
+    })
+    const held = find()
+    if (held === null) return null
+    const waited = this.deps.now() - held.heldAt >= ROLLOUT_MAX_MS
+    const isProven = (pkg: AvailablePackage): boolean =>
+      versionOf(pkg) !== undefined ||
+      (waited && (installed.get(pkg.nodeId ?? 'hub') ?? null) !== null)
+    const packages = updatePackages(held.data)
+    const waiting = packages.filter((pkg) => !isProven(pkg))
+    if (waiting.length === 0) return held
+    return this.keepWaiting(held, packages.filter(isProven), waiting, installed)
   }
 
-  /** `null` = the node did not say. */
-  private async installedAddons(
-    read: (nodeId: string) => Promise<ReadonlyMap<string, string>>,
-    nodeId: string,
-  ): Promise<ReadonlyMap<string, string> | null> {
-    if (this.deps.now() < (this.addonsAskAt.get(nodeId) ?? 0)) return null
+  /** Hold what is not proven, and answer the row of what is, or `null` when nothing is. */
+  private keepWaiting(
+    held: NcHeldAvailableRow,
+    proven: readonly AvailablePackage[],
+    waiting: readonly AvailablePackage[],
+    installed: ReadonlyMap<string, ReadonlyMap<string, string> | null>,
+  ): NcHeldAvailableRow | null {
+    const target = held.data['target']
+    // Its own id: the queue knows the list that goes now by the first one.
+    const rest: NcHeldAvailableRow =
+      proven.length === 0
+        ? held
+        : {
+            type: 'held',
+            id: `${held.id}:rest`,
+            heldAt: held.heldAt,
+            eventId: `${held.eventId}:rest`,
+            data: { target, packages: waiting },
+          }
+    this.heldAskAt.set(rest.id, this.deps.now() + ADDONS_ASK_AGAIN_MS)
+    const unlisted = waiting.filter((pkg) => (installed.get(pkg.nodeId ?? 'hub') ?? null) !== null)
+    if (unlisted.length > 0 && !this.unlistedSaid.has(rest.id)) {
+      this.unlistedSaid.add(rest.id)
+      this.deps.logger.info('update available kept: the node does not list the addon', {
+        meta: {
+          eventId: rest.eventId,
+          packages: unlisted.map((pkg) => `${pkg.nodeId ?? 'hub'}:${pkg.packageName}`),
+        },
+      })
+    }
+    if (proven.length === 0) return null
+    // The rest first: a stop between the two splits the same list again.
+    this.deps.store.put(rest)
+    const ready: NcHeldAvailableRow = { ...held, data: { target, packages: proven } }
+    this.deps.store.put(ready)
+    return ready
+  }
+
+  /**
+   * The addons a node has, `null` when it did not say. An answer also closes what the
+   * scheduled summary lists for the node and it proves done.
+   */
+  private async askAddons(nodeId: string): Promise<ReadonlyMap<string, string> | null> {
+    const read = this.deps.readInstalledAddons
+    if (read === undefined) return null
     let reason = 'it reported no addon'
     try {
       const addons = await bounded(read(nodeId), VERSION_READ_BOUND_MS)
       if (addons.size > 0) {
-        this.addonsAskAt.delete(nodeId)
+        this.silentNodes.delete(nodeId)
+        this.addonsToCheck.delete(nodeId)
+        this.deps.standing.addonsInstalled(nodeId, addons)
         return addons
       }
     } catch (err: unknown) {
       reason = errMsg(err)
     }
-    this.addonsAskAt.set(nodeId, this.deps.now() + ADDONS_ASK_AGAIN_MS)
-    this.deps.logger.info('update available kept: the node did not say which addons it has', {
-      meta: { nodeId, reason },
-    })
+    if (this.addonsToCheck.has(nodeId)) {
+      this.addonsToCheck.set(nodeId, this.deps.now() + ADDONS_ASK_AGAIN_MS)
+    }
+    if (!this.silentNodes.has(nodeId)) {
+      this.silentNodes.add(nodeId)
+      this.deps.logger.info('the node did not say which addons it has: asked again until it does', {
+        meta: { nodeId, reason },
+      })
+    }
     return null
+  }
+
+  /**
+   * An update said to be available hours ago is still listed by the scheduled summary, and
+   * the server update that brought the addon says nothing about it: ask the nodes of a
+   * settled rollout once. One that does not answer closes nothing and is asked again.
+   */
+  private async checkUpdatedNodes(): Promise<void> {
+    const now = this.deps.now()
+    const due = [...this.addonsToCheck].filter(([, at]) => now >= at)
+    await Promise.all(due.map(([nodeId]) => this.askAddons(nodeId)))
   }
 
   private keepPackages(
     held: NcHeldAvailableRow,
     reason: string,
-    keep: (pkg: ReturnType<typeof updatePackages>[number]) => boolean,
+    keep: (pkg: AvailablePackage) => boolean,
   ): void {
     const all = updatePackages(held.data)
     const kept = all.filter(keep)
