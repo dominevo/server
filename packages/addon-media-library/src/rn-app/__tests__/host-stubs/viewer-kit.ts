@@ -313,7 +313,7 @@ interface StubSection {
 }
 type StubAction = NonNullable<HeaderClaim['actions']>[number]
 const SettingsAction = createContext<StubAction | null>(null)
-/** The kit's: an action only in an app of five sections whose settings have something to show. */
+/** The kit's: an action only where the bar has no room for the settings handed to it. */
 export const useAppSectionsSettingsAction = (): StubAction | null => useContext(SettingsAction)
 
 export const SearchField = (p: {
@@ -374,9 +374,13 @@ export function AppSections(p: {
     icons: p.sections.map((s) => s.icon),
     initial: p.initial ?? null,
   }
+  // the bar holds five entries, and six from host API 32 on (the kit then takes six sections too)
+  const barEntries = (KIT_MAX_APP_SECTIONS ?? 4) >= 6 ? 6 : 5
+  const hasSettings = p.settings?.render !== undefined
+  const settingsInBar = hasSettings && p.sections.length + 1 <= barEntries
   const openSettings = useMemo<StubAction | null>(
     () =>
-      p.sections.length === 5 && p.settings?.render !== undefined
+      hasSettings && !settingsInBar
         ? {
             id: 'app-settings',
             icon: 'settings',
@@ -384,7 +388,7 @@ export function AppSections(p: {
             onPress: () => setActive('settings'),
           }
         : null,
-    [p.sections.length, p.settings],
+    [hasSettings, settingsInBar],
   )
   const page =
     active === 'settings'
@@ -396,7 +400,7 @@ export function AppSections(p: {
     createElement(
       'nav',
       null,
-      p.sections.map((s) =>
+      [...p.sections, ...(settingsInBar ? [{ id: 'settings', label: 'Settings' }] : [])].map((s) =>
         createElement(
           'button',
           {

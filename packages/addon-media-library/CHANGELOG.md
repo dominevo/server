@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: after a video that did not resume, a place you choose is kept as your position even when the video lands a little off it
 - Media app: a new Catalogue section, for administrators: search a series or a movie and follow it, also before its first episode is out, and see what is missing and what comes out next (needs a viewer with room for five sections)
 - An administrator with an age limit no longer finds what is above it in the followed titles, in what is missing or coming out, and when searching for something to follow
+- Media app: Settings are in the bottom bar, after the Catalogue, instead of a button at the top (with a viewer that has room for six; an older one keeps the button)
 
 ## [0.1.50] - 2026-12-25
 

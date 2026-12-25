@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Plugin kit types cover host API 31: a PDF view, a plain text mode of the log view, a share that leaves no copy, and new props of the media viewer, the toolbar and the search field
+- Plugin kit types cover host API 32: six entries in the bar of an app, Settings included
 
 ## [0.1.16] - 2026-12-25
 
