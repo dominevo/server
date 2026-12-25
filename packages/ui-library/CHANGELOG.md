@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The widget list says which widgets belong to the sign-in page
 - A widget whose code could not be loaded, for example during a hub restart, loads when it is tried again, without reloading the page
 - Device cards: in a narrow place four values stand two by two, so none is cut
+- A person chosen in a list and not in it any more is called "not in the list", because the list cannot tell whether they are gone
+- Enter in the search of a list no longer confirms the whole dialog
 
 ## [0.1.106] - 2026-12-25
 

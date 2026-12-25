@@ -4,8 +4,8 @@ import * as rows from '../shell/bottom-rows'
 import {
   BottomRow,
   rowLevels,
-  rowSlider,
   rowList,
+  rowSlider,
   rowStats,
   rowStepper,
   rowText,
@@ -13,6 +13,24 @@ import {
 import { SceneGrid } from '../shell/SceneGrid'
 
 describe('the bottom rows', () => {
+  it('four values stand two by two where a quarter of the card is too narrow for one', () => {
+    const stats = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, value: '18.4 kWh' }))
+    const classesOf = (count: number): string => {
+      render(
+        <SceneGrid
+          image={<i />}
+          columns={{}}
+          bottom={[rowStats('s', { stats: stats.slice(0, count), testId: `row-${count}` })]}
+          corners={null}
+          bottomCorners={false}
+        />,
+      )
+      return screen.getByTestId(`row-${count}`).className
+    }
+    expect(classesOf(4)).toMatch(/\bgrid-cols-4 @max-\[20rem\]:grid-cols-2(\s|$)/)
+    expect(classesOf(3)).not.toContain('@max-')
+  })
+
   it('draws one row per entry, in order, each tagged by kind with its optional label', () => {
     render(
       <SceneGrid

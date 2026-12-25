@@ -1,7 +1,6 @@
 import { DeviceType, type HeroMeasurement } from '@dominevo/types'
 import { type ReactElement, type ReactNode, useEffect } from 'react'
 import { useUiText } from '../../../contexts/ui-text'
-import { MeasuredPieCard } from './MeasuredPieCard'
 import {
   useDeviceManagerGetDevice,
   useHeroLayoutGetHeroModel,
@@ -13,11 +12,12 @@ import {
   useMeasurementText,
 } from '../../hero-model/measurement-display'
 import { useHeroLiveRefresh } from '../../hero-model/use-hero-live-refresh'
-import type { CardOrientation } from '../shell/model'
 import { measurementVisual, type SensorCardModel } from '../scenes/sensor/model'
 import { type SensorLayout, sensorLayoutOf } from '../scenes/sensor/pie-model'
 import { SensorCard } from '../scenes/sensor/SensorCard'
+import type { CardOrientation } from '../shell/model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
+import { MeasuredPieCard } from './MeasuredPieCard'
 import { measurementSinceText } from './measurement-since'
 import { SensorTrend } from './SensorTrend'
 import { useCardCommon } from './use-card-common'
@@ -25,9 +25,11 @@ import { useCardCommon } from './use-card-common'
 export interface ConnectedSensorCardProps extends ConnectedCardProps {
   /**
    * Drawn when the device is not a sensor card (its hero model has no measurement,
-   * or a row to set) or the model could not be read. Nothing while it is loading.
+   * or a row to set), or, without `failed`, when that could not be read.
    */
   readonly fallback?: ReactNode
+  /** Drawn when the hub did not say whether it is a sensor card. */
+  readonly failed?: (retry: () => void) => ReactNode
   /** Drawn while the model loads (default nothing). */
   readonly placeholder?: ReactNode
   /** Told `true` once the sensor card is drawn; a fallback reports for itself. */
@@ -45,6 +47,7 @@ export function ConnectedSensorCard({
   orientation,
   showName = true,
   fallback = null,
+  failed,
   placeholder = null,
   onDrawn,
 }: ConnectedSensorCardProps): ReactNode {
@@ -53,13 +56,10 @@ export function ConnectedSensorCard({
   // Only a sensor is drawn as its readings: a fan or a plug that also has a temperature
   // binding carries `measurements` for its own card's readout row, and keeps its hero.
   const device = useDeviceManagerGetDevice({ deviceId }, { staleTime: 60_000 })
-  const layout: SensorLayout | null =
-    model.status === 'pending' ||
-    model.status === 'error' ||
-    model.data === null ||
-    device.data?.type !== DeviceType.Sensor
-      ? null
-      : sensorLayoutOf(model.data)
+  const isSensor = device.data?.type === DeviceType.Sensor
+  // What was read before stays when a later read fails.
+  const layout: SensorLayout | null = model.data && isSensor ? sensorLayoutOf(model.data) : null
+  const unread = device.data === undefined || (isSensor && model.data === undefined)
   // The measured card reports `true`. A settled fallback has no child to report
   // it, and pending is still the placeholder — not a card.
   useEffect(() => {
@@ -67,6 +67,12 @@ export function ConnectedSensorCard({
     if (layout === null) onDrawn?.(false)
   }, [layout, model.status, device.isPending, onDrawn])
   if (model.status === 'pending' || device.isPending) return placeholder
+  if (unread && failed) {
+    return failed(() => {
+      if (device.isError) void device.refetch()
+      if (model.isError) void model.refetch()
+    })
+  }
   if (layout === null) return fallback
   if (layout.kind === 'pie' || layout.kind === 'grid') {
     return (
