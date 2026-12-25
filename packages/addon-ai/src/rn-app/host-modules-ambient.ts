@@ -89,8 +89,8 @@ declare module 'react-native' {
     readonly measureInWindow: (
       callback: (x: number, y: number, width: number, height: number) => void,
     ) => void
-    /** Answers at once, on a phone (react-native 0.82 on) as in a browser. */
-    readonly getBoundingClientRect: () => { readonly bottom: number }
+    /** Answers at once. The app asks it in a browser only. */
+    readonly getBoundingClientRect: () => { readonly top: number }
   }
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>
@@ -124,6 +124,8 @@ declare module 'react-native' {
     readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly keyboardDismissMode?: 'none' | 'on-drag' | 'interactive'
     readonly scrollEventThrottle?: number
+    /** Phones only: the web has no such thing. It holds to a direct child of the content, from this index on. */
+    readonly maintainVisibleContentPosition?: { readonly minIndexForVisible: number }
     readonly onScroll?: (event: ScrollEvent) => void
     readonly onContentSizeChange?: () => void
     readonly onLayout?: () => void

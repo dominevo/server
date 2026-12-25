@@ -5,7 +5,7 @@
  */
 import type { KitTextVars } from '@dominevo/viewer-kit'
 import type { ReactNode, Ref } from 'react'
-import { createElement, useImperativeHandle, useMemo, useSyncExternalStore } from 'react'
+import { createElement, useImperativeHandle, useMemo, useRef, useSyncExternalStore } from 'react'
 import { FakeEngine } from './fake-engine.js'
 
 interface Common {
@@ -24,8 +24,10 @@ export interface FakeHost {
   toEnd: number
   /** Each `scrollTo` of the conversation. */
   scrolledTo: number[]
-  /** Where every view ends in the window, as laid out now. */
-  bottom: () => number
+  /** What the system does with a `scrollTo`. */
+  onScrollTo: (y: number) => void
+  /** Where a view begins in the window, as laid out now. */
+  top: (view: Element) => number
   /** Who is signed in; `null` = nobody, or not known yet. */
   person: string | null
   /** When a closing sheet is gone. */
@@ -42,6 +44,7 @@ interface KeyboardFrame {
   readonly endCoordinates: { readonly screenY: number }
 }
 interface ScrollCalls {
+  readonly maintainVisibleContentPosition?: { readonly minIndexForVisible: number }
   readonly onScroll?: (event: unknown) => void
   readonly onContentSizeChange?: () => void
   readonly onLayout?: () => void
@@ -55,7 +58,8 @@ const blank = (): FakeHost => ({
   confirms: 0,
   toEnd: 0,
   scrolledTo: [],
-  bottom: () => WINDOW.height,
+  onScrollTo: () => undefined,
+  top: () => 0,
   person: 'anna',
   settled: Promise.resolve(),
   drawn: {},
@@ -92,7 +96,7 @@ interface BoxProps extends Common {
   readonly style?: unknown
   readonly ref?: Ref<{
     measureInWindow: (tell: Measured) => void
-    getBoundingClientRect: () => { readonly bottom: number }
+    getBoundingClientRect: () => { readonly top: number }
   }>
 }
 
@@ -113,17 +117,21 @@ const box =
     const live = props.disabled !== true
     const { testID, ref } = props
     if (testID !== undefined) host.drawn[testID] = (host.drawn[testID] ?? 0) + 1
+    const element = useRef<Element | null>(null)
     useImperativeHandle(
       ref,
       () => ({
         measureInWindow: (tell) => tell(0, 0, WINDOW.width, WINDOW.height),
-        getBoundingClientRect: () => ({ bottom: host.bottom() }),
+        getBoundingClientRect: () => ({
+          top: element.current === null ? 0 : host.top(element.current),
+        }),
       }),
       [],
     )
     return createElement(
       tag,
       {
+        ref: element,
         'data-testid': testID,
         'data-padding-bottom': bottomOf(props.style),
         'aria-label': props.accessibilityLabel,
@@ -175,7 +183,10 @@ function Scroll({ children, testID, ref, ...calls }: ScrollProps): ReactNode {
     ref,
     () => ({
       scrollToEnd: () => void (host.toEnd += 1),
-      scrollTo: ({ y }) => void host.scrolledTo.push(y),
+      scrollTo: ({ y }) => {
+        host.scrolledTo.push(y)
+        host.onScrollTo(y)
+      },
     }),
     [],
   )

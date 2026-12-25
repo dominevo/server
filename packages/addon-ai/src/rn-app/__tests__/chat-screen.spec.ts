@@ -274,45 +274,92 @@ describe('following the answer', () => {
 
 describe('opening the earlier messages', () => {
   const ANSWER = 100
-  const scrolled = (offset: number): void =>
+  const VIEWPORT = 600
+  /** `Node.DOCUMENT_POSITION_FOLLOWING` */
+  const FOLLOWS = 4
+  const scrolled = (offset: number, content = 40 * ANSWER): void =>
     act(() =>
       host.scroll.onScroll?.({
         nativeEvent: {
           contentOffset: { y: offset },
-          contentSize: { height: 40 * ANSWER },
-          layoutMeasurement: { height: 600 },
+          contentSize: { height: content },
+          layoutMeasurement: { height: VIEWPORT },
         },
       }),
     )
-  const long = async (): Promise<void> => {
+  const answersBefore = (element: Element): number =>
+    view
+      .queryAllByTestId('chat-answer')
+      .filter((answer) => answer.compareDocumentPosition(element) & FOLLOWS).length
+  const long = async (count = 42): Promise<void> => {
     mount()
-    for (let i = 1; i <= 42; i += 1) await answered(`domanda ${i}.`, `risposta ${i}.`)
-    host.bottom = () => view.queryAllByTestId('chat-answer').length * ANSWER
+    for (let i = 1; i <= count; i += 1) await answered(`domanda ${i}.`, `risposta ${i}.`)
+    host.top = (element) => answersBefore(element) * ANSWER
     scrolled(3400)
     scrolled(30)
   }
 
-  it('what the person was reading stays where it was: the view moves by what came in above', async () => {
-    await long()
-    press('chat-earlier')
-    expect(host.scrolledTo).toEqual([30 + 2 * ANSWER])
+  describe('in a browser', () => {
+    it('what the person was reading stays where it was: the view moves by what came in above', async () => {
+      await long()
+      press('chat-earlier')
+      expect(host.scrolledTo).toEqual([30 + 2 * ANSWER])
+    })
+
+    it('a message that comes in the same moment does not count', async () => {
+      await long()
+      type('ancora')
+      act(() => {
+        press('chat-earlier')
+        press('chat-send')
+      })
+      expect(view.getAllByTestId('chat-answer')).toHaveLength(43)
+      // Two came in above, not three; sending has let go of the place, and the end follows.
+      expect(host.scrolledTo).toEqual([2 * ANSWER])
+    })
+
+    it('one that kept the place by itself is left alone', async () => {
+      await long()
+      host.top = () => 500
+      press('chat-earlier')
+      expect(host.scrolledTo).toEqual([])
+    })
+
+    it('the view is not pulled to the end by it, and nothing else moves it', async () => {
+      await long()
+      const before = host.toEnd
+      press('chat-earlier')
+      act(() => host.scroll.onContentSizeChange?.())
+      expect(host.toEnd).toBe(before)
+      type('ancora')
+      expect(host.scrolledTo).toHaveLength(1)
+    })
   })
 
-  it('a browser that kept the place by itself is left alone', async () => {
-    await long()
-    host.bottom = () => 500
-    press('chat-earlier')
-    expect(host.scrolledTo).toEqual([])
-  })
+  describe.each(['ios', 'android'])('on a phone (%s)', (os) => {
+    beforeEach(() => {
+      reactNative.Platform.OS = os
+    })
 
-  it('the view is not pulled to the end by it, and nothing else moves it', async () => {
-    await long()
-    const before = host.toEnd
-    press('chat-earlier')
-    act(() => host.scroll.onContentSizeChange?.())
-    expect(host.toEnd).toBe(before)
-    type('ancora')
-    expect(host.scrolledTo).toHaveLength(1)
+    it('the system keeps the place: the first thing it may hold to is a message, not the button', async () => {
+      await long()
+      const from = host.scroll.maintainVisibleContentPosition?.minIndexForVisible ?? -1
+      const children = [...view.getByTestId('chat-scroll').children]
+      expect(children[0]?.getAttribute('data-testid')).toBe('chat-earlier')
+      expect(children[from]?.textContent).toBe('domanda 3.')
+    })
+
+    it('a scroll limited to the height before the messages came in never pulls to the end', async () => {
+      await long(90)
+      const before = host.toEnd
+      const held = 40 * ANSWER
+      // The system runs a command before the layout of the same moment.
+      host.onScrollTo = (y) => scrolled(Math.min(y, held - VIEWPORT), held)
+      press('chat-earlier')
+      act(() => host.scroll.onContentSizeChange?.())
+      expect(host.scrolledTo).toEqual([])
+      expect(host.toEnd).toBe(before)
+    })
   })
 })
 

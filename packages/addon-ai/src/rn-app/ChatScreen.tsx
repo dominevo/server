@@ -21,6 +21,12 @@ import { useKeyboardOverlap } from './use-keyboard-overlap.js'
 import { useStable } from './use-stable.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
+/**
+ * A phone keeps what is read where it is when earlier messages come in above, after their layout: Android runs a
+ * `scrollTo` of ours before it. From the second piece on, as the first may be the button that brings them.
+ */
+const KEEP_PLACE = { minIndexForVisible: 1 }
+
 export function ChatScreen(): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
@@ -91,6 +97,7 @@ export function ChatScreen(): React.JSX.Element {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
+        maintainVisibleContentPosition={KEEP_PLACE}
         onScroll={follow.onScroll}
         onContentSizeChange={follow.onResize}
         onLayout={follow.onResize}
@@ -138,6 +145,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_GUTTER,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.lg,
+    gap: SPACING.xl,
   },
   composer: {
     width: '100%',

@@ -208,8 +208,10 @@ The text-only Chat of the viewer: a React Native plugin (`docs/architecture/nati
   forgotten too.
 - **A long chat.** Finished exchanges are memoised: typing and a growing answer draw only what changes, so the actions
   given to them must not change (`use-stable.ts`). The last 40 are drawn, the earlier ones behind "Show earlier
-  messages". Opening them moves the view by what came in above, so the message being read stays where it is
-  (`chat-follow.ts`); a browser that already kept the place is left alone. What is sent is bounded by the kit, which leaves out the oldest messages and says how many.
+  messages". Opening them keeps the message being read where it is. A phone does it
+  itself (`maintainVisibleContentPosition`, after the layout: Android would run a `scrollTo` of ours before it), so the
+  messages must stay direct children of the scroller and the button the first one. On the web `use-follow.ts` moves the
+  view, unless the browser already kept the place. What is sent is bounded by the kit, which leaves out the oldest messages and says how many.
 - **Who answers.** While an answer is written the line names the engine of that run; a choice changed meanwhile is for
   the next message. Try again looks again at who can answer, and says why above the field when nobody can.
 - **`hostApi` 29 is the lowest that fits**: every kit export the app uses is there, and `chat` of `useKitAi` is missing
