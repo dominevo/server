@@ -5,7 +5,12 @@
  * `save-away` (the hub is not connected).
  */
 
-import { DEMO_HOME, DEMO_TABLET, DEMO_USAGE } from '@admin/dashboards/__fixtures__/demo-home'
+import {
+  DEMO_ADMIN_HOME,
+  DEMO_HOME,
+  DEMO_TABLET,
+  DEMO_USAGE,
+} from '@admin/dashboards/__fixtures__/demo-home'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
 import type {
   DashboardsPort,
@@ -34,7 +39,7 @@ const port = createFakePort({
 
 async function seed(): Promise<void> {
   if (wanted === 'empty') return
-  const home = await port.create(DEMO_HOME)
+  const home = await port.create(wanted === 'admin' ? DEMO_ADMIN_HOME : DEMO_HOME)
   if (home.status !== 'saved') throw new Error(home.code)
   const guest = port.as('u-guest')
   for (const [content, level] of [

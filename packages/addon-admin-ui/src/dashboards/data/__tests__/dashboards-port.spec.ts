@@ -283,6 +283,43 @@ describe.each(PORTS)('%s', (_name, through) => {
     })
   })
 
+  it('takes a new or changed automatic widget from an admin only, and leaves one as it is alone', async () => {
+    const withList = (kind: string, title = ''): DashboardContent => ({
+      title: 'Lists',
+      pages: [
+        {
+          ...HOME_PAGE,
+          sections: [
+            {
+              id: 'kitchen1',
+              title,
+              widgets: [
+                widget('autolist', 'auto-list', [], {
+                  rule: { kind, test: 'active' },
+                  sort: 'room',
+                  limit: 10,
+                  empty: 'say',
+                }),
+              ],
+            },
+          ],
+          layouts: {
+            phone: { sections: [pos('kitchen1', 0, 0, 4, at('autolist', 0, 0, 4, 2))] },
+          },
+        },
+      ],
+    })
+    const refused = { status: 'refused', code: 'admin-only', widgetIds: ['autolist'] }
+    expect(await bob.create(withList('light'))).toEqual(refused)
+    const root = alice.as('root')
+    const made = savedOf(await root.create(withList('light')))
+    await root.share({ id: made.id, userId: 'bob', level: 'edit' })
+    const save = (content: DashboardContent, baseRevision: number) =>
+      bob.update({ id: made.id, baseRevision, content })
+    expect(await save(withList('switch'), 1)).toEqual(refused)
+    expect(await save(withList('light', 'Kitchen'), 1)).toMatchObject({ status: 'saved' })
+  })
+
   it('an owner needs only to see a device to place any widget on it', async () => {
     const onlySeen = (widgetId: string): DashboardContent => {
       const sections = [{ id: 'kitchen1', title: '', widgets: [widget('tileoven', widgetId, [4])] }]

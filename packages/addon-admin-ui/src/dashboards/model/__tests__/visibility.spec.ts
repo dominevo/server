@@ -10,6 +10,7 @@ const looker = (over: Partial<Looker> = {}): Looker => ({
   breakpoint: 'phone',
   callerId: 'alice',
   verdictOf: () => 'shown',
+  isEmpty: () => false,
   ...over,
 })
 
@@ -34,6 +35,23 @@ describe('why a widget is hidden', () => {
     ],
   ])('%s', (_when, visible, over, because) => {
     expect(hiddenBecause(by(visible), looker(over))).toBe(because)
+  })
+
+  it('hides an empty list only when it was asked to, after every other reason', () => {
+    const list = (empty: string, visible?: DashboardWidget['visible']): DashboardWidget => ({
+      ...LAMP,
+      source: 'core',
+      widgetId: 'auto-list',
+      devices: [],
+      config: { empty },
+      visible,
+    })
+    const empty = looker({ isEmpty: () => true })
+    expect(hiddenBecause(list('hide'), empty)).toBe('empty')
+    expect(hiddenBecause(list('hide'), looker())).toBeNull()
+    expect(hiddenBecause(list('say'), empty)).toBeNull()
+    expect(hiddenBecause({ ...LAMP, config: { empty: 'hide' } }, empty)).toBeNull()
+    expect(hiddenBecause(list('hide', { screens: ['desktop'] }), empty)).toBe('screen')
   })
 
   it('a rule of a newer version alone is no rule here', () => {

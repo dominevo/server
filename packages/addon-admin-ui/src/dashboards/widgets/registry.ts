@@ -4,6 +4,7 @@ import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
 import { AgendaWidget } from './AgendaWidget'
+import { AutoListWidget } from './AutoListWidget'
 import { CameraEventsWidget } from './CameraEventsWidget'
 import { CameraWidget } from './CameraWidget'
 import { ClockWidget } from './ClockWidget'
@@ -34,8 +35,8 @@ const TITLE = { title: z.string().max(120).optional() }
 
 const size = (w: number, h: number): GridSize => ({ w, h })
 
-/** The two the hub works out are kept as they came until this page draws them. */
-export const DrawnWidgetIdSchema = CoreWidgetIdSchema.exclude(['auto-list', 'computed-value'])
+/** A computed value is kept as it came until this page draws it. */
+export const DrawnWidgetIdSchema = CoreWidgetIdSchema.exclude(['computed-value'])
 export type DrawnWidgetId = z.infer<typeof DrawnWidgetIdSchema>
 
 export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
@@ -102,6 +103,22 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
     sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
     defaultSize: size(4, 3),
     configSchema: z.object(TITLE),
+  },
+  'auto-list': {
+    component: AutoListWidget,
+    devices: 'none',
+    named: true,
+    icon: 'widget',
+    sizes: [size(4, 2), size(4, 3), size(4, 4), size(4, 5), size(6, 3), size(6, 4)],
+    defaultSize: size(4, 3),
+    // The rule is judged where it is read, with what is wrong with it.
+    configSchema: z.object({
+      ...TITLE,
+      rule: z.unknown(),
+      sort: z.string(),
+      limit: z.number(),
+      empty: z.string(),
+    }),
   },
   agenda: {
     component: AgendaWidget,

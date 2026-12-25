@@ -16,6 +16,7 @@ const hub = vi.hoisted(() => ({
   getTiles: vi.fn(),
   run: vi.fn(),
   listSections: vi.fn(),
+  resolveWidgets: vi.fn(),
   user: { id: 'alice', username: 'alice', isAdmin: true },
 }))
 
@@ -27,11 +28,13 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
       getTiles: { query: hub.getTiles },
       run: { mutate: hub.run },
       listSections: { query: hub.listSections },
+      resolveWidgets: { query: hub.resolveWidgets },
     },
   }),
   useLiveEvent: () => undefined,
   // The real one searches the hub; it has specs of its own.
   useDeviceManagerListAll: () => ({ data: [] }),
+  useDeviceManagerListAreas: () => ({ isError: false, data: [] }),
   DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
     <button type="button" onClick={() => props.onChange({ deviceId: 103 })}>
       Pick 103
@@ -711,5 +714,31 @@ describe('a widget with a rule', () => {
   it('that shows it only says that it has one', async () => {
     await openWith({ screens: ['desktop'] })
     expect(await screen.findByRole('img', { name: 'Shows by a rule' })).toBeTruthy()
+  })
+})
+
+describe('an automatic list', () => {
+  it('is set before it is on the page, and is not there when it is called off', async () => {
+    hub.resolveWidgets.mockResolvedValue({
+      unchanged: false,
+      revision: 'r',
+      widgets: [],
+      watch: [],
+    })
+    const { update } = await openEditor()
+    press(/^Automatic list/)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('group', { name: 'Lights on' })).toBeNull()
+    press(/^Automatic list/)
+    press('Done')
+    expect(await screen.findByRole('group', { name: 'Lights on' })).toBeTruthy()
+    press('Save')
+    await waitFor(() => expect(update).toHaveBeenCalledOnce())
+    const widgets = update.mock.lastCall?.[0].content.pages[0]?.sections[0]?.widgets
+    expect(widgets?.[1]).toMatchObject({
+      widgetId: 'auto-list',
+      devices: [],
+      config: { rule: { kind: 'light', test: 'active' } },
+    })
   })
 })

@@ -19,3 +19,7 @@ export const NOT_READY_RETRY = {
   retry: (failures: number, error: Error): boolean => failures < RETRIES && isNotReady(error),
   retryDelay: (failures: number): number => FIRST_DELAY_MS * 2 ** failures,
 } as const
+
+/** The hub is older than this page and does not have what was asked. */
+export const isNotOnThisHub = (error: unknown): boolean =>
+  error instanceof Error && /^No (?:procedure found|"\w+"-procedure) on path/.test(error.message)

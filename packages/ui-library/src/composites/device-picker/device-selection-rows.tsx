@@ -33,6 +33,7 @@ export type PickerNoun =
   | 'calendar'
   | 'action'
   | 'person'
+  | 'area'
 
 /** Each noun's plural. */
 export const PICKER_NOUN_PLURAL: Readonly<Record<PickerNoun, string>> = {
@@ -46,6 +47,7 @@ export const PICKER_NOUN_PLURAL: Readonly<Record<PickerNoun, string>> = {
   calendar: 'calendars',
   action: 'actions',
   person: 'people',
+  area: 'areas',
 }
 
 /** What a picker lists, plural — the only words the loading / failed lines say. */
@@ -74,6 +76,8 @@ export function pickerNounLabel(noun: PickerNoun, t: UiTextFn): string {
       return t('uiLibrary.devicePicker.nounAction', 'action')
     case 'person':
       return t('uiLibrary.devicePicker.nounPerson', 'person')
+    case 'area':
+      return t('uiLibrary.devicePicker.nounArea', 'area')
   }
 }
 
@@ -100,6 +104,8 @@ export function pickerNounPluralLabel(noun: PickerNoun, t: UiTextFn): string {
       return t('uiLibrary.devicePicker.pluralActions', 'actions')
     case 'person':
       return t('uiLibrary.devicePicker.pluralPeople', 'people')
+    case 'area':
+      return t('uiLibrary.devicePicker.pluralAreas', 'areas')
   }
 }
 
@@ -126,6 +132,8 @@ function translatePlural(plural: PickerNounPlural, t: UiTextFn): string {
       return pickerNounPluralLabel('action', t)
     case PICKER_NOUN_PLURAL.person:
       return pickerNounPluralLabel('person', t)
+    case PICKER_NOUN_PLURAL.area:
+      return pickerNounPluralLabel('area', t)
     default:
       return plural
   }
@@ -183,6 +191,9 @@ export function orphanDeviceLabel<Id extends SelectionId>(
         return t('uiLibrary.devicePicker.actionNotFound', '{{id}} — action not found', { id })
       }
       return row.name ?? id
+    case 'area':
+      if (row.removed) return t('uiLibrary.devicePicker.areaRemoved', 'An area that is gone')
+      return row.name ?? t('uiLibrary.devicePicker.areaUnread', 'An area')
     // An account id says nothing to anybody.
     case 'person':
       // Gone, or one this reader is not shown: the list they were given cannot tell which.

@@ -8,6 +8,7 @@ import {
   Clock,
   LayoutPanelTop,
   Lightbulb,
+  ListFilter,
   type LucideIcon,
   Music,
   Play,
@@ -19,6 +20,7 @@ import { addonDefaultSize } from '../widgets/addon-widths'
 import { cardSizeOf } from '../widgets/card-sizes'
 import { CORE_WIDGETS, type DrawnWidgetId } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
+import { type Config, START_LIST } from './auto-draft'
 import { deviceKindsOf } from './device-kinds'
 
 export interface CoreOffer {
@@ -72,6 +74,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     adminOnly: true,
   },
   { source: 'core', id: 'camera-events', icon: ScanEye, deviceTypes: [DeviceType.Camera] },
+  { source: 'core', id: 'auto-list', icon: ListFilter, adminOnly: true },
   { source: 'core', id: 'agenda', icon: CalendarDays },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
@@ -107,6 +110,10 @@ export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
   const card = offer.id === 'device-card' ? cardSizeOf(deviceType) : undefined
   return card ?? CORE_WIDGETS[offer.id].defaultSize
 }
+
+/** What it shows is asked before it is added: an empty one would say nothing. */
+export const startConfigOf = (offer: WidgetOffer): Config | undefined =>
+  offer.id === 'auto-list' ? START_LIST : undefined
 
 /** Which device it is for is asked before it is added. */
 export const needsDevice = (offer: WidgetOffer): boolean =>

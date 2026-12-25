@@ -1,5 +1,9 @@
 /** The one dialog the editor has open: a question of the catalogue, a name, or settings. */
-import type { DashboardBreakpoint } from '@dominevo/types/client'
+import {
+  DASHBOARD_COLUMNS,
+  type DashboardBreakpoint,
+  type DashboardWidget,
+} from '@dominevo/types/client'
 import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +15,7 @@ import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { AddonWidgetSettings } from './AddonWidgetSettings'
 import { CatalogueSheet } from './CataloguePanels'
 import { NameDialog, type NamedLabel } from './NameDialog'
+import { coreOfferOf, sizeOf } from './offers'
 import { DevicePickDialog, RoomPickDialog } from './PickDialogs'
 import type { Additions } from './use-additions'
 import type { Editor } from './use-editor'
@@ -33,6 +38,35 @@ export interface EditorDialogsProps {
   readonly onClose: () => void
 }
 
+/** A widget that says nothing until it is set: its settings come before it is on the page. */
+function NewWidgetDialog(props: EditorDialogsProps & { readonly widget: DashboardWidget }) {
+  const { widget, additions, editor, breakpoint, callerId, isAdmin } = props
+  const { t } = useTranslation()
+  const { draft, page } = editor
+  const { target } = additions
+  const { layout } = layoutFor(page, breakpoint)
+  const columns =
+    layout.sections.find(({ id }) => id === target?.id)?.w ?? DASHBOARD_COLUMNS[breakpoint]
+  const offer = coreOfferOf(widget.widgetId)
+  const name = t(`dashboards.widget.${widget.widgetId}`)
+  return (
+    <WidgetSettings
+      widget={widget}
+      name={name}
+      ownName={name}
+      pages={draft.content.pages.filter(({ id }) => id !== page.id)}
+      editing={{ callerId, dashboardId: draft.id, isAdmin, breakpoint }}
+      isNew
+      size={offer ? sizeOf(offer) : { w: columns, h: 1 }}
+      columns={columns}
+      onDone={({ size, options, config, devices }) =>
+        additions.addFilled({ ...widget, ...options, config, devices: [...devices] }, size)
+      }
+      onClose={additions.cancel}
+    />
+  )
+}
+
 function AdditionDialog(props: EditorDialogsProps): ReactNode {
   const { additions, callerId } = props
   const { t } = useTranslation()
@@ -44,6 +78,8 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
       return <CatalogueSheet isAdmin={props.isAdmin} additions={additions} />
     case 'device':
       return <DevicePickDialog offer={step.offer} onPick={additions.pickDevice} onClose={cancel} />
+    case 'content':
+      return <NewWidgetDialog key={step.widget.id} {...props} widget={step.widget} />
     case 'room':
       return <RoomPickDialog callerId={callerId} onPick={additions.pickRoom} onClose={cancel} />
     case 'section':

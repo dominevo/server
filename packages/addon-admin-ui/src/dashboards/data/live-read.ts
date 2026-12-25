@@ -31,10 +31,10 @@ function changedDevice({ data, source }: ChangeEvent): number | undefined {
 const isHidden = (): boolean => document.visibilityState === 'hidden'
 
 /** One timer at a time: a second call while it waits changes nothing. */
-export function useOnceLater(run: () => void, delayMs: number): () => void {
+export function useOnceLater(run: () => void, delayMs: number | (() => number)): () => void {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const latest = useRef(run)
-  latest.current = run
+  const latest = useRef({ run, delayMs })
+  latest.current = { run, delayMs }
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current)
@@ -43,18 +43,24 @@ export function useOnceLater(run: () => void, delayMs: number): () => void {
     [],
   )
   return useCallback(() => {
-    timer.current ??= setTimeout(() => {
-      timer.current = null
-      latest.current()
-    }, delayMs)
-  }, [delayMs])
+    const { delayMs: delay } = latest.current
+    timer.current ??= setTimeout(
+      () => {
+        timer.current = null
+        latest.current.run()
+      },
+      typeof delay === 'number' ? delay : delay(),
+    )
+  }, [])
 }
 
 export interface LiveReadOptions {
   readonly queryKey: QueryKey
-  readonly read: Pick<UseQueryResult, 'refetch' | 'isFetching'>
+  readonly read: Pick<UseQueryResult, 'refetch' | 'isFetching' | 'dataUpdatedAt'>
   /** The devices whose change shows in what is read. */
   readonly devices: ReadonlySet<number>
+  /** Two reads a change asks for are at least this far apart. */
+  readonly apartMs?: number
 }
 
 export interface LiveRead {
@@ -62,17 +68,22 @@ export interface LiveRead {
   readonly reload: () => void
   /** The same, unless the page is hidden: that one reads when it is seen again. */
   readonly reloadIfSeen: () => void
+  /** The same, as soon as a change would: several in a row are one read. */
+  readonly reloadSoon: () => void
   /** Forgets the read asked while another was on its way. */
   readonly forgetNext: () => void
 }
 
-export function useLiveRead({ queryKey, read, devices }: LiveReadOptions): LiveRead {
+export function useLiveRead({ queryKey, read, devices, apartMs = 0 }: LiveReadOptions): LiveRead {
   const queries = useQueryClient()
-  const { refetch, isFetching } = read
+  const { refetch, isFetching, dataUpdatedAt } = read
   // Asked while a read is on its way: that one may have left too early, so one more follows it. It
   // is never cancelled for the next, or steady changes and a slow hub would never show anything.
   const oneMore = useRef(false)
+  // The answer of the last read may still be on its way: how far apart counts from the question.
+  const lastAsked = useRef(0)
   const reload = useCallback(() => {
+    lastAsked.current = Date.now()
     oneMore.current = queries.isFetching({ queryKey, exact: true }) > 0
     if (!oneMore.current) void refetch({ cancelRefetch: false })
   }, [queries, queryKey, refetch])
@@ -97,10 +108,12 @@ export function useLiveRead({ queryKey, read, devices }: LiveReadOptions): LiveR
   const reloadIfSeen = useCallback(() => {
     if (!isHidden()) reload()
   }, [reload])
-  const onChange = useOnceLater(reloadIfSeen, EVENT_WINDOW_MS)
+  const reloadSoon = useOnceLater(reloadIfSeen, () =>
+    Math.max(EVENT_WINDOW_MS, Math.max(dataUpdatedAt, lastAsked.current) + apartMs - Date.now()),
+  )
   useLiveEvent(EventCategory.DeviceStateChanged, (event) => {
     const about = changedDevice(event)
-    if (about !== undefined && devices.has(about)) onChange()
+    if (about !== undefined && devices.has(about)) reloadSoon()
   })
-  return { connected, reload, reloadIfSeen, forgetNext }
+  return { connected, reload, reloadIfSeen, reloadSoon, forgetNext }
 }

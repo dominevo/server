@@ -1,4 +1,5 @@
 /** The settings of one widget. They reach the draft together, with "Done". */
+import { readAutoList, type ResolvedWidget } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { DeviceValuePicker, FormField, Select } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
@@ -6,6 +7,9 @@ import { useTranslation } from 'react-i18next'
 import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
+import { autoName } from '../widgets/rule-texts'
+import { AutoListFields } from './AutoListFields'
+import { fittingSize } from './auto-draft'
 import { CamerasField } from './CamerasField'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
@@ -30,6 +34,8 @@ export interface WidgetSettingsProps extends OptionTabsProps {
   readonly size: GridSize
   /** The columns of its section: a wider size does not fit. */
   readonly columns: number
+  /** Not on the page yet: it starts at the size of what it shows. */
+  readonly isNew?: boolean
   readonly onDone: (change: WidgetChange) => void
   readonly onClose: () => void
 }
@@ -37,19 +43,25 @@ export interface WidgetSettingsProps extends OptionTabsProps {
 export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const { widget, name, size, columns, editing, onDone, onClose } = props
   const { isAdmin } = editing
-  const { t } = useTranslation()
-  const { title, options, unfinished, tabs } = useOptionTabs(props)
-  const [picked, setPicked] = useState(size)
+  const { t, i18n } = useTranslation()
+  const [picked, setPicked] = useState(props.isNew === true ? null : size)
   const [devices, setDevices] = useState(widget.devices)
   const [deviceId] = devices
   const [config, setConfig] = useState(widget.config)
+  const isList = widget.source === 'core' && widget.widgetId === 'auto-list'
+  const [found, setFound] = useState<ResolvedWidget | null>(null)
+  const cells = picked ?? fittingSize(found, columns) ?? size
+  const ownName = autoName({ ...widget, config }, { t, language: i18n.language }) ?? props.ownName
+  const { title, options, unfinished, tabs } = useOptionTabs({ ...props, ownName })
   const setSetting: WidgetFieldsProps['onChange'] = (key, value) =>
     setConfig((old) => withSetting(old, key, value))
 
   const core = coreWidgetOf(widget)
   const offered = (core?.sizes ?? []).filter(({ w }) => w <= columns)
   // The one it was dragged to is a size like the others.
-  const sizes = offered.some((one) => sizeKey(one) === sizeKey(size)) ? offered : [size, ...offered]
+  const sizes = offered.some((one) => sizeKey(one) === sizeKey(cells))
+    ? offered
+    : [cells, ...offered]
   const offer = coreOfferOf(widget.widgetId)
 
   const pickDevice = (next: number): void => {
@@ -60,7 +72,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   }
 
   const submit = (): void =>
-    onDone({ config: withSetting(config, 'title', title.trim()), devices, options, size: picked })
+    onDone({ config: withSetting(config, 'title', title.trim()), devices, options, size: cells })
 
   const icon = core?.icon ?? null
   const count = core?.devices ?? 'one'
@@ -82,9 +94,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       <FormField label={t('dashboards.edit.settings.size')}>
         <Select
           aria-label={t('dashboards.edit.settings.size')}
-          value={sizeKey(picked)}
+          value={sizeKey(cells)}
           onChange={(event) =>
-            setPicked(sizes.find((one) => sizeKey(one) === event.target.value) ?? picked)
+            setPicked(sizes.find((one) => sizeKey(one) === event.target.value) ?? cells)
           }
           options={sizes.map((one) => ({
             value: sizeKey(one),
@@ -92,19 +104,34 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           }))}
         />
       </FormField>
-      <WidgetFields
-        widget={{ ...widget, config, devices }}
-        isAdmin={isAdmin}
-        onChange={setSetting}
-      />
+      {isList ? (
+        <AutoListFields
+          callerId={editing.callerId}
+          widget={widget}
+          config={config}
+          isAdmin={isAdmin}
+          onChange={setConfig}
+          onAnswer={setFound}
+        />
+      ) : (
+        <WidgetFields
+          widget={{ ...widget, config, devices }}
+          isAdmin={isAdmin}
+          onChange={setSetting}
+        />
+      )}
     </>
   )
+  // A rule of a newer hub that nobody touched stays as it is.
+  const incomplete =
+    (count === 'many' && devices.length === 0) ||
+    (isList && config !== widget.config && !readAutoList(config).ok)
   return (
     <SettingsDialog
       name={name}
       onDone={submit}
       onClose={onClose}
-      unfinished={count === 'many' && devices.length === 0 ? 'content' : unfinished}
+      unfinished={incomplete ? 'content' : unfinished}
       tabs={{
         content,
         ...tabs({
