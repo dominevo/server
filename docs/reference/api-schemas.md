@@ -7552,7 +7552,7 @@ Enum: `"password" \| "key"`
 
 ### `NetReachSaveResultSchema`
 
-- `{ kind: "saved"; name: string; sha256: string; size: number; modifiedAt: number \| null; ownerKept: boolean \| null }`
+- `{ kind: "saved"; name: string; sha256: string; size: number; modifiedAt: number \| null; ownerKept: boolean \| null; leftover: string \| null }`
 - `NetSaveChangedSchema`
 - `NetSaveContentRefusalSchema`
 - `{ kind: "refused"; reason: "outcome-unknown"; detail: string }`

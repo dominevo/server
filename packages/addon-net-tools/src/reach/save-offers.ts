@@ -17,8 +17,9 @@ import {
 } from '@dominevo/types'
 import { sha256Of } from '../shared/editable-text.js'
 import { collectBody } from './collect-body.js'
+import { leftoverMarkOf } from './save-part.js'
 import type { createTextSaver } from './save-text.js'
-import { type ShareBackend, type ShareConnection, refusalLogMeta } from './share-backend.js'
+import { refusalLogMeta, type ShareBackend, type ShareConnection } from './share-backend.js'
 
 export const NET_FILES_SAVE_PURPOSE = 'net-files-save'
 
@@ -90,7 +91,7 @@ async function saveBody(
         onLeftover: (left) =>
           deps.logger.warn('net-reach: a save left a temporary copy behind', {
             tags,
-            meta: { path: left },
+            meta: { leftover: leftoverMarkOf(left) },
           }),
       })
     } catch (err) {

@@ -2,7 +2,7 @@
  * A save that does not go well on the way: the text is cut, the machine stops answering, the worker dies. The
  * file is as it was, or the answer says it may not be and where the whole texts are.
  */
-import { type Server, createServer } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import { NetReachSaveResultSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { proxyToUpstream } from '../../../system/src/http/reverse-proxy.js'
@@ -10,7 +10,7 @@ import { offerUploadStream } from '../reach/file-stream-offers.js'
 import { saveFromTicket } from '../reach/save-offers.js'
 import { createSaveProgress } from '../reach/save-progress.js'
 import { createTextSaver } from '../reach/save-text.js'
-import { type ShareConnection, createSftpShareBackend } from '../reach/share-backend.js'
+import { createSftpShareBackend, type ShareConnection } from '../reach/share-backend.js'
 import { sha256Of } from '../shared/editable-text.js'
 import { type EditWorld, type EditWorldOptions, editWorld } from './edit-world.js'
 import { silentLogger } from './hub-fixture.js'
@@ -56,6 +56,15 @@ const partIn = (paths: Iterable<string>): string => {
   const [part] = extra(paths).filter((path) => path.endsWith('.part'))
   if (part === undefined) throw new Error('no temporary copy')
   return part
+}
+/** The part of a leftover's name that we made up. */
+const markOf = (path: string): string =>
+  `*${/(\.[0-9a-f]{8}\.part|\.bak-[0-9a-f]{8})$/.exec(path)?.[0]}`
+/** The log names our copy, and neither the folder nor the file of the person. */
+const expectLoggedWithoutPath = (w: EditWorld, left: string): void => {
+  const logged = JSON.stringify(w.lines)
+  expect(logged).toContain(markOf(left))
+  expect(logged).not.toContain('app.conf')
 }
 const refusedAs = (reason: string, detail: unknown = expect.any(String)) => ({
   status: 502,
@@ -227,7 +236,7 @@ describe('a machine that stops answering a save over SFTP', () => {
       { status: 502, body: { reason: 'unreachable', detail: expect.stringContaining(why) } },
     ])
     expect(JSON.stringify(outcomes)).toContain(part)
-    expect(JSON.stringify(w.lines)).toContain(part)
+    expectLoggedWithoutPath(w, part)
     expect(w.ssh.bytesAt(CONF)?.toString()).toBe(LONG)
   })
 
@@ -257,6 +266,20 @@ describe('a machine that stops answering a save over SFTP', () => {
     expect(texts).toContain(OLD)
   })
 
+  it.each([
+    'create',
+    'copy',
+  ] as const)('a lost %s names the new text, and no old one: there is none', async (mode) => {
+    const w = await start({ sftpDeadlineMs })
+    w.ssh.stopNext({ at: 'RENAME', how: 'stall' })
+    const path = mode === 'copy' ? 'etc/app.conf' : 'etc/new.conf'
+    const { status, body } = await answerOf(await w.save('sftp', path, { mode }, NEW))
+    expect({ status, body }).toEqual(
+      refusedAs('outcome-unknown', expect.stringContaining(partIn(w.ssh.paths()))),
+    )
+    expect(JSON.stringify(body)).not.toContain('.bak-')
+  })
+
   it('a file that could be neither replaced nor put back: both texts are named', async () => {
     const w = await start()
     const deny = { at: 'RENAME', how: 'deny' } as const
@@ -277,9 +300,10 @@ describe('a machine that stops answering a save over SFTP', () => {
       size: 1,
       modifiedAt: null,
       ownerKept: true,
+      leftover: null,
     })
     progress.staging('/a.part')
-    progress.placing()
+    progress.placing('replace')
     progress.placed(saved)
     expect(progress.lost('gone')).toBe(saved)
   })
@@ -294,7 +318,10 @@ it('a temporary copy that cannot be removed is named in the answer and in the lo
   const lines = w.lines.filter(
     (line) => line.msg === 'net-reach: a save left a temporary copy behind',
   )
-  expect(lines).toMatchObject([{ context: { meta: { path: part } } }])
+  expect(lines).toMatchObject([
+    { context: { tags: { hostId: w.host.id }, meta: { leftover: markOf(part) } } },
+  ])
+  expectLoggedWithoutPath(w, part)
   expect(w.ssh.bytesAt(CONF)?.toString()).toBe(OLD)
 })
 
@@ -321,6 +348,51 @@ describe('an SMB worker that ends without an answer', () => {
     const part = partIn(w.smb.files.keys())
     expect(refused).toEqual(refusedAs(reason, expect.stringContaining(says)))
     expect(JSON.stringify(refused).split(part)).toHaveLength(2)
-    expect(JSON.stringify(w.lines)).toContain(part)
+    expectLoggedWithoutPath(w, part)
+  })
+
+  it.each([
+    ['written', 'hang', REPLACE],
+    ['written', 'exit', REPLACE],
+    ['placed', 'hang', REPLACE],
+    ['placed', 'exit', REPLACE],
+    ['placed', 'exit', { mode: 'create' }],
+  ] as const)('%s, %s: the text was already whole in its place, and the answer says saved', async (stage, how, query) => {
+    const w = await start({ smb: { stopSaveAt: { stage, how } }, smbTimeoutMs: 200 })
+    const creating = query.mode === 'create'
+    const path = creating ? 'etc/new.conf' : 'etc/app.conf'
+    const saved = await answerOf(await w.save('smb', path, query, NEW))
+    expect(saved).toMatchObject({
+      status: 200,
+      body: {
+        kind: 'saved',
+        sha256: hash(NEW),
+        size: NEW.length,
+        modifiedAt: null,
+        ownerKept: creating ? null : true,
+        leftover: stage === 'written' ? partIn(w.smb.files.keys()) : null,
+      },
+    })
+    expect(w.smb.files.get(`/share/${path}`)?.toString()).toBe(NEW)
+  })
+})
+
+describe('a save that went well but could not remove its temporary copy names it', () => {
+  it('sftp: the old text moved aside', async () => {
+    const w = await start()
+    w.ssh.stopNext({ at: 'REMOVE', how: 'deny' })
+    const saved = await answerOf(await w.save('sftp', 'etc/app.conf', REPLACE, NEW))
+    const [aside = ''] = extra(w.ssh.paths())
+    expect(aside).toMatch(/\.bak-[0-9a-f]{8}$/)
+    expect(saved).toMatchObject({ status: 200, body: { kind: 'saved', leftover: aside } })
+    expectLoggedWithoutPath(w, aside)
+  })
+
+  it('smb: the new text', async () => {
+    const w = await start({ smb: { keepsCopy: true } })
+    const saved = await answerOf(await w.save('smb', 'etc/app.conf', REPLACE, NEW))
+    const part = partIn(w.smb.files.keys())
+    expect(saved).toMatchObject({ status: 200, body: { kind: 'saved', leftover: part } })
+    expectLoggedWithoutPath(w, part)
   })
 })

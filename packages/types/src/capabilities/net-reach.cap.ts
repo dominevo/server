@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { NodeStreamOfferSchema } from '../interfaces/addon-node-streams.js'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
-import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
@@ -345,6 +345,8 @@ export const NetReachSaveResultSchema = z.union([
     modifiedAt: z.number().int().nonnegative().nullable(),
     /** `false`: the machine did not let the account keep the owner; `null`: a new file. */
     ownerKept: z.boolean().nullable(),
+    /** Where on the machine a temporary copy may still be, because it could not be removed; `null`: none. */
+    leftover: z.string().nullable(),
   }),
   NetSaveChangedSchema,
   NetSaveContentRefusalSchema,

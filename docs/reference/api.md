@@ -4663,7 +4663,7 @@
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:385`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:387`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`

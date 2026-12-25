@@ -24,8 +24,13 @@ export interface FakeSmbOptions {
   /** A write child that exits without the final event, after this many bytes. */
   readonly crashWriteAfter?: number
   readonly chunk?: number
-  /** A save child stops at this stage, with its temporary copy written: it answers nothing, or its process ends. */
-  readonly stopSaveAt?: { readonly stage: 'staging' | 'staged'; readonly how: 'hang' | 'exit' }
+  /** A save child stops right after telling this stage: it answers nothing, or its process ends. */
+  readonly stopSaveAt?: {
+    readonly stage: 'staging' | 'staged' | 'written' | 'placed'
+    readonly how: 'hang' | 'exit'
+  }
+  /** A save child cannot remove its temporary copy. */
+  readonly keepsCopy?: boolean
 }
 
 export interface FakeRefusal {
@@ -284,15 +289,18 @@ export function fakeSmb(
         return close(0)
       }
       const part = norm(String(req['part']))
-      for (const stage of ['staging', 'staged'] as const) {
+      for (const stage of ['staging', 'staged', 'written', 'placed'] as const) {
+        // Making a file moves the copy; writing one leaves it to be removed.
+        if (stage === 'written' && creating) continue
+        if (stage === 'placed' && options.keepsCopy === true) continue
         event({ event: stage })
-        files.set(part, body)
+        if (stage === 'written' || stage === 'placed') files.set(path, body)
+        if (stage === 'placed') files.delete(part)
+        else files.set(part, body)
         if (options.stopSaveAt?.stage !== stage) continue
         if (options.stopSaveAt.how === 'exit') close(1)
         return
       }
-      files.delete(part)
-      files.set(path, body)
       answer({
         ok: true,
         outcome: 'saved',
@@ -300,7 +308,7 @@ export function fakeSmb(
         size: body.length,
         modifiedAt: MODIFIED_AT,
         created: creating,
-        leftover: null,
+        leftover: options.keepsCopy === true ? String(req['part']) : null,
       })
       close(0)
     }

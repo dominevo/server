@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Files: replacing a file on a machine by an upload keeps its permissions
+- Files: replacing a file on a machine by an upload keeps its owner and permissions, and is refused when that would lock its readers out
 
 ## [0.1.18] - 2026-12-25
 

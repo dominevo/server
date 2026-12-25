@@ -359,7 +359,8 @@ def overwrite(handle: Any, body: bytes) -> None:
 def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO, stderr: BinaryIO) -> Dict[str, Any]:
     # The stages are told as they pass, because a worker that is killed names nothing: "staging", a
     # temporary copy may exist and the file is untouched; "staged", that copy is whole and the file may be
-    # changing; "clear", neither. A failure that leaves as an answer closes with the stage that is true.
+    # changing; "clear", neither; "written", the file is whole and the copy may still exist; "placed", the
+    # file is whole and the copy is gone. A failure that leaves as an answer closes with the stage that is true.
     def tell(stage: str) -> None:
         event(stderr, {"event": stage})
 
@@ -404,15 +405,19 @@ def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO, stderr: BinaryIO) 
             s.smbclient.rename(part, path, **s.opts())
         except Exception as exc:  # noqa: BLE001
             failure = classify(exc, "op")
+            if failure.status is not None:
+                # The server answered no.
+                raise undone(failure)
             if drop(s, part):
                 tell("clear")
                 raise failure
-            # The copy is gone or out of reach, so the rename may have happened: still "staged".
+            # No answer, and the copy is gone or out of reach: the rename may have happened, still "staged".
             raise Refusal(
                 failure.reason,
                 "%s; the new file may be there, or its text at %s" % (failure.detail, req["part"]),
                 failure.status,
             )
+        tell("placed")
         return saved(s, path, body, True, None)
     limit = int(req["maxBytes"])
     try:
@@ -459,7 +464,10 @@ def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO, stderr: BinaryIO) 
                         failure.status,
                     )
                 raise undone(failure)
-            if not drop(s, part):
+            tell("written")
+            if drop(s, part):
+                tell("placed")
+            else:
                 leftover = req["part"]
     finally:
         try:

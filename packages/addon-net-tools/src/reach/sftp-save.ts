@@ -9,23 +9,23 @@ import {
 import type { SFTPWrapper, Stats } from 'ssh2'
 import { sha256Of } from '../shared/editable-text.js'
 import { savePartPathOf } from './save-part.js'
-import { type SaveProgress, alsoLeft, createSaveProgress, outcomeUnknown } from './save-progress.js'
-import type { SaveTextRequest } from './share-backend.js'
+import { alsoLeft, createSaveProgress, outcomeUnknown, type SaveProgress } from './save-progress.js'
 import {
   commitCreate,
-  isStats,
-  modifiedAtOf,
   isRefusal,
+  modifiedAtOf,
   openSftp,
   pathExists,
   renameOver,
   sftpLstat,
-  sftpRefusal,
   sftpStat,
   sftpUnlink,
   tryOpen,
 } from './sftp.js'
 import { SFTP_DEADLINE_MS, withinDeadline } from './sftp-bounded.js'
+import { attempt, carryIdentity, type Identity } from './sftp-identity.js'
+import { detailOf, isStats, sftpRefusal } from './sftp-refusal.js'
+import type { SaveTextRequest } from './share-backend.js'
 import { openPinnedSsh } from './ssh-connect.js'
 
 /** As many links as a kernel follows before it calls the chain a loop. */
@@ -36,13 +36,6 @@ const refused = (detail: string): NetReachRefusal => ({
   reason: 'failed',
   detail,
 })
-
-type Callback = (err: Error | null | undefined) => void
-/** One SFTP call that answers nothing but success: `null`, or the refusal. */
-const attempt = (run: (done: Callback) => void): Promise<NetReachRefusal | null> =>
-  new Promise((resolve) =>
-    run((err) => resolve(err === undefined || err === null ? null : sftpRefusal(err))),
-  )
 
 /** The file a path means once every link at its end is followed; a dangling link gives the missing name. */
 async function followLinks(sftp: SFTPWrapper, path: string): Promise<string | NetReachRefusal> {
@@ -104,39 +97,6 @@ const changed = (now: Exclude<Current, NetReachRefusal>): NetReachSaveResult => 
         },
 })
 
-/** The mode and owner a temporary copy must carry before it takes a file's place. */
-type Identity = Pick<Stats, 'mode' | 'uid' | 'gid'>
-
-/** Give the open copy the owner, then the mode. A mode that cannot be kept is a refusal. */
-async function carryIdentity(
-  sftp: SFTPWrapper,
-  handle: Buffer,
-  want: Identity,
-): Promise<{ readonly ownerKept: boolean } | NetReachRefusal> {
-  const made = await new Promise<Stats | NetReachRefusal>((resolve) =>
-    sftp.fstat(handle, (err, stats) =>
-      resolve(err !== undefined && err !== null ? sftpRefusal(err) : stats),
-    ),
-  )
-  if (!isStats(made)) return made
-  let ownerKept = made.uid === want.uid && made.gid === want.gid
-  if (!ownerKept) {
-    ownerKept = (await attempt((done) => sftp.fchown(handle, want.uid, want.gid, done))) === null
-    // An account that may not give a file away may still put it in a group it belongs to.
-    if (!ownerKept && made.gid !== want.gid)
-      await attempt((done) => sftp.fchown(handle, made.uid, want.gid, done))
-  }
-  // Under another owner the set-id bits would grant something new: dropped, as the kernel does on a write.
-  const mode = want.mode & (ownerKept ? 0o7777 : 0o777)
-  const moded = await attempt((done) => sftp.fchmod(handle, mode, done))
-  if (moded !== null && (made.mode & 0o7777) !== mode)
-    return refused(`the file mode could not be kept (${detailOf(moded)}); nothing was changed`)
-  return { ownerKept }
-}
-
-const detailOf = (refusal: NetReachRefusal): string =>
-  refusal.reason === 'host-key-changed' ? 'host key changed' : refusal.detail
-
 /** One save under way: its connection, what it has done so far, and where a temporary copy left behind is told. */
 interface Run {
   readonly sftp: SFTPWrapper
@@ -190,6 +150,7 @@ async function savedAt(
   name: string,
   content: Buffer,
   ownerKept: boolean | null,
+  leftover: string | null = null,
 ): Promise<NetReachSaveResult> {
   const saved = {
     kind: 'saved',
@@ -198,6 +159,7 @@ async function savedAt(
     size: content.length,
     modifiedAt: null,
     ownerKept,
+    leftover,
   } as const
   progress.placed(saved)
   const stats = await sftpStat(sftp, path)
@@ -231,7 +193,7 @@ async function replaceText(
     const left = await dropPart(run, staged.part)
     return now.kind === 'refused' ? alsoLeft(now, left) : changed(now)
   }
-  progress.placing()
+  progress.placing('replace')
   const swap = await renameOver(sftp, staged.part, target)
   if (swap.leftover !== undefined) run.onLeftover(swap.leftover)
   if (swap.result.kind === 'refused') {
@@ -240,7 +202,7 @@ async function replaceText(
     progress.refused()
     return alsoLeft(swap.result, await dropPart(run, staged.part))
   }
-  return savedAt(run, target, name, content, staged.ownerKept)
+  return savedAt(run, target, name, content, staged.ownerKept, swap.leftover)
 }
 
 async function createText(
@@ -259,7 +221,7 @@ async function createText(
   const like = likePath === undefined ? null : await sftpStat(sftp, likePath)
   const staged = await stage(run, path, content, like !== null && isStats(like) ? like : null)
   if ('kind' in staged) return staged
-  progress.placing()
+  progress.placing('create')
   const placed = await commitCreate(sftp, staged.part, path)
   if (placed.kind === 'refused') {
     progress.refused()

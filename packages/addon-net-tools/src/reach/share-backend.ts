@@ -10,7 +10,7 @@ import type {
   NetShareWriteMode,
 } from '@dominevo/types'
 import { NET_SHARE_PROTOCOLS, NetShareProtocolSchema } from '@dominevo/types'
-import { sftpSaveText } from './sftp-save.js'
+import { withoutLeftoverPaths } from './save-part.js'
 import {
   type ByteSpan,
   type FileAccessCheck,
@@ -27,6 +27,7 @@ import {
   sftpStatFile,
 } from './sftp.js'
 import { SFTP_DEADLINE_MS } from './sftp-bounded.js'
+import { sftpSaveText } from './sftp-save.js'
 
 /** Where and as whom one operation connects, tagged by the protocol that carries it. */
 export type ShareConnection =
@@ -218,7 +219,7 @@ const TRAILING_STATUS = /\[([A-Z][A-Z0-9_]+)\]$/
 
 /**
  * What a log line about a refused operation carries: the reason, the worker's detail (already
- * scrubbed of the password) and the status it closes with (`LOGON_FAILURE`, `WORKER_IMPORT`, ...).
+ * scrubbed of the password, and here of the path of a copy left behind) and the status it closes with (`LOGON_FAILURE`, `WORKER_IMPORT`, ...).
  */
 export function refusalLogMeta(result: {
   readonly reason?: string
@@ -228,7 +229,7 @@ export function refusalLogMeta(result: {
   const status = TRAILING_STATUS.exec(detail)?.[1]
   return {
     reason: result.reason ?? 'refused',
-    ...(detail === '' ? {} : { detail }),
+    ...(detail === '' ? {} : { detail: withoutLeftoverPaths(detail) }),
     ...(status === undefined ? {} : { status }),
   }
 }

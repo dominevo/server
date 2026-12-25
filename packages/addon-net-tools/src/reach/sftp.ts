@@ -13,7 +13,10 @@ import type {
 } from '@dominevo/types'
 import type { Client, SFTPWrapper, Stats } from 'ssh2'
 import { permissionsOfMode } from './permissions.js'
+import { alsoLeft } from './save-progress.js'
 import { SFTP_DEADLINE_MS, withinDeadline } from './sftp-bounded.js'
+import { carryIdentity } from './sftp-identity.js'
+import { detailOf, isStats, sftpRefusal } from './sftp-refusal.js'
 import { openPinnedSsh } from './ssh-connect.js'
 import { type SwapOutcome, swapOver } from './swap-over.js'
 
@@ -23,10 +26,6 @@ const S_IFMT = 0o170000
 const S_IFDIR = 0o040000
 const S_IFREG = 0o100000
 const S_IFLNK = 0o120000
-/** SSH_FX_NO_SUCH_FILE. */
-const SFTP_NO_SUCH_FILE = 2
-/** SSH_FX_PERMISSION_DENIED. */
-const SFTP_PERMISSION_DENIED = 3
 
 function kindOfMode(mode: number | undefined): NetFileEntry['kind'] {
   if (mode === undefined) return 'other'
@@ -35,17 +34,6 @@ function kindOfMode(mode: number | undefined): NetFileEntry['kind'] {
   if (type === S_IFREG) return 'file'
   if (type === S_IFLNK) return 'link'
   return 'other'
-}
-
-export function sftpRefusal(err: Error): NetReachRefusal {
-  const code = 'code' in err ? err.code : undefined
-  if (code === SFTP_NO_SUCH_FILE)
-    return { kind: 'refused', reason: 'not-found', detail: 'no such file or folder' }
-  return {
-    kind: 'refused',
-    reason: code === SFTP_PERMISSION_DENIED ? 'denied' : 'failed',
-    detail: err.message,
-  }
 }
 
 export function openSftp(client: Client): Promise<SFTPWrapper | NetReachRefusal> {
@@ -293,7 +281,6 @@ const sftpReaddir = (
       resolve(err !== undefined && err !== null ? sftpRefusal(err) : list),
     ),
   )
-export const isStats = (value: Stats | NetReachRefusal): value is Stats => !('kind' in value)
 
 /** A tree deeper than this is refused rather than walked: it is a loop or not a tree worth deleting blind. */
 export const REMOVE_TREE_MAX_DEPTH = 64
@@ -483,11 +470,33 @@ export async function commitCreate(
   return (await pathExists(sftp, to)) === true ? taken(to) : moved
 }
 
+/** Make the open copy the like of the file it replaces, or say why it must not take its place. */
+async function keepIdentity(
+  sftp: SFTPWrapper,
+  handle: Buffer,
+  replaced: Stats,
+): Promise<NetReachRefusal | null> {
+  const carried = await carryIdentity(sftp, handle, replaced)
+  if ('kind' in carried) return carried
+  return carried.readersKept
+    ? null
+    : {
+        kind: 'refused',
+        reason: 'denied',
+        detail:
+          'this account cannot keep the owner of the file, and who could read it no longer could; nothing was changed',
+      }
+}
+
 /**
  * Open a file for writing. Both modes fill `<name>.part` and `commit` puts it in place. `create`
  * refuses a taken name at open AND at commit and never overwrites; `replace` swaps it over the
  * target. A failed write, or a failed swap, leaves the original as it was (a server without posix-rename moves it aside and puts it
  * back); only when it cannot be put back are both copies kept, named in the refusal.
+ *
+ * The new file takes the owner, group and mode of the one it replaces, before its first byte. An account that
+ * may not give a file away gets a file of its own, without the set-id bits; when somebody who could read the
+ * old file could not read that one, the write is refused `denied` instead.
  */
 export async function sftpOpenWrite(
   target: NetReachSshTarget,
@@ -507,8 +516,7 @@ export async function sftpOpenWrite(
   }
   const exists = await pathExists(session.sftp, path)
   if (mode === 'create' && exists !== false) return refuse(exists === true ? taken(path) : exists)
-  // What a replaced file allows, or `undefined` for a new one.
-  let keptMode: number | undefined
+  let replaced: Stats | null = null
   if (mode === 'replace') {
     if (typeof exists === 'object') return refuse(exists)
     if (exists) {
@@ -519,32 +527,41 @@ export async function sftpOpenWrite(
           reason: 'failed',
           detail: `${posix.basename(path)} is a folder`,
         })
-      // Of the file itself: the bits of a link say nothing.
+      // Of the file itself: the bits of a link say nothing, and one that leads nowhere stands for no file.
       const file = await sftpStat(session.sftp, path)
-      if (isStats(file)) keptMode = file.mode & 0o7777
+      if (isStats(file)) replaced = file
+      else if (file.reason !== 'not-found') return refuse(file)
     }
   }
   // A `.part` already there is not ours: never delete a file this run did not create.
   const stale = await pathExists(session.sftp, written)
   if (stale !== false) return refuse(stale === true ? taken(written) : stale)
-  // The stream sets its mode on the file as soon as it is open; left out, that is 0666.
+  // The stream sets its mode on the file as soon as it is open; left out, that is 0666. A copy that stands
+  // for a file is private until it carries that file's owner and mode.
   const stream = session.sftp.createWriteStream(written, {
     flags: 'wx',
-    ...(keptMode === undefined ? {} : { mode: keptMode }),
+    ...(replaced === null ? {} : { mode: 0o600 }),
   })
   // The `wx` open is the real test of the name: the look above can lose a race. Waiting for
   // it means a stream is handed out only once its file exists, and a lost race is a refusal
   // here instead of a write that fails later with nothing to say about whose file is there.
   let created = false
   let keepPart = false
-  const failure = await new Promise<Error | null>((resolve) => {
-    stream.once('open', () => {
+  const opened = await new Promise<Buffer | Error>((resolve) => {
+    stream.once('open', (handle: Buffer) => {
       created = true
-      resolve(null)
+      resolve(handle)
     })
     stream.once('error', resolve)
   })
-  if (failure !== null) return refuse(sftpRefusal(failure))
+  if (!Buffer.isBuffer(opened)) return refuse(sftpRefusal(opened))
+  const unlike = replaced === null ? null : await keepIdentity(session.sftp, opened, replaced)
+  if (unlike !== null) {
+    stream.on('error', () => undefined)
+    stream.destroy()
+    const kept = await sftpUnlink(session.sftp, written)
+    return refuse(alsoLeft(unlike, kept === null || kept.reason === 'not-found' ? null : written))
+  }
   const closed = new Promise<void>((resolve) => stream.once('close', () => resolve()))
   return {
     kind: 'stream',
@@ -557,7 +574,7 @@ export async function sftpOpenWrite(
         ? { kind: 'removed' }
         : {
             kind: 'failed',
-            detail: err.reason === 'host-key-changed' ? 'host key changed' : err.detail,
+            detail: detailOf(err),
           }
     },
     commit: async () => {

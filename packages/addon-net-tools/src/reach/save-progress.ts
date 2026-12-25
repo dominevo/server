@@ -1,5 +1,7 @@
 import type { NetReachRefusal, NetReachSaveResult } from '@dominevo/types'
 
+type Placing = 'replace' | 'create'
+
 /**
  * How far a save got. When the answer of the machine is lost, this says what may be true there: nothing was
  * touched, the file may have been, or the save was already done.
@@ -9,8 +11,8 @@ export interface SaveProgress {
   staging(part: string): void
   /** Our temporary copy is gone. */
   cleared(): void
-  /** From here until `placed` the target itself may change. */
-  placing(): void
+  /** From here until `placed` the target itself may change: replaced, or made new (a copy too). */
+  placing(how: Placing): void
   placed(result: NetReachSaveResult): void
   /** The machine said no, with the target as it was. */
   refused(): void
@@ -20,7 +22,7 @@ export interface SaveProgress {
 
 export function createSaveProgress(): SaveProgress {
   let part: string | null = null
-  let isPlacing = false
+  let placing: Placing | null = null
   let done: NetReachSaveResult | null = null
   return {
     staging: (path) => {
@@ -29,20 +31,24 @@ export function createSaveProgress(): SaveProgress {
     cleared: () => {
       part = null
     },
-    placing: () => {
-      isPlacing = true
+    placing: (how) => {
+      placing = how
     },
     refused: () => {
-      isPlacing = false
+      placing = null
     },
     placed: (result) => {
       done = result
     },
     lost: (why) => {
       if (done !== null) return done
-      if (isPlacing)
+      if (placing !== null)
         return outcomeUnknown(
-          `${why} while the new text was taking its place; the whole new text may be at ${part}, and the old one at a name ending in .bak-<id> beside the file`,
+          `${why} while the new text was taking its place; ${
+            placing === 'replace'
+              ? `the whole new text may be at ${part}, and the old one at a name ending in .bak-<id> beside the file`
+              : `it is whole, under its new name or at ${part}`
+          }`,
         )
       return {
         kind: 'refused',

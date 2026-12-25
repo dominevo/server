@@ -90,6 +90,7 @@ describe('a text opened and saved', () => {
           size: NEW.length,
           modifiedAt: 1_700_000_000_000,
           ownerKept: true,
+          leftover: null,
         },
       })
       expect(w.ssh.bytesAt(CONF)?.toString()).toBe(NEW)

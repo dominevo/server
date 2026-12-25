@@ -2,9 +2,11 @@ import { randomBytes } from 'node:crypto'
 import type { IScopedLogger, NodeStreamSession } from '@dominevo/types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { offerDownloadStream, offerUploadStream } from '../reach/file-stream-offers.js'
+import { createReachProvider } from '../reach/reach-provider.js'
 import { scanSshHostKey } from '../reach/ssh-connect.js'
 import { silentLogger } from './hub-fixture.js'
 import { nodeStreamsPair } from './node-streams-fixture.js'
+import { loopbackPeerBytes } from './peer-bytes-fixture.js'
 import { type SshFixture, startSshFixture } from './ssh-server-fixture.js'
 
 const PAYLOAD = randomBytes(900_000)
@@ -143,6 +145,52 @@ describe('file stream offers, over a real SFTP server', () => {
       bytes: PAYLOAD.length,
     })
     expect(server.bytesAt('/share/up.bin')?.equals(PAYLOAD)).toBe(true)
+  })
+
+  it.each([
+    'stream',
+    'ticket',
+  ] as const)('by %s: a replace that leaves the old file aside logs the machine and our part of the name only', async (by) => {
+    const { pair, deps, log } = setup()
+    server.put({ path: '/share/old.bin', bytes: Buffer.from('old') })
+    server.stopNext({ at: 'REMOVE', how: 'deny' })
+    const { connection } = input('/share/old.bin')
+    if (by === 'stream') {
+      const offer = await offerUploadStream(deps, input('/share/old.bin', 'replace'))
+      if (offer.kind !== 'offer') throw new Error('refused')
+      const opened = await pair.hub.open(offer.offer)
+      if (opened.kind !== 'session') throw new Error('not opened')
+      const answer = read(opened.session)
+      opened.session.stream.end(Buffer.from('new'))
+      await answer
+    } else {
+      const bytes = await loopbackPeerBytes()
+      const offer = await bytes.peerBytes.offer({
+        label: 'spec',
+        handler: (_req, res) => {
+          res.writeHead(200)
+          res.write(Buffer.from('new'))
+          res.end()
+        },
+      })
+      if (offer.kind !== 'ticket') throw new Error('no ticket')
+      await createReachProvider({
+        logger: log.logger,
+        peerBytes: bytes.peerBytes,
+      }).shareWriteFromTicket({
+        route: { protocol: 'sftp', connection },
+        path: '/share/old.bin',
+        ticket: offer.ticket,
+        mode: 'replace',
+      })
+      await bytes.close()
+    }
+    const left = log.lines.filter((l) => l.msg.includes('left a temporary copy behind'))
+    expect(left).toHaveLength(1)
+    expect(left[0]?.meta).toMatchObject({
+      leftover: expect.stringMatching(/^\*\.bak-[0-9a-f]{8}$/),
+    })
+    expect(JSON.stringify(left)).not.toContain('old.bin')
   })
 
   it('an upload to a path that exists is refused with no stream minted, and the file is untouched', async () => {

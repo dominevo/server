@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { fileURLToPath } from 'node:url'
-import Fastify, { type FastifyInstance } from 'fastify'
 import { proxyToUpstream } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
+import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canonicalPathOf, registerAddonPathGuard } from '../addon-path-guard.js'
 import { canonicalizeDataPlanePath, encodePathSegment } from '../canonical-path.js'
@@ -124,6 +124,15 @@ describe('main.ts wiring', () => {
     expect(main).toContain('registerAddonPathGuard(fastify')
     expect(main).toContain('canonicalPathOf(request)')
     expect(main).toContain('forwardSubPath')
+  })
+
+  it('tells the guard the real data-plane paths, before the route: only then is a refusal there no-store', () => {
+    const main = readFileSync(fileURLToPath(new URL('../../../main.ts', import.meta.url)), 'utf8')
+    const guard = main.indexOf('registerAddonPathGuard(fastify, {')
+    expect(main.slice(guard, main.indexOf('})', guard))).toMatch(
+      /isDataPlanePath: \(id, subPath\) => dataPlaneRegistry\.match\(id, subPath\) !== null,/,
+    )
+    expect(guard).toBeLessThan(main.indexOf("}>('/addon/:addonId/*'"))
   })
 })
 

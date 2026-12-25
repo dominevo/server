@@ -94,9 +94,12 @@ type WorkerEvent = z.infer<typeof EventSchema>
 
 /**
  * How far a save got, told while it runs: a temporary copy may exist (`staging`), it is whole and the file is
- * being written (`staged`), or neither any more (`clear`).
+ * being written (`staged`), or neither any more (`clear`). Or the text is whole in its place, with the copy
+ * perhaps still there (`written`) or gone (`placed`).
  */
-const StageEventSchema = z.object({ event: z.enum(['staging', 'staged', 'clear']) })
+const StageEventSchema = z.object({
+  event: z.enum(['staging', 'staged', 'clear', 'written', 'placed']),
+})
 export type SaveStage = z.infer<typeof StageEventSchema>['event']
 
 /** What a request asks; every field beyond the connection is the operation's own. */

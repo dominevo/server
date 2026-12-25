@@ -95,6 +95,7 @@ class FakeClient:
         self.dialect, self.caps, self.closed, self.reset = dialect, caps, 0, 0
         self.fail_session: Optional[Exception] = None
         self.fail_replace: Optional[str] = None
+        self.fail_rename: Optional[Exception] = None
         # (path, "r" or "w") the account may not open so.
         self.denied: set = set()
         # How many writes to a path break after one byte.
@@ -144,6 +145,8 @@ class FakeClient:
 
     def rename(self, src: str, dst: str, **_: Any) -> None:
         self.calls.append("rename " + src + " " + dst)
+        if self.fail_rename is not None:
+            raise self.fail_rename
         self._node(src)
         if dst in self.nodes:
             raise FakeSmbError("OBJECT_NAME_COLLISION")
@@ -452,7 +455,10 @@ class Saves(unittest.TestCase):
         self.save(b"new", b"something else")
         self.assertEqual(self.stages, [])
         self.save(b"new", b"old text")
-        self.assertEqual(self.stages, ["staging", "staged"])
+        self.assertEqual(self.stages, ["staging", "staged", "written", "placed"])
+        del self.c.nodes[self.FILE]
+        self.save(b"new", None)
+        self.assertEqual(self.stages, ["staging", "staged", "placed"])
 
     def test_a_copy_that_cannot_be_removed_is_named(self) -> None:
         part = ROOT + "\\a.txt.0f.part"
@@ -462,6 +468,31 @@ class Saves(unittest.TestCase):
         self.assertIn("a temporary copy is left at /a.txt.0f.part", a["detail"])
         self.assertEqual(self.stages, ["staging", "staging"])
         self.assertEqual(self.c.data("/a.txt"), b"old text")
+
+    def test_a_saved_text_whose_copy_stays_is_written_and_names_it(self) -> None:
+        self.c.stuck = {ROOT + "\\a.txt.0f.part"}
+        a = self.save(b"new", b"old text")
+        self.assertEqual((a["outcome"], a["leftover"]), ("saved", "/a.txt.0f.part"))
+        self.assertEqual(self.stages, ["staging", "staged", "written"])
+
+    def test_a_rename_the_server_refuses_is_a_known_refusal(self) -> None:
+        del self.c.nodes[self.FILE]
+        self.c.fail_rename = FakeSmbError("ACCESS_DENIED")
+        a = self.save(b"new", None)
+        self.assertEqual((a["reason"], self.stages[-1]), ("denied", "clear"))
+        self.assertFalse(self.c.has("/a.txt.0f.part"))
+        self.c.stuck = {ROOT + "\\a.txt.0f.part"}
+        a = self.save(b"new", None)
+        self.assertEqual((a["reason"], self.stages[-1]), ("denied", "staging"))
+        self.assertIn("a temporary copy is left at /a.txt.0f.part", a["detail"])
+
+    def test_a_rename_nobody_answered_may_have_happened(self) -> None:
+        del self.c.nodes[self.FILE]
+        self.c.fail_rename = ConnectionError("lost")
+        self.c.stuck = {ROOT + "\\a.txt.0f.part"}
+        a = self.save(b"new", None)
+        self.assertEqual((a["reason"], self.stages[-1]), ("unreachable", "staged"))
+        self.assertIn("the new file may be there", a["detail"])
 
     def test_replace_writes_inside_the_file_nobody_else_can_open(self) -> None:
         a = self.save(b"new", b"old text")

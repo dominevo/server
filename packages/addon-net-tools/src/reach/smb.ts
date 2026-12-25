@@ -14,16 +14,17 @@ import {
   NetSha256Schema,
 } from '@dominevo/types'
 import { z } from 'zod'
+import { sha256Of } from '../shared/editable-text.js'
 import { savePartPathOf } from './save-part.js'
 import { alsoLeft, outcomeUnknown } from './save-progress.js'
 import {
+  connectionMismatch,
   type ShareBackend,
   type ShareConnection,
   type ShareFileStat,
   type ShareReadOpen,
   type ShareWriteOpen,
   type SmbConnection,
-  connectionMismatch,
 } from './share-backend.js'
 import {
   type SmbRequest,
@@ -188,7 +189,22 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
         },
         content,
       )
-      if (result.kind === 'refused') return refusedSave(result, part)
+      if (result.kind === 'refused') {
+        if (result.stage !== 'written' && result.stage !== 'placed')
+          return refusedSave(result, part)
+        // The text was whole in its place before the worker was lost; only the look at its time is missing.
+        const left = result.stage === 'written' ? part : null
+        if (left !== null) onLeftover(left)
+        return {
+          kind: 'saved',
+          name,
+          sha256: sha256Of(content),
+          size: content.length,
+          modifiedAt: null,
+          ownerKept: guard.mode === 'replace' ? true : null,
+          leftover: left,
+        }
+      }
       const parsed = SaveAnswerSchema.safeParse(result.body)
       if (!parsed.success) return outcomeUnknown('the SMB worker answered an unknown shape')
       const answer = parsed.data
@@ -201,6 +217,7 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
         size: answer.size,
         modifiedAt: answer.modifiedAt,
         ownerKept: answer.created ? null : true,
+        leftover: answer.leftover,
       }
     })
 

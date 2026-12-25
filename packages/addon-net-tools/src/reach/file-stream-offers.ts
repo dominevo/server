@@ -18,6 +18,7 @@ import type {
   NodeStreamOffer,
   NodeStreamSession,
 } from '@dominevo/types'
+import { leftoverMarkOf } from './save-part.js'
 import { type ShareBackend, type ShareConnection, shareBackends } from './share-backend.js'
 
 export const NET_FILES_DOWNLOAD_PURPOSE = 'net-files-download'
@@ -184,7 +185,10 @@ export async function offerUploadStream(
   const conn = input.connection
   // The destination first: no stream is minted for a write that cannot happen.
   const dest = await backend.openWrite(conn, input.path, input.mode ?? 'create', (left) =>
-    logger.warn('net-reach: replace left a temporary copy behind', { tags, meta: { path: left } }),
+    logger.warn('net-reach: replace left a temporary copy behind', {
+      tags,
+      meta: { leftover: leftoverMarkOf(left) },
+    }),
   )
   if (dest.kind !== 'stream') {
     logger.warn('net-reach: file upload refused before any stream', {

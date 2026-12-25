@@ -54,6 +54,14 @@ A write is staged in `<name>.part`. `create` commits by a rename that never repl
 commits with an atomic replace and, for ACCESS_DENIED or SHARING_VIOLATION only, falls back to
 the aside swap in `swap-over.ts` (shared with SFTP).
 
+Over SFTP a `replace` gives the new file the owner, group and mode of the old one before its first byte
+(`reach/sftp-identity.ts`, the same step the editor uses). An account that may not give a file away gets a
+file of its own, never with set-uid or set-gid bits. When somebody who could read the old file could then
+not read the new one, the upload is **refused** `denied` and nothing changes: the answer of an upload has no
+place to say that the owner was lost, so a service would find its file unreadable without a word. In
+practice that is a file not readable by everyone that belongs to somebody else. A machine that cannot set
+the mode refuses too.
+
 ## Reading a file, whole or in part
 
 `GET /download/...` (`hub/download-plane.ts`) asks the node through `net-reach.shareOfferRead`. The
@@ -84,7 +92,8 @@ that holds anything else is answered `changed` and left alone.
 - **SMB** (`op_save` in the worker): the file is held so that nobody else can open it, compared, and
   written in place. The complete text is put beside it first; if the write breaks and the old text
   cannot be put back, that copy is kept and the refusal names it. The worker tells its stages on stderr
-  (`staging`, `staged`, `clear`), so the copy is named also when the worker is killed. A new file, a copy
+  (`staging`, `staged`, `clear`, then `written` and `placed` once the text is whole in its place), so the
+  copy is named also when the worker is killed, and a worker lost after the write is a `saved`. A new file, a copy
   included, takes the access list of its folder: a copy can be more readable than the original.
 
 The hub announces the length and the SHA-256 of the text, and the node compares them before it reaches the
@@ -92,7 +101,9 @@ machine: a node stream that is cut ends its reader like a whole one.
 
 Every refusal means that the file is as it was, except `outcome-unknown`: the machine, the worker or the
 node was lost while the file could be changing, and `detail` names where the texts may be. A temporary copy
-that could not be removed is named in the answer and logged. Nobody removes it later, because after a torn
+that could not be removed is named in the answer, in `leftover` when the text was saved and in `detail` when it
+was refused. The log has the machine and the part of the name we made up (`*.1a2b3c4d.part`,
+`*.bak-1a2b3c4d`), never the person's folder or file name. Nobody removes it later, because after a torn
 write it can be the only whole copy.
 
 Both need permission to create a file in the folder.
