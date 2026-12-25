@@ -1,9 +1,15 @@
 import { z } from 'zod'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { type DeviceForm, DeviceFormSchema } from '../device/device-forms.js'
 import { DeviceType } from '../device/device-type.js'
-import { SourceInfoSchema } from '../device/source-info.js'
 import type { SourceInfo } from '../device/source-info.js'
+import { SourceInfoSchema } from '../device/source-info.js'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
+
+/**
+ * One instance for every id, time and count below: each `z.number().int().nonnegative()` holds ~20 KB of heap,
+ * and this module is loaded by every addon runner (D28).
+ */
+const NonNegativeInt = z.number().int().nonnegative()
 
 /**
  * `device-adoption` — generic discovery + adoption surface,
@@ -102,7 +108,7 @@ export interface CandidateGroupInfo {
 }
 
 export const CandidateGroupInfoSchema: z.ZodType<CandidateGroupInfo> = z.object({
-  memberCount: z.number().int().nonnegative().nullable(),
+  memberCount: NonNegativeInt.nullable(),
   allMembersAdopted: z.boolean(),
 })
 
@@ -125,7 +131,7 @@ export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.l
          *  scan hit's `sourceInfo.uniqueId`, so one physical device is one row. */
         mac: z.string().optional(),
         /** Reolink: 0-based channel index inside the parent NVR. */
-        rtspChannel: z.number().int().nonnegative().optional(),
+        rtspChannel: NonNegativeInt.optional(),
         isBattery: z.boolean().optional(),
         isDoorbell: z.boolean().optional(),
         isMultifocal: z.boolean().optional(),
@@ -146,7 +152,7 @@ export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.l
      */
     alreadyAdopted: z.boolean(),
     /** When `alreadyAdopted=true`, the framework-assigned child device id. */
-    adoptedDeviceId: z.number().int().nonnegative().nullable(),
+    adoptedDeviceId: NonNegativeInt.nullable(),
     /** Capability names the candidate advertises — integrations populate, flat enumerations omit. */
     capabilities: z.array(z.string()).readonly().optional(),
     /** Feature flags the candidate advertises — integrations populate, flat enumerations omit. */
@@ -242,7 +248,7 @@ export const ListCandidatesInputSchema = z.object({
 })
 export const ListCandidatesOutputSchema = z.object({
   candidates: z.array(DiscoveredChildDeviceSchema).readonly(),
-  totalCount: z.number().int().nonnegative(),
+  totalCount: NonNegativeInt,
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
 })
@@ -289,16 +295,16 @@ export const AdoptionRecordSchema = z.object({
   /** The granularity the candidate was adopted under; absent = the default `devices`. */
   filter: z.string().optional(),
   /** The parent Dominevo device the adoption created. */
-  deviceId: z.number().int().nonnegative(),
+  deviceId: NonNegativeInt,
   adoptedBy: AdoptedBySchema,
-  adoptedAt: z.number().int().nonnegative(),
+  adoptedAt: NonNegativeInt,
   adoptionState: AdoptionStateSchema,
   /** When the device became `withdrawn`; null while `offered`. */
-  withdrawnSince: z.number().int().nonnegative().nullable(),
+  withdrawnSince: NonNegativeInt.nullable(),
   /** Consecutive counted discoveries that did not list the candidate. */
-  missedDiscoveries: z.number().int().nonnegative(),
+  missedDiscoveries: NonNegativeInt,
   /** When the last miss was counted; null while none is. */
-  lastMissAt: z.number().int().nonnegative().nullable(),
+  lastMissAt: NonNegativeInt.nullable(),
   /** The operator released the device through `adoptionRelease`. */
   released: z.boolean(),
 })
@@ -319,11 +325,11 @@ export const AdoptionStatusSchema = z.object({
    *  only when the operator has not stored a mode. Omitted = `manual`. */
   defaultAdoptMode: AdoptModeSchema.optional(),
   /** Last refresh timestamp (ms epoch) — null when never refreshed. */
-  lastDiscoveryAt: z.number().int().nonnegative().nullable(),
+  lastDiscoveryAt: NonNegativeInt.nullable(),
   /** Count of candidates in the discovery cache. */
-  candidateCount: z.number().int().nonnegative(),
+  candidateCount: NonNegativeInt,
   /** Count of candidates the operator has already adopted. */
-  adoptedCount: z.number().int().nonnegative(),
+  adoptedCount: NonNegativeInt,
   /** Last error message from a refresh attempt. */
   lastError: z.string().nullable(),
 })
@@ -369,8 +375,8 @@ export const AdoptResultSchema = z.object({
     .array(
       z.object({
         childNativeId: z.string(),
-        parentDeviceId: z.number().int().nonnegative(),
-        accessoryDeviceIds: z.array(z.number().int().nonnegative()).readonly(),
+        parentDeviceId: NonNegativeInt,
+        accessoryDeviceIds: z.array(NonNegativeInt).readonly(),
       }),
     )
     .readonly(),
@@ -381,7 +387,7 @@ export const ReleaseInputSchema = z.object({
   integrationId: IntegrationIdSchema,
   /** Parent Dominevo device id (NOT an accessory child id). Removing
    *  the parent cascades into every accessory. */
-  camDeviceId: z.number().int().nonnegative(),
+  camDeviceId: NonNegativeInt,
 })
 
 export const ResyncInputSchema = z.object({
@@ -390,7 +396,7 @@ export const ResyncInputSchema = z.object({
    *  source (integration/broker + native id) and re-aligns the device's
    *  structural spec (type/role/capabilities/units) with the live mapping,
    *  rebuilding any child whose class changed while preserving operator edits. */
-  camDeviceId: z.number().int().nonnegative(),
+  camDeviceId: NonNegativeInt,
   /** "Resync from zero" (#19). When true, the kernel PURGES every accessory
    *  child of `camDeviceId` BEFORE the provider re-derives the device, so the
    *  children are rebuilt fresh from source — correct names, coords, and units —
@@ -407,10 +413,10 @@ export const ResyncResultSchema = z.object({
   /** True when the persisted spec actually changed (children may have been rebuilt). */
   changed: z.boolean(),
   /** Number of child devices rebuilt into a new class by this re-sync. */
-  rebuiltChildren: z.number().int().nonnegative(),
+  rebuiltChildren: NonNegativeInt,
   /** Number of accessory children torn down by a `resetToSource` purge before the
    *  provider re-derived the device. 0/absent for a normal incremental re-sync. */
-  removedChildren: z.number().int().nonnegative().optional(),
+  removedChildren: NonNegativeInt.optional(),
 })
 
 export const deviceAdoptionCapability = {

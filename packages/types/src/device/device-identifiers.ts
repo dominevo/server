@@ -53,6 +53,9 @@ const PREFIXED_PATTERN = /^[a-z0-9][a-z0-9._-]*:[^\sA-Z]+$/
 const MACHINE_UUID_PATTERN = /^[0-9a-f][0-9a-f-]{7,}$/
 const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
+/** Shared: this module is in every addon runner's closure, so its parts are built once (D28). */
+const ReadAtSchema = z.number().int().nonnegative()
+
 function entrySchema<T extends z.ZodType<string>>(value: T) {
   return z
     .object({
@@ -60,15 +63,15 @@ function entrySchema<T extends z.ZodType<string>>(value: T) {
       origin: DeviceIdentifierOriginSchema,
       /** Epoch ms of the FIRST read that produced this value (and origin). A later
        *  read of the same value does not move it — see {@link mergeIdentifiers}. */
-      readAt: z.number().int().nonnegative(),
+      readAt: ReadAtSchema,
     })
     .strict()
 }
 
 const MacEntrySchema = entrySchema(z.string().regex(MAC_PATTERN))
-const SerialEntrySchema = entrySchema(z.string().regex(PREFIXED_PATTERN))
+/** `serial` and `vendor-uid` have the same shape. */
+const PrefixedEntrySchema = entrySchema(z.string().regex(PREFIXED_PATTERN))
 const MachineUuidEntrySchema = entrySchema(z.string().regex(MACHINE_UUID_PATTERN))
-const VendorUidEntrySchema = entrySchema(z.string().regex(PREFIXED_PATTERN))
 const HostnameEntrySchema = entrySchema(z.string().regex(HOSTNAME_PATTERN))
 const IpEntrySchema = entrySchema(z.union([z.ipv4(), z.ipv6()]))
 
@@ -76,7 +79,7 @@ export const DeviceIdentifierEntrySchema = z
   .object({
     value: z.string().min(1),
     origin: DeviceIdentifierOriginSchema,
-    readAt: z.number().int().nonnegative(),
+    readAt: ReadAtSchema,
   })
   .strict()
 export type DeviceIdentifierEntry = z.infer<typeof DeviceIdentifierEntrySchema>
@@ -85,9 +88,9 @@ export type DeviceIdentifierEntry = z.infer<typeof DeviceIdentifierEntrySchema>
 export const DeviceIdentifiersSchema = z
   .object({
     mac: z.array(MacEntrySchema).min(1).readonly().optional(),
-    serial: SerialEntrySchema.optional(),
+    serial: PrefixedEntrySchema.optional(),
     'machine-uuid': MachineUuidEntrySchema.optional(),
-    'vendor-uid': VendorUidEntrySchema.optional(),
+    'vendor-uid': PrefixedEntrySchema.optional(),
     hostname: HostnameEntrySchema.optional(),
     ip: IpEntrySchema.optional(),
   })
