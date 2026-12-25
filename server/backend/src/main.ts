@@ -59,6 +59,8 @@ import {
   type INodesProvider,
   type IPipelineOrchestratorProvider,
   type IDeviceManagerProvider,
+  type deviceStateCapability,
+  type InferProvider,
   type ILocalNetworkProvider,
   type INotificationGroupsProvider,
   type IUserManagementProvider,
@@ -957,6 +959,10 @@ async function bootstrap() {
       }),
       deviceList: () =>
         capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
+      deviceStates: () =>
+        capabilityRegistry.getSingleton<InferProvider<typeof deviceStateCapability>>(
+          'device-state',
+        ) ?? null,
       deviceProvider: (cap, deviceId) =>
         capabilityRegistry.getNativeProvider<Readonly<Record<string, unknown>>>(cap, deviceId) ??
         capabilityRegistry.getProviderForDevice<Readonly<Record<string, unknown>>>(cap, deviceId),

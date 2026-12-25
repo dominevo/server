@@ -2,6 +2,7 @@ import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { z } from 'zod'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { LocaleSchema } from '../i18n/locales.js'
+import { ComputedToneSchema } from '../device-rule/computed-value.js'
 import { DeviceValueOptionSchema } from './device-search.js'
 import { ReadingQuantitySchema } from '../units/quantity.js'
 import {
@@ -329,6 +330,80 @@ export const WidgetLibraryResultSchema = z.discriminatedUnion('status', [
 ])
 export type WidgetLibraryResult = z.infer<typeof WidgetLibraryResultSchema>
 
+/** How many widgets one `resolveWidgets` takes; a page with more asks again. */
+export const RESOLVE_WIDGETS_MAX = 64
+
+export const ResolveWidgetItemSchema = z.object({
+  widgetId: z.string().min(1).max(64),
+  widget: z.enum(['auto-list', 'computed-value']),
+  /**
+   * The widget's `config`, or a draft of it. Judged by the provider, so one that does not fit
+   * answers `invalid` for that widget and the others are worked out.
+   */
+  config: z.unknown(),
+})
+export type ResolveWidgetItem = z.infer<typeof ResolveWidgetItemSchema>
+
+/** `mixed` = the devices do not measure the same thing. */
+export const WidgetValueReasonSchema = z.enum(['unread', 'formula', 'mixed'])
+export type WidgetValueReason = z.infer<typeof WidgetValueReasonSchema>
+
+/** Every count is of the devices the CALLER sees; nothing tells that there are others. */
+export const ResolvedWidgetSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('list'),
+    widgetId: z.string(),
+    /** In the order of the list, cut to its limit. */
+    rows: z.array(
+      z.object({
+        deviceId: z.number().int(),
+        room: z.string().nullable(),
+        /** What the rule compared, in `unit`; `null` for on or off, and when it was not read. */
+        value: z.number().nullable(),
+      }),
+    ),
+    /** `''` = the rows have no number. */
+    unit: z.string(),
+    /** `null` = as many as the number needs. */
+    decimals: z.number().int().nullable(),
+    /** How many match, those cut away included. */
+    matched: z.number().int().nonnegative(),
+    /** How many devices the rule is about. */
+    checked: z.number().int().nonnegative(),
+    /** How many of them gave no answer: with one, an empty list is not "nothing". */
+    unread: z.number().int().nonnegative(),
+  }),
+  z.object({
+    kind: z.literal('value'),
+    widgetId: z.string(),
+    /** In `unit`; `null` = there is none (see `reason`), never 0. */
+    value: z.number().nullable(),
+    /** `''` = none. */
+    unit: z.string(),
+    /** `null` = as many as the number needs. */
+    decimals: z.number().int().nullable(),
+    tone: ComputedToneSchema,
+    /** It is made of `used` readings out of `total`. A device the caller does not see is not used. */
+    used: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+    reason: WidgetValueReasonSchema.optional(),
+  }),
+  z.object({ kind: z.literal('invalid'), widgetId: z.string(), message: z.string() }),
+])
+export type ResolvedWidget = z.infer<typeof ResolvedWidgetSchema>
+
+export const ResolveWidgetsResultSchema = z.discriminatedUnion('unchanged', [
+  z.object({
+    unchanged: z.literal(false),
+    widgets: z.array(ResolvedWidgetSchema),
+    /** The devices the caller sees whose change can change an answer. */
+    watch: z.array(z.number().int()),
+    revision: z.string(),
+  }),
+  z.object({ unchanged: z.literal(true) }),
+])
+export type ResolveWidgetsResult = z.infer<typeof ResolveWidgetsResultSchema>
+
 const localeField = LocaleSchema.optional()
 
 export const deviceTilesCapability = {
@@ -362,6 +437,20 @@ export const deviceTilesCapability = {
     readValues: method(
       z.object({ items: z.array(ReadValueItemSchema).max(WIDGET_VALUE_BATCH_MAX) }),
       z.object({ items: z.array(ReadValueResultSchema) }),
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * What the automatic lists and computed values of a dashboard page show now, in one call and in
+     * request order. Judged on what the caller sees: a rule and a value give access to nothing. The
+     * rows of a list are drawn from `getTiles`. Ask again when a device of `watch` changes.
+     */
+    resolveWidgets: method(
+      z.object({
+        items: z.array(ResolveWidgetItemSchema).max(RESOLVE_WIDGETS_MAX),
+        ifChangedSince: TilesChangedSinceSchema,
+        locale: localeField,
+      }),
+      ResolveWidgetsResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**

@@ -196,7 +196,7 @@ Singleton or collection providers, addressed without a device.
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
 | `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `local-auth` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
-| `device-tiles` | 19 | — | — | — | — | — |
+| `device-tiles` | 20 | — | — | — | — | — |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
 | `egress-routes` | 11 | — | — | — | — | `local-network` |
 | `embedding-encoder` | 4 | — | — | — | ✓ | `embedding-encoder` |
