@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1655 shared schemas.**
+**1668 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -594,6 +594,61 @@ Enum: `"deviceNotEligible" \| "appleIntelligenceNotEnabled" \| "modelNotReady" \
 
 Enum: `"admin" \| "user"`
 
+### `AppRuleListSchema`
+
+- `rules`: `AppRuleSchema[]`
+- `sources`: `AppRuleSourceStatusSchema[]`
+
+### `AppRuleSchema`
+
+- `id`: `string`
+- `kindId`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `rev`: `number`
+- `targets`: `AppRuleTargetsSchema`
+- `summary?`: `string`
+- `readOnly?`: `boolean`
+- `lastSentAt?`: `number`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `addonId`: `string`
+- `ownerName?`: `string`
+
+### `AppRuleSourceSchema`
+
+- `addonId`: `string`
+- `status`: `"ok" \| "partial" \| "unavailable"`
+- `skipped?`: `number`
+- `skippedIds?`: `string[]`
+- `kinds`: `RuleKindSchema[]`
+
+### `AppRuleSourcesSchema`
+
+- `sources`: `AppRuleSourceSchema[]`
+- `targetOptions`: `AppRuleTargetOptionSchema[] \| null`
+
+### `AppRuleSourceStatusSchema`
+
+- `addonId`: `string`
+- `status`: `"ok" \| "partial" \| "unavailable"`
+- `skipped?`: `number`
+- `skippedIds?`: `string[]`
+
+### `AppRuleTargetOptionSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `kindId?`: `string`
+
+### `AppRuleTargetsSchema`
+
+- `{ kind: "own-devices" }`
+- `{ kind: "ids"; ids: string[] }`
+- `{ kind: "not-shown" }`
+
 ### `ArchiveEntrySchema`
 
 - `path`: `string`
@@ -1144,11 +1199,6 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `id?`: `string`
 - `data`: `Record<string, unknown>`
 
-### `CalendarAllDayTimeSchema`
-
-- `daysBefore`: `number`
-- `minuteOfDay`: `number`
-
 ### `CalendarCreateEventInputSchema`
 
 - `calendarId`: `string`
@@ -1158,6 +1208,23 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 - `calendarId`: `string`
 - `eventId`: `string`
+
+### `CalendarDigestAdoptInputSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string`
+- `config`: `Record<string, unknown>`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `generatedAt?`: `number`
+- `settled?`: `{ windowEndMs: number; targetIds: string[] }`
+
+### `CalendarDigestAdoptOutputSchema`
+
+- `status`: `"adopted" \| "already" \| "refused"`
+- `reason?`: `string`
 
 ### `CalendarEntrySchema`
 
@@ -1281,43 +1348,6 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 
 - `{ ok: true; event?: CalendarEventSchema; leftInSource?: CalendarMoveFollowUpSchema; changesNotSaved?: CalendarMoveFollowUpSchema }`
 - `{ ok: false; reason: CalendarMoveRefusalReasonSchema; detail?: string; losses?: CalendarMoveLossSchema[]; outcomeUnknown?: true }`
-
-### `CalendarNotificationDestinationSchema`
-
-- `id`: `string`
-- `label`: `string`
-- `kind`: `string`
-- `enabled?`: `boolean`
-
-### `CalendarNotificationsAnswerSchema`
-
-- `settings`: `MyCalendarNotificationsSchema`
-- `destinationOptions`: `CalendarNotificationDestinationSchema[]`
-- `destinationsComplete?`: `boolean`
-- `suggestedReminders`: `CalendarReminderSchema[]`
-
-### `CalendarNotificationsPatchSchema`
-
-- `remindersEnabled?`: `boolean`
-- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
-- `allDayTime?`: `CalendarAllDayTimeSchema`
-- `mute?`: `{ untilMs: number \| null } \| null`
-- `destinationIds?`: `string[]`
-
-### `CalendarNotificationsRuleSchema`
-
-- `userId`: `string`
-- `userName`: `string`
-- `settings`: `MyCalendarNotificationsSchema`
-
-### `CalendarNotificationsSetForInputSchema`
-
-- `remindersEnabled?`: `boolean`
-- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
-- `allDayTime?`: `CalendarAllDayTimeSchema`
-- `mute?`: `{ untilMs: number \| null } \| null`
-- `destinationIds?`: `string[]`
-- `userId`: `string`
 
 ### `CalendarPreferenceEntrySchema`
 
@@ -3941,11 +3971,6 @@ Enum: `"replace" \| "add"`
 - `seriesFolder`: `string`
 - `existing`: `boolean`
 
-### `FollowedCalendarSchema`
-
-- `enabled`: `boolean`
-- `reminders`: `CalendarReminderSchema[]`
-
 ### `FollowedMovieSchema`
 
 - `kind`: `"movie"`
@@ -5047,6 +5072,17 @@ Enum: `"manual"`
 ### `ListFaultTypesInputSchema`
 
 - `deviceId`: `number`
+
+### `ListRuleKindsInputSchema`
+
+- `locale?`: `"en" \| "it"`
+- `ownerUserId?`: `string`
+
+### `ListSourceRulesInputSchema`
+
+- `kindId?`: `string`
+- `ownerUserId?`: `string \| null`
+- `locale?`: `"en" \| "it"`
 
 ### `LiveViewerCountSchema`
 
@@ -6308,14 +6344,6 @@ Array of `MotionSourceEnum`
 - `{ mode: "off" }`
 - `{ mode: "forever" }`
 - `{ mode: "until"; until: number }`
-
-### `MyCalendarNotificationsSchema`
-
-- `remindersEnabled`: `boolean`
-- `followed`: `Record<string, FollowedCalendarSchema>`
-- `allDayTime`: `CalendarAllDayTimeSchema`
-- `mute`: `{ untilMs: number \| null } \| null`
-- `destinationIds`: `string[]`
 
 ### `NativeCropBboxSchema`
 
@@ -9942,6 +9970,42 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `codec?`: `string`
 - `resolution?`: `{ width: number; height: number }`
 
+### `RuleChangeResultSchema`
+
+- `{ status: "saved"; rule: SourceRuleSchema }`
+- `{ status: "done" }`
+- `{ status: "invalid"; issues: RuleIssueSchema[] }`
+- `{ status: "conflict"; rule: SourceRuleSchema }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: string; message: string; deviceIds?: number[] }`
+
+### `RuleIssueSchema`
+
+- `path`: `string`
+- `message`: `string`
+
+### `RuleKindSchema`
+
+- `kindId`: `string`
+- `label`: `string`
+- `description?`: `string`
+- `icon`: `string`
+- `level`: `"personal" \| "admin"`
+- `houseRules?`: `"admin" \| "readable"`
+- `cardinality`: `"many" \| "one-per-person"`
+- `feature?`: `string`
+- `form`: `<custom>`
+- `defaults`: `Record<string, unknown>`
+- `deviceFields?`: `string[]`
+- `targetFields?`: `string[]`
+- `canTest`: `boolean`
+- `canCreate`: `boolean`
+
+### `RuleTargetsSchema`
+
+- `{ kind: "own-devices" }`
+- `{ kind: "ids"; ids: string[] }`
+
 ### `RunnerBootCheckSchema`
 
 - `checkedAtMs`: `number`
@@ -10036,6 +10100,29 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `source`: `"native" \| "assigned"`
 - `phase`: `string \| null`
 - `lastFetchedAt`: `number \| null`
+
+### `SaveAppRuleInputSchema`
+
+- `addonId`: `string`
+- `kindId`: `string`
+- `id?`: `string`
+- `ifRev?`: `number`
+- `ownerUserId?`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
+
+### `SaveSourceRuleInputSchema`
+
+- `kindId`: `string`
+- `id?`: `string`
+- `ifRev?`: `number`
+- `ownerUserId`: `string \| null`
+- `name`: `string`
+- `enabled`: `boolean`
+- `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
 
 ### `SceneCheckSchema`
 
@@ -10465,6 +10552,27 @@ Enum: `"operator-set" \| "derived-from-ip"`
 
 - `base64`: `string`
 - `contentType`: `string`
+
+### `SourceRuleListSchema`
+
+- `rules`: `SourceRuleSchema[]`
+- `unreadable?`: `UnreadableSourceRuleSchema[]`
+
+### `SourceRuleSchema`
+
+- `id`: `string`
+- `kindId`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `rev`: `number`
+- `targets`: `RuleTargetsSchema`
+- `summary?`: `string`
+- `readOnly?`: `boolean`
+- `lastSentAt?`: `number`
+- `createdAt`: `number`
+- `updatedAt`: `number`
 
 ### `SsoBridgeClaimsSchema`
 
@@ -11001,6 +11109,13 @@ Enum: `"jwt-signing-key"`
 
 Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
 
+### `TestSourceRuleInputSchema`
+
+- `kindId`: `string`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
+
 ### `TileContainerSchema`
 
 - `id`: `number`
@@ -11502,6 +11617,12 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `success`: `boolean`
 - `packageName`: `string`
 - `results`: `UninstallNodeResultSchema[]`
+
+### `UnreadableSourceRuleSchema`
+
+- `id`: `string`
+- `kindId?`: `string`
+- `ownerUserId?`: `string \| null`
 
 ### `UnreleasedClaimSchema`
 

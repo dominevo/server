@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**261 capabilities · 1954 methods.**
+**263 capabilities · 1965 methods.**
 
 ## Method index
 
@@ -101,6 +101,13 @@
 | `alerts.markAllRead` | mutation | protected | alerts |
 | `alerts.dismiss` | mutation | protected | alerts |
 | `ambientLightSensor.getStatus` | query | protected | ambient-light-sensor (auto) |
+| `appRules.listSources` | query | protected | app-rules |
+| `appRules.list` | query | protected | app-rules |
+| `appRules.save` | mutation | protected | app-rules |
+| `appRules.setEnabled` | mutation | protected | app-rules |
+| `appRules.delete` | mutation | protected | app-rules |
+| `appRules.test` | mutation | protected | app-rules |
+| `appRules.removeUser` | mutation | admin | app-rules |
 | `appSource.listApps` | query | admin | app-source |
 | `apps.listApps` | query | protected | apps |
 | `apps.getNavBadges` | query | protected | apps |
@@ -182,10 +189,7 @@
 | `broker.unsubscribe` | mutation | admin | broker |
 | `broker.getState` | query | admin | broker |
 | `button.press` | mutation | protected | button |
-| `calendarNotifications.getMine` | query | protected | calendar-notifications |
-| `calendarNotifications.setMine` | mutation | protected | calendar-notifications |
-| `calendarNotifications.listAll` | query | admin | calendar-notifications |
-| `calendarNotifications.setFor` | mutation | admin | calendar-notifications |
+| `calendarDigestAdoption.adopt` | mutation | admin | calendar-digest-adoption |
 | `calendarSource.listCalendars` | query | admin | calendar-source |
 | `calendarSource.listEvents` | query | admin | calendar-source |
 | `calendarSource.listEventsChecked` | query | admin | calendar-source |
@@ -1154,6 +1158,13 @@
 | `notificationRules.getAlarmSensors` | query | admin | notification-rules |
 | `notificationSend.raise` | mutation | admin | notification-send |
 | `notificationSend.cancel` | mutation | admin | notification-send |
+| `notificationSource.listKinds` | query | admin | notification-source |
+| `notificationSource.listRules` | query | admin | notification-source |
+| `notificationSource.saveRule` | mutation | admin | notification-source |
+| `notificationSource.setRuleEnabled` | mutation | admin | notification-source |
+| `notificationSource.deleteRule` | mutation | admin | notification-source |
+| `notificationSource.testRule` | mutation | admin | notification-source |
+| `notificationSource.removeUser` | mutation | admin | notification-source |
 | `notifier.getStatus` | query | protected | notifier (auto) |
 | `notifier.send` | mutation | admin | notifier |
 | `notifier.cancel` | mutation | admin | notifier |
@@ -2245,6 +2256,23 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `ambientLightSensor.getStatus` | query | protected | `{ deviceId: number }` | `AmbientLightSensorStatusSchema` |
 
+### `app-rules` → `appRules.*`
+
+- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:158`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IAppRulesProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listSources | `appRules.listSources` | query | protected | `{ locale?: "en" \| "it"; ownerUserId?: string }` | `AppRuleSourcesSchema` |
+| list | `appRules.list` | query | protected | `{ addonId?: string; mine?: boolean; locale?: "en" \| "it" }` | `AppRuleListSchema` |
+| save | `appRules.save` | mutation | protected | `SaveAppRuleInputSchema` | `RuleChangeResultSchema` |
+| setEnabled | `appRules.setEnabled` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it"; enabled: boolean }` | `RuleChangeResultSchema` |
+| delete | `appRules.delete` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| test | `appRules.test` | mutation | protected | `{ addonId: string; kindId: string; ownerUserId?: string; config: Record<string, unknown>; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| removeUser | `appRules.removeUser` | mutation | admin | `{ userId: string }` | `{ unavailable: string[] }` |
+
 ### `app-source` → `appSource.*`
 
 - **Source:** `packages/types/src/capabilities/app-source.cap.ts:127`
@@ -2514,19 +2542,16 @@
 |---|---|---|---|---|---|
 | press | `button.press` | mutation | protected | `{ deviceId: number }` | `void` |
 
-### `calendar-notifications` → `calendarNotifications.*`
+### `calendar-digest-adoption` → `calendarDigestAdoption.*`
 
-- **Source:** `packages/types/src/capabilities/calendar-notifications.cap.ts:133`
+- **Source:** `packages/types/src/capabilities/calendar-digest-adoption.cap.ts:54`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
-- **Provider interface:** `ICalendarNotificationsProvider`
+- **Provider interface:** `ICalendarDigestAdoptionProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| getMine | `calendarNotifications.getMine` | query | protected | `{}` | `CalendarNotificationsAnswerSchema` |
-| setMine | `calendarNotifications.setMine` | mutation | protected | `CalendarNotificationsPatchSchema` | `CalendarNotificationsAnswerSchema` |
-| listAll | `calendarNotifications.listAll` | query | admin | `{}` | `CalendarNotificationsRuleSchema[]` |
-| setFor | `calendarNotifications.setFor` | mutation | admin | `CalendarNotificationsSetForInputSchema` | `CalendarNotificationsAnswerSchema` |
+| adopt | `calendarDigestAdoption.adopt` | mutation | admin | `CalendarDigestAdoptInputSchema` | `CalendarDigestAdoptOutputSchema` |
 
 ### `calendar-source` → `calendarSource.*`
 
@@ -4885,6 +4910,23 @@
 |---|---|---|---|---|---|
 | raise | `notificationSend.raise` | mutation | admin | `NotificationRaiseInputSchema` | `NotificationRaiseOutputSchema` |
 | cancel | `notificationSend.cancel` | mutation | admin | `NotificationCancelInputSchema` | `NotificationCancelOutputSchema` |
+
+### `notification-source` → `notificationSource.*`
+
+- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:218`
+- **Meta:** scope: `system` · mode: `collection` · mount: `skip`
+- **Archetypes:** internal
+- **Provider interface:** `INotificationSourceProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listKinds | `notificationSource.listKinds` | query | admin | `ListRuleKindsInputSchema` | `RuleKindSchema[]` |
+| listRules | `notificationSource.listRules` | query | admin | `ListSourceRulesInputSchema` | `SourceRuleListSchema` |
+| saveRule | `notificationSource.saveRule` | mutation | admin | `SaveSourceRuleInputSchema` | `RuleChangeResultSchema` |
+| setRuleEnabled | `notificationSource.setRuleEnabled` | mutation | admin | `{ id: string; enabled: boolean; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| deleteRule | `notificationSource.deleteRule` | mutation | admin | `{ id: string; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| testRule | `notificationSource.testRule` | mutation | admin | `TestSourceRuleInputSchema` | `RuleChangeResultSchema` |
+| removeUser | `notificationSource.removeUser` | mutation | admin | `{ userId: string }` | `RuleChangeResultSchema` |
 
 ### `notifier` → `notifier.*`
 

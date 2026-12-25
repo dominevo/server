@@ -4,7 +4,7 @@
 
 # Capabilities
 
-261 capability definitions in `packages/types/src/capabilities/`.
+263 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (145)
+## System-scoped (147)
 
 Singleton or collection providers, addressed without a device.
 
@@ -160,6 +160,7 @@ Singleton or collection providers, addressed without a device.
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
 | `ai-assist` | 7 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
+| `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |
 | `artifacts` | 9 | — | — | — | — | `artifacts` |
@@ -171,7 +172,7 @@ Singleton or collection providers, addressed without a device.
 | `backup` | 20 | — | — | — | — | `backup-orchestrator` |
 | `board-key-source` | 3 | — | — | — | — | `provider-homeassistant` |
 | `broker` | 6 | ✓ | — | — | — | `google-services` `import-alexa` `matter-broker` `mqtt-broker` `provider-homeassistant` `provider-unraid` `smtp-nodemailer` |
-| `calendar-notifications` | 4 | — | — | — | — | `calendars` |
+| `calendar-digest-adoption` | 1 | — | — | — | — | `calendars` |
 | `calendar-source` | 8 | — | — | — | ✓ | `google-services` `provider-homeassistant` `waste-collections` `calendars` |
 | `calendars` | 5 | — | — | — | — | `calendars` |
 | `calendars-edit` | 4 | — | — | — | — | — |
@@ -246,6 +247,7 @@ Singleton or collection providers, addressed without a device.
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
 | `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
 | `notification-send` | 2 | — | — | — | — | `pipeline-analytics` |
+| `notification-source` | 7 | — | — | — | ✓ | `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
