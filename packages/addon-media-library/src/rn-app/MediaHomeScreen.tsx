@@ -45,10 +45,12 @@ import {
   useSeriesMap,
   useWatchlist,
 } from './use-media.js'
-import { EmptyState, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaDevice } from './use-media-device.js'
 import { useHomeShelves } from './use-media-home.js'
 import { useKeptScroll } from './use-kept-scroll.js'
+import { MediaNothingHere } from './components/MediaNothingHere.js'
+import { isUnreadableLimit } from './media-age.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaNav } from './use-media-nav.js'
 
@@ -168,7 +170,9 @@ export function MediaHomeScreen(): React.JSX.Element {
   if (failed) {
     return (
       <MediaErrorState
-        title={t('media.home.loadFailed')}
+        title={t(
+          isUnreadableLimit(cont.error) ? 'media.age.mineUnreadable' : 'media.home.loadFailed',
+        )}
         onRetry={() => {
           void cont.refetch()
           void recent.refetch()
@@ -183,13 +187,7 @@ export function MediaHomeScreen(): React.JSX.Element {
     libraryShelves.length === 0
   // Nothing is said to be empty while a shelf is still on its way.
   if (!pending && shelves.settled && nothing) {
-    return (
-      <EmptyState
-        icon="clapperboard"
-        title={t('media.home.empty')}
-        body={t('media.home.emptyBody')}
-      />
-    )
+    return <MediaNothingHere title={t('media.home.empty')} body={t('media.home.emptyBody')} />
   }
 
   return (

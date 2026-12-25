@@ -19,6 +19,8 @@ import {
   type SearchResults,
 } from './media-browse.js'
 import { MediaSearchGroups, SearchHeading, type SearchGroupView } from './MediaSearchGroups.js'
+import { hiddenLine, isUnreadableLimit } from './media-age.js'
+import { useMyAge } from './use-age-limits.js'
 import { useLibrarySearch } from './use-media-browse.js'
 import { useDebounced } from './use-debounced.js'
 import { EmptyState, useKitTheme } from '@dominevo/viewer-kit'
@@ -50,6 +52,7 @@ export function MediaSearchScreen(): React.JSX.Element {
   const results = useLibrarySearch(query)
   const whole = useLibrarySearch(query, SEARCH_ALL_SIZE, open.length > 0)
   const asked = query.length > 0
+  const hidden = hiddenLine(t, useMyAge().mine)
   const all = whole.data !== undefined && !whole.isPlaceholderData ? whole.data : null
   const view = <T,>(
     name: GroupName,
@@ -96,7 +99,12 @@ export function MediaSearchScreen(): React.JSX.Element {
       {!asked ? (
         <EmptyState icon="search" title={t('media.search.hint')} />
       ) : results.isError ? (
-        <MediaErrorState title={t('media.search.failed')} onRetry={() => void results.refetch()} />
+        <MediaErrorState
+          title={t(
+            isUnreadableLimit(results.error) ? 'media.age.mineUnreadable' : 'media.search.failed',
+          )}
+          onRetry={() => void results.refetch()}
+        />
       ) : short === undefined || titles === null ? null : resultCount(short) === 0 ? (
         // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
         <ScrollView
@@ -104,7 +112,11 @@ export function MediaSearchScreen(): React.JSX.Element {
             paddingBottom: bottomInset,
           }}
         >
-          <EmptyState icon="search" title={t('media.search.none', { query })} />
+          <EmptyState
+            icon="search"
+            title={t('media.search.none', { query })}
+            {...(hidden === null ? {} : { body: hidden })}
+          />
           <MediaElsewhereSection query={query} />
         </ScrollView>
       ) : (

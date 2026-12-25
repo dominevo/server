@@ -11,6 +11,7 @@ import {
   type MediaBrowseSortBy,
   type MediaWatchState,
 } from './media-browse.js'
+import { ageLabel } from './media-age.js'
 import type { Translate } from './i18n/index.js'
 
 export const STATE_KEY: Readonly<Record<MediaWatchState, string>> = {
@@ -104,6 +105,7 @@ export interface ActiveFilter {
 export const STATE_ID = 'state:'
 export const GENRE_ID = 'genre:'
 export const DECADE_ID = 'decade:'
+export const AGE_ID = 'age:'
 
 export function activeFilters(t: Translate, choice: BrowseChoice): readonly ActiveFilter[] {
   return [
@@ -113,6 +115,7 @@ export function activeFilters(t: Translate, choice: BrowseChoice): readonly Acti
       id: `${DECADE_ID}${decade}`,
       label: `${decade} – ${decade + 9}`,
     })),
+    ...choice.ages.map((age) => ({ id: `${AGE_ID}${age}`, label: ageLabel(t, age) })),
   ]
 }
 
@@ -123,6 +126,7 @@ export function keepFilters(choice: BrowseChoice, keep: readonly string[]): Brow
     states: choice.states.filter((state) => keep.includes(`${STATE_ID}${state}`)),
     genres: choice.genres.filter((genre) => keep.includes(`${GENRE_ID}${genre}`)),
     decades: choice.decades.filter((decade) => keep.includes(`${DECADE_ID}${decade}`)),
+    ages: choice.ages.filter((age) => keep.includes(`${AGE_ID}${age}`)),
   }
 }
 

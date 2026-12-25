@@ -117,6 +117,42 @@ describe('where the Catalogue is offered', () => {
       expect(fakeHost.header?.actions?.map((a) => a.id)).toEqual(['media-search', 'app-settings'])
     }
   })
+
+  it('with room for six entries Settings is in the bar, and no section has a button for it', async () => {
+    setKitMaxAppSections(6)
+    mountScreen(root('home'), {}, admin)
+    await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Home' }))
+    expect(screen.getAllByRole('tab').map((e) => e.textContent)).toEqual([
+      'Home',
+      'Series',
+      'Movies',
+      'Videos',
+      'Catalogue',
+      'Settings',
+    ])
+    for (const name of ['Series', 'Movies', 'Videos', 'Catalogue', 'Home']) {
+      tab(name)
+      await waitFor(() => expect(fakeHost.header).toMatchObject({ title: name }))
+      expect(fakeHost.header?.actions?.map((a) => a.id)).toEqual(['media-search'])
+    }
+    tab('Settings')
+    expect(await screen.findByText('Play the next episode automatically')).toBeTruthy()
+    // the kit's page has its own bar: no section keeps the shell's behind it
+    await waitFor(() => expect(fakeHost.header).toBeNull())
+  })
+
+  it('Settings left open in the bar is what Media opens on, and a link to a section still wins', async () => {
+    setKitMaxAppSections(6)
+    mountScreen(root('home'), {}, admin)
+    await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Home' }))
+    tab('Settings')
+    cleanup()
+    mountScreen(root('home'), {}, admin)
+    expect(await screen.findByText('Play the next episode automatically')).toBeTruthy()
+    cleanup()
+    mountScreen(root('movies'), {}, admin)
+    await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Movies' }))
+  })
 })
 
 describe('who may use it', () => {

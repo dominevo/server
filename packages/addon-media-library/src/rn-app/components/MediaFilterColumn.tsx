@@ -1,6 +1,6 @@
 /**
  * MediaFilterColumn — the filters of a list on a wide window: a column of tick boxes, each with
- * how many titles it would show, grouped as state, genre and year. The kit has no tick box with a
+ * how many titles it would show, grouped as state, genre, year and age. The kit has no tick box with a
  * count, so the row is drawn here from the theme tokens.
  */
 import React from 'react'
@@ -14,6 +14,7 @@ import {
   type BrowseChoice,
   type MediaBrowseFacets,
 } from '../media-browse.js'
+import { ageLabel } from '../media-age.js'
 import { STATE_KEY } from '../media-browse-labels.js'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaT } from '../use-media-t.js'
@@ -149,6 +150,20 @@ export function MediaFilterColumn({
                 onToggle={() =>
                   onChange({ ...choice, decades: toggled(choice.decades, entry.value) })
                 }
+              />
+            ))}
+          </Group>
+        ) : null}
+        {facets.ages.length > 0 ? (
+          <Group title={t('media.browse.filter.age')}>
+            {facets.ages.map((entry) => (
+              <TickRow
+                key={entry.value}
+                testID={`media-filter-age-${entry.value}`}
+                label={ageLabel(t, entry.value)}
+                count={entry.count}
+                checked={choice.ages.includes(entry.value)}
+                onToggle={() => onChange({ ...choice, ages: toggled(choice.ages, entry.value) })}
               />
             ))}
           </Group>

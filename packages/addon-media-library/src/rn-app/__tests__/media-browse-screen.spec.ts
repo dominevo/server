@@ -13,7 +13,8 @@ import { DEFAULT_CHOICE } from '../media-browse.js'
 import { useBrowsePages } from '../use-media-browse.js'
 import { useMediaProgressWriter } from '../use-media.js'
 import { fakeHost } from './host-stubs/fake-host.js'
-import { listScrolls, windowSize } from './host-stubs/react-native.js'
+import { listScrolls, placedAt, rowScrolls, windowSize } from './host-stubs/react-native.js'
+import { setKitFilterChip } from './host-stubs/viewer-kit.js'
 import { mountScreen } from './mount.js'
 
 type Input = Readonly<Record<string, unknown>>
@@ -217,6 +218,90 @@ describe('filters and order', () => {
       expect(fakeHost.kitStorage.get('media-browse/movies')).not.toContain('1700'),
     )
     expect(fakeHost.kitStorage.get('media-browse/movies')).toContain(held)
+  })
+})
+
+describe('the age filter', () => {
+  const AGES = {
+    ...FACETS,
+    ages: [
+      { value: 0, count: 41 },
+      { value: 12, count: 58 },
+    ],
+  }
+
+  it('on a phone is a pill with its sheet, and asks the hub for the ages chosen', async () => {
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')], { facets: AGES }))
+    const view = mountScreen(movies, hub.answers)
+    fireEvent.click(await view.findByTestId('media-browse-pills-age'))
+    expect(view.getByLabelText('For everyone, 41')).toBeTruthy()
+    fireEvent.click(view.getByTestId('media-age-filter-value-12'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toEqual({ ages: [12] }))
+    await waitFor(() =>
+      expect(view.getByTestId('media-browse-pills-age').textContent).toBe('Age · 1'),
+    )
+    expect(fakeHost.kitStorage.get('media-browse/movies')).toContain('"ages":[12]')
+  })
+
+  describe('its pill at the end of the row', () => {
+    const bar = 'media-browse-pills'
+    const answers = () =>
+      hubWith(() => pageOf([title('a', 'Amber Road')], { facets: AGES })).answers
+    beforeEach(() => {
+      setKitFilterChip(true)
+      rowScrolls.length = 0
+      placedAt.set(bar, { x: 0, width: 370 })
+      const ids = ['state:unwatched', 'state:inProgress', 'state:watched', 'genre', 'year']
+      ids.forEach((id, n) => placedAt.set(`${bar}-${id}`, { x: n * 70, width: 60 }))
+      placedAt.set(`${bar}-age`, { x: 350, width: 70 })
+    })
+    afterEach(() => {
+      setKitFilterChip(false)
+      placedAt.clear()
+    })
+
+    it('is brought into view when the bar opens on it, and the row stays put otherwise', async () => {
+      const view = mountScreen(movies, answers(), (host) => {
+        host.kitStorage.set('media-browse/movies', JSON.stringify({ ages: [12] }))
+      })
+      await view.findByText('Age · 1')
+      expect(rowScrolls).toEqual([{ x: 58, animated: false }])
+      cleanup()
+      rowScrolls.length = 0
+      const plain = mountScreen(movies, answers())
+      await plain.findByText('Age')
+      expect(rowScrolls).toEqual([])
+    })
+
+    it('is brought into view after its sheet closes with an age chosen', async () => {
+      const view = mountScreen(movies, answers())
+      fireEvent.click(await view.findByText('Age'))
+      fireEvent.click(view.getByTestId('media-age-filter-value-12'))
+      await view.findByText('Age · 1')
+      expect(rowScrolls).toEqual([])
+      fireEvent.click(view.getByText(/^Show /))
+      await waitFor(() => expect(rowScrolls).toEqual([{ x: 58, animated: true }]))
+    })
+  })
+
+  it('in a wide window is a group of the column, and an active filter that can be taken off', async () => {
+    windowSize.width = 1440
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')], { facets: AGES }))
+    const view = mountScreen(movies, hub.answers)
+    fireEvent.click(await view.findByTestId('media-filter-age-0'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toEqual({ ages: [0] }))
+    fireEvent.click(await view.findByTestId('media-browse-active-age:0'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toBeUndefined())
+  })
+
+  it('is not offered by a hub that does not count ages, and a stored age is dropped', async () => {
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')]))
+    const view = mountScreen(movies, hub.answers, (host) => {
+      host.kitStorage.set('media-browse/movies', JSON.stringify({ ages: [12] }))
+    })
+    await view.findByText('Amber Road')
+    expect(view.queryByTestId('media-browse-pills-age')).toBeNull()
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toBeUndefined())
   })
 })
 

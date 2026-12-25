@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hub: the list of TVs tells apart one that was not read yet from one that is off. The app does not show it yet
+- Media app: Settings are in the bottom bar, after the Catalogue, instead of a button at the top (with a viewer that has room for six; an older one keeps the button)
+- Media app: in Settings an administrator sets the highest age each person may see, and whether titles without a rating are shown to them; a person with a limit reads there, and on an empty list, that titles are hidden
+- Media app: the library lists have an age filter, next to genre and year
+- Media app: on a phone, a filter that is on and out of view is scrolled into view; My list and the empty list of blocked titles no longer say something untrue to or about a person with an age limit
 
 ## [0.1.52] - 2026-12-25
 

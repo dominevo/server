@@ -28,6 +28,7 @@ const CHOICE: BrowseChoice = {
   states: ['unwatched'],
   genres: ['Drama'],
   decades: [1990],
+  ages: [12],
 }
 
 describe('the choice of a section', () => {
@@ -69,7 +70,13 @@ describe('what the list asks the hub', () => {
       section: 'titles',
       limit: 60,
       sort: { by: 'year', direction: 'desc' },
-      filters: { states: ['unwatched'], genres: ['Drama'], decades: [1990], personId: 7 },
+      filters: {
+        states: ['unwatched'],
+        genres: ['Drama'],
+        decades: [1990],
+        ages: [12],
+        personId: 7,
+      },
       cursor: 'c1',
     })
   })
@@ -95,6 +102,10 @@ describe('what the hub answered', () => {
         ],
         genres: [{ value: 'Drama', count: 4 }],
         decades: [{ value: 1990, count: 3 }],
+        ages: [
+          { value: 0, count: 2 },
+          { value: 'x', count: 1 },
+        ],
       },
       letters: [{ letter: 'A', cursor: 'ca' }, { letter: 7 }],
       person: { id: 4, name: 'Nora Castellan', photoPath: null },
@@ -109,6 +120,7 @@ describe('what the hub answered', () => {
         states: [{ value: 'watched', count: 2 }],
         genres: [{ value: 'Drama', count: 4 }],
         decades: [{ value: 1990, count: 3 }],
+        ages: [{ value: 0, count: 2 }],
       },
       letters: [{ letter: 'A', cursor: 'ca' }],
       person: { id: 4, name: 'Nora Castellan' },
@@ -184,7 +196,12 @@ describe('the filters that are on', () => {
 
   it('are named as the person reads them, and one is taken away alone', () => {
     const filters = activeFilters(t, CHOICE)
-    expect(filters.map((filter) => filter.label)).toEqual(['Non visti', 'Drama', '1990 – 1999'])
+    expect(filters.map((filter) => filter.label)).toEqual([
+      'Non visti',
+      'Drama',
+      '1990 – 1999',
+      'Da 12 anni',
+    ])
     const kept = keepFilters(
       CHOICE,
       filters.filter((filter) => filter.label !== 'Drama').map((filter) => filter.id),

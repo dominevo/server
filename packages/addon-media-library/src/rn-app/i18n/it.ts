@@ -99,10 +99,54 @@ export const IT: MediaCatalog = {
     'media.settings.title': 'Impostazioni Media',
     'media.settings.playback': 'Riproduzione',
     'media.settings.playbackEverywhere': 'Riproduzione · vale su tutti i tuoi dispositivi',
+    'media.age.title': 'Età massima per persona',
+    'media.age.hint':
+      'Il limite vale negli elenchi, nella ricerca e anche aprendo un collegamento diretto.',
+    'media.age.everyone': 'Per tutti',
+    'media.age.from': 'Da {{age}} anni',
+    'media.age.none': 'Nessun limite',
+    'media.age.onlyEveryone': 'Solo titoli per tutti',
+    'media.age.upTo': 'Fino a {{age}} anni',
+    'media.age.counts': '{{movies}} e {{series}}',
+    'media.age.movies_one': '{{count}} film',
+    'media.age.movies_other': '{{count}} film',
+    'media.age.series': '{{count}} serie',
+    'media.age.sees': 'Vede {{titles}}',
+    'media.age.notCounted': 'Impossibile contare i titoli che vede',
+    'media.age.setAgain': 'Da reimpostare',
+    'media.age.unreadable':
+      'Il limite salvato non è leggibile: questa persona non vede nulla finché non si sceglie di nuovo un’età.',
+    'media.age.loadFailed': 'Impossibile caricare i limiti d’età',
+    'media.age.stale': 'Impossibile rileggere i limiti: questi potrebbero essere vecchi.',
+    'media.age.nobody': 'Non ci sono account su questo hub',
+    'media.age.onlyYou':
+      'Questo è l’unico account su questo hub. Il limite d’età serve per le altre persone di casa, quando ne avranno uno.',
+    'media.age.sheetTitle': 'Età massima · {{name}}',
+    'media.age.sheetHint':
+      'I titoli oltre questa età sono nascosti a questa persona in tutta Media.',
+    'media.age.showUnrated': 'Mostra i titoli senza classificazione',
+    'media.age.showUnratedHint':
+      'Con un limite sono nascosti. La libreria ha {{titles}} senza classificazione; i video di casa e gli album non ce l’hanno mai.',
+    'media.age.save': 'Salva',
+    'media.age.saving': 'Salvataggio…',
+    'media.age.saveFailed': 'Impossibile salvare il limite',
+    'media.age.chooseAgain':
+      'Il limite salvato non è più leggibile. Scegli di nuovo un’età e salva.',
+    'media.age.mineTitle': 'Il tuo limite d’età',
+    'media.age.minePending': 'Verifica del tuo limite d’età…',
+    'media.age.hidden':
+      'Il tuo limite è “{{limit}}”, impostato da un amministratore. I titoli oltre questa età sono nascosti.',
+    'media.age.hiddenUnrated':
+      'Il tuo limite è “{{limit}}”, impostato da un amministratore. Sono nascosti i titoli oltre questa età e quelli senza classificazione, i video di casa e gli album.',
+    'media.age.mineFailed':
+      'Impossibile sapere se hai un limite d’età. Se ce l’hai, alcuni titoli sono nascosti.',
+    'media.age.mineUnreadable':
+      'Il tuo limite d’età non è leggibile, quindi non viene mostrato nulla. Chiedi a un amministratore di reimpostarlo.',
+    'media.age.nothingShown': 'Niente da mostrare qui',
     'media.blocks.title': 'Elementi bloccati',
     'media.blocks.add': 'Aggiungi una serie o un film',
     'media.blocks.addTitle': 'Blocca una serie o un film',
-    'media.blocks.empty': 'Nessun elemento bloccato. Tutti vedono l’intera libreria.',
+    'media.blocks.empty': 'Nessun titolo bloccato a mano',
     'media.blocks.blockedFor': 'Bloccato per',
     'media.blocks.everyone': 'Tutti possono vederlo',
     'media.blocks.loading': 'Caricamento…',
@@ -409,6 +453,7 @@ export const IT: MediaCatalog = {
     'media.browse.filter.state': 'Stato',
     'media.browse.filter.genre': 'Genere',
     'media.browse.filter.year': 'Anno',
+    'media.browse.filter.age': 'Età',
     'media.browse.filter.title': 'Filtri',
     'media.browse.filter.genreHint': 'Puoi sceglierne più di uno.',
     'media.browse.filter.reset': 'Azzera',

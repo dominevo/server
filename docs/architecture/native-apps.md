@@ -228,7 +228,7 @@ numbers. Exports, grouped:
 | Hub addresses and media | `useHubUrl()`, `useAuthHeaders()`, `useKitMediaOrigin()`; an addon's own data-plane route is `useHubUrl()('/addon/<id>/<prefix>/<path>')` with `useAuthHeaders()` |
 | Identity and language | `useKitIsAdmin()`, `useKitLanguage()`, `useT()` (the viewer's catalog first, your fallback text second) |
 | Theme | `useKitTheme()`: `colors`, `spacing`, `radius`, `typography`; no hex values in an app |
-| App structure (API 4, 26) | `AppSections` (1 to 5 sections, `KIT_MAX_APP_SECTIONS`; 1 to 4 on a host before API 26; the bar has a Settings entry with two to four), `useAppSectionsHidden`, `useAppSectionsSettingsAction` (Settings as a toolbar action, with one section or five) |
+| App structure (API 4, 26, 32) | `AppSections` (1 to 6 sections, `KIT_MAX_APP_SECTIONS`; 1 to 5 on a host before API 32, 1 to 4 before 26; the bar has a Settings entry while it has room: with two to five sections, two to four before 32), `useAppSectionsHidden`, `useAppSectionsSettingsAction` (Settings as a toolbar action, where the bar has no room for it), `useAppSectionsSettingsPlacement` (API 32: `entry`, `action` or `none`) |
 | Bottom bar inset (API 8, 13) | `useKitBottomInset()` (points the floating bar covers; 0 without a bar), `kitScrollBottomPadding(base, inset)` for a list; `KitScreenScroll` (API 13), a ScrollView that adds the inset itself |
 | Toolbar and shell bar | `ScreenToolbar`, `useKitShellHeader` (deprecated), `useKitShellImmersive`, `useKitShellTopInset`, `useHostBack`, `useNonRestorableRoute` |
 | Lists and tables | `DataList`, `DataListRow` (API 4: columns, groups, row controls, menus), `EmptyState`, `SkeletonBox`, `MenuRow` |
@@ -334,7 +334,7 @@ runs that source. There is no second copy. Why each step exists:
   backwards compatible raises `HOST_API`; an addition that an old bundle does not need does not.
 - **Declare the lowest number that contains what you use.** The admin surfaces (`StatusPill`,
   `StatTile`, `KeyValueCard`, `SegmentedTabs`, `LogView`, `JobProgress`, `SecretField`, `FormSheet`)
-  need 5; a fifth section in `AppSections` needs 26 (an app that also runs on an older host hands over
+  need 5; a fifth section in `AppSections` needs 26 and a sixth 32 (an app that also runs on an older host hands over
   at most `KIT_MAX_APP_SECTIONS ?? 4`); `AppSections`, the toolbar's two-action
   rule and the new `DataList` props need 4; `ScreenToolbar` needs 3; the three lazy modules, `DataList`,
   `DeviceControls`, `SettingsSchemaForm` and `useKitIsAdmin` need 2. A bundle that declares higher
@@ -357,8 +357,8 @@ runs that source. There is no second copy. Why each step exists:
 4. The app imports only host ids, relative files and pure-JS dependencies; `react-native` and the
    viewer-kit types come from an ambient declaration (`packages/addon-net-tools/src/rn-app/host-modules-ambient.ts`
    is the full one, the example has the small one).
-5. At most five sections (four on a host before API 26); with five, Settings is not in the bar but the
-   toolbar action of `useAppSectionsSettingsAction`; every section has an icon and starts with `ScreenToolbar`;
+5. At most six sections (five on a host before API 32, four before 26); when they fill the bar, Settings is
+   the toolbar action of `useAppSectionsSettingsAction`; every section has an icon and starts with `ScreenToolbar`;
    lists are `DataList` / `DataListRow`; a pushed screen hides the selector and answers Back.
 6. Colours, spacing and text sizes come from `useKitTheme()`; no hex, no fixed palette.
 7. A hub read that failed is an error state with Retry; not-yet-known is a skeleton; empty is an
