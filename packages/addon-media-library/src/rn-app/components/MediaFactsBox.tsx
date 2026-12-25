@@ -6,6 +6,7 @@ import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import { MediaSkeletonText, skeletonKeys } from './MediaSkeleton.js'
 
 export interface MediaFact {
   readonly label: string
@@ -58,7 +59,37 @@ export function MediaFactsBox({
   )
 }
 
+/** Most titles have the picture, the audio and the subtitles. */
+const FACTS_SHADOW = 3
+
+/** The box while it is not known what is in it. */
+export function MediaFactsBoxSkeleton({
+  layout,
+}: Pick<MediaFactsBoxProps, 'layout'>): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const columns = layout === 'columns'
+  return (
+    <View
+      testID="media-facts-pending"
+      style={[
+        styles.box,
+        columns ? styles.boxColumns : null,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+      ]}
+    >
+      {skeletonKeys(FACTS_SHADOW).map((fact) => (
+        <View key={fact} style={columns ? styles.column : styles.row}>
+          <MediaSkeletonText style={styles.label} width={LABEL_SHADOW} />
+          <MediaSkeletonText style={styles.value} width={VALUE_SHADOW} />
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const LABEL_WIDTH = 84
+const LABEL_SHADOW = 64
+const VALUE_SHADOW = 120
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACING.lg, gap: SPACING.md },

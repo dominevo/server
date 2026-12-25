@@ -26,6 +26,20 @@ export function setKitMaxAppSections(max: number | undefined): void {
   KIT_MAX_APP_SECTIONS = max
 }
 
+export const matchesQuery = (text: string, query: string): boolean =>
+  text.toLowerCase().includes(query.trim().toLowerCase())
+
+type FuzzySearch = <T>(
+  items: readonly T[],
+  query: string,
+  textOf: (item: T) => string | readonly (string | null | undefined)[],
+) => readonly T[]
+/** The kit has it from host API 33 on. */
+export let fuzzySearch: FuzzySearch | undefined
+export function setKitFuzzySearch(search: FuzzySearch | undefined): void {
+  fuzzySearch = search
+}
+
 export const useKitLanguage = (): { readonly preference: string; readonly resolved: string } => ({
   preference: 'en',
   resolved: 'en',
@@ -348,18 +362,33 @@ export const SelectRow = (p: {
 /** The hub's verdict on the signed-in user (`auth.me`), driven by a spec through `fakeHost.isAdmin`. */
 export const useKitIsAdmin = (): boolean => fakeHost.isAdmin
 
-/** Stand-in for the kit's schema form: it records the target it was asked to render. */
+/**
+ * Stand-in for the kit's schema form: it records the target it was asked to render and, as the kit's,
+ * keeps what was typed in its own state until it is taken away.
+ */
 export const SettingsSchemaForm = (p: {
   readonly addonId: string
   readonly cap: string
   readonly scope?: string
-}): ReturnType<typeof createElement> =>
-  createElement('div', {
-    'data-testid': 'settings-schema-form',
-    'data-addon': p.addonId,
-    'data-cap': p.cap,
-    'data-scope': p.scope ?? 'cluster',
-  })
+  readonly sectionIds?: readonly string[]
+}): ReturnType<typeof createElement> => {
+  const [draft, setDraft] = useState('')
+  return createElement(
+    'div',
+    {
+      'data-testid': 'settings-schema-form',
+      'data-addon': p.addonId,
+      'data-cap': p.cap,
+      'data-scope': p.scope ?? 'cluster',
+      'data-sections': p.sectionIds?.join(',') ?? 'all',
+    },
+    createElement('input', {
+      'aria-label': `draft ${p.sectionIds?.join(',') ?? 'all'}`,
+      value: draft,
+      onChange: (e: { readonly target: { readonly value: string } }) => setDraft(e.target.value),
+    }),
+  )
+}
 
 interface StubSection {
   readonly id: string

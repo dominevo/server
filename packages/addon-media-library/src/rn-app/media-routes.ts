@@ -6,6 +6,7 @@
  * Movies, Videos and Catalogue are one `Browse` route whose sections the kit's `AppSections` switches;
  * a series page, an album page, a movie page and the player are full screens above it.
  */
+import type { TitleKind } from './media-catalogue.js'
 import type { MediaItemKind } from '@dominevo/types'
 import { parseSeasonParam } from './media-series.js'
 
@@ -63,6 +64,11 @@ export interface PlayParams extends ItemParams {
 export interface PersonParams {
   readonly id: number
 }
+/** A title the household follows: what it is and its TMDB number, which outlive the follow itself. */
+export interface FollowedParams {
+  readonly kind: TitleKind
+  readonly tmdbId: number
+}
 /** The shelves of the home that have a full list behind them. */
 export const MEDIA_LISTS = [
   'my-list',
@@ -89,6 +95,7 @@ export type MediaRoute =
   | { readonly name: 'Cast'; readonly params: ItemParams }
   | { readonly name: 'List'; readonly params: MediaListParams }
   | { readonly name: 'Person'; readonly params: PersonParams }
+  | { readonly name: 'Followed'; readonly params: FollowedParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
 
@@ -99,7 +106,7 @@ export function activeMediaSection(path: string): MediaSection {
     return 'movies'
   if (path === '/videos' || path.startsWith('/videos/') || path.startsWith('/album/'))
     return 'videos'
-  if (path === '/catalogue') return 'catalogue'
+  if (path === '/catalogue' || path.startsWith('/catalogue/')) return 'catalogue'
   return 'home'
 }
 
@@ -139,6 +146,11 @@ export function castPath(sessionId: string): string {
 /** The titles of a person of the cast or crew. */
 export function personPath(personId: number): string {
   return `/person/${personId}`
+}
+
+/** The page of a followed title. */
+export function followedPath(kind: TitleKind, tmdbId: number): string {
+  return `/catalogue/${kind}/${tmdbId}`
 }
 
 /** The full list behind a shelf of the home. */
@@ -211,6 +223,15 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/settings') return { name: 'Settings', params: {} }
   const person = /^\/person\/(\d{1,15})$/.exec(clean)
   if (person !== null) return { name: 'Person', params: { id: Number(person[1]) } }
+  const followed = /^\/catalogue\/(series|movie)\/(\d{1,15})$/.exec(clean)
+  if (followed !== null)
+    return {
+      name: 'Followed',
+      params: {
+        kind: followed[1] === 'series' ? 'series' : 'movie',
+        tmdbId: Number(followed[2]),
+      },
+    }
   const listed = /^\/list\/([^/]+)$/.exec(clean)
   if (listed !== null) return parseList(listed[1], query)
   const m = /^\/(series|movie|album|play|cast)\/([^/]+)$/.exec(clean)
@@ -258,7 +279,9 @@ export function openingSection(path: string): MediaSection {
 /** The section a title opened by a link belongs to; `null` for a link to anything else. */
 export function linkedSection(path: string): MediaSection | null {
   const name = parseMediaPath(path)?.name
-  return name === 'Series' || name === 'Movie' || name === 'Album' ? activeMediaSection(path) : null
+  return name === 'Series' || name === 'Movie' || name === 'Album' || name === 'Followed'
+    ? activeMediaSection(path)
+    : null
 }
 
 /** The stack a deep link opens on: Home underneath a screen, so Back from a deep link lands on Home. */

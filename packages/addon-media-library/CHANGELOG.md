@@ -20,7 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: in Settings an administrator sets the highest age each person may see, and whether titles without a rating are shown to them; a person with a limit reads there, and on an empty list, that titles are hidden
 - Media app: the library lists have an age filter, next to genre and year
 - Media app: on a phone, a filter that is on and out of view is scrolled into view; My list and the empty list of blocked titles no longer say something untrue to or about a person with an age limit
+- Media app: for an administrator, Settings are in four tabs: You, Library, Services and People. A change that was not saved stays in its tab
+- Media app: the Catalogue has two tabs, Titles and Calendar. Each followed title says how much is missing and which episode comes next, and "With missing" shows only the titles that lack something
 - Media: while a page loads, every part shows placeholders in its own place and in the shape of the result; before, they were drawn one over another at the top.
+- Media app: while a film's page loads, its facts and its story have their place already; the Play button of a series no longer waits for the season being looked at
+- Media app: a followed title opens a page of its own: how many episodes are in the library, missing and coming, then every season with what is missing; choosing the seasons and stop following are there
+- Media app: each release in the Catalogue's calendar has its cover, and a tap opens the page of its title
+- Media app: the Catalogue's search looks first among the titles you follow, then online for new ones, and the calendar has a search of its own; with a viewer that offers it, typing mistakes are forgiven
 
 ## [0.1.52] - 2026-12-25
 

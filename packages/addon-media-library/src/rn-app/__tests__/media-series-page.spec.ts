@@ -351,4 +351,24 @@ describe('what the series page says', () => {
     await waitFor(() => expect(view.getByTestId('media-season-3').textContent).toBe('Season 3'))
     expect(view.getByTestId('media-title-meta').textContent).toContain('11 of 16 episodes watched')
   })
+
+  it('what the button plays is awaited from the season the page opened on, not from the one looked at', async () => {
+    Platform.OS = 'web'
+    windowSize.width = 1440
+    let answer: (episodes: unknown) => void = () => undefined
+    const first = new Promise((done) => {
+      answer = done
+    })
+    const view = mount({
+      'mediaLibrary.listSeasons': [season(1, 2, 1), season(2, 2, 0)],
+      'mediaLibrary.listEpisodes': (input: Wire) =>
+        input.seasonNumber === 1 ? first : [episode(2, 1)],
+    })
+    fireEvent.click(await view.findByTestId('media-season-2'))
+    await waitFor(() => expect(rowTexts(view)).toEqual(['media-episode-e2-1']))
+    expect(view.getByTestId('media-series-actions-pending')).toBeTruthy()
+    await act(async () => answer([episode(1, 1)]))
+    expect(await view.findByText(/^Play S01E01/)).toBeTruthy()
+    expect(view.queryByTestId('media-series-actions-pending')).toBeNull()
+  })
 })

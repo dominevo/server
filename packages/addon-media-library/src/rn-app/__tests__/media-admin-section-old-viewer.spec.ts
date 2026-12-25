@@ -10,19 +10,22 @@ afterEach(() => {
   vi.resetModules()
 })
 
-describe('MediaAdminSection on a viewer without the settings-form kit exports', () => {
-  it('renders nothing, even for an admin, and does not throw', async () => {
+describe('the Media settings on a viewer without the settings-form kit exports', () => {
+  it('shows an admin their own settings without tabs, and does not throw', async () => {
     vi.resetModules()
     vi.doMock('@dominevo/viewer-kit', async (importOriginal) => ({
       ...(await importOriginal<Record<string, unknown>>()),
       SettingsSchemaForm: undefined,
       useKitIsAdmin: undefined,
     }))
-    const { MediaAdminSection, HAS_ADMIN_KIT } = await import('../MediaAdminSection.js')
+    const { HAS_ADMIN_KIT } = await import('../MediaAdminSection.js')
+    const { MediaSettingsBody } = await import('../MediaSettingsScreen.js')
     expect(HAS_ADMIN_KIT).toBe(false)
-    const view = mountScreen(createElement(MediaAdminSection), {}, (h) => {
+    const view = mountScreen(createElement(MediaSettingsBody), {}, (h) => {
       h.isAdmin = true
     })
-    expect(view.container.textContent).toBe('')
+    expect(view.getByText('Subtitle size')).toBeTruthy()
+    expect(view.queryAllByRole('tab')).toEqual([])
+    expect(view.queryByTestId('settings-schema-form')).toBeNull()
   })
 })

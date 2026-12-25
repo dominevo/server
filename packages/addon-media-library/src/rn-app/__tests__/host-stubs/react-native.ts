@@ -18,6 +18,7 @@ interface BoxProps {
   readonly numberOfLines?: number
   readonly onTouchStart?: () => void
   readonly onTouchMove?: () => void
+  readonly hidden?: boolean
 }
 
 function box(tag: string) {
@@ -31,12 +32,14 @@ function box(tag: string) {
         'data-lines': p.numberOfLines,
         onTouchStart: p.onTouchStart,
         onTouchMove: p.onTouchMove,
+        ...(p.hidden === true ? { style: { display: 'none' } } : {}),
       },
       p.children,
     )
 }
 
 interface LaidOutProps extends BoxProps {
+  readonly style?: unknown
   readonly onLayout?: (event: {
     readonly nativeEvent: {
       readonly layout: { readonly x: number; readonly width: number; readonly height: number }
@@ -60,6 +63,11 @@ function usePlaced(p: LaidOutProps): void {
 }
 
 const DivBox = box('div')
+/** `display: none` anywhere in the style: such a view is mounted and not on screen, here as there. */
+function isHidden(style: unknown): boolean {
+  if (Array.isArray(style)) return style.some(isHidden)
+  return typeof style === 'object' && style !== null && Reflect.get(style, 'display') === 'none'
+}
 export function View(p: LaidOutProps): ReturnType<typeof createElement> {
   const { onLayout } = p
   usePlaced(p)
@@ -72,7 +80,7 @@ export function View(p: LaidOutProps): ReturnType<typeof createElement> {
     })
     // once, as the first layout is: a spec's callback is a new function on every render
   }, [])
-  return createElement(DivBox, p)
+  return createElement(DivBox, { ...p, hidden: isHidden(p.style) })
 }
 export const Text = box('span')
 /** The scroller's content padding, flattened, so a spec can read what the page pads its end by. */

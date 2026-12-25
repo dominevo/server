@@ -154,6 +154,26 @@ describe('the Catalogue while it loads', () => {
   })
 })
 
+describe('a film while it loads', () => {
+  it('has the box of its facts and a whole overview awaited, then the facts or nothing', async () => {
+    let answer: (detail: unknown) => void = () => undefined
+    const detail = new Promise((done) => {
+      answer = done
+    })
+    const view = mountScreen(createElement(MediaMovieScreen, { movieId: 'm1' }), {
+      'mediaLibrary.getItem': () => detail,
+      'mediaLibrary.getItemDetails': silent,
+      'mediaLibrary.getProgress': null,
+    })
+    expect(view.getByTestId('media-facts-pending')).toBeTruthy()
+    // title and line, Play, three facts of two words, five lines of overview, the cast
+    expect(boxes(view.container).length).toBeGreaterThan(14)
+    answer({ ...film('m1'), playable: true, durationMs: 60_000 })
+    await view.findByText('Title m1')
+    expect(view.queryByTestId('media-facts-pending')).toBeNull()
+  })
+})
+
 describe('no placeholder is given a size of its own', () => {
   it.each([
     ['home', createElement(MediaHomeScreen)],
