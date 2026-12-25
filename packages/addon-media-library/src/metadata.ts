@@ -84,6 +84,8 @@ export interface MetadataProvider {
   readonly providesDetails?: boolean
   /** True when a series match carries `seasonPosters` (an empty map when it has none); a cached one without the field is asked again. */
   readonly providesSeasonPosters?: boolean
+  /** True when a movie match carries `details.trailer` (`null` when it has none); a cached one without the field is asked again, once. */
+  readonly providesTrailers?: boolean
   /** What it can identify; a provider is never asked about another kind. */
   readonly kinds: readonly IdentifyKind[]
   identify(kind: IdentifyKind, title: string, year: number | null): Promise<ProviderMatch | null>

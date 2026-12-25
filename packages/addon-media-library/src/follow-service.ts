@@ -13,7 +13,10 @@ import type {
   RescanPathResult,
   Wanted,
   FollowEpisode,
+  MediaAbsentEpisode,
+  MediaAbsentEpisodes,
 } from '@dominevo/types'
+import { ABSENT_EPISODES_MAX } from '@dominevo/types'
 import { posterPathOf } from './library-store.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
@@ -601,7 +604,10 @@ export class FollowService {
     }
     for (const follow of await this.seriesRows()) {
       const catalog = await this.catalogRows(follow.id)
-      const onDisk = await this.filedEpisodes(await this.libraryOf(follow), catalog)
+      const onDisk = this.filedEpisodes(
+        await this.libraryEpisodes(await this.libraryOf(follow)),
+        catalog,
+      )
       const absolutes = absoluteNumbers(catalog)
       for (const row of catalog) {
         if (!isWantedSeason(row, follow) || row.airDate === null || row.airDate > today) continue
@@ -627,7 +633,10 @@ export class FollowService {
   async followEpisodes(followId: string): Promise<FollowEpisode[]> {
     const follow = await this.seriesFollow(followId)
     const catalog = await this.catalogRows(follow.id)
-    const onDisk = await this.filedEpisodes(await this.libraryOf(follow), catalog)
+    const onDisk = this.filedEpisodes(
+      await this.libraryEpisodes(await this.libraryOf(follow)),
+      catalog,
+    )
     const absolutes = absoluteNumbers(catalog)
     return catalog
       .filter((row) => row.season >= 1)
@@ -640,6 +649,79 @@ export class FollowService {
         airDate: row.airDate,
         hasFile: onDisk.has(episodeKey(row.season, row.episode)),
       }))
+  }
+
+  /**
+   * What the catalog of a followed series lists and the library holds no file for: aired before today
+   * is `missing`, today or later is `upcoming` (it may air tonight), without a date is left out. One
+   * season's episodes, and how many each season lacks. `null` means "not known": nobody follows the
+   * series, its catalog is not read yet, or the library numbers it another way, where "missing" would
+   * name episodes that are on disk under other numbers.
+   */
+  async absentEpisodes(seriesId: string, season: number): Promise<MediaAbsentEpisodes | null> {
+    const series = await this.seriesItem(seriesId)
+    if (series === undefined) return null
+    const follow = (await this.seriesRows()).find(
+      (row) => row.id === series.id || (series.tmdbId !== null && row.tmdbId === series.tmdbId),
+    )
+    if (follow === undefined) return null
+    const catalog = await this.catalogRows(follow.id)
+    if (catalog.length === 0) return null
+    const known = new Set(catalog.map((row) => episodeKey(row.season, row.episode)))
+    const twins = (await this.itemRows({ tmdbId: follow.tmdbId })).filter(
+      (row) => row.kind === 'series' && row.id !== series.id,
+    )
+    const onDisk = new Set<string>()
+    for (const copy of [series, ...twins]) {
+      const held = await this.libraryEpisodes(copy)
+      const stray = held.find(
+        (entry) =>
+          entry.filePath !== null &&
+          entry.season >= 1 &&
+          !known.has(episodeKey(entry.season, entry.episode)),
+      )
+      if (stray !== undefined) {
+        this.deps.logger.debug(
+          'missing episodes not listed: the library numbers this series another way',
+          { tags: { itemId: copy.id, season: stray.season, episode: stray.episode } },
+        )
+        return null
+      }
+      for (const key of this.filedEpisodes(held, catalog)) onDisk.add(key)
+    }
+    const today = dayOf(this.deps.now())
+    const absent = catalog
+      .flatMap((row): MediaAbsentEpisode[] =>
+        !isWantedSeason(row, follow) ||
+        row.airDate === null ||
+        onDisk.has(episodeKey(row.season, row.episode))
+          ? []
+          : [
+              {
+                seasonNumber: row.season,
+                episodeNumber: row.episode,
+                title: row.title,
+                airDate: row.airDate,
+                state: row.airDate < today ? 'missing' : 'upcoming',
+              },
+            ],
+      )
+      .toSorted((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber)
+    const count = (number: number, state: MediaAbsentEpisode['state']): number =>
+      absent.filter((entry) => entry.seasonNumber === number && entry.state === state).length
+    const episodes = absent.filter((entry) => entry.seasonNumber === season)
+    if (episodes.length > ABSENT_EPISODES_MAX)
+      this.deps.logger.warn('the list of missing episodes of a season was cut', {
+        tags: { itemId: series.id, season, listed: ABSENT_EPISODES_MAX, held: episodes.length },
+      })
+    return {
+      episodes: episodes.slice(0, ABSENT_EPISODES_MAX),
+      seasons: [...new Set(absent.map((entry) => entry.seasonNumber))].map((seasonNumber) => ({
+        seasonNumber,
+        missing: count(seasonNumber, 'missing'),
+        upcoming: count(seasonNumber, 'upcoming'),
+      })),
+    }
   }
 
   /** What airs after today and up to `days` days ahead, soonest first. */
@@ -824,7 +906,7 @@ export class FollowService {
     for (const follow of rows) {
       const library = await this.libraryOf(follow)
       const catalog = await this.catalogRows(follow.id)
-      const onDisk = await this.filedEpisodes(library, catalog)
+      const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
       const wanted = catalog.filter((row) => isWantedSeason(row, follow))
       const next = wanted
         .flatMap((row) => (row.airDate !== null && row.airDate > today ? [row.airDate] : []))
@@ -961,12 +1043,12 @@ export class FollowService {
    * multi-episode file (`S01E01E02`, `S01E01-E02`, `S01E01-02`) is stored once, under its first episode,
    * and covers its whole range here.
    */
-  private async filedEpisodes(
-    series: ItemRow | undefined,
+  private filedEpisodes(
+    held: readonly LibraryEpisode[],
     catalog: readonly FollowedEpisodeRow[],
-  ): Promise<ReadonlySet<string>> {
+  ): ReadonlySet<string> {
     const out = new Set<string>()
-    const filed = (await this.libraryEpisodes(series)).filter((entry) => entry.filePath !== null)
+    const filed = held.filter((entry) => entry.filePath !== null)
     const known = new Set(catalog.map((row) => episodeKey(row.season, row.episode)))
     const longest = new Map<number, number>()
     for (const entry of filed) {

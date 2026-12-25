@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 29`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
-export type HOST_API = 29
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 30`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
+export type HOST_API = 30
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -2297,6 +2297,12 @@ export type AppRuleTargets =
   | { readonly kind: 'own-devices' }
   | { readonly kind: 'ids'; readonly ids: readonly string[] }
   | { readonly kind: 'not-shown' }
+/** Host API 30: a destination a rule names, as the hub knows it. With `enabled: false` it receives nothing. */
+export interface AppRuleKnownTarget {
+  readonly id: string
+  readonly label: string
+  readonly enabled: boolean
+}
 /** A rule as a change answers it: without the addon, which the caller named. */
 export interface SourceRule {
   readonly id: string
@@ -2308,6 +2314,8 @@ export interface SourceRule {
   readonly config: RuleConfig
   readonly rev: number
   readonly targets: AppRuleTargets
+  /** Host API 30: what the hub knows of every id in `targets`. Present: an id missing here is gone. Absent (an older hub, a failed read): nothing is proven gone. */
+  readonly knownTargets?: readonly AppRuleKnownTarget[]
   readonly summary?: string
   readonly readOnly?: boolean
   readonly lastSentAt?: number
@@ -2334,6 +2342,8 @@ export interface AppRuleTargetOption {
   readonly id: string
   readonly label: string
   readonly kindId?: string
+  /** Host API 30: `false` for a destination that is switched off. Absent: not known. */
+  readonly enabled?: boolean
 }
 
 /** The refusals a screen treats apart; every other one is `other`, with the hub's message. */
@@ -2414,8 +2424,13 @@ export interface TargetsText {
   /** The rule reaches nobody: draw `text` as a warning on a rule that is on. */
   readonly sendsNothing?: true
 }
-/** `options`: the `targetOptions` of `useAppRules`. `isMine`: the rule belongs to the person who reads it. */
-export type RuleTargetsText = (targets: AppRuleTargets, options: readonly AppRuleTargetOption[] | null, isMine: boolean) => TargetsText
+/** `options`: the `targetOptions` of `useAppRules`. `isMine`: the rule belongs to the person who reads it. `knownTargets` (host API 30): the rule's own; without it nothing is called gone. An older host ignores it. */
+export type RuleTargetsText = (
+  targets: AppRuleTargets,
+  options: readonly AppRuleTargetOption[] | null,
+  isMine: boolean,
+  knownTargets?: readonly AppRuleKnownTarget[],
+) => TargetsText
 /** Host API 29: where a rule sends, in the shell's words, for an app that draws its own list of rules. Absent on an older viewer. */
 export declare const useRuleTargetsText: (() => RuleTargetsText) | undefined
 /** Host API 29: reads the hub's answer to a change, for an app that calls the `appRules` capability itself; an answer it cannot read is `no-answer`. Absent on an older viewer. */

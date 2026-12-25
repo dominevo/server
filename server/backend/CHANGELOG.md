@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.214] - 2026-12-25
+
 ### Changed
 
 - Calendar digests and reminders: a destination that is still owed is logged when it starts, changes and ends, not at every retry; a digest or reminder that is given up names each destination that missed it with its own reason, and a switched-off destination has its own
 - A calendar digest or reminder no longer goes to a destination that could not be checked: a person who is no longer an administrator cannot reach somebody else's device while its add-on starts
+- The media library API lists a series' absent episodes, a film's trailer and what was watched
 
 ## [0.1.213] - 2026-12-25
 

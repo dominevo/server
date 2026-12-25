@@ -14,11 +14,13 @@ import {
   SkeletonBox,
   StatusPill,
   useConfirm,
+  useKitIsAdmin,
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
 import {
+  CAST_UNANSWERED,
   castRefusalKey,
   castTargetsView,
   isFileRefusal,
@@ -152,6 +154,7 @@ export function MediaCastSheet({
   }, [open])
 
   const view = castTargetsView(targets)
+  const isAdmin = useKitIsAdmin()
   const list = view.kind === 'list' ? view.targets : []
   const statusOf = (target: CastTarget): CastTargetStatus => targetStatus(target, refused)
   // Only this person's own playback is "mine"; an administrator sees everyone's in the list.
@@ -194,7 +197,7 @@ export function MediaCastSheet({
         positionMs: startAt,
         ...(takeOver ? { takeOver: true } : {}),
       })
-      .catch((): CastStart => ({ ok: false, reason: 'unanswered' }))
+      .catch((): CastStart => CAST_UNANSWERED)
     if (answer.ok) {
       onStarted(answer.session)
       return
@@ -282,7 +285,7 @@ export function MediaCastSheet({
           </View>
         ) : null}
         {view.kind === 'none' || view.kind === 'absent'
-          ? message(t('media.cast.none'), 'media-cast-none')
+          ? message(t(isAdmin ? 'media.cast.noneAdmin' : 'media.cast.none'), 'media-cast-none')
           : null}
         {list.map((target) => {
           const status = statusOf(target)

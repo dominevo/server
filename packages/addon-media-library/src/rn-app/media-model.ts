@@ -23,6 +23,7 @@ import type {
   MediaRecentEntry,
   MediaRecentReason,
   MediaSeason,
+  MediaWatchState,
   StreamingProvider,
   StreamingTitle,
 } from '@dominevo/types'
@@ -88,6 +89,10 @@ export function parseProgress(raw: unknown): MediaProgress | null {
 /** A list row that may carry the episode's overview once the hub's list returns it. */
 export type MediaSummaryRow = MediaItemSummary & { readonly overview?: string | null }
 
+function isWatchState(value: unknown): value is MediaWatchState {
+  return value === 'unwatched' || value === 'inProgress' || value === 'watched'
+}
+
 export function parseSummary(raw: unknown): MediaSummaryRow | null {
   if (!isWire(raw)) return null
   const id = str(raw.id)
@@ -113,6 +118,7 @@ export function parseSummary(raw: unknown): MediaSummaryRow | null {
     ...(raw.watchlisted === true || raw.watchlisted === false
       ? { watchlisted: raw.watchlisted }
       : {}),
+    ...(isWatchState(raw.watchState) ? { watchState: raw.watchState } : {}),
   }
 }
 
@@ -363,6 +369,7 @@ export function parseItemDetails(raw: unknown): MediaItemDetails | null {
   if (!isWire(raw)) return null
   const itemId = str(raw.itemId)
   if (itemId === null) return null
+  const trailer = str(raw.trailerUrl)
   return {
     itemId,
     genres: Array.isArray(raw.genres)
@@ -375,6 +382,7 @@ export function parseItemDetails(raw: unknown): MediaItemDetails | null {
     writers: parsePeople(raw.writers),
     cast: parseCast(raw.cast),
     guestStars: parseCast(raw.guestStars),
+    ...(isWebLink(trailer) ? { trailerUrl: trailer } : {}),
   }
 }
 

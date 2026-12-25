@@ -94,6 +94,8 @@ export interface PlayerSource {
   readonly uri: string
   readonly headers?: Readonly<Record<string, string>> | undefined
   readonly textTracks?: readonly ExternalTextTrack[]
+  /** Where the picture starts, in ms; absent for the top. */
+  readonly startPosition?: number
 }
 
 function sameHeaders(

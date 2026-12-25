@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle } from 'react'
+import { forwardRef, useEffect, useImperativeHandle } from 'react'
 import { fakeHost } from './fake-host.js'
 
 /** The enum values of the host's react-native-video, for the plugin's specs (the host provides the real one). */
@@ -11,7 +11,8 @@ export enum SelectedTrackType {
 }
 
 interface VideoProps {
-  readonly source?: { readonly uri?: string }
+  readonly source?: { readonly uri?: string; readonly startPosition?: number }
+  readonly onBuffer?: (data: { isBuffering: boolean }) => void
   readonly onError?: (e: unknown) => void
   readonly onLoad?: (data: {
     duration: number
@@ -38,6 +39,13 @@ const Video = forwardRef<VideoHandle, VideoProps>((p, ref) => {
     },
     enterPictureInPicture: () => undefined,
   }))
+  useEffect(() => {
+    fakeHost.videosMounted += 1
+    fakeHost.videosOpen += 1
+    return () => {
+      fakeHost.videosOpen -= 1
+    }
+  }, [])
   fakeHost.video = p
   if (p.source?.uri !== undefined && fakeHost.videoSources.at(-1) !== p.source.uri)
     fakeHost.videoSources.push(p.source.uri)

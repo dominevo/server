@@ -132,6 +132,14 @@ export const MediaSeriesLanguageSchema = z.object({
 })
 export type MediaSeriesLanguage = z.infer<typeof MediaSeriesLanguageSchema>
 
+/**
+ * Where the caller stands with a title. A series and an album are judged by what they hold:
+ * `watched` when every episode is, `inProgress` when some are watched or started.
+ */
+export const MEDIA_WATCH_STATES = ['unwatched', 'inProgress', 'watched'] as const
+export const MediaWatchStateSchema = z.enum(MEDIA_WATCH_STATES)
+export type MediaWatchState = z.infer<typeof MediaWatchStateSchema>
+
 export const MediaItemSummarySchema = z.object({
   id: z.string(),
   kind: MediaItemKindSchema,
@@ -159,6 +167,12 @@ export const MediaItemSummarySchema = z.object({
    * episode, which cannot be watchlisted.
    */
   watchlisted: z.boolean().optional(),
+  /**
+   * Where the caller stands with a series, a movie or an album, on the rows of `browse` and
+   * `listWatchlist`. A series has no `progress` of its own, so this is what says it is watched.
+   * Absent on every other list: not computed there, which is not `unwatched`.
+   */
+  watchState: MediaWatchStateSchema.optional(),
 })
 export type MediaItemSummary = z.infer<typeof MediaItemSummarySchema>
 
@@ -359,6 +373,8 @@ export const MediaItemDetailsSchema = z.object({
   cast: z.array(MediaCastMemberSchema).readonly(),
   /** Episodes only; empty on a series or a movie. */
   guestStars: z.array(MediaCastMemberSchema).readonly(),
+  /** Movies only: the web page of the trailer, opened in a browser. `null` or absent: none is known. */
+  trailerUrl: z.string().nullable().optional(),
 })
 export type MediaItemDetails = z.infer<typeof MediaItemDetailsSchema>
 
@@ -371,6 +387,37 @@ export const MediaSeasonSchema = z.object({
   posterUrl: z.string().nullable(),
 })
 export type MediaSeason = z.infer<typeof MediaSeasonSchema>
+
+/** The most absent episodes one season answers with. */
+export const ABSENT_EPISODES_MAX = 500
+
+/** An episode the metadata source lists and the library holds no file for. */
+export const MediaAbsentEpisodeSchema = z.object({
+  seasonNumber: z.number().int().positive(),
+  episodeNumber: z.number().int().nonnegative(),
+  title: z.string().nullable(),
+  /** `YYYY-MM-DD`. */
+  airDate: z.string(),
+  /** `missing`: aired before today (server date). `upcoming`: airs today or later. */
+  state: z.enum(['missing', 'upcoming']),
+})
+export type MediaAbsentEpisode = z.infer<typeof MediaAbsentEpisodeSchema>
+
+export const MediaAbsentEpisodesSchema = z.object({
+  /** Those of the season asked for, by number. */
+  episodes: z.array(MediaAbsentEpisodeSchema).max(ABSENT_EPISODES_MAX).readonly(),
+  /** Every season that lacks some, one the library holds nothing of included. */
+  seasons: z
+    .array(
+      z.object({
+        seasonNumber: z.number().int().positive(),
+        missing: z.number().int().nonnegative(),
+        upcoming: z.number().int().nonnegative(),
+      }),
+    )
+    .readonly(),
+})
+export type MediaAbsentEpisodes = z.infer<typeof MediaAbsentEpisodesSchema>
 
 export const MediaContinueEntrySchema = z.object({
   item: MediaItemSummarySchema,
@@ -616,6 +663,15 @@ export const MEDIA_BROWSE_SECTIONS = ['series', 'movies', 'videos', 'titles'] as
 export const MediaBrowseSectionSchema = z.enum(MEDIA_BROWSE_SECTIONS)
 export type MediaBrowseSection = z.infer<typeof MediaBrowseSectionSchema>
 
+/**
+ * The whole of a shelf of the home, whatever its kinds: `continue` is everything `listContinue`
+ * draws from (a series by its title, a title the caller removed left out), `recent` everything
+ * `listRecentlyAdded` does. The section is not applied.
+ */
+export const MEDIA_BROWSE_SHELVES = ['continue', 'recent'] as const
+export const MediaBrowseShelfSchema = z.enum(MEDIA_BROWSE_SHELVES)
+export type MediaBrowseShelf = z.infer<typeof MediaBrowseShelfSchema>
+
 /** How a browsed list is ordered. `watched` is the caller's own: what they watched last comes first. */
 export const MEDIA_BROWSE_SORTS = ['title', 'added', 'year', 'watched'] as const
 export const MediaBrowseSortBySchema = z.enum(MEDIA_BROWSE_SORTS)
@@ -626,14 +682,6 @@ export const MediaBrowseSortSchema = z.object({
   direction: z.enum(['asc', 'desc']),
 })
 export type MediaBrowseSort = z.infer<typeof MediaBrowseSortSchema>
-
-/**
- * Where the caller stands with a title. A series and an album are judged by what they hold:
- * `watched` when every episode is, `inProgress` when some are watched or started.
- */
-export const MEDIA_WATCH_STATES = ['unwatched', 'inProgress', 'watched'] as const
-export const MediaWatchStateSchema = z.enum(MEDIA_WATCH_STATES)
-export type MediaWatchState = z.infer<typeof MediaWatchStateSchema>
 
 /**
  * What narrows a browsed list. Values of one field are alternatives (any of them matches), fields
@@ -805,6 +853,20 @@ export const mediaLibraryCapability = {
       PlaybackLinksSchema.nullable(),
       { caller: 'required' },
     ),
+    /**
+     * The episodes of one season the metadata source lists and the library holds no file for, and how
+     * many each season lacks. Known only for a followed series: `null` when nobody follows it, its
+     * catalog is not read yet, the library numbers it another way, or the caller cannot see it. A
+     * caller never reads `null` as "nothing is missing".
+     */
+    listAbsentEpisodes: method(
+      z.object({
+        seriesId: z.string().min(1),
+        seasonNumber: z.number().int().nonnegative(),
+      }),
+      MediaAbsentEpisodesSchema.nullable(),
+      { caller: 'required' },
+    ),
     /** Series and movies whose title contains the query, case and accents ignored. */
     search: method(
       z.object({
@@ -830,6 +892,13 @@ export const mediaLibraryCapability = {
         /** Absent: by title, A first. */
         sort: MediaBrowseSortSchema.optional(),
         filters: MediaBrowseFiltersSchema.optional(),
+        /**
+         * The list behind a shelf instead of a section. An older hub ignores it and lists the
+         * section, so a caller sends the section and filters that come closest.
+         */
+        shelf: MediaBrowseShelfSchema.optional(),
+        /** Only titles with something to play: a file of their own, or an episode or video with one. */
+        playable: z.boolean().optional(),
       }),
       MediaBrowsePageSchema,
       { caller: 'required' },
