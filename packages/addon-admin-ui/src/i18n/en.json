@@ -16317,7 +16317,7 @@
       "copy": "Make a copy of {{name}}",
       "delete": "Delete {{name}}",
       "search": "Search",
-      "noMatches": "Nothing with this name.",
+      "noMatches": "No results.",
       "emptyPage": "Add a device, or start from a room.",
       "size": {
         "label": "Page size",
@@ -16431,6 +16431,20 @@
         "title": "The dashboard is being saved",
         "message": "If you leave, the save goes on, but you will not see whether it worked. Changes made after you pressed Save are lost.",
         "stay": "Stay here"
+      },
+      "addons": {
+        "title": "From installed addons",
+        "description": "Widgets the addons bring",
+        "andOthers": "{{names}} and others",
+        "none": "No installed addon has widgets for dashboards.",
+        "failed": "The installed addons could not be read.",
+        "size": {
+          "xs": "Very small",
+          "sm": "Small",
+          "md": "Medium",
+          "lg": "Large",
+          "xl": "Full width"
+        }
       }
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",

@@ -4,7 +4,7 @@ import type { WidgetMetadata } from '@dominevo/types'
 export const streamBrokerWidgets: readonly WidgetMetadata[] = [
   {
     tab: 'device-tab',
-    label: 'Stream Brokers',
+    label: 'Camera stream',
     labelKey: 'pipeline:widget.stream-broker-panel.label',
     preAuth: false,
     kind: 'remote' as const,
@@ -14,7 +14,7 @@ export const streamBrokerWidgets: readonly WidgetMetadata[] = [
       componentKey: 'stream-broker-panel',
     },
     stableId: 'stream-broker-panel',
-    description: 'Per-camera stream broker panel with adaptive controls.',
+    description: 'Quality and who is watching',
     descriptionKey: 'pipeline:widget.stream-broker-panel.description',
     icon: 'radio',
     bundle: 'remoteEntry.js',

@@ -170,3 +170,53 @@ describe('samePlaces', () => {
     expect(samePlaces(layout.sections, [first, { ...second, x: 6 }])).toBe(false)
   })
 })
+
+describe('a widget that accepts some widths only', () => {
+  const limited = (min: number, max: number, over: Partial<GridLayout> = {}): GridLayout => ({
+    ...layout,
+    ...over,
+    widthsOf: (id) => (id === 'tile0101' ? { min, max } : undefined),
+  })
+  /** Pulls a corner of tile0101, three columns wide, by whole columns. */
+  const pulled = (
+    on: GridLayout,
+    corner: 'se' | 'sw',
+    columns: number,
+    rows = 0,
+    id = 'tile0101',
+  ): GridEdit | undefined => {
+    const from = { x: 60, y: kitchen.content.top + 30 }
+    const to = { x: from.x + columns * 97, y: from.y + rows * 106 }
+    const grab = { target: 'widget', id, corner } as const
+    return editOf(on, { grab, from, at: to, canvasWidth: WIDTH }, null)
+  }
+
+  it('stops at the narrowest and at the widest', () => {
+    expect(pulled(limited(2, 4), 'se', -2)).toMatchObject({ rect: { x: 0, w: 2 } })
+    expect(pulled(limited(2, 4), 'se', 3)).toMatchObject({ rect: { x: 0, w: 4 } })
+  })
+
+  it('keeps its right side when it is pulled from the left', () => {
+    expect(pulled(limited(2, 4), 'sw', 2)).toMatchObject({ rect: { x: 1, w: 2 } })
+  })
+
+  it('is as tall as the person wants', () => {
+    expect(pulled(limited(3, 3), 'se', 0, 4)).toMatchObject({ rect: { w: 3, h: 5 } })
+  })
+
+  it('keeps a width it was left at, and goes no further out', () => {
+    expect(pulled(limited(4, 6), 'se', 0, 1)).toMatchObject({ rect: { w: 3, h: 2 } })
+    expect(pulled(limited(4, 6), 'se', -1)).toMatchObject({ rect: { w: 3 } })
+  })
+
+  it('leaves the others free', () => {
+    expect(pulled(limited(3, 3), 'se', -3, 0, 'tile0102')).toMatchObject({ rect: { w: 3 } })
+  })
+
+  it('stops the arrow keys too', () => {
+    const grab = { target: 'widget', id: 'tile0101' } as const
+    expect(arrowEdit(limited(3, 4), grab, 'ArrowLeft', true)).toBeUndefined()
+    expect(arrowEdit(limited(2, 3), grab, 'ArrowRight', true)).toBeUndefined()
+    expect(arrowEdit(limited(2, 4), grab, 'ArrowRight', true)).toMatchObject({ rect: { w: 4 } })
+  })
+})

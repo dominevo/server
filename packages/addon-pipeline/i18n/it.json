@@ -132,8 +132,8 @@
   "manifest.stream-broker.name": "Broker degli stream",
   "manifest.recorder.name": "Registratore",
   "manifest.recorder.description": "Registrazione continua, locale e su filesystem delle telecamere: un segmentatore ffmpeg in passthrough per profilo, con indice in RAM e playlist HLS di variante e master",
-  "widget.stream-broker-panel.label": "Broker degli stream",
-  "widget.stream-broker-panel.description": "Gli stream di una telecamera, con i controlli adattivi.",
+  "widget.stream-broker-panel.label": "Flusso della telecamera",
+  "widget.stream-broker-panel.description": "Qualità e chi la sta guardando",
   "widget.ffmpeg-params.label": "Parametri FFmpeg",
   "widget.ffmpeg-params.description": "Modifica i parametri di codifica FFmpeg di una telecamera."
 }

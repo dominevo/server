@@ -1,65 +1,28 @@
-/** What can be added: a column beside the page on a wide one, a sheet elsewhere. */
-import { Button, cn, Input } from '@dominevo/ui-library'
-import {
-  ChevronRight,
-  GripVertical,
-  type LucideIcon,
-  PanelTop,
-  Search,
-  WandSparkles,
-} from 'lucide-react'
+/** What can be added: the widgets of the page itself, then those of the installed addons. */
+import { Button, cn } from '@dominevo/ui-library'
+import { PanelTop, Puzzle, WandSparkles } from 'lucide-react'
 import { type PointerEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { NewWidgetOffer } from '../grid/GridCanvas'
-import { CORE_WIDGETS } from '../widgets/registry'
 import { IconTile } from '../widgets/TileFrame'
-import { offersFor, type WidgetOffer } from './offers'
+import { CatalogueRow, RING } from './CatalogueRow'
+import { CatalogueSearch, useTextMatch } from './CatalogueSearch'
+import { offersFor, sizeOf, type WidgetOffer } from './offers'
+import { useAddonOffers } from './use-addon-offers'
 
-const RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
+/** The entry names this many addons, and says when there are more. */
+const NAMED_ADDONS = 2
 
-interface RowProps {
-  readonly icon: LucideIcon
-  readonly title: string
-  readonly subtitle: string
-  readonly onPress: () => void
-  /** The row can be dragged onto the page by its grip. */
-  readonly onGrab?: ((event: PointerEvent<HTMLElement>) => void) | undefined
-}
-
-function Row({ icon, title, subtitle, onPress, onGrab }: RowProps): ReactNode {
-  return (
-    <li className="flex items-center border-b border-border last:border-b-0">
-      <Button
-        type="button"
-        variant="unstyled"
-        onClick={onPress}
-        // A mouse has nothing to scroll here, so the whole row is its grip.
-        onPointerDown={(event) => event.pointerType === 'mouse' && onGrab?.(event)}
-        className={cn(
-          'flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg py-2.5 text-left',
-          RING,
-        )}
-      >
-        <IconTile icon={icon} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-foreground">{title}</span>
-          <span className="mt-0.5 block text-xs text-foreground-muted">{subtitle}</span>
-        </span>
-        {!onGrab && <ChevronRight className="size-4 shrink-0 text-foreground-subtle" aria-hidden />}
-      </Button>
-      {onGrab && (
-        <span
-          aria-hidden
-          data-offer-grip=""
-          onPointerDown={onGrab}
-          className="grid h-10 w-7 shrink-0 cursor-grab touch-none place-items-center text-foreground-subtle"
-        >
-          <GripVertical className="size-4" />
-        </span>
-      )}
-    </li>
-  )
+function useAddonsLine(): string {
+  const { t } = useTranslation()
+  const offers = useAddonOffers()
+  const groups = offers.status === 'answered' ? offers.groups : []
+  if (groups.length === 0) return t('dashboards.edit.addons.description')
+  const names = groups
+    .slice(0, NAMED_ADDONS)
+    .map(({ name }) => name)
+    .join(', ')
+  return groups.length > NAMED_ADDONS ? t('dashboards.edit.addons.andOthers', { names }) : names
 }
 
 export interface CatalogueProps {
@@ -67,42 +30,36 @@ export interface CatalogueProps {
   readonly onPickOffer: (offer: WidgetOffer) => void
   readonly onPickRoom: () => void
   readonly onAddSection: () => void
+  /** Shows the list of the addons in the place of this one. */
+  readonly onOpenAddons: () => void
   /** Only where the page is seen beside the catalogue. */
-  readonly onGrab?: (event: PointerEvent<HTMLElement>, offer: NewWidgetOffer) => void
+  readonly onGrab?: ((event: PointerEvent<HTMLElement>, offer: NewWidgetOffer) => void) | undefined
 }
 
 export function Catalogue(props: CatalogueProps): ReactNode {
-  const { isAdmin, onPickOffer, onPickRoom, onAddSection, onGrab } = props
-  const { t, i18n } = useTranslation()
+  const { isAdmin, onPickOffer, onPickRoom, onAddSection, onOpenAddons, onGrab } = props
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const wanted = query.trim().toLocaleLowerCase(i18n.language)
-  const matches = (...texts: readonly string[]): boolean =>
-    texts.some((text) => text.toLocaleLowerCase(i18n.language).includes(wanted))
+  const matches = useTextMatch(query)
 
   const room = [t('dashboards.edit.room.title'), t('dashboards.edit.room.description')] as const
   const heading = [
     t('dashboards.edit.sectionHeader.title'),
     t('dashboards.edit.sectionHeader.description'),
   ] as const
+  const addons = [t('dashboards.edit.addons.title'), useAddonsLine()] as const
   const offers = offersFor(isAdmin).map((offer) => ({
     offer,
     title: t(`dashboards.edit.offer.${offer.id}.title`),
     description: t(`dashboards.edit.offer.${offer.id}.description`),
   }))
   const shown = offers.filter(({ title, description }) => matches(title, description))
-  const nothing = shown.length === 0 && !matches(...room) && !matches(...heading)
+  const nothing =
+    shown.length === 0 && !matches(...room) && !matches(...heading) && !matches(...addons)
 
   return (
     <div className="flex flex-col gap-3">
-      <Input
-        type="search"
-        searchHotkey={false}
-        aria-label={t('dashboards.edit.search')}
-        placeholder={t('dashboards.edit.search')}
-        leftSlot={<Search className="size-4 text-foreground-subtle" aria-hidden />}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <CatalogueSearch value={query} onChange={setQuery} />
       {matches(...room) && (
         <Button
           type="button"
@@ -122,7 +79,7 @@ export function Catalogue(props: CatalogueProps): ReactNode {
       )}
       <ul>
         {shown.map(({ offer, title, description }) => (
-          <Row
+          <CatalogueRow
             key={offer.id}
             icon={offer.icon}
             title={title}
@@ -130,17 +87,25 @@ export function Catalogue(props: CatalogueProps): ReactNode {
             onPress={() => onPickOffer(offer)}
             onGrab={
               onGrab &&
-              ((event) =>
-                onGrab(event, {
-                  offer: offer.id,
-                  label: title,
-                  size: CORE_WIDGETS[offer.id].defaultSize,
-                }))
+              ((event) => onGrab(event, { offer: offer.id, label: title, size: sizeOf(offer) }))
             }
           />
         ))}
         {matches(...heading) && (
-          <Row icon={PanelTop} title={heading[0]} subtitle={heading[1]} onPress={onAddSection} />
+          <CatalogueRow
+            icon={PanelTop}
+            title={heading[0]}
+            subtitle={heading[1]}
+            onPress={onAddSection}
+          />
+        )}
+        {matches(...addons) && (
+          <CatalogueRow
+            icon={Puzzle}
+            title={addons[0]}
+            subtitle={addons[1]}
+            onPress={onOpenAddons}
+          />
         )}
       </ul>
       {nothing && (

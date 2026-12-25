@@ -92,7 +92,12 @@ void _widgetRemoteSchemaCheck
  *  - `configSchema`  — the settings of one placed widget; the host draws the
  *                      form and hands the values back as `config`.
  *  - `defaultSize` / `allowedSizes` / `defaultColumns` / `defaultRows`
- *                    — dashboard placement hints.
+ *                    — how large it is on a dashboard. The sizes are widths:
+ *                      2, 4, 6, 8 and 12 columns from `xs` to `xl`. It starts
+ *                      at `defaultSize` by `defaultRows`, and a person makes it
+ *                      as wide as the smallest and the largest of
+ *                      `allowedSizes`, and as tall as they like.
+ *                      `defaultColumns` is not read by a dashboard.
  */
 const WidgetMetadataSchema = z.object({
   // ── UiContribution core (kind:'remote') ──────────────────────────
@@ -158,7 +163,7 @@ const WidgetMetadataSchema = z.object({
    * public `/api/addon-widgets/:addonId/*` static route. Defaults false.
    */
   preAuth: z.boolean().optional().default(false),
-  /** Dashboard placement HINTS (operator can override per instance). */
+  /** How large it is on a dashboard, see above. */
   defaultSize: WidgetSizeEnum.default('md'),
   allowedSizes: z.array(WidgetSizeEnum).readonly().default(['sm', 'md', 'lg']),
   defaultColumns: z.number().int().min(1).max(12).default(6),

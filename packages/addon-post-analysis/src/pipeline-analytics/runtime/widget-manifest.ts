@@ -19,7 +19,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
     listWidgets: async () => [
       {
         tab: 'device-tab',
-        label: 'Audio Level History',
+        label: 'Audio history',
         labelKey: 'post-analysis:widget.audio-history-chart.label',
         kind: 'remote' as const,
         remote: {
@@ -30,7 +30,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         // Analytics widgets read device data — never mounted pre-auth.
         preAuth: false,
         stableId: 'audio-history-chart',
-        description: 'Sparkline of audio dBFS over a configurable window with class hits.',
+        description: 'Sound level over time',
         descriptionKey: 'post-analysis:widget.audio-history-chart.description',
         icon: 'activity',
         bundle: 'remoteEntry.js',
@@ -39,11 +39,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
-        defaultRows: 2,
+        defaultRows: 3,
       },
       {
         tab: 'device-tab',
-        label: 'Audio Metrics',
+        label: 'Audio now',
         labelKey: 'post-analysis:widget.audio-metrics-panel.label',
         kind: 'remote' as const,
         remote: {
@@ -54,7 +54,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         // Analytics widgets read device data — never mounted pre-auth.
         preAuth: false,
         stableId: 'audio-metrics-panel',
-        description: 'Live dBFS + dominant class + per-class summary card.',
+        description: 'Level and recognised sound',
         descriptionKey: 'post-analysis:widget.audio-metrics-panel.description',
         icon: 'mic',
         bundle: 'remoteEntry.js',
@@ -67,7 +67,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       },
       {
         tab: 'device-tab',
-        label: 'Occupancy History',
+        label: 'Occupancy history',
         labelKey: 'post-analysis:widget.occupancy-history-chart.label',
         kind: 'remote' as const,
         remote: {
@@ -78,7 +78,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         // Analytics widgets read device data — never mounted pre-auth.
         preAuth: false,
         stableId: 'occupancy-history-chart',
-        description: 'Frame-wide tracked-object count over time.',
+        description: 'How many there were over time',
         descriptionKey: 'post-analysis:widget.occupancy-history-chart.description',
         icon: 'users',
         bundle: 'remoteEntry.js',
@@ -87,11 +87,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
-        defaultRows: 2,
+        defaultRows: 3,
       },
       {
         tab: 'device-tab',
-        label: 'Motion History',
+        label: 'Motion history',
         labelKey: 'post-analysis:widget.motion-history-chart.label',
         kind: 'remote' as const,
         remote: {
@@ -102,7 +102,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         // Analytics widgets read device data — never mounted pre-auth.
         preAuth: false,
         stableId: 'motion-history-chart',
-        description: 'Histogram of motion events over a configurable window.',
+        description: 'When something moved',
         descriptionKey: 'post-analysis:widget.motion-history-chart.description',
         icon: 'activity',
         bundle: 'remoteEntry.js',
@@ -111,11 +111,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
-        defaultRows: 2,
+        defaultRows: 3,
       },
       {
         tab: 'device-tab',
-        label: 'Detection History',
+        label: 'Detection history',
         labelKey: 'post-analysis:widget.detection-history-chart.label',
         kind: 'remote' as const,
         remote: {
@@ -126,7 +126,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         // Analytics widgets read device data — never mounted pre-auth.
         preAuth: false,
         stableId: 'detection-history-chart',
-        description: 'Stacked-by-class histogram of object detections.',
+        description: 'People, vehicles and animals over time',
         descriptionKey: 'post-analysis:widget.detection-history-chart.description',
         icon: 'eye',
         bundle: 'remoteEntry.js',
@@ -135,11 +135,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
-        defaultRows: 2,
+        defaultRows: 3,
       },
       {
         tab: 'device-tab',
-        label: 'Live Occupancy',
+        label: 'Occupancy now',
         labelKey: 'post-analysis:widget.live-occupancy-panel.label',
         kind: 'remote' as const,
         remote: {
@@ -150,7 +150,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         // Analytics widgets read device data — never mounted pre-auth.
         preAuth: false,
         stableId: 'live-occupancy-panel',
-        description: 'Per-zone breakdown + frame-wide aggregate (no polling).',
+        description: 'How many there are in each zone',
         descriptionKey: 'post-analysis:widget.live-occupancy-panel.description',
         icon: 'layers',
         bundle: 'remoteEntry.js',

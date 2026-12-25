@@ -1,13 +1,6 @@
 /** The one dialog the editor has open: a question of the catalogue, a name, or settings. */
 import type { DashboardBreakpoint } from '@dominevo/types/client'
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  useOptionalWidgetRegistry,
-} from '@dominevo/ui-library'
+import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
@@ -16,7 +9,7 @@ import type { RenameTarget } from '../model/draft'
 import { newId } from '../model/new-id'
 import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { AddonWidgetSettings } from './AddonWidgetSettings'
-import { Catalogue } from './Catalogue'
+import { CatalogueSheet } from './CataloguePanels'
 import { NameDialog, type NamedLabel } from './NameDialog'
 import { DevicePickDialog, RoomPickDialog } from './PickDialogs'
 import type { Additions } from './use-additions'
@@ -39,32 +32,6 @@ export interface EditorDialogsProps {
   readonly onClose: () => void
 }
 
-function CatalogueSheet(props: EditorDialogsProps): ReactNode {
-  const { additions, isAdmin } = props
-  const { t } = useTranslation()
-  const { target, cancel } = additions
-  const section = target?.title ?? ''
-  const title = section === '' ? t('dashboards.edit.add') : t('dashboards.edit.addTo', { section })
-  const catalogue = (
-    <Catalogue
-      isAdmin={isAdmin}
-      onPickOffer={additions.pickOffer}
-      onPickRoom={additions.askRoom}
-      onAddSection={additions.askSection}
-    />
-  )
-  return (
-    <Dialog open onOpenChange={(open) => !open && cancel()}>
-      <DialogContent width="sm" placement="sheet-on-mobile">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>{catalogue}</DialogBody>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 function AdditionDialog(props: EditorDialogsProps): ReactNode {
   const { additions, callerId } = props
   const { t } = useTranslation()
@@ -73,7 +40,7 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
     case undefined:
       return null
     case 'catalogue':
-      return <CatalogueSheet {...props} />
+      return <CatalogueSheet isAdmin={props.isAdmin} additions={additions} />
     case 'device':
       return <DevicePickDialog offer={step.offer} onPick={additions.pickDevice} onClose={cancel} />
     case 'room':

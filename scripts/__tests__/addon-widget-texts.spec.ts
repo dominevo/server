@@ -52,4 +52,14 @@ describe.each(Object.entries(WIDGETS))('%s', (addon, widgets) => {
       for (const lang of SUPPORTED_LOCALES) expect(textsOf(addon, lang)[key]).toBeTruthy()
     }
   })
+
+  it.each(
+    shown.map((widget) => [widget.stableId, widget] as const),
+  )('says of %s in its declaration what its English texts say', (id, { label, description }) => {
+    const texts = textsOf(addon, 'en')
+    expect([label, description]).toEqual([
+      texts[`widget.${id}.label`],
+      texts[`widget.${id}.description`],
+    ])
+  })
 })

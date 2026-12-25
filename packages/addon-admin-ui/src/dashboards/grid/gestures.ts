@@ -25,6 +25,7 @@ import {
   type GridSize,
   pack,
   readingOrder,
+  type WidthLimits,
 } from '../model/layout'
 import {
   type MinRows,
@@ -58,10 +59,14 @@ export type GridEdit =
       readonly rect: GridRect
     }
 
+export type WidthsOf = (widgetId: string) => WidthLimits | undefined
+
 export interface GridLayout {
   readonly sections: readonly SectionPos[]
   readonly breakpoint: DashboardBreakpoint
   readonly minRows?: MinRows
+  /** How wide a widget may be made; without an answer, any width. */
+  readonly widthsOf?: WidthsOf
 }
 
 /** What the grid calls a widget that is being dragged in, until the page has it. */
@@ -266,11 +271,19 @@ function moveWidgetEdit(
   return { kind: 'move-widget', id: item.id, sectionId: target.id, rect }
 }
 
-/** Where what is held is drawn: under the pointer, not on the cells. */
-export function ghostRect(layout: GridLayout, pull: Pull): PxRect | undefined {
+/**
+ * Where what is held is drawn: under the pointer, not on the cells. A new widget is as wide as it
+ * will be where `edit` puts it: a section narrower than the widget is filled, not covered.
+ */
+export function ghostRect(
+  layout: GridLayout,
+  pull: Pull,
+  edit?: GridEdit | null,
+): PxRect | undefined {
   const { grab, from, at, canvasWidth } = pull
   if (grab.target === 'new') {
-    return newWidgetRect(grab.size, at, DASHBOARD_COLUMNS[layout.breakpoint], canvasWidth)
+    const size = edit?.kind === 'add-widget' ? edit.rect : grab.size
+    return newWidgetRect(size, at, DASHBOARD_COLUMNS[layout.breakpoint], canvasWidth)
   }
   const rect = heldRect(layout, grab, canvasWidth)
   if (!rect) return undefined
@@ -326,6 +339,23 @@ function newWidgetEdit(
   return { kind: 'add-widget', sectionId: target.id, rect: { x, y, w, h: size.h } }
 }
 
+/**
+ * `rect` inside the widths the widget accepts; the side that did not move stays. A section narrower
+ * than the least it accepts is filled, and a width of before that is out of them is not made worse.
+ */
+function withinWidths(
+  { widthsOf }: GridLayout,
+  { item, section }: PlacedWidget,
+  rect: GridRect,
+): GridRect {
+  const limits = widthsOf?.(item.id)
+  if (!limits) return rect
+  const min = Math.min(limits.min, section.w, item.w)
+  const max = Math.max(limits.max, item.w)
+  const w = Math.max(min, Math.min(max, rect.w))
+  return { ...rect, w, x: rect.x === item.x ? rect.x : rect.x + rect.w - w }
+}
+
 function resizeWidgetEdit(layout: GridLayout, pull: Pull): GridEdit | undefined {
   const { id } = pull.grab
   const placed = findWidget(layout.sections, id)
@@ -335,7 +365,7 @@ function resizeWidgetEdit(layout: GridLayout, pull: Pull): GridEdit | undefined 
   const box = boxes.get(placed.section.id)
   if (!box) return undefined
   const rect = wholeCells(widgetCells(box, ghost, placed.section.w, pull.canvasWidth))
-  return { kind: 'resize-widget', id, rect }
+  return { kind: 'resize-widget', id, rect: withinWidths(layout, placed, rect) }
 }
 
 function sectionEdit(layout: GridLayout, pull: Pull): GridEdit | undefined {
@@ -441,8 +471,10 @@ export function arrowEdit(
     )
   }
   if (!resize) return widgetArrow(layout, id, by)
-  const item = findWidget(layout.sections, id)?.item
-  if (!item) return undefined
-  const rect = { x: item.x, y: item.y, w: item.w + by.x, h: item.h + by.y }
+  const placed = findWidget(layout.sections, id)
+  if (!placed) return undefined
+  const { item } = placed
+  const pulled = { x: item.x, y: item.y, w: item.w + by.x, h: item.h + by.y }
+  const rect = withinWidths(layout, placed, pulled)
   return firstChange(layout, [{ kind: 'resize-widget', id, rect }])
 }
