@@ -51,6 +51,17 @@ export const NetReachSshTargetSchema = z.object({
 })
 export type NetReachSshTarget = z.infer<typeof NetReachSshTargetSchema>
 
+/** What a write could not carry over from the file it stands for: its owner and group, or its mode. */
+export const NetWriteRefusalCauseSchema = z.enum(['owner-not-kept', 'mode-not-kept'])
+export type NetWriteRefusalCause = z.infer<typeof NetWriteRefusalCauseSchema>
+
+/**
+ * Who could read the replaced file and may not read the new one. Only over SFTP, and only when others
+ * could not read it anyway. `owner`: the old owner still reads it if it is a member of the file's group.
+ */
+export const NetLostAccessSchema = z.enum(['owner', 'group', 'owner-and-group'])
+export type NetLostAccess = z.infer<typeof NetLostAccessSchema>
+
 /** Why a connection produced nothing. `host-key-changed` is a hard stop. */
 export const NetReachRefusalSchema = z.discriminatedUnion('reason', [
   z.object({
@@ -76,6 +87,8 @@ export const NetReachRefusalSchema = z.discriminatedUnion('reason', [
       'failed',
     ]),
     detail: z.string(),
+    /** Set on a write refused because the new file could not stand for the old one. Unlike `detail`, it names no place on the machine. */
+    cause: NetWriteRefusalCauseSchema.optional(),
   }),
 ])
 export type NetReachRefusal = z.infer<typeof NetReachRefusalSchema>
@@ -126,7 +139,12 @@ export const NetReachDoneResultSchema = z.union([
 export type NetReachDoneResult = z.infer<typeof NetReachDoneResultSchema>
 
 export const NetReachWrittenResultSchema = z.union([
-  z.object({ kind: z.literal('written'), bytes: z.number().int().nonnegative() }),
+  z.object({
+    kind: z.literal('written'),
+    bytes: z.number().int().nonnegative(),
+    /** Absent: nobody is known to have lost the file. */
+    lostAccess: NetLostAccessSchema.optional(),
+  }),
   NetReachRefusalSchema,
 ])
 export type NetReachWrittenResult = z.infer<typeof NetReachWrittenResultSchema>
@@ -345,6 +363,8 @@ export const NetReachSaveResultSchema = z.union([
     modifiedAt: z.number().int().nonnegative().nullable(),
     /** `false`: the machine did not let the account keep the owner; `null`: a new file. */
     ownerKept: z.boolean().nullable(),
+    /** Absent: nobody is known to have lost the file. */
+    lostAccess: NetLostAccessSchema.optional(),
     /** Where on the machine a temporary copy may still be, because it could not be removed; `null`: none. */
     leftover: z.string().nullable(),
   }),

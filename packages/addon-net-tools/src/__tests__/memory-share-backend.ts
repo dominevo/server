@@ -92,6 +92,7 @@ export function memoryShare(initial: Record<string, Buffer> = {}): MemoryShare {
       return {
         kind: 'stream',
         stream,
+        lostAccess: null,
         discard: async () => {
           writes.discarded += 1
           if (!created) return { kind: 'not-created' }

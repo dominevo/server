@@ -1,6 +1,7 @@
 import { posix } from 'node:path'
 import {
   NET_EDIT_MAX_BYTES,
+  type NetLostAccess,
   type NetReachRefusal,
   type NetReachSaveResult,
   type NetReachSignIn,
@@ -23,7 +24,7 @@ import {
   tryOpen,
 } from './sftp.js'
 import { SFTP_DEADLINE_MS, withinDeadline } from './sftp-bounded.js'
-import { attempt, carryIdentity, type Identity } from './sftp-identity.js'
+import { attempt, type CarriedIdentity, carryIdentity, type Identity } from './sftp-identity.js'
 import { detailOf, isStats, sftpRefusal } from './sftp-refusal.js'
 import type { SaveTextRequest } from './share-backend.js'
 import { openPinnedSsh } from './ssh-connect.js'
@@ -115,13 +116,19 @@ async function dropPart(run: Run, part: string): Promise<string | null> {
   return null
 }
 
+interface Staged {
+  readonly part: string
+  /** `null`: it stands for no file. */
+  readonly carried: CarriedIdentity | null
+}
+
 /** Write a temporary copy beside `target`. A failure removes it. */
 async function stage(
   run: Run,
   target: string,
   content: Buffer,
   like: Identity | null,
-): Promise<{ readonly part: string; readonly ownerKept: boolean | null } | NetReachRefusal> {
+): Promise<Staged | NetReachRefusal> {
   const { sftp, progress } = run
   const part = savePartPathOf(target)
   progress.staging(part)
@@ -138,9 +145,15 @@ async function stage(
   const wrote = await attempt((done) => sftp.write(handle, content, 0, content.length, 0, done))
   const carried = wrote ?? (like === null ? null : await carryIdentity(sftp, part, handle, like))
   const closed = await attempt((done) => sftp.close(handle, done))
-  const failure = carried !== null && 'kind' in carried ? carried : closed
-  if (failure !== null) return alsoLeft(failure, await dropPart(run, part))
-  return { part, ownerKept: carried !== null && 'ownerKept' in carried ? carried.ownerKept : null }
+  if (carried !== null && 'kind' in carried) return alsoLeft(carried, await dropPart(run, part))
+  if (closed !== null) return alsoLeft(closed, await dropPart(run, part))
+  return { part, carried }
+}
+
+interface Kept {
+  readonly ownerKept: boolean | null
+  readonly lostAccess?: NetLostAccess | null
+  readonly leftover?: string | null
 }
 
 /** The text is in place: that stands, whatever happens to the look at its time. */
@@ -149,8 +162,7 @@ async function savedAt(
   path: string,
   name: string,
   content: Buffer,
-  ownerKept: boolean | null,
-  leftover: string | null = null,
+  { ownerKept, lostAccess = null, leftover = null }: Kept,
 ): Promise<NetReachSaveResult> {
   const saved = {
     kind: 'saved',
@@ -159,6 +171,7 @@ async function savedAt(
     size: content.length,
     modifiedAt: null,
     ownerKept,
+    ...(lostAccess === null ? {} : { lostAccess }),
     leftover,
   } as const
   progress.placed(saved)
@@ -180,7 +193,8 @@ async function replaceText(
   if (before.kind === 'refused') return before
   if (before.kind !== 'content') return changed(before)
   // The same save again, after an answer that was lost: it is already done.
-  if (before.sha256 === sha256Of(content)) return savedAt(run, target, name, content, true)
+  if (before.sha256 === sha256Of(content))
+    return savedAt(run, target, name, content, { ownerKept: true })
   if (before.sha256 !== expectSha256) return changed(before)
   // A rename asks only the folder: a file this account may not write would be replaced all the same.
   const locked = await tryOpen(sftp, target, 'r+')
@@ -202,7 +216,11 @@ async function replaceText(
     progress.refused()
     return alsoLeft(swap.result, await dropPart(run, staged.part))
   }
-  return savedAt(run, target, name, content, staged.ownerKept, swap.leftover)
+  return savedAt(run, target, name, content, {
+    ownerKept: staged.carried?.ownerKept ?? null,
+    lostAccess: staged.carried?.lostAccess ?? null,
+    leftover: swap.leftover ?? null,
+  })
 }
 
 async function createText(
@@ -227,7 +245,7 @@ async function createText(
     progress.refused()
     return alsoLeft(placed, await dropPart(run, staged.part))
   }
-  return savedAt(run, path, posix.basename(path), content, null)
+  return savedAt(run, path, posix.basename(path), content, { ownerKept: null })
 }
 
 /** Save a text over SFTP: see `ShareBackend.saveText` for what each guard promises. */

@@ -58,10 +58,21 @@ Over SFTP a `replace` gives the new file the owner, group and mode of the old on
 (`reach/sftp-identity.ts`, the same step the editor uses). An account that may not give a file away gets a
 file of its own, never with set-uid or set-gid bits. It replaces the file while its old owner, its old group or
 everybody can still read it: a `bob:users 0660` replaced by another member of `users` stays readable by
-`users`. When none of them could, the upload is **refused** `denied` with that reason and nothing changes: the
-answer of an upload has no place to say that the owner was lost, so a service would find its file unreadable
-without a word. The mode is set on the open file, then by path for a server that knows only that. A machine
-that refuses both answers `failed` and nothing changes, unless the new file already has the mode (0600).
+`users`. When none of them could, the upload is **refused** `denied` and nothing changes.
+
+An accepted replace can still take the file from one of them: an `alice:web 0640` uploaded by `alice`, who is
+not in `web`, is no longer read by `web`. That is told, not refused: the answer carries `lostAccess` (`owner`,
+`group`, or `owner-and-group` for a save) and a warning names the host. It is absent when everybody could read
+the file anyway, for an owner that is the administrator, and over SMB, where nothing is asked. `owner` means
+that the old owner reads the file now only as a member of its group. It is on the answer of an upload
+(ticket and node stream: `shared/upload-answer.ts`), on a saved text and on the item of a transfer.
+
+The mode is set on the open file. For a server that knows only the call by path, the path must name a regular
+file, and the open file must show the mode afterwards. Otherwise the answer is `failed` and nothing changes,
+unless the new file already has the mode (0600).
+
+The browser gets the reason of a refused upload and, for these two, a closed `cause` (`owner-not-kept`,
+`mode-not-kept`). It never gets the `detail`, which can name a temporary copy on the machine.
 
 ## Reading a file, whole or in part
 

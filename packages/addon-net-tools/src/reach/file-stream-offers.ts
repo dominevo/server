@@ -18,6 +18,7 @@ import type {
   NodeStreamOffer,
   NodeStreamSession,
 } from '@dominevo/types'
+import { writtenAnswer } from '../shared/upload-answer.js'
 import { leftoverMarkOf } from './save-part.js'
 import { type ShareBackend, type ShareConnection, shareBackends } from './share-backend.js'
 
@@ -256,7 +257,12 @@ async function serveUpload(
   if (outcome.ok && committed?.kind === 'done') {
     dest.close()
     logger.info('net-reach: file upload finished', { tags, meta: { outcome: 'complete', bytes } })
-    wire.end(`${JSON.stringify({ kind: 'written', bytes })}\n`)
+    if (dest.lostAccess !== null)
+      logger.warn('net-reach: a replace took a file away from someone who could read it', {
+        tags,
+        meta: { lostAccess: dest.lostAccess },
+      })
+    wire.end(`${JSON.stringify(writtenAnswer(bytes, dest.lostAccess))}\n`)
     return
   }
   const detail =

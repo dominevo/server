@@ -4612,7 +4612,7 @@
 
 ### `net-files` → `netFiles.*`
 
-- **Source:** `packages/types/src/capabilities/net-files.cap.ts:366`
+- **Source:** `packages/types/src/capabilities/net-files.cap.ts:368`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetFilesProvider`
@@ -4665,7 +4665,7 @@
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:387`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:407`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`

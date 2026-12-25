@@ -40,7 +40,8 @@ Every save ends in bounded time.
 
 An upload that replaces a file over SFTP keeps its owner and mode in the same way. Where the owner cannot
 be kept, the set-id bits are dropped, and the upload is refused when neither the old owner, nor the
-old group, nor everybody could read the new file: the editor can say `ownerKept: false`, an upload cannot.
+old group, nor everybody could read the new file. When only one of them loses it, the write is accepted
+and its answer says who (`lostAccess`): an upload, a save and a copy between machines alike.
 
 ## Consequences
 

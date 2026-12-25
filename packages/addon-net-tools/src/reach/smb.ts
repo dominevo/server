@@ -241,6 +241,7 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
       return {
         kind: 'stream',
         stream: upload.stream,
+        lostAccess: null,
         commit: async () => {
           const wrote = await upload.finished()
           if (wrote !== null) return toRefusal(wrote)

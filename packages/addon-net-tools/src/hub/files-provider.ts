@@ -1,5 +1,4 @@
 import { posix } from 'node:path'
-import { NET_SHARE_PROTOCOLS, NetRoutableProtocolSchema } from '@dominevo/types'
 import type {
   INetFilesProvider,
   IScopedLogger,
@@ -11,24 +10,25 @@ import type {
   NetReachListResult,
   NetReachReadOfferResult,
   NetReachSaveResult,
-  NetShare,
-  NetShareBackend,
-  NetShareProtocol,
   NetReachWrittenResult,
   NetReadRange,
   NetReadTransport,
   NetSaveContent,
   NetSaveGuard,
+  NetShare,
+  NetShareBackend,
+  NetShareProtocol,
   NetShareRoute,
   NodeStreamOffer,
   PeerBytesTicket,
 } from '@dominevo/types'
-import { refusalLogMeta, shareBackends, unservedOnNodeDetail } from '../reach/share-backend.js'
+import { NET_SHARE_PROTOCOLS, NetRoutableProtocolSchema } from '@dominevo/types'
 import { type HostRegistry, shareIdentityId } from '../hosts/host-registry.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import { resolveRouteCredentials, resolveSignIn } from '../hosts/route-credentials.js'
 import { resolveSharePath } from '../hosts/share-path.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
+import { refusalLogMeta, shareBackends, unservedOnNodeDetail } from '../reach/share-backend.js'
 import type { ReachPort } from '../reach-port.js'
 import { fileStamp } from '../shared/file-stamp.js'
 import type { TransferApi } from '../transfers/transfer-api.js'
@@ -578,6 +578,11 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
                 replace === true ? 'replace' : 'create',
               )
       logOutcome('upload', hostId, result)
+      if (result.kind === 'written' && result.lostAccess !== undefined)
+        logger.warn('net-files: a replace took a file away from someone who could read it', {
+          tags: { hostId },
+          meta: { lostAccess: result.lostAccess },
+        })
       return result
     },
     startTransfer: ({ caller, ...input }) => deps.transfers.start(caller.userId, input),

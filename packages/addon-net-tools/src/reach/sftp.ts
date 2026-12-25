@@ -3,6 +3,7 @@ import { Readable, type Writable } from 'node:stream'
 import type {
   NetFileEntry,
   NetFileWritable,
+  NetLostAccess,
   NetReachDoneResult,
   NetReachListResult,
   NetReachProbeResult,
@@ -15,7 +16,7 @@ import type { Client, SFTPWrapper, Stats } from 'ssh2'
 import { permissionsOfMode } from './permissions.js'
 import { alsoLeft } from './save-progress.js'
 import { SFTP_DEADLINE_MS, withinDeadline } from './sftp-bounded.js'
-import { carryIdentity } from './sftp-identity.js'
+import { type CarriedIdentity, carryIdentity } from './sftp-identity.js'
 import { detailOf, isStats, sftpRefusal } from './sftp-refusal.js'
 import { openPinnedSsh } from './ssh-connect.js'
 import { type SwapOutcome, swapOver } from './swap-over.js'
@@ -399,6 +400,8 @@ export type SftpWriteOpen =
   | {
       readonly kind: 'stream'
       readonly stream: Writable
+      /** Who read the file this write replaces and may not read the new one; `null`: nobody, or not known. */
+      readonly lostAccess: NetLostAccess | null
       /**
        * Removes the file THIS write created, on the same session (so before `close`): the
        * `.part` beside the target, for both modes. After a swap that lost the
@@ -476,16 +479,17 @@ async function keepIdentity(
   path: string,
   handle: Buffer,
   replaced: Stats,
-): Promise<NetReachRefusal | null> {
+): Promise<CarriedIdentity | NetReachRefusal> {
   const carried = await carryIdentity(sftp, path, handle, replaced)
   if ('kind' in carried) return carried
   return carried.stillRead
-    ? null
+    ? carried
     : {
         kind: 'refused',
         reason: 'denied',
         detail:
           'the file belongs to another account and this one cannot give the new file back: neither its owner nor its group could read it any more; nothing was changed',
+        cause: 'owner-not-kept',
       }
 }
 
@@ -498,6 +502,7 @@ async function keepIdentity(
  * The new file takes the owner, group and mode of the one it replaces, before its first byte. An account that
  * may not give a file away gets a file of its own, without the set-id bits; when neither the
  * old owner, nor the old group, nor everybody could read that one, the write is refused `denied` instead.
+ * When only one of them loses it the write goes on, and `lostAccess` names it.
  */
 export async function sftpOpenWrite(
   target: NetReachSshTarget,
@@ -556,18 +561,19 @@ export async function sftpOpenWrite(
     stream.once('error', resolve)
   })
   if (!Buffer.isBuffer(opened)) return refuse(sftpRefusal(opened))
-  const unlike =
+  const carried =
     replaced === null ? null : await keepIdentity(session.sftp, written, opened, replaced)
-  if (unlike !== null) {
+  if (carried !== null && 'kind' in carried) {
     stream.on('error', () => undefined)
     stream.destroy()
     const kept = await sftpUnlink(session.sftp, written)
-    return refuse(alsoLeft(unlike, kept === null || kept.reason === 'not-found' ? null : written))
+    return refuse(alsoLeft(carried, kept === null || kept.reason === 'not-found' ? null : written))
   }
   const closed = new Promise<void>((resolve) => stream.once('close', () => resolve()))
   return {
     kind: 'stream',
     stream,
+    lostAccess: carried?.lostAccess ?? null,
     discard: async () => {
       if (!created) return { kind: 'not-created' }
       if (keepPart) return { kind: 'failed', detail: 'kept: the original is gone' }

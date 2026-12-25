@@ -14,6 +14,7 @@ import type {
   PeerBytesHandler,
   PeerBytesTicket,
 } from '@dominevo/types'
+import { writtenAnswer } from '../shared/upload-answer.js'
 import { offerDownloadStream, offerUploadStream } from './file-stream-offers.js'
 import { offerRead, type ReadOfferInput } from './read-offers.js'
 import { offerSaveStream, type SaveInput, saveFromTicket } from './save-offers.js'
@@ -323,9 +324,9 @@ function shareOperations(deps: ReachProviderDeps) {
           return committed
         }
         logger.info(`net-reach: ${backend.protocol} write finished`, {
-          meta: { address, outcome: 'complete', mode, bytes },
+          meta: { address, outcome: 'complete', mode, bytes, lostAccess: open.lostAccess },
         })
-        return { kind: 'written', bytes }
+        return writtenAnswer(bytes, open.lostAccess)
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err)
         logger.warn(`net-reach: ${backend.protocol} write failed part-way`, {

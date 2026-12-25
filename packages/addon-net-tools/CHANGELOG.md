@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Files: when a machine does not let the account use a file, the message says so instead of a generic failure
+- Files: when replacing a file takes it away from the owner or group that could read it, the answer says who, and a refused upload says whether the owner or the permissions could not be kept
 
 ### Fixed
 

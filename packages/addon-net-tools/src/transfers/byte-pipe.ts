@@ -17,17 +17,19 @@ import {
   type AddonNodeStreams,
   type AddonPeerBytes,
   type IScopedLogger,
+  type NetLostAccess,
   type NetReachRefusal,
   type NetReachWrittenResult,
   type NetShareRoute,
   type NetShareWriteMode,
   type NetTransferFailureReason,
+  NetTransferFailureReasonSchema,
   type NodeStreamRefusalCode,
   type PeerBytesHandlerResponse,
   type PeerBytesTicket,
-  NetTransferFailureReasonSchema,
 } from '@dominevo/types'
 import type { ReachPort } from '../reach-port.js'
+import { parseUploadAnswer } from '../shared/upload-answer.js'
 import { TRANSFER_CANCEL_SINK_WAIT_MS, TRANSFER_IDLE_MS } from './limits.js'
 
 /** A file on a share, and the node its connection is made from. */
@@ -71,7 +73,13 @@ export type PipeFailure = {
 }
 
 export type PipeResult =
-  | { readonly kind: 'written'; readonly bytes: number; readonly size: number }
+  | {
+      readonly kind: 'written'
+      readonly bytes: number
+      readonly size: number
+      /** Who read the replaced file and may not read the copy; `null`: nobody, or not known. */
+      readonly lostAccess: NetLostAccess | null
+    }
   | {
       readonly kind: 'cancelled'
       readonly partial: 'removed' | 'unknown' | null
@@ -112,27 +120,6 @@ const openFailure = (code: NodeStreamRefusalCode | string, detail: string): Pipe
     `${code}: ${detail}`,
     { pressure: PRESSURE_CODES.has(code) },
   )
-
-/** The node's one-line answer after an upload's EOF: `{"kind":"written","bytes":n}` or a refusal. */
-export function parseUploadAnswer(text: string): {
-  reason: string
-  bytes?: number
-} {
-  const line = text.split('\n')[0] ?? ''
-  try {
-    const parsed: unknown = JSON.parse(line)
-    if (typeof parsed === 'object' && parsed !== null) {
-      const kind = 'kind' in parsed ? parsed.kind : undefined
-      if (kind === 'written' && 'bytes' in parsed && typeof parsed.bytes === 'number')
-        return { reason: 'written', bytes: parsed.bytes }
-      if (kind === 'refused' && 'reason' in parsed && typeof parsed.reason === 'string')
-        return { reason: parsed.reason }
-    }
-  } catch {
-    // falls through: no usable answer
-  }
-  return { reason: 'failed' }
-}
 
 /** What a sink takes bytes through: a ticket body on the hub, or a node stream. */
 interface SinkWriter {
@@ -300,6 +287,7 @@ async function settle(
   waitSink: () => Promise<{
     readonly written: number | null
     readonly refusal: PipeFailure | null
+    readonly lostAccess: NetLostAccess | null
   }>,
   abortSink: (cause: Error) => void,
   cancelSource: () => void,
@@ -313,7 +301,7 @@ async function settle(
         `the destination holds ${answer.written ?? 'an unknown number of'} bytes, ${end.bytes} were sent`,
         { partial: 'left', bytes: end.bytes },
       )
-    return { kind: 'written', bytes: end.bytes, size }
+    return { kind: 'written', bytes: end.bytes, size, lostAccess: answer.lostAccess }
   }
   cancelSource()
   abortSink(abortError(end.kind))
@@ -386,7 +374,8 @@ async function pipeToHub(
       return settle(
         end,
         source.size,
-        async () => ({ written: end.bytes, refusal: null }),
+        // The node's own word, who lost the file included, is the answer to the ticket below.
+        async () => ({ written: end.bytes, refusal: null, lostAccess: null }),
         abortSink,
         cancelSource,
       )
@@ -436,7 +425,7 @@ async function pipeToHub(
         partial: 'unknown',
       }
     return answer.bytes === pumpResult.bytes
-      ? pumpResult
+      ? { ...pumpResult, lostAccess: answer.lostAccess ?? null }
       : failure(
           'failed',
           `the destination holds ${answer.bytes} bytes, ${pumpResult.bytes} were sent`,
@@ -538,11 +527,12 @@ async function pipeToNode(
         }),
       ])
       const answer = parseUploadAnswer(answerText)
-      if (answer.reason === 'written' && answer.bytes !== undefined)
-        return { written: answer.bytes, refusal: null }
-      const reason = answer.reason === 'written' ? 'failed' : answer.reason
+      if (answer.kind === 'written')
+        return { written: answer.bytes, refusal: null, lostAccess: answer.lostAccess ?? null }
+      const { reason } = answer
       return {
         written: null,
+        lostAccess: null,
         refusal: failure(
           isFailureReason(reason) ? reason : 'failed',
           `the destination answered ${reason}`,

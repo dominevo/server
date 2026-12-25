@@ -1,18 +1,25 @@
 /**
  * The whole path of a file opened and saved in Net tools, over real HTTP: a browser's request, the byte
  * planes, the hub's files service, the reach port and a node's connector, on a real SFTP server and the SMB
- * worker double. Only the mesh call between hub and node is a direct function call.
+ * worker double. Only the mesh call between hub and node is a direct function call; a write's answer goes through
+ * the capability's schema on the way, which drops every field it does not know.
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { CALLER_IS_ADMIN_HEADER, CALLER_USER_ID_HEADER } from '@dominevo/types'
 import type { AddonDataPlaneServeOptions, CapCaller, IScopedLogger } from '@dominevo/types'
+import {
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_USER_ID_HEADER,
+  NetReachSaveResultSchema,
+  NetReachStreamOfferResultSchema,
+  NetReachWrittenResultSchema,
+} from '@dominevo/types'
 import { EDIT_PREFIX, serveFilePlanes } from '../hub/files-data-plane.js'
-import { type NetReachClient, type ReachPort, createReachPort } from '../reach-port.js'
 import { createReachProvider } from '../reach/reach-provider.js'
 import { createSftpShareBackend, createShareBackendRegistry } from '../reach/share-backend.js'
 import { createSmbShareBackend } from '../reach/smb.js'
 import { createSmbWorker } from '../reach/smb-worker.js'
+import { createReachPort, type NetReachClient, type ReachPort } from '../reach-port.js'
 import { type FakeSmbOptions, fakeSmb } from './fake-smb-worker.js'
 import { ALICE, hostInput, hubFixture, shareInput, silentLogger } from './hub-fixture.js'
 import { nodeStreamsPair } from './node-streams-fixture.js'
@@ -91,16 +98,28 @@ export async function editWorld(options: EditWorldOptions = {}) {
       shareList: { mutate: (i) => node.shareList(i) },
       shareStat: { mutate: (i) => node.shareStat(i) },
       shareOfferRead: { mutate: (i) => node.shareOfferRead(i) },
-      shareSaveFromTicket: { mutate: (i) => node.shareSaveFromTicket(i) },
+      shareSaveFromTicket: {
+        mutate: async (i) => NetReachSaveResultSchema.parse(await node.shareSaveFromTicket(i)),
+      },
       shareOfferSaveStream: { mutate: (i) => node.shareOfferSaveStream(i) },
       shareOfferFile: { mutate: (i) => node.shareOfferFile(i) },
       shareMkdir: { mutate: (i) => node.shareMkdir(i) },
       shareRename: { mutate: (i) => node.shareRename(i) },
       shareRemove: unused,
-      shareWriteFromTicket: unused,
+      shareWriteFromTicket: {
+        mutate: async (i) =>
+          NetReachWrittenResultSchema.parse(
+            await node.shareWriteFromTicket({ ...i, mode: i.mode ?? 'create' }),
+          ),
+      },
       shareProbe: { mutate: (i) => node.shareProbe(i) },
       shareOfferDownloadStream: { mutate: (i) => node.shareOfferDownloadStream(i) },
-      shareOfferUploadStream: unused,
+      shareOfferUploadStream: {
+        mutate: async (i) =>
+          NetReachStreamOfferResultSchema.parse(
+            await node.shareOfferUploadStream({ ...i, mode: i.mode ?? 'create' }),
+          ),
+      },
       sftpList: { mutate: (i) => node.sftpList(i) },
       sftpRemove: { mutate: (i) => node.sftpRemove(i) },
       sftpOfferFile: { mutate: (i) => node.sftpOfferFile(i) },

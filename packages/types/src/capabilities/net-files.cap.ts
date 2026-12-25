@@ -1,13 +1,13 @@
 import { z } from 'zod'
-import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import {
   NET_TOOLS_USE_FEATURE,
   NetHostSystemSchema,
   NetShareProtocolSchema,
 } from './net-hosts.cap.js'
-import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
+import { NetFileEntrySchema, NetLostAccessSchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
  * `net-files` — browsing a share of a Net tools host (planning#966, D1156).
@@ -260,6 +260,8 @@ export const NetTransferItemSchema = z.object({
   sourceRemoved: z.boolean().nullable(),
   /** What became of a half-written file after a failure: `null` when nothing was left to wonder about. */
   partial: z.enum(['removed', 'left', 'unknown']).nullable(),
+  /** The copy replaced a file, and this one can no longer read it. Absent: nobody is known to have lost it. */
+  lostAccess: NetLostAccessSchema.optional(),
 })
 export type NetTransferItem = z.infer<typeof NetTransferItemSchema>
 

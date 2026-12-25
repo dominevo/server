@@ -108,7 +108,14 @@ async function saveBody(
       tags,
       meta: { ...meta, ...refusalLogMeta(result) },
     })
-  else deps.logger.info('net-reach: text save', { tags, meta: { ...meta, outcome: result.kind } })
+  else {
+    deps.logger.info('net-reach: text save', { tags, meta: { ...meta, outcome: result.kind } })
+    if (result.kind === 'saved' && result.lostAccess !== undefined)
+      deps.logger.warn('net-reach: a save took a file away from someone who could read it', {
+        tags,
+        meta: { lostAccess: result.lostAccess },
+      })
+  }
   return result
 }
 

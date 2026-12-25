@@ -18,15 +18,17 @@ import {
   type AddonDataPlaneHandle,
   type DataPlaneHandler,
   NET_TOOLS_USE_FEATURE,
+  type NetWriteRefusalCause,
   type PeerBytesHandlerResponse,
 } from '@dominevo/types'
+import { parseUploadAnswer } from '../shared/upload-answer.js'
 import { callerOf } from './caller.js'
 import { createDownloadHandler } from './download-plane.js'
 import { createEditHandler } from './edit-plane.js'
 import {
+  answer,
   type FileAddress,
   type FilesDataPlaneDeps,
-  answer,
   parseAddress,
   refuseNoCaller,
   refuseOpen,
@@ -51,23 +53,14 @@ const fileOf = ({ params, ...address }: FileAddress) => ({
   replace: params.get('replace') === '1',
 })
 
-/** The node's one-line answer after an upload's EOF: `{"kind":"written","bytes":n}` or a refusal. */
-function parseUploadAnswer(text: string): { reason: string; bytes?: number } {
-  const line = text.split('\n')[0] ?? ''
-  try {
-    const parsed: unknown = JSON.parse(line)
-    if (typeof parsed === 'object' && parsed !== null) {
-      const kind = 'kind' in parsed ? parsed.kind : undefined
-      if (kind === 'written' && 'bytes' in parsed && typeof parsed.bytes === 'number')
-        return { reason: 'written', bytes: parsed.bytes }
-      if (kind === 'refused' && 'reason' in parsed && typeof parsed.reason === 'string')
-        return { reason: parsed.reason }
-    }
-  } catch {
-    // falls through: no usable answer
-  }
-  return { reason: 'failed' }
-}
+/** A refused upload as the browser gets it: closed codes only, because a `detail` may name a place on the machine. */
+const refusedUpload = ({
+  reason,
+  cause,
+}: {
+  readonly reason: string
+  readonly cause?: NetWriteRefusalCause | undefined
+}) => ({ reason, ...(cause === undefined ? {} : { cause }) })
 
 /** An upload to a host reached from another node: the request body is piped into the node stream. */
 async function remoteUpload(
@@ -87,7 +80,7 @@ async function remoteUpload(
   if (offer.kind !== 'offer') {
     // A refused upload never read the body: drain it so the browser gets the answer.
     req.resume()
-    return answer(res, statusOf(offer.reason), { reason: offer.reason })
+    return answer(res, statusOf(offer.reason), refusedUpload(offer))
   }
   const tags = { hostId: a.hostId, nodeId: offer.reachNodeId }
   const opened = await deps.nodeStreams.open(offer.offer)
@@ -154,21 +147,20 @@ async function remoteUpload(
   disarm()
   if (stopped !== null) return answer(res, 499, { reason: stopped })
   const result = parseUploadAnswer(answerText)
-  const complete = result.reason === 'written' && result.bytes === received
+  const complete = result.kind === 'written' && result.bytes === received
   deps.logger.info('net-files: remote upload finished', {
     tags,
     meta: {
-      outcome: complete ? 'complete' : result.reason,
+      outcome: complete ? 'complete' : result.kind === 'refused' ? result.reason : 'written',
       receivedBytes: received,
-      writtenBytes: result.bytes ?? null,
+      writtenBytes: result.kind === 'written' ? result.bytes : null,
       sessionEnd: ended.reason,
     },
   })
-  if (complete) return answer(res, 201, { kind: 'written', bytes: received })
+  if (complete) return answer(res, 201, result)
   req.resume()
-  return answer(res, result.reason === 'written' ? 502 : statusOf(result.reason), {
-    reason: result.reason === 'written' ? 'failed' : result.reason,
-  })
+  const reason = result.kind === 'written' ? 'failed' : result.reason
+  return answer(res, statusOf(reason), { reason })
 }
 
 export function createUploadHandler(deps: FilesDataPlaneDeps): DataPlaneHandler {
@@ -276,10 +268,10 @@ export function createUploadHandler(deps: FilesDataPlaneDeps): DataPlaneHandler 
     })
     settled = true
     disarm()
-    if (result.kind === 'written') return answer(res, 201, { kind: 'written', bytes: result.bytes })
+    if (result.kind === 'written') return answer(res, 201, result)
     // A refused upload never read the body: drain it so the browser gets the answer.
     req.resume()
-    return answer(res, statusOf(result.reason), { reason: result.reason })
+    return answer(res, statusOf(result.reason), refusedUpload(result))
   }
 }
 

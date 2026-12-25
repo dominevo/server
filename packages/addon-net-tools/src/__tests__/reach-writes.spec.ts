@@ -375,15 +375,42 @@ describe('net-reach writes over a real SSH server', () => {
     })
 
     it.each([
-      ['4755 of another', { mode: 0o4755, uid: 0, gid: 0 }, 0o755],
-      ['2755 of another', { mode: 0o2755, uid: 0, gid: 0 }, 0o755],
-      ['0644 of another', { mode: 0o644, uid: 33, gid: 44 }, 0o644],
-      ['0600 of its own in a group it is not in', { mode: 0o600, uid: 1000, gid: 44 }, 0o600],
-      ['0640 of its own in a group it is not in', { mode: 0o640, uid: 1000, gid: 44 }, 0o640],
-      ['0660 of another in its own group', { mode: 0o660, uid: 33, gid: 1000 }, 0o660],
-      ['6770 of another in its own group', { mode: 0o6770, uid: 33, gid: 1000 }, 0o770],
-    ])('an account that cannot keep the owner: %s becomes its own, without set-id bits', async (_n, old, mode) => {
-      expect(await upload(PERSON, old)).toEqual({ kind: 'written', bytes: 3 })
+      ['4755 of another', { mode: 0o4755, uid: 0, gid: 0 }, 0o755, {}],
+      ['2755 of another', { mode: 0o2755, uid: 0, gid: 0 }, 0o755, {}],
+      ['0644 of another', { mode: 0o644, uid: 33, gid: 44 }, 0o644, {}],
+      ['0600 of its own in a foreign group', { mode: 0o600, uid: 1000, gid: 44 }, 0o600, {}],
+      [
+        '0640 of its own in a foreign group',
+        { mode: 0o640, uid: 1000, gid: 44 },
+        0o640,
+        { lostAccess: 'group' },
+      ],
+      [
+        '0660 of another in its own group',
+        { mode: 0o660, uid: 33, gid: 1000 },
+        0o660,
+        { lostAccess: 'owner' },
+      ],
+      [
+        '0060 of another who could not read it, in its own group',
+        { mode: 0o060, uid: 33, gid: 1000 },
+        0o060,
+        {},
+      ],
+      [
+        '0640 of the administrator, who reads everything',
+        { mode: 0o640, uid: 0, gid: 1000 },
+        0o640,
+        {},
+      ],
+      [
+        '6770 of another in its own group',
+        { mode: 0o6770, uid: 33, gid: 1000 },
+        0o770,
+        { lostAccess: 'owner' },
+      ],
+    ])('an account that cannot keep the owner: %s becomes its own, without set-id bits, and who lost it is told', async (_n, old, mode, told) => {
+      expect(await upload(PERSON, old)).toEqual({ kind: 'written', bytes: 3, ...told })
       expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('new'), mode, ...PERSON })
     })
 
@@ -394,6 +421,7 @@ describe('net-reach writes over a real SSH server', () => {
       expect(await upload(PERSON, old)).toEqual({
         kind: 'refused',
         reason: 'denied',
+        cause: 'owner-not-kept',
         detail: expect.stringMatching(
           /belongs to another account.*neither its owner nor its group/,
         ),
@@ -411,6 +439,7 @@ describe('net-reach writes over a real SSH server', () => {
       expect(await upload(PERSON, PLAIN, true)).toEqual({
         kind: 'refused',
         reason: 'failed',
+        cause: 'mode-not-kept',
         detail: expect.stringContaining('the file mode could not be kept'),
       })
       expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('old'), ...PLAIN })

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1684 shared schemas.**
+**1686 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7542,6 +7542,10 @@ Enum: `"password" \| "key"`
 - `hostKey`: `NetSshHostKeySchema`
 - `pinnedAt`: `number`
 
+### `NetLostAccessSchema`
+
+Enum: `"owner" \| "group" \| "owner-and-group"`
+
 ### `NetReachDoneResultSchema`
 
 - `{ kind: "done" }`
@@ -7571,11 +7575,11 @@ Enum: `"password" \| "key"`
 ### `NetReachRefusalSchema`
 
 - `{ kind: "refused"; reason: "host-key-changed"; presented: NetSshHostKeySchema }`
-- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "denied" \| "exists" \| "kind-not-supported" \| "node-outdated" \| "failed"; detail: string }`
+- `{ kind: "refused"; reason: "unreachable" \| "sign-in-failed" \| "not-found" \| "not-a-file" \| "denied" \| "exists" \| "kind-not-supported" \| "node-outdated" \| "failed"; detail: string; cause?: NetWriteRefusalCauseSchema }`
 
 ### `NetReachSaveResultSchema`
 
-- `{ kind: "saved"; name: string; sha256: string; size: number; modifiedAt: number \| null; ownerKept: boolean \| null; leftover: string \| null }`
+- `{ kind: "saved"; name: string; sha256: string; size: number; modifiedAt: number \| null; ownerKept: boolean \| null; lostAccess?: NetLostAccessSchema; leftover: string \| null }`
 - `NetSaveChangedSchema`
 - `NetSaveContentRefusalSchema`
 - `{ kind: "refused"; reason: "outcome-unknown"; detail: string }`
@@ -7627,7 +7631,7 @@ Enum: `"password" \| "key"`
 
 ### `NetReachWrittenResultSchema`
 
-- `{ kind: "written"; bytes: number }`
+- `{ kind: "written"; bytes: number; lostAccess?: NetLostAccessSchema }`
 - `NetReachRefusalSchema`
 
 ### `NetReadRangeSchema`
@@ -7795,6 +7799,7 @@ Enum: `"unknown-host" \| "unknown-share" \| "no-sign-in" \| "sign-in-unavailable
 - `conflict`: `{ existing: { kind: "folder" \| "file" \| "link" \| "other"; size: number \| null; modifiedAt: number \| null }; incoming: { size: number \| null; modifiedAt: number \| null } } \| null`
 - `sourceRemoved`: `boolean \| null`
 - `partial`: `"removed" \| "left" \| "unknown" \| null`
+- `lostAccess?`: `NetLostAccessSchema`
 
 ### `NetTransferItemStateSchema`
 
@@ -7891,6 +7896,10 @@ Enum: `"keep-both" \| "skip" \| "replace"`
 - `parentDeviceId?`: `number \| null`
 - `lqi?`: `number \| null`
 - `lastUpdated`: `number`
+
+### `NetWriteRefusalCauseSchema`
+
+Enum: `"owner-not-kept" \| "mode-not-kept"`
 
 ### `NodeDirectoryEntrySchema`
 
