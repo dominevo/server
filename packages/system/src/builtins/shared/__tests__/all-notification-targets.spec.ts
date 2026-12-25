@@ -21,6 +21,16 @@ describe('every notification target', () => {
     const read = await hub.read()
     expect(read.targets.map((target) => target.id)).toEqual(['phone'])
     expect(read.unreadable).toEqual([{ addonId: 'chats', error: 'the addon is not running' }])
+    expect(read.silent).toEqual([])
+  })
+
+  it('tells an addon that runs and does not answer from one that is not running', async () => {
+    const hub = targetsHub([PHONE, CHAT, { ...CHAT, id: 'mail', addonId: 'mails' }])
+    hub.stopped = ['chats']
+    hub.silent = ['mails']
+    const read = await hub.read()
+    expect(read.unreadable.map((entry) => entry.addonId).sort()).toEqual(['chats', 'mails'])
+    expect(read.silent).toEqual(['mails'])
   })
 
   it('is not whole while the roster cannot be read, and keeps what was read', async () => {
@@ -31,5 +41,6 @@ describe('every notification target', () => {
     expect(read.unreadable).toEqual([
       { addonId: 'addon-roster', error: expect.stringContaining('the roster is down') },
     ])
+    expect(read.silent).toEqual([])
   })
 })

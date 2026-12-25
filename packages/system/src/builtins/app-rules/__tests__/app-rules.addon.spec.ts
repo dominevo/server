@@ -120,17 +120,35 @@ describe('app-rules: a target whose addon is installed and not running', () => {
     { manifest: { id: 'words', capabilities: ['notification-source'] } },
   ]
 
-  it('is not called gone, and the form does not offer half a list', async () => {
+  it('is not called gone, and the form offers the others', async () => {
     const { provider } = await boot(roster, () => ['words'], named, targets)
     const known = async () => (await provider.list({ caller: ADMIN })).rules[0]?.knownTargets
     const offered = async () => (await provider.listSources({ caller: ADMIN })).targetOptions
     expect((await known())?.map((target) => target.id)).toEqual(['phone', 'chat'])
     targets.stopped = ['chats']
     expect(await known()).toBeUndefined()
-    expect(await offered()).toBeNull()
+    expect((await offered())?.map((option) => option.id)).toEqual(['phone'])
     targets.stopped = []
     targets.targets = targets.targets.filter((target) => target.id !== 'chat')
     expect((await known())?.map((target) => target.id)).toEqual(['phone'])
     expect(await offered()).toHaveLength(1)
+  })
+
+  it('takes no form from the reader of a house rule; an addon that runs and is silent does', async () => {
+    const readable: INotificationSourceProvider = {
+      ...named,
+      listKinds: async () => [kind({ houseRules: 'readable', level: 'admin' })],
+    }
+    const { provider } = await boot(roster, () => ['words'], readable, targets)
+    const reader = { userId: 'anna', isAdmin: false, features: ['study.view'] }
+    const fields = async () =>
+      (await provider.listSources({ caller: reader })).sources[0]?.kinds[0]?.form.sections.length
+    expect(await fields()).toBe(1)
+    targets.stopped = ['chats']
+    expect(await fields()).toBe(1)
+    targets.stopped = []
+    targets.silent = ['chats']
+    expect(await fields()).toBe(0)
+    targets.silent = []
   })
 })

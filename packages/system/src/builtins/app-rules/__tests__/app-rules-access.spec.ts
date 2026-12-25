@@ -3,7 +3,11 @@
  * is deliberately careless: it checks nothing, so only the front door stands between a person and
  * somebody else's rule.
  */
-import type { CapCaller, INotificationSourceProvider } from '@dominevo/types'
+import type {
+  CapCaller,
+  INotificationSourceProvider,
+  NotificationTargetsRead,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ADMIN,
@@ -13,6 +17,7 @@ import {
   kind,
   rule,
   stub,
+  target,
   world,
   type WorldInput,
 } from './door-world.js'
@@ -164,11 +169,28 @@ describe('notification targets', () => {
     expect(await ids(ADMIN, 'anna')).toEqual(['t-anna', 't-house'])
   })
 
-  it('answers null, never an empty list, when a holder could not be read', async () => {
-    const partial = { targets: TARGETS, unreadable: [{ addonId: 'x', error: 'down' }] }
-    for (const read of [partial, new Error('down')]) {
-      expect((await world({ read }).door.listSources({ caller: ANNA })).targetOptions).toBeNull()
+  it('offers what could be read; null, never an empty list, when that is nothing', async () => {
+    const unreadable = [{ addonId: 'x', error: 'down' }]
+    const offered = async (read: NotificationTargetsRead | Error) =>
+      (await world({ read }).door.listSources({ caller: ANNA })).targetOptions
+    const some = await offered({ targets: TARGETS, unreadable })
+    expect(some?.map((option) => option.id)).toEqual(['t-anna'])
+    expect(await offered(new Error('down'))).toBeNull()
+    expect(await offered({ targets: [], unreadable })).toBeNull()
+    // Hers may be with the holder that did not answer: an empty list would say that she has none.
+    expect(await offered({ targets: [target('t-bob', 'bob')], unreadable })).toBeNull()
+    expect(await offered({ targets: [target('t-bob', 'bob')], unreadable: [] })).toEqual([])
+  })
+
+  it('an added target is judged against what was read; one not found then is unread, not forbidden', async () => {
+    const read = { targets: TARGETS, unreadable: [{ addonId: 'x', error: 'down' }] }
+    const code = async (id: string) => {
+      const answer = await save({ targets: [id] }, { read }).result
+      return answer.status === 'refused' ? answer.code : answer.status
     }
+    expect(await code('t-anna')).toBe('saved')
+    expect(await code('t-bob')).toBe('target-not-allowed')
+    expect(await code('t-away')).toBe('targets-unreadable')
   })
 
   it('refuses somebody else’s target in the form’s nested target field', async () => {

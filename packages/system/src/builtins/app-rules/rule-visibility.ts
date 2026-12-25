@@ -6,12 +6,12 @@ import {
   type AppRuleSourceStatus,
   type CapCaller,
   type IScopedLogger,
-  type NotificationTargetsRead,
   type RuleKind,
   type SourceRule,
 } from '@dominevo/types'
 import type { DeviceSight } from './rule-devices.js'
 import type { ItemsRead, SkippedItem } from './rule-sources.js'
+import type { AllNotificationTargetsRead } from '../shared/all-notification-targets.js'
 import { kindWithoutTargets, withoutTargets } from './rule-targets.js'
 
 /** A rule as it is handed on. */
@@ -32,7 +32,7 @@ export function mayReadHouseRules(kind: RuleKind, caller: CapCaller): boolean {
 }
 
 /** A kind whose house rules a person only reads: it may name targets of other people. */
-function kindForReader(kind: RuleKind, targets: NotificationTargetsRead | null): RuleKind {
+function kindForReader(kind: RuleKind, targets: AllNotificationTargetsRead | null): RuleKind {
   const shown = kindWithoutTargets(kind, targets)
   // A declared field that is gone now would make the kind unreadable to an app.
   const left = (fields: readonly string[]): string[] => {
@@ -53,7 +53,7 @@ function kindForReader(kind: RuleKind, targets: NotificationTargetsRead | null):
 function offered(
   kind: RuleKind,
   caller: CapCaller,
-  targets: NotificationTargetsRead | null,
+  targets: AllNotificationTargetsRead | null,
 ): RuleKind | null {
   if (mayUseKind(kind, caller)) return kind
   return mayReadHouseRules(kind, caller) ? kindForReader(kind, targets) : null
@@ -73,14 +73,14 @@ export interface VisibleKinds {
 }
 
 /**
- * `null`: this addon offers the caller nothing, and is not named to them. `targets` are all the
- * targets of the hub, `null` when they are not known: a kind the caller only reads then comes
- * without its form and defaults.
+ * `null`: this addon offers the caller nothing, and is not named to them. `targets` are
+ * the targets of the hub, `null` when they are not known: a kind the caller only reads then comes
+ * without its form and defaults, and so it does while an addon that runs does not say its targets.
  */
 export function visibleKinds(
   read: ItemsRead<RuleKind>,
   caller: CapCaller,
-  targets: NotificationTargetsRead | null,
+  targets: AllNotificationTargetsRead | null,
 ): VisibleKinds | null {
   const kinds = read.items.flatMap((kind) => offered(kind, caller, targets) ?? [])
   const skipped = read.skipped.filter((item) => kindConcerns(item, caller))

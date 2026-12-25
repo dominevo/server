@@ -16,6 +16,7 @@ import {
   type NotificationTargetsRead,
   type RuleKind,
 } from '@dominevo/types'
+import type { AllNotificationTargetsRead } from '../shared/all-notification-targets.js'
 
 /** Who the rule is for, and who is choosing. */
 export interface TargetChooser {
@@ -32,20 +33,31 @@ function mayUse(target: NotificationTargetRef, chooser: TargetChooser): boolean 
   return target.ownerUserId === chooser.ownerUserId
 }
 
+/** Whether every addon that runs said its targets; one that is not running may be missing. */
+export function runningAllAnswered(
+  read: AllNotificationTargetsRead | null,
+): read is AllNotificationTargetsRead {
+  return read !== null && read.silent.length === 0
+}
+
 /** Whether every target of the hub is in `read`. */
 export function isWholeRead(read: NotificationTargetsRead | null): read is NotificationTargetsRead {
   return read !== null && read.unreadable.length === 0
 }
 
-/** What the form offers; `null` when the targets could not all be read. */
+/**
+ * What the form offers: the targets that could be read. `null` when none could. An empty list says
+ * that there is nothing to choose, so on a partial read it is `null` too.
+ */
 export function targetOptionsFor(
   read: NotificationTargetsRead | null,
   chooser: TargetChooser,
 ): AppRuleTargetOption[] | null {
-  if (!isWholeRead(read)) return null
-  return read.targets
+  if (read === null) return null
+  const options = read.targets
     .filter((target) => mayUse(target, chooser))
     .map(({ id, name, kind, enabled }) => ({ id, label: name, kindId: kind, enabled }))
+  return options.length === 0 && !isWholeRead(read) ? null : options
 }
 
 /** What `knownTargets` adds to a rule: the whole list, or nothing. */
@@ -278,15 +290,16 @@ function conditionTells(condition: Readonly<Record<string, unknown>>, hidden: Hi
 /**
  * The form and the defaults of a kind for a person who is not told where its rules send: without
  * the target fields, their choices and their values, and without whatever else names one of the
- * targets found there or one the hub knows. The rest of the form is as it was. While the targets
- * of the hub are not all known, an undeclared one cannot be told from any other word: then
- * nothing of the form or the defaults is shown.
+ * targets found there or one the hub knows. The rest of the form is as it was. While an addon that
+ * runs does not say its targets, an undeclared one cannot be told from any other word: then nothing
+ * of the form or the defaults is shown. An addon that is not running does not count here: it may
+ * stay off for good, and its targets are hidden where the kind declares them.
  */
 export function kindWithoutTargets(
   kind: RuleKind,
-  read: NotificationTargetsRead | null,
+  read: AllNotificationTargetsRead | null,
 ): Pick<RuleKind, 'form' | 'defaults'> {
-  if (!isWholeRead(read)) return { form: { sections: [] }, defaults: {} }
+  if (!runningAllAnswered(read)) return { form: { sections: [] }, defaults: {} }
   const keys = targetKeysOf(kind)
   const known = read.targets.map((target) => target.id)
   const hidden: Hidden = { keys, ids: new Set([...targetIdsOfKind(kind, keys), ...known]) }

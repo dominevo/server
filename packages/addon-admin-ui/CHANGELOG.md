@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An app rule that is on but has no destination says so in the rules list: nothing is sent
 - An app rule whose every destination is switched off or gone says so in the rules list: nothing is sent
 
+### Fixed
+
+- A chosen destination that is not offered right now keeps its name or says that it cannot be checked, and is called not available only when it is really gone
+
 ## [0.1.170] - 2026-12-25
 
 ### Changed

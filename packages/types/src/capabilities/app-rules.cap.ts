@@ -92,8 +92,12 @@ export type AppRuleTargetOption = z.infer<typeof AppRuleTargetOptionSchema>
 export const AppRuleSourcesSchema = z.object({
   sources: z.array(AppRuleSourceSchema),
   /**
-   * What `save` accepts as a target for this owner: the one place a form reads its choices from.
-   * `null`: the targets could not all be read. Never an empty list in that case.
+   * The targets a form offers for this owner: the ones that could be read, so it may be incomplete.
+   * An id that is missing here says nothing about that target: only a present `knownTargets` says
+   * that one is gone. `save` judges a target that is ADDED against the same set, and one it cannot
+   * find while some could not be read is refused as `targets-unreadable`, never as not allowed.
+   * `null`: there is nothing to offer because targets could not be read. An empty list: every
+   * target was read and none is for this owner.
    */
   targetOptions: z.array(AppRuleTargetOptionSchema).nullable(),
 })

@@ -71,9 +71,17 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 
 - `listSources({ ownerUserId? })` answers the kinds the caller may use and `targetOptions`, the
   targets the owner may use: the only place a form reads its choices from, and the set `save`
-  checks an ADDED target against (a stored one stays, whoever it belongs to). `null` = could not all
-  be read, also while an installed addon that offers targets is not running. Each option says whether it is `enabled`; an option without it
-  makes no claim (not known, not "on").
+  checks an ADDED target against (a stored one stays, whoever it belongs to). It holds what could be
+  read, so it may be INCOMPLETE: the targets of an addon that is not running, or does not answer,
+  are missing and the others are offered. An id that is missing from it is therefore never called
+  gone; only a present `knownTargets` says that. An added target that is not found while some could
+  not be read is refused as `targets-unreadable` ("cannot be checked right now"), not as
+  `target-not-allowed`. `null` = there is nothing to offer because targets could not be read; an
+  empty list = every target was read and none is for this owner. Each option says whether it is
+  `enabled`; an option without it makes no claim (not known, not "on").
+- The reader of a house rule gets its kind without the target fields. While an addon that RUNS does
+  not say its targets, the whole form and the defaults are left out, because a target the kind did
+  not declare could not be told from any other word. An addon that is not running does not do that.
 - `list` answers `{ rules, sources }`. A source is `ok`, `partial` (`skipped` = how many kinds or
   rules were left out; an administrator also gets `skippedIds`) or `unavailable`. Neither of the
   last two is ever "no rules". A person is named only the addons `listSources` shows them.

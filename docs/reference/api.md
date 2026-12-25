@@ -2258,7 +2258,7 @@
 
 ### `app-rules` → `appRules.*`
 
-- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:205`
+- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:209`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppRulesProvider`

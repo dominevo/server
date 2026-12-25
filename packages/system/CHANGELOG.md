@@ -336,6 +336,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A reminder or a calendar digest for a destination whose add-on is installed but not running waits for it instead of being lost: a reminder until it is 15 minutes late, a digest until the next one is due or for 36 hours. The other destinations get theirs at once, and the log names who missed it and why
 - A destination is no longer called gone while the add-on it belongs to is installed but not running
 - A person who is no longer an administrator can change, mute and switch off a rule that names another person's destination; only a destination that is added is checked
+- A form for a notification rule keeps offering the destinations that can be read while an add-on that holds others is switched off or broken; one that cannot be checked says so, it is not called not allowed
 
 ## [1.2.537] - 2026-11-01
 

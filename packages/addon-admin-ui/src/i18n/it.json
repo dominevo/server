@@ -1689,7 +1689,8 @@
       "notRecorded": "Non registrato",
       "targetsNotShown": "Non mostrate",
       "sendsNowhere": "Nessuna destinazione, non viene inviato nulla",
-      "allOffOrGone": "Tutte le destinazioni sono spente o non esistono più, non viene inviato nulla"
+      "allOffOrGone": "Tutte le destinazioni sono spente o non esistono più, non viene inviato nulla",
+      "uncheckedTarget": "{{id}} (non verificabile in questo momento)"
     }
   },
   "common": {

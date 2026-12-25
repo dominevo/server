@@ -45,9 +45,14 @@ export async function installedHoldersOf(api: RosterApi, cap: string): Promise<r
     .map((item) => item.manifest.id)
 }
 
+export interface AllNotificationTargetsRead extends NotificationTargetsRead {
+  /** The unreadable addons that RUN: they have targets now and did not say which. */
+  readonly silent: readonly string[]
+}
+
 export async function listAllNotificationTargets(
   api: InstanceApi & RosterApi,
-): Promise<NotificationTargetsRead> {
+): Promise<AllNotificationTargetsRead> {
   const source = instanceSourceOverApi(api)
   const [running, installed] = await Promise.all([
     source.holders(NOTIFICATION_OUTPUT_CAP),
@@ -62,10 +67,14 @@ export async function listAllNotificationTargets(
       return source.describe(addonId)
     },
   })
-  if (!('error' in installed)) return read
+  const silent = read.unreadable
+    .map((entry) => entry.addonId)
+    .filter((addonId) => running.includes(addonId))
+  if (!('error' in installed)) return { ...read, silent }
   const { error } = installed
   return {
     targets: read.targets,
+    silent,
     unreadable: [
       ...read.unreadable,
       { addonId: ROSTER, error: error instanceof Error ? error.message : String(error) },

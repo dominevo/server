@@ -58,11 +58,16 @@ credentials, share links and tokens that are no person are refused.
 
 - A new source of rules needs no change in the core, in the web admin or in an app.
 - `config` is opaque: the hub cannot search or migrate it. Its schema is the addon's.
-- `targetOptions` is `null` as soon as ONE holder of targets does not answer: a form then says
-  that the choices cannot be read, for every target. An addon that is installed, offers targets and
-  is not running is such a holder (`listAllNotificationTargets` asks the addon roster): its targets
-  are not known, so none of them is called gone. While it stays off, no form can offer targets and
-  the reader of a house rule gets its kind without a form.
+- `targetOptions` is what could be read, and it may be incomplete: one addon that is broken or
+  switched off must not stop everybody from choosing the targets of the others. It is `null` only
+  when there is nothing to offer because targets could not be read. "Gone" is concluded from a
+  present `knownTargets` and never from an id that is missing in the options. An added target that
+  is not found on an incomplete read is answered `targets-unreadable`, not `target-not-allowed`.
+- An addon that is installed, offers targets and is not running counts as not read
+  (`listAllNotificationTargets` asks the addon roster), so `knownTargets` is absent for a rule that
+  names one of its targets. It does not take the form from the reader of a house rule; an addon that
+  runs and does not answer does. A target of a stopped addon that a kind names without declaring it
+  may then be in that form.
 - A listed rule, and the rule in the answer of every change, says which of its targets are on, off
   or gone (`knownTargets`). It is about all of them or it is absent: an entry left out can only mean
   "gone", so a screen may say that nothing is sent without guessing (planning#1574).

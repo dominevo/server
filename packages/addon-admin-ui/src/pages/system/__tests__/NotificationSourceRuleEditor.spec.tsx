@@ -153,6 +153,32 @@ describe('NotificationSourceRuleEditor', () => {
     )
   })
 
+  it('after a conflict it says of a target only what the newer rule says', async () => {
+    const answer = sourcesAnswer()
+    const [source] = answer.sources
+    const [kind] = source?.kinds ?? []
+    if (source === undefined || kind === undefined) throw new Error('no kind')
+    const [section] = kind.form.sections
+    if (section === undefined) throw new Error('no section')
+    const to = { type: 'notification-target-multiselect', key: 'to', label: 'Send to' } as const
+    const form = { sections: [{ ...section, fields: [...section.fields, to] }] }
+    st.listSources.mockResolvedValue({
+      ...answer,
+      sources: [{ ...source, kinds: [{ ...kind, form }] }],
+    })
+    const sends = {
+      ...RULE,
+      config: { greeting: 'Hello', to: ['old'] },
+      targets: { kind: 'ids' as const, ids: ['old'] },
+    }
+    answerSave({ status: 'conflict', rule: { ...sends, rev: 5 } })
+    renderEditor({ ...sends, knownTargets: [] })
+    expect(await screen.findByText('old (not available)')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    expect(await screen.findByText('old (cannot be checked right now)')).toBeTruthy()
+    expect(screen.queryByText('old (not available)')).toBeNull()
+  })
+
   it('an invalid value is said at its field, a refusal at the top; both keep the dialog', async () => {
     answerSave({ status: 'invalid', issues: [{ path: 'greeting', message: 'Too long' }] })
     answerSave({ status: 'refused', code: 'x', message: 'Not allowed' })

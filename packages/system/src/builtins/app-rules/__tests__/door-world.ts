@@ -143,7 +143,7 @@ export function world(input: WorldInput = {}) {
     targets: async () => {
       const read = input.read ?? { targets: TARGETS, unreadable: [] }
       if (read instanceof Error) throw read
-      return read
+      return { ...read, silent: read.unreadable.map((entry) => entry.addonId) }
     },
     users: async () => [
       { id: 'root', name: 'Root', isAdmin: true },

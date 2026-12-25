@@ -55,6 +55,7 @@ async function doorWorld(
     targets: async () => ({
       targets: [...targets],
       unreadable: allTargetsRead ? [] : [{ addonId: 'y', error: 'down' }],
+      silent: allTargetsRead ? [] : ['y'],
     }),
     users: async () => [
       { id: 'ann', name: 'Ann', isAdmin: false },
@@ -228,7 +229,8 @@ describe('where the reminders of a person may go', () => {
       { ...defaultCalendarNotifications(), destinationIds: ['t-away', 't-ann'] },
       1,
     )
-    expect((await door.listSources({ caller: ANN })).targetOptions).toBeNull()
+    const offered = (await door.listSources({ caller: ANN })).targetOptions
+    expect(offered?.map((option) => option.id)).toEqual(['t-ann'])
     const rule = await mine(ANN)
     expect(await change(ANN, rule, { destinationIds: ['t-away', 't-other'] })).toMatchObject({
       status: 'refused',

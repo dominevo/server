@@ -402,7 +402,8 @@ targets and icons are those of the builtin `native` declarations.
   reminders are on and none is chosen, or every chosen device is known to be switched off or gone, a warning above
   the settings says that no reminder is sent; it opens the picker when there is something to pick or remove. Without
   `knownTargets` nothing is known about any chosen device: no warning, and the row and a device without a name say that
-  it cannot be checked right now. None chosen still warns, also with `targetOptions: null`.
+  it cannot be checked right now. A chosen device that is missing from `targetOptions` is not called gone for that: the
+  options may be incomplete. None chosen still warns, also with `targetOptions: null`.
   A calendar followed for the first time takes the
   `suggestedReminders` of the rule kind's defaults (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an

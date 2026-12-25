@@ -270,6 +270,15 @@ export const appRulesContractFixture = {
       },
     ],
   },
+  /**
+   * Some devices could not be read: the others are offered. The rule of `listTargetsUnread` names one
+   * that is missing here, and that says nothing about it.
+   */
+  listSourcesTargetsIncomplete: {
+    sources: [],
+    targetOptions: [{ id: 't-phone', label: 'Phone', kindId: 'app', enabled: true }],
+  },
+  /** No device could be read at all. */
   listSourcesTargetsUnread: {
     sources: [],
     targetOptions: null,

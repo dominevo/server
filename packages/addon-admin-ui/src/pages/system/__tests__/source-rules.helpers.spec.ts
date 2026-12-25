@@ -152,23 +152,37 @@ describe('the rows', () => {
 describe('the form', () => {
   const options = [{ id: 't1', label: 'Phone' }]
 
+  const labelsOf = (rule: AppRule | null) => {
+    const config = { targetIds: ['t1', 'old'] }
+    const field = targetField(drawableForm({ form: FORM, config, targetOptions: options, rule }))
+    return field?.type === 'multiselect' ? field.options.map((option) => option.label) : field
+  }
+  const sendsTo = { targets: { kind: 'ids' as const, ids: ['t1', 'old'] } }
+  const T1 = { id: 't1', label: 'Phone', enabled: true }
+
   it('offers the targets of the owner, and keeps a chosen one that is gone', () => {
-    const form = drawableForm({
-      form: FORM,
-      config: { targetIds: ['t1', 'old'] },
-      targetOptions: options,
-    })
-    expect(targetField(form)).toMatchObject({
-      type: 'multiselect',
-      options: [
-        { value: 't1', label: 'Phone' },
-        { value: 'old', label: 'old (not available)' },
-      ],
-    })
+    const rule = appRule({ ...sendsTo, knownTargets: [T1] })
+    expect(labelsOf(rule)).toEqual(['Phone', 'old (not available)'])
+  })
+
+  it('a chosen one the options leave out is named by the rule, and never called gone for that', () => {
+    const named = [T1, { id: 'old', label: 'Hall', enabled: true }]
+    expect(labelsOf(appRule({ ...sendsTo, knownTargets: named }))).toEqual(['Phone', 'Hall'])
+    const unchecked = ['Phone', 'old (cannot be checked right now)']
+    expect(labelsOf(appRule(sendsTo))).toEqual(unchecked)
+    expect(labelsOf(null)).toEqual(unchecked)
+    // Chosen since the rule was read: what it says is not about this one.
+    const before = appRule({ targets: { kind: 'ids', ids: ['t1'] }, knownTargets: [T1] })
+    expect(labelsOf(before)).toEqual(unchecked)
   })
 
   it('unreadable targets are said, never shown as an empty choice', () => {
-    const form = drawableForm({ form: FORM, config: { targetIds: ['t1'] }, targetOptions: null })
+    const form = drawableForm({
+      form: FORM,
+      config: { targetIds: ['t1'] },
+      targetOptions: null,
+      rule: null,
+    })
     expect(targetField(form)).toMatchObject({ type: 'info', label: 'Send to', variant: 'warning' })
   })
 
@@ -176,7 +190,12 @@ describe('the form', () => {
     const section = JSON.parse(
       '{"id":"s","title":"S","fields":[{"type":"hologram","key":"h","label":"Hologram"}]}',
     )
-    const form = drawableForm({ form: { sections: [section] }, config: {}, targetOptions: options })
+    const form = drawableForm({
+      form: { sections: [section] },
+      config: {},
+      targetOptions: options,
+      rule: null,
+    })
     expect(form.sections[0]?.fields[0]).toMatchObject({ type: 'info', label: 'Hologram' })
   })
 })

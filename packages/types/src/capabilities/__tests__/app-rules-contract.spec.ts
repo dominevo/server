@@ -41,6 +41,11 @@ describe('the fixture is the contract', () => {
     ['listSources, administrator', methods.listSources.output, fixture.listSourcesForAdministrator],
     ['listSources', methods.listSources.output, fixture.listSources],
     ['listSources, targets unread', methods.listSources.output, fixture.listSourcesTargetsUnread],
+    [
+      'listSources, targets read in part',
+      methods.listSources.output,
+      fixture.listSourcesTargetsIncomplete,
+    ],
     ['list', methods.list.output, fixture.list],
     ['list, administrator', methods.list.output, fixture.listForAdministrator],
     ['list, targets unread', methods.list.output, fixture.listTargetsUnread],
@@ -174,6 +179,14 @@ describe('the devices of a rule, as they are now', () => {
 
   it('only the door says it: from an addon it is dropped', () => {
     expect(SourceRuleSchema.parse(digest)).not.toHaveProperty('knownTargets')
+  })
+
+  it('one that is missing from the options is not gone: only `knownTargets` says that', () => {
+    const offered = fixture.listSourcesTargetsIncomplete.targetOptions.map((option) => option.id)
+    const [rule] = fixture.listTargetsUnread.rules
+    const missing = rule?.targets.ids.filter((id) => !offered.includes(id))
+    expect(missing).not.toEqual([])
+    expect(rule).not.toHaveProperty('knownTargets')
   })
 
   it('an option that does not say whether it is switched on makes no claim', () => {

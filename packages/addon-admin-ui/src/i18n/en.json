@@ -1689,7 +1689,8 @@
       "notRecorded": "Not recorded",
       "targetsNotShown": "Not shown",
       "sendsNowhere": "No destination, nothing is sent",
-      "allOffOrGone": "Every destination is off or gone, nothing is sent"
+      "allOffOrGone": "Every destination is off or gone, nothing is sent",
+      "uncheckedTarget": "{{id}} (cannot be checked right now)"
     }
   },
   "common": {

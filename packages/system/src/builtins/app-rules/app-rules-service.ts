@@ -14,7 +14,6 @@ import {
   type IScopedLogger,
   type ListSourceRulesInput,
   type Locale,
-  type NotificationTargetsRead,
   type RuleChangeResult,
   type RuleKind,
   type SaveSourceRuleInput,
@@ -36,11 +35,12 @@ import {
   type SkippedItem,
   type SourceAnswer,
 } from './rule-sources.js'
+import type { AllNotificationTargetsRead } from '../shared/all-notification-targets.js'
 import {
   judgeTargets,
   knownTargetsOf,
   sendsNotShown,
-  isWholeRead,
+  runningAllAnswered,
   targetOptionsFor,
   targetsNamedBy,
   type TargetChooser,
@@ -67,7 +67,7 @@ export interface AppRulesDeps {
   /** Every addon that offers rules, the ones that are not running included. */
   readonly sources: () => Promise<readonly RuleSource[]>
   /** Every notification target as it is now. A throw is "could not be read". */
-  readonly targets: () => Promise<NotificationTargetsRead>
+  readonly targets: () => Promise<AllNotificationTargetsRead>
   readonly users: () => Promise<readonly AppRulesUser[]>
   readonly whoSeesDevice: WhoSeesDevice
 }
@@ -153,7 +153,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     return { caller: principalOf(stamped), addonId, locale, sight }
   }
 
-  async function targetsOrNull(): Promise<NotificationTargetsRead | null> {
+  async function targetsOrNull(): Promise<AllNotificationTargetsRead | null> {
     try {
       return await deps.targets()
     } catch (error) {
@@ -461,7 +461,10 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
           )
           if (answer.status !== 'ok') return { addonId, status: 'unavailable', kinds: [] }
           const visible = visibleKinds(answer.value, caller, read)
-          if (!isWholeRead(read) && visible?.kinds.some((kind) => !mayUseKind(kind, caller))) {
+          if (
+            !runningAllAnswered(read) &&
+            visible?.kinds.some((kind) => !mayUseKind(kind, caller))
+          ) {
             logger.warn(
               'notification rules: a kind is shown to its reader without its form, the targets are not all known',
               { meta: { addonId } },

@@ -83,8 +83,11 @@ export function NotificationSourceRuleEditor({
   const named = kind?.cardinality === 'many'
 
   const form = useMemo(
-    () => (kind === undefined ? null : drawableForm({ form: kind.form, config, targetOptions })),
-    [kind, config, targetOptions],
+    () =>
+      kind === undefined
+        ? null
+        : drawableForm({ form: kind.form, config, targetOptions, rule: base }),
+    [kind, config, targetOptions, base],
   )
 
   const patch = (next: Draft): void => {
@@ -115,7 +118,8 @@ export function NotificationSourceRuleEditor({
       return
     }
     if (result.status === 'conflict' && base !== null) {
-      setBase({ ...base, ...result.rule })
+      // Absent in the newer rule means not known: what was known of the older one is dropped.
+      setBase({ ...base, knownTargets: undefined, ...result.rule })
       setDraft((previous) => ({
         ...previous,
         config: rebasedConfig(result.rule.config, changedConfig(stored, config)),

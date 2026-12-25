@@ -169,6 +169,22 @@ interface FormInput {
   readonly form: ConfigUISchema
   readonly config: Readonly<Record<string, unknown>>
   readonly targetOptions: readonly AppRuleTargetOption[] | null
+  /** The stored rule; `null` for a new one. */
+  readonly rule: Pick<AppRule, 'targets' | 'knownTargets'> | null
+}
+
+/**
+ * A chosen target the options leave out. They may be incomplete, so that alone says nothing: only
+ * what the rule says about its own targets tells the name, or that the target is gone.
+ */
+function labelOfMissing(id: string, rule: FormInput['rule']): string {
+  const known = rule?.knownTargets
+  const label = known?.find((target) => target.id === id)?.label
+  if (label !== undefined) return label
+  const named = rule?.targets.kind === 'ids' && rule.targets.ids.includes(id)
+  return known !== undefined && named
+    ? i18n.t('system.sourceRules.goneTarget', { id })
+    : i18n.t('system.sourceRules.uncheckedTarget', { id })
 }
 
 /**
@@ -176,7 +192,7 @@ interface FormInput {
  * OWNER, not the administrator's. A field this page does not know, and a target field whose choices
  * could not be read, become a line that says so: their stored value is not touched by a save.
  */
-export function drawableForm({ form, config, targetOptions }: FormInput): ConfigUISchema {
+export function drawableForm({ form, config, targetOptions, rule }: FormInput): ConfigUISchema {
   const targetField = (field: Extract<ConfigField, { type: `notification-target-${string}` }>) => {
     if (targetOptions === null) {
       return noticeField(field.key, field.label, i18n.t('system.sourceRules.targetsUnread'))
@@ -186,7 +202,7 @@ export function drawableForm({ form, config, targetOptions }: FormInput): Config
       ...targetOptions.map((option) => ({ value: option.id, label: option.label })),
       ...valueAt(config, field.key)
         .filter((id) => !known.has(id))
-        .map((id) => ({ value: id, label: i18n.t('system.sourceRules.goneTarget', { id }) })),
+        .map((id) => ({ value: id, label: labelOfMissing(id, rule) })),
     ]
     return field.type === 'notification-target-select'
       ? { ...field, type: 'select' as const, options }

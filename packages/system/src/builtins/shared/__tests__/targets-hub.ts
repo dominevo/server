@@ -8,13 +8,16 @@ import {
   TARGET_OWNER_KEY,
   type InstanceApi,
   type NotificationTargetRef,
-  type NotificationTargetsRead,
 } from '@dominevo/types'
-import { listAllNotificationTargets, type RosterApi } from '../all-notification-targets.js'
+import {
+  listAllNotificationTargets,
+  type AllNotificationTargetsRead,
+  type RosterApi,
+} from '../all-notification-targets.js'
 
 export interface TargetsHub {
   readonly api: InstanceApi & RosterApi
-  readonly read: () => Promise<NotificationTargetsRead>
+  readonly read: () => Promise<AllNotificationTargetsRead>
   targets: readonly NotificationTargetRef[]
   /** Addons that are installed and not running. */
   stopped: readonly string[]

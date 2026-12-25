@@ -196,6 +196,9 @@ describe('where reminders go', () => {
   it('claims nothing of devices it does not know; none chosen is nobody whatever is known', () => {
     expect(nothingSentOf(held('phone'), null, null)).toBeNull()
     expect(nothingSentOf(held('phone'), null, [{ ...phone, enabled: false }])).toBeNull()
+    // The options may be incomplete: one they leave out is not gone.
+    expect(nothingSentOf(held('away'), null, options)).toBeNull()
+    expect(destinationsShown(['away'], null, options)).toEqual([{ id: 'away', label: null, state: 'unread' }])
     expect(nothingSentOf(held('phone'), [off('phone')], null)).toBe('all-unavailable')
     expect(nothingSentOf(held('gone'), [], null)).toBe('all-unavailable')
     expect(nothingSentOf(held(), null, null)).toBe('none-chosen-none-listed')
