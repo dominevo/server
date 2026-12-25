@@ -186,7 +186,7 @@ export interface SystemProxy {
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
-  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'cancel'>
+  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'getSupport' | 'cancel'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
   readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'listStays' | 'getMovement' | 'unregister'>
@@ -1127,6 +1127,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const notificationSendInterface = {
     raise: (input?: unknown) => dispatch('notificationSend', 'raise', 'mutation', input),
+    getSupport: (input?: unknown) => dispatch('notificationSend', 'getSupport', 'query', input),
     cancel: (input?: unknown) => dispatch('notificationSend', 'cancel', 'mutation', input),
   }
 

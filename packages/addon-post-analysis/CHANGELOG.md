@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A successful update makes no sound between 22:00 and 07:00, and "update available" is no longer sent for what an update is already installing (#1580)
 - After a restart a camera is no longer announced as back online or not recording when nothing about it changed (#1580)
 - Alarm notifications: in the Dominevo app and in notifiers that can ask for the phone's unlock, Disarm, Bypass until disarm and Arm anyway ask for it first; other notifiers and plain arming work as before
+- Notifications of addons are no longer held or lost when the list of installed addons does not answer.
 
 ## [0.1.94] - 2026-12-25
 

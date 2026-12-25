@@ -135,6 +135,12 @@ export async function audienceAtSend(
               memberRetry: { ...earlier, members: named, clean: earlier.clean && barred === 0 },
             },
           },
-    target: { ...target, memberIds: allowed },
+    target: {
+      ...target,
+      memberIds: allowed,
+      ...(allowed.length < target.memberIds.length
+        ? { barredMemberIds: target.memberIds.filter((id) => !allowed.includes(id)) }
+        : {}),
+    },
   }
 }

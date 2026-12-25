@@ -1435,10 +1435,18 @@ export class NotificationCenter implements NcEventConsumer {
           return []
         }),
     })
+    const { listAddonEventKinds } = deps
     this.addonEventKinds = new NcAddonEventKinds({
       logger: this.logger.child('addon-event-kinds'),
-      ...(deps.listAddonEventKinds !== undefined
-        ? { listAddonEventKinds: deps.listAddonEventKinds }
+      ...(listAddonEventKinds !== undefined
+        ? {
+            // An addon's event is accepted once its kind is known: by then the roster says whether
+            // the event must state its subject (`mustStateSubject`).
+            listAddonEventKinds: async () => {
+              await this.raiseAddonState?.warm()
+              return listAddonEventKinds()
+            },
+          }
         : {}),
     })
     this.zoneOwners = new NcZoneOwnershipCache({
@@ -1556,6 +1564,11 @@ export class NotificationCenter implements NcEventConsumer {
       audience: new NcAudienceGate({
         declares: async (addonId) =>
           this.raiseAddonState === null ? false : this.raiseAddonState.asksAudience(addonId),
+        onUnknownAddon: (entry, addonId) =>
+          this.logger.warn('notification sent unchecked: the addon roster was never read', {
+            tags: { deviceId: entry.deviceId },
+            meta: { ruleId: entry.ruleId, targetId: entry.targetId, addonId },
+          }),
         ...(deps.raise?.whoMaySee !== undefined ? { ask: deps.raise.whoMaySee } : {}),
         ...(listUsers !== undefined
           ? { listUserIds: async () => (await listUsers()).map((user) => user.id) }
@@ -2899,6 +2912,7 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceAlerts() {
         return self.deviceAlerts
       },
+      mustStateSubject: (addonId) => self.raiseAddonState?.knownToAsk(addonId) === true,
       get addonEventKinds() {
         return self.addonEventKinds
       },

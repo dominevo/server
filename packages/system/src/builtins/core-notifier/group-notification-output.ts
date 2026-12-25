@@ -33,12 +33,14 @@ import {
   type INotificationOutputProvider,
   type IScopedLogger,
   NOTIFICATION_META_GROUP_ID,
+  NOTIFICATION_META_BARRED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
   NOTIFIER_GROUP_KIND,
   type Notification,
   type NotificationFace,
   type NotificationTargetRef,
   type NotificationTargetStore,
+  barredMembersOf,
   retryMembersOf,
   type SendResult,
   type SiteModesReading,
@@ -164,7 +166,11 @@ function notificationForMember(
     content,
     ...rest
   } = notification
-  const { [NOTIFICATION_META_RETRY_MEMBERS]: _retry, ...kept } = metadata ?? {}
+  const {
+    [NOTIFICATION_META_RETRY_MEMBERS]: _retry,
+    [NOTIFICATION_META_BARRED_MEMBERS]: _barred,
+    ...kept
+  } = metadata ?? {}
   const own = memberAttachments?.[member.targetId]
   const opensPaths = own !== undefined && isAppKind(kind, ownCaps)
   return {
@@ -383,6 +389,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     // A test press is not an outbox retry: it never consults nor writes the delivered-set.
     if (!isTest && deps.ledger.wasDelivered(group.id, notificationKey, member.targetId)) {
       return skip('already-delivered')
+    }
+    if (!isTest && barredMembersOf(notification.metadata).has(member.targetId)) {
+      return skip('subject-not-allowed')
     }
     // A retry names the members to send again; the others were handled by the pass before it.
     const named = isTest ? undefined : retryMembersOf(notification.metadata)

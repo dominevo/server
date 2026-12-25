@@ -28,10 +28,16 @@ whose manifest names `notification-audience` answers `whoMaySee({ ids, userIds }
 who may see ALL the ids. The asked addon is the one the hub recorded itself (the caller stamp of the
 raise, the stamped source of the event), and it answers only a call stamped by the centre.
 
-- **No answer is nobody.** An error, an unread roster or list of people, or an answer later than 5 s
+- **No answer is nobody**, for a row that states a subject. An error, an unread list of people, or an answer later than 5 s
   sends nothing and is asked again with the outbox's backoff, on a sent-once group too. When the
   attempts run out the row is erased. An unknown id, or no subject from an addon that names the
   capability, is final at once.
+- **Unknown is not a yes.** Whether an addon names the capability is read from the installed roster,
+  waited for 1.5 s, then taken from the last one read. When none was ever read, a row WITHOUT a
+  subject is sent, with a log line: holding it would lose the notifications of every addon that
+  limits nothing, and one that does states its ids each time.
+- **The raiser asks whether it is understood.** `notification-send.getSupport` says `subject: true`;
+  `raiseAboutSubject` (`@dominevo/types`) reads it before every raise and raises nothing without it.
 - **A person, not a target.** A target is judged by its owner, a group member by member. A target
   nobody owns reaches whoever is near it, so it gets only what EVERY person of the hub may see.
 - **A refused row is erased**, not marked: its tombstone keeps the dedup and no words. The
@@ -47,7 +53,12 @@ raise, the stamped source of the event), and it answers only a call stamped by t
   would split one summary per person; not done.
 - A person reads a shared target's notification only when nobody is limited: one limit in the house
   silences the hall speaker for every such title above it.
-- The rows of a hub that updated only one side fail closed: ids with nobody to answer are not sent.
+- A new notification centre with an old raising addon works as before the update. A new raising addon
+  with an OLD centre fails OPEN: the old centre drops `subject` from a raise and does not look at the
+  one of an event. A raise is closed by `raiseAboutSubject`; an EVENT is not, so until
+  `addon-post-analysis` is updated a rule on it reaches every target, as it did before.
+- A barred title uses the rule's cooldown, which is one for all its targets: an allowed title that
+  comes within it is not announced to that person either.
 - Not covered: a target with an owner that others can read too (a chat channel a person linked) is
   judged by its owner; the readers a raising addon wrote on its own artifact stay on it.
 

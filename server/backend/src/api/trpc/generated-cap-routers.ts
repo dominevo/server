@@ -13304,6 +13304,16 @@ export function createCapRouter_notificationSend(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.raise(methodInput as any)
       }),
+    getSupport: adminProcedure
+      .input(notificationSendCapability.methods.getSupport.input.loose())
+      .output(notificationSendCapability.methods.getSupport.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-send', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getSupport(methodInput as any)
+      }),
     cancel: adminProcedure
       .input(notificationSendCapability.methods.cancel.input.loose())
       .output(notificationSendCapability.methods.cancel.output)

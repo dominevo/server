@@ -94,14 +94,35 @@ export const NOTIFICATION_META_DELIVERY_ID = 'deliveryId'
  */
 export const NOTIFICATION_META_RETRY_MEMBERS = 'retryMembers'
 
+/**
+ * The `metadata` key naming the members of a group whose person may not see the subject. They are
+ * left out of {@link NOTIFICATION_META_RETRY_MEMBERS} too, which alone keeps them unsent: this one
+ * only gives the skip its own reason.
+ */
+export const NOTIFICATION_META_BARRED_MEMBERS = 'barredMembers'
+
+function idsUnder(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+): ReadonlySet<string> | undefined {
+  const named = metadata?.[key]
+  if (!Array.isArray(named)) return undefined
+  const ids: readonly unknown[] = named
+  return new Set(ids.filter((id): id is string => typeof id === 'string'))
+}
+
+/** The members whose person may not see the subject; empty when the send names none. */
+export function barredMembersOf(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): ReadonlySet<string> {
+  return idsUnder(metadata, NOTIFICATION_META_BARRED_MEMBERS) ?? new Set()
+}
+
 /** The members a retry names, or `undefined` for a first pass. */
 export function retryMembersOf(
   metadata: Readonly<Record<string, unknown>> | undefined,
 ): ReadonlySet<string> | undefined {
-  const named = metadata?.[NOTIFICATION_META_RETRY_MEMBERS]
-  if (!Array.isArray(named)) return undefined
-  const ids: readonly unknown[] = named
-  return new Set(ids.filter((id): id is string => typeof id === 'string'))
+  return idsUnder(metadata, NOTIFICATION_META_RETRY_MEMBERS)
 }
 
 /** What kind of event a notification is about. */

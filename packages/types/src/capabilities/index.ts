@@ -3977,6 +3977,7 @@ export {
   NotificationRaiseResultSchema,
   NOTIFICATION_RAISE_MAX_SUBJECT_IDS,
   NotificationRaiseSubjectSchema,
+  NotificationSendSupportSchema,
   NotificationSendCategorySchema,
   NotificationSendMediaSchema,
   NotificationSendMediaTypeSchema,
@@ -3994,6 +3995,7 @@ export {
   type NotificationRaiseRefusedReason,
   type NotificationRaiseResult,
   type NotificationRaiseSubject,
+  type NotificationSendSupport,
   type NotificationSendRecipient,
   notificationSendCapability,
 } from './notification-send.cap.js'

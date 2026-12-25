@@ -7,6 +7,7 @@
  * words (the inbox, the history) asks {@link mayReadRow} here.
  */
 import { splitAddonEventKindId } from '@dominevo/types'
+import type { NcIncomingEvent } from '../event-intake.js'
 import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 import { raiseOf } from '../raise/raise-row.js'
 
@@ -44,6 +45,26 @@ export function audienceConcernsOf(entry: ConcernedRow): readonly NcAudienceConc
     ]
   }
   return concernsOfSystemEvent(entry.payload.subject.systemEvent)
+}
+
+/**
+ * An event of an addon that must state its subject and did not: marked at the intake as "stated
+ * nothing", like such a raise, so its rows are nobody's to read even when they end before a send.
+ */
+export function markUnstatedSubject(
+  incoming: NcIncomingEvent,
+  mustState: (addonId: string) => boolean,
+): NcIncomingEvent {
+  const { systemEvent } = incoming.subject
+  if (systemEvent === undefined) return incoming
+  const [concern] = concernsOfSystemEvent(systemEvent)
+  if (concern === undefined || concern.ids !== undefined || !mustState(concern.addonId)) {
+    return incoming
+  }
+  return {
+    ...incoming,
+    subject: { ...incoming.subject, systemEvent: { ...systemEvent, subjectIds: [] } },
+  }
 }
 
 /** Whether a row's words are only for the people its addon allows. */

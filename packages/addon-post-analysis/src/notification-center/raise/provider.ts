@@ -165,6 +165,7 @@ export class NcRaiseProvider {
     return {
       raise: (input) => this.raise(input),
       cancel: (input) => this.cancel(input),
+      getSupport: async () => ({ subject: true }),
     }
   }
 

@@ -6195,7 +6195,7 @@ is judged by it at the send, person by person (`audience/`).
 | Who is asked | the addon the hub recorded: the raise's caller stamp, the event's stamped source |
 | What | one `whoMaySee({ ids, userIds })` per row and attempt with every person of the hub, 5 s at most (`NcAudienceGate`) |
 | Where | `NcDispatcher.deliver`, before the snooze gate and before anything is built: a refused person gets no push, no snooze count, no stored file, no inbox row |
-| A group | member by member; only the allowed ones are named to the group (`metadata.retryMembers`, on the first pass too) |
+| A group | member by member; only the allowed ones are named to the group (`metadata.retryMembers`, on the first pass too); the others (`metadata.barredMembers`) are reported as skipped, `subject-not-allowed`, and count as not delivered for a fallback member |
 | A target nobody owns | sent only when EVERY person may see the subject; an unowned group member the same |
 | No, an unknown id, no ids | final: the row, and the rows folded into it, become tombstones |
 | No answer | nobody now; asked again with the outbox's backoff, erased when the attempts run out |
@@ -6203,7 +6203,20 @@ is judged by it at the send, person by person (`audience/`).
 | The rule tester's sample event | carries no ids and is about nothing real: sent |
 
 "Names the cap" is read from the roster of what is INSTALLED (`NcRaiseAddonState.asksAudience`), so
-an addon that is restarting is still asked. A roster never read since the start holds the row.
+an addon that is restarting is still asked. A read is waited for 1.5 s, then the last roster serves.
+With none ever read, a row that states no subject is sent and logged (`notification sent unchecked`):
+an addon that limits its things states the ids each time, every other one must not lose its
+notifications. A row that states a subject never depends on the roster.
+
+**Old and new together.** A centre older than this check drops `subject` without a word and sends to
+everybody. So raise through `raiseAboutSubject(ctx.api.notificationSend, input)`: it asks
+`notification-send.getSupport` first and answers `failed` (raise again later) when the centre does
+not honour the field. Events have no such door: with an old `addon-post-analysis`, a rule on an
+addon's event reaches all its targets.
+
+**The cooldown is the rule's.** It is taken when the event matches, before anybody is judged, and all
+the targets of the rule share it. After a title a person may not see, one they may see that comes
+within the cooldown is not announced to them. A rule on such events should have no cooldown.
 
 The allowed people are frozen on the row (`payload.audience`), and every reader of its words goes
 through `audience/concerns.ts`: the inbox and `nc.listHistory` show it only to them, administrators

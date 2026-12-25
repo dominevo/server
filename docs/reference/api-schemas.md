@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1695 shared schemas.**
+**1696 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4268,7 +4268,7 @@ Enum: `"session" \| "token" \| "magic-code"`
 
 ### `GroupSkipReasonSchema`
 
-Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned"`
+Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned" \| "subject-not-allowed"`
 
 ### `GroupStatusSchema`
 
@@ -8229,6 +8229,10 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 
 - `{ kind: "target"; targetId: string }`
 - `{ kind: "user"; userId: string }`
+
+### `NotificationSendSupportSchema`
+
+- `subject`: `boolean`
 
 ### `NotificationSendTranslationSchema`
 

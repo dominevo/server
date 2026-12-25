@@ -1084,6 +1084,7 @@
   "notificationRules.testRule": "admin",
   "notificationRules.updateRule": "admin",
   "notificationSend.cancel": "admin",
+  "notificationSend.getSupport": "admin",
   "notificationSend.raise": "admin",
   "notificationSource.deleteRule": "admin",
   "notificationSource.listKinds": "admin",

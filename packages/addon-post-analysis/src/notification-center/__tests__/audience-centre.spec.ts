@@ -11,9 +11,14 @@
  *  - drop the time bound -> "an addon that never answers" fails;
  *  - drop the `subjectIds: []` of a raise with no subject and the roster read -> "no subject" fails;
  *  - drop `mayReadRow` from the inbox writer or the own history -> the inbox / history specs fail;
+ *  - drop the `audience` filter of `mediaReaders` -> "the stored picture" fails;
+ *  - drop `judged` from the dead or the retried row -> "a row that failed" fails;
+ *  - drop `markUnstatedSubject` from the intake -> "ends before any send" fails;
+ *  - drop the roster's own wait or its cached answer -> "a roster that" fails;
  *  - drop `withoutSubjectWords` -> "the administrators' history" fails.
  */
 import {
+  barredMembersOf,
   createEvent,
   EventCategory,
   NcRuleInputSchema,
@@ -62,6 +67,7 @@ interface Sent {
   readonly title?: string
   readonly body: string
   readonly members?: readonly string[]
+  readonly barred?: readonly string[]
 }
 
 interface World {
@@ -76,6 +82,7 @@ interface World {
   known: readonly string[]
   answer: 'ok' | 'throws' | 'hangs'
   declares: boolean
+  roster: 'ok' | 'throws' | 'hangs'
   sends: 'ok' | 'fails'
 }
 
@@ -86,7 +93,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-async function open(): Promise<World> {
+async function open(roster: World['roster'] = 'ok', declares = true): Promise<World> {
   const records = makeNcRecords()
   const silent = makeSilentLogger()
   const logged: string[] = []
@@ -107,7 +114,8 @@ async function open(): Promise<World> {
     hidden: { kid: ['film-r', 'series-r'] },
     known: ['film-r', 'film-g', 'series-r', 'ep-1'],
     answer: 'ok',
-    declares: true,
+    declares,
+    roster,
     sends: 'ok',
     center: new NotificationCenter({
       deviceSettings: makeFakeDeviceSettings(),
@@ -122,11 +130,13 @@ async function open(): Promise<World> {
         send: async (input: NcSendInput) => {
           if (world.sends === 'fails') return { success: false, error: 'relay down' }
           const members = retryMembersOf(input.notification.metadata)
+          const barred = barredMembersOf(input.notification.metadata)
           world.sent.push({
             targetId: input.targetId,
             title: input.notification.title,
             body: input.notification.body,
             ...(members !== undefined ? { members: [...members] } : {}),
+            ...(barred.size > 0 ? { barred: [...barred] } : {}),
           })
           return { success: true }
         },
@@ -135,10 +145,14 @@ async function open(): Promise<World> {
       },
       raise: {
         describeArtifact: async () => null,
-        listAddons: async () => [
-          { id: LIBRARY, name: 'Library', asksAudience: world.declares },
-          { id: 'agenda', name: 'Agenda' },
-        ],
+        listAddons: async () => {
+          if (world.roster === 'throws') throw new Error('roster down')
+          if (world.roster === 'hangs') return new Promise(() => {})
+          return [
+            { id: LIBRARY, name: 'Library', asksAudience: world.declares },
+            { id: 'agenda', name: 'Agenda' },
+          ]
+        },
         whoMaySee: async (addonId, input) => {
           world.asked.push({ addonId, input })
           if (addonId !== LIBRARY) throw new Error('no provider')
@@ -246,7 +260,9 @@ describe('a raise about what an addon limits', () => {
     await raise(world, 'family', ['film-r'])
     await drain(world)
     // The speaker nobody owns is heard by the barred person too.
-    expect(world.sent).toMatchObject([{ targetId: 'family', members: ['phone-ann'] }])
+    expect(world.sent).toMatchObject([
+      { targetId: 'family', members: ['phone-ann'], barred: ['phone-kid', 'hall'] },
+    ])
     expect((await historyOf(world, 'ann')).map((entry) => entry.title)).toEqual(['Secret Film'])
     expect(await historyOf(world, 'kid')).toEqual([])
     expect(await historyOf(world, 'root')).toHaveLength(1)
@@ -350,6 +366,91 @@ describe('a raise about what an addon limits', () => {
     await drained
     expect(world.sent).toEqual([])
     expect(rows(world)[0]).toMatchObject({ status: 'pending', attempts: 1 })
+  })
+
+  for (const roster of ['hangs', 'throws'] as const) {
+    it(`a roster that ${roster} is answered by the last one read`, async () => {
+      const world = await open()
+      await raise(world, 'phone-ann', undefined, 'agenda', {
+        occurrenceKey: 'agenda',
+        notBefore: world.clock.now + 600_000,
+      })
+      // Queued before the library declared the check, so only the roster can end it.
+      world.declares = false
+      world.clock.now += 61_000
+      await raise(world, 'phone-ann', undefined, LIBRARY, { notBefore: world.clock.now + 600_000 })
+      world.declares = true
+      world.clock.now += 61_000
+      await raise(world, 'phone-ann', ['film-g'], LIBRARY, {
+        occurrenceKey: 'read',
+        notBefore: world.clock.now + 6_000_000,
+      })
+      world.roster = roster
+      world.clock.now += 700_000
+      vi.useFakeTimers()
+      const drained = drain(world)
+      await vi.advanceTimersByTimeAsync(4_900)
+      await drained
+      expect(world.sent.map((sent) => sent.targetId)).toEqual(['phone-ann'])
+      expect(world.logged.filter((line) => line.includes('"reason":"no-subject"'))).toHaveLength(1)
+    })
+
+    it(`a roster that ${roster} since the start stops no row that states no subject`, async () => {
+      vi.useFakeTimers()
+      const opening = open(roster)
+      await vi.advanceTimersByTimeAsync(20_000)
+      const world = await opening
+      const raising = raise(world, 'phone-kid', undefined, 'agenda')
+      await vi.advanceTimersByTimeAsync(5_000)
+      await raising
+      const drained = drain(world)
+      await vi.advanceTimersByTimeAsync(4_900)
+      await drained
+      expect(world.sent.map((sent) => sent.targetId)).toEqual(['phone-kid'])
+      expect(world.logged.some((line) => line.startsWith('notification sent unchecked'))).toBe(true)
+    })
+
+    it(`a roster that ${roster} since the start opens nothing that states a subject`, async () => {
+      vi.useFakeTimers()
+      const opening = open(roster)
+      await vi.advanceTimersByTimeAsync(20_000)
+      const world = await opening
+      world.answer = 'throws'
+      const raising = raise(world, 'phone-kid', ['film-r'])
+      await vi.advanceTimersByTimeAsync(5_000)
+      await raising
+      const drained = drain(world)
+      await vi.advanceTimersByTimeAsync(4_900)
+      await drained
+      expect(world.sent).toEqual([])
+      expect(rows(world)[0]).toMatchObject({ status: 'pending', attempts: 1 })
+    })
+  }
+
+  it('a row that failed or waits for a retry is still read by who may see it', async () => {
+    const world = await open()
+    world.sends = 'fails'
+    await raise(world, 'phone-ann', ['film-r'])
+    await drain(world)
+    expect(rows(world)[0]).toMatchObject({ status: 'pending' })
+    expect((await historyOf(world, 'ann')).map((entry) => entry.title)).toEqual(['Secret Film'])
+    expect(await historyOf(world, 'kid')).toEqual([])
+    // Another limit before the last attempt: the ended row keeps the answer of THAT attempt.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (rows(world)[0]?.['attempts'] === 7) {
+        world.hidden = { kid: ['film-r'], root: ['film-r'] }
+      }
+      world.clock.now += 600_000
+      await drain(world)
+    }
+    expect(rows(world)[0]).toMatchObject({ status: 'dead', payload: { audience: ['ann'] } })
+    expect((await historyOf(world, 'ann')).map((entry) => entry.title)).toEqual(['Secret Film'])
+    expect(await historyOf(world, 'kid')).toEqual([])
+  })
+
+  it('getSupport says the subject is honoured', async () => {
+    const world = await open()
+    expect(await world.center.buildSendProvider()?.getSupport({})).toEqual({ subject: true })
   })
 
   it('the caller decides who is asked: an addon id a field names is not read', async () => {
@@ -458,9 +559,20 @@ describe('a rule on the event of an addon that limits', () => {
     expect(world.asked).toEqual([])
   })
 
-  it('an addon that declares nothing goes on as before', async () => {
+  it('an event with no subject that ends before any send keeps no words for a reader', async () => {
     const world = await open()
-    world.declares = false
+    await rule(world, ['phone-ann'])
+    world.center.onSystemEvent(ready('Secret Film', undefined))
+    await queued(world, 1)
+    // Never drained: the row is read as it was queued.
+    expect(await historyOf(world, 'ann')).toEqual([])
+    const { entries } = await world.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    expect(entries).toHaveLength(1)
+    expect(JSON.stringify(entries)).not.toContain('Secret')
+  })
+
+  it('an addon that declares nothing goes on as before', async () => {
+    const world = await open('ok', false)
     await rule(world, ['phone-kid'])
     world.center.onSystemEvent(ready('Secret Film', undefined))
     await queued(world, 1)

@@ -26,6 +26,7 @@
  */
 
 import {
+  NOTIFICATION_META_BARRED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
   type SendResult,
   type DeliveryParam,
@@ -308,6 +309,8 @@ export interface NcTargetRef {
    * per member, for that member's owner (planning#1259); absent = not a group.
    */
   readonly memberIds?: readonly string[]
+  /** Set only by the audience check of one send: the members whose person may not see the subject. */
+  readonly barredMemberIds?: readonly string[]
 }
 
 /**
@@ -1567,6 +1570,9 @@ export class NcDispatcher {
                 metadata: {
                   ...named.metadata,
                   [NOTIFICATION_META_RETRY_MEMBERS]: [...onlyMembers],
+                  ...(target.barredMemberIds !== undefined
+                    ? { [NOTIFICATION_META_BARRED_MEMBERS]: [...target.barredMemberIds] }
+                    : {}),
                 },
               }),
         },

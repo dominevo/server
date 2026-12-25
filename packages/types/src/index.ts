@@ -2654,6 +2654,11 @@ export {
   resolveAttachmentUrls,
 } from './notification/attachment-url.js'
 export { deliveryParamsDeclaredBy, resolveDeliveryParams } from './notification/delivery-params.js'
+export { raiseAboutSubject } from './notification/raise-about-subject.js'
+export type {
+  NotificationRaiseAboutInput,
+  NotificationSendDoor,
+} from './notification/raise-about-subject.js'
 export {
   attachmentKindsOf,
   deliverableFields,
@@ -3640,7 +3645,9 @@ export {
   NOTIFICATION_META_DELIVERY_ID,
   NOTIFICATION_META_EVENT_KIND,
   NOTIFICATION_META_GROUP_ID,
+  NOTIFICATION_META_BARRED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
+  barredMembersOf,
   NOTIFICATION_META_RULE_ID,
   NotificationEventKindSchema,
   retryMembersOf,

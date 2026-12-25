@@ -3,8 +3,9 @@
  *
  * The addon is the one the hub itself recorded (the raise's caller stamp, the event's source),
  * never one a field names. The question is asked at every attempt of a send, so a limit set while
- * a row waited holds. Everything that is not an answer lets nobody through: the row is asked about
- * again by the outbox, and ends unsent if no answer ever comes.
+ * a row waited holds. For a row that states a subject, everything that is not an answer lets nobody
+ * through: it is asked about again by the outbox, and ends unsent if no answer ever comes. A row
+ * that states none is ended only when its addon is KNOWN to require one.
  */
 import type { NotificationAudienceInput, NotificationAudienceOutput } from '@dominevo/types'
 import {
@@ -40,6 +41,8 @@ export interface NcAudienceGateDeps {
   readonly declares: (addonId: string) => Promise<boolean | null>
   /** Every person of the hub. Absent: nobody can be asked about. */
   readonly listUserIds?: () => Promise<readonly string[]>
+  /** A row that states no subject goes out unchecked: nothing says whether its addon must be asked. */
+  readonly onUnknownAddon?: (entry: NcOutboxEntry, addonId: string) => void
   readonly timeoutMs?: number
 }
 
@@ -57,7 +60,7 @@ export class NcAudienceGate {
     const concerns = audienceConcernsOf(entry)
     if (concerns.length === 0) return { kind: 'open' }
     try {
-      return await this.within(this.judgeConcerns(concerns, entry.payload.synthetic === true))
+      return await this.within(this.judgeConcerns(concerns, entry))
     } catch (err) {
       return { kind: 'unanswered', error: errMsg(err) }
     }
@@ -65,16 +68,18 @@ export class NcAudienceGate {
 
   private async judgeConcerns(
     concerns: readonly NcAudienceConcern[],
-    synthetic: boolean,
+    entry: NcOutboxEntry,
   ): Promise<NcAudienceVerdict> {
     const idsByAddon = new Map<string, Set<string>>()
     for (const { addonId, ids } of concerns) {
       if (ids === undefined) {
         // The tester's own sample words are about nothing the addon holds.
-        if (synthetic) continue
+        if (entry.payload.synthetic === true) continue
         const declares = await this.deps.declares(addonId)
-        if (declares === null) return { kind: 'unanswered', error: 'the addon roster is unread' }
-        if (declares) return { kind: 'no-subject' }
+        // Unknown is not a yes: holding would end the rows of every addon that limits nothing, and
+        // one that does states its ids with every raise and event.
+        if (declares === null) this.deps.onUnknownAddon?.(entry, addonId)
+        if (declares === true) return { kind: 'no-subject' }
         continue
       }
       if (ids.length === 0) return { kind: 'no-subject' }

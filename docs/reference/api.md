@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**264 capabilities · 1974 methods.**
+**264 capabilities · 1975 methods.**
 
 ## Method index
 
@@ -1166,6 +1166,7 @@
 | `notificationRules.activateAlarmProfile` | mutation | admin | notification-rules |
 | `notificationRules.getAlarmSensors` | query | admin | notification-rules |
 | `notificationSend.raise` | mutation | admin | notification-send |
+| `notificationSend.getSupport` | query | admin | notification-send |
 | `notificationSend.cancel` | mutation | admin | notification-send |
 | `notificationSource.listKinds` | query | admin | notification-source |
 | `notificationSource.listRules` | query | admin | notification-source |
@@ -4856,7 +4857,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:678`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:680`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4929,7 +4930,7 @@
 
 ### `notification-send` → `notificationSend.*`
 
-- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:242`
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:254`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationSendProvider`
@@ -4937,6 +4938,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | raise | `notificationSend.raise` | mutation | admin | `NotificationRaiseInputSchema` | `NotificationRaiseOutputSchema` |
+| getSupport | `notificationSend.getSupport` | query | admin | `{}` | `NotificationSendSupportSchema` |
 | cancel | `notificationSend.cancel` | mutation | admin | `NotificationCancelInputSchema` | `NotificationCancelOutputSchema` |
 
 ### `notification-source` → `notificationSource.*`
