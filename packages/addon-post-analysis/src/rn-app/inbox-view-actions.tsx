@@ -15,6 +15,7 @@ import { RADIUS, SPACING } from './nc-tokens.js'
 import type { useNcT } from './use-nc-t.js'
 
 const ICONS: Readonly<Record<InboxLayout, string>> = {
+  timeline: 'chart-no-axes-gantt',
   compact: 'rows-3',
   expanded: 'gallery-vertical',
 }
@@ -35,6 +36,7 @@ function chosenIcon(name: string): KitIconComponent {
   }
 }
 const CHOSEN: Readonly<Record<InboxLayout, KitIconComponent>> = {
+  timeline: chosenIcon(ICONS.timeline),
   compact: chosenIcon(ICONS.compact),
   expanded: chosenIcon(ICONS.expanded),
 }

@@ -1851,8 +1851,9 @@ send to it answers `success: false` with `push-lost: <reason>`.
   rolled back without a message and goes with the next movement. A group's face is its look image, read from the artifact
   route; the look of a house group, whose instance row a member is not served, comes from the `face` in
   `personalDeviceApp.listMyGroups` of one of their own phones, and a group on none of them has no known look.
-  The list has named views (`inbox-layout.ts`, remembered per person on the device): compact, one row per entry in a
-  block per day, and expanded, a card with the entry's files over its full width (`AttachmentStage.tsx`). The card asks
+  The list has named views (`inbox-layout.ts`, remembered per person on the device): timeline, the time and a dot on
+  the line of the day beside a card (`InboxMoment.tsx`); compact, one row per entry in a block per day; and expanded, a
+  card with the entry's files over its full width (`AttachmentStage.tsx`). All three are rows of the one list. That card asks
   `nc.getArtifact` only for the file it shows, keeps one size for all of them, and plays a clip or a sound on a tap:
   one player in the whole list, stopped when its card leaves the screen, a page opens or the app is left.
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.

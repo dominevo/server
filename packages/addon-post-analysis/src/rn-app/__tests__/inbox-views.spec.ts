@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({
   stored: new Map<string, string>(),
   frameActive: true,
+  /** The newest entry carries words alone. */
+  plain: false,
   actions: new Map<string, { readonly label: string; readonly onPress: () => void }>(),
   menu: null as readonly { readonly id: string }[] | null,
 }))
@@ -89,7 +91,10 @@ const answer = async (cap: string, method: string, input: unknown): Promise<unkn
   if (method === 'getOwnHistory') {
     asked.push(input)
     const now = Date.now()
-    return { unchanged: false, revision: 'r', entries: [clip('a', now), clip('b', now - 1)] }
+    const first = state.plain
+      ? { id: 'a', at: now, title: 'Leak', body: 'Body', kind: 'k', read: true, ruleName: 'Water' }
+      : clip('a', now)
+    return { unchanged: false, revision: 'r', entries: [first, clip('b', now - 1)] }
   }
   if (method === 'getOwnUnread') return { total: 0, groups: [] }
   if (cap === 'addons') {
@@ -155,6 +160,7 @@ beforeEach(() => {
   state.stored.clear()
   state.frameActive = true
   state.menu = null
+  state.plain = false
   asked.length = 0
   host = document.createElement('div')
   root = createRoot(host)
@@ -176,14 +182,42 @@ describe('the views of the History', () => {
     expect(state.actions.get('view-compact')?.label).toBe('Compact list, in use')
     expect([...state.stored.values()]).toEqual(['compact'])
   })
-  it('opens the menu of a notification in both', async () => {
-    for (const view of ['view-expanded', 'view-compact']) {
-      state.menu = null
-      await draw()
-      await press(view)
-      await click('[aria-label="Actions"]')
-      expect(menuIds()).toEqual(['unread', 'delete'])
-    }
+  it.each([
+    'timeline',
+    'compact',
+    'expanded',
+  ])('opens the menu of a notification in the %s view', async (view) => {
+    state.stored.set('inbox-layout', view)
+    await draw()
+    await click('[aria-label="Actions"]')
+    expect(menuIds()).toEqual(['unread', 'delete'])
+  })
+})
+
+describe('the timeline of the History', () => {
+  it('is drawn by the same list: the day, a row per notification, the next page, the pull', async () => {
+    state.stored.set('inbox-layout', 'timeline')
+    await draw()
+    expect(count('[data-testid="nc-moment-dot"]')).toBe(2)
+    expect(count('[data-testid="nc-stage"]')).toBe(0)
+    expect(host.textContent).toContain('Today')
+    const before = asked.length
+    await act(async () => lastList.props?.onRefresh?.())
+    expect(asked.length).toBe(before + 1)
+  })
+  it('says which rule sent a notification that has no picture and no group', async () => {
+    state.stored.set('inbox-layout', 'timeline')
+    state.plain = true
+    await draw()
+    expect(count('[data-testid="nc-moment-picture"]')).toBe(1)
+    expect(host.textContent).toContain('Water')
+  })
+  it('selects from a tap once the list is choosing', async () => {
+    state.stored.set('inbox-layout', 'timeline')
+    await draw()
+    await press('select')
+    await click('[data-testid="nc-inbox-card-b"]')
+    expect(count('[data-icon="check"]')).toBe(1)
   })
 })
 
@@ -237,7 +271,12 @@ describe('a clip in the list', () => {
 describe('the bar of the History', () => {
   it('holds the views and the selection; the reload of the viewer is the only one in the menu', async () => {
     await draw()
-    expect([...state.actions.keys()]).toEqual(['view-compact', 'view-expanded', 'select'])
+    expect([...state.actions.keys()]).toEqual([
+      'view-timeline',
+      'view-compact',
+      'view-expanded',
+      'select',
+    ])
     expect([...state.actions.values()].some((a) => 'overflow' in a)).toBe(false)
   })
   it('asks the hub again on a pull', async () => {
