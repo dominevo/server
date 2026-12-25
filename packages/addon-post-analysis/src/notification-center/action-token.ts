@@ -116,6 +116,11 @@ export interface NcAlarmMoveGrant extends NcAlarmGrantBase {
   readonly action: 'arm' | 'disarm'
   /** Set only for `arm`. */
   readonly mode?: AlarmArmMode
+  /**
+   * An `arm` a phone runs without its unlock, because the alarm was disarmed when it was offered.
+   * On any other live state it is refused: there it would silence a siren or open a new exit delay.
+   */
+  readonly onlyFromDisarmed?: true
 }
 
 /**
@@ -155,10 +160,16 @@ export type NcAlarmGrant = NcAlarmMoveGrant | NcAlarmArmAnywayGrant | NcAlarmByp
  * A granted action that ran and was REFUSED for a reason the person holding
  * the phone can act on — "the alarm changed since this notification". Its
  * message is shown on the page the tap lands on; any other throw stays the
- * generic "it did not work".
+ * generic "it did not work". `why` is the same reason as a word, for the app,
+ * which has its own sentence for it.
  */
+export type NcActionRefusalWhy = 'already-in-mode' | 'not-disarmed'
+
 export class NcActionRefusedError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly why?: NcActionRefusalWhy,
+  ) {
     super(message)
     this.name = 'NcActionRefusedError'
   }
@@ -345,9 +356,9 @@ const SNOOZE_ACTION_TTL_MS = 60 * 60_000
 /**
  * How long a DISARM button stays live: five minutes.
  *
- * The shortest TTL in this file, and deliberately shorter than the arm one.
- * Disarming is the only button in the system that REMOVES a protection, over a
- * link that travelled through a push relay — so the window in which a
+ * The shortest TTL in this file, and deliberately shorter than the one that arms
+ * a disarmed alarm. Disarming REMOVES a protection, and so can a mode change of an
+ * alarm that is not disarmed (it gets this window too), over a link that travelled through a push relay — so the window in which a
  * forwarded screenshot is worth anything is the walk from the door to the
  * keypad, and nothing longer. Past it the operator opens the app, which is
  * what the app is for.
@@ -358,7 +369,12 @@ export const ALARM_DISARM_TTL_MS = 5 * 60_000
 export type NcActionTtlSubject =
   | { readonly kind: 'run-action' }
   | { readonly kind: 'snooze' }
-  | { readonly kind: 'alarm'; readonly action: NcAlarmGrant['action'] }
+  | {
+      readonly kind: 'alarm'
+      readonly action: NcAlarmGrant['action']
+      /** An `arm` that runs only on a disarmed alarm ({@link NcAlarmMoveGrant}). */
+      readonly onlyFromDisarmed?: true
+    }
   | { readonly kind: 'addon-update' }
   | { readonly kind: 'server-update' }
   | { readonly kind: 'alert-invoke' }
@@ -384,7 +400,11 @@ export function actionTtlMs(subject: NcActionTtlSubject): number {
       // than a disarm, so it gets the ordinary window, not the disarm's five
       // minutes — the panel still refuses it once that arm is over.
       if (subject.action === 'bypass-input') return DEFAULT_ACTION_TTL_MS
-      return subject.action === 'disarm' ? ALARM_DISARM_TTL_MS : DEFAULT_ACTION_TTL_MS
+      // Arming a disarmed alarm only adds protection. Any other mode change can end a siren or a
+      // countdown, as a disarm does, so it lives as long as the disarm.
+      if (subject.action === 'arm' && subject.onlyFromDisarmed === true)
+        return DEFAULT_ACTION_TTL_MS
+      return ALARM_DISARM_TTL_MS
     case 'run-action':
       return DEFAULT_ACTION_TTL_MS
     // Fifteen minutes, the Action window — NOT the snooze hour. A snooze is

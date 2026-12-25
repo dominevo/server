@@ -21,6 +21,7 @@
 
 import type {
   AlarmArmMode,
+  AlarmStanding,
   NcRule,
   NcRuleActions,
   NotificationAction,
@@ -221,14 +222,14 @@ export function buildSnoozeButtons(input: BuildSnoozeButtonsInput): readonly Not
 // ── Alarm buttons ───────────────────────────────────────────────────
 
 /**
- * How many ARM buttons one notification may carry.
+ * How many MODES one notification may show, the current one included.
  *
  * Three, because the modes are a list the panel declares and a disarmed-alarm
  * notification with five buttons is a menu, not a notification. The order is
  * the panel's own `availableModes()` — the operator's configured preference,
  * not an alphabetical guess.
  */
-const MAX_ARM_BUTTONS = 3
+const MAX_MODES = 3
 
 /** Which alarm transition this notification is about. */
 export type NcAlarmButtonKind =
@@ -249,10 +250,23 @@ export type NcAlarmButtonMint = NcAlarmButtonGrantSpec & {
 }
 
 export type NcAlarmButtonGrantSpec =
-  | { readonly actionId: string; readonly action: 'arm'; readonly mode: AlarmArmMode }
+  | {
+      readonly actionId: string
+      readonly action: 'arm'
+      readonly mode: AlarmArmMode
+      /** Offered without the unlock, so it runs only while the alarm is still disarmed. */
+      readonly onlyFromDisarmed?: true
+    }
   | { readonly actionId: string; readonly action: 'disarm' }
-  | { readonly actionId: string; readonly action: 'arm-anyway'; readonly refusalId: string }
-  | ({ readonly actionId: string; readonly action: 'bypass-input' } & NcAlarmBypassableInput)
+  | {
+      readonly actionId: string
+      readonly action: 'arm-anyway'
+      readonly refusalId: string
+    }
+  | ({
+      readonly actionId: string
+      readonly action: 'bypass-input'
+    } & NcAlarmBypassableInput)
 
 /**
  * The ONE input a trigger notification is about — the (rule, device) pair whose
@@ -282,6 +296,11 @@ export interface BuildAlarmButtonsInput {
    *  no-op is doing the right thing; inventing a panel id would not be. */
   readonly panel: NcAlarmButtonPanel | null
   /**
+   * Where the alarm stood when the row was written: the mode it was in or heading to, or
+   * `disarmed`. Absent when the row does not say: every mode is then offered, behind the unlock.
+   */
+  readonly current?: AlarmStanding
+  /**
    * The refusal an `alarm-arm-refused` row reports, read off the ROW (frozen
    * at intake) — never the panel's latest one. Absent on a row an older addon
    * wrote, which then carries no Arm anyway.
@@ -306,9 +325,9 @@ export interface NcAlarmButtonLabels {
 }
 
 /**
- * Disarm, Bypass this input and Arm anyway weaken the alarm, so a notifier that can demand an
- * unlock asks for it first (planning#1550). Plain arming never carries this: it stays free on a
- * locked phone. A notifier without `actionUnlock` drops the variant and keeps the plain URL.
+ * Disarm, Bypass this input, Arm anyway and a mode change weaken the alarm, so a notifier that can
+ * demand an unlock asks for it first (planning#1550). Arming a disarmed alarm never carries this:
+ * it stays free on a locked phone. A notifier without `actionUnlock` drops the variant and keeps the plain URL.
  */
 function unlockFirst(
   input: BuildAlarmButtonsInput,
@@ -351,27 +370,32 @@ function bypassMarker(
 }
 
 /**
- * The one button an alarm notification should carry, and its mirror.
+ * The buttons an alarm notification carries.
  *
- * The state the notification reports decides it, because the alternative — a
+ * The state the notification reports decides them, because the alternative — a
  * fixed set — puts a Disarm button on a notification that says "disarmed":
  *
  * | notification | buttons |
  * | --- | --- |
- * | `alarm-arming`, `alarm-armed`, `alarm-pending` | **Disarma**, destructive |
- * | `alarm-triggered`, `alarm-rearmed`, `alarm-check-failed` | **Disarma**, destructive |
- * | `alarm-disarmed` | **Arma …** per declared (enabled) mode, max three |
- * | `alarm-arm-refused` | **Arma comunque**, bound to the row's refusal |
+ * | `alarm-arming`, `alarm-armed`, `alarm-pending`, `alarm-triggered`, `alarm-rearmed`, `alarm-check-failed` | **Disarm**, destructive, then the other modes |
+ * | `alarm-disarmed` | every mode |
+ * | `alarm-arm-refused` | **Arm anyway**, bound to the row's refusal, then the modes |
  * | `alarm-sensor-bypass` | nothing — it reports, there is nothing to undo |
  *
  * `alarm-triggered` and `alarm-pending` rows a RULE caused also carry **Bypass
- * this input**, bound to the row's (rule, input) pair: that one input stops
- * pressing the panel until the next disarm. It never cancels the countdown or
- * the siren already running — Disarm beside it does that.
+ * this input** after Disarm, bound to the row's (rule, input) pair: that one
+ * input stops pressing the panel until the next disarm. It never cancels the
+ * countdown or the siren already running — Disarm beside it does that.
  *
- * The `alarm-arming` row is the one that earns its keep: that notification
- * arrives at the START of the exit delay, so its Disarm is the only alarm
- * button an operator can press to cancel something rather than to undo it.
+ * The modes come LAST: a notifier with few slots keeps the first buttons.
+ *
+ * The mode the alarm is in is no button: a tap on it could only restart the exit
+ * delay. It is said in `alarm.current` of the first button, so it takes no slot
+ * and has no link, and the app draws it disabled. On a refusal the mode that was
+ * refused is not the current one: the alarm did not arm.
+ *
+ * `alarm-arming` arrives at the START of the exit delay, so its Disarm cancels
+ * something rather than undoing it.
  *
  * `destructive` on the disarm is a RENDERING hint and never a gate (D47) — what
  * actually bounds it is the five-minute TTL the minter gives that grant
@@ -383,28 +407,78 @@ function bypassMarker(
  * attention than the notification did.
  *
  * `panel.availableModes` ARE the enabled modes: Dominevo has no per-mode
- * disable setting, so the Arm buttons offer exactly what the panel declares.
+ * disable setting, so the modes shown are exactly what the panel declares.
  */
 export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly NotificationAction[] {
-  const panel = input.panel
-  if (panel === null) return []
-  if (input.kind === 'alarm-sensor-bypass') return []
-  if (input.kind === 'alarm-arm-refused') return armAnywayButton(input.refusalId, input)
+  if (input.panel === null || input.kind === 'alarm-sensor-bypass') return []
+  const current = input.kind === 'alarm-disarmed' ? 'disarmed' : input.current
+  const available = input.panel.availableModes
+  // Every list is built in the order it is drawn: the minter matches a link to its button by
+  // position, so a mode built before Disarm would hand Disarm's button the link that arms.
   if (input.kind === 'alarm-disarmed') {
-    return panel.availableModes.slice(0, MAX_ARM_BUTTONS).map((mode) => {
-      const actionId = `alarm-arm-${mode}`
-      return {
-        id: actionId,
-        label: input.labels.arm(mode),
-        url: input.mintUrl({ actionId, action: 'arm', mode }),
-        icon: 'arm',
-        mode: 'background',
-        alarm: { do: 'arm', mode },
-      }
-    })
+    return sayCurrent(modeButtons(input, available, current), current)
   }
+  if (input.kind === 'alarm-arm-refused') {
+    const buttons = [
+      ...armAnywayButton(input.refusalId, input),
+      ...modeButtons(input, available, current),
+    ]
+    // Nothing to draw as current on a disarmed alarm here: a refusal offers no Disarm.
+    return sayCurrent(buttons, current === 'disarmed' ? undefined : current)
+  }
+  return sayCurrent(
+    [disarmButton(input), ...bypassButton(input), ...modeButtons(input, available, current)],
+    current,
+  )
+}
+
+/** The same buttons, the first one saying where the alarm stands. */
+function sayCurrent(
+  buttons: readonly NotificationAction[],
+  current: AlarmStanding | undefined,
+): readonly NotificationAction[] {
+  if (current === undefined) return buttons
+  return buttons.map((button, index) =>
+    index === 0 && button.alarm !== undefined
+      ? { ...button, alarm: { ...button.alarm, current } }
+      : button,
+  )
+}
+
+/** One button per mode the alarm is not in: free from `disarmed`, behind the unlock from anywhere else. */
+function modeButtons(
+  input: BuildAlarmButtonsInput,
+  available: readonly AlarmArmMode[],
+  current: AlarmStanding | undefined,
+): readonly NotificationAction[] {
+  const others = available.filter((mode) => mode !== current)
+  const room = MAX_MODES - (others.length < available.length ? 1 : 0)
+  return others.slice(0, room).map((mode) => {
+    const actionId = `alarm-arm-${mode}`
+    const label = input.labels.arm(mode)
+    return {
+      id: actionId,
+      ...(current === 'disarmed'
+        ? {
+            label,
+            url: input.mintUrl({
+              actionId,
+              action: 'arm',
+              mode,
+              onlyFromDisarmed: true,
+            }),
+          }
+        : unlockFirst(input, label, { actionId, action: 'arm', mode })),
+      icon: 'arm',
+      mode: 'background',
+      alarm: { do: 'arm', mode },
+    }
+  })
+}
+
+function disarmButton(input: BuildAlarmButtonsInput): NotificationAction {
   const actionId = 'alarm-disarm'
-  const disarm: NotificationAction = {
+  return {
     id: actionId,
     ...unlockFirst(input, input.labels.disarm, { actionId, action: 'disarm' }),
     icon: 'disarm',
@@ -412,20 +486,22 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
     mode: 'background',
     alarm: { do: 'disarm' },
   }
+}
+
+function bypassButton(input: BuildAlarmButtonsInput): readonly NotificationAction[] {
   const bypassable = input.bypassable
   if (
     bypassable === undefined ||
     (input.kind !== 'alarm-triggered' && input.kind !== 'alarm-pending')
   ) {
-    return [disarm]
+    return []
   }
-  const bypassId = 'alarm-bypass-input'
+  const actionId = 'alarm-bypass-input'
   return [
-    disarm,
     {
-      id: bypassId,
+      id: actionId,
       ...unlockFirst(input, input.labels.bypassInput, {
-        actionId: bypassId,
+        actionId,
         action: 'bypass-input',
         ...bypassable,
       }),

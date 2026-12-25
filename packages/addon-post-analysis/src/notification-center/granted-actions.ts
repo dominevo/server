@@ -9,6 +9,8 @@ import type {
   NcAlarmArmAnywayGrant,
   NcAlarmBypassInputGrant,
   NcAlarmGrant,
+  NcAlarmMoveGrant,
+  NcActionRefusalWhy,
   NcRunActionGrant,
   NcServerUpdateGrant,
   NcAlertInvokeGrant,
@@ -45,6 +47,12 @@ export const ARM_ANYWAY_REJECTION_COPY: Readonly<Record<NcAlarmArmAnywayRejectio
   expired: 'This button expired — arm again from the app',
   used: 'Already used',
   'unknown-refusal': 'This refusal is no longer current — arm again',
+}
+/** What a pressed mode button that did nothing tells the person holding the phone. */
+export const ARM_REFUSAL_COPY: Readonly<Record<NcActionRefusalWhy, string>> = {
+  'already-in-mode': 'The alarm is already in this mode — nothing was changed',
+  'not-disarmed':
+    'The alarm is no longer disarmed — change its mode from the app or from its latest notification',
 }
 /** What a pressed Bypass that did nothing tells the person holding the phone. */
 export const BYPASS_INPUT_REFUSAL_COPY: Readonly<Record<NcAlarmInputBypassRefusal, string>> = {
@@ -156,6 +164,36 @@ export async function applyGrantedSnooze(
     },
   })
 }
+/**
+ * A mode button against the alarm as it is NOW (planning#1550). `arm()` starts a fresh machine: in
+ * the mode it is already in it would restart the exit delay or end a siren, so that tap does
+ * nothing; and a button offered on a disarmed alarm, which no phone unlocks for, runs only there.
+ */
+function refuseIdleOrStaleArm(
+  host: GrantedActionsHost,
+  panel: NcAlarmPanelPort,
+  grant: NcAlarmMoveGrant,
+): void {
+  const state = panel.currentState()
+  if (state === 'disarmed') return
+  const why: NcActionRefusalWhy | null =
+    panel.currentTarget() === `armed_${grant.mode ?? ''}`
+      ? 'already-in-mode'
+      : grant.onlyFromDisarmed === true
+        ? 'not-disarmed'
+        : null
+  if (why === null) return
+  host.logger.info('alarm mode button did nothing', {
+    tags: { deviceId: panel.deviceId },
+    meta: {
+      reason: why,
+      mode: grant.mode ?? null,
+      state,
+      targetId: grant.targetId ?? null,
+    },
+  })
+  throw new NcActionRefusedError(ARM_REFUSAL_COPY[why], why)
+}
 /** Arm or disarm the panel a button granted. Throws when the panel is gone —
  *  the plane turns that into the page that says so. */
 export async function applyGrantedAlarm(
@@ -175,6 +213,7 @@ export async function applyGrantedAlarm(
   if (grant.action === 'arm-anyway') return host.applyGrantedArmAnyway(panel, grant)
   // In-process too: the alarm-panel cap has no notion of a rule's input.
   if (grant.action === 'bypass-input') return host.applyGrantedBypassInput(panel, grant)
+  if (grant.action === 'arm') refuseIdleOrStaleArm(host, panel, grant)
   if (host.deps.actuate === undefined) throw new Error('no actuator is wired on this node')
   // Through the SAME seam a rule's step takes: no `origin`, because nobody
   // is attributing this to a detection — a person pressed it.

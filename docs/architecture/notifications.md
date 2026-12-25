@@ -1854,7 +1854,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   the media by delivery id (`Attachment.sizeBytes`); a link it never held stays `null`. Under the
   4 KB budget the shrink gives up, in order: the open target, an alarm button's `alarm.device`, then
   its whole `alarm` (none of the three costs the phone a button or a picture, so the push does not
-  count as trimmed), media (tail first), every attachment, buttons, body
+  count as trimmed), the other alarm modes offered beside Disarm or Arm anyway, media (tail first), every attachment, buttons, body
   text, the tap URL, the face look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`. `content` (the path of the
   drawing) and `rep: 1` beside it (the body only repeats that drawing: "Closed, then opened") leave together,
@@ -4149,9 +4149,9 @@ radii are not the same:
 
 | kind | TTL | why |
 | --- | --- | --- |
-| `sequence`, and an alarm **arm** | 15 min | it moves something physical |
+| `sequence`, and an alarm **arm** offered on a disarmed alarm | 15 min | it moves something physical |
 | `snooze` | 60 min | at worst it silences the person the notification was already addressed to, for a bounded window they can end from the app — and the moment it is wanted is not the moment it arrived |
-| alarm **disarm** | 5 min | the only button that REMOVES a protection; the window is the walk from the door to the keypad |
+| alarm **disarm**, and an alarm **arm** offered in any other state (a mode change) | 5 min | they can REMOVE a protection: a mode change ends a siren or a countdown as a disarm does; the window is the walk from the door to the keypad |
 | `addon-update` | 15 min | it restarts every addon it names on a whole node; an operator reading the notification an hour later opens the app, which is where the same notification's tap target already points |
 
 A snooze grant freezes `userId` at MINT, which is what makes a public callback
@@ -4163,41 +4163,69 @@ digest of what it hid re-delivers exactly what the operator said they did not
 want (an app-created window keeps the default ON).
 
 Alarm buttons are decided by the transition the ROW reports, not the panel's
-state now (`buildAlarmButtons` in `action-buttons.ts`): `alarm-disarmed` carries
-one **Arma** per `availableModes()` (max three — Dominevo has no per-mode enable,
-so the available modes ARE the enabled ones); `alarm-arm-refused` carries one
-destructive **Arm anyway** bound to the row's frozen `refusalId` (no id, no
-button, one debug line; TTL `ARM_ANYWAY_TTL_MS`, 5 min — see the alarm section
-below); `alarm-sensor-bypass` carries none; every other alarm kind (`arming`,
-`armed`, `pending`, `triggered`, `rearmed`, `check-failed`) carries one
-destructive **Disarma**. A `triggered` or `pending` row a RULE caused also
-carries **Bypass until disarm** (`alarm-bypass-input`, not destructive, TTL 15
-min), bound to the (rule, input) pair the row froze in `alarmSource` — see
-"Bypassing one input until disarm" below. The panel's own announcement rows
+state now (`buildAlarmButtons` in `action-buttons.ts`). Every kind but
+`alarm-sensor-bypass` offers the panel's modes (`availableModes()`, max three with
+the current one — Dominevo has no per-mode enable, so the available modes ARE the
+enabled ones):
+
+- `alarm-disarmed`: one **Arma** per mode.
+- `alarm-arm-refused`: one destructive **Arm anyway** bound to the row's frozen
+  `refusalId` (no id, no button, one debug line; TTL `ARM_ANYWAY_TTL_MS`, 5 min —
+  see the alarm section below), then the modes. The refused mode is one of them:
+  the alarm did not arm in it.
+- every other kind (`arming`, `armed`, `pending`, `triggered`, `rearmed`,
+  `check-failed`): one destructive **Disarma**, then the other modes. A `triggered`
+  or `pending` row a RULE caused also carries **Bypass until disarm**
+  (`alarm-bypass-input`, not destructive, TTL 15 min) between the two, bound to the
+  (rule, input) pair the row froze in `alarmSource` — see "Bypassing one input until
+  disarm" below.
+
+The modes come last because a notifier with few slots keeps the first buttons.
+
+**The current mode is said, never offered** (planning#1550). The row freezes where
+the alarm stood (`data.currentMode`: `disarmed`, or the mode it was in or heading
+to); that mode gets no link and takes no slot, and `alarm.current` of the first
+button names it so the app can draw it disabled. It is what the hub knew when it
+wrote the row. What a tap may do is decided on the live alarm (`refuseIdleOrStaleArm` in
+`granted-actions.ts`):
+
+- the mode the alarm is already in, or heading to: nothing runs, so the exit delay
+  is not restarted and a siren is not ended; the answer is a sentence and
+  `why: 'already-in-mode'`;
+- an arm offered on a disarmed alarm, once the alarm is no longer disarmed: nothing
+  runs, `why: 'not-disarmed'`. That button asks for no unlock, so it must not change
+  an armed or a ringing alarm (`onlyFromDisarmed` on the grant).
+
+The panel's own announcement rows
 (`nc-alarm-announce`) get these buttons too — until D630 they minted nothing,
 because that id is not a stored rule. A node with no panel produces none, and
 says so at INFO.
 
-The buttons that weaken the alarm (Disarm, Bypass until disarm, Arm anyway) also
-carry `unlock.url` (planning#1550), so a phone asks for its unlock before it runs
-them; plain arming stays free on a locked phone. They have no confirm page behind
+The buttons that can weaken the alarm (Disarm, Bypass until disarm, Arm anyway, and a
+mode change in any state but disarmed) also carry `unlock.url` (planning#1550), so a
+phone asks for its unlock before it runs them; arming a disarmed alarm stays free on a
+locked phone. A row that does not say where the alarm stood asks for the unlock on
+every mode. They have no confirm page behind
 them, so when that second link cannot be signed the button is left out with a WARN,
 unless the target discards the unlock anyway (`NcTargetRef.discardsUnlock`): it then
 keeps the plain button. The unlock link runs only on a POST; a GET gets the confirm page.
 **The unlock is asked by the phone, not proven to the hub:** `POST action/<dlv>/<code>`
 checks whose delivery it is and that the code is unspent, nothing about an unlock.
 A notifier with no `actionUnlock` that is not the app keeps the plain link and its
-single tap.
+single tap, for a mode change as for Disarm.
 
 **An alarm button says what it does** (`NotificationAction.alarm`, copied onto the
-push's `RULE` entry; the degrade engine drops it for every other notifier), so the app can draw its own alarm controls; labels, icons and
-order are what they were, and an app that does not read it shows plain buttons.
+push's `RULE` entry; the degrade engine drops it for every other notifier), so the app can draw its own alarm controls; an app that does not read it shows plain buttons.
 
 | `do` | with |
 | --- | --- |
 | `arm` | `mode` |
 | `disarm`, `arm-anyway` | nothing |
 | `bypass-input` | `device`: the name of the device left out, at most 64 UTF-8 bytes, cut on a whole character; absent when it could not be read. `camera: true` when that device is the camera itself, not a sensor linked to it |
+
+The first alarm button of a notification also carries `current`: `disarmed` or a mode,
+absent when the row does not say or a refusal reports a disarmed alarm. An app that does
+not read it draws the buttons and no current mode.
 
 It names the button and grants nothing: the code still runs the grant it was minted for.
 
@@ -5256,13 +5284,13 @@ switch was off now receives everything. No target ⇒ one
 
 | Kind | When | Button |
 | --- | --- | --- |
-| `alarm-arm-refused` | an arm met an open covered opening | Arm anyway |
-| `alarm-check-failed` | the openings could not be read; armed unchecked | Disarma |
-| `alarm-arming` | the exit delay starts (none when it is 0) | Disarma |
-| `alarm-armed` | the mode is armed | Disarma |
-| `alarm-pending` | the entry delay starts; carries the seconds left | Disarma (+ Bypass when a rule caused it) |
-| `alarm-triggered` | the siren | Disarma (+ Bypass when a rule caused it) |
-| `alarm-rearmed` | `triggered → armed_X` after `triggeredDurationSec` | Disarma |
+| `alarm-arm-refused` | an arm met an open covered opening | Arm anyway, then one Arma per mode |
+| `alarm-check-failed` | the openings could not be read; armed unchecked | Disarma, then the other modes |
+| `alarm-arming` | the exit delay starts (none when it is 0) | Disarma, then the other modes |
+| `alarm-armed` | the mode is armed | Disarma, then the other modes |
+| `alarm-pending` | the entry delay starts; carries the seconds left | Disarma (+ Bypass when a rule caused it), then the other modes |
+| `alarm-triggered` | the siren | Disarma (+ Bypass when a rule caused it), then the other modes |
+| `alarm-rearmed` | `triggered → armed_X` after `triggeredDurationSec` | Disarma, then the other modes |
 | `alarm-sensor-bypass` | an excluded device's trigger was ignored, or it closed and opened and is monitored again; the row is about the SENSOR | — |
 | `alarm-disarmed` | from any state; carries `previous` | one Arma per mode |
 

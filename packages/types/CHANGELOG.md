@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An alarm button says which mode the alarm was in when its notification was sent (#1550)
+
 ### Changed
 
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify

@@ -14,200 +14,32 @@
  * alarm-family rule's targets (panel announceTargets are retired).
  */
 
-import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
-import { IncomingMessage, ServerResponse } from 'node:http'
-import { Socket } from 'node:net'
-import {
-  type AlarmArmMode,
-  DeviceType,
-  type IScopedLogger,
-  NcRuleInputSchema,
-} from '@dominevo/types'
+import { NcRuleInputSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { NcActionPlane } from '../action-plane.js'
-import { buildActionUrl } from '../action-token.js'
+import { ARM_ANYWAY_TTL_MS, type NcAlarmPanelDevice } from '../alarm/alarm-panel-device.js'
+import type { NcOutboxEntry } from '../outbox.js'
 import {
-  makePanelContext,
-  type NcTestLogLine,
-  type NcTestPanelCap,
-  TEST_PANEL_ID,
-} from '../alarm/__tests__/panel-test-context.js'
-import type { NcAlarmOpenDevice } from '../alarm/alarm-arm-guard.js'
-import { ARM_ANYWAY_TTL_MS, NcAlarmPanelDevice } from '../alarm/alarm-panel-device.js'
-import { ncAlarmPanelPort } from '../alarm/alarm-panel-port.js'
-import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
-import { NotificationCenter } from '../index.js'
-import { type NcOutboxEntry, rowToEntry } from '../outbox.js'
-import { resolvePruneWindows } from '../prune-windows.js'
-import { makeFakeDeviceSettings } from './fake-device-settings.js'
-
-const BASE = 'https://dominevo.example.top'
-const ROUTE_PREFIX = '/addon/pipeline-analytics/nc-action'
-const SECRET = 'per-install-secret'
-const PANEL_ID = TEST_PANEL_ID
-const PORCH = 3243
-const GARAGE = 4001
-
-const PORCH_OPEN: NcAlarmOpenDevice = {
-  deviceId: PORCH,
-  name: 'Finestra porch',
-  state: 'open',
-  controllable: false,
-  cap: 'contact',
-}
-const GARAGE_OPEN: NcAlarmOpenDevice = {
-  deviceId: GARAGE,
-  name: 'Garage',
-  state: 'open',
-  controllable: false,
-  cap: 'contact',
-}
-
-const TARGETS: readonly NcTargetRef[] = [
-  { id: 'tgt-phone', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },
-  { id: 'tgt-tablet', addonId: 'notifiers', name: 'tablet', kind: 'ntfy', enabled: true },
-]
-
-interface Harness {
-  readonly center: NotificationCenter
-  readonly panel: NcAlarmPanelDevice
-  readonly cap: NcTestPanelCap
-  readonly plane: NcActionPlane
-  readonly sends: NcSendInput[]
-  readonly logs: NcTestLogLine[]
-  /** The centre's own logger — spied on by the no-target case. */
-  readonly ncLogger: IScopedLogger
-  /** What the openings guard answers, per mode. */
-  readonly open: Map<AlarmArmMode, NcAlarmOpenDevice[]>
-  rows(): NcOutboxEntry[]
-}
-
-const centers: NotificationCenter[] = []
-const panels: NcAlarmPanelDevice[] = []
+  type AlarmButtonWorld,
+  BASE,
+  closeAlarmButtonWorlds,
+  flush,
+  GARAGE,
+  GARAGE_OPEN,
+  makeAlarmButtonWorld,
+  makeAlarmRule,
+  PANEL_ID,
+  PORCH,
+  PORCH_OPEN,
+  tap,
+} from './support/alarm-button-world.js'
 
 afterEach(async () => {
-  for (const p of panels.splice(0)) p.stopCountdown()
-  await Promise.all(centers.splice(0).map((c) => c.stop()))
+  await closeAlarmButtonWorlds()
   vi.useRealTimers()
 })
 
-/**
- * A real `ServerResponse` that keeps the body instead of writing it to a
- * socket — the handler uses only `writeHead` and `end`. No cast.
- */
-class CapturedResponse extends ServerResponse {
-  body = ''
-  override end(chunk?: unknown): this {
-    if (typeof chunk === 'string') this.body = chunk
-    return this
-  }
-}
-
-/** A real `IncomingMessage` for the public action route. */
-function actionRequest(path: string): IncomingMessage {
-  const req = new IncomingMessage(new Socket())
-  req.url = path
-  req.method = 'POST'
-  return req
-}
-
-/** Let the centre's serialized evaluation chain and the outbox writes run. */
-async function flush(): Promise<void> {
-  for (let i = 0; i < 40; i += 1) {
-    await new Promise<void>((resolve) => setImmediate(resolve))
-  }
-}
-
-async function makeHarness(persisted: Record<string, unknown>): Promise<Harness> {
-  const world = makeNcRecords()
-  const sends: NcSendInput[] = []
-  const logs: NcTestLogLine[] = []
-  const open = new Map<AlarmArmMode, NcAlarmOpenDevice[]>()
-  const { ctx, cap } = makePanelContext({ ...persisted }, logs)
-  const panel = new NcAlarmPanelDevice(ctx)
-  panels.push(panel)
-  let built: NotificationCenter | null = null
-  const ncLogger = makeSilentLogger()
-  const center = new NotificationCenter({
-    deviceSettings: makeFakeDeviceSettings(),
-    records: world.records,
-    logger: ncLogger,
-    pruneWindows: async () => resolvePruneWindows({}),
-    dispatcher: {
-      listTargets: async () => TARGETS,
-      send: async (input) => {
-        sends.push(input)
-        return { success: true }
-      },
-      getMediaForOwner: async () => [],
-      getDeviceName: async () => null,
-      buildActions: (input) => built?.mintButtons(input) ?? Promise.resolve([]),
-    },
-    listObjectEventsSince: async () => [],
-    listRecentTracks: async () => [],
-    listDeviceIdentities: async () => [
-      { deviceId: PANEL_ID, type: DeviceType.AlarmPanel, name: 'Allarme', isCamera: false },
-      { deviceId: PORCH, type: DeviceType.Sensor, name: 'Finestra porch', isCamera: false },
-      { deviceId: GARAGE, type: DeviceType.Sensor, name: 'Garage', isCamera: false },
-    ],
-    // The cap calls a plain-arm / disarm button makes, landing on the REAL
-    // panel's provider — the same seam the addon wires.
-    actuate: async ({ cap: capName, method, args }) => {
-      if (capName !== 'alarm-panel') return
-      const provider = cap()
-      if (method === 'disarm') await provider.disarm({ deviceId: PANEL_ID })
-      if (method === 'arm') {
-        const mode = args['mode']
-        if (mode === 'home' || mode === 'away' || mode === 'night') {
-          await provider.arm({ deviceId: PANEL_ID, mode })
-        }
-      }
-    },
-    mintActionUrl: async ({ id, expMs }) =>
-      buildActionUrl({ baseUrl: BASE, routePrefix: ROUTE_PREFIX, id, secret: SECRET, expMs }),
-    drainIntervalMs: 3_600_000,
-    ruleReloadIntervalMs: 3_600_000,
-  })
-  built = center
-  centers.push(center)
-  await center.start({ evaluation: true })
-  await center.whenHydrated()
-  center.setAlarmPanel(ncAlarmPanelPort(panel))
-  panel.setPublishHook((report) => center.onAlarmPublish(report))
-  // A CONTROLLABLE openings read; the announcements are the centre's own.
-  const announcer = center.alarmArmGuard()
-  panel.setArmGuard({
-    openings: async (mode) => ({ open: [...(open.get(mode) ?? [])], unknown: [] }),
-    secureOnArm: (devices) => announcer.secureOnArm(devices),
-    announceRefusal: (input) => announcer.announceRefusal(input),
-    announceCheckFailed: (input) => announcer.announceCheckFailed(input),
-  })
-  const plane = new NcActionPlane({
-    registry: center.actionTokenRegistry,
-    secret: SECRET,
-    logger: makeSilentLogger(),
-    run: (grant) => center.runGrantedAction(grant),
-  })
-  return {
-    center,
-    panel,
-    cap: cap(),
-    plane,
-    sends,
-    logs,
-    ncLogger,
-    open,
-    rows: () =>
-      [...(ncTable(world, 'outbox')?.entries() ?? [])]
-        .map(([id, data]) => rowToEntry(id, data))
-        .filter((entry): entry is NcOutboxEntry => entry !== null)
-        .toSorted((a, b) => a.createdAt - b.createdAt),
-  }
-}
-
 /** The refusal rows, oldest first. */
-function refusalRows(h: Harness, targetId = 'tgt-phone'): NcOutboxEntry[] {
+function refusalRows(h: AlarmButtonWorld, targetId = 'tgt-phone'): NcOutboxEntry[] {
   return h
     .rows()
     .filter(
@@ -216,7 +48,7 @@ function refusalRows(h: Harness, targetId = 'tgt-phone'): NcOutboxEntry[] {
 }
 
 /** Drain, and return the Arm anyway URL of the LAST push to `targetId`. */
-async function armAnywayUrl(h: Harness, targetId = 'tgt-phone'): Promise<string> {
+async function armAnywayUrl(h: AlarmButtonWorld, targetId = 'tgt-phone'): Promise<string> {
   await h.center.drainNow()
   const push = h.sends.filter((s) => s.targetId === targetId).at(-1)
   const button = push?.notification.actions?.find((a) => a.id === 'alarm-arm-anyway')
@@ -224,15 +56,8 @@ async function armAnywayUrl(h: Harness, targetId = 'tgt-phone'): Promise<string>
   return button.url
 }
 
-async function tap(h: Harness, url: string): Promise<string> {
-  const req = actionRequest(url.slice(BASE.length))
-  const res = new CapturedResponse(req)
-  await h.plane.handler(req, res)
-  return res.body
-}
-
 /** Arm away with Porch open — the refusal every case starts from. */
-async function refuseAway(h: Harness): Promise<string> {
+async function refuseAway(h: AlarmButtonWorld): Promise<string> {
   h.open.set('away', [PORCH_OPEN])
   const outcome = await h.panel.armWith('away')
   if (outcome.outcome !== 'refused') throw new Error(`expected a refusal, got ${outcome.outcome}`)
@@ -240,28 +65,9 @@ async function refuseAway(h: Harness): Promise<string> {
   return outcome.refusalId
 }
 
-async function makeAlarmRule(
-  center: NotificationCenter,
-  targetIds: readonly string[],
-  kinds: readonly string[],
-): Promise<string> {
-  const { rule } = await center.buildProvider().createRule({
-    caller: { userId: 'admin', isAdmin: true },
-    rule: NcRuleInputSchema.parse({
-      name: 'Allarme',
-      delivery: 'system-event',
-      groupWithinSec: 0,
-      conditions: { systemEvent: { kinds: [...kinds] } },
-      targets: targetIds.map((targetId) => ({ targetId })),
-      throttle: { cooldownSec: 0, scope: 'rule' },
-    }),
-  })
-  return rule.id
-}
-
 describe('the Arm anyway on a refusal notification', () => {
   it('the refusal row freezes its id, and the button grants ONLY that id', async () => {
-    const h = await makeHarness({ announceTargets: [] })
+    const h = await makeAlarmButtonWorld({ announceTargets: [] })
     const ruleId = await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
     const refusalId = await refuseAway(h)
     const row = refusalRows(h)[0]
@@ -272,7 +78,12 @@ describe('the Arm anyway on a refusal notification', () => {
     // The body PINNED: the open sensor, then the button's own name.
     expect(push?.body).toBe('Open:\n• Finestra porch\nTap “Arm anyway” to arm with them excluded.')
     const button = push?.actions?.find((a) => a.id === 'alarm-arm-anyway')
-    expect(push?.actions).toHaveLength(1)
+    expect(push?.actions?.map((a) => a.id)).toEqual([
+      'alarm-arm-anyway',
+      'alarm-arm-home',
+      'alarm-arm-away',
+      'alarm-arm-night',
+    ])
     expect(button?.destructive).toBe(true)
     // Background POST, like every alarm button (aaf37d743).
     expect(button?.mode).toBe('background')
@@ -297,7 +108,10 @@ describe('the Arm anyway on a refusal notification', () => {
   })
 
   it('a notifier that is not the app gets its Disarm link, the debug tools on or off', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+    })
     await h.center.buildProvider().createRule({
       caller: { userId: 'admin', isAdmin: true },
       rule: NcRuleInputSchema.parse({
@@ -315,13 +129,20 @@ describe('the Arm anyway on a refusal notification', () => {
     await h.center.drainNow()
     for (const targetId of ['tgt-phone', 'tgt-tablet']) {
       const actions = h.sends.find((s) => s.targetId === targetId)?.notification.actions ?? []
-      expect(actions.map((a) => a.id)).toEqual(['alarm-disarm'])
-      expect(actions[0]?.url).toContain(BASE)
+      expect(actions.map((a) => a.id)).toEqual([
+        'alarm-disarm',
+        'alarm-arm-away',
+        'alarm-arm-night',
+      ])
+      for (const action of actions) expect(action.url).toContain(BASE)
     }
   })
 
   it('BOUND TO ITS REFUSAL: the tap arms around exactly what the refusal showed', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 30 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 30,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
     await refuseAway(h)
     const body = await tap(h, await armAnywayUrl(h))
@@ -331,7 +152,10 @@ describe('the Arm anyway on a refusal notification', () => {
   })
 
   it('ONE-SHOT: the same token twice is refused, a second token for the refusal is "used"', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 30 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 30,
+    })
     await makeAlarmRule(h.center, ['tgt-phone', 'tgt-tablet'], ['alarm-arm-refused'])
     await refuseAway(h)
     const phone = await armAnywayUrl(h, 'tgt-phone')
@@ -345,7 +169,10 @@ describe('the Arm anyway on a refusal notification', () => {
   })
 
   it('STALE: the operator armed home from the app in between — nothing is armed away', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
     await refuseAway(h)
     const url = await armAnywayUrl(h)
@@ -372,7 +199,10 @@ describe('the Arm anyway on a refusal notification', () => {
   it('EXPIRED: past ARM_ANYWAY_TTL_MS the token is dead, and so is the refusal', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(1_800_000_000_000))
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 30 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 30,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
     const refusalId = await refuseAway(h)
     const url = await armAnywayUrl(h)
@@ -383,7 +213,10 @@ describe('the Arm anyway on a refusal notification', () => {
   })
 
   it('NEW BLOCKER: the tap refuses again, and the NEW refusal has its own button', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 30 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 30,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
     const first = await refuseAway(h)
     const url = await armAnywayUrl(h)
@@ -413,7 +246,7 @@ describe('every transition reaches alarm-rule targets (panel announce retired)',
   it('arming, armed, pending, triggered, rearmed, disarmed — in order, to t1', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     vi.setSystemTime(new Date(1_800_000_000_000))
-    const h = await makeHarness({
+    const h = await makeAlarmButtonWorld({
       announceTargets: [],
       exitDelaySec: 30,
       entryDelaySec: 20,
@@ -460,7 +293,10 @@ describe('every transition reaches alarm-rule targets (panel announce retired)',
   })
 
   it('a rule delivers once — there is no second panel-announce push', async () => {
-    const h = await makeHarness({ announceTargets: ['tgt-tablet'], exitDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: ['tgt-tablet'],
+      exitDelaySec: 0,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-armed'])
     await h.panel.armWith('home')
     await flush()
@@ -471,7 +307,10 @@ describe('every transition reaches alarm-rule targets (panel announce retired)',
   })
 
   it('with no alarm rule, a transition enqueues nothing', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+    })
     await h.panel.armWith('home')
     await flush()
     expect(h.rows()).toEqual([])
@@ -496,7 +335,7 @@ function pirMatch(ruleId: string): Parameters<NcAlarmPanelDevice['triggerFromRul
 }
 
 /** Drain, and return the Bypass button of the last push to `targetId` that carries one. */
-async function bypassUrl(h: Harness, targetId = 'tgt-phone'): Promise<string> {
+async function bypassUrl(h: AlarmButtonWorld, targetId = 'tgt-phone'): Promise<string> {
   await h.center.drainNow()
   const push = h.sends
     .filter((s) => s.targetId === targetId)
@@ -510,14 +349,23 @@ describe('the Bypass-this-input button on an alarm trigger notification', () => 
   const SOURCE_RULE = 'rule-perimetro'
 
   it('the triggered push carries Bypass beside Disarm, and its grant names ONLY the (rule, input)', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0, entryDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+      entryDelaySec: 0,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-triggered'])
     await h.panel.armWith('away')
     expect(h.panel.triggerFromRule(pirMatch(SOURCE_RULE))).toBe('accepted')
     await flush()
     const url = await bypassUrl(h)
     const push = h.sends.at(-1)?.notification
-    expect(push?.actions?.map((a) => a.id)).toEqual(['alarm-disarm', 'alarm-bypass-input'])
+    expect(push?.actions?.map((a) => a.id)).toEqual([
+      'alarm-disarm',
+      'alarm-bypass-input',
+      'alarm-arm-home',
+      'alarm-arm-night',
+    ])
     const button = push?.actions?.find((a) => a.id === 'alarm-bypass-input')
     expect(button?.mode).toBe('background')
     const id = decodeURIComponent(new URL(url).pathname.split('/').at(-1) ?? '')
@@ -538,7 +386,7 @@ describe('the Bypass-this-input button on an alarm trigger notification', () => 
   })
 
   it('the tap bypasses that input: the next match is dropped, the siren is not cancelled', async () => {
-    const h = await makeHarness({
+    const h = await makeAlarmButtonWorld({
       announceTargets: [],
       exitDelaySec: 0,
       entryDelaySec: 0,
@@ -562,7 +410,11 @@ describe('the Bypass-this-input button on an alarm trigger notification', () => 
   })
 
   it('a tap after the alarm was DISARMED bypasses nothing and says why', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0, entryDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+      entryDelaySec: 0,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-triggered'])
     await h.panel.armWith('away')
     h.panel.triggerFromRule(pirMatch(SOURCE_RULE))
@@ -574,7 +426,11 @@ describe('the Bypass-this-input button on an alarm trigger notification', () => 
   })
 
   it('a FORGED signature is refused before anything runs (token-only auth, D47)', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0, entryDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+      entryDelaySec: 0,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-triggered'])
     await h.panel.armWith('away')
     h.panel.triggerFromRule(pirMatch(SOURCE_RULE))
@@ -590,7 +446,11 @@ describe('the Bypass-this-input button on an alarm trigger notification', () => 
   })
 
   it('the app bridge bypasses a REAL alarm rule input, and the live view reports it', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0, entryDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+      entryDelaySec: 0,
+    })
     const { rule } = await h.center.buildProvider().createRule({
       caller: { userId: 'admin', isAdmin: true },
       rule: NcRuleInputSchema.parse({
@@ -642,13 +502,21 @@ describe('the Bypass-this-input button on an alarm trigger notification', () => 
   })
 
   it('a MANUAL trigger (no rule, no input) carries no Bypass button', async () => {
-    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0, entryDelaySec: 0 })
+    const h = await makeAlarmButtonWorld({
+      announceTargets: [],
+      exitDelaySec: 0,
+      entryDelaySec: 0,
+    })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-triggered'])
     await h.panel.armWith('away')
     await h.cap.trigger({ deviceId: PANEL_ID })
     await flush()
     await h.center.drainNow()
     const push = h.sends.at(-1)?.notification
-    expect(push?.actions?.map((a) => a.id)).toEqual(['alarm-disarm'])
+    expect(push?.actions?.map((a) => a.id)).toEqual([
+      'alarm-disarm',
+      'alarm-arm-home',
+      'alarm-arm-night',
+    ])
   })
 })
