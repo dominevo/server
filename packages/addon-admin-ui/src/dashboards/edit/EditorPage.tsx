@@ -19,6 +19,7 @@ import { type DashboardBase, dashboardPath } from '../view/dashboard-path'
 import { StaleNotice } from '../view/PageCanvas'
 import { devicesOf } from '../view/page-parts'
 import { LoadingPage } from '../view/states'
+import { useAddonWidgetsReread } from '../widgets/use-addon-widgets'
 import { CatalogueColumn } from './CataloguePanels'
 import { EditorCanvas } from './EditorCanvas'
 import { EditorDialogs, type EditorQuestion } from './EditorDialogs'
@@ -148,6 +149,7 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const openSettings = useCallback((widgetId: string) => ask({ kind: 'settings', widgetId }), [ask])
   const deviceIds = useMemo(() => devicesOf(page), [page])
   const tiles = usePageTiles(callerId, deviceIds)
+  useAddonWidgetsReread(page)
   const beside = width >= CATALOGUE_BESIDE_PX
 
   const cancel = async (): Promise<void> => {

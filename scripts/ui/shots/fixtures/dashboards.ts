@@ -170,9 +170,10 @@ const listedOf = (addonId: string, texts: Texts, widgets: readonly WidgetMetadat
 
 const ANALYTICS = await createAnalyticsWidgetsProvider().listWidgets()
 
-/** `?widgets=none`, `failed` or `pending`: the answers without a list. */
+/** `?widgets=none`, `failed` or `pending`: the answers without a list; `starting`: an addon not up yet. */
 function listWidgets(): unknown {
-  switch (new URLSearchParams(window.location.search).get('widgets')) {
+  const wanted = new URLSearchParams(window.location.search).get('widgets')
+  switch (wanted) {
     case 'none':
       return []
     case 'failed':
@@ -181,7 +182,7 @@ function listWidgets(): unknown {
       return { __hang: true }
     default:
       return [
-        ...ADDON_WIDGETS,
+        ...(wanted === 'starting' ? [] : ADDON_WIDGETS),
         ...listedOf('pipeline-analytics', textsIn(analyticsEn, analyticsIt), ANALYTICS),
         ...listedOf('stream-broker', textsIn(brokerEn, brokerIt), streamBrokerWidgets),
       ]

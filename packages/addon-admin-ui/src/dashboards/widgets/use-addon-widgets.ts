@@ -1,12 +1,13 @@
 /** The widgets addons bring, as the hub lists them. */
-import type { DashboardWidget } from '@dominevo/types/client'
+import type { DashboardPage, DashboardWidget } from '@dominevo/types/client'
 import {
   useOptionalWidgetRegistry,
   type WidgetMetadataEntry,
   type WidgetRegistry,
 } from '@dominevo/ui-library'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PageTiles } from '../data/page-tiles'
+import { type PageTiles, SAFETY_READ_MS } from '../data/page-tiles'
 import { textSetting } from './widget-props'
 
 /** The version of what a dashboard gives a widget of an addon; a widget may ask for a newer one. */
@@ -16,10 +17,15 @@ export const DASHBOARD_HOST_API = 1
 export type AddonWidgetRead =
   | { readonly status: 'pending' }
   | { readonly status: 'failed' }
-  /** The hub answered: it is not installed, or it is not made for a dashboard. */
+  /** The list has nothing of its addon, which may be gone or still starting. */
+  | { readonly status: 'missing' }
+  /** Its addon has no such widget, or it is not made for a dashboard. */
   | { readonly status: 'not-here' }
   | { readonly status: 'newer'; readonly entry: WidgetMetadataEntry; readonly hostApi: number }
   | { readonly status: 'ok'; readonly entry: WidgetMetadataEntry }
+
+/** `<addonId>/<stableId>` */
+export const addonOf = (widgetId: string): string => widgetId.split('/', 1)[0] ?? widgetId
 
 export function readAddonWidget(
   registry: WidgetRegistry | null,
@@ -27,8 +33,11 @@ export function readAddonWidget(
 ): AddonWidgetRead {
   const entry = registry?.metadata(widgetId)
   if (!entry) {
-    const listState = registry?.listState ?? 'answered'
-    return { status: listState === 'answered' ? 'not-here' : listState }
+    if (!registry) return { status: 'not-here' }
+    if (registry.listState !== 'answered') return { status: registry.listState }
+    const addonId = addonOf(widgetId)
+    const addonAnswered = registry.listAll().some((one) => one.addonId === addonId)
+    return { status: addonAnswered ? 'not-here' : 'missing' }
   }
   const { hostApi = 1, integrationContext } = entry.requires
   // A dashboard belongs to no integration, and is not the sign-in page.
@@ -38,6 +47,28 @@ export function readAddonWidget(
   return hostApi > DASHBOARD_HOST_API
     ? { status: 'newer', entry, hostApi }
     : { status: 'ok', entry }
+}
+
+/**
+ * The list holds only the addons that are up: while a widget of the page is missing from it, it is
+ * read again. A hidden page asks nothing.
+ */
+export function useAddonWidgetsReread(page: DashboardPage): void {
+  const registry = useOptionalWidgetRegistry()
+  const missing =
+    registry !== null &&
+    page.sections.some(({ widgets }) =>
+      widgets.some((one) => one.source === 'addon' && !registry.metadata(one.widgetId)),
+    )
+  const latest = useRef(registry)
+  latest.current = registry
+  useEffect(() => {
+    if (!missing) return
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') latest.current?.reload()
+    }, SAFETY_READ_MS)
+    return () => clearInterval(timer)
+  }, [missing])
 }
 
 /** What a widget is called: its title, else its own name for one of an addon, else its device. */

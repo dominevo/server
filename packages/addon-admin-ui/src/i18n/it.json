@@ -16279,7 +16279,8 @@
       "camera": "Telecamera",
       "sensor-chart": "Grafico",
       "scene-button": "Scena",
-      "media-player": "Lettore multimediale"
+      "media-player": "Lettore multimediale",
+      "notReady": "Non ancora pronto, riprova"
     },
     "tile": {
       "device": "Dispositivo",

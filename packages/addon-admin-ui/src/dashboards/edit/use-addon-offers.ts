@@ -6,7 +6,7 @@ import {
 } from '@dominevo/ui-library'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAddonNames } from '../data/use-addon-names'
+import { useInstalledAddons } from '../data/use-installed-addons'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 
 export interface AddonGroup {
@@ -59,15 +59,18 @@ function groupsOf(
 export function useAddonOffers(): AddonOffers {
   const { i18n } = useTranslation()
   const registry = useOptionalWidgetRegistry()
-  const names = useAddonNames()
+  const installed = useInstalledAddons()
   return useMemo(() => {
     // Without a registry nothing will ever answer.
     if (!registry) return { status: 'answered', groups: [] }
     if (registry.listState === 'failed') return { status: 'failed', retry: registry.reload }
-    if (registry.listState === 'pending' || !names) return { status: 'pending' }
+    if (registry.listState === 'pending' || installed.status === 'pending')
+      return { status: 'pending' }
+    // Without the names of the addons their ids are what is left.
+    const names = new Map(installed.addons.map(({ id, name }) => [id, name]))
     return {
       status: 'answered',
       groups: groupsOf(listedWidgets(registry), names, i18n.language),
     }
-  }, [registry, names, i18n.language])
+  }, [registry, installed, i18n.language])
 }

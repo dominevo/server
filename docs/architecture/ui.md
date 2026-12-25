@@ -175,8 +175,17 @@ and 12 columns from `xs` to `xl` (`widgets/addon-widths.ts`): a new widget is `d
 largest of `allowedSizes`, at any height. `defaultColumns` is not read. A widget with
 `requires.deviceContext` asks which device first; it cannot say which kinds, so all are offered.
 
-A widget whose addon is not installed keeps its cell and its settings. The page says so only after
-the hub answered (`WidgetRegistry.listState`).
+A widget that cannot be drawn keeps its cell and its settings. The list holds only the addons that
+are up, so a widget missing from it is called absent only when the list has other widgets of its
+addon, or `addons.list` answered without the addon; an installed addon that listed nothing reads "Not
+ready yet". While a placed widget is missing the list is read again every 30 s
+(`useAddonWidgetsReread`). The devices of addon widgets are read with the tiles of the page, and a
+widget of a device the person may not see is not mounted.
+
+A bundle that did not load is asked for again by "Try again" (`loadRemoteBundle`). Two memories are in
+the way: the federation runtime keeps the failed remote until it is registered with `force`, and the
+browser keeps a failed module address until the page is reloaded. So each new try also asks another
+version in the path (`v<hash><n>`), which the hub ignores and everything the entry imports inherits.
 
 ## An addon page's strings: JSON bundles, one helper, the host's language
 

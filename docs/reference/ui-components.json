@@ -14325,7 +14325,7 @@
       "kind": "function",
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/widget-registry.tsx",
-      "summary": "Register the MF remote (idempotent) and load one of its exposed modules. Returns the resolved `Record<componentKey, Component>` map (the exposed module's `default` export)."
+      "summary": "Register the MF remote (idempotent) and load one of its exposed modules. Returns the resolved `Record<componentKey, Component>` map (the exposed module's `default` export). After a failure the next call starts over: t…"
     },
     {
       "name": "LockCard",

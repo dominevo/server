@@ -16257,7 +16257,8 @@
       "camera": "Camera",
       "sensor-chart": "Chart",
       "scene-button": "Scene",
-      "media-player": "Media player"
+      "media-player": "Media player",
+      "notReady": "Not ready yet, try again"
     },
     "tile": {
       "device": "Device",

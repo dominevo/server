@@ -1,41 +1,50 @@
 /** A widget of an addon in its cell: drawn when it can be, else what stops it. */
+import type { DashboardWidget } from '@dominevo/types/client'
 import type { WidgetRegistry, WidgetSlotProps } from '@dominevo/ui-library'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addonWidget, listed, registryOf } from '../../__fixtures__/addon-widgets'
+import { addonWidget, listed, registryOf, tilesOf } from '../../__fixtures__/addon-widgets'
+import { lampOn } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { WidgetCell } from '../WidgetCell'
 
 const page = vi.hoisted(() => ({
   registry: null as WidgetRegistry | null,
   slot: vi.fn<(props: WidgetSlotProps) => React.ReactNode>(),
+  listAddons: vi.fn<() => Promise<unknown>>(),
 }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useOptionalWidgetRegistry: () => page.registry,
+  useTrpcClient: () => ({ addons: { list: { query: page.listAddons } } }),
   WidgetSlot: (props: WidgetSlotProps) => page.slot(props),
 }))
 
-const TILES: PageTiles = {
-  tileOf: () => ({ status: 'pending' }),
-  stale: false,
-  connected: true,
-  reload: () => undefined,
-  replace: () => undefined,
-  settle: () => undefined,
-}
 const SIZE = { w: 4, h: 2 }
+const SEEN = tilesOf({ status: 'ok', tile: lampOn(7) })
 
-const show = (widget = addonWidget('clock001')) =>
-  render(
-    <PageTilesContext.Provider value={TILES}>
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+const cell = (widget: DashboardWidget, tiles: PageTiles, queries: QueryClient) => (
+  <QueryClientProvider client={queries}>
+    <PageTilesContext.Provider value={tiles}>
       <WidgetCell widget={widget} size={SIZE} />
-    </PageTilesContext.Provider>,
-  )
+    </PageTilesContext.Provider>
+  </QueryClientProvider>
+)
+
+/** Gives back how to draw it again with another widget or other tiles. */
+function show(widget = addonWidget('clock001'), tiles = SEEN) {
+  const queries = client()
+  const { rerender } = render(cell(widget, tiles, queries))
+  return (next: DashboardWidget, after = tiles) => rerender(cell(next, after, queries))
+}
 
 beforeEach(() => {
   page.registry = registryOf([listed()])
   page.slot.mockReset().mockReturnValue(<p>Ten past nine</p>)
+  page.listAddons.mockReset().mockResolvedValue([])
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
@@ -79,10 +88,39 @@ describe('built for a newer page', () => {
 })
 
 describe('that cannot be drawn', () => {
-  it('has its place kept when its addon is not there', () => {
+  it('has its place kept when its addon is not there', async () => {
     page.registry = registryOf([])
     show()
+    expect(screen.queryByText('Cannot be shown here')).toBeNull()
+    expect(await screen.findByText('Cannot be shown here')).toBeTruthy()
+  })
+
+  it('is not called missing while its addon has not said which widgets it has', async () => {
+    const reload = vi.fn()
+    page.registry = {
+      ...registryOf([listed({ widgetId: 'other/one', addonId: 'other', stableId: 'one' })]),
+      reload,
+    }
+    page.listAddons.mockResolvedValue([{ manifest: { id: 'demo', name: 'Demo' } }])
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Not ready yet, try again' }))
+    expect(reload).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Cannot be shown here')).toBeNull()
+  })
+
+  it('is missing when its addon answered with other widgets', () => {
+    page.registry = registryOf([listed({ widgetId: 'demo/other', stableId: 'other' })])
+    page.listAddons.mockResolvedValue([{ manifest: { id: 'demo', name: 'Demo' } }])
+    show()
     expect(screen.getByText('Cannot be shown here')).toBeTruthy()
+  })
+
+  it('offers to read again when the hub does not say which addons there are', async () => {
+    page.registry = registryOf([])
+    page.listAddons.mockRejectedValueOnce(new Error('no answer'))
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Not read, try again' }))
+    expect(await screen.findByText('Cannot be shown here')).toBeTruthy()
   })
 
   it('is not looked for among addons when it is of another source', () => {
@@ -129,7 +167,52 @@ describe('that cannot be drawn', () => {
   })
 })
 
+describe('of a device', () => {
+  const ofDevice = addonWidget('clock001', [7])
+
+  it.each([
+    true,
+    false,
+  ])('is not mounted when it is not for this person (needs it: %s)', (needs) => {
+    page.registry = registryOf([
+      listed({ requires: { deviceContext: needs, integrationContext: false } }),
+    ])
+    show(ofDevice, tilesOf({ status: 'gone' }))
+    expect(screen.getByText('Not available')).toBeTruthy()
+    expect(page.slot).not.toHaveBeenCalled()
+  })
+
+  it('claims nothing before the hub answered, and offers to read again when it did not', () => {
+    const drawAgain = show(ofDevice, tilesOf({ status: 'pending' }))
+    expect(screen.queryByText('Not available')).toBeNull()
+    expect(page.slot).not.toHaveBeenCalled()
+    const reload = vi.fn()
+    drawAgain(ofDevice, tilesOf({ status: 'failed' }, reload))
+    fireEvent.click(screen.getByRole('button', { name: 'Not read, try again' }))
+    expect(reload).toHaveBeenCalledOnce()
+    drawAgain(ofDevice, SEEN)
+    expect(screen.getByText('Ten past nine')).toBeTruthy()
+  })
+})
+
 describe('that goes wrong', () => {
+  const before = addonWidget('clock001', [7])
+
+  it.each([
+    ['its settings change', addonWidget('clock001', [7], { zone: 'Europe/Rome' }), SEEN],
+    ['its device changes', before, tilesOf({ status: 'ok', tile: lampOn(7) })],
+  ])('is tried again by itself when %s', (_what, next, after) => {
+    page.slot.mockImplementation(() => {
+      throw new Error('boom')
+    })
+    const drawAgain = show(before)
+    page.slot.mockImplementation(() => <p>Ten past nine</p>)
+    drawAgain(before)
+    expect(screen.getByText('Something went wrong here')).toBeTruthy()
+    drawAgain(next, after)
+    expect(screen.getByText('Ten past nine')).toBeTruthy()
+  })
+
   it('shows it in its own cell and can be tried again', () => {
     page.slot.mockImplementation(() => {
       throw new Error('boom')

@@ -3,6 +3,7 @@
  * (`loadRemote('<remoteName>/<module>')`) resolves to the workspace SOURCE of
  * the module its `vite.widgets*.config.ts` exposes, so a device tab's widget
  * renders with the fixture-backed client instead of a hub-served bundle.
+ * `<html data-widget-code="down">` makes every load fail, as when the hub is away.
  * Addon pages keep their own loader stub (`AddonPageLoader.tsx`).
  */
 import widgets from 'virtual:ui-shots-addon-widgets'
@@ -24,6 +25,7 @@ export function getInstance(): Instance {
 export function registerRemotes(_remotes: unknown, _options?: unknown): void {}
 
 export async function loadRemote<T>(id: string): Promise<T> {
+  if (document.documentElement.dataset.widgetCode === 'down') throw new Error('no answer')
   const importer = widgets[id]
   if (importer === undefined) throw new Error(`ui:shots: no workspace widget bundle for ${id}`)
   // The remote's module object, exactly what MF's `loadRemote` resolves to.
