@@ -6,6 +6,7 @@ import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
 import { CORE_WIDGETS, type DrawnWidgetId } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
+import { deviceKindsOf } from './device-kinds'
 
 export interface CoreOffer {
   readonly source: 'core'
@@ -23,6 +24,7 @@ export interface AddonOffer {
   readonly id: string
   readonly size: GridSize
   readonly needsDevice: boolean
+  readonly deviceTypes?: readonly string[]
 }
 
 export type WidgetOffer = CoreOffer | AddonOffer
@@ -51,12 +53,16 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
 export const offersFor = (isAdmin: boolean): readonly CoreOffer[] =>
   CORE_OFFERS.filter((offer) => isAdmin || offer.adminOnly !== true)
 
-export const addonOffer = (entry: WidgetMetadataEntry): AddonOffer => ({
-  source: 'addon',
-  id: entry.widgetId,
-  size: addonDefaultSize(entry),
-  needsDevice: entry.requires.deviceContext,
-})
+export function addonOffer(entry: WidgetMetadataEntry): AddonOffer {
+  const deviceTypes = deviceKindsOf(entry)
+  return {
+    source: 'addon',
+    id: entry.widgetId,
+    size: addonDefaultSize(entry),
+    needsDevice: entry.requires.deviceContext,
+    ...(deviceTypes && { deviceTypes }),
+  }
+}
 
 export const coreOfferOf = (id: string): CoreOffer | undefined =>
   CORE_OFFERS.find((offer) => offer.id === id)

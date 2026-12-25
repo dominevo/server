@@ -14,6 +14,7 @@ import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props
 import { type AddonSettings, asksFor, readAddonSettings } from '../widgets/addon-settings'
 import { CellBoundary } from '../widgets/CellBoundary'
 import { SettingsDialog } from './SettingsDialog'
+import { deviceKindsOf } from './device-kinds'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
 import type { WidgetContent } from './WidgetSettings'
 import { withSetting } from './widget-options'
@@ -82,6 +83,7 @@ export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode 
   // A name the addon asks for itself is one of its settings.
   const canName = !asksFor(settings, 'title')
   const needsDevice = entry.requires.deviceContext
+  const deviceTypes = deviceKindsOf(entry)
 
   const submit = (): void => {
     const devices = deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)]
@@ -98,6 +100,7 @@ export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode 
             clearable={false}
             value={deviceId === undefined ? null : { deviceId }}
             onChange={(next) => next !== null && setDeviceId(next.deviceId)}
+            {...(deviceTypes && { fixedTypes: deviceTypes })}
           />
         </FormField>
       )}

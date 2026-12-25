@@ -16,8 +16,15 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       if (form.broken) throw new Error('boom')
       return <library.ConfigFormBuilder {...props} />
     },
-    DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
-      <button type="button" onClick={() => props.onChange({ deviceId: 102 })}>
+    DeviceValuePicker: (props: {
+      fixedTypes?: readonly string[]
+      onChange: (picked: { deviceId: number }) => void
+    }) => (
+      <button
+        type="button"
+        title={props.fixedTypes?.join()}
+        onClick={() => props.onChange({ deviceId: 102 })}
+      >
         Pick 102
       </button>
     ),
@@ -121,4 +128,9 @@ it('draws a form that broke again once the addon declares another one', () => {
   expect(screen.getByRole('alert')).toBeTruthy()
   rerender(settings({ sections: [...SCHEMA.sections] }))
   expect(screen.getByRole('textbox')).toBeTruthy()
+})
+
+it('offers another device of the kinds it is for only', () => {
+  open(listed({ requires: { ...NEEDS_DEVICE, deviceTypes: ['camera'] } }))
+  expect(screen.getByRole('button', { name: 'Pick 102' }).title).toBe('camera')
 })
