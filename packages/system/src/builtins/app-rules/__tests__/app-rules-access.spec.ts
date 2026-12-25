@@ -217,19 +217,45 @@ describe('notification targets', () => {
     expect(calls).toEqual([])
   })
 
-  it('keeps a stored target whose device is gone, never one of another person', async () => {
-    const stored = (id: string) => ({
+  describe('of a rule that is stored', () => {
+    const storedWith = (...ids: readonly string[]): WorldInput => ({
       rules: [
-        rule('r-anna', 'anna', { config: { targets: [id] }, targets: { kind: 'ids', ids: [id] } }),
+        rule('r-anna', 'anna', {
+          config: { targets: [...ids] },
+          targets: { kind: 'ids', ids: [...ids] },
+        }),
       ],
     })
     const edit = { ...draft, id: 'r-anna', caller: ANNA }
-    expect(await world(stored('t-gone')).door.save(edit)).toMatchObject({ status: 'saved' })
-    const foreign = world(stored('t-bob')).door
-    expect(await foreign.save(edit)).toMatchObject({ code: 'target-not-allowed' })
-    expect(
-      await foreign.setEnabled({ addonId: 'words', id: 'r-anna', enabled: true, caller: ANNA }),
-    ).toMatchObject({ code: 'target-not-allowed' })
+
+    // `t-bob`: ANNA was an administrator when she chose it.
+    it.each(['t-gone', 't-house', 't-bob'])('%s stays when something else changes', async (id) => {
+      const { door, rows } = world(storedWith(id))
+      expect(await door.save({ ...edit, config: { minutes: 7 } })).toMatchObject({
+        status: 'saved',
+      })
+      expect(rows.get('r-anna')?.config).toEqual({ targets: [id], minutes: 7 })
+      for (const enabled of [false, true]) {
+        const ref = { addonId: 'words', id: 'r-anna', enabled, caller: ANNA }
+        expect(await door.setEnabled(ref)).toMatchObject({ status: 'saved' })
+      }
+    })
+
+    it('another person’s can be taken out, and not put back', async () => {
+      const { door } = world(storedWith('t-anna', 't-bob'))
+      const without = { ...edit, config: { targets: ['t-anna'] } }
+      expect(await door.save(without)).toMatchObject({ status: 'saved' })
+      expect(await door.save({ ...edit, config: { targets: ['t-anna', 't-bob'] } })).toMatchObject({
+        code: 'target-not-allowed',
+      })
+    })
+
+    it('only what is added is judged', async () => {
+      const { door } = world(storedWith('t-bob'))
+      const add = (id: string) => door.save({ ...edit, config: { targets: ['t-bob', id] } })
+      expect(await add('t-house')).toMatchObject({ code: 'target-not-allowed' })
+      expect(await add('t-anna')).toMatchObject({ status: 'saved' })
+    })
   })
 
   it('a test is held to the same targets', async () => {

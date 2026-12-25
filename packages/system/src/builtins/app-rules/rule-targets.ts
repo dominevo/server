@@ -82,9 +82,10 @@ export type TargetVerdict =
   | { readonly ok: false; readonly code: 'target-not-allowed' | 'targets-unreadable' }
 
 /**
- * `named` are the ids the rule would send to, `stored` the ones it already had. A stored id the
- * read does not know, or that belongs to nobody, is kept: its device may be gone and that must not
- * block an edit. One that belongs to ANOTHER person is never kept.
+ * `named` are the ids the rule would send to, `stored` the ones it already had. Only an id that is
+ * ADDED is judged. A stored one stays, whoever it belongs to: its device may be gone, or its owner
+ * may be an administrator no more, and neither may stop them from muting the rule or switching it
+ * off. Whether it still receives is judged when the rule sends.
  */
 export function judgeTargets(
   read: NotificationTargetsRead | null,
@@ -96,9 +97,9 @@ export function judgeTargets(
   const known = new Map((read?.targets ?? []).map((target) => [target.id, target]))
   let unreadable = false
   for (const id of named) {
+    if (stored.includes(id)) continue
     const target = known.get(id)
     if (target !== undefined && mayUse(target, chooser)) continue
-    if (stored.includes(id) && target?.ownerUserId === undefined) continue
     if (target === undefined && (read === null || read.unreadable.length > 0)) {
       unreadable = true
       continue

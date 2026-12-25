@@ -569,18 +569,11 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
 
     setEnabled: async ({ caller: stamped, addonId, id, enabled, locale }) => {
       const ask = askOf(stamped, addonId, locale)
-      const { caller, sight } = ask
+      const { sight } = ask
       const found = await find(ask, id, undefined)
       if ('status' in found) return found
       const { source, rule, kind } = found
       if (rule.readOnly === true) return refused('read-only', locale)
-      const targetIds = targetIdsOf(rule)
-      if (enabled && !caller.isAdmin && targetIds.length > 0) {
-        const chooser = await chooserFor(caller, rule.ownerUserId, locale)
-        if ('status' in chooser) return chooser
-        const verdict = judgeTargets(await targetsOrNull(), chooser, targetIds, targetIds)
-        if (!verdict.ok) return refused(verdict.code, locale)
-      }
       if (enabled) {
         // Which devices it names is only known from its kind.
         if (kind === undefined) return refused('unknown-kind', locale)
