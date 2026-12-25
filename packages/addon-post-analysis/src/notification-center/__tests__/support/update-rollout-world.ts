@@ -116,6 +116,11 @@ export class RolloutWorld {
     return logger
   }
 
+  /** The operator puts words of his own in place of shipped ones. */
+  async word(texts: Readonly<Record<string, string>>): Promise<void> {
+    await this.center?.textCatalogEditor.setOverrides('en', texts)
+  }
+
   removeNode(nodeId: string): void {
     this.center?.removeNodeData(nodeId)
   }

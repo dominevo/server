@@ -378,7 +378,17 @@ describe('the closed text of a row that draws a list (planning#1607)', () => {
 
   it('a text its producer vouches for is closed as the drawing, until an operator edits it', async () => {
     const vouched = listed(undefined, 'alarm.arming.body.allDevices')
-    const row = { ...vouched, payload: { ...vouched.payload, bodyRepeatsContent: true as const } }
+    const { subject } = vouched.payload
+    if (subject.systemEvent === undefined) throw new Error('no system event')
+    const { updates: _updates, ...system } = subject.systemEvent
+    const row = {
+      ...vouched,
+      payload: {
+        ...vouched.payload,
+        bodyRepeatsContent: true as const,
+        subject: { ...subject, systemEvent: system },
+      },
+    }
     const shipped = harness()
     await shipped.dispatcher.deliver(row)
     expect(shipped.sends[0]?.notification.closed?.body).toBe(CLOSED.body)

@@ -12,18 +12,21 @@
  * content. A coverage with no finite list (every device, no rule) is a SENTENCE, never a zero.
  *
  * An arm, an exit delay and a refusal say in their text what they draw: closed they get the lines of
- * any list, and opened their text is not shown over it. An intrusion says a sentence of its own.
+ * any list, and opened their text is not shown over it, as long as the phone draws all of it. Why a
+ * device is skipped is only drawn, so a text of the operator's own keeps the drawing under it. An intrusion says a sentence of its own.
  *
  * Nothing here can hold a message back: a draft the judge refuses, or a build that threw, is a
  * named line and the row goes out with its title and its full text.
  */
 import {
   type AlarmArmMode,
+  DRAWN_WIDTH,
+  type DrawnBlock,
   drawListPart,
+  drawnTextLines,
   errMsg,
   fitNotificationList,
   type IScopedLogger,
-  type JudgedNotificationContent,
   judgeNotificationContent,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   type NcAlarmSkipReason,
@@ -34,9 +37,10 @@ import {
   type NotificationContentNode,
   type NotificationListRow,
   type NotificationListTone,
+  notificationDrawingFits,
 } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
-import { closedMoreWords } from '../drawn-content.js'
+import { closedMoreWords, type NcDrawnMessage } from '../drawn-content.js'
 import type { NcRuleFireRef } from '../rule-engine.js'
 import { localizedSensorState } from '../sensor-state-label.js'
 import type { NcTextCatalog } from '../text-catalog.js'
@@ -89,13 +93,8 @@ interface AlarmDrawing {
   readonly sentence?: AlarmSentence
   /** The message's text lists what is drawn and adds nothing to it. */
   readonly saysAll: boolean
-}
-
-/** What an alarm message draws, and what is said of it while it is closed. */
-export interface NcAlarmDrawn {
-  readonly content: JudgedNotificationContent
-  /** Absent for a message whose text says something the drawing does not. */
-  readonly closed?: NotificationClosedLines
+  /** The rows say what no text of the message does: why each device is skipped. */
+  readonly saysMore?: boolean
 }
 
 /** What is drawn of an alarm message, or undefined when it has none or none could be made. */
@@ -103,7 +102,7 @@ export function alarmContentOf(
   logger: IScopedLogger,
   panelDeviceId: number,
   input: NcAlarmContentInput,
-): NcAlarmDrawn | undefined {
+): NcDrawnMessage | undefined {
   const refused = (reason: string, detail: string | undefined): undefined => {
     logger.warn('alarm content refused: the message goes with title and full text', {
       tags: { deviceId: panelDeviceId },
@@ -120,12 +119,16 @@ export function alarmContentOf(
         meta: { kind: input.transition.kind, section: section.head, rows: section.rows.length },
       })
     }
-    const verdict = judgeNotificationContent(draftOf(drawing))
+    const { draft, whole } = draftOf(drawing)
+    const verdict = judgeNotificationContent(draft)
     if (!verdict.ok) return refused(verdict.reason, verdict.detail)
-    // A list left out of the drawing is still in the text, whose names then stay in sight.
-    const repeated = drawing.saysAll && drawing.sections.every(isListed)
-    const closed = repeated ? closedOf(drawing, input.texts) : undefined
-    return { content: verdict.content, ...(closed !== undefined ? { closed } : {}) }
+    // What is cut or left out of the drawing is still in the text, which then stays in sight.
+    const closed = drawing.saysAll && whole ? closedOf(drawing, input.texts) : undefined
+    return {
+      content: verdict.content,
+      ...(closed !== undefined ? { closed } : {}),
+      ...(drawing.saysMore === true || !whole ? { besideBody: true } : {}),
+    }
   } catch (err) {
     return refused('build-failed', errMsg(err))
   }
@@ -246,6 +249,7 @@ function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCovera
     ],
     ...(sentence !== undefined ? { sentence } : {}),
     saysAll: true,
+    saysMore: skipped.size > 0,
   }
 }
 
@@ -299,16 +303,38 @@ function incidentSection(input: NcAlarmContentInput, source: NcRuleFireRef): Ala
   }
 }
 
-function draftOf(drawing: AlarmDrawing): NotificationContentDraft {
-  const { sections, sentence } = drawing
-  const limit = sections.filter(isListed).length > 1 ? ROWS_PER_PAGE_OF_TWO : ROWS_PER_PAGE
-  const parts = sections.map((section) =>
-    drawListPart(
-      { ...section, count: `${section.rows.length}${section.more === true ? '+' : ''}` },
-      isListed(section) ? limit : null,
-    ),
-  )
-  return {
+/** The parts with as many rows a page as the phone has room for: past it, it drops the pagers. */
+function partsOf({ sections, sentence }: AlarmDrawing): {
+  readonly parts: readonly DrawnBlock[]
+  readonly fits: boolean
+} {
+  const drawn = (limit: number): readonly DrawnBlock[] =>
+    sections.map((section) =>
+      drawListPart(
+        { ...section, count: `${section.rows.length}${section.more === true ? '+' : ''}` },
+        isListed(section) ? limit : null,
+      ),
+    )
+  const said = sentence === undefined ? [] : [{ points: SENTENCE_POINTS, paged: false }]
+  const most = sections.filter(isListed).length > 1 ? ROWS_PER_PAGE_OF_TWO : ROWS_PER_PAGE
+  for (let limit = most; limit >= 1; limit -= 1) {
+    const parts = drawn(limit)
+    if (notificationDrawingFits([...parts, ...said])) return { parts, fits: true }
+  }
+  return { parts: drawn(1), fits: false }
+}
+
+function draftOf(drawing: AlarmDrawing): {
+  readonly draft: NotificationContentDraft
+  /** The phone shows every row and every word. */
+  readonly whole: boolean
+} {
+  const { sentence } = drawing
+  const { parts, fits } = partsOf(drawing)
+  const saidWhole =
+    sentence === undefined ||
+    drawnTextLines(sentence.text, 'm', DRAWN_WIDTH.large) <= SENTENCE_LINES
+  const draft: NotificationContentDraft = {
     tree: {
       kind: 'column',
       // Wider than inside a section, so a heading belongs to the list under it.
@@ -334,12 +360,16 @@ function draftOf(drawing: AlarmDrawing): NotificationContentDraft {
       collections: Object.assign({}, ...parts.map((part) => part.collections)),
     },
   }
+  return { draft, whole: fits && saidWhole && parts.every((part) => part.whole) }
 }
+
+const SENTENCE_LINES = 4
+const SENTENCE_POINTS = SENTENCE_LINES * 17
 
 const SENTENCE_NODE: NotificationContentNode = {
   kind: 'text',
   bind: 'coverage.text',
   inkBind: 'coverage.ink',
   size: 'm',
-  lines: 3,
+  lines: SENTENCE_LINES,
 }

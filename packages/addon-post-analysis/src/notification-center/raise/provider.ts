@@ -116,6 +116,8 @@ interface RaisedContent {
   readonly bytes: number
   /** What its blocks say in a closed notification; absent for a content the addon drew itself. */
   readonly closed?: NotificationClosedLines
+  /** The blocks are drawn with something cut or left out: the text of the raise always stays. */
+  readonly cut?: true
 }
 
 /** Everything of a raise that is the same for each of its recipients. */
@@ -213,9 +215,11 @@ function judgeRaisedContent(
     content: {
       content: judged.content,
       bytes: Buffer.byteLength(judged.json, 'utf8'),
-      ...(blocks?.ok === true
-        ? { closed: notificationBlocksClosed(blocks.blocks, closedMore) }
-        : {}),
+      ...(blocks?.ok !== true
+        ? {}
+        : blocks.whole
+          ? { closed: notificationBlocksClosed(blocks.blocks, closedMore) }
+          : { cut: true }),
     },
     ...(blocks?.ok === true
       ? { said: notificationBlocksText(blocks.blocks, undefined, more) }
@@ -425,7 +429,7 @@ export class NcRaiseProvider {
     const repeats = ownBody === '' || input.bodyRepeatsContent === true
     // A drawing of the addon's own has no rows to close: the first lines of its body are said.
     const closed =
-      content === undefined || !repeats
+      content === undefined || content.cut === true || !repeats
         ? undefined
         : (content.closed ??
           (ownBody === '' ? undefined : notificationTextClosed(ownBody, this.deps.closedMore)))

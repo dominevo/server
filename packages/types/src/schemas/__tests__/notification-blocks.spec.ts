@@ -7,7 +7,6 @@ import {
   WIDGET_MAX_NODES,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   NOTIFICATION_LIST_MAX_SENT_TEXT,
-  NOTIFICATION_LIST_MAX_TEXT,
   NOTIFICATION_MAX_BLOCKS,
   type NotificationContent,
   type NotificationContentNode,
@@ -167,8 +166,10 @@ describe('a list of any length', () => {
   const listOf = (count: number, extra: Partial<NotificationListRow> = {}) => [
     { kind: 'list', sections: [{ title: 'All', count, rows: rows(count, extra) }] },
   ]
+  const limitOf = (content: NotificationContent): number =>
+    nodesOf(content.tree).flatMap((node) => (node.kind === 'list' ? [node.limit] : []))[0] ?? 6
   const lastPage = (content: NotificationContent): string[] =>
-    pageOf(content, Math.ceil(itemsOf(content).length / 6) - 1)
+    pageOf(content, Math.ceil(itemsOf(content).length / limitOf(content)) - 1)
 
   it.each([
     [1, 1, undefined],
@@ -199,7 +200,7 @@ describe('a list of any length', () => {
       listOf(200, { title: '\u754c'.repeat(300), detail: '\u754c'.repeat(300) }),
     )
     const kept = itemsOf(content).length
-    expect(kept).toBeGreaterThan(50)
+    expect(kept).toBeGreaterThan(30)
     expect(kept).toBeLessThan(200)
     expect(lastPage(content).at(-1)).toBe(`and ${200 - kept} more`)
     const bytes = Buffer.byteLength(json)
@@ -398,7 +399,7 @@ describe('a list the judge refuses', () => {
 })
 
 describe('a list brought within the bounds', () => {
-  it('cuts texts, keeps every row and the count, drops what says nothing', () => {
+  it('keeps every row, the count and the whole of a long text, drops what says nothing', () => {
     const fit = fitNotificationList({
       kind: 'list',
       sections: [
@@ -417,9 +418,14 @@ describe('a list brought within the bounds', () => {
       ['Many', 151, 151],
       [undefined, undefined, 1],
     ])
-    expect(fit?.sections[0]?.rows[0]).toEqual({
-      title: `${'y'.repeat(NOTIFICATION_LIST_MAX_TEXT - 1)}\u2026`,
+    // Whether it is all shown is the judge's to say: a cut made here would be hidden from it.
+    expect(fit?.sections[0]?.rows[0]).toEqual({ title: 'y'.repeat(300) })
+    const past = fitNotificationList({
+      kind: 'list',
+      sections: [{ rows: [{ title: 'y'.repeat(NOTIFICATION_LIST_MAX_SENT_TEXT + 9) }] }],
     })
+    expect(past?.sections[0]?.rows[0]?.title).toHaveLength(NOTIFICATION_LIST_MAX_SENT_TEXT)
+    expect(refusalOfAll([past])).toBe('ok')
     expect(refusalOfAll([fit])).toBe('ok')
   })
 
@@ -450,6 +456,17 @@ describe('blocks as plain text', () => {
   it('sets one block apart from the next', () => {
     const other: NotificationListBlock = { kind: 'list', sections: [{ rows: [{ title: 'D' }] }] }
     expect(notificationBlocksText([other, other])).toBe('• D\n\n• D')
+  })
+
+  it('never drops a first row that is longer than the bound', () => {
+    const words = 'word '.repeat(80).trim()
+    const long = (count: number): NotificationListBlock => ({
+      kind: 'list',
+      sections: [{ title: 'Low', rows: [{ title: words }, ...rows(count - 1)] }],
+    })
+    expect(notificationBlocksText([long(1)], 100)).toMatch(/^Low\n\u2022 word .*word\u2026$/)
+    expect(notificationBlocksText([long(3)], 100)).toMatch(/^Low\n\u2022 word .*word\u2026\n\+2$/)
+    expect(notificationBlocksText([long(3)], 100).length).toBeLessThanOrEqual(100)
   })
 
   it('cuts at a whole line and says how many rows are left out', () => {

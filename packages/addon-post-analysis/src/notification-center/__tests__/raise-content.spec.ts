@@ -281,6 +281,17 @@ describe('blocks on raise (planning#1607)', () => {
     expect(await sendOf(again)).toMatchObject({ body: 'Lamp 1 to 5', closed: CLOSED })
   })
 
+  it('keep the body when a row is cut, whatever the addon says of it', async () => {
+    const world = makeAskWorld()
+    const title = 'The lamp at the end of the long corridor of the upper floor '.repeat(5).trim()
+    const blocks = [{ kind: 'list' as const, sections: [{ rows: [{ title }] }] }]
+    await raise(world, { body: title, blocks, bodyRepeatsContent: true })
+    const sent = await sendOf(world)
+    expect(sent?.content).toBeDefined()
+    expect(sent?.body).toBe(title)
+    expect(sent).not.toHaveProperty('closed')
+  })
+
   it('a drawing of the addon’s own says its body closed only when the body repeats it', async () => {
     const content = askVectors()['draft']
     const own = makeAskWorld()

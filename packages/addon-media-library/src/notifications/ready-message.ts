@@ -6,13 +6,18 @@
  * alone; the others are only a number.
  */
 import {
+  DRAWN_WIDTH,
+  drawnTextLines,
+  drawnTextWidth,
   type Locale,
   NOTIFICATION_RAISE_MAX_SUBJECT_IDS,
   type NotificationContentDraft,
   type NotificationContentNode,
+  notificationDrawingFits,
   type NotificationRaiseInput,
   type NotificationRaiseSubject,
   SUPPORTED_LOCALES,
+  tallestPage,
 } from '@dominevo/types'
 import { genresIn, resolveItemText } from '../item-text.js'
 import type { ItemRow } from '../rows.js'
@@ -26,7 +31,7 @@ const PLOT_MAX = 600
 const GENRES_MAX = 2
 /** What a drawn text shows at most, and what surely fits there on a phone. */
 const DRAWN_LINES = 4
-const DRAWN_LINES_CHARS = 180
+const DRAWN_LINES_CHARS = 120
 const ROWS_PER_PAGE = 6
 /** The collection of the drawing: the content schema takes `<record>.<list>` only. */
 const EPISODES = 'title.items'
@@ -56,8 +61,8 @@ export type ReadyTitle = ReadyMovieTitle | ReadySeriesTitle
 export interface ReadyMessage
   extends Required<Pick<NotificationRaiseInput, 'title' | 'body' | 'translations' | 'open'>> {
   readonly content: NotificationContentDraft
-  /** Every line of the body is drawn. */
-  readonly bodyRepeatsContent: true
+  /** Every line of the body is drawn, and the phone shows all of it. */
+  readonly bodyRepeatsContent: boolean
   readonly subject: NotificationRaiseSubject
 }
 
@@ -208,7 +213,7 @@ function episodeList(): NotificationContentNode {
       space: 'm',
       align: 'center',
       children: [
-        { kind: 'text', bind: '$.name', size: 'm', grow: true },
+        { kind: 'text', bind: '$.name', size: 'm', grow: true, lines: DRAWN_LINES },
         { kind: 'text', bind: '$.runtime', size: 's', ink: 'muted' },
       ],
     },
@@ -233,6 +238,44 @@ function plotPieces(plot: string): readonly string[] {
   return rest === '' ? pieces : [...pieces, rest]
 }
 
+/** The height of a line of each size, and the gaps, as the phone draws them. */
+const LINE_POINTS = { s: 15, m: 17, l: 21 } as const
+const GAP_POINTS = 8
+const DIVIDER_POINTS = 1
+
+/** Whether the phone shows every word of the drawing: else the body has to stay under the title. */
+function isDrawnWhole(words: Words): boolean {
+  const pieces = plotPieces(words.plot)
+  const texts = [
+    { text: words.title, size: 'l' as const },
+    { text: words.head, size: 'm' as const },
+    ...pieces.map((text) => ({ text, size: 's' as const })),
+    ...(words.more === '' ? [] : [{ text: words.more, size: 's' as const }]),
+  ]
+  const beside = (width: number, runtime: string): number =>
+    width - GAP_POINTS - drawnTextWidth(runtime, 's')
+  const rows = words.episodes.map(
+    ({ name, runtime }) =>
+      drawnTextLines(name, 'm', beside(DRAWN_WIDTH.usual, runtime)) * LINE_POINTS.m +
+      GAP_POINTS +
+      DIVIDER_POINTS,
+  )
+  const points =
+    texts.reduce(
+      (sum, { text, size }) =>
+        sum + drawnTextLines(text, size, DRAWN_WIDTH.usual) * LINE_POINTS[size] + GAP_POINTS,
+      0,
+    ) + tallestPage(rows, ROWS_PER_PAGE)
+  return (
+    texts.every(({ text, size }) => drawnTextLines(text, size, DRAWN_WIDTH.large) <= DRAWN_LINES) &&
+    words.episodes.every(
+      ({ name, runtime }) =>
+        drawnTextLines(name, 'm', beside(DRAWN_WIDTH.large, runtime)) <= DRAWN_LINES,
+    ) &&
+    notificationDrawingFits([{ points, paged: rows.length > ROWS_PER_PAGE }])
+  )
+}
+
 function contentOf(words: Words): NotificationContentDraft {
   const plot = plotPieces(words.plot).map((piece, at) => ({ bind: `plot${at + 1}`, piece }))
   const line = (bind: string, look: { size: 's' | 'm' | 'l'; lines?: number; muted?: boolean }) =>
@@ -251,8 +294,8 @@ function contentOf(words: Words): NotificationContentDraft {
       space: 'm',
       pad: 'l',
       children: [
-        line('name', { size: 'l', lines: 2 }),
-        line('head', { size: 'm', lines: 2 }),
+        line('name', { size: 'l', lines: DRAWN_LINES }),
+        line('head', { size: 'm', lines: DRAWN_LINES }),
         ...plot.map(({ bind }) => line(bind, { size: 's', lines: DRAWN_LINES, muted: true })),
         ...(words.episodes.length === 0 ? [] : [episodeList()]),
         ...(words.more === '' ? [] : [line('more', { size: 's', muted: true })]),
@@ -294,7 +337,7 @@ export function readyMessage(title: ReadyTitle, language: Locale): ReadyMessage 
     ),
     open: { app: 'media', target: `item:${title.row.id}` },
     content: contentOf(words),
-    bodyRepeatsContent: true,
+    bodyRepeatsContent: isDrawnWhole(words),
     subject: {
       ids:
         title.kind === 'movie'

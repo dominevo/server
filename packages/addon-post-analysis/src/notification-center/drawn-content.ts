@@ -31,21 +31,31 @@ export function closedMoreWords(texts: NcTextCatalog): ClosedMoreWords {
 /** A message of the centre drawn: its content, and the lines a phone shows before it is opened. */
 export interface NcDrawnMessage {
   readonly content: JudgedNotificationContent
-  readonly closed: NotificationClosedLines
+  /** Absent when the drawing cannot stand for the text: something of it is cut, or left out. */
+  readonly closed?: NotificationClosedLines
+  /** The drawing goes under a text that lists the same things: one of them says more. */
+  readonly besideBody?: true
 }
 
 /** What a row keeps of its drawing. */
-export interface NcRowDrawing extends Partial<NcDrawnMessage> {
+export interface NcRowDrawing {
+  readonly content?: JudgedNotificationContent
+  readonly closed?: NotificationClosedLines
   readonly bodyRepeatsContent?: true
+  readonly drawnBesideBody?: true
 }
 
 /**
  * The drawing of a message as its row keeps it, the ONE way for every path that makes a row:
  * closed lines come only with a text that repeats the drawing, and the row says so.
  */
-export function rowDrawing({ content, closed }: Partial<NcDrawnMessage>): NcRowDrawing {
+export function rowDrawing({ content, closed, besideBody }: Partial<NcDrawnMessage>): NcRowDrawing {
   if (content === undefined) return {}
-  return closed === undefined ? { content } : { content, closed, bodyRepeatsContent: true }
+  return {
+    content,
+    ...(closed === undefined ? {} : { closed, bodyRepeatsContent: true }),
+    ...(besideBody === true ? { drawnBesideBody: true } : {}),
+  }
 }
 
 export interface DrawnContentInput {
@@ -70,10 +80,12 @@ export function drawnContent(input: DrawnContentInput): NcDrawnMessage | undefin
     if (blocks === undefined) return undefined
     const verdict = judgeNotificationBlocks(blocks, moreRowsWords(texts))
     if (!verdict.ok) return refused(verdict.reason, verdict.detail)
-    return {
-      content: verdict.content,
-      closed: notificationBlocksClosed(verdict.blocks, closedMoreWords(texts)),
-    }
+    return verdict.whole
+      ? {
+          content: verdict.content,
+          closed: notificationBlocksClosed(verdict.blocks, closedMoreWords(texts)),
+        }
+      : { content: verdict.content, besideBody: true }
   } catch (err) {
     return refused('build-failed', errMsg(err))
   }

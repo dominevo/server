@@ -14,6 +14,7 @@ import {
   incomingFromAddonUpdates,
   installedAddons,
   nodeLabel,
+  serverUpdatedSentence,
   systemSubject,
   updateFact,
   type NcIncomingEvent,
@@ -94,6 +95,17 @@ export function rolloutMessageIncoming(
     : rolloutFailureIncoming(message, message.failure, nodeName)
 }
 
+/** The sentence a rollout with something that went wrong had before it became a list. */
+function formerFailureKey(row: NcRolloutRow): string | undefined {
+  const someFailed = row.nodes.some((node) => node.status === 'failed')
+  if (row.stopped !== undefined) {
+    return someFailed
+      ? 'system.server-updated.body.someFailedStopped'
+      : 'system.server-updated.body.stopped'
+  }
+  return someFailed ? 'system.server-updated.body.someFailed' : undefined
+}
+
 /** `null` when there is nothing good to say: every failure was already announced. */
 export function rolloutSettledIncoming(
   row: NcRolloutRow,
@@ -116,18 +128,38 @@ export function rolloutSettledIncoming(
   const failure = failed.length > 0 || row.stopped !== undefined
   const label = (nodeId: string): string => nodeLabel(facts, nodeId)
   const updates = rolloutUpdates(facts, row)
+  const formerKey = formerFailureKey(row)
+  // Read only by an operator's own words: the list has a row for each.
+  const failureParams = {
+    ...(failed.length > 0 ? { names: failed.map((node) => label(node.nodeId)).join(', ') } : {}),
+    ...(row.stopped !== undefined ? { message: row.stopped.detail } : {}),
+  }
   if (updated.length === 0) {
     const addonsOnly = incomingFromAddonUpdates(facts, row.addons, ctx.nodeName)
     const system = addonsOnly?.subject.systemEvent
     if (addonsOnly === null || system === undefined) return null
     return rolloutIncoming(
-      { ...addonsOnly, subject: { ...addonsOnly.subject, systemEvent: { ...system, updates } } },
+      {
+        ...addonsOnly,
+        subject: {
+          ...addonsOnly.subject,
+          systemEvent: {
+            ...system,
+            updates,
+            ...(formerKey !== undefined ? { formerBodyKey: formerKey } : {}),
+            textParams: { ...system.textParams, ...failureParams },
+          },
+        },
+      },
       { silent: ctx.silent, failure },
     )
   }
   const nodeIds = updated.map((node) => node.nodeId)
   const packageName = row.packageName ?? SERVER_PACKAGE
   const only = updated.length === 1 && updates.length === 1 ? updated[0] : undefined
+  const former =
+    formerKey ??
+    (only === undefined ? undefined : serverUpdatedSentence(only.fromVersion, row.toVersion))
   const fromVersions = [...new Set(updated.flatMap((node) => node.fromVersion ?? []))]
   return rolloutIncoming(
     systemSubject({
@@ -139,11 +171,13 @@ export function rolloutSettledIncoming(
           ? 'system.server-updated.title.nodes'
           : 'system.server-updated.title',
       bodyKey: 'system.server-updated.body.list',
+      ...(former !== undefined ? { formerBodyKey: former } : {}),
       updates,
       textParams: {
         packageName,
         nodes: updated.map((node) => label(node.nodeId)).join(', '),
         count: String(updated.length),
+        ...failureParams,
         // A rule's own words name the node and the version it left: with several, all of them.
         nodeId: nodeIds.join(', '),
         nodeName: updated.map((node) => label(node.nodeId)).join(', '),
@@ -196,6 +230,7 @@ function rolloutFailureIncoming(
         ...common,
         titleKey: STEP_TITLE_KEY[failure.step],
         bodyKey: 'system.update-failed.body.list',
+        formerBodyKey: 'system.update-failed.body.step',
         updates: [stoppedStep(facts, row, failure.step, failure.detail)],
         textParams: { packageName, toVersion, message: failure.detail },
         // The hub ran it; it is not what failed.
@@ -217,6 +252,7 @@ function rolloutFailureIncoming(
       ...common,
       titleKey: 'system.update-failed.title',
       bodyKey: 'system.update-failed.body.list',
+      formerBodyKey: `system.update-failed.body.${failure.reason}`,
       updates: [
         updateFact(facts, nodeId, {
           part: 'server',

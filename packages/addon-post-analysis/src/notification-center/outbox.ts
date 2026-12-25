@@ -398,6 +398,8 @@ export interface NcOutboxPayload {
    * producer whose text is more than the one placeholder of the list.
    */
   readonly bodyRepeatsContent?: true
+  /** `content` is drawn under a text that lists the same things too: one of them says more. */
+  readonly drawnBesideBody?: true
   /** Written by a failed attempt that left members to retry; read by the next delivery. */
   readonly memberRetry?: NcMemberRetry
   readonly ruleName: string
