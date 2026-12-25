@@ -25,6 +25,7 @@ import { MediaFrameProvider } from './media-frame.js'
 import {
   MEDIA_SETTINGS,
   initialStateFor,
+  landingPath,
   linkedSection,
   openingSection,
   parseMediaPath,
@@ -113,7 +114,8 @@ interface PluginRootProps {
   readonly initialPath: string
 }
 
-export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Element {
+export function MediaPluginApp({ initialPath: opened }: PluginRootProps): React.JSX.Element {
+  const initialPath = landingPath(opened)
   const { colors } = useKitTheme()
   const navRef = useRef<NavigationContainerRefHandle | null>(null)
   // read at mount only: the host never changes a running plugin's path

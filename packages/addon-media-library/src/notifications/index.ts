@@ -1,0 +1,103 @@
+/** Media's own notifications: the pieces wired together for the addon. */
+import { randomUUID } from 'node:crypto'
+import type {
+  AddonPeerBytes,
+  ConfigOption,
+  INotificationAnswersProvider,
+  INotificationSourceProvider,
+  IScopedLogger,
+  Locale,
+  NotificationRaiseInput,
+  NotificationRaiseOutput,
+  RecordsAccess,
+} from '@dominevo/types'
+import type { FollowService } from '../follow-service.js'
+import type { LibraryStore } from '../library-store.js'
+import type { AppearedFile } from '../scanner.js'
+import { type RosterApi, readAllTargets } from './all-targets.js'
+import { createReadyAnswers } from './answers.js'
+import { readReadyTitle } from './library-title.js'
+import { ReadyOccurrences } from './occurrences.js'
+import { type PeopleReads, readMediaPeople } from './people.js'
+import { type PosterArtifactsApi, type PosterDeps, ReadyPosters } from './posters.js'
+import { ReadySender } from './ready-sender.js'
+import { readyRecordKinds } from './record-kinds.js'
+import { createReadyRuleSource } from './rule-source.js'
+import { ReadyRuleStore } from './rule-store.js'
+import { notifyText } from './texts.js'
+import { titleKeyOf } from './title-key.js'
+
+export { readyRecordKinds } from './record-kinds.js'
+
+export interface NotificationsDeps {
+  readonly records: Pick<RecordsAccess, 'kind'>
+  readonly store: Pick<LibraryStore, 'queryItems' | 'queryFiles' | 'titleRuleFor'>
+  readonly follows: Pick<FollowService, 'followedSubject' | 'listFollowed'>
+  readonly loadPoster: PosterDeps['load']
+  readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
+  readonly artifacts: PosterArtifactsApi
+  readonly targetsApi: Parameters<typeof readAllTargets>[0] & RosterApi
+  readonly people: PeopleReads
+  readonly raise: (input: NotificationRaiseInput) => Promise<NotificationRaiseOutput>
+  readonly language: () => Locale
+  readonly windowMin: () => number
+  readonly logger: IScopedLogger
+  readonly now: () => number
+}
+
+export interface MediaNotifications {
+  readonly source: INotificationSourceProvider
+  readonly answers: INotificationAnswersProvider
+  readonly sender: ReadySender
+  note(files: readonly AppearedFile[]): Promise<void>
+}
+
+export function createMediaNotifications(deps: NotificationsDeps): MediaNotifications {
+  const { logger, now } = deps
+  const rules = new ReadyRuleStore(deps.records.kind(readyRecordKinds['ready-rules']), now)
+  const occurrences = new ReadyOccurrences(
+    deps.records.kind(readyRecordKinds['ready-occurrences']),
+    now,
+    (id) => logger.warn('ready notification row cannot be read', { meta: { id } }),
+  )
+  const titles = async (
+    userId: string | undefined,
+    locale: Locale,
+  ): Promise<readonly ConfigOption[]> => {
+    const sees = userId === undefined ? undefined : await deps.store.titleRuleFor(userId)
+    return (await deps.follows.listFollowed(sees)).map((followed) => ({
+      value: titleKeyOf(followed.kind, followed.tmdbId),
+      label: notifyText(locale, `option.${followed.kind}`, { title: followed.title }),
+    }))
+  }
+  const sender = new ReadySender({
+    occurrences,
+    rules,
+    posters: new ReadyPosters({
+      load: deps.loadPoster,
+      peerBytes: deps.peerBytes,
+      api: deps.artifacts,
+      logger,
+    }),
+    subjectOf: (file) => deps.follows.followedSubject(file),
+    readTitle: (occurrence) => readReadyTitle(deps.store, occurrence),
+    people: () =>
+      readMediaPeople(deps.people, (error) =>
+        logger.warn('who may use Media cannot be read; what is due for them stays owed', {
+          meta: { error: String(error) },
+        }),
+      ),
+    targets: () => readAllTargets(deps.targetsApi),
+    raise: deps.raise,
+    language: deps.language,
+    windowMin: deps.windowMin,
+    logger,
+    now,
+  })
+  return {
+    source: createReadyRuleSource({ store: rules, titles, logger, newId: randomUUID }),
+    answers: createReadyAnswers({ store: rules, logger }),
+    sender,
+    note: (files) => sender.note(files),
+  }
+}

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: after a video that did not resume, a place you choose is kept as your position even when the video lands a little off it
 - Media app: a new Catalogue section, for administrators: search a series or a movie and follow it, also before its first episode is out, and see what is missing and what comes out next (needs a viewer with room for five sections)
 - An administrator with an age limit no longer finds what is above it in the followed titles, in what is missing or coming out, and when searching for something to follow
+- Media sends its own "Ready to watch" notifications, with the poster and the plot or the list of new episodes: turn them on in the notification rules, for yourself or, as an administrator, for everyone. A button on a series stops them for you
 
 ## [0.1.50] - 2026-12-25
 

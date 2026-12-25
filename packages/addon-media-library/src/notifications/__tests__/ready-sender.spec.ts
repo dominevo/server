@@ -1,0 +1,382 @@
+import {
+  type NotificationRaiseInput,
+  type NotificationRaiseResult,
+  type NotificationTargetsRead,
+  NotificationRaiseInputSchema,
+} from '@dominevo/types'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { type RecordingLogger, recordingLogger } from '../../__tests__/helpers.js'
+import type { ItemRow } from '../../rows.js'
+import { createReadyAnswers } from '../answers.js'
+import { readReadyTitle } from '../library-title.js'
+import { ReadyOccurrences } from '../occurrences.js'
+import type { MediaPerson } from '../people.js'
+import { READY_GIVE_UP_MS, ReadySender, POSTER_KEEP_MS } from '../ready-sender.js'
+import { ReadyConfigSchema, readyRecordKinds } from '../record-kinds.js'
+import { personalRuleId, ReadyRuleStore } from '../rule-store.js'
+import {
+  appeared,
+  episodeRow,
+  itemRow,
+  MOVIE_ID,
+  MOVIE_KEY,
+  MOVIE_SUBJECT,
+  person,
+  recordsWorld,
+  SERIES_ID,
+  SERIES_KEY,
+  SERIES_SUBJECT,
+  targetsRead,
+} from './support.js'
+
+const MIN = 60_000
+type Raised = NotificationRaiseInput & { readonly subject?: { readonly ids: readonly string[] } }
+
+let now: number
+let logger: RecordingLogger
+let raised: Raised[]
+let people: readonly MediaPerson[] | Error
+let targets: NotificationTargetsRead
+let answer: (input: NotificationRaiseInput) => NotificationRaiseResult | Error
+let rows: ItemRow[]
+let released: string[]
+let filed: (readonly string[] | null)[]
+let poster: boolean
+let world: Awaited<ReturnType<typeof recordsWorld>>
+let rules: ReadyRuleStore
+let sender: ReadySender
+
+const queued: NotificationRaiseResult = { recipient: 0, status: 'queued', deliveryId: 'd' }
+const film = itemRow({ id: MOVIE_ID, kind: 'movie', title: 'Il faro', year: 2026, tmdbId: 20 })
+const series = itemRow({ id: SERIES_ID, kind: 'series', title: 'Costa Nord', filePath: null })
+
+/** A sender over the SAME stored rows: what a restart of the hub starts from. */
+function start(): ReadySender {
+  return new ReadySender({
+    occurrences: new ReadyOccurrences(
+      world.records.kind(readyRecordKinds['ready-occurrences']),
+      () => now,
+      () => {},
+    ),
+    rules,
+    posters: {
+      file: async (_occurrence, _item, readers, _kept, note) => {
+        filed.push(readers)
+        if (!poster) return null
+        const artifactId = `art_${String(filed.length).padStart(22, '0')}`
+        await note({ artifactId, readers: readers === null ? null : [...readers] })
+        return artifactId
+      },
+      release: async (id) => void released.push(id),
+    },
+    subjectOf: async (file) => (file.kind === 'movie' ? MOVIE_SUBJECT : SERIES_SUBJECT),
+    readTitle: (occurrence) =>
+      readReadyTitle(
+        {
+          queryItems: async () => rows,
+          queryFiles: async () => [],
+        },
+        occurrence,
+      ),
+    people: async () => {
+      if (people instanceof Error) throw people
+      return people
+    },
+    targets: async () => targets,
+    raise: async (input) => {
+      const result = answer(input)
+      if (result instanceof Error) throw result
+      raised.push(input)
+      return { results: [result] }
+    },
+    language: () => 'en',
+    windowMin: () => 10,
+    logger,
+    now: () => now,
+  })
+}
+
+async function saveRule(
+  id: string,
+  config: Record<string, unknown>,
+  enabled = true,
+): Promise<void> {
+  const edit = { name: 'r', enabled, config: ReadyConfigSchema.parse(config) }
+  if (id.startsWith('house:')) await rules.create(id, edit)
+  else await rules.change(personalRuleId(id), undefined, () => edit)
+}
+
+const sentTo = (): string[] =>
+  raised.map((r) => {
+    const [to] = r.recipients
+    return to?.kind === 'target' ? to.targetId : '?'
+  })
+
+beforeEach(async () => {
+  now = 1_000_000
+  logger = recordingLogger()
+  raised = []
+  people = [person('anna'), person('boss', { isAdmin: true })]
+  targets = targetsRead({ 'anna-phone': 'anna', 'boss-phone': 'boss', group: null })
+  answer = () => queued
+  rows = [film, series, episodeRow(2, 4, 'A'), episodeRow(2, 5, 'B')]
+  released = []
+  filed = []
+  poster = true
+  world = await recordsWorld()
+  rules = new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => now)
+  sender = start()
+})
+
+describe('one notification per title', () => {
+  it('a film goes out at once, with its poster, its subject and no choice', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+    expect(raised[0]).toMatchObject({
+      title: 'Il faro',
+      subject: { ids: [MOVIE_ID] },
+      open: { app: 'media', target: `item:${MOVIE_ID}` },
+      media: [{ mediaType: 'image' }],
+      category: 'media',
+    })
+    expect(raised[0]?.choices).toBeUndefined()
+    expect(filed).toEqual([['anna']])
+    expect(NotificationRaiseInputSchema.safeParse(raised[0]).success).toBe(true)
+  })
+
+  it('episodes that arrive together are one, sent after the quiet window', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A'))])
+    now += 9 * MIN
+    await sender.note([appeared(episodeRow(2, 5, 'B'))])
+    now += 9 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    now += MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+    expect(raised[0]).toMatchObject({
+      subject: { ids: [SERIES_ID, 'folder:e:2x4', 'folder:e:2x5'] },
+      choices: [{ id: 'stop-series' }],
+    })
+    expect(NotificationRaiseInputSchema.safeParse(raised[0]).success).toBe(true)
+  })
+
+  it('a person named by their own rule and by one for everyone gets one', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(sentTo().toSorted()).toEqual(['anna-phone', 'boss-phone'])
+  })
+})
+
+describe('never twice, never lost', () => {
+  it('an open window survives a restart', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A'))])
+    sender = start()
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it('a restart and the same files again send nothing more', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film), appeared(episodeRow(2, 4, 'A'))])
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(2)
+    sender = start()
+    await sender.note([appeared(film), appeared(episodeRow(2, 4, 'A'))])
+    now += 20 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(2)
+  })
+
+  it('a refused rate is tried again under the same key, only where it is owed', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    const limited: NotificationRaiseResult = {
+      recipient: 0,
+      status: 'refused',
+      reason: 'rate-limited',
+      retryAfterMs: 5 * MIN,
+    }
+    answer = (input) =>
+      JSON.stringify(input.recipients).includes('boss') && now < 1_000_000 + 5 * MIN
+        ? limited
+        : queued
+    await sender.note([appeared(film)])
+    await sender.tick()
+    sender = start()
+    await sender.tick()
+    now += 5 * MIN
+    await sender.tick()
+    expect(sentTo()).toEqual(['anna-phone', 'boss-phone', 'boss-phone'])
+    expect(new Set(raised.map((r) => r.occurrenceKey)).size).toBe(1)
+    expect(filed).toHaveLength(1)
+  })
+
+  it('people that cannot be read leave it owed; a day later it is given up, by name', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    people = new Error('down')
+    await sender.note([appeared(film)])
+    await sender.tick()
+    now += 5 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    expect(logger.lines.filter((l) => l.message.includes('stays owed'))).toHaveLength(1)
+    now += READY_GIVE_UP_MS
+    await sender.tick()
+    expect(logger.lines.some((l) => l.message.includes('given up'))).toBe(true)
+    people = [person('anna')]
+    now += MIN * 60
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+  })
+
+  it('a send door that throws leaves it owed', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    answer = () => new Error('hub busy')
+    await sender.note([appeared(film)])
+    await sender.tick()
+    answer = () => queued
+    now += 2 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+})
+
+describe('who gets it', () => {
+  it.each([
+    ['no recipient chosen', { targetIds: [] }, true],
+    ['a rule that is off', { targetIds: ['anna-phone'] }, false],
+    [
+      'another title chosen',
+      { scope: 'chosen', titles: [SERIES_KEY], targetIds: ['anna-phone'] },
+      true,
+    ],
+    ["another person's target", { targetIds: ['boss-phone'] }, true],
+  ])('%s: nothing is sent', async (_name, config, enabled) => {
+    await saveRule('anna', config, enabled)
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+  })
+
+  it('a chosen title is sent', async () => {
+    await saveRule('anna', { scope: 'chosen', titles: [MOVIE_KEY], targetIds: ['anna-phone'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it.each([
+    'disabled',
+    'not-allowed',
+  ] as const)('an owner who is %s gets nothing', async (access) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    people = [person('anna', { access })]
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+  })
+
+  it('a target that belongs to nobody gets a poster of its own', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'group'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(filed).toEqual([['anna'], null])
+  })
+})
+
+describe('stop telling me about this series', () => {
+  type Answer = Parameters<ReturnType<typeof createReadyAnswers>['deliver']>[0]
+  /** The hub writes who calls beside the input. */
+  const deliver = async (
+    over: Partial<Answer>,
+    callerAddonId = 'pipeline-analytics',
+  ): Promise<unknown> => {
+    const input = {
+      callerAddonId,
+      answerId: 'a',
+      kind: 'choice' as const,
+      occurrenceKey: raised[0]?.occurrenceKey ?? '',
+      userId: 'anna',
+      choiceId: 'stop-series',
+      answeredAt: 1,
+      attempt: 1,
+      ...over,
+    }
+    return createReadyAnswers({ store: rules, logger }).deliver(input)
+  }
+  const tap = (userId: string): Promise<unknown> => deliver({ userId })
+  const next = async (): Promise<void> => {
+    raised = []
+    rows = [...rows, episodeRow(2, 6, 'C')]
+    await sender.note([appeared(episodeRow(2, 6, 'C'))])
+    now += 10 * MIN
+    await sender.tick()
+  }
+
+  beforeEach(async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A'))])
+    now += 10 * MIN
+    await sender.tick()
+  })
+
+  it('a rule for everyone goes on for the others, and is not changed', async () => {
+    const before = await rules.get('house:1')
+    expect(await tap('anna')).toEqual({ status: 'accepted' })
+    expect((await rules.get('house:1'))?.config).toEqual(before?.config)
+    await next()
+    expect(sentTo()).toEqual(['boss-phone'])
+  })
+
+  it('twice is once, and works for a person who has no rule', async () => {
+    await tap('anna')
+    const first = await rules.get(personalRuleId('anna'))
+    expect(first).toMatchObject({ enabled: false, config: { exceptTitles: [SERIES_KEY] } })
+    expect(await tap('anna')).toEqual({ status: 'accepted' })
+    expect(await rules.get(personalRuleId('anna'))).toEqual(first)
+  })
+
+  it('answers other than ours are ignored, and another caller is refused', async () => {
+    const forFilm = { occurrenceKey: 'ready:v1:movie:20:0123456789abcdef' }
+    expect(await deliver(forFilm)).toEqual({ status: 'ignored', reason: 'unknown-title' })
+    expect(await deliver({ choiceId: 'other' })).toMatchObject({ reason: 'unknown-choice' })
+    await expect(deliver({}, 'someone')).rejects.toThrow()
+    expect(await rules.get(personalRuleId('anna'))).toMatchObject({ rev: 0 })
+  })
+})
+
+describe('the poster', () => {
+  it('is released a week later, and only then', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    now += POSTER_KEEP_MS - MIN
+    await sender.tick()
+    expect(released).toHaveLength(0)
+    now += 2 * 60 * MIN
+    await sender.tick()
+    now += 2 * 60 * MIN
+    await sender.tick()
+    expect(released).toHaveLength(1)
+  })
+
+  it('that cannot be had, or that the door refuses, never costs the message', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    answer = (input) =>
+      input.media === undefined
+        ? queued
+        : { recipient: 0, status: 'refused', reason: 'media-not-readable' }
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised.at(-1)?.media).toBeUndefined()
+    expect(raised).toHaveLength(2)
+  })
+})
