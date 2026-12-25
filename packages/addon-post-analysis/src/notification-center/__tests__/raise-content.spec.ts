@@ -285,6 +285,34 @@ describe('blocks on raise (planning#1607)', () => {
     expect((await raise(world, both)).results).toMatchObject([
       { status: 'refused', reason: 'content-and-blocks' },
     ])
+    const elsewhere = { ...both, blocks: undefined }
+    const translations = { xx: { title: 'T', body: 'b', blocks: BLOCKS } }
+    expect((await raise(world, { ...elsewhere, translations })).results).toMatchObject([
+      { status: 'refused', reason: 'content-and-blocks' },
+    ])
     expect(world.outbox.raisedPendingCount(raiseRuleId(ASK_ADDON))).toBe(0)
+  })
+
+  it('are the ones of the hub language when the raise translates them', async () => {
+    const world = makeAskWorld()
+    const saying = (title: string) => [{ kind: 'list', sections: [{ rows: [{ title }] }] }]
+    await world.raiseAndSend({
+      content: undefined,
+      body: '',
+      blocks: saying('Another'),
+      translations: {
+        it: { title: 'T', body: '', blocks: saying('Italiano') },
+        en: { title: 'T', body: '', blocks: saying('English') },
+      },
+    })
+    const sent = world.sends[0]?.notification
+    expect(sent?.body).toContain('English')
+    const reply = await callPlane(
+      contentPlane(world),
+      `/${(sent?.content ?? '').slice('content/'.length)}`,
+      'ann',
+    )
+    expect(reply.text).toContain('English')
+    expect(reply.text).not.toContain('Another')
   })
 })

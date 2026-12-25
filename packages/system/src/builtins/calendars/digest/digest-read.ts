@@ -3,7 +3,7 @@
  * it is not. An empty calendar and a calendar nobody could read are two different answers here, so
  * a digest never says "nothing planned" because a source failed.
  */
-import type { CalendarEvent } from '@dominevo/types'
+import { calendarEventLocalSpan, type CalendarEvent } from '@dominevo/types'
 import {
   listCalendarsChecked,
   owningSourceOf,
@@ -80,5 +80,7 @@ export async function readDigestCalendars(
   if (calendarIds.length === 0) return { events: [], missing: [...new Set(missing)] }
   const read = await readCalendarsChecked(deps.read, { ...window, calendarIds })
   for (const unread of read.unread) missing.push(`calendar ${unread.calendarId}: ${unread.reason}`)
-  return { events: read.events, missing: [...new Set(missing)] }
+  // The window is the source's to honour: one that answers with an event already over is not believed.
+  const events = read.events.filter((e) => calendarEventLocalSpan(e).endMs > window.startMs)
+  return { events, missing: [...new Set(missing)] }
 }

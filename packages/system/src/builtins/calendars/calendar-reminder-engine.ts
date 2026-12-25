@@ -19,10 +19,13 @@
 import {
   OPEN_APP_CALENDAR,
   calendarAccessOf,
+  raiseDrawn,
+  SUPPORTED_LOCALES,
   type CalendarEvent,
   type CalendarPerson,
   type IScopedLogger,
   type MyCalendarNotifications,
+  type NotificationBlocks,
   type NotificationCancelInput,
   type NotificationCancelOutput,
   type NotificationRaiseInput,
@@ -31,6 +34,7 @@ import {
   type NotificationSendRecipient,
   type NotificationTargetsRead,
 } from '@dominevo/types'
+import { calendarDayBlocks, type CalendarColorOf, type DayDrawing } from './calendar-blocks.js'
 import {
   logLeftOut,
   refusalReason,
@@ -102,6 +106,8 @@ export interface ReminderEngineDeps {
   readonly logger: IScopedLogger
   readonly now: () => number
   readonly timeZone: () => string
+  /** The colours that person sees the calendars in; it never throws. */
+  readonly colorsOf: (userId: string) => Promise<CalendarColorOf>
 }
 
 /** A calendar event that was just written through the hub. */
@@ -217,6 +223,7 @@ export function reminderNotification(
   recipients: readonly NotificationSendRecipient[],
   nowMs: number,
   timeZone: string,
+  colorOf: CalendarColorOf,
 ): NotificationRaiseInput {
   const title = body.title.trim() === '' ? 'Calendar' : body.title.slice(0, 200)
   return {
@@ -224,15 +231,34 @@ export function reminderNotification(
     recipients: [...recipients],
     title,
     body: bodyText(body, 'en', timeZone),
-    translations: {
-      en: { title, body: bodyText(body, 'en', timeZone) },
-      it: { title, body: bodyText(body, 'it', timeZone) },
-    },
+    translations: Object.fromEntries(
+      SUPPORTED_LOCALES.map((locale) => {
+        const blocks = reminderBlocks(body, title, { locale, colorOf, timeZone })
+        const words = { title, body: bodyText(body, locale, timeZone) }
+        return [locale, blocks === undefined ? words : { ...words, blocks }]
+      }),
+    ),
     category: 'home',
     open: { app: OPEN_APP_CALENDAR, target: `event:${body.eventId}` },
     ...(body.dueMs > nowMs ? { notBefore: body.dueMs } : {}),
     notAfter: body.dueMs + REMINDER_LATE_MS,
   }
+}
+
+/** The reminder drawn: its day, and the event with its hours in the calendar's colour. */
+function reminderBlocks(
+  body: CalendarReminderLedgerBody,
+  title: string,
+  drawing: DayDrawing & { readonly timeZone: string },
+): NotificationBlocks | undefined {
+  const heading = new Intl.DateTimeFormat(drawing.locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    // An all-day event is a calendar date, the same everywhere.
+    timeZone: body.allDay ? 'UTC' : drawing.timeZone,
+  }).format(body.startMs)
+  return calendarDayBlocks([{ heading, events: [{ ...body, title }] }], drawing)
 }
 
 function rowOf(wanted: WantedReminder, nowMs: number): CalendarReminderLedgerBody {
@@ -798,8 +824,14 @@ export class CalendarReminderEngine {
     }
     const recipients = usable.ready.map((targetId) => ({ kind: 'target' as const, targetId }))
     try {
-      const out = await deps.send.raise(
-        reminderNotification(row.key, row.body, recipients, now, deps.timeZone()),
+      const colorOf = await deps.colorsOf(row.body.userId)
+      const out = await raiseDrawn(
+        deps.send.raise,
+        reminderNotification(row.key, row.body, recipients, now, deps.timeZone(), colorOf),
+        (refusal) =>
+          deps.logger.warn('calendar reminder sent without its drawing', {
+            meta: { key: row.key, userId: row.body.userId, refusal },
+          }),
       )
       const gone = out.results.flatMap((r): readonly DestinationMiss[] => {
         const targetId = usable.ready[r.recipient]

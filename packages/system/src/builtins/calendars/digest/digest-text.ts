@@ -1,8 +1,14 @@
 /**
- * The words of one digest: today and tomorrow first, then the other days of the horizon. Days and
- * hours are the hub's own, as they were when the notification centre sent these digests.
+ * The words and the drawing of one digest: today and tomorrow first, then the other days of the
+ * horizon. Days and hours are the hub's own, as they were when the notification centre sent these digests.
  */
-import { calendarEventLocalSpan, type CalendarEvent, type Locale } from '@dominevo/types'
+import {
+  calendarEventLocalSpan,
+  type CalendarEvent,
+  type Locale,
+  type NotificationBlocks,
+} from '@dominevo/types'
+import { calendarDayBlocks, type CalendarColorOf } from '../calendar-blocks.js'
 import { calendarCountText, calendarText } from '../calendar-texts.js'
 
 const DAY_DELIMITER = '────────'
@@ -52,10 +58,12 @@ interface DayOfEvents {
   readonly events: readonly CalendarEvent[]
 }
 
-function byDay(events: readonly CalendarEvent[]): readonly DayOfEvents[] {
+/** An event that started on an earlier day and still goes on is one of today's. */
+function byDay(events: readonly CalendarEvent[], nowMs: number): readonly DayOfEvents[] {
+  const todayMs = startOfDay(nowMs)
   const days = new Map<string, DayOfEvents>()
   for (const event of events) {
-    const firstMs = calendarEventLocalSpan(event).startMs
+    const firstMs = Math.max(calendarEventLocalSpan(event).startMs, todayMs)
     const key = dayKey(firstMs)
     const day = days.get(key) ?? { key, startMs: startOfDay(firstMs), events: [] }
     days.set(key, { ...day, events: [...day.events, event] })
@@ -63,14 +71,20 @@ function byDay(events: readonly CalendarEvent[]): readonly DayOfEvents[] {
   return [...days.values()].toSorted((a, b) => a.startMs - b.startMs)
 }
 
-function dayHeading(locale: Locale, day: DayOfEvents, today: string, tomorrow: string): string {
+function dayHeading(
+  locale: Locale,
+  day: DayOfEvents,
+  today: string,
+  tomorrow: string,
+  tomorrowKey = 'digest.tomorrow',
+): string {
   const date = new Intl.DateTimeFormat(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   }).format(day.startMs)
   if (day.key === today) return calendarText(locale, 'digest.today', { date })
-  if (day.key === tomorrow) return calendarText(locale, 'digest.tomorrow', { date })
+  if (day.key === tomorrow) return calendarText(locale, tomorrowKey, { date })
   return date
 }
 
@@ -84,7 +98,7 @@ export function digestBody(
   if (events.length === 0) return calendarText(locale, 'digest.empty', { horizonDays })
   const today = dayKey(nowMs)
   const tomorrow = dayKey(nextDay(startOfDay(nowMs)))
-  const days = byDay(events)
+  const days = byDay(events, nowMs)
   const lead = days.filter((day) => day.key === today || day.key === tomorrow)
   const later = days.filter((day) => day.key !== today && day.key !== tomorrow)
   const lines: string[] = []
@@ -129,4 +143,24 @@ export function digestWords(
     title: calendarCountText(locale, 'digest.title', events.length),
     body: cutAtLine(digestBody(locale, events, nowMs, horizonDays), DIGEST_BODY_MAX),
   }
+}
+
+/** The same events drawn: every one of them, a day to a section. */
+export function digestBlocks(
+  locale: Locale,
+  events: readonly CalendarEvent[],
+  nowMs: number,
+  colorOf: CalendarColorOf,
+): NotificationBlocks | undefined {
+  const today = dayKey(nowMs)
+  const tomorrow = dayKey(nextDay(startOfDay(nowMs)))
+  return calendarDayBlocks(
+    byDay(events, nowMs).map((day) => ({
+      heading: dayHeading(locale, day, today, tomorrow, 'digest.tomorrowDrawn'),
+      count: day.events.length,
+      span: { startMs: day.startMs, endMs: nextDay(day.startMs) },
+      events: day.events,
+    })),
+    { locale, colorOf },
+  )
 }

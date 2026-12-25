@@ -54,6 +54,7 @@ import { CalendarReminderEngine } from './calendar-reminder-engine.js'
 import { CalendarReminderLedger } from './calendar-reminder-ledger.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
+import type { CalendarColorOf } from './calendar-blocks.js'
 import { defaultCalendarColor } from './calendar-color.js'
 import { CalendarPrefsStore, patchCalendarPreference } from './calendar-prefs-store.js'
 import { createDigestAdoption, type DigestUser } from './digest/digest-adoption.js'
@@ -127,6 +128,7 @@ export class CalendarsAddon extends BaseAddon {
       logger: this.ctx.logger,
       now: () => Date.now(),
       timeZone: () => processTimeZoneOr('UTC', this.ctx.logger),
+      colorsOf: (userId) => this.colorsOf(userId),
     })
     this.reminders = reminders
     reminders.start()
@@ -138,6 +140,7 @@ export class CalendarsAddon extends BaseAddon {
       read,
       installedSources: () => installedHoldersOf(this.ctx.api, 'calendar-source'),
       raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
+      colorsOf: (userId) => this.colorsOf(userId),
       logger: this.ctx.logger,
       now: () => Date.now(),
     })
@@ -391,6 +394,19 @@ export class CalendarsAddon extends BaseAddon {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
       return events
+    }
+  }
+
+  /** The colour a person gave each calendar, else the one everybody sees. A colour delays nothing. */
+  private async colorsOf(userId: string): Promise<CalendarColorOf> {
+    try {
+      const { calendars } = await this.prefs().load(userId)
+      return (id) => calendars[id]?.color ?? defaultCalendarColor(id)
+    } catch (err: unknown) {
+      this.ctx.logger.warn('calendar colours could not be read; the default ones are drawn', {
+        meta: { userId, error: messageOf(err) },
+      })
+      return defaultCalendarColor
     }
   }
 

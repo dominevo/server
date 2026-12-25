@@ -2,8 +2,15 @@
  * The calendar digest producer (planning#1452): one digest per window and target, over a restart,
  * a failed read and an edit, and never an "empty" one because a calendar could not be read.
  */
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type CalendarPerson } from '@dominevo/types'
+import {
+  DEFAULT_LOCALE,
+  judgeNotificationBlocks,
+  SUPPORTED_LOCALES,
+  type CalendarEvent,
+  type CalendarPerson,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { readDigestCalendars } from '../digest/digest-read.js'
 import {
   CONFIG,
   DAY,
@@ -498,7 +505,7 @@ describe('the words of a digest', () => {
     const [sent] = w.raised
     if (sent?.translations === undefined) throw new Error('no translations')
     expect(Object.keys(sent.translations).toSorted()).toEqual([...SUPPORTED_LOCALES].toSorted())
-    expect(sent.translations[DEFAULT_LOCALE]).toEqual({ title: sent.title, body: sent.body })
+    expect(sent.translations[DEFAULT_LOCALE]).toMatchObject({ title: sent.title, body: sent.body })
     expect(sent.translations['en']?.title).toBe('1 event upcoming')
     expect(sent.translations['it']?.title).toBe('1 evento in arrivo')
   })
@@ -562,5 +569,123 @@ describe('a rule that changes while its digest is prepared', () => {
     await w.producer().tick()
     expect(w.raised).toHaveLength(1)
     expect(w.logger.lines.join('\n')).toContain('its stored rule cannot be read')
+  })
+})
+
+describe('a digest drawn (planning#1607)', () => {
+  const event = (patch: Partial<CalendarEvent>): CalendarEvent => ({
+    id: 'e',
+    calendarId: 'work',
+    title: 'Shift',
+    startMs: W0 + 3 * HOUR,
+    endMs: W0 + 4 * HOUR,
+    ...patch,
+  })
+  /** The words and the list of the one digest raised, in English. */
+  async function sentWith(events: readonly CalendarEvent[]) {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    w.events = events
+    await w.producer().tick()
+    const words = w.raised[0]?.translations?.['en']
+    const block = words?.blocks?.[0]
+    return { w, body: words?.body ?? '', sections: block?.sections ?? [], blocks: words?.blocks }
+  }
+
+  it('is a section a day, a row an event, in the colour of its calendar', async () => {
+    const { sections, blocks } = await sentWith([
+      event({ location: 'Office' }),
+      event({
+        id: 'f',
+        title: 'Bins',
+        allDay: true,
+        startMs: Date.UTC(2026, 5, 3),
+        endMs: Date.UTC(2026, 5, 4),
+      }),
+    ])
+    expect(sections).toMatchObject([
+      {
+        title: expect.stringMatching(/^Today/),
+        count: 1,
+        rows: [{ title: 'Shift', detail: 'Office', color: '#112233' }],
+      },
+      { title: expect.stringMatching(/Jun 3/), rows: [{ title: 'Bins', value: 'All day' }] },
+    ])
+    expect(judgeNotificationBlocks(blocks).ok).toBe(true)
+  })
+
+  it('draws every event, where the words stop at forty', async () => {
+    const { body, sections } = await sentWith(
+      Array.from({ length: 60 }, (_, i) => event({ id: `e${i}`, title: `Shift ${i}` })),
+    )
+    expect(sections[0]?.rows).toHaveLength(60)
+    expect(body).toContain('\u2026and 20 more')
+  })
+
+  it('an event of an earlier day that still goes on is one of today, in words and drawn', async () => {
+    const { body, sections } = await sentWith([
+      event({ title: 'Trip', startMs: W0 - 2 * DAY, endMs: W0 + 2 * DAY }),
+      event({ id: 'f', title: 'Later', startMs: W0 + 3 * DAY, endMs: W0 + 3 * DAY + HOUR }),
+    ])
+    expect(sections.map((section) => section.rows.map((row) => row.title))).toEqual([
+      ['Trip'],
+      ['Later'],
+    ])
+    expect(sections[0]?.title).toMatch(/^Today/)
+    expect(sections[0]?.rows[0]?.value).toBe('All day')
+    expect(body.split('\n')[0]).toMatch(/^Today/)
+    expect(body.split('\n')[1]).toContain('Trip')
+  })
+
+  it('the hours are the ones of its day: what is left of it, and the day a long one ends', async () => {
+    const { sections } = await sentWith([
+      event({ title: 'Ends', startMs: W0 - 2 * DAY, endMs: W0 + HOUR }),
+      event({ id: 'f', title: 'Long', startMs: W0 + DAY, endMs: W0 + 3 * DAY }),
+    ])
+    expect(sections[0]?.rows[0]?.value).toMatch(/^\u2013\d\d:\d\d/)
+    expect(sections[1]?.rows[0]?.value).toMatch(/^\d\d:\d\d.*\u2013Jun 4$/)
+  })
+
+  it('an event that is over is left out, whatever its source answers', async () => {
+    const w = await digestWorld()
+    const over = event({ title: 'Over', startMs: W0 - 2 * DAY, endMs: W0 - 2 * DAY + HOUR })
+    const read = await readDigestCalendars(
+      {
+        installedSources: async () => ['src'],
+        read: {
+          timeoutMs: 1_000,
+          logger: w.logger,
+          sources: () => [
+            {
+              id: 'src',
+              provider: {
+                listCalendars: async () => [
+                  { id: 'work', name: 'Work', source: 'addon', enabled: true, writes: [] },
+                ],
+                listEvents: async () => [],
+                listEventsChecked: async () => ({ events: [over, event({})], unread: [] }),
+              },
+            },
+          ],
+        },
+      },
+      {},
+      { startMs: W0, endMs: W0 + 7 * DAY },
+    )
+    expect(read.events.map((e) => e.title)).toEqual(['Shift'])
+  })
+
+  it('goes out with its words when the drawing is refused', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    w.answer = (input) =>
+      input.translations?.['en']?.blocks === undefined
+        ? { recipient: 0, status: 'queued', deliveryId: 'd' }
+        : { recipient: 0, status: 'refused', reason: 'content-refused' }
+    await w.producer().tick()
+    expect(w.raised).toHaveLength(2)
+    expect(w.raised[1]?.body).toContain('Dentist')
+    expect((await w.store.get('r1'))?.lastSentAt).toBe(w.now)
+    expect(w.logger.lines.some((line) => line.includes('without its drawing'))).toBe(true)
   })
 })

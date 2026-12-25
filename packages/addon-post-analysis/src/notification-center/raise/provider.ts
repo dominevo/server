@@ -152,17 +152,35 @@ type RaiseContentJudged =
     }
   | RaiseEndedWhole
 
+type RaisedEntry = NonNullable<NotificationRaiseInput['translations']>[string]
+
+/** The entry of `translations` for the hub's language: the locale itself, else its language. */
+function entryFor(
+  input: Pick<NotificationRaiseInput, 'translations'>,
+  language: string,
+): RaisedEntry | undefined {
+  const wanted = language.toLowerCase()
+  const entries = Object.entries(input.translations ?? {})
+  const match =
+    entries.find(([locale]) => locale.toLowerCase() === wanted) ??
+    entries.find(([locale]) => locale.toLowerCase().split(/[-_]/)[0] === wanted)
+  return match?.[1]
+}
+
 /** What the raise draws, from its content draft or from its blocks; at most one of them. */
 function judgeRaisedContent(
-  input: Pick<NotificationRaiseInput, 'content' | 'blocks'>,
+  input: Pick<NotificationRaiseInput, 'content' | 'blocks' | 'translations'>,
+  language: string,
   more: BlockMoreWords,
 ): RaiseContentJudged {
-  if (input.content === undefined && input.blocks === undefined) return { ok: true }
-  if (input.content !== undefined && input.blocks !== undefined) {
+  const given = entryFor(input, language)?.blocks ?? input.blocks
+  if (input.content === undefined && given === undefined) return { ok: true }
+  const translated = Object.values(input.translations ?? {}).some((t) => t.blocks !== undefined)
+  // Whatever the hub speaks: a producer's mistake is the same on every hub.
+  if (input.content !== undefined && (given !== undefined || translated)) {
     return refusedWhole('content-and-blocks')
   }
-  const blocks =
-    input.blocks === undefined ? undefined : judgeNotificationBlocks(input.blocks, more)
+  const blocks = given === undefined ? undefined : judgeNotificationBlocks(given, more)
   const judged = blocks ?? judgeNotificationContent(input.content)
   if (!judged.ok) {
     return {
@@ -195,12 +213,7 @@ export function raisedWords(
   language: string,
   said = '',
 ): Pick<NcOutboxRaise, 'title' | 'body'> {
-  const wanted = language.toLowerCase()
-  const entries = Object.entries(input.translations ?? {})
-  const match =
-    entries.find(([locale]) => locale.toLowerCase() === wanted) ??
-    entries.find(([locale]) => locale.toLowerCase().split(/[-_]/)[0] === wanted)
-  const { title, body } = match === undefined ? input : match[1]
+  const { title, body } = entryFor(input, language) ?? input
   return { title, body: body.trim() === '' ? said || body : body }
 }
 
@@ -371,7 +384,7 @@ export class NcRaiseProvider {
     }
     // Judged once, before anything is read or written: every row of the raise then holds the
     // same judged value, and a draft the judge refuses queues nothing.
-    const judged = judgeRaisedContent(input, this.deps.more)
+    const judged = judgeRaisedContent(input, this.deps.language(), this.deps.more)
     if (!judged.ok) return judged
     const { content } = judged
     const described = await this.describeMedia(caller, input)

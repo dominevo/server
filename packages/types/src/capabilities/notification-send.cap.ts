@@ -40,6 +40,8 @@ export type NotificationSendRecipient = z.infer<typeof NotificationSendRecipient
 export const NotificationSendTranslationSchema = z.object({
   title: z.string().min(1).max(200),
   body: z.string().max(4000),
+  /** The blocks in this language; absent = the raise's own. */
+  blocks: NotificationBlocksFieldSchema.optional(),
 })
 
 /** Where a tap on the notification lands: an app screen, or a web address. */
