@@ -12,6 +12,7 @@ import {
 import { DeviceValuePicker, ErrorBox, FormField, Input, Select } from '@dominevo/ui-library'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MayBeOld } from '../widgets/AutoState'
 import { ValueLine, ValueNumber } from '../widgets/ComputedValueWidget'
 import { ruleName } from '../widgets/rule-texts'
 import { madeOfText, noValueText, type ValueAnswer } from '../widgets/value-texts'
@@ -55,7 +56,10 @@ function ValuePreview({ op, preview }: { op: ComputedOp; preview: AutoPreview })
       onRetry={auto.reload}
     >
       {value && value.value === null && (
-        <p className="text-sm text-foreground">{noValueText(value, t)}</p>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm text-foreground">{noValueText(value, t)}</p>
+          {auto.stale && <MayBeOld />}
+        </div>
       )}
       {value && value.value !== null && (
         <div className="flex flex-col gap-1.5">

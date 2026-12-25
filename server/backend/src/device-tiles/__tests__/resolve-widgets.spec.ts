@@ -14,7 +14,8 @@ import type {
   DeviceManagerPort,
   SectionDevice,
 } from '../../camera-controls/linked-set.js'
-import { type DeviceStatesPort, fleetReader } from '../fleet-snapshot.js'
+import { houseFacts } from '../device-facts.js'
+import { type DeviceStatesPort, type FleetPorts, fleetReader } from '../fleet-snapshot.js'
 import { resolveWidgets } from '../resolve-widgets.js'
 import { LOST_READ_MS, READ_TIMEOUT_MS, type SharedReadClock, sharedRead } from '../shared-read.js'
 
@@ -58,6 +59,8 @@ const thermometer = (
 })
 
 const QUANTITY: Readonly<Record<string, ReadingQuantity>> = {
+  // Numbers without a unit.
+  'pet-feeder': 'none',
   'temperature-sensor': 'temperature',
   'power-meter': 'power',
   // The device says which, and these do not.
@@ -127,6 +130,10 @@ function house(devices: readonly Device[], unit?: string) {
   return { deviceList, states, manager }
 }
 
+/** The time stands at what `now` says and nothing in it ever runs out. */
+const reader = (ports: FleetPorts, now: () => number) =>
+  fleetReader(ports, logger, { now, after: () => () => undefined })
+
 async function ask(
   devices: readonly Device[],
   items: readonly ResolveWidgetItem[],
@@ -139,7 +146,7 @@ async function ask(
     deviceStates: () => states,
     deviceManager: () => manager,
   }
-  const fleet = await fleetReader(ports, logger, () => 0)()
+  const fleet = await reader(ports, () => 0)()
   return resolveWidgets({ fleet, sees, now: () => 0 }, items)
 }
 const one = async (...args: Parameters<typeof ask>): Promise<ResolvedWidget | undefined> =>
@@ -438,6 +445,51 @@ describe('a computed value', () => {
     expect(await one(devices, [of('sum', [1])])).toMatchObject({ value: 400 })
   })
 
+  it('puts readings without a unit together only when they are the same reading', async () => {
+    const feeder = (id: number, foodLevel: number, errorCode: number): Device => ({
+      id,
+      type: 'pet-feeder',
+      slices: { 'pet-feeder': { foodLevel, errorCode } },
+    })
+    const devices = [feeder(1, 3, 40), feeder(2, 5, 0), thermometer(3, 20)]
+    const of = (op: string, inputs: readonly (readonly [number, string])[], expr?: string) =>
+      one(devices, [
+        {
+          widgetId: 'value',
+          widget: 'computed-value',
+          config: {
+            op,
+            ...(expr !== undefined && { expr }),
+            inputs: inputs.map(([deviceId, path], i) => ({
+              name: 'ab'.charAt(i),
+              deviceId,
+              cap: deviceId === 3 ? 'temperature-sensor' : 'pet-feeder',
+              path,
+            })),
+          },
+        },
+      ])
+    for (const op of ['sum', 'mean', 'median', 'min', 'max', 'difference']) {
+      const apart = await of(op, [
+        [1, 'foodLevel'],
+        [1, 'errorCode'],
+      ])
+      expect(apart, op).toMatchObject({ value: null, reason: 'mixed' })
+    }
+    const both = [
+      [1, 'foodLevel'],
+      [2, 'foodLevel'],
+    ] as const
+    expect(await of('sum', both)).toMatchObject({ value: 8, unit: '' })
+    expect(await of('mean', both)).toMatchObject({ value: 4 })
+    // Who writes a formula says themselves how they go together.
+    const written = [
+      [1, 'foodLevel'],
+      [1, 'errorCode'],
+    ] as const
+    expect(await of('formula', written, 'a + b')).toMatchObject({ value: 43 })
+  })
+
   it('reads only what the device offers as a reading', async () => {
     const odd: Device = {
       id: 1,
@@ -489,7 +541,7 @@ describe('a page', () => {
       deviceStates: () => states,
       deviceManager: () => manager,
     }
-    const read = sharedRead(fleetReader(ports, logger, clock.now), clock)
+    const read = sharedRead(reader(ports, clock.now), clock)
     const asked = Promise.all(
       Array.from({ length: 10 }, async (_, person) => {
         const fleet = await read()
@@ -510,13 +562,12 @@ describe('the house', () => {
     const { deviceList, manager } = house([lamp])
     const listAll = vi.spyOn(deviceList, 'listAll')
     let state: Readonly<Record<string, Slice>> = { switch: { on: true } }
-    const read = fleetReader(
+    const read = reader(
       {
         deviceList: () => deviceList,
         deviceStates: () => ({ getAllSnapshots: async () => ({ 1: state }) }),
         deviceManager: () => manager,
       },
-      logger,
       () => now,
     )
     const outcome = async () =>
@@ -536,12 +587,82 @@ describe('the house', () => {
     expect(listAll).toHaveBeenCalledTimes(2)
   })
 
+  it('that took longer than anybody waits still answers who asks at the next interval', async () => {
+    const { clock, to } = clocked()
+    const { deviceList, states, manager } = house([light(1, 'A', true)])
+    const list = deviceList.listAll
+    const listAll = vi.spyOn(deviceList, 'listAll')
+    listAll.mockImplementation(async (input) => {
+      await new Promise<void>((resolve) => clock.after(12_000, resolve))
+      return list(input)
+    })
+    const ports = {
+      deviceList: () => ({ ...deviceList, listAll }),
+      deviceStates: () => states,
+      deviceManager: () => manager,
+    }
+    const read = sharedRead(reader(ports, clock.now), clock)
+    const first = expect(read()).rejects.toThrow('could not be read in time')
+    await to(10_025)
+    await to(20_000)
+    await first
+    await to(22_025)
+    // A page asks every half a minute.
+    await to(40_000)
+    const next = read()
+    await to(40_025)
+    expect((await next).devices.size).toBe(1)
+    expect(listAll).toHaveBeenCalledOnce()
+    // It is not kept for good.
+    await to(63_000)
+    const later = expect(read()).rejects.toThrow('could not be read in time')
+    await to(63_025)
+    await to(73_000)
+    await later
+    expect(listAll).toHaveBeenCalledTimes(2)
+  })
+
+  it('is held from the end of its read, and one that ends late does not replace a newer one', async () => {
+    let now = 0
+    const { deviceList, states, manager } = house([light(1, 'A', true)])
+    const ends: (() => void)[] = []
+    const list = deviceList.listAll
+    const listAll = vi.spyOn(deviceList, 'listAll')
+    listAll.mockImplementation(async () => {
+      await new Promise<void>((resolve) => ends.push(resolve))
+      return []
+    })
+    const read = reader(
+      {
+        deviceList: () => ({ ...deviceList, listAll }),
+        deviceStates: () => states,
+        deviceManager: () => manager,
+      },
+      () => now,
+    )
+    const lost = read()
+    now = 61_000
+    const newer = read()
+    listAll.mockImplementation(list)
+    now = 65_000
+    ends[1]?.()
+    await newer
+    now = 66_000
+    ends[0]?.()
+    await lost
+    now = 74_999
+    await read()
+    expect(listAll).toHaveBeenCalledTimes(2)
+    now = 75_000
+    await read()
+    expect(listAll).toHaveBeenCalledTimes(3)
+  })
+
   it('that could not be read is not held', async () => {
     const { deviceList, states, manager } = house([light(1, 'A', true)])
     vi.spyOn(deviceList, 'listAll').mockRejectedValueOnce(new Error('busy'))
-    const read = fleetReader(
+    const read = reader(
       { deviceList: () => deviceList, deviceStates: () => states, deviceManager: () => manager },
-      logger,
       () => 0,
     )
     await expect(read()).rejects.toThrow('busy')
@@ -554,9 +675,8 @@ describe('the house', () => {
     const info = vi.spyOn(manager, 'getDevice')
     const roles = vi.spyOn(manager, 'getRoleDisplayDefaults')
     let now = 0
-    const read = fleetReader(
+    const read = reader(
       { deviceList: () => deviceList, deviceStates: () => states, deviceManager: () => manager },
-      logger,
       () => now,
     )
     const max = async (sees: (id: number) => boolean) =>
@@ -580,6 +700,28 @@ describe('the house', () => {
     now = 10_000
     await max(() => true)
     expect(offers).toHaveBeenCalledTimes(5)
+  })
+})
+
+describe('what a device offers', () => {
+  it('is refused when the answer does not come, and asked again by the next', async () => {
+    const { clock, to } = clocked()
+    const { manager } = house([thermometer(1, 20)])
+    const info = vi.spyOn(manager, 'getDevice')
+    const roles = vi.spyOn(manager, 'getRoleDisplayDefaults')
+    info.mockReturnValueOnce(new Promise(() => undefined))
+    roles.mockReturnValueOnce(new Promise(() => undefined))
+    const facts = houseFacts(manager, logger, clock)
+    const refused = [facts.factsOf(1), facts.factsOf(1), facts.roleDefaults()].map((asked) =>
+      expect(asked).rejects.toThrow('could not be read in time'),
+    )
+    await to(10_000 + READ_TIMEOUT_MS)
+    await Promise.all(refused)
+    expect(info).toHaveBeenCalledOnce()
+    expect((await facts.factsOf(1))?.fields.size).toBe(1)
+    expect(await facts.roleDefaults()).toEqual({})
+    expect(info).toHaveBeenCalledTimes(2)
+    expect(roles).toHaveBeenCalledTimes(2)
   })
 })
 

@@ -3,8 +3,9 @@
  *
  * A caller never gets an answer older than their question: the browsers ask because something just
  * changed, so handing them the read of half a second ago would leave them with what was. Whoever asks
- * while a read is on its way waits for the next one. There is never a second one beside it, and two
- * starts are at least a second apart.
+ * while a read is on its way waits for the next one. Two starts are at least a second apart, and there
+ * is no second one beside it, with one exception: a read that has not ended after `LOST_READ_MS` is
+ * given up, or a call that hangs would stop every later one.
  */
 
 /** Whoever asks within this of each other shares a read: one change reaches every page at once. */
@@ -34,6 +35,12 @@ function inTime<T>(
   })
 }
 
+/** `work`, refused when it takes longer than anybody waits. */
+export const readInTime = <T>(work: Promise<T>, clock: SharedReadClock): Promise<T> =>
+  inTime(work, READ_TIMEOUT_MS, clock, (_, refuse) =>
+    refuse(new Error('the house could not be read in time')),
+  )
+
 export function sharedRead<T>(
   read: () => Promise<T>,
   clock: SharedReadClock,
@@ -62,8 +69,6 @@ export function sharedRead<T>(
   }
   return () => {
     gathering ??= next()
-    return inTime(gathering, READ_TIMEOUT_MS, clock, (_, refuse) =>
-      refuse(new Error('the house could not be read in time')),
-    )
+    return readInTime(gathering, clock)
   }
 }

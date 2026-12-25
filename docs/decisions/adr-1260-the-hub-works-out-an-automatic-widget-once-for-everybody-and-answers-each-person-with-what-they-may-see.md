@@ -43,8 +43,22 @@ answer is made of it after filtering for the person who asks: rows, order, cut, 
   give no number without every member. An empty list hides its widget only when everything answered.
   A device that did not answer is `unread` also under a rule that tests nothing.
 - Readings are put together only when they measure the same thing. Two whose quantity is not known are
-  not the same one: there is no number, and the reason is said (`unknown`).
-- An answer that could not be read again stays, is said to be old and hides nothing.
+  not the same one: there is no number, and the reason is said (`unknown`). A number without a unit
+  (`none`) measures the same thing only as the same reading of another device: two food levels have a
+  sum, a food level and an error code have none (`mixed`). When it is the device that declares `none`,
+  two of them count as not known. This holds for every operation but a formula, whose writer says how
+  its readings go together, and a count, which adds no readings.
+- An answer that could not be read again stays, is said to be old and hides nothing, also when it is
+  an answer without a number.
+- Nobody waits more than 10 s. That covers all of an answer: the house, the rights and what the devices
+  offer. After it the call is refused and the page says that what it shows may be old.
+- Two whole-house reads never run side by side, with one exception: a read that has not ended after 60 s
+  is given up and the next may start, or one call that hangs would stop all the later ones. If it ends
+  after all, it does not replace a newer one.
+- What the house is made of (devices, rooms, capabilities, what they offer, their units and the role
+  defaults) is held for 10 s from the end of its read. A read that took 10 s or more, whose askers were
+  all refused, is held for 40 s: a page asks every 30 s, and on a hub that is always that slow it would
+  otherwise never get an answer. States are read every time.
 - A rule gives no access. A dashboard opens the devices in `devices` alone (D1241), and a row of a
   list is a device the person could already read.
 - Only an administrator writes what a widget is worked out from (`rule`, `op`, `inputs`, `expr`). The
@@ -62,6 +76,10 @@ answer is made of it after filtering for the person who asks: rows, order, cut, 
 - A sum or a mean over a rule ("all the temperatures upstairs") is not offered. Only the count is.
 - A light switched off from a list keeps its row for five seconds, drawn as off, so that the list does
   not move under the finger.
+
+- A device moved to another room, a changed unit or a changed role default can take 10 s to show in
+  these widgets, and up to 40 s plus the time of the read on a hub that needs 10 s or more to read the
+  house. The answer does not say so.
 
 ## Measured
 
@@ -81,7 +99,7 @@ hub was measured.
 ## Enforcement
 
 Specs only. `server/backend/src/device-tiles/__tests__/resolve-widgets.spec.ts` (rights, missing
-readings, one read for many callers and never two at a time), `packages/types/src/__tests__/dashboard-auto-widgets.spec.ts`,
+readings, one read for many callers, the limits and how long the house is held), `packages/types/src/__tests__/dashboard-auto-widgets.spec.ts`,
 `packages/system/src/builtins/local-auth/dashboards/__tests__/auto-widgets.spec.ts` (who may save),
 and in `packages/addon-admin-ui/src/dashboards` `auto-widgets.spec.tsx`, `pressed-rows.spec.tsx`,
 `auto-list.spec.tsx` and `computed-value.spec.tsx`.
