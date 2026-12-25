@@ -36,11 +36,14 @@ export interface FileVersion {
   readonly mtimeMs: number
 }
 
-/** The file as it is now; `null` when it is not there. Any other failure throws: it is not "gone". */
+/**
+ * The file as it is now, its date in whole milliseconds (a contract carries whole numbers); `null` when it
+ * is not there. Any other failure throws: it is not "gone".
+ */
 export async function fileVersionOf(path: string): Promise<FileVersion | null> {
   try {
     const found = await stat(path)
-    return { size: found.size, mtimeMs: found.mtimeMs }
+    return { size: found.size, mtimeMs: Math.trunc(found.mtimeMs) }
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null
     throw error

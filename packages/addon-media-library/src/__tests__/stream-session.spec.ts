@@ -1,8 +1,16 @@
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LibraryStream, MediaTranscodePlan } from '@dominevo/types'
 import type { KeyframeIndexResult } from '../keyframe-index.js'
 import type { PlayableFile } from '../library-store.js'
-import { createMediaStreams, type MediaStreams, type StreamDeps } from '../stream-session.js'
+import {
+  createMediaStreams,
+  fileVersionOf,
+  type MediaStreams,
+  type StreamDeps,
+} from '../stream-session.js'
 import { recordingLogger, type RecordingLogger } from './helpers.js'
 
 const PATH = '/films/secret-folder/a.mkv'
@@ -177,5 +185,21 @@ describe('media streams', () => {
       world.servable = null
       expect(await source()).toEqual({ state: 'gone' })
     })
+  })
+})
+
+describe('the version of a file', () => {
+  it('is whole numbers, null when the file is not there, and an error for anything else', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-stream-version-'))
+    try {
+      const file = join(dir, 'a.mkv')
+      writeFileSync(file, '12345')
+      utimesSync(file, 1_700_000_000.1234, 1_700_000_000.1234)
+      expect(await fileVersionOf(file)).toEqual({ size: 5, mtimeMs: 1_700_000_000_123 })
+      expect(await fileVersionOf(join(dir, 'b.mkv'))).toBeNull()
+      await expect(fileVersionOf(join(file, 'c.mkv'))).rejects.toThrow('ENOTDIR')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
