@@ -1,6 +1,5 @@
 /** The Notifications app's own strings; keys are `app.*`. A missing key reads as the key itself. */
 export const APP_EN: Readonly<Record<string, string>> = {
-  'app.refresh': 'Refresh',
   'app.retry': 'Retry',
   'app.close': 'Close',
   'app.back': 'Back',
@@ -234,7 +233,6 @@ export const APP_EN: Readonly<Record<string, string>> = {
 }
 
 export const APP_IT: Readonly<Record<string, string>> = {
-  'app.refresh': 'Aggiorna',
   'app.retry': 'Riprova',
   'app.close': 'Chiudi',
   'app.back': 'Indietro',

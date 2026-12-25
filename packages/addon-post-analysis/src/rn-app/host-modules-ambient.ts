@@ -245,6 +245,9 @@ declare module 'react-native' {
     /** The end of the list came into view (RN's `onEndReached`): the inbox loads its next page. */
     readonly onEndReached?: () => void
     readonly onEndReachedThreshold?: number
+    /** Pull to refresh: the list draws the platform's own gesture (nothing on the web). */
+    readonly onRefresh?: () => void
+    readonly refreshing?: boolean
     /** Must keep its identity for the life of the list, as must `viewabilityConfig`. */
     readonly onViewableItemsChanged?: (info: {
       readonly viewableItems: readonly { readonly item: TItem }[]

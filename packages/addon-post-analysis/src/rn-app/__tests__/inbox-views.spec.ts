@@ -113,6 +113,7 @@ const answer = async (cap: string, method: string, input: unknown): Promise<unkn
 const client = { query: answer, mutate: answer }
 
 import { InboxTab } from '../InboxTab.js'
+import { RETURN_AFTER_MS } from '../use-refresh-on-return.js'
 import { lastList } from './host-stubs/react-native.js'
 
 let host: HTMLElement
@@ -234,14 +235,33 @@ describe('a clip in the list', () => {
 })
 
 describe('the bar of the History', () => {
-  it('sends nothing behind the menu by itself: one such action would leave room for two', async () => {
+  it('holds the views and the selection; the reload of the viewer is the only one in the menu', async () => {
     await draw()
-    expect([...state.actions.keys()]).toEqual([
-      'view-compact',
-      'view-expanded',
-      'select',
-      'refresh',
-    ])
+    expect([...state.actions.keys()]).toEqual(['view-compact', 'view-expanded', 'select'])
     expect([...state.actions.values()].some((a) => 'overflow' in a)).toBe(false)
+  })
+  it('asks the hub again on a pull', async () => {
+    await draw()
+    const before = asked.length
+    await act(async () => lastList.props?.onRefresh?.())
+    expect(asked.length).toBe(before + 1)
+  })
+  it('asks again when the person comes back after a while, not after a glance elsewhere', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const leave = async (ms: number): Promise<number> => {
+      state.frameActive = false
+      await draw()
+      const before = asked.length
+      vi.setSystemTime(Date.now() + ms)
+      state.frameActive = true
+      await draw()
+      return asked.length - before
+    }
+    await draw()
+    expect(await leave(RETURN_AFTER_MS - 1)).toBe(0)
+    expect(await leave(RETURN_AFTER_MS)).toBe(1)
+    await press('select')
+    expect(await leave(RETURN_AFTER_MS)).toBe(0)
+    vi.useRealTimers()
   })
 })
