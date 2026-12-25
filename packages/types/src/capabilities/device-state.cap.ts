@@ -171,8 +171,8 @@ export const deviceStateCapability = {
      * place of the device. `fields` is the full set: `values` may be partial and MUST be a subset
      * of it (else `field-not-claimed`); a claimed field with no value yet is HELD, never answered
      * from the device. A new claim by the same owner REPLACES `fields` and MERGES `values`: a field
-     * dropped from `fields` loses its value. A field another owner has claimed answers
-     * `owned-by-other`.
+     * dropped from `fields` loses its value. If another owner holds a claim on this capability of
+     * the device, it answers `owned-by-other`, whatever the fields.
      *
      * The explicit field set is ruling S5.
      */

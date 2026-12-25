@@ -994,8 +994,9 @@ export const streamBrokerCapability = {
     ),
     /**
      * Get a camera stream in the codec the caller needs. It shares the one connection the hub
-     * already has to the camera, and copies the video instead of re-encoding it when it can. Tried
-     * in order: a source that already fits, hardware encoding, software encoding.
+     * already has to the camera. The video is copied as it is when `video` is `copy`, or when the
+     * codec already matches, the audio is copied too and no resize or other output option is
+     * asked; otherwise it is re-encoded, in hardware when possible.
      *
      * Shared codec-targeted stream API — see Task #184. THE single public
      * stream-acquisition surface for programmatic consumers: single-dial
