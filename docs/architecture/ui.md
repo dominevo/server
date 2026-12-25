@@ -139,6 +139,25 @@ through `@reference`, which compiles `bg-surface` to
 is utilities-only; `check-addon-page-css.ts` refuses a scanned package that
 declares `utilitiesCss`.
 
+## A dashboard widget the hub works out: `auto-list` and `computed-value`
+
+These two core widgets store a question, not a device: the devices a rule finds now, or one number out
+of several readings. The hub answers all those of a page in one call, `deviceTiles.resolveWidgets`,
+with the rights of the person who asks (D1260).
+
+- **What is stored** is in the widget's `config` and is read by `readAutoList` and `readComputedValue`
+  (`packages/types/src/schemas/dashboard-auto-widgets.ts`, `device-rule/computed-value.ts`). A kind of
+  device in a rule is one of `GROUP_TEMPLATES`, so a kind added there needs its name and its words in
+  the catalog (`dashboards.auto.*`) and its icon in `widgets/rule-texts.ts`.
+- **On the page** one provider asks for every such widget (`data/auto-widgets.ts`), and a widget reads
+  its own answer with `useAutoWidgets().readOf(id)`. It is one of four: pending, failed,
+  `needs-update` (an older hub) or the answer. `AutoState` draws the first three.
+- **In the editor** the settings show the hub's answer to the draft (`edit/use-auto-preview.ts`), with
+  the same call as the page. A widget that needs an answer before it makes sense starts from
+  `startConfigOf` and is added once its settings are done.
+- **Units**: thresholds are stored in the base unit and typed in the one on the screen. On a
+  difference they convert as a step, without the offset (`deltaOrReading`).
+
 ## An addon widget on a dashboard: `requires.hostApi` and `configSchema`
 
 A widget with `dashboard` in its `hosts` (`addon-widgets-source`) is drawn by the dashboards app in

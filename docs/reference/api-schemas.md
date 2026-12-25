@@ -9596,7 +9596,7 @@ Enum: `"no-remote" \| "unbound-role" \| "action-failed" \| "unknown-source" \| "
 ### `ResolvedWidgetSchema`
 
 - `{ kind: "list"; widgetId: string; rows: ({ deviceId: number; room: string \| null; value: number \| null })[]; unit: string; decimals: number \| null; matched: number; checked: number; unread: number }`
-- `{ kind: "value"; widgetId: string; value: number \| null; unit: string; decimals: number \| null; tone: "normal" \| "warning" \| "danger"; used: number; total: number; reason?: WidgetValueReasonSchema }`
+- `{ kind: "value"; widgetId: string; value: number \| null; unit: string; baseUnit: string; decimals: number \| null; tone: "normal" \| "warning" \| "danger"; used: number; total: number; reason?: WidgetValueReasonSchema }`
 - `{ kind: "invalid"; widgetId: string; message: string }`
 
 ### `ResolveWidgetItemSchema`

@@ -3380,7 +3380,7 @@
 
 ### `device-tiles` → `deviceTiles.*`
 
-- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:409`
+- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:411`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceTilesProvider`

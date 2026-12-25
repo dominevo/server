@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: new widgets for the date and time, a note and the agenda of the calendars
 - Dashboards: a widget with the latest events of the cameras you choose
 - Dashboards: the large card of a device as a widget, for administrators
+- Dashboards: a list that fills itself with the devices that match a rule now, like the lights left on or the batteries running low
+- Dashboards: one number out of several devices, such as a sum, a mean, a formula or how many are on, with colours by threshold
 
 ## [0.1.172] - 2026-12-25
 
