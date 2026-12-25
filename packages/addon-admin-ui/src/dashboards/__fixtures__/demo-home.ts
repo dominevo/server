@@ -52,12 +52,14 @@ const fromAddon = (id: string, widgetId: string, devices: number[]): DashboardWi
   source: 'addon',
 })
 
-/** The clock is of an addon that is not installed. */
+/** Its addon does not have the clock. */
 const FROM_ADDONS: readonly DashboardWidget[] = [
   fromAddon('addon001', 'demo/clock', []),
   fromAddon('addonnew', 'demo/radar', []),
   fromAddon('addonbad', 'demo/notes', []),
   fromAddon('addonset', 'demo/weather', [101]),
+  // Of a device this person may not see.
+  fromAddon('addongon', 'demo/weather', [199]),
 ]
 
 /** One of each thing that has no state to draw. */
@@ -91,6 +93,7 @@ const TROUBLE_LAYOUTS: DashboardPage['layouts'] = {
         at('addonnew', 4, 1, 2, 1),
         at('addonbad', 6, 1, 2, 1),
         at('addonset', 0, 2, 4, 2),
+        at('addongon', 4, 2, 4, 1),
       ),
     ],
   },

@@ -8,7 +8,7 @@ import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-til
 import { GridCanvas } from '../grid/GridCanvas'
 import { layoutFor } from '../model/derive'
 import { SectionHeader } from '../widgets/SectionHeader'
-import { useWidgetLabel } from '../widgets/use-addon-widgets'
+import { useAddonWidgetsReread, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
 import { devicesOf, usePageParts, useWidgetSizes } from './page-parts'
 
@@ -40,6 +40,7 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
   const { t } = useTranslation()
   const deviceIds = useMemo(() => devicesOf(page), [page])
   const tiles = usePageTiles(callerId, deviceIds)
+  useAddonWidgetsReread(page)
   const { layout } = useMemo(() => layoutFor(page, breakpoint), [page, breakpoint])
   const { widgets, sections } = usePageParts(page)
   const sizes = useWidgetSizes(layout)

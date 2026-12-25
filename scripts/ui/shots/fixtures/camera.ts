@@ -347,6 +347,14 @@ export default defineFixtures({
     'pipelineOrchestrator.getCameraStatus': (i: { deviceId: number }) => ({
       deviceId: i.deviceId,
       switchedOff: [],
+      assignment: {
+        detectionNodeId: 'hub',
+        decoderNodeId: 'hub',
+        audioNodeId: 'hub',
+        sourceNodeId: 'hub',
+        pinned: { detection: false, decoder: false, audio: false },
+        reasons: { detection: 'balanced' },
+      },
       cameraSensors: { state: 'not-configured' },
     }),
     'coreBlocks.getCustomization': { state: 'loaded', view: null },

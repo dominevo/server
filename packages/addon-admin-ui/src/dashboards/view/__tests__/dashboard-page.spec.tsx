@@ -2,8 +2,10 @@
 
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardContent, DashboardWidget } from '@dominevo/types/client'
+import type { WidgetRegistry } from '@dominevo/ui-library'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addonWidget, listed, registryOf } from '../../__fixtures__/addon-widgets'
 import { at, pos, widget } from '../../__fixtures__/documents'
 import { lampOff, lampOn, lockLocked, lockUnknown, offline, tile } from '../../__fixtures__/tiles'
 import { createFakePort } from '../../data/fake-port'
@@ -12,6 +14,7 @@ import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
 import { openAt } from './view-host'
 
 const hub = vi.hoisted(() => ({ getTiles: vi.fn(), run: vi.fn(), runControl: vi.fn() }))
+const addons = vi.hoisted(() => ({ registry: null as WidgetRegistry | null }))
 
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'alice', username: 'alice', isAdmin: true } }),
@@ -26,6 +29,8 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
     },
   }),
   useLiveEvent: () => undefined,
+  useOptionalWidgetRegistry: () => addons.registry,
+  WidgetSlot: () => <p>Drawn by the addon</p>,
 }))
 
 const COLUMNS = 12
@@ -95,6 +100,7 @@ beforeEach(() => {
   )
   hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
   hub.getTiles.mockReset()
+  addons.registry = null
 })
 afterEach(() => {
   cleanup()
@@ -261,5 +267,25 @@ describe('the list', () => {
     fireEvent.click(within(list).getByRole('button', { name: /^Seaside/ }))
     expect(await screen.findByRole('heading', { name: 'Seaside' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('widgets of addons', () => {
+  it('are drawn only on the devices the hub shows this person', async () => {
+    addons.registry = registryOf([listed()])
+    await openWith([addonWidget('clock001', [101]), addonWidget('clock002', [102])], [lampOn(101)])
+    expect(await screen.findByText('Not available')).toBeTruthy()
+    expect(screen.getAllByText('Drawn by the addon')).toHaveLength(1)
+    expect(hub.getTiles.mock.calls[0]?.[0].deviceIds).toEqual([101, 102])
+  })
+
+  it('are looked for again while the hub does not list them', async () => {
+    const reload = vi.fn()
+    const every = vi.spyOn(globalThis, 'setInterval')
+    addons.registry = { ...registryOf([], 'failed'), reload }
+    await openWith([addonWidget('clock001')], [])
+    const run = every.mock.calls.filter(([, ms]) => ms === 30_000).map(([tick]) => tick)
+    for (const tick of run) if (typeof tick === 'function') tick()
+    expect(reload).toHaveBeenCalled()
   })
 })
