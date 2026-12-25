@@ -6121,3 +6121,7 @@ whoever holds the rule, within 36 hours.
 - A digest is never sent empty because a calendar could not be read: the calendars builtin tries
   again for ten minutes, then sends what it could read and logs what is missing; with nothing read
   it goes on trying.
+- A destination whose addon is installed and not running gets its digest when the addon runs again,
+  until a newer digest is due or 36 hours have passed; then the log names who missed it and why. The
+  other destinations are not made to wait and get it once. The mute of the calendar reminders stops
+  no digest.

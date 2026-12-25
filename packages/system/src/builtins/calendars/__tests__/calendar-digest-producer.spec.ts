@@ -2,13 +2,14 @@
  * The calendar digest producer (planning#1452): one digest per window and target, over a restart,
  * a failed read and an edit, and never an "empty" one because a calendar could not be read.
  */
-import type { CalendarPerson } from '@dominevo/types'
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type CalendarPerson } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   CONFIG,
   DAY,
   digestBodyRow,
   digestWorld,
+  type DigestWorld,
   HOUR,
   MIN,
   mute,
@@ -66,7 +67,7 @@ describe('one digest per window', () => {
 
   it('a digest whose chosen targets are all switched off or gone is sent to nobody else', async () => {
     const w = await digestWorld()
-    w.targets = w.targets.map((t) => (t.id === 'phone' ? { ...t, enabled: false } : t))
+    w.hub.targets = w.hub.targets.map((t) => (t.id === 'phone' ? { ...t, enabled: false } : t))
     await w.store.create(
       'r1',
       digestBodyRow({ config: { ...CONFIG, targetIds: ['phone', 'deleted'] } }),
@@ -174,35 +175,30 @@ describe('what cannot be read is never "nothing planned"', () => {
 })
 
 describe('the owner', () => {
-  it.each<[string, number | null, number]>([
-    ['until switched back on', null, W0 + MIN],
-    ['at the time of the digest, and over since', W0 + 2 * HOUR, W0 + 3 * HOUR],
-  ])('muted %s: that digest is not sent, now or later', async (_what, untilMs, now) => {
+  it('who muted the reminders still gets the digest: the mute is about reminders', async () => {
     const w = await digestWorld()
     await w.store.create('r1', digestBodyRow())
-    await mute(w, 'ann', untilMs)
-    w.now = now
+    await mute(w, 'ann', null)
     await w.producer().tick()
-    expect(w.raised).toHaveLength(0)
-    expect((await w.store.get('r1'))?.generatedAt).toBe(W0)
+    expect(sentTo(w)).toEqual(['phone'])
   })
 
-  it('a mute that ended before the digest stops nothing', async () => {
+  it('whose reminder rule cannot be read still gets the digest', async () => {
     const w = await digestWorld()
     await w.store.create('r1', digestBodyRow())
-    await mute(w, 'ann', W0 - MIN)
+    await w.corrupt('notify-user', 'ann')
     await w.producer().tick()
-    expect(w.raised).toHaveLength(1)
+    expect(sentTo(w)).toEqual(['phone'])
   })
 
-  it.each(['failReminderRule', 'failUsers'] as const)('%s: owed, not sent', async (flag) => {
+  it('while the people cannot be read: owed, not sent', async () => {
     const w = await digestWorld()
     await w.store.create('r1', digestBodyRow())
-    w[flag] = true
+    w.failUsers = true
     const producer = w.producer()
     await producer.tick()
     expect(w.raised).toHaveLength(0)
-    w[flag] = false
+    w.failUsers = false
     w.now += 2 * MIN
     await producer.tick()
     expect(w.raised).toHaveLength(1)
@@ -253,6 +249,85 @@ describe('the owner', () => {
     w.now += 2 * MIN
     await producer.tick()
     expect(w.raised).toHaveLength(1)
+  })
+})
+
+describe('a destination whose addon is installed and not running', () => {
+  const refusedWhileStopped = (w: DigestWorld): DigestWorld['answer'] => {
+    return (input) =>
+      input.recipients.some((to) => to.kind === 'target' && to.targetId === 'chat') &&
+      w.hub.stopped.includes('chats')
+        ? { recipient: 0, status: 'refused', reason: 'unknown-target' }
+        : { recipient: 0, status: 'queued', deliveryId: 'd' }
+  }
+
+  async function withStoppedChat(schedule = CONFIG.schedule): Promise<DigestWorld> {
+    const w = await digestWorld()
+    const config = { ...CONFIG, schedule, targetIds: ['phone', 'chat'] }
+    await w.store.create('r1', digestBodyRow({ config }))
+    w.answer = refusedWhileStopped(w)
+    w.hub.stopped = ['chats']
+    return w
+  }
+
+  it('leaves the digest owed to it alone, and gets it once the addon runs', async () => {
+    const w = await withStoppedChat()
+    const producer = w.producer()
+    await producer.tick()
+    expect((await w.store.get('r1'))?.generatedAt).toBeUndefined()
+    expect(w.logger.lines.join()).toMatch(/stays owed.*chats: the addon is not running/)
+    expect(w.logger.lines.join()).not.toContain('"deleted"')
+    w.now += 6 * MIN
+    // The hub was restarted meanwhile: what is done is in the store, not in memory.
+    await w.producer().tick()
+    w.hub.stopped = []
+    w.now += 6 * MIN
+    await producer.tick()
+    await producer.tick()
+    expect(sentTo(w).filter((id) => id === 'phone')).toEqual(['phone'])
+    expect(sentTo(w).at(-1)).toBe('chat')
+    expect((await w.store.get('r1'))?.generatedAt).toBe(W0)
+  })
+
+  it('gives up when a newer digest is due, and says who missed it and why', async () => {
+    const w = await withStoppedChat()
+    const producer = w.producer()
+    await producer.tick()
+    w.now = W0 + DAY + MIN
+    w.events = w.events.map((e) => ({ ...e, startMs: e.startMs + DAY, endMs: e.endMs + DAY }))
+    await producer.tick()
+    expect(w.logger.lines.join('\n')).toMatch(
+      /never completed.*"dropped":\["chat"\].*the addon is not running/,
+    )
+  })
+
+  it('gives up after 36 hours when no newer digest is due, and says the same', async () => {
+    const monday = { windows: [{ days: [1], startMinute: 419, endMinute: 420 }], timezone: 'UTC' }
+    const w = await withStoppedChat(monday)
+    const producer = w.producer()
+    await producer.tick()
+    w.now = W0 + 37 * HOUR
+    await producer.tick()
+    await producer.tick()
+    expect(w.logger.lines.filter((l) => l.includes('"dropped":["chat"]'))).toEqual([
+      expect.stringMatching(/given up.*the addon is not running/),
+    ])
+    expect(await w.store.get('r1')).toMatchObject({ generatedAt: W0 })
+    expect((await w.store.get('r1'))?.progress).toBeUndefined()
+  })
+})
+
+describe('the words of a digest', () => {
+  it('are in the default language, and in every language the hub speaks', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    await w.producer().tick()
+    const [sent] = w.raised
+    if (sent?.translations === undefined) throw new Error('no translations')
+    expect(Object.keys(sent.translations).toSorted()).toEqual([...SUPPORTED_LOCALES].toSorted())
+    expect(sent.translations[DEFAULT_LOCALE]).toEqual({ title: sent.title, body: sent.body })
+    expect(sent.translations['en']?.title).toBe('1 event upcoming')
+    expect(sent.translations['it']?.title).toBe('1 evento in arrivo')
   })
 })
 

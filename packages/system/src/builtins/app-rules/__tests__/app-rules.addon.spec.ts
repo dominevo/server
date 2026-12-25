@@ -5,6 +5,8 @@ import {
   registrationsOf,
 } from '../../device-manager/__tests__/typed-addon-context.js'
 import { AppRulesAddon } from '../app-rules.addon.js'
+import { targetsHub, type TargetsHub } from '../../shared/__tests__/targets-hub.js'
+import { kind, rule } from './door-world.js'
 import { createTestLogger } from './test-logger.js'
 
 function isAppRules(value: unknown): value is IAppRulesProvider {
@@ -25,7 +27,12 @@ const source: INotificationSourceProvider = {
   removeUser: async () => ({ status: 'done' }),
 }
 
-async function boot(roster: () => Promise<unknown>, registered: () => readonly string[]) {
+async function boot(
+  roster: () => Promise<unknown>,
+  registered: () => readonly string[],
+  provider: INotificationSourceProvider = source,
+  targets: TargetsHub = targetsHub([]),
+) {
   const { logger, lines } = createTestLogger()
   const base = makeAddonContext({
     id: 'app-rules',
@@ -45,21 +52,22 @@ async function boot(roster: () => Promise<unknown>, registered: () => readonly s
       setSection: async () => undefined,
     },
     api: {
+      ...targets.api,
       addons: { list: { query: roster } },
       userManagement: { listUsers: { query: async () => [] } },
     },
   })
   const ctx: AddonContext = Object.assign(base, {
     capabilities: {
-      getCollection: () => registered().map(() => source),
-      getCollectionEntries: () => registered().map((key) => [key, source] as const),
+      getCollection: () => registered().map(() => provider),
+      getCollectionEntries: () => registered().map((key) => [key, provider] as const),
     },
   })
-  const provider = registrationsOf(await new AppRulesAddon().initialize(ctx))
+  const door = registrationsOf(await new AppRulesAddon().initialize(ctx))
     .map((registration) => registration.provider)
     .find(isAppRules)
-  if (provider === undefined) throw new Error('app-rules is not registered')
-  return { provider, lines }
+  if (door === undefined) throw new Error('app-rules is not registered')
+  return { provider: door, lines }
 }
 
 const ADMIN = { userId: 'root', isAdmin: true }
@@ -92,5 +100,37 @@ describe('app-rules: which addons offer rules', () => {
       { addonId: 'words', status: 'unavailable' },
     ])
     expect(lines('warn').filter((line) => line.includes('roster'))).toHaveLength(2)
+  })
+})
+
+describe('app-rules: a target whose addon is installed and not running', () => {
+  const targets = targetsHub([
+    { id: 'phone', name: 'Phone', kind: 'push', addonId: 'apps', enabled: false },
+    { id: 'chat', name: 'Chat', kind: 'chat', addonId: 'chats', enabled: true },
+  ])
+  const named: INotificationSourceProvider = {
+    ...source,
+    listKinds: async () => [kind()],
+    listRules: async () => ({
+      rules: [rule('r', 'root', { targets: { kind: 'ids', ids: ['phone', 'chat'] } })],
+    }),
+  }
+  const roster = async () => [
+    ...(await targets.api.addons.list.query({})),
+    { manifest: { id: 'words', capabilities: ['notification-source'] } },
+  ]
+
+  it('is not called gone, and the form does not offer half a list', async () => {
+    const { provider } = await boot(roster, () => ['words'], named, targets)
+    const known = async () => (await provider.list({ caller: ADMIN })).rules[0]?.knownTargets
+    const offered = async () => (await provider.listSources({ caller: ADMIN })).targetOptions
+    expect((await known())?.map((target) => target.id)).toEqual(['phone', 'chat'])
+    targets.stopped = ['chats']
+    expect(await known()).toBeUndefined()
+    expect(await offered()).toBeNull()
+    targets.stopped = []
+    targets.targets = targets.targets.filter((target) => target.id !== 'chat')
+    expect((await known())?.map((target) => target.id)).toEqual(['phone'])
+    expect(await offered()).toHaveLength(1)
   })
 })

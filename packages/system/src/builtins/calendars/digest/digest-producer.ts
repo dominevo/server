@@ -7,8 +7,9 @@
  *
  * A window is DONE only when every target answered for good, and what is done is stored per target,
  * so a restart in the middle goes on where it stopped. Whatever cannot be known now (the people,
- * the owner's mute, a calendar, the send door) leaves the window owed: it is tried again until a
- * newer window closes or it is 36 hours old. The occurrence key names the rule and the window, so
+ * a calendar, a target, the send door) leaves the window owed: it is tried again until a
+ * newer window closes or it is 36 hours old, and giving up names who missed it and why. A target
+ * of an addon that is installed and not running is such an unknown. The occurrence key names the rule and the window, so
  * the send door drops a second raise of the same digest to the same target.
  */
 import {
@@ -21,16 +22,19 @@ import {
   type ClosedWindow,
   type IScopedLogger,
   type Locale,
-  type MyCalendarNotifications,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
   type NotificationTargetsRead,
 } from '@dominevo/types'
-import { usableDestinations } from '../calendar-destinations.js'
-import { isMuted } from '../calendar-reminder-plan.js'
+import { usableDestinations, type UsableDestinations } from '../calendar-destinations.js'
 import { messageOf } from '../calendars-write-access.js'
 import { readDigestCalendars, type DigestReadDeps } from './digest-read.js'
-import { DigestConfigSchema, type DigestConfig, type DigestRule } from './digest-rule.js'
+import {
+  DigestConfigSchema,
+  type DigestConfig,
+  type DigestProgress,
+  type DigestRule,
+} from './digest-rule.js'
 import type { DigestStore } from './digest-store.js'
 import { digestWords, type DigestWords } from './digest-text.js'
 
@@ -47,12 +51,11 @@ export const DIGEST_LOOKBACK_MS: number = 36 * HOUR_MS
 /** How long a digest waits for a calendar that cannot be read before it leaves without it. */
 export const DIGEST_UNREAD_GRACE_MS: number = 10 * MINUTE_MS
 const RETRY_UNREAD_MS = 2 * MINUTE_MS
+const RETRY_UNSEEN_TARGET_MS = 5 * MINUTE_MS
 const RETRY_MAX_MS = HOUR_MS
 
 export interface DigestProducerDeps extends DigestReadDeps {
   readonly store: Pick<DigestStore, 'list' | 'get' | 'update'>
-  /** The owner's reminder rule: its mute stops digests too. A throw: could not be read. */
-  readonly reminderRule: (userId: string) => Promise<MyCalendarNotifications>
   /** Everybody and whether they may see the calendars NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly CalendarPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
@@ -65,6 +68,12 @@ interface DueDigest {
   readonly rule: DigestRule
   readonly config: DigestConfig
   readonly window: ClosedWindow
+}
+
+interface Waiting {
+  readonly windowEndMs: number
+  readonly untilMs: number
+  readonly why: string
 }
 
 type TargetOutcome =
@@ -83,11 +92,15 @@ export function digestOccurrenceKey(ruleId: string, windowEndMs: number): string
   return `dig:v1:${ruleId}:${String(windowEndMs)}`
 }
 
-function outcomeOf(output: NotificationRaiseOutput): TargetOutcome {
+/** `unseenWhy`: why the target could not be looked at; `null` when it was seen just now. */
+function outcomeOf(output: NotificationRaiseOutput, unseenWhy: string | null): TargetOutcome {
   const [result] = output.results
   if (result === undefined) return { kind: 'owed', why: 'no answer', retryMs: MINUTE_MS }
   if (result.status === 'queued' || result.status === 'duplicate') return { kind: 'settled' }
   if (result.status === 'failed') return { kind: 'owed', why: 'not stored', retryMs: MINUTE_MS }
+  if (result.reason === 'unknown-target' && unseenWhy !== null) {
+    return { kind: 'owed', why: unseenWhy, retryMs: RETRY_UNSEEN_TARGET_MS }
+  }
   if (TARGET_GONE.includes(result.reason)) return { kind: 'settled', why: result.reason }
   if (result.reason === 'rate-limited') {
     const wait = result.retryAfterMs ?? RETRY_UNREAD_MS
@@ -103,11 +116,8 @@ function outcomeOf(output: NotificationRaiseOutput): TargetOutcome {
 export class CalendarDigestProducer {
   private running = false
   private timer: ReturnType<typeof setInterval> | null = null
-  /** Rule id -> when its owed window is tried again. */
-  private readonly waiting = new Map<
-    string,
-    { readonly windowEndMs: number; readonly untilMs: number }
-  >()
+  /** Rule id -> when its owed window is tried again, and what it waits for. */
+  private readonly waiting = new Map<string, Waiting>()
   /** What was already logged about a window: once, not once per tick. */
   private logged = new Set<string>()
 
@@ -134,6 +144,15 @@ export class CalendarDigestProducer {
         this.logOnce(`${ruleId}:row`, 'calendar digest not sent: its stored rule cannot be read', {
           ruleId,
         })
+      }
+      for (const rule of rules) {
+        try {
+          await this.giveUpExpired(rule)
+        } catch (err: unknown) {
+          this.deps.logger.warn('calendar digest too late to send could not be closed yet', {
+            meta: { ruleId: rule.id, error: messageOf(err) },
+          })
+        }
       }
       const due = rules.flatMap((rule) => this.dueOf(rule) ?? [])
       if (due.length === 0) return
@@ -194,12 +213,45 @@ export class CalendarDigestProducer {
     this.waiting.set(rule.id, {
       windowEndMs: window.endMs,
       untilMs: this.deps.now() + retryMs,
+      why,
     })
     this.logOnce(
       `${rule.id}:${String(window.endMs)}:${why}`,
       'calendar digest not sent yet; it stays owed',
       { ruleId: rule.id, windowEndMs: window.endMs, why },
     )
+  }
+
+  /** Who did not get a window that is given up, and what it was waiting for. */
+  private missedOf(rule: DigestRule, progress: DigestProgress): Record<string, unknown> {
+    const parsed = DigestConfigSchema.safeParse(rule.config)
+    const chosen = parsed.success ? parsed.data.targetIds : []
+    const waited = this.waiting.get(rule.id)
+    return {
+      ruleId: rule.id,
+      windowEndMs: progress.windowEndMs,
+      dropped: chosen.filter((id) => !progress.settledTargetIds.includes(id)),
+      why:
+        waited?.windowEndMs === progress.windowEndMs
+          ? waited.why
+          : 'not known: the hub was restarted since',
+    }
+  }
+
+  /** Closes a window that was tried, never completed and is now too old to send. */
+  private async giveUpExpired(rule: DigestRule): Promise<void> {
+    const { progress } = rule
+    if (!rule.enabled || progress === undefined) return
+    if (progress.windowEndMs <= (rule.generatedAt ?? 0)) return
+    if (this.deps.now() - progress.windowEndMs <= DIGEST_LOOKBACK_MS) return
+    this.deps.logger.warn('calendar digest given up: too late to send it', {
+      meta: this.missedOf(rule, progress),
+    })
+    this.waiting.delete(rule.id)
+    await this.deps.store.update(rule.id, ({ progress: _expired, ...current }) => ({
+      ...current,
+      generatedAt: Math.max(current.generatedAt ?? 0, progress.windowEndMs),
+    }))
   }
 
   /** Notes the window as being tried; answers since when, and which targets are done with. */
@@ -213,7 +265,7 @@ export class CalendarDigestProducer {
     }
     if (known !== undefined && known.windowEndMs > (rule.generatedAt ?? 0)) {
       this.deps.logger.warn('calendar digest never completed; a newer one takes its place', {
-        meta: { ruleId: rule.id, windowEndMs: known.windowEndMs, newer: window.endMs },
+        meta: { ...this.missedOf(rule, known), newer: window.endMs },
       })
     }
     const firstTriedMs = this.deps.now()
@@ -267,12 +319,6 @@ export class CalendarDigestProducer {
       await this.finish(digest, `not sent: ${NO_ACCESS[access]}`, { ownerUserId: rule.ownerUserId })
       return
     }
-    // Judged for the moment the digest is for, and again now: muting stops one that is still owed.
-    const reminders = await deps.reminderRule(rule.ownerUserId)
-    if (isMuted(reminders, window.endMs) || isMuted(reminders, now)) {
-      await this.finish(digest, 'not sent: its owner muted the calendar notifications')
-      return
-    }
     const progress = await this.begin(digest)
     if (progress === null) return
     const eventWindow = { startMs: now, endMs: now + config.horizonDays * DAY_MS }
@@ -322,7 +368,7 @@ export class CalendarDigestProducer {
     }
     let owed: Extract<TargetOutcome, { kind: 'owed' }> | null = null
     let handedOver = 0
-    for (const targetId of usable) {
+    for (const targetId of usable.ids) {
       // The rule as it is NOW: edited, switched off or deleted while the calendars were read, it
       // is looked at again from the start on the next pass.
       const current = await deps.store.get(rule.id)
@@ -330,7 +376,7 @@ export class CalendarDigestProducer {
         deps.logger.info('calendar digest changed while it was prepared; looked at again', { meta })
         return
       }
-      const outcome = await this.raise(digest, targetId, message)
+      const outcome = await this.raise(digest, targetId, message, usable)
       if (outcome.kind === 'owed') {
         if (owed === null || outcome.retryMs < owed.retryMs) owed = outcome
         continue
@@ -354,6 +400,7 @@ export class CalendarDigestProducer {
     digest: DueDigest,
     targetId: string,
     message: DigestMessage,
+    { unseen, unseenWhy }: UsableDestinations,
   ): Promise<TargetOutcome> {
     const { rule, config, window } = digest
     try {
@@ -366,6 +413,7 @@ export class CalendarDigestProducer {
           priority: config.priority,
           notAfter: window.endMs + DIGEST_LOOKBACK_MS,
         }),
+        unseen.has(targetId) ? unseenWhy : null,
       )
     } catch (err: unknown) {
       return { kind: 'owed', why: messageOf(err), retryMs: MINUTE_MS }

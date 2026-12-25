@@ -1,8 +1,9 @@
 /**
  * Which of the chosen destinations may still be used for a person NOW, for reminders and digests
  * alike: one that was deleted or disabled, or that belongs to somebody else while the person is
- * not an administrator, is left out and logged. A read that failed drops nothing: the send door
- * refuses what is really gone.
+ * not an administrator, is left out and logged. A read that failed, or did not reach every addon
+ * that holds targets, drops nothing it did not see: those are named in `unseen`, and the send door
+ * calling one unknown is then no proof that it is gone.
  */
 import type { IScopedLogger, NotificationTargetsRead } from '@dominevo/types'
 import { messageOf } from './calendars-write-access.js'
@@ -24,12 +25,20 @@ export interface CalendarDestinationsAsk {
   readonly meta: Readonly<Record<string, unknown>>
 }
 
+export interface UsableDestinations {
+  readonly ids: readonly string[]
+  /** Those of `ids` that could not be looked at. */
+  readonly unseen: ReadonlySet<string>
+  /** Why they could not; empty while there are none. */
+  readonly unseenWhy: string
+}
+
 export async function usableDestinations(
   deps: CalendarDestinationDeps,
   ask: CalendarDestinationsAsk,
-): Promise<string[]> {
+): Promise<UsableDestinations> {
   const { what, userId, chosen, meta } = ask
-  if (chosen.length === 0) return []
+  if (chosen.length === 0) return { ids: [], unseen: new Set(), unseenWhy: '' }
   let read: NotificationTargetsRead
   try {
     read = await deps.targets()
@@ -37,7 +46,11 @@ export async function usableDestinations(
     deps.logger.warn(`${what} destinations not checked: the targets cannot be read`, {
       meta: { ...meta, userId, error: messageOf(err) },
     })
-    return [...chosen]
+    return {
+      ids: [...chosen],
+      unseen: new Set(chosen),
+      unseenWhy: `the targets cannot be read: ${messageOf(err)}`,
+    }
   }
   const byId = new Map(read.targets.map((target) => [target.id, target]))
   const ofOthers = chosen.some((id) => {
@@ -75,5 +88,8 @@ export async function usableDestinations(
       meta: { ...meta, userId, targetId: id, reason: why },
     })
   }
-  return kept
+  const unseen = new Set(kept.filter((id) => !byId.has(id)))
+  const unseenWhy =
+    unseen.size === 0 ? '' : read.unreadable.map((u) => `${u.addonId}: ${u.error}`).join('; ')
+  return { ids: kept, unseen, unseenWhy }
 }

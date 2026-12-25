@@ -121,6 +121,8 @@ export type CalendarReminderLedgerBody = {
   readonly location?: string | undefined
   /** Complete reads in a row that did not contain the event. */
   readonly absentReads: number
+  /** While still `planned`: the destinations that already took it. The others are still owed. */
+  readonly handedTo?: readonly string[] | undefined
   readonly updatedAt: number
 }
 export const CalendarReminderLedgerBodySchema: z.ZodType<CalendarReminderLedgerBody> = z.object({
@@ -139,6 +141,7 @@ export const CalendarReminderLedgerBodySchema: z.ZodType<CalendarReminderLedgerB
   allDay: z.boolean(),
   location: z.string().optional(),
   absentReads: z.number().int().nonnegative(),
+  handedTo: z.array(z.string()).optional(),
   updatedAt: z.number(),
 })
 

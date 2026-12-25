@@ -71,7 +71,8 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 
 - `listSources({ ownerUserId? })` answers the kinds the caller may use and `targetOptions`, the
   targets the owner may use: the only place a form reads its choices from, and the set `save`
-  checks. `null` = could not be read. Each option says whether it is `enabled`; an option without it
+  checks an ADDED target against (a stored one stays, whoever it belongs to). `null` = could not all
+  be read, also while an installed addon that offers targets is not running. Each option says whether it is `enabled`; an option without it
   makes no claim (not known, not "on").
 - `list` answers `{ rules, sources }`. A source is `ok`, `partial` (`skipped` = how many kinds or
   rules were left out; an administrator also gets `skippedIds`) or `unavailable`. Neither of the
@@ -85,7 +86,8 @@ each naming the `addonId`. The provider is never reached by a call the door refu
   `targetOptions`. A reader of a house rule (`not-shown`) never gets it. Every change that answers a
   rule (`saved`, `conflict`) answers the same `knownTargets` as `list`.
 - "Nothing is sent" may be said in two cases only: `targets.ids` is empty, or `knownTargets` is
-  present and every id is switched off or gone. For a choice not saved yet, use `enabled` of the options.
+  present and every id is switched off or gone. A stored target that the addon will refuse, because
+  it is another person's, cannot be told: `knownTargets` is absent then. For a choice not saved yet, use `enabled` of the options.
 - `save` refuses a device its owner does not see (`device-not-visible`, with `deviceIds`), and
   refuses too when that cannot be read (`devices-unreadable`). A house rule is saved by an
   administrator only.

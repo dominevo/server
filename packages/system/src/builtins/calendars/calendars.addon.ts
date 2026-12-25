@@ -13,7 +13,6 @@ import {
   calendarsEditCapability,
   calendarsReadCapability,
   integrationInstancesCapability,
-  listNotificationTargets,
   notificationSourceCapability,
   processTimeZoneOr,
   type CalendarEntry,
@@ -28,6 +27,10 @@ import {
   type ProviderRegistration,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
+import {
+  installedHoldersOf,
+  listAllNotificationTargets,
+} from '../shared/all-notification-targets.js'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
@@ -76,16 +79,6 @@ function withSystemColors(
   }
 }
 
-function declaresCalendars(capabilities: readonly unknown[] | undefined): boolean {
-  return (capabilities ?? []).some(
-    (entry) =>
-      entry === 'calendar-source' ||
-      (typeof entry === 'object' &&
-        entry !== null &&
-        Reflect.get(entry, 'name') === 'calendar-source'),
-  )
-}
-
 export class CalendarsAddon extends BaseAddon {
   readonly id = 'calendars'
   private prefsStore: CalendarPrefsStore | null = null
@@ -124,7 +117,7 @@ export class CalendarsAddon extends BaseAddon {
       ledger: CalendarReminderLedger.of(records),
       choices: (calendarIds) => exceptions.forCalendars(calendarIds),
       reviewChoices: (nowMs, look) => exceptions.review(nowMs, look),
-      targets: () => listNotificationTargets(this.ctx.api),
+      targets: () => listAllNotificationTargets(this.ctx.api),
       people: () => this.people(),
       read,
       send: {
@@ -140,11 +133,10 @@ export class CalendarsAddon extends BaseAddon {
     const digestStore = DigestStore.of(records)
     const digests = new CalendarDigestProducer({
       store: digestStore,
-      reminderRule: (userId) => notifyStore.load(userId),
       people: () => this.people(),
-      targets: () => listNotificationTargets(this.ctx.api),
+      targets: () => listAllNotificationTargets(this.ctx.api),
       read,
-      installedSources: () => this.installedSources(),
+      installedSources: () => installedHoldersOf(this.ctx.api, 'calendar-source'),
       raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
       logger: this.ctx.logger,
       now: () => Date.now(),
@@ -203,7 +195,7 @@ export class CalendarsAddon extends BaseAddon {
         provider: createDigestAdoption({
           store: digestStore,
           users: () => this.users(),
-          targets: () => listNotificationTargets(this.ctx.api),
+          targets: () => listAllNotificationTargets(this.ctx.api),
           logger: this.ctx.logger,
           now: () => Date.now(),
         }),
@@ -251,14 +243,6 @@ export class CalendarsAddon extends BaseAddon {
         })
       },
     )
-  }
-
-  /** The installed addons that offer calendars, running or not. */
-  private async installedSources(): Promise<readonly string[]> {
-    const roster = await this.ctx.api.addons.list.query({})
-    return roster
-      .filter((item) => declaresCalendars(item.manifest.capabilities))
-      .map((item) => item.manifest.id)
   }
 
   /** The calendars a rule form offers: what the sources listed lately, else what they list now. */

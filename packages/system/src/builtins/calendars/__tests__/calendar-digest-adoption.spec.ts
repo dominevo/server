@@ -32,7 +32,7 @@ function adoption(w: DigestWorld) {
     },
     targets: async () => {
       if (w.failTargets) throw new Error('targets are down')
-      return { targets: [...w.targets], unreadable: [] }
+      return w.hub.read()
     },
     logger: w.logger,
     now: () => w.now,
@@ -109,7 +109,7 @@ describe('taking a digest over', () => {
         await held
         return w.users
       },
-      targets: async () => ({ targets: [...w.targets], unreadable: [] }),
+      targets: () => w.hub.read(),
       logger: w.logger,
       now: () => w.now,
     })

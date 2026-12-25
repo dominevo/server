@@ -5,22 +5,15 @@
 import {
   BaseAddon,
   appRulesCapability,
-  listNotificationTargets,
   type INotificationSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
+import {
+  installedHoldersOf,
+  listAllNotificationTargets,
+} from '../shared/all-notification-targets.js'
 import { createAppRulesProvider } from './app-rules-service.js'
 import { NOTIFICATION_SOURCE_CAP, ruleSourcesOf, type RuleSource } from './rule-sources.js'
-
-function declaresRules(capabilities: readonly unknown[] | undefined): boolean {
-  return (capabilities ?? []).some(
-    (entry) =>
-      entry === NOTIFICATION_SOURCE_CAP ||
-      (typeof entry === 'object' &&
-        entry !== null &&
-        Reflect.get(entry, 'name') === NOTIFICATION_SOURCE_CAP),
-  )
-}
 
 export class AppRulesAddon extends BaseAddon {
   readonly id = 'app-rules'
@@ -35,10 +28,7 @@ export class AppRulesAddon extends BaseAddon {
   /** The installed addons whose manifest offers rules, running or not. */
   private async declaredSources(): Promise<readonly string[]> {
     try {
-      const roster = await this.ctx.api.addons.list.query({})
-      return roster
-        .filter((item) => declaresRules(item.manifest.capabilities))
-        .map((item) => item.manifest.id)
+      return await installedHoldersOf(this.ctx.api, NOTIFICATION_SOURCE_CAP)
     } catch (error) {
       this.ctx.logger.warn('addon roster unavailable: an addon that is off may not be named', {
         meta: { error: error instanceof Error ? error.message : String(error) },
@@ -61,7 +51,7 @@ export class AppRulesAddon extends BaseAddon {
     const provider = createAppRulesProvider({
       logger: this.ctx.logger,
       sources: () => this.sources(),
-      targets: () => listNotificationTargets(this.ctx.api),
+      targets: () => listAllNotificationTargets(this.ctx.api),
       users: async () =>
         (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
           id: user.id,

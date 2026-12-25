@@ -92,12 +92,18 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   `destinations-gone`. Both are logged, and the calendar app warns while reminders are on and
   none is chosen, or every chosen one is known to be switched off or gone. It reads that from the
   rule's `knownTargets` (D1244), which also names a destination of nobody an administrator gave;
-  while they are not known it claims nothing. Amended 2026-12-25 (planning#1574): an empty
+  while they are not known it claims nothing. Neither does it warn when a chosen destination belongs
+  to another person and is refused here: the rule cannot say so (D1244). Amended 2026-12-25 (planning#1574): an empty
   choice and one with none left used to fall back to the person's own devices. A rule that cannot be read at hand-over is not an empty choice: nothing
   is sent and the row stays planned for the next pass, until it is 15 minutes late. A target
-  read that failed or was not complete drops nothing. The
-  owner of a destination is checked when it is saved too, by `app-rules`, so nobody can choose
-  one that is not theirs to use. One that is switched off can be chosen, and is marked.
+  read that failed or was not complete drops nothing, and an addon that is installed and not
+  running makes it incomplete. A destination that could not be looked at, or that the send door
+  could not store, stays owed until the reminder is 15 minutes late: the others get theirs at once,
+  the row stays `planned` and names them in `handedTo`, and only the rest are asked again. What is
+  given up is logged with the destinations and the reason. A digest does the same per destination,
+  until a newer digest is due or it is 36 hours old; a mute is about reminders and stops no digest.
+  The owner of a destination is checked when it is ADDED too, by `app-rules`, so nobody can choose
+  one that is not theirs to use; one that was theirs to use stays until they take it out. One that is switched off can be chosen, and is marked.
 - A row that was handed over is never planned again: its key is spent, also when the
   person later moves their all-day time (the all-day key carries no time).
 

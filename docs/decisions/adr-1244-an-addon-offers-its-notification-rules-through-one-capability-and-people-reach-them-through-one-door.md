@@ -30,8 +30,10 @@ else's rule is `not-found`. An administrator sees all and may create for another
 credentials, share links and tokens that are no person are refused.
 
 - Targets are judged by the door: the form's target fields, the id of any known target anywhere
-  else in the config, and the `targets` of what was stored. A stored target whose device is
-  gone does not block an edit; one that belongs to another person does.
+  else in the config, and the `targets` of what was stored. A save judges only the targets it
+  ADDS. A stored one stays or is taken out, whoever it belongs to: its device may be gone, or its
+  owner may be an administrator no more, and neither may stop them from muting the rule or
+  switching it off. Whether it still receives is judged by the addon when it sends.
 - Targets are a value with a kind, "all of the owner's devices" or a list, so an empty list can
   only mean "none": nothing is sent. No code answers "all of the owner's devices" for an empty
   list; it stays in the schema for a person who chooses exactly that.
@@ -57,10 +59,16 @@ credentials, share links and tokens that are no person are refused.
 - A new source of rules needs no change in the core, in the web admin or in an app.
 - `config` is opaque: the hub cannot search or migrate it. Its schema is the addon's.
 - `targetOptions` is `null` as soon as ONE holder of targets does not answer: a form then says
-  that the choices cannot be read, for every target.
+  that the choices cannot be read, for every target. An addon that is installed, offers targets and
+  is not running is such a holder (`listAllNotificationTargets` asks the addon roster): its targets
+  are not known, so none of them is called gone. While it stays off, no form can offer targets and
+  the reader of a house rule gets its kind without a form.
 - A listed rule, and the rule in the answer of every change, says which of its targets are on, off
   or gone (`knownTargets`). It is about all of them or it is absent: an entry left out can only mean
   "gone", so a screen may say that nothing is sent without guessing (planning#1574).
+- What the contract cannot say: that a stored target will be REFUSED when the rule sends, because it
+  belongs to another person and the owner is an administrator no more. The owner may not be told of
+  that target, so `knownTargets` is absent and the screen warns of nothing, although nothing is sent.
 - A rule never changes owner. Giving it to somebody else is a new rule.
 - When a person is deleted, `local-auth` asks the door to tell every addon (`removeUser`). An
   addon that is off at that moment keeps the rows; the door logs it. An addon must therefore not

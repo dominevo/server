@@ -18,6 +18,7 @@ import { CalendarDigestProducer } from '../../digest/digest-producer.js'
 import type { DigestConfig, DigestRuleBody } from '../../digest/digest-rule.js'
 import { DigestStore } from '../../digest/digest-store.js'
 import { calendarsRecordKinds } from '../../record-kinds.js'
+import { targetsHub, type TargetsHub } from '../../../shared/__tests__/targets-hub.js'
 
 export const MIN = 60_000
 export const HOUR: number = 60 * MIN
@@ -99,8 +100,8 @@ export interface DigestWorld {
   installed: readonly string[]
   users: readonly CalendarPerson[]
   failUsers: boolean
-  failReminderRule: boolean
-  targets: readonly NotificationTargetRef[]
+  /** Where the notification targets are read from, addon by addon. */
+  readonly hub: TargetsHub
   failTargets: boolean
   answer: (input: NotificationRaiseInput) => NotificationRaiseResult
   duringRead: () => Promise<void>
@@ -156,25 +157,24 @@ export async function digestWorld(): Promise<DigestWorld> {
     installed: ['src'],
     users: [person('ann'), person('bob'), { ...person('root'), isAdmin: true }],
     failUsers: false,
-    failReminderRule: false,
-    targets: [target('phone'), target('chat'), target('bobs', { ownerUserId: 'bob' })],
+    hub: targetsHub([
+      target('phone'),
+      target('chat', { addonId: 'chats' }),
+      target('bobs', { ownerUserId: 'bob' }),
+    ]),
     failTargets: false,
     answer: () => ({ recipient: 0, status: 'queued', deliveryId: 'd' }),
     duringRead: async () => {},
     producer: () =>
       new CalendarDigestProducer({
         store,
-        reminderRule: async (userId) => {
-          if (w.failReminderRule) throw new Error('settings store is busy')
-          return reminders.load(userId)
-        },
         people: async () => {
           if (w.failUsers) throw new Error('users are down')
           return w.users
         },
         targets: async () => {
           if (w.failTargets) throw new Error('targets are down')
-          return { targets: [...w.targets], unreadable: [] }
+          return w.hub.read()
         },
         read: {
           sources: () => (w.running ? [{ id: 'src', provider }] : []),
