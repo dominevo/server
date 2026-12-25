@@ -2,14 +2,15 @@ import { mkdirSync, realpathSync, truncateSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import { createAddonDataPlaneFacility, proxyToUpstream } from '@dominevo/server/system'
-import type { AddonDataPlaneEndpoint } from '@dominevo/types'
+import { type AddonDataPlaneEndpoint, appRootId, type FeatureCatalog } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
 import type { LibraryDb } from '../db.js'
 import { createFilePlaneHandler } from '../file-plane.js'
 import { createImagePlaneHandler } from '../img-plane.js'
 import { LibraryStore } from '../library-store.js'
-import { createLinkMakers, type DirectoryUser, LINK_MAKERS_MAX_AGE_MS } from '../link-makers.js'
+import { createLinkMakers, LINK_MAKERS_MAX_AGE_MS } from '../link-makers.js'
+import { MEDIA_FEATURE, type MediaAccount } from '../notifications/people.js'
 import { forPerson, type PersonPlaneHandler } from '../plane-access.js'
 import { mintPlaybackLinksFor } from '../playback-link.js'
 import { createLinkPlaneHandler } from '../playback-link-plane.js'
@@ -33,6 +34,22 @@ const person = (userId: string, admin = '0'): Record<string, string> => ({
   'x-dominevo-user-admin': admin,
 })
 
+const MEDIA_ENTRY = {
+  ...{ app: 'media', addonId: 'media-library', defaultRoles: ['viewer' as const] },
+  label: { key: 'media', fallback: 'Media' },
+}
+const CATALOG: FeatureCatalog = [
+  { ...MEDIA_ENTRY, kind: 'app-root', id: appRootId('media') },
+  { ...MEDIA_ENTRY, kind: 'feature', id: MEDIA_FEATURE },
+]
+const WITHOUT_MEDIA: MediaAccount['scopes'] = [
+  { type: 'grants', items: [{ kind: 'feature', featureId: MEDIA_FEATURE, effect: 'revoke' }] },
+]
+const account = (id: string, more: Partial<MediaAccount> = {}): MediaAccount => ({
+  ...{ id, isAdmin: false, disabled: false, scopes: [{ type: 'grants', items: [] }] },
+  ...more,
+})
+
 interface Rig {
   readonly store: LibraryStore
   readonly logger: RecordingLogger
@@ -49,7 +66,7 @@ interface Rig {
   /** Writes of the block rows this process was never told about. */
   readonly unseen: { writes: number }
   /** The accounts the hub answers; `null` is a directory that cannot be read. */
-  readonly accounts: { list: readonly DirectoryUser[] | null; reads: number }
+  readonly accounts: { list: readonly MediaAccount[] | null; reads: number; features: boolean }
   /** Make the film's file this long. */
   readonly growMovie: (bytes: number) => void
   readonly clock: { now: number }
@@ -121,7 +138,8 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     }
     const clock = { now: NOW }
     const accounts: Rig['accounts'] = {
-      list: ['ann', 'bob'].map((id) => ({ id, disabled: false })),
+      list: ['ann', 'bob'].map((id) => account(id)),
+      features: true,
       reads: 0,
     }
     const store = new LibraryStore(
@@ -208,10 +226,16 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
         secret: async () => 'secret',
         now: () => clock.now,
         makerIsActive: createLinkMakers(
-          async () => {
-            accounts.reads += 1
-            if (accounts.list === null) throw new Error('directory unreachable')
-            return accounts.list
+          {
+            accounts: async () => {
+              accounts.reads += 1
+              if (accounts.list === null) throw new Error('directory unreachable')
+              return accounts.list
+            },
+            features: async () => {
+              if (!accounts.features) throw new Error('catalog unreachable')
+              return { catalog: CATALOG, roleOverrides: {} }
+            },
           },
           () => clock.now,
         ),
@@ -548,7 +572,8 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
   describe('a playback link', () => {
     it.each([
       ['deleted', []],
-      ['disabled', [{ id: 'ann', disabled: true }]],
+      ['disabled', [account('ann', { disabled: true })]],
+      ['without the Media right', [account('ann', { scopes: WITHOUT_MEDIA })]],
     ])('stops once the account of its person is %s', async (_n, list) => {
       const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
       expect((await rig.get(video, {})).status).toBe(200)
@@ -561,10 +586,18 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
       const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
       rig.accounts.list = null
       expect((await rig.get(video, {})).status).toBe(503)
-      rig.accounts.list = [{ id: 'ann', disabled: false }]
+      rig.accounts.list = [account('ann')]
       const before = rig.accounts.reads
       for (let i = 0; i < 5; i += 1) expect((await rig.get(video, {})).status).toBe(200)
       expect(rig.accounts.reads - before).toBe(1)
+    })
+
+    it('is not judged when the rights cannot be read, and that answer is not kept', async () => {
+      const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
+      rig.accounts.features = false
+      expect((await rig.get(video, {})).status).toBe(503)
+      rig.accounts.features = true
+      expect((await rig.get(video, {})).status).toBe(200)
     })
 
     it('plays for a device that names nobody, as the person it was made for', async () => {

@@ -36,7 +36,7 @@ interface World {
   servable: string | null
   stat: { size: number; mtimeMs: number } | null
   index: KeyframeIndexResult
-  active: boolean
+  mayUse: boolean
   transcoder: 'up' | 'down' | 'busy'
   indexReads: number
   starts: { itemId: string; userId: string; clientId: string; plan: MediaTranscodePlan }[]
@@ -50,7 +50,7 @@ describe('media streams', () => {
   beforeEach(() => {
     logger = recordingLogger()
     world = {
-      ...{ file: fileOf('mkv', 'h264', 'dts'), servable: '/real/a.mkv', active: true },
+      ...{ file: fileOf('mkv', 'h264', 'dts'), servable: '/real/a.mkv', mayUse: true },
       ...{ stat: { size: 1000, mtimeMs: 7 }, transcoder: 'up', indexReads: 0, starts: [] },
       index: { ok: true, index: { timesSec: [0, 3, 7, 14], durationSec: 21, bytesRead: 1 } },
     }
@@ -62,7 +62,7 @@ describe('media streams', () => {
         world.indexReads += 1
         return world.index
       },
-      accountActive: async () => world.active,
+      mayUseMedia: async () => world.mayUse,
       logger,
       transcode: {
         start: async (input) => {
@@ -174,9 +174,9 @@ describe('media streams', () => {
         ...{ state: 'visible', path: '/real/a.mkv', size: 1000, mtimeMs: 7 },
       })
     })
-    it('hidden for whoever may not see it, and for an account that is gone', async () => {
+    it('hidden for whoever may not see it, and for a person who may not use Media any more', async () => {
       expect(await source('bob')).toEqual({ state: 'hidden' })
-      world.active = false
+      world.mayUse = false
       expect(await source()).toEqual({ state: 'hidden' })
     })
     it('a file that is not there is gone, not hidden', async () => {

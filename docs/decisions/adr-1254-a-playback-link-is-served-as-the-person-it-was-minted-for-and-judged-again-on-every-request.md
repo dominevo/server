@@ -55,8 +55,8 @@ every id, and logs it. It is asked before the item is looked up, so the answer s
 - The TV's state names the file and not the person it was cast for. Which session holds a TV is the hub's
   own record; after a restart of the addon, casting the file the TV already plays is not refused as busy.
 - The person's internal id is readable in the URL a TV is given. It is not a name and not a credential.
-- A link whose person was deleted or disabled is refused with 403. The accounts are read from the user
-  directory and held for 5 seconds, so a player's many requests cost one read; when they cannot be read the
+- A link whose person was deleted, disabled, or lost the Media right is refused with 403. Accounts and
+  rights are read from the hub and held for 5 seconds, so a player's many requests cost one read; when they cannot be read the
   link answers 503. A response already being sent to that link goes on to its end.
 
 Rejected: **a link that carries nobody** (D1147 as it was), because a title hidden during a film stays

@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the Catalogue's search looks first among the titles you follow, then online for new ones, and the calendar has a search of its own; with a viewer that offers it, typing mistakes are forgiven
 - Media app: an administrator sees in Play on the TVs found on the network and adds one from there, then it is chosen unless they picked another one. The app now shows a TV the server has not read yet as "Checking", not as unreachable, and names the add-ons whose TVs are not searched because they are switched off
 - A film can be opened as a stream when the player cannot take the file as it is (needs Media Conversion; the app uses it from the next app update)
+- A playback link and a film being converted stop working within seconds when its person loses the right to use Media, not only when the account is disabled
 
 ## [0.1.53] - 2026-12-25
 

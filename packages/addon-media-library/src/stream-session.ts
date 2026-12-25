@@ -58,7 +58,8 @@ export interface StreamDeps {
   /** `null`: the file is not there. */
   readonly stat: (path: string) => Promise<FileVersion | null>
   readonly readIndex: (path: string) => Promise<KeyframeIndexResult>
-  readonly accountActive: (userId: string) => Promise<boolean>
+  /** An enabled account that holds the Media right; it throws when that cannot be read. */
+  readonly mayUseMedia: (userId: string) => Promise<boolean>
   readonly transcode: {
     readonly start: Call<'start'>
     readonly renew: Call<'renew'>
@@ -178,7 +179,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
       deps.transcode.close({ streamId, userId: caller.userId }),
 
     conversionSource: async ({ itemId, userId }) => {
-      if (!(await deps.accountActive(userId))) return { state: 'hidden' }
+      if (!(await deps.mayUseMedia(userId))) return { state: 'hidden' }
       const catalogued = await deps.file(userId, itemId)
       if (catalogued === null) return { state: 'hidden' }
       const path = await deps.servable(catalogued.path)

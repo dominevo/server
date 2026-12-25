@@ -34,6 +34,7 @@ import { type CastSessions, createCastSessions } from './cast/cast-sessions.js'
 import { buildApp } from './app-source.js'
 import { createAudienceProvider } from './audience-provider.js'
 import { createMediaNotifications, readyRecordKinds } from './notifications/index.js'
+import type { PeopleReads } from './notifications/people.js'
 import type { ReadySender } from './notifications/ready-sender.js'
 import { localeOf } from './notifications/texts.js'
 import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
@@ -397,6 +398,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       logger,
     }
     const loadImage = createImageLoader(imageDeps)
+    const people: PeopleReads = {
+      accounts: () => ctx.api.userManagement.listUsers.query(),
+      features: async () => {
+        const [catalog, overrides] = await Promise.all([
+          ctx.api.permissions.getCatalog.query(),
+          ctx.api.permissions.getRoleOverrides.query(),
+        ])
+        return { catalog: catalog.entries, roleOverrides: overrides.viewer }
+      },
+    }
     const notifications = createMediaNotifications({
       records,
       store,
@@ -408,16 +419,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       peerBytes: ctx.peerBytes,
       artifacts: ctx.api.artifacts,
       targetsApi: ctx.api,
-      people: {
-        accounts: () => ctx.api.userManagement.listUsers.query(),
-        features: async () => {
-          const [catalog, overrides] = await Promise.all([
-            ctx.api.permissions.getCatalog.query(),
-            ctx.api.permissions.getRoleOverrides.query(),
-          ])
-          return { catalog: catalog.entries, roleOverrides: overrides.viewer }
-        },
-      },
+      people,
       notificationSend: ctx.api.notificationSend,
       titleSecret: createLinkSecret(
         this.state<string>(TITLE_SECRET_KEY, z.string(), ''),
@@ -578,10 +580,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: forPerson(access, subtitleHandler),
     })
-    const accountActive = createLinkMakers(
-      async () => ctx.api.userManagement.listUsers.query(),
-      () => Date.now(),
-    )
+    const mayUseMedia = createLinkMakers(people, () => Date.now())
     // PUBLIC on purpose: the HMAC in the link is the authority, so a `<video>` that cannot send a
     // credential (cross-origin web, D707) can still play. It delegates to the two handlers above (D1147).
     await ctx.dataPlane?.serve({
@@ -590,7 +589,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       handler: createLinkPlaneHandler({
         secret: linkSecret,
         now: () => Date.now(),
-        makerIsActive: accountActive,
+        makerIsActive: mayUseMedia,
         file: fileHandler,
         subtitle: subtitleHandler,
         ...access,
@@ -652,7 +651,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       servable: async (path) => resolveServable(path, await roots()),
       stat: fileVersionOf,
       readIndex: readKeyframeIndex,
-      accountActive,
+      mayUseMedia,
       transcode: {
         start: (input) => ctx.api.mediaTranscode.start.mutate(input),
         renew: (input) => ctx.api.mediaTranscode.renew.mutate(input),
