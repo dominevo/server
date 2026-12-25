@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.219] - 2026-12-25
+
 ### Fixed
 
 - An access token without administrator rights no longer reads the personal notification settings of people, and cannot switch them off or delete them. Administrators see and change them as before.

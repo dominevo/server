@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.177] - 2026-12-25
+
 ### Changed
 
 - Conditions show the states of a device by their name in your language, for example a lock that is unlocked

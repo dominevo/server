@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.149] - 2026-12-25
+
 ### Changed
 
 - An add-on that offers several kinds of personal entries answers and changes an entry only for the person it belongs to
