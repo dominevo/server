@@ -357,6 +357,9 @@ describe('widgets, sections and pages', () => {
     const hidden = play(start(), set({ look: { title: 'hidden' }, tap: { kind: 'none' } }))
     expect(camera(play(hidden, set()))).toMatchObject({ look: { title: 'hidden' } })
     expect(camera(play(hidden, set({ tap: { kind: 'none' } })))).not.toHaveProperty('look')
+    const onPhones = play(start(), set({ visible: { screens: ['phone'] } }))
+    expect(camera(onPhones)).toMatchObject({ visible: { screens: ['phone'] } })
+    expect(camera(play(onPhones, set({})))).not.toHaveProperty('visible')
   })
 
   it('configures a widget, its devices only when given', () => {

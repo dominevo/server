@@ -5,11 +5,19 @@ import { CalendarDays } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCalendars, useNextEvents } from '../data/use-calendars'
+import type { WidgetRead } from '../data/widget-read'
 import { type AgendaDay, type AgendaItem, agendaDays, midnight } from '../model/agenda'
 import { ListTile } from './ListTile'
-import { MissingTile, NotReadLink } from './TileCard'
+import { MissingTile, NotReadLink, TileLink } from './TileCard'
 import { useMinute } from './use-minute'
 import { type CoreWidgetProps, listSetting, textSetting } from './widget-props'
+
+interface AgendaNoteProps {
+  readonly calendars: WidgetRead<readonly CalendarEntry[]>
+  readonly chosen: readonly string[]
+  /** No event is listed. */
+  readonly empty: boolean
+}
 
 type NameOf = (calendarId: string) => string
 
@@ -74,6 +82,41 @@ const unreadOf = (
     .filter(({ id, readBlocked }) => readBlocked && (chosen.length === 0 || chosen.includes(id)))
     .map(({ name }) => name)
 
+/** Under the events, or in their place: what is not known, or why there are none. */
+function AgendaNote({ calendars, chosen, empty }: AgendaNoteProps): ReactNode {
+  const { t } = useTranslation()
+  if (calendars.status === 'pending') return empty ? <Skeleton className="h-16 w-full" /> : null
+  if (calendars.status !== 'ok') {
+    const unreadLine = t('dashboards.agenda.calendarsUnread')
+    return (
+      <p className="text-xs text-warning">
+        {calendars.status === 'failed' ? (
+          <TileLink onPress={calendars.retry} inPicture={unreadLine}>
+            {t('dashboards.agenda.calendarsRetry')}
+          </TileLink>
+        ) : (
+          unreadLine
+        )}
+      </p>
+    )
+  }
+  const unread = unreadOf(calendars.data, chosen)
+  if (unread.length > 0) {
+    return (
+      <p className="text-xs text-warning">
+        {t('dashboards.agenda.unread', { names: unread.join(', ') })}
+      </p>
+    )
+  }
+  if (!empty) return null
+  const gone = chosen.length > 0 && !calendars.data.some(({ id }) => chosen.includes(id))
+  return (
+    <p className="text-sm text-foreground-muted">
+      {t(gone ? 'dashboards.agenda.calendarsGone' : 'dashboards.agenda.none')}
+    </p>
+  )
+}
+
 export function AgendaWidget({ widget }: CoreWidgetProps): ReactNode {
   const { t } = useTranslation()
   const now = useMinute()
@@ -93,7 +136,6 @@ export function AgendaWidget({ widget }: CoreWidgetProps): ReactNode {
   }
   const known = calendars.status === 'ok' ? calendars.data : []
   const nameOf: NameOf = (id) => known.find((one) => one.id === id)?.name ?? ''
-  const unread = unreadOf(known, chosen)
   const days = events.status === 'ok' ? agendaDays(events.data, now) : null
   return (
     <ListTile icon={CalendarDays} name={name} look={widget.look}>
@@ -104,14 +146,7 @@ export function AgendaWidget({ widget }: CoreWidgetProps): ReactNode {
           {days.map((day) => (
             <DayList key={day.dayMs} day={day} name={dayName(day.dayMs)} nameOf={nameOf} />
           ))}
-          {days.length === 0 && unread.length === 0 && (
-            <p className="text-sm text-foreground-muted">{t('dashboards.agenda.none')}</p>
-          )}
-          {unread.length > 0 && (
-            <p className="text-xs text-warning">
-              {t('dashboards.agenda.unread', { names: unread.join(', ') })}
-            </p>
-          )}
+          <AgendaNote calendars={calendars} chosen={chosen} empty={days.length === 0} />
         </div>
       )}
     </ListTile>

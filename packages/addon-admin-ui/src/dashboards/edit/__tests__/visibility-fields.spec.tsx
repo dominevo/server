@@ -115,10 +115,10 @@ describe('the people', () => {
     expect(screen.getByRole('checkbox', { name: 'A person without a name' })).toBeTruthy()
   })
 
-  it('who are gone stay, and are marked', async () => {
+  it('who are not in the list stay, and are marked', async () => {
     const people = { mode: 'only' as const, userIds: ['erin'] }
     const done = await openRule({ visible: { people } })
-    expect(await screen.findByText('A person who is gone')).toBeTruthy()
+    expect(await screen.findByText('A person not in the list')).toBeTruthy()
     expect(done()).toEqual({ people })
   })
 

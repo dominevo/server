@@ -9,7 +9,7 @@ import type {
 import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import { useCallback, useState } from 'react'
 import type { DropPlace } from '../model/draft'
-import type { GridRect, GridSize } from '../model/layout'
+import type { GridRect } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
 import { CORE_WIDGETS } from '../widgets/registry'
@@ -20,7 +20,6 @@ import type { Editor } from './use-editor'
 interface AddPlace {
   readonly sectionId: string | null
   readonly at?: DropPlace
-  readonly size?: GridSize
 }
 
 /** The question on the screen. */
@@ -93,7 +92,7 @@ export function useAdditions(
         type: 'add-widget',
         sectionId,
         widget,
-        size: place.size ?? sizeOf(offer, type),
+        size: sizeOf(offer, type),
         ...(place.at && { at: place.at }),
       })
       select(widget.id)
@@ -113,9 +112,9 @@ export function useAdditions(
   const pickOffer = (offer: WidgetOffer): void =>
     addOrAsk(offer, { sectionId: step?.kind === 'catalogue' ? step.sectionId : here() })
   const drop = useCallback(
-    (offerId: string, sectionId: string | null, { x, y, w, h }: GridRect): void => {
+    (offerId: string, sectionId: string | null, { x, y }: GridRect): void => {
       const offer = offerOf(offerId, registry)
-      if (offer) addOrAsk(offer, { sectionId, at: { breakpoint, to: { x, y } }, size: { w, h } })
+      if (offer) addOrAsk(offer, { sectionId, at: { breakpoint, to: { x, y } } })
     },
     [breakpoint, registry, addOrAsk],
   )

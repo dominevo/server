@@ -74,10 +74,10 @@ describe('the agenda', () => {
     return { id: 'e1', calendarId: 'home', title: 'Dinner', startMs, endMs: startMs + HOUR }
   }
   const client = () => new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } })
-  const draw = (config: Record<string, unknown> = {}, queries = client()) =>
+  const draw = (config: Record<string, unknown> = {}, queries = client(), over: object = {}) =>
     render(
       <QueryClientProvider client={queries}>
-        <AgendaWidget widget={widget('agenda01', 'agenda', [], config)} />
+        <AgendaWidget widget={{ ...widget('agenda01', 'agenda', [], config), ...over }} />
       </QueryClientProvider>,
     )
   const refused = (code: string) => Object.assign(new Error(code), { data: { code } })
@@ -114,6 +114,51 @@ describe('the agenda', () => {
     draw()
     expect(await screen.findByText('Not read: Work')).toBeTruthy()
     expect(screen.queryByText(/Nothing in the next/)).toBeNull()
+  })
+  it('does not call it empty before the calendars are read, nor when they are not', async () => {
+    hub.events.mockResolvedValue([])
+    let answer: (calendars: object[]) => void = () => undefined
+    hub.calendars.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    draw()
+    await waitFor(() => expect(hub.events).toHaveBeenCalled())
+    await act(() => Promise.resolve())
+    expect(screen.queryByText(/Nothing in the next/)).toBeNull()
+    act(() => answer([{ id: 'home', name: 'Home' }]))
+    expect(await screen.findByText('Nothing in the next two weeks')).toBeTruthy()
+    cleanup()
+
+    hub.calendars.mockRejectedValue(refused('INTERNAL_SERVER_ERROR'))
+    draw()
+    const again = await screen.findByRole('button', { name: 'Calendars not read, try again' })
+    expect(screen.queryByText(/Nothing in the next/)).toBeNull()
+    hub.calendars.mockResolvedValue([{ id: 'home', name: 'Home' }])
+    act(() => again.click())
+    expect(await screen.findByText('Nothing in the next two weeks')).toBeTruthy()
+  })
+  it('says that every calendar it was given is gone, not when one is left', async () => {
+    hub.events.mockResolvedValue([])
+    draw({ calendarIds: ['old', 'older'] })
+    expect(await screen.findByText('The calendars chosen here no longer exist')).toBeTruthy()
+    cleanup()
+    draw({ calendarIds: ['old', 'home'] })
+    expect(await screen.findByText('Nothing in the next two weeks')).toBeTruthy()
+  })
+  it('reads again every five minutes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    draw()
+    await screen.findByText('Dinner')
+    const before = hub.events.mock.calls.length
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 + 1000))
+    expect(hub.events.mock.calls.length).toBeGreaterThan(before)
+  })
+  it('hides its name but still reads it out', async () => {
+    draw()
+    expect(await screen.findByText('Agenda')).toBeTruthy()
+    cleanup()
+    draw({}, client(), { look: { title: 'hidden' } })
+    await screen.findByText('Dinner')
+    expect(screen.queryByText('Agenda')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Agenda' })).toBeTruthy()
   })
   it('is not available to who may not read calendars', async () => {
     hub.events.mockRejectedValue(refused('FORBIDDEN'))
