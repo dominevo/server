@@ -222,3 +222,16 @@ it('one of another version stays as it is', () => {
   done()
   expect(onDone.mock.lastCall?.[0].config).toEqual(later)
 })
+
+it('without a number still says that it could not be read again', async () => {
+  answerWith({ value: null, reason: 'mixed' })
+  open()
+  expect(
+    await screen.findByText('Not available: the readings do not measure the same thing'),
+  ).toBeTruthy()
+  expect(screen.queryByText('May be out of date')).toBeNull()
+  hub.resolve.mockRejectedValue(new Error('away'))
+  fireEvent(window, new Event('visibilitychange'))
+  expect(await screen.findByText('May be out of date')).toBeTruthy()
+  expect(screen.getByText('Not available: the readings do not measure the same thing')).toBeTruthy()
+})

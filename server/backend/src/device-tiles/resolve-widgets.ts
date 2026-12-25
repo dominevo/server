@@ -170,10 +170,30 @@ function resolveCount(
 /** One reading: the number in its base unit, and how the household shows it. */
 interface InputRead extends ComputedInputRead {
   readonly quantity: ReadingQuantity | undefined
+  /** What tells whether two readings measure the same thing; `undefined` when nothing does. */
+  readonly measures: string | undefined
   readonly display: ReadingDisplay | null
 }
 
-const NOT_READ: InputRead = { value: null, quantity: undefined, display: null }
+const NOT_READ: InputRead = {
+  value: null,
+  quantity: undefined,
+  measures: undefined,
+  display: null,
+}
+
+/**
+ * A number without a unit is told by the reading it is: a food level and an error code are both
+ * `none`. When it is the device that says `none`, two of them may be anything.
+ */
+function measuresOf(
+  field: string,
+  declared: ReadingQuantity | undefined,
+  resolved: ReadingQuantity | undefined,
+): string | undefined {
+  if (resolved !== 'none') return resolved
+  return declared === 'none' ? field : undefined
+}
 
 async function readInput(
   { deviceId, cap, path }: ComputedInput,
@@ -184,17 +204,20 @@ async function readInput(
   if (!sees(deviceId) || !fleet.bound(deviceId).has(cap)) return NOT_READ
   const facts = await fleet.factsOf(deviceId)
   // Only a field the device offers as a reading: a state can hold things that are nobody's to read.
-  if (facts === null || !facts.fields.has(`${cap}|${path}`)) return NOT_READ
+  const field = `${cap}|${path}`
+  if (facts === null || !facts.fields.has(field)) return NOT_READ
+  const declared = facts.fields.get(field)
   const { info } = facts
   const display = resolveReadingDisplay({
     display: info?.display,
     capName: cap,
     roleDefault: info?.role == null ? undefined : roles[info.role],
-    quantity: facts.fields.get(`${cap}|${path}`),
+    quantity: declared,
     deviceQuantity: info?.sourceInfo?.quantity,
   })
   const value = computedInputValue(fleet.slice(deviceId, cap), path)
-  return { value, quantity: display.quantity, display }
+  const { quantity } = display
+  return { value, quantity, measures: measuresOf(field, declared, quantity), display }
 }
 
 /** The unit every member is shown in; when they differ, the one of the household. */
@@ -211,13 +234,11 @@ const converted =
   (read: InputRead): ComputedInputRead =>
     typeof read.value === 'number' ? { value: inUnit(read.value, from, to) } : read
 
-/** Why these cannot be put together in one number. Two unknown quantities are not the same one. */
-function apartBecause(
-  quantities: readonly (ReadingQuantity | undefined)[],
-): 'mixed' | 'unknown' | null {
-  if (quantities.length < 2) return null
-  if (new Set(quantities.filter((one) => one !== undefined)).size > 1) return 'mixed'
-  return quantities.includes(undefined) ? 'unknown' : null
+/** Why these cannot be put together in one number. Two unknown measures are not the same one. */
+function apartBecause(measures: readonly (string | undefined)[]): 'mixed' | 'unknown' | null {
+  if (measures.length < 2) return null
+  if (new Set(measures.filter((one) => one !== undefined)).size > 1) return 'mixed'
+  return measures.includes(undefined) ? 'unknown' : null
 }
 
 function shownValue(
@@ -232,13 +253,13 @@ function shownValue(
     const unit = spec.unit ?? ''
     return { ...base, unit, baseUnit: unit, decimals: spec.decimals ?? null, tone }
   }
-  const known = reads.filter((r) => r.display !== null).map((r) => r.quantity)
-  const reason = apartBecause(known)
+  const known = reads.filter((r) => r.display !== null)
+  const reason = apartBecause(known.map(({ measures }) => measures))
   if (reason !== null) {
     const none = { unit: '', baseUnit: '', decimals: null, tone: 'normal' as const }
     return { ...base, value: null, reason, ...none }
   }
-  const [quantity] = known
+  const quantity = known[0]?.quantity
   const baseUnit = (quantity && baseUnitOf(quantity)) ?? ''
   const usual = sharedUnit(reads)
   const unit = spec.unit !== undefined && canConvertUnit(baseUnit, spec.unit) ? spec.unit : usual

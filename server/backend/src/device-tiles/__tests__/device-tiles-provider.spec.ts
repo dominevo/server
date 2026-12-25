@@ -15,7 +15,7 @@ import type {
 import type { HeroTileChoiceOptions, TileChoice, TileChoicePatch } from '@dominevo/types'
 import { WidgetDesignSchema, englishLookup, widgetDesignBoundsViolation } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   ActionsPort,
   DeviceListPort,
@@ -258,6 +258,8 @@ function world(opts: Opts = {}) {
     /** The status each device answers per cap; absent = the cap answered nothing (`null`). */
     status: {} as Record<number, Record<string, unknown>>,
     statusThrows: false,
+    /** The read of a device or of the role defaults that never answers. */
+    hangs: null as 'getDevice' | 'getRoleDisplayDefaults' | null,
     detailThrows: new Set<number>(),
     roleDefaults: {} as Record<string, { unit?: string; precision?: number }>,
   }
@@ -332,13 +334,17 @@ function world(opts: Opts = {}) {
             ].filter((l) => !state.unlinked.has(l.deviceId))
           : [link(STRANGER, 'Elsewhere')],
     }),
-    getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
+    getDevice: async ({ deviceId }) =>
+      state.hangs === 'getDevice' ? new Promise<never>(() => undefined) : (infos[deviceId] ?? null),
     setTileChoice: async ({ deviceId, tileChoice }) => {
       const info = infos[deviceId]
       if (info !== undefined) infos[deviceId] = { ...info, tileChoice: tileChoice ?? undefined }
       tileChoiceWrites.push({ deviceId, tileChoice })
     },
-    getRoleDisplayDefaults: async () => ({ defaults: state.roleDefaults }),
+    getRoleDisplayDefaults: async () =>
+      state.hangs === 'getRoleDisplayDefaults'
+        ? new Promise<never>(() => undefined)
+        : { defaults: state.roleDefaults },
     getBindings: async ({ deviceId }) => ({
       entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
     }),
@@ -1511,6 +1517,39 @@ describe('resolveWidgets through the router', () => {
       value: { unchanged: false, widgets: [{ kind: 'list', widgetId: 'w' }] },
     })
     expect(JSON.stringify(answer)).not.toContain(`"deviceId":${OWNED_BY_OTHER}`)
+  })
+
+  it.each([
+    'getDevice',
+    'getRoleDisplayDefaults',
+  ] as const)('refuses ten seconds after the question when %s hangs, and answers once it does not', async (hangs) => {
+    vi.useFakeTimers()
+    try {
+      const { provider, state } = world({ subject: { isAdmin: true, scopes: [] } })
+      const value = {
+        widgetId: 'v',
+        widget: 'computed-value' as const,
+        config: {
+          op: 'max',
+          inputs: [{ name: 'a', deviceId: SWITCH, cap: 'switch', path: 'on' }],
+        },
+      }
+      const ask = () => provider.resolveWidgets({ caller: CALLER, items: [value] })
+      state.hangs = hangs
+      const refused = vi.fn()
+      ask().catch(refused)
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(refused).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(refused).toHaveBeenCalledOnce()
+      state.hangs = null
+      const answered = vi.fn()
+      void ask().then(answered)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(answered).toHaveBeenCalledWith(expect.objectContaining({ unchanged: false }))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

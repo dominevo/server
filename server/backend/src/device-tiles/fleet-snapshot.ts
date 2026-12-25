@@ -5,8 +5,8 @@
  * only to who sees that device too.
  *
  * What the house is made of (its devices, their rooms and capabilities, what they offer) costs most
- * of a read and hardly ever changes: it is held for some seconds. How its devices are, whether they
- * are reachable included, is read every time.
+ * of a read and hardly ever changes: it is held for `HOUSE_HELD_MS` from the end of its read. How its
+ * devices are, whether they are reachable included, is read every time.
  */
 import {
   type Area,
@@ -24,8 +24,14 @@ import type {
   SectionDevice,
 } from '../camera-controls/linked-set.js'
 import { houseFacts, type HouseFacts } from './device-facts.js'
+import { READ_TIMEOUT_MS, type SharedReadClock } from './shared-read.js'
 
 export const HOUSE_HELD_MS = 10_000
+/**
+ * For a read nobody waited the end of. A page asks every 30 s: held for less, on a hub that is always
+ * this slow, no page would ever get an answer.
+ */
+export const SLOW_HOUSE_HELD_MS = 40_000
 
 type Slice = Readonly<Record<string, unknown>>
 type Sees = (deviceId: number) => boolean
@@ -73,7 +79,11 @@ interface House {
   readonly facts: HouseFacts
 }
 
-async function readHouse(ports: FleetPorts, logger: IScopedLogger): Promise<House> {
+async function readHouse(
+  ports: FleetPorts,
+  logger: IScopedLogger,
+  clock: SharedReadClock,
+): Promise<House> {
   const list = present(ports.deviceList(), 'device-manager')
   const [all, areas] = await Promise.all([list.listAll({ projection: 'slim' }), list.listAreas()])
   const devices = new Map(
@@ -84,7 +94,7 @@ async function readHouse(ports: FleetPorts, logger: IScopedLogger): Promise<Hous
   const caps = new Map(
     bindings.map((row) => [row.deviceId, new Set(row.entries.map(({ capName }) => capName))]),
   )
-  return { devices, areas, caps, facts: houseFacts(manager, logger) }
+  return { devices, areas, caps, facts: houseFacts(manager, logger, clock) }
 }
 
 /**
@@ -94,15 +104,18 @@ async function readHouse(ports: FleetPorts, logger: IScopedLogger): Promise<Hous
 export function fleetReader(
   ports: FleetPorts,
   logger: IScopedLogger,
-  now: () => number,
-  heldMs: number = HOUSE_HELD_MS,
+  clock: SharedReadClock,
 ): () => Promise<FleetSnapshot> {
-  let held: { readonly at: number; readonly house: House } | null = null
+  /** `at`: when its read started, which is how old it is. */
+  let held: { readonly at: number; readonly until: number; readonly house: House } | null = null
   const houseNow = async (): Promise<House> => {
-    const at = now()
-    if (held !== null && at - held.at < heldMs) return held.house
-    const house = await readHouse(ports, logger)
-    held = { at, house }
+    const at = clock.now()
+    if (held !== null && at < held.until) return held.house
+    const house = await readHouse(ports, logger, clock)
+    const ended = clock.now()
+    const heldMs = ended - at < READ_TIMEOUT_MS ? HOUSE_HELD_MS : SLOW_HOUSE_HELD_MS
+    // One that was given up may still end, after a newer one.
+    if (held === null || held.at <= at) held = { at, until: ended + heldMs, house }
     return house
   }
   return async () => {

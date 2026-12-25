@@ -15,7 +15,14 @@ import { numberText } from './number-text'
 import { autoName, KIND_ICONS } from './rule-texts'
 import { UNKNOWN_ICON } from './TileCard'
 import { IconTile, TONE_FILL } from './TileFrame'
-import { madeOfText, noValueText, partialText, type ValueAnswer, valueIcon } from './value-texts'
+import {
+  madeOfText,
+  noValueText,
+  oldNoValueText,
+  partialText,
+  type ValueAnswer,
+  valueIcon,
+} from './value-texts'
 import { type CoreWidgetProps, textSetting } from './widget-props'
 
 const TONE_TEXT: Readonly<Record<ComputedTone, string>> = {
@@ -152,7 +159,11 @@ export function ComputedValueWidget({ widget }: CoreWidgetProps): ReactNode {
             isIncomplete && '@max-[13rem]:col-span-2 @max-[13rem]:col-start-1',
           )}
         >
-          {value === null ? (
+          {value === null && auto.stale ? (
+            <NotAllRead>
+              <span className="text-foreground">{oldNoValueText(answer, t)}</span>
+            </NotAllRead>
+          ) : value === null ? (
             <p className="text-xs leading-4 text-foreground">{noValueText(answer, t)}</p>
           ) : (
             <ValueLine
