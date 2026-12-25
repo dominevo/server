@@ -265,6 +265,7 @@ describe('a computed value', () => {
       widgetId: 'value',
       value: 22,
       unit: '°C',
+      baseUnit: '°C',
       decimals: null,
       tone: 'normal',
       used: 2,
@@ -301,6 +302,14 @@ describe('a computed value', () => {
     expect(
       await one(devices, [temperatures('difference', [1, 2], { thresholds })], undefined, '°F'),
     ).toMatchObject({ value: 18, unit: '°F', tone: 'warning' })
+  })
+
+  it('is given in the unit chosen for it, when the readings have it', async () => {
+    const devices = [thermometer(1, 30), thermometer(2, 20)]
+    const chosen = temperatures('mean', [1, 2], { unit: '°F' })
+    expect(await one(devices, [chosen])).toMatchObject({ value: 77, unit: '°F', baseUnit: '°C' })
+    const wrong = temperatures('mean', [1, 2], { unit: 'kW' })
+    expect(await one(devices, [wrong])).toMatchObject({ value: 25, unit: '°C' })
   })
 
   it('does not mix a temperature with a power', async () => {

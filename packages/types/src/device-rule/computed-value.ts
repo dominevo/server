@@ -45,15 +45,15 @@ export type ComputedInput = z.infer<typeof ComputedInputSchema>
 export const ComputedToneSchema = z.enum(['normal', 'warning', 'danger'])
 export type ComputedTone = z.infer<typeof ComputedToneSchema>
 
-const ThresholdSchema = z.object({ from: z.number(), tone: ComputedToneSchema })
-export type ComputedThreshold = z.infer<typeof ThresholdSchema>
+export const ComputedThresholdSchema = z.object({ from: z.number(), tone: ComputedToneSchema })
+export type ComputedThreshold = z.infer<typeof ComputedThresholdSchema>
 
 const Shown = {
-  /** Only what a formula gives has no unit of its own. */
+  /** What a formula gives has any unit; every other result only one its readings convert to. */
   unit: z.string().max(COMPUTED_VALUE_BOUNDS.unitLength).optional(),
   decimals: z.number().int().min(0).max(COMPUTED_VALUE_BOUNDS.decimals).optional(),
   /** In the base unit, lowest first. */
-  thresholds: z.array(ThresholdSchema).max(COMPUTED_VALUE_BOUNDS.thresholds).optional(),
+  thresholds: z.array(ComputedThresholdSchema).max(COMPUTED_VALUE_BOUNDS.thresholds).optional(),
 }
 const Inputs = z.array(ComputedInputSchema).min(1).max(COMPUTED_VALUE_BOUNDS.inputs)
 
