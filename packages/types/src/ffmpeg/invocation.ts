@@ -924,13 +924,7 @@ const FMP4_SOURCE_TIMELINE_MOVFLAGS =
 
 function fmp4TimelineArgs(sink: FfmpegFmp4Sink): string[] {
   if (sink.timeline !== 'source') return ['-movflags', FMP4_MOVFLAGS]
-  return [
-    '-copyts',
-    '-avoid_negative_ts',
-    'disabled',
-    '-movflags',
-    FMP4_SOURCE_TIMELINE_MOVFLAGS,
-  ]
+  return ['-copyts', '-avoid_negative_ts', 'disabled', '-movflags', FMP4_SOURCE_TIMELINE_MOVFLAGS]
 }
 
 /**

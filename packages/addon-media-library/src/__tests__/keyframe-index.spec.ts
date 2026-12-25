@@ -54,14 +54,32 @@ describe('keyframe index', () => {
     for (const [name, picture] of Object.entries(PICTURES)) {
       ffmpeg([
         ...['-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=24000/1001:duration=24'],
-        ...['-f', 'lavfi', '-i', 'sine=duration=24', ...picture, '-c:a', 'ac3', file(`${name}.mkv`)],
+        ...[
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=duration=24',
+          ...picture,
+          '-c:a',
+          'ac3',
+          file(`${name}.mkv`),
+        ],
       ])
       ffmpeg(['-i', file(`${name}.mkv`), '-c', 'copy', file(`${name}.mp4`)])
     }
     ffmpeg(['-i', file('h264.mkv'), '-c', 'copy', '-movflags', '+faststart', file('front.mp4')])
     ffmpeg(['-itsoffset', '1.5', '-i', file('h264.mkv'), '-c', 'copy', file('late.mp4')])
     ffmpeg(['-i', file('h264.mkv'), '-c', 'copy', '-map', '0:a', '-map', '0:v', file('second.mkv')])
-    ffmpeg(['-i', file('h264.mkv'), '-an', '-c', 'copy', '-movflags', '+empty_moov+frag_keyframe', file('frag.mp4')])
+    ffmpeg([
+      '-i',
+      file('h264.mkv'),
+      '-an',
+      '-c',
+      'copy',
+      '-movflags',
+      '+empty_moov+frag_keyframe',
+      file('frag.mp4'),
+    ])
     ffmpeg(['-i', file('h264.mkv'), '-c', 'copy', '-f', 'matroska', '-live', '1', file('live.mkv')])
     ffmpeg(['-f', 'lavfi', '-i', 'sine=duration=2', file('sound.mkv')])
     ffmpeg(['-i', file('h264.mkv'), '-c', 'copy', file('film.ts')])
@@ -103,7 +121,10 @@ describe('keyframe index', () => {
   })
 
   it('a file that is not there is unreadable, not empty', async () => {
-    expect(await readKeyframeIndex(file('nothing.mkv'))).toEqual({ ok: false, reason: 'unreadable' })
+    expect(await readKeyframeIndex(file('nothing.mkv'))).toEqual({
+      ok: false,
+      reason: 'unreadable',
+    })
   })
 
   it.each(['h264.mkv', 'h264.mp4'])('%s cut anywhere is refused or still right', async (name) => {
