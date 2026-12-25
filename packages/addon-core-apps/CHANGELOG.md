@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-25
+
 ### Changed
 
 - Calendar: reminders go only to the devices you choose under Where to receive. With none chosen, or none available, nothing is sent and the Notifications page shows a warning that opens the choice

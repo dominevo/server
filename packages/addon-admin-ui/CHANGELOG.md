@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.170] - 2026-12-25
+
 ### Changed
 
 - The rule editor offers three pictures (clean scene, crop, none); the boxed scene and the zone and path switches are gone, the debug tools of a notifier draw them.

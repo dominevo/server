@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-25
+
 ### Changed
 
 - `@trpc/client` 11.9 or later is declared as a peer dependency

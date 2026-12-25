@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.93] - 2026-12-25
+
 ### Changed
 
 - Debug tools: a notifier that takes several pictures now sends the rule's own picture first and the debug picture second; one that takes a single picture still sends the debug picture in its place. The debug picture and the correction bar also show the path the subject walked.
