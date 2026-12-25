@@ -67,7 +67,9 @@ export interface ImagePlaneDeps {
   readonly logger: IScopedLogger
 }
 
-function typeOf(bytes: Buffer): string | null {
+type ImageType = 'image/jpeg' | 'image/png' | 'image/webp'
+
+function typeOf(bytes: Buffer): ImageType | null {
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg'
   if (bytes.length > 8 && bytes.subarray(1, 4).toString('latin1') === 'PNG') return 'image/png'
   if (bytes.length > 12 && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp'
@@ -118,10 +120,20 @@ async function shared<T>(
   }
 }
 
-/** The `img` plane: `GET /<itemId>/poster|fanart`, fetched from the arr once and cached on disk. */
-export function createImagePlaneHandler(deps: ImagePlaneDeps): PersonPlaneHandler {
-  /** One lookup at a time per person and image, one load at a time per image. */
-  const lookups = new Map<string, Promise<readonly ImageSource[]>>()
+/** An image's bytes and their type; `null` when no source yields one. */
+export type ImageLoader = (
+  itemId: string,
+  which: ImageKind,
+  sources: readonly ImageSource[],
+) => Promise<LoadedImage | null>
+
+export interface LoadedImage {
+  readonly bytes: Buffer
+  readonly contentType: ImageType
+}
+
+/** Reads an image from the first source that yields one, and caches on disk what it fetched. One load at a time per image. */
+export function createImageLoader(deps: Omit<ImagePlaneDeps, 'source'>): ImageLoader {
   const inFlight = new Map<string, Promise<Buffer | null>>()
 
   const now = deps.now ?? Date.now
@@ -265,6 +277,21 @@ export function createImagePlaneHandler(deps: ImagePlaneDeps): PersonPlaneHandle
     }
   }
 
+  return async (itemId, which, sources) => {
+    const bytes = await shared(inFlight, `${itemId}:${which}`, () => load(itemId, which, sources))
+    const contentType = bytes === null ? null : typeOf(bytes)
+    return bytes === null || contentType === null ? null : { bytes, contentType }
+  }
+}
+
+/** The `img` plane: `GET /<itemId>/poster|fanart`, fetched from the arr once and cached on disk. */
+export function createImagePlaneHandler(
+  deps: ImagePlaneDeps,
+  loadImage: ImageLoader = createImageLoader(deps),
+): PersonPlaneHandler {
+  /** One lookup at a time per person and image. */
+  const lookups = new Map<string, Promise<readonly ImageSource[]>>()
+
   return async (req, res, userId) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405)
     const parts = ((req.url ?? '/').split('?')[0] ?? '/').replace(/^\//, '').split('/')
@@ -281,16 +308,15 @@ export function createImagePlaneHandler(deps: ImagePlaneDeps): PersonPlaneHandle
       })
       return end(res, 404)
     }
-    const flightKey = `${itemId}:${which}`
     // Asked for THIS person before the shared load: one who may not see the item never joins the
     // load of one who may.
-    const sources = await shared(lookups, `${flightKey}:${userId}`, () =>
+    const sources = await shared(lookups, `${itemId}:${which}:${userId}`, () =>
       deps.source(itemId, which, userId),
     )
     if (sources.length === 0) return end(res, 404)
-    const bytes = await shared(inFlight, flightKey, () => load(itemId, which, sources))
-    const contentType = bytes === null ? null : typeOf(bytes)
-    if (bytes === null || contentType === null) return end(res, 404)
+    const image = await loadImage(itemId, which, sources)
+    if (image === null) return end(res, 404)
+    const { bytes, contentType } = image
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': bytes.length,

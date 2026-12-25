@@ -979,7 +979,20 @@ export class LibraryStore {
    */
   async imageSource(userId: string, itemId: string, which: ImageKind): Promise<ImageSource[]> {
     const item = await this.visibleItem(userId, itemId)
-    if (item === undefined) return []
+    return item === undefined ? [] : this.imageSourcesOf(item, which)
+  }
+
+  /**
+   * Where the poster of a title may come from, for the hub itself. No person asks: whoever hands the
+   * picture on decides who may read it.
+   */
+  async posterSources(itemId: string): Promise<ImageSource[]> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    return item === undefined ? [] : this.imageSourcesOf(item, 'poster')
+  }
+
+  private async imageSourcesOf(item: ItemRow, which: ImageKind): Promise<ImageSource[]> {
+    const itemId = item.id
     const personId = personIdOf(which)
     if (personId !== null) {
       // Only a person of THIS item's stored credits, and only the source's https picture: nothing a client names.

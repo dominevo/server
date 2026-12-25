@@ -99,6 +99,7 @@ describe('ReadyNotifier', () => {
           followed: true,
           kind: file.kind === 'movie' ? 'movie' : 'series',
           itemId: key,
+          tmdbId: 1,
           title: titles[key] ?? key,
           year: 2020,
         }
