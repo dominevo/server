@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   Music,
   Play,
+  ScanEye,
   StickyNote,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
@@ -58,6 +59,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     deviceTypes: [DeviceType.Script, DeviceType.Automation, DeviceType.Button],
   },
   { source: 'core', id: 'media-player', icon: Music, deviceTypes: [DeviceType.MediaPlayer] },
+  { source: 'core', id: 'camera-events', icon: ScanEye, deviceTypes: [DeviceType.Camera] },
   { source: 'core', id: 'agenda', icon: CalendarDays },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
@@ -92,4 +94,4 @@ export const sizeOf = (offer: WidgetOffer): GridSize =>
 
 /** Which device it is for is asked before it is added. */
 export const needsDevice = (offer: WidgetOffer): boolean =>
-  offer.source === 'core' ? CORE_WIDGETS[offer.id].ofDevice : offer.needsDevice
+  offer.source === 'core' ? CORE_WIDGETS[offer.id].devices !== 'none' : offer.needsDevice

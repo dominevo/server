@@ -16290,7 +16290,8 @@
       "starting": "Non ancora pronto",
       "agenda": "Agenda",
       "clock": "Data e ora",
-      "note": "Nota"
+      "note": "Nota",
+      "camera-events": "Ultimi eventi"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16435,6 +16436,11 @@
         "note": {
           "title": "Nota",
           "description": "Un testo scritto da te"
+        },
+        "camera-events": {
+          "title": "Ultimi eventi",
+          "description": "Chi e cosa hanno visto le telecamere",
+          "pick": "Quale telecamera? Poi puoi aggiungerne altre"
         }
       },
       "settings": {
@@ -16478,7 +16484,10 @@
         "text": "Testo",
         "calendars": "Calendari",
         "findCalendar": "Cerca un calendario",
-        "noCalendarChosen": "Se non ne scegli nessuno, li mostra tutti."
+        "noCalendarChosen": "Se non ne scegli nessuno, li mostra tutti.",
+        "cameras": "Telecamere",
+        "noMore": "Al massimo {{most}}.",
+        "oneCamera": "Scegli almeno una telecamera."
       },
       "problem": {
         "title": "Le modifiche non sono state salvate",
@@ -16588,6 +16597,9 @@
       "running": "In corso",
       "none": "Niente nelle prossime due settimane",
       "unread": "Non letti: {{names}}"
+    },
+    "events": {
+      "none": "Ancora niente di visto"
     }
   }
 }
