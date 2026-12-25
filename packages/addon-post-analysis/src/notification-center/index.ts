@@ -2776,6 +2776,8 @@ export class NotificationCenter implements NcEventConsumer {
           trackId,
           at: row.at,
           suggestedClass: row.suggestedClass,
+          boxOff: row.boxOff,
+          untouched: row.untouched,
         }),
       )
     }

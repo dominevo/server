@@ -5995,11 +5995,14 @@ Each box also offers `labels` (`review-labels.ts`), the words an app draws in pl
   with `correct`, never with `boxOff`. Any other combination is refused as `unknownAnswer`. Both are
   stored on the ledger row, on the frame's subject and on the set; `answered` returns `boxOff`, its `text`
   names both facts, and `untouched` never leaves the hub.
-- A named class outside the COCO map (`deer`, `squirrel`) is read as macro `animal` with its label, never as
-  the fallback class (`toVerdictClassTiers`).
+- A class a person named that no label map knows (`capybara`) is read as macro `animal` with its label, never
+  as the fallback class (`toVerdictClassTiers`). The detector's own class keeps the macro the maps give it
+  (`deer` is an `animal`); one that has none (`license_plate`, `forklift`) says so (`toDetectorClassTiers`):
+  its label takes the place of no other entry, and its box on the training page carries `macroUnknown`.
 
-On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
-never pre-confirmed. A push keeps `review` through every shrink step but the last.
+On the training page each subject opens in the state its answer set. A flagged draft, never pre-confirmed:
+`box-off`; a named class with `boxOff` (the new class is applied); `correct` on a box with `macroUnknown`.
+`correct` with `untouched` is a weaker yes and opens as a plain draft whose note says so. A push keeps `review` through every shrink step but the last.
 In a group send the app members get the rule's own media, the group's; `review` reaches only an app
 member the hub registered a delivery for.
 

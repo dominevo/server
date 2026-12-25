@@ -3,9 +3,14 @@
  * when the frame opens — pure.
  *
  * - correct            the proposal is pre-confirmed;
+ * - correct, untouched the person sent the panel without touching this box: a weaker
+ *                      yes, so the proposal stays a plain DRAFT whose note says it;
+ * - correct, no macro  the detector's class has no macro here: a flagged DRAFT, the
+ *                      stand-in macro is never confirmed on its own;
  * - wrong + a class    a pending reclassification (the box carries the class
  *                      the operator named, its origin keeps the old one, so the
- *                      review reads "cat → dog");
+ *                      review reads "cat → dog"); with an imprecise box it is the
+ *                      same reclassification on a DRAFT flagged imprecise;
  * - wrong, no class    the proposal stays a draft, flagged to review;
  * - wrong label        the class is kept, the label is flagged;
  * - box imprecise      the proposal stays a DRAFT, flagged: the object is right, the
@@ -43,6 +48,13 @@ export function applyVerdictToDraft(
   if (verdict === undefined) return draft
   switch (verdict.verdict) {
     case 'correct':
+      if (draft.macroUnknown === true) {
+        const reason = translate('verdictReview.noMacro', { class: draft.label ?? '' })
+        return { ...draft, flag: flagOf('uncertain', reason) }
+      }
+      if (verdict.untouched === true) {
+        return { ...draft, note: translate('verdictReview.untouched') }
+      }
       return {
         ...draft,
         draft: false,
@@ -61,14 +73,15 @@ export function applyVerdictToDraft(
         return { ...draft, flag: flagOf('wrong-class', translate('verdictReview.wrong')) }
       }
       const { label: _label, subLabel: _subLabel, ...rest } = draft
+      const boxOff = verdict.boxOff === true
       return {
         ...rest,
         macroClass: verdict.suggestedMacroClass,
         ...(verdict.suggestedLabel !== undefined ? { label: verdict.suggestedLabel } : {}),
-        draft: false,
+        draft: boxOff,
         flag: flagOf(
-          'wrong-class',
-          translate('verdictReview.wrongClass', {
+          boxOff ? 'box-imprecise' : 'wrong-class',
+          translate(boxOff ? 'verdictReview.wrongClassBoxOff' : 'verdictReview.wrongClass', {
             class: verdict.suggestedClass ?? verdict.suggestedMacroClass,
           }),
           verdict.suggestedMacroClass,

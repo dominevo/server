@@ -27,6 +27,7 @@ export interface SubjectPathAt {
   readonly points: readonly SubjectPathPoint[]
   /** What the trail reduced to, for the line that says why nothing is drawn. */
   readonly nodes: number
+  /** Positions up to the frame that were whole-frame placeholders; the subject's box is not one. */
   readonly unlocalized: number
 }
 
@@ -37,14 +38,15 @@ export function subjectPathAt(input: SubjectPathAtInput): SubjectPathAt {
     input.subjectBox === null || before.length === 0
       ? []
       : [subjectPathSampleFromBox(input.subjectBox, input.at)]
+  const samples = before.map((p) => subjectPathSampleFromBox(p.bbox, p.timestamp))
   const path = buildSubjectPath(
-    [...before.map((p) => subjectPathSampleFromBox(p.bbox, p.timestamp)), ...end],
+    [...samples, ...end],
     input.maxPoints === undefined ? {} : { maxPoints: input.maxPoints },
   )
   return {
     points: isDrawableSubjectPath(path) ? path.nodes.map((n) => ({ x: n.x, y: n.y })) : [],
     nodes: path.nodes.length,
-    unlocalized: path.unlocalized,
+    unlocalized: buildSubjectPath(samples).unlocalized,
   }
 }
 

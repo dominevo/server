@@ -496,6 +496,9 @@
     "wrongClass": "You answered \"wrong\": it is {{class}} — saved as a reclassification once you confirm.",
     "wrong": "You answered \"wrong\" without saying what it was — review this box.",
     "wrongLabel": "You answered \"wrong label, class OK\" — the class stays, check the label.",
-    "boxOff": "You answered \"box imprecise\" — the object is right, the box is not. Redraw it before you confirm."
+    "boxOff": "You answered \"box imprecise\" — the object is right, the box is not. Redraw it before you confirm.",
+    "wrongClassBoxOff": "You answered: it is {{class}}, and the box is imprecise. Redraw it before you confirm.",
+    "untouched": "You sent the answer without touching this box — check it, then confirm.",
+    "noMacro": "You answered \"correct\", but \"{{class}}\" belongs to no class of the dataset — choose one before you confirm."
   }
 }

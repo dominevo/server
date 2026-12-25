@@ -10,7 +10,7 @@ import { eventKindLabel } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import {
   macroOfKnownWord,
-  toVerdictClassTiers,
+  toDetectorClassTiers,
 } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
 import type { ReviewSetBox } from './review-set.js'
 import type { NcTextCatalog } from './text-catalog.js'
@@ -46,21 +46,21 @@ export function classLabel(texts: NcTextCatalog, className: string): string {
     : eventKindLabel(className, texts.language, frameworkCatalogLookup(texts.language))
 }
 
-/** What the box is now: its finest label, with the macro class that carries it. */
+/** What the box is now: its finest label, with the macro class that carries it (`null`: it has none). */
 function currentLabel(
   box: Pick<ReviewSetBox, 'className' | 'label'>,
   texts: NcTextCatalog,
-): { readonly entry: NcReviewLabel; readonly macro: string } {
-  const { macroClass: macro, label } = toVerdictClassTiers(box.className, box.label ?? undefined)
-  const word = (label ?? macro).toLowerCase()
+): { readonly entry: NcReviewLabel; readonly macro: string | null } {
+  const { macroClass: macro, label } = toDetectorClassTiers(box.className, box.label ?? undefined)
+  const word = (label ?? macro ?? box.className).toLowerCase()
   // A person called "Cat" is no cat: a word is a kind only under its own macro class.
   const isKind = label === undefined || macroOfKnownWord(word) === macro
   return {
     macro,
     entry: {
       id: 'correct',
-      class: isKind ? word : macro,
-      text: isKind ? classLabel(texts, word) : ownWord(label ?? macro),
+      class: isKind ? word : (macro ?? word),
+      text: isKind ? classLabel(texts, word) : ownWord(label ?? word),
       current: true,
     },
   }
@@ -75,6 +75,7 @@ function ownWord(label: string): string {
 /**
  * The labels of a box. The current one takes the place of its own entry, or of its macro class when
  * the list does not have it; one that belongs behind "another animal" stands right before the group.
+ * One with no macro class takes the place of nothing, and stands there too.
  */
 export function labelsOfBox(
   box: Pick<ReviewSetBox, 'className' | 'label'>,

@@ -167,7 +167,7 @@ function pathAbsenceOf(input: BuildReviewSetInput, path: SubjectPathAt): ReviewP
     if (input.trail === null) return 'trail-unreadable'
     if (first === undefined) return 'no-positions'
     if (positionsBefore === 0) return 'no-position-before'
-    return path.nodes === 0 ? 'not-localised' : 'did-not-move'
+    return path.unlocalized === positionsBefore ? 'not-localised' : 'did-not-move'
   })()
   return {
     reason,

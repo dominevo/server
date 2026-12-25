@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A box called imprecise beside another class, a box nobody touched, and a box whose class the dataset does not have open as drafts to check, never as confirmed (#1499)
+
 ## [0.1.8] - 2026-12-24
 
 ### Changed

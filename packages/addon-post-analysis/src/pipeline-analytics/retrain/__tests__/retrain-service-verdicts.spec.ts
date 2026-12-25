@@ -144,9 +144,15 @@ describe('retrain verdicts on the listing', () => {
             className: 'dog',
             verdict: 'wrong',
             suggestedClass: 'dog',
+            boxOff: true,
           },
+          { trackId: 'trk-cat', className: 'cat', verdict: 'correct', untouched: true },
         ],
       },
+    ])
+    expect(wire[0]?.verdicts?.map((v) => [v.trackId, v.boxOff, v.untouched])).toEqual([
+      ['trk-dog', true, undefined],
+      ['trk-cat', undefined, true],
     ])
     expect(wire[0]?.verdict).toMatchObject({
       verdict: 'wrong',

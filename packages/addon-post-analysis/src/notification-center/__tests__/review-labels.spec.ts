@@ -3,7 +3,8 @@
  * whole list unless exactly one entry is current and its id is `correct`.
  *
  * Disarm: leave the group on a current animal -> "never in a group" fails; look the word up without its
- * macro -> the person named Cat becomes a cat; read deer through the kind dictionary only -> the Italian case fails.
+ * macro -> the person named Cat becomes a cat; read deer through the kind dictionary only -> the Italian case fails;
+ * read the box's own class with `toVerdictClassTiers` -> the forklift is an animal.
  */
 import { describe, expect, it } from 'vitest'
 import { labelsOfBox } from '../review-labels.js'
@@ -82,6 +83,19 @@ describe('labelsOfBox', () => {
     const raccoon = labelsOfBox(box('animal', 'raccoon'), en)
     expect(raccoon[6]).toEqual({ id: 'correct', class: 'raccoon', text: 'Raccoon', current: true })
     expect(ids('animal', 'raccoon')).not.toContain('wrong-as:animal')
+  })
+
+  it('a detector class with no macro is its own word and takes the place of nothing', () => {
+    for (const [className, text] of [
+      ['license_plate', 'License plate'],
+      ['forklift', 'Forklift'],
+    ] as const) {
+      const labels = labelsOfBox(box(className), en)
+      expect(labels[6]).toEqual({ id: 'correct', class: className, text, current: true })
+      expect(ids(className)).toEqual(
+        expect.arrayContaining(['wrong-as:person', 'wrong-as:vehicle', 'wrong-as:animal']),
+      )
+    }
   })
 
   it('a name or a plate is its own word, with the icon of what carries it', () => {

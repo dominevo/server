@@ -85,6 +85,18 @@ describe('NotificationCenter and the verdict ledger across a respawn', () => {
     expect(center.detectionVerdictsOf(['trk-1']).get('trk-1')?.verdict).toBe('wrong')
   })
 
+  it('hands over what was said beside the answer (planning#1499)', async () => {
+    const world = makeNcRecords()
+    await makeLedger(world).record({ ...ROW, boxOff: true })
+    const silent = { ...ROW, trackId: 'trk-2', verdict: 'correct' as const, untouched: true }
+    await makeLedger(world).record(silent)
+    const center = makeCenter(world)
+    await center.start({ evaluation: false })
+    const read = center.detectionVerdictsOf(['trk-1', 'trk-2'])
+    expect(read.get('trk-1')).toMatchObject({ verdict: 'wrong', boxOff: true })
+    expect(read.get('trk-2')).toMatchObject({ verdict: 'correct', untouched: true })
+  })
+
   it('an id fused away still reads the answer recorded on its survivor', async () => {
     const world = makeNcRecords()
     await makeLedger(world).record({ ...ROW, trackId: 'trk-survivor' })

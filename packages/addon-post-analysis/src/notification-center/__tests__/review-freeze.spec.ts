@@ -3,7 +3,8 @@
  * causes apart; a set with a path says nothing.
  *
  * Disarm: drop the line in `freezeReviewSet` -> every "says why" case fails; build the set with the
- * picture's instant for `now` -> the path after the picture is missing.
+ * picture's instant for `now` -> the path after the picture is missing; test `nodes === 0` for the
+ * placeholders -> `did-not-move`.
  */
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
@@ -53,7 +54,10 @@ const ENTRY: NcOutboxEntry = {
   },
 }
 
-async function freeze(getSubjectTrail: ReviewFreezeDeps['getSubjectTrail']) {
+async function freeze(
+  getSubjectTrail: ReviewFreezeDeps['getSubjectTrail'],
+  bbox: NcSubjectTrailPoint['bbox'] = { x: 0.4, y: 0.2, w: 0.1, h: 0.3 },
+) {
   const logs: LogLine[] = []
   const rows: ReviewSetRow[] = []
   const bytes = await sharp({
@@ -70,9 +74,7 @@ async function freeze(getSubjectTrail: ReviewFreezeDeps['getSubjectTrail']) {
           return { row, created: true }
         },
       },
-      getTracksAt: async () => [
-        { trackId: 'trk-1', className: 'animal', bbox: { x: 0.4, y: 0.2, w: 0.1, h: 0.3 } },
-      ],
+      getTracksAt: async () => [{ trackId: 'trk-1', className: 'animal', bbox }],
       getZones: async () => [],
       ...(getSubjectTrail === undefined ? {} : { getSubjectTrail }),
       now: () => SENT,
@@ -99,6 +101,25 @@ describe('freezeReviewSet: the path', () => {
       [0.85, 0.35],
     ])
     expect(absent).toEqual([])
+  })
+
+  it('positions that were all whole-frame placeholders are not localised, though the box is a point', async () => {
+    const whole = (dt: number): NcSubjectTrailPoint => ({
+      timestamp: T0 + dt,
+      bbox: { x: 0, y: 0, w: 1, h: 1 },
+    })
+    const { row, absent } = await freeze(async () => [whole(-900), whole(-400)])
+    expect(row).not.toHaveProperty('path')
+    expect(absent[0]?.extras).toMatchObject({
+      meta: { reason: 'not-localised', positionsBefore: 2, nodes: 1 },
+    })
+    const mixed = await freeze(async () => [whole(-900), pos(-400, 0.4)])
+    expect(mixed.absent[0]?.extras).toMatchObject({ meta: { reason: 'did-not-move' } })
+    // The box on the picture is a placeholder too: it is not one of the positions before it.
+    const wholeBox = await freeze(async () => [pos(-400, 0.4)], { x: 0, y: 0, w: 1, h: 1 })
+    expect(wholeBox.absent[0]?.extras).toMatchObject({
+      meta: { reason: 'did-not-move', positionsBefore: 1 },
+    })
   })
 
   it('a picture taken on the first position says so, with the camera, the instant and the counts', async () => {
