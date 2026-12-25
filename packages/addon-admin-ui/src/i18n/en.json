@@ -16270,7 +16270,10 @@
       "scene-button": "Scene",
       "media-player": "Media player",
       "notReady": "Not ready yet, try again",
-      "starting": "Not ready yet"
+      "starting": "Not ready yet",
+      "agenda": "Agenda",
+      "clock": "Date and time",
+      "note": "Note"
     },
     "tile": {
       "device": "Device",
@@ -16340,7 +16343,8 @@
         "search": "Search icons",
         "none": "No icon",
         "noMatches": "No icon matches",
-        "ofDevice": "The one of the device"
+        "ofDevice": "The one of the device",
+        "ofWidget": "The usual one"
       },
       "rename": {
         "dashboard": "Name and icon of the dashboard",
@@ -16402,6 +16406,18 @@
           "title": "Music and TV",
           "description": "Volume and source",
           "pick": "Which player?"
+        },
+        "agenda": {
+          "title": "Agenda",
+          "description": "What is next in the calendars"
+        },
+        "clock": {
+          "title": "Date and time",
+          "description": "To be read from across the room"
+        },
+        "note": {
+          "title": "Note",
+          "description": "A text you write"
         }
       },
       "settings": {
@@ -16439,7 +16455,13 @@
           "page": "Opens another page",
           "none": "Nothing",
           "whichPage": "Page"
-        }
+        },
+        "timeZone": "Time zone",
+        "zoneOfScreen": "The one of the screen",
+        "text": "Text",
+        "calendars": "Calendars",
+        "findCalendar": "Find a calendar",
+        "noCalendarChosen": "With none chosen it shows all of them."
       },
       "problem": {
         "title": "The changes were not saved",
@@ -16538,6 +16560,17 @@
     "allHidden": {
       "title": "Nothing to show now",
       "description": "Everything on this page is hidden at the moment."
+    },
+    "note": {
+      "empty": "Nothing written yet"
+    },
+    "agenda": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "allDay": "All day",
+      "running": "Under way",
+      "none": "Nothing in the next two weeks",
+      "unread": "Not read: {{names}}"
     }
   }
 }

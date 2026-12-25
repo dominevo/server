@@ -13,7 +13,7 @@ import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
 import { CORE_WIDGETS } from '../widgets/registry'
-import { offerOf, sizeOf, type WidgetOffer } from './offers'
+import { needsDevice, offerOf, sizeOf, type WidgetOffer } from './offers'
 import type { Editor } from './use-editor'
 
 /** `sectionId` is null when the person did not say which section. */
@@ -103,8 +103,8 @@ export function useAdditions(
   /** Asks which device it is for, unless it is for none. */
   const addOrAsk = useCallback(
     (offer: WidgetOffer, place: AddPlace): void => {
-      if (offer.source === 'addon' && !offer.needsDevice) add(offer, place, [])
-      else setStep({ kind: 'device', offer, place })
+      if (needsDevice(offer)) setStep({ kind: 'device', offer, place })
+      else add(offer, place, [])
     },
     [add],
   )

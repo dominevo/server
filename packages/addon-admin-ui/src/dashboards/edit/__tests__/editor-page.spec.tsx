@@ -620,6 +620,13 @@ describe('adding', () => {
     expect(screen.getAllByRole('group')).toHaveLength(3)
   })
 
+  it('what is of no device is added at once', async () => {
+    await openEditor()
+    press(/^Note/)
+    expect(await screen.findByText('Nothing written yet')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Note' })).toBeTruthy()
+  })
+
   it('a chart is offered to an admin only: the hub gives the history to nobody else', async () => {
     await openEditor()
     expect(screen.getByRole('button', { name: /^Chart/ })).toBeTruthy()

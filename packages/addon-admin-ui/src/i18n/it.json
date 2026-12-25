@@ -16292,7 +16292,10 @@
       "scene-button": "Scena",
       "media-player": "Lettore multimediale",
       "notReady": "Non ancora pronto, riprova",
-      "starting": "Non ancora pronto"
+      "starting": "Non ancora pronto",
+      "agenda": "Agenda",
+      "clock": "Data e ora",
+      "note": "Nota"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16362,7 +16365,8 @@
         "search": "Cerca un'icona",
         "none": "Nessuna icona",
         "noMatches": "Nessuna icona trovata",
-        "ofDevice": "Quella del dispositivo"
+        "ofDevice": "Quella del dispositivo",
+        "ofWidget": "Quella di sempre"
       },
       "rename": {
         "dashboard": "Nome e icona della dashboard",
@@ -16424,6 +16428,18 @@
           "title": "Musica e TV",
           "description": "Volume e sorgente",
           "pick": "Quale lettore?"
+        },
+        "agenda": {
+          "title": "Agenda",
+          "description": "I prossimi impegni dei calendari"
+        },
+        "clock": {
+          "title": "Data e ora",
+          "description": "Da leggere da lontano"
+        },
+        "note": {
+          "title": "Nota",
+          "description": "Un testo scritto da te"
         }
       },
       "settings": {
@@ -16461,7 +16477,13 @@
           "page": "Apre un'altra pagina",
           "none": "Niente",
           "whichPage": "Pagina"
-        }
+        },
+        "timeZone": "Fuso orario",
+        "zoneOfScreen": "Quello dello schermo",
+        "text": "Testo",
+        "calendars": "Calendari",
+        "findCalendar": "Cerca un calendario",
+        "noCalendarChosen": "Se non ne scegli nessuno, li mostra tutti."
       },
       "problem": {
         "title": "Le modifiche non sono state salvate",
@@ -16560,6 +16582,17 @@
     "allHidden": {
       "title": "Niente da mostrare ora",
       "description": "Tutto quello che c'è in questa pagina ora è nascosto."
+    },
+    "note": {
+      "empty": "Ancora niente di scritto"
+    },
+    "agenda": {
+      "today": "Oggi",
+      "tomorrow": "Domani",
+      "allDay": "Tutto il giorno",
+      "running": "In corso",
+      "none": "Niente nelle prossime due settimane",
+      "unread": "Non letti: {{names}}"
     }
   }
 }

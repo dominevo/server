@@ -1,15 +1,15 @@
 /** The settings of one widget. They reach the draft together, with "Done". */
 import type { DashboardWidget } from '@dominevo/types/client'
-import { DeviceValuePicker, FormField, Select, useDeviceSeriesList } from '@dominevo/ui-library'
+import { DeviceValuePicker, FormField, Select } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
-import { textSetting } from '../widgets/widget-props'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
+import { WidgetFields, type WidgetFieldsProps } from './WidgetFields'
 import { withSetting } from './widget-options'
 
 export interface WidgetContent {
@@ -23,35 +23,6 @@ export interface WidgetChange extends WidgetContent {
 }
 
 const sizeKey = ({ w, h }: GridSize): string => `${w}x${h}`
-
-interface SeriesFieldProps {
-  readonly deviceId: number
-  readonly value: string
-  readonly onChange: (key: string) => void
-}
-
-/** The readings of the device the hub keeps a history of. */
-function SeriesField({ deviceId, value, onChange }: SeriesFieldProps): ReactNode {
-  const { t } = useTranslation()
-  const { list } = useDeviceSeriesList(deviceId)
-  const kept = list.status === 'ok' ? list.data.filter(({ scope }) => scope === '') : []
-  // A stored reading stays in the list while it is read, and if the hub keeps it no more.
-  const unknown = value !== '' && !kept.some(({ key }) => key === value)
-  return (
-    <FormField label={t('dashboards.edit.settings.series')}>
-      <Select
-        aria-label={t('dashboards.edit.settings.series')}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        options={[
-          { value: '', label: t('dashboards.edit.settings.mainSeries') },
-          ...kept.map(({ key, displayName }) => ({ value: key, label: displayName })),
-          ...(unknown ? [{ value, label: value }] : []),
-        ]}
-      />
-    </FormField>
-  )
-}
 
 export interface WidgetSettingsProps extends OptionTabsProps {
   readonly name: string
@@ -69,8 +40,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const { title, options, unfinished, tabs } = useOptionTabs(props)
   const [picked, setPicked] = useState(size)
   const [deviceId, setDeviceId] = useState(widget.devices[0])
-  const [fit, setFit] = useState(textSetting(widget, 'fit') ?? 'cover')
-  const [series, setSeries] = useState(textSetting(widget, 'series') ?? '')
+  const [config, setConfig] = useState(widget.config)
+  const setSetting: WidgetFieldsProps['onChange'] = (key, value) =>
+    setConfig((old) => withSetting(old, key, value))
 
   const core = coreWidgetOf(widget)
   const offered = (core?.sizes ?? []).filter(({ w }) => w <= columns)
@@ -82,35 +54,28 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     if (next === deviceId) return
     setDeviceId(next)
     // A reading belongs to its device: the new one may not have it.
-    setSeries('')
+    setSetting('series', '')
   }
 
-  const submit = (): void => {
-    const named = withSetting(widget.config, 'title', title.trim())
-    const fitted =
-      widget.widgetId === 'camera' ? withSetting(named, 'fit', fit === 'cover' ? '' : fit) : named
-    const config =
-      widget.widgetId === 'sensor-chart' ? withSetting(fitted, 'series', series) : fitted
-    onDone({
-      config,
-      devices: deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)],
-      options,
-      size: picked,
-    })
-  }
+  const devices = deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)]
+  const submit = (): void =>
+    onDone({ config: withSetting(config, 'title', title.trim()), devices, options, size: picked })
 
-  const hasIcon = core?.hasIcon === true
+  const icon = core?.icon ?? null
+  const ofDevice = core?.ofDevice !== false
   const content = (
     <>
-      <FormField label={t('dashboards.edit.settings.device')}>
-        <DeviceValuePicker
-          pick="device"
-          clearable={false}
-          value={deviceId === undefined ? null : { deviceId }}
-          onChange={(next) => next !== null && pickDevice(next.deviceId)}
-          {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
-        />
-      </FormField>
+      {ofDevice && (
+        <FormField label={t('dashboards.edit.settings.device')}>
+          <DeviceValuePicker
+            pick="device"
+            clearable={false}
+            value={deviceId === undefined ? null : { deviceId }}
+            onChange={(next) => next !== null && pickDevice(next.deviceId)}
+            {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
+          />
+        </FormField>
+      )}
       <FormField label={t('dashboards.edit.settings.size')}>
         <Select
           aria-label={t('dashboards.edit.settings.size')}
@@ -124,22 +89,11 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           }))}
         />
       </FormField>
-      {widget.widgetId === 'camera' && (
-        <FormField label={t('dashboards.edit.settings.fit')}>
-          <Select
-            aria-label={t('dashboards.edit.settings.fit')}
-            value={fit}
-            onChange={(event) => setFit(event.target.value)}
-            options={[
-              { value: 'cover', label: t('dashboards.edit.settings.cover') },
-              { value: 'contain', label: t('dashboards.edit.settings.contain') },
-            ]}
-          />
-        </FormField>
-      )}
-      {widget.widgetId === 'sensor-chart' && isAdmin && deviceId !== undefined && (
-        <SeriesField deviceId={deviceId} value={series} onChange={setSeries} />
-      )}
+      <WidgetFields
+        widget={{ ...widget, config, devices }}
+        isAdmin={isAdmin}
+        onChange={setSetting}
+      />
     </>
   )
   return (
@@ -151,10 +105,10 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       tabs={{
         content,
         ...tabs({
-          hideTitle: true,
+          hideTitle: core?.named !== false,
           title: true,
-          icon: hasIcon,
-          accent: hasIcon,
+          icon,
+          accent: icon !== null,
           device: isAdmin && deviceId !== undefined,
         }),
       }}

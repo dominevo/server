@@ -5,6 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
 
+vi.mock('../../data/use-calendars', () => ({
+  useCalendars: () => ({
+    status: 'ok',
+    data: [
+      { id: 'home', name: 'Home' },
+      { id: 'work', name: 'Work' },
+    ],
+  }),
+}))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useDeviceSeriesList: () => ({ list: { status: 'ok', data: [] } }),
@@ -132,5 +141,65 @@ describe('the look', () => {
       pages: [],
     })
     expect(choicesOf('When I press it')).toHaveLength(2)
+  })
+})
+
+describe('a widget of no device', () => {
+  function open(widgetId: string, config: Record<string, unknown> = {}) {
+    const onDone = vi.fn<(change: WidgetChange) => void>()
+    render(
+      <WidgetSettings
+        widget={widget('one00001', widgetId, [], config)}
+        name="One"
+        ownName="One"
+        pages={[]}
+        size={{ w: 4, h: 1 }}
+        columns={12}
+        editing={EDITING}
+        onDone={onDone}
+        onClose={() => undefined}
+      />,
+    )
+    return () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      return onDone.mock.lastCall?.[0]
+    }
+  }
+
+  it('is not asked for one, and stores none', () => {
+    const done = open('clock')
+    expect(screen.queryByRole('button', { name: 'Pick 101' })).toBeNull()
+    expect(done()).toMatchObject({ devices: [], config: {} })
+  })
+  it('keeps the text of a note as it is typed', () => {
+    const done = open('note', { kept: 1 })
+    const text = 'Keys\n  under the mat'
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: text } })
+    expect(done()?.config).toEqual({ kept: 1, text })
+  })
+  it('stores the calendars picked, and nothing for all of them', () => {
+    const done = open('agenda', { calendarIds: ['home'] })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Work/ }))
+    expect(done()?.config).toEqual({ calendarIds: ['home', 'work'] })
+    cleanup()
+    const none = open('agenda', { calendarIds: ['home'] })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Home/ }))
+    expect(none()?.config).toEqual({})
+  })
+  it('keeps a zone this version does not list', () => {
+    expect(open('clock', { timeZone: 'Moon/Crater' })()?.config).toEqual({
+      timeZone: 'Moon/Crater',
+    })
+  })
+  it('has a colour for its icon only when it draws one, without a word about states', () => {
+    open('agenda')
+    fireEvent.click(screen.getByRole('tab', { name: 'Look' }))
+    expect(screen.getByRole('radio', { name: 'Green' })).toBeTruthy()
+    expect(screen.queryByText(/At rest/)).toBeNull()
+    cleanup()
+    open('note')
+    fireEvent.click(screen.getByRole('tab', { name: 'Look' }))
+    expect(screen.queryByRole('radio', { name: 'Green' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Show the name' })).toBeNull()
   })
 })

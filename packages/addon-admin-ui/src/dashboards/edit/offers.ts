@@ -1,7 +1,17 @@
 /** The widgets a person can add, and which devices each is for. */
 import { DeviceType } from '@dominevo/types'
 import type { WidgetMetadataEntry, WidgetRegistry } from '@dominevo/ui-library'
-import { Cctv, ChartLine, Lightbulb, type LucideIcon, Music, Play } from 'lucide-react'
+import {
+  CalendarDays,
+  Cctv,
+  ChartLine,
+  Clock,
+  Lightbulb,
+  type LucideIcon,
+  Music,
+  Play,
+  StickyNote,
+} from 'lucide-react'
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
 import { CORE_WIDGETS, type DrawnWidgetId } from '../widgets/registry'
@@ -48,6 +58,9 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     deviceTypes: [DeviceType.Script, DeviceType.Automation, DeviceType.Button],
   },
   { source: 'core', id: 'media-player', icon: Music, deviceTypes: [DeviceType.MediaPlayer] },
+  { source: 'core', id: 'agenda', icon: CalendarDays },
+  { source: 'core', id: 'clock', icon: Clock },
+  { source: 'core', id: 'note', icon: StickyNote },
 ]
 
 export const offersFor = (isAdmin: boolean): readonly CoreOffer[] =>
@@ -76,3 +89,7 @@ export function offerOf(id: string, registry: WidgetRegistry | null): WidgetOffe
 
 export const sizeOf = (offer: WidgetOffer): GridSize =>
   offer.source === 'core' ? CORE_WIDGETS[offer.id].defaultSize : offer.size
+
+/** Which device it is for is asked before it is added. */
+export const needsDevice = (offer: WidgetOffer): boolean =>
+  offer.source === 'core' ? CORE_WIDGETS[offer.id].ofDevice : offer.needsDevice
