@@ -26,6 +26,7 @@ vi.mock('@dominevo/viewer-kit', async () => ({
 import { InboxCard } from '../InboxCard.js'
 import type { InboxItemProps } from '../InboxCardParts.js'
 import { InboxRow } from '../InboxRow.js'
+import { InboxMoment } from '../InboxMoment.js'
 import type { InboxEntry } from '../inbox-schemas.js'
 
 const ENTRY: InboxEntry = { id: 'e1', at: 1, title: 'Titolo', body: 'Testo', kind: 'device-event' }
@@ -57,12 +58,22 @@ const row: Draw = (entry, over = {}) =>
   renderToStaticMarkup(
     React.createElement(InboxRow, { ...item(entry, over), first: true, last: true }),
   )
-const both = [
+const moment: Draw = (entry, over = {}) =>
+  renderToStaticMarkup(
+    React.createElement(InboxMoment, {
+      ...item(entry, over),
+      source: null,
+      first: true,
+      last: true,
+    }),
+  )
+const views = [
   ['expanded', card],
   ['compact', row],
+  ['timeline', moment],
 ] as const
 
-describe.each(both)('one notification in the %s view', (_view, draw) => {
+describe.each(views)('one notification in the %s view', (_view, draw) => {
   it('says that its words are missing, for the eye and for a screen reader', () => {
     const html = draw({ title: '', body: '' })
     expect(html).toContain('>Testo non disponibile<')
@@ -108,5 +119,35 @@ describe('where an expanded card says it comes from', () => {
   it('names the group and the camera, or the camera alone', () => {
     expect(card({ group: { id: 'g1', name: 'Casa' } })).toContain('>Casa · Ingresso<')
     expect(card({})).toContain('>Ingresso<')
+  })
+})
+
+describe('one moment of the timeline', () => {
+  const thumbnail = 'artifact:art_AAAAAAAAAAAAAAAAAAAAAA'
+  it('says the time beside the card, and the title under the picture without the body', () => {
+    const html = moment({ thumbnail })
+    expect(html).toContain('data-testid="nc-moment-picture"')
+    expect(html).toContain('>10:00<')
+    expect(html).toContain('>Titolo<')
+    expect(html).not.toContain('>Testo<')
+  })
+  it('stays short without a picture: the title, the body, and where it came from', () => {
+    const html = moment({ group: { id: 'g1', name: 'Casa' } })
+    expect(html).not.toContain('nc-moment-picture')
+    expect(html).toContain('>Titolo<')
+    expect(html).toContain('>Testo<')
+    expect(html).toContain('>Casa<')
+  })
+  it('names the camera or the rule when no group sent it', () => {
+    expect(moment({}, {})).not.toContain('>null<')
+    const html = renderToStaticMarkup(
+      React.createElement(InboxMoment, {
+        ...item({}, {}),
+        source: 'Ingresso',
+        first: true,
+        last: true,
+      }),
+    )
+    expect(html).toContain('>Ingresso<')
   })
 })

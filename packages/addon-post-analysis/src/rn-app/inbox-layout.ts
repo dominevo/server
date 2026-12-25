@@ -7,7 +7,7 @@
 import { useKitStorage } from '@dominevo/viewer-kit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export const INBOX_LAYOUTS = ['compact', 'expanded'] as const
+export const INBOX_LAYOUTS = ['timeline', 'compact', 'expanded'] as const
 export type InboxLayout = (typeof INBOX_LAYOUTS)[number]
 export const DEFAULT_INBOX_LAYOUT: InboxLayout = 'expanded'
 

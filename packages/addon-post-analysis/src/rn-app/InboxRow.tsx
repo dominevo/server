@@ -3,14 +3,12 @@
  * dot, the title and the body on one line each, a small picture, the time. The first and the last row of a day
  * round the block; the list still holds one item per notification, so it draws only the rows near the screen.
  */
-import React, { useState } from 'react'
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Icon, useAuthHeaders, useCapClient, useHubUrl, useKitTheme } from '@dominevo/viewer-kit'
+import React from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { EntryFace, EntryMenu, type InboxItemProps } from './InboxCardParts.js'
 import { entryName, entryWords, formatBody } from './inbox-detail-model.js'
-import { artifactIdOf } from './inbox-gallery.js'
-import { artifactThumbPath, NcGetArtifactAnswerSchema } from './nc-artifact-thumb.js'
-import { callNcAction, useNcRead } from './nc-api.js'
+import { InboxThumb } from './InboxThumb.js'
 import { swipeProps } from './kit-33.js'
 import { ICON, RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
@@ -88,49 +86,14 @@ export function InboxRow(props: InboxRowProps): React.JSX.Element {
           </Text>
         )}
       </View>
-      {entry.thumbnail === undefined ? null : <InboxThumb reference={entry.thumbnail} />}
+      {entry.thumbnail === undefined ? null : (
+        <InboxThumb reference={entry.thumbnail} style={styles.thumb} />
+      )}
       <View style={styles.end}>
         <Text style={[styles.time, { color: colors.foregroundSubtle }]}>{time}</Text>
         {selecting ? null : <EntryMenu onPress={props.onMenu} />}
       </View>
     </Pressable>
-  )
-}
-
-/** The first picture of an entry: the artifact's own bytes (or its video's poster); a mark when it is gone. */
-function InboxThumb({ reference }: { readonly reference: string }): React.JSX.Element {
-  const { colors } = useKitTheme()
-  const client = useCapClient()
-  const hubUrl = useHubUrl()
-  const authHeaders = useAuthHeaders()
-  const t = useNcT()
-  const [broken, setBroken] = useState(false)
-  const id = artifactIdOf(reference)
-  const artifact = useNcRead(id === null ? null : reference, () =>
-    callNcAction(client, 'nc.getArtifact', { artifactId: id }, NcGetArtifactAnswerSchema),
-  )
-  const path = artifactThumbPath(artifact.data?.artifact ?? null)
-  if (path === null || broken) {
-    const gone = broken || artifact.data?.artifact === null
-    return (
-      <View
-        style={[styles.thumb, styles.thumbEmpty, { backgroundColor: colors.surfaceHover }]}
-        {...(gone ? { accessibilityLabel: t('app.activity.gallery.reason.gone') } : {})}
-      >
-        {gone ? <Icon name="file-x" size={ICON.md} color={colors.foregroundSubtle} /> : null}
-      </View>
-    )
-  }
-  const uri = hubUrl(path)
-  const headers = authHeaders(uri)
-  return (
-    <Image
-      source={{ uri, ...(headers === undefined ? {} : { headers }) }}
-      style={[styles.thumb, { backgroundColor: colors.neutralFill }]}
-      resizeMode="cover"
-      onError={() => setBroken(true)}
-      accessibilityIgnoresInvertColors
-    />
   )
 }
 
@@ -157,7 +120,6 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, minWidth: 0, fontSize: TYPOGRAPHY.size.md },
   body: { fontSize: TYPOGRAPHY.size.sm },
   thumb: { ...THUMB, borderRadius: RADIUS.lg },
-  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   end: { alignItems: 'flex-end', gap: SPACING.sm },
   time: { fontSize: TYPOGRAPHY.size.xs },
 })
