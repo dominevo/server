@@ -4,7 +4,7 @@
 
 # Packages
 
-69 workspace packages. Roles are derived: `dominevo.system: true` →
+70 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.144 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.106 | `@dominevo/server` closure | — |
 
-## Addons (57)
+## Addons (58)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -60,6 +60,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-amcrest` | `packages/addon-provider-amcrest` | 0.1.5 | addons dir | Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config) |
 | `@dominevo/addon-provider-bosch` | `packages/addon-provider-bosch` | 0.1.10 | addons dir | Bosch smart-home device-provider addons for Dominevo — SHC, Home Connect, and HomeCom cloud integrations (scaffold) |
 | `@dominevo/addon-provider-chromecast` | `packages/addon-provider-chromecast` | 0.1.4 | addons dir | Cast-receiver device-provider addon for Dominevo — finds receivers over mDNS and adopts each as a media player |
+| `@dominevo/addon-provider-dlna` | `packages/addon-provider-dlna` | 0.1.0 | addons dir | DLNA device-provider addon for Dominevo — finds the media renderers of TVs over SSDP and adopts each as a media player |
 | `@dominevo/addon-provider-dreame` | `packages/addon-provider-dreame` | 0.1.6 | addons dir | Dreame robot-vacuum / lawn-mower device-provider addon for Dominevo — wraps the @apocaliss92/nodedreame Dreamehome cloud client |
 | `@dominevo/addon-provider-dreo` | `packages/addon-provider-dreo` | 0.1.5 | addons dir | Dreo smart-device (fan / air-circulator / purifier / heater / humidifier) device-provider addon for Dominevo — runs the maintained Python Dreo library (pydreo-community, REST + WebSocket) in a bundled worker |
 | `@dominevo/addon-provider-ecowitt` | `packages/addon-provider-ecowitt` | 0.1.6 | addons dir | Ecowitt weather-station device-provider addon for Dominevo — wraps the @apocaliss92/nodewitt local-poll / push client |

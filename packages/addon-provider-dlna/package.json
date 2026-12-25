@@ -1,0 +1,88 @@
+{
+  "name": "@dominevo/addon-provider-dlna",
+  "version": "0.1.0",
+  "description": "DLNA device-provider addon for Dominevo — finds the media renderers of TVs over SSDP and adopts each as a media player",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon",
+    "dlna",
+    "upnp",
+    "media-renderer",
+    "media-player",
+    "ssdp",
+    "provider"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dominevo/server.git",
+    "directory": "packages/addon-provider-dlna"
+  },
+  "homepage": "https://dominevo.app/docs",
+  "bugs": {
+    "url": "https://github.com/dominevo/server/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "DLNA Provider",
+    "addons": [
+      {
+        "id": "provider-dlna",
+        "integrationRole": "devices",
+        "category": "providers",
+        "name": "DLNA",
+        "version": "0.1.0",
+        "description": "Find DLNA media renderers on the local network and adopt each TV as a media player",
+        "entry": "./dist/addon.js",
+        "icon": "assets/icon.svg",
+        "color": "#2f9e6e",
+        "instanceMode": "unique",
+        "mode": "standalone",
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "device-provider"
+          },
+          {
+            "name": "integration-instances"
+          }
+        ]
+      }
+    ],
+    "requires": {
+      "server": ">=0.1.178"
+    }
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "assets",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run",
+    "publish:npm": "npm publish --access public"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^2.0.0",
+    "zod": "^4.3.6"
+  }
+}
