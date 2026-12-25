@@ -16273,7 +16273,8 @@
       "starting": "Not ready yet",
       "agenda": "Agenda",
       "clock": "Date and time",
-      "note": "Note"
+      "note": "Note",
+      "camera-events": "Latest events"
     },
     "tile": {
       "device": "Device",
@@ -16418,6 +16419,11 @@
         "note": {
           "title": "Note",
           "description": "A text you write"
+        },
+        "camera-events": {
+          "title": "Latest events",
+          "description": "Who and what the cameras saw",
+          "pick": "Which camera? You can add more later"
         }
       },
       "settings": {
@@ -16461,7 +16467,10 @@
         "text": "Text",
         "calendars": "Calendars",
         "findCalendar": "Find a calendar",
-        "noCalendarChosen": "With none chosen it shows all of them."
+        "noCalendarChosen": "With none chosen it shows all of them.",
+        "cameras": "Cameras",
+        "noMore": "At most {{most}}.",
+        "oneCamera": "Choose at least one camera."
       },
       "problem": {
         "title": "The changes were not saved",
@@ -16571,6 +16580,9 @@
       "running": "Under way",
       "none": "Nothing in the next two weeks",
       "unread": "Not read: {{names}}"
+    },
+    "events": {
+      "none": "Nothing seen yet"
     }
   }
 }

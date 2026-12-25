@@ -1,5 +1,6 @@
 /** The settings of a chart: its reading belongs to its device. */
 import type { DashboardPage } from '@dominevo/types/client'
+import type { DeviceScopeListProps } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
@@ -14,19 +15,34 @@ vi.mock('../../data/use-calendars', () => ({
     ],
   }),
 }))
-vi.mock('@dominevo/ui-library', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  useDeviceSeriesList: () => ({ list: { status: 'ok', data: [] } }),
-  DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
-    <>
-      {[101, 102].map((deviceId) => (
-        <button key={deviceId} type="button" onClick={() => props.onChange({ deviceId })}>
-          {`Pick ${deviceId}`}
-        </button>
-      ))}
-    </>
-  ),
-}))
+vi.mock('@dominevo/ui-library', async (importOriginal) => {
+  const library = await importOriginal<typeof import('@dominevo/ui-library')>()
+  return {
+    ...library,
+    // Without the rooms, which are read from the hub.
+    DeviceScopeList: ({ devices, ...rest }: DeviceScopeListProps) => (
+      <library.ScopeList
+        noun="camera"
+        items={devices.map(({ id, name }) => ({ id, name }))}
+        {...rest}
+      />
+    ),
+    useDeviceManagerListAll: () => ({
+      status: 'success',
+      data: [101, 102].map((id) => ({ id, name: `Cam ${id}`, type: 'camera' })),
+    }),
+    useDeviceSeriesList: () => ({ list: { status: 'ok', data: [] } }),
+    DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
+      <>
+        {[101, 102].map((deviceId) => (
+          <button key={deviceId} type="button" onClick={() => props.onChange({ deviceId })}>
+            {`Pick ${deviceId}`}
+          </button>
+        ))}
+      </>
+    ),
+  }
+})
 
 const EDITING = {
   callerId: 'alice',
@@ -201,5 +217,40 @@ describe('a widget of no device', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Look' }))
     expect(screen.queryByRole('radio', { name: 'Green' })).toBeNull()
     expect(screen.queryByRole('switch', { name: 'Show the name' })).toBeNull()
+  })
+})
+
+describe('a widget of several cameras', () => {
+  function open() {
+    const onDone = vi.fn<(change: WidgetChange) => void>()
+    render(
+      <WidgetSettings
+        widget={widget('one00001', 'camera-events', [101])}
+        name="Events"
+        ownName="Events"
+        pages={[]}
+        size={{ w: 4, h: 3 }}
+        columns={12}
+        editing={EDITING}
+        onDone={onDone}
+        onClose={() => undefined}
+      />,
+    )
+    return onDone
+  }
+  const press = (name: RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }))
+
+  it('takes more of them', () => {
+    const onDone = open()
+    press(/Cam 102/)
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onDone.mock.lastCall?.[0]).toMatchObject({ devices: [101, 102] })
+  })
+  it('is not done without any', () => {
+    const onDone = open()
+    press(/Cam 101/)
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByText('Choose at least one camera.')).toBeTruthy()
   })
 })
