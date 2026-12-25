@@ -14,15 +14,19 @@ import {
   FilterChips,
   Icon,
   KIT_WIDE_BREAKPOINT,
-  SkeletonBox,
   haptics,
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import { ageLabel, hiddenLine, isAgeStep, isUnreadableLimit } from './media-age.js'
 import { useMediaFrame } from './media-frame.js'
-import { FILTER_COLUMN_WIDTH, MediaFilterColumn } from './components/MediaFilterColumn.js'
+import {
+  FILTER_COLUMN_WIDTH,
+  MediaFilterColumn,
+  MediaFilterColumnSkeleton,
+} from './components/MediaFilterColumn.js'
 import { MediaFilterSheet } from './components/MediaFilterSheet.js'
 import { LETTER_RAIL_WIDTH, MediaLetterRail } from './components/MediaLetterRail.js'
+import { MediaSkeleton, MediaSkeletonText, skeletonKeys } from './components/MediaSkeleton.js'
 import { MediaSortSheet } from './components/MediaSortSheet.js'
 import { useBottomInset } from './media-bottom-inset.js'
 import {
@@ -51,9 +55,9 @@ import {
 } from './media-browse-labels.js'
 import { GRID_MIN_TILE_WIDE } from './media-grid.js'
 import type { MediaPerson } from './media-model.js'
-import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaErrorState } from './MediaErrorState.js'
-import { MediaPosterGrid } from './MediaPosterGrid.js'
+import { MediaPosterGrid, MediaPosterGridSkeleton } from './MediaPosterGrid.js'
 import { useMyAge } from './use-age-limits.js'
 import { useBrowseChoice, useBrowsePages } from './use-media-browse.js'
 import { useMediaT } from './use-media-t.js'
@@ -84,6 +88,8 @@ const LETTER_PILL = 'letter'
 type OpenSheet = 'genre' | 'year' | 'age' | 'sort' | null
 
 const SORT_ICON = 16
+/** What the letters take from the rows beside them. */
+const LETTER_RAIL_INSET = LETTER_RAIL_WIDTH - SPACING.md
 
 function isStatePill(id: string): id is `state:${MediaWatchState}` {
   return WATCH_STATES.some((state) => id === `${STATE_ID}${state}`)
@@ -165,9 +171,11 @@ export function MediaBrowseScreen({
       )
     }
     return (
-      <View style={styles.skeletons} testID="media-browse-pending">
-        <SkeletonBox style={styles.skeleton} />
-      </View>
+      <BrowseSkeleton
+        wide={wide}
+        width={width}
+        rightInset={choice.sort.by === 'title' ? LETTER_RAIL_INSET : 0}
+      />
     )
   }
   if (first.sectionTotal === 0) {
@@ -198,7 +206,7 @@ export function MediaBrowseScreen({
     </View>
   ) : pages.isFetchingNextPage ? (
     <View style={styles.moreLoading}>
-      <SkeletonBox style={styles.moreSkeleton} />
+      <MediaSkeleton style={styles.moreSkeleton} />
     </View>
   ) : undefined
   // The list this is: another order, filter or starting letter is another list, shown from its top.
@@ -386,7 +394,7 @@ export function MediaBrowseScreen({
             <MediaPosterGrid
               items={items}
               bottomInset={SPACING['2xl']}
-              rightInset={showRail ? LETTER_RAIL_WIDTH - SPACING.md : 0}
+              rightInset={showRail ? LETTER_RAIL_INSET : 0}
               onEndReached={more}
               footer={footer}
               listKey={listKey}
@@ -450,13 +458,58 @@ export function MediaBrowseScreen({
   )
 }
 
+interface BrowseSkeletonProps {
+  readonly wide: boolean
+  readonly width: number
+  readonly rightInset: number
+}
+
+const SHADOW_PILLS = 5
+
+/** The section on its way: its filters, its count and order, and its posters, each in its place. */
+function BrowseSkeleton({ wide, width, rightInset }: BrowseSkeletonProps): React.JSX.Element {
+  const bar = (
+    <View style={[styles.bar, styles.barShadow]}>
+      <MediaSkeletonText style={styles.count} width={110} />
+      <View style={styles.active} />
+      <MediaSkeletonText style={styles.count} width={130} />
+    </View>
+  )
+  if (wide)
+    return (
+      <View style={styles.wide} testID="media-browse-pending">
+        <MediaFilterColumnSkeleton />
+        <View style={styles.main}>
+          {bar}
+          <MediaPosterGridSkeleton
+            width={width - FILTER_COLUMN_WIDTH}
+            minTile={GRID_MIN_TILE_WIDE}
+          />
+        </View>
+      </View>
+    )
+  return (
+    <View style={styles.page} testID="media-browse-pending">
+      <View style={[styles.pills, styles.pillShadows]}>
+        {skeletonKeys(SHADOW_PILLS).map((pill) => (
+          <MediaSkeleton key={pill} style={styles.pillShadow} />
+        ))}
+      </View>
+      {bar}
+      <MediaPosterGridSkeleton rightInset={rightInset} />
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1 },
   wide: { flex: 1, flexDirection: 'row' },
   main: { flex: 1 },
   list: { flex: 1 },
-  skeletons: { padding: SCREEN_GUTTER },
-  skeleton: { height: 220 },
+  pillShadows: { flexDirection: 'row', gap: SPACING.md, overflow: 'hidden' },
+  // The order's button makes the loaded bar this high.
+  barShadow: { height: 44 + SPACING.lg },
+  pillShadow: { width: 92, height: 32, borderRadius: RADIUS.pill },
   pills: { paddingLeft: SCREEN_GUTTER, paddingTop: SPACING.lg },
   bar: {
     flexDirection: 'row',

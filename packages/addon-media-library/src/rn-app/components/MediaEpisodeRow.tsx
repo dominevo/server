@@ -4,7 +4,7 @@
  * which is dimmed, says why, and does nothing.
  */
 import React from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import type { MediaAbsentEpisode } from '@dominevo/types'
 import { airLabel } from '../media-absent.js'
@@ -18,6 +18,7 @@ import { episodeOverlay } from '../media-watched.js'
 import { useMediaLanguage } from '../use-media.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaPoster } from './MediaPoster.js'
+import { MediaSkeleton, MediaSkeletonText, fillCount, skeletonKeys } from './MediaSkeleton.js'
 
 const DIMMED = 0.5
 
@@ -187,6 +188,36 @@ export const AbsentEpisodeRow = React.memo(function AbsentEpisodeRow({
     </View>
   )
 })
+
+/** The rows of a list on its way, down to the foot of the page. */
+export function EpisodeRowsSkeleton({
+  size = PHONE_EPISODE_ROW,
+}: {
+  readonly size?: EpisodeRowSize
+}): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const { height } = useWindowDimensions()
+  return (
+    <View testID="media-episodes-pending">
+      {skeletonKeys(fillCount(height / 2, size.height)).map((row) => (
+        <View
+          key={row}
+          style={{ height: size.height, paddingLeft: size.left, paddingRight: size.right }}
+        >
+          <View style={[styles.row, { borderBottomColor: colors.borderSubtle }]}>
+            <View style={styles.rowMain}>
+              <MediaSkeleton style={size.thumb} />
+              <View style={styles.rowText}>
+                <MediaSkeletonText style={styles.rowTitle} width="60%" />
+                <MediaSkeletonText style={styles.rowMeta} width="35%" />
+              </View>
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
 
 const styles = StyleSheet.create({
   row: {

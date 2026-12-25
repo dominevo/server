@@ -16,12 +16,17 @@ import {
   CatalogueList,
   CataloguePill,
   usePhrases,
+  type CatalogueShape,
   type ListQuery,
 } from './MediaCatalogueParts.js'
 import { MediaCatalogueRow } from './MediaCatalogueRow.js'
 
 /** A series just followed may lack all of its episodes: this many are listed before "all". */
 export const WANTED_FIRST = 8
+
+const WANTED_SHAPE: CatalogueShape = { headingEvery: 4 }
+/** Under what is followed, in the same column. */
+export const WANTED_CARD_SHAPE: CatalogueShape = { share: 0.4 }
 
 const MISSING: FollowPill = { tone: 'degraded', key: 'media.catalogue.missing' }
 
@@ -37,7 +42,11 @@ export function MediaCatalogueWanted({
 }: MediaCatalogueWantedProps): React.JSX.Element {
   const t = useMediaT()
   return (
-    <CatalogueList query={query} failedTitle={t('media.catalogue.wantedFailed')}>
+    <CatalogueList
+      query={query}
+      failedTitle={t('media.catalogue.wantedFailed')}
+      shape={flat ? WANTED_CARD_SHAPE : WANTED_SHAPE}
+    >
       {(rows) => {
         if (rows.length === 0)
           return <EmptyState icon="check" title={t('media.catalogue.nothingMissing')} />

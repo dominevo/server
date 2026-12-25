@@ -12,11 +12,18 @@ import {
   View,
   type FlatListHandle,
   type LayoutChangeEvent,
+  useWindowDimensions,
 } from 'react-native'
 import { useMediaFrame } from './media-frame.js'
 import { cardMenuProps } from './media-card-menu.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaPoster } from './components/MediaPoster.js'
+import {
+  MediaSkeleton,
+  MediaSkeletonText,
+  fillCount,
+  skeletonKeys,
+} from './components/MediaSkeleton.js'
 import { gridLayout, GRID_GAP } from './media-grid.js'
 import { isWatched } from './media-home.js'
 import { progressFraction } from './media-progress.js'
@@ -180,9 +187,56 @@ function Separator(): React.JSX.Element {
   return <View style={styles.separator} />
 }
 
+export interface MediaPosterGridSkeletonProps {
+  readonly width?: number
+  readonly minTile?: number
+  readonly rightInset?: number
+  /** Drawn above the first row, where the grid has its own. */
+  readonly header?: React.ReactNode
+  readonly testID?: string
+}
+
+/** The grid on its way: the same columns, down to the foot of the page. */
+export function MediaPosterGridSkeleton({
+  width: givenWidth,
+  minTile,
+  rightInset = 0,
+  header,
+  testID,
+}: MediaPosterGridSkeletonProps): React.JSX.Element {
+  const { contentWidth } = useMediaFrame()
+  const { height } = useWindowDimensions()
+  const width = (givenWidth ?? contentWidth) - rightInset
+  const { columns, tileWidth } = gridLayout(width, SCREEN_GUTTER, minTile)
+  const tile = { width: tileWidth, height: Math.round(tileWidth * 1.5) }
+  return (
+    <View style={[styles.frame, styles.content, styles.shadows]} testID={testID}>
+      {header}
+      {skeletonKeys(fillCount(height, tile.height)).map((row) => (
+        <View key={row} style={styles.shadowRow}>
+          {skeletonKeys(columns).map((column) => (
+            <View key={column} style={{ width: tileWidth, gap: SPACING.md }}>
+              <MediaSkeleton style={tile} />
+              <MediaSkeletonText style={styles.name} width="80%" />
+              <MediaSkeletonText style={styles.sub} width="35%" />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   frame: { flex: 1 },
   content: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg },
+  shadows: { overflow: 'hidden' },
+  shadowRow: {
+    flexDirection: 'row',
+    flexShrink: 0,
+    gap: GRID_GAP,
+    paddingBottom: SPACING.xl,
+  },
   separator: { height: SPACING.xl },
   name: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.medium },
   sub: { fontSize: TYPOGRAPHY.size.sm },

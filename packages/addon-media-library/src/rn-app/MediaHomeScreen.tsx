@@ -4,18 +4,19 @@
  * library itself (films and comedies not watched yet, series to finish), under the title being
  * watched, or the last added, on a computer. Each has its full list
  * behind it. A shelf with nothing to say is not drawn; a failed read says so and offers a retry,
- * and an unanswered one shows shadows — never an empty home.
+ * and an unanswered one shows shadows — never an empty home. Each shelf waits in its own place, in
+ * its own shape: one that is late moves nothing that is already there.
  */
 import { cardMenuProps } from './media-card-menu.js'
 import { useBottomInset } from './media-bottom-inset.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import React from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
-import { MediaHomeHero } from './components/MediaHomeHero.js'
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native'
+import { SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { MediaHomeHero, MediaHomeHeroSkeleton } from './components/MediaHomeHero.js'
 import { MediaPoster } from './components/MediaPoster.js'
-import { MediaPosterShelf } from './components/MediaPosterShelf.js'
-import { MediaRail } from './components/MediaRail.js'
+import { MediaPosterShelf, MediaPosterShelfSkeleton } from './components/MediaPosterShelf.js'
+import { MediaRail, MediaRailSkeleton } from './components/MediaRail.js'
 import { COMPUTER_TILES, LIST_TITLE_KEY, PHONE_TILES, homeHero, isWatched } from './media-home.js'
 import { continueCard, episodeCode, formatDuration } from './media-progress.js'
 import {
@@ -45,7 +46,7 @@ import {
   useSeriesMap,
   useWatchlist,
 } from './use-media.js'
-import { EmptyState, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { EmptyState, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaDevice } from './use-media-device.js'
 import { useHomeShelves } from './use-media-home.js'
 import { useKeptScroll } from './use-kept-scroll.js'
@@ -60,6 +61,7 @@ export const NEW_WINDOW_MS = 7 * 24 * 3_600_000
 interface LibraryShelf {
   readonly params: MediaListParams
   readonly page: BrowsePage | null
+  readonly waiting: boolean
 }
 
 export function MediaHomeScreen(): React.JSX.Element {
@@ -136,26 +138,33 @@ export function MediaHomeScreen(): React.JSX.Element {
     )
 
   const failed = cont.isError && recent.isError
-  const pending = cont.isPending || recent.isPending
+  const { waiting } = shelves
+  const pending =
+    cont.isPending ||
+    recent.isPending ||
+    watchlist.isPending ||
+    waiting.movies ||
+    waiting.comedies ||
+    waiting.series
   const continues = React.useMemo(() => dedupeContinue(cont.data ?? []), [cont.data])
   const recents = recent.data ?? []
   // Only on a computer, and only once the hub said what is being watched: "added last" stands in
   // for nothing being watched, not for an answer that never came.
   const hero = computer && cont.data !== undefined ? homeHero(continues, recents) : null
+  const heroWaits =
+    computer && hero === null && (cont.isPending || (cont.data !== undefined && recent.isPending))
   // A list that did not answer (or is empty) draws no shelf: My list never blocks the home.
   const listed = watchlist.data?.items ?? []
-  // The shelves cut from the library itself; one with nothing in it is not drawn.
+  // The shelves cut from the library itself; one with nothing in it is not drawn, one on its way is a shadow.
   const candidates: readonly LibraryShelf[] = [
-    { params: { id: 'unwatched-movies' }, page: shelves.movies },
+    { params: { id: 'unwatched-movies' }, page: shelves.movies, waiting: waiting.movies },
     {
       params: { id: 'comedies', ...(shelves.comedy !== null ? { genre: shelves.comedy } : {}) },
       page: shelves.comedies,
+      waiting: waiting.comedies,
     },
-    { params: { id: 'series-to-finish' }, page: shelves.series },
+    { params: { id: 'series-to-finish' }, page: shelves.series, waiting: waiting.series },
   ]
-  const libraryShelves = candidates.flatMap(({ params, page }) =>
-    page === null || page.items.length === 0 ? [] : [{ params, page }],
-  )
   const seeAll = (params: MediaListParams) => ({
     onSeeAll: (): void => nav.open(listPath(params)),
   })
@@ -185,9 +194,9 @@ export function MediaHomeScreen(): React.JSX.Element {
     continues.length === 0 &&
     recents.length === 0 &&
     listed.length === 0 &&
-    libraryShelves.length === 0
+    candidates.every(({ page }) => page === null || page.items.length === 0)
   // Nothing is said to be empty while a shelf is still on its way.
-  if (!pending && shelves.settled && nothing) {
+  if (!pending && nothing) {
     const free = mine.kind === 'none'
     const body = free ? t('media.home.emptyBody') : hiddenLine(t, mine)
     return (
@@ -207,16 +216,16 @@ export function MediaHomeScreen(): React.JSX.Element {
       scrollEventThrottle={64}
       contentContainerStyle={[styles.page, { paddingBottom: bottomPadding }]}
     >
-      {pending || nothing ? (
-        <View style={styles.skeletons}>
-          <SkeletonBox style={[styles.skeleton, tiles.wide]} />
-          <SkeletonBox style={[styles.skeleton, tiles.poster]} />
-        </View>
-      ) : null}
-
       {hero !== null ? <MediaHomeHero hero={hero} /> : null}
+      {heroWaits ? <MediaHomeHeroSkeleton /> : null}
 
-      {continues.length > 0 ? (
+      {cont.isPending ? (
+        <MediaRailSkeleton
+          tile={tiles.wide}
+          lines={[styles.name, styles.sub]}
+          testID="media-rail-continue-pending"
+        />
+      ) : continues.length > 0 ? (
         <MediaRail
           title={t('media.home.continue')}
           testID="media-rail-continue"
@@ -274,7 +283,9 @@ export function MediaHomeScreen(): React.JSX.Element {
         </MediaRail>
       ) : null}
 
-      {listed.length > 0 ? (
+      {watchlist.isPending ? (
+        <MediaPosterShelfSkeleton tile={tiles.poster} testID="media-rail-watchlist-pending" />
+      ) : listed.length > 0 ? (
         <MediaPosterShelf
           title={t(LIST_TITLE_KEY['my-list'])}
           testID="media-rail-watchlist"
@@ -287,7 +298,9 @@ export function MediaHomeScreen(): React.JSX.Element {
         />
       ) : null}
 
-      {recents.length > 0 ? (
+      {recent.isPending ? (
+        <MediaPosterShelfSkeleton tile={tiles.poster} testID="media-rail-recent-pending" />
+      ) : recents.length > 0 ? (
         <MediaPosterShelf
           title={t(LIST_TITLE_KEY.recent)}
           testID="media-rail-recent"
@@ -300,19 +313,27 @@ export function MediaHomeScreen(): React.JSX.Element {
         />
       ) : null}
 
-      {libraryShelves.map(({ params, page }) => (
-        <MediaPosterShelf
-          key={params.id}
-          title={t(LIST_TITLE_KEY[params.id])}
-          testID={`media-rail-${params.id}`}
-          items={page.items}
-          tile={tiles.poster}
-          count={page.total}
-          {...seeAll(params)}
-          onOpen={open}
-          onMenu={openPosterMenu}
-        />
-      ))}
+      {candidates.map(({ params, page, waiting: late }) =>
+        late ? (
+          <MediaPosterShelfSkeleton
+            key={params.id}
+            tile={tiles.poster}
+            testID={`media-rail-${params.id}-pending`}
+          />
+        ) : page === null || page.items.length === 0 ? null : (
+          <MediaPosterShelf
+            key={params.id}
+            title={t(LIST_TITLE_KEY[params.id])}
+            testID={`media-rail-${params.id}`}
+            items={page.items}
+            tile={tiles.poster}
+            count={page.total}
+            {...seeAll(params)}
+            onOpen={open}
+            onMenu={openPosterMenu}
+          />
+        ),
+      )}
       {watchMenu.sheet}
     </ScrollView>
   )
@@ -320,8 +341,6 @@ export function MediaHomeScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   page: { gap: SPACING['2xl'], paddingTop: SPACING.lg },
-  skeletons: { gap: SPACING.lg, paddingHorizontal: SCREEN_GUTTER },
-  skeleton: { borderRadius: RADIUS.xl },
   continueTile: { gap: SPACING.md },
   name: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   sub: { fontSize: TYPOGRAPHY.size.sm },

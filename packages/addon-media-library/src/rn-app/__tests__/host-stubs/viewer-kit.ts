@@ -188,8 +188,12 @@ const div = (p: Kids): ReturnType<typeof createElement> =>
 
 export const Icon = (p: { readonly name: string }): ReturnType<typeof createElement> =>
   createElement('i', { 'data-icon': p.name })
-export const SkeletonBox = (): ReturnType<typeof createElement> =>
-  createElement('div', { 'data-skeleton': '' })
+/**
+ * The kit's box fills its parent and takes no room: one given a size of its own lies over what is
+ * around it. It says here whether it was given a style, so a spec can refuse that.
+ */
+export const SkeletonBox = (p: { readonly style?: unknown }): ReturnType<typeof createElement> =>
+  createElement('div', { 'data-skeleton': p.style === undefined ? 'fills' : 'styled' })
 export const GlassSurface = div
 /** The kit's screen scroller (host API 13): a plain container here. */
 export const KitScreenScroll = div
