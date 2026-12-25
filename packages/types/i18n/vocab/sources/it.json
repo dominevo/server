@@ -754,6 +754,7 @@
   "hero.groups.groupStatus.text.else": "2d2dc780",
   "hero.groups.groupStatus.text.excluded": "953b84f4",
   "hero.groups.groupStatus.tiles.left.label": "ed3c96b0",
+  "hero.health.fault": "3b76a01f",
   "hero.heatPump.circuitControl": "534e7732",
   "hero.heatPump.circuitControl.dhw": "4155597d",
   "hero.heatPump.copPill.text": "aa320814",

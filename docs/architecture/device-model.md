@@ -1331,6 +1331,13 @@ The operator's choice of value and controls is stored on the device (D1223). A p
 
 The mower capability has no `stop` method, so no Stop is offered. A command also has to be in the binding's `implementedMethods` (`getBindings`, carried by `HeroModelInput.implementedMethods`): one the provider does not implement is left out, the suction picker included. A binding without `implementedMethods` did not say, and keeps every command.
 
+**What is wrong is stated, and what is not known is absent.** `hero-contributions-health.ts` writes two optional fields on the model:
+
+- `faults`: the faults the `error` capability reports, the principal first, each with `code`, `label` (from the provider's catalog entry when it names one, else its English), `severity` and, on the principal alone, `since`. `[]` means the device answered that it has none. Absent means nobody knows: no `error` capability, or not read yet (`active: null`).
+- `offlineSince`: the last `online` transition in `device-status`, only while the model's `state` is `offline`. It is absent when the slice is a placeholder (`unknown`), still says online, or holds no real moment.
+
+Both times are epoch milliseconds. A client that finds no time says "offline" or names the fault and stops there.
+
 ## The temperature on a tile (planning#1524)
 
 A thermostat and a water heater lead with the temperature the device MEASURED: `tile.value` is the current temperature with its unit (`20.9 °C`), and `null` when the device does not report one. It is never the target and never `0` for a missing reading. Both numbers also travel apart from any sentence, on the hero model and on the tile, as `thermal`:

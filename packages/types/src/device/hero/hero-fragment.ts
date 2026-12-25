@@ -10,6 +10,7 @@ import type {
   HeroConsumablesSlot,
   HeroConsumptionSlot,
   HeroFact,
+  HeroFault,
   HeroOscillationAxis,
   HeroOwnPowerSlot,
   HeroPowerSupplySlot,
@@ -156,4 +157,8 @@ export interface HeroFragment {
    * single `measurement` (that stays one-cap, one-quantity).
    */
   readonly measurements?: readonly Draft<HeroMeasurement>[]
+  /** The faults the device raises, the principal first; `[]` = it answered none, absent = not known. */
+  readonly faults?: readonly Draft<HeroFault>[]
+  /** Epoch ms of the moment the device went offline; absent = online, or not known. */
+  readonly offlineSince?: number
 }
