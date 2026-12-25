@@ -41,6 +41,7 @@ async function through(upstream: Handler): Promise<number> {
         upstreamPath: clientReq.url ?? '/',
         clientReq,
         clientRes,
+        principalHeaders: {},
       }),
     ),
   )

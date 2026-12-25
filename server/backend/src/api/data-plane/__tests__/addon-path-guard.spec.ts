@@ -165,6 +165,7 @@ describe('the cache header of an answer on an addon path', () => {
         upstreamPath: '/x',
         clientReq: request.raw,
         clientRes: reply.raw,
+        principalHeaders: {},
       })
     })
     return app.listen({ port: 0, host: '127.0.0.1' })

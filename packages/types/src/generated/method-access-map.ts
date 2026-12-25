@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1969 method paths across 263 capabilities.
+ * Coverage: 1973 method paths across 263 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1036,6 +1036,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'navigation.stop': { capName: "navigation", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'netFiles.cancelTransfer': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use", adminGate: false } as const,
   'netFiles.dismissTransfer': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use", adminGate: false } as const,
+  'netFiles.info': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use", adminGate: false } as const,
   'netFiles.list': { capName: "net-files", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "net-tools.use", adminGate: false } as const,
   'netFiles.listBrowsable': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use", adminGate: false } as const,
   'netFiles.listProtocols': { capName: "net-files", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "net-tools.use", adminGate: false } as const,
@@ -1080,10 +1081,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'netReach.shareMkdir': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareOfferDownloadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareOfferFile': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'netReach.shareOfferRead': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'netReach.shareOfferSaveStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareOfferUploadStream': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareProbe': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareRemove': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareRename': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'netReach.shareSaveFromTicket': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareStat': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.shareWriteFromTicket': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'netReach.sshOfferShell': { capName: "net-reach", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,

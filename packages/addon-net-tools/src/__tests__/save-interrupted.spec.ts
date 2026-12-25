@@ -199,6 +199,7 @@ describe('a text cut between the hub and the node', () => {
         upstreamPath: clientReq.url ?? '/',
         clientReq,
         clientRes,
+        principalHeaders: {},
       }),
     )
     await new Promise<void>((resolve) => front.listen(0, '127.0.0.1', resolve))

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - What the hub itself answers for an addon's file route (sign-in needed, not allowed, too many requests, an error) is never kept by a browser cache
+
 ## [0.1.214] - 2026-12-25
 
 ### Changed

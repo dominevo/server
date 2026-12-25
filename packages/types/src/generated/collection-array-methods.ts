@@ -109,7 +109,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 24 caps, 178 methods.
+ * Coverage: 24 caps, 179 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -127,7 +127,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
   "media-cast": ["control", "get", "list", "listTargets", "start", "stop"],
   "media-library": ["browse", "dismissContinue", "getAgeLimit", "getItem", "getItemDetails", "getPlaybackLinks", "getPlaybackPrefs", "getProgress", "getSeriesLanguage", "listAbsentEpisodes", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "search", "searchLibrary", "setAgeLimit", "setPlaybackPrefs", "setProgress", "setSeriesLanguage", "setWatchlisted"],
-  "net-files": ["cancelTransfer", "dismissTransfer", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
+  "net-files": ["cancelTransfer", "dismissTransfer", "info", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-groups": ["clearImage", "importImageUrl", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop"],
   "notification-own-history": ["deleteOwn", "getOwnEntry", "getOwnHistory", "getOwnTrackTexts", "getOwnUnread", "markOwnRead"],

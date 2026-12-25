@@ -54,7 +54,13 @@ async function start() {
   if (endpoint === undefined) throw new Error('not published')
   let upstream = { baseUrl: endpoint.baseUrl, secret: endpoint.secret }
   const hub: Server = createServer((clientReq, clientRes) =>
-    proxyToUpstream({ ...upstream, upstreamPath: clientReq.url ?? '/', clientReq, clientRes }),
+    proxyToUpstream({
+      ...upstream,
+      upstreamPath: clientReq.url ?? '/',
+      clientReq,
+      clientRes,
+      principalHeaders: {},
+    }),
   )
   await new Promise<void>((resolve) => hub.listen(0, '127.0.0.1', resolve))
   closers.push(async () => {
