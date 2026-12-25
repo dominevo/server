@@ -22,9 +22,12 @@ import { coreWidgetOf } from '../widgets/registry'
 import { textSetting } from '../widgets/widget-props'
 import { offerOf } from './offers'
 
-export interface WidgetChange {
+export interface WidgetContent {
   readonly config: DashboardWidget['config']
   readonly devices: readonly number[]
+}
+
+export interface WidgetChange extends WidgetContent {
   readonly size: GridSize
 }
 

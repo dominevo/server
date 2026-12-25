@@ -32,6 +32,7 @@ import {
   type ProviderRegistration,
 } from '@dominevo/types'
 import { resolveAddonDistDir } from '../../kernel/addon-package-dir.js'
+import { readableWidgets } from './readable-widgets.js'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 
 interface ResolvedPaths {
@@ -158,7 +159,12 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
       const publicAddonId = this.bareAddonId(addonId)
       seenIds.add(addonId)
       if (result.ok) {
-        const enriched: EnrichedWidget[] = result.value.map((w: RawWidget) => ({
+        const readable = readableWidgets(result.value, (stableId, problem) =>
+          this.ctx.logger.warn('addon widget left out: its declaration cannot be read', {
+            meta: { sourceId: addonId, stableId, problem },
+          }),
+        )
+        const enriched: EnrichedWidget[] = readable.map((w: RawWidget) => ({
           ...w,
           addonId: publicAddonId,
           bundleUrl: this.makeBundleUrl(publicAddonId, w.bundle),

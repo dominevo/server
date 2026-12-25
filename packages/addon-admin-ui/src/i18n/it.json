@@ -16421,7 +16421,8 @@
         "cover": "Riempie il riquadro",
         "contain": "Mostrata intera",
         "series": "Lettura",
-        "mainSeries": "Quella principale"
+        "mainSeries": "Quella principale",
+        "unreadable": "Le impostazioni di questo widget non si possono leggere, quindi è mostrato senza. Un aggiornamento del suo componente può farle tornare."
       },
       "problem": {
         "title": "Le modifiche non sono state salvate",

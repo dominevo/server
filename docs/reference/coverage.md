@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**295 units · 11446 source files · 288 units claimed by at least one document (11426 files).**
+**295 units · 11449 source files · 288 units claimed by at least one document (11429 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -43,8 +43,8 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-reolink` | 81 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +24 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-admin-ui/src/lib` | 79 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +21 more, 1 ADR | 2026-12-23 |
 | `packages/addon-core-apps/src/apps` | 79 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1215-core-apps-addon.md` | 2026-12-15 |
+| `packages/addon-admin-ui/src/dashboards` | 75 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-23 |
 | `packages/types/src/composition` | 74 | `automations` | `architecture/device-model.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, +24 more | 2026-11-26 |
-| `packages/addon-admin-ui/src/dashboards` | 72 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-23 |
 | `packages/addon-pipeline` | 70 | `detection-execution`, `tooling` | `architecture/detection-execution.md`, `decisions/adr-0742-a-coreml-package-is-loaded-once-in-a-child-before-the-pool-loads-it-and-a-yolo26-coreml-export-is-static.md`, `decisions/adr-0823-onnx-webgpu-holds-one-inference-session-per-os-process.md`, +20 more | 2026-12-22 |
 | `packages/addon-pipeline/src/pipeline-runner` | 68 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-22 |
 | `packages/addon-pipeline/src/detection-pipeline` | 64 | `detection-execution` | `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md`, `decisions/adr-1013-one-instance-model.md`, +54 more, 5 ADRs | 2026-12-22 |

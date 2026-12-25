@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
+- A widget of an addon can declare the host version it was built for and a form for its settings; nothing uses them yet
 
 ## [0.1.143] - 2026-12-25
 

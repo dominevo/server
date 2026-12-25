@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The segmented switch can draw its icons alone
+- A page that hosts addon widgets can tell a list not read yet from a missing widget, and draw its own message for a widget that cannot be shown
 
 ## [0.1.105] - 2026-12-25
 

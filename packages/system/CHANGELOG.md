@@ -337,6 +337,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A destination is no longer called gone while the add-on it belongs to is installed but not running
 - A person who is no longer an administrator can change, mute and switch off a rule that names another person's destination; only a destination that is added is checked
 - A form for a notification rule keeps offering the destinations that can be read while an add-on that holds others is switched off or broken; one that cannot be checked says so, it is not called not allowed
+- A widget declaration that cannot be read is left out and logged, instead of making the list of every addon's widgets fail
 
 ## [1.2.537] - 2026-11-01
 

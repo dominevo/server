@@ -93,10 +93,65 @@ const ROOMS = {
   containers: [],
 }
 
+const addonWidget = (stableId: string, label: string, over: object = {}) => ({
+  addonId: 'demo',
+  stableId,
+  label,
+  tab: 'dashboard',
+  kind: 'remote',
+  remote: { remoteName: 'demo_widgets', exposedModule: './widgets', componentKey: stableId },
+  bundle: 'remoteEntry.js',
+  bundleUrl: '/api/addon-widgets/demo/remoteEntry.js',
+  hosts: ['dashboard'],
+  requires: { deviceContext: false, integrationContext: false },
+  preAuth: false,
+  defaultSize: 'md',
+  allowedSizes: ['md'],
+  defaultColumns: 6,
+  defaultRows: 1,
+  ...over,
+})
+
+const WEATHER_SETTINGS = {
+  sections: [
+    {
+      id: 'main',
+      title: 'Weather',
+      fields: [
+        { type: 'text', key: 'city', label: 'City', required: true },
+        {
+          type: 'select',
+          key: 'unit',
+          label: 'Unit',
+          default: 'c',
+          options: [
+            { value: 'c', label: 'Celsius' },
+            { value: 'f', label: 'Fahrenheit' },
+          ],
+        },
+        { type: 'boolean', key: 'wind', label: 'Show the wind' },
+      ],
+    },
+  ],
+}
+
+/** One built for a newer page, one whose settings cannot be read, one that is as it should be. */
+const ADDON_WIDGETS = [
+  addonWidget('radar', 'Radar', {
+    requires: { deviceContext: false, integrationContext: false, hostApi: 99 },
+  }),
+  addonWidget('notes', 'Notes', { configSchema: { sections: 'broken' } }),
+  addonWidget('weather', 'Weather', {
+    requires: { deviceContext: true, integrationContext: false },
+    configSchema: WEATHER_SETTINGS,
+  }),
+]
+
 export default defineFixtures({
   area: 'dashboards',
   description: 'Dashboards: a home with every core widget, and a page with what has no state',
   handlers: {
+    'addonWidgets.listWidgets': ADDON_WIDGETS,
     'deviceTiles.getTiles': ({ deviceIds }: { readonly deviceIds: readonly number[] }) => ({
       unchanged: false,
       revision: 'r1',

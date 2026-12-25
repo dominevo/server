@@ -8,8 +8,9 @@ import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-til
 import { GridCanvas } from '../grid/GridCanvas'
 import { layoutFor } from '../model/derive'
 import { SectionHeader } from '../widgets/SectionHeader'
+import { useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
-import { devicesOf, usePageParts, widgetLabel } from './page-parts'
+import { devicesOf, usePageParts, useWidgetSizes } from './page-parts'
 
 const nothing = (): void => undefined
 
@@ -41,14 +42,17 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
   const tiles = usePageTiles(callerId, deviceIds)
   const { layout } = useMemo(() => layoutFor(page, breakpoint), [page, breakpoint])
   const { widgets, sections } = usePageParts(page)
+  const sizes = useWidgetSizes(layout)
+  const labelOf = useWidgetLabel(tiles)
   const narrow = breakpoint === 'phone'
 
   const renderWidget = useCallback(
     (id: string): ReactNode => {
       const widget = widgets.get(id)
-      return widget ? <WidgetCell widget={widget} /> : null
+      const size = sizes.get(id)
+      return widget && size ? <WidgetCell widget={widget} size={size} /> : null
     },
-    [widgets],
+    [widgets, sizes],
   )
   const renderSectionHeader = useCallback(
     (id: string): ReactNode => {
@@ -59,7 +63,7 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
   )
   const widgetName = (id: string): string => {
     const widget = widgets.get(id)
-    return widget ? widgetLabel(widget, tiles, t) : ''
+    return widget ? labelOf(widget) : ''
   }
 
   if (page.sections.length === 0) {

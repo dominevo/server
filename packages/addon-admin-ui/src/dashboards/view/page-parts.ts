@@ -1,10 +1,13 @@
 /** What the view and the editor both ask of a page. */
-import type { DashboardPage, DashboardSection, DashboardWidget } from '@dominevo/types/client'
-import type { TFunction } from 'i18next'
+import type {
+  DashboardPage,
+  DashboardSection,
+  DashboardWidget,
+  PageLayout,
+} from '@dominevo/types/client'
 import { useMemo } from 'react'
-import type { PageTiles } from '../data/page-tiles'
+import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
-import { textSetting } from '../widgets/widget-props'
 
 /** The devices the hub is asked about: a widget nobody draws here asks nothing. */
 export const devicesOf = (page: DashboardPage): readonly number[] =>
@@ -29,16 +32,14 @@ export function usePageParts(page: DashboardPage): PageParts {
   )
 }
 
-/** What a widget is called: the title it was given, else the name of its device. */
-export function widgetLabel(
-  widget: DashboardWidget,
-  tiles: Pick<PageTiles, 'tileOf'>,
-  t: TFunction,
-): string {
-  const [device] = widget.devices
-  const read = device === undefined ? undefined : tiles.tileOf(device)
-  return (
-    textSetting(widget, 'title') ??
-    (read?.status === 'ok' ? read.tile.name : t('dashboards.tile.device'))
+/** How many cells each widget takes in `layout`. */
+export const useWidgetSizes = (layout: PageLayout): ReadonlyMap<string, GridSize> =>
+  useMemo(
+    () =>
+      new Map(
+        layout.sections.flatMap(({ widgets }) =>
+          widgets.map(({ id, w, h }) => [id, { w, h }] as const),
+        ),
+      ),
+    [layout],
   )
-}

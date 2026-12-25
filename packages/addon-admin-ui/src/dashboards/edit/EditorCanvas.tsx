@@ -1,6 +1,6 @@
 /** The page being edited: the grid, with what an editor sees on its sections and widgets. */
-import type { DashboardBreakpoint, DashboardSection } from '@dominevo/types/client'
-import { EmptyState, KebabMenu, useConfirm } from '@dominevo/ui-library'
+import type { DashboardBreakpoint, DashboardSection, DashboardWidget } from '@dominevo/types/client'
+import { EmptyState, KebabMenu, useConfirm, useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import { LayoutGrid, Pencil, Trash2 } from 'lucide-react'
 import { createContext, type ReactNode, type Ref, useCallback, useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,11 +10,13 @@ import { STILL } from '../grid/GridParts'
 import { layoutFor } from '../model/derive'
 import type { GridRect } from '../model/layout'
 import { newId } from '../model/new-id'
-import { usePageParts, widgetLabel } from '../view/page-parts'
+import { usePageParts, useWidgetSizes } from '../view/page-parts'
 import { coreWidgetOf } from '../widgets/registry'
 import { SectionTitle } from '../widgets/SectionHeader'
 import { ControlsHidden } from '../widgets/TileCard'
+import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
+import { hasAddonSettings } from './AddonWidgetSettings'
 import type { Additions } from './use-additions'
 import type { Editor } from './use-editor'
 import { WidgetActions } from './WidgetActions'
@@ -92,6 +94,9 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
   const tiles = usePageTilesContext()
   const { layout } = useMemo(() => layoutFor(page, breakpoint), [page, breakpoint])
   const { widgets, sections } = usePageParts(page)
+  const sizes = useWidgetSizes(layout)
+  const labelOf = useWidgetLabel(tiles)
+  const registry = useOptionalWidgetRegistry()
   const { drop, openCatalogue, askSection } = additions
 
   const deleteSection = useCallback(
@@ -115,15 +120,17 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
   const renderWidget = useCallback(
     (id: string): ReactNode => {
       const widget = widgets.get(id)
+      const size = sizes.get(id)
       return (
-        widget && (
+        widget &&
+        size && (
           <EditedCell id={id}>
-            <WidgetCell widget={widget} />
+            <WidgetCell widget={widget} size={size} />
           </EditedCell>
         )
       )
     },
-    [widgets],
+    [widgets, sizes],
   )
   const renderSectionHeader = useCallback(
     (id: string): ReactNode => {
@@ -142,7 +149,12 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
   )
   const nameOf = (id: string): string => {
     const widget = widgets.get(id)
-    return widget ? widgetLabel(widget, tiles, t) : ''
+    return widget ? labelOf(widget) : ''
+  }
+  const canSet = (widget: DashboardWidget): boolean => {
+    if (widget.source !== 'addon') return coreWidgetOf(widget) !== null
+    const read = readAddonWidget(registry, widget.widgetId)
+    return read.status === 'ok' && hasAddonSettings(read.entry)
   }
   const renderWidgetActions = (id: string): ReactNode => {
     const widget = widgets.get(id)
@@ -150,7 +162,7 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
     return (
       <WidgetActions
         name={nameOf(id)}
-        onSettings={coreWidgetOf(widget) ? () => onOpenSettings(id) : undefined}
+        onSettings={canSet(widget) ? () => onOpenSettings(id) : undefined}
         onCopy={() => {
           const copyId = newId()
           edit({ type: 'copy-widget', widgetId: id, copyId })

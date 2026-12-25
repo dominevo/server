@@ -46,7 +46,19 @@ const SCENES: DashboardSection = {
 }
 
 const NEWER: DashboardWidget = widget('newer001', 'floor-plan', [])
-const FROM_ADDON: DashboardWidget = { ...widget('addon001', 'demo/clock', []), source: 'addon' }
+
+const fromAddon = (id: string, widgetId: string, devices: number[]): DashboardWidget => ({
+  ...widget(id, widgetId, devices),
+  source: 'addon',
+})
+
+/** The clock is of an addon that is not installed. */
+const FROM_ADDONS: readonly DashboardWidget[] = [
+  fromAddon('addon001', 'demo/clock', []),
+  fromAddon('addonnew', 'demo/radar', []),
+  fromAddon('addonbad', 'demo/notes', []),
+  fromAddon('addonset', 'demo/weather', [101]),
+]
 
 /** One of each thing that has no state to draw. */
 const TROUBLE: DashboardSection = {
@@ -58,7 +70,7 @@ const TROUBLE: DashboardSection = {
     widget('gonedevi', 'device-tile', [199]),
     widget('gonecame', 'camera', [198]),
     NEWER,
-    FROM_ADDON,
+    ...FROM_ADDONS,
   ],
 }
 
@@ -76,6 +88,9 @@ const TROUBLE_LAYOUTS: DashboardPage['layouts'] = {
         at('gonecame', 6, 0, 2, 1),
         at('newer001', 0, 1, 2, 1),
         at('addon001', 2, 1, 2, 1),
+        at('addonnew', 4, 1, 2, 1),
+        at('addonbad', 6, 1, 2, 1),
+        at('addonset', 0, 2, 4, 2),
       ),
     ],
   },

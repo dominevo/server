@@ -1,14 +1,19 @@
 /** One widget in its cell. Whatever goes wrong inside stays inside: the others keep working. */
 import type { DashboardWidget } from '@dominevo/types/client'
-import { ArrowUpCircle, Puzzle, TriangleAlert } from 'lucide-react'
+import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
+import { ArrowUpCircle, Puzzle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
+import type { GridSize } from '../model/layout'
+import { AddonWidget } from './AddonWidget'
 import { CellBoundary } from './CellBoundary'
+import { CrashedTile } from './CrashedTile'
 import { coreWidgetOf } from './registry'
-import { MissingTile, TileLink } from './TileCard'
+import { MissingTile } from './TileCard'
 import { textSetting } from './widget-props'
 
+/** Not a widget this version has: a core one is from a newer hub. */
 function UnknownWidget({ widget }: { readonly widget: DashboardWidget }): ReactNode {
   const { t } = useTranslation()
   const newer = widget.source === 'core'
@@ -21,6 +26,21 @@ function UnknownWidget({ widget }: { readonly widget: DashboardWidget }): ReactN
   )
 }
 
+interface CrashedWidgetProps {
+  readonly widget: DashboardWidget
+  readonly retry: () => void
+}
+
+function CrashedWidget({ widget, retry }: CrashedWidgetProps): ReactNode {
+  const { t } = useTranslation()
+  const registry = useOptionalWidgetRegistry()
+  const ownName =
+    widget.source === 'core'
+      ? t(`dashboards.widget.${widget.widgetId}`)
+      : (registry?.metadata(widget.widgetId)?.label ?? t('dashboards.widget.unknown'))
+  return <CrashedTile name={textSetting(widget, 'title') ?? ownName} retry={retry} />
+}
+
 /** What the hub last said of its devices: a new answer may draw what the last one could not. */
 function useAnswers(widget: DashboardWidget): readonly unknown[] {
   const { tileOf } = usePageTilesContext()
@@ -30,30 +50,23 @@ function useAnswers(widget: DashboardWidget): readonly unknown[] {
   })
 }
 
-export function WidgetCell({ widget }: { readonly widget: DashboardWidget }): ReactNode {
-  const { t } = useTranslation()
+export interface WidgetCellProps {
+  readonly widget: DashboardWidget
+  /** In cells. */
+  readonly size: GridSize
+}
+
+export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
   const answers = useAnswers(widget)
-  const known = coreWidgetOf(widget)
-  if (!known) return <UnknownWidget widget={widget} />
-  const Widget = known.component
+  const Core = coreWidgetOf(widget)?.component
+  if (!Core && widget.source !== 'addon') return <UnknownWidget widget={widget} />
   return (
     <CellBoundary
       name={`widget ${widget.widgetId}`}
       drawnFrom={[widget, ...answers]}
-      fallback={(retry) => (
-        <MissingTile
-          icon={TriangleAlert}
-          name={textSetting(widget, 'title') ?? t(`dashboards.widget.${widget.widgetId}`)}
-          line={
-            <>
-              {t('dashboards.widget.crashed')}{' '}
-              <TileLink onPress={retry}>{t('dashboards.retry')}</TileLink>
-            </>
-          }
-        />
-      )}
+      fallback={(retry) => <CrashedWidget widget={widget} retry={retry} />}
     >
-      <Widget widget={widget} />
+      {Core ? <Core widget={widget} /> : <AddonWidget widget={widget} size={size} />}
     </CellBoundary>
   )
 }

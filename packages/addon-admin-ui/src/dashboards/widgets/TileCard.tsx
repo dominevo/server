@@ -123,7 +123,7 @@ export interface TileOfDeviceProps {
   readonly children: (tile: DeviceTile, deviceId: number) => ReactNode
 }
 
-function Waiting(): ReactNode {
+export function Waiting(): ReactNode {
   return <Skeleton className="h-full w-full rounded-2xl" />
 }
 

@@ -16399,7 +16399,8 @@
         "cover": "Fills the widget",
         "contain": "Shown whole",
         "series": "Reading",
-        "mainSeries": "The main one"
+        "mainSeries": "The main one",
+        "unreadable": "The settings of this widget cannot be read, so it is shown without them. An update of its addon may bring them back."
       },
       "problem": {
         "title": "The changes were not saved",

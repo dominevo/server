@@ -1,13 +1,21 @@
 /** The one dialog the editor has open: a question of the catalogue, a name, or settings. */
 import type { DashboardBreakpoint } from '@dominevo/types/client'
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@dominevo/ui-library'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  useOptionalWidgetRegistry,
+} from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
 import { layoutFor } from '../model/derive'
 import type { RenameTarget } from '../model/draft'
 import { newId } from '../model/new-id'
-import { widgetLabel } from '../view/page-parts'
+import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
+import { AddonWidgetSettings } from './AddonWidgetSettings'
 import { Catalogue } from './Catalogue'
 import { NameDialog, type NamedLabel } from './NameDialog'
 import { DevicePickDialog, RoomPickDialog } from './PickDialogs'
@@ -90,18 +98,34 @@ type SettingsProps = EditorDialogsProps & { readonly widgetId: string }
 
 function SettingsDialog(props: SettingsProps): ReactNode {
   const { widgetId, editor, breakpoint, isAdmin, onClose } = props
-  const { t } = useTranslation()
-  const tiles = usePageTilesContext()
+  const labelOf = useWidgetLabel(usePageTilesContext())
+  const registry = useOptionalWidgetRegistry()
   const { page, edit } = editor
   const widget = page.sections.flatMap((one) => one.widgets).find(({ id }) => id === widgetId)
   const { layout } = layoutFor(page, breakpoint)
   const section = layout.sections.find(({ widgets }) => widgets.some(({ id }) => id === widgetId))
   const item = section?.widgets.find(({ id }) => id === widgetId)
   if (!widget || !section || !item) return null
+  if (widget.source === 'addon') {
+    const read = readAddonWidget(registry, widget.widgetId)
+    if (read.status !== 'ok') return null
+    return (
+      <AddonWidgetSettings
+        widget={widget}
+        entry={read.entry}
+        name={labelOf(widget)}
+        onClose={onClose}
+        onDone={(content) => {
+          edit({ type: 'configure', widgetId, ...content })
+          onClose()
+        }}
+      />
+    )
+  }
   return (
     <WidgetSettings
       widget={widget}
-      name={widgetLabel(widget, tiles, t)}
+      name={labelOf(widget)}
       size={{ w: item.w, h: item.h }}
       columns={section.w}
       isAdmin={isAdmin}

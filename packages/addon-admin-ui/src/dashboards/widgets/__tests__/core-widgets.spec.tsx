@@ -59,10 +59,12 @@ function Page({ tile: shown, connected = true, children }: PageProps) {
   )
 }
 
+const SIZE = { w: 2, h: 1 }
+
 const draw = (one: DashboardWidget, shown: DeviceTile, connected = true) =>
   render(
     <Page tile={shown} connected={connected}>
-      <WidgetCell widget={one} />
+      <WidgetCell widget={one} size={SIZE} />
     </Page>,
   )
 
@@ -208,7 +210,7 @@ describe('a tile that comes back', () => {
     expect(screen.queryByRole('button')).toBeNull()
     rerender(
       <Page tile={lampOn(101)}>
-        <WidgetCell widget={plug} />
+        <WidgetCell widget={plug} size={SIZE} />
       </Page>,
     )
     expect(screen.getByRole('button', { name: 'Turn off' })).toBeTruthy()
@@ -242,13 +244,13 @@ describe('what cannot be drawn', () => {
     expect(screen.getByText('Fine now')).toBeTruthy()
     rerender(
       <Page tile={broken()}>
-        <WidgetCell widget={plug} />
+        <WidgetCell widget={plug} size={SIZE} />
       </Page>,
     )
     expect(screen.getByText(/Something went wrong here/)).toBeTruthy()
     rerender(
       <Page tile={lampOn(101)}>
-        <WidgetCell widget={plug} />
+        <WidgetCell widget={plug} size={SIZE} />
       </Page>,
     )
     expect(screen.getByText('Lamp')).toBeTruthy()

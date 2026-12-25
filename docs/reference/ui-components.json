@@ -26718,6 +26718,12 @@
           "type": "number",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "renderProblem",
+          "type": "(problem: WidgetSlotProblem) => ReactNode",
+          "optional": true,
+          "doc": "Drawn instead of the slot's own message when there is no widget to show."
         }
       ]
     },
