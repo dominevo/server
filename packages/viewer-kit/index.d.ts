@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 30`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
-export type HOST_API = 30
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 31`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Host API 31 adds no module id: `KitPdfView`, the plain mode of `LogView` with `plainLogLines` / `appendLogText` / `prependLogText`, `shareTemporary` and `canShare` on `useKitShareMedia`, and the props `imageCache`, `fitStage` and `zoomImage` of `MediaViewer`, `maxBarActions` of `ScreenToolbar` and `onSubmit` of `SearchField`; the exports and the two methods are detected by presence, the props are ignored by an older host. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
+export type HOST_API = 31
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -356,6 +356,11 @@ export interface KitToolbarProps {
   readonly onTitlePress?: () => void
   /** Host API 9: a count drawn after the title (`99+` above 99). */
   readonly titleBadge?: number
+  /**
+   * Host API 31: at most this many actions in the bar (0 to 2, a larger number is 2), the rest behind `⋯`, whatever
+   * the width. For a pushed screen with more actions than its bar should show. Absent = the rules of `actions`. Ignored on an older viewer.
+   */
+  readonly maxBarActions?: number
 }
 /** The section toolbar at the top of the plugin's content: Back, the section's title, its actions. */
 export declare function ScreenToolbar(props: KitToolbarProps): ReactElement | null
@@ -924,6 +929,8 @@ export interface SearchFieldProps {
   readonly placeholder?: string
   readonly autoFocus?: boolean
   readonly testID?: string
+  /** Host API 31: Enter, or the keyboard's search key. The field keeps the focus. Ignored on an older viewer. */
+  readonly onSubmit?: () => void
 }
 export declare function SearchField(props: SearchFieldProps): ReactElement
 
@@ -969,8 +976,51 @@ export interface LogViewProps {
   /** Shown when no line passes the filters. */
   readonly empty?: ReactNode
   readonly testID?: string
+  /** Host API 31. Default: lines with a level and a time. */
+  readonly mode?: 'levels'
 }
-export declare function LogView(props: LogViewProps): ReactElement
+/** Host API 31: one line of a plain text. Build them with `plainLogLines`, `appendLogText` and `prependLogText`, never by hand. */
+export interface PlainLogLine {
+  /** Grows from the first line to the last; never reused. */
+  readonly id: number
+  readonly text: string
+}
+/** Host API 31: a line above the text that says something about the file. */
+export interface LogViewNote {
+  readonly icon: 'info' | 'lock'
+  readonly text: string
+}
+/** Host API 31: `LogView` for a text file or a raw log. An older host cannot draw it: test `plainLogLines` first. */
+export interface LogViewPlainProps {
+  readonly mode: 'plain'
+  readonly lines: readonly PlainLogLine[]
+  /** Offer the follow of the end. Off for a file that does not grow. Default on. */
+  readonly followable?: boolean
+  /** Follow the end on mount. Default on. */
+  readonly initialFollow?: boolean
+  /** Open at the end of the text instead of its start, without following it. Default: only when it follows on mount. */
+  readonly openAtEnd?: boolean
+  /** Read the file again only while this says so. Also called when a search or a scroll up stops the follow. */
+  readonly onFollowChange?: (following: boolean) => void
+  /** Which part of the file is loaded ("Last 1 MB of 48 MB"), in the caller's words. */
+  readonly partLabel?: string
+  /** There are lines before the first one. They are asked for by the link, and when the person scrolls to the top. */
+  readonly hasEarlier?: boolean
+  readonly loadingEarlier?: boolean
+  readonly onLoadEarlier?: () => void
+  readonly note?: LogViewNote
+  /** Shown when there is no text. */
+  readonly empty?: ReactNode
+  /** The search field is `<testID>-search`. */
+  readonly testID?: string
+}
+export declare function LogView(props: LogViewProps | LogViewPlainProps): ReactElement
+/** Host API 31: a whole text, or the piece of it that was read first. Absent on an older viewer: guard with `typeof plainLogLines === 'function'`. */
+export declare const plainLogLines: ((text: string) => readonly PlainLogLine[]) | undefined
+/** Host API 31: the text that follows what `lines` holds (what a growing file gained). Absent on an older viewer. */
+export declare const appendLogText: ((lines: readonly PlainLogLine[], text: string) => readonly PlainLogLine[]) | undefined
+/** Host API 31: the text that comes before what `lines` holds (the earlier part of a long file). Absent on an older viewer. */
+export declare const prependLogText: ((lines: readonly PlainLogLine[], text: string) => readonly PlainLogLine[]) | undefined
 /** Lines at `minLevel` or worse that contain `query`. */
 export declare function filterLogLines(lines: readonly LogViewLine[], minLevel: LogLevel, query?: string): readonly LogViewLine[]
 
@@ -1173,6 +1223,8 @@ export interface ViewerMetaRow {
   readonly label: string
   readonly value: string
 }
+/** Host API 31: where the decoded picture may be kept: in memory only, or also as a file on the device. */
+export type MediaImageCache = 'memory' | 'memory-disk'
 export interface MediaViewerProps {
   readonly visible: boolean
   readonly title: string
@@ -1190,6 +1242,15 @@ export interface MediaViewerProps {
   readonly onMediaError: () => void
   readonly closeLabel: string
   readonly onClose: () => void
+  /**
+   * Host API 31. `memory` keeps an image in memory only, so nothing of it is written on the device: for a file that is
+   * not the hub's own media. Default `memory-disk`.
+   */
+  readonly imageCache?: MediaImageCache
+  /** Host API 31: cap the stage so that the details stay in the window (a 16:9 stage fills a desktop). */
+  readonly fitStage?: boolean
+  /** Host API 31: an image zooms (pinch, double tap, wheel). Nothing for a video or a sound. */
+  readonly zoomImage?: boolean
 }
 export declare function MediaViewer(props: MediaViewerProps): ReactElement
 
@@ -1355,9 +1416,39 @@ export interface KitShareMediaRequest {
   /** Default is implied by the extension, else `image/jpeg`. */
   readonly mimeType?: string
 }
+/**
+ * Host API 31. `shared`: the panel opened and closed (a phone does not say whether anything was sent). `cancelled`: the
+ * caller's signal, or, in a browser, the person closed the panel. `unavailable`: this device or browser cannot share this
+ * file. `needs-tap`: the browser opens its panel only right after a tap, and the copy took longer; the same request
+ * again, from a tap within two minutes, shares the bytes that already came. `failed`: the rest.
+ */
+export type KitShareTemporaryResult = 'shared' | 'cancelled' | 'unavailable' | 'needs-tap' | 'failed'
+export interface KitShareProgress {
+  readonly receivedBytes: number
+  /** `null` when the hub did not say how large the file is. */
+  readonly totalBytes: number | null
+}
+export interface KitShareTemporaryOptions {
+  readonly onProgress?: (progress: KitShareProgress) => void
+  /** Aborting it stops the copy; once the panel is open it changes nothing. */
+  readonly signal?: AbortSignal
+}
+/** The file `canShare` is asked about; a browser refuses some types. */
+export interface KitShareCandidate {
+  readonly fileName?: string
+  readonly mimeType?: string
+}
 export interface KitShareMedia {
   /** Never throws: any failure is `failed`. The hub credential is attached only when the URL is on the hub's own origin. */
   readonly share: (request: KitShareMediaRequest) => Promise<KitShareFileResult>
+  /**
+   * Host API 31: the same panel, with the copy deleted when it closes (on Android about a minute after the answer), and
+   * progress and a cancel while the copy arrives. Never throws, and never downloads in a browser: `unavailable` there.
+   * A type nobody named and the file name does not imply is plain bytes. Absent on an older viewer.
+   */
+  readonly shareTemporary?: (request: KitShareMediaRequest, options?: KitShareTemporaryOptions) => Promise<KitShareTemporaryResult>
+  /** Host API 31: whether this device or browser has a share panel for such a file. Hide the action when it is false. Absent on an older viewer. */
+  readonly canShare?: (file?: KitShareCandidate) => boolean
 }
 /** Host API 16: an image or other media, by URL, through the system share sheet. Absent on an older viewer: guard with `typeof useKitShareMedia === 'function'`. */
 export declare const useKitShareMedia: (() => KitShareMedia) | undefined
@@ -2484,3 +2575,35 @@ export interface AppRulesPageProps {
 }
 /** Host API 29: the notification rules of one app or of all of them, as the body of a screen, without a header. Absent on an older viewer: guard with `typeof AppRulesPage === 'function'`. */
 export declare const AppRulesPage: ((props: AppRulesPageProps) => ReactElement) | undefined
+
+// --- host API 31: a PDF on the screen -------------------------------------------------------------
+
+/** Host API 31: where the file is: an address (absolute, or a path on the connected hub), or its bytes. Hold `bytes` in state or a memo. */
+export type KitPdfSource = { readonly url: string } | { readonly bytes: Uint8Array }
+/** Host API 31: why a PDF is not shown. */
+export type KitPdfFailure =
+  | { readonly why: 'damaged' | 'password' | 'tooManyPages' | 'failed' }
+  /** `size` is `null` when nobody said it. */
+  | { readonly why: 'tooLarge'; readonly size: number | null; readonly limit: number }
+  /** The file did not arrive. `reason` is the hub's word for it, when it gave one. */
+  | { readonly why: 'unreachable'; readonly status: number | null; readonly reason: string | null }
+export interface KitPdfAction {
+  readonly label: string
+  readonly onPress: () => void
+}
+export interface KitPdfViewProps {
+  readonly source: KitPdfSource
+  /** Files above it are not opened. Default and most: 25 MB. */
+  readonly maxBytes?: number
+  /** Let a web link in the file be tapped; the address is shown and confirmed before it opens outside. Default off. */
+  readonly webLinks?: boolean
+  /** Called for "Retry" instead of reading the same address again: for a one-time address, give a new `source`. */
+  readonly onRetry?: () => void
+  /** What else the person can do when the file cannot be shown (Download, Share): two are drawn, one beside "Retry". */
+  readonly failureActions?: readonly KitPdfAction[]
+  /** The caller's own words for a failure, such as a refusal of its server; `undefined` keeps the kit's. */
+  readonly failureText?: (failure: KitPdfFailure) => string | undefined
+  readonly testID?: string
+}
+/** Host API 31: a PDF on the screen, with a page counter and zoom. Fills its parent, which needs a height. Absent on an older viewer: guard with `typeof KitPdfView === 'function'`. */
+export declare const KitPdfView: ((props: KitPdfViewProps) => ReactElement) | undefined
