@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `dominevo api` lists the new call that judges a dashboard widget's visibility conditions
+
 ## [0.1.83] - 2026-12-25
 
 ### Changed
