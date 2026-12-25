@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add-ons that offer notification rules import what they need from @dominevo/types/notification-source, so the other add-ons do not pay memory for it
 - The default seconds of a notification clip are exported for the apps (@dominevo/types/client)
 
+### Removed
+
+- The calendar-notifications capability is removed: the calendar reminder settings are now a rule of the calendars, reached through app-rules. Update the hub and the Calendar app together
+
 ## [0.1.142] - 2026-12-25
 
 ### Changed

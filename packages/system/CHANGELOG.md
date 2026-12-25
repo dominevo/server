@@ -333,6 +333,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
+- A reminder or a calendar digest for a destination whose add-on is installed but not running waits for it instead of being lost: a reminder until it is 15 minutes late, a digest until the next one is due or for 36 hours. The other destinations get theirs at once, and the log names who missed it and why
+- A destination is no longer called gone while the add-on it belongs to is installed but not running
+- A person who is no longer an administrator can change, mute and switch off a rule that names another person's destination; only a destination that is added is checked
 
 ## [1.2.537] - 2026-11-01
 
