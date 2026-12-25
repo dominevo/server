@@ -59,7 +59,18 @@ export interface DashboardDevicesRefused {
   readonly deviceIds: readonly number[]
 }
 
-export type DashboardRefused = DashboardNotAllowed | DashboardInvalid | DashboardDevicesRefused
+/** Only an administrator writes a rule or a computed value; what was there already may stay. */
+export interface DashboardAdminOnly {
+  readonly status: 'refused'
+  readonly code: 'admin-only'
+  readonly widgetIds: readonly string[]
+}
+
+export type DashboardRefused =
+  | DashboardNotAllowed
+  | DashboardInvalid
+  | DashboardDevicesRefused
+  | DashboardAdminOnly
 
 export interface DashboardSaved {
   readonly status: 'saved'

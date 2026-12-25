@@ -44,6 +44,7 @@ export interface WidgetSpec {
   readonly widgetId?: string
   readonly devices: readonly number[]
   readonly visible?: DashboardWidget['visible']
+  readonly config?: DashboardWidget['config']
 }
 
 /** One page, one section, every widget placed on phone and desktop, and in an unknown breakpoint. */
@@ -66,7 +67,7 @@ export function doc(title: string, widgets: readonly WidgetSpec[]): DashboardCon
               source: 'core',
               widgetId: w.widgetId ?? 'device-tile',
               devices: [...w.devices],
-              config: {},
+              config: w.config ?? {},
               futureKey: w.id,
               ...(w.visible === undefined ? {} : { visible: w.visible }),
             })),

@@ -10,6 +10,7 @@
  */
 import {
   type CapCaller,
+  computedDevicesOf,
   conditionDevicesOf,
   type Dashboard,
   type DashboardAccess,
@@ -23,6 +24,7 @@ import {
   errMsg,
   type IDashboardsProvider,
   type IScopedLogger,
+  newAutoWidgets,
   userError,
 } from '@dominevo/types'
 import { randomBytes } from 'node:crypto'
@@ -80,11 +82,14 @@ type Parsed =
 /** What a stored document already names: only what rises over it is judged again. */
 interface Named {
   readonly uses: DeviceUses
-  /** Named by a visibility condition, which opens nothing. */
-  readonly inConditions: ReadonlySet<number>
+  /** Only read, by a visibility condition or a computed value, which open nothing. */
+  readonly onlyRead: ReadonlySet<number>
 }
 
-const NOTHING: Named = { uses: new Map(), inConditions: new Set() }
+const NOTHING: Named = { uses: new Map(), onlyRead: new Set() }
+
+const onlyReadBy = (content: DashboardContent): ReadonlySet<number> =>
+  new Set([...conditionDevicesOf(content), ...computedDevicesOf(content)])
 const NOT_FOUND = { status: 'not-found' } as const
 const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
 const TOO_MANY = {
@@ -156,7 +161,9 @@ export class DashboardsService implements IDashboardsProvider {
       const person = await this.personOf(caller)
       if (person === null) return this.refuse(caller, null, NOT_ALLOWED)
       if (await this.ownsTooMany(person)) return this.refuse(caller, null, TOO_MANY)
-      const refused = this.judgeDevices(person, NOTHING, parsed.content, true)
+      const refused =
+        this.judgeAuto(person, null, parsed.content) ??
+        this.judgeDevices(person, NOTHING, parsed.content, true)
       if (refused !== null) return this.refuse(caller, null, refused)
       return { status: 'saved', dashboard: await this.insert(person.userId, parsed.content) }
     })
@@ -172,15 +179,16 @@ export class DashboardsService implements IDashboardsProvider {
       }
       const parsed = parseContent(content)
       if (!parsed.ok) return this.refuse(caller, id, parsed.refused)
-      const refused = this.judgeDevices(
-        await this.personOf(caller),
-        {
-          uses: devicesOfDashboard(row.data.content),
-          inConditions: conditionDevicesOf(row.data.content),
-        },
-        parsed.content,
-        row.data.ownerUserId === caller.userId,
-      )
+      const { content: stored, ownerUserId } = row.data
+      const person = await this.personOf(caller)
+      const refused =
+        this.judgeAuto(person, stored, parsed.content) ??
+        this.judgeDevices(
+          person,
+          { uses: devicesOfDashboard(stored), onlyRead: onlyReadBy(stored) },
+          parsed.content,
+          ownerUserId === caller.userId,
+        )
       if (refused !== null) return this.refuse(caller, id, refused)
       const next = this.nextRevision(row.data, parsed.content, caller.userId)
       await this.write(next, row.rev)
@@ -410,6 +418,17 @@ export class DashboardsService implements IDashboardsProvider {
     return (await this.deps.rows.countOwnedBy(userId)) >= DASHBOARDS_PER_OWNER
   }
 
+  /** A rule and a computed value are written by administrators; what is stored already may stay. */
+  private judgeAuto(
+    person: DashboardPerson | null,
+    stored: DashboardContent | null,
+    next: DashboardContent,
+  ): DashboardRefused | null {
+    if (person?.isAdmin === true) return null
+    const widgetIds = [...newAutoWidgets(stored, next)]
+    return widgetIds.length === 0 ? null : { status: 'refused', code: 'admin-only', widgetIds }
+  }
+
   private judgeDevices(
     person: DashboardPerson | null,
     stored: Named,
@@ -417,13 +436,13 @@ export class DashboardsService implements IDashboardsProvider {
     isOwner: boolean,
   ): DashboardRefused | null {
     const rises = risesBetween(stored.uses, devicesOfDashboard(next))
-    const asked = [...conditionDevicesOf(next)].filter((id) => !stored.inConditions.has(id))
+    const asked = [...onlyReadBy(next)].filter((id) => !stored.onlyRead.has(id))
     if (rises.length === 0 && asked.length === 0) return null
     if (person === null) return NOT_ALLOWED
     const { hidden } = this.judge(person, [
       ...new Set([...rises.map((rise) => rise.deviceId), ...asked]),
     ])
-    // Naming a device in a condition needs the sight of it, for the owner and for everybody else.
+    // Reading a device needs the sight of it, for the owner and for everybody else.
     const unseen = asked.filter((id) => hidden.has(id))
     return (
       refusalOf(rises, hidden, this.reachOf(person), isOwner) ??
@@ -440,6 +459,7 @@ export class DashboardsService implements IDashboardsProvider {
         dashboardId: id,
         code: refused.code,
         ...('deviceIds' in refused ? { deviceIds: refused.deviceIds } : {}),
+        ...('widgetIds' in refused ? { widgetIds: refused.widgetIds } : {}),
       },
     })
     return refused

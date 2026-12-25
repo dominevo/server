@@ -68,6 +68,8 @@ function textOf(
         return { title, message: invalidText(content, problem.message, t), variant: 'danger' }
       case 'not-allowed':
         return { title, message: t('dashboards.edit.problem.notAllowed'), variant: 'danger' }
+      case 'admin-only':
+        return { title, message: t('dashboards.edit.problem.adminOnly'), variant: 'danger' }
       case 'device-not-visible':
       case 'device-not-allowed': {
         const devices = names(problem.deviceIds)
