@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The figures in the centre of the energy card no longer overlap their names in any language
+
 ## [0.1.106] - 2026-12-25
 
 ### Changed

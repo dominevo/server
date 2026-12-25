@@ -103,10 +103,57 @@ describe('arrowhead placement', () => {
         centre={[{ id: 'sufficiency', label: 'Autarky', value: '50%' }]}
       />,
     )
-    // Solar node (130,-6), node radius 19, centre radius 48, bus (130,92):
-    // the branch shows from y=13 to y=44, so its midpoint is y=28.5 (not 43).
+    // Solar node (140,-24), node radius 19, centre radius 66, bus (140,92):
+    // the branch shows from y=-5 to y=26, so its midpoint is y=10.5 (not 34).
     const transform = screen.getByTestId('dc-energy-arrow-solar').getAttribute('transform')
-    expect(transform).toContain('translate(130.0 28.5)')
+    expect(transform).toContain('translate(140.0 10.5)')
+  })
+})
+
+describe('the figures of the centre circle', () => {
+  const LONG = 'A name far longer than the circle is wide'
+
+  function renderCentre(): void {
+    render(
+      <EnergyFlowIllustration
+        ariaLabel="energy"
+        nodes={[]}
+        centre={[
+          { id: 'sufficiency', label: LONG, value: '100%' },
+          { id: 'imported', label: 'Imported', value: '1234.5', unit: 'kWh' },
+          { id: 'exported', label: 'Exported', value: '0.1', unit: 'kWh' },
+          { id: 'produced', label: 'Produced', value: '9.3', unit: 'kWh' },
+        ]}
+      />,
+    )
+  }
+
+  it('lays the name and the value in one line, where only the name can give way', () => {
+    renderCentre()
+    const row = screen.getByTestId('dc-energy-centre-sufficiency')
+    expect(row.className).toContain('flex')
+    const [name, value] = Array.from(row.children)
+    expect(name?.textContent).toBe(LONG)
+    expect(name?.className).toContain('truncate')
+    expect(name?.className).toContain('min-w-0')
+    expect(value?.textContent).toBe('100%')
+    expect(value?.className).toContain('shrink-0')
+  })
+
+  it('keeps the whole name readable when it is cut', () => {
+    renderCentre()
+    expect(screen.getByTitle(LONG)).toBeTruthy()
+    expect(screen.getByTestId('dc-energy-centre').getAttribute('aria-label')).toContain(
+      `${LONG}: 100%, Imported: 1234.5kWh`,
+    )
+  })
+
+  it('keeps every corner of the figures inside the circle', () => {
+    renderCentre()
+    const box = screen.getByTestId('dc-energy-centre')
+    const num = (name: string): number => Number(box.getAttribute(name))
+    const radius = Number(screen.getByTestId('dc-energy-bus').getAttribute('r'))
+    expect(Math.hypot(num('width') / 2, num('height') / 2)).toBeLessThanOrEqual(radius)
   })
 })
 
