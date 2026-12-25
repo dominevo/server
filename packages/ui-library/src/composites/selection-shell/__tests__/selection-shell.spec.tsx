@@ -310,3 +310,15 @@ describe('ColumnsShell', () => {
     expect(screen.getByText('one')).toBeTruthy()
   })
 })
+
+it('Enter in the search or on a row does not send the form it stands in', () => {
+  render(
+    <SelectionShell search={<input aria-label="Find" />} selected={[]} onRemove={() => {}}>
+      <SelectionShellRow label="Luce salone" checked={false} onToggle={() => {}} />
+    </SelectionShell>,
+  )
+  const enter = { key: 'Enter' }
+  expect(fireEvent.keyDown(screen.getByRole('textbox', { name: 'Find' }), enter)).toBe(false)
+  expect(fireEvent.keyDown(screen.getByRole('checkbox'), enter)).toBe(false)
+  expect(fireEvent.keyDown(screen.getByRole('textbox', { name: 'Find' }), { key: 'a' })).toBe(true)
+})

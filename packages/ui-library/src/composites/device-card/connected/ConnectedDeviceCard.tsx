@@ -11,19 +11,19 @@ import {
 import { ConnectedAlarmCard } from './ConnectedAlarmCard'
 import { ConnectedApplianceCard } from './ConnectedApplianceCard'
 import { ConnectedClimateCard } from './ConnectedClimateCard'
+import { ConnectedContainerCard } from './ConnectedContainerCard'
 import { ConnectedControlCard } from './ConnectedControlCard'
 import { ConnectedCoverCard } from './ConnectedCoverCard'
 import { ConnectedDishwasherCard } from './ConnectedDishwasherCard'
+import { ConnectedEnergyCard } from './ConnectedEnergyCard'
 import { ConnectedEventCard } from './ConnectedEventCard'
 import { ConnectedFanCard } from './ConnectedFanCard'
 import { ConnectedGatewayCard } from './ConnectedGatewayCard'
-import { ConnectedWorkloadCard } from './ConnectedWorkloadCard'
 import { ConnectedHeaterCard } from './ConnectedHeaterCard'
-import { ConnectedEnergyCard } from './ConnectedEnergyCard'
 import { ConnectedHeatPumpCard } from './ConnectedHeatPumpCard'
-import { ConnectedIrTransmitterCard } from './ConnectedIrTransmitterCard'
 import { ConnectedHumidifierCard } from './ConnectedHumidifierCard'
 import { ConnectedImageCard } from './ConnectedImageCard'
+import { ConnectedIrTransmitterCard } from './ConnectedIrTransmitterCard'
 import { ConnectedLightCard } from './ConnectedLightCard'
 import { ConnectedLockCard } from './ConnectedLockCard'
 import { ConnectedMediaCard } from './ConnectedMediaCard'
@@ -38,24 +38,41 @@ import { ConnectedValveCard } from './ConnectedValveCard'
 import { ConnectedWaterHeaterCard } from './ConnectedWaterHeaterCard'
 import { ConnectedWeatherCard } from './ConnectedWeatherCard'
 import { ConnectedWeatherStationCard } from './ConnectedWeatherStationCard'
+import { ConnectedWorkloadCard } from './ConnectedWorkloadCard'
 import {
   type ConnectedCardKind,
   type ConnectedCardResolution,
   connectedCardKindOf,
 } from './connected-card-kind'
-import { ConnectedContainerCard } from './ConnectedContainerCard'
 
-/** Resolves the card of a device; a failed read answers `null` so the caller falls back. */
-export function useConnectedCardKind(deviceId: number): ConnectedCardResolution {
+/** Which card a device has: `kind: null` only when the hub answered and it has none (D315). */
+export type ConnectedCardRead =
+  | { readonly status: 'pending' }
+  | { readonly status: 'failed'; readonly retry: () => void }
+  | { readonly status: 'ok'; readonly kind: ConnectedCardKind | null }
+
+/** Reads the card of a device. What was read before stays when a later read fails. */
+export function useConnectedCard(deviceId: number): ConnectedCardRead {
   const device = useDeviceManagerGetDevice({ deviceId })
   const bindings = useDeviceManagerGetBindings({ deviceId })
-  if (device.status === 'pending' || bindings.status === 'pending') return 'pending'
-  if (device.status === 'error' || bindings.status === 'error') return null
-  return connectedCardKindOf(
-    device.data?.type ?? null,
-    device.data?.role ?? null,
-    bindings.data.entries.map((entry) => entry.capName),
-  )
+  if (device.data !== undefined && bindings.data !== undefined) {
+    const { type = null, role = null } = device.data ?? {}
+    const capNames = bindings.data.entries.map((entry) => entry.capName)
+    return { status: 'ok', kind: connectedCardKindOf(type, role, capNames) }
+  }
+  if (device.status === 'pending' || bindings.status === 'pending') return { status: 'pending' }
+  const retry = (): void => {
+    if (device.isError) void device.refetch()
+    if (bindings.isError) void bindings.refetch()
+  }
+  return { status: 'failed', retry }
+}
+
+/** {@link useConnectedCard} for a host with a card of its own to fall back on: `null` = use that. */
+export function useConnectedCardKind(deviceId: number): ConnectedCardResolution {
+  const card = useConnectedCard(deviceId)
+  if (card.status === 'pending') return 'pending'
+  return card.status === 'ok' ? card.kind : null
 }
 
 export type {

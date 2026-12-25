@@ -9,7 +9,7 @@
  * caller owns the draft and passes the picked items.
  */
 import { X } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { TEXT_SECTION_LABEL } from '../../lib/responsive'
@@ -142,6 +142,11 @@ function Pill({
   )
 }
 
+/** Enter in the search or on a row says nothing: in a form it would send the whole form. */
+function keepFormUnsent(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
+}
+
 export function SelectionShell({
   search,
   filters,
@@ -215,6 +220,7 @@ export function SelectionShell({
       ref={rootRef}
       data-testid={testId ?? 'selection-shell'}
       data-layout={layout}
+      onKeyDown={keepFormUnsent}
       className={cn(
         'flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-surface',
         fill ? 'h-full' : 'h-full max-h-[min(70vh,34rem)]',
