@@ -1,11 +1,15 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "./src",
+    "rootDir": "../..",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "declaration": false,
-    "noEmit": true
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "ignoreDeprecations": "6.0",
+    "resolveJsonModule": true,
+    "paths": { "@dominevo/viewer-kit": ["../viewer-kit/index.d.ts"] }
   },
   "include": [
     "src/**/*"
