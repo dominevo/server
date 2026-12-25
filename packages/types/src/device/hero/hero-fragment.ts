@@ -89,6 +89,11 @@ export interface HeroContext {
   readonly remoteCommands: number | null
   /** The caps the device is bound to: a contribution that overlaps another cap's fact yields to it. */
   readonly caps: readonly string[]
+  /**
+   * Which methods the bound provider of a cap implements (`getBindings`, per device). A cap that is
+   * absent did not say: every command its state calls for is offered.
+   */
+  readonly implementedMethods?: Readonly<Record<string, readonly string[]>>
   /** What a numeric-sensor measures (stored at adopt); `null`/absent = unknown, the number shows bare. */
   readonly quantity?: ReadingQuantity | null
   /**

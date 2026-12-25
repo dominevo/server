@@ -77,6 +77,24 @@ export function build(
   return wire(buildDraft(type, caps, slices, features, online))
 }
 
+/** A device whose bindings say which methods each provider implements (`getBindings`). */
+export function buildImplementing(
+  type: string,
+  slices: Record<string, unknown>,
+  implementedMethods: Readonly<Record<string, readonly string[]>>,
+): HeroModel {
+  return buildWire({
+    device: { id: 7, ...kindOf(type, null), name: 'Dev', online: true },
+    caps: Object.keys(slices),
+    implementedMethods,
+    features: [],
+    slices,
+    now: NOW,
+    remoteCommands: null,
+    access: { canActuate: true },
+  })
+}
+
 export function rowOf(m: HeroModel, id: HeroRow['id']): HeroRow {
   const r = m.rows.find((x) => x.id === id)
   if (r === undefined) throw new Error(`no row ${id}`)

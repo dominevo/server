@@ -47,7 +47,7 @@ function service(
         online: true,
         features: [],
       }),
-      caps: async () => ['switch'],
+      caps: async () => [{ capName: 'switch' }],
       slice: async () => ({ on: true, lastChangedAt: 1 }),
       remoteCommands: async () => 0,
       switchOptions: async () => SWITCH_DEFAULT_OPTIONS,
@@ -95,6 +95,36 @@ describe('hero-layout provider', () => {
     expect(model?.ownPower).toBeNull()
   })
 
+  it('a robot offers only the commands its bound provider implements (planning#1422)', async () => {
+    const robot = (implementedMethods?: readonly string[]) =>
+      service({
+        device: async () => ({
+          type: DeviceType.Vacuum,
+          role: null,
+          name: 'Robot',
+          online: true,
+          features: [],
+        }),
+        caps: async () => [{ capName: 'vacuum-control', implementedMethods }],
+        slice: async () => ({
+          state: 'cleaning',
+          batteryLevel: null,
+          fanSpeed: null,
+          availableFanSpeeds: [],
+          progress: null,
+          errorCode: null,
+          errorLabel: null,
+          lastChangedAt: 1,
+        }),
+      }).getHeroModel({ caller: SESSION, deviceId: 7 })
+    const offered = (model: Awaited<ReturnType<typeof robot>>) =>
+      model?.rows
+        .find((r) => r.id === 'vacuum')
+        ?.controls.flatMap((c) => (c.kind === 'action' ? [c.action.call.method] : []))
+    expect(offered(await robot(['start', 'stop']))).toEqual(['stop'])
+    expect(offered(await robot())).toEqual(['pause', 'stop', 'returnToBase', 'locate'])
+  })
+
   it('a switch whose options cannot be read is a plain on/off switch, and says so tagged', async () => {
     const logs: Logged[] = []
     const model = await service(
@@ -117,7 +147,7 @@ describe('hero-layout provider', () => {
         online: true,
         features: [],
       }),
-      caps: async () => ['power-source'],
+      caps: async () => [{ capName: 'power-source' }],
       slice: async () => ({ switchOn: true, offSeconds: 10, lastFetchedAt: 1 }),
     }
     const refused = await service({
@@ -154,7 +184,7 @@ describe('hero-layout provider', () => {
         features: [],
         quantity: 'frequency',
       }),
-      caps: async () => ['numeric-sensor'],
+      caps: async () => [{ capName: 'numeric-sensor' }],
       slice: async () => ({ value: 49.9, lastFetchedAt: 1 }),
     }).getHeroModel({ caller: SESSION, deviceId: 7 })
     expect(JSON.stringify(model)).toContain('"49.9 Hz"')
@@ -300,7 +330,7 @@ describe('hero-layout getRowModels', () => {
 
 describe('hero texts reach the wire through the injected catalog lookup', () => {
   const metered: Partial<HeroLayoutReader> = {
-    caps: async () => ['switch', 'power-meter'],
+    caps: async () => [{ capName: 'switch' }, { capName: 'power-meter' }],
     slice: async (_d, c) =>
       c === 'switch'
         ? { on: true, lastChangedAt: 1 }
@@ -328,7 +358,7 @@ describe('hero-layout tiles (planning#1282)', () => {
       online: true,
       features: [],
     }),
-    caps: async () => ['lock-control'],
+    caps: async () => [{ capName: 'lock-control' }],
     slice: async () => ({ state: 'locked', lastChangedAt: 1_699_999_000_000 }),
   }
   const request = {
@@ -353,7 +383,7 @@ describe('hero-layout tiles (planning#1282)', () => {
   it('a tile says talk only for a device bound to intercom — the binding the talk plane reads', async () => {
     const withIntercom: Partial<HeroLayoutReader> = {
       ...lockReader,
-      caps: async () => ['lock-control', 'intercom'],
+      caps: async () => [{ capName: 'lock-control' }, { capName: 'intercom' }],
     }
     const [bound] = await service(withIntercom).getTiles({ items: [request], locale: 'en' })
     const [plain] = await service(lockReader).getTiles({ items: [request], locale: 'en' })
@@ -492,7 +522,7 @@ describe('the run path accepts what the tile offers while its state is unknown (
       online: true,
       features: [],
     }),
-    caps: async () => ['lock-control'],
+    caps: async () => [{ capName: 'lock-control' }],
     slice: async () => ({ state: 'locked', lastChangedAt: 1_699_999_000_000 }),
   }
   const unknownLock: Partial<HeroLayoutReader> = {
@@ -544,7 +574,7 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
       online: true,
       features: [],
     }),
-    caps: async () => ['location'],
+    caps: async () => [{ capName: 'location' }],
     slice: async () => ({ latitude: 45, longitude: 9, lastChangedAt: 1 }),
   }
   const OWNER: CapCaller = { userId: 'alice', isAdmin: false }
@@ -605,7 +635,11 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
       }),
       movement,
     }).getHeroModel({ deviceId: 5, caller: OWNER })
-    await service({ ...personal, caps: async () => ['battery'], movement }).getHeroModel({
+    await service({
+      ...personal,
+      caps: async () => [{ capName: 'battery' }],
+      movement,
+    }).getHeroModel({
       deviceId: 5,
       caller: OWNER,
     })
@@ -671,7 +705,7 @@ describe('fan oscillation controls run against the state at run time (planning#1
       online: true,
       features: [],
     }),
-    caps: async () => ['fan-control'],
+    caps: async () => [{ capName: 'fan-control' }],
     slice: async () => ({
       speed: 40,
       preset: '',

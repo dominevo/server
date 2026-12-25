@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceFeature, DeviceType } from '../../device-type.js'
-import { actionsOf, build, methods, primaryOf, rowOf } from './hero-test-kit.js'
+import { build, buildImplementing, methods, primaryOf, rowOf } from './hero-test-kit.js'
 
 const fan = (extra: object = {}) => ({
   'fan-control': {
@@ -70,7 +70,7 @@ describe('vacuum-control', () => {
     expect(rowOf(m, 'vacuum-suction').controls.map((c) => c.kind)).toEqual(['picker'])
     expect(rowOf(m, 'vacuum').controls.some((c) => c.kind === 'picker')).toBe(false)
   })
-  it('paused resumes with start; docked and idle start; error only goes home', () => {
+  it('paused resumes with start; docked and idle start; an error starts again or goes home', () => {
     const paused = build(DeviceType.Vacuum, caps, vacuum('paused'))
     expect(paused.state).toBe('standby')
     expect(primaryOf(paused, 'vacuum')?.call.method).toBe('start')
@@ -80,10 +80,32 @@ describe('vacuum-control', () => {
     const err = build(DeviceType.Vacuum, caps, vacuum('error', { errorLabel: 'Brush stuck' }))
     expect(err.state).toBe('alert')
     expect(err.title.en).toBe('Brush stuck')
-    expect(actionsOf(rowOf(err, 'vacuum').controls).map((a) => a.call.method)).toEqual([
-      'returnToBase',
-      'locate',
-    ])
+    expect(methods(err, 'vacuum')).toEqual(['start', 'returnToBase', 'locate'])
+    expect(primaryOf(err, 'vacuum')?.call.method).toBe('start')
+  })
+  it('Stop is offered while cleaning and while paused, Pause while returning', () => {
+    const offered = (state: string) =>
+      methods(build(DeviceType.Vacuum, caps, vacuum(state)), 'vacuum')
+    expect(offered('cleaning')).toEqual(['pause', 'stop', 'returnToBase', 'locate'])
+    expect(offered('paused')).toEqual(['start', 'stop', 'returnToBase', 'locate'])
+    expect(offered('returning')).toEqual(['pause', 'stop', 'locate'])
+  })
+  it('only the commands the provider implements are offered', () => {
+    const withMethods = (state: string, implemented: readonly string[]) =>
+      buildImplementing(DeviceType.Vacuum, vacuum(state), { 'vacuum-control': implemented })
+    const plain = withMethods('cleaning', ['start', 'stop', 'returnToBase'])
+    expect(methods(plain, 'vacuum')).toEqual(['stop', 'returnToBase'])
+    // No setFanSpeed: the suction is read, never picked.
+    expect(plain.rows.some((r) => r.id === 'vacuum-suction')).toBe(false)
+    expect(plain.sideTiles.right.map((t) => t.value.en)).toContain('turbo')
+    expect(methods(withMethods('error', ['returnToBase']), 'vacuum')).toEqual(['returnToBase'])
+    expect(methods(withMethods('paused', ['start', 'pause']), 'vacuum')).toEqual(['start'])
+    // The provider answered that it implements nothing: nothing is offered.
+    expect(methods(withMethods('docked', []), 'vacuum')).toEqual([])
+  })
+  it('a binding that does not say what it implements keeps every command', () => {
+    const m = buildImplementing(DeviceType.Vacuum, vacuum('cleaning'), {})
+    expect(methods(m, 'vacuum')).toEqual(['pause', 'stop', 'returnToBase', 'locate'])
   })
   it('the battery cap already speaks for the battery: no second fact', () => {
     const m = build(DeviceType.Vacuum, ['vacuum-control', 'battery'], vacuum('docked'))
@@ -121,7 +143,7 @@ describe('lawn-mower-control', () => {
     expect(primaryOf(m, 'mower')?.call.method).toBe('pause')
     expect(methods(m, 'mower')).toEqual(['pause', 'dock'])
   })
-  it('paused resumes, docked starts, error docks and names its code', () => {
+  it('paused resumes, docked starts, an error starts again or docks and names its code', () => {
     expect(
       primaryOf(build(DeviceType.LawnMower, caps, mower('paused')), 'mower')?.call.method,
     ).toBe('startMowing')
@@ -129,7 +151,14 @@ describe('lawn-mower-control', () => {
     const err = build(DeviceType.LawnMower, caps, mower('error', { currentCodeLabel: 'Lifted' }))
     expect(err.state).toBe('alert')
     expect(err.title.en).toBe('Lifted')
-    expect(methods(err, 'mower')).toEqual(['dock'])
+    expect(methods(err, 'mower')).toEqual(['startMowing', 'dock'])
+    expect(primaryOf(err, 'mower')?.call.method).toBe('startMowing')
+  })
+  it('only the commands the provider implements are offered', () => {
+    const m = buildImplementing(DeviceType.LawnMower, mower('mowing'), {
+      'lawn-mower-control': ['startMowing', 'dock'],
+    })
+    expect(methods(m, 'mower')).toEqual(['dock'])
   })
   it('unread is unknown with nothing guessed', () => {
     const m = build(DeviceType.LawnMower, caps, {})
