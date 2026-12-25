@@ -40,11 +40,12 @@ function useFoldPastBound(enabled: boolean): FoldRefs {
       setFolded(naturalWidth.current > bound)
     }
     measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(content)
+    // Absent in jsdom and in old browsers: the window's own resize still measures.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(content)
     window.addEventListener('resize', measure)
     return () => {
-      observer.disconnect()
+      observer?.disconnect()
       window.removeEventListener('resize', measure)
     }
   }, [enabled, folded])
