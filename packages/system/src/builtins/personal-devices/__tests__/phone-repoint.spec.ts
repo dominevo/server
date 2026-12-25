@@ -68,6 +68,7 @@ function handle(
     rebind: async () => undefined,
     pairWith: async () => undefined,
     repointPairedWith: repoint,
+    dropFormerOwnerPosition: async () => false,
     applyReport: async () => {
       throw new Error('not used')
     },

@@ -65,6 +65,7 @@ async function makeWorld(opts: WorldOptions = {}) {
   const lines: LogLine[] = []
   const attempts: string[] = []
   let failuresLeft = opts.presenceFailures ?? 0
+  const location: { read: () => Promise<LocationStatus | null> } = { read: async () => null }
   const build = () =>
     new PlacesEngine({
       listPlaces: async () => [...places],
@@ -78,10 +79,14 @@ async function makeWorld(opts: WorldOptions = {}) {
         }
         presence.push({ deviceId, state })
       },
+      readLocation: () => location.read(),
       isPersonalDevice: opts.lookup ?? (async () => opts.personal ?? true),
       logger: capturingLogger(lines),
     })
-  return { fake, places, emitted, presence, attempts, lines, build }
+  const failNextWrites = (times: number): void => {
+    failuresLeft = times
+  }
+  return { fake, places, emitted, presence, attempts, lines, location, failNextWrites, build }
 }
 
 describe('PlacesEngine', () => {
@@ -161,7 +166,7 @@ describe('PlacesEngine', () => {
   })
 
   it('a stale or undecidable fix emits nothing and is logged with the device tag', async () => {
-    const w = await makeWorld()
+    const w = await makeWorld({ personal: false })
     const engine = w.build()
     await engine.onLocation(7, status(5000, 5000))
     await engine.onLocation(7, status(10, 1000)) // older than the decided fix
@@ -248,5 +253,66 @@ describe('locationUpdateOf', () => {
       locationUpdateOf({ deviceId: 3, capName: 'location', slice: { latitude: 'x' } }, logger),
     ).toBeNull()
     expect(lines[0]?.tags['deviceId']).toBe(3)
+  })
+})
+
+describe('a personal device whose position is forgotten (planning#1317)', () => {
+  const emptied = locationFix({ now: 5000 })
+
+  it('forgets a personal device whose location was emptied, and writes the same verdict again later', async () => {
+    const w = await makeWorld()
+    const engine = w.build()
+    await engine.onLocation(7, status(10, 1000))
+    await engine.onLocation(7, emptied)
+    expect(w.presence.map((p) => p.state)).toEqual(['Home', 'unknown'])
+    expect(await engine.getMembership(7)).toEqual({
+      placeIds: [],
+      lastFixAt: null,
+      presence: null,
+    })
+    await engine.onLocation(7, status(10, 6000))
+    expect(w.presence.map((p) => p.state)).toEqual(['Home', 'unknown', 'Home'])
+    expect(w.emitted).toEqual([])
+  })
+
+  it('keeps the membership of any other device whose location is unknown for a while', async () => {
+    const w = await makeWorld({ personal: false })
+    const engine = w.build()
+    await engine.onLocation(7, status(10, 1000))
+    await engine.onLocation(7, emptied)
+    expect((await engine.getMembership(7)).placeIds).toEqual(['home'])
+    expect(w.presence).toEqual([])
+  })
+
+  it('a missed emptying is caught by the reconcile; a location that does not answer forgets nothing', async () => {
+    const w = await makeWorld()
+    const engine = w.build()
+    await engine.onLocation(7, status(10, 1000))
+    w.location.read = async () => {
+      throw new Error('down')
+    }
+    await engine.reconcile()
+    w.location.read = async () => null
+    await engine.reconcile()
+    w.location.read = async () => status(10, 1000)
+    await engine.reconcile()
+    expect((await engine.getMembership(7)).presence).toBe('Home')
+    w.location.read = async () => emptied
+    await engine.reconcile()
+    expect((await engine.getMembership(7)).presence).toBeNull()
+    expect(w.presence.map((p) => p.state)).toEqual(['Home', 'unknown'])
+  })
+
+  it('a forgetting whose presence write failed is done by the next reconcile', async () => {
+    const w = await makeWorld()
+    await w.build().onLocation(7, status(10, 1000))
+    w.location.read = async () => emptied
+    w.failNextWrites(1)
+    const engine = w.build()
+    await engine.onLocation(7, emptied)
+    expect((await engine.getMembership(7)).presence).toBe('Home')
+    await engine.reconcile()
+    expect((await engine.getMembership(7)).presence).toBeNull()
+    expect(w.presence.map((p) => p.state)).toEqual(['Home', 'unknown'])
   })
 })

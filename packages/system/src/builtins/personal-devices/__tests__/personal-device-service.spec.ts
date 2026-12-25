@@ -172,6 +172,7 @@ function harness(): Harness {
           if (device.failRebind) throw new Error('rebind failed')
           device.installationId = installationId
         },
+        dropFormerOwnerPosition: async () => false,
         applyReport: async (report, now) => {
           // The real device awaits storage before it records the time of the report.
           await new Promise<void>((resolve) => setImmediate(resolve))
@@ -304,6 +305,17 @@ describe('register', () => {
     expect(theirs.deviceId).not.toBe(mine.deviceId)
     expect(h.owners.get(theirs.deviceId)).toBe('bob')
     expect(h.owners.get(mine.deviceId)).toBe('alice')
+  })
+
+  it('gives the new owner of a reassigned device a NEW record, and still takes a report on the old one', async () => {
+    const h = harness()
+    const old = await h.service.register({ ...registration('inst-a'), caller: alice })
+    h.owners.set(old.deviceId, 'bob')
+    const own = await h.service.register({ ...registration('inst-a'), caller: bob })
+    expect(own.deviceId).not.toBe(old.deviceId)
+    expect(
+      await h.service.report({ ...old, installationId: 'inst-a', at: T0, caller: bob }),
+    ).toEqual({ accepted: true })
   })
 
   it('serialises two concurrent registrations of one key into one device', async () => {

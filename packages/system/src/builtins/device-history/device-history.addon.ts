@@ -43,12 +43,13 @@ import {
   type ProviderRegistration,
   type CapCaller,
   type DeviceHistorySeriesInfo,
-  locationCapability,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
+import { ownerSinceInChain } from '../../auth/position-owner-since.js'
 import { positionPastCut } from '../../auth/scope-access.js'
 import { parseConfirmedStateChanged } from '../shared/device-state-changed.js'
-import { capSeriesKey, type SnapshotMap } from './capture/capture-engine.js'
+import type { SnapshotMap } from './capture/capture-engine.js'
+import { isPositionKey } from './position-series.js'
 import { DEFAULT_RETENTION, type RetentionPolicy } from './retention/retention.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import { HistoryRuntime } from './runtime/history-runtime.js'
@@ -87,11 +88,6 @@ const DEFAULT_CONFIG: DeviceHistoryConfig = {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** The series that say where a device was: every field of the `location` cap. */
-function isPositionKey(key: string): boolean {
-  return key.startsWith(capSeriesKey(locationCapability.name, ''))
 }
 
 /** A position series as someone who may read it from `cut` on sees it; none when all of it is older. */
@@ -202,8 +198,11 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     caller: CapCaller | undefined,
   ): Promise<number | null> {
     if (caller === undefined || caller.isAdmin) return null
-    const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
-    return positionPastCut(caller, device?.ownerSince)
+    const since = await ownerSinceInChain(
+      (id) => this.ctx.api.deviceManager.getDevice.query({ deviceId: id }),
+      deviceId,
+    )
+    return positionPastCut(caller, since)
   }
 
   private requireRuntime(): HistoryRuntime {

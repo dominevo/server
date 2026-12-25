@@ -45,7 +45,17 @@ const silent = {
   withTags: vi.fn(),
 }
 
-async function phoneOver(h: HistoryHarness): Promise<PersonalDevice> {
+/** What device-manager holds of the phone. */
+interface PhoneRow {
+  readonly ownerUserId: string
+  readonly ownerSince?: number
+}
+
+async function phoneOver(
+  h: HistoryHarness,
+  row: () => PhoneRow = () => ({ ownerUserId: 'u1' }),
+  restored: Record<string, Record<string, unknown>> = {},
+): Promise<PersonalDevice> {
   let runtime: IDeviceRuntimeState | null = null
   const ctx = {
     id: DEVICE_ID,
@@ -60,7 +70,7 @@ async function phoneOver(h: HistoryHarness): Promise<PersonalDevice> {
       metadata: {},
     },
     persistedConfig: { installationId: 'inst-1', userId: 'u1', kind: 'phone', model: 'Test' },
-    initialRuntimeState: {},
+    initialRuntimeState: restored,
     eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
     persistConfig: vi.fn(async () => {}),
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
@@ -79,6 +89,7 @@ async function phoneOver(h: HistoryHarness): Promise<PersonalDevice> {
       deviceManager: {
         registerDevice: { mutate: vi.fn(async () => ({})) },
         setMetadata: { mutate: vi.fn(async () => {}) },
+        getDevice: { query: async () => row() },
       },
       deviceHistory: {
         recordCapSamples: {
@@ -246,5 +257,95 @@ describe('a trail delivered hours late', () => {
       samples: [{ at: h.now() - HOUR, slice: { latitude: 10, longitude: 20 } }],
     })
     expect(result).toMatchObject({ accepted: 1, refused: [] })
+  })
+
+  describe('after a change of owner', () => {
+    const live = (device: PersonalDevice) =>
+      device.runtimeState.getCapState<LocationStatus>('location')
+
+    async function changedHands() {
+      const h = await makeHarness({ devices: { [DEVICE_ID]: DeviceType.PersonalDevice } })
+      history = h
+      const row: { now: PhoneRow } = { now: { ownerUserId: 'u1' } }
+      const device = await phoneOver(h, () => row.now)
+      const report = (locations: { latitude: number; longitude: number; fixAt: number }[]) =>
+        device.applyReport(
+          { deviceId: DEVICE_ID, installationId: 'inst-1', at: h.now(), locations },
+          h.now(),
+        )
+      const oldPlace = { latitude: 10, longitude: 20, fixAt: h.now() - HOUR }
+      await report([oldPlace])
+      h.advance(MINUTE)
+      const since = h.now()
+      row.now = { ownerUserId: 'u2', ownerSince: since }
+      h.advance(MINUTE)
+      /** The position history as the new owner reads it: everything from the change on. */
+      const asNewOwner = async () => {
+        await h.settle()
+        const answer = await h.runtime.query.query({
+          key: STAY_LATITUDE_KEY,
+          subject: { kind: 'device', deviceId: DEVICE_ID },
+          from: 0,
+          to: h.now(),
+          resolution: 'raw',
+          maxPoints: 5000,
+          notBefore: since,
+        })
+        return answer.series.flatMap((s) => [
+          ...(s.before === null ? [] : [s.before.value]),
+          ...s.points.map((p) => p.last),
+        ])
+      }
+      return { h, row, device, report, since, oldPlace, asNewOwner }
+    }
+
+    it('the live position is emptied, and the history records nothing of it afterwards', async () => {
+      const w = await changedHands()
+      const oldSlice = { ...live(w.device) }
+      expect(await w.device.dropFormerOwnerPosition()).toBe(true)
+      expect(live(w.device)).toMatchObject({ latitude: null, longitude: null, fixAt: null })
+      expect(await w.device.dropFormerOwnerPosition()).toBe(false)
+      // The history lost the old point, and its reconcile still finds the old slice in the mirror.
+      w.h.runtime.capture.forgetSeries({
+        key: STAY_LATITUDE_KEY,
+        subject: `d:${DEVICE_ID}`,
+        scope: '',
+      })
+      w.h.setSnapshots({ [DEVICE_ID]: { location: oldSlice } })
+      await w.h.runtime.reconcile()
+      expect(await w.asNewOwner()).toEqual([])
+    })
+
+    it('a phone started again after a change nobody told it about empties what it restored', async () => {
+      const w = await changedHands()
+      const again = await phoneOver(w.h, () => w.row.now, { location: { ...live(w.device) } })
+      await vi.waitFor(() => expect(live(again)?.latitude).toBeNull())
+    })
+
+    it('a late trail from before the change never moves the live position; the first fix after it does', async () => {
+      const w = await changedHands()
+      await w.device.dropFormerOwnerPosition()
+      const late = { latitude: 11, longitude: 21, fixAt: w.since - 1 }
+      expect((await w.report([w.oldPlace, late])).trail).not.toBe('not-recorded')
+      expect(live(w.device)?.latitude).toBeNull()
+      expect(await w.asNewOwner()).toEqual([])
+      w.h.advance(MINUTE)
+      await w.report([late, { latitude: 12, longitude: 22, fixAt: w.h.now() }])
+      expect(live(w.device)?.latitude).toBe(12)
+      expect(await w.asNewOwner()).toEqual([12])
+    })
+
+    it('an owner that cannot be read empties nothing', async () => {
+      const w = await changedHands()
+      const device = await phoneOver(
+        w.h,
+        () => {
+          throw new Error('hub down')
+        },
+        { location: { ...live(w.device) } },
+      )
+      expect(await device.dropFormerOwnerPosition()).toBe(false)
+      expect(live(device)?.latitude).toBe(10)
+    })
   })
 })

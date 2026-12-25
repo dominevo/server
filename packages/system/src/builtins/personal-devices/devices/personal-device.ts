@@ -19,40 +19,28 @@ import {
   locationCapability,
   networkLinkCapability,
 } from '@dominevo/types'
+import { ownerSinceInChain } from '../../../auth/position-owner-since.js'
 import { personalDeviceSchema } from '../config.js'
 import type {
   PersonalDeviceHandle,
   PersonalDeviceSnapshot,
   PersonalReportOutcome,
-  TrailOutcome,
 } from '../personal-device-ports.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import {
-  planLocationBatch,
   batteryStatusOf,
   networkLinkStatusOf,
   newReadings,
   readingValue,
   readingsCarriedBy,
 } from '../personal-device-state.js'
+import { LivePosition } from './live-position.js'
 import { personalReadingChildren } from './personal-reading-children.js'
 import { positionAccessSections } from './position-access-section.js'
 
 const LOCATION_CAP = locationCapability.name
 const BATTERY_CAP = batteryCapability.name
 const NETWORK_CAP = networkLinkCapability.name
-
-/**
- * Refusals that say "not now", not "never": the newest stored point could not be read, or the
- * history has not learnt this device's type yet (a personal device always has a real one).
- */
-const TEMPORARY_REFUSALS: ReadonlySet<string> = new Set(['unverifiable', 'not-a-real-device'])
-
-/**
- * How long a history that cannot take the trail holds the live position back. Past it the phone
- * moves on the map without its trail: a position hours old is worse than a gap in the past.
- */
-export const TRAIL_FAILURE_GRACE_MS: number = 3 * 60_000
 
 const BATTERY_UNKNOWN: BatteryStatus = {
   level: null,
@@ -85,9 +73,7 @@ export class PersonalDevice
   implements PersonalDeviceHandle
 {
   readonly features: readonly DeviceFeature[] = []
-  /** Since when the history takes no trail of this phone; null = it took the last one. */
-  private trailFailingSince: number | null = null
-  private trailLossLogged = false
+  private readonly position: LivePosition
 
   constructor(ctx: DeviceContext) {
     const cfg = personalDeviceSchema.parse(ctx.persistedConfig ?? {})
@@ -96,15 +82,38 @@ export class PersonalDevice
       role: roleOfKind(cfg.kind),
     })
     void this.updateSourceInfo({ id: cfg.installationId, system: 'personal-device' })
+    this.position = new LivePosition({
+      deviceId: this.id,
+      logger: this.ctx.logger,
+      read: () => this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
+      write: (status, now) =>
+        this.runtimeState.setCapState(LOCATION_CAP, { ...status, lastFetchedAt: now }),
+      record: (samples) =>
+        this.ctx.api.deviceHistory.recordCapSamples.mutate({
+          deviceId: this.id,
+          capName: LOCATION_CAP,
+          samples: [...samples],
+        }),
+      ownerSince: () =>
+        ownerSinceInChain(
+          (deviceId) => this.ctx.api.deviceManager.getDevice.query({ deviceId }),
+          this.id,
+        ),
+      trailRecorded: () => personalDeviceRegistry.trailRecorded(this.id),
+    })
   }
 
   override async onActivate(): Promise<void> {
     await super.onActivate()
     this.registerCaps()
     personalDeviceRegistry.addDevice(this)
+    // The owner may have changed while this process was down.
+    void this.dropFormerOwnerPosition()
   }
 
+  /** Also the shutdown of the provider: it decommissions every device through here. */
   override async removeDevice(): Promise<void> {
+    this.position.dispose()
     personalDeviceRegistry.removeDevice(this.id)
     await super.removeDevice()
   }
@@ -166,11 +175,15 @@ export class PersonalDevice
     void this.updateSourceInfo({ id: installationId })
   }
 
+  dropFormerOwnerPosition(): Promise<boolean> {
+    return this.position.dropFormerOwner()
+  }
+
   async applyReport(
     report: PersonalDeviceReportInput,
     now: number,
   ): Promise<PersonalReportOutcome> {
-    const trail = await this.applyLocations(report.locations, now)
+    const trail = await this.position.apply(report.locations, now)
     if (report.battery !== undefined) {
       this.runtimeState.setCapState(BATTERY_CAP, batteryStatusOf(report.battery, now))
     }
@@ -190,102 +203,6 @@ export class PersonalDevice
     if (fresh.length > 0) await this.reprobe()
     this.pushReadings(report, carried, now)
     return { ...trail, newReadings: fresh }
-  }
-
-  /**
-   * The trail goes to the device history FIRST, each fix at its own `fixAt`; then the live state
-   * moves once, to the newest fix. In the other order the live change (stamped at report time)
-   * would be the newest point of the series and the older fixes would be refused as out of order.
-   * A history that cannot take the trail NOW stops the live position too: moved, it would make the
-   * same fixes stale and the phone's next report could not bring them back (planning#1317). That
-   * holds for {@link TRAIL_FAILURE_GRACE_MS}; past it the position moves and those fixes are lost.
-   */
-  private async applyLocations(
-    locations: PersonalDeviceReportInput['locations'],
-    now: number,
-  ): Promise<Omit<PersonalReportOutcome, 'newReadings'>> {
-    if (locations === undefined) {
-      return {
-        trail: 'none',
-        locationsIgnored: null,
-        locationsApplied: 0,
-        locationsSorted: false,
-      }
-    }
-    const plan = planLocationBatch(
-      locations,
-      this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
-      now,
-    )
-    const newest = plan.applied[plan.applied.length - 1]
-    const trail =
-      newest === undefined
-        ? 'none'
-        : this.boundedOutcome(await this.recordTrail(plan.applied, now), now)
-    if (newest !== undefined && trail !== 'not-recorded') {
-      this.runtimeState.setCapState(LOCATION_CAP, { ...newest, lastFetchedAt: now })
-    }
-    return {
-      trail,
-      locationsIgnored:
-        plan.stale + plan.future > 0 ? { stale: plan.stale, future: plan.future } : null,
-      locationsApplied: trail === 'not-recorded' ? 0 : plan.applied.length,
-      locationsSorted: plan.sorted,
-    }
-  }
-
-  /** `not-recorded` for a bounded time only: after it the fixes are given up, and that is said once. */
-  private boundedOutcome(trail: TrailOutcome, now: number): TrailOutcome {
-    if (trail !== 'not-recorded') {
-      this.trailFailingSince = null
-      this.trailLossLogged = false
-      return trail
-    }
-    const since = this.trailFailingSince ?? now
-    this.trailFailingSince = since
-    if (now - since < TRAIL_FAILURE_GRACE_MS) return trail
-    if (!this.trailLossLogged) {
-      this.trailLossLogged = true
-      this.ctx.logger.warn(
-        'personal device location trail is losing points: the history takes none, the live position moves without it',
-        { tags: { deviceId: this.id }, meta: { failingForMs: now - since } },
-      )
-    }
-    return 'refused'
-  }
-
-  private async recordTrail(fixes: readonly LocationStatus[], now: number): Promise<TrailOutcome> {
-    const samples = fixes.flatMap((fix) =>
-      fix.fixAt === null ? [] : [{ at: fix.fixAt, slice: { ...fix, lastFetchedAt: now } }],
-    )
-    if (samples.length === 0) return 'none'
-    try {
-      const result = await this.ctx.api.deviceHistory.recordCapSamples.mutate({
-        deviceId: this.id,
-        capName: LOCATION_CAP,
-        samples,
-      })
-      if (result.refused.length > 0 || result.accepted < samples.length) {
-        const byReason: Record<string, number> = {}
-        for (const refusal of result.refused) {
-          byReason[refusal.reason] = (byReason[refusal.reason] ?? 0) + refusal.count
-        }
-        this.ctx.logger.warn('personal device location trail refused by the history', {
-          tags: { deviceId: this.id },
-          meta: { sent: samples.length, accepted: result.accepted, refused: byReason },
-        })
-      }
-      if (result.accepted > 0 || result.refused.length === 0) return 'recorded'
-      return result.refused.some((refusal) => TEMPORARY_REFUSALS.has(refusal.reason))
-        ? 'not-recorded'
-        : 'refused'
-    } catch (err: unknown) {
-      this.ctx.logger.warn('personal device location trail not recorded in the history', {
-        tags: { deviceId: this.id },
-        meta: { fixes: samples.length, error: err instanceof Error ? err.message : String(err) },
-      })
-      return 'not-recorded'
-    }
   }
 
   private pushReadings(

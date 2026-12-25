@@ -88,7 +88,10 @@ export interface QueryInput {
   readonly to: number
   readonly resolution: Tier | 'auto'
   readonly maxPoints: number
-  /** Nothing older is answered: no point, no bucket that opened before it, no held value. */
+  /**
+   * Nothing older is answered: no point, no bucket that opened before it, no held value, nor the
+   * first bucket after it when an older value was held into that one.
+   */
   readonly notBefore?: number
 }
 
@@ -215,11 +218,17 @@ export class HistoryQuery {
     const series: QuerySeries[] = []
     for (const [s, read] of reads) {
       const held = await this.before(chosen, s, input.from, meaning)
-      const before = held !== null && held.t < (notBefore ?? -Infinity) ? null : held
+      const heldIsOlder = held !== null && held.t < (notBefore ?? -Infinity)
+      const before = heldIsOlder ? null : held
       const points =
         read.tier === 'raw'
           ? rawPoints(read.rows, meaning, before?.value ?? null)
-          : rollupPoints(read.rows, meaning, before?.value ?? null)
+          : rollupPoints(
+              // The first bucket counts the time and the extremes of the value held into it.
+              heldIsOlder && !read.overflow ? read.rows.slice(1) : read.rows,
+              meaning,
+              before?.value ?? null,
+            )
       series.push({ scope: s.scope, before, points, derivedFrom: null })
     }
     return {

@@ -320,7 +320,7 @@ describe('a read that may not reach before a moment', () => {
     expect(own.series[0]?.before?.t).toBe(cut + 1)
   })
 
-  it('drops a rollup bucket that opened before it', async () => {
+  it('drops a rollup bucket that opened before it, and the next one: it counts the value held into it', async () => {
     const s = await seed()
     await fill(s.id, '1h', HOUR_MS, T0 - 6 * HOUR_MS, T0)
     const out = await query({
@@ -328,8 +328,15 @@ describe('a read that may not reach before a moment', () => {
       resolution: '1h',
       notBefore: T0 - 2.5 * HOUR_MS,
     })
-    expect(out.series[0]?.points.map((p) => p.t)).toEqual([T0 - 2 * HOUR_MS, T0 - HOUR_MS])
+    expect(out.series[0]?.points.map((p) => p.t)).toEqual([T0 - HOUR_MS])
     expect(out.series[0]?.before).toBeNull()
+    // With nothing older, nothing was held into the first bucket: it stays.
+    const whole = await query({
+      from: T0 - 24 * HOUR_MS,
+      resolution: '1h',
+      notBefore: T0 - 6 * HOUR_MS,
+    })
+    expect(whole.series[0]?.points).toHaveLength(6)
   })
 
   it('answers nothing for a window that ended before it', async () => {

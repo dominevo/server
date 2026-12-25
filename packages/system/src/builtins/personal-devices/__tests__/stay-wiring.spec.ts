@@ -5,6 +5,7 @@
 import {
   type CapCaller,
   createRecordsAccess,
+  EventCategory,
   type IPersonalDeviceAppProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
@@ -36,6 +37,10 @@ function quietLogger(): Record<string, unknown> {
   return logger
 }
 
+const dropFormerOwnerPosition = vi.fn(async () => false)
+/** The addon's subscriptions, to hand it an event. */
+const subscribers: { category: unknown; handler: (event: unknown) => void }[] = []
+
 const handle: PersonalDeviceHandle = {
   deviceId: PHONE,
   snapshot: () => ({
@@ -53,6 +58,7 @@ const handle: PersonalDeviceHandle = {
   rebind: async () => undefined,
   pairWith: async () => undefined,
   repointPairedWith: async () => undefined,
+  dropFormerOwnerPosition: () => dropFormerOwnerPosition(),
   applyReport: async () => ({
     locationsSorted: false,
     locationsIgnored: null,
@@ -94,7 +100,14 @@ async function boot(hubLanguage: string) {
     records,
     settings,
     logger: quietLogger(),
-    eventBus: { emit: () => {}, subscribe: () => () => {}, getRecent: () => [] },
+    eventBus: {
+      emit: () => {},
+      subscribe: (filter: { category?: unknown }, handler: (event: unknown) => void) => {
+        subscribers.push({ category: filter.category, handler })
+        return () => {}
+      },
+      getRecent: () => [],
+    },
     addDisposer: (fn: () => void) => disposers.push(fn),
     api: {
       deviceManager: { getDevice: { query: async () => ({ ownerUserId: 'alice' }) } },
@@ -141,6 +154,8 @@ beforeEach(() => {
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   })
   vi.setSystemTime(T0)
+  dropFormerOwnerPosition.mockClear()
+  subscribers.length = 0
   personalDeviceRegistry.addDevice(handle)
 })
 afterEach(async () => {
@@ -179,5 +194,27 @@ describe('the stays wired in the addon', () => {
       }),
     )
     expect(w.locales).toEqual(['de'])
+  })
+
+  it('a change of owner asks every phone to forget a former position, and the hourly pass asks again', async () => {
+    await boot('en')
+    const tell = (field: string) => {
+      for (const { category, handler } of subscribers) {
+        if (category === EventCategory.DeviceMetaChanged) handler({ data: { deviceId: 3, field } })
+      }
+    }
+    tell('name')
+    expect(dropFormerOwnerPosition).not.toHaveBeenCalled()
+    tell('ownerUserId')
+    expect(dropFormerOwnerPosition).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(STAY_ADDRESS_PASS_MS)
+    expect(dropFormerOwnerPosition).toHaveBeenCalledTimes(2)
+  })
+
+  it('a trail the history took on the retry of the device saves the closed stay too', async () => {
+    const w = await boot('en')
+    personalDeviceRegistry.trailRecorded(PHONE)
+    await vi.advanceTimersByTimeAsync(STAY_RUN_DELAY_MS)
+    await vi.waitFor(async () => expect(await w.rows()).toHaveLength(1))
   })
 })

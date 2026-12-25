@@ -28,6 +28,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
     rebind: vi.fn(),
     pairWith: vi.fn(),
     repointPairedWith: vi.fn(),
+    dropFormerOwnerPosition: vi.fn(async () => false),
     applyReport: vi.fn(),
   }
 }

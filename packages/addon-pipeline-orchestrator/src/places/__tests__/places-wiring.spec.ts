@@ -6,10 +6,10 @@ import {
   EventCategory,
   locationFix,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeFakeRecords } from '../../__tests__/fake-records.js'
 import { orchestratorRecordKinds } from '../../record-kinds.js'
-import { startPlaces } from '../places-wiring.js'
+import { PLACES_RECONCILE_MS, type PlacesWiringDeps, startPlaces } from '../places-wiring.js'
 
 const METERS_PER_DEGREE_LAT = 111_195
 
@@ -83,7 +83,7 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve))
 }
 
-async function makeWiring(bus: FakeBus) {
+async function makeWiring(bus: FakeBus, over: Partial<PlacesWiringDeps> = {}) {
   const fake = makeFakeRecords()
   await fake.records.declare(orchestratorRecordKinds)
   const wiring = startPlaces({
@@ -92,6 +92,8 @@ async function makeWiring(bus: FakeBus) {
     eventBus: bus.bus,
     isPersonalDevice: async () => false,
     writePresenceSlice: async () => {},
+    readLocationSlice: async () => null,
+    ...over,
   })
   return wiring
 }
@@ -127,5 +129,34 @@ describe('startPlaces', () => {
     await flush()
     expect((await wiring.provider.getMembership({ deviceId: '7' })).lastFixAt).toBeNull()
     wiring.stop()
+  })
+
+  it('an emptied phone writes presence unknown with no place in it, also when the event was lost', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const bus = makeBus()
+      const written: Readonly<Record<string, unknown>>[] = []
+      const slices: { location: Readonly<Record<string, unknown>> | null } = { location: null }
+      const wiring = await makeWiring(bus, {
+        isPersonalDevice: async () => true,
+        writePresenceSlice: async (_deviceId, slice) => {
+          written.push(slice)
+        },
+        readLocationSlice: async () => slices.location,
+      })
+      await wiring.provider.upsert({ name: 'Home', latitude: 45, longitude: 9 })
+      bus.deliver(locationEvent(7, 10, 2000))
+      await flush()
+      expect(written.at(-1)).toMatchObject({ state: 'Home', location: 'Home' })
+      // The phone forgot its position; its state change never arrived here.
+      slices.location = { ...locationFix({ now: 3000 }), lastFetchedAt: 3000 }
+      vi.advanceTimersByTime(PLACES_RECONCILE_MS)
+      await flush()
+      expect(written.at(-1)).toMatchObject({ state: 'unknown', location: null, gps: null })
+      wiring.stop()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

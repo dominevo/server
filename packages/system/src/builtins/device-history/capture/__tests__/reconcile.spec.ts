@@ -83,4 +83,56 @@ describe('reconcile', () => {
     await h.settle()
     expect(h.runtime.registry.all()).toHaveLength(0)
   })
+
+  it('dates a missed place by the slice, never by the reconcile: a new owner must not read it as theirs', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.PersonalDevice } })
+    const seen = h.now()
+    h.advance(FIVE_MIN)
+    h.setSnapshots({
+      '1': {
+        location: { latitude: 10, longitude: 20, fixAt: seen, lastChangedAt: seen },
+        presence: { state: 'Old house', location: null, gps: null, lastChangedAt: seen },
+      },
+    })
+    await h.runtime.reconcile()
+    await h.settle()
+    expect((await rawOf(h, 'cap:location.latitude', 1)).map((p) => p.ts)).toEqual([seen])
+    expect((await rawOf(h, 'cap:presence.state', 1)).map((p) => p.ts)).toEqual([seen])
+  })
+
+  it('leaves out a place older than the newest point, or one whose time is not known', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.PersonalDevice } })
+    const old = h.now()
+    h.advance(FIVE_MIN)
+    // The trail of a report is in the history, its live slice has not moved yet.
+    await h.runtime.capture.backfill(
+      1,
+      'location',
+      [{ at: h.now(), slice: { latitude: 12, longitude: 22 } }],
+      h.now(),
+    )
+    h.setSnapshots({
+      '1': {
+        location: { latitude: 10, longitude: 20, fixAt: old, lastChangedAt: old },
+        presence: { state: 'Old house', location: null, gps: null },
+      },
+    })
+    await h.runtime.reconcile()
+    await h.settle()
+    expect((await rawOf(h, 'cap:location.latitude', 1)).map((p) => p.value)).toEqual([12])
+    expect(await rawOf(h, 'cap:presence.state', 1)).toEqual([])
+    expect(h.runtime.status().capture.skipped).toMatchObject({ 'position-not-newer': 3 })
+  })
+
+  it('drops a place still waiting for the capture floor once the position is forgotten', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.PersonalDevice } })
+    emitState(h, 1, 'location', { latitude: 10, longitude: 20 })
+    h.advance(1_000)
+    emitState(h, 1, 'location', { latitude: 11, longitude: 21 })
+    h.advance(1_000)
+    emitState(h, 1, 'location', { latitude: null, longitude: null })
+    h.advance(FIVE_MIN)
+    await h.settle()
+    expect((await rawOf(h, 'cap:location.latitude', 1)).map((p) => p.value)).toEqual([10])
+  })
 })

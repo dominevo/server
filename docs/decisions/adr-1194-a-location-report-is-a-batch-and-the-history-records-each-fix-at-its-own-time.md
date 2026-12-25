@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/types/src/capabilities/personal-device-app.cap.ts
   - packages/system/src/builtins/personal-devices/devices/personal-device.ts
+  - packages/system/src/builtins/personal-devices/devices/live-position.ts
   - packages/system/src/builtins/device-history/capture/capture-engine.ts
 ---
 
@@ -42,14 +43,21 @@ and readings are applied, and the phone sends the fixes again. A refusal that wi
 for days. The 10 s spacing applies to the retry and is the longest it can wait.
 
 The live position waits for the history three minutes at most (`TRAIL_FAILURE_GRACE_MS`, counted from
-the first failed trail of the device). Past that a report moves it and is `accepted: true`, so the
-phone drops those fixes: until the history takes a trail again, its points are lost. A position that
-stays wrong on every screen for as long as the history is down is worse than a hole in the trail. One
-warning tagged with the device says that the trail is losing points; a trail that is taken ends the
-count.
+the first failed trail of the device). The device keeps the newest refused batch and a timer: at the
+bound it offers the batch to the history once more, then moves the live position with or without it,
+so a phone that goes silent after one refused report does not stay at its old place. A report that
+comes at the bound does the same and is `accepted: true`, so the phone drops those fixes. A position
+that stays wrong on every screen for as long as the history is down is worse than a hole in the
+trail. Each batch given up is one warning tagged with the device. A trail that is taken, or given up,
+ends the count: the next failure has its own three minutes. The timer goes with the device, on a
+removal and on a shutdown; the phone still has the fixes, because it was never told they were taken.
+
+The live position also waits when the owner of the device cannot be read, and it never moves to a fix
+from before the present owner had the device
+([D1250](adr-1250-a-closed-stay-is-saved-with-its-address-and-recomputed-from-the-last-one.md)).
 
 ## Enforcement
 
-Specs: `personal-device.spec.ts` (order, own-time samples, stale/future, sort, not-now against never),
+Specs: `personal-device.spec.ts` (order, own-time samples, stale/future, sort, not-now against never, the retry at the bound),
 `personal-device-late-trail.spec.ts` (a batch hours old over the real history, sent twice),
 `capture-engine.spec.ts` (backfill, refusals), `personal-device-report.spec.ts` (501 refused).

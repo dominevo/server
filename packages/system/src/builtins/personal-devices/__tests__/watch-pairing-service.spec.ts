@@ -74,6 +74,7 @@ function harness(
         device.pairedWith = phoneId
         device.installationId = installationId
       },
+      dropFormerOwnerPosition: async () => false,
       applyReport: async () => ({
         trail: 'none',
         locationsIgnored: null,

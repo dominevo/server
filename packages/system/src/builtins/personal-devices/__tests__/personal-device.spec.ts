@@ -7,7 +7,8 @@ import {
   type BatteryStatus,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PersonalDevice, TRAIL_FAILURE_GRACE_MS } from '../devices/personal-device.js'
+import { TRAIL_FAILURE_GRACE_MS } from '../devices/live-position.js'
+import { PersonalDevice } from '../devices/personal-device.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import type { PersonalReadingSink } from '../personal-device-registry.js'
 
@@ -33,7 +34,15 @@ const recordCapSamples = vi.fn(
   async (_call: RecordCall): Promise<RecordResult> => ({ accepted: 0, refused: [] }),
 )
 
+const getDevice = vi.fn(
+  async (_input: { deviceId: number }): Promise<{ ownerUserId: string; ownerSince?: number }> => ({
+    ownerUserId: 'u1',
+  }),
+)
+
 async function phone() {
+  getDevice.mockReset()
+  getDevice.mockResolvedValue({ ownerUserId: 'u1' })
   recordCapSamples.mockReset()
   recordCapSamples.mockImplementation(async (call) => ({
     accepted: call.samples.length,
@@ -82,6 +91,7 @@ async function phone() {
       deviceManager: {
         registerDevice: { mutate: vi.fn(async () => ({})) },
         setMetadata: { mutate: vi.fn(async () => {}) },
+        getDevice: { query: getDevice },
       },
       deviceHistory: { recordCapSamples: { mutate: recordCapSamples } },
     },
@@ -97,6 +107,8 @@ const BASE = { deviceId: 42, installationId: 'inst-1' }
 
 afterEach(() => {
   personalDeviceRegistry.removeDevice(42)
+  personalDeviceRegistry.onTrailRecorded(null)
+  vi.useRealTimers()
 })
 
 describe('PersonalDevice', () => {
@@ -350,7 +362,7 @@ describe('PersonalDevice', () => {
     expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(200)
   })
 
-  it('moves the live position after a bounded time of failure, and says once that the trail loses points', async () => {
+  it('moves the live position after a bounded time of failure, says that the trail loses points, and starts a new count', async () => {
     const { device } = await phone()
     recordCapSamples.mockRejectedValue(new Error('history is down'))
     quiet.warn.mockClear()
@@ -370,16 +382,18 @@ describe('PersonalDevice', () => {
     const late = start + TRAIL_FAILURE_GRACE_MS
     expect(await at(late, late)).toMatchObject({ trail: 'refused', locationsApplied: 1 })
     expect(live()).toBe(late)
-    await at(late + 60_000, late + 60_000)
-    expect(live()).toBe(late + 60_000)
     expect(lost()).toEqual([
       [expect.any(String), expect.objectContaining({ tags: { deviceId: 42 } })],
     ])
-    // The history is back: the next failure is a new one, and gets its own bound.
+    // The count ended with those fixes: a failure hours later is a new one, with its own bound.
+    const hoursLater = late + 5 * 3_600_000
+    expect((await at(hoursLater, hoursLater)).trail).toBe('not-recorded')
+    expect(live()).toBe(late)
+    // So is one after the history took a trail.
     recordCapSamples.mockResolvedValueOnce({ accepted: 1, refused: [] })
-    await at(late + 120_000, late + 120_000)
-    expect((await at(late + 180_000, late + 180_000)).trail).toBe('not-recorded')
-    expect(live()).toBe(late + 120_000)
+    await at(hoursLater + 60_000, hoursLater + 60_000)
+    expect((await at(hoursLater + 200_000, hoursLater + 200_000)).trail).toBe('not-recorded')
+    expect(live()).toBe(hoursLater + 60_000)
   })
 
   it.each([
@@ -446,5 +460,82 @@ describe('PersonalDevice', () => {
       expect.objectContaining({ tags: { deviceId: 42 } }),
     )
     personalDeviceRegistry.removeReading(42, 'steps', sink)
+  })
+
+  describe('a refused trail with no report after it', () => {
+    const NOW = 1_800_000_000_000
+    const fixes = (...at: number[]) => at.map((fixAt) => ({ latitude: 45, longitude: 9, fixAt }))
+    const live = (device: PersonalDevice) =>
+      device.runtimeState.getCapState<LocationStatus>('location')?.fixAt
+
+    async function refused() {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      vi.setSystemTime(NOW)
+      const { device } = await phone()
+      const told = vi.fn()
+      personalDeviceRegistry.onTrailRecorded(told)
+      recordCapSamples.mockRejectedValue(new Error('history is down'))
+      await device.applyReport({ ...BASE, at: NOW, locations: fixes(NOW - 2, NOW - 1) }, NOW)
+      return { device, told }
+    }
+
+    it('is tried once more at the bound; taken, the position moves and the stays are told', async () => {
+      const { device, told } = await refused()
+      recordCapSamples.mockClear()
+      recordCapSamples.mockResolvedValue({ accepted: 2, refused: [] })
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS - 1)
+      expect(live(device)).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(recordCapSamples.mock.calls.map(([c]) => c.samples.map((s) => s.at))).toEqual([
+        [NOW - 2, NOW - 1],
+      ])
+      expect(live(device)).toBe(NOW - 1)
+      expect(told).toHaveBeenCalledExactlyOnceWith(42)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('still refused, the position moves without it and says so', async () => {
+      const { device, told } = await refused()
+      quiet.warn.mockClear()
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS)
+      expect(live(device)).toBe(NOW - 1)
+      expect(told).not.toHaveBeenCalled()
+      expect(quiet.warn.mock.calls.some(([m]) => String(m).includes('losing points'))).toBe(true)
+    })
+
+    it('keeps the newest of the refused batches, counted from the first', async () => {
+      const { device } = await refused()
+      await vi.advanceTimersByTimeAsync(60_000)
+      const later = NOW + 60_000
+      await device.applyReport({ ...BASE, at: later, locations: fixes(later) }, later)
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS - 60_000)
+      expect(live(device)).toBe(later)
+    })
+
+    it('leaves no timer behind on a removal or a shutdown', async () => {
+      const { device } = await refused()
+      await device.removeDevice()
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS)
+      expect(live(device)).toBeNull()
+    })
+
+    it('does not move while the owner cannot be read, and tries again', async () => {
+      const { device } = await refused()
+      getDevice.mockRejectedValue(new Error('hub down'))
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS)
+      expect(live(device)).toBeNull()
+      getDevice.mockResolvedValue({ ownerUserId: 'u1' })
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS)
+      expect(live(device)).toBe(NOW - 1)
+    })
+
+    it('does not move to a fix of the former owner', async () => {
+      const { device } = await refused()
+      getDevice.mockResolvedValue({ ownerUserId: 'u2', ownerSince: NOW })
+      await vi.advanceTimersByTimeAsync(TRAIL_FAILURE_GRACE_MS)
+      expect(live(device)).toBeNull()
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })

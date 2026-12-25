@@ -58,11 +58,31 @@ had in the hub's language. The open stay is never saved: it is computed on reque
   owner, nobody, other owner is a change too; giving the device to anyone while a date exists dates it
   again, because the row no longer says who the last owner was (the same user coming back loses the
   past as well). A caller who is not an administrator reads from that date on: in `listStays` and
-  `getMovement`, and in `deviceHistory.query` and `listSeries` for the `location` series of any
-  device. The value held from before the date, a stay that began before it and a rollup bucket that
-  opened before it are dropped, not clipped. Nothing is deleted, and administrators read everything.
+  `getMovement`, and in `deviceHistory.query` and `listSeries` for the `location` and `presence`
+  series of any device (a presence state is the name of a place). The value held from before the
+  date, a stay that began before it, a rollup bucket that opened before it and the first one after
+  it when an older value was held into it are dropped, not clipped. Nothing is deleted, and
+  administrators read everything.
   A row a merge moves after a change of owner carries `formerOwner`, because the date goes with the
   record it came from; only administrators read it.
+- **The live position after a change of owner.** The live `location` and `presence` of a personal
+  device kept the last place of the former owner, for as long as the new one did not report. They
+  are emptied, not masked per read. The phone empties its own `location` when its fix is older than
+  `ownerSince`: on the event of the change, when it is activated, when the hub is reachable again and
+  in the hourly pass. The event only makes it quick, the stored fix and the date decide. A report
+  never moves the live position to a fix from before the date; such a fix still goes to the history
+  at its own time. The places engine answers an emptied location of a personal device by writing
+  presence `unknown` and dropping the membership row, so the same place is written again when the
+  new owner is there; an hourly check of the rows against the locations makes good a lost state
+  change. The reconcile of the device history dates a place by the time its slice was written, never
+  by the time of the reconcile, and leaves out one that is older than the newest point.
+- **What has no date.** A change of owner made before this version has no date: nothing is cut or
+  emptied for it. A device owned through a parent is cut by the date of the nearest ancestor that
+  carries an owner (the newest date on the way up counts), but moving a device under another parent
+  sets no date.
+- **Who gets the old record.** `register` matches the REGISTRANT, so the app of the new owner gets a
+  new record when it registers, and the old one stays the new owner's, with an empty position. A
+  report sent with the old device id from the same installation is still accepted from the new owner.
 - **What leaves the hub.** The address of EVERY closed stay of EVERY personal device is asked of the
   configured address service when the stay is saved, with no user asking. The default service is the
   public OpenStreetMap Nominatim, so on a hub that never changed the setting the places where people
@@ -86,4 +106,6 @@ No log line carries a coordinate or an address.
 
 `stay-recorder.spec.ts` runs the recorder and the readers over the real records engine,
 `personal-device-late-trail.spec.ts` over the real device history, and `stay-wiring.spec.ts` through
-the addon itself. `position-owner-cut.spec.ts` asks the device history as the new owner.
+the addon itself. `position-owner-cut.spec.ts` asks the device history as the new owner,
+`personal-device-late-trail.spec.ts` changes the owner of a live phone, `reconcile.spec.ts` dates the
+places a reconcile finds, and `places-engine.spec.ts` forgets a presence.

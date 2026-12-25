@@ -67,6 +67,12 @@ export interface PersonalDeviceHandle {
   pairWith(phoneId: number, installationId: string): Promise<void>
   /** A watch whose phone was folded into another record of the same phone: it follows the survivor. */
   repointPairedWith(phoneId: number): Promise<void>
+  /**
+   * Empty the live position when it is from before the present owner had the device (D1250); true
+   * when it was. Decided from the stored fix, so asking again is free. Never throws: an owner that
+   * cannot be read changes nothing and is logged.
+   */
+  dropFormerOwnerPosition(): Promise<boolean>
   /** Write the report's slices; `now` is the hub clock. */
   applyReport(report: PersonalDeviceReportInput, now: number): Promise<PersonalReportOutcome>
 }

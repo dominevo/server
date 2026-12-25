@@ -29,6 +29,7 @@ import {
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
 } from '@dominevo/types'
+import { ownerSinceInChain } from '../../auth/position-owner-since.js'
 import {
   purgeRetiredBuckets,
   retiredBucketRecordKinds,
@@ -244,6 +245,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     this.walkieDnd = walkie.dnd
     const stayStore = new StayStore(records)
     this.stayRecorder = this.buildStayRecorder(stayStore)
+    this.watchOwnerChanges()
     const removalHook = this.buildRemovalHook(push, walkie.removal)
     const stays = this.buildStays(stayStore)
     const app: IPersonalDeviceAppProvider = {
@@ -451,6 +453,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     })
+    // The devices activated before the hub answered could not read their owner.
+    this.dropFormerOwnerPositions()
     // A load that failed at boot (the hub was not reachable yet) is repeated here.
     void this.callLists?.load()
     const push = this.push
@@ -788,12 +792,42 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         return () => clearTimeout(timer)
       },
     })
-    const pass = setInterval(() => void recorder.pass(), STAY_ADDRESS_PASS_MS)
+    const pass = setInterval(() => {
+      void recorder.pass()
+      this.dropFormerOwnerPositions()
+    }, STAY_ADDRESS_PASS_MS)
+    // A trail the history took on the device's own retry: no report comes back to say so.
+    personalDeviceRegistry.onTrailRecorded((deviceId) => recorder.trailRecorded(deviceId))
     this.ctx.addDisposer(() => {
       clearInterval(pass)
+      personalDeviceRegistry.onTrailRecorded(null)
       recorder.dispose()
     })
     return recorder
+  }
+
+  /**
+   * The last place of a former owner leaves the live state (D1250). The event only makes it quick:
+   * each device decides from its own fix and the date the hub holds, so a lost event is made good
+   * by its activation and by the hourly pass. Every device is asked, not only the one named: the
+   * ownership can be that of a parent.
+   */
+  private watchOwnerChanges(): void {
+    this.subscribe({ category: EventCategory.DeviceMetaChanged }, (event) => {
+      if (event.data.field === 'ownerUserId') this.dropFormerOwnerPositions()
+    })
+  }
+
+  private dropFormerOwnerPositions(): void {
+    for (const handle of personalDeviceRegistry.all()) void handle.dropFormerOwnerPosition()
+  }
+
+  /** Since when a device belongs to its present owner, its own or a parent's; null = always. */
+  private ownerSince(deviceId: number): Promise<number | null> {
+    return ownerSinceInChain(
+      (id) => this.ctx.api.deviceManager.getDevice.query({ deviceId: id }),
+      deviceId,
+    )
   }
 
   private buildStays(saved: StayStore): StayService {
@@ -802,8 +836,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       saved,
       ownerOf: async (deviceId) =>
         (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
-      ownerSinceOf: async (deviceId) =>
-        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerSince ?? null,
+      ownerSinceOf: (deviceId) => this.ownerSince(deviceId),
     })
   }
 
