@@ -32,7 +32,7 @@ export function buildChromecastInstances(
       description: {
         role: 'devices',
         discovery: { mode: 'lan', scopedToInstance: false },
-        instanceMode: 'multiple',
+        instanceMode: 'single',
         kind: 'connection',
         canTest: false,
         kinds: [
@@ -41,12 +41,12 @@ export function buildChromecastInstances(
             label: 'Cast',
             functionCap: 'device-provider',
             role: 'devices',
+            addDevice: 'scan',
           },
         ],
       },
       formSchema: () => ({ sections: [] }),
       initialBody: (name): ChromecastConnectionBody => ({ name }),
-      addDevice: () => 'scan',
       configured: () => true,
       onChanged: () => undefined,
     },

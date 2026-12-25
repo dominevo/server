@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- All media renderers belong to one integration, so deleting it removes them
+
 ## [0.1.1] - 2026-12-25
 
 ### Added

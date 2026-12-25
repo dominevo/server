@@ -3,6 +3,7 @@ import {
   BaseDeviceProvider,
   integrationInstancesCapability,
   type ConfigUISchema,
+  type CreateDeviceOrigin,
   type CreateDeviceSpec,
   type DeviceConstructor,
   type DeviceSummary,
@@ -123,6 +124,7 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
 
   override async adoptDiscoveredDevice(input: {
     candidate: DiscoveryCandidate
+    integrationId?: string
   }): Promise<DeviceSummary> {
     const config = chromecastDeviceConfigSchema.parse(input.candidate.prefilledConfig)
     const stableId = this.generateStableId(DeviceType.MediaPlayer, config)
@@ -136,7 +138,11 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
     }
     this.pendingNames.set(config.castId, input.candidate.suggestedName)
     try {
-      return await this.createDevice({ type: DeviceType.MediaPlayer, config })
+      return await this.createDevice({
+        type: DeviceType.MediaPlayer,
+        config,
+        ...(input.integrationId !== undefined ? { integrationId: input.integrationId } : {}),
+      })
     } finally {
       this.pendingNames.delete(config.castId)
     }
@@ -155,6 +161,7 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
   protected async onCreateDevice(
     type: DeviceType,
     config: Record<string, unknown>,
+    origin: CreateDeviceOrigin = {},
   ): Promise<CreateDeviceSpec> {
     if (type !== DeviceType.MediaPlayer) {
       throw new Error(`provider-chromecast: cannot create a "${type}" device`)
@@ -164,6 +171,8 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
       meta: {
         type: DeviceType.MediaPlayer,
         name: this.pendingNames.get(parsed.castId) ?? parsed.model ?? 'Chromecast',
+        // With none given the device is registered without an owner: which one it gets is the hub's.
+        ...(origin.integrationId !== undefined ? { integrationId: origin.integrationId } : {}),
       },
       config: parsed,
     }
