@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { emptyLastRun } from '../clean-up.js'
+import { emptyChosenFolder } from '../clean-up.js'
 import { DISK_LIMIT_BYTES, diskRefusalOf, readDiskSpace } from '../disk-budget.js'
-import { ConversionSettingsSchema, sessionsFolderOf } from '../settings.js'
+import { ConversionSettingsSchema, ownFolderIn, sessionsFolderOf } from '../settings.js'
 import { recordingLogger } from './fixtures.js'
 
 const GB = 1024 ** 3
@@ -44,14 +44,34 @@ describe('the disk', () => {
     )
   })
 
+  it.each([
+    '',
+    '.',
+    '..',
+    'films',
+    '../../films',
+    './a',
+    '~/films',
+  ])('names no folder of its own in %j, which is not a full path', (chosen) => {
+    expect(ownFolderIn(chosen, 'hub-a')).toBeNull()
+  })
+
+  it('a parent inside a full path changes where, never what its folder is called', () => {
+    for (const chosen of ['/films', '/films/a/..', '/films/..', '/'])
+      expect(ownFolderIn(chosen, 'hub-a')).toMatch(/^\/(films\/)?dominevo-conversion\/hub-a$/)
+  })
+
   it('a start deletes what the last run left, and nothing beside it', async () => {
+    const id = '6f1c1b0e-6f0a-4d0e-9a53-0d6a0f5f2b11'
     const chosen = mkdtempSync(join(tmpdir(), 'convert-boot-'))
-    const dir = sessionsFolderOf({ enabled: true, tempFolder: chosen }, '/data/x', 'hub-a')
-    mkdirSync(join(dir, 'old-session'), { recursive: true })
-    writeFileSync(join(dir, 'old-session', 's3.m4s.part'), 'half')
+    const dir = sessionsFolderOf({ enabled: true, tempFolder: chosen }, '/data/x', id)
+    const old = join(dir, '0b8f6d0c-3d0e-4c55-8f43-6f3f1f0f7a22')
+    mkdirSync(old, { recursive: true })
+    writeFileSync(join(old, 's3.m4s.part'), 'half')
     writeFileSync(join(chosen, 'holiday.mkv'), 'mine')
     const logger = recordingLogger()
-    expect(await emptyLastRun(new Set([join(chosen, 'never-there'), dir]), logger)).toEqual([])
+    expect(await emptyChosenFolder(join(chosen, 'never-there'), id, logger)).toBe(true)
+    expect(await emptyChosenFolder(chosen, id, logger)).toBe(true)
     expect(existsSync(dir)).toBe(false)
     expect(existsSync(join(chosen, 'holiday.mkv'))).toBe(true)
     expect(logger.lines).toEqual([])

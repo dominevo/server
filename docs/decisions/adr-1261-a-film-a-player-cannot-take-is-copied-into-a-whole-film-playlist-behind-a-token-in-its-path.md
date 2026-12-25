@@ -62,7 +62,11 @@ that does not start.
   addresses and other protocols for ffmpeg to open.
 - **Nothing survives a restart.** The temporary folders are emptied before the plane is served: the one
   in use, and every one chosen earlier that may still hold files. In a chosen folder each hub has a
-  folder of its own, by a random id, so two hubs may share it.
+  folder of its own, by a random id, so two hubs may share it. The id counts only in the data folder it
+  was made in, where a mark that no backup carries names it too: a restored hub takes a new one.
+- **Nothing remembered is a path to delete.** The store keeps what was chosen; the path is built from it
+  and the id. In a chosen folder there is no recursive delete: a link, or one name this addon does not
+  write, and the whole folder is left alone with a warning.
 - **A disk that refuses ends the stream** (`converter-failed`, with the error): a deletion that failed is
   not retried, and the stream's folder is deleted as it ends.
 

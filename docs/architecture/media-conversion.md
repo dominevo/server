@@ -61,8 +61,10 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
 5 GB for all streams together, and no start that would leave less than 10 % of the disk free. About
 three minutes of film per stream are on the disk. The folder can be moved in the settings, to a full path;
 the addon writes in, and at start empties, only `dominevo-conversion/<id of this hub>` inside it. Two hubs
-may share a folder, except a hub restored from the other's backup, which has the same id. A folder chosen
-earlier is emptied at the next start, if its disk is there.
+may share a folder; a hub restored from a backup takes a new id (`hub-id.ts`), and what the old id left
+there stays. A folder chosen earlier is emptied at the next start, if its disk is there. A folder with
+anything in it that the addon did not write is left alone: `a folder for temporary films was left alone`
+says which, and why; delete it by hand.
 
 A shutdown waits 1.5 s: a child stuck in a read of a dead disk cannot be killed, and what it leaves goes
 at the next start.

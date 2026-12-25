@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A film can be opened as a stream when the player cannot take the file as it is (needs Media Conversion; the app uses it from the next app update)
 - A playback link and a film being converted stop working within seconds when its person loses the right to use Media, not only when the account is disabled
+- An administrator's playback links keep working while the rights of the other people cannot be read, for example just after the hub started
 
 ## [0.1.54] - 2026-12-25
 

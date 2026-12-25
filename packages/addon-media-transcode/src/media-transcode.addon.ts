@@ -3,7 +3,6 @@
  * copied, the sound copied or converted, and the result served as a segmented playlist (D1261).
  * Nothing survives a restart, on purpose: the folder of the last run is emptied before serving.
  */
-import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import {
   type AddonInitResult,
@@ -14,8 +13,9 @@ import {
   mediaTranscodeCapability,
   type ScopedSettingsScope,
 } from '@dominevo/types'
-import { emptyLastRun } from './clean-up.js'
+import { emptyChosenFolder, emptyDataFolder } from './clean-up.js'
 import { readDiskSpace } from './disk-budget.js'
+import { placesOfThisHub } from './hub-id.js'
 import { readFilm } from './runner.js'
 import { StreamSessions } from './sessions.js'
 import {
@@ -23,6 +23,7 @@ import {
   CONVERSION_CLUSTER_SCHEMA,
   type ConversionSettings,
   ConversionSettingsSchema,
+  dataSessionsFolder,
   type Places,
   PlacesSchema,
   sessionsFolderOf,
@@ -36,7 +37,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
   /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
-  private places: Places = { hubId: '', folders: [] }
+  private places: Places = { hubId: '', dataDir: '', chosen: [] }
 
   constructor() {
     super({})
@@ -63,21 +64,23 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   protected override async onScopedSettingsChanged(): Promise<void> {
     await this.readSettings()
     // The streams of the folder used until now are still there: it is emptied at the next start.
-    const { folders } = this.places
-    if (!folders.includes(this.folder())) await this.remember([...folders, this.folder()])
+    await this.remember(this.places.chosen)
   }
 
   private async readSettings(): Promise<void> {
     this.settings = await this.clusterSettings(SETTINGS_CAP, ConversionSettingsSchema).get()
   }
 
-  private async remember(folders: readonly string[]): Promise<void> {
-    this.places = { ...this.places, folders: [...folders] }
+  /** Keep which chosen folders may hold files: the ones named, and the one in use. */
+  private async remember(before: readonly string[]): Promise<void> {
+    const now = this.settings.tempFolder.trim()
+    const chosen = [...new Set([...before, ...(now === '' ? [] : [now])])]
+    this.places = { ...this.places, chosen }
     try {
-      await this.state(PLACES_KEY, PlacesSchema, this.places).set(this.places)
+      await this.state<Places | null>(PLACES_KEY, PlacesSchema.nullable(), null).set(this.places)
     } catch (error) {
       this.ctx.logger.warn('the folders to empty at the next start could not be saved', {
-        meta: { folders, error: errMsg(error) },
+        meta: { chosen, error: errMsg(error) },
       })
     }
   }
@@ -86,13 +89,16 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     const { ctx } = this
     const { logger } = ctx
     await this.readSettings()
-    const fresh: Places = { hubId: randomUUID(), folders: [] }
-    this.places = await this.state(PLACES_KEY, PlacesSchema, fresh).get()
+    const stored = await this.state(PLACES_KEY, PlacesSchema.nullable(), null).get()
+    this.places = await placesOfThisHub(stored, ctx.dataDir, logger)
     const ffmpegPath = await ctx.deps.ensureFfmpeg()
 
-    const own = sessionsFolderOf(ConversionSettingsSchema.parse({}), ctx.dataDir, this.places.hubId)
-    const left = await emptyLastRun(new Set([own, this.folder(), ...this.places.folders]), logger)
-    await this.remember([...new Set([...left, this.folder()])])
+    await emptyDataFolder(dataSessionsFolder(ctx.dataDir), logger)
+    const left: string[] = []
+    const inUse = this.settings.tempFolder.trim()
+    for (const chosen of new Set([...this.places.chosen, ...(inUse === '' ? [] : [inUse])]))
+      if (!(await emptyChosenFolder(chosen, this.places.hubId, logger))) left.push(chosen)
+    await this.remember(left)
 
     const sessions = new StreamSessions({
       source: (input) => ctx.api.mediaLibrary.conversionSource.query(input),

@@ -1,6 +1,10 @@
 import { type FileHandle, mkdir, open, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { segmentFile } from './playlist.js'
+import { parseResource, segmentFile } from './playlist.js'
+
+/** Whether a name is one this store gives: a segment, whole or being written. */
+export const isSegmentFile = (name: string): boolean =>
+  parseResource(name.replace(/\.part$/, ''))?.kind === 'segment'
 
 /**
  * The files of one stream. A segment has its name only once it is whole: it is written under

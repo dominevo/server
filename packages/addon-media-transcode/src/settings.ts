@@ -20,10 +20,23 @@ export type ConversionSettings = z.infer<typeof ConversionSettingsSchema>
 export const PlacesSchema = z.object({
   /** Names this hub's own folder in a chosen one, which another hub may have chosen too. */
   hubId: z.uuid(),
-  /** Every folder of its own that may still hold files: the next start empties them all. */
-  folders: z.array(z.string()),
+  /** The data folder the id was made in: with another one this is another hub (`hub-id.ts`). */
+  dataDir: z.string(),
+  /**
+   * The folders somebody chose where files may still be: the next start empties this hub's own
+   * folder in each. What was CHOSEN, never a path to delete.
+   */
+  chosen: z.array(z.string()),
 })
 export type Places = z.infer<typeof PlacesSchema>
+
+/** This hub's own folder in a chosen one; `null` when `chosen` is not a full path. */
+export function ownFolderIn(chosen: string, hubId: string): string | null {
+  return isAbsolute(chosen) ? join(chosen, OWN_FOLDER_ELSEWHERE, hubId) : null
+}
+
+/** The addon's own folder in its data folder, used when none was chosen. */
+export const dataSessionsFolder = (dataDir: string): string => join(dataDir, OWN_FOLDER)
 
 /** Never the chosen folder itself: other things live there, another hub's films among them. */
 export function sessionsFolderOf(
@@ -31,9 +44,8 @@ export function sessionsFolderOf(
   dataDir: string,
   hubId: string,
 ): string {
-  const chosen = settings.tempFolder.trim()
   // A relative path is refused when it is saved; one that got here anyway is not followed.
-  return isAbsolute(chosen) ? join(chosen, OWN_FOLDER_ELSEWHERE, hubId) : join(dataDir, OWN_FOLDER)
+  return ownFolderIn(settings.tempFolder.trim(), hubId) ?? dataSessionsFolder(dataDir)
 }
 
 /** Refuse a folder that would depend on where the addon happens to run. */

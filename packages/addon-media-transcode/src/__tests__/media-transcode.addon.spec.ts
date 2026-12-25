@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -67,7 +70,7 @@ describe('the addon', () => {
     return addon.updateScopedSettings('cluster', SETTINGS_CAP, { tempFolder })
   }
   const leave = (folder: string): string => {
-    const old = join(folder, 'old-session')
+    const old = join(folder, randomUUID())
     mkdirSync(old, { recursive: true })
     writeFileSync(join(old, 's1.m4s'), 'left')
     return old
@@ -126,6 +129,84 @@ describe('the addon', () => {
     await boot()
     expect(existsSync(before)).toBe(false)
     expect(existsSync(join(chosen, 'holiday.mkv'))).toBe(true)
+  })
+
+  const hubIdOf = (): string => {
+    const { places } = world.store
+    if (typeof places !== 'object' || places === null || !('hubId' in places))
+      throw new Error('no id')
+    return String(places.hubId)
+  }
+
+  // Everything named here is inside this spec's own temporary folder: if the check breaks, that is
+  // all it can delete. What is not a full path is judged where nothing is deleted (settings spec).
+  it('deletes nothing but its own files, whatever the stored list names', async () => {
+    await boot()
+    crash()
+    const hubId = hubIdOf()
+    const films = join(root, 'films')
+    mkdirSync(join(films, 'a'), { recursive: true })
+    writeFileSync(join(films, 'a', 'a.mkv'), 'film')
+    // Where a link or a foreign file makes the place not ours, though its name is right.
+    const target = leave(join(root, 'target', hubId))
+    const viaParent = join(root, 'link-parent')
+    mkdirSync(viaParent)
+    symlinkSync(join(root, 'target'), join(viaParent, 'dominevo-conversion'))
+    const viaId = join(root, 'link-id')
+    mkdirSync(join(viaId, 'dominevo-conversion'), { recursive: true })
+    symlinkSync(join(root, 'target', hubId), join(viaId, 'dominevo-conversion', hubId))
+    const beside = join(root, 'beside')
+    const besideOld = leave(join(beside, 'dominevo-conversion', hubId))
+    writeFileSync(join(besideOld, '..', 'a.mkv'), 'film')
+    const inside = join(root, 'inside')
+    const insideOld = leave(join(inside, 'dominevo-conversion', hubId))
+    writeFileSync(join(insideOld, 'a.mkv'), 'film')
+    const ours = leave(join(chosen, 'dominevo-conversion', hubId))
+
+    const refused = [viaParent, viaId, beside, inside]
+    const list = [films, `${films}/a/..`, `${root}/films/../films/a`, ...refused, chosen]
+    world.store = { ...world.store, places: { hubId, dataDir, chosen: list } }
+    const { logger } = await boot()
+    expect(readFileSync(join(films, 'a', 'a.mkv'), 'utf8')).toBe('film')
+    for (const kept of [target, besideOld, insideOld])
+      expect(readFileSync(join(kept, 's1.m4s'), 'utf8')).toBe('left')
+    expect(existsSync(ours)).toBe(false)
+    expect(
+      logger.lines
+        .filter((line) => line.message.includes('left alone'))
+        .map((line) => line.meta['dir']),
+    ).toEqual(refused.map((dir) => join(dir, 'dominevo-conversion', hubId)))
+  })
+
+  it.each([
+    [
+      'a whole copy of its data folder',
+      () => {
+        const copy = join(root, 'data-2')
+        cpSync(dataDir, copy, { recursive: true })
+        world = { ...world, dataDir: copy }
+      },
+    ],
+    // In a container every hub has the same path: the mark, in no backup, tells them apart.
+    [
+      'a new data folder of the same name',
+      () => rmSync(join(dataDir, 'identity'), { recursive: true }),
+    ],
+  ])('a hub restored in %s leaves the first hub its files, and has an id of its own', async (_w, restore) => {
+    await boot()
+    await choose(chosen)
+    const first = hubIdOf()
+    const live = leave(join(chosen, 'dominevo-conversion', first))
+    crash()
+    restore()
+    mkdirSync(world.dataDir, { recursive: true })
+    await boot()
+    expect(existsSync(live)).toBe(true)
+    const second = hubIdOf()
+    expect(second).not.toBe(first)
+    crash()
+    await boot()
+    expect(hubIdOf()).toBe(second)
   })
 
   it('refuses a folder that is not a full path, and keeps the one it had', async () => {

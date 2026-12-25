@@ -57,7 +57,7 @@ every id, and logs it. It is asked before the item is looked up, so the answer s
 - The person's internal id is readable in the URL a TV is given. It is not a name and not a credential.
 - A link whose person was deleted, disabled, or lost the Media right is refused with 403. Accounts and
   rights are read from the hub and held for 5 seconds, so a player's many requests cost one read; when they cannot be read the
-  link answers 503. A response already being sent to that link goes on to its end.
+  link answers 503, except that an administrator needs only the accounts. A response already being sent to that link goes on to its end.
 
 Rejected: **a link that carries nobody** (D1147 as it was), because a title hidden during a film stays
 reachable for hours by whoever holds the address. Rejected: **a table of live links** revoked when a

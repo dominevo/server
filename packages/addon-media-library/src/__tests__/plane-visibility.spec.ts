@@ -596,6 +596,11 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
       const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
       rig.accounts.features = false
       expect((await rig.get(video, {})).status).toBe(503)
+      // An administrator holds every right: only the accounts are needed to know it.
+      rig.accounts.list = [account('ann', { isAdmin: true })]
+      expect((await rig.get(video, {})).status).toBe(200)
+      rig.accounts.list = [account('ann')]
+      expect((await rig.get(video, {})).status).toBe(503)
       rig.accounts.features = true
       expect((await rig.get(video, {})).status).toBe(200)
     })
