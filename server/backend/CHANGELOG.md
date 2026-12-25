@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A WebSocket to an addon also carries the device a device credential is bound to, and an addon route never receives a caller header written by the client
 - The media library API reads and sets the age limit of a person
 - The live and recent event streams tell a non-administrator that an add-on's event happened, and no longer what it says: the title of a film that is ready could name one hidden from them
+- A device is always added under an integration: the hub picks the default one, creates it when the addon has none, and refuses with a reason instead of leaving the device without one
 
 ### Fixed
 

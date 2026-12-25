@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue knows the Net tools calls for file info, reading a part of a file and saving a text
 - The MCP tool descriptions no longer carry internal wording, and the tool that lists the notification rules no longer names a removed rule kind
 - The pairing, Coral and calibration answers of the MCP tools no longer carry internal decision numbers
-
 - The API catalogue knows the new fields of a personal device report
+- The camera tools let the hub choose the integration instead of refusing when a provider has several
+
 ## [0.1.83] - 2026-12-25
 
 ### Changed
