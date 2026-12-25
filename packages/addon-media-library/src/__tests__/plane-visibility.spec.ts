@@ -1,13 +1,15 @@
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, truncateSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import { createAddonDataPlaneFacility, proxyToUpstream } from '@dominevo/server/system'
 import type { AddonDataPlaneEndpoint } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ACCESS_MAX_AGE_MS } from '../block-set.js'
 import type { LibraryDb } from '../db.js'
 import { createFilePlaneHandler } from '../file-plane.js'
 import { createImagePlaneHandler } from '../img-plane.js'
 import { LibraryStore } from '../library-store.js'
+import { createLinkMakers, type DirectoryUser, LINK_MAKERS_MAX_AGE_MS } from '../link-makers.js'
 import { forPerson, type PersonPlaneHandler } from '../plane-access.js'
 import { mintPlaybackLinksFor } from '../playback-link.js'
 import { createLinkPlaneHandler } from '../playback-link-plane.js'
@@ -42,7 +44,15 @@ interface Rig {
     readonly reached: (count: number) => Promise<void>
     readonly release: () => void
   }
-  readonly breakBlockReads: (broken: boolean) => void
+  /** The next `reads` reads of the block rows fail. */
+  readonly breakBlockReads: (reads: number) => void
+  /** Writes of the block rows this process was never told about. */
+  readonly unseen: { writes: number }
+  /** The accounts the hub answers; `null` is a directory that cannot be read. */
+  readonly accounts: { list: readonly DirectoryUser[] | null; reads: number }
+  /** Make the film's file this long. */
+  readonly growMovie: (bytes: number) => void
+  readonly clock: { now: number }
   /** A request through the hub's real proxy to the addon's real listener, as whom the hub verified. */
   readonly get: (
     path: string,
@@ -88,24 +98,44 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
 
     let blockReads = 0
     let imageFetches = 0
-    let broken = false
+    let broken = 0
+    const unseen = { writes: 0 }
     let arrived = 0
     let gate: Promise<void> = Promise.resolve()
     const db: LibraryDb = {
       ...real.db,
+      versions: {
+        of: (collection) =>
+          real.db.versions.of(collection) - (collection === BLOCKS ? unseen.writes : 0),
+      },
       query: async (collection, filter, columns) => {
         if (collection === BLOCKS) {
           blockReads += 1
-          if (broken) throw new Error('store unreachable')
+          if (broken > 0) {
+            broken -= 1
+            throw new Error('store unreachable')
+          }
         }
         return real.db.query(collection, filter, columns)
       },
     }
-    const store = new LibraryStore(db, logger)
+    const clock = { now: NOW }
+    const accounts: Rig['accounts'] = {
+      list: ['ann', 'bob'].map((id) => ({ id, disabled: false })),
+      reads: 0,
+    }
+    const store = new LibraryStore(
+      db,
+      logger,
+      () => 'en',
+      () => clock.now,
+    )
     const roots = async (): Promise<readonly string[]> => [root]
     const access = { hiddenFrom: (userId: string) => store.blockedItemIds(userId), logger }
     const file = createFilePlaneHandler({
       lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
+      becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
+      recheckMs: 20,
       roots,
       logger,
     })
@@ -176,7 +206,15 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
       handler: createLinkPlaneHandler({
         ...access,
         secret: async () => 'secret',
-        now: () => NOW,
+        now: () => clock.now,
+        makerIsActive: createLinkMakers(
+          async () => {
+            accounts.reads += 1
+            if (accounts.list === null) throw new Error('directory unreachable')
+            return accounts.list
+          },
+          () => clock.now,
+        ),
         file,
         subtitle,
       }),
@@ -215,6 +253,10 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
           release,
         }
       },
+      accounts,
+      clock,
+      unseen,
+      growMovie: (bytes) => truncateSync(join(root, 'movie.mkv'), bytes),
       breakBlockReads: (value) => {
         broken = value
       },
@@ -303,7 +345,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
   })
 
   it('an unreadable block set serves nothing, says so in the log, and recovers', async () => {
-    rig.breakBlockReads(true)
+    rig.breakBlockReads(Number.POSITIVE_INFINITY)
     for (const id of [MOVIE, MISSING]) {
       const answer = await rig.get(`/file/${id}`, person('ann'))
       expect(answer.status).toBe(503)
@@ -312,7 +354,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     expect(
       rig.logger.lines.filter((line) => line.level === 'warn').map((l) => l.message),
     ).toContain('media request refused: what is hidden from this person cannot be read')
-    rig.breakBlockReads(false)
+    rig.breakBlockReads(0)
     expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(200)
   })
 
@@ -376,7 +418,119 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     expect(users.toSorted()).toEqual(['ann', 'bob'])
   })
 
+  it('two choices for one title made at the same time leave the later one, never both', async () => {
+    await Promise.all([
+      rig.store.setItemBlocks(MOVIE, ['ann']),
+      rig.store.setItemBlocks(MOVIE, ['bob']),
+    ])
+    expect((await rig.store.listBlocks()).map((row) => row.userId)).toEqual(['bob'])
+  })
+
+  it('a block that reached the store unseen is noticed within the maximum age', async () => {
+    expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(200)
+    // A write whose caller timed out: it lands later and nothing here counts it.
+    const known = rig.db.versions.of(BLOCKS)
+    await real.db.upsertMany(
+      BLOCKS,
+      ['userId', 'itemId'],
+      [{ userId: 'ann', itemId: MOVIE, blockedAt: 1 }],
+    )
+    rig.unseen.writes = rig.db.versions.of(BLOCKS) - known
+    rig.clock.now += ACCESS_MAX_AGE_MS
+    expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(404)
+  })
+
+  describe('a film already being sent', () => {
+    const SIZE = 256 * 1024 * 1024
+    /** No byte for this long: the addon sends nothing more (the hub's proxy keeps the client waiting). */
+    const IDLE_MS = 1_500
+    /** Read one chunk, act, then read on: the bytes received, and whether they stopped short of the end. */
+    const watch = async (
+      userId: string,
+      act: () => Promise<void> | void,
+    ): Promise<{ readonly bytes: number; readonly cut: boolean }> => {
+      rig.growMovie(SIZE)
+      const answer = await rig.get(`/file/${MOVIE}`, person(userId), { Range: 'bytes=0-' })
+      expect(answer.status).toBe(206)
+      const reader = answer.body?.getReader()
+      if (reader === undefined) throw new Error('no body')
+      let bytes = (await reader.read()).value?.length ?? 0
+      await act()
+      // Longer than several checks: a player with a full buffer reads nothing for a while.
+      await new Promise((done) => setTimeout(done, 200))
+      const idle = Symbol('idle')
+      for (;;) {
+        let timer: NodeJS.Timeout | undefined
+        const part = await Promise.race([
+          reader.read().catch(() => idle),
+          new Promise<typeof idle>((done) => {
+            timer = setTimeout(() => done(idle), IDLE_MS)
+          }),
+        ])
+        clearTimeout(timer)
+        if (typeof part === 'symbol') return { bytes, cut: true }
+        if (part.done) return { bytes, cut: false }
+        bytes += part.value.length
+      }
+    }
+
+    it('is cut when its title is hidden from that person', async () => {
+      const seen = await watch('ann', async () => {
+        await rig.store.setItemBlocks(MOVIE, ['ann'])
+      })
+      expect(seen.cut).toBe(true)
+      expect(seen.bytes).toBeLessThan(SIZE)
+      expect(rig.logger.lines.map((line) => line.message)).toContain(
+        'file stream ended early: hidden',
+      )
+    })
+
+    it('goes on for everybody else', async () => {
+      const seen = await watch('bob', async () => {
+        await rig.store.setItemBlocks(MOVIE, ['ann'])
+      })
+      expect(seen).toEqual({ bytes: SIZE, cut: false })
+    })
+
+    it('survives one answer that cannot be read, not a store that stays unreadable', async () => {
+      const brief = await watch('ann', async () => {
+        rig.clock.now += ACCESS_MAX_AGE_MS
+        rig.breakBlockReads(1)
+      })
+      expect(brief).toEqual({ bytes: SIZE, cut: false })
+      const long = await watch('ann', () => {
+        rig.clock.now += ACCESS_MAX_AGE_MS
+        rig.breakBlockReads(Number.POSITIVE_INFINITY)
+      })
+      expect(long.cut).toBe(true)
+      expect(rig.logger.lines.map((line) => line.message)).toContain(
+        'file stream ended early: access-unreadable',
+      )
+    })
+  })
+
   describe('a playback link', () => {
+    it.each([
+      ['deleted', []],
+      ['disabled', [{ id: 'ann', disabled: true }]],
+    ])('stops once the account of its person is %s', async (_n, list) => {
+      const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
+      expect((await rig.get(video, {})).status).toBe(200)
+      rig.accounts.list = list
+      rig.clock.now += LINK_MAKERS_MAX_AGE_MS
+      expect((await rig.get(video, {})).status).toBe(403)
+    })
+
+    it('is not judged when the accounts cannot be read, and reads them once for many requests', async () => {
+      const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
+      rig.accounts.list = null
+      expect((await rig.get(video, {})).status).toBe(503)
+      rig.accounts.list = [{ id: 'ann', disabled: false }]
+      const before = rig.accounts.reads
+      for (let i = 0; i < 5; i += 1) expect((await rig.get(video, {})).status).toBe(200)
+      expect(rig.accounts.reads - before).toBe(1)
+    })
+
     it('plays for a device that names nobody, as the person it was made for', async () => {
       await rig.store.setItemBlocks(MOVIE, ['ann'])
       const links = await linksOf('bob', MOVIE)

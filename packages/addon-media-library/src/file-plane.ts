@@ -44,6 +44,11 @@ const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
   ['.ts', 'video/mp2t'],
 ])
 
+/** How often a response still being sent asks whether its title was hidden from the person meanwhile. */
+export const DEFAULT_RECHECK_MS = 10_000
+/** This many answers in a row that cannot be read end the response, as an unreadable answer refuses a new one. */
+const RECHECK_FAILURES_MAX = 3
+
 /** A peer that takes no byte for this long while we hold the chunk is cut. */
 export const DEFAULT_STALL_MS = 30_000
 
@@ -52,12 +57,27 @@ export interface FilePlaneDeps {
   readonly lookup: (itemId: string, userId: string) => Promise<string | null>
   readonly roots: () => Promise<readonly string[]>
   readonly logger: IScopedLogger
+  /** Whether `itemId` was hidden from `userId` since it was looked up; throws when that cannot be read. */
+  readonly becameHidden: (itemId: string, userId: string) => Promise<boolean>
+  readonly recheckMs?: number
   readonly stallMs?: number
   /** A stream is about to be served: someone is playing. */
   readonly onStream?: () => void
 }
 
-export type PumpExit = 'finished' | 'client-closed' | 'stalled' | 'read-error'
+export type PumpExit =
+  | 'finished'
+  | 'client-closed'
+  | 'stalled'
+  | 'read-error'
+  | 'hidden'
+  | 'access-unreadable'
+
+/** Asks again and again whether a response may go on. */
+interface Recheck {
+  readonly everyMs: number
+  readonly hidden: () => Promise<boolean>
+}
 
 /** Stream `start..end` of `path` to `res`, honouring backpressure; never reads a chunk the socket has not taken. */
 function pump(
@@ -66,19 +86,47 @@ function pump(
   end: number,
   res: ServerResponse,
   stallMs: number,
+  recheck: Recheck,
 ): Promise<{ readonly exit: PumpExit; readonly sent: number }> {
   return new Promise((resolve) => {
     const file = createReadStream(path, { start, end })
     let sent = 0
     let settled = false
     let timer: NodeJS.Timeout | null = null
+    let next: NodeJS.Timeout | null = null
+    let failures = 0
     const settle = (exit: PumpExit): void => {
       if (settled) return
       settled = true
       if (timer !== null) clearTimeout(timer)
+      if (next !== null) clearTimeout(next)
       file.destroy()
       resolve({ exit, sent })
     }
+    const cut = (exit: PumpExit): void => {
+      if (settled) return
+      settle(exit)
+      res.destroy()
+    }
+    // One request can carry a whole film, so what was true when it started is asked again while it runs.
+    const askLater = (): void => {
+      if (!settled) next = setTimeout(ask, recheck.everyMs)
+    }
+    const ask = (): void => {
+      recheck.hidden().then(
+        (hidden) => {
+          failures = 0
+          if (hidden) cut('hidden')
+          else askLater()
+        },
+        () => {
+          failures += 1
+          if (failures >= RECHECK_FAILURES_MAX) cut('access-unreadable')
+          else askLater()
+        },
+      )
+    }
+    askLater()
     file.on('data', (chunk) => {
       const bytes = typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.length
       sent += bytes
@@ -114,6 +162,7 @@ function reject(res: ServerResponse, status: number, extra?: Record<string, stri
 /** The `file` plane: `GET|HEAD /<itemId>` direct-plays the catalogued file with real HTTP Range. */
 export function createFilePlaneHandler(deps: FilePlaneDeps): PersonPlaneHandler {
   const stallMs = deps.stallMs ?? DEFAULT_STALL_MS
+  const recheckMs = deps.recheckMs ?? DEFAULT_RECHECK_MS
   return async (req, res, userId) => {
     const method = req.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') return reject(res, 405, { Allow: 'GET, HEAD' })
@@ -183,7 +232,10 @@ export function createFilePlaneHandler(deps: FilePlaneDeps): PersonPlaneHandler 
       res.end()
       return
     }
-    const { exit, sent } = await pump(path, start, end, res, stallMs)
+    const { exit, sent } = await pump(path, start, end, res, stallMs, {
+      everyMs: recheckMs,
+      hidden: () => deps.becameHidden(itemId, userId),
+    })
     const line = {
       tags,
       meta: {

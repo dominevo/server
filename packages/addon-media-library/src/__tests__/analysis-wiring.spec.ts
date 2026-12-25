@@ -56,6 +56,7 @@ describe('what tells the analysis gate that someone is playing', () => {
     writeFileSync(join(root, 'movie.mkv'), Buffer.from('0123456789'))
     const handler = createFilePlaneHandler({
       lookup: async () => join(root, 'movie.mkv'),
+      becameHidden: async () => false,
       roots: async () => [root],
       logger: recordingLogger(),
       onStream: () => gate.notePlayback(),

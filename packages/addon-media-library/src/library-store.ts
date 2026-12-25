@@ -197,7 +197,7 @@ export class LibraryStore {
     private readonly markers: MarkerStore | null = null,
   ) {
     this.prefs = new PlaybackPrefs(db, logger, now)
-    this.blocks = new BlockSet(db, this.invalid(BLOCKS))
+    this.blocks = new BlockSet(db, this.invalid(BLOCKS), now)
   }
 
   /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
@@ -324,6 +324,15 @@ export class LibraryStore {
     return seen
   }
 
+  /**
+   * Whether a title that is being served was hidden from `userId` meanwhile. False for one the library
+   * no longer holds: that is not a choice about this person, and its file may still be read to the end.
+   */
+  async becameHidden(userId: string, itemId: string): Promise<boolean> {
+    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    return row !== undefined && (await this.visible(userId, [row])).length === 0
+  }
+
   /** Every block row, grouped by the admin views. */
   async listBlocks(): Promise<BlockRow[]> {
     return parseRows(
@@ -341,8 +350,18 @@ export class LibraryStore {
     return item
   }
 
-  /** Replace who may NOT see `itemId`: exactly `userIds` are blocked afterwards; empty unblocks it for everyone. */
-  async setItemBlocks(itemId: string, userIds: readonly string[]): Promise<readonly string[]> {
+  /**
+   * Replace who may NOT see `itemId`: exactly `userIds` are blocked afterwards; empty unblocks it for
+   * everyone. One replace of a title at a time: two that overlap would leave both choices standing.
+   */
+  setItemBlocks(itemId: string, userIds: readonly string[]): Promise<readonly string[]> {
+    return this.locked(`blocks\u0000${itemId}`, () => this.replaceItemBlocks(itemId, userIds))
+  }
+
+  private async replaceItemBlocks(
+    itemId: string,
+    userIds: readonly string[],
+  ): Promise<readonly string[]> {
     await this.requireBlockable(itemId)
     const wanted = [...new Set(userIds)]
     const before = parseRows(

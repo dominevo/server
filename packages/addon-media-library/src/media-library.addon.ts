@@ -35,6 +35,7 @@ import { settingsStoreDb } from './db-adapter.js'
 import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
+import { createLinkMakers } from './link-makers.js'
 import { createLinkPlaneHandler } from './playback-link-plane.js'
 import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
@@ -490,6 +491,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const access = { hiddenFrom: (userId: string) => store.blockedItemIds(userId), logger }
     const fileHandler = createFilePlaneHandler({
       lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
+      becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
       roots,
       logger,
       onStream: () => gate.notePlayback(),
@@ -517,6 +519,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       handler: createLinkPlaneHandler({
         secret: linkSecret,
         now: () => Date.now(),
+        makerIsActive: createLinkMakers(
+          async () => ctx.api.userManagement.listUsers.query(),
+          () => Date.now(),
+        ),
         file: fileHandler,
         subtitle: subtitleHandler,
         ...access,

@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createFilePlaneHandler } from '../file-plane.js'
-import { createLinkPlaneHandler } from '../playback-link-plane.js'
-import { createLinkSecret, type LinkSecretState } from '../playback-link-secret.js'
 import {
   buildPlaybackLinks,
+  PLAYBACK_LINK_EXP_BUCKET_MS,
   playbackLinkExpiry,
   playbackLinkTtlMs,
-  PLAYBACK_LINK_EXP_BUCKET_MS,
 } from '../playback-link.js'
+import { createLinkPlaneHandler } from '../playback-link-plane.js'
+import { createLinkSecret, type LinkSecretState } from '../playback-link-secret.js'
 import { createSubtitlePlaneHandler } from '../subtitle-plane.js'
 import { recordingLogger } from './helpers.js'
 
@@ -45,8 +45,10 @@ async function startRig(): Promise<Rig> {
   const handler = createLinkPlaneHandler({
     secret: async () => SECRET,
     now: () => clock.now,
+    makerIsActive: async () => true,
     file: createFilePlaneHandler({
       lookup: async (id) => catalogue.get(id) ?? null,
+      becameHidden: async () => false,
       roots: async () => [root],
       logger,
     }),

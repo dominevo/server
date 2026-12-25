@@ -172,7 +172,8 @@ has no hub-proxied plane today, so there is no cross-node path to one.
 
 The media-library planes are the example: `forPerson` turns the caller into a user id, and the store's
 one visibility rule answers "no such title" (404) for a hidden one. The block rows are held in memory and
-read again only after a write, so a Range or image request adds no read of the store. An image a browser
+read again after a write, or after 30 seconds, so a Range or image request adds no read of the store.
+A film already being sent asks again every ten seconds and ends when its title was hidden meanwhile. An image a browser
 already holds stays in that browser's cache for up to a day.
 
 ## A gated live picture for a watch: stream-broker `live` (D1188)

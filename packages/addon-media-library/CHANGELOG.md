@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A title hidden from a person can no longer be opened by them through a saved address: video, subtitles, scrub thumbnails and pictures answer as if it did not exist, and a link already given to a TV stops
 
+- Hiding a title from a person also stops a film they are already watching, within about ten seconds
+- A link given to a TV stops working when the person it was made for is deleted or disabled
+
 ## [0.1.49] - 2026-12-24
 
 ### Changed

@@ -11,6 +11,8 @@ export interface LinkPlaneDeps extends PlaneAccessDeps {
   /** The per-install signing secret; `null` while the store cannot give it (the plane then refuses everything). */
   readonly secret: () => Promise<string | null>
   readonly now: () => number
+  /** Whether the person a link was made for still has an enabled account; throws when that cannot be read. */
+  readonly makerIsActive: (userId: string) => Promise<boolean>
   /** The SAME handlers the authenticated planes use: Range, roots and the catalogue stay in one place. */
   readonly file: PersonPlaneHandler
   readonly subtitle: PersonPlaneHandler
@@ -45,6 +47,25 @@ export function createLinkPlaneHandler(deps: LinkPlaneDeps): PlaneHandler {
     const verified = parseVerifiedPlaybackLink(req.url ?? '/', secret, deps.now())
     if (verified === null) {
       deps.logger.info('playback link refused', { meta: { reason: 'bad-or-expired' } })
+      return refuse(res, 403)
+    }
+    let active: boolean
+    try {
+      active = await deps.makerIsActive(verified.userId)
+    } catch (error) {
+      deps.logger.warn('playback link refused: the accounts cannot be read', {
+        meta: {
+          reason: 'accounts-unreadable',
+          userId: verified.userId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      })
+      return refuse(res, 503)
+    }
+    if (!active) {
+      deps.logger.info('playback link refused: its person has no account any more', {
+        meta: { reason: 'no-account', userId: verified.userId },
+      })
       return refuse(res, 403)
     }
     res.setHeader('Referrer-Policy', 'no-referrer')

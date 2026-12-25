@@ -34,15 +34,20 @@ every id, and logs it. It is asked before the item is looked up, so the answer s
 
 ## Consequences
 
-- Hiding a title stops a film that is playing, on a TV too, at its next Range request. What the player
-  already buffered still plays.
+- Hiding a title stops a film that is playing, on a TV too: a new Range request is refused, and a response
+  still being sent is ended within about ten seconds, because one request can carry a whole film. That
+  costs one item read every ten seconds for each open stream. A single answer that cannot be read does not
+  end it; three in a row do. What the player already buffered still plays.
+- What an administrator chose is held in memory for at most 30 seconds even when no write was seen: a write
+  that timed out here can land in the store later, and nothing would announce it.
 - A per-person rule added later (an age limit) reaches links with no further work, because it belongs in
   the store's one visibility rule.
 - Links minted before this change are refused. The app mints a new one; a cast in progress across the
   update must be started again.
 - The person's internal id is readable in the URL a TV is given. It is not a name and not a credential.
-- A disabled or deleted user's link still works until it expires, as before: the link plane does not ask
-  the user directory.
+- A link whose person was deleted or disabled is refused with 403. The accounts are read from the user
+  directory and held for 5 seconds, so a player's many requests cost one read; when they cannot be read the
+  link answers 503. A response already being sent to that link goes on to its end.
 
 Rejected: **a link that carries nobody** (D1147 as it was), because a title hidden during a film stays
 reachable for hours by whoever holds the address. Rejected: **a table of live links** revoked when a
