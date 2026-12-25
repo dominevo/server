@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1986 method paths across 264 capabilities.
+ * Coverage: 1988 method paths across 264 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -125,6 +125,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'appRules.save': { capName: "app-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'appRules.setEnabled': { capName: "app-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'appRules.test': { capName: "app-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'apps.faceOf': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'apps.getNavBadges': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'apps.listApps': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'appSource.listApps': { capName: "app-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -1195,6 +1196,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.updateRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.cancel': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.getSupport': { capName: "notification-send", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSend.keepContent': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.raise': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSource.deleteRule': { capName: "notification-source", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSource.listKinds': { capName: "notification-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,

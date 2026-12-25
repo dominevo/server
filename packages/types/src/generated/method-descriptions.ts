@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1970 of 1986 methods.
+ * Coverage: 1972 of 1988 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -104,6 +104,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "appRules.save": "Create a rule, or change one the caller may change.",
   "appRules.setEnabled": "Switch one rule on or off.",
   "appRules.test": "Send now, once, what a rule with this config would send. Nothing is stored.",
+  "apps.faceOf": "What a notification of that addon wears when it goes straight to a phone: the name and the icon of the app the addon declares, the image kept as an artifact the phone can fetch. appId picks one when the addon declares several. null = it declares none.",
   "artifacts.derive": "Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the result is staged, under the source's owner and read policy unless read says otherwise.",
   "artifacts.describe": "The row of one artifact, or null for an unknown or malformed id.",
   "artifacts.importTicket": "Take the body another addon offered over ctx.peerBytes and store it staged. The ticket is a one-shot bearer for a body on this host: a ticket minted on another node is refused by name.",
@@ -1159,6 +1160,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.updateRule": "Update a notification rule; the full rule must be sent.",
   "notificationSend.cancel": "Cancel the caller's own not-yet-sent notifications by occurrence key.",
   "notificationSend.getSupport": "What this centre honours of a raise. Raise with a subject through raiseAboutSubject.",
+  "notificationSend.keepContent": "Keep the drawn blocks of a push made outside this centre, served under the references that push carries. Taken only from the core notifier (its stamp): it says whose each one is.",
   "notificationSend.raise": "Raise one notification for named recipients. Every recipient gets its own answer; the caller is the transport's stamp (an unstamped call is refused: caller-required).",
   "notificationSource.deleteRule": "Delete one rule.",
   "notificationSource.listKinds": "The rule kinds this addon offers, with their form, in the asked language.",

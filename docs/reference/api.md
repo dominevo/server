@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**264 capabilities · 1986 methods.**
+**264 capabilities · 1988 methods.**
 
 ## Method index
 
@@ -110,6 +110,7 @@
 | `appRules.removeUser` | mutation | admin | app-rules |
 | `appSource.listApps` | query | admin | app-source |
 | `apps.listApps` | query | protected | apps |
+| `apps.faceOf` | query | admin | apps |
 | `apps.getNavBadges` | query | protected | apps |
 | `artifacts.openUpload` | mutation | protected | artifacts |
 | `artifacts.importUrl` | mutation | protected | artifacts |
@@ -1179,6 +1180,7 @@
 | `notificationSend.raise` | mutation | admin | notification-send |
 | `notificationSend.getSupport` | query | admin | notification-send |
 | `notificationSend.cancel` | mutation | admin | notification-send |
+| `notificationSend.keepContent` | mutation | admin | notification-send |
 | `notificationSource.listKinds` | query | admin | notification-source |
 | `notificationSource.listRules` | query | admin | notification-source |
 | `notificationSource.saveRule` | mutation | admin | notification-source |
@@ -2307,7 +2309,7 @@
 
 ### `apps` → `apps.*`
 
-- **Source:** `packages/types/src/capabilities/apps.cap.ts:27`
+- **Source:** `packages/types/src/capabilities/apps.cap.ts:29`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppsAggregatorProvider`
@@ -2315,6 +2317,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listApps | `apps.listApps` | query | protected | `{}` | `AppInfoSchema[]` |
+| faceOf | `apps.faceOf` | query | admin | `{ addonId: string; appId?: string; language?: "en" \| "it" }` | `NotificationFaceSchema \| null` |
 | getNavBadges | `apps.getNavBadges` | query | protected | `{ appId: string }` | `Record<string, AppNavBadgeSchema>` |
 
 ### `artifacts` → `artifacts.*`
@@ -4879,7 +4882,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:680`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:686`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4952,7 +4955,7 @@
 
 ### `notification-send` → `notificationSend.*`
 
-- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:254`
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:303`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationSendProvider`
@@ -4962,6 +4965,7 @@
 | raise | `notificationSend.raise` | mutation | admin | `NotificationRaiseInputSchema` | `NotificationRaiseOutputSchema` |
 | getSupport | `notificationSend.getSupport` | query | admin | `{}` | `NotificationSendSupportSchema` |
 | cancel | `notificationSend.cancel` | mutation | admin | `NotificationCancelInputSchema` | `NotificationCancelOutputSchema` |
+| keepContent | `notificationSend.keepContent` | mutation | admin | `NotificationKeepContentInputSchema` | `NotificationKeepContentOutputSchema` |
 
 ### `notification-source` → `notificationSource.*`
 

@@ -7,17 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Summaries, grouped notifications and updates are drawn as lists, updates with a section per node; a notification an app raises carries the app's icon
+- A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
+- A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
+
 ## [0.1.98] - 2026-12-25
 
 ### Changed
 
 - Its widgets have Italian names and descriptions
 - A dashboard offers only cameras for its widgets
-### Changed
-
-- Summaries, grouped notifications and updates are drawn as lists, updates with a section per node; a notification an app raises carries the app's icon
-- A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
-- A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
 
 ## [0.1.97] - 2026-12-25
 

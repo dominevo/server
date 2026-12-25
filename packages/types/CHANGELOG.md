@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
+- A list in a notification draws long titles, details and values on several lines, up to four
+
 ## [0.1.150] - 2026-12-25
 
 ### Changed
@@ -23,10 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An add-on that offers several kinds of personal entries answers and changes an entry only for the person it belongs to
-### Changed
-
-- Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
-- A list in a notification draws long titles, details and values on several lines, up to four
 
 ## [0.1.148] - 2026-12-25
 
