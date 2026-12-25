@@ -23,6 +23,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useLiveEvent: () => undefined,
   useOptionalWidgetRegistry: () => page.registry,
   WidgetSlot: () => <p>Drawn by the addon</p>,
+  useDeviceManagerListAll: () => ({ data: [] }),
   DeviceValuePicker: (props: {
     fixedTypes?: readonly string[]
     onChange: (picked: { deviceId: number }) => void
