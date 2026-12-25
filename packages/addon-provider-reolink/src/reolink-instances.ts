@@ -302,6 +302,8 @@ export function reolinkInstancesProvider(
     return {
       ...instance,
       kind: known && !isHub ? REOLINK_DEFAULT_KIND : REOLINK_HUB_KIND,
+      // It may still be a migrated recorder: the hub must not put a camera under it.
+      ...(known || isHub ? {} : { kindUnread: true }),
       addDevice: isHub ? 'children' : 'scan',
     }
   }

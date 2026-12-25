@@ -45,9 +45,10 @@ describe('reolink instances provider: request path never asks the hub', () => {
     listAgain = () => provider.listInstances({})
 
     const listed = await provider.listInstances({})
-    expect(listed.map((i) => [i.id, i.addDevice])).toEqual([
-      ['hub-1', 'children'],
-      ['plain', 'scan'],
+    expect(listed.map((i) => [i.id, i.addDevice, i.kindUnread])).toEqual([
+      ['hub-1', 'children', undefined],
+      // Nothing is known about it yet, and it says so: the hub decides nothing on its kind.
+      ['plain', 'scan', true],
     ])
     expect((await provider.getInstance({ id: 'hub-1' }))?.addDevice).toBe('children')
     expect(hubCalls).toBe(0)

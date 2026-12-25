@@ -3,11 +3,11 @@
  * driven through the REAL provider methods with a fake `ctx.api`.
  */
 import { type AddonContext, type DeviceSummary, DeviceType } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ReolinkProviderAddon } from '../addon.js'
+import { type ReolinkHubConnection, readHubConnection } from '../hub-connection.js'
 import { cameraCreateMeta, findOwnedStandaloneCamera } from '../reolink-camera-redirect.js'
 import { classifyReolinkHost } from '../reolink-connection-test.js'
-import { readHubConnection, type ReolinkHubConnection } from '../hub-connection.js'
 import type { OnboardedReolinkDevice } from '../reolink-discovery-map.js'
 
 function connectionOf(extra: Record<string, unknown> = {}): ReolinkHubConnection {
@@ -22,33 +22,23 @@ function connectionOf(extra: Record<string, unknown> = {}): ReolinkHubConnection
   return read.connection
 }
 
-interface Harness {
-  readonly addon: TestAddon
-  readonly created: { name: string; integrationId?: string }[]
-  readonly createdDevices: Record<string, unknown>[]
-  readonly logs: { msg: string; tags?: Record<string, unknown> }[]
-}
+const REOLINK = 'provider-reolink'
 
 class TestAddon extends ReolinkProviderAddon {
   constructor(
     private readonly fake: AddonContext,
     private readonly onboarded: readonly OnboardedReolinkDevice[],
-    private readonly deviceCreate: (input: Record<string, unknown>) => Promise<DeviceSummary>,
   ) {
     super()
   }
   override get ctx(): AddonContext {
     return this.fake
   }
-  // biome-ignore lint/suspicious/useAwait: matches the base signature
-  override async createDevice(input: Parameters<ReolinkProviderAddon['createDevice']>[0]) {
-    return this.deviceCreate({ ...input })
+  override async createDevice(): Promise<DeviceSummary> {
+    throw new Error('the camera must be added through the hub, which decides its integration')
   }
   protected override listOnboardedForDiscovery() {
     return this.onboarded
-  }
-  ensure() {
-    return this.ensureDefaultIntegrationId()
   }
   add(connection: ReolinkHubConnection) {
     return this.addStandaloneCameraFromHubForm({
@@ -58,15 +48,18 @@ class TestAddon extends ReolinkProviderAddon {
   }
 }
 
-function harness(opts: {
-  readonly integrations?: readonly { id: string; addonId: string; name: string; info: object }[]
+interface HarnessOptions {
+  /** The addon's default integration, when the hub already has one. */
+  readonly defaultId?: string
   readonly onboarded?: readonly OnboardedReolinkDevice[]
-  readonly createFails?: boolean
-}): Harness {
-  const created: { name: string; integrationId?: string }[] = []
-  const createdDevices: Record<string, unknown>[] = []
+  /** The integration the hub says an existing device is in. */
+  readonly ownedBy?: string
+  readonly refusal?: Error
+}
+
+function harness(opts: HarnessOptions) {
+  const added: Record<string, unknown>[] = []
   const logs: { msg: string; tags?: Record<string, unknown> }[] = []
-  const rows = [...(opts.integrations ?? [])]
   const log = (msg: string, o?: { tags?: Record<string, unknown> }): void => {
     logs.push({ msg, ...(o?.tags !== undefined ? { tags: o.tags } : {}) })
   }
@@ -78,103 +71,93 @@ function harness(opts: {
     child: () => logger,
     withTags: () => logger,
   }
+  const rows =
+    opts.defaultId === undefined
+      ? []
+      : [{ id: opts.defaultId, addonId: REOLINK, name: 'Reolink', info: {} }]
   const fake = {
-    id: 'provider-reolink',
+    id: REOLINK,
     logger,
+    // No `integrationInstances`: making an integration is the hub's, never this addon's.
     api: {
       integrations: { list: { query: async () => rows } },
-      integrationInstances: {
-        createInstance: {
-          mutate: vi.fn(async (input: { name: string; addonId?: string }) => {
-            // The transport refuses an unpinned create (planning#993): this fake used to accept
-            // one, which is how the missing pin shipped.
-            if (input.addonId !== 'provider-reolink') {
-              throw new Error('integrationInstances.createInstance: addonId required')
-            }
-            await new Promise((r) => setTimeout(r, 5))
-            if (opts.createFails) throw new Error('refused')
-            const id = `int_${String(rows.length + 1).padStart(4, '0')}`
-            rows.push({ id, addonId: 'provider-reolink', name: input.name, info: {} })
-            created.push({ name: input.name })
-            return { id }
+      deviceManager: {
+        getDevice: {
+          query: async ({ deviceId }: { deviceId: number }) => ({
+            id: deviceId,
+            ...(opts.ownedBy !== undefined ? { integrationId: opts.ownedBy } : {}),
           }),
+        },
+        createDevice: {
+          mutate: async (input: Record<string, unknown>) => {
+            if (opts.refusal !== undefined) throw opts.refusal
+            added.push(input)
+            return {
+              id: 77,
+              name: 'E1',
+              integration: { id: 'int_0004', name: 'Reolink', created: true },
+            }
+          },
         },
       },
     },
   } as unknown as AddonContext // documented type boundary: a partial addon context, only the members these methods read
-  const addon = new TestAddon(fake, opts.onboarded ?? [], async (input) => {
-    createdDevices.push(input)
-    return {
-      id: 77,
-      name: String(input['config'] && (input['config'] as { name: string }).name),
-    } as DeviceSummary
-  })
-  return { addon, created, createdDevices, logs }
+  return { addon: new TestAddon(fake, opts.onboarded ?? []), added, logs }
 }
 
-describe('ensureDefaultIntegrationId', () => {
-  it('two concurrent saves on a fresh install make ONE default integration', async () => {
-    const h = harness({})
-    const [a, b] = await Promise.all([h.addon.ensure(), h.addon.ensure()])
-    expect(h.created).toHaveLength(1)
-    expect(a).toBe(b)
-  })
-
-  it('an existing default is reused, nothing is created', async () => {
-    const h = harness({
-      integrations: [{ id: 'int_0009', addonId: 'provider-reolink', name: 'Reolink', info: {} }],
-    })
-    expect(await h.addon.ensure()).toBe('int_0009')
-    expect(h.created).toHaveLength(0)
-  })
-
-  it('a refused create is the typed reason', async () => {
-    const h = harness({ createFails: true })
-    await expect(h.addon.ensure()).rejects.toMatchObject({
-      i18nCode: 'reolink.default-integration-unavailable',
-    })
-  })
-})
-
 describe('addStandaloneCameraFromHubForm', () => {
-  it('creates through the provider createDevice with the password and the default integration', async () => {
+  it('adds through the hub, names no integration and answers the one the hub chose', async () => {
     const h = harness({})
     const out = await h.addon.add(connectionOf())
-    expect(h.createdDevices).toHaveLength(1)
-    expect(h.createdDevices[0]).toMatchObject({
-      type: DeviceType.Camera,
-      integrationId: out.integrationId,
-      config: { host: '192.0.2.40', port: 9000, username: 'admin', password: 'secret-pw' },
-    })
-    expect(out.deviceId).toBe(77)
+    expect(h.added).toEqual([
+      {
+        addonId: REOLINK,
+        type: DeviceType.Camera,
+        config: expect.objectContaining({
+          host: '192.0.2.40',
+          port: 9000,
+          username: 'admin',
+          password: 'secret-pw',
+        }),
+      },
+    ])
+    expect(out).toMatchObject({ integrationId: 'int_0004', deviceId: 77, deviceName: 'E1' })
   })
 
-  it('a camera already owned by UID is reported, not added again, with a deviceId-tagged log', async () => {
+  it('a camera already owned by UID is reported under its own integration, not added again', async () => {
     const h = harness({
-      integrations: [{ id: 'int_0001', addonId: 'provider-reolink', name: 'Reolink', info: {} }],
+      defaultId: 'int_0001',
+      ownedBy: 'int_0003',
       onboarded: [{ deviceId: 5, name: 'Porch', uid: 'UID-1', host: '192.0.2.99' }],
     })
     const out = await h.addon.add(connectionOf({ uid: 'UID-1' }))
-    expect(h.createdDevices).toHaveLength(0)
-    expect(out).toMatchObject({ deviceId: 5, integrationId: 'int_0001' })
+    expect(h.added).toEqual([])
+    expect(out).toMatchObject({ deviceId: 5, integrationId: 'int_0003' })
     expect(h.logs.some((l) => l.tags?.['deviceId'] === 5)).toBe(true)
+  })
+
+  it('an owned camera with no integration answers the default one, or the typed reason', async () => {
+    const onboarded = [{ deviceId: 5, name: 'Porch', uid: 'UID-1' }]
+    const withDefault = harness({ defaultId: 'int_0001', onboarded })
+    expect(await withDefault.addon.add(connectionOf({ uid: 'UID-1' }))).toMatchObject({
+      integrationId: 'int_0001',
+    })
+    await expect(
+      harness({ onboarded }).addon.add(connectionOf({ uid: 'UID-1' })),
+    ).rejects.toMatchObject({ i18nCode: 'reolink.default-integration-unavailable' })
   })
 
   it('an NVR channel camera on the same host does NOT block the add', async () => {
     const h = harness({
-      integrations: [{ id: 'int_0001', addonId: 'provider-reolink', name: 'Reolink', info: {} }],
       onboarded: [{ deviceId: 8, name: 'NVR ch 2', host: '192.0.2.40', uid: 'CH-UID', channel: 2 }],
     })
     await h.addon.add(connectionOf())
-    expect(h.createdDevices).toHaveLength(1)
+    expect(h.added).toHaveLength(1)
   })
 
-  it('a refused default integration surfaces the typed reason and adds nothing', async () => {
-    const h = harness({ createFails: true })
-    await expect(h.addon.add(connectionOf())).rejects.toMatchObject({
-      i18nCode: 'reolink.default-integration-unavailable',
-    })
-    expect(h.createdDevices).toHaveLength(0)
+  it("the hub's refusal is the answer", async () => {
+    const h = harness({ refusal: new Error('the integration is switched off') })
+    await expect(h.addon.add(connectionOf())).rejects.toThrow('switched off')
   })
 })
 
