@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the Catalogue has two tabs, Titles and Calendar. Each followed title says how much is missing and which episode comes next, and "With missing" shows only the titles that lack something
 - Media: while a page loads, every part shows placeholders in its own place and in the shape of the result; before, they were drawn one over another at the top.
 - Media app: while a film's page loads, its facts and its story have their place already; the Play button of a series no longer waits for the season being looked at
+- Media app: a followed title opens a page of its own: how many episodes are in the library, missing and coming, then every season with what is missing; choosing the seasons and stop following are there
 
 ## [0.1.52] - 2026-12-25
 

@@ -327,51 +327,12 @@ describe('following', () => {
   })
 })
 
-describe('a followed title', () => {
-  const stop = async (): Promise<void> => {
-    fireEvent.click(await screen.findByTestId('media-followed-series:7'))
-    fireEvent.click(await screen.findByTestId('media-follow-stop'))
-  }
-
-  it('is let go only after a yes, and leaves the list on the hub’s answer', async () => {
-    const write = held()
-    let list: readonly unknown[] = [FOLLOWED]
-    open({ listFollowed: () => list, unfollow: write.answer })
-    await stop()
-    await waitFor(() => expect(sent('unfollow').map((m) => m.input)).toEqual([{ id: 'f1' }]))
-    expect(fakeHost.confirms.map((c) => c.title)).toEqual(['Stop following “Cinder Bay”?'])
-    expect(screen.getByTestId('media-followed-series:7')).toBeTruthy()
-    list = []
-    write.give({ removed: true })
-    await screen.findByText('You do not follow anything yet')
-  })
-
-  it('stays after a no, and after a refusal', async () => {
-    open({ listFollowed: [FOLLOWED], unfollow: refuse() }, (host) => {
-      host.isAdmin = true
-      host.confirmAnswer = false
-    })
-    await stop()
-    await waitFor(() => expect(fakeHost.confirms).toHaveLength(1))
-    expect(sent('unfollow')).toEqual([])
-    fakeHost.confirmAnswer = true
-    await stop()
-    await waitFor(() => expect(fakeHost.notices).toHaveLength(1))
-    expect(screen.getByTestId('media-followed-series:7')).toBeTruthy()
-  })
-
-  it('is followed from another season with the same call, the season in it', async () => {
-    const list = [{ ...FOLLOWED, seasonCount: 3 }]
-    open({ listFollowed: list, follow: { ...FOLLOWED, fromSeason: 2 } })
-    fireEvent.click(await screen.findByTestId('media-followed-series:7'))
-    fireEvent.click(await screen.findByTestId('media-follow-seasons'))
-    fireEvent.click(await screen.findByTestId('media-follow-season-2'))
-    await waitFor(() =>
-      expect(sent('follow').map((m) => m.input)).toEqual([
-        { kind: 'series', tmdbId: 7, fromSeason: 2 },
-      ]),
-    )
-  })
+it('a followed title opens its page', async () => {
+  open({ listFollowed: [FOLLOWED] })
+  fireEvent.click(await screen.findByTestId('media-followed-series:7'))
+  expect(fakeHost.navCalls).toEqual([
+    { method: 'push', args: ['Followed', { kind: 'series', tmdbId: 7 }] },
+  ])
 })
 
 describe('the titles and what they lack', () => {

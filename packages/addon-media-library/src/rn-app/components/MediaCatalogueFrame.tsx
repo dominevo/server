@@ -9,8 +9,9 @@ import { StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 
 export interface CatalogueCardProps {
-  readonly title: string
-  readonly count: string | null
+  /** Absent for a card that begins with what it holds. */
+  readonly title?: string
+  readonly count?: string | null
   /** The card is a column of its own, beside the others. */
   readonly column?: boolean
   /** What stands at the end of the card's head. */
@@ -20,22 +21,23 @@ export interface CatalogueCardProps {
 
 export function CatalogueCard({
   title,
-  count,
+  count = null,
   column = false,
   end,
   children,
 }: CatalogueCardProps): React.JSX.Element {
   const { colors } = useKitTheme()
-  const heading = (
-    <View style={styles.cardTitle}>
-      <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
-        {title}
-      </Text>
-      {count === null ? null : (
-        <Text style={[styles.count, { color: colors.foregroundMuted }]}>{count}</Text>
-      )}
-    </View>
-  )
+  const heading =
+    title === undefined ? null : (
+      <View style={styles.cardTitle}>
+        <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
+          {title}
+        </Text>
+        {count === null ? null : (
+          <Text style={[styles.count, { color: colors.foregroundMuted }]}>{count}</Text>
+        )}
+      </View>
+    )
   return (
     <View
       style={[

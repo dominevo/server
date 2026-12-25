@@ -17,9 +17,11 @@ import { episodeCode } from './media-progress.js'
 
 type Wire = Readonly<Record<string, unknown>>
 
-const isWire = (v: unknown): v is Wire => typeof v === 'object' && v !== null && !Array.isArray(v)
-const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null)
-const whole = (v: unknown): number | null =>
+export const isWire = (v: unknown): v is Wire =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+export const text = (v: unknown): string | null =>
+  typeof v === 'string' && v.length > 0 ? v : null
+export const whole = (v: unknown): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null
 
 /** How far ahead the calendar looks. */
@@ -151,7 +153,7 @@ export interface Clock {
 }
 
 /** A day in words: "today", or the date. */
-function dated(date: string, clock: Clock, todayKey: string, onKey: string): Phrase {
+export function dated(date: string, clock: Clock, todayKey: string, onKey: string): Phrase {
   const label = airLabel(date, clock.now, clock.language)
   return label.today ? { key: todayKey } : { key: onKey, values: { date: label.date } }
 }
@@ -212,12 +214,28 @@ function nextPhrase(item: NextEpisode, clock: Clock): Phrase {
   const code = episodeCode({ seasonNumber: item.season, episodeNumber: item.episode })
   if (item.airDate === dayKey(clock.now))
     return { key: 'media.catalogue.nextEpisodeCodeToday', values: { code } }
-  const date = noonOf(item.airDate).toLocaleDateString(clock.language, {
+  return {
+    key: 'media.catalogue.nextEpisode',
+    values: { code, date: weekdayDate(item.airDate, clock) },
+  }
+}
+
+/** "Thursday 31 Dec", the year only when it is not this one. */
+export function weekdayDate(date: string, clock: Clock): string {
+  const at = noonOf(date)
+  return at.toLocaleDateString(clock.language, {
     weekday: 'long',
     day: 'numeric',
     month: 'short',
+    ...(farAhead(at, clock) ? { year: 'numeric' } : {}),
   })
-  return { key: 'media.catalogue.nextEpisode', values: { code, date } }
+}
+
+/** Another year, and not just the next weeks of it: "2 Jan" said in December needs none. */
+function farAhead(at: Date, { now }: Clock): boolean {
+  return (
+    at.getFullYear() !== new Date(now).getFullYear() && Math.abs(at.getTime() - now) > 180 * DAY_MS
+  )
 }
 
 function weekday(date: string, language: string): string {
@@ -234,6 +252,16 @@ function seriesLine(
   if (seasons > 0) line.push({ key: 'media.catalogue.seasons', values: { count: seasons } })
   if (entry.fromSeason > 1)
     line.push({ key: 'media.catalogue.fromSeason', values: { season: entry.fromSeason } })
+  return [...line, ...seriesNews(entry, calendar, clock)]
+}
+
+/** What comes next of a series, as far as it is known. */
+function seriesNews(
+  entry: FollowedSeries,
+  calendar: readonly FollowCalendarItem[] | null,
+  clock: Clock,
+): readonly Phrase[] {
+  const line: Phrase[] = []
   if (entry.catalogRefreshedAt === null) return line
   if (entry.nextAirDate !== null) {
     const weekly = weeklyFrom(entry.id, calendar ?? [])
@@ -276,10 +304,13 @@ function seriesLine(
 function movieLine(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
   const line: Phrase[] = [{ key: 'media.catalogue.kindMovie' }]
   if (entry.year !== null) line.push({ key: 'media.catalogue.year', values: { year: entry.year } })
-  if (entry.hasFile || entry.catalogRefreshedAt === null) return line
-  if (entry.releaseDate === null) return [...line, { key: 'media.catalogue.noDate' }]
+  return [...line, ...movieNews(entry, clock)]
+}
+
+function movieNews(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
+  if (entry.hasFile || entry.catalogRefreshedAt === null) return []
+  if (entry.releaseDate === null) return [{ key: 'media.catalogue.noDate' }]
   return [
-    ...line,
     dated(
       entry.releaseDate,
       clock,
@@ -287,6 +318,15 @@ function movieLine(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
       isPast(entry.releaseDate, clock.now) ? 'media.catalogue.outSince' : 'media.catalogue.outOn',
     ),
   ]
+}
+
+/** The part of the line of a title that changes with time: what is out, what comes next. */
+export function followedNews(
+  entry: Followed,
+  calendar: readonly FollowCalendarItem[] | null,
+  clock: Clock,
+): readonly Phrase[] {
+  return entry.kind === 'series' ? seriesNews(entry, calendar, clock) : movieNews(entry, clock)
 }
 
 /** The line under a followed title. `calendar` is `null` while it is not known: no next episode is said. */

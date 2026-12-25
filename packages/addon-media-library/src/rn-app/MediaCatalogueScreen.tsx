@@ -10,35 +10,30 @@
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
-  EmptyState,
   FilterChips,
   SearchField,
   SegmentedTabs,
-  useConfirm,
   useKitIsAdmin,
   useKitTheme,
 } from '@dominevo/viewer-kit'
-import type { Followed } from '@dominevo/types'
 import { CALENDAR_SHAPE, MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
 import { MediaCatalogueFollowed, MediaCatalogueHits } from './components/MediaCatalogueFollowed.js'
 import { CatalogueCard, CatalogueStack } from './components/MediaCatalogueFrame.js'
-import { MediaFollowSheet } from './components/MediaFollowSheet.js'
 import {
+  CatalogueAdminOnly,
   CatalogueListSkeleton,
   CatalogueNotice,
-  usePhrases,
 } from './components/MediaCatalogueParts.js'
 import { MediaSkeleton } from './components/MediaSkeleton.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { useBottomInset } from './media-bottom-inset.js'
-import { CALENDAR_DAYS, followedLine, isForbidden, lacksSomething } from './media-catalogue.js'
+import { CALENDAR_DAYS, isForbidden, lacksSomething } from './media-catalogue.js'
 import { useMediaFrame } from './media-frame.js'
-import { moviePath, seriesPath } from './media-routes.js'
+import { followedPath } from './media-routes.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { useCatalogueWrites, useFollowCalendar, useFollowed } from './use-catalogue.js'
 import { useDebounced } from './use-debounced.js'
 import { useKeptScroll } from './use-kept-scroll.js'
-import { useMediaLanguage } from './use-media.js'
 import { useMediaNav } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -65,11 +60,7 @@ export function MediaCatalogueScreen(): React.JSX.Element {
           onRetry={() => void first.refetch()}
         />
       ) : refused ? (
-        <EmptyState
-          icon="library"
-          title={t('media.catalogue.adminOnly')}
-          body={t('media.catalogue.adminOnlyBody')}
-        />
+        <CatalogueAdminOnly />
       ) : (
         <CatalogueShadows />
       )}
@@ -79,18 +70,14 @@ export function MediaCatalogueScreen(): React.JSX.Element {
 
 function Catalogue(): React.JSX.Element {
   const t = useMediaT()
-  const language = useMediaLanguage()
   const { colors } = useKitTheme()
   const { framed } = useMediaFrame()
   const nav = useMediaNav()
-  const confirm = useConfirm()
-  const say = usePhrases()
   const scroll = useKeptScroll()
   const bottomInset = useBottomInset(SPACING['2xl'])
   const [tab, setTab] = useState<CatalogueTab>('titles')
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [text, setText] = useState('')
-  const [openedId, setOpenedId] = useState<string | null>(null)
   const settled = useDebounced(text, CATALOGUE_DEBOUNCE_MS).trim()
   const term = text.trim() === '' ? '' : settled
   const followed = useFollowed(true)
@@ -98,18 +85,6 @@ function Catalogue(): React.JSX.Element {
   const writes = useCatalogueWrites()
   // not read yet, or not at all: the rows then say nothing of a next episode
   const ahead = calendar.data ?? null
-  const opened = followed.data?.find((entry) => entry.id === openedId) ?? null
-
-  const unfollow = async (entry: Followed): Promise<void> => {
-    const sure = await confirm({
-      title: t('media.catalogue.unfollowTitle', { title: entry.title }),
-      message: t('media.catalogue.unfollowMessage'),
-      confirmLabel: t('media.catalogue.unfollow'),
-      cancelLabel: t('media.common.cancel'),
-      destructive: true,
-    })
-    if (sure) writes.unfollow(entry)
-  }
 
   const search = (
     <SearchField
@@ -153,7 +128,7 @@ function Catalogue(): React.JSX.Element {
         onlyMissing={onlyMissing}
         onShowAll={() => setOnlyMissing(false)}
         writes={writes}
-        onOpen={(entry) => setOpenedId(entry.id)}
+        onOpen={({ kind, tmdbId }) => nav.open(followedPath(kind, tmdbId))}
       />
     ) : (
       <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
@@ -229,19 +204,6 @@ function Catalogue(): React.JSX.Element {
           </>
         )}
       </ScrollView>
-      <MediaFollowSheet
-        entry={opened}
-        line={
-          opened === null ? '' : say(followedLine(opened, ahead, { now: Date.now(), language }))
-        }
-        onClose={() => setOpenedId(null)}
-        onOpenTitle={({ kind, libraryItemId }) => {
-          if (libraryItemId !== null)
-            nav.open(kind === 'series' ? seriesPath(libraryItemId) : moviePath(libraryItemId))
-        }}
-        onFromSeason={writes.follow}
-        onUnfollow={(entry) => void unfollow(entry)}
-      />
     </View>
   )
 }

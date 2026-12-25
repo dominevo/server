@@ -18,7 +18,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { useCapClient } from '@dominevo/viewer-kit'
-import type { Followed, FollowCalendarItem } from '@dominevo/types'
+import type { Followed, FollowCalendarItem, FollowEpisode } from '@dominevo/types'
 import {
   CALENDAR_DAYS,
   parseCalendarItem,
@@ -30,6 +30,7 @@ import {
   type CatalogueHit,
   type TitleKind,
 } from './media-catalogue.js'
+import { parseFollowEpisode } from './media-followed.js'
 import { MEDIA_CAP, MEDIA_KEY } from './use-media.js'
 import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
@@ -43,6 +44,7 @@ const FRESH_MS = 30_000
 const CATALOGUE_KEY = [...MEDIA_KEY, 'catalogue'] as const
 const FOLLOWED_KEY = [...CATALOGUE_KEY, 'followed'] as const
 const CALENDAR_KEY = [...CATALOGUE_KEY, 'calendar'] as const
+const EPISODES_KEY = [...CATALOGUE_KEY, 'episodes'] as const
 const HITS_KEY = [...CATALOGUE_KEY, 'hits'] as const
 const WRITE_KEY = [...CATALOGUE_KEY, 'write'] as const
 
@@ -84,6 +86,20 @@ export function useFollowCalendar(enabled: boolean): UseQueryResult<readonly Fol
         await ask(client, 'calendar', { days: CALENDAR_DAYS, includeToday: true }),
         parseCalendarItem,
       ),
+  })
+}
+
+/** Every episode of a followed series, out or not, and whether the library holds it. `null` asks nothing. */
+export function useFollowEpisodes(
+  followId: string | null,
+): UseQueryResult<readonly FollowEpisode[]> {
+  const client = useCapClient()
+  return useQuery({
+    queryKey: [...EPISODES_KEY, followId],
+    enabled: followId !== null,
+    staleTime: FRESH_MS,
+    queryFn: async () =>
+      parseList(await ask(client, 'followEpisodes', { followId }), parseFollowEpisode),
   })
 }
 
@@ -184,7 +200,8 @@ export interface CatalogueWrites {
     title: { readonly kind: TitleKind; readonly tmdbId: number; readonly title: string },
     fromSeason?: number,
   ) => void
-  readonly unfollow: (entry: Followed) => void
+  /** `onDone` runs once the hub said so, if who asked is still on screen. */
+  readonly unfollow: (entry: Followed, onDone?: () => void) => void
 }
 
 export function useCatalogueWrites(): CatalogueWrites {
@@ -214,6 +231,7 @@ export function useCatalogueWrites(): CatalogueWrites {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: FOLLOWED_KEY })
       void queryClient.invalidateQueries({ queryKey: CALENDAR_KEY })
+      void queryClient.invalidateQueries({ queryKey: EPISODES_KEY })
       void queryClient.invalidateQueries({ queryKey: [...MEDIA_KEY, 'absent-episodes'] })
     },
   })
@@ -227,12 +245,12 @@ export function useCatalogueWrites(): CatalogueWrites {
     [writing.join('\n')],
   )
   const start = useCallback(
-    (write: CatalogueWrite): void => {
+    (write: CatalogueWrite, onDone?: () => void): void => {
       const busy = queryClient
         .getMutationCache()
         .findAll({ mutationKey: WRITE_KEY, status: 'pending' })
         .some(({ state }) => isWrite(state.variables) && state.variables.key === write.key)
-      if (!busy) mutate(write)
+      if (!busy) mutate(write, onDone === undefined ? {} : { onSuccess: onDone })
     },
     [queryClient, mutate],
   )
@@ -248,13 +266,16 @@ export function useCatalogueWrites(): CatalogueWrites {
           title,
           ...(fromSeason === undefined ? {} : { fromSeason }),
         }),
-      unfollow: (entry) =>
-        start({
-          what: 'unfollow',
-          key: titleKey(entry.kind, entry.tmdbId),
-          id: entry.id,
-          title: entry.title,
-        }),
+      unfollow: (entry, onDone) =>
+        start(
+          {
+            what: 'unfollow',
+            key: titleKey(entry.kind, entry.tmdbId),
+            id: entry.id,
+            title: entry.title,
+          },
+          onDone,
+        ),
     }),
     [pending, start],
   )
