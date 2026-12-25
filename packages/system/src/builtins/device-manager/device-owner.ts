@@ -22,7 +22,7 @@ import {
 } from '@dominevo/types'
 import { collectDescendants } from './device-meta-actions.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
+import { DEVICE_ALREADY_OWNED, hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
 import { defaultKindOf, deviceKindsOf, shapeOfInstance } from './integration-shape.js'
 import { OpenAdds } from './open-adds.js'
 
@@ -90,9 +90,6 @@ interface CreatePlan {
 }
 
 export type OwnerPlan = ResolvedOwner | CreatePlan
-
-/** The refusal of a device another integration owns. */
-export const DEVICE_ALREADY_OWNED = 'system.device-already-owned'
 
 const NO_OWNER: ResolvedOwner = { kind: 'none' }
 

@@ -442,3 +442,6 @@ export function hasOwner(meta: PersistedDeviceMeta | undefined): meta is Persist
 } {
   return meta?.integrationId !== undefined && meta.integrationId !== ''
 }
+
+/** The refusal of a device another integration owns (D1256). */
+export const DEVICE_ALREADY_OWNED = 'system.device-already-owned'

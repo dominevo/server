@@ -6,13 +6,8 @@
 import { errMsg, type IScopedLogger, readErrorI18n, userError } from '@dominevo/types'
 import type { AdoptResult } from './adoption-job-engine.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
-import { hasOwner } from './device-meta-types.js'
-import {
-  DEVICE_ALREADY_OWNED,
-  type DeviceOwners,
-  type OwningIntegration,
-  type ResolvedOwner,
-} from './device-owner.js'
+import { DEVICE_ALREADY_OWNED, hasOwner } from './device-meta-types.js'
+import type { DeviceOwners, OwningIntegration, ResolvedOwner } from './device-owner.js'
 
 export interface OwnedCreationDeps {
   readonly owners: DeviceOwners
