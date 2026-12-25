@@ -1,7 +1,9 @@
 /** The widgets a person can add, and which devices each is for. */
 import { DeviceType } from '@dominevo/types'
+import type { CoreWidgetId } from '@dominevo/types/client'
 import type { WidgetMetadataEntry, WidgetRegistry } from '@dominevo/ui-library'
 import {
+  Calculator,
   CalendarDays,
   Cctv,
   ChartLine,
@@ -18,14 +20,15 @@ import {
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
 import { cardSizeOf } from '../widgets/card-sizes'
-import { CORE_WIDGETS, type DrawnWidgetId } from '../widgets/registry'
+import { CORE_WIDGETS } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 import { type Config, START_LIST } from './auto-draft'
 import { deviceKindsOf } from './device-kinds'
+import { START_VALUE } from './value-draft'
 
 export interface CoreOffer {
   readonly source: 'core'
-  readonly id: DrawnWidgetId
+  readonly id: CoreWidgetId
   readonly icon: LucideIcon
   /** The picker shows these only; without it, every device. */
   readonly deviceTypes?: readonly string[]
@@ -75,6 +78,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
   },
   { source: 'core', id: 'camera-events', icon: ScanEye, deviceTypes: [DeviceType.Camera] },
   { source: 'core', id: 'auto-list', icon: ListFilter, adminOnly: true },
+  { source: 'core', id: 'computed-value', icon: Calculator, adminOnly: true },
   { source: 'core', id: 'agenda', icon: CalendarDays },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
@@ -112,8 +116,10 @@ export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
 }
 
 /** What it shows is asked before it is added: an empty one would say nothing. */
-export const startConfigOf = (offer: WidgetOffer): Config | undefined =>
-  offer.id === 'auto-list' ? START_LIST : undefined
+export function startConfigOf({ id }: WidgetOffer): Config | undefined {
+  if (id === 'auto-list') return START_LIST
+  return id === 'computed-value' ? START_VALUE : undefined
+}
 
 /** Which device it is for is asked before it is added. */
 export const needsDevice = (offer: WidgetOffer): boolean =>

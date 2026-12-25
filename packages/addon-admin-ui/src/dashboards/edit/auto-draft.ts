@@ -81,6 +81,10 @@ export function draftRuleOf(raw: unknown): DeviceRule | null {
   return read.success ? read.data : null
 }
 
+/** What is not finished in a rule that `readDeviceRule` does not take yet. */
+export const ruleProblemKey = ({ rooms }: DeviceRule): string =>
+  rooms?.ids.length === 0 ? 'dashboards.auto.edit.noRoom' : 'dashboards.auto.edit.badRange'
+
 /** The number stays when only the comparison changes. */
 export function withOperator(test: DeviceRuleTest, operator: DeviceRuleOperator): DeviceRuleTest {
   const old = typeof test === 'string' ? 0 : test.value

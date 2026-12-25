@@ -1,16 +1,17 @@
 import { DeviceType } from '@dominevo/types'
-import { DrawnWidgetIdSchema } from '../../widgets/registry'
+import { CoreWidgetIdSchema } from '@dominevo/types/client'
 import { expect, it } from 'vitest'
 import { CORE_OFFERS, coreOfferOf, offersFor, sizeOf } from '../offers'
 
 it('offers every core widget, and to who is not an admin only what the hub gives them', () => {
   const ids = CORE_OFFERS.map(({ id }) => id)
-  expect([...ids].sort()).toEqual([...DrawnWidgetIdSchema.options].sort())
+  expect([...ids].sort()).toEqual([...CoreWidgetIdSchema.options].sort())
   const forAll = offersFor(false).map(({ id }) => id)
   expect(ids.filter((id) => !forAll.includes(id))).toEqual([
     'sensor-chart',
     'device-card',
     'auto-list',
+    'computed-value',
   ])
 })
 

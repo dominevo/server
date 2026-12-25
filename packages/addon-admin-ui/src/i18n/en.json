@@ -16281,7 +16281,8 @@
       "note": "Note",
       "camera-events": "Latest events",
       "device-card": "Device card",
-      "auto-list": "Automatic list"
+      "auto-list": "Automatic list",
+      "computed-value": "Computed value"
     },
     "tile": {
       "device": "Device",
@@ -16440,6 +16441,10 @@
         "auto-list": {
           "title": "Automatic list",
           "description": "The devices that match a rule now, like the lights left on"
+        },
+        "computed-value": {
+          "title": "Computed value",
+          "description": "One number out of several devices: a sum, a mean, how many are on"
         }
       },
       "settings": {
@@ -16679,12 +16684,10 @@
       "allClear": "No alarm",
       "none": "None now",
       "noDevice": "You have no device of this kind here",
-      "noneButUnread": "None found, {{count}} of {{total}} cannot be read",
       "checked_one": "{{count}} checked",
       "checked_other": "{{count}} checked",
       "more_one": "{{count}} more",
       "more_other": "{{count}} more",
-      "unread": "{{count}} of {{total}} cannot be read",
       "hubNeedsUpdate": "The hub needs an update to show this",
       "notUnderstood": "This version cannot read this rule",
       "edit": {
@@ -16733,6 +16736,63 @@
           "hide": "Hide the widget"
         },
         "badRange": "The first number must be the lower one"
+      },
+      "unread_one": "{{count}} of {{total}} cannot be read",
+      "unread_other": "{{count}} of {{total}} cannot be read",
+      "noneButUnread_one": "None found, {{count}} of {{total}} cannot be read",
+      "noneButUnread_other": "None found, {{count}} of {{total}} cannot be read"
+    },
+    "value": {
+      "op": {
+        "sum": "Sum",
+        "mean": "Mean",
+        "median": "Median",
+        "min": "Lowest",
+        "max": "Highest",
+        "difference": "Difference",
+        "count": "How many"
+      },
+      "of": {
+        "sum": "Sum of {{total}}",
+        "mean": "Mean of {{total}}",
+        "median": "Median of {{total}}",
+        "min": "Lowest of {{total}}",
+        "max": "Highest of {{total}}",
+        "difference": "Difference"
+      },
+      "partial": "{{op}}, {{used}} of {{total}}",
+      "outOf": "of {{total}}",
+      "countUnread_one": "{{count}} cannot be read",
+      "countUnread_other": "{{count}} cannot be read",
+      "none": {
+        "unread_one": "Not available: {{count}} of {{total}} readings cannot be read",
+        "unread_other": "Not available: {{count}} of {{total}} readings cannot be read",
+        "formula": "Not available: the formula gives no number",
+        "mixed": "Not available: the readings do not measure the same thing"
+      },
+      "edit": {
+        "op": "Calculation",
+        "readings": "Readings",
+        "firstLess": "The first less the second.",
+        "noReading": "Choose at least one reading",
+        "twoReadings": "Choose exactly two readings",
+        "sameThreshold": "Two colours start at the same number",
+        "unit": "Unit",
+        "decimals": "Decimals",
+        "automatic": "Automatic",
+        "colours": "Colours",
+        "lastReached": "The last number reached decides.",
+        "whenRead": "They can be set once a reading answers.",
+        "from": "From",
+        "tone": {
+          "normal": "Normal",
+          "warning": "Warning",
+          "danger": "Alarm"
+        },
+        "colour": "Colour",
+        "addThreshold": "Add a colour",
+        "removeThreshold": "Remove this colour",
+        "adminOnly": "Only an administrator can change what it is worked out from."
       }
     }
   }

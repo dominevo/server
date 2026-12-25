@@ -1,6 +1,11 @@
 /** The settings of one widget. They reach the draft together, with "Done". */
-import { readAutoList, type ResolvedWidget } from '@dominevo/types'
-import type { DashboardWidget } from '@dominevo/types/client'
+import {
+  type AutoWidgetId,
+  readAutoList,
+  readComputedValue,
+  type ResolvedWidget,
+} from '@dominevo/types'
+import { autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
 import { DeviceValuePicker, FormField, Select } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,9 +16,11 @@ import { autoName } from '../widgets/rule-texts'
 import { AutoListFields } from './AutoListFields'
 import { fittingSize } from './auto-draft'
 import { CamerasField } from './CamerasField'
+import { ComputedValueFields } from './ComputedValueFields'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
+import { storedValueOf } from './value-draft'
 import { WidgetFields, type WidgetFieldsProps } from './WidgetFields'
 import { withSetting } from './widget-options'
 
@@ -26,6 +33,9 @@ export interface WidgetContent {
 export interface WidgetChange extends WidgetContent {
   readonly size: GridSize
 }
+
+const fits = (auto: AutoWidgetId | null, config: DashboardWidget['config']): boolean =>
+  auto === null || (auto === 'auto-list' ? readAutoList(config) : readComputedValue(config)).ok
 
 const sizeKey = ({ w, h }: GridSize): string => `${w}x${h}`
 
@@ -48,7 +58,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const [devices, setDevices] = useState(widget.devices)
   const [deviceId] = devices
   const [config, setConfig] = useState(widget.config)
-  const isList = widget.source === 'core' && widget.widgetId === 'auto-list'
+  const auto = autoWidgetOf(widget)
   const [found, setFound] = useState<ResolvedWidget | null>(null)
   const cells = picked ?? fittingSize(found, columns) ?? size
   const ownName = autoName({ ...widget, config }, { t, language: i18n.language }) ?? props.ownName
@@ -71,11 +81,22 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     setSetting('series', '')
   }
 
+  // What nobody touched stays as it is, also when a newer hub wrote it.
+  const touched = config !== widget.config
+  const stored = auto === 'computed-value' && touched ? storedValueOf(config) : config
   const submit = (): void =>
-    onDone({ config: withSetting(config, 'title', title.trim()), devices, options, size: cells })
+    onDone({ config: withSetting(stored, 'title', title.trim()), devices, options, size: cells })
 
   const icon = core?.icon ?? null
   const count = core?.devices ?? 'one'
+  const autoFields = {
+    callerId: editing.callerId,
+    widget,
+    config,
+    isAdmin,
+    onChange: setConfig,
+    onAnswer: setFound,
+  }
   const content = (
     <>
       {count === 'many' && <CamerasField value={devices} onChange={setDevices} />}
@@ -104,16 +125,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           }))}
         />
       </FormField>
-      {isList ? (
-        <AutoListFields
-          callerId={editing.callerId}
-          widget={widget}
-          config={config}
-          isAdmin={isAdmin}
-          onChange={setConfig}
-          onAnswer={setFound}
-        />
-      ) : (
+      {auto === 'auto-list' && <AutoListFields {...autoFields} />}
+      {auto === 'computed-value' && <ComputedValueFields {...autoFields} />}
+      {auto === null && (
         <WidgetFields
           widget={{ ...widget, config, devices }}
           isAdmin={isAdmin}
@@ -122,10 +136,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       )}
     </>
   )
-  // A rule of a newer hub that nobody touched stays as it is.
   const incomplete =
     (count === 'many' && devices.length === 0) ||
-    (isList && config !== widget.config && !readAutoList(config).ok)
+    ((touched || props.isNew === true) && !fits(auto, stored))
   return (
     <SettingsDialog
       name={name}

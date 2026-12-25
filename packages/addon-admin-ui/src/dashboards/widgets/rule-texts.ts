@@ -6,9 +6,10 @@ import {
   type DeviceRule,
   groupTemplate,
   type ReadingQuantity,
+  readComputedValue,
   readDeviceRule,
 } from '@dominevo/types'
-import type { DashboardWidget } from '@dominevo/types/client'
+import { autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
 import type { TFunction } from 'i18next'
 import {
   Activity,
@@ -36,6 +37,7 @@ import {
   Pipette,
 } from 'lucide-react'
 import { numberText } from './number-text'
+import { madeOfText } from './value-texts'
 
 export type RuleKind = DeviceRule['kind']
 
@@ -103,7 +105,13 @@ export function ruleName({ kind, test }: DeviceRule, options: TextOptions): stri
 
 /** What an automatic widget is called without a name of its own; nothing for a rule of another version. */
 export function autoName(widget: DashboardWidget, options: TextOptions): string | undefined {
-  if (widget.source !== 'core' || widget.widgetId !== 'auto-list') return undefined
+  const kind = autoWidgetOf(widget)
+  if (kind === null) return undefined
+  const value = kind === 'computed-value' ? readComputedValue(widget.config) : null
+  if (value?.ok === false) return undefined
+  if (value !== null && value.spec.op !== 'count') {
+    return madeOfText(value.spec.op, value.spec.inputs.length, options.t)
+  }
   const read = readDeviceRule(widget.config['rule'])
   return read.ok ? ruleName(read.rule, options) : undefined
 }
