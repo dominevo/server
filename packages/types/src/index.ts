@@ -874,6 +874,7 @@ export {
   COMPUTED_VALUE_BOUNDS,
   computedFormulaProblem,
   type ComputedInput,
+  type ComputedInputRead,
   computedInputValue,
   type ComputedOfInputs,
   type ComputedOp,

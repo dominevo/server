@@ -122,7 +122,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "dashboards": ["create", "delete", "duplicate", "get", "list", "update"],
   "device-credentials": ["deleteDeviceCredential", "revokeDeviceCredential", "startEnrollment"],
   "device-manager": ["adoptionStartJob"],
-  "device-tiles": ["deleteGridPreset", "getCameraTiles", "getDetail", "getDeviceDesigns", "getGridPreset", "getOwnTileChoiceOptions", "getTileChoice", "getTiles", "listGridPresets", "listPresets", "listSections", "listSharedDesigns", "publishDesign", "readValues", "run", "runControl", "saveGridPreset", "setTileChoice", "unpublishDesign"],
+  "device-tiles": ["deleteGridPreset", "getCameraTiles", "getDetail", "getDeviceDesigns", "getGridPreset", "getOwnTileChoiceOptions", "getTileChoice", "getTiles", "listGridPresets", "listPresets", "listSections", "listSharedDesigns", "publishDesign", "readValues", "resolveWidgets", "run", "runControl", "saveGridPreset", "setTileChoice", "unpublishDesign"],
   "jobs": ["cancel", "collect", "dismiss", "get", "getSummary", "list"],
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
   "media-cast": ["control", "get", "list", "listTargets", "start", "stop"],

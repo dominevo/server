@@ -836,6 +836,7 @@ function world(opts: Opts = {}) {
     actions: () => actions,
     heroLayout: () => hero,
     catalogLookup: () => englishLookup,
+    deviceStates: () => ({ getAllSnapshots: async () => ({}) }),
     deviceList: () => ({
       ...deviceList,
       listAll: async (input) =>
@@ -1473,6 +1474,43 @@ describe('a device credential of a plain person (planning#1544)', () => {
         ok: true,
       })
     })
+  })
+})
+
+// The method a browser asks for a whole page of automatic widgets (planning#765), through the router.
+describe('resolveWidgets through the router', () => {
+  const scopes: UserScope[] = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  const switches = {
+    items: [
+      {
+        widgetId: 'w',
+        widget: 'auto-list',
+        config: { rule: { kind: 'switch', test: 'any' }, sort: 'name', limit: 50, empty: 'say' },
+      },
+    ],
+  }
+
+  it('is refused without a session, and answers a person with the devices they see', async () => {
+    const tiles = world({ subject: { isAdmin: false, scopes } })
+    const router = buildMountedCapRouterForTest('device-tiles', () => tiles.provider)
+    const ask = (user: AuthenticatedAgent | 'anonymous') =>
+      user === 'anonymous'
+        ? invokeProcedure(router, 'resolveWidgets', makeCtx('anonymous'), switches)
+        : invokeProcedure(router, 'resolveWidgets', { ...makeCtx('anonymous'), user }, switches)
+    expect(await ask('anonymous')).toMatchObject({ ok: false, code: 'UNAUTHORIZED' })
+    // Somebody signed in who was given nothing is refused at the gate.
+    expect(await ask(makeUser('user'))).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    const answer = await ask(makeUser('user', { id: CALLER.userId, scopes }))
+    expect(answer).toMatchObject({
+      ok: true,
+      value: { unchanged: false, widgets: [{ kind: 'list', widgetId: 'w' }] },
+    })
+    expect(JSON.stringify(answer)).not.toContain(`"deviceId":${OWNED_BY_OTHER}`)
   })
 })
 

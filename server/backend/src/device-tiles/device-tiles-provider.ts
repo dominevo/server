@@ -54,6 +54,7 @@ import {
   type IconKey,
   type ReadValueItem,
   type ReadValueResult,
+  type ResolvedWidget,
   type IDeviceTilesProvider,
   type IHeroLayoutProvider,
   type Locale,
@@ -76,6 +77,13 @@ import {
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { choiceMark, chosenOf, ownChoice, ownChoicesOf, type ChoiceMark } from './own-choice.js'
 import { readValues as readWidgetValues } from './read-values.js'
+import {
+  type DeviceStatesPort,
+  fleetReader,
+  type SharedReadClock,
+  sharedRead,
+} from './fleet-snapshot.js'
+import { resolveWidgets as resolvePage } from './resolve-widgets.js'
 import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
 import { followsControlDefault, isShownInNotification } from '../camera-controls/quick-control.js'
 import {
@@ -170,6 +178,10 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly heroLayout: () => HeroTilesPort | null
   /** The device list the sections are built from. */
   readonly deviceList: () => DeviceListPort | null
+  /** What the automatic lists and computed values are judged on. */
+  readonly deviceStates: () => DeviceStatesPort | null
+  /** The clock their shared read is spaced with; the real one unless a spec gives another. */
+  readonly clock?: SharedReadClock
   /** The readers behind the `node-metric` and `pipeline` value kinds (administrators only). */
   readonly clusterMetrics: ClusterMetricsReader
   /** The words of the framework catalogs in a language (the group and reading labels of a design). */
@@ -259,6 +271,16 @@ export function revisionOf(
     .update(JSON.stringify(choices.length === 0 ? [locale, rows] : [locale, rows, choices]))
     .digest('base64url')
 }
+
+const REAL_CLOCK: SharedReadClock = {
+  now: Date.now,
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}
+
+const revisionOfPage = (widgets: readonly ResolvedWidget[], watch: readonly number[]): string =>
+  createHash('sha1')
+    .update(JSON.stringify([widgets, watch]))
+    .digest('base64url')
 
 /** The rooms of `devices`, each device under its OWN area; a room with none of them is not listed. */
 function roomsOf(devices: readonly SectionDevice[], areas: readonly Area[]): TileLocation[] {
@@ -705,6 +727,45 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const items = await readItems(input)
     record('values', input.caller, () => deps.watch?.recordValues(input.caller, input.items, items))
     return { items }
+  }
+
+  const clock = deps.clock ?? REAL_CLOCK
+  const fleetNow = sharedRead(
+    fleetReader(
+      { deviceList: deps.deviceList, deviceStates: deps.deviceStates, deviceManager },
+      clock.now,
+    ),
+    clock,
+  )
+
+  const resolveWidgets: IDeviceTilesProvider['resolveWidgets'] = async (input) => {
+    const { userId } = input.caller
+    if (input.items.length === 0) {
+      return { unchanged: false, widgets: [], watch: [], revision: revisionOfPage([], []) }
+    }
+    try {
+      const fleet = await fleetNow()
+      // The rights are read after the house: what was taken away meanwhile is not shown.
+      const subject = await requireSubject(userId)
+      const { widgets, watch } = await resolvePage(
+        {
+          fleet,
+          deviceManager: deviceManager(),
+          sees: (deviceId) => mayView(subject, userId, deviceId),
+          now: clock.now,
+          logger: deps.logger,
+        },
+        input.items,
+      )
+      const revision = revisionOfPage(widgets, watch)
+      if (input.ifChangedSince === revision) return { unchanged: true }
+      return { unchanged: false, widgets: [...widgets], watch: [...watch], revision }
+    } catch (err) {
+      deps.logger.warn('automatic lists and computed values failed — a source could not be read', {
+        meta: { userId, widgets: input.items.length, error: errorText(err) },
+      })
+      throw new Error(UNAVAILABLE)
+    }
   }
 
   /**
@@ -1734,6 +1795,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     getOwnTileChoiceOptions,
     setTileChoice,
     readValues,
+    resolveWidgets,
     getDetail,
     getDeviceDesigns,
     getCameraTiles,

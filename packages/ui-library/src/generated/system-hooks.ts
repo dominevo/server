@@ -1562,6 +1562,9 @@ export const useDeviceTilesGetTiles: typeof trpc.deviceTiles.getTiles.useQuery =
 /** Generated alias around `trpc.deviceTiles.readValues.useQuery`. */
 export const useDeviceTilesReadValues: typeof trpc.deviceTiles.readValues.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.readValues.useQuery)
 
+/** Generated alias around `trpc.deviceTiles.resolveWidgets.useQuery`. */
+export const useDeviceTilesResolveWidgets: typeof trpc.deviceTiles.resolveWidgets.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.resolveWidgets.useQuery)
+
 /** Generated alias around `trpc.deviceTiles.getDetail.useQuery`. */
 export const useDeviceTilesGetDetail: typeof trpc.deviceTiles.getDetail.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getDetail.useQuery)
 
