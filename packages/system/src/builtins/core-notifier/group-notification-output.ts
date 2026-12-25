@@ -86,6 +86,8 @@ export interface GroupDeliveryReport {
 export interface MemberRef {
   readonly targetId: string
   readonly ref: string
+  /** Whose app it is: the one person the reference opens for. */
+  readonly ownerUserId: string
 }
 
 /** What a caller asks of one delivery beyond the notification itself. */
@@ -101,6 +103,17 @@ export interface GroupDeliverOptions {
    * that is logged.
    */
   readonly beforePush?: (refs: readonly MemberRef[]) => Promise<void>
+  /**
+   * Keep what the app draws for these references, after `beforePush`. Only when it answers `true`
+   * does each app member's push name its `content/<ref>`; it never holds the push back.
+   */
+  readonly keepContent?: (refs: readonly MemberRef[]) => Promise<boolean>
+}
+
+/** The references one delivery handed out, and whether each opens a content. */
+interface MintedRefs {
+  readonly byTarget: ReadonlyMap<string, MemberRef>
+  readonly withContent: boolean
 }
 
 export interface GroupNotificationOutputDeps {
@@ -320,9 +333,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
   function openInAppFor(
     notification: Notification,
     target: NotificationTargetRef,
-    minted: ReadonlyMap<string, string> | undefined,
+    minted: MintedRefs,
   ): NotificationOpen | undefined {
-    const deliveryRef = minted?.get(target.id)
+    const deliveryRef = minted.byTarget.get(target.id)?.ref
     if (deliveryRef === undefined || notification.clickUrl !== undefined) return undefined
     return decideOpenTarget({ subject: { kind: 'delivery', deliveryRef } })
   }
@@ -337,7 +350,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     byKind: ReadonlyMap<string, TargetKindCaps>,
     isTest: boolean,
     earlier: readonly MemberOutcome[],
-    minted: ReadonlyMap<string, string> | undefined,
+    minted: MintedRefs,
     handedOff: Set<string>,
   ): Promise<MemberOutcome> {
     const tags = {
@@ -421,7 +434,12 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     }
     const own = notificationForMember(group, member, notification, face, target.kind, ownCaps)
     const opens = openInAppFor(own, target, minted)
-    const shaped = shapeForMember(member, opens === undefined ? own : { ...own, open: opens })
+    const drawn = minted.withContent ? minted.byTarget.get(target.id)?.ref : undefined
+    const shaped = shapeForMember(member, {
+      ...own,
+      ...(opens === undefined ? {} : { open: opens }),
+      ...(drawn === undefined ? {} : { deliveryRef: drawn, content: `content/${drawn}` }),
+    })
     try {
       // From here the push may have left, whatever comes back.
       handedOff.add(member.targetId)
@@ -536,17 +554,25 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     const unreadableHolders = read.unreadable.map((holder) => holder.addonId)
     // An external post: every app member with an owner gets its reference now, kept by the caller
     // before the first push (a reference is never sent that nothing could resolve).
-    const minted = new Map<string, string>()
-    if (options?.openInApp === true && notification.clickUrl === undefined) {
+    const minted = new Map<string, MemberRef>()
+    let withContent = false
+    if (
+      options?.openInApp === true &&
+      (notification.clickUrl === undefined || options.keepContent !== undefined)
+    ) {
       for (const member of members) {
         const target = targets.get(member.targetId)
         if (target?.kind === DOMINEVO_APP_TARGET_KIND && target.ownerUserId !== undefined) {
-          minted.set(member.targetId, mintDeliveryRef())
+          minted.set(member.targetId, {
+            targetId: member.targetId,
+            ref: mintDeliveryRef(),
+            ownerUserId: target.ownerUserId,
+          })
         }
       }
       if (minted.size > 0 && options.beforePush !== undefined) {
         try {
-          await options.beforePush([...minted].map(([targetId, ref]) => ({ targetId, ref })))
+          await options.beforePush([...minted.values()])
         } catch (err: unknown) {
           logger.warn('group post references could not be kept: the push goes out without open', {
             tags: {
@@ -557,6 +583,15 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
           })
           minted.clear()
         }
+      }
+      if (minted.size > 0 && options.keepContent !== undefined) {
+        withContent = await options.keepContent([...minted.values()]).catch((err: unknown) => {
+          logger.warn('group post content could not be kept: the push goes with its text', {
+            tags: { groupId: group.id },
+            meta: { groupId: group.id, error: errMsg(err) },
+          })
+          return false
+        })
       }
     }
     const handedOff = new Set<string>()
@@ -586,7 +621,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
           byKind,
           isTest,
           earlier,
-          minted,
+          { byTarget: minted, withContent },
           handedOff,
         ),
         deadlineAt,
@@ -633,10 +668,8 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     })
     // A reference stays for a member whose push may have left (sent, pending, or failed after the hand-off); one refused before it has none.
     const refs = outcomes.flatMap((outcome) => {
-      const ref = minted.get(outcome.targetId)
-      return ref !== undefined && handedOff.has(outcome.targetId)
-        ? [{ targetId: outcome.targetId, ref }]
-        : []
+      const minting = minted.get(outcome.targetId)
+      return minting !== undefined && handedOff.has(outcome.targetId) ? [minting] : []
     })
     return { groupId: group.id, outcomes: withRetryMarks(members, outcomes), refs }
   }

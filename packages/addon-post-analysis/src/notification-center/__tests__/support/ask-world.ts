@@ -214,7 +214,9 @@ export function makeAskWorld(
       now: () => clock.now,
       catalogue: async () => ({ targets: world.targets, unreadable: [] }),
       language: () => 'en',
+      more: (left) => `and ${left} more`,
       describeArtifact: async () => null,
+      content: { index, contents: store },
       addonState: new NcRaiseAddonState({
         logger: makeSilentLogger(),
         listAddons: async () => [{ id: ASK_ADDON, name: 'Words' }],

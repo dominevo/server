@@ -95,6 +95,11 @@ export interface DeliveryRegistration {
    * must not be refused because a cap dropped it.
    */
   readonly asks?: boolean
+  /**
+   * The reference the push was already given by whoever made it (a post into a group). Used only
+   * on the first registration; absent = the index mints one.
+   */
+  readonly ref?: string
 }
 
 /** A held delivery: its registration and the one opaque reference the phone names it by. */
@@ -324,7 +329,7 @@ export class NcDeliveryIndex {
     // A second registration adds its owner and keeps the media already named.
     const earlier = this.entries.get(registration.deliveryId)
     this.entries.delete(registration.deliveryId)
-    const ref = earlier?.record.ref ?? mintDeliveryRef()
+    const ref = earlier?.record.ref ?? registration.ref ?? mintDeliveryRef()
     const record: DeliveryRecord = { ...registration, ref }
     const held: Held = {
       record:

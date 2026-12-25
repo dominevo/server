@@ -747,6 +747,7 @@
   "calendars.rules.digest.lineAllDay": "• All day {title}{where}",
   "calendars.rules.digest.where": " @ {location}",
   "calendars.rules.digest.more": "…and {count} more",
+  "notifications.blocks.more": "…and {count} more",
   "calendars.rules.reminders.label": "Calendar reminders",
   "calendars.rules.reminders.description": "One person's reminders for the calendars they follow.",
   "calendars.rules.reminders.targets": "Send to",

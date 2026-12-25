@@ -149,6 +149,7 @@ function makeWorld(records: InMemoryRecords = makeNcRecords()): World {
         return { targets: world.targets, unreadable: world.unreadable }
       },
       language: () => world.language,
+      more: (left) => `and ${left} more`,
       describeArtifact: async (id) => {
         const row = world.artifacts.get(id) ?? null
         if (row instanceof Error) throw row

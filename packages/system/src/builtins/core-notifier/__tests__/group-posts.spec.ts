@@ -124,12 +124,16 @@ async function setup(
   const posts = GroupPostStore.of(memory.records)
   let n = 0
   const provider = createNotificationGroupsProvider({
+    keepContent: async () => ({ ok: true }),
+    moreWords: async () => (left) => `and ${left} more`,
     ownerActive: async () => true,
     groups: store,
     deliver:
       options.crashAfterKeep === true
         ? async (_group, _notification, _isTest, _deadlineAt, deliverOptions) => {
-            await deliverOptions?.beforePush?.([{ targetId: 'phone-a', ref: 'dlv_crash' }])
+            await deliverOptions?.beforePush?.([
+              { targetId: 'phone-a', ref: 'dlv_crash', ownerUserId: 'ann' },
+            ])
             throw new Error('crash')
           }
         : group.deliver,

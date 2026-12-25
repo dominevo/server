@@ -11,6 +11,7 @@ import { resolve } from 'node:path'
 import {
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
+  type GroupMessage,
   type INotificationGroupsProvider,
   type TokenScope,
   userError,
@@ -26,7 +27,11 @@ import {
 } from '../../auth/__tests__/fake-credential-verifier.js'
 import { NOTIFY_PATH, registerNotifyRoute } from '../notify-route.js'
 
-const POST_SCOPE: TokenScope = { type: 'capability', target: 'notification-groups', access: ['create'] }
+const POST_SCOPE: TokenScope = {
+  type: 'capability',
+  target: 'notification-groups',
+  access: ['create'],
+}
 const OTHER_SCOPE: TokenScope = { type: 'capability', target: 'user-management', access: ['view'] }
 const GOOD_CODE = 'ngc_the-right-code-0123456789'
 const SUMMARY = { sent: 2, failed: 0, skipped: 0, pending: 0 }
@@ -36,11 +41,13 @@ interface Call {
   readonly magicCode?: string | undefined
   readonly caller: CapCaller
   readonly imageUrl?: string | undefined
+  readonly message: GroupMessage
 }
 
 let app: FastifyInstance
 let calls: Call[]
 let logs: string[]
+let refuseWith: Error | null
 
 function provider(): INotificationGroupsProvider {
   const refused = (code: string): never => {
@@ -56,7 +63,9 @@ function provider(): INotificationGroupsProvider {
         magicCode: input.magicCode,
         caller: input.caller,
         imageUrl: input.message.imageUrl,
+        message: input.message,
       })
+      if (refuseWith !== null) throw refuseWith
       if (input.magicCode !== undefined && input.magicCode !== GOOD_CODE) {
         return refused('notification-group.bad-code')
       }
@@ -81,6 +90,7 @@ function provider(): INotificationGroupsProvider {
 beforeEach(async () => {
   calls = []
   logs = []
+  refuseWith = null
   app = Fastify()
   const sink = (level: string) => (message: string, context?: unknown) => {
     logs.push(`${level} ${message} ${JSON.stringify(context ?? {})}`)
@@ -159,9 +169,9 @@ describe('POST /api/notify with a token', () => {
 
   it('answers 400 for a body with both or neither of groupId and magicCode', async () => {
     expect((await post({ body: 'hi' }, 'scoped-token')).statusCode).toBe(400)
-    expect((await post({ groupId: 'g', magicCode: 'c', body: 'hi' }, 'scoped-token')).statusCode).toBe(
-      400,
-    )
+    expect(
+      (await post({ groupId: 'g', magicCode: 'c', body: 'hi' }, 'scoped-token')).statusCode,
+    ).toBe(400)
   })
 })
 
@@ -237,5 +247,40 @@ describe('the request the documentation shows', () => {
     const res = await post(documented('magicCode'))
     expect(res.statusCode).toBe(200)
     expect(calls[0]).toMatchObject({ magicCode: GOOD_CODE })
+  })
+})
+
+describe('blocks at the outside door (planning#1607)', () => {
+  const blocks = [
+    { kind: 'list', sections: [{ rows: [{ title: 'Nightly copy', value: 'done' }] }] },
+  ]
+
+  it('reach the group as sent, and the body may be left out beside them', async () => {
+    expect((await post({ groupId: 'g1', body: 'hi', blocks }, 'scoped-token')).statusCode).toBe(200)
+    expect((await post({ magicCode: GOOD_CODE, blocks })).statusCode).toBe(200)
+    expect(calls.map((call) => call.message)).toEqual([
+      { body: 'hi', blocks },
+      { body: '', blocks },
+    ])
+  })
+
+  it('a post with neither body nor blocks, or whose blocks are no array, is a 400', async () => {
+    expect((await post({ groupId: 'g1' }, 'scoped-token')).statusCode).toBe(400)
+    expect((await post({ groupId: 'g1', body: '' }, 'scoped-token')).statusCode).toBe(400)
+    expect((await post({ groupId: 'g1', body: 'x', blocks: 'x' }, 'scoped-token')).statusCode).toBe(
+      400,
+    )
+    expect(calls).toEqual([])
+  })
+
+  it('a refusal of the blocks is a 422 that says what is wrong and where', async () => {
+    refuseWith = userError(
+      'notification-group.blocks-refused',
+      { reason: 'unknown-block: blocks.0' },
+      'The blocks were not accepted (unknown-block: blocks.0); nothing was posted',
+    )
+    const res = await post({ groupId: 'g1', body: 'x', blocks }, 'scoped-token')
+    expect(res.statusCode).toBe(422)
+    expect(res.json().error).toContain('unknown-block: blocks.0')
   })
 })

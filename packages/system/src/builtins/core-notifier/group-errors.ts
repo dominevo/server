@@ -41,6 +41,18 @@ export function groupError(
         { max: GROUP_LIMIT_PER_OWNER },
         `You already have ${GROUP_LIMIT_PER_OWNER} groups, the most one person can have`,
       )
+    case 'blocks-refused':
+      return userError(
+        'notification-group.blocks-refused',
+        { reason: detail ?? 'unknown' },
+        `The blocks were not accepted (${detail ?? 'unknown'}); nothing was posted`,
+      )
+    case 'content-and-blocks':
+      return userError(
+        'notification-group.content-and-blocks',
+        undefined,
+        'Send blocks or content, not both; nothing was posted',
+      )
     case 'image-refused':
       return userError(
         'notification-group.image-refused',

@@ -458,6 +458,12 @@ function isPlainObject(value: object): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null
 }
 
+/** The budget of {@link boundNotificationDraft}. */
+interface DraftLimits {
+  readonly characters: number
+  readonly values: number
+}
+
 /**
  * Bound an untrusted draft BEFORE anything reads it whole. One walk with a budget of values,
  * characters (strings and keys) and depth, which stops at the first thing over. A string or an
@@ -468,7 +474,13 @@ function isPlainObject(value: object): value is Record<string, unknown> {
  * walk, so it is linear in the width of the widest object, and that width is bounded only by the
  * frame the transport delivered the draft in. Nothing here grows faster than the draft itself.
  */
-export function boundNotificationDraft(draft: unknown): NotificationContentRefused | null {
+export function boundNotificationDraft(
+  draft: unknown,
+  most: DraftLimits = {
+    characters: NOTIFICATION_CONTENT_MAX_BYTES,
+    values: NOTIFICATION_CONTENT_DRAFT_MAX_VALUES,
+  },
+): NotificationContentRefused | null {
   const over = (word: string): NotificationContentRefused => ({
     reason: 'too-large',
     detail: `draft budget: ${word}`,
@@ -479,16 +491,16 @@ export function boundNotificationDraft(draft: unknown): NotificationContentRefus
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const [value, depth] = next
     values += 1
-    if (values > NOTIFICATION_CONTENT_DRAFT_MAX_VALUES) return over('values')
+    if (values > most.values) return over('values')
     if (typeof value === 'string') {
       characters += value.length
-      if (characters > NOTIFICATION_CONTENT_MAX_BYTES) return over('characters')
+      if (characters > most.characters) return over('characters')
       continue
     }
     if (typeof value !== 'object' || value === null) continue
     if (depth >= NOTIFICATION_CONTENT_DRAFT_MAX_DEPTH) return over('depth')
     if (Array.isArray(value)) {
-      if (values + value.length > NOTIFICATION_CONTENT_DRAFT_MAX_VALUES) return over('values')
+      if (values + value.length > most.values) return over('values')
       for (const held of value) pending.push([held, depth + 1])
       continue
     }
@@ -497,8 +509,8 @@ export function boundNotificationDraft(draft: unknown): NotificationContentRefus
       if (!Object.hasOwn(value, key)) continue
       if (FORBIDDEN_KEYS.has(key)) return { reason: 'bad-shape', detail: `forbidden key ${key}` }
       characters += key.length
-      if (characters > NOTIFICATION_CONTENT_MAX_BYTES) return over('characters')
-      if (values + pending.length >= NOTIFICATION_CONTENT_DRAFT_MAX_VALUES) return over('values')
+      if (characters > most.characters) return over('characters')
+      if (values + pending.length >= most.values) return over('values')
       pending.push([value[key], depth + 1])
     }
   }
