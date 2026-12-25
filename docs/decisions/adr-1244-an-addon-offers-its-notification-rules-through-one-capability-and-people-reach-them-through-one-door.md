@@ -58,6 +58,9 @@ credentials, share links and tokens that are no person are refused.
 - `config` is opaque: the hub cannot search or migrate it. Its schema is the addon's.
 - `targetOptions` is `null` as soon as ONE holder of targets does not answer: a form then says
   that the choices cannot be read, for every target.
+- A listed rule, and the rule in the answer of every change, says which of its targets are on, off
+  or gone (`knownTargets`). It is about all of them or it is absent: an entry left out can only mean
+  "gone", so a screen may say that nothing is sent without guessing (planning#1574).
 - A rule never changes owner. Giving it to somebody else is a new rule.
 - When a person is deleted, `local-auth` asks the door to tell every addon (`removeUser`). An
   addon that is off at that moment keeps the rows; the door logs it. An addon must therefore not

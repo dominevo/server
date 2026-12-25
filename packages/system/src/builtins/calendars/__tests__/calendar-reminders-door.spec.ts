@@ -180,6 +180,38 @@ describe('where the reminders of a person may go', () => {
     })
   })
 
+  it('an option says whether its device is switched on, and one that is switched off stays in the list', async () => {
+    const off = { ...target('t-hall'), enabled: false }
+    const { door } = await doorWorld([target('t-ann', 'ann'), target('t-bob', 'bob'), off])
+    const { targetOptions } = await door.listSources({ caller: ROOT })
+    expect(targetOptions?.map((option) => [option.id, option.enabled])).toEqual([
+      ['t-ann', true],
+      ['t-bob', true],
+      ['t-hall', false],
+    ])
+  })
+
+  it('a device of nobody that was chosen for a person is named in their own rule, and no other is offered', async () => {
+    const hall = { ...target('t-hall'), name: 'Hall tablet', enabled: false }
+    const { door, mine, change } = await doorWorld([
+      target('t-ann', 'ann'),
+      hall,
+      target('t-lobby'),
+    ])
+    saved(await change(ROOT, await mine(ANN), { destinationIds: ['t-hall'] }, true, 'ann'))
+    const given = await mine(ANN)
+    const known = { id: 't-hall', label: 'Hall tablet', enabled: false }
+    expect(given.knownTargets).toEqual([known])
+    const offered = (await door.listSources({ caller: ANN })).targetOptions
+    expect(offered?.map((option) => option.id)).toEqual(['t-ann'])
+    const own = { id: 't-ann', label: 't-ann', enabled: true }
+    // It stays named when she changes the rest, and is gone from the rule once she lets it go.
+    const both = await change(ANN, given, { destinationIds: ['t-hall', 't-ann'] })
+    expect(both).toMatchObject({ status: 'saved', rule: { knownTargets: [known, own] } })
+    const alone = await change(ANN, saved(both), { destinationIds: ['t-ann'] })
+    expect(alone).toMatchObject({ status: 'saved', rule: { knownTargets: [own] } })
+  })
+
   it("an administrator cannot give a person somebody else's own device: a reminder would not use it", async () => {
     const { mine, change } = await doorWorld()
     const given = await change(ROOT, await mine(ANN), { destinationIds: ['t-bob'] }, true, 'ann')

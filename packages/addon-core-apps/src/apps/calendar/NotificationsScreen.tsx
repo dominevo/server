@@ -94,6 +94,13 @@ interface NotifyCardProps {
   readonly answer: CalendarNotificationsAnswer
 }
 
+/** One device in the picker; `detail` says that it is switched off. */
+interface DestinationRow {
+  readonly value: string
+  readonly label: string
+  readonly detail?: string
+}
+
 type Picking = 'allDay' | 'destinations' | 'mute' | null
 
 function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Element {
@@ -103,23 +110,32 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
   const [picking, setPicking] = useState<Picking>(null)
   const [openedDestinations, setOpenedDestinations] = useState<readonly string[]>([])
   const [stagedDestinations, setStagedDestinations] = useState<readonly string[]>([])
-  const { settings, destinationOptions } = answer
+  const { settings, destinationOptions, knownDestinations } = answer
+  const destinationRow = (value: string, label: string, off: boolean): DestinationRow => ({ value, label, ...(off ? { detail: t('v2.calendarApp.notify.destinations.off') } : {}) })
   const nowMs = Date.now()
-  const destinations = destinationsShown(settings.destinationIds, destinationOptions)
+  const destinations = destinationsShown(settings.destinationIds, knownDestinations, destinationOptions)
   const hasDestinations = destinationOptions !== null && destinationOptions.length > 0
-  // A saved device the hub no longer offers can still be removed, so the row opens for it too.
-  const canPickDestinations = hasDestinations || destinations.chosen.length > 0
-  const nothingSent = nothingSentOf(settings, destinationOptions)
-  const answeredHint = hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
-  const destinationsHint = destinationOptions === null ? 'v2.calendarApp.notify.destinations.partial' : answeredHint
+  // A saved device that is not offered can still be removed, so the row opens for it too.
+  const canPickDestinations = hasDestinations || destinations.length > 0
+  const nothingSent = nothingSentOf(settings, knownDestinations, destinationOptions)
+  const hasChosenDevice = destinations.some((device) => device.state === 'on' || device.state === 'off')
+  const uncertain = destinations.some((device) => device.state === 'unread') || (destinationOptions === null && !hasChosenDevice)
+  const answeredHint = hasDestinations || hasChosenDevice ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
+  const destinationsHint = uncertain ? 'v2.calendarApp.notify.destinations.partial' : answeredHint
+  const offered = destinationOptions ?? []
   const destinationRows = [
-    ...(destinationOptions ?? []).map((option) => ({ value: option.id, label: option.label })),
-    ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
-    ...destinations.unread.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unread') })),
+    ...offered.map((option) => {
+      const state = destinations.find((device) => device.id === option.id)?.state
+      // What the hub says of the saved choice is the newer word; a device not chosen yet has only its option.
+      return destinationRow(option.id, option.label, state === 'on' ? false : state === 'off' || option.enabled === false)
+    }),
+    ...destinations
+      .filter((device) => !offered.some((option) => option.id === device.id))
+      .map((device) => destinationRow(device.id, device.label ?? t(device.state === 'gone' ? 'v2.calendarApp.notify.destinations.unavailable' : 'v2.calendarApp.notify.destinations.unread'), device.state === 'off')),
   ]
   const openDestinations = (): void => {
-    setOpenedDestinations(destinations.chosen)
-    setStagedDestinations(destinations.chosen)
+    setOpenedDestinations(settings.destinationIds)
+    setStagedDestinations(settings.destinationIds)
     setPicking('destinations')
   }
   const closeDestinations = (): void => {
@@ -158,7 +174,7 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         <Row
           label={t('v2.calendarApp.notify.destinations.label')}
           description={t(destinationsHint)}
-          value={canPickDestinations ? (destinations.chosen.length === 0 ? t('v2.calendarApp.notify.destinations.empty') : String(destinations.chosen.length)) : undefined}
+          value={canPickDestinations ? (destinations.length === 0 ? t('v2.calendarApp.notify.destinations.empty') : String(destinations.length)) : undefined}
           onPress={canPickDestinations ? openDestinations : undefined}
           testID="calendar-notify-destinations"
         />

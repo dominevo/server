@@ -11,9 +11,9 @@ import { NotificationsScreen } from '../NotificationsScreen.js'
 import { NotifyCalendarScreen } from '../NotifyCalendarScreen.js'
 import { CalendarNotifyProvider, useCalendarNotify } from '../calendar-notify-context.js'
 import { CalendarPrefsProvider } from '../calendar-prefs-context.js'
-import type { AppRuleList, CalendarEntry, MyCalendarNotifications, RuleChangeResult, SaveAppRuleInput } from '../calendar-types.js'
+import type { AppRuleList, CalendarEntry, MyCalendarNotifications, AppRuleChangeResult, SaveAppRuleInput } from '../calendar-types.js'
 import { CELL, HubError, STRIP, host, resetHost } from './host-stubs/fake-host.js'
-import { listOf, ruleOf, sourcesOf } from './host-stubs/fake-rules.js'
+import { PHONE, listOf, ruleOf, sourcesOf, type HubDevices } from './host-stubs/fake-rules.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
 vi.mock('react-native-safe-area-context', async () => (await import('./host-stubs/fake-host.js')).safeArea)
@@ -35,7 +35,8 @@ const SETTINGS: MyCalendarNotifications = {
   mute: null,
   destinationIds: [],
 }
-const PHONE = [{ id: 'phone', label: "Alice's phone", kindId: 'push' }]
+/** A device an administrator gave the person: it belongs to nobody, so it is not offered to them. */
+const HALL = { id: 'hall', label: 'Hall tablet', enabled: true }
 /** What one change sends: the rule's own switch, and the settings it touches. */
 const sent = (config: Partial<MyCalendarNotifications>, enabled = true): SentChange => ({ enabled, config })
 const followedWith = (entry: MyCalendarNotifications['followed']): Partial<MyCalendarNotifications> => ({ followed: { ...SETTINGS.followed, ...entry } })
@@ -49,22 +50,22 @@ interface FakeHub {
   readonly changes: SentChange[]
   reads: number
 }
-function hubWith(settings: MyCalendarNotifications = SETTINGS): FakeHub {
+function hubWith(settings: MyCalendarNotifications = SETTINGS, devices: HubDevices = [PHONE]): FakeHub {
   const hub: FakeHub = { settings, rev: 1, changes: [], reads: 0 }
   host.hub['calendarsRead.listCalendars'] = CALENDARS
   host.hub['appRules.list'] = () => {
     hub.reads += 1
-    return listOf(hub.settings, hub.rev)
+    return listOf(hub.settings, hub.rev, devices)
   }
-  host.hub['appRules.listSources'] = sourcesOf(PHONE, minutes(30))
-  host.hub['appRules.save'] = (input: unknown): RuleChangeResult => {
+  host.hub['appRules.listSources'] = sourcesOf(devices?.filter((device) => device.id !== HALL.id) ?? null, minutes(30))
+  host.hub['appRules.save'] = (input: unknown): AppRuleChangeResult => {
     const { addonId, kindId, id, ifRev, enabled, config } = input as SaveAppRuleInput
     if (addonId !== 'calendars' || kindId !== 'reminders' || id !== 'reminders:u1') return { status: 'not-found' }
-    if (ifRev !== hub.rev) return { status: 'conflict', rule: ruleOf(hub.settings, hub.rev) }
+    if (ifRev !== hub.rev) return { status: 'conflict', rule: ruleOf(hub.settings, hub.rev, devices) }
     hub.changes.push({ enabled, config })
     hub.settings = { ...hub.settings, ...config, remindersEnabled: enabled }
     hub.rev += 1
-    return { status: 'saved', rule: ruleOf(hub.settings, hub.rev) }
+    return { status: 'saved', rule: ruleOf(hub.settings, hub.rev, devices) }
   }
   return hub
 }
@@ -209,8 +210,7 @@ describe('the Notifications page: what it knows', () => {
   })
 
   it('devices the hub could not read are neither "none" nor "unavailable"', async () => {
-    hubWith({ ...SETTINGS, destinationIds: ['phone'] })
-    host.hub['appRules.listSources'] = sourcesOf(null, minutes(30))
+    hubWith({ ...SETTINGS, destinationIds: ['phone'] }, null)
     const view = page()
     const row = await view.findByTestId('calendar-notify-destinations')
     expect(row.textContent).toContain('Some devices cannot be checked right now.')
@@ -303,7 +303,7 @@ describe('opening a page reads the hub again', () => {
     let landList: (answer: AppRuleList) => void = () => undefined
     let landSources: () => void = () => undefined
     host.hub['appRules.list'] = () => new Promise<AppRuleList>((resolve) => (landList = resolve))
-    host.hub['appRules.listSources'] = () => new Promise((resolve) => (landSources = () => resolve(sourcesOf(PHONE, minutes(30)))))
+    host.hub['appRules.listSources'] = () => new Promise((resolve) => (landSources = () => resolve(sourcesOf([PHONE], minutes(30)))))
     fireEvent.click(view.getByTestId('toggle'))
     fireEvent.click(view.getByTestId('calendar-notify-reminders'))
     await waitFor(() => expect(checked(view.getByTestId('calendar-notify-reminders'))).toBe(false))
@@ -329,7 +329,7 @@ describe('the Notifications page: changes', () => {
 
   it('a rule that keeps changing ends as a failed change, not as an endless one', async () => {
     hubWith()
-    const save = vi.fn((): RuleChangeResult => ({ status: 'conflict', rule: ruleOf(SETTINGS, 9) }))
+    const save = vi.fn((): AppRuleChangeResult => ({ status: 'conflict', rule: ruleOf(SETTINGS, 9) }))
     host.hub['appRules.save'] = save
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-follow-waste'))
@@ -337,7 +337,7 @@ describe('the Notifications page: changes', () => {
     expect(save).toHaveBeenCalledTimes(3)
   })
 
-  it.each<RuleChangeResult>([
+  it.each<AppRuleChangeResult>([
     { status: 'not-found' },
     { status: 'refused', code: 'x', message: 'no' },
     { status: 'invalid', issues: [{ path: 'followed', message: 'no' }] },
@@ -377,8 +377,8 @@ describe('the Notifications page: changes', () => {
 
   it('a switch moves only once the hub has confirmed', async () => {
     hubWith()
-    let confirm: (answer: RuleChangeResult) => void = () => undefined
-    host.hub['appRules.save'] = () => new Promise<RuleChangeResult>((resolve) => (confirm = resolve))
+    let confirm: (answer: AppRuleChangeResult) => void = () => undefined
+    host.hub['appRules.save'] = () => new Promise<AppRuleChangeResult>((resolve) => (confirm = resolve))
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-follow-waste'))
     await act(async () => undefined)
@@ -510,14 +510,64 @@ describe('the Notifications page: changes', () => {
   })
 
   it('while the devices could not all be read, a chosen one is not called unavailable, nor is nothing said to be sent', async () => {
-    hubWith({ ...SETTINGS, destinationIds: ['away'] })
-    host.hub['appRules.listSources'] = sourcesOf(null)
+    hubWith({ ...SETTINGS, destinationIds: ['away'] }, null)
     const view = page()
     const row = await view.findByTestId('calendar-notify-destinations')
     expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
     expect(row.textContent).toContain('Some devices cannot be checked right now.')
     fireEvent.click(row)
     expect(view.getByTestId('calendar-notify-destinations-sheet-away').textContent).toBe('Device that cannot be checked right now')
+  })
+
+  it('with the chosen device switched off, the warning shows and the picker keeps it, marked', async () => {
+    hubWith({ ...SETTINGS, destinationIds: ['phone'] }, [{ ...PHONE, enabled: false }])
+    const view = page()
+    const warning = await view.findByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toContain('switched off or not available')
+    fireEvent.click(warning)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-phone').textContent).toBe("Alice's phoneNotifications switched off")
+  })
+
+  it('while not every device could be read, a chosen one that was read and is switched off still warns, and is named', async () => {
+    const off = [{ ...PHONE, enabled: false }]
+    hubWith({ ...SETTINGS, destinationIds: ['phone'] }, off)
+    host.hub['appRules.listSources'] = sourcesOf(null, minutes(30))
+    const view = page()
+    const warning = await view.findByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toContain('switched off or not available')
+    const row = view.getByTestId('calendar-notify-destinations')
+    expect(row.textContent).not.toContain('cannot be checked')
+    fireEvent.click(row)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-phone').textContent).toBe("Alice's phoneNotifications switched off")
+  })
+
+  it('a device an administrator gave has its name, and nobody says that nothing is sent', async () => {
+    const devices = [HALL]
+    const hub = hubWith({ ...SETTINGS, destinationIds: ['hall'] }, devices)
+    const view = page()
+    const row = await view.findByTestId('calendar-notify-destinations')
+    expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+    expect(row.textContent).not.toContain('None of your devices')
+    fireEvent.click(row)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-hall').textContent).toBe('Hall tablet')
+    fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-done'))
+    // Switched off meanwhile: the answer of the next change says so.
+    devices[0] = { ...HALL, enabled: false }
+    fireEvent.click(view.getByTestId('calendar-notify-mute'))
+    fireEvent.click(view.getByText('Until I turn it back on'))
+    expect((await view.findByTestId('calendar-notify-nothing-sent')).textContent).toContain('switched off')
+    expect(hub.settings.destinationIds).toEqual(['hall'])
+  })
+
+  it('a chosen device the hub says nothing about is not called gone, nor receiving, nor is nothing said to be sent', async () => {
+    hubWith({ ...SETTINGS, destinationIds: ['phone', 'other'] })
+    host.hub['appRules.list'] = listOf({ ...SETTINGS, destinationIds: ['phone', 'other'] }, 1, null)
+    const view = page()
+    const row = await view.findByTestId('calendar-notify-destinations')
+    expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+    expect(row.textContent).toContain('Some devices cannot be checked right now.')
+    fireEvent.click(row)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-other').textContent).toBe('Device that cannot be checked right now')
   })
 
   it('while the devices could not all be read, that is not "none of your devices"; none chosen is still said, with nothing to tap', async () => {

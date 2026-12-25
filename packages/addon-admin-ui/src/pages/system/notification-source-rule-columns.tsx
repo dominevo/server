@@ -24,9 +24,22 @@ function textCell(text: string) {
   return <span className="text-caption text-foreground-subtle">{text}</span>
 }
 
-/** Switched on with no destination at all: it looks at work and nothing is ever sent. */
-function sendsNowhere(view: SourceRuleView): boolean {
-  return view.enabled && view.targets.kind === 'ids' && view.targets.ids.length === 0
+/**
+ * Why a rule that is switched on, and looks at work, sends nothing: no destination, or every one of
+ * them off or gone. Said only when it is certain; `null` also while the destinations are not known.
+ */
+function nothingSentLabel(view: SourceRuleView): string | null {
+  if (!view.enabled || view.targets.kind !== 'ids') return null
+  if (view.targets.ids.length === 0) return i18n.t('system.sourceRules.sendsNowhere')
+  if (view.knownTargets === undefined || view.knownTargets.some((target) => target.enabled)) {
+    return null
+  }
+  return i18n.t('system.sourceRules.allOffOrGone')
+}
+
+function NothingSentBadge({ view }: { readonly view: SourceRuleView }) {
+  const label = nothingSentLabel(view)
+  return label === null ? null : <Badge variant="warning">{label}</Badge>
 }
 
 function targetsLabel(view: SourceRuleView, names: ReadonlyMap<string, string>): string {
@@ -35,8 +48,9 @@ function targetsLabel(view: SourceRuleView, names: ReadonlyMap<string, string>):
   const { ids } = view.targets
   const [first, ...others] = ids
   if (first === undefined) return i18n.t('system.sourceRules.noTargets')
+  const known = view.knownTargets?.find((target) => target.id === first)
   return others.length === 0
-    ? (names.get(first) ?? first)
+    ? (known?.label ?? names.get(first) ?? first)
     : i18n.t('common.targetCount', { count: ids.length })
 }
 
@@ -59,9 +73,7 @@ export function sourceRuleColumns(
               {!isEditableSourceRule(view) && (
                 <Badge variant="warning">{i18n.t('system.sourceRules.readOnly')}</Badge>
               )}
-              {sendsNowhere(view) && (
-                <Badge variant="warning">{i18n.t('system.sourceRules.sendsNowhere')}</Badge>
-              )}
+              <NothingSentBadge view={view} />
             </>
           }
         />

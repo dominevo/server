@@ -4,6 +4,8 @@
  * `@dominevo/types` reaches the bundle.
  */
 import type {
+  AppRuleChangeResult,
+  AppRuleKnownTarget,
   AppRuleList,
   AppRuleSources,
   AppRuleTargetOption,
@@ -22,13 +24,14 @@ import type {
   CalendarWriteResult,
   FollowedCalendar,
   MyCalendarNotifications,
-  RuleChangeResult,
   SaveAppRuleInput,
   SourceRule,
 } from '@dominevo/types'
 
 export type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarMoveEventInput, CalendarMoveLoss, CalendarMoveRefusalReason, CalendarMoveResult, CalendarWriteResult }
 export type {
+  AppRuleChangeResult,
+  AppRuleKnownTarget,
   AppRuleList,
   AppRuleSources,
   CalendarAllDayTime,
@@ -36,10 +39,11 @@ export type {
   CalendarReminder,
   FollowedCalendar,
   MyCalendarNotifications,
-  RuleChangeResult,
   SaveAppRuleInput,
   SourceRule,
 }
+/** The rule in the answer of a change. */
+export type SavedRule = Extract<AppRuleChangeResult, { readonly status: 'saved' }>['rule']
 /** A device the person may choose to receive reminders on. */
 export type CalendarNotificationDestination = AppRuleTargetOption
 
@@ -48,6 +52,8 @@ export interface CalendarNotificationsAnswer {
   readonly settings: MyCalendarNotifications
   /** `null`: the hub could not read them, which is not "none". */
   readonly destinationOptions: readonly CalendarNotificationDestination[] | null
+  /** The chosen devices as they are now; one of the choice that is missing here is gone. `null`: nothing is known about any of them. */
+  readonly knownDestinations: readonly AppRuleKnownTarget[] | null
   /** What a calendar followed for the first time starts with. */
   readonly suggestedReminders: readonly CalendarReminder[]
   /** The stored rule the settings were read from. */

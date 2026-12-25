@@ -5,6 +5,7 @@
 import {
   LocaleSchema,
   type AppRule,
+  type AppRuleKnownTarget,
   type AppRuleSource,
   type AppRuleSourceStatus,
   type AppRuleTargetOption,
@@ -37,6 +38,8 @@ export interface SourceRuleView {
   readonly summary?: string
   readonly ownerName?: string
   readonly targets: AppRuleTargets
+  /** Its destinations as they are now, one that is missing is gone; absent = nothing is known. */
+  readonly knownTargets?: readonly AppRuleKnownTarget[]
   /** Epoch ms; absent = never, or the app does not say. */
   readonly lastSentAt?: number
   readonly tags?: readonly string[]
@@ -70,6 +73,7 @@ export function viewOfAppRule(rule: AppRule, sources: readonly AppRuleSource[]):
     ...(rule.summary !== undefined ? { summary: rule.summary } : {}),
     ...(rule.ownerName !== undefined ? { ownerName: rule.ownerName } : {}),
     targets: rule.targets,
+    ...(rule.knownTargets !== undefined ? { knownTargets: rule.knownTargets } : {}),
     ...(rule.lastSentAt !== undefined ? { lastSentAt: rule.lastSentAt } : {}),
     // A kind nobody can create exists on its own: there is nothing to delete.
     deletable: rule.readOnly !== true && kind?.canCreate === true,

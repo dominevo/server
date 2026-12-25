@@ -20,7 +20,7 @@ import {
   removeReminder,
   removeReminderPatch,
 } from '../calendar-notify-model.js'
-import type { MyCalendarNotifications } from '../calendar-types.js'
+import type { AppRuleKnownTarget, MyCalendarNotifications } from '../calendar-types.js'
 import { englishText } from './host-stubs/english-text.js'
 
 const t = englishText()
@@ -154,28 +154,53 @@ describe('where reminders go', () => {
   const phone = { id: 'phone', label: "Alice's phone", kindId: 'push' }
   const tablet = { id: 'tablet', label: 'Tablet', kindId: 'push' }
   const options = [phone, tablet]
-  it('no choice is nobody', () => {
-    expect(destinationsShown([], options)).toEqual({ chosen: [], unavailable: [], unread: [] })
-  })
+  const on = (id: string, label = id): AppRuleKnownTarget => ({ id, label, enabled: true })
+  const off = (id: string, label = id): AppRuleKnownTarget => ({ id, label, enabled: false })
   const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
+  it('no choice is nobody', () => {
+    expect(destinationsShown([], [], options)).toEqual([])
+  })
+  it('says of each chosen device whether it is on, off, gone, or not known', () => {
+    const ids = ['phone', 'hall', 'gone']
+    expect(destinationsShown(ids, [off('phone', "Alice's phone"), on('hall', 'Hall tablet')], options)).toEqual([
+      { id: 'phone', label: "Alice's phone", state: 'off' },
+      { id: 'hall', label: 'Hall tablet', state: 'on' },
+      { id: 'gone', label: null, state: 'gone' },
+    ])
+    // Nothing known: no state for any, not even for one that is offered. The name of that one is no claim.
+    expect(destinationsShown(['phone', 'other'], null, options)).toEqual([
+      { id: 'phone', label: "Alice's phone", state: 'unread' },
+      { id: 'other', label: null, state: 'unread' },
+    ])
+  })
   it('says why nothing is sent, only while reminders are on', () => {
-    expect(nothingSentOf(held(), options)).toBe('none-chosen')
-    expect(nothingSentOf(held('gone'), options)).toBe('all-unavailable')
-    expect(nothingSentOf(held('gone'), [])).toBe('no-device')
-    expect(nothingSentOf(held(), [])).toBe('no-device')
-    expect(nothingSentOf(held('gone', 'phone'), options)).toBeNull()
-    expect(nothingSentOf({ ...held(), remindersEnabled: false }, options)).toBeNull()
+    expect(nothingSentOf(held(), [], options)).toBe('none-chosen')
+    expect(nothingSentOf(held('gone'), [], options)).toBe('all-unavailable')
+    expect(nothingSentOf(held('gone'), [], [])).toBe('no-device')
+    expect(nothingSentOf(held(), [], [])).toBe('no-device')
+    expect(nothingSentOf(held('gone', 'phone'), [on('phone')], options)).toBeNull()
+    expect(nothingSentOf({ ...held(), remindersEnabled: false }, [], options)).toBeNull()
+    expect(nothingSentOf({ ...held('gone'), remindersEnabled: false }, [], options)).toBeNull()
   })
-  it('while the devices were not all read, claims only what does not depend on them', () => {
-    expect(nothingSentOf(held('phone'), null)).toBeNull()
-    expect(nothingSentOf(held(), null)).toBe('none-chosen-none-listed')
-    expect(nothingSentOf({ ...held(), remindersEnabled: false }, null)).toBeNull()
-    expect(destinationsShown(['phone'], null)).toEqual({ chosen: ['phone'], unavailable: [], unread: ['phone'] })
+  it('a chosen device that is switched off is not one that receives', () => {
+    expect(nothingSentOf(held('phone'), [off('phone')], options)).toBe('all-unavailable')
+    expect(nothingSentOf(held('phone', 'gone'), [off('phone')], options)).toBe('all-unavailable')
+    expect(nothingSentOf(held('phone', 'tablet'), [off('phone'), on('tablet')], options)).toBeNull()
+    // The only device there is, switched off: it is not "you have none".
+    expect(nothingSentOf(held('hall'), [off('hall')], [])).toBe('all-unavailable')
   })
-  it('counts the whole choice and names the devices the hub no longer offers', () => {
-    expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ chosen: ['phone', 'tablet'], unavailable: [], unread: [] })
-    expect(destinationsShown(['phone', 'gone'], options)).toEqual({ chosen: ['phone', 'gone'], unavailable: ['gone'], unread: [] })
-    expect(destinationsShown(['gone'], options)).toEqual({ chosen: ['gone'], unavailable: ['gone'], unread: [] })
+  it('one an administrator gave receives, although it is not offered', () => {
+    expect(nothingSentOf(held('hall'), [on('hall')], options)).toBeNull()
+    expect(nothingSentOf(held('hall'), [on('hall')], [])).toBeNull()
+  })
+  it('claims nothing of devices it does not know; none chosen is nobody whatever is known', () => {
+    expect(nothingSentOf(held('phone'), null, null)).toBeNull()
+    expect(nothingSentOf(held('phone'), null, [{ ...phone, enabled: false }])).toBeNull()
+    expect(nothingSentOf(held('phone'), [off('phone')], null)).toBe('all-unavailable')
+    expect(nothingSentOf(held('gone'), [], null)).toBe('all-unavailable')
+    expect(nothingSentOf(held(), null, null)).toBe('none-chosen-none-listed')
+    expect(nothingSentOf(held(), null, options)).toBe('none-chosen')
+    expect(nothingSentOf({ ...held(), remindersEnabled: false }, null, null)).toBeNull()
   })
   it('sends what was ticked and unticked, applied to the choice the hub holds now', () => {
     expect(destinationsPatch(held('phone', 'gone'), ['phone', 'gone'], ['phone', 'gone', 'tablet'])).toEqual({ destinationIds: ['phone', 'gone', 'tablet'] })

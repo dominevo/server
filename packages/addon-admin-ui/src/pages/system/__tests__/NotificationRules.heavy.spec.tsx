@@ -2163,6 +2163,41 @@ describe('the rules of the apps on the Rules page', () => {
     expect(screen.getAllByText('None')).toHaveLength(2)
   })
 
+  it('warns about a rule whose every destination is off or gone, and claims nothing it does not know', async () => {
+    answerProducers()
+    const on = { id: 't1', label: 'Alerts', enabled: true }
+    const off = { id: 't2', label: 'Hall tablet', enabled: false }
+    const rule = (id: string, ids: string[], knownTargets?: AppRule['knownTargets']): AppRule => ({
+      ...DIGEST_RULE,
+      id,
+      name: id,
+      targets: { kind: 'ids', ids },
+      ...(knownTargets !== undefined ? { knownTargets } : {}),
+    })
+    mockAppRulesList = () =>
+      Promise.resolve({
+        ...NO_APP_RULES,
+        rules: [
+          rule('all-off', ['t2'], [off]),
+          rule('all-gone', ['t9'], []),
+          rule('off-and-gone', ['t2', 't9'], [off]),
+          rule('one-on', ['t1', 't2'], [on, off]),
+          rule('not-known', ['t2']),
+          { ...rule('switched-off', ['t2'], [off]), enabled: false },
+        ],
+      })
+    renderPage()
+    await openSection(/^Apps/)
+    const warned = await screen.findAllByText('Every destination is off or gone, nothing is sent')
+    const rows = warned.map((badge) => badge.closest('tr')?.textContent ?? '')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toContain('all-gone')
+    expect(rows[1]).toContain('all-off')
+    expect(rows[1]).toContain('Hall tablet')
+    expect(rows[2]).toContain('off-and-gone')
+    expect(screen.queryByText('No destination, nothing is sent')).toBeNull()
+  })
+
   it('an unreadable app rule list is an error, never "no rules"', async () => {
     answerProducers()
     mockAppRulesList = () => Promise.reject(new Error('the hub is busy'))

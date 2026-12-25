@@ -394,14 +394,15 @@ targets and icons are those of the builtin `native` declarations.
   comes, so two quick taps on one calendar never undo each other; a failed change says so and the hub
   is read again before the next one goes. Opening either page reads the hub again behind the values
   shown. A change is saved on the revision it was built on; when somebody saved in between, it is made
-  again on the newer rule. A saved device the hub no longer offers is shown as unavailable and kept until the person
-  removes it. An empty choice reads "None chosen" and nobody is told. While reminders are on and none of the chosen
-  devices is offered (none chosen, all gone, or none to choose from), a warning above the settings says that no
-  reminder is sent; it opens the picker when there is something to pick or remove. `targetOptions: null` (the hub
-  could not read every target) says nothing about a chosen device: no warning, and the row and that device say that
-  it cannot be checked right now; none chosen still warns. `targetOptions` does not say that a device is switched off,
-  and does not list a target that belongs to nobody and that an administrator chose for the person: the app shows the
-  first like any other and the second as unavailable, while the reminder engine skips the first and uses the second.
+  again on the newer rule. The page reads each chosen device in the rule's `knownTargets`
+  ([addon-rules.md](addon-rules.md), "At the door"), which every saved change answers again: one that is switched off is
+  marked "Notifications switched off", one that is gone is shown as unavailable and kept until the person removes it,
+  and a device an administrator gave has its name although the person is not offered it. In the picker a device not
+  chosen yet is marked by `enabled` of its option. An empty choice reads "None chosen" and nobody is told. While
+  reminders are on and none is chosen, or every chosen device is known to be switched off or gone, a warning above
+  the settings says that no reminder is sent; it opens the picker when there is something to pick or remove. Without
+  `knownTargets` nothing is known about any chosen device: no warning, and the row and a device without a name say that
+  it cannot be checked right now. None chosen still warns, also with `targetOptions: null`.
   A calendar followed for the first time takes the
   `suggestedReminders` of the rule kind's defaults (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an

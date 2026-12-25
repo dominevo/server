@@ -13,7 +13,7 @@ import { useCapMutation, useCapQuery, type KitQueryResult } from '@dominevo/view
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { isUnknownProcedure } from './calendar-hub-errors.js'
 import { answerWithRule, CALENDARS_ADDON_ID, readNotifyHub, saveInputOf, type NotifyHubRead } from './calendar-notify-hub.js'
-import type { AppRuleList, AppRuleSources, CalendarNotificationsAnswer, CalendarNotificationsPatch, RuleChangeResult, SaveAppRuleInput } from './calendar-types.js'
+import type { AppRuleChangeResult, AppRuleList, AppRuleSources, CalendarNotificationsAnswer, CalendarNotificationsPatch, SaveAppRuleInput } from './calendar-types.js'
 
 /** One change: the patch to send, given what the hub holds when its turn comes; `null` when there is nothing left to change. */
 export type NotifyChange = (newest: CalendarNotificationsAnswer) => CalendarNotificationsPatch | null
@@ -112,7 +112,7 @@ function useNotifyQuery(): NotifyQuery {
 
 export function CalendarNotifyProvider({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   const query = useNotifyQuery()
-  const { mutateAsync } = useCapMutation<SaveAppRuleInput, RuleChangeResult>('appRules', 'save')
+  const { mutateAsync } = useCapMutation<SaveAppRuleInput, AppRuleChangeResult>('appRules', 'save')
   const [confirmed, setConfirmed] = useState<CalendarNotificationsAnswer | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)

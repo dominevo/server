@@ -90,12 +90,14 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   sent, not even to the person's own phones, and the row ends `skipped` with `no-destination`;
   with none left, or every one refused as gone by the send door, it ends `skipped` with
   `destinations-gone`. Both are logged, and the calendar app warns while reminders are on and
-  nobody would be told. Amended 2026-12-25 (planning#1574): both used to fall back to the
-  person's own devices. A rule that cannot be read at hand-over is not an empty choice: nothing
+  none is chosen, or every chosen one is known to be switched off or gone. It reads that from the
+  rule's `knownTargets` (D1244), which also names a destination of nobody an administrator gave;
+  while they are not known it claims nothing. Amended 2026-12-25 (planning#1574): an empty
+  choice and one with none left used to fall back to the person's own devices. A rule that cannot be read at hand-over is not an empty choice: nothing
   is sent and the row stays planned for the next pass, until it is 15 minutes late. A target
   read that failed or was not complete drops nothing. The
-  same question is asked when a destination is saved, by `app-rules`, so nothing can be
-  chosen that would not be used.
+  owner of a destination is checked when it is saved too, by `app-rules`, so nobody can choose
+  one that is not theirs to use. One that is switched off can be chosen, and is marked.
 - A row that was handed over is never planned again: its key is spent, also when the
   person later moves their all-day time (the all-day key carries no time).
 

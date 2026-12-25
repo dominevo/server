@@ -14,6 +14,7 @@ import type {
   FollowedCalendar,
   MyCalendarNotifications,
   SaveAppRuleInput,
+  SavedRule,
   SourceRule,
 } from './calendar-types.js'
 
@@ -76,14 +77,14 @@ export function settingsOfRule(rule: RuleSettings): MyCalendarNotifications | nu
   }
 }
 
-/** The answer once the hub changed the rule: what may be chosen stays as it was read. */
+/** The answer once the hub changed the rule, its chosen devices as they are now: what may be chosen stays as it was read. */
 export function answerWithRule(
   answer: CalendarNotificationsAnswer,
-  rule: SourceRule,
+  rule: SavedRule,
 ): CalendarNotificationsAnswer {
   const settings = settingsOfRule(rule)
   if (settings === null) throw new Error('the saved calendar notifications cannot be read')
-  return { ...answer, settings, rule: { id: rule.id, name: rule.name, rev: rule.rev } }
+  return { ...answer, settings, knownDestinations: rule.knownTargets ?? null, rule: { id: rule.id, name: rule.name, rev: rule.rev } }
 }
 
 export function readNotifyHub(
@@ -111,6 +112,7 @@ export function readNotifyHub(
     answer: {
       settings,
       destinationOptions: sources.targetOptions,
+      knownDestinations: rule.knownTargets ?? null,
       suggestedReminders,
       rule: { id: rule.id, name: rule.name, rev: rule.rev },
     },

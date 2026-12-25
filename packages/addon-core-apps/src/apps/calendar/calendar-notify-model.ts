@@ -8,6 +8,7 @@
 import { addDays, startOfDay } from './calendar-dates.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
 import type {
+  AppRuleKnownTarget,
   CalendarAllDayTime,
   CalendarMute,
   CalendarNotificationDestination,
@@ -196,36 +197,53 @@ export function mutePatch(choice: MuteChoice, nowMs: number): CalendarNotificati
   }
 }
 
-/** Where reminders go, as the page shows it. Nobody chosen is nobody told. */
-export interface DestinationsShown {
-  /** The saved choice, whether the hub still offers each device or not. */
-  readonly chosen: readonly string[]
-  /** The saved devices a hub that read them all does not offer: shown as unavailable, kept until the person removes them. */
-  readonly unavailable: readonly string[]
-  /** The saved devices nothing is known about, because the hub could not read them all: never called unavailable. */
-  readonly unread: readonly string[]
+/**
+ * What is known of a chosen device: `on` it receives, `off` its notifications are switched off, `gone` it does not exist
+ * any more, `unread` nothing, and then nothing is claimed.
+ */
+export type DestinationState = 'on' | 'off' | 'gone' | 'unread'
+
+export interface ChosenDestination {
+  readonly id: string
+  /** `null` when no answer names it. */
+  readonly label: string | null
+  readonly state: DestinationState
 }
 
-/** `options` is `null` while the hub could not read every device. */
-export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[] | null): DestinationsShown {
-  return {
-    chosen: destinationIds,
-    unavailable: options === null ? [] : destinationIds.filter((id) => !options.some((option) => option.id === id)),
-    unread: options === null ? destinationIds : [],
-  }
+/**
+ * The saved choice, in its order. `known` is what the hub says of the chosen devices, and one it leaves out is gone; `null`
+ * is no word about any of them. `options` only lends a name: a device an administrator gave is not offered, and still receives.
+ */
+export function destinationsShown(
+  destinationIds: readonly string[],
+  known: readonly AppRuleKnownTarget[] | null,
+  options: readonly CalendarNotificationDestination[] | null,
+): readonly ChosenDestination[] {
+  return destinationIds.map((id) => {
+    if (known === null) return { id, label: options?.find((option) => option.id === id)?.label ?? null, state: 'unread' }
+    const device = known.find((entry) => entry.id === id)
+    return device === undefined ? { id, label: null, state: 'gone' } : { id, label: device.label, state: device.enabled ? 'on' : 'off' }
+  })
 }
 
-/** Why reminders that are switched on still reach nobody; `all-unavailable` = the hub offers none of the chosen devices, `no-device` = there is nothing to choose from either, `none-chosen-none-listed` = none chosen, and the devices to choose from could not be read. */
+/** Why reminders that are switched on still reach nobody; `all-unavailable` = every chosen device is switched off or gone, `no-device` = none is left and there is nothing to choose from either, `none-chosen-none-listed` = none chosen, and the devices to choose from could not be read. */
 export type NothingSent = 'none-chosen' | 'none-chosen-none-listed' | 'all-unavailable' | 'no-device'
 
-/** While the devices could not all be read (`options` is `null`) a chosen one may still receive, so only "none chosen" is claimed. */
-export function nothingSentOf(settings: MyCalendarNotifications, options: readonly CalendarNotificationDestination[] | null): NothingSent | null {
+/** Said only when it is certain: none chosen, or a word of the hub about each chosen device and none of them receives. */
+export function nothingSentOf(
+  settings: MyCalendarNotifications,
+  known: readonly AppRuleKnownTarget[] | null,
+  options: readonly CalendarNotificationDestination[] | null,
+): NothingSent | null {
   if (!settings.remindersEnabled) return null
-  const chosen = settings.destinationIds
-  if (options === null) return chosen.length === 0 ? 'none-chosen-none-listed' : null
-  if (options.some((option) => chosen.includes(option.id))) return null
-  if (options.length === 0) return 'no-device'
-  return chosen.length === 0 ? 'none-chosen' : 'all-unavailable'
+  const noneToChoose = options !== null && options.length === 0
+  if (settings.destinationIds.length === 0) {
+    if (options === null) return 'none-chosen-none-listed'
+    return noneToChoose ? 'no-device' : 'none-chosen'
+  }
+  const states = destinationsShown(settings.destinationIds, known, options).map((device) => device.state)
+  if (states.some((state) => state === 'on' || state === 'unread')) return null
+  return noneToChoose && !states.includes('off') ? 'no-device' : 'all-unavailable'
 }
 
 /** The same choice, whatever the order it was ticked in. */
