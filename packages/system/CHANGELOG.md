@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An artifact handed over by another addon is read to its end instead of waiting for ever
+- A notification group hands each member its own list of pictures, and only app members the correction bar.
+- The calendar reminder settings report a switched off device, a list of devices that could not be read in full, and a shared device an administrator chose for the person
+- A calendar reminder with no chosen destination, or none left that can be used, is not sent to anybody: choose where to receive reminders in the Calendar app
 - A person's own choice of what a device tile shows is applied over the stored one; the tile picker names the real automatic value of a device with several measurements
 - Dashboards are stored on the hub: create, edit, copy, delete and share them with view or edit rights, with every device checked against the person who saves
 - Dashboards: a copy or a save fails instead of dropping widgets while devices are still loading, the cleanup of dashboards without an owner needs two reads of the user list, one person can own 50, and lists open no whole document
@@ -284,10 +288,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- An artifact handed over by another addon is read to its end instead of waiting for ever
-- A notification group hands each member its own list of pictures, and only app members the correction bar.
-- The calendar reminder settings report a switched off device, and a list of devices that could not be read in full
-- The calendar reminder settings report a switched off device, a list of devices that could not be read in full, and a shared device an administrator chose for the person
 
 ### Removed
 
@@ -328,7 +328,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
-- A calendar reminder with no chosen destination, or none left that can be used, is not sent to anybody: choose where to receive reminders in the Calendar app
 
 ## [1.2.537] - 2026-11-01
 

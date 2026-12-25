@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.169] - 2026-12-24
 ### Changed
 
 - The rule editor offers three pictures (clean scene, crop, none); the boxed scene and the zone and path switches are gone, the debug tools of a notifier draw them.
+- Device lists: names stay readable beside devices with long controls (dimmers, fans, thermostats), on a phone too
+- Customize tab: a device that can fire events has a Controls section listing what it commands, where you add, edit, switch off and remove those links
+- Customize tab: saving a linked trigger that someone else changed while you were editing it is refused with a message, instead of overwriting their change
+- A command (unlock, open, arm) given while the page knows the hub is not connected fails with an error instead of running when the hub returns; one given in the first seconds of a silent network drop may still run, and its result is reported as unknown
+- Updating or restarting a node while the hub is not connected says that the command was not sent, instead of that its result is unknown
 
-### Removed
+## [0.1.169] - 2026-12-24
 
 ### Changed
 
@@ -21,15 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor no longer offers "Ask me to confirm detections"; use Debug tools on the target instead
 - The Alarm page says no device is active when a mode's rules exclude every device they name; it said there was no device restriction
 - The API explorer lists the dashboards methods
-### Changed
-
-- Device lists: names stay readable beside devices with long controls (dimmers, fans, thermostats), on a phone too
-- Customize tab: a device that can fire events has a Controls section listing what it commands, where you add, edit, switch off and remove those links
-- Customize tab: saving a linked trigger that someone else changed while you were editing it is refused with a message, instead of overwriting their change
-### Fixed
-
-- A command (unlock, open, arm) given while the page knows the hub is not connected fails with an error instead of running when the hub returns; one given in the first seconds of a silent network drop may still run, and its result is reported as unknown
-- Updating or restarting a node while the hub is not connected says that the command was not sent, instead of that its result is unknown
 
 ## [0.1.168] - 2026-12-24
 

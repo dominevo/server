@@ -7,23 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Debug tools: a notifier that takes several pictures now sends the rule's own picture first and the debug picture second; one that takes a single picture still sends the debug picture in its place. The debug picture and the correction bar also show the path the subject walked.
+- Notification pictures are clean: a rule ships the whole scene, a crop or no picture, and a rule with no choice ships the whole scene. Boxes, zones and the path are drawn only with a notifier's debug tools. Saved rules that asked for the boxed scene are moved to the whole scene once.
+- A notification an addon sends to a person reaches only that person's own phones and tablets; a group, speaker, e-mail or messaging target is reached only when it is chosen
+
 ## [0.1.92] - 2026-12-24
 
 ### Changed
 
 - A notification button that is expired, used or no longer known answers in the hub's language
-- Debug tools: a notifier that takes several pictures now sends the rule's own picture first and the debug picture second; one that takes a single picture still sends the debug picture in its place. The debug picture and the correction bar also show the path the subject walked.
-- Notification pictures are clean: a rule ships the whole scene, a crop or no picture, and a rule with no choice ships the whole scene. Boxes, zones and the path are drawn only with a notifier's debug tools. Saved rules that asked for the boxed scene are moved to the whole scene once.
-
-### Removed
-
 - Notification rules no longer have "Ask me to confirm detections": the review bar of a target with Debug tools replaces the Correct / Wrong buttons. A button on an older notification answers that it is no longer available; earlier answers are kept
 - Alarm messages list open, skipped, active and triggering devices in the expanded notification
 - The arming message says no device is active when the rules exclude every device they name; it said there was no device restriction
 - Slow storage no longer delays a notification that carries its own content: after 3 seconds it goes out with its title and text
-### Fixed
-
-- A notification an addon sends to a person reaches only that person's own phones and tablets; a group, speaker, e-mail or messaging target is reached only when it is chosen
 
 ## [0.1.91] - 2026-12-24
 
