@@ -112,6 +112,20 @@ describe('ReadyNotifier', () => {
 
   const payloads = (): Record<string, unknown>[] => emitted.map((e) => e.data.payload)
 
+  it('the log names the item and never the title', async () => {
+    await notifier.note([movie('m1', 'Gamma')])
+    await notifier.note([episode('sa', 1, 1)])
+    clock.advance(10 * MIN)
+    await notifier.note([episode('sb', 1, 1)])
+    notifier.dispose()
+    const written = JSON.stringify(logger.lines)
+    expect(written).toContain('followed movie announced')
+    expect(written).toContain('series batch announced')
+    expect(written).toContain('stopped with a batch still open')
+    expect(written).toContain('sb')
+    for (const title of ['Alpha', 'Beta', 'Gamma']) expect(written).not.toContain(title)
+  })
+
   it('six episodes inside one window make ONE event with the count and the range', async () => {
     for (let n = 13; n <= 18; n++) {
       await notifier.note([episode('sa', 1, n)])

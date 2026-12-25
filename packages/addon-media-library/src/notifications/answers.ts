@@ -44,7 +44,7 @@ export function createReadyAnswers(deps: {
             },
       }))
       deps.logger.info('ready notifications: a person stopped a series', {
-        meta: { userId: input.userId, title: titleKey },
+        meta: { userId: input.userId },
       })
       return { status: 'accepted' }
     },

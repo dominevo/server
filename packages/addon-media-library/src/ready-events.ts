@@ -139,7 +139,6 @@ export class ReadyNotifier {
       )
       logger.info('ready: followed movie announced', {
         tags: { itemId: subject.itemId },
-        meta: { title: subject.title },
       })
       return
     }
@@ -219,7 +218,7 @@ export class ReadyNotifier {
       batch.cancel()
       this.deps.logger.info('ready: stopped with a batch still open, it is not announced', {
         tags: { itemId: seriesId },
-        meta: { title: batch.subject.title, count: batch.episodes.size },
+        meta: { count: batch.episodes.size },
       })
     }
     this.batches.clear()

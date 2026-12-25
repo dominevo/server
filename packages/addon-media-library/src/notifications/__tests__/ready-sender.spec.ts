@@ -383,6 +383,9 @@ describe('stop telling me about this series', () => {
     expect(first).toMatchObject({ enabled: false, config: { exceptTitles: [SERIES_KEY] } })
     expect(await tap('anna')).toEqual({ status: 'accepted' })
     expect(await rules.get(personalRuleId('anna'))).toEqual(first)
+    const written = JSON.stringify(logger.lines)
+    expect(written).toContain('a person stopped a series')
+    expect(written).not.toContain(SERIES_KEY)
   })
 
   it('answers other than ours are ignored, and another caller is refused', async () => {
