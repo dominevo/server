@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.214] - 2026-12-25
+
 ### Changed
 
 - Calendar digests and reminders: a destination that is still owed is logged when it starts, changes and ends, not at every retry; a digest or reminder that is given up names each destination that missed it with its own reason, and a switched-off destination has its own

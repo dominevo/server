@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-25
+
 ### Added
 
 - Media home: every shelf has See all, My list shows how many titles it holds and opens whole with a mark on what is watched, and new shelves for films and comedies not watched yet and series to finish
