@@ -2,7 +2,7 @@
 import { useNotice } from '@dominevo/viewer-kit'
 import React, { useState } from 'react'
 import { Platform } from 'react-native'
-import { answerText, canRedo, type ChatState, type Exchange } from './chat-model.js'
+import { answerText, type ChatState, canRedo, type Exchange } from './chat-model.js'
 import { ActionSheet, MODAL_DISMISS_SETTLE_MS, useKitClipboard, waitMs } from './kit-parts.js'
 import { useChatText } from './use-chat-text.js'
 

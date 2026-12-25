@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The Chat app mounted over a fake host and a fake assistant, state by state, with the Italian words people read. */
-import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react'
+import { act, cleanup, fireEvent, type RenderResult, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChatApp from '../index.js'

@@ -3,7 +3,7 @@ import { useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Answer } from './Answer.js'
-import { answerText, canRedo, type ChatState, type Exchange } from './chat-model.js'
+import { answerText, type ChatState, canRedo, type Exchange } from './chat-model.js'
 import { MESSAGE_TEXT, RADIUS, SPACING } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
 
