@@ -11,7 +11,7 @@ import type { SystemEvent } from '@dominevo/types'
 import type { EventBusService } from '../../core/events/event-bus.service.js'
 import { trpcRouter, protectedProcedure, iterableSubscription } from '../trpc/trpc.middleware.js'
 import { scopedEventVisibility } from '../trpc/principal-visibility.js'
-import { isPublicEvent, publicRecent } from './public-event-filter.js'
+import { eventAs, isPublicEvent, publicRecent } from './public-event-filter.js'
 
 type SerializedEvent = {
   id: string
@@ -117,7 +117,7 @@ export function createSystemEventsRouter(eb: EventBusService) {
         },
         input.limit,
         keep,
-      ).map(serialize)
+      ).map((event) => serialize(eventAs(ctx.user, event)))
     }),
 
     subscribe: protectedProcedure.input(SubscribeInputSchema).subscription(({ input, ctx }) => {
@@ -135,7 +135,7 @@ export function createSystemEventsRouter(eb: EventBusService) {
           },
           (event: SystemEvent) => {
             if (!isPublicEvent(event)) return
-            if (!keep || keep(event)) push(serialize(event))
+            if (!keep || keep(event)) push(serialize(eventAs(ctx.user, event)))
           },
         )
       })

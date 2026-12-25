@@ -5628,6 +5628,10 @@ kind `addon-event` and names qualified ids (`<addonId>/<kind>`) in
 `addonEventKinds`; it fails closed without one. Templates get `{{eventLabel}}`,
 `{{addonId}}` and `{{payload_<key>}}`. See [addon events](addon-events.md).
 
+The event streams of the API give the payload to administrators only: for anybody else it is empty
+(`eventAs`, `server/backend/src/api/core/public-event-filter.ts`), because it can name what that person may
+not see. The event itself still arrives, so a screen can refresh on it. A rule reads the whole payload.
+
 ## Device-report rules (planning#1138, D1164)
 
 A `device-report` rule sends, at its schedule, a summary of ONE device over

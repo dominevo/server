@@ -52,9 +52,9 @@ shelves, the next episode, the watchlist, casts, media files and playback links 
 - With the switch off, a person with a limit sees no home video and no album.
 - `listAgeLimits` tells the administrator how many movies and series have no known age, and how many each
   person can see with their limit and switch. It does not count home videos.
-- "Now ready" events do not pass through this rule. The notification goes to the targets of its
-  notification rule, and the live event stream to every person with all devices, so both can name a title
-  its reader cannot open.
+- "Now ready" events do not pass through this rule. The event streams give what an addon's event says to
+  administrators only (`eventAs`); anybody else learns that it happened. The notification still goes to the
+  targets of its notification rule and can name a title its reader cannot open (planning#1589).
 - A person with a limit costs one more read of the series when episodes are listed. Nobody else does.
 - An episode above its series' rating still counts in how much of the series is watched.
 

@@ -26,7 +26,7 @@ import type { IEventBus, SystemEvent } from '@dominevo/types'
 import { z } from 'zod'
 import { adminProcedure, protectedProcedure, trpcRouter } from '../trpc/trpc.middleware.js'
 import { scopedEventVisibility } from '../trpc/principal-visibility.js'
-import { publicRecent } from './public-event-filter.js'
+import { eventAs, publicRecent } from './public-event-filter.js'
 
 /**
  * Upper bound on the `getRecent` limit — kept in step with the hub's
@@ -134,7 +134,7 @@ export function createEventBusProxyRouter(eventBus: IEventBus) {
           input.category !== undefined ? { category: input.category } : undefined,
           input.limit,
           keep,
-        ).map(serializeRecentEvent)
+        ).map((event) => serializeRecentEvent(eventAs(ctx.user, event)))
       }),
   })
 }
