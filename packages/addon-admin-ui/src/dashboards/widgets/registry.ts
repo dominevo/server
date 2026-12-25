@@ -3,9 +3,12 @@ import { type CoreWidgetId, CoreWidgetIdSchema, type DashboardWidget } from '@do
 import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
+import { AgendaWidget } from './AgendaWidget'
 import { CameraWidget } from './CameraWidget'
+import { ClockWidget } from './ClockWidget'
 import { DeviceTileWidget } from './DeviceTileWidget'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
+import { NoteWidget } from './NoteWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
 import { SensorChartWidget } from './SensorChartWidget'
 import type { CoreWidgetProps } from './widget-props'
@@ -15,8 +18,12 @@ export interface CoreWidgetDefinition {
   /** The sizes offered when it is added, in cells; it can be drawn at any size. */
   readonly sizes: readonly GridSize[]
   readonly defaultSize: GridSize
-  /** It draws the icon of its device, which can be another one. */
-  readonly hasIcon: boolean
+  /** It is of one device, asked for when it is added. */
+  readonly ofDevice: boolean
+  /** It always draws its name, which can be taken off. */
+  readonly named: boolean
+  /** The icon it draws, which can be another one: of its device, or its own. */
+  readonly icon: 'device' | 'widget' | null
   /** The settings it reads; a stored config may hold more, which is kept. */
   readonly configSchema: z.ZodObject
 }
@@ -26,15 +33,14 @@ const TITLE = { title: z.string().max(120).optional() }
 const size = (w: number, h: number): GridSize => ({ w, h })
 
 /** The core widgets the page draws; one the schema knows and this list leaves out reads as "needs an update". */
-export type DrawnWidgetId = Exclude<
-  CoreWidgetId,
-  'device-card' | 'camera-events' | 'agenda' | 'clock' | 'note'
->
+export type DrawnWidgetId = Exclude<CoreWidgetId, 'device-card' | 'camera-events'>
 
 export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
-    hasIcon: true,
+    ofDevice: true,
+    named: true,
+    icon: 'device',
     sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
     // Two beside each other in half a page, whatever the size of the page.
     defaultSize: size(2, 1),
@@ -42,31 +48,66 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   camera: {
     component: CameraWidget,
-    hasIcon: false,
+    ofDevice: true,
+    named: true,
+    icon: null,
     sizes: [size(2, 1), size(4, 2), size(6, 3)],
     defaultSize: size(4, 2),
     configSchema: z.object({ ...TITLE, fit: z.enum(['cover', 'contain']).optional() }),
   },
   'sensor-chart': {
     component: SensorChartWidget,
-    hasIcon: false,
+    ofDevice: true,
+    named: true,
+    icon: null,
     sizes: [size(4, 1), size(4, 2), size(6, 1), size(6, 2)],
     defaultSize: size(4, 1),
     configSchema: z.object({ ...TITLE, series: z.string().optional() }),
   },
   'scene-button': {
     component: SceneButtonWidget,
-    hasIcon: true,
+    ofDevice: true,
+    named: true,
+    icon: 'device',
     sizes: [size(2, 1), size(3, 1)],
     defaultSize: size(2, 1),
     configSchema: z.object(TITLE),
   },
   'media-player': {
     component: MediaPlayerWidget,
-    hasIcon: true,
+    ofDevice: true,
+    named: true,
+    icon: 'device',
     sizes: [size(3, 1), size(4, 1), size(4, 2)],
     defaultSize: size(4, 1),
     configSchema: z.object(TITLE),
+  },
+  agenda: {
+    component: AgendaWidget,
+    ofDevice: false,
+    named: true,
+    icon: 'widget',
+    sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
+    defaultSize: size(4, 3),
+    configSchema: z.object({ ...TITLE, calendarIds: z.array(z.string()).optional() }),
+  },
+  clock: {
+    component: ClockWidget,
+    ofDevice: false,
+    named: false,
+    icon: null,
+    sizes: [size(2, 1), size(4, 1), size(6, 1)],
+    defaultSize: size(4, 1),
+    configSchema: z.object({ ...TITLE, timeZone: z.string().optional() }),
+  },
+  note: {
+    component: NoteWidget,
+    ofDevice: false,
+    named: false,
+    icon: null,
+    sizes: [size(2, 1), size(4, 1), size(4, 2), size(6, 1)],
+    defaultSize: size(4, 1),
+    configSchema: z.object({ ...TITLE, text: z.string().optional() }),
   },
 }
 

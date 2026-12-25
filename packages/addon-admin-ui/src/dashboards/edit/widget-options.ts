@@ -58,8 +58,8 @@ export const withLook = (widget: DashboardWidget, draft: LookDraft): WidgetOptio
 export function withSetting(
   config: DashboardWidget['config'],
   key: string,
-  value: string,
+  value: string | readonly string[],
 ): DashboardWidget['config'] {
   const { [key]: _old, ...others } = config
-  return value === '' ? others : { ...others, [key]: value }
+  return value.length === 0 ? others : { ...others, [key]: value }
 }

@@ -21,10 +21,17 @@ export interface LookAbilities {
   readonly hideTitle: boolean
   /** Its addon has no name of its own to ask for. */
   readonly title: boolean
-  readonly icon: boolean
+  /** The icon drawn without a choice: of its device, its own, or none. `null` where none can be chosen. */
+  readonly icon: 'device' | 'widget' | 'none' | null
   readonly accent: boolean
   /** It has a device, and the person may open its card. */
   readonly device: boolean
+}
+
+const CLEARED_ICON: Readonly<Record<NonNullable<LookAbilities['icon']>, string>> = {
+  device: 'dashboards.edit.icon.ofDevice',
+  widget: 'dashboards.edit.icon.ofWidget',
+  none: 'dashboards.edit.icon.none',
 }
 
 const ACCENTS: Readonly<Record<AccentChoice, string>> = {
@@ -47,9 +54,9 @@ export interface LookFieldsProps {
   readonly pages: readonly DashboardPage[]
 }
 
-type PartProps = Pick<LookFieldsProps, 'draft' | 'onChange'>
+type PartProps = Pick<LookFieldsProps, 'draft' | 'onChange' | 'can'>
 
-function AccentField({ draft, onChange }: PartProps): ReactNode {
+function AccentField({ draft, onChange, can }: PartProps): ReactNode {
   const { t } = useTranslation()
   const label = t('dashboards.edit.settings.accent.label')
   const options = ACCENT_ORDER.map(
@@ -60,7 +67,11 @@ function AccentField({ draft, onChange }: PartProps): ReactNode {
     }),
   )
   return (
-    <FormField label={label} description={t('dashboards.edit.settings.accent.help')}>
+    <FormField
+      label={label}
+      // Only a device has states with a colour of their own.
+      {...(can.icon === 'device' && { description: t('dashboards.edit.settings.accent.help') })}
+    >
       <ViewSwitch
         appearance="swatches"
         ariaLabel={label}
@@ -126,9 +137,9 @@ export function LookFields(props: LookFieldsProps): ReactNode {
           aria-label={showName}
         />
       )}
-      {(can.title || can.icon) && (
+      {(can.title || can.icon !== null) && (
         <div className="flex items-end gap-3">
-          {can.icon && (
+          {can.icon !== null && (
             <IconPicker
               value={draft.icon}
               onPick={(icon: IconKey | null) => onChange({ ...draft, icon })}
@@ -138,9 +149,7 @@ export function LookFields(props: LookFieldsProps): ReactNode {
                 trigger: t('dashboards.edit.icon.change'),
                 panel: t('dashboards.edit.icon.title'),
                 searchPlaceholder: t('dashboards.edit.icon.search'),
-                clear: t(
-                  can.accent ? 'dashboards.edit.icon.ofDevice' : 'dashboards.edit.icon.none',
-                ),
+                clear: t(CLEARED_ICON[can.icon]),
                 noMatches: t('dashboards.edit.icon.noMatches'),
               }}
             />
@@ -160,7 +169,7 @@ export function LookFields(props: LookFieldsProps): ReactNode {
           )}
         </div>
       )}
-      {can.accent && <AccentField draft={draft} onChange={onChange} />}
+      {can.accent && <AccentField draft={draft} onChange={onChange} can={can} />}
       <TapFields {...props} />
     </>
   )

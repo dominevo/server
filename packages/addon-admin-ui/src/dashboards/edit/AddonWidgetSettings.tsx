@@ -13,8 +13,8 @@ import { z } from 'zod'
 import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props'
 import { type AddonSettings, asksFor, readAddonSettings } from '../widgets/addon-settings'
 import { CellBoundary } from '../widgets/CellBoundary'
-import { SettingsDialog } from './SettingsDialog'
 import { deviceKindsOf } from './device-kinds'
+import { SettingsDialog } from './SettingsDialog'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
 import type { WidgetContent } from './WidgetSettings'
 import { withSetting } from './widget-options'
@@ -124,7 +124,7 @@ export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode 
         ...tabs({
           hideTitle: false,
           title: canName,
-          icon: true,
+          icon: 'none',
           accent: false,
           device: editing.isAdmin && deviceId !== undefined,
         }),
