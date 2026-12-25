@@ -74,6 +74,10 @@ const NO_MIN_ROWS: MinRows = new Map()
 
 const rowsPx = (rows: number): number => rows * ROW_STEP_PX - GAP_PX
 
+/** The fewest rows a cell this tall takes. */
+export const rowsOfHeight = (px: number): number =>
+  Math.max(1, Math.ceil((px + GAP_PX) / ROW_STEP_PX))
+
 interface SectionDrawing {
   readonly columns: number
   readonly editing: boolean

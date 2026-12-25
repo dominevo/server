@@ -281,9 +281,7 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
 
     create: async (content) => {
       const refusal =
-        documentRefusal(content) ??
-        limitRefusal() ??
-        rightsRefusal(caller, 'owner', null, content)
+        documentRefusal(content) ?? limitRefusal() ?? rightsRefusal(caller, 'owner', null, content)
       return refusal ?? { status: 'saved', dashboard: add(content) }
     },
 
@@ -295,7 +293,8 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       if (baseRevision !== stored.revision) {
         return { status: 'conflict', current: answered(stored, access) }
       }
-      const refusal = documentRefusal(content) ?? rightsRefusal(caller, access, stored.content, content)
+      const refusal =
+        documentRefusal(content) ?? rightsRefusal(caller, access, stored.content, content)
       if (refusal) return refusal
       const saved = memory.put({
         ...stored,

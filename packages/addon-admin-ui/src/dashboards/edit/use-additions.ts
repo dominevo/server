@@ -9,11 +9,11 @@ import type {
 import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import { useCallback, useState } from 'react'
 import type { DropPlace } from '../model/draft'
-import type { GridRect } from '../model/layout'
+import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
 import { CORE_WIDGETS } from '../widgets/registry'
-import { needsDevice, offerOf, sizeOf, type WidgetOffer } from './offers'
+import { needsDevice, offerOf, sizeOf, startConfigOf, type WidgetOffer } from './offers'
 import type { Editor } from './use-editor'
 
 /** `sectionId` is null when the person did not say which section. */
@@ -26,6 +26,7 @@ interface AddPlace {
 export type AddStep =
   | { readonly kind: 'catalogue'; readonly sectionId: string | null }
   | { readonly kind: 'device'; readonly offer: WidgetOffer; readonly place: AddPlace }
+  | { readonly kind: 'content'; readonly widget: DashboardWidget; readonly place: AddPlace }
   | { readonly kind: 'room' }
   | { readonly kind: 'section' }
 
@@ -41,6 +42,8 @@ export interface Additions {
   readonly drop: (offerId: string, sectionId: string | null, rect: GridRect) => void
   /** Its type, when it is known: the size may depend on it. */
   readonly pickDevice: (deviceId: number, type?: string) => void
+  /** The widget of the `content` step as it was set. */
+  readonly addFilled: (widget: DashboardWidget, size: GridSize) => void
   readonly askRoom: () => void
   readonly pickRoom: (room: TileLocation, sections: TileSections) => void
   readonly askSection: () => void
@@ -50,6 +53,12 @@ export interface Additions {
 /** The section asked for, else the last: the one asked for may be gone since. */
 const targetOf = (page: DashboardPage, sectionId: string | null): DashboardSection | undefined =>
   page.sections.find(({ id }) => id === sectionId) ?? page.sections.at(-1)
+
+const widgetOf = (
+  { source, id }: WidgetOffer,
+  devices: readonly number[],
+  config: DashboardWidget['config'] = {},
+): DashboardWidget => ({ id: newId(), source, widgetId: id, devices: [...devices], config })
 
 /** `sectionInView` is asked when a person adds without saying where, and no widget is selected. */
 export function useAdditions(
@@ -61,7 +70,14 @@ export function useAdditions(
   const registry = useOptionalWidgetRegistry()
   const [step, setStep] = useState<AddStep | null>(null)
   const cancel = useCallback(() => setStep(null), [])
-  const target = targetOf(page, step?.kind === 'catalogue' ? step.sectionId : null)
+  const target = targetOf(
+    page,
+    step?.kind === 'catalogue'
+      ? step.sectionId
+      : step?.kind === 'content'
+        ? step.place.sectionId
+        : null,
+  )
   // Fixed when the question opens: the page under it may scroll.
   const here = useCallback(
     (): string | null =>
@@ -70,15 +86,8 @@ export function useAdditions(
     [page, selectedId, sectionInView],
   )
 
-  const add = useCallback(
-    (offer: WidgetOffer, place: AddPlace, devices: readonly number[], type?: string): void => {
-      const widget: DashboardWidget = {
-        id: newId(),
-        source: offer.source,
-        widgetId: offer.id,
-        devices: [...devices],
-        config: {},
-      }
+  const addWidget = useCallback(
+    (widget: DashboardWidget, place: AddPlace, size: GridSize): void => {
       let sectionId = targetOf(page, place.sectionId)?.id
       if (sectionId === undefined) {
         sectionId = newId()
@@ -92,7 +101,7 @@ export function useAdditions(
         type: 'add-widget',
         sectionId,
         widget,
-        size: sizeOf(offer, type),
+        size,
         ...(place.at && { at: place.at }),
       })
       select(widget.id)
@@ -100,10 +109,17 @@ export function useAdditions(
     },
     [page, edit, select],
   )
-  /** Asks which device it is for, unless it is for none. */
+  const add = useCallback(
+    (offer: WidgetOffer, place: AddPlace, devices: readonly number[], type?: string): void =>
+      addWidget(widgetOf(offer, devices), place, sizeOf(offer, type)),
+    [addWidget],
+  )
+  /** Asks which device it is for, or what it shows, unless it needs neither. */
   const addOrAsk = useCallback(
     (offer: WidgetOffer, place: AddPlace): void => {
-      if (needsDevice(offer)) setStep({ kind: 'device', offer, place })
+      const config = startConfigOf(offer)
+      if (config) setStep({ kind: 'content', widget: widgetOf(offer, [], config), place })
+      else if (needsDevice(offer)) setStep({ kind: 'device', offer, place })
       else add(offer, place, [])
     },
     [add],
@@ -120,6 +136,10 @@ export function useAdditions(
   )
   const pickDevice = (deviceId: number, type?: string): void => {
     if (step?.kind === 'device') add(step.offer, step.place, [deviceId], type)
+  }
+
+  const addFilled = (widget: DashboardWidget, size: GridSize): void => {
+    if (step?.kind === 'content') addWidget(widget, step.place, size)
   }
 
   const pickRoom = (room: TileLocation, sections: TileSections): void => {
@@ -153,6 +173,7 @@ export function useAdditions(
     pickOffer,
     drop,
     pickDevice,
+    addFilled,
     askRoom,
     pickRoom,
     askSection,

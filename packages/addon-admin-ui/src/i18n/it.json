@@ -10371,7 +10371,11 @@
       "nounPerson": "persona",
       "pluralPeople": "persone",
       "personRemoved": "Una persona non in elenco",
-      "personUnread": "Una persona"
+      "personUnread": "Una persona",
+      "nounArea": "area",
+      "pluralAreas": "aree",
+      "areaRemoved": "Un'area che non c'è più",
+      "areaUnread": "Un'area"
     },
     "deviceFilterBar": {
       "groupBy": "Raggruppa per",
@@ -16298,7 +16302,8 @@
       "clock": "Data e ora",
       "note": "Nota",
       "camera-events": "Ultimi eventi",
-      "device-card": "Scheda del dispositivo"
+      "device-card": "Scheda del dispositivo",
+      "auto-list": "Elenco automatico"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16453,6 +16458,10 @@
           "title": "Scheda del dispositivo",
           "description": "La scheda grande: meteo, energia, allarme, clima",
           "pick": "Quale dispositivo?"
+        },
+        "auto-list": {
+          "title": "Elenco automatico",
+          "description": "I dispositivi che adesso rispettano una regola, come le luci rimaste accese"
         }
       },
       "settings": {
@@ -16568,7 +16577,8 @@
         "forOthers": "Solo per altre persone",
         "notForYou": "Non per te",
         "condition": "Condizione non vera",
-        "hasRule": "Si vede con una regola"
+        "hasRule": "Si vede con una regola",
+        "empty": "L'elenco è vuoto"
       }
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",
@@ -16619,6 +16629,133 @@
     },
     "card": {
       "none": "Questo dispositivo non ha una scheda grande"
+    },
+    "auto": {
+      "kind": {
+        "light": "Luci",
+        "switch": "Interruttori",
+        "contact": "Porte e finestre",
+        "lock": "Serrature",
+        "cover": "Tapparelle",
+        "battery": "Batterie",
+        "temperature": "Temperatura",
+        "humidity": "Umidità",
+        "power": "Potenza",
+        "energy": "Energia",
+        "motion": "Sensori di movimento",
+        "occupancy": "Sensori di presenza",
+        "leak": "Sensori di allagamento",
+        "smoke": "Sensori di fumo",
+        "fan": "Ventilatori",
+        "climate": "Climatizzatori",
+        "valve": "Valvole",
+        "media-player": "Lettori",
+        "illuminance": "Luminosità",
+        "pressure": "Pressione",
+        "binary": "Sensori sì/no",
+        "numeric": "Sensori numerici"
+      },
+      "active": {
+        "light": "accese",
+        "switch": "accesi",
+        "contact": "aperte",
+        "lock": "chiuse",
+        "cover": "aperte",
+        "motion": "con movimento",
+        "occupancy": "con qualcuno",
+        "leak": "bagnati",
+        "smoke": "in allarme",
+        "fan": "accesi",
+        "climate": "accesi",
+        "valve": "aperte",
+        "media-player": "in riproduzione",
+        "binary": "attivi"
+      },
+      "inactive": {
+        "light": "spente",
+        "switch": "spenti",
+        "contact": "chiuse",
+        "lock": "non chiuse",
+        "cover": "chiuse",
+        "motion": "senza movimento",
+        "occupancy": "senza nessuno",
+        "leak": "asciutti",
+        "smoke": "senza allarme",
+        "fan": "spenti",
+        "climate": "spenti",
+        "valve": "chiuse",
+        "media-player": "fermi",
+        "binary": "non attivi"
+      },
+      "limit": {
+        "lt": "{{name}} sotto {{value}}",
+        "lte": "{{name}} fino a {{value}}",
+        "gt": "{{name}} sopra {{value}}",
+        "gte": "{{name}} da {{value}} in su",
+        "between": "{{name}} tra {{value}} e {{high}}",
+        "outside": "{{name}} fuori da {{value}} – {{high}}"
+      },
+      "allOff": "Tutto spento",
+      "allClosed": "Tutto chiuso",
+      "allLocked": "Tutto chiuso a chiave",
+      "allClear": "Nessun allarme",
+      "none": "Nessuno adesso",
+      "noDevice": "Non hai dispositivi di questo tipo qui",
+      "noneButUnread": "Nessuno trovato, {{count}} su {{total}} non leggibili",
+      "checked_one": "{{count}} controllato",
+      "checked_other": "{{count}} controllati",
+      "more_one": "un altro ({{count}})",
+      "more_other": "altri {{count}}",
+      "unread": "{{count}} su {{total}} non leggibili",
+      "hubNeedsUpdate": "L'hub va aggiornato per mostrarlo",
+      "notUnderstood": "Questa versione non sa leggere questa regola",
+      "edit": {
+        "preview": "Risultato adesso",
+        "previewFailed": "Non è stato possibile leggere il risultato",
+        "finds": "Adesso ne trova {{count}} su {{total}}",
+        "eachTheirOwn": "Ogni persona vede solo i dispositivi che può vedere.",
+        "adminOnly": "Solo un amministratore può cambiare che cosa cerca.",
+        "kind": "Che cosa cercare",
+        "test": "Quando compare",
+        "any": "Sempre",
+        "limit": "Limite",
+        "lowest": "Da",
+        "highest": "A",
+        "operator": {
+          "lt": "Sotto",
+          "lte": "Fino a",
+          "gt": "Sopra",
+          "gte": "Almeno",
+          "between": "Tra",
+          "outside": "Fuori da"
+        },
+        "where": "Dove",
+        "in": {
+          "all": "Tutta la casa",
+          "only": "Solo in",
+          "except": "Tranne"
+        },
+        "newOnes": "Anche le stanze e i dispositivi aggiunti in futuro.",
+        "findRoom": "Cerca una stanza",
+        "noRoom": "Scegli almeno una stanza",
+        "sort": "Ordine",
+        "by": {
+          "room": "Per stanza",
+          "name": "Per nome",
+          "changed": "Ultimo cambiato prima",
+          "value": "Per valore"
+        },
+        "most": "Al massimo",
+        "rows_one": "{{count}} riga",
+        "rows_other": "{{count}} righe",
+        "empty": "Se non c'è niente",
+        "emptyHelp": "Si nasconde solo quando ogni dispositivo è leggibile.",
+        "whenEmpty": {
+          "say": "Dirlo",
+          "hide": "Nascondere il widget"
+        },
+        "badRange": "Il primo numero deve essere il più basso"
+      }
     }
   }
 }

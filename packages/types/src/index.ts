@@ -894,6 +894,7 @@ export {
   DEVICE_RULE_BOUNDS,
   type DeviceRule,
   type DeviceRuleOperator,
+  DeviceRuleSchema,
   type DeviceRuleTest,
   judgeRule,
   membersSeenBy,

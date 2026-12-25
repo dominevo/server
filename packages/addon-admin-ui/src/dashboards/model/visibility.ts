@@ -3,6 +3,7 @@
  * person reaches stay the same, and so does the stored layout. Pure.
  */
 import {
+  autoWidgetOf,
   conditionDevices,
   type DashboardBreakpoint,
   type DashboardPage,
@@ -15,18 +16,23 @@ import {
 import type { DashboardCondition, DashboardVerdict } from '../data/port'
 import { settleSections } from './derive'
 
-export type HiddenBecause = 'screen' | 'people' | 'condition'
+export type HiddenBecause = 'screen' | 'people' | 'condition' | 'empty'
 
 export interface Looker {
   readonly breakpoint: DashboardBreakpoint
   readonly callerId: string
   /** What the hub said of the condition of a widget; nothing said yet shows it. */
   readonly verdictOf: (widgetId: string) => DashboardVerdict | undefined
+  /** An automatic list that found nothing, and everything it looked at answered. */
+  readonly isEmpty: (widgetId: string) => boolean
 }
 
 export const hasRule = ({ visible }: DashboardWidget): boolean =>
   visible !== undefined &&
   (visible.screens !== undefined || visible.people !== undefined || visible.when !== undefined)
+
+const hidesWhenEmpty = (widget: DashboardWidget): boolean =>
+  autoWidgetOf(widget) === 'auto-list' && widget.config['empty'] === 'hide'
 
 function isForThem({ visible }: DashboardWidget, callerId: string): boolean {
   if (visible?.people === undefined) return true
@@ -37,14 +43,15 @@ function isForThem({ visible }: DashboardWidget, callerId: string): boolean {
 /** `null` = it is shown. */
 export function hiddenBecause(widget: DashboardWidget, looker: Looker): HiddenBecause | null {
   const { visible } = widget
-  if (visible === undefined) return null
+  const isEmpty = hidesWhenEmpty(widget) && looker.isEmpty(widget.id)
+  if (visible === undefined) return isEmpty ? 'empty' : null
   if (visible.screens && !visible.screens.includes(looker.breakpoint)) return 'screen'
   if (!isForThem(widget, looker.callerId)) return 'people'
   if (visible.when !== undefined && looker.verdictOf(widget.id) === 'hidden') return 'condition'
-  return null
+  return isEmpty ? 'empty' : null
 }
 
-const widgetsOf = (page: DashboardPage): readonly DashboardWidget[] =>
+export const widgetsOf = (page: DashboardPage): readonly DashboardWidget[] =>
   page.sections.flatMap(({ widgets }) => widgets)
 
 export const conditionsOf = (page: DashboardPage): readonly DashboardCondition[] =>

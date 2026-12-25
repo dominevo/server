@@ -7,7 +7,11 @@ it('offers every core widget, and to who is not an admin only what the hub gives
   const ids = CORE_OFFERS.map(({ id }) => id)
   expect([...ids].sort()).toEqual([...DrawnWidgetIdSchema.options].sort())
   const forAll = offersFor(false).map(({ id }) => id)
-  expect(ids.filter((id) => !forAll.includes(id))).toEqual(['sensor-chart', 'device-card'])
+  expect(ids.filter((id) => !forAll.includes(id))).toEqual([
+    'sensor-chart',
+    'device-card',
+    'auto-list',
+  ])
 })
 
 it('gives the card of a device the room its content needs', () => {

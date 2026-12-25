@@ -4,6 +4,7 @@ import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import { ArrowUpCircle, Puzzle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAutoWidgets } from '../data/auto-widgets'
 import { usePageTilesContext } from '../data/page-tiles'
 import type { GridSize } from '../model/layout'
 import { AddonWidget } from './AddonWidget'
@@ -46,10 +47,12 @@ function CrashedWidget({ widget, retry }: CrashedWidgetProps): ReactNode {
 /** What the hub last said of its devices: a new answer may draw what the last one could not. */
 function useAnswers(widget: DashboardWidget): readonly unknown[] {
   const { tileOf } = usePageTilesContext()
-  return widget.devices.map((id) => {
+  const worked = useAutoWidgets().readOf(widget.id)
+  const tiles = widget.devices.map((id) => {
     const read = tileOf(id)
     return read.status === 'ok' ? read.tile : read.status
   })
+  return [...tiles, worked.status === 'ok' ? worked.answer : worked.status]
 }
 
 export interface WidgetCellProps {
