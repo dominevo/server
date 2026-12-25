@@ -15,7 +15,16 @@ import { z } from 'zod'
 import { type Config, START_RULE } from './auto-draft'
 
 /** In the order they are offered. */
-export const VALUE_OPS = ['sum', 'mean', 'median', 'min', 'max', 'difference', 'count'] as const
+export const VALUE_OPS = [
+  'sum',
+  'mean',
+  'median',
+  'min',
+  'max',
+  'difference',
+  'count',
+  'formula',
+] as const
 
 export const START_VALUE: Config = { op: 'sum', inputs: [] }
 
@@ -67,12 +76,17 @@ export function withReadings(config: Config, picked: readonly PickedValue[]): Co
 const scaleOf = (op: unknown): string =>
   op === 'count' || op === 'formula' || op === 'difference' ? op : 'readings'
 
+const sumOf = (inputs: readonly ComputedInput[]): string =>
+  inputs.map(({ name }) => name).join(' + ')
+
 /** The readings and the rule of the old one stay in the draft, in case the person comes back. */
 export function withOp(config: Config, op: ComputedOp): Config {
   const next: Config = {
     ...config,
     op,
     ...(op === 'count' && config['rule'] === undefined && { rule: START_RULE }),
+    // Something that works, to change from there.
+    ...(op === 'formula' && config['expr'] === undefined && { expr: sumOf(readingsOf(config)) }),
   }
   if (scaleOf(op) === scaleOf(config['op'])) return next
   const { unit: _unit, decimals: _decimals, thresholds: _thresholds, ...others } = next

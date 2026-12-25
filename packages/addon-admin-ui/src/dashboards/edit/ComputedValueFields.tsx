@@ -9,7 +9,7 @@ import {
   unitDimension,
   unitsForDimension,
 } from '@dominevo/types'
-import { DeviceValuePicker, ErrorBox, FormField, Select } from '@dominevo/ui-library'
+import { DeviceValuePicker, ErrorBox, FormField, Input, Select } from '@dominevo/ui-library'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ValueLine, ValueNumber } from '../widgets/ComputedValueWidget'
@@ -17,6 +17,7 @@ import { ruleName } from '../widgets/rule-texts'
 import { madeOfText, noValueText, type ValueAnswer } from '../widgets/value-texts'
 import type { AutoFieldsProps } from './AutoListFields'
 import { type Config, draftRuleOf, ruleProblemKey } from './auto-draft'
+import { FormulaField } from './FormulaField'
 import { PreviewBox } from './PreviewBox'
 import { RuleFields } from './RuleFields'
 import { ThresholdFields } from './ThresholdFields'
@@ -74,7 +75,7 @@ function unfinishedKey(op: ComputedOp, config: Config, rule: DeviceRule | null):
   const { length } = readingsOf(config)
   if (length === 0) return 'dashboards.value.edit.noReading'
   if (op === 'difference' && length !== 2) return 'dashboards.value.edit.twoReadings'
-  return 'dashboards.auto.notUnderstood'
+  return op === 'formula' ? 'dashboards.value.edit.formulaProblem' : 'dashboards.auto.notUnderstood'
 }
 
 interface PartProps {
@@ -120,6 +121,14 @@ function SourceFields({ op, config, onChange }: PartProps): ReactNode {
           />
         </FormField>
       )}
+      {op === 'formula' && (
+        <FormulaField
+          inputs={readingsOf(config)}
+          requires={MEASURES}
+          value={typeof config['expr'] === 'string' ? config['expr'] : ''}
+          onChange={(expr) => onChange({ ...config, expr })}
+        />
+      )}
     </>
   )
 }
@@ -151,7 +160,11 @@ function Choice({ name, choices, value, onChange }: ChoiceProps): ReactNode {
 }
 
 /** How the number is written: a unit its readings convert to, and how many decimals. */
-function NumberFields({ answer, ...props }: PartProps & { answer: ValueAnswer | null }): ReactNode {
+function NumberFields({
+  op,
+  answer,
+  ...props
+}: PartProps & { answer: ValueAnswer | null }): ReactNode {
   const { config, onChange } = props
   const set = (key: string, value: unknown): void => {
     const { [key]: _old, ...others } = config
@@ -160,9 +173,20 @@ function NumberFields({ answer, ...props }: PartProps & { answer: ValueAnswer | 
   const dimension = answer === null ? undefined : unitDimension(answer.baseUnit)
   const units = dimension === undefined ? [] : unitsForDimension(dimension)
   const { unit, decimals } = config
+  const { t } = useTranslation()
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {units.length > 1 && (
+      {op === 'formula' && (
+        <FormField label={t('dashboards.value.edit.formulaUnit')}>
+          <Input
+            aria-label={t('dashboards.value.edit.formulaUnit')}
+            value={typeof unit === 'string' ? unit : ''}
+            maxLength={COMPUTED_VALUE_BOUNDS.unitLength}
+            onChange={({ target }) => set('unit', target.value === '' ? undefined : target.value)}
+          />
+        </FormField>
+      )}
+      {op !== 'formula' && units.length > 1 && (
         <Choice
           name="unit"
           choices={units}
@@ -211,8 +235,8 @@ export function ComputedValueFields(props: AutoFieldsProps): ReactNode {
   }
   const part = { op, config, onChange }
   const units =
-    op === 'count'
-      ? { base: '', shown: '' }
+    op === 'count' || op === 'formula'
+      ? { base: '', shown: op === 'formula' ? String(config['unit'] ?? '') : '' }
       : last !== null && isMeasured(last)
         ? { base: last.baseUnit, shown: last.unit }
         : null
