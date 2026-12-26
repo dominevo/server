@@ -263,6 +263,27 @@ describe('explicit resolution and the point shape', () => {
     expect(out.series[0]?.points.map((p) => p.last)).toEqual([7])
   })
 
+  it('a counter that stood longer than the tier is kept holds the value of a coarser one', async () => {
+    const METER = 'cap:power-meter.energy'
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const from = T0 - DAY_MS
+    for (const key of [METER, KEY]) {
+      const s = await h.runtime.registry.ensure(key, SUBJECT, '', T0 - 400 * DAY_MS)
+      await h.runtime.store.upsertRollups('1h', [row(s.id, T0 - 20 * DAY_MS, 300)])
+      await h.runtime.store.upsertRollups('1d', [row(s.id, T0 - 20 * DAY_MS, 301)])
+    }
+    const before = async (over: Partial<QueryInput>) =>
+      (await query({ from, resolution: 'raw', ...over })).series[0]?.before
+    expect(await before({ key: METER })).toEqual({
+      t: T0 - 20 * DAY_MS,
+      value: 300,
+      state: null,
+    })
+    // A gauge that old may be a dead sensor, and a person is told nothing older than their moment.
+    expect(await before({ key: KEY })).toBeNull()
+    expect(await before({ key: METER, notBefore: T0 - 30 * DAY_MS })).toBeNull()
+  })
+
   it('returns every scope of a key, or just the one asked for', async () => {
     const s = await seed()
     const zone = await h.runtime.registry.ensure(KEY, SUBJECT, 'zone:a', T0 - 400 * DAY_MS)

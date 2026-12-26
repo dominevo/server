@@ -8,6 +8,7 @@ import { failedResult, queuedResult } from '../../__tests__/enqueue-fixtures.js'
 import type { NcEnqueueResult } from '../../enqueue-result.js'
 import type { NcOutbox } from '../../outbox.js'
 import { NcTextCatalog } from '../../text-catalog.js'
+import type { DeviceReportChartPublisher } from '../device-report-chart-publisher.js'
 import {
   NcDeviceReportProducer,
   type NcDeviceReportProducerDeps,
@@ -71,7 +72,8 @@ interface HarnessOptions {
   rule?: NcDeviceReportRule
   history?: FakeHistory
   now?: number
-  publishChart?: NcDeviceReportProducerDeps['publishChart']
+  publishChart?: DeviceReportChartPublisher
+  chartPublisher?: NcDeviceReportProducerDeps['chartPublisher']
   renderChart?: NcDeviceReportProducerDeps['renderChart']
   enqueueAnswer?: () => NcEnqueueResult
   timeZone?: () => string | undefined
@@ -96,7 +98,7 @@ function harness(opts: HarnessOptions = {}) {
     logger,
     now: () => opts.now ?? NOW,
     ...(opts.timeZone !== undefined ? { timeZone: opts.timeZone } : {}),
-    ...(opts.publishChart !== undefined ? { publishChart: opts.publishChart } : {}),
+    chartPublisher: opts.chartPublisher ?? (() => opts.publishChart),
     ...(opts.renderChart !== undefined ? { renderChart: opts.renderChart } : {}),
   })
   return { producer, enqueue, markGenerated, logger, history }
@@ -380,6 +382,14 @@ describe('NcDeviceReportProducer chart attachment', () => {
     expect(Array.from(bytes?.slice(0, 8) ?? [])).toEqual([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
     ])
+  })
+
+  it('attaches the chart when the plane is served after the producer was built', async () => {
+    let served: DeviceReportChartPublisher | undefined
+    const h = harness({ chartPublisher: () => served, renderChart: async () => PNG })
+    served = publish(CHART_ID)
+    await h.producer.tick()
+    expect(served).toHaveBeenCalledTimes(1)
   })
 
   it('no artifact plane says so, and does not blame the public endpoint', async () => {

@@ -44,7 +44,13 @@ export function ConnectedEnergyCard({
     link.status === 'linked' ? link.sourceDeviceId : null,
     energyDayWindow(Date.now(), dayOffset),
   )
-  const day = useEnergyDay(deviceId, dayOffset, t, linked === null ? undefined : linked.dayKwh)
+  const day = useEnergyDay(
+    deviceId,
+    dayOffset,
+    t,
+    linked === null ? undefined : linked.dayKwh,
+    slice,
+  )
   if (dev?.energySystem === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
   if (slice === undefined) return <CardStateShell deviceId={deviceId} />
   const effective = linked === null ? slice : withLinkedHeatPump(slice, linked)

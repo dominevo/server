@@ -2496,16 +2496,24 @@ export type { PickPrimarySeriesInput } from './history/primary-series.js'
 export {
   balanceConsumptionKwh,
   counterDayTotal,
+  ENERGY_PARTS,
   energyBalance,
+  energyReadingsNow,
+  isSameKwh,
+  lastMoveOf,
+  lastReadingOf,
   netGridKwh,
   selfConsumptionPct,
   selfSufficiencyPct,
   settleKwh,
+  stillCounters,
 } from './history/energy-balance.js'
 export type {
   EnergyBalance,
   EnergyBalanceInput,
   EnergySourceSplit,
+  HistoryReading,
+  StillCounterPart,
 } from './history/energy-balance.js'
 // ── Generated history catalog (codegen, D850) ────────────────────────
 export {

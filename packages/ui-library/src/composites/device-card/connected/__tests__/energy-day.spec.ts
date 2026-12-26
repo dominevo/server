@@ -1,6 +1,12 @@
-import { netGridKwh, selfConsumptionPct } from '@dominevo/types'
+import {
+  type DeviceHistoryQueryResult,
+  type EnergySystemStatus,
+  netGridKwh,
+  selfConsumptionPct,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  energyDayTotals,
   energyDayWindow,
   energyFlowSpans,
   energyTodayOfDay,
@@ -48,6 +54,66 @@ describe('energyDayWindow', () => {
     const w = energyDayWindow(now, 1)
     expect(w.from).toBe(new Date(2026, 10, 30).getTime())
     expect(w.to).toBe(new Date(2026, 11, 1).getTime())
+  })
+})
+
+describe('energyDayTotals', () => {
+  const HOUR = 3_600_000
+  const window = { from: 100 * HOUR, to: 124 * HOUR }
+  const history = (
+    heldAt: number,
+    held: number,
+    rows: readonly { readonly t: number; readonly last: number; readonly delta: number | null }[],
+  ): DeviceHistoryQueryResult => ({
+    resolution: '5m',
+    truncated: false,
+    series: [
+      {
+        scope: '',
+        derivedFrom: null,
+        before: { t: heldAt, value: held, state: null },
+        points: rows.map(({ t, last, delta }) => ({
+          t,
+          samples: 1,
+          mean: last,
+          twMean: last,
+          min: last,
+          max: last,
+          last,
+          delta,
+          state: null,
+          states: null,
+        })),
+      },
+    ],
+  })
+  /** Nothing went to the grid for four days; the rest of the system was heard all day. */
+  const recorded: Readonly<Record<string, DeviceHistoryQueryResult>> = {
+    'grid.powerW': history(99 * HOUR, 300, [{ t: 123.5 * HOUR, last: 400, delta: null }]),
+    'grid.importKwh': history(99 * HOUR, 50, [{ t: 123.5 * HOUR, last: 59, delta: 9 }]),
+    'grid.exportKwh': history(4 * HOUR, 300, []),
+  }
+  const live = (exportKwh: number | null, lastFetchedAt = 130 * HOUR): EnergySystemStatus => ({
+    solar: null,
+    grid: { powerW: 10, importKwh: 61, exportKwh, importTodayKwh: null, exportTodayKwh: null },
+    house: null,
+    heatPump: null,
+    storage: null,
+    lastFetchedAt,
+  })
+  const exported = (now: EnergySystemStatus | undefined) =>
+    energyDayTotals((field) => recorded[field], now, window, window.to).exportedKwh
+
+  it('a counter silent for days is 0 when the system still says its last value', () => {
+    expect(exported(live(300))).toBe(0)
+    expect(energyDayTotals((f) => recorded[f], live(300), window, window.to).importedKwh).toBe(9)
+  })
+
+  it('and unknown when it says another one, says nothing, or was last heard before the day ended', () => {
+    expect(exported(live(301))).toBeNull()
+    expect(exported(live(null))).toBeNull()
+    expect(exported(undefined)).toBeNull()
+    expect(exported(live(300, 110 * HOUR))).toBeNull()
   })
 })
 

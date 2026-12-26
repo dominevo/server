@@ -6062,8 +6062,12 @@ pump, battery charged/discharged and the current state of charge.
     and waited for 2 s at most. The last row held all along, however old, when the slice is under
     10 min old, the power is a number within 50 W of that row, no row was written since the window, the
     live counters stand at their last recorded values, and the report is built within 30 min of the
-    window. The same proof reaches back into the window before, and makes a counter that was flat for
-    days grow by 0. A failed read is null, warned once per device until it answers again.
+    window. The same proof reaches back into the window before. A failed read is null, warned once per
+    device until it answers again.
+  - A counter that was flat for days grew by 0 when it says its last recorded value now and its part
+    was heard: a power or a counter of the part wrote a row in the last hour of the window, or the whole
+    part is at rest and says what it said. The rule is `stillCounters` in `energy-balance.ts`, and the
+    day view of the energy card applies the same one. Anything else is "n/d".
   - A counter that grew by more than rest explains (`device-report-rest.ts`) takes back every silent hour
     since the last power row, the live proof with them: the part worked and nobody recorded it. Rest
     explains 50 W above the last value for the time since the previous move (2 h at most), one step of

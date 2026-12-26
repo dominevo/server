@@ -3,7 +3,20 @@
  * read from the recorded counters, and the flow-source spans read from the
  * recorded signed powers. Pure. A day nothing recorded is null, never 0 (D393).
  */
-import { energyBalance, netGridKwh, selfConsumptionPct, settleKwh as settle } from '@dominevo/types'
+import {
+  counterDayTotal,
+  type DeviceHistoryQueryResult,
+  ENERGY_PARTS,
+  energyBalance,
+  energyReadingsNow,
+  type EnergySystemStatus,
+  lastMoveOf,
+  lastReadingOf,
+  netGridKwh,
+  selfConsumptionPct,
+  settleKwh as settle,
+  stillCounters,
+} from '@dominevo/types'
 import type { TimePoint } from '../../charts/chart-data'
 import { ENERGY_STILL_BELOW_W, type EnergyToday } from '../scenes/energy/model'
 
@@ -55,6 +68,75 @@ export interface EnergyDayTotals {
   readonly exportedKwh: number | null
   readonly chargedKwh: number | null
   readonly dischargedKwh: number | null
+}
+
+/** A live slice may be this much older than the end of what it is asked about. */
+const READ_BEFORE_END_MS = 10 * 60_000
+
+/** One part of a device over a day: its recorded power, its counters, and what each says now. */
+export interface DayPart {
+  readonly powerField: string
+  readonly counterFields: readonly string[]
+  readonly read: (field: string) => DeviceHistoryQueryResult | undefined
+  /** The live values, and when they were read; undefined = the device says nothing. */
+  readonly now: Readonly<Record<string, number | null>> | undefined
+  readonly readAt: number
+}
+
+/**
+ * The kWh each counter of a part grew by over the day, with the rules of the energy summary: one
+ * that stood for days grew by 0 when it still stands there now, and is unknown otherwise (D393).
+ * `until` is the end of the day, or the present for today: an older slice says nothing about it.
+ */
+export function dayTotalsOf(
+  { powerField, counterFields, read, now, readAt }: DayPart,
+  window: EnergyDayWindow,
+  until: number,
+): ReadonlyMap<string, number | null> {
+  const still =
+    now === undefined || readAt < until - READ_BEFORE_END_MS
+      ? null
+      : stillCounters(
+          {
+            powerLast: lastReadingOf(read(powerField)),
+            powerNowW: now[powerField] ?? null,
+            counters: counterFields.map((key) => ({
+              key,
+              last: lastReadingOf(read(key)),
+              lastMoveMs: lastMoveOf(read(key)),
+              now: now[key] ?? null,
+            })),
+          },
+          until,
+        )
+  return new Map(
+    counterFields.map((key) => [
+      key,
+      counterDayTotal(read(key), window.from, still?.get(key) ?? null),
+    ]),
+  )
+}
+
+/** The day totals of an energy system, from its recorded counters and what it says now. */
+export function energyDayTotals(
+  read: (field: string) => DeviceHistoryQueryResult | undefined,
+  live: EnergySystemStatus | undefined,
+  window: EnergyDayWindow,
+  until: number,
+): EnergyDayTotals {
+  const now = live === undefined ? undefined : energyReadingsNow(live)
+  const readAt = live?.lastFetchedAt ?? 0
+  const totals = new Map(
+    ENERGY_PARTS.flatMap((part) => [...dayTotalsOf({ ...part, read, now, readAt }, window, until)]),
+  )
+  return {
+    producedKwh: totals.get('solar.energyKwh') ?? null,
+    heatPumpKwh: totals.get('heatPump.energyKwh') ?? null,
+    importedKwh: totals.get('grid.importKwh') ?? null,
+    exportedKwh: totals.get('grid.exportKwh') ?? null,
+    chargedKwh: totals.get('storage.chargedKwh') ?? null,
+    dischargedKwh: totals.get('storage.dischargedKwh') ?? null,
+  }
 }
 
 /** The card's day facts of a past day, from its counters. Null when nothing was recorded at all. */

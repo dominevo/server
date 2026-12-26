@@ -4,7 +4,7 @@
  * `heat-pump-status` slice and the day's counters from ITS history. The two
  * meters are never mixed (D224): a linked system reads only the linked device.
  */
-import { counterDayTotal, type DeviceHistoryQueryManyItem } from '@dominevo/types'
+import type { DeviceHistoryQueryManyItem, DeviceHistoryQueryResult } from '@dominevo/types'
 import { useMemo } from 'react'
 import { useTrpcClient } from '../../../contexts/system-context'
 import { useCoreBlocksGetCapLinks } from '../../../generated/system-hooks'
@@ -15,7 +15,7 @@ import {
   useDeviceSeriesList,
   useHistoryReads,
 } from '../../device-history/use-device-history'
-import type { EnergyDayWindow } from './energy-day'
+import { dayTotalsOf, type EnergyDayWindow } from './energy-day'
 import { type LinkedHeatPump, linkedHeatPumpOf } from './energy-model'
 
 /** The energy-system link the heat pump fills (`energy-system.cap.ts`, `customize.links`). */
@@ -54,6 +54,8 @@ export function useHeatPumpLink(deviceId: number): HeatPumpLink {
 const PREFIX = 'cap:heat-pump-status.'
 const THERMAL = `${PREFIX}energy.thermalKwh`
 const ELECTRICAL = `${PREFIX}energy.electricalKwh`
+/** Read with the counters: it tells a pump that stood still from one that died. */
+const POWER = `${PREFIX}power.electricalW`
 
 /**
  * The linked device's heat pump over `window`: the live slice and the day's two
@@ -74,7 +76,7 @@ export function useLinkedHeatPump(
     () =>
       sourceDeviceId === null || list.status !== 'ok'
         ? []
-        : [THERMAL, ELECTRICAL]
+        : [THERMAL, ELECTRICAL, POWER]
             .filter((key) => list.data.some((info) => info.key === key && info.scope === ''))
             .map((key) => ({ deviceId: sourceDeviceId, key })),
     [sourceDeviceId, list],
@@ -82,14 +84,29 @@ export function useLinkedHeatPump(
   const reads = useHistoryReads(items, window, false, presence === 'present' && items.length > 0)
   return useMemo((): LinkedHeatPump | null => {
     if (sourceDeviceId === null) return null
-    const total = (key: string): number | null => {
-      if (reads.status !== 'ok') return null
+    const read = (key: string): DeviceHistoryQueryResult | undefined => {
+      if (reads.status !== 'ok') return undefined
       const entry = reads.data.current.get(readItemId({ deviceId: sourceDeviceId, key }))
-      return entry === undefined || !entry.ok ? null : counterDayTotal(entry.result, window.from)
+      return entry?.ok === true ? entry.result : undefined
     }
+    const totals = dayTotalsOf(
+      {
+        powerField: POWER,
+        counterFields: [THERMAL, ELECTRICAL],
+        read,
+        now: status && {
+          [POWER]: status.power.electricalW,
+          [THERMAL]: status.energy.thermalKwh,
+          [ELECTRICAL]: status.energy.electricalKwh,
+        },
+        readAt: status?.lastFetchedAt ?? 0,
+      },
+      window,
+      Math.min(Date.now(), window.to),
+    )
     return linkedHeatPumpOf(status, {
-      thermalKwh: total(THERMAL),
-      electricalKwh: total(ELECTRICAL),
+      thermalKwh: totals.get(THERMAL) ?? null,
+      electricalKwh: totals.get(ELECTRICAL) ?? null,
     })
-  }, [sourceDeviceId, status, reads, window.from])
+  }, [sourceDeviceId, status, reads, window.from, window.to])
 }

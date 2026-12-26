@@ -1007,11 +1007,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // (an addon's own `ctx.api` call carries no session, so no tier gates it).
       ...(this.isPostProcessingNode
         ? {
-            ...(this.ncArtifactPlane !== null
-              ? {
-                  publishDeviceReportChart: deviceReportChartPublisher(this.ncArtifactPlane),
-                }
-              : {}),
+            // Read at CALL time: `serveNcArtifactPlane` runs after the centre is built.
+            deviceReportChartPublisher: () => deviceReportChartPublisher(this.ncArtifactPlane),
             readEnergySystem: (deviceId: number) =>
               api.deviceState.getCapSlice.query({ deviceId, capName: 'energy-system' }),
             deviceReports: {

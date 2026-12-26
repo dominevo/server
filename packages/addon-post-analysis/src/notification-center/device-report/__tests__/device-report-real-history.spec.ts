@@ -234,6 +234,42 @@ describe('an idle winter battery', () => {
   })
 })
 
+describe('a grid that took nothing back for four days (planning#1659)', () => {
+  /** The roof covers more than the house on the first day only. */
+  const start = DECEMBER - 5 * DAY
+  const flow =
+    (load: (t: number) => number) =>
+    (t: number): Flow => ({
+      sun: clearSky(t < start + DAY ? 3000 : 200)(t),
+      house: load(t),
+      pump: 0,
+    })
+
+  it.each<readonly [string, (t: number) => number]>([
+    ['whose power moves', house],
+    [
+      // Within the 50 W of the recorder: no power row, and the import counter goes on.
+      'whose power is steady for hours before the end',
+      (t) => (t > DECEMBER - 3 * HOUR ? 400 : house(t)),
+    ],
+  ])('%s: it exported 0 kWh, and the shares are worked out', async (_name, load) => {
+    const own = await december(flow(load), 5)
+    const report = await reportOf(own, { end: DECEMBER, hasSite: true, live: live(own) })
+    expect(report.body).toContain('Exported to the grid: 0 kWh')
+    expect(report.body).not.toContain('n/a')
+  })
+
+  it('is unknown when the counter says something else now, or nothing', async () => {
+    const own = await december(flow(house), 5)
+    for (const exportKwh of [own.live().grid?.exportKwh ?? 0, null]) {
+      const now = own.live()
+      const grid = now.grid && { ...now.grid, exportKwh: exportKwh && exportKwh + 0.01 }
+      const report = await reportOf(own, { end: DECEMBER, live: async () => ({ ...now, grid }) })
+      expect(report.body).toContain('Exported to the grid: n/a')
+    }
+  })
+})
+
 describe('a heat pump off since spring', () => {
   async function july(offDays: number, during: (t: number) => number | null = () => 0) {
     const sky = clearSky(3800)

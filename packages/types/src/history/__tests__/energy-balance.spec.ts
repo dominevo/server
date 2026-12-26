@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DeviceHistoryQueryResult } from '../../capabilities/device-history.cap.js'
-import { balanceConsumptionKwh, counterDayTotal, energyBalance } from '../energy-balance.js'
+import {
+  balanceConsumptionKwh,
+  counterDayTotal,
+  energyBalance,
+  type StillCounterPart,
+  stillCounters,
+} from '../energy-balance.js'
 
 const point = (
   t: number,
@@ -63,6 +69,57 @@ describe('counterDayTotal', () => {
   })
   it('a read with no series at all stays unknown', () => {
     expect(counterDayTotal({ resolution: '5m', truncated: false, series: [] }, 0)).toBeNull()
+  })
+})
+
+describe('a counter that stood for days', () => {
+  const HOUR = 3_600_000
+  const TO = 1000 * HOUR
+  const OLD = 900 * HOUR
+  const grid = (over: Partial<StillCounterPart> = {}, exportNow: number | null = 8) =>
+    stillCounters(
+      {
+        powerLast: { value: 400, t: TO - 5 * HOUR },
+        powerNowW: 420,
+        counters: [
+          { key: 'in', last: { value: 90, t: TO - 60_000 }, lastMoveMs: TO - 60_000, now: 90.1 },
+          { key: 'out', last: { value: 8, t: OLD }, lastMoveMs: null, now: exportNow },
+        ],
+        ...over,
+      },
+      TO,
+    )
+
+  it('grew by 0 when it still stands there, and is unknown without that', () => {
+    const from = TO - 24 * HOUR
+    const flat = counter([], 8, OLD)
+    expect(counterDayTotal(flat, from, OLD)).toBe(0)
+    expect(counterDayTotal(flat, from, null)).toBeNull()
+    expect(counterDayTotal(flat, from, from)).toBeNull()
+    expect(counterDayTotal(counter([1]), from, OLD)).toBe(1)
+  })
+
+  it('is proven by the same value now, in a part that was heard', () => {
+    expect([...grid()]).toEqual([['out', OLD]])
+    expect(grid({}, 8.01).size).toBe(0)
+    expect(grid({}, null).size).toBe(0)
+  })
+
+  it('is not proven by a part nobody heard, unless all of it is at rest', () => {
+    const pump = (now: number | null, kwhNow: number, last = 0) =>
+      stillCounters(
+        {
+          powerLast: { value: last, t: OLD },
+          powerNowW: now,
+          counters: [{ key: 'pump', last: { value: 20, t: OLD }, lastMoveMs: null, now: kwhNow }],
+        },
+        TO,
+      ).size
+    expect(pump(0, 20)).toBe(1)
+    expect(pump(null, 20)).toBe(0)
+    expect(pump(60, 20)).toBe(0)
+    expect(pump(900, 20, 900)).toBe(0)
+    expect(pump(0, 21)).toBe(0)
   })
 })
 

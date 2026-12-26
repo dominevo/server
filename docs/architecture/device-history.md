@@ -340,7 +340,10 @@ day series, the reading history, the energy of the day and the sensor trend.
 read used to "fit" and answer an empty chart). The coarsest covering tier is the
 last resort and is cut to its newest `maxPoints` (`truncated: true`). Each series
 carries `before`, the last point strictly before the window in the chosen tier,
-so a step chart can start at the held value.
+so a step chart can start at the held value. A counter that wrote nothing for longer than
+that tier is kept (raw, 7 days) answers the `before` of the finest coarser tier that has one: it is
+written only when it moves. A gauge does not, because one that old may be a dead sensor, and
+neither does a read cut for a new owner.
 
 A point is `{ t, samples, mean, twMean, min, max, last, delta, state, states }`.
 `delta` is a counter's growth since the previous point or bucket (a drop is a

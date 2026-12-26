@@ -14,10 +14,9 @@ import type { NcAlarmZoneState } from './alarm/alarm-zone-gate.js'
 import type { CalendarDigestAdoptPort } from './calendar-events/calendar-events-handover.js'
 import type { CalendarEventsListed } from './calendar-events/calendar-events-producer.js'
 import type { GroupPostReader } from './group-post-history.js'
-import type { NcArtifactPublishMeta } from './artifact-index.js'
-import type { NcArtifactPublication } from './hub-artifact-plane.js'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcDeviceAccess } from './device-access.js'
+import type { DeviceReportChartPublisher } from './device-report/device-report-chart-publisher.js'
 import type { DeviceReportHistoryPort } from './device-report/device-report-read.js'
 import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
@@ -562,13 +561,10 @@ export interface NotificationCenterDeps {
   readonly readEnergySystem?: (deviceId: number) => Promise<unknown>
   /**
    * `NcArtifactPlane.publishIndexed` for the device report's infographic: files the PNG
-   * and mints the link a notifier backend fetches. Absent ⇒ reports go out as text only.
+   * and mints the link a notifier backend fetches. Asked at every report, because the plane is served
+   * after the centre is built; none ⇒ the report goes out as text only.
    */
-  readonly publishDeviceReportChart?: (
-    bytes: Uint8Array,
-    mime: string,
-    meta: NcArtifactPublishMeta,
-  ) => Promise<NcArtifactPublication>
+  readonly deviceReportChartPublisher?: () => DeviceReportChartPublisher | undefined
   /**
    * The calendars singleton — listCalendars / listEvents for the
    * calendar-events producer. Absent ⇒ no producer ticks.

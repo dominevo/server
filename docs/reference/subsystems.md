@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 11930 source files · 2443 file(s) in no subsystem.**
+**31 subsystems · 11947 source files · 2456 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -35,13 +35,13 @@ commits. A generated page may not.
 | Face, plate and embedding recognition | 51 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
 | Notification Center — rules, outbox, occupancy, timelapse | 469 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +140 more, 27 ADRs | 2026-11-12 | ✅ |
 | Recorder, scrub and recorded playback | 149 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +96 more, 19 ADRs | 2026-12-23 | ⚠️ |
-| Stream broker, WebRTC and live delivery | 187 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +51 more, 16 ADRs | 2026-11-26 | ✅ |
+| Stream broker, WebRTC and live delivery | 190 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +52 more, 16 ADRs | 2026-11-26 | ✅ |
 | Audio analysis and audio delivery | 17 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0660-an-audio-window-waits-for-the-classifier-it-is-never-dropped-for-contention.md`, `decisions/adr-0450-the-audio-plane-carries-the-source-rate-and-the-one-consumer-that-needs-more-resamples-next-to-itself.md`, +10 more | 2026-11-26 | ⚠️ |
 | Zones and zone rules | 5 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md` _(covers)_, +3 more, 4 ADRs | 2026-12-22 | ⚠️ |
 | Storage, retention and backup | 148 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md`, +66 more, 11 ADRs | 2026-11-02 | ⚠️ |
 | Secrets and the keychain | 30 | `architecture/secrets-keychain.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md`, +28 more, 5 ADRs | 2026-12-23 | ✅ |
 | Auth, scopes and method tiers | 158 | `architecture/authentication.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +58 more, 3 ADRs | 2026-12-26 | ⚠️ |
-| The hub API surface | 226 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +147 more, 18 ADRs | 2026-12-26 | ⚠️ |
+| The hub API surface | 227 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +147 more, 18 ADRs | 2026-12-26 | ⚠️ |
 | Shared types, schemas and enums | 141 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/notifications.md` _(covers)_, +52 more, 5 ADRs | 2026-12-23 | ⚠️ |
 | Update, release, OTA and agent delivery | 79 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +41 more, 10 ADRs | 2026-12-07 | ✅ |
 | Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 423 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +65 more, 20 ADRs | 2026-11-26 | ⚠️ |
@@ -171,7 +171,7 @@ Serves live media to every consumer — WebRTC, RTSP, RTMP and the frame transpo
 
 - **Owner doc**: `docs/architecture/data-planes.md`
 - **Code**: `packages/addon-pipeline/src/stream-broker/*.ts`, `packages/addon-pipeline/src/stream-broker/webrtc/**`, `packages/addon-pipeline/src/stream-broker/rtsp/**`, `packages/addon-pipeline/src/stream-broker/rtmp/**`, `packages/types/src/camera/**`, `packages/addon-pipeline/src/stream-broker/frame-transport/**`, `packages/addon-pipeline/src/stream-broker/derived/**`, `packages/addon-pipeline/src/stream-broker/stream-broker/**`, `packages/addon-pipeline/src/stream-broker/widgets/**`, `packages/addon-static-turn/**`, `packages/werift-turn-fix/**`, `server/backend/src/core/streaming/**`
-- **Files**: 187 (182 claimed by some document)
+- **Files**: 190 (185 claimed by some document)
 - **Uncovered**: `server/backend/src/core/streaming` (3), `packages/werift-turn-fix/src` (2)
 
 ### ⚠️ Audio analysis and audio delivery
@@ -225,8 +225,8 @@ The Fastify + tRPC server itself: routers, HTTP routes, the event bus wiring and
 
 - **Owner doc**: — none
 - **Code**: `server/backend/src/api/**`, `server/backend/src/core/app-links/**`, `server/backend/src/core/addon/**`, `server/backend/src/core/addon-bridge/**`, `server/backend/src/core/addon-pages/**`, `server/backend/src/core/addon-widgets/**`, `server/backend/src/core/config/**`, `server/backend/src/core/events/**`, `server/backend/src/core/feature/**`, `server/backend/src/core/lifecycle/**`, `server/backend/src/core/repl/**`, `server/backend/src/core/*.ts`, `server/backend/src/*.ts`, `server/backend/src/server-root/**`, `packages/system/src/http/**`, `packages/system/src/events/**`, `packages/system/src/repl/**`, `packages/system/src/download/**`
-- **Files**: 226 (137 claimed by some document)
-- **Uncovered**: `server/backend/src/core/addon` (22), `server/backend/src/api/core` (17), `server/backend/src` (12), `server/backend/src/api/trpc` (10), `server/backend/src/api` (8), `server/backend/src/api/data-plane` (3), +13 more directories
+- **Files**: 227 (137 claimed by some document)
+- **Uncovered**: `server/backend/src/core/addon` (22), `server/backend/src/api/core` (17), `server/backend/src` (12), `server/backend/src/api/trpc` (10), `server/backend/src/api` (9), `server/backend/src/api/data-plane` (3), +13 more directories
 
 ### ⚠️ Shared types, schemas and enums
 
@@ -341,4 +341,4 @@ Everything that measures or builds Dominevo rather than running it — the bench
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (137), `packages/addon-post-analysis/src/rn-app` (117), `packages/addon-net-tools/src/rn-app` (106), `packages/addon-media-library/src` (99), `packages/addon-core-apps/src/apps/calendar` (66), +132 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (137), `packages/addon-post-analysis/src/rn-app` (117), `packages/addon-net-tools/src/rn-app` (106), `packages/addon-media-library/src` (99), `packages/addon-core-apps/src/apps/calendar` (66), +133 more directories

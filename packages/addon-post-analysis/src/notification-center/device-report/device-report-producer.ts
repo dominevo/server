@@ -16,8 +16,6 @@ import {
   sunTimes,
   type TimeSite,
 } from '@dominevo/types'
-import type { NcArtifactPublishMeta } from '../artifact-index.js'
-import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcOutbox, NcOutboxEnqueueInput } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
@@ -25,6 +23,7 @@ import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import { findLastClosedWindow } from '../timelapse/window-bounds.js'
 import { withinMs } from '../within-ms.js'
 import { buildEnergyChartInput, renderEnergyChartPng } from './device-report-chart.js'
+import type { DeviceReportChartPublisher } from './device-report-chart-publisher.js'
 import type { EnergyChartInput } from './device-report-chart-svg.js'
 import {
   buildDeviceReportOutboxInputs,
@@ -65,14 +64,10 @@ export interface NcDeviceReportProducerDeps {
   readonly timeZone?: () => string | undefined
   /**
    * `NcArtifactPlane.publishIndexed` — files the PNG on the retained shelf and mints
-   * the signed link a notifier backend fetches. Absent (a node with no artifact
-   * plane) = no chart, text only.
+   * the signed link a notifier backend fetches. Asked at every report: the plane is served after
+   * the producer is built. None (a node with no artifact plane) = no chart, text only.
    */
-  readonly publishChart?: (
-    bytes: Uint8Array,
-    mime: string,
-    meta: NcArtifactPublishMeta,
-  ) => Promise<NcArtifactPublication>
+  readonly chartPublisher?: () => DeviceReportChartPublisher | undefined
   /** SVG → PNG. Injected so a render failure is specified; defaults to `sharp`. */
   readonly renderChart?: (input: EnergyChartInput) => Promise<Uint8Array>
 }
@@ -366,7 +361,7 @@ export class NcDeviceReportProducer {
     deviceName: string,
     timezone: string | undefined,
   ): Promise<DeviceReportChartRef | null> {
-    const publish = this.deps.publishChart
+    const publish = this.deps.chartPublisher?.()
     const tags = { deviceId: rule.deviceId }
     if (publish === undefined) {
       this.deps.logger.info('device-report: chart not attached, no artifact plane on this node', {

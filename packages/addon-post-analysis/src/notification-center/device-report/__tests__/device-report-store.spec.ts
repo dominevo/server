@@ -118,6 +118,26 @@ describe('NcDeviceReportStore writes', () => {
     expect(again.get('r1')).toMatchObject({ enabled: false, fromLater: { a: 1 } })
   })
 
+  it('says that the rules were loaded once, and again only when a row changed', async () => {
+    const world = makeNcRecords()
+    const rule = await storeOver(world).create(input(5, 'A'), 'u')
+    const info = vi.fn()
+    const store = new NcDeviceReportStore({
+      kind: world.records.kind(ncRecordKinds['device-report-rules']),
+      logger: mergeSilentLogger({ info }),
+    })
+    await store.load()
+    await store.load()
+    await store.markGenerated(rule.id, 9_000)
+    await store.load()
+    expect(info).toHaveBeenCalledTimes(1)
+    const { id, ...body } = rule
+    world.seed('device-report-rules', { id, data: { ...body, name: 'B' } })
+    await store.load()
+    expect(info).toHaveBeenCalledTimes(2)
+    expect(info).toHaveBeenLastCalledWith('device-report rules loaded', { meta: { rules: 1 } })
+  })
+
   it('says whether it was read, and names a row it cannot read', async () => {
     const world = makeNcRecords()
     const store = storeOver(world)

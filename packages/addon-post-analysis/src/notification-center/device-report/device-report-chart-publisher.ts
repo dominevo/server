@@ -12,7 +12,8 @@ export interface IndexedArtifactPublisher {
 }
 
 /**
- * The producer's `publishChart`, or undefined when this node has no artifact plane:
+ * The producer's `publishChart`, or undefined when this node has no artifact plane NOW. The plane is
+ * served after the centre is built, so the producer asks each time it runs, never once at boot:
  * the producer then logs "no artifact plane on this node", the true cause, instead of
  * a "the hub store did not take it" a stand-in `{ artifactId: null }` would claim.
  */

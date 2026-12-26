@@ -7,7 +7,12 @@
  * the row held all along, unless a counter grew after it by more than rest explains. That another part is read, or that a counter wrote nothing, proves
  * nothing.
  */
-import type { EnergySystemStatus } from '@dominevo/types'
+import {
+  energyReadingsNow,
+  type EnergySystemStatus,
+  isSameKwh,
+  stillCounters,
+} from '@dominevo/types'
 import type { CounterRead, PartReads, PowerProof, ReadWindow } from './device-report-coverage.js'
 import { movesPastRest } from './device-report-rest.js'
 
@@ -16,12 +21,8 @@ const MINUTE_MS = 60_000
 const FRESH_MS = 10 * MINUTE_MS
 /** A report built later than this after its window tells about another moment. */
 const SOON_MS = 30 * MINUTE_MS
-/** A gauge that wrote a row this shortly before the end of the window is alive. */
-const ALIVE_MS = 60 * MINUTE_MS
 /** The recorder's deadband: a smaller move is not written. */
 const DEADBAND_W = 50
-/** Counters are decimals that went through a store and a wire. */
-const SAME_KWH = 1e-6
 
 export type PartName = 'solar' | 'grid' | 'house' | 'heatPump' | 'storage'
 
@@ -42,46 +43,6 @@ export interface WindowProofs {
   readonly power: Readonly<Record<PartName, PowerProof>>
   /** Counter key → when its last value was written, when it still stands there now. */
   readonly still: ReadonlyMap<string, number>
-}
-
-/** The part as the system reports it now: its watts, and its counters by series key. */
-interface LivePart {
-  readonly powerW: number | null
-  readonly counters: Readonly<Record<string, number | null>>
-}
-
-function livePart(name: PartName, live: EnergySystemStatus): LivePart | null {
-  const { solar, grid, house, heatPump, storage } = live
-  switch (name) {
-    case 'solar':
-      return solar && { powerW: solar.powerW, counters: { 'solar.energyKwh': solar.energyKwh } }
-    case 'house':
-      return house && { powerW: house.powerW, counters: { 'house.energyKwh': house.energyKwh } }
-    case 'heatPump':
-      return (
-        heatPump && {
-          powerW: heatPump.powerW,
-          counters: { 'heatPump.energyKwh': heatPump.energyKwh },
-        }
-      )
-    case 'grid':
-      return (
-        grid && {
-          powerW: grid.powerW,
-          counters: { 'grid.importKwh': grid.importKwh, 'grid.exportKwh': grid.exportKwh },
-        }
-      )
-    case 'storage':
-      return (
-        storage && {
-          powerW: storage.powerW,
-          counters: {
-            'storage.chargedKwh': storage.chargedKwh,
-            'storage.dischargedKwh': storage.dischargedKwh,
-          },
-        }
-      )
-  }
 }
 
 /** The reading, when it tells about the end of the window. */
@@ -111,19 +72,30 @@ export async function provePart(
   window: ReadWindow,
   hasRowAfter: () => Promise<boolean>,
 ): Promise<PartProof> {
-  const now = live === null ? null : livePart(name, live)
-  if (now === null || now.powerW === null || power.kind !== 'read') return NOTHING
-  const row = power.points.findLast((point) => point.last !== null)
-  const last = row === undefined || row.last === null ? power.held : { value: row.last, t: row.t }
-  if (last === null) return NOTHING
+  if (live === null) return NOTHING
+  const now = energyReadingsNow(live)
+  const powerNowW = now[`${name}.powerW`] ?? null
+  const row = power.kind === 'read' ? power.points.findLast((point) => point.last !== null) : null
+  const held = power.kind === 'read' ? power.held : null
+  const last =
+    row === null || row === undefined || row.last === null ? held : { value: row.last, t: row.t }
+  const still = stillCounters(
+    {
+      powerLast: last,
+      powerNowW,
+      counters: counters.map((own) => ({
+        key: own.key,
+        last: own.kind === 'read' ? own.last : null,
+        lastMoveMs: own.moves.at(-1)?.t ?? null,
+        now: now[own.key] ?? null,
+      })),
+    },
+    window.toMs,
+  )
+  if (last === null || powerNowW === null) return { sinceMs: null, still }
   const isStill = ({ key, kind, last: written }: CounterRead): boolean => {
-    const value = now.counters[key] ?? null
-    return (
-      kind === 'read' &&
-      written !== null &&
-      value !== null &&
-      Math.abs(value - written.value) < SAME_KWH
-    )
+    const value = now[key] ?? null
+    return kind === 'read' && written !== null && value !== null && isSameKwh(value, written.value)
   }
   // A load that draws moves its counter: a power that is not at rest beside one that stood is dead.
   const agrees = Math.abs(last.value) < DEADBAND_W || counters.length === 0
@@ -131,18 +103,8 @@ export async function provePart(
   const isHeld =
     agrees &&
     !hasWorked &&
-    Math.abs(now.powerW - last.value) < DEADBAND_W &&
+    Math.abs(powerNowW - last.value) < DEADBAND_W &&
     counters.every(isStill) &&
     !(await hasRowAfter())
-  const isAlive = isHeld || last.t >= window.toMs - ALIVE_MS
-  return {
-    sinceMs: isHeld ? last.t : null,
-    still: new Map(
-      isAlive
-        ? counters.flatMap((own): [string, number][] =>
-            isStill(own) && own.last !== null ? [[own.key, own.last.t]] : [],
-          )
-        : [],
-    ),
-  }
+  return { sinceMs: isHeld ? last.t : null, still }
 }

@@ -5,10 +5,10 @@
  * nothing" (D315), and a failed read is never an empty day.
  */
 import {
-  counterDayTotal,
   type DeviceHistoryQueryManyEntry,
   type DeviceHistoryQueryManyItem,
   type DeviceHistorySeriesInfo,
+  type EnergySystemStatus,
 } from '@dominevo/types'
 import { useMemo } from 'react'
 import type { UiTextFn } from '../../../contexts/ui-text'
@@ -26,10 +26,10 @@ import { ENERGY_NODE_SLOT, type EnergyNodeId } from '../illustrations/EnergyFlow
 import type { EnergyDayStatus } from '../parts/EnergyDayPanel'
 import type { EnergyToday } from '../scenes/energy/model'
 import {
-  type EnergyDayTotals,
   type EnergyDayWindow,
   type EnergyFlowSpan,
   energyChartRange,
+  energyDayTotals,
   energyDayWindow,
   energyFlowSpans,
   energyTodayOfDay,
@@ -113,37 +113,18 @@ function pointsOf(
   return linePoints(info, entry.result, window.from, until).points
 }
 
-function totalsOf(
-  list: readonly DeviceHistorySeriesInfo[],
-  read: (field: string) => DeviceHistoryQueryManyEntry | undefined,
-  windowFrom: number,
-): EnergyDayTotals {
-  const total = (field: string): number | null => {
-    const entry = read(field)
-    return infoOf(list, field) === undefined || entry === undefined || !entry.ok
-      ? null
-      : counterDayTotal(entry.result, windowFrom)
-  }
-  return {
-    producedKwh: total('solar.energyKwh'),
-    heatPumpKwh: total('heatPump.energyKwh'),
-    importedKwh: total('grid.importKwh'),
-    exportedKwh: total('grid.exportKwh'),
-    chargedKwh: total('storage.chargedKwh'),
-    dischargedKwh: total('storage.dischargedKwh'),
-  }
-}
-
 /**
  * `linkedHeatPumpKwh`: the day's electrical kWh of the heat pump device the
  * system is linked to (D1076), null while unread; `undefined` = no link, the
- * system's own heat pump counter is read.
+ * system's own heat pump counter is read. `live`: the system's slice, which tells a counter that
+ * stood for days from one that died.
  */
 export function useEnergyDay(
   deviceId: number,
   dayOffset: number,
   t: UiTextFn,
   linkedHeatPumpKwh?: number | null,
+  live?: EnergySystemStatus,
 ): EnergyDay {
   const presence = useCapabilityPresence('device-history')
   const { list } = useDeviceSeriesList(deviceId)
@@ -208,7 +189,11 @@ export function useEnergyDay(
           },
         ]
       : []
-    const totals = totalsOf(series, entryOf, window.from)
+    const resultOf = (field: string) => {
+      const entry = infoOf(series, field) === undefined ? undefined : entryOf(field)
+      return entry?.ok === true ? entry.result : undefined
+    }
+    const totals = energyDayTotals(resultOf, live, window, until)
     const today = energyTodayOfDay(
       linkedHeatPumpKwh === undefined ? totals : { ...totals, heatPumpKwh: linkedHeatPumpKwh },
       linkedHeatPumpKwh !== undefined || infoOf(series, 'heatPump.energyKwh') !== undefined,
@@ -233,7 +218,19 @@ export function useEnergyDay(
       ),
       today,
     }
-  }, [presence, list, reads, items, series, window, dayOffset, deviceId, t, linkedHeatPumpKwh])
+  }, [
+    presence,
+    list,
+    reads,
+    items,
+    series,
+    window,
+    dayOffset,
+    deviceId,
+    t,
+    linkedHeatPumpKwh,
+    live,
+  ])
 }
 
 const NONE_SERIES: readonly DeviceHistorySeriesInfo[] = []

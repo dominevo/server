@@ -9,7 +9,8 @@
  * answering nothing. A series fed by closed buckets has NO raw rows, so raw is
  * never a candidate for it: an empty raw read "fits" every window.
  *
- * `before` is the last point strictly before the window in the chosen tier, so a
+ * `before` is the last point strictly before the window in the chosen tier (a counter's: in the
+ * finest tier that still holds one), so a
  * step chart can start at the value in force when the window opens — a quiet
  * bucket has no row, and the held value is otherwise invisible.
  *
@@ -231,7 +232,10 @@ export class HistoryQuery {
     const series: QuerySeries[] = []
     for (const [s, read] of reads) {
       // A cut read starts later than the window: the value before the window is not the one held into it.
-      const held = read.overflow ? null : await this.before(chosen, s, input.from, meaning)
+      const held = read.overflow
+        ? null
+        : ((await this.before(chosen, s, input.from, meaning)) ??
+          (await this.counterBefore(chosen, s, input, meaning)))
       const heldIsOlder = held !== null && held.t < (notBefore ?? -Infinity)
       const before = heldIsOlder ? null : held
       const points =
@@ -358,6 +362,24 @@ export class HistoryQuery {
     const lower = Math.max(bucketStartOf(tier, input.from), input.notBefore ?? -Infinity)
     const rows = await store.readRollups(tier, series.id, lower, input.to, limit, 'desc')
     return { tier, ...bounded(rows, input.maxPoints) }
+  }
+
+  /**
+   * A counter is written only when it moves: one that has stood longer than the chosen tier is kept
+   * (raw, 7 days) holds its last value in a coarser one. A gauge that old may be a dead sensor.
+   */
+  private async counterBefore(
+    tier: Tier,
+    series: SeriesRecord,
+    { from, notBefore }: QueryInput,
+    meaning: SeriesMeaning,
+  ): Promise<QueryBefore | null> {
+    if (meaning.kind !== 'counter' || notBefore !== undefined) return null
+    for (const coarser of TIER_ORDER.slice(TIER_ORDER.indexOf(tier) + 1)) {
+      const held = await this.before(coarser, series, from, meaning)
+      if (held !== null) return held
+    }
+    return null
   }
 
   private async before(

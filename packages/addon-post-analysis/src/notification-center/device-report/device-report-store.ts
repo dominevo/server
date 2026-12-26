@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { IScopedLogger, RecordKindHandle, RecordsAccess } from '@dominevo/types'
 import { z } from 'zod'
 import { ncRecordKinds, type DeviceReportRuleBody } from '../record-kinds.js'
@@ -99,10 +100,15 @@ export class NcDeviceReportStore {
           if (parsed.success) next.set(row.id, parsed.data)
           else broken.push(unreadableRow(row.id, row.data))
         }
+        const hasChanged = !this.loaded || !isDeepStrictEqual(this.byId, next)
         this.byId.clear()
         for (const [id, rule] of next) this.byId.set(id, rule)
         this.broken = broken
         this.loaded = true
+        // Read again every few seconds: said once, and then only when a row is not what it was.
+        if (hasChanged) {
+          this.logger.info('device-report rules loaded', { meta: { rules: next.size } })
+        }
         if (broken.length > 0) {
           this.logger.warn('device-report rule rows skipped as malformed', {
             meta: { skipped: broken.length, ruleIds: broken.map((row) => row.id) },
@@ -113,7 +119,6 @@ export class NcDeviceReportStore {
           meta: { error: String(err), rules: this.byId.size },
         })
       }
-      this.logger.debug('device-report rules loaded', { meta: { rules: this.byId.size } })
     })
   }
 

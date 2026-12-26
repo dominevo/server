@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drying and fan-only are blue in the climate controls instead of grey.
 - The picture of an air conditioner or a thermostat takes the colour of its mode from the hub, and stands still while the device waits
 - The climate card on the device page takes the colour of its mode, also while the device waits; on the dial only the stretch from the room temperature to the target is coloured, filled while it works and an outline while it waits. Dry and fan-only show a thin blue line.
+- The day view of the energy card shows 0 kWh, and the figures worked out from it, for a counter that stood still for days, as the energy summary does
 
 ## [0.1.117] - 2026-12-26
 

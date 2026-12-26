@@ -19,6 +19,7 @@ import {
   counterDayTotal,
   type DeviceHistoryQueryResult,
   energyBalance,
+  lastReadingOf,
   selfConsumptionPct,
   settleKwh,
 } from '@dominevo/types'
@@ -244,6 +245,8 @@ interface ReadOutcome {
   readonly threw: boolean
   /** How a counter was read; null for a series the device does not have. */
   readonly counter: CounterRead | null
+  /** What was answered, to be read again with what the counter says now; null = not readable. */
+  readonly result: DeviceHistoryQueryResult | null
 }
 
 interface PowerOutcome {
@@ -280,16 +283,15 @@ function stepOf(values: readonly number[]): number {
   return 10 ** -MAX_DECIMALS
 }
 
-function counterOf(key: string, { series }: DeviceHistoryQueryResult): CounterRead {
-  const [own] = series
+function counterOf(key: string, result: DeviceHistoryQueryResult): CounterRead {
+  const [own] = result.series
   const before = heldBefore(own?.before ?? null)
-  const row = own?.points.findLast((point) => point.last !== null)
   const values = (own?.points ?? []).flatMap(({ last }) => (last === null ? [] : [last]))
   return {
     key,
     kind: 'read',
     beforeMs: before?.t ?? null,
-    last: row === undefined || row.last === null ? before : { value: row.last, t: row.t },
+    last: lastReadingOf(result),
     moves: (own?.points ?? []).flatMap(({ t, delta }) => (delta === null ? [] : [{ t, delta }])),
     stepKwh: stepOf(before === null ? values : [before.value, ...values]),
   }
@@ -303,7 +305,7 @@ function meteredHouse(house: ReportLine, hasHeatPump: boolean, heatPump: ReportL
   return total === null ? UNKNOWN : valueOf(total)
 }
 
-const NOT_THERE: ReadOutcome = { line: ABSENT, threw: false, counter: null }
+const NOT_THERE: ReadOutcome = { line: ABSENT, threw: false, counter: null, result: null }
 
 /** A window that was read, and what it proves about the one before it. */
 export interface EnergyWindow {
@@ -367,16 +369,17 @@ export async function readEnergyWindow(
       const result = await ask(field)
       // A truncated answer sums part of the window; a different tier is not the one asked for.
       if (result.truncated || result.resolution !== window.resolution) {
-        return { line: UNKNOWN, threw: false, counter: unreadCounter(field, 'cut') }
+        return { line: UNKNOWN, threw: false, counter: unreadCounter(field, 'cut'), result: null }
       }
       const value = interpret(result)
       return {
         line: value === null ? UNKNOWN : valueOf(value),
         threw: false,
         counter: counterOf(field, result),
+        result,
       }
     } catch {
-      return { line: UNKNOWN, threw: true, counter: unreadCounter(field, 'failed') }
+      return { line: UNKNOWN, threw: true, counter: unreadCounter(field, 'failed'), result: null }
     }
   }
   const counter = (field: string): Promise<ReadOutcome> =>
@@ -490,11 +493,10 @@ export async function readEnergyWindow(
     evidence.after?.still ?? new Map(PART_NAMES.flatMap((name) => [...proven[name].own.still]))
   /** A counter that has not moved for days grew by 0 when it still stands at its last value now. */
   const settled = (outcome: ReadOutcome): ReadOutcome => {
-    const { counter: own, line } = outcome
-    if (line.kind !== 'unknown' || own?.kind !== 'read' || own.beforeMs === null) return outcome
-    const sinceMs = still.get(own.key)
-    const isStill = own.moves.length === 0 && sinceMs !== undefined && sinceMs < window.fromMs
-    return isStill ? { ...outcome, line: valueOf(0) } : outcome
+    const { counter: own, line, result } = outcome
+    if (line.kind !== 'unknown' || own === null || result === null) return outcome
+    const total = counterDayTotal(result, window.fromMs, still.get(own.key) ?? null)
+    return total === null ? outcome : { ...outcome, line: valueOf(total) }
   }
   const produced = settled(producedRead)
   const imported = settled(importedRead)

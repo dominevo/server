@@ -90,6 +90,7 @@ function centreOf(id: string): string {
 const dayCalls = vi.hoisted(() => ({
   offsets: [] as number[],
   linkedKwh: [] as (number | null | undefined)[],
+  live: [] as unknown[],
   past: true,
 }))
 /** The heat pump link and the device it reads (D1076): `null` = no link holds. */
@@ -101,7 +102,14 @@ vi.mock('../connected/use-heat-pump-link', () => ({
     sourceDeviceId === null ? null : link.linked,
 }))
 vi.mock('../connected/use-energy-day', () => ({
-  useEnergyDay: (_deviceId: number, offset: number, _t: unknown, linkedKwh?: number | null) => {
+  useEnergyDay: (
+    _deviceId: number,
+    offset: number,
+    _t: unknown,
+    linkedKwh?: number | null,
+    live?: unknown,
+  ) => {
+    dayCalls.live.push(live)
     dayCalls.offsets.push(offset)
     dayCalls.linkedKwh.push(linkedKwh)
     return {
@@ -381,6 +389,8 @@ describe('the energy system card', () => {
     expect((screen.getByLabelText('Next day') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByLabelText('Previous day'))
     expect(dayCalls.offsets.at(-1)).toBe(1)
+    // What the system says now tells a counter that stood from one that died (planning#1659).
+    expect(dayCalls.live.at(-1)).toBe(hub.slice)
     // The scene's nodes read that day's kWh, with no live marker or live state.
     expect(screen.queryByText('Live now')).toBeNull()
     expect(screen.queryByText('Producing')).toBeNull()

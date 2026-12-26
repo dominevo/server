@@ -1953,8 +1953,8 @@ export class NotificationCenter implements NcEventConsumer {
         history: deviceHistoryPort,
         ...(deps.readEnergySystem !== undefined ? { liveReading: deps.readEnergySystem } : {}),
         site: () => this.scheduleSite(),
-        ...(deps.publishDeviceReportChart !== undefined
-          ? { publishChart: deps.publishDeviceReportChart }
+        ...(deps.deviceReportChartPublisher !== undefined
+          ? { chartPublisher: deps.deviceReportChartPublisher }
           : {}),
         texts: this.texts,
         deviceName: (deviceId) => this.deviceDirectory.get(deviceId)?.name.trim() || null,
