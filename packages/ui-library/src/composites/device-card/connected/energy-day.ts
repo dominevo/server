@@ -77,8 +77,8 @@ const READ_BEFORE_END_MS = 10 * 60_000
  * The day totals of an energy system. A counter that stood for days grew by 0 when it still says its
  * last value: `stillCounters`, the rule of the energy summary. The slice may be read long after a past
  * day. For a lifetime counter that is as good: equal now, it did not grow in between. That its part was
- * alive is read from the rows of the day alone, never from what it draws now, so a part that wrote
- * nothing all day stays unknown here (D393), while the summary, which reads the system as its window
+ * alive is read from the rows of the day alone, never from what it draws now, so a part silent
+ * since more than a day before that day stays unknown here (D393), while the summary, which reads the system as its window
  * ends, can prove it at rest. `until` is the end of the day, or the present for today.
  */
 export function energyDayTotals(

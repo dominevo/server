@@ -6069,7 +6069,7 @@ pump, battery charged/discharged and the current state of charge.
     above holds for the whole part. A power that was not read, or is not said now, proves nothing.
     The rule is `stillCounters` in `energy-balance.ts`, shared with the day view of the energy card. The
     card takes that a part was heard from the rows of the day alone, since it is read hours later: a
-    part that wrote nothing all day is unknown there. So is a linked heat pump silent for over a day,
+    part silent since more than a day before that day is unknown there. So is a linked heat pump silent for over a day,
     whose power and energy may come from two meters.
   - A counter that grew by more than rest explains (`device-report-rest.ts`) takes back every silent hour
     since the last power row, the live proof with them: the part worked and nobody recorded it. Rest
