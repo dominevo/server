@@ -18,6 +18,7 @@ import type { IUserPasskeysProvider } from '@dominevo/types'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import type { HandoffCodeService } from '../core/auth/handoff-code.service.js'
+import { signInOriginOf } from './sign-in-audit.js'
 import { resolveAppPageLang } from './app-page-strings.js'
 import type { AuthNetworkPolicy } from './auth-network-policy.js'
 import { clientKeyFromRequest, type RateLimiter } from './auth-rate-limit.js'
@@ -153,6 +154,7 @@ export function registerSignInApprovalRoutes(
             purpose: 'new-session',
             codeChallenge,
             authMethod: 'passkey',
+            origin: signInOriginOf(request, request.headers, deps.network),
           }).code,
       )
       if (outcome === 'wrong-code') {

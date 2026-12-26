@@ -21,7 +21,8 @@ import { localAuthRecordKinds } from '../builtins/local-auth/record-kinds.js'
 /**
  * @durable class=ledger owner=local-auth
  *   write="one row per audited auth event: a second factor skipped from a trusted
- *     network, an admin token created / used / revoked, a bulk revoke of credentials"
+ *     network, an admin token created / used / revoked, a bulk revoke of credentials,
+ *     a hand-off code minted / redeemed, a passkey enrolled"
  *   retention="the daily reap deletes rows older than 90 days"
  */
 export const AUTH_AUDIT_COLLECTION = 'auth_audit'
@@ -52,6 +53,9 @@ export const AUTH_AUDIT_ACTIONS = [
   'token-minted',
   'token-revoked',
   'credential-used',
+  'handoff-code-minted',
+  'handoff-code-redeemed',
+  'passkey-enrolled',
 ] as const
 
 export type AuthAuditAction = (typeof AUTH_AUDIT_ACTIONS)[number]

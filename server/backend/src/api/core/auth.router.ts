@@ -58,6 +58,12 @@ import {
   SetSecondFactorPreferenceSchema,
 } from '../../auth/passkey-provider.js'
 import { SecondFactorSchema } from '../../auth/second-factors.js'
+import {
+  clientLabelOf,
+  createSignInAudit,
+  type SignInOrigin,
+  signInOriginOf,
+} from '../../auth/sign-in-audit.js'
 import { readSessionCookieFromHeader } from '../../auth/session-cookie.js'
 import { userManagementInternal } from '../../auth/hub-sessions.js'
 import { createFactorsOwed } from '../../auth/second-factors-owed.js'
@@ -179,9 +185,7 @@ const RefreshableInput = z.boolean().optional()
 
 /** The request's User-Agent, trimmed, for the sessions list. */
 function clientLabel(req: TrpcRequest | undefined): string | undefined {
-  const ua = req?.headers['user-agent']
-  const value = Array.isArray(ua) ? ua[0] : ua
-  return typeof value === 'string' && value.length > 0 ? value.slice(0, 200) : undefined
+  return clientLabelOf(req?.headers)
 }
 
 /**
@@ -419,6 +423,11 @@ export function createAuthRouter(
   const network = options.network ?? DEFAULT_AUTH_NETWORK_POLICY
   const limiters = options.limiters ?? PROCESS_AUTH_LIMITERS
   const assertRealUserSession = createRealUserSessionGate(options.logger)
+  const signInAudit = createSignInAudit(registry, options.logger)
+  handoffCodes.bindAudit(signInAudit)
+  nativeLink?.browserHandoffs.bindAudit(signInAudit)
+  const originOf = (req: TrpcRequest | undefined): SignInOrigin =>
+    signInOriginOf(req, req?.headers, network)
   // The user manager's password re-checks (the break-glass move) spend this same account bucket.
   setAccountFailureGuard(accountFailureGuardOf(limiters))
   /** Secret-verifying legs (password / TOTP / passkey assertion / codes). */
@@ -1153,6 +1162,7 @@ export function createAuthRouter(
           purpose,
           ...(input?.codeChallenge !== undefined ? { codeChallenge: input.codeChallenge } : {}),
           ...(input?.state !== undefined ? { state: input.state } : {}),
+          origin: originOf(ctx.req),
         })
       }),
 
@@ -1211,7 +1221,9 @@ export function createAuthRouter(
           // A legacy client renewing: the SAME session, its expiry slides. A
           // session revoked meanwhile (logout elsewhere) renews nothing.
           try {
-            return await minter.continueSession(grant.userId, grant.sessionId)
+            const continued = await minter.continueSession(grant.userId, grant.sessionId)
+            handoffCodes.noteRedeemed(grant, originOf(ctx.req))
+            return continued
           } catch (error: unknown) {
             if (
               error instanceof SessionRefreshRefusedError ||
@@ -1227,11 +1239,13 @@ export function createAuthRouter(
             throw error
           }
         }
-        return mintSessionOrUnauthorized(grant.userId, {
+        const opened = await mintSessionOrUnauthorized(grant.userId, {
           ...issueFor(ctx.req, 'handoff', input.refreshable),
           // Minted FROM a credential session: the child dies with the credential.
           ...(grant.credentialId !== undefined ? { credentialId: grant.credentialId } : {}),
         })
+        handoffCodes.noteRedeemed(grant, originOf(ctx.req))
+        return opened
       }),
 
     me: protectedProcedure
@@ -1623,11 +1637,18 @@ export function createAuthRouter(
             undefined,
             'Passkey enrollment is not available',
           )
-        return provider.finishRegistration({
+        const enrolled = await provider.finishRegistration({
           userId: ctx.user.id,
           response: input.response,
           label: input.label,
         })
+        await signInAudit({
+          action: 'passkey-enrolled',
+          userId: ctx.user.id,
+          origin: originOf(ctx.req),
+          credentialId: enrolled.credentialId,
+        })
+        return enrolled
       }),
 
     listOwnPasskeys: protectedProcedure
@@ -1916,6 +1937,7 @@ export function createAuthRouter(
           ...(next !== null ? { next } : {}),
           ...(ctx.user.sessionId !== undefined ? { sessionId: ctx.user.sessionId } : {}),
           ...(parentCredential !== undefined ? { credentialId: parentCredential } : {}),
+          origin: originOf(ctx.req),
         })
         const query = new URLSearchParams({
           code,

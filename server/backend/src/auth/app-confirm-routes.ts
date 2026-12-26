@@ -9,9 +9,10 @@
  * minted without the POST, and the token is useless in any other browser.
  */
 import { appFlowLocation } from '@dominevo/types'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { HandoffCodeService } from '../core/auth/handoff-code.service.js'
+import { signInOriginOf } from './sign-in-audit.js'
 import {
   APP_CONFIRM_COOKIE,
   type AppConfirmation,
@@ -71,13 +72,18 @@ function noStore(reply: FastifyReply): void {
 }
 
 /** The handoff code, minted for a confirmed person. */
-function mint(deps: AppConfirmDeps, confirmation: AppConfirmation): string {
+function mint(
+  deps: AppConfirmDeps,
+  confirmation: AppConfirmation,
+  request: FastifyRequest,
+): string {
   const { app } = confirmation
   const minted = deps.handoffCodes.create(confirmation.userId, {
     purpose: app.purpose,
     codeChallenge: app.codeChallenge,
     state: app.state,
     authMethod: confirmation.authMethod,
+    origin: signInOriginOf(request, request.headers, deps.network),
   })
   return appFlowLocation(app.redirect, { code: minted.code }, app.state)
 }
@@ -155,6 +161,6 @@ export function registerAppConfirmRoutes(fastify: FastifyInstance, deps: AppConf
       tags: { userId: confirmation.userId },
       meta: { method: confirmation.authMethod, purpose: confirmation.app.purpose },
     })
-    return reply.send({ location: mint(deps, confirmation) })
+    return reply.send({ location: mint(deps, confirmation, request) })
   })
 }

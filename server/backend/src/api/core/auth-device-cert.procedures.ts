@@ -47,6 +47,7 @@ import {
 } from '../../auth/session-mint.js'
 import type { AuthService } from '../../core/auth/auth.service.js'
 import type { HandoffCodeService } from '../../core/auth/handoff-code.service.js'
+import { signInOriginOf } from '../../auth/sign-in-audit.js'
 import type { TrpcRequest } from '../trpc/trpc.context.js'
 import { protectedProcedure, type publicProcedure } from '../trpc/trpc.middleware.js'
 import { assertReauthenticated, ReauthTokenInput } from './auth-reauth.procedures.js'
@@ -492,6 +493,10 @@ export function createDeviceCertProcedures(deps: DeviceCertProcedureDeps) {
             'Invalid, expired or mismatched step-up code — sign in again',
           )
         }
+        deps.handoffCodes.noteRedeemed(
+          grant,
+          signInOriginOf(ctx.req, ctx.req?.headers, deps.network),
+        )
         return deps.enrollProofs.mint(ctx.user.id)
       }),
 

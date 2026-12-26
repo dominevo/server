@@ -23,6 +23,7 @@ import { userError } from '@dominevo/types'
  *     prune-on-mint keeps the map from growing.
  */
 import * as crypto from 'node:crypto'
+import type { SignInAuditSink, SignInOrigin } from '../../auth/sign-in-audit.js'
 
 /** Wire prefix — `chc_` = Dominevo Handoff Code (not a credential: it is redeemed once for a session). */
 export const HANDOFF_CODE_PREFIX = 'chc_'
@@ -100,11 +101,45 @@ export class HandoffCodeService {
   private readonly pending = new Map<string, PendingEntry>()
   /** Parent login session id → the sessions its browser handoffs opened. */
   private readonly childSessions = new Map<string, Set<string>>()
+  private audit: SignInAuditSink | null = null
 
   constructor(
     private readonly now: () => number = Date.now,
     private readonly ttlMs: number = HANDOFF_CODE_TTL_MS,
   ) {}
+
+  /**
+   * Where a minted and a redeemed code are audited. The auth router binds it once for every
+   * surface that shares this instance, so a mint added later is audited too.
+   */
+  bindAudit(audit: SignInAuditSink): void {
+    this.audit = audit
+  }
+
+  private note(
+    action: 'handoff-code-minted' | 'handoff-code-redeemed',
+    grant: Pick<HandoffCodeGrant, 'userId' | 'sessionId' | 'purpose' | 'authMethod'>,
+    origin: SignInOrigin,
+  ): void {
+    void this.audit?.({
+      action,
+      userId: grant.userId,
+      origin,
+      ...(grant.sessionId !== undefined ? { credentialId: grant.sessionId } : {}),
+      detail: {
+        purpose: grant.purpose,
+        ...(grant.authMethod !== undefined ? { method: grant.authMethod } : {}),
+      },
+    })
+  }
+
+  /**
+   * Audit a redeem that SUCCEEDED. The redeemer calls it, once the code gave what it was for:
+   * a consumed code can still be refused (a step-up code at the sign-in, a session revoked).
+   */
+  noteRedeemed(grant: HandoffCodeGrant, origin: SignInOrigin): void {
+    this.note('handoff-code-redeemed', grant, origin)
+  }
 
   /** Mint a single-use code bound to `userId`. Throws when the pending
    *  store is full even after pruning expired entries (fail fast — a
@@ -119,6 +154,8 @@ export class HandoffCodeService {
       readonly credentialId?: string
       readonly authMethod?: 'sso' | 'passkey'
       readonly next?: string
+      /** Who asked, for the audit row; not part of the grant. */
+      readonly origin?: SignInOrigin
     } = {},
   ): HandoffCodeMintResult {
     this.prune()
@@ -142,6 +179,11 @@ export class HandoffCodeService {
       ...(options.next !== undefined ? { next: options.next } : {}),
       expiresAt,
     })
+    this.note(
+      'handoff-code-minted',
+      { ...options, userId, purpose: options.purpose ?? 'renew' },
+      options.origin ?? {},
+    )
     return { code, expiresAt }
   }
 

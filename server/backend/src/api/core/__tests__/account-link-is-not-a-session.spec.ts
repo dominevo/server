@@ -17,6 +17,7 @@
  * SECURITY case below fails, the first ones by returning the session.
  */
 import {
+  ADMIN_SCOPE,
   buildDeviceSignatureMessage,
   makeInMemoryRecords,
   type IScopedLogger,
@@ -206,6 +207,29 @@ async function setup() {
       scopes: [VIEW_CAMS],
       sessionId: `oa-${userId}`,
     })
+  /** A minted token of the administrator holding `'*'`: the widest bearer there is. */
+  const adminToken = async (): Promise<string> =>
+    (
+      await tokens.mint({
+        subjectId: 'u-root',
+        createdBy: 'u-root',
+        label: 'ops script',
+        scopes: [ADMIN_SCOPE],
+        expiresAt: Date.now() + DAY * 1000,
+      })
+    ).token
+  /** The credential a phone's extensions hold, bound to the administrator's own device. */
+  const deviceToken = async (): Promise<string> =>
+    (
+      await tokens.mint({
+        subjectId: 'u-root',
+        createdBy: 'u-root',
+        label: 'phone extension',
+        scopes: [{ type: 'device-extension' }],
+        expiresAt: Date.now() + DAY * 1000,
+        deviceBinding: 5,
+      })
+    ).token
   const signIn = async (username: string, password: string) =>
     (await anonymous.login({ username, password })).token
   const verifier = hubCredentialVerifier({
@@ -215,10 +239,12 @@ async function setup() {
   })
   return {
     ...h,
+    adminToken,
     anonymous,
     browser,
     browserHandoffs,
     callerFor,
+    deviceToken,
     enrollProofs,
     factorWrites,
     lines,
@@ -399,6 +425,93 @@ describe('every proof, factor and session-management call needs a login session'
     const session = await h.callerFor(await h.signIn('root', 'pw-root-1'))
     await call.run(session, h).catch(() => undefined)
     expect(h.lines.filter((l) => l.options?.meta?.['reason'] === 'not-a-login-session')).toEqual([])
+  })
+})
+
+/** The bearers that are no login session although they act for the administrator. */
+const MINTED = [
+  { bearer: "a '*' token", open: (h: Harness) => h.adminToken() },
+  { bearer: 'a device credential', open: (h: Harness) => h.deviceToken() },
+] as const
+
+describe.each(MINTED)('$bearer is not a login session either', ({ open }) => {
+  it.each(GATED)('SECURITY: $method refuses it, and says so', async (call) => {
+    const h = await setup()
+    const token = await open(h)
+    const caller = await h.callerFor(token)
+    await expect(call.run(caller, h)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      cause: { i18nCode: 'auth.session-required' },
+    })
+    expect(h.factorWrites).toEqual([])
+    const line = h.lines.find((l) => l.options?.meta?.['reason'] === 'not-a-login-session')
+    expect(line?.options).toMatchObject({
+      tags: { userId: 'u-root' },
+      meta: { credential: 'token' },
+    })
+    expect(JSON.stringify(h.lines)).not.toContain(token)
+  })
+
+  it('SECURITY: it mints no hand-off code', async () => {
+    const h = await setup()
+    const caller = await h.callerFor(await open(h))
+    expect(await outcomeOf(() => caller.createHandoffCode())).toEqual({ refused: 'FORBIDDEN' })
+    expect(await outcomeOf(() => caller.createBrowserHandoff())).toEqual({ refused: 'FORBIDDEN' })
+  })
+})
+
+describe('what leads to a session leaves an audit row (planning#1625)', () => {
+  it('a minted and a redeemed hand-off code, and an enrolled passkey: ids only', async () => {
+    const h = await setup()
+    const token = await h.signIn('root', 'pw-root-1')
+    const session = await h.callerFor(token)
+    const { code } = await session.createHandoffCode({
+      purpose: 'new-session',
+      codeChallenge: pkceChallenge(VERIFIER),
+      state: STATE,
+    })
+    const client = { headers: { 'user-agent': 'viewer/1.0' }, socket: {} }
+    const redeemer = h.router.createCaller({ user: null, req: client as never })
+    await redeemer.redeemHandoffCode({ code, codeVerifier: VERIFIER, state: STATE })
+    await session.finishOwnPasskeyRegistration({ response: {}, label: 'mine' })
+
+    const rows = await h.auditLog.list({ userId: 'u-root' })
+    const byAction = new Map(rows.map((row) => [row.action, row]))
+    const minted = byAction.get('handoff-code-minted')
+    expect(minted?.detail).toEqual({ purpose: 'new-session' })
+    expect(byAction.get('handoff-code-redeemed')).toMatchObject({
+      credentialId: minted?.credentialId,
+      detail: { purpose: 'new-session', client: 'viewer/1.0' },
+    })
+    expect(minted?.credentialId).toBeDefined()
+    expect(byAction.get('passkey-enrolled')).toMatchObject({ credentialId: 'pk-1' })
+    for (const secret of [code, VERIFIER, STATE, token]) {
+      expect(JSON.stringify(rows)).not.toContain(secret)
+    }
+  })
+
+  it('a code opened in a browser is audited when it is minted', async () => {
+    const h = await setup()
+    const session = await h.callerFor(await h.signIn('root', 'pw-root-1'))
+    await session.createBrowserHandoff({ destination: 'admin' })
+    const actions = (await h.auditLog.list({ userId: 'u-root' })).map((row) => row.action)
+    expect(actions).toContain('handoff-code-minted')
+  })
+
+  it('a refused redeem leaves no redeemed row', async () => {
+    const h = await setup()
+    const session = await h.callerFor(await h.signIn('root', 'pw-root-1'))
+    const { code } = await session.createHandoffCode({
+      purpose: 'step-up',
+      codeChallenge: pkceChallenge(VERIFIER),
+      state: STATE,
+    })
+    const redeem = { code, codeVerifier: VERIFIER, state: STATE }
+    expect(await outcomeOf(() => h.anonymous.redeemHandoffCode(redeem))).toEqual({
+      refused: 'UNAUTHORIZED',
+    })
+    const actions = (await h.auditLog.list({ userId: 'u-root' })).map((row) => row.action)
+    expect(actions).not.toContain('handoff-code-redeemed')
   })
 })
 

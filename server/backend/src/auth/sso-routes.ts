@@ -15,6 +15,7 @@ import { SSO_STATE_COOKIE } from '@dominevo/types'
 import type { FastifyInstance } from 'fastify'
 import { parseForwardedPrefix } from '../api/static/spa-mount.js'
 import type { HandoffCodeService } from '../core/auth/handoff-code.service.js'
+import { signInOriginOf } from './sign-in-audit.js'
 import type { AuthNetworkPolicy } from './auth-network-policy.js'
 import { clientKeyFromRequest, type RateLimiter } from './auth-rate-limit.js'
 import {
@@ -182,6 +183,10 @@ export function registerSsoRoutes(fastify: FastifyInstance, deps: SsoRoutesDeps)
             ...(ip !== null ? { ip } : {}),
             ...clientOf(request.headers['user-agent']),
           })
+          deps.browserHandoffCodes.noteRedeemed(
+            grant,
+            signInOriginOf(request, request.headers, deps.network),
+          )
           // The session this handoff opened ends with the one that asked for it.
           if (grant.sessionId !== undefined && session.sessionId !== undefined) {
             deps.browserHandoffCodes.adoptChildSession(grant.sessionId, session.sessionId)

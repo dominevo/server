@@ -27,7 +27,7 @@ import {
   type IUserPasskeysProvider,
   parseAppFlowRequest,
 } from '@dominevo/types'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
   assertAccountNotLocked,
@@ -42,6 +42,7 @@ import type { AuthNetworkPolicy } from './auth-network-policy.js'
 import { clientKeyFromRequest, type RateLimiter } from './auth-rate-limit.js'
 import type { FactorsOwed } from './second-factors-owed.js'
 import type { SecondFactor } from './second-factors.js'
+import { signInOriginOf } from './sign-in-audit.js'
 
 export const APP_SIGNIN_PATH = '/auth/app/signin'
 
@@ -188,6 +189,7 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
 
   /** Mints the one-shot code and answers where the window goes. */
   const arrive = (
+    request: FastifyRequest,
     reply: FastifyReply,
     app: AppFlowRequest,
     user: { readonly id: string },
@@ -197,6 +199,7 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
       purpose: 'new-session',
       codeChallenge: app.codeChallenge,
       state: app.state,
+      origin: signInOriginOf(request, request.headers, deps.network),
     })
     deps.logger.info('App sign-in code minted', {
       tags: { userId: user.id },
@@ -297,7 +300,7 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
         })
         return reply.send({ factors, challenge })
       }
-      return arrive(reply, app, user, 'password')
+      return arrive(request, reply, app, user, 'password')
     } catch (error: unknown) {
       deps.logger.error('App sign-in failed', {
         meta: { error: error instanceof Error ? error.message : String(error) },
@@ -333,7 +336,7 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
         })
         return reply.status(401).send({ error: 'invalid-code' })
       }
-      return arrive(reply, app, { id: claims.userId }, 'password+totp')
+      return arrive(request, reply, app, { id: claims.userId }, 'password+totp')
     } catch (error: unknown) {
       deps.logger.error('App sign-in failed', {
         meta: { error: error instanceof Error ? error.message : String(error) },
@@ -386,7 +389,7 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
         })
         return reply.status(401).send({ error: 'passkey-failed' })
       }
-      return arrive(reply, app, { id: claims.userId }, 'password+passkey')
+      return arrive(request, reply, app, { id: claims.userId }, 'password+passkey')
     } catch (error: unknown) {
       deps.logger.error('App sign-in failed', {
         meta: { error: error instanceof Error ? error.message : String(error) },

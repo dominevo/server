@@ -326,6 +326,25 @@ so a revoke applies at once. The hub's raw session verify refuses that
 audience: a token can never pass for a person's session (the session cookie,
 the OAuth consent page, `/api/embed-auth`, health, backups).
 
+**The steps of a login are on no route (planning#1625).** On `user-management`,
+`validateCredentials`, `setupTotp`, `confirmTotp`, `verifyTotp`, `oauthIssueCode`,
+`oauthExchangeCode` and `oauthRefresh` are `internal: true`: the login legs and
+`/api/oauth2/*` call them in process, and those callers own the rate limit, the lockout,
+the consent and the client checks. Every other method of the capability is for an
+administrator. `oauthVerifyAccessToken` stays on the router because addons that serve an
+account link call it through `ctx.api`, a path that carries no session and passes no
+router gate. For the same reason `internal: true` keeps a method off the router and not away
+from addon code, which is trusted. No method of the capability answers a password hash.
+
+**What the audit says about a sign-in handed over.** `handoff-code-minted`,
+`handoff-code-redeemed` and `passkey-enrolled` are `auth_audit` rows with the user, the
+address, the client and the id of the session or passkey, never a code
+(`server/backend/src/auth/sign-in-audit.ts`). A row that cannot be written is logged and
+does not stop the sign-in.
+
+A share view minted by an account link is NOT revoked with that link, and its row does
+not name the link.
+
 **A share link is a token** whose only scope is a share-view grant
 (`grid-view` or `events-view`, the cameras, optionally talk-back). There is no
 share-link route: clients use `auth.mintToken`, find their token with
