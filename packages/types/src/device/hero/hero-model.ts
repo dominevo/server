@@ -591,7 +591,8 @@ export const HeroModelSchema = z.object({
   /**
    * The device's tile is drawn solid in its tone (`DeviceTile.lit`, one verdict: `tileShadeOf`).
    * `false` with a tone other than `muted` is the colour without the fill: a thermostat that waits.
-   * A client reads this and never guesses it from `state`. Absent = an older server.
+   * For a climate device a client must read it: `state` says `on` in both cases. For the other kinds
+   * a client may still tell it from `state`, as the app does. Absent = an older server.
    */
   lit: z.boolean().optional(),
   background: HeroBackgroundSchema,

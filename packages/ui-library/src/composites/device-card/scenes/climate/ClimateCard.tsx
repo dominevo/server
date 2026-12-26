@@ -7,7 +7,7 @@ import { ClimateRoleGlyph } from '../../illustrations/ClimateRoleGlyph'
 import { ButtonGroup } from '../../parts/ButtonGroup'
 import { CardButton } from '../../parts/CardButton'
 import { CardIcon } from '../../parts/CardIcon'
-import { DIAL_BOX_CLASS, Dial, type DialRing, type DialTone } from '../../parts/Dial'
+import { DIAL_BOX_CLASS, Dial, DialTrack, type DialTone } from '../../parts/Dial'
 import { MenuButton } from '../../parts/MenuButton'
 import { type DialRange, RangeDial } from '../../parts/RangeDial'
 import { type BottomRow, rowButtons, rowPills, rowSelector } from '../../shell/bottom-rows'
@@ -16,7 +16,13 @@ import { DeviceCard, type DeviceCardView } from '../../shell/DeviceCard'
 import { cardToneClass } from '../../shell/Corner'
 import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation } from '../../shell/model'
-import { type ClimateCardActions, type ClimateCardModel, climateGauge, nextChoice } from './model'
+import {
+  type ClimateCardActions,
+  type ClimateCardModel,
+  climateGauge,
+  climateWorks,
+  nextChoice,
+} from './model'
 
 export interface ClimateCardProps {
   readonly model: ClimateCardModel
@@ -59,16 +65,8 @@ export function ClimateCard({
   /** A band is always drawn in a colour while the device is on: grey reads as no band. */
   const bandTone: DialTone = dialTone === 'muted' ? 'primary' : dialTone
   const shown = draft ?? target?.value ?? null
-  const gauge = climateGauge({ action: model.action, current: model.current, target, range })
-  /** In a colour and not solid: the device waits. */
-  const waits = tone !== 'muted' && !model.lit
-  /** The band to the target, or the fill up to it, is the colour of a device that heats or cools. */
-  const bandless = gauge !== null && gauge.band === null
-  const ring: DialRing | undefined = waits
-    ? 'outline'
-    : model.lit && tone !== 'muted' && bandless
-      ? 'solid'
-      : undefined
+  const gauge = climateGauge(model)
+  const ring = model.dial === 'ring' && tone !== 'muted'
   /** The activity word comes from the action the device reports; none when it does not say. */
   const unknown = model.unknown === true
   const stateLabel = unknown
@@ -192,7 +190,7 @@ export function ClimateCard({
           max={range.max}
           step={range.step}
           tone={bandTone}
-          outline={waits}
+          outline={tone !== 'muted' && !climateWorks(model)}
           enabled={model.on && range.editable}
           lowLabel={t('uiLibrary.deviceCard.climate.rangeLow', 'Heat below')}
           highLabel={t('uiLibrary.deviceCard.climate.rangeHigh', 'Cool above')}
@@ -202,6 +200,10 @@ export function ClimateCard({
         >
           {inside}
         </RangeDial>
+      ) : target === null && !valveOnly && !unknown && model.flow === null ? (
+        <DialTrack tone={dialTone} ring={ring} testId="dc-dial">
+          {inside}
+        </DialTrack>
       ) : target === null || shown === null ? (
         <div className={cn(DIAL_BOX_CLASS, 'flex flex-col items-center justify-center')}>
           {inside}
@@ -218,7 +220,7 @@ export function ClimateCard({
           onInput={setDraft}
           onCommit={commit}
           {...(gauge === null ? {} : { gauge })}
-          {...(ring === undefined ? {} : { ring })}
+          ring={ring}
           testId="dc-dial"
         >
           {inside}

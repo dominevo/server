@@ -27,26 +27,23 @@ export interface DialProps {
   /** The value to send: on release, and on each arrow key. */
   readonly onCommit: (value: number) => void
   /**
-   * Gauge mode: a hollow marker at `marker` and, when `band` is set, a filled
-   * arc between its two ends. The plain fill from the start of the arc is not
+   * Gauge mode: a hollow marker at `marker` and, when `band` is set, an arc
+   * between its two ends. The plain fill from the start of the arc is not
    * drawn. Absent: the dial fills from the start up to `value`.
    */
   readonly gauge?: DialGauge
-  /**
-   * The whole arc in the tone, saying what the device is set to and not a value: `solid` while it
-   * works, `outline` (hollow, and nothing is filled) while it waits. Absent: a neutral track.
-   */
-  readonly ring?: DialRing
+  /** A thin line in the tone along the whole track: the device moves towards no value. */
+  readonly ring?: boolean
   /** Centre content and the role glyph. */
   readonly children?: ReactNode
   readonly testId?: string
 }
 
-export type DialRing = 'solid' | 'outline'
-
 export interface DialGauge {
-  readonly marker: number
-  readonly band: { readonly from: number; readonly to: number } | null
+  /** Null when there is nothing to mark. */
+  readonly marker: number | null
+  /** Filled, or an outline when `waits`; null leaves the track grey. */
+  readonly band: { readonly from: number; readonly to: number; readonly waits: boolean } | null
 }
 
 const SIZE = 150
@@ -96,7 +93,68 @@ export const DIAL_TONE_CLASS: Readonly<Record<DialTone, string>> = {
 export const DIAL_CORE_WIDTH = 6
 export const DIAL_CORE_CLASS = 'text-surface'
 
+const RING_WIDTH = 3
+
 const TONE = DIAL_TONE_CLASS
+
+interface DialTrackArcsProps {
+  readonly ring: boolean
+  readonly testId: string | undefined
+}
+
+/** The grey track of the arc and, with `ring`, the thin line along it in the current colour. */
+function DialTrackArcs({ ring, testId }: DialTrackArcsProps): ReactElement {
+  const arc = {
+    cx: CENTER,
+    cy: CENTER,
+    r: RADIUS,
+    stroke: 'currentColor',
+    strokeDasharray: `${ARC} 400`,
+    transform: `rotate(${START_DEG} ${CENTER} ${CENTER})`,
+  }
+  return (
+    <>
+      <circle
+        {...arc}
+        strokeWidth={10}
+        className="text-border"
+        data-testid={testId === undefined ? undefined : `${testId}-track`}
+      />
+      {ring ? (
+        <circle
+          {...arc}
+          strokeWidth={RING_WIDTH}
+          data-testid={testId === undefined ? undefined : `${testId}-ring`}
+        />
+      ) : null}
+    </>
+  )
+}
+
+export interface DialTrackProps {
+  readonly tone: DialTone
+  readonly ring?: boolean
+  readonly children?: ReactNode
+  readonly testId?: string
+}
+
+/** The arc of a device with no setpoint: nothing to drag, nothing to read off it. */
+export function DialTrack({ tone, ring = false, children, testId }: DialTrackProps): ReactElement {
+  return (
+    <div className={DIAL_BOX_CLASS}>
+      <svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        className={cn('dc-dial absolute inset-0 h-full w-full rounded-full', TONE[tone])}
+        aria-hidden
+      >
+        <DialTrackArcs ring={ring} testId={testId} />
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        {children}
+      </div>
+    </div>
+  )
+}
 
 /** A value as a 0..1 fraction of the arc. */
 export function dialValueFraction(value: number, min: number, max: number): number {
@@ -140,7 +198,7 @@ export function Dial({
   onInput,
   onCommit,
   gauge,
-  ring,
+  ring = false,
   children,
   testId,
 }: DialProps): ReactElement {
@@ -151,7 +209,7 @@ export function Dial({
   const fraction = dialValueFraction(value, min, max)
   const bandSpan = gauge?.band == null ? null : dialBandSpan(gauge.band, min, max)
   const markerAngle =
-    gauge === undefined
+    gauge === undefined || gauge.marker === null
       ? null
       : ((START_DEG + dialValueFraction(gauge.marker, min, max) * SWEEP_DEG) * Math.PI) / 180
   const angle = ((START_DEG + fraction * SWEEP_DEG) * Math.PI) / 180
@@ -218,42 +276,8 @@ export function Dial({
         onPointerCancel={onUp}
         onKeyDown={onKey}
       >
-        <circle
-          cx={CENTER}
-          cy={CENTER}
-          r={RADIUS}
-          strokeWidth={10}
-          className="text-border"
-          stroke="currentColor"
-          strokeDasharray={`${ARC} 400`}
-          transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
-        />
-        {ring === undefined ? null : (
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={RADIUS}
-            strokeWidth={10}
-            stroke="currentColor"
-            strokeDasharray={`${ARC} 400`}
-            transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
-            data-ring={ring}
-            data-testid={testId === undefined ? undefined : `${testId}-ring`}
-          />
-        )}
-        {ring === 'outline' ? (
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={RADIUS}
-            strokeWidth={DIAL_CORE_WIDTH}
-            className={DIAL_CORE_CLASS}
-            stroke="currentColor"
-            strokeDasharray={`${ARC} 400`}
-            transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
-          />
-        ) : null}
-        {gauge === undefined && ring === undefined ? (
+        <DialTrackArcs ring={ring} testId={testId} />
+        {gauge === undefined ? (
           <circle
             cx={CENTER}
             cy={CENTER}
@@ -277,9 +301,23 @@ export function Dial({
             strokeDasharray={`${bandSpan.length * ARC} 400`}
             strokeDashoffset={-bandSpan.start * ARC}
             transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
+            data-band={gauge?.band?.waits === true ? 'outline' : 'filled'}
             data-testid={testId === undefined ? undefined : `${testId}-band`}
           />
         )}
+        {bandSpan !== null && gauge?.band?.waits === true ? (
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r={RADIUS}
+            strokeWidth={DIAL_CORE_WIDTH}
+            className={cn('dc-arc', DIAL_CORE_CLASS)}
+            stroke="currentColor"
+            strokeDasharray={`${bandSpan.length * ARC} 400`}
+            strokeDashoffset={-bandSpan.start * ARC}
+            transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
+          />
+        ) : null}
         {markerAngle === null ? null : (
           <circle
             cx={CENTER + RADIUS * Math.cos(markerAngle)}

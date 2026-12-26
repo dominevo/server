@@ -3796,7 +3796,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/climate/model.ts",
-      "summary": "Null when there is no single-setpoint dial or no room reading to mark."
+      "summary": "Null when there is no single-setpoint dial."
     },
     {
       "name": "climateModelOf",
@@ -3846,6 +3846,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/climate-model.ts",
       "summary": "What draws the heat or the cold, from the device's ROLE. A bound valve makes a plain thermostat (or an unset role) a radiator; a role the operator named (floor, heat pump circuit, ac...) is kept."
+    },
+    {
+      "name": "climateWorks",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/climate/model.ts",
+      "summary": "The device moves towards its target, or does not say (then it counts as working, as on its tile). An automatic mode follows what it is doing, although its tile is always lit."
     },
     {
       "name": "clipAtInstant",
@@ -8885,13 +8892,13 @@
           "name": "gauge",
           "type": "DialGauge",
           "optional": true,
-          "doc": "Gauge mode: a hollow marker at `marker` and, when `band` is set, a filled arc between its two ends. The plain fill from the start of the arc"
+          "doc": "Gauge mode: a hollow marker at `marker` and, when `band` is set, an arc between its two ends. The plain fill from the start of the arc is no"
         },
         {
           "name": "ring",
-          "type": "DialRing",
+          "type": "boolean",
           "optional": true,
-          "doc": "The whole arc in the tone, saying what the device is set to and not a value: `solid` while it works, `outline` (hollow, and nothing is fille"
+          "doc": "A thin line in the tone along the whole track: the device moves towards no value."
         },
         {
           "name": "children",
@@ -9065,6 +9072,39 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/Dial.tsx",
       "summary": ""
+    },
+    {
+      "name": "DialTrack",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/Dial.tsx",
+      "summary": "The arc of a device with no setpoint: nothing to drag, nothing to read off it.",
+      "props": [
+        {
+          "name": "tone",
+          "type": "DialTone",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "ring",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "dialValueFraction",

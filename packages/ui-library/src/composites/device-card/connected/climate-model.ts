@@ -117,9 +117,10 @@ function valveOnlyModel(role: string | null, valve: HeatingValveStatus | null): 
     on: true,
     canPower: false,
     activity: position === null ? 'unknown' : open ? 'heat' : 'idle',
-    // It has no mode: an open valve lets the heat through, a shut one does nothing.
+    // It has no mode for the hub to colour, so this is its own rule: open lets the heat through.
     tone: open ? 'heat' : 'muted',
     lit: open,
+    dial: 'stretch',
     action: null,
     since: null,
     current: null,
@@ -146,6 +147,7 @@ function unknownModel(role: string | null, hasValve: boolean): ClimateSceneModel
     activity: 'unknown',
     tone: 'muted',
     lit: false,
+    dial: 'stretch',
     action: null,
     since: null,
     current: null,
@@ -185,6 +187,7 @@ export function climateModelOf(input: ClimateModelInput): ClimateSceneModel | nu
     canPower: true,
     activity: climateActivityOf({ on, action }),
     ...climateShadeOf(climate, role),
+    dial: climate.mode === 'dry' || climate.mode === 'fan_only' ? 'ring' : 'stretch',
     action,
     since: null,
     current,
