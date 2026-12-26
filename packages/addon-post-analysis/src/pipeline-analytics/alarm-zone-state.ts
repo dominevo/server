@@ -5,7 +5,7 @@
 import type { Zone, ZoneRule } from '@dominevo/types'
 import type { NcAlarmZoneState } from '../notification-center/alarm/alarm-zone-gate.js'
 
-/** How long the boot replay waits for one camera's zones. Past it the alarm is not filtered. */
+/** How long the boot replay waits for ALL the cameras' zones. Past it the alarm is not filtered. */
 export const ALARM_ZONE_WARM_TIMEOUT_MS = 5_000
 
 /**
@@ -22,11 +22,15 @@ export function alarmZoneStateOf(
   return zones === undefined ? null : { zones, rules }
 }
 
-/** Await `load` for at most `timeoutMs`; a failure or a timeout only leaves the state unknown. */
-export async function warmWithin(
-  load: () => Promise<unknown>,
+/**
+ * Load every camera, all of them inside ONE `timeoutMs`. A camera that failed or did not answer
+ * in time is named to `onFailed` and stays unknown; the others are not held back by it.
+ */
+export async function warmAllWithin(
+  deviceIds: readonly number[],
+  load: (deviceId: number) => Promise<unknown>,
   timeoutMs: number,
-  onFailed: (error: unknown) => void,
+  onFailed: (deviceId: number, error: unknown) => void,
 ): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -35,11 +39,14 @@ export async function warmWithin(
       timeoutMs,
     )
   })
-  try {
-    await Promise.race([load(), timeout])
-  } catch (error: unknown) {
-    onFailed(error)
-  } finally {
-    clearTimeout(timer)
-  }
+  await Promise.all(
+    deviceIds.map(async (deviceId) => {
+      try {
+        await Promise.race([load(deviceId), timeout])
+      } catch (error: unknown) {
+        onFailed(deviceId, error)
+      }
+    }),
+  )
+  clearTimeout(timer)
 }

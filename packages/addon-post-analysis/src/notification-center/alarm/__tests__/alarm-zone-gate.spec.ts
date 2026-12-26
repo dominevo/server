@@ -6,221 +6,29 @@
  * still trigger the alarm once it is outside, with no cooldown consumed and nothing marked as
  * already told by the refusal.
  */
-import {
-  DeviceType,
-  NcRuleInputSchema,
-  type ObjectEvent,
-  type Zone,
-  type ZoneRule,
-} from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
-import { makeNcRecords, ncTable } from '../../__tests__/support/nc-test-deps.js'
-import { makeFakeDeviceSettings } from '../../__tests__/fake-device-settings.js'
-import { type LoggedLine, makeLogRecorder } from '../../__tests__/grouped-harness.js'
-import type { NcSendInput } from '../../dispatcher.js'
-import { NotificationCenter } from '../../index.js'
-import { resolvePruneWindows } from '../../prune-windows.js'
-import { NcAlarmPanelDevice } from '../alarm-panel-device.js'
-import { ncAlarmPanelPort } from '../alarm-panel-port.js'
+import { NcRuleInputSchema, type ObjectEvent, type Zone, type ZoneRule } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { makeLogRecorder, track } from '../../__tests__/grouped-harness.js'
 import type { NcRuleSubject } from '../../rule-engine.js'
 import { NcAlarmZoneGate, type NcAlarmZoneState } from '../alarm-zone-gate.js'
-import { makePanelContext, TEST_PANEL_ID } from './panel-test-context.js'
+import {
+  CAM,
+  HALF_OUT,
+  INSIDE,
+  LEFT,
+  MOVED,
+  makeHarness,
+  OUTSIDE,
+  objectEvent,
+  REFUSED,
+  T0,
+  zoneRule,
+} from './alarm-zone-harness.js'
+import { TEST_PANEL_ID } from './panel-test-context.js'
 
-const T0 = Date.UTC(2026, 5, 1, 12, 0, 0)
-const CAM = 101
-const W = 1000
-const H = 1000
-
-/** The left 40 % of the frame. */
-const LEFT: Zone = {
-  id: 'z-left',
-  name: 'Next door',
-  kind: 'polygon',
-  color: '#888888',
-  polygon: [
-    { x: 0, y: 0 },
-    { x: 0.4, y: 0 },
-    { x: 0.4, y: 1 },
-    { x: 0, y: 1 },
-  ],
-}
-
-function zoneRule(overrides: Partial<ZoneRule> = {}): ZoneRule {
-  return {
-    id: 'zr-1',
-    name: 'Not next door',
-    zoneIds: [LEFT.id],
-    mode: 'exclude',
-    enabled: true,
-    ...overrides,
-  }
-}
-
-const INSIDE = { x: 100, y: 300, w: 100, h: 300 }
-/** Still over the zone by 30 %: no zone-exit event is ever emitted for it. */
-const HALF_OUT = { x: 370, y: 300, w: 100, h: 300 }
-const OUTSIDE = { x: 700, y: 300, w: 100, h: 300 }
-
-let nextId = 1
-function objectEvent(bbox: ObjectEvent['bbox'], overrides: Partial<ObjectEvent> = {}): ObjectEvent {
-  nextId += 1
-  return {
-    id: nextId,
-    kind: 'object',
-    deviceId: CAM,
-    timestamp: T0,
-    trackId: 'trk-1',
-    className: 'person',
-    confidence: 0.8,
-    zones: [],
-    bbox,
-    frameWidth: W,
-    frameHeight: H,
-    ...overrides,
-  }
-}
-
-interface Options {
-  readonly state?: () => NcAlarmZoneState | null
-  readonly groupingSec?: number
-  /** A drawn zone on the rule that is NOT gated on the alarm. */
-  readonly plainZone?: Zone['polygon']
-  readonly identitiesExclude?: readonly string[]
-  readonly delivery?: 'immediate' | 'track-end'
-  readonly cooldownSec?: number
-  readonly events?: readonly ObjectEvent[]
-  readonly warm?: (deviceId: number) => Promise<void>
-}
-
-const centers: NotificationCenter[] = []
-const panels: NcAlarmPanelDevice[] = []
-afterEach(async () => {
-  for (const p of panels.splice(0)) p.stopCountdown()
-  await Promise.all(centers.splice(0).map((c) => c.stop()))
-})
-
-async function makeHarness(options: Options = {}) {
-  const world = makeNcRecords()
-  const sends: NcSendInput[] = []
-  const recording = makeLogRecorder()
-  const { ctx } = makePanelContext({ exitDelaySec: 0, entryDelaySec: 0 }, [])
-  const panel = new NcAlarmPanelDevice(ctx)
-  panels.push(panel)
-  const state = options.state ?? ((): NcAlarmZoneState => ({ zones: [LEFT], rules: [zoneRule()] }))
-  const makeCenter = (): NotificationCenter => {
-    const center = new NotificationCenter({
-      deviceSettings: makeFakeDeviceSettings(),
-      records: world.records,
-      logger: recording.logger,
-      pruneWindows: async () => resolvePruneWindows({}),
-      now: () => T0,
-      dispatcher: {
-        listTargets: async () => [
-          { id: 'tgt-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },
-        ],
-        send: async (input) => {
-          sends.push(input)
-          return { success: true }
-        },
-        getMediaForOwner: async () => [],
-        getDeviceName: async () => 'Camera',
-        sleep: async () => undefined,
-      },
-      listObjectEventsSince: async () => options.events ?? [],
-      listRecentTracks: async () => [],
-      listDeviceIdentities: async () => [
-        { deviceId: TEST_PANEL_ID, type: DeviceType.AlarmPanel, name: 'Alarm', isCamera: false },
-        { deviceId: CAM, type: DeviceType.Camera, name: 'Camera', isCamera: true },
-      ],
-      readDeviceStates: async (ids) =>
-        new Map(ids.map((id) => [id, id === TEST_PANEL_ID ? 'armed_night' : 'on'])),
-      alarmZoneState: state,
-      ...(options.warm !== undefined ? { warmAlarmZoneState: options.warm } : {}),
-      recognitionOutlook: () => ({ final: true }),
-      drainIntervalMs: 3_600_000,
-      ruleReloadIntervalMs: 3_600_000,
-    })
-    centers.push(center)
-    return center
-  }
-  const boot = async (): Promise<NotificationCenter> => {
-    const booting = makeCenter()
-    await booting.start({ evaluation: true })
-    booting.setAlarmPanel(ncAlarmPanelPort(panel))
-    panel.setPublishHook((report) => booting.onAlarmPublish(report))
-    await booting.whenHydrated()
-    return booting
-  }
-  const center = await boot()
-  const provider = center.buildProvider()
-  const caller = { userId: 'admin', isAdmin: true }
-  const base = {
-    delivery: options.delivery ?? 'immediate',
-    targets: [{ targetId: 'tgt-1' }],
-    media: { image: 'none' },
-    throttle: { cooldownSec: options.cooldownSec ?? 600, scope: 'rule-device' },
-  }
-  const alarmRule = await provider.createRule({
-    caller,
-    rule: NcRuleInputSchema.parse({
-      ...base,
-      name: 'Night person',
-      conditions: {
-        classes: ['person', 'vehicle'],
-        deviceState: { deviceId: TEST_PANEL_ID, states: ['armed_night'] },
-        ...(options.identitiesExclude !== undefined
-          ? { identitiesExclude: options.identitiesExclude }
-          : {}),
-      },
-      ...(options.groupingSec !== undefined ? { groupingSec: options.groupingSec } : {}),
-    }),
-  })
-  await provider.createRule({
-    caller,
-    rule: NcRuleInputSchema.parse({
-      ...base,
-      name: 'Plain person',
-      conditions: {
-        classes: ['person', 'vehicle'],
-        ...(options.plainZone !== undefined
-          ? { customZones: [{ kind: 'polygon', points: options.plainZone }] }
-          : {}),
-      },
-    }),
-  })
-  await panel.armWith('night')
-  const settle = async (): Promise<void> => {
-    for (let i = 0; i < 3; i += 1) await center.runDrainTickForTest()
-  }
-  const rowsOf = (name: string): number =>
-    [...(ncTable(world, 'outbox')?.values() ?? [])].filter((row) =>
-      JSON.stringify(row).includes(name),
-    ).length
-  const box = (bbox: ObjectEvent['bbox'] & object, trackId = 'trk-1'): void =>
-    center.observeTrackBoxes({
-      deviceId: CAM,
-      timestamp: T0 + 1_000,
-      frameWidth: W,
-      frameHeight: H,
-      tracks: [{ trackId, bbox }],
-    })
-  const linesOf = (msg: string): LoggedLine[] => recording.lines.filter((l) => l.msg === msg)
-  return {
-    center,
-    panel,
-    alarmRuleId: alarmRule.rule.id,
-    ruleInput: alarmRule.rule,
-    provider,
-    settle,
-    rowsOf,
-    box,
-    linesOf,
-    boot,
-  }
-}
-
-const REFUSED = 'alarm not triggered — the subject is outside the alarm zones'
-const MOVED = 'alarm zones: the subject moved — the alarm rule is judged again'
+const IGNORED_EXCLUDE = 'alarm zone rule ignored — none of its zones exist any more'
+const IGNORED_INCLUDE =
+  'alarm include rules not applied — one names a zone that does not exist, the alarm may go off'
 
 describe('alarm zones — a refusal', () => {
   it('neither triggers the panel nor sends the alarm rule push; other rules are untouched', async () => {
@@ -472,8 +280,8 @@ describe('alarm zones — every doubt lets the alarm go off', () => {
   })
 
   it.each<[string, Partial<NcRuleSubject>, Partial<ZoneRule>]>([
-    // The box of a closed track is the union of everywhere it went.
-    ['a closed track, which has no current box', { kind: 'track-end' }, {}],
+    // Its own box is the union of everywhere it went, which is not where it was.
+    ['a closed track no frame ever showed', { kind: 'track-end' }, {}],
     [
       'a subject with no class, against a rule for some classes',
       { classNames: [] },
@@ -485,6 +293,7 @@ describe('alarm zones — every doubt lets the alarm go off', () => {
       logger: recording.logger,
       now: () => T0,
       state: () => ({ zones: [LEFT], rules: [zoneRule(zoneRuleOverrides)] }),
+      rejudge: async () => undefined,
     })
     const rule = NcRuleInputSchema.parse({
       name: 'Night person',
@@ -517,7 +326,7 @@ describe('alarm zones — every doubt lets the alarm go off', () => {
     })
     h.center.onObjectEventPersisted(objectEvent(INSIDE))
     await h.settle()
-    expect(h.linesOf('alarm zone rule ignored — none of its zones exist any more')).toHaveLength(0)
+    expect(h.linesOf(IGNORED_EXCLUDE)).toHaveLength(0)
   })
 
   it('an ignored include rule is a warning on the camera, once', async () => {
@@ -530,7 +339,7 @@ describe('alarm zones — every doubt lets the alarm go off', () => {
     h.center.onObjectEventPersisted(objectEvent(INSIDE))
     h.center.onObjectEventPersisted(objectEvent(INSIDE, { trackId: 'trk-2' }))
     await h.settle()
-    const lines = h.linesOf('alarm zone rule ignored — none of its zones exist any more')
+    const lines = h.linesOf(IGNORED_INCLUDE)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({ level: 'warn', tags: { deviceId: CAM } })
   })
@@ -542,8 +351,8 @@ describe('alarm zones — the boot replay', () => {
     const h = await makeHarness({
       state: () => (loaded ? { zones: [LEFT], rules: [zoneRule()] } : null),
       events: [objectEvent(INSIDE, { timestamp: T0 - 1_000 })],
-      warm: async (deviceId) => {
-        if (deviceId === CAM) loaded = true
+      warm: async (deviceIds) => {
+        if (deviceIds.includes(CAM)) loaded = true
       },
     })
     // The first start had no rule yet; this one replays the event against the stored rules.
@@ -552,5 +361,293 @@ describe('alarm zones — the boot replay', () => {
     await second.runDrainTickForTest()
     expect(h.linesOf(REFUSED)).toHaveLength(1)
     expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('reads only the cameras an alarm rule covers, in one call, and only when not known', async () => {
+    const OTHER = 102
+    const KNOWN = 103
+    const warm = vi.fn(async () => undefined)
+    const h = await makeHarness({
+      state: (id) => (id === KNOWN ? { zones: [], rules: [] } : null),
+      conditions: { devices: [CAM, KNOWN] },
+      events: [CAM, OTHER, KNOWN].map((deviceId) =>
+        objectEvent(INSIDE, { deviceId, timestamp: T0 - 1_000 }),
+      ),
+      warm,
+    })
+    await h.boot()
+    await vi.waitFor(() => expect(warm).toHaveBeenCalled())
+    expect(warm.mock.calls).toEqual([[[CAM]]])
+  })
+
+  it('a camera with no alarm zones triggers at once while the read of another one hangs', async () => {
+    const OTHER = 102
+    const warm = vi.fn(() => new Promise<void>(() => undefined))
+    const h = await makeHarness({
+      state: (id) => (id === CAM ? { zones: [], rules: [] } : null),
+      events: [objectEvent(INSIDE, { deviceId: OTHER, timestamp: T0 - 1_000 })],
+      warm,
+    })
+    const second = await h.boot(false)
+    await vi.waitFor(() => expect(warm).toHaveBeenCalledWith([OTHER]))
+    second.onObjectEventPersisted(objectEvent(INSIDE))
+    await vi.waitFor(() => expect(h.panel.currentState()).toBe('triggered'), { timeout: 1_000 })
+  })
+})
+
+describe('alarm zones — out of view', () => {
+  const left = (): ObjectEvent => objectEvent(undefined, { state: 'left' })
+
+  it('a `left` event is judged on the last box the frames observed', async () => {
+    const h = await makeHarness()
+    h.box(INSIDE)
+    h.center.onObjectEventPersisted(left())
+    await h.settle()
+    expect(h.linesOf(REFUSED)).toHaveLength(1)
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('a `left` event after the subject was last seen outside triggers', async () => {
+    const h = await makeHarness()
+    h.box(INSIDE)
+    h.box(OUTSIDE)
+    h.center.onObjectEventPersisted(left())
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('the rule test judges a past `left` event the same way', async () => {
+    const h = await makeHarness({
+      events: [
+        objectEvent(INSIDE, { timestamp: T0 - 2_000 }),
+        { ...left(), timestamp: T0 - 1_000 },
+      ],
+    })
+    const { results } = await h.provider.testRule({
+      rule: NcRuleInputSchema.parse(h.ruleInput),
+      lookbackMinutes: 60,
+    })
+    expect(results.map((r) => r.failedCondition)).toEqual(['alarmZones', 'alarmZones'])
+  })
+
+  it('a rule delivered at track end is refused when no frame showed the track outside', async () => {
+    const h = await makeHarness({ delivery: 'track-end' })
+    h.box(INSIDE)
+    h.center.onTrackClosed(track({ deviceId: CAM, trackId: 'trk-1' }), [])
+    await h.settle()
+    expect(h.linesOf(REFUSED)).toHaveLength(1)
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('and triggers when one did, even if the track ended back inside the excluded zone', async () => {
+    const h = await makeHarness({ delivery: 'track-end' })
+    h.box(OUTSIDE)
+    h.box(INSIDE)
+    h.center.onTrackClosed(track({ deviceId: CAM, trackId: 'trk-1' }), [])
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+})
+
+describe('alarm zones — a refused match is held until it is over', () => {
+  it('survives a rule condition that fails while the panel is arming another mode', async () => {
+    const h = await makeHarness()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    await h.panel.applySettings({ exitDelaySec: 30 })
+    await h.panel.armWith('away')
+    expect(h.panel.currentState()).toBe('arming')
+    h.box(HALF_OUT)
+    await h.settle()
+    expect(h.linesOf(MOVED)).toHaveLength(1)
+    await h.panel.applySettings({ exitDelaySec: 0 })
+    await h.panel.armWith('night')
+    expect(h.panel.currentState()).toBe('armed_night')
+    h.box(HALF_OUT)
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+    expect(h.rowsOf('Night person')).toBe(1)
+    expect(h.linesOf(MOVED)).toHaveLength(1)
+  })
+
+  it('survives a wrong identity that is withdrawn later', async () => {
+    const h = await makeHarness({ identitiesExclude: ['id-known'] })
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    h.center.onTrackLabelChanged({
+      deviceId: CAM,
+      trackId: 'trk-1',
+      change: 'accepted',
+      label: { label: 'Known', identityId: 'id-known', labelKind: 'identity' },
+    })
+    await h.settle()
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.panel.currentState()).toBe('armed_night')
+    h.center.onTrackLabelChanged({
+      deviceId: CAM,
+      trackId: 'trk-1',
+      change: 'cleared',
+      label: {},
+    })
+    await h.settle()
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('asks a rule that refuses it at most once a second', async () => {
+    const h = await makeHarness({ conditions: { zones: { ids: ['z-other'], match: 'any' } } })
+    const spy = vi.spyOn(h.center, 'consumeEventAndReport')
+    h.center.onObjectEventPersisted(objectEvent(INSIDE, { zones: ['z-other'] }))
+    await h.settle()
+    for (const at of [1_000, 1_200, 1_900, 2_000]) {
+      h.box(OUTSIDE, 'trk-1', { at: T0 + at })
+      await h.settle()
+    }
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends when the panel is disarmed: re-arming does not bring the old watch back', async () => {
+    const h = await makeHarness()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    await h.panel.disarm()
+    await h.panel.armWith('night')
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('is judged with the zones the subject is in now', async () => {
+    const h = await makeHarness({ conditions: { zones: { ids: ['z-other'], match: 'any' } } })
+    h.center.onObjectEventPersisted(objectEvent(INSIDE, { zones: ['z-other'] }))
+    await h.settle()
+    expect(h.linesOf(REFUSED)).toHaveLength(1)
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.panel.currentState()).toBe('armed_night')
+    h.box(OUTSIDE, 'trk-1', { zones: ['z-other'] })
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('is judged with the class the subject has now', async () => {
+    const h = await makeHarness()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    h.box(OUTSIDE, 'trk-1', { className: 'animal' })
+    await h.settle()
+    expect(h.linesOf(MOVED)).toHaveLength(1)
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('is freed when the track closes', async () => {
+    const h = await makeHarness()
+    h.box(INSIDE)
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    h.center.onTrackClosed(track({ deviceId: CAM, trackId: 'trk-1' }), [])
+    await h.settle()
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.linesOf(REFUSED)).toHaveLength(1)
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('is freed when the camera is removed', async () => {
+    const h = await makeHarness()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    await h.center.removeDeviceData(CAM)
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.linesOf(MOVED)).toHaveLength(0)
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+})
+
+describe('alarm zones — frames and events out of order', () => {
+  it('an event judged after a newer frame already showed the subject outside triggers', async () => {
+    const h = await makeHarness()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    // Before the queued event had its turn, and no frame follows.
+    h.box(OUTSIDE)
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('an older frame that arrives late does not move the subject back', async () => {
+    const h = await makeHarness()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    h.box(INSIDE, 'trk-1', { at: T0 + 5_000 })
+    h.box(OUTSIDE, 'trk-1', { at: T0 + 4_000 })
+    await h.settle()
+    expect(h.linesOf(MOVED)).toHaveLength(0)
+    expect(h.panel.currentState()).toBe('armed_night')
+  })
+
+  it('an event of an id that was fused before it was judged is held under the survivor', async () => {
+    const h = await makeHarness()
+    h.center.onTracksFused({ deviceId: CAM, survivorId: 'trk-0', absorbedId: 'trk-1' })
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    h.box(OUTSIDE, 'trk-0')
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('even through two fusions, with the id in the middle already closed', async () => {
+    const h = await makeHarness()
+    h.center.onTracksFused({ deviceId: CAM, survivorId: 'trk-0', absorbedId: 'trk-1' })
+    h.center.onTracksFused({ deviceId: CAM, survivorId: 'trk-9', absorbedId: 'trk-0' })
+    h.center.onTrackClosed(track({ deviceId: CAM, trackId: 'trk-0' }), [])
+    await h.settle()
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    h.box(OUTSIDE, 'trk-9')
+    await h.settle()
+    expect(h.linesOf(MOVED)).toHaveLength(1)
+  })
+})
+
+describe('alarm zones — a deleted zone', () => {
+  const include = (id: string, zoneIds: readonly string[]): ZoneRule =>
+    zoneRule({ id, mode: 'include', zoneIds: [...zoneIds] })
+  const RIGHT: Zone = {
+    ...LEFT,
+    id: 'z-right',
+    name: 'Yard',
+    polygon: [
+      { x: 0.6, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0.6, y: 1 },
+    ],
+  }
+
+  it.each<[string, readonly ZoneRule[]]>([
+    ['one zone of an include rule', [include('zr-1', ['z-right', 'z-gone'])]],
+    ['all of one include rule', [include('zr-1', ['z-right']), include('zr-2', ['z-gone'])]],
+  ])('%s: the include rules are not applied, with one warning', async (_name, rules) => {
+    const h = await makeHarness({ state: () => ({ zones: [LEFT, RIGHT], rules: [...rules] }) })
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    h.center.onObjectEventPersisted(objectEvent(INSIDE, { trackId: 'trk-2' }))
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+    expect(h.linesOf(IGNORED_INCLUDE)).toHaveLength(1)
+    expect(h.linesOf(IGNORED_INCLUDE)[0]?.meta).toMatchObject({ missing: ['z-gone'] })
+  })
+
+  it('an exclude rule keeps the zones it still has, even beside a broken include rule', async () => {
+    const h = await makeHarness({
+      state: () => ({
+        zones: [LEFT, RIGHT],
+        rules: [zoneRule({ zoneIds: [LEFT.id, 'z-gone'] }), include('zr-2', ['z-gone'])],
+      }),
+    })
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    await h.settle()
+    expect(h.panel.currentState()).toBe('armed_night')
+    expect(h.linesOf(IGNORED_EXCLUDE)).toHaveLength(0)
   })
 })

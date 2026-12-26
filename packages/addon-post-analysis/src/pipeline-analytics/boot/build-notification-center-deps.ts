@@ -54,7 +54,7 @@ export interface BuildNotificationCenterDeps {
   /** The camera's `alarm` zone rules and zones, from memory (D1263). */
   readonly alarmZoneState: (deviceId: number) => NcAlarmZoneState | null
   /** Load them before the boot replay. Bounded, never throws. */
-  readonly warmAlarmZoneState: (deviceId: number) => Promise<void>
+  readonly warmAlarmZoneState: (deviceIds: readonly number[]) => Promise<void>
   readonly ncArtifactPlane: () => NcHubArtifactPlane | null
   readonly ncDeliveryIndex: () => NcDeliveryIndex
   readonly mediaLocationStorage: () => LocationAwareMediaBlobStorage | null

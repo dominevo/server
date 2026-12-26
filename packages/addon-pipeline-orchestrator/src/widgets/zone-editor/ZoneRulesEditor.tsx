@@ -427,6 +427,12 @@ export function ZoneRulesEditor({ dev, deviceId, stage, zones, title }: ZoneRule
                   )}
                 </div>
               )}
+
+              {stage === 'alarm' && d.mode === 'include' && (
+                <p className="text-xs text-foreground-muted leading-snug">
+                  {t('rules.hint.alarmInclude')}
+                </p>
+              )}
             </div>
           ))}
         </div>

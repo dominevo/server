@@ -26,8 +26,9 @@ describe('zoneRuleStageTitle', () => {
     expect(zoneRuleStageHint('alarm')).toMatch(/alarm goes off.*Recordings and events/)
   })
 
-  it('says a motion exclusion does not stop detections or the alarm', () => {
-    expect(zoneRuleStageHint('motion')).toMatch(/does not stop detections or the alarm/)
+  it('says a motion exclusion can make events and the alarm miss somebody', () => {
+    expect(zoneRuleStageHint('motion')).toMatch(/events and the alarm can miss it/)
+    expect(zoneRuleStageHint('motion')).not.toMatch(/does not stop/)
   })
 
   it('exposes the full stage list in enum order for the UI to render a card per stage', () => {

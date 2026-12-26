@@ -87,6 +87,21 @@ describe('ZoneRulesEditor save', () => {
     expect(hoisted.setRules.mock.calls[0]?.[0]).toMatchObject({ deviceId: 7, stage: 'alarm' })
   })
 
+  it('an include rule of the alarm says what is left out; an exclude rule does not', () => {
+    render(<ZoneRulesEditor dev={DEV} deviceId={7} stage="alarm" zones={ZONES} />)
+    fireEvent.click(screen.getByTitle('rules.add'))
+    expect(screen.queryByText('rules.hint.alarmInclude')).toBeNull()
+    fireEvent.click(screen.getByText('rules.include'))
+    expect(screen.getByText('rules.hint.alarmInclude').tagName).toBe('P')
+  })
+
+  it('an include rule of another stage does not talk about the alarm', () => {
+    render(<ZoneRulesEditor dev={DEV} deviceId={7} stage="detection" zones={ZONES} />)
+    fireEvent.click(screen.getByTitle('rules.add'))
+    fireEvent.click(screen.getByText('rules.include'))
+    expect(screen.queryByText('rules.hint.alarmInclude')).toBeNull()
+  })
+
   it('a stage without a hint shows none', () => {
     render(<ZoneRulesEditor dev={DEV} deviceId={7} stage="detection" zones={ZONES} />)
     expect(screen.queryByText(/^rules\.hint\./)).toBeNull()

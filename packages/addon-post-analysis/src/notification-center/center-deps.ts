@@ -359,8 +359,9 @@ export interface NotificationCenterDeps {
    * `null` = not known now, which never keeps the alarm from triggering. Absent = no such rules.
    */
   readonly alarmZoneState?: (deviceId: number) => NcAlarmZoneState | null
-  /** Load what {@link alarmZoneState} answers from, before the boot replay. Bounded; never throws. */
-  readonly warmAlarmZoneState?: (deviceId: number) => Promise<void>
+  /** Load what {@link alarmZoneState} answers from, before the boot replay. ONE bound for all of
+   *  them together; never throws. */
+  readonly warmAlarmZoneState?: (deviceIds: readonly number[]) => Promise<void>
   /**
    * Every scene this process can answer for, for the `scene` rule gate.
    *

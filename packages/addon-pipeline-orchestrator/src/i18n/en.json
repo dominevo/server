@@ -59,8 +59,9 @@
       "alarm": "Alarm Rules"
     },
     "hint": {
-      "motion": "Only decides which movement counts as motion. An exclusion here does not stop detections or the alarm.",
-      "alarm": "Only decides whether the alarm goes off. Recordings and events are not affected."
+      "motion": "Decides which movement counts as motion. On a camera that starts detecting on motion, movement excluded here may not start it, so events and the alarm can miss it. To keep a zone out of the alarm only, use the alarm rules below.",
+      "alarm": "Only decides whether the alarm goes off. Recordings and events are not affected.",
+      "alarmInclude": "Anything outside these zones does not set the alarm off. If you choose classes, the others do not either."
     },
     "add": "Add rule",
     "addShort": "Add",

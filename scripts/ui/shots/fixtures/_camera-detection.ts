@@ -367,6 +367,14 @@ export const cameraDetectionHandlers = (legacy: boolean): Readonly<Record<string
             mode: 'exclude',
             enabled: true,
           },
+          {
+            id: 'alarm-people',
+            name: 'People inside the property',
+            zoneIds: ['uscio'],
+            mode: 'include',
+            classFilter: ['person'],
+            enabled: true,
+          },
         ],
       }
     }

@@ -4872,11 +4872,19 @@ detections may trigger the panel. `alarm/alarm-zone-gate.ts` judges a detection 
 (`ruleAutoTriggersAlarm`) after the rule's own conditions, on the subject's CURRENT box, with the
 detection stage's engine. A refusal is a non-match: no trigger, no push, no action, no cooldown.
 
+- **Out of view.** A `left` event has no box: it is judged on the last one the frames observed.
 - **The walk-out.** A refused match is held, and each processed frame of that track judges its new box
-  (`observeTrackBoxes`), because a subject that leaves a zone it still touches produces no event.
-- **Every doubt lets the alarm go off**: rules or zones not in memory, no box, a deleted zone. The boot
-  replay loads the zones first (`warmAlarmZoneState`, at most 5 s).
-- **Not filtered:** a rule delivered at track end (no current box), sensors, every rule not gated on the panel.
+  (`observeTrackBoxes`), because a subject that leaves a zone it still touches produces no event. It
+  stays held until the rule fires, the track closes, the panel is disarmed or ten minutes pass
+  without a frame of it.
+- **Track end.** Refused only when no frame ever showed the track where the alarm may go off.
+- **Every doubt lets the alarm go off**: rules or zones not in memory, no box ever observed. The boot
+  replay loads the zones first (`warmAlarmZoneState`, at most 5 s for all the cameras).
+- **A deleted zone.** An exclude rule only loses that zone. An include rule that names one puts all the
+  camera's include rules out, with one warning per rule; the exclude rules still apply.
+- **Not filtered:** sensors and every rule not gated on the panel.
+- **A `motion` exclusion is not a substitute.** On a camera that detects on motion it can keep the
+  session from starting, and then nothing is detected at all.
 - **Why did it not go off?** Log, tagged with the camera: `alarm not triggered — the subject is outside
   the alarm zones`, with the track, the zone and both rules. The rule test and `event matched NO rule`
   give `alarmZones`. `alarm zones not applied — the alarm may go off` is the opposite: it could not judge.

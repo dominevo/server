@@ -415,7 +415,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         }))
       },
       alarmZoneState: (deviceId) => this.deps.alarmZoneState(deviceId),
-      warmAlarmZoneState: (deviceId) => this.deps.warmAlarmZoneState(deviceId),
+      warmAlarmZoneState: (deviceIds) => this.deps.warmAlarmZoneState(deviceIds),
       // WHICH ZONES each camera owns, so a multi-camera rule can scope its
       // `zones` condition to the camera the operator drew each polygon on.
       // Mirror-first through `DeviceZoneResolver` — the same resolver (and the

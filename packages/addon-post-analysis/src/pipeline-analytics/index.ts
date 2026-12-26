@@ -753,7 +753,7 @@ import {
 } from './device-alert-settings.js'
 import { createAnalyticsRemovalHook } from './device-removal-hook.js'
 import { DeviceSettingsCacheHub } from './device-settings-cache.js'
-import { ALARM_ZONE_WARM_TIMEOUT_MS, alarmZoneStateOf, warmWithin } from './alarm-zone-state.js'
+import { ALARM_ZONE_WARM_TIMEOUT_MS, alarmZoneStateOf, warmAllWithin } from './alarm-zone-state.js'
 import { DeviceZoneResolver } from './device-zone-resolver.js'
 import { DEFAULT_EMBEDDING_CONFIG } from './embedding/embedding-config.js'
 import type { EmbeddingEncoderClient } from './embedding/embedding-dispatcher.js'
@@ -4620,7 +4620,7 @@ export default class PipelineAnalyticsAddon
           this.proxies.get(deviceId)?.state.zoneRules.value,
           this.deviceZones.peek(deviceId),
         ),
-      warmAlarmZoneState: (deviceId) => this.warmAlarmZoneState(deviceId),
+      warmAlarmZoneState: (deviceIds) => this.warmAlarmZoneState(deviceIds),
       ncArtifactPlane: () => this.ncArtifactPlane,
       ncActionMintUrl: () => this.ncActionMintUrl,
       ncDeliveryIndex: () => this.ncDeliveryIndex,
@@ -8185,16 +8185,23 @@ export default class PipelineAnalyticsAddon
         }
         this.notificationCenter.onObjectEventPersisted(e)
       }
-      // A detection the camera's alarm zones refused is judged again where the subject is NOW
-      // (D1263): its next event may never come. A track with an event in this very frame is
-      // judged by that event, and a coasting box is not an observation.
+      // Where every track is NOW, for the camera's alarm zones (D1263): the next event may never
+      // come, and a `left` one has no box. A coasting box is not an observation.
       const spoken = new Set(objectEvents.map((e) => e.trackId))
       this.notificationCenter.observeTrackBoxes({
         deviceId,
         timestamp: frame.timestamp,
         frameWidth: frame.width,
         frameHeight: frame.height,
-        tracks: result.tracked.filter((t) => t.matchedThisFrame && !spoken.has(t.trackId)),
+        tracks: result.tracked
+          .filter((t) => t.matchedThisFrame)
+          .map(({ trackId, bbox, className, zones }) => ({
+            trackId,
+            bbox,
+            className,
+            zones,
+            hasEvent: spoken.has(trackId),
+          })),
       })
     }
 
@@ -11548,19 +11555,17 @@ export default class PipelineAnalyticsAddon
   }
 
   /** What {@link alarmZoneStateOf} answers from, loaded before the boot replay (D1263). */
-  private warmAlarmZoneState(deviceId: number): Promise<void> {
-    return warmWithin(
-      async () => {
-        const proxy = await this.ensureProxy(deviceId)
-        if (proxy !== null) await readSliceOnce(proxy.state.zoneRules)
-        await this.deviceZones.resolve(deviceId)
-      },
-      ALARM_ZONE_WARM_TIMEOUT_MS,
-      (error) =>
-        this.ctx.logger.warn('alarm zones not read before the replay — the alarm is not filtered', {
-          tags: { deviceId },
-          meta: { error: errMsg(error) },
-        }),
+  private warmAlarmZoneState(deviceIds: readonly number[]): Promise<void> {
+    const load = async (deviceId: number): Promise<void> => {
+      const proxy = await this.ensureProxy(deviceId)
+      if (proxy !== null) await readSliceOnce(proxy.state.zoneRules)
+      await this.deviceZones.resolve(deviceId)
+    }
+    return warmAllWithin(deviceIds, load, ALARM_ZONE_WARM_TIMEOUT_MS, (deviceId, error) =>
+      this.ctx.logger.warn('alarm zones not read before the replay — the alarm is not filtered', {
+        tags: { deviceId },
+        meta: { error: errMsg(error) },
+      }),
     )
   }
 

@@ -30,8 +30,9 @@ export function zoneRuleStageTitle(stage: ZoneRuleStage): string {
 }
 
 /**
- * One help sentence under the title, for the stages whose effect is easily taken for another
- * one's: an exclusion on the motion stage looks like it silences the camera, and it does not.
+ * The help under the title, for the stages whose effect is easily taken for another one's: a
+ * motion exclusion also decides whether a camera that detects on motion starts at all, which
+ * is not the way to keep a zone out of the alarm.
  */
 export function zoneRuleStageHint(stage: ZoneRuleStage): string | null {
   switch (stage) {

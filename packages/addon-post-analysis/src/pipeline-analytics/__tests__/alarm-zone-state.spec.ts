@@ -1,6 +1,6 @@
 import type { Zone, ZoneRule } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { alarmZoneStateOf, warmWithin } from '../alarm-zone-state.js'
+import { alarmZoneStateOf, warmAllWithin } from '../alarm-zone-state.js'
 import { DeviceZoneResolver } from '../device-zone-resolver.js'
 
 const ZONE: Zone = {
@@ -48,11 +48,24 @@ describe('DeviceZoneResolver.peek', () => {
   })
 })
 
-describe('warmWithin', () => {
-  it('gives up on a read that hangs, and never throws', async () => {
+describe('warmAllWithin', () => {
+  it('gives ALL the cameras one bound, and names the ones that did not answer', async () => {
     const failed = vi.fn()
-    await warmWithin(() => new Promise<never>(() => undefined), 5, failed)
-    await warmWithin(() => Promise.reject(new Error('down')), 1_000, failed)
-    expect(failed).toHaveBeenCalledTimes(2)
+    const loaded: number[] = []
+    const started = Date.now()
+    await warmAllWithin(
+      [1, 2, 3, 4],
+      async (id) => {
+        if (id === 2) throw new Error('down')
+        if (id !== 4) return new Promise<never>(() => undefined)
+        loaded.push(id)
+      },
+      100,
+      failed,
+    )
+    // One after the other the two that hang would take twice the bound.
+    expect(Date.now() - started).toBeLessThan(190)
+    expect(loaded).toEqual([4])
+    expect(failed.mock.calls.map(([id]) => id).sort()).toEqual([1, 2, 3])
   })
 })

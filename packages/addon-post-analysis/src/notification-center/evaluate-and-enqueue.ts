@@ -294,7 +294,10 @@ export async function evaluateAndEnqueue(
           continue
         }
         if (grouped.kind !== 'plain') {
-          if (grouped.matched) host.alarmZones.release(rule.id, subject)
+          // In a window (a candidate included), the window follows the track from here on.
+          if (grouped.kind !== 'refused' || grouped.matched) {
+            host.alarmZones.release(rule.id, subject)
+          }
           outcomes.push(groupedRuleOutcome(rule, grouped))
           if (grouped.kind !== 'refused' || grouped.why === 'already-notified') anyMatched = true
           continue

@@ -1252,6 +1252,7 @@ export class NotificationCenter implements NcEventConsumer {
       now: this.now,
       state: (id) =>
         deps.alarmZoneState === undefined ? { zones: [], rules: [] } : deps.alarmZoneState(id),
+      rejudge: (event) => this.rejudgeAlarmZones(event),
     })
     this.groupStore = new NcGroupStore({
       ...durableStore,
@@ -2594,23 +2595,30 @@ export class NotificationCenter implements NcEventConsumer {
    */
   onTracksFused(input: NcTracksFused): void {
     if (!this.evaluationActive) return
-    void this.onChain(
-      'tracks-fused',
-      () => {
-        this.alarmZones.onTracksFused(input)
-        return this.grouped.onTracksFused(input)
-      },
-      input.deviceId,
-    )
+    // At once, not in turn: the frames already carry the survivor, and an event of the absorbed
+    // id may still be queued (D1263).
+    this.alarmZones.onTracksFused(input)
+    void this.onChain('tracks-fused', () => this.grouped.onTracksFused(input), input.deviceId)
   }
 
   /**
-   * One processed frame's observed tracks: an alarm rule the camera's alarm zones refused is
-   * judged again where the subject is now (D1263). Costs nothing while nothing is held.
+   * One processed frame's observed tracks: where each one is now, and an alarm rule the camera's
+   * alarm zones refused is judged again there (D1263).
    */
   observeTrackBoxes(frame: NcTrackBoxes): void {
     if (!this.evaluationActive) return
-    for (const event of this.alarmZones.observe(frame)) this.consumeEvent(event)
+    this.alarmZones.observe(frame)
+  }
+
+  private async rejudgeAlarmZones(event: NcIncomingEvent): Promise<void> {
+    try {
+      await this.consumeEventAndReport(event)
+    } catch (err) {
+      this.logger.warn('alarm rule could not be judged again', {
+        tags: { deviceId: event.subject.deviceId },
+        meta: { eventId: event.subject.recordId, error: String(err) },
+      })
+    }
   }
 
   /** D692: the open grouped windows — the tester, the status and the specs read it. */
@@ -2665,7 +2673,13 @@ export class NotificationCenter implements NcEventConsumer {
     _ownedMedia: readonly MediaFileBytes[],
     info?: NcTrackClosedInfo,
   ): void {
-    return runOnTrackClosed(this.liveIntakeHost(), track, _ownedMedia, info)
+    runOnTrackClosed(this.liveIntakeHost(), track, _ownedMedia, info)
+    // Behind the track-end evaluation just queued, which still reads the track's last box.
+    void this.onChain(
+      'alarm-zones-track-closed',
+      async () => this.alarmZones.endTrack(track.deviceId, track.trackId),
+      track.deviceId,
+    )
   }
 
   onSensorEventPersisted(event: SensorEvent, markerTrackId?: string): void {
@@ -3555,6 +3569,7 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   onAlarmPublish(report: NcAlarmPublishReport): void {
+    if (report.state === 'disarmed') this.alarmZones.dropHeld()
     return runOnAlarmPublish(this.bootHydrationHost(), report)
   }
 
@@ -4460,6 +4475,7 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   async removeDeviceData(deviceId: number): Promise<Record<string, number>> {
+    this.alarmZones.evictDevice(deviceId)
     const removed = await runRemoveDeviceData(this.bootHydrationHost(), deviceId)
     // A device report rule belongs to the OPERATOR, not to the device: it is
     // disabled and logged, never deleted (the tombstone drives this, D865).

@@ -182,10 +182,12 @@ export async function dryRun(
     return host.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup, readings)
   }
 
+  // A `left` event has no box: it is judged where the track's earlier events were (D1263).
+  const alarmZones = host.alarmZones.rehearsal(subjects)
   const results: NcTestResult[] = []
   for (const subject of subjects.sort((a, b) => b.timestamp - a.timestamp)) {
     if (results.length >= TEST_RULE_MAX_RESULTS) break
-    const evaluation = host.alarmZones.judge(
+    const evaluation = alarmZones.judge(
       rule,
       subject,
       evaluateRule(rule, subject, lookup, zoneLookup, sceneLookup, {
