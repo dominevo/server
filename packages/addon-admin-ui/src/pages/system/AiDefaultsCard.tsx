@@ -3,7 +3,7 @@
  * served with (`AiAppsModelField`). The profiles are the `llm` instances of the one instance model
  * (`useInstancesOfCap`). One Save / Discard for the three picks.
  */
-import type { LlmDefault } from '@dominevo/types'
+import type { LlmDefaultSelector } from '@dominevo/types'
 import {
   FormSaveBar,
   Label,
@@ -13,100 +13,129 @@ import {
   useInstancesOfCap,
   useSystem,
 } from '@dominevo/ui-library'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import type { LinkableInstance } from '@dominevo/ui-library'
+import { useMutation } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AiAppsModelField, useAppsModel } from './AiAppsModelField'
-import {
-  DEFAULTS_KEY,
-  DEFAULT_PURPOSES,
-  profileModel,
-  profileSupportsVision,
-} from './ai-page.helpers'
+import { problemLine, problemOfPick, selectorKeyOf, useAiDefaults } from './ai-default-problem'
+import { DEFAULT_PURPOSES, profileModel, profileSupportsVision } from './ai-page.helpers'
+
+/** What the hub's verdict on a default depends on, so a changed profile asks for it again. */
+function profileFactsKey(profiles: readonly LinkableInstance[] | undefined): string {
+  return (profiles ?? [])
+    .map((p) =>
+      [p.id, p.enabled, p.formValues.providerId, profileModel(p), profileSupportsVision(p)].join(),
+    )
+    .join('|')
+}
 
 /**
  * WHICH profile answers when a caller names none.
  *
- * `getDefaults`/`setDefault` shipped with the cap and had no surface: the
- * confirm gate, the scene monitors and every future consumer resolve through
- * this chain, and the only way to set it was a hand-written tRPC call.
+ * The two purposes are always here; a default kept for ONE feature is here when the hub has one,
+ * because otherwise nothing could show that it is broken or replace it.
  *
- * A default naming a DISABLED profile resolves to nothing at call time, so the
- * warning lives HERE — where the choice is made — rather than surfacing as a
- * `no-profile` error inside whatever feature happened to ask first.
+ * A default that names a profile nobody can use answers nobody, so the reason and what stops
+ * working are said HERE, where the choice is made (planning#1565).
  */
 export function AiDefaultsCard() {
   const { t } = useTranslation()
   const system = useSystem()
   const profilesRead = useInstancesOfCap({ functionCap: 'llm' }).data
   const profiles = profilesRead ?? []
-  const defaultsQuery = useQuery({
-    queryKey: DEFAULTS_KEY,
-    queryFn: (): Promise<readonly LlmDefault[]> => system.trpcClient.llm.getDefaults.query({}),
-  })
+  const defaultsQuery = useAiDefaults()
+  const { refetch } = defaultsQuery
   const setDefault = useMutation({
-    mutationFn: (input: { purpose: 'text' | 'vision'; profileId: string | null }) =>
-      system.trpcClient.llm.setDefault.mutate({
-        selector: { purpose: input.purpose },
-        profileId: input.profileId,
-      }),
+    mutationFn: (input: { selector: LlmDefaultSelector; profileId: string | null }) =>
+      system.trpcClient.llm.setDefault.mutate(input),
   })
-  // The picks are held until Save (planning#675): purpose -> profile id, '' for None.
-  const [draft, setDraft] = useState<Readonly<Partial<Record<'text' | 'vision', string>>>>({})
+  // The picks are held until Save (planning#675): selector key -> profile id, '' for None.
+  const [draft, setDraft] = useState<Readonly<Record<string, string>>>({})
   const apps = useAppsModel(profilesRead)
 
-  const servedFor = (purpose: 'text' | 'vision'): string => {
-    const match = (defaultsQuery.data ?? []).find(
-      (d) => 'purpose' in d.selector && d.selector.purpose === purpose,
-    )
-    return match?.profileId ?? ''
+  const facts = profileFactsKey(profilesRead)
+  const judgedOn = useRef<string | null>(null)
+  useEffect(() => {
+    if (facts === '') return
+    if (judgedOn.current !== null && judgedOn.current !== facts) void refetch()
+    judgedOn.current = facts
+  }, [facts, refetch])
+
+  const stored = defaultsQuery.data ?? []
+  const rows: readonly LlmDefaultSelector[] = [
+    ...DEFAULT_PURPOSES.map(({ purpose }) => ({ purpose })),
+    ...stored.flatMap((d) => ('consumer' in d.selector ? [d.selector] : [])),
+  ]
+  const storedOf = (selector: LlmDefaultSelector) =>
+    stored.find((d) => selectorKeyOf(d.selector) === selectorKeyOf(selector))
+  const servedFor = (selector: LlmDefaultSelector): string => storedOf(selector)?.profileId ?? ''
+  const currentFor = (selector: LlmDefaultSelector): string =>
+    draft[selectorKeyOf(selector)] ?? servedFor(selector)
+  const problemFor = (selector: LlmDefaultSelector) => {
+    const current = currentFor(selector)
+    if (current === '') return null
+    // What is stored is the hub's to judge; only a pick that is not saved yet is judged here.
+    if (current === servedFor(selector)) return storedOf(selector)?.problem ?? null
+    // Profiles not read yet are not missing profiles (D315).
+    return profilesRead === undefined
+      ? null
+      : problemOfPick(
+          profiles.find((p) => p.id === current),
+          selector,
+        )
   }
-  const currentFor = (purpose: 'text' | 'vision'): string => draft[purpose] ?? servedFor(purpose)
-  const changed = DEFAULT_PURPOSES.filter(
-    ({ purpose }) => currentFor(purpose) !== servedFor(purpose),
-  )
+  const changed = rows.filter((selector) => currentFor(selector) !== servedFor(selector))
   const save = (): void => {
     // Each half clears its own draft on its own success: a refused write keeps only its own.
     void apps.save().catch(() => undefined) // surfaced by `apps.error`
     if (changed.length === 0) return
     void Promise.all(
-      changed.map(({ purpose }) =>
+      changed.map((selector) =>
         setDefault.mutateAsync({
-          purpose,
+          selector,
           // An empty option value is the DOM's only "nothing"; the cap
           // spells it `null`, and '' would be stored as a profile id
           // that resolves to no profile forever.
-          profileId: currentFor(purpose) === '' ? null : currentFor(purpose),
+          profileId: currentFor(selector) === '' ? null : currentFor(selector),
         }),
       ),
     )
-      .then(() => defaultsQuery.refetch())
+      .then(() => refetch())
       .then(() => setDraft({}))
       .catch(() => undefined) // surfaced by `setDefault.error`; the draft stays
   }
 
-  const labelFor = (purpose: 'text' | 'vision'): string =>
-    purpose === 'vision'
+  const labelFor = (selector: LlmDefaultSelector): string => {
+    if ('consumer' in selector) {
+      return t('ai.defaultConsumer', 'Default for {{consumer}}', { consumer: selector.consumer })
+    }
+    return selector.purpose === 'vision'
       ? t('ai.defaultVision', 'Default vision profile')
       : t('ai.defaultText', 'Default text profile')
+  }
 
   return (
     <SectionCard headingId="ai-profiles-defaults" title={t('ai.defaultsTitle', 'Defaults')}>
       <div className={`${SECTION_BODY} grid gap-4 sm:grid-cols-2`}>
-        {DEFAULT_PURPOSES.map(({ purpose, visionOnly }) => {
+        {rows.map((selector) => {
+          const key = selectorKeyOf(selector)
+          const id = 'consumer' in selector ? key : selector.purpose
+          const visionOnly = 'purpose' in selector && selector.purpose === 'vision'
           const eligible = visionOnly ? profiles.filter(profileSupportsVision) : profiles
-          const current = currentFor(purpose)
+          const current = currentFor(selector)
           const chosen = profiles.find((p) => p.id === current)
+          const problem = problemFor(selector)
           return (
-            <div key={purpose}>
-              <Label className="mb-1 block" htmlFor={`llm-default-${purpose}`}>
-                {labelFor(purpose)}
+            <div key={key}>
+              <Label className="mb-1 block" htmlFor={`llm-default-${id}`}>
+                {labelFor(selector)}
               </Label>
               <Select
-                id={`llm-default-${purpose}`}
-                aria-label={labelFor(purpose)}
+                id={`llm-default-${id}`}
+                aria-label={labelFor(selector)}
                 value={current}
-                onChange={(e) => setDraft((prev) => ({ ...prev, [purpose]: e.target.value }))}
+                onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }))}
                 options={[
                   { value: '', label: t('ai.none', 'None') },
                   // The stored id ALWAYS has an option, even when the profile
@@ -123,21 +152,10 @@ export function AiDefaultsCard() {
                   })),
                 ]}
               />
-              {current !== '' && chosen === undefined && (
-                <p className="mt-1 text-xs text-danger">
-                  {t('ai.defaultMissing', 'This default names a profile that no longer exists.')}
+              {problem !== null && (
+                <p className="mt-1 text-xs text-danger" data-testid={`llm-default-problem-${id}`}>
+                  {problemLine(problem, selector, t)}
                 </p>
-              )}
-              {chosen !== undefined && !chosen.enabled && (
-                <p className="mt-1 text-xs text-warning">
-                  {t(
-                    'ai.defaultDisabled',
-                    'This default profile is disabled — callers resolve to no profile.',
-                  )}
-                </p>
-              )}
-              {setDefault.error != null && (
-                <p className="mt-1 text-xs text-danger">{String(setDefault.error)}</p>
               )}
             </div>
           )
@@ -145,6 +163,11 @@ export function AiDefaultsCard() {
         <AiAppsModelField apps={apps} profiles={profiles} />
       </div>
       <div className={SECTION_BODY}>
+        {setDefault.error != null && (
+          <p className="mb-2 text-xs text-danger" role="alert">
+            {setDefault.error.message}
+          </p>
+        )}
         <FormSaveBar
           pendingCount={changed.length + apps.pendingCount}
           saving={setDefault.isPending || apps.saving}

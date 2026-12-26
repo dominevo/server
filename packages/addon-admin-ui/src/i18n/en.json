@@ -2276,8 +2276,6 @@
     "colTokens": "In / out tok",
     "colVision": "Vision",
     "createProfile": "Create profile",
-    "defaultDisabled": "This default profile is disabled — callers resolve to no profile.",
-    "defaultMissing": "This default names a profile that no longer exists.",
     "defaultText": "Default text profile",
     "defaultVision": "Default vision profile",
     "editProfile": "Edit {{name}}",
@@ -2466,7 +2464,20 @@
     "appsAddressChanged": "The model's address has changed, so nothing was saved: check where the text goes and save again.",
     "appsDestinationUnknown": "Where this model sends text cannot be determined, so an online service cannot be allowed: check the model's settings.",
     "appsSecretUnavailable": "A stored secret of this model's provider cannot be read, so apps are not served and nothing can be allowed: unlock the keychain on System → Secrets.",
-    "headerNeedsValue": "Type a value for the header \"{{header}}\": a stored value is kept only under the name it was saved with."
+    "headerNeedsValue": "Type a value for the header \"{{header}}\": a stored value is kept only under the name it was saved with.",
+    "problemMissing": "This profile no longer exists.",
+    "problemDisabled": "This profile is switched off.",
+    "problemNotServed": "This profile has no working provider: edit it and choose one.",
+    "problemNoModel": "This profile names no model.",
+    "problemNoVision": "This profile cannot read images.",
+    "stopsText": "Features and apps that ask for text without naming a profile get no answer.",
+    "stopsVision": "Package checks, scene checks and notification rules that send a picture without naming a profile get no answer.",
+    "stopsConsumer": "{{consumer}} uses the general default instead, and gets no answer when that is missing too.",
+    "defaultConsumer": "Default for {{consumer}}",
+    "defaultForText": "Text",
+    "defaultForVision": "Pictures",
+    "deleteUsedBy": "It is the default for: {{names}}. What relies on it gets no answer until you choose another profile.",
+    "usedAsDefault": "Default for: {{names}}"
   },
   "logging": {
     "levels": {

@@ -21,7 +21,7 @@ import {
 } from '@dominevo/ui-library'
 import type { LinkableInstance } from '@dominevo/ui-library'
 import { Sparkles } from 'lucide-react'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -32,6 +32,7 @@ import { navChromeForPath } from '../../lib/nav-items'
 import { InstancesTable } from '../../components/instances/InstancesTable'
 import type { PanelRow } from '../../components/instances/instances-model'
 import { profileModel, profileNode, profileSupportsVision } from './ai-page.helpers'
+import { defaultsUsing, useAiDefaults } from './ai-default-problem'
 import { AiDefaultsCard } from './AiDefaultsCard'
 import { AiProvidersSection } from './AiProviders'
 import { AiRuntimesPage } from './AiRuntimes'
@@ -142,11 +143,14 @@ function facts<T>(
 /** The Model / Vision / Node columns: the facts that tell two profiles apart at a glance. */
 function profileColumns(
   byId: ReadonlyMap<string, LinkableInstance>,
-  t: (key: string, fallback: string) => string,
+  defaultFor: (profileId: string) => readonly string[],
+  t: (key: string, fallback: string, vars?: Record<string, unknown>) => string,
 ): readonly DataColumn<PanelRow>[] {
   const modelOf = (row: PanelRow): string => facts(row, byId, profileModel) ?? ''
   const visionOf = (row: PanelRow): boolean => facts(row, byId, profileSupportsVision) ?? false
   const nodeOf = (row: PanelRow): string => facts(row, byId, profileNode) ?? ''
+  const defaultsOf = (row: PanelRow): readonly string[] =>
+    row.kind === 'instance' ? defaultFor(row.id) : []
   return [
     {
       mobile: 'primary',
@@ -154,7 +158,16 @@ function profileColumns(
       header: t('ai.colModel', 'Model'),
       sortValue: modelOf,
       render: (row) => (
-        <span className="font-mono text-xs text-foreground-muted">{modelOf(row) || '—'}</span>
+        <span className="flex flex-col items-start">
+          <span className="font-mono text-xs text-foreground-muted">{modelOf(row) || '—'}</span>
+          {defaultsOf(row).length > 0 && (
+            <span className="text-caption text-foreground-subtle">
+              {t('ai.usedAsDefault', 'Default for: {{names}}', {
+                names: defaultsOf(row).join(', '),
+              })}
+            </span>
+          )}
+        </span>
       ),
     },
     {
@@ -182,7 +195,13 @@ function AiProfilesSection(): ReactElement {
     () => new Map((profiles.data ?? []).map((p) => [p.id, p] as const)),
     [profiles.data],
   )
-  const columns = useMemo(() => profileColumns(byId, t), [byId, t])
+  const defaults = useAiDefaults().data
+  // Not answered yet names nothing; the hub's own alert is the backstop.
+  const defaultFor = useCallback(
+    (profileId: string) => defaultsUsing(defaults ?? [], profileId, t),
+    [defaults, t],
+  )
+  const columns = useMemo(() => profileColumns(byId, defaultFor, t), [byId, defaultFor, t])
   return (
     <div className={STACK_GAP}>
       <AiDefaultsCard />
@@ -201,6 +220,16 @@ function AiProfilesSection(): ReactElement {
         )}
         addLabel={t('ai.addProfile', 'Add profile')}
         extraColumns={columns}
+        deleteNote={(row) => {
+          const names = defaultFor(row.id)
+          return names.length === 0
+            ? null
+            : t(
+                'ai.deleteUsedBy',
+                'It is the default for: {{names}}. What relies on it gets no answer until you choose another profile.',
+                { names: names.join(', ') },
+              )
+        }}
       />
     </div>
   )

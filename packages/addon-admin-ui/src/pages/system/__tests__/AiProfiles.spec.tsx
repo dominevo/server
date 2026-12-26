@@ -8,7 +8,7 @@
  */
 
 import { selectOption, selectOptionValues, waitForSelectRows } from '@dominevo/ui-library/testing'
-import type { LlmDefault } from '@dominevo/types'
+import type { LlmDefaultStatus } from '@dominevo/types'
 import { DETACHED_ROW_API, type LinkableInstance } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -19,9 +19,11 @@ import type { InstancesTableProps } from '../../../components/instances/Instance
 import type { PanelRow } from '../../../components/instances/instances-model'
 
 let mockProfiles: LinkableInstance[] = []
-let mockDefaults: LlmDefault[] = []
+let mockDefaults: LlmDefaultStatus[] = []
 let mockPresence: 'pending' | 'present' | 'absent' | 'unknown' = 'present'
-const mockGetDefaults = vi.fn((): Promise<readonly LlmDefault[]> => Promise.resolve(mockDefaults))
+const mockGetDefaults = vi.fn(
+  (): Promise<readonly LlmDefaultStatus[]> => Promise.resolve(mockDefaults),
+)
 const mockSetDefault = vi.fn(
   (_i: { selector: unknown; profileId: string | null }): Promise<void> => Promise.resolve(),
 )
@@ -107,6 +109,7 @@ vi.mock('../../../components/instances/InstancesTable', () => ({
           return (
             <div key={p.id} data-testid={`row-${p.id}`}>
               <span>{p.name}</span>
+              <span data-testid={`delete-note-${p.id}`}>{props.deleteNote?.(row) ?? ''}</span>
               {(props.extraColumns ?? []).map((c) => (
                 <span key={c.key} data-testid={`${p.id}-${c.key}`}>
                   {c.render(row, 0, DETACHED_ROW_API)}
@@ -138,6 +141,7 @@ function profile(
     usable: true,
     enabled: true,
     formValues: {
+      providerId: 'prov-1',
       model: 'qwen/qwen3-vl-8b',
       supportsVision: true,
       ...formValues,
@@ -221,12 +225,83 @@ describe('AiProfilesPage — default profiles', () => {
     )
   })
 
-  /** A default naming a DISABLED profile resolves to nothing at call time: say so where it is set. */
-  it('warns when the chosen default profile is disabled', async () => {
-    mockProfiles = [profile({ enabled: false })]
+  /** A default nobody can use answers nobody: the reason and what stops are said where it is set. */
+  it.each([
+    ['missing', 'ai.problemMissing'],
+    ['disabled', 'ai.problemDisabled'],
+    ['not-served', 'ai.problemNotServed'],
+    ['no-model', 'ai.problemNoModel'],
+    ['no-vision', 'ai.problemNoVision'],
+  ] as const)('draws a %s default as broken, with what stops working', async (problem, reason) => {
+    mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision', problem }]
+    renderPage()
+    const line = await screen.findByTestId('llm-default-problem-vision')
+    expect(line).toHaveTextContent(reason)
+    expect(line).toHaveTextContent('ai.stopsVision')
+    expect(screen.queryByTestId('llm-default-problem-text')).toBeNull()
+  })
+
+  it('draws no problem for a default that works', async () => {
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
     renderPage()
-    expect(await screen.findByText(/this default profile is disabled/i)).toBeTruthy()
+    await waitFor(async () =>
+      expect(await screen.findByLabelText('Default vision profile')).toHaveValue('p-vision'),
+    )
+    expect(screen.queryByTestId('llm-default-problem-vision')).toBeNull()
+  })
+
+  it('judges a pick before it is saved', async () => {
+    mockProfiles = [profile({ enabled: false })]
+    renderPage()
+    const picker = await screen.findByLabelText('Default vision profile')
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-vision'))
+    selectOption(picker, 'p-vision')
+    expect(await screen.findByTestId('llm-default-problem-vision')).toHaveTextContent(
+      'ai.problemDisabled',
+    )
+  })
+
+  it('shows the default of one feature, and clears it with Save', async () => {
+    mockDefaults = [
+      { selector: { consumer: 'package-confirm' }, profileId: 'gone', problem: 'missing' },
+    ]
+    renderPage()
+    const picker = await screen.findByLabelText('Default for package-confirm')
+    expect(screen.getByTestId('llm-default-problem-consumer:package-confirm')).toHaveTextContent(
+      'ai.stopsConsumer',
+    )
+    selectOption(picker, '')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mockSetDefault).toHaveBeenCalledWith({
+        selector: { consumer: 'package-confirm' },
+        profileId: null,
+      }),
+    )
+  })
+
+  it('says why the hub refused a save, and keeps the pick', async () => {
+    mockSetDefault.mockRejectedValueOnce(new Error('profile "x" cannot be a default'))
+    renderPage()
+    const picker = await screen.findByLabelText('Default vision profile')
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-vision'))
+    selectOption(picker, 'p-vision')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot be a default')
+    expect(picker).toHaveValue('p-vision')
+  })
+
+  it('names the defaults a profile is used by, in its row and before it is deleted', async () => {
+    mockDefaults = [
+      { selector: { purpose: 'vision' }, profileId: 'p-vision' },
+      { selector: { consumer: 'package-confirm' }, profileId: 'p-vision' },
+    ]
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getByTestId('p-vision-model')).toHaveTextContent('package-confirm'),
+    )
+    expect(screen.getByTestId('delete-note-p-vision')).toHaveTextContent('package-confirm')
+    expect(screen.getByTestId('delete-note-p-text')).toHaveTextContent('')
   })
 })
 
@@ -250,6 +325,7 @@ describe('AiProfilesPage — the profiles section', () => {
     mockProfiles = [
       profile({
         formValues: {
+          providerId: 'prov-1',
           model: 'qwen/qwen3-vl-8b',
           supportsVision: true,
           nodeId: 'hub',
