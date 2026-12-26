@@ -24,9 +24,11 @@ import { UpdateStatusSchema } from '../../capabilities/update.cap.js'
 import { VibrationStatusSchema } from '../../capabilities/vibration.cap.js'
 import { WeatherStatusSchema } from '../../capabilities/weather.cap.js'
 import {
+  WeatherStationReadingsSchema,
   WeatherStationStatusSchema,
   type WeatherStationStatus,
 } from '../../capabilities/weather-station.cap.js'
+import { precisionOfField } from '../schema-fields.js'
 import {
   action,
   asAction,
@@ -526,7 +528,11 @@ function controlRows(slice: ControlStatus): Draft<HeroRow>[] {
   return []
 }
 
-const stationCelsius = (temperature: number): string => `${number(temperature)}°C`
+const STATION_CELSIUS_PRECISION = precisionOfField(WeatherStationReadingsSchema.shape.temperature)
+
+/** Never more decimals than the cap declares, like the row of the same reading in the detail. */
+const stationCelsius = (temperature: number): string =>
+  `${number(Number(temperature.toFixed(STATION_CELSIUS_PRECISION)))}°C`
 
 /**
  * The three readings a station's card has room for. The detail of the device lists every reading by

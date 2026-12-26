@@ -136,6 +136,8 @@ describe('the detail of a weather station', () => {
       'Rain week: 12.3 mm',
       'VPD: 0.86 kPa',
     ])
+    // The page says the temperature on top and in its row: one precision for both.
+    expect(JSON.stringify(detail)).not.toContain('18.33')
   })
 
   it('is written in the caller language', () => {
