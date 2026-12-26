@@ -284,6 +284,20 @@ describe('explicit resolution and the point shape', () => {
     expect(await before({ key: METER, notBefore: T0 - 30 * DAY_MS })).toBeNull()
   })
 
+  it('a counter that moves again after such a silence grew by an unknown amount', async () => {
+    const METER = 'cap:power-meter.energy'
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const s = await h.runtime.registry.ensure(METER, SUBJECT, '', T0 - 400 * DAY_MS)
+    await h.runtime.store.upsertRollups('1h', [row(s.id, T0 - 20 * DAY_MS, 300)])
+    await h.runtime.store.upsertRaw([
+      { seriesId: s.id, ts: T0 - 2 * HOUR_MS, value: 390 },
+      { seriesId: s.id, ts: T0 - HOUR_MS, value: 391 },
+    ])
+    const out = await query({ key: METER, from: T0 - DAY_MS, resolution: 'raw' })
+    expect(out.series[0]?.points.map((p) => p.delta)).toEqual([null, 1])
+    expect(out.series[0]?.before).toBeNull()
+  })
+
   it('returns every scope of a key, or just the one asked for', async () => {
     const s = await seed()
     const zone = await h.runtime.registry.ensure(KEY, SUBJECT, 'zone:a', T0 - 400 * DAY_MS)

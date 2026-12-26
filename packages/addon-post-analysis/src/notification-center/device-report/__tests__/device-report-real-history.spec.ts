@@ -246,7 +246,8 @@ describe('a grid that took nothing back for four days (planning#1659)', () => {
     })
 
   it.each<readonly [string, (t: number) => number]>([
-    ['whose power moves', house],
+    // Covered before planning#1659 too (planning#1629): kept so that it stays so.
+    ['whose power moves (non-regression)', house],
     [
       // Within the 50 W of the recorder: no power row, and the import counter goes on.
       'whose power is steady for hours before the end',
@@ -257,6 +258,58 @@ describe('a grid that took nothing back for four days (planning#1659)', () => {
     const report = await reportOf(own, { end: DECEMBER, hasSite: true, live: live(own) })
     expect(report.body).toContain('Exported to the grid: 0 kWh')
     expect(report.body).not.toContain('n/a')
+  })
+
+  /** Only the import counter speaks for the grid here: that is no evidence about its power. */
+  it.each<readonly [string, (own: World) => Partial<Pick<World, 'port' | 'live'>>]>([
+    [
+      'could not be read',
+      ({ port }) => ({
+        port: {
+          ...port,
+          query: async (asked) => {
+            if (asked.key.endsWith('grid.powerW')) throw new Error('read down')
+            return port.query(asked)
+          },
+        },
+      }),
+    ],
+    [
+      'was read in part',
+      ({ port }) => ({
+        port: {
+          ...port,
+          query: async (asked) => ({
+            ...(await port.query(asked)),
+            truncated: asked.key.endsWith('grid.powerW'),
+          }),
+        },
+      }),
+    ],
+    [
+      'is not recorded',
+      ({ port }) => ({
+        port: {
+          ...port,
+          listSeries: async (id) =>
+            (await port.listSeries(id)).filter(({ key }) => !key.endsWith('grid.powerW')),
+        },
+      }),
+    ],
+    [
+      'is not said now',
+      (own) => ({
+        live: () => {
+          const now = own.live()
+          return { ...now, grid: now.grid && { ...now.grid, powerW: null } }
+        },
+      }),
+    ],
+  ])('is unknown when the power of the grid %s', async (_name, change) => {
+    const own = await december(flow(house), 5)
+    const changed = { ...own, ...change(own) }
+    const report = await reportOf(changed, { end: DECEMBER, hasSite: true, live: live(changed) })
+    expect(report.body).toContain('Exported to the grid: n/a')
   })
 
   it('is unknown when the counter says something else now, or nothing', async () => {

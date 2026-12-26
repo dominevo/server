@@ -81,6 +81,7 @@ describe('a counter that stood for days', () => {
       {
         powerLast: { value: 400, t: TO - 5 * HOUR },
         powerNowW: 420,
+        isAtRest: false,
         counters: [
           { key: 'in', last: { value: 90, t: TO - 60_000 }, lastMoveMs: TO - 60_000, now: 90.1 },
           { key: 'out', last: { value: 8, t: OLD }, lastMoveMs: null, now: exportNow },
@@ -105,21 +106,24 @@ describe('a counter that stood for days', () => {
     expect(grid({}, null).size).toBe(0)
   })
 
-  it('is not proven by a part nobody heard, unless all of it is at rest', () => {
-    const pump = (now: number | null, kwhNow: number, last = 0) =>
+  it('is unknown when the power of the part was not read, or is not said now', () => {
+    expect(grid({ powerLast: null }).size).toBe(0)
+    expect(grid({ powerNowW: null }).size).toBe(0)
+  })
+
+  it('is not proven by a part nobody heard, unless its caller proved it at rest', () => {
+    const pump = (isAtRest: boolean) =>
       stillCounters(
         {
-          powerLast: { value: last, t: OLD },
-          powerNowW: now,
-          counters: [{ key: 'pump', last: { value: 20, t: OLD }, lastMoveMs: null, now: kwhNow }],
+          powerLast: { value: 0, t: OLD },
+          powerNowW: 0,
+          isAtRest,
+          counters: [{ key: 'pump', last: { value: 20, t: OLD }, lastMoveMs: null, now: 20 }],
         },
         TO,
       ).size
-    expect(pump(0, 20)).toBe(1)
-    expect(pump(null, 20)).toBe(0)
-    expect(pump(60, 20)).toBe(0)
-    expect(pump(900, 20, 900)).toBe(0)
-    expect(pump(0, 21)).toBe(0)
+    expect(pump(true)).toBe(1)
+    expect(pump(false)).toBe(0)
   })
 })
 

@@ -58,20 +58,20 @@ export function lastMoveOf(result: DeviceHistoryQueryResult | undefined): number
 
 /** A part that wrote a row this shortly before the end of the window is alive. */
 const ALIVE_MS = 3_600_000
-/** The recorder's deadband for a power: a smaller move is not written. */
-const REST_UNDER_W = 50
 /** Counters are decimals that went through a store and a wire. */
 const SAME_KWH = 1e-6
 
 /** Whether a counter says now what its last row said. */
 export const isSameKwh = (a: number, b: number): boolean => Math.abs(a - b) < SAME_KWH
 
-/** One part of a system (the grid, a heat pump): its power and its lifetime counters. */
+/** One part of a system (the grid, a heat pump): the power and the lifetime counters of ONE meter. */
 export interface StillCounterPart {
   /** The last recorded power up to the end of the window; null = none, or not read. */
   readonly powerLast: HistoryReading | null
   /** What it draws or gives now; null = it does not say. */
   readonly powerNowW: number | null
+  /** The caller proved the whole part at rest since its last row (the report: `provePart`). */
+  readonly isAtRest: boolean
   readonly counters: readonly {
     readonly key: string
     /** The last recorded value up to the end of the window; null = none, or not read. */
@@ -86,25 +86,20 @@ export interface StillCounterPart {
  * The counters of a part that stand now where they stood at their last row, and since when. The
  * history writes a counter only when it moves, so one that is still leaves no row for days, like one
  * that died. It is still when it says the same value now AND its part was heard: a power or a
- * counter of it wrote a row in the last hour of the window, or the whole part is at rest and says
- * exactly what it said. Anything else proves nothing (D393).
+ * counter of it wrote a row in the last hour of the window, or its caller proved it at rest. A part
+ * whose power was not read, or is not said now, proves nothing (D393).
  */
 export function stillCounters(
-  { powerLast, powerNowW, counters }: StillCounterPart,
+  { powerLast, powerNowW, isAtRest, counters }: StillCounterPart,
   windowTo: number,
 ): ReadonlyMap<string, number> {
+  if (powerLast === null || powerNowW === null) return new Map()
   const still = counters.flatMap(({ key, last, now }): (readonly [string, number])[] =>
     last !== null && now !== null && isSameKwh(last.value, now) ? [[key, last.t]] : [],
   )
-  const wasHeard = [powerLast?.t ?? null, ...counters.map((own) => own.lastMoveMs)].some(
+  const wasHeard = [powerLast.t, ...counters.map((own) => own.lastMoveMs)].some(
     (t) => t !== null && t >= windowTo - ALIVE_MS,
   )
-  const isAtRest =
-    powerLast !== null &&
-    powerNowW !== null &&
-    Math.abs(powerLast.value) < REST_UNDER_W &&
-    Math.abs(powerNowW - powerLast.value) < REST_UNDER_W &&
-    still.length === counters.length
   return new Map(wasHeard || isAtRest ? still : [])
 }
 

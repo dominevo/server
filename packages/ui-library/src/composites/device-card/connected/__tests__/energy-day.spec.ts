@@ -109,6 +109,15 @@ describe('energyDayTotals', () => {
     expect(energyDayTotals((f) => recorded[f], live(300), window, window.to).importedKwh).toBe(9)
   })
 
+  it('a part at rest now says nothing about a day that is over', () => {
+    const idle: Readonly<Record<string, DeviceHistoryQueryResult>> = {
+      'heatPump.powerW': history(4 * HOUR, 0, []),
+      'heatPump.energyKwh': history(4 * HOUR, 20, []),
+    }
+    const now = { ...live(300), heatPump: { powerW: 0, energyKwh: 20, todayKwh: null } }
+    expect(energyDayTotals((f) => idle[f], now, window, window.to).heatPumpKwh).toBeNull()
+  })
+
   it('and unknown when it says another one, says nothing, or was last heard before the day ended', () => {
     expect(exported(live(301))).toBeNull()
     expect(exported(live(null))).toBeNull()

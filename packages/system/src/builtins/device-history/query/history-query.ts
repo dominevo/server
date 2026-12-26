@@ -9,8 +9,8 @@
  * answering nothing. A series fed by closed buckets has NO raw rows, so raw is
  * never a candidate for it: an empty raw read "fits" every window.
  *
- * `before` is the last point strictly before the window in the chosen tier (a counter's: in the
- * finest tier that still holds one), so a
+ * `before` is the last point strictly before the window in the chosen tier (for a counter that
+ * wrote nothing in the window: in the finest tier that still holds one), so a
  * step chart can start at the value in force when the window opens — a quiet
  * bucket has no row, and the held value is otherwise invisible.
  *
@@ -235,7 +235,7 @@ export class HistoryQuery {
       const held = read.overflow
         ? null
         : ((await this.before(chosen, s, input.from, meaning)) ??
-          (await this.counterBefore(chosen, s, input, meaning)))
+          (read.rows.length === 0 ? await this.counterBefore(chosen, s, input, meaning) : null))
       const heldIsOlder = held !== null && held.t < (notBefore ?? -Infinity)
       const before = heldIsOlder ? null : held
       const points =
@@ -366,7 +366,9 @@ export class HistoryQuery {
 
   /**
    * A counter is written only when it moves: one that has stood longer than the chosen tier is kept
-   * (raw, 7 days) holds its last value in a coarser one. A gauge that old may be a dead sensor.
+   * (raw, 7 days) holds its last value in a coarser one. Only for a window it wrote nothing in: what
+   * it grew by since a value that old is not the growth of the window. A gauge that old may be a dead
+   * sensor.
    */
   private async counterBefore(
     tier: Tier,

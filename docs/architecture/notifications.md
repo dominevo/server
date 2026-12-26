@@ -6065,9 +6065,12 @@ pump, battery charged/discharged and the current state of charge.
     window. The same proof reaches back into the window before. A failed read is null, warned once per
     device until it answers again.
   - A counter that was flat for days grew by 0 when it says its last recorded value now and its part
-    was heard: a power or a counter of the part wrote a row in the last hour of the window, or the whole
-    part is at rest and says what it said. The rule is `stillCounters` in `energy-balance.ts`, and the
-    day view of the energy card applies the same one. Anything else is "n/d".
+    was heard: a power or a counter of the part wrote a row in the last hour of the window, or the proof
+    above holds for the whole part. A power that was not read, or is not said now, proves nothing.
+    The rule is `stillCounters` in `energy-balance.ts`, shared with the day view of the energy card. The
+    card takes that a part was heard from the rows of the day alone, since it is read hours later: a
+    part that wrote nothing all day is unknown there. So is a linked heat pump silent for over a day,
+    whose power and energy may come from two meters.
   - A counter that grew by more than rest explains (`device-report-rest.ts`) takes back every silent hour
     since the last power row, the live proof with them: the part worked and nobody recorded it. Rest
     explains 50 W above the last value for the time since the previous move (2 h at most), one step of

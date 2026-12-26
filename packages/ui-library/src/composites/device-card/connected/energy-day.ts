@@ -70,72 +70,54 @@ export interface EnergyDayTotals {
   readonly dischargedKwh: number | null
 }
 
-/** A live slice may be this much older than the end of what it is asked about. */
+/** A live slice read earlier than this before the end of the day says nothing about it. */
 const READ_BEFORE_END_MS = 10 * 60_000
 
-/** One part of a device over a day: its recorded power, its counters, and what each says now. */
-export interface DayPart {
-  readonly powerField: string
-  readonly counterFields: readonly string[]
-  readonly read: (field: string) => DeviceHistoryQueryResult | undefined
-  /** The live values, and when they were read; undefined = the device says nothing. */
-  readonly now: Readonly<Record<string, number | null>> | undefined
-  readonly readAt: number
-}
-
 /**
- * The kWh each counter of a part grew by over the day, with the rules of the energy summary: one
- * that stood for days grew by 0 when it still stands there now, and is unknown otherwise (D393).
- * `until` is the end of the day, or the present for today: an older slice says nothing about it.
+ * The day totals of an energy system. A counter that stood for days grew by 0 when it still says its
+ * last value: `stillCounters`, the rule of the energy summary. The slice may be read long after a past
+ * day. For a lifetime counter that is as good: equal now, it did not grow in between. That its part was
+ * alive is read from the rows of the day alone, never from what it draws now, so a part that wrote
+ * nothing all day stays unknown here (D393), while the summary, which reads the system as its window
+ * ends, can prove it at rest. `until` is the end of the day, or the present for today.
  */
-export function dayTotalsOf(
-  { powerField, counterFields, read, now, readAt }: DayPart,
-  window: EnergyDayWindow,
-  until: number,
-): ReadonlyMap<string, number | null> {
-  const still =
-    now === undefined || readAt < until - READ_BEFORE_END_MS
-      ? null
-      : stillCounters(
-          {
-            powerLast: lastReadingOf(read(powerField)),
-            powerNowW: now[powerField] ?? null,
-            counters: counterFields.map((key) => ({
-              key,
-              last: lastReadingOf(read(key)),
-              lastMoveMs: lastMoveOf(read(key)),
-              now: now[key] ?? null,
-            })),
-          },
-          until,
-        )
-  return new Map(
-    counterFields.map((key) => [
-      key,
-      counterDayTotal(read(key), window.from, still?.get(key) ?? null),
-    ]),
-  )
-}
-
-/** The day totals of an energy system, from its recorded counters and what it says now. */
 export function energyDayTotals(
   read: (field: string) => DeviceHistoryQueryResult | undefined,
   live: EnergySystemStatus | undefined,
   window: EnergyDayWindow,
   until: number,
 ): EnergyDayTotals {
-  const now = live === undefined ? undefined : energyReadingsNow(live)
-  const readAt = live?.lastFetchedAt ?? 0
-  const totals = new Map(
-    ENERGY_PARTS.flatMap((part) => [...dayTotalsOf({ ...part, read, now, readAt }, window, until)]),
+  const now =
+    live === undefined || live.lastFetchedAt < until - READ_BEFORE_END_MS
+      ? undefined
+      : energyReadingsNow(live)
+  const still = new Map(
+    ENERGY_PARTS.flatMap(({ powerField, counterFields }) => [
+      ...stillCounters(
+        {
+          powerLast: lastReadingOf(read(powerField)),
+          powerNowW: now?.[powerField] ?? null,
+          isAtRest: false,
+          counters: counterFields.map((key) => ({
+            key,
+            last: lastReadingOf(read(key)),
+            lastMoveMs: lastMoveOf(read(key)),
+            now: now?.[key] ?? null,
+          })),
+        },
+        until,
+      ),
+    ]),
   )
+  const total = (field: string): number | null =>
+    counterDayTotal(read(field), window.from, still.get(field) ?? null)
   return {
-    producedKwh: totals.get('solar.energyKwh') ?? null,
-    heatPumpKwh: totals.get('heatPump.energyKwh') ?? null,
-    importedKwh: totals.get('grid.importKwh') ?? null,
-    exportedKwh: totals.get('grid.exportKwh') ?? null,
-    chargedKwh: totals.get('storage.chargedKwh') ?? null,
-    dischargedKwh: totals.get('storage.dischargedKwh') ?? null,
+    producedKwh: total('solar.energyKwh'),
+    heatPumpKwh: total('heatPump.energyKwh'),
+    importedKwh: total('grid.importKwh'),
+    exportedKwh: total('grid.exportKwh'),
+    chargedKwh: total('storage.chargedKwh'),
+    dischargedKwh: total('storage.dischargedKwh'),
   }
 }
 

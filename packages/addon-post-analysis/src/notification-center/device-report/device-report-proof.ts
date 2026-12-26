@@ -75,24 +75,10 @@ export async function provePart(
   if (live === null) return NOTHING
   const now = energyReadingsNow(live)
   const powerNowW = now[`${name}.powerW`] ?? null
-  const row = power.kind === 'read' ? power.points.findLast((point) => point.last !== null) : null
-  const held = power.kind === 'read' ? power.held : null
-  const last =
-    row === null || row === undefined || row.last === null ? held : { value: row.last, t: row.t }
-  const still = stillCounters(
-    {
-      powerLast: last,
-      powerNowW,
-      counters: counters.map((own) => ({
-        key: own.key,
-        last: own.kind === 'read' ? own.last : null,
-        lastMoveMs: own.moves.at(-1)?.t ?? null,
-        now: now[own.key] ?? null,
-      })),
-    },
-    window.toMs,
-  )
-  if (last === null || powerNowW === null) return { sinceMs: null, still }
+  if (power.kind !== 'read' || powerNowW === null) return NOTHING
+  const row = power.points.findLast((point) => point.last !== null)
+  const last = row === undefined || row.last === null ? power.held : { value: row.last, t: row.t }
+  if (last === null) return NOTHING
   const isStill = ({ key, kind, last: written }: CounterRead): boolean => {
     const value = now[key] ?? null
     return kind === 'read' && written !== null && value !== null && isSameKwh(value, written.value)
@@ -106,5 +92,21 @@ export async function provePart(
     Math.abs(powerNowW - last.value) < DEADBAND_W &&
     counters.every(isStill) &&
     !(await hasRowAfter())
-  return { sinceMs: isHeld ? last.t : null, still }
+  return {
+    sinceMs: isHeld ? last.t : null,
+    still: stillCounters(
+      {
+        powerLast: last,
+        powerNowW,
+        isAtRest: isHeld,
+        counters: counters.map((own) => ({
+          key: own.key,
+          last: own.kind === 'read' ? own.last : null,
+          lastMoveMs: own.moves.at(-1)?.t ?? null,
+          now: now[own.key] ?? null,
+        })),
+      },
+      window.toMs,
+    ),
+  }
 }

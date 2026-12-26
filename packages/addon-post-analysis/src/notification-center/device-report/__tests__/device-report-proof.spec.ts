@@ -36,6 +36,52 @@ const sinceOf = async (
   hasRow = false,
 ) => (await provePart('heatPump', reads, now, window, async () => hasRow)).sinceMs
 
+describe('a counter that stood is proven by a part at rest', () => {
+  it('and not by one that wrote a power since the window', async () => {
+    const stillOf = async (hasRow: boolean) =>
+      (await provePart('heatPump', pump(0, 20), live(0, 20), window, async () => hasRow)).still.size
+    expect(await stillOf(false)).toBe(1)
+    expect(await stillOf(true)).toBe(0)
+  })
+
+  it('and not by one that worked unheard in it', async () => {
+    /** Both counters say now what they said last; one of them grew while the power was silent. */
+    const stillOf = async (grew: number | null) => {
+      const at = grew === null ? LAST : 110 * HOUR
+      const own = { kind: 'read' as const, beforeMs: LAST, stepKwh: 0.01 }
+      const now: EnergySystemStatus = {
+        ...live(null, null),
+        storage: {
+          stateOfChargePct: null,
+          storedKwh: null,
+          capacityKwh: null,
+          powerW: 0,
+          chargedKwh: 85,
+          dischargedKwh: 70,
+          chargedTodayKwh: null,
+          dischargedTodayKwh: null,
+          healthPct: null,
+        },
+      }
+      const reads: Pick<PartReads, 'power' | 'counters'> = {
+        power: { kind: 'read', points: [], held: { value: 0, t: LAST } },
+        counters: [
+          {
+            ...own,
+            key: 'storage.chargedKwh',
+            moves: grew === null ? [] : [{ t: at, delta: grew }],
+            last: { value: 85, t: at },
+          },
+          { ...own, key: 'storage.dischargedKwh', moves: [], last: { value: 70, t: LAST } },
+        ],
+      }
+      return (await provePart('storage', reads, now, window, async () => false)).still.size
+    }
+    expect(await stillOf(null)).toBe(2)
+    expect(await stillOf(5)).toBe(0)
+  })
+})
+
 describe('what the part says now proves its last row', () => {
   it('when power and counter are what they were', async () => {
     expect(await sinceOf(pump(0, 20), live(0, 20))).toBe(LAST)
