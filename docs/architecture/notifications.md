@@ -6048,20 +6048,31 @@ pump, battery charged/discharged and the current state of charge.
   when a counter has no value older than it, was cut or could not be read, or when any hour of either
   window is not known; the log names the series. The power of the same meter says which hours are known.
   Without a power series the counters of the part judge: they may not stand still for more than 2 h,
-  so a sun metered by its counter alone, still all night, is never compared. Windows are elapsed hours, so a day with a clock change
-  compares equal lengths, and hours are told in the site's zone, else the rule's, else the host's.
-- The curve (`device-report-curve.ts`): the history stores a gauge only when it changes, so a silent
-  series is a value that held or a dead sensor (`device-report-coverage.ts`). Only the part itself can
-  prove it is alive: a row of its gauge, or its own counter moving; another part proves nothing. A
-  value holds for 1 h past the last proof. Under 50 W (the recorder's deadband) a heat pump, a battery
-  or the grid may be at rest for 24 h; the sun only when its next reading is near rest too, so the
-  dark hours at the end of an evening report are "n/d" in the curve (the comparison accepts them). A
-  part of the window known for less than half of it is "n/d", never 0. The curve of the house
-  includes the heat pump, and is unknown where the pump is.
+  so a sun metered by its counter alone, still all night, is never compared. Windows are elapsed
+  hours, so a day with a clock change compares equal lengths, and hours are told in the site's zone, else the rule's, else the host's.
+- Which hours are known (`device-report-coverage.ts`). The history stores a gauge only when it moves
+  by 50 W, so a silent series is a value that held or a dead sensor. Only the part itself can prove
+  it is alive; that another part is read, or that a counter wrote nothing, proves nothing.
+  - Its own row, or its own counter moving: the value holds for 1 h past it. Under 50 W a heat pump, a
+    battery or the grid may be at rest for 24 h.
+  - The sun at rest is known when its next row shows it rose: that row's `max` is at most 200 W, or on
+    the 1 h tier (windows over 48 h) a fifth of the highest row. Never `min`: the rollup counts the
+    value held at the start of a bucket in it, so it is always near 0 after a rest.
+  - What the part says now (`device-report-proof.ts`): the `energy-system` slice, read once per report
+    and waited for 2 s at most. The last row held all along, however old, when the slice is under
+    10 min old, the power is a number within 50 W of that row, no row was written since the window, the
+    live counters stand at their last recorded values, and the report is built within 30 min of the
+    window. The same proof reaches back into the window before, and makes a counter that was flat for
+    days grow by 0. A failed read is null, warned once per device until it answers again.
+  - A silent sun after the hub's own sunset is 0 at the end of a window (an inverter that sleeps says
+    nothing). With neither a live reading nor a site those hours stay "n/d".
+- The curve (`device-report-curve.ts`): a part of the window known for less than half of it is "n/d",
+  never 0. The house includes its heat pump. When the pump is not known in some part, or has no power
+  series, the house is drawn alone all along and the title says "without the heat pump".
 - The house is the balance when production, import and export are all recorded, else its own
   `house.energyKwh` counter plus `heatPump.energyKwh` (the cap's `house` leaves the pump out; a pump
   that was not read makes the house unknown), else it is left out. The peak of the house is of its
-  own meter, and with a heat pump its label says so.
+  own meter, and with a heat pump its label says so, in the picture too.
 - An operator who edits `device-report.energy.line.<total>` for the total the sentence begins with
   gets that line printed, and the sentence goes on without it.
 - Outbox rows are filed under the real device id. A deleted device (tombstone)
@@ -6082,7 +6093,8 @@ pump, battery charged/discharged and the current state of charge.
   `no-denominator`, `inconsistent-inputs`), logged per window and written "n/d". House
   sources are solar direct (`produced - exported - charged`), battery (`discharged`) and
   grid (`imported`); they add up to the house balance. When they do not (the grid filled the battery)
-  all three are `inconsistent-inputs` and no source is listed. Self-sufficiency is `absent` for a
+  all three are `inconsistent-inputs` and no source is listed. A solar share below 0 by at most 1 % of
+  the house is 0: on a dark day the meter counts a trace of export. Self-sufficiency is `absent` for a
   system that neither produces nor stores.
 - The infographic (`attachChart`, default on): `device-report-chart-svg.ts` draws a 900x600
   card from pre-formatted figures, `device-report-chart.ts` rasterises it with `sharp`, the

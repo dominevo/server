@@ -23,7 +23,7 @@ function report(over: Partial<EnergyReport> = {}): EnergyReport {
     storedKwh: ABSENT,
     capacityKwh: ABSENT,
     peaks: { ...reportFixture().peaks, heatPump: noPeaks },
-    shares: reportFixture().shares,
+    shares: { ...reportFixture().shares, heatPumpOfHousePct: { value: null, reason: 'absent' } },
     failedReads: 0,
     uncovered: null,
     curve: [],

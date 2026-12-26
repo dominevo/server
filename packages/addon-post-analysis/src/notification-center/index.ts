@@ -1951,6 +1951,8 @@ export class NotificationCenter implements NcEventConsumer {
         store: this.deviceReportRules,
         outbox: this.outbox,
         history: deviceHistoryPort,
+        ...(deps.readEnergySystem !== undefined ? { liveReading: deps.readEnergySystem } : {}),
+        site: () => this.scheduleSite(),
         ...(deps.publishDeviceReportChart !== undefined
           ? { publishChart: deps.publishDeviceReportChart }
           : {}),

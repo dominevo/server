@@ -1,0 +1,300 @@
+/**
+ * Whole reports over the real history (planning#1629): what the recorder leaves out, and what
+ * proves that a part which said nothing for hours is at rest and not dead.
+ */
+import { type EnergySystemStatus, siteFor, sunTimes } from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { queuedResult } from '../../__tests__/enqueue-fixtures.js'
+import type { NcOutbox } from '../../outbox.js'
+import { NcTextCatalog } from '../../text-catalog.js'
+import { NcDeviceReportProducer } from '../device-report-producer.js'
+import type { NcDeviceReportRule } from '../device-report-rule.js'
+import { DAY, DEVICE, type Flow, HOUR, MINUTE, openWorld, type World } from './real-history.js'
+
+type EnqueueBatch = Parameters<NcOutbox['enqueue']>[0]
+
+/** A round place in central Europe. */
+const SITE = { latitude: 45, longitude: 10 }
+const site = siteFor({ location: SITE, timeZone: 'Europe/Berlin' })
+
+/** A clear day of a 4 kW roof: the watts follow the height of the sun. */
+function clearSky(peakW: number) {
+  return (t: number): number => {
+    const day = sunTimes(SITE.latitude, SITE.longitude, new Date(t))
+    if (day === null || t <= day.rise || t >= day.set) return 0
+    const watts = peakW * Math.sin((Math.PI * (t - day.rise)) / (day.set - day.rise)) ** 1.5
+    return watts < 15 ? 0 : Math.round(watts)
+  }
+}
+/** A house that is never still: a fridge, the lights, a dinner. */
+const house = (t: number): number =>
+  300 + (Math.floor(t / (20 * MINUTE)) % 3) * 90 + (new Date(t).getUTCHours() === 18 ? 1500 : 0)
+
+let world: World | null = null
+afterEach(async () => {
+  await world?.close()
+  world = null
+})
+
+interface ReportOptions {
+  readonly end: number
+  readonly live?: () => Promise<EnergySystemStatus | null>
+  readonly hasSite?: boolean
+  readonly windowHours?: number
+  readonly lateMs?: number
+}
+
+async function reportOf(own: World, options: ReportOptions) {
+  const { end, live, hasSite = false, windowHours = 24, lateMs = MINUTE } = options
+  const enqueue = vi.fn(async (_batch: EnqueueBatch) => queuedResult(1))
+  const info = vi.fn()
+  const warn = vi.fn()
+  const logger = {
+    info,
+    warn,
+    debug: vi.fn(),
+    error: vi.fn(),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  const minute = 21 * 60
+  const rule: NcDeviceReportRule = {
+    id: 'dr-1',
+    name: 'Energy',
+    enabled: true,
+    schedule: {
+      windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: minute - 5, endMinute: minute }],
+      timezone: new Date(end).getUTCHours() === 20 ? 'Europe/Berlin' : 'Etc/GMT-2',
+    },
+    deviceId: DEVICE,
+    cap: 'energy-system',
+    preset: 'energy-summary',
+    windowHours,
+    attachChart: false,
+    targets: [{ targetId: 'phone' }],
+    priority: 3,
+    createdBy: 'u',
+    createdAt: 0,
+    updatedAt: 0,
+  }
+  const producer = new NcDeviceReportProducer({
+    store: {
+      listEnabled: () => [rule],
+      markGenerated: vi.fn(async () => rule),
+    },
+    outbox: { enqueue },
+    history: own.port,
+    texts: new NcTextCatalog({ language: 'en' }),
+    deviceName: () => 'System',
+    logger,
+    now: () => end + lateMs,
+    timeZone: () => 'UTC',
+    ...(live !== undefined ? { liveReading: live } : {}),
+    ...(hasSite && site !== null ? { site: () => site } : {}),
+  })
+  await producer.tick()
+  const payload = enqueue.mock.calls[0]?.[0]?.[0]?.payload
+  const rows = Object.values(payload?.content?.data.collections ?? {}).flat()
+  const figures = rows.filter((row) => 'label' in row)
+  const compared = figures.filter((row) => 'detail' in row).length
+  const steps = rows.filter((row) => 'time' in row)
+  const textOf = (row: (typeof rows)[number] | undefined, field: string): string => {
+    const cell = row?.[field]
+    return cell !== undefined && 'v' in cell ? String(cell.v) : ''
+  }
+  return {
+    body: payload?.template?.body ?? '',
+    content: JSON.stringify(payload?.content ?? null),
+    title: textOf(steps[0], 'title'),
+    sun: steps.map((row) => textOf(row, 'text')),
+    house: steps.map((row) => textOf(row, 'value')),
+    compared: compared === figures.length ? 'all' : compared === 0 ? 'none' : 'some',
+    reasons: info.mock.calls.flatMap(([text, meta]) =>
+      String(text).includes('no comparison') ? [String(meta?.meta?.reason)] : [],
+    ),
+    warn,
+  }
+}
+
+/** 21:00 in central Europe, winter. */
+const DECEMBER = Date.UTC(2026, 11, 10, 20)
+/** 21:00 two hours east of UTC, summer. */
+const JULY = Date.UTC(2026, 6, 10, 19)
+const live = (own: World) => async () => own.live()
+
+async function december(flow: (t: number) => Flow, days = 3): Promise<World> {
+  world = await openWorld(DECEMBER - days * DAY)
+  await world.run(DECEMBER - days * DAY, DECEMBER + MINUTE, flow)
+  return world
+}
+
+describe('a healthy December day at 21:00', () => {
+  const sky = clearSky(1800)
+
+  it('has no n/a and is compared, by the sunset of the hub when the inverter sleeps', async () => {
+    const asleep = (t: number) => (sky(t) === 0 ? null : sky(t))
+    const own = await december((t) => ({ sun: asleep(t), house: house(t) }))
+    const report = await reportOf(own, { end: DECEMBER, hasSite: true, live: live(own) })
+    expect(report.reasons).toEqual([])
+    expect(report.compared).toBe('all')
+    expect(`${report.body}${report.content}`).not.toContain('n/a')
+    expect(report.sun[5]).toMatch(/^Sun \d+ W$/)
+  })
+
+  it('has no n/a and is compared, by the live reading when the hub has no site', async () => {
+    const own = await december((t) => ({ sun: sky(t), house: house(t) }))
+    const report = await reportOf(own, { end: DECEMBER, live: live(own) })
+    expect(report.reasons).toEqual([])
+    expect(report.compared).toBe('all')
+    expect(`${report.body}${report.content}`).not.toContain('n/a')
+  })
+
+  it('keeps n/a with neither', async () => {
+    const own = await december((t) => ({ sun: sky(t), house: house(t) }))
+    const report = await reportOf(own, { end: DECEMBER })
+    expect(report.sun[5]).toBe('Sun n/a')
+    expect(report.reasons[0]).toContain('solar')
+  })
+})
+
+describe('a sun meter that was dead from 04:00 to 12:00', () => {
+  it('is n/a for those hours and compared with nothing', async () => {
+    const sky = clearSky(2500)
+    const dead = (t: number) => t >= DECEMBER - 16 * HOUR && t < DECEMBER - 8 * HOUR
+    const own = await december((t) => ({ sun: dead(t) ? null : sky(t), house: house(t) }))
+    const report = await reportOf(own, { end: DECEMBER, hasSite: true, live: live(own) })
+    // Parts of four hours from 20:00 UTC: 04:00 is the third.
+    expect(report.sun.slice(2, 4)).toEqual(['Sun n/a', 'Sun n/a'])
+    expect(report.compared).toBe('none')
+    expect(report.reasons[0]).toContain('solar')
+  })
+})
+
+describe('an idle winter battery', () => {
+  it('is compared, with a dark day that exported nothing', async () => {
+    const own = await december((t) => ({ sun: clearSky(250)(t), house: house(t), battery: 0 }), 6)
+    const report = await reportOf(own, { end: DECEMBER, hasSite: true, live: live(own) })
+    expect(report.reasons).toEqual([])
+    expect(report.compared).toBe('all')
+    expect(`${report.body}${report.content}`).not.toContain('n/a')
+  })
+})
+
+describe('a heat pump off since spring', () => {
+  async function july(offDays: number, during: (t: number) => number | null = () => 0) {
+    const sky = clearSky(3800)
+    const start = JULY - offDays * DAY
+    world = await openWorld(start)
+    const flow = (pump: (t: number) => number | null) => (t: number) => ({
+      sun: sky(t),
+      house: house(t),
+      pump: pump(t),
+    })
+    await world.run(
+      start,
+      start + 2 * HOUR,
+      flow((t) => (t < start + HOUR ? 900 : 0)),
+    )
+    await world.run(JULY - 3 * DAY, JULY + MINUTE, flow(during))
+    return world
+  }
+
+  it.each([20, 80])('for %i days: the curve is full and it used 0 kWh', async (days) => {
+    const own = await july(days)
+    const report = await reportOf(own, { end: JULY, hasSite: true, live: live(own) })
+    expect(report.body).toContain('Heat pump: 0 kWh')
+    expect(report.house.every((line) => /^House [\d.,]+ k?W$/.test(line))).toBe(true)
+    expect(report.title).toBe('Average power, sun and house')
+    expect(`${report.body}${report.content}`).not.toContain('n/a')
+    expect(report.compared).toBe('all')
+  })
+
+  it('that answers nothing any more is unknown, and the house is drawn alone', async () => {
+    const own = await july(20, () => null)
+    const report = await reportOf(own, { end: JULY, hasSite: true, live: live(own) })
+    expect(report.body).toContain('Heat pump: n/a')
+    expect(report.title).toBe('Average power, sun and house without the heat pump')
+    expect(report.house.every((line) => /^House [\d.,]+ k?W$/.test(line))).toBe(true)
+  })
+
+  it.each<readonly [string, (now: EnergySystemStatus) => EnergySystemStatus, number]>([
+    ['was read too long ago', (now) => ({ ...now, lastFetchedAt: JULY - HOUR }), MINUTE],
+    [
+      'has another power',
+      (now) => ({ ...now, heatPump: { powerW: 60, energyKwh: 200.9, todayKwh: null } }),
+      MINUTE,
+    ],
+    [
+      'has a counter that went on',
+      (now) => ({ ...now, heatPump: { powerW: 0, energyKwh: 230, todayKwh: null } }),
+      MINUTE,
+    ],
+    [
+      'comes long after the window',
+      (now) => ({ ...now, lastFetchedAt: JULY + 5 * HOUR }),
+      5 * HOUR,
+    ],
+  ])('is not proven at rest by a live reading that %s', async (_name, change, lateMs) => {
+    const own = await july(20)
+    const report = await reportOf(own, {
+      end: JULY,
+      live: async () => change(own.live()),
+      lateMs,
+    })
+    expect(report.body).toContain('Heat pump: n/a')
+  })
+
+  it('a live reading that fails or hangs costs the proof, one warning and no delay', async () => {
+    const own = await july(20)
+    const failed = await reportOf(own, {
+      end: JULY,
+      live: async () => {
+        throw new Error('hub busy')
+      },
+    })
+    expect(failed.body).toContain('Heat pump: n/a')
+    expect(failed.warn).toHaveBeenCalledTimes(1)
+    const hung = await reportOf(own, { end: JULY, live: () => new Promise(() => undefined) })
+    expect(hung.body).toContain('Heat pump: n/a')
+    expect(hung.warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a week, read in hours', () => {
+  const sky = clearSky(4000)
+  const week = async (sun: (t: number) => number | null) => {
+    world = await openWorld(JULY - 15 * DAY)
+    await world.run(
+      JULY - 15 * DAY,
+      JULY + 5 * MINUTE,
+      (t) => ({ sun: sun(t), house: house(t) }),
+      5 * MINUTE,
+    )
+    return world
+  }
+
+  it('is compared: the first hour of a summer sun is not a sun that was away', async () => {
+    const own = await week(sky)
+    const report = await reportOf(own, {
+      end: JULY,
+      windowHours: 168,
+      hasSite: true,
+      live: live(own),
+    })
+    expect(report.reasons).toEqual([])
+    expect(report.compared).toBe('all')
+  })
+
+  it('is not, when the sun came back at noon', async () => {
+    const dead = (t: number) => t >= JULY - 64 * HOUR && t < JULY - 56 * HOUR
+    const own = await week((t) => (dead(t) ? null : sky(t)))
+    const report = await reportOf(own, {
+      end: JULY,
+      windowHours: 168,
+      hasSite: true,
+      live: live(own),
+    })
+    expect(report.compared).toBe('none')
+    expect(report.reasons[0]).toContain('solar')
+  })
+})

@@ -79,15 +79,27 @@ function agreeingSources(sources: readonly [Share, Share, Share]): readonly [Sha
     total > 100 + SOURCES_TOLERANCE_PCT ||
     (isAll && total < 100 - SOURCES_TOLERANCE_PCT)
   const none = nullShare('inconsistent-inputs')
-  return disagree ? [none, none, none] : sources
+  if (disagree) return [none, none, none]
+  const capped = (share: Share): Share =>
+    share.value === null ? share : valueShare(Math.min(100, share.value))
+  return [capped(sources[0]), capped(sources[1]), capped(sources[2])]
+}
+
+/**
+ * The sun the house used directly. A little under 0 is 0: on a dark day the meters of the grid
+ * count a trace of export that the sun did not make.
+ */
+function solarDirectOf(input: ShareInputs): number | null {
+  const { producedKwh, exportedKwh, chargedKwh, houseKwh } = input
+  if (producedKwh === null || exportedKwh === null || chargedKwh === null) return null
+  const direct = producedKwh - exportedKwh - chargedKwh
+  const trace = ((houseKwh ?? 0) * SOURCES_TOLERANCE_PCT) / 100
+  return direct < 0 && -direct <= trace ? 0 : direct
 }
 
 export function computeEnergyShares(input: ShareInputs): EnergyShares {
   const { producedKwh, exportedKwh, importedKwh, houseKwh, heatPumpKwh } = input
-  const solarDirect =
-    producedKwh === null || exportedKwh === null || input.chargedKwh === null
-      ? null
-      : producedKwh - exportedKwh - input.chargedKwh
+  const solarDirect = solarDirectOf(input)
 
   const selfSufficiency: Share = (() => {
     if (input.hasOwnSource === false) return nullShare('absent')

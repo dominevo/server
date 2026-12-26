@@ -30,7 +30,8 @@ The flag must survive every copy of an attachment between the row and the push: 
 `app-delivery.ts`, then `wire-attachment.ts`, `degrade-engine.ts` (`prepareNotification`) and
 `app-notification-output.ts`. The last three rebuild it field by field and each dropped the flag once.
 Who opens the notification in the app does not see the figures that only the picture holds. An app that draws the content but cannot fetch it shows the text without a
-picture. A photo or a video is never marked: it shows what no block can.
+picture. A photo or a video is never marked: it shows what no block can. Where both name the same
+figure they use the same words ("House peak, without the heat pump"): the reader may get either.
 
 ## Enforcement
 

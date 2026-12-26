@@ -111,4 +111,20 @@ describe('heat pump share: absent is not a failed read', () => {
     const s = computeEnergyShares({ ...base, heatPumpKwh: null, hasHeatPump: true })
     expect(s.heatPumpOfHousePct).toEqual({ value: null, reason: 'missing-input' })
   })
+
+  it('a trace of export on a dark day is no contradiction', () => {
+    const dark = {
+      producedKwh: 0,
+      importedKwh: 12,
+      chargedKwh: 0,
+      dischargedKwh: 0,
+      heatPumpKwh: null,
+      hasHeatPump: false,
+    }
+    const shares = computeEnergyShares({ ...dark, exportedKwh: 0.1, houseKwh: 11.9 })
+    expect(shares.houseFromSolarPct.value).toBe(0)
+    expect(shares.houseFromGridPct.value).toBe(100)
+    const real = computeEnergyShares({ ...dark, exportedKwh: 1, houseKwh: 11 })
+    expect(real.houseFromSolarPct.reason).toBe('inconsistent-inputs')
+  })
 })

@@ -9,7 +9,12 @@
 
 import type { NcTextCatalog } from '../text-catalog.js'
 import { ncSentenceCaseBody } from '../text-compose.js'
-import { directionalPeaks, type PeakFigure, shareText } from './device-report-figures.js'
+import {
+  directionalPeaks,
+  hasHeatPump,
+  type PeakFigure,
+  shareText,
+} from './device-report-figures.js'
 import type { EnergyReport, ReportLine } from './device-report-read.js'
 import type { Share } from './device-report-shares.js'
 
@@ -192,7 +197,7 @@ export function houseSources(texts: NcTextCatalog, report: EnergyReport): readon
     label: label(name),
     // With a share missing nobody knows how much of it the house took, but never more than it used.
     ...(line.kind === 'value' && (isAll || line.value <= house)
-      ? { energy: lineText(texts, line, 'kWh') }
+      ? { energy: lineText(texts, { kind: 'value', value: Math.min(line.value, house) }, 'kWh') }
       : {}),
     ...(isAll ? { share: shareText(texts, share) } : {}),
   }))
@@ -218,7 +223,6 @@ export interface PeakText {
 /** The peaks of the sun and of the house, those the system meters. */
 export function peakTexts(texts: NcTextCatalog, facts: EnergyFacts): readonly PeakText[] {
   const peaks = directionalPeaks(texts, facts.report.peaks, facts.windowHours, facts.timezone)
-  const hasPump = facts.report.heatPumpKwh.kind !== 'absent' || peaks.heatPump.text !== ''
   const valueOf = ({ text, at }: PeakFigure): string =>
     at === ''
       ? text
@@ -229,7 +233,7 @@ export function peakTexts(texts: NcTextCatalog, facts: EnergyFacts): readonly Pe
       name,
       // The meter of the house leaves the heat pump out, and no reading says when both peaked.
       label: texts.text({
-        key: `device-report.peak.${name === 'house' && hasPump ? 'houseWithoutPump' : name}`,
+        key: `device-report.peak.${name === 'house' && hasHeatPump(facts.report) ? 'houseWithoutPump' : name}`,
       }),
       value: valueOf(peaks[name]),
     }))

@@ -96,6 +96,10 @@ export function peakVars(
   return out
 }
 
+/** Whether the system meters a heat pump: then the meter of the house leaves it out. */
+export const hasHeatPump = ({ heatPumpKwh, shares }: EnergyReport): boolean =>
+  heatPumpKwh.kind !== 'absent' || shares.heatPumpOfHousePct.reason !== 'absent'
+
 /** The directional peaks the chart and the friendly variables name. */
 export interface DirectionalPeaks {
   readonly solar: PeakFigure

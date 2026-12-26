@@ -558,6 +558,8 @@ export interface NotificationCenterDeps {
    * device reports (planning#1138). Absent ⇒ rule CRUD still works, no producer ticks.
    */
   readonly deviceReports?: DeviceReportHistoryPort
+  /** The `energy-system` slice of a device as it stands now, for the same reports; null = none yet. */
+  readonly readEnergySystem?: (deviceId: number) => Promise<unknown>
   /**
    * `NcArtifactPlane.publishIndexed` for the device report's infographic: files the PNG
    * and mints the link a notifier backend fetches. Absent ⇒ reports go out as text only.

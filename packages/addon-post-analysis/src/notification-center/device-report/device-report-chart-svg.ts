@@ -176,17 +176,34 @@ function batteryBlock(battery: ChartBattery, top: number): string {
   ].join('')
 }
 
-function listRows(
-  rows: readonly { readonly label: string; readonly valueText: string }[],
-  top: number,
-  step: number,
-): string {
+interface ListRow {
+  readonly label: string
+  readonly valueText: string
+}
+
+const LIST_STEP = 26
+const LIST_SECOND_LINE = 20
+/** A character of the list at 14 px, on average: the renderer measures no text. */
+const LIST_CHAR_W = 7
+
+/** Label and value do not fit beside each other: the value goes on a line of its own. */
+const isTwoLines = ({ label, valueText }: ListRow): boolean =>
+  (label.length + valueText.length + 2) * LIST_CHAR_W > RIGHT_W
+
+const listHeight = (rows: readonly ListRow[]): number =>
+  rows.reduce((sum, row) => sum + LIST_STEP + (isTwoLines(row) ? LIST_SECOND_LINE : 0), 0)
+
+function listRows(rows: readonly ListRow[], top: number): string {
   return rows
     .map((row, i) => {
-      const y = top + i * step
+      const y = top + listHeight(rows.slice(0, i))
       return [
         svgText(RIGHT_X, y, row.label, { size: 14, fill: MUTED }),
-        svgText(RIGHT_X + RIGHT_W, y, row.valueText, { size: 14, weight: '700', anchor: 'end' }),
+        svgText(RIGHT_X + RIGHT_W, y + (isTwoLines(row) ? LIST_SECOND_LINE : 0), row.valueText, {
+          size: 14,
+          weight: '700',
+          anchor: 'end',
+        }),
       ].join('')
     })
     .join('')
@@ -216,12 +233,12 @@ export function renderEnergyChartSvg(input: EnergyChartInput): string {
   }
   if (input.peaks.length > 0) {
     parts.push(heading(RIGHT_X, y, RIGHT_W, input.headings.peaks))
-    parts.push(listRows(input.peaks, y + 32, 26))
-    y += 52 + input.peaks.length * 26
+    parts.push(listRows(input.peaks, y + 32))
+    y += 52 + listHeight(input.peaks)
   }
   if (input.shares.length > 0) {
     parts.push(heading(RIGHT_X, y, RIGHT_W, input.headings.shares))
-    parts.push(listRows(input.shares, y + 32, 26))
+    parts.push(listRows(input.shares, y + 32))
   }
   parts.push('</svg>')
   return parts.join('')

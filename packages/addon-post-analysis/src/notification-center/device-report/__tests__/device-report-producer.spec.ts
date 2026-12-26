@@ -264,19 +264,6 @@ describe('the comparison with the window before (planning#1629)', () => {
     expect(reasonOf(h)).toContain('solar')
   })
 
-  it('a sun that set before the end of the window is no gap', async () => {
-    const isSet = (t: number) => (t - from + 2 * DAY) % DAY >= DAY - 4 * 3_600_000
-    const h = harness({
-      history: fakeHistory({
-        'solar.energyKwh': counterOver((t) => (isSet(t) ? null : produced(t))),
-        'solar.powerW': gaugeOver((t) =>
-          isSet(t) ? null : isSet(t + 300_000) || isSet(t - 300_000) ? 0 : 900,
-        ),
-      }),
-    })
-    expect(await bodyOf(h)).toContain('24 h before')
-  })
-
   it('a window before that cannot be read costs the comparison, not the report', async () => {
     const h = harness({
       history: fakeHistory({

@@ -1012,6 +1012,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
                   publishDeviceReportChart: deviceReportChartPublisher(this.ncArtifactPlane),
                 }
               : {}),
+            readEnergySystem: (deviceId: number) =>
+              api.deviceState.getCapSlice.query({ deviceId, capName: 'energy-system' }),
             deviceReports: {
               listSeries: (deviceId: number) => api.deviceHistory.listSeries.query({ deviceId }),
               query: (input: DeviceReportQueryInput) =>

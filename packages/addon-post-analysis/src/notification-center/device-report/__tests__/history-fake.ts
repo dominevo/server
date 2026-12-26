@@ -1,5 +1,5 @@
 /** A scripted `device-history` for the device-report specs: answers per series key. */
-import type { DeviceHistoryQueryResult } from '@dominevo/types'
+import type { CapabilityHistoryField, DeviceHistoryQueryResult } from '@dominevo/types'
 import {
   type DeviceReportHistoryPort,
   deviceReportWindow,
@@ -7,6 +7,13 @@ import {
   type PeakLine,
   type PowerPeaks,
 } from '../device-report-read.js'
+import { decideCapture } from '../../../../../system/src/builtins/device-history/capture/capture-filter.js'
+import { rollupPoints } from '../../../../../system/src/builtins/device-history/query/point-shape.js'
+import {
+  combineRows,
+  rawToFiveMinuteRows,
+  type RollupRow,
+} from '../../../../../system/src/builtins/device-history/rollup/rollup-math.js'
 import { computeEnergyShares } from '../device-report-shares.js'
 
 type Point = DeviceHistoryQueryResult['series'][number]['points'][number]
@@ -30,7 +37,7 @@ export interface FakeQueryInput {
   readonly key: string
   readonly from: number
   readonly to: number
-  readonly resolution: '5m' | '1h'
+  readonly resolution: 'raw' | '5m' | '1h'
 }
 
 /** A counter read: `deltas` become points, `before` the value held before the window. */
@@ -118,7 +125,9 @@ export interface StoredCounter {
   readonly buckets: readonly { readonly t: number; readonly delta: number }[]
 }
 
-const TIER_MS = { '5m': 300_000, '1h': 3_600_000 } as const
+/** `raw` is only ever asked for the minutes after the window: one instant stands for it. */
+const TIER_MS = { raw: 60_000, '5m': 300_000, '1h': 3_600_000 } as const
+const NO_SERIES = { scope: '', before: null, derivedFrom: null }
 
 /** An answer that depends on the window asked for. */
 export type ScriptedRead = (input: FakeQueryInput) => DeviceHistoryQueryResult
@@ -189,22 +198,74 @@ export function powerResult(
   }
 }
 
-/** A gauge of the 5-minute tier: `at` answers a bucket's mean, or null for a bucket with no row. */
+const GAUGE: CapabilityHistoryField = { kind: 'gauge', unit: 'W', deadband: 50 }
+const FIVE_MINUTES = TIER_MS['5m']
+/** What a working part moves by, up and down around its mean: never still for the recorder. */
+const WOBBLE_W = 30
+
+/**
+ * A power gauge as the REAL recorder and rollup make it: `at` answers the mean watts of five
+ * minutes, or null when the sensor says nothing. A steady value writes no row, and the value held
+ * at the start of a bucket counts in its `min` and `max`.
+ */
 export function gaugeOver(at: (t: number) => number | null, held?: number): ScriptedRead {
   return ({ from, to, resolution }) => {
+    if (resolution === 'raw')
+      return { resolution, truncated: false, series: [{ ...NO_SERIES, points: [] }] }
     const width = TIER_MS[resolution]
-    const points: Point[] = []
-    for (let t = Math.floor(from / width) * width; t <= to; t += width) {
-      const w = at(t)
-      if (w !== null) points.push(point(t, { min: w, max: w, mean: w, twMean: w, last: w }))
+    const start = Math.floor(from / width) * width
+    const carryIn = held === undefined ? null : { ts: start - width, value: held }
+    let recorded = carryIn
+    const points: { ts: number; value: number }[] = []
+    for (let t = start; t <= to; t += FIVE_MINUTES) {
+      const mean = at(t)
+      if (mean === null) continue
+      const wobble = Math.abs(mean) < 100 ? 0 : WOBBLE_W
+      for (const reading of [
+        { ts: t, value: mean + wobble },
+        { ts: t + FIVE_MINUTES / 2, value: mean - wobble },
+      ]) {
+        if (decideCapture(GAUGE, recorded, reading.value, reading.ts).action !== 'emit') continue
+        recorded = reading
+        points.push(reading)
+      }
     }
-    const before = held === undefined ? null : { t: from - width, value: held, state: null }
+    const fine = rawToFiveMinuteRows({ seriesId: 1, points, carryIn, horizon: to + 1 })
+    const rows = resolution === '5m' ? fine : hoursOf(fine, held ?? null, to + 1)
     return {
       resolution,
       truncated: false,
-      series: [{ scope: '', before, derivedFrom: null, points }],
+      series: [
+        {
+          scope: '',
+          before: carryIn === null ? null : { t: carryIn.ts, value: carryIn.value, state: null },
+          derivedFrom: null,
+          points: [...rollupPoints(rows, { kind: 'gauge', values: null }, held ?? null)],
+        },
+      ],
     }
   }
+}
+
+function hoursOf(
+  fine: readonly RollupRow[],
+  held: number | null,
+  horizon: number,
+): readonly RollupRow[] {
+  const hour = TIER_MS['1h']
+  let carryIn = held
+  return [...new Set(fine.map((row) => Math.floor(row.bucketStart / hour) * hour))].flatMap(
+    (windowStart) => {
+      const windowEnd = windowStart + hour
+      const rows = fine.filter(
+        (row) => row.bucketStart >= windowStart && row.bucketStart < windowEnd,
+      )
+      const own = { seriesId: 1, windowStart, windowEnd, childWidthMs: FIVE_MINUTES, rows }
+      const row = combineRows({ ...own, carryIn, horizon })
+      carryIn = row?.last ?? carryIn
+      return row === null ? [] : [row]
+    },
+  )
 }
 
 /** A report as the read step answers it, for the specs of the figures, chart and delivery. */

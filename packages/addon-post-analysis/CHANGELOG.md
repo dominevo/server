@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An occupancy notification says the count against the threshold with the count before, and how long the zone had been free or occupied; opened, it shows them as figures, with the AI check when a model looked at the picture.
 - The timelapse notification says how many people, vehicles and animals the window held and when the last person came; opened, it shows the counts beside those of the day before and the main moments. A quiet night says so.
 - The energy summary says its result in one sentence, compares it with the window before, and draws figures, power over the day, sources of the house and peaks when opened
+- The energy summary knows that a heat pump, a battery or the sun is at rest from what the system says now and from sunset, so an evening report has no missing hours; when the heat pump cannot be read the house is drawn without it
 
 ### Fixed
 

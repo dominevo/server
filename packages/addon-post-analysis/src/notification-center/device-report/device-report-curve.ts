@@ -24,8 +24,13 @@ export interface CurvePart {
   readonly fromMs: number
   /** Mean watts. */
   readonly solarW: ReportLine
-  /** The heat pump included, as in the total of the house. */
   readonly houseW: ReportLine
+}
+
+export interface PowerCurve {
+  readonly parts: readonly CurvePart[]
+  /** True when the pump could not be read: the house is drawn without it, and the title says so. */
+  readonly omitsHeatPump: boolean
 }
 
 /** Whole buckets of either tier, and no more than {@link MAX_PARTS} of them in the window. */
@@ -37,42 +42,52 @@ function partWidth(windowMs: number): number {
 }
 
 /** The house and its heat pump together, where both are known. */
-function wholeHouse(
-  { house, heatPump }: CurveReads,
-  window: ReadWindow,
+function together(
+  house: ReadonlyMap<number, number>,
+  pump: ReadonlyMap<number, number>,
 ): ReadonlyMap<number, number> {
-  const own = knownPower(house, window)
-  if (heatPump === null) return own
-  const pump = knownPower(heatPump, window)
   return new Map(
-    [...own].flatMap(([t, value]): [number, number][] => {
+    [...house].flatMap(([t, value]): [number, number][] => {
       const pumped = pump.get(t)
       return pumped === undefined ? [] : [[t, value + pumped]]
     }),
   )
 }
 
-export function powerCurve(window: ReadWindow, reads: CurveReads): readonly CurvePart[] {
+export function powerCurve(window: ReadWindow, reads: CurveReads): PowerCurve {
   const hasSolar = reads.solar.power.kind !== 'absent'
   const hasHouse = reads.house.power.kind !== 'absent'
-  if (!hasSolar && !hasHouse) return []
-  const solar = knownPower(reads.solar, window)
-  const house = wholeHouse(reads, window)
+  if (!hasSolar && !hasHouse) return { parts: [], omitsHeatPump: false }
   const width = partWidth(window.toMs - window.fromMs)
-  const lineOf = (known: ReadonlyMap<number, number>, fromMs: number, toMs: number): ReportLine => {
-    const values = [...known].flatMap(([t, value]) => (t >= fromMs && t < toMs ? [value] : []))
-    const buckets = (toMs - fromMs) / window.bucketMs
-    if (values.length === 0 || values.length < buckets * MIN_READ_SHARE) return { kind: 'unknown' }
-    return { kind: 'value', value: values.reduce((sum, own) => sum + own, 0) / values.length }
-  }
   const starts: number[] = []
   for (let from = window.fromMs; from < window.toMs; from += width) starts.push(from)
-  return starts.map((fromMs) => {
-    const toMs = Math.min(fromMs + width, window.toMs)
-    return {
+  const linesOf = (known: ReadonlyMap<number, number>): readonly ReportLine[] =>
+    starts.map((fromMs) => {
+      const toMs = Math.min(fromMs + width, window.toMs)
+      const values = [...known].flatMap(([t, value]) => (t >= fromMs && t < toMs ? [value] : []))
+      const buckets = (toMs - fromMs) / window.bucketMs
+      if (values.length === 0 || values.length < buckets * MIN_READ_SHARE)
+        return { kind: 'unknown' }
+      return { kind: 'value', value: values.reduce((sum, own) => sum + own, 0) / values.length }
+    })
+  const solar = linesOf(knownPower(reads.solar, window))
+  const ownHouse = knownPower(reads.house, window)
+  const alone = linesOf(ownHouse)
+  const whole =
+    reads.heatPump === null
+      ? alone
+      : linesOf(together(ownHouse, knownPower(reads.heatPump, window)))
+  // One series all along: a house with its pump in some parts and without in others reads as a change.
+  const omitsHeatPump = whole.some(
+    (line, at) => line.kind === 'unknown' && alone[at]?.kind === 'value',
+  )
+  const house = omitsHeatPump ? alone : whole
+  return {
+    omitsHeatPump,
+    parts: starts.map((fromMs, at) => ({
       fromMs,
-      solarW: hasSolar ? lineOf(solar, fromMs, toMs) : { kind: 'absent' },
-      houseW: hasHouse ? lineOf(house, fromMs, toMs) : { kind: 'absent' },
-    }
-  })
+      solarW: (hasSolar ? solar[at] : undefined) ?? { kind: 'absent' },
+      houseW: (hasHouse ? house[at] : undefined) ?? { kind: 'absent' },
+    })),
+  }
 }

@@ -18,7 +18,12 @@ import {
   type EnergyChartInput,
   renderEnergyChartSvg,
 } from './device-report-chart-svg.js'
-import { directionalPeaks, type PeakFigure, shareText } from './device-report-figures.js'
+import {
+  directionalPeaks,
+  hasHeatPump,
+  type PeakFigure,
+  shareText,
+} from './device-report-figures.js'
 import type { EnergyReport, ReportLine } from './device-report-read.js'
 import type { Share } from './device-report-shares.js'
 
@@ -117,7 +122,10 @@ export function buildEnergyChartInput(
   const peaks: ChartPeakRow[] = peakSpec
     .filter(({ fig }) => fig.text !== '')
     .map(({ key, fig }) => ({
-      label: t(`peak.${key}`),
+      label:
+        key === 'house' && hasHeatPump(report)
+          ? texts.text({ key: 'device-report.peak.houseWithoutPump' })
+          : t(`peak.${key}`),
       valueText: fig.at === '' ? fig.text : t('peak.at', { value: fig.text, time: fig.at }),
     }))
 

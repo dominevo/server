@@ -100,7 +100,7 @@ function figureOf(
 }
 
 function curveBlock(texts: NcTextCatalog, facts: EnergyFacts): NotificationBlock[] {
-  const { curve } = facts.report
+  const { curve, curveOmitsHeatPump } = facts.report
   const lines = curve.flatMap(({ solarW, houseW }) => [solarW, houseW])
   if (!lines.some(({ kind }) => kind === 'value')) return []
   const watts = (name: 'solar' | 'house', line: ReportLine): string[] => {
@@ -123,9 +123,8 @@ function curveBlock(texts: NcTextCatalog, facts: EnergyFacts): NotificationBlock
   const [first] = curve
   const which =
     first?.solarW.kind === 'absent' ? 'house' : first?.houseW.kind === 'absent' ? 'solar' : 'both'
-  return [
-    { kind: 'steps', title: labelOf(texts, `curve.title.${which}`), steps: curve.map(stepOf) },
-  ]
+  const title = `curve.title.${which}${curveOmitsHeatPump && which !== 'solar' ? 'WithoutPump' : ''}`
+  return [{ kind: 'steps', title: labelOf(texts, title), steps: curve.map(stepOf) }]
 }
 
 function batteryRow(
