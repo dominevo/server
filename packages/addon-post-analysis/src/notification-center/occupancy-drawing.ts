@@ -5,7 +5,12 @@
 import { type IScopedLogger, notificationTextClosed } from '@dominevo/types'
 import { bodyOverContent } from './body-over-content.js'
 import { closedMoreWords, drawnContent, rowDrawing } from './drawn-content.js'
-import { occupancyBlocks, type OccupancyFacts, type OccupancyVerdict } from './occupancy-content.js'
+import {
+  occupancyBlocks,
+  type OccupancyFacts,
+  type OccupancyVerdict,
+  saysPlace,
+} from './occupancy-content.js'
 import { occupancyDebugBlock, type OccupancyDebugRow } from './occupancy-debug.js'
 import type { NcOutboxEntry, NcOutboxOccupancySubject } from './outbox.js'
 import { templatePlaceholders } from './render-template.js'
@@ -56,8 +61,11 @@ export interface OccupancyDrawingInput {
   readonly logger: IScopedLogger
   readonly texts: NcTextCatalog
   readonly narration: NcRuleAiOutcome | null
-  /** The body the row is sent with. */
+  /** The title and the body the row is sent with. */
+  readonly title: string
   readonly body: string
+  /** The zone or the camera. Drawn when the words shown with the drawing do not say it. */
+  readonly place?: string
   /** What a target with `debugTools` is told besides; empty for any other. */
   readonly debug?: readonly OccupancyDebugRow[]
   /** The zone the hours are told in. Absent = the host's. */
@@ -67,23 +75,39 @@ export interface OccupancyDrawingInput {
 /** The row with what it draws; any other row, or one that cannot be drawn, as it is. */
 export function withOccupancyDrawing(
   entry: NcOutboxEntry,
-  { logger, texts, narration, body, debug = [], timezone }: OccupancyDrawingInput,
+  {
+    logger,
+    texts,
+    narration,
+    title,
+    body,
+    place = '',
+    debug = [],
+    timezone,
+  }: OccupancyDrawingInput,
 ): NcOutboxEntry {
   const { subject, template } = entry.payload
   const { occupancy } = subject
   if (occupancy === undefined) return entry
-  const ours = bodyOverContent(texts, entry, OCCUPANCY_BODY_KEY) === 'list'
+  const kind = bodyOverContent(texts, entry, OCCUPANCY_BODY_KEY)
+  const ours = kind === 'list'
   // Words of the rule's author, or of the operator in the catalog, are shown with the drawing
   // under them: it leaves out what they say (D1230).
   const said = ours
     ? []
     : templatePlaceholders(template?.body ?? texts.raw(OCCUPANCY_BODY_KEY) ?? '')
+  // A body of ours is hidden once opened, so only the title counts then.
+  const shown = ours ? [title] : [title, body]
+  const unsaid = shown.some((text) => saysPlace(text, place, texts.language)) ? '' : place
+  // The summary among other words says all of the drawing but the debug rows.
+  const debugOnly = kind === 'mixed' && debug.length > 0
   const drawn = drawnContent({
     logger,
     texts,
     deviceId: entry.deviceId,
     meta: { ruleId: entry.ruleId, message: 'occupancy' },
     blocks: () => {
+      if (debugOnly) return [occupancyDebugBlock(texts, debug)]
       const drawing = occupancyBlocks(
         texts,
         occupancyFacts(occupancy, subject, timezone),
@@ -93,6 +117,7 @@ export function withOccupancyDrawing(
           // What the model wrote is always in a body of theirs.
           verdict: !ours,
         },
+        unsaid,
       )
       if (debug.length === 0) return drawing
       return [...(drawing ?? []), occupancyDebugBlock(texts, debug)]
@@ -102,6 +127,6 @@ export function withOccupancyDrawing(
   const drawing =
     ours && drawn.closed !== undefined
       ? { ...drawn, closed: notificationTextClosed(body, closedMoreWords(texts)) }
-      : { content: drawn.content }
+      : { content: drawn.content, ...(debugOnly ? { besideBody: true as const } : {}) }
   return { ...entry, payload: { ...entry.payload, ...rowDrawing(drawing) } }
 }

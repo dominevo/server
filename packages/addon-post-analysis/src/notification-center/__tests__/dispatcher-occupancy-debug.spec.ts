@@ -201,6 +201,16 @@ describe('an occupancy change to the app', () => {
     expect(body).not.toContain('Attesa di conferma')
   })
 
+  it('keeps them when the author put the summary among other words, and draws no more than that', async () => {
+    const template = { body: 'Attenzione: {{occupancySummary}}' }
+    const { drawn, body } = await sent(app, row({ template }))
+    expect(body).toMatch(/^Attenzione: 2 veicoli/)
+    const words = JSON.stringify(drawn)
+    expect(words).toContain('Attesa di conferma')
+    expect(words).not.toContain('2 su 2')
+    expect((await sent(app, row({ template, targetSettings: undefined }))).drawn).toBeUndefined()
+  })
+
   it('has none of it without the flag', async () => {
     const { drawn, sets } = await sent(app, withoutFlag())
     expect(drawn).toBeDefined()

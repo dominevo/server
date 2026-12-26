@@ -4502,7 +4502,9 @@ gives back words and blocks; `occupancy-drawing.ts` reads the facts off the row.
 
 - **Title**: the zone (or the camera) and its state. **Text**, the variable `{{occupancySummary}}`: the count
   against the count of the rule with the count before, then how long the other state had lasted. A title that
-  does not say where (the rule's own, usually) puts the zone or the camera in front of the text.
+  does not say where (the rule's own, usually) puts the zone or the camera in front of the text, and in the
+  title of the figures ("Parking · At 18:42"): the opened view hides that text. Words of the author around the
+  summary get no place added: they say it with `{{scope}}` where they want it.
 - **Drawn, once opened** (`figures`, under the hour of the change): the count, the duration with its start,
   and the AI check only when a model answered. A short reason of a "yes" is quoted in its tile; any other
   has a row. It is drawn when it is SENT, because only then is the answer known.
@@ -4536,6 +4538,7 @@ bar" below). `occupancy-debug.ts` words it; the row freezes it as `occupancy.deb
   for its members that draw no content): zone, count before and
   after, threshold, confirmation wait, each counted box with its score, which one changed, the detector model,
   and the AI check's question, answer and reason.
+- **A body with the summary among other words** draws these rows and nothing else.
 - **What is not known is said so, or left out.** A parked object keeps no score and no detector model. "Which one
   changed" is said not to be known when the baseline was lost at a restart, and when more boxes came or went than the count
   moved by. A score is the one at the picture's instant, not at the confirmation.
@@ -4554,7 +4557,7 @@ no store and no target. The renderer collects the facts, `timelapse-delivery.ts`
 | nothing detected | "Nothing to report" | nothing |
 | nothing detected, and detection is off or its switch could not be read (`unwatched`) | the hours alone; `{{detections}}` is empty | nothing |
 | nothing detected and less than 90% recorded | "Nothing detected, the recordings cover N%" | nothing |
-| a read of the detections failed | "The detections could not be read" | nothing |
+| a read of the detections failed | "The detections could not be read"; the variables of the counts are empty | nothing |
 
 - **The day before** is a second read of the same hours, on the same recording profile
   (`countDayBefore`). A failed read, a day recorded for less than 90%, a window longer than a day, or a day on

@@ -305,6 +305,17 @@ describe('TimelapseScheduler.tick', () => {
     expect(readTimelapseGeneratedAt(stored, 101)).toBeGreaterThan(0)
   })
 
+  it('a window nobody watched is sent as one, not as a quiet window', async () => {
+    const { render } = h
+    const unwatched = await makeHarness({
+      render: async (...args) => ({ ...(await render(...args)), unwatched: true }),
+    })
+    await seed(unwatched)
+    await unwatched.scheduler.tick()
+    const body = unwatched.enqueue.mock.calls[0]?.[0][0]?.payload.template?.body
+    expect(body).toMatch(/^\d\d:\d\d\u2013\d\d:\d\d$/)
+  })
+
   it('skips a disabled rule entirely', async () => {
     await seed(h, { enabled: false })
     const report = await h.scheduler.tick()
