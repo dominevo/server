@@ -13,13 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A list an addon sends without a text of its own reaches email, chat and push notifiers row by row in their own format, not as one text cut for all of them
 - The default length of an AI description for a Zentik target is 12 words, for the 500 characters that service takes
+- In the Notifications app, people who are not administrators see, add, change, test and delete their own notifiers instead of getting an error
+- The Notifications app offers a person only the device types they may add, and shows what an administrator set as such
+- The Notifications app asks for a device's saved passwords again when its account or recipient changes
 
-## [0.1.101] - 2026-12-26
-
-### Changed
-
-- Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, the remaining steps of that action or automation do not run, and the Alarm page of the app says that nothing was armed
-- Arming outside a mode's schedule while its siren is due to end disarmed says that nothing was armed
 ### Added
 
 - Notifications app: a group shows its own picture, notifications you scroll past are marked read, the list remembers compact or expanded, and a notification whose text was removed says so
@@ -33,11 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: an image address you are typing, or a file you are choosing, is kept while the group is being created
 - Notifications app: a notification you delete no longer comes back when the list refreshes at the same moment
 
+## [0.1.101] - 2026-12-26
+
 ### Changed
 
-- In the Notifications app, people who are not administrators see, add, change, test and delete their own notifiers instead of getting an error
-- The Notifications app offers a person only the device types they may add, and shows what an administrator set as such
-- The Notifications app asks for a device's saved passwords again when its account or recipient changes
+- Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, the remaining steps of that action or automation do not run, and the Alarm page of the app says that nothing was armed
+- Arming outside a mode's schedule while its siren is due to end disarmed says that nothing was armed
 
 ## [0.1.100] - 2026-12-26
 

@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Internal: the tests now check the library's calls against the hub's own rules for stored data; nothing changes in use
+
 ## [0.1.56] - 2026-12-26
 
 ### Fixed
 
 - Followed and searched titles are matched to the items of the library in batches, instead of one database lookup per title
-### Changed
-
-- Internal: the tests now check the library's calls against the hub's own rules for stored data; nothing changes in use
 
 ## [0.1.55] - 2026-12-26
 

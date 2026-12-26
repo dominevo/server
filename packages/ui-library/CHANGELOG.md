@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for a person's own notifiers and notification groups
+
 ## [0.1.114] - 2026-12-26
 
 ### Changed
@@ -19,9 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The generated hooks for the internal sign-in methods of user-management are gone
-### Changed
-
-- Generated hooks for a person's own notifiers and notification groups
 
 ## [0.1.113] - 2026-12-26
 

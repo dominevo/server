@@ -12,10 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
+- CapCaller says when an administrator signed in themselves (interactive)
+- notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
+- A notifier kind declares what a person who is not an administrator may do with it
+- The settings store refuses a filter with a condition it does not know, instead of ignoring it
 
 ### Fixed
 
 - In widgets that use the design the hub sends for a device, Open and Close of a garage door or a gate open the app and ask first instead of moving at one tap; Stop still runs at once, and the position is shown but no longer moved from there.
+
+### Added
+
+- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
 
 ## [0.1.153] - 2026-12-26
 
@@ -28,15 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
 - A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
 - The user-management methods that check a password or a two-factor code, or issue an account link, are internal to the hub and answer no API call any more
-### Added
-
-- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
-
-### Changed
-
-- CapCaller says when an administrator signed in themselves (interactive)
-- notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
-- A notifier kind declares what a person who is not an administrator may do with it
 
 ## [0.1.152] - 2026-12-26
 
@@ -48,8 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
 - readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
-- The user-management methods that check a password or a two-factor code, or issue an account link, are internal to the hub and answer no API call any more
-- The settings store refuses a filter with a condition it does not know, instead of ignoring it (#1626)
 
 ## [0.1.151] - 2026-12-26
 

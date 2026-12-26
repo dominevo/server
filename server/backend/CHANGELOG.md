@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A paired agent can no longer use the hub's functions for users, passkeys, sign-in tokens and device certificates; it can still read the user list.
+- A person who deletes something still in use is told so without the names of what uses it; only an administrator sees them
+- A stored password or key belongs to one addon, also when addons share a process. Update the agents together with the hub: until an agent is updated, addons that share a process there cannot read their stored keys; nothing has to be entered again.
+
+### Fixed
+
+- An agent can speak only for the addons that may run on agents, and provides only what those addons declare: never a way to sign in, the device list or the shares. What it is refused is named in the hub log.
+- A registration the hub cannot read is refused and named in the hub log; it no longer stops the hub from starting, and the other agents are not affected.
+- An agent can no longer change the settings of a device through an addon that runs inside the hub.
+- A function provided both by the hub and by an agent is answered by the hub, unless you chose the agent's.
+- The settings store no longer accepts the names of the storage engine's own tables, from any addon, and it refuses an input that does not match its definition.
 
 ## [0.1.223] - 2026-12-26
 
@@ -39,9 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
 - The API no longer returns a password hash to anybody
-### Changed
-
-- A person who deletes something still in use is told so without the names of what uses it; only an administrator sees them
 
 ## [0.1.222] - 2026-12-26
 
@@ -54,19 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An alarm notification too large for a phone keeps Disarm as its last button (#1550)
 - A widget can use the least and the most a value was today, on the hub's day, only for values the person can already read
 - Grids of devices can have a title of their own; an app that does not know titles does not remove it
-- A paired agent can no longer use the hub's functions for users, passkeys, sign-in tokens and device certificates; it can still read the user list.
-- A stored password or key belongs to one addon, also when addons share a process. Update the agents together with the hub: until an agent is updated, addons that share a process there cannot read their stored keys; nothing has to be entered again.
 
 ### Fixed
 
 - An account link gives only what was consented to: signing in, passkeys, two-factor sign-in and the password need a real sign-in
-- The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
-- The API no longer returns a password hash to anybody
-- An agent can speak only for the addons that may run on agents, and provides only what those addons declare: never a way to sign in, the device list or the shares. What it is refused is named in the hub log.
-- A registration the hub cannot read is refused and named in the hub log; it no longer stops the hub from starting, and the other agents are not affected.
-- An agent can no longer change the settings of a device through an addon that runs inside the hub.
-- A function provided both by the hub and by an agent is answered by the hub, unless you chose the agent's.
-- The settings store no longer accepts the names of the storage engine's own tables, from any addon, and it refuses an input that does not match its definition.
 
 ## [0.1.221] - 2026-12-26
 
