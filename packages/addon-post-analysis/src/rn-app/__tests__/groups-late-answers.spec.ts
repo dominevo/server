@@ -284,6 +284,51 @@ describe('an answer that comes after its page was left', () => {
       groupId: 'g-new',
     })
   })
+  it('a created group keeps the address being typed for its image, and brings that image over', async () => {
+    const created = hold('createOwn')
+    await press('New group')
+    await type('Name', 'Pets')
+    await press('Create group')
+    await press('Image')
+    await press('From web address')
+    await type('Address of the image', 'https://example.com/pe')
+    await created({ id: 'g-new' })
+    expect(host.querySelector('[data-field="Address of the image"]')?.textContent).toBe(
+      'https://example.com/pe',
+    )
+    await type('Address of the image', 'https://example.com/pets.png')
+    await press('Use this address')
+    expect(state.calls.find((c) => c.method === 'importImageUrl')?.input).toEqual({
+      groupId: 'g-new',
+      url: 'https://example.com/pets.png',
+    })
+    expect(calls('createOwn')).toBe(1)
+  })
+  it('a created group keeps the file chooser that is open, and gets the file', async () => {
+    const created = hold('createOwn')
+    const picked = later()
+    state.pick = picked.promise
+    await press('New group')
+    await type('Name', 'Pets')
+    await press('Create group')
+    await press('Image')
+    await press('Choose an image')
+    await created({ id: 'g-new' })
+    await picked.give()
+    expect(page()).toBe('Frame the image')
+    expect(state.uploaded).toEqual(['h1'])
+  })
+  it('a created group whose image was not chosen after all is finished by going back', async () => {
+    const created = hold('createOwn')
+    await press('New group')
+    await type('Name', 'Pets')
+    await press('Create group')
+    await press('Image')
+    await created({ id: 'g-new' })
+    await press('Close')
+    expect(page()).toBeUndefined()
+    expect(calls('createOwn')).toBe(1)
+  })
   it('a created group gets the image chosen while it was being created', async () => {
     const created = hold('createOwn')
     await press('New group')

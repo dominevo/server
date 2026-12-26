@@ -91,7 +91,8 @@ export function NewGroupPage({
     }
   }
 
-  if (made !== null) {
+  // The group may be created while its picture is being chosen: the chooser stays as it is until a choice is made.
+  if (made !== null && !choosing) {
     return (
       <GroupImagePage
         groupId={made}
@@ -106,11 +107,15 @@ export function NewGroupPage({
     )
   }
   if (choosing) {
+    const leave = (): void => {
+      if (made !== null && picked === null) finish()
+      else setChoosing(false)
+    }
     return (
       <SheetFrame
         title={t('app.groups.image.title')}
-        onBack={() => setChoosing(false)}
-        onClose={() => setChoosing(false)}
+        onBack={leave}
+        onClose={leave}
         testID="nc-group-image-choose"
       >
         <Muted text={t('app.groups.image.later')} />
