@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Summaries, grouped notifications and updates are drawn as lists, updates with a section per node; a notification an app raises carries the app's icon
-- A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
-- A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
-
 ### Added
 
 - A camera can keep part of its picture out of the alarm: a detection in an excluded alarm zone triggers nothing, and it triggers as soon as the subject walks out.
@@ -26,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: everybody can create, change and delete their own notification groups, not administrators alone
 - Notifications app: an image address you are typing, or a file you are choosing, is kept while the group is being created
 - Notifications app: a notification you delete no longer comes back when the list refreshes at the same moment
+
+### Changed
+
+- Summaries, grouped notifications and updates are drawn as lists, updates with a section per node; a notification an app raises carries the app's icon
+- A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
+- A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
+- In the Notifications app, people who are not administrators see, add, change, test and delete their own notifiers instead of getting an error
 
 ## [0.1.98] - 2026-12-25
 

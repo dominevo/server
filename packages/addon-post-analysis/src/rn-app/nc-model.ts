@@ -303,8 +303,6 @@ export function buildSnoozeInput(draft: SnoozeDraft): {
 
 // ── Notifiers (the person's own push devices) ──────────────────────────────
 
-/** The record key the hub stamps with the owner's user id. */
-export const NC_TARGET_OWNER_KEY = 'ownerUserId'
 /** The addon whose instances are notifier targets. */
 export const NOTIFIERS_ADDON_ID = 'notifiers'
 /** The notification groups' addon and instance kind (`NOTIFIER_GROUP_ADDON_ID` / `NOTIFIER_GROUP_KIND` of `@dominevo/types`, which the app bundle cannot import whole). */
@@ -320,14 +318,6 @@ export const NcTargetInstanceSchema = z.object({
 })
 export type NcTargetInstance = z.infer<typeof NcTargetInstanceSchema>
 export const NcTargetInstanceListSchema = z.array(NcTargetInstanceSchema)
-
-/** Own rows only, failing closed: a row is the person's only when its owner key is their id. */
-export function ownTargets(
-  rows: readonly NcTargetInstance[],
-  userId: string,
-): readonly NcTargetInstance[] {
-  return rows.filter((row) => row.formValues[NC_TARGET_OWNER_KEY] === userId)
-}
 
 // ── Errors ─────────────────────────────────────────────────────────────────
 

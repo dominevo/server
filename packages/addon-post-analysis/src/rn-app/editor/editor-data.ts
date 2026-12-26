@@ -14,7 +14,8 @@ import { z } from 'zod'
 import type { NodeDirectory } from '@dominevo/types'
 import type { NcInstalledPackageLike } from '@dominevo/types'
 import { callAddonAction, callNcAction, useNcMe, useNcRead, type NcData } from '../nc-api.js'
-import { NOTIFIERS_ADDON_ID, NcTargetInstanceListSchema, ownTargets } from '../nc-model.js'
+import { NOTIFIERS_ADDON_ID } from '../nc-model.js'
+import { readOwnNotifiers } from '../nc-target-writes.js'
 import { choicesFrom } from '../form/choices.js'
 import {
   NcConditionCatalogResultSchema,
@@ -298,21 +299,11 @@ export function useNcTemplatePreview(
   return queryOf(read)
 }
 
-/**
- * The person's own notifiers, as the editor's `Target` rows.
- */
+/** The person's own notifiers, as the editor's `Target` rows. */
 export function useNcTargets(): QueryLike<Target[]> {
   const client = useCapClient()
-  const me = useNcMe()
-  const userId = me.data?.id
-  const read = useNcRead(userId === undefined ? null : `editor:targets:${userId}`, async () => {
-    const rows = NcTargetInstanceListSchema.parse(
-      await client.query('integrationInstances', 'listInstances', {
-        addonId: NOTIFIERS_ADDON_ID,
-        mine: true,
-      }),
-    )
-    const notifiers = ownTargets(rows, userId ?? '').map(
+  const read = useNcRead('editor:targets', async () =>
+    (await readOwnNotifiers(client)).map(
       (row): Target => ({
         id: row.id,
         name: row.name,
@@ -321,13 +312,9 @@ export function useNcTargets(): QueryLike<Target[]> {
         enabled: row.enabled !== false,
         config: { ...row.formValues },
       }),
-    )
-    return notifiers
-  })
-  const slice = queryOfSelect(read, (answer) => answer)
-  return me.error !== null && me.data === undefined
-    ? { ...slice, isError: true, isPending: false }
-    : slice
+    ),
+  )
+  return queryOf(read)
 }
 
 /** pending | admin | not-admin | unknown, from the hub's own `auth.me` answer. */
