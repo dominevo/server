@@ -85,6 +85,10 @@ function provider(): INotificationGroupsProvider {
     revealMagicCode: unused,
     rotateMagicCode: unused,
     revokeMagicCode: unused,
+    listOwn: unused,
+    createOwn: unused,
+    updateOwn: unused,
+    deleteOwn: unused,
   }
 }
 

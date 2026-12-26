@@ -13045,6 +13045,42 @@ export function createCapRouter_notificationGroups(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.clearImage(methodInput as any)
       }),
+    listOwn: protectedProcedure
+      .input(notificationGroupsCapability.methods.listOwn.input.loose())
+      .output(notificationGroupsCapability.methods.listOwn.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listOwn(methodInput as any)
+      }),
+    createOwn: protectedProcedure
+      .input(notificationGroupsCapability.methods.createOwn.input.loose())
+      .output(notificationGroupsCapability.methods.createOwn.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.createOwn(methodInput as any)
+      }),
+    updateOwn: protectedProcedure
+      .input(notificationGroupsCapability.methods.updateOwn.input.loose())
+      .output(notificationGroupsCapability.methods.updateOwn.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updateOwn(methodInput as any)
+      }),
+    deleteOwn: protectedProcedure
+      .input(notificationGroupsCapability.methods.deleteOwn.input.loose())
+      .output(notificationGroupsCapability.methods.deleteOwn.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.deleteOwn(methodInput as any)
+      }),
   })
 }
 

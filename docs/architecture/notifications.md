@@ -5604,13 +5604,20 @@ The fields, the answers and the examples: "The notification API", "The outside d
 
 ### Personal groups: a person's own, one gate ([D1218](../decisions/adr-1218-a-person-keeps-personal-notifier-groups-one-gate-lets-an-administrator-or-the-owner-act-on-a-group.md))
 
-A regular user creates, edits and deletes their own groups through `integrationInstances` on
-`core-notifier` (`kind: 'group'`); the door is user-scoped, lists a person only their rows and an
-administrator all. The door stamps `ownerUserId` and `personal: true` from the session (never from
-input; an administrator cannot clear the marker). A group with no owner or no marker, every group
-that existed before, is an administrator group: administrators only, members unrestricted, no
-re-check, no migration.
+A regular user lists, creates, edits and deletes their own groups through `notificationGroups.listOwn`,
+`createOwn`, `updateOwn` and `deleteOwn` (`own-groups.ts`), open to everybody who signed in.
+`integrationInstances` is an administrator's door and lists every group. Both end in the same
+registered instances door of `core-notifier`, which stamps `ownerUserId` and `personal: true` from
+the caller (never from input; an administrator cannot clear the marker). A group with no owner or no
+marker, every group that existed before, is an administrator group: administrators only, members
+unrestricted, no re-check, no migration.
 
+- Who (`personOf`): the caller the router stamped. A token, a device credential, a share link and a
+  call with nobody behind it are refused. An administrator is served as a person: what they make here
+  is personal, and their unmarked groups are neither listed nor changed.
+- What: a name, a glyph, a colour and members, each bounded (`notification/own-groups.ts`). Any other
+  key, the kind, the owner and the marker included, is refused `setting-refused`. A person cannot add
+  a member that follows the alarm (it would tell them the panel's state); one that is stored stays.
 - Write (`guardGroupWrites`, `group-instances.ts`): every member of a personal group must be a target
   the owner owns (`member-not-owned`); an unread holder refuses (`member-unverifiable`, D49); at most
   50 groups per owner (`limit-reached`); nested groups refused. An administrator editing a personal

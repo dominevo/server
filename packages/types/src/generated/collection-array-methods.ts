@@ -109,7 +109,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 24 caps, 185 methods.
+ * Coverage: 24 caps, 189 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -129,7 +129,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "media-library": ["browse", "closeStream", "dismissContinue", "getAgeLimit", "getItem", "getItemDetails", "getPlaybackLinks", "getPlaybackPrefs", "getProgress", "getSeriesLanguage", "listAbsentEpisodes", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "openStream", "renewStream", "search", "searchLibrary", "setAgeLimit", "setPlaybackPrefs", "setProgress", "setSeriesLanguage", "setWatchlisted"],
   "net-files": ["cancelTransfer", "dismissTransfer", "info", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
-  "notification-groups": ["clearImage", "importImageUrl", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop"],
+  "notification-groups": ["clearImage", "createOwn", "deleteOwn", "importImageUrl", "listOwn", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop", "updateOwn"],
   "notification-own-history": ["deleteOwn", "getOwnEntry", "getOwnHistory", "getOwnTrackTexts", "getOwnUnread", "markOwnRead"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
   "personal-device-app": ["adopt", "cancelWatchPairing", "createWatchPairing", "getMovement", "listMine", "listMyGroups", "listStays", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],

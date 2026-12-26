@@ -182,7 +182,7 @@ export interface SystemProxy {
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationAnswers: Pick<InferProvider<typeof notificationAnswersCapability>, 'deliver'>
   readonly notificationAudience: Pick<InferProvider<typeof notificationAudienceCapability>, 'whoMaySee'>
-  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
+  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage' | 'listOwn' | 'createOwn' | 'updateOwn' | 'deleteOwn'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
@@ -1087,6 +1087,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     setImage: (input?: unknown) => dispatch('notificationGroups', 'setImage', 'mutation', input),
     setImageCrop: (input?: unknown) => dispatch('notificationGroups', 'setImageCrop', 'mutation', input),
     clearImage: (input?: unknown) => dispatch('notificationGroups', 'clearImage', 'mutation', input),
+    listOwn: (input?: unknown) => dispatch('notificationGroups', 'listOwn', 'query', input),
+    createOwn: (input?: unknown) => dispatch('notificationGroups', 'createOwn', 'mutation', input),
+    updateOwn: (input?: unknown) => dispatch('notificationGroups', 'updateOwn', 'mutation', input),
+    deleteOwn: (input?: unknown) => dispatch('notificationGroups', 'deleteOwn', 'mutation', input),
   }
 
   const notificationOutputInterface = {

@@ -116,6 +116,8 @@ export const NOTIFICATION_GROUP_ERROR_CODES = [
   'member-unverifiable',
   /** The owner already holds the most groups one owner may. */
   'limit-reached',
+  /** A person's own write carried something it may not set (kind, owner, scope, an unknown key) or over its bound; nothing was saved. */
+  'setting-refused',
 ] as const
 export type NotificationGroupErrorCode = (typeof NOTIFICATION_GROUP_ERROR_CODES)[number]
 
