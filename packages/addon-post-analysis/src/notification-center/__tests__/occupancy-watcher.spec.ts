@@ -93,6 +93,8 @@ describe('OccupancyWatcher — debounce / sustain (became-occupied)', () => {
         occupied: true,
         threshold: 1,
         timestamp: 15 * SEC,
+        recentChanges: [{ atMs: 15 * SEC, occupied: true, count: 5 }],
+        witness: { confirmSeconds: 15, members: [], changed: [] },
       },
     ])
     // t=20s: no NEW edge (occupied unchanged).
@@ -165,6 +167,12 @@ describe('OccupancyWatcher — became-free (symmetric)', () => {
         occupied: false,
         threshold: 1,
         timestamp: 22 * SEC,
+        recentChanges: [
+          { atMs: 22 * SEC, occupied: false, count: 0 },
+          { atMs: 10 * SEC, occupied: true, count: 4 },
+        ],
+        // Four were counted and none was named, so nobody knows who left.
+        witness: { confirmSeconds: 10, members: [] },
       },
     ])
   })

@@ -48,8 +48,13 @@
  * then reads as a phantom re-seed and is lost.
  */
 
-import type { CameraOccupancySnapshot, NcOccupancyCondition } from '@dominevo/types'
+import type {
+  CameraOccupancySnapshot,
+  NcOccupancyCondition,
+  StationaryObject,
+} from '@dominevo/types'
 import { isDetectionMacroClass } from '@dominevo/types'
+import type { NcNormBox } from './notification-image.js'
 
 /**
  * WHO produced a snapshot, and therefore what it is allowed to say.
@@ -246,6 +251,40 @@ export function chooseDepartedMediaOwner(
   return departed[departed.length - 1]
 }
 
+/** An object of a watched scope, as the snapshot knew it. */
+export interface OccupancyMember {
+  readonly trackId: string
+  /** Of a parked object, which has no track to read them from: its class, and its box in fractions
+   *  of the frame. */
+  readonly className?: string
+  readonly bbox?: NcNormBox
+}
+
+/** What the count of an edge was made of: only the debug tools read it. */
+export interface OccupancyWitness {
+  /** How long the change had to hold before it was believed. */
+  readonly confirmSeconds: number
+  /** Everything in the scope, of any class: the snapshot does not split its members by class. */
+  readonly members: readonly OccupancyMember[]
+  /** Who was not there before (a zone that filled) or is not there any more (one that emptied).
+   *  Absent = who was there before is not known. */
+  readonly changed?: readonly OccupancyMember[]
+}
+
+/** The most members one witness names. */
+const WITNESS_MEMBERS_MAX = 32
+
+/** A change of a watched zone, as it is remembered after it was told. */
+export interface OccupancyChange {
+  /** When it happened, or was concluded when that is not known. */
+  readonly atMs: number
+  readonly occupied: boolean
+  readonly count: number
+}
+
+/** How many of them a zone remembers, the newest included. */
+export const OCCUPANCY_CHANGES_MAX = 10
+
 /** A committed occupancy transition, emitted from {@link OccupancyWatcher.observe}. */
 export interface OccupancyEdge {
   readonly deviceId: number
@@ -259,6 +298,8 @@ export interface OccupancyEdge {
   /** When the state this edge ends had begun. Absent = nobody saw it begin (a level that was there
    *  when the watch started). */
   readonly previousSinceMs?: number
+  /** This change and the ones seen before it, newest first ({@link OCCUPANCY_CHANGES_MAX}). */
+  readonly recentChanges?: readonly OccupancyChange[]
   /** `count ≥ threshold` at commit. */
   readonly occupied: boolean
   /** The capacity threshold of the key this edge belongs to — the engine
@@ -292,6 +333,7 @@ export interface OccupancyEdge {
    *  {@link chooseOccupancyMediaOwner}). Absent when the scope holds no
    *  media-ownable member — the notification then ships text-only. */
   readonly mediaTrackId?: string
+  readonly witness?: OccupancyWitness
 }
 
 /** A durable confirmed-state row — reseeded into the RAM map on boot so a
@@ -309,6 +351,8 @@ export interface OccupancyStateRow {
   readonly lastChangeAt: number
   /** When the state began. Absent on a seeded row: a first look does not see a beginning. */
   readonly sinceMs?: number
+  /** The changes seen, newest first. Absent on a seeded row, or one kept before this field. */
+  readonly recentChanges?: readonly OccupancyChange[]
   readonly updatedAt: number
 }
 
@@ -331,6 +375,8 @@ interface WatcherState {
   lastChangeAt: number
   /** When the state began; undefined = nobody saw it begin. */
   sinceMs?: number
+  /** The changes seen, newest first. */
+  recentChanges: readonly OccupancyChange[]
   pendingTargetOccupied?: boolean
   pendingSince?: number
   /** The moment the DEPARTING read said the change happened, captured when the
@@ -349,6 +395,8 @@ interface WatcherState {
    *  can honestly be dated to. Never persisted, for `baselineMembers`' reason:
    *  it is a per-frame fact, and after a restart it is simply unknown. */
   baselineStationaryConfirmedAt: ReadonlyMap<string, number>
+  /** The PARKED members of that same sample, with the box they had. Never persisted. */
+  baselineParked: ReadonlyMap<string, OccupancyMember>
 }
 
 /** Resolve the count for a spec against a snapshot. `null` = fail-closed (the
@@ -368,6 +416,8 @@ interface ResolvedScope {
    *  track id `buildStationarySnapshot` gives it. Empty when the snapshot lists
    *  no parked object. The one honest date for a departure nobody watched. */
   readonly stationaryConfirmedAt: ReadonlyMap<string, number>
+  /** The same parked members, with their class and box. */
+  readonly parked: ReadonlyMap<string, OccupancyMember>
 }
 
 /** Device-agnostic partial key (`zone|class|t<threshold>`) — the merge/watch
@@ -628,6 +678,7 @@ export class OccupancyWatcher {
         occupied: row.occupied,
         lastChangeAt: row.lastChangeAt,
         ...(row.sinceMs !== undefined ? { sinceMs: row.sinceMs } : {}),
+        recentChanges: row.recentChanges ?? [],
         // Membership is not persisted (it is a per-frame fact, not a level):
         // the first post-boot sample that agrees with the confirmed level
         // refills it, and until then every member reads as an arrival.
@@ -636,6 +687,7 @@ export class OccupancyWatcher {
         // date of a departure that spans the downtime is genuinely unknown,
         // and an empty map says so rather than inventing one.
         baselineStationaryConfirmedAt: new Map(),
+        baselineParked: new Map(),
       })
     }
   }
@@ -663,6 +715,7 @@ function stateToRow(key: OccupancyKey, state: WatcherState, updatedAt: number): 
     occupied: state.occupied,
     lastChangeAt: state.lastChangeAt,
     ...(state.sinceMs !== undefined ? { sinceMs: state.sinceMs } : {}),
+    ...(state.recentChanges.length > 0 ? { recentChanges: state.recentChanges } : {}),
     updatedAt,
   }
 }
@@ -711,11 +764,13 @@ function seedState(
     confirmedCount: resolved.count,
     occupied: resolved.count >= spec.threshold,
     lastChangeAt: now,
+    recentChanges: [],
     // The members present at the seed are the "before the edge" picture, so the
     // next arrival is measured against who was already here — otherwise the
     // parked car would be named as the arrival on the first real edge.
     baselineMembers: resolved.trackIds,
     baselineStationaryConfirmedAt: resolved.stationaryConfirmedAt,
+    baselineParked: resolved.parked,
   }
 }
 
@@ -764,17 +819,74 @@ export function resolveOccupancyScope(
 function observedFacts(snapshot: CameraOccupancySnapshot): {
   readonly observedTs?: number
   readonly stationaryConfirmedAt: ReadonlyMap<string, number>
+  readonly parked: ReadonlyMap<string, OccupancyMember>
 } {
   const confirmed = new Map<string, number>()
+  const parked = new Map<string, OccupancyMember>()
   for (const entry of snapshot.stationaryObjects ?? []) {
+    const trackId = `${STATIONARY_TRACK_PREFIX}${entry.id}`
+    parked.set(trackId, parkedMember(trackId, entry))
     if (Number.isFinite(entry.lastConfirmedAt) && entry.lastConfirmedAt > 0) {
-      confirmed.set(`${STATIONARY_TRACK_PREFIX}${entry.id}`, entry.lastConfirmedAt)
+      confirmed.set(trackId, entry.lastConfirmedAt)
     }
   }
   const ts = snapshot.ts
   return {
     ...(Number.isFinite(ts) && ts > 0 ? { observedTs: ts } : {}),
     stationaryConfirmedAt: confirmed,
+    parked,
+  }
+}
+
+function parkedMember(
+  trackId: string,
+  { className, bbox, frameWidth, frameHeight }: StationaryObject,
+): OccupancyMember {
+  if (frameWidth <= 0 || frameHeight <= 0) return { trackId, className }
+  return {
+    trackId,
+    className,
+    bbox: {
+      x: bbox.x / frameWidth,
+      y: bbox.y / frameHeight,
+      w: bbox.w / frameWidth,
+      h: bbox.h / frameHeight,
+    },
+  }
+}
+
+/** What the committing read counted, and who came or left since the last read that agreed. */
+function witnessOf(
+  state: WatcherState,
+  spec: MergedSpec,
+  resolved: ResolvedScope,
+  occupied: boolean,
+): OccupancyWitness {
+  const named = (
+    ids: readonly string[],
+    parked: ReadonlyMap<string, OccupancyMember>,
+  ): readonly OccupancyMember[] =>
+    [...new Set(ids)].slice(0, WITNESS_MEMBERS_MAX).map((id) => parked.get(id) ?? { trackId: id })
+  const before = new Set(state.baselineMembers)
+  const now = new Set(resolved.trackIds)
+  // An empty baseline under a count is one a restart lost, not a zone that was empty.
+  const baselineLost = before.size === 0 && state.confirmedCount > 0
+  return {
+    confirmSeconds: spec.sustainSeconds,
+    members: named(resolved.trackIds, resolved.parked),
+    ...(baselineLost
+      ? {}
+      : {
+          changed: occupied
+            ? named(
+                resolved.trackIds.filter((id) => !before.has(id)),
+                resolved.parked,
+              )
+            : named(
+                state.baselineMembers.filter((id) => !now.has(id)),
+                state.baselineParked,
+              ),
+        }),
   }
 }
 
@@ -832,6 +944,7 @@ function step(
     // shows up after it is the arrival that caused it.
     state.baselineMembers = resolved.trackIds
     state.baselineStationaryConfirmedAt = resolved.stationaryConfirmedAt
+    state.baselineParked = resolved.parked
     return null
   }
 
@@ -859,10 +972,15 @@ function step(
       : chooseDepartedMediaOwner(state.baselineMembers, resolved.trackIds)) ??
     chooseOccupancyMediaOwner(resolved.trackIds, state.baselineMembers)
   const observedAt = state.pendingObservedAt
+  const witness = witnessOf(state, spec, resolved, rawOccupied)
   state.confirmedCount = resolved.count
   state.occupied = rawOccupied
   state.lastChangeAt = now
   state.sinceMs = observedAt ?? now
+  state.recentChanges = [
+    { atMs: observedAt ?? now, occupied: rawOccupied, count: resolved.count },
+    ...state.recentChanges,
+  ].slice(0, OCCUPANCY_CHANGES_MAX)
   state.pendingTargetOccupied = undefined
   state.pendingSince = undefined
   state.pendingObservedAt = undefined
@@ -870,6 +988,7 @@ function step(
   // measured against who is here NOW.
   state.baselineMembers = resolved.trackIds
   state.baselineStationaryConfirmedAt = resolved.stationaryConfirmedAt
+  state.baselineParked = resolved.parked
   return {
     deviceId: state.deviceId,
     ...(spec.zoneId !== undefined ? { zoneId: spec.zoneId } : {}),
@@ -878,10 +997,12 @@ function step(
     count: resolved.count,
     previousCount,
     ...(previousSinceMs !== undefined ? { previousSinceMs } : {}),
+    recentChanges: state.recentChanges,
     occupied: rawOccupied,
     threshold: spec.threshold,
     timestamp: now,
     ...(observedAt !== undefined ? { observedAt } : {}),
     ...(mediaTrackId !== undefined ? { mediaTrackId } : {}),
+    witness,
   }
 }

@@ -112,6 +112,8 @@ export interface BuildReviewSetInput {
   readonly recordId: string
   readonly deviceId: number
   readonly subjectTrackId: string
+  /** The track whose box is the subject's, when it is not `subjectTrackId`; `null` = no box is. */
+  readonly subjectBoxOf?: string | null
   readonly at: number
   readonly width: number
   readonly height: number
@@ -191,7 +193,8 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
   const tracks = input.tracks ?? []
   if (input.tracks === null) notes.push('tracks-unreadable')
   if (input.zones === null) notes.push('zones-unreadable')
-  const subject = tracks.find((t) => t.trackId === input.subjectTrackId)
+  const subjectBoxOf = input.subjectBoxOf === undefined ? input.subjectTrackId : input.subjectBoxOf
+  const subject = tracks.find((t) => t.trackId === subjectBoxOf)
   const ordered = subject === undefined ? tracks : [subject, ...tracks.filter((t) => t !== subject)]
   if (input.tracks !== null && subject === undefined) notes.push('subject-without-box')
   const kept = ordered.slice(0, REVIEW_SET_MAX_BOXES)
