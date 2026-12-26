@@ -431,13 +431,15 @@ function extractCallerIdentity(ctx: unknown): CapCaller | null {
   const id: unknown = user.id
   const isAdmin: unknown = user.isAdmin
   if (typeof id !== 'string' || id.length === 0 || typeof isAdmin !== 'boolean') return null
-  if (isAdmin || !('interactive' in user) || user.interactive !== true) {
+  const interactive = 'interactive' in user && user.interactive === true
+  if (isAdmin || !interactive) {
     const binding = 'deviceBinding' in user ? user.deviceBinding : undefined
     return {
       userId: id,
       isAdmin,
       ...(typeof binding === 'number' ? { deviceBinding: binding } : {}),
       ...(isShareView(user) ? { shareView: true } : {}),
+      ...(interactive ? { interactive: true } : {}),
     }
   }
   const items = grantItemsOfUser(user)

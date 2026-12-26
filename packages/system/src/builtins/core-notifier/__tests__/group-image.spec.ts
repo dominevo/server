@@ -14,6 +14,7 @@ import {
   createGroupImageService,
   groupImageOwner,
 } from '../group-image.js'
+import { createGroupQueue } from '../group-queue.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
 import { releaseImageOnDelete } from '../group-instances.js'
 
@@ -60,6 +61,8 @@ function world(
     },
   }
   let reads = 0
+  let gone = false
+  const writes = createGroupQueue()
   const store = new Map<string, ArtifactRow>()
   let n = 0
   const calls: string[] = []
@@ -67,35 +70,36 @@ function world(
     ok: true as const,
     artifact: row(id('imp')),
   }))
-  const artifacts: GroupImageArtifactPorts = {
-    openUpload: vi.fn(async () => ({
-      ok: true as const,
-      ticket: 'tk',
-      path: 'upload/tk',
-      expiresAt: 9,
-    })),
-    importUrl,
-    describe: async ({ id: key }) => store.get(key) ?? null,
-    derive: vi.fn(async ({ sourceId }) => {
-      calls.push(`derive:${sourceId}`)
-      const r = row(id(`d${++n}`))
-      store.set(r.id, r)
-      return { ok: true as const, artifact: r }
-    }),
-    setOwned: vi.fn(async ({ ids }) => {
-      calls.push(`owned:${ids.length}`)
-      let deleted = 0
-      for (const [key, value] of store) {
-        if (ids.includes(key)) store.set(key, { ...value, state: 'committed' })
-        else {
-          store.delete(key)
-          deleted += 1
+  const artifacts: { -readonly [K in keyof GroupImageArtifactPorts]: GroupImageArtifactPorts[K] } =
+    {
+      openUpload: vi.fn(async () => ({
+        ok: true as const,
+        ticket: 'tk',
+        path: 'upload/tk',
+        expiresAt: 9,
+      })),
+      importUrl,
+      describe: async ({ id: key }) => store.get(key) ?? null,
+      derive: vi.fn(async ({ sourceId }) => {
+        calls.push(`derive:${sourceId}`)
+        const r = row(id(`d${++n}`))
+        store.set(r.id, r)
+        return { ok: true as const, artifact: r }
+      }),
+      setOwned: vi.fn(async ({ ids }) => {
+        calls.push(`owned:${ids.length}`)
+        let deleted = 0
+        for (const [key, value] of store) {
+          if (ids.includes(key)) store.set(key, { ...value, state: 'committed' })
+          else {
+            store.delete(key)
+            deleted += 1
+          }
         }
-      }
-      return { committed: [...ids], deleted, skipped: [] }
-    }),
-    listOwned: async () => [...store.values()],
-  }
+        return { committed: [...ids], deleted, skipped: [] }
+      }),
+      listOwned: async () => [...store.values()],
+    }
   const upsert = vi.fn(async (target: Target) => {
     calls.push('config')
     group.current = target
@@ -103,7 +107,7 @@ function world(
   const service = createGroupImageService({
     groups: {
       getById: async (key) => {
-        if (key !== 'grp-1') return null
+        if (key !== 'grp-1' || gone) return null
         reads += 1
         onRead?.(reads, store)
         return reads === 1 && firstReadConfig !== undefined
@@ -113,9 +117,22 @@ function world(
       upsert,
     },
     artifacts,
+    writes,
     logger,
   })
-  return { service, group, store, artifacts, importUrl, calls, upsert }
+  return {
+    service,
+    group,
+    store,
+    artifacts,
+    importUrl,
+    calls,
+    upsert,
+    writes,
+    gone: () => {
+      gone = true
+    },
+  }
 }
 
 const CROP = { x: 0.1, y: 0.1, size: 0.5 }
@@ -144,6 +161,7 @@ describe('a person importing image URLs', () => {
         setOwned: async () => ({ committed: [], deleted: 0, skipped: [] }),
         listOwned: async () => [],
       },
+      writes: createGroupQueue(),
       importLimiter: new GroupSendLimiter({ burst: 2, refillMs: 60_000 }),
       now: () => 0,
       logger,
@@ -371,5 +389,83 @@ describe('boot reconcile', () => {
     w.store.set(id('u'), row(id('u'), 'staged'))
     await w.service.reconcile(['grp-1'])
     expect(w.artifacts.setOwned).not.toHaveBeenCalled()
+  })
+})
+
+describe('a write of the group while its picture is being cut', () => {
+  const ANNS = { ownerUserId: 'ann', personal: true, members: [{ targetId: 'a' }] }
+  const IMAGE = {
+    artifactId: id('sq'),
+    original: { artifactId: id('o'), crop: { x: 0, y: 0, size: 1 } },
+  }
+
+  /** `during` runs while the square is cut: after the group was read, before it is written. */
+  async function crossing(
+    during: (w: ReturnType<typeof world>) => void,
+    caller: CapCaller = PERSON,
+  ) {
+    const w = world({ ...ANNS, image: IMAGE })
+    w.store.set(id('o'), row(id('o'), 'committed'))
+    w.store.set(id('sq'), row(id('sq'), 'committed'))
+    const cut = w.artifacts.derive
+    w.artifacts.derive = async (input) => {
+      const out = await cut(input)
+      during(w)
+      return out
+    }
+    const answer = await w.service.setCrop('grp-1', CROP, caller).then(
+      (value) => value,
+      (err: unknown) => err,
+    )
+    return { w, answer }
+  }
+  const patch =
+    (over: Partial<Target>) =>
+    (w: ReturnType<typeof world>): void => {
+      w.group.current = { ...w.group.current, ...over }
+    }
+
+  it('keeps the change: only the picture is written', async () => {
+    const config = { ...ANNS, glyph: 'car', members: [{ targetId: 'b' }], image: IMAGE }
+    const { w, answer } = await crossing(patch({ name: 'Renamed', enabled: false, config }))
+    expect(answer).toMatchObject({ ok: true })
+    expect(w.group.current).toMatchObject({
+      name: 'Renamed',
+      enabled: false,
+      config: { glyph: 'car', members: [{ targetId: 'b' }], image: { original: { crop: CROP } } },
+    })
+  })
+
+  it('does not take back a hand-over, and leaves the new owner the picture as it was', async () => {
+    const config = { ...ANNS, ownerUserId: 'bob', image: IMAGE }
+    const { w, answer } = await crossing(patch({ config }))
+    expect(answer).toMatchObject({ i18nCode: 'notification-group.not-allowed' })
+    expect(w.group.current.config).toEqual(config)
+    expect([...w.store.keys()].sort()).toEqual([id('o'), id('sq')].sort())
+  })
+
+  it('does not bring a deleted group back, nor leave its pictures', async () => {
+    const { w, answer } = await crossing((now) => now.gone())
+    expect(answer).toMatchObject({ i18nCode: 'notification-group.not-allowed' })
+    expect(w.upsert).not.toHaveBeenCalled()
+    expect(w.store.size).toBe(0)
+  })
+
+  it('waits for the write under way before it reads the group again', async () => {
+    const w = world({ ...ANNS, image: IMAGE })
+    w.store.set(id('o'), row(id('o'), 'committed'))
+    let finish: () => void = () => undefined
+    const writing = w.writes('grp-1', async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      w.group.current = { ...w.group.current, name: 'Renamed' }
+    })
+    const cut = w.service.setCrop('grp-1', CROP, PERSON)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(w.upsert).not.toHaveBeenCalled()
+    finish()
+    await Promise.all([writing, cut])
+    expect(w.group.current.name).toBe('Renamed')
   })
 })

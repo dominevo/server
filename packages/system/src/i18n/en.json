@@ -596,7 +596,7 @@
   "personal-device.not-this-device": "A device credential acts only for the device it was issued to",
   "notification-group.not-found": "Group not found",
   "notification-group.not-allowed": "Only an administrator or the owner of the group can post to or change it",
-  "notification-group.rate-limited": "Too many messages to this group: try again in {retryAfter} s",
+  "notification-group.rate-limited": "Too many requests: try again in {retryAfter} s",
   "manifest.artifacts.name": "Artifacts",
   "manifest.artifacts.description": "The protected artifact store: immutable image bodies owned by one record of one addon, read through one signed-in route (a phone's device credential included), uploaded with one-shot tickets, imported from an https URL, cropped to a new square artifact. Hub-only, in its own process.",
   "notification-group.image.derived-not-original": "This is the group's current square; pick the original image to crop again",
@@ -786,6 +786,7 @@
   "app-rules.refused.bad-answer": "The add-on gave an answer that does not belong to this rule.",
   "app-rules.invalid-device": "Choose devices from the list.",
   "calendars.rules.cannotTest": "Calendar rules cannot be tested.",
+  "system.instance-in-use": "This is still in use, so it was not deleted. Ask an administrator what uses it.",
   "system.integration-devices-remain": "\"{integration}\" was not deleted, because these devices could not be removed: {devices}. Try again.",
   "system.integration-devices-unknown": "\"{integration}\" was not deleted: its devices could not be checked. Try again in a moment.",
   "zigbee.device-list-pending": "The device list has not arrived yet from the Zigbee2MQTT server. Try again in a moment."

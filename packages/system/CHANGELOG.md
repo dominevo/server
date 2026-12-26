@@ -316,6 +316,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
 - A notification group says to its owner and to administrators whether it has a code for outside senders, without revealing the code
 - People who are not administrators can create, change and delete their own notification groups: only with their own notifiers, up to 50, and never somebody else's
+- An administrator's own personal group stays personal when it is saved on the integrations page
+- Saving a group's picture no longer undoes a change, a hand-over or a delete of the group made at the same moment
+- A person's calls for their own groups are limited in number, never made with a token, and a group in use is refused without naming what uses it
 
 ### Removed
 

@@ -210,7 +210,7 @@ describe('notification-groups.post', () => {
     await expect(
       provider.post({ groupId: 'grp-1', message: { body: '3' }, caller: ADMIN }),
     ).rejects.toMatchObject({
-      message: expect.stringContaining('Too many messages'),
+      message: expect.stringContaining('Too many requests'),
       i18nParams: { retryAfter: 60 },
     })
     expect(sent).toHaveLength(4)
@@ -224,7 +224,7 @@ describe('notification-groups.post', () => {
     await provider.post({ groupId: 'grp-1', message: { body: '1' }, caller: ADMIN })
     await expect(
       provider.post({ groupId: 'grp-2', message: { body: '2' }, caller: ADMIN }),
-    ).rejects.toMatchObject({ message: expect.stringContaining('Too many messages') })
+    ).rejects.toMatchObject({ message: expect.stringContaining('Too many requests') })
   })
 })
 

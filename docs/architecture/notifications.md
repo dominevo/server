@@ -5550,15 +5550,27 @@ marker, every group that existed before, is an administrator group: administrato
 unrestricted, no re-check, no migration.
 
 - Who (`personOf`): the caller the router stamped. A token, a device credential, a share link and a
-  call with nobody behind it are refused. An administrator is served as a person: what they make here
-  is personal, and their unmarked groups are neither listed nor changed.
+  call with nobody behind it are refused, a token with an administrator's rights included
+  (`CapCaller.interactive`). An administrator is served as a person: what they make here is personal.
+- Whose (`isOwn`): the owner AND the marker. An unmarked group is a house group with anybody's
+  notifiers in it, so it is neither listed nor changed here, not even for an owner who has stopped
+  being an administrator since.
+- How often (`ownGroupLimits`): per person, reads and writes apart (`rate-limited`).
 - What: a name, a glyph, a colour and members, each bounded (`notification/own-groups.ts`). Any other
   key, the kind, the owner and the marker included, is refused `setting-refused`. A person cannot add
   a member that follows the alarm (it would tell them the panel's state); one that is stored stays.
 - Write (`guardGroupWrites`, `group-instances.ts`): every member of a personal group must be a target
-  the owner owns (`member-not-owned`); an unread holder refuses (`member-unverifiable`, D49); at most
+  the owner owns (`member-not-owned`); while a holder cannot be read every member that is not
+  the owner's answers `member-unverifiable`, a foreign one like a missing one (D49); at most
   50 groups per owner (`limit-reached`); nested groups refused. An administrator editing a personal
-  group is held to the same owner.
+  group is held to the same owner. The marker goes only on a hand-over to an administrator: an
+  administrator's own personal group stays personal whoever saves it.
+- One queue per group (`group-queue.ts`), shared by the door, the picture and the device hook. A
+  picture is cut outside it; the config write reads the group again inside it, passes the gate again
+  and changes only `image`, so it cannot lose a change, take back a hand-over or bring a deleted
+  group back.
+- A group in use is not deleted (D1013). An administrator is told by what; a person only that it is
+  in use (`system.instance-in-use`), the names go to the log.
 - Delivery re-checks the owner of every member of a personal group and skips a changed one as
   `member-not-owned` (logged, tagged with the device).
 - Gate: `requireGroupAccess` (`group-access.ts`) is the one "administrator or owner" check behind

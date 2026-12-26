@@ -11,6 +11,7 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createGroupDeviceHook } from '../group-device-hook.js'
+import { createGroupQueue } from '../group-queue.js'
 
 const logger: IScopedLogger = {
   debug: () => undefined,
@@ -37,29 +38,64 @@ function group(id: string, members: readonly GroupMember[]): Target {
   }
 }
 
-function harness(initial: readonly Target[], failList = false) {
+function harness(
+  initial: readonly Target[],
+  failList = false,
+  onRead: (id: string, rows: Map<string, Target>) => void = () => undefined,
+) {
   const rows = new Map(initial.map((t) => [t.id, t]))
   const writes: string[] = []
+  const queue = createGroupQueue()
   const hook = createGroupDeviceHook({
     groups: {
       list: async () => {
         if (failList) throw new Error('store down')
         return [...rows.values()]
       },
-      getById: async (id) => rows.get(id) ?? null,
+      getById: async (id) => {
+        onRead(id, rows)
+        return rows.get(id) ?? null
+      },
       upsert: async (t) => {
         writes.push(t.id)
         rows.set(t.id, t)
       },
     },
+    writes: queue,
     logger,
   })
-  return { hook, rows, writes }
+  return { hook, rows, writes, queue }
 }
 
 const input = { fromDeviceId: FROM, toDeviceId: TO, dryRun: false }
 
 describe('group device hook', () => {
+  it('does not bring back a group deleted since the list was read', async () => {
+    const h = harness([group('g', [{ targetId: A }])], false, (id, rows) => rows.delete(id))
+    expect(await h.hook.repointDeviceReferences(input)).toMatchObject({
+      read: 'ok',
+      references: [],
+    })
+    expect(h.rows.size).toBe(0)
+  })
+
+  it('waits for the write of the same group that is under way', async () => {
+    const h = harness([group('g', [{ targetId: A }])])
+    let finish: () => void = () => undefined
+    const writing = h.queue('g', async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      h.rows.set('g', { ...group('g', [{ targetId: A }]), name: 'Renamed' })
+    })
+    const moved = h.hook.repointDeviceReferences(input)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(h.writes).toEqual([])
+    finish()
+    await Promise.all([writing, moved])
+    expect(h.rows.get('g')?.name).toBe('Renamed')
+  })
+
   it('replaces the phone in place, keeping its policy and the config beside the members', async () => {
     const { hook, rows } = harness([
       group('g', [{ targetId: A, minPriority: 3, throttleSec: 60 }, { targetId: MAIL }]),

@@ -26,6 +26,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { GROUP_CAPS, groupRecordKinds, groupTargetKind } from '../group-descriptor.js'
 import { createGroupDoor } from '../group-instances.js'
+import { createGroupQueue } from '../group-queue.js'
 import { withGroupLook } from '../group-look-instances.js'
 import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from '../group-magic-code.js'
 import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
@@ -87,6 +88,8 @@ interface WorldOptions {
   readonly admins?: string[]
 }
 
+type World = Awaited<ReturnType<typeof world>>
+
 async function world(options: WorldOptions = {}) {
   const records = await makeRecordsAccessForOwner('core-notifier')
   await records.declare(groupRecordKinds)
@@ -104,9 +107,11 @@ async function world(options: WorldOptions = {}) {
   }
   const admins = options.admins ?? ['root']
   let next = 0
+  const writes = createGroupQueue()
   const door = createGroupDoor({
     records,
     store,
+    writes,
     logger,
     breakGlassAdmin: async () => 'root',
     mintId: () => `g-${++next}`,
@@ -176,7 +181,7 @@ async function world(options: WorldOptions = {}) {
       values: { members: members.map((targetId) => ({ targetId })) },
       caller,
     })
-  return { door, store, provider, codes, sent, known, create, output, admins }
+  return { door, writes, store, provider, codes, sent, known, create, output, admins }
 }
 
 describe('a person writes their own group', () => {
@@ -218,6 +223,16 @@ describe('a person writes their own group', () => {
       message: expect.stringContaining('could not be checked'),
     })
     expect((await w.store.list()).length).toBe(0)
+  })
+
+  it("answers the same for somebody else's notifier and a missing one while a holder is unreadable", async () => {
+    const w = await world({ unreadable: [{ addonId: 'addon-zentik', error: 'timeout' }] })
+    for (const targetId of ['bob-phone', 'system-chat', 'nothing']) {
+      await expect(w.create(ANN, [targetId])).rejects.toMatchObject({
+        i18nCode: 'notification-group.member-unverifiable',
+      })
+    }
+    await expect(w.create(ANN, ['ann-phone'])).resolves.toMatchObject({ id: expect.any(String) })
   })
 
   it('refuses a 51st group, typed limit-reached', async () => {
@@ -476,6 +491,68 @@ describe("a rule can target only the caller's own group", () => {
       read.targets.filter((t) => t.ownerUserId === userId).map((t) => t.id)
     expect(owned('ann')).toEqual([mine.id])
     expect(owned('bob')).toEqual([bobs.id])
+  })
+})
+
+describe("an administrator's own personal group", () => {
+  async function personalOfRoot() {
+    const targets = [target('root-phone', 'root'), target('ann-phone', 'ann')]
+    const w = await world({ targets })
+    // As `notificationGroups.createOwn` asks for it: the administrator, as a person.
+    const { id } = await w.create({ userId: 'root', isAdmin: false }, ['root-phone'])
+    return { w, id }
+  }
+  const members = (targetId: string) => ({ members: [{ targetId }] })
+
+  it.each([
+    ['the owner, as an administrator', ADMIN],
+    ['another administrator', { userId: 'boss', isAdmin: true }],
+    ['the hub itself', undefined],
+  ])('stays personal when %s saves it through the instance door', async (_who, caller) => {
+    const { w, id } = await personalOfRoot()
+    await w.door.updateInstance({ id, name: 'Renamed', values: members('root-phone'), caller })
+    expect(await w.store.getById(id)).toMatchObject({
+      name: 'Renamed',
+      config: { personal: true, ownerUserId: 'root' },
+    })
+    await expect(
+      w.door.updateInstance({ id, values: members('ann-phone'), caller }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.member-not-owned' })
+  })
+
+  it('becomes a house group only when it is handed over to another administrator', async () => {
+    const { w, id } = await personalOfRoot()
+    w.admins.push('boss')
+    await w.door.updateInstance({ id, values: { [TARGET_OWNER_KEY]: 'boss' }, caller: ADMIN })
+    expect((await w.store.getById(id))?.config['personal']).toBe(false)
+  })
+})
+
+describe('a group something else is writing', () => {
+  it.each([
+    ['a change', (w: World, id: string) => w.door.updateInstance({ id, name: 'N', values: {}, caller: ANN })],
+    [
+      'a hand-over',
+      (w: World, id: string) =>
+        w.door.updateInstance({ id, values: { [TARGET_OWNER_KEY]: 'root' }, caller: ADMIN }),
+    ],
+    [
+      'the switch',
+      (w: World, id: string) => w.door.setInstanceEnabled({ id, enabled: false, caller: ANN }),
+    ],
+    ['a delete', (w: World, id: string) => w.door.deleteInstance({ id, caller: ANN })],
+  ])('makes %s wait for it', async (_what, write) => {
+    const w = await world()
+    const { id } = await w.create(ANN, ['ann-phone'])
+    const before = await w.store.getById(id)
+    let finish: () => void = () => undefined
+    const other = w.writes(id, () => new Promise<void>((resolve) => (finish = resolve)))
+    const asked = write(w, id)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(await w.store.getById(id)).toEqual(before)
+    finish()
+    await Promise.all([other, asked])
+    expect(await w.store.getById(id)).not.toEqual(before)
   })
 })
 
