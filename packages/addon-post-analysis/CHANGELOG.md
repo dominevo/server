@@ -7,11 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.104] - 2026-12-26
-
 ### Added
 
-- AI descriptions sent through Zentik may be as long as on the other push services
 - An opened occupancy notification lists the last ten changes, each with its time, state and count
 - With the debug tools on, an occupancy notification shows which objects were counted, which one changed, the threshold, the scores and the AI check
 
@@ -24,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hours of a timelapse notification, and of its preview caption, are told in the time zone of the rule.
 - The AI check of a notification always looks at the clean picture, never at the one with the debug drawings
+
+## [0.1.104] - 2026-12-26
+
+### Added
+
+- AI descriptions sent through Zentik may be as long as on the other push services
 
 ## [0.1.103] - 2026-12-26
 
