@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An arm dropped because the alarm changed meanwhile no longer reads as a refused Arm anyway (#1550)
+
 ## [0.1.179] - 2026-12-26
 
 ### Changed
 
 - The API page lists the film conversion methods under Media
-- An arm dropped because the alarm changed meanwhile no longer reads as a refused Arm anyway (#1550)
 
 ## [0.1.178] - 2026-12-25
 

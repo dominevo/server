@@ -7,29 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An alarm button says which mode the alarm was in when its notification was sent (#1550)
+
+### Changed
+
+- An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
+- readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
+
 ## [0.1.151] - 2026-12-26
 
 ### Added
 
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
-### Added
-
-- An alarm button says which mode the alarm was in when its notification was sent (#1550)
 
 ### Changed
 
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
-- An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
-
-### Added
-
-- An alarm button says which mode the alarm was in when its notification was sent (#1550)
-- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
-### Changed
-
-- readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
 
 ## [0.1.150] - 2026-12-25
 
