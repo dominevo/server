@@ -1,7 +1,7 @@
 /**
- * What the follow lists ask of the library, over the real SQLite settings store: how many statements a
- * read prepares for N followed titles (planning#1551), how the store finds the rows, and that one bulk
- * read answers what one lookup per title did.
+ * How the follow lists match titles to library items, over the real SQLite settings store: how many
+ * statements that takes for N followed titles (planning#1551), how the store finds the rows, and that a
+ * bulk read answers what one lookup per title did. A series' catalog and episodes are read apart.
  */
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -159,11 +159,38 @@ describe('what the follow lists ask of the library', () => {
     expect((await lookupsOf(() => service.listFollowed(everyone))).length).toBeLessThanOrEqual(6)
   })
 
+  it('episodes that carry the TMDB id of their show are not read to match it', async () => {
+    await seed(10)
+    const episodes = Array.from({ length: 1500 }, (_, i) =>
+      item({
+        id: `e${i}`,
+        kind: 'episode',
+        parentId: `s${(i % 10) + 1}`,
+        topLevel: false,
+        tmdbId: (i % 10) + 1,
+        seasonNumber: 1,
+        episodeNumber: Math.floor(i / 10) + 1,
+        filePath: `/tv/${i}.mkv`,
+      }),
+    )
+    const before = await service.listFollowed(everyone)
+    await items(episodes)
+    // Read with the shows, 1 500 episodes would take a second page.
+    expect(await lookupsOf(() => service.listFollowed(everyone))).toHaveLength(2)
+    expect(await service.listFollowed(everyone)).toEqual(before)
+  })
+
   it('a lookup by TMDB id is served by its index, for one title and for a list', async () => {
     // Enough rows that a scan of the table is the wrong plan, and most of them nobody follows.
     await items(
       Array.from({ length: 3000 }, (_, i) =>
-        item({ id: `x${i}`, kind: 'episode', topLevel: false, parentId: 'p', tmdbId: null }),
+        item({
+          id: `x${i}`,
+          kind: 'episode',
+          topLevel: false,
+          parentId: 'p',
+          tmdbId: i % 2 === 0 ? null : (i % 30) + 1,
+        }),
       ),
     )
     await seed(30)
@@ -179,7 +206,11 @@ describe('what the follow lists ask of the library', () => {
           .all(...Array<number>(sql.match(/\?/g)?.length ?? 0).fill(1))
           .map((row) => PlanRowSchema.parse(row).detail)
           .join(' | ')
-        expect(plan).toContain('idx_media_items_tmdb')
+        expect(plan).toContain(
+          sql.includes('"tmdbId" IN')
+            ? 'idx_media_items_tmdb (tmdbId=? AND topLevel=?)'
+            : 'idx_media_items_tmdb (tmdbId=?)',
+        )
         expect(plan).not.toContain('SCAN')
       }
     } finally {

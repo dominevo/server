@@ -111,8 +111,8 @@ export async function queryAll(
 const IN_LIST_MAX = 500
 
 /**
- * Every row of `collection` whose `column` is one of `values`, in one read per {@link IN_LIST_MAX}
- * values instead of one per value. Rows that share a value come in `orderField` order.
+ * Every row of `collection` matching `where` whose `column` is one of `values`, asked for
+ * {@link IN_LIST_MAX} values at a time instead of one by one. Rows that share a value come in `orderField` order.
  */
 export async function queryAllIn(
   db: LibraryDb,
@@ -120,12 +120,14 @@ export async function queryAllIn(
   orderField: string,
   column: string,
   values: Iterable<DbScalar>,
+  where: Readonly<Record<string, DbScalar>> = {},
 ): Promise<DbData[]> {
   const wanted = [...new Set(values)]
   const out: DbData[] = []
   for (let i = 0; i < wanted.length; i += IN_LIST_MAX)
     out.push(
       ...(await queryAll(db, collection, orderField, {
+        where,
         whereIn: { [column]: wanted.slice(i, i + IN_LIST_MAX) },
       })),
     )

@@ -978,7 +978,7 @@ export class FollowService {
     return hits.filter((hit) => sees(copiesIn(byTmdb, kind, hit.id)))
   }
 
-  /** The library items of `follows`: one read by TMDB id and one by item id, however many there are. */
+  /** The library items of `follows`, in bulk: by TMDB id and by item id. */
   private async titlesOf(follows: readonly FollowedRow[]): Promise<LibraryTitles> {
     const byTmdb = await this.itemsByTmdb(follows.map((row) => row.tmdbId))
     const own = this.parseItems(
@@ -1000,10 +1000,13 @@ export class FollowService {
   private async itemsByTmdb(
     tmdbIds: readonly number[],
   ): Promise<ReadonlyMap<number, readonly ItemRow[]>> {
-    const rows = this.parseItems(await queryAllIn(this.deps.db, ITEMS, 'id', 'tmdbId', tmdbIds))
+    // Asked of the store, not filtered here: every episode may carry the TMDB id of its show.
+    const rows = this.parseItems(
+      await queryAllIn(this.deps.db, ITEMS, 'id', 'tmdbId', tmdbIds, { topLevel: true }),
+    )
     const out = new Map<number, ItemRow[]>()
     for (const row of rows) {
-      if (row.tmdbId === null || !row.topLevel) continue
+      if (row.tmdbId === null) continue
       const held = out.get(row.tmdbId)
       if (held === undefined) out.set(row.tmdbId, [row])
       else held.push(row)

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The list of followed films and series, the wanted list and the calendar are read in a few database lookups instead of one or more per title
+- Followed and searched titles are matched to the items of the library in batches, instead of one database lookup per title
 
 ## [0.1.55] - 2026-12-26
 

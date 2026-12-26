@@ -333,8 +333,9 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       },
       { name: 'idx_media_items_list', columns: ['kind', 'sortTitle'] },
       { name: 'idx_media_items_path', columns: ['filePath'] },
-      // The copies of a title: tmdbId = ? ORDER BY id, and tmdbId IN (…) for a list of titles.
-      { name: 'idx_media_items_tmdb', columns: ['tmdbId', 'id'] },
+      // The copies of titles: topLevel = 1 AND tmdbId IN (…), and tmdbId = ? for one. topLevel is in it
+      // so the episodes that carry their show's id are passed over without reading their rows.
+      { name: 'idx_media_items_tmdb', columns: ['tmdbId', 'topLevel', 'id'] },
     ],
   },
   {
