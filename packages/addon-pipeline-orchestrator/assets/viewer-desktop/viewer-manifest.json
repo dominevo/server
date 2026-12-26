@@ -1,5 +1,5 @@
 {
-  "version": "0.1.231",
+  "version": "0.1.232",
   "bridgeContract": 1,
   "files": [
     {
@@ -88,9 +88,9 @@
       "sha256": "aa53a5111ad6d1b249d42b9d43e8d5f372e5d42b63a227e67ced89aa48ba2f8e"
     },
     {
-      "path": "_expo/static/js/web/__common-dd57fb443e6fba9179ad70ab05bbd827.js",
-      "size": 18563846,
-      "sha256": "8d56995033e8d6497c98b4cfe17f7c048a8c64c819a96d590344cfde87a11c71"
+      "path": "_expo/static/js/web/__common-770177356a95167a3a1dd2424ba92e4c.js",
+      "size": 18592745,
+      "sha256": "49ac9f8d63e017aaa839ef2df960201e6f04a2acae15a573800cd62fa9a3333b"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -253,14 +253,14 @@
       "sha256": "1cf933444c61196d56a64c5721bfd4c7e7fc19b06e623e48b17577f107ebbb46"
     },
     {
+      "path": "_expo/static/js/web/index-1661a248c7bd92bc20fa4b2a1a21a146.js",
+      "size": 1266474,
+      "sha256": "7119e18b881f5fb3e863800ceaf42b0823a1bbfbe51f8ec44412d78ffa86fe5d"
+    },
+    {
       "path": "_expo/static/js/web/index-1a928313ea24b82fad3f4058204fb020.js",
       "size": 62728,
       "sha256": "9fedfb66bf842d57f9ebf30c92ca48d03a507b60af3a9c7c1c2c73409ae8f60d"
-    },
-    {
-      "path": "_expo/static/js/web/index-6487f5ee539e1bddaedbd95bf934005c.js",
-      "size": 1266474,
-      "sha256": "af706e3dae28d9fd81eb28635068c3f8278a08dfd3ae0cd62498bbff46ccc1df"
     },
     {
       "path": "_expo/static/js/web/index-668ec3c442d0a67f0a89338667f7807b.js",
@@ -745,7 +745,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "3e2630f4b7560b33a6c6141cfd27d2a2ed5804923432b571a6a8f1c29562aa25"
+      "sha256": "9d0415c5a5ef6c6b0462bfb23071e50c9b0e1a65ab22df76a7cede91ba2c625d"
     },
     {
       "path": "index.template.html",
@@ -770,7 +770,7 @@
     {
       "path": "native-release.json",
       "size": 182,
-      "sha256": "846af71285232c49fe90261162cea362ed509cce02450299494e236a7d4c8845"
+      "sha256": "5f525f7691bf3d9446e786d5d0d12e3d1c8a3e6ea871244d2ab604b92addc618"
     }
   ]
 }
