@@ -113,10 +113,13 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
         const hidden = (stored: ReadonlySet<number>): GridPresetSaveOutcome | null => {
           const cell = input.cells.find((c) => !stored.has(c.deviceId) && !mayView(c.deviceId))
           if (cell === undefined) return null
-          deps.logger.info('grid preset save refused — a new cell names a device the caller cannot view', {
-            tags: { deviceId: cell.deviceId },
-            meta: { userId, slot: cell.slot },
-          })
+          deps.logger.info(
+            'grid preset save refused — a new cell names a device the caller cannot view',
+            {
+              tags: { deviceId: cell.deviceId },
+              meta: { userId, slot: cell.slot },
+            },
+          )
           return { status: 'refused', reason: 'device-not-visible', slot: cell.slot }
         }
         const violation = gridPresetViolation(input)
@@ -125,6 +128,11 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
             meta: { userId, reason: violation },
           })
           return { status: 'refused', reason: violation }
+        }
+        // Absent = an app that does not know titles, or does not touch it: the stored one stays.
+        const titled = (stored: string | undefined): Pick<GridPreset, 'title'> => {
+          const title = input.title ?? stored ?? ''
+          return title === '' ? {} : { title }
         }
         const body = {
           name: input.name,
@@ -139,7 +147,12 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
           }
           if (input.version !== existing.data.version) {
             deps.logger.info('grid preset save refused — stale version', {
-              meta: { userId, presetId: input.id, sent: input.version, stored: existing.data.version },
+              meta: {
+                userId,
+                presetId: input.id,
+                sent: input.version,
+                stored: existing.data.version,
+              },
             })
             return { status: 'refused', reason: 'stale' }
           }
@@ -147,6 +160,7 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
           if (refused !== null) return refused
           const record: GridPresetRecord = {
             ...body,
+            ...titled(existing.data.title),
             id: input.id,
             userId,
             version: existing.data.version + 1,
@@ -165,6 +179,7 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
         if (refused !== null) return refused
         const record: GridPresetRecord = {
           ...body,
+          ...titled(undefined),
           id: `grp_${randomId().toString('base64url')}`,
           userId,
           version: 1,
@@ -236,7 +251,9 @@ export function gridPresetRemovalHook(presets: GridPresets): {
 
 /** The slice of the device-manager provider the tombstone reconcile reads. */
 export interface TombstoneManager {
-  listDeletedSince(input: { sinceMs: number }): ReturnType<TombstoneSource['deviceManager']['listDeletedSince']['query']>
+  listDeletedSince(input: {
+    sinceMs: number
+  }): ReturnType<TombstoneSource['deviceManager']['listDeletedSince']['query']>
 }
 
 /**
@@ -244,13 +261,16 @@ export interface TombstoneManager {
  * hub is ready (device-manager registered, the records kind bound): a manager that is not there
  * is an error, so a pass reads nothing and deletes nothing (D49).
  */
-export function tombstoneSourceOf(manager: () => TombstoneManager | null | undefined): TombstoneSource {
+export function tombstoneSourceOf(
+  manager: () => TombstoneManager | null | undefined,
+): TombstoneSource {
   return {
     deviceManager: {
       listDeletedSince: {
         query: async (input) => {
           const resolved = manager()
-          if (resolved === null || resolved === undefined) throw new Error('device-manager is not up')
+          if (resolved === null || resolved === undefined)
+            throw new Error('device-manager is not up')
           return resolved.listDeletedSince(input)
         },
       },

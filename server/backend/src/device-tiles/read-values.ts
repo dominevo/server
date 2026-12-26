@@ -15,6 +15,7 @@ import {
   offeredValue,
   resolveReadingDisplay,
   type IScopedLogger,
+  type CapCaller,
   type ReadValueItem,
   type ReadValueReason,
   type ReadValueResult,
@@ -24,6 +25,7 @@ import {
 import type { DeviceManagerPort, ShownDeviceInfo } from '../camera-controls/linked-set.js'
 import { errorText } from '../camera-controls/linked-set.js'
 import type { ClusterMetricsReader } from './cluster-metrics.js'
+import type { TodayExtremesReader } from './today-extremes.js'
 
 type ReadScalar = number | string | boolean
 
@@ -36,6 +38,10 @@ export interface ReadValuesDeps {
   readonly isAdmin: boolean
   /** The cluster readers behind `node-metric` and `pipeline` (existing providers, no second copy). */
   readonly cluster: ClusterMetricsReader
+  /** Today's minimum and maximum of a value this read has answered. */
+  readonly today: TodayExtremesReader
+  /** Who asks: what the history is read as. */
+  readonly caller: CapCaller
 }
 
 const unread = (reason: ReadValueReason): ReadValueResult => ({
@@ -287,5 +293,20 @@ async function readDeviceValues(
       display: { unit: shown.unit, precision: shown.precision ?? null },
     }
   })
-  return out.map((r) => r ?? unread('read-failed'))
+  return Promise.all(out.map((r, i) => withToday(deps, items[i], r ?? unread('read-failed'))))
+}
+
+/**
+ * The day beside a number that was just answered to this caller, and to nothing else: what is not
+ * visible, not offered or not read keeps the answer it has, and the history is not asked about it.
+ */
+async function withToday(
+  { today, caller }: Pick<ReadValuesDeps, 'today' | 'caller'>,
+  item: DeviceReadItem | undefined,
+  result: ReadValueResult,
+): Promise<ReadValueResult> {
+  if (item?.today !== true || item.cap === undefined || item.path === undefined) return result
+  if (typeof result.value !== 'number') return result
+  const day = await today.read(caller, item.deviceId, item.cap, item.path, result.value)
+  return { ...result, today: day }
 }

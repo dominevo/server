@@ -39,6 +39,11 @@ export type GridCell = z.infer<typeof GridCellSchema>
 
 const presetShape = {
   name: z.string().min(1).max(GRID_PRESET_NAME_MAX),
+  /**
+   * What is written above the devices; absent = nothing. In a save, `''` takes it away and an absent
+   * one keeps what is stored, so an app that does not know titles does not lose one.
+   */
+  title: z.string().trim().max(GRID_PRESET_NAME_MAX).optional(),
   family: GridPresetFamilySchema,
   density: GridPresetDensitySchema,
   cells: z.array(GridCellSchema).max(32),

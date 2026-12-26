@@ -273,6 +273,13 @@ describe('widget vocabulary (planning#1412 e)', () => {
     for (const role of WIDGET_PALETTE_ROLES) expect(WIDGET_INKS).toContain(role)
   })
 
+  it("an end may be the least or the most the gauge's own value was today", () => {
+    const range = { min: { kind: 'today', of: 'min' }, max: { kind: 'today', of: 'max' } }
+    expect(WidgetDesignSchema.parse(sizeOne({ range })).sources[0]).toMatchObject({ range })
+    const other = { min: { kind: 'today', of: 'mean' } }
+    expect(WidgetDesignSchema.safeParse(sizeOne({ range: other })).success).toBe(false)
+  })
+
   it('keeps ordered range zones, at most 8, and refuses a zone naming an undeclared source', () => {
     const zones = [
       { kind: 'fixed', value: 30 },

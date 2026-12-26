@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An alarm button says which mode the alarm was in when its notification was sent (#1550)
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+### Changed
+
+- readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
 
 ## [0.1.150] - 2026-12-25
 

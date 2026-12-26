@@ -78,6 +78,7 @@ async function setup() {
       actions: () => null,
       heroLayout: () => null,
       addonNames: () => new Map(),
+      todayExtremes: { read: async () => null },
       clusterMetrics: {
         nodeMetric: async () => ({ status: 'failed', reason: 'no-value' }),
         pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
