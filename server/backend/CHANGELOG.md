@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.222] - 2026-12-26
+
+### Added
+
+- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
+
 ### Changed
 
 - An alarm notification too large for a phone keeps Disarm as its last button (#1550)
 - A widget can use the least and the most a value was today, on the hub's day, only for values the person can already read
 - Grids of devices can have a title of their own; an app that does not know titles does not remove it
-
-### Added
-
-- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
 
 ### Fixed
 

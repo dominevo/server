@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.152] - 2026-12-26
+
 ### Added
 
 - An alarm button says which mode the alarm was in when its notification was sent (#1550)

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-26
+
 ### Changed
 
 - An alarm notification sent where no unlocked phone can be asked for offers a mode change only while the alarm is disarmed; Disarm stays (#1550)

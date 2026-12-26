@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.180] - 2026-12-26
+
 ### Changed
 
 - An arm dropped because the alarm changed meanwhile no longer reads as a refused Arm anyway (#1550)

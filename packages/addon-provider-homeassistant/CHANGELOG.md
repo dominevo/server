@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-26
+
 ### Changed
 
 - A mobile app notification offers an alarm mode change only while the alarm is disarmed, also when it is one of several targets; Disarm stays (#1550)

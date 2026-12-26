@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.100] - 2026-12-26
+
+### Added
+
+- Every alarm notification offers the other alarm modes; changing the mode of an alarm that is not disarmed asks for the unlocked phone, and a tap on the mode it is already in changes nothing and says so (#1550)
+
 ### Changed
 
 - A notification button that asks for an alarm mode outside its schedule says that nothing was armed instead of answering done (#1622)
 - Of two arms asked close together the last one asked wins, and a disarm or a trigger that lands while the openings are being read is no longer undone by the arm (#1550)
 - An arm dropped because the alarm changed while the openings were read closes no cover and locks no door (#1550)
-
-### Added
-
-- Every alarm notification offers the other alarm modes; changing the mode of an alarm that is not disarmed asks for the unlocked phone, and a tap on the mode it is already in changes nothing and says so (#1550)
 
 ## [0.1.99] - 2026-12-26
 
