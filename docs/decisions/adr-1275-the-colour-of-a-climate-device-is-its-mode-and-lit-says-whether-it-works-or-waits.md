@@ -47,16 +47,27 @@ contact on the same device says open or closed, which is not what a thermostat i
 `tone` other than `muted` with `lit: false` is now a normal combination of a device a person can
 drive, where it used to be a reading or an alarm. A renderer draws it as a coloured ring or a coloured
 glyph on a neutral face, never as a fill, and never as grey. `lit` is read from what the hub sent: a
-renderer that guesses it from the hero state (`on`) draws a waiting thermostat as a working one.
+renderer that guesses it from the hero state (`on`) draws a waiting thermostat as a working one. That
+holds for climate devices; for the other kinds the app keeps its guess from the state.
 
 On the dashboards of the admin UI any device with a tone that is not lit is a ring in that tone, a
 reading or a gateway too, not only a thermostat. That is kept on purpose: the app's widgets draw the
 same. A colour a person chose for the icon also wins at rest, on purpose: it takes the ring's place.
 
 The climate card on the device page draws the `climate-control` slice and not the hero model, so it had
-a table of its own by activity. It now asks `climateShadeOf`, which asks `tileShadeOf`. Its dial is a
-hollow ring in the mode's colour while the device waits; while it works the dial fills from the room's
-temperature to the target, and where the mode has no such stretch (dry, fan-only, automatic) the whole ring is solid.
+a table of its own by activity. It now asks `climateShadeOf`, which asks `tileShadeOf`, for the colour
+of its label, its small icon and its dial. The track of the dial is always grey; only the stretch from
+the room's temperature to the target has the colour, filled while the device works and an outline
+while it waits. A device that does not report its activity counts as working. An automatic mode follows
+what it is doing here, although its tile is always lit: the stretch shows a movement, the tile a mode.
+A fan that runs on or drying is not a movement towards the target, so there it is an outline. Dry and
+fan-only have no stretch, only a thin line along the track. Without a room reading, without a target,
+or with the two equal, nothing is drawn on the track and the label and the icon carry the colour. A
+held low and high target keeps its band, with the same filled or outline rule.
+
+A radiator valve that only reports (no `climate-control`) has no mode for `tileShadeOf` to read, so
+`valveOnlyModel` in `connected/climate-model.ts` keeps its own rule: open is `heat` and solid; shut, or
+not reported yet, is `muted`.
 
 The scenes `ac` and `thermostat` pick only the movement from the mode, take their colour
 from the hub and stand still while the device waits.
@@ -75,4 +86,4 @@ row, and the agreement of `cameraControlToneOf` with the tile. `tile-shade.spec.
 the model and the row equal to the tile's for every kind of device. `look.spec.tsx` and
 `auto-list.spec.tsx` hold the ring, `hero-scene.spec.tsx` and `hero-model-view.spec.ts` the scenes.
 `tile-shade.spec.ts` also holds `climateShadeOf` equal to the tile for every mode and activity, and
-`climate-action.spec.tsx` holds the card's ring. What the other clients draw for a coloured tile that is not lit is review only.
+`climate-action.spec.tsx` holds the card's grey track, its stretch, the thin line and the valve's rule. What the other clients draw for a coloured tile that is not lit is review only.

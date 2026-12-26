@@ -47,8 +47,10 @@ export interface ClimateCardModel {
   readonly activity: ClimateActivity
   /** The colour of the card: the mode's, as on the device's tile (D1275). Never chosen here. */
   readonly tone: CardTone
-  /** Solid in `tone`. False with a colour = the device waits: the ring is an outline. */
+  /** The device's tile is solid in `tone` (D1275). Always true in an automatic mode, working or not. */
   readonly lit: boolean
+  /** `ring` = a mode that moves towards no temperature (dry, fan-only): a thin line, no stretch. */
+  readonly dial: 'stretch' | 'ring'
   /** What the device reports it is doing; null = it does not say (no activity label). */
   readonly action: ClimateAction | null
   /** After the state word: "for 40 min", or the mode when the state is assumed. */
@@ -114,21 +116,39 @@ export function climateActivityOf(input: {
   }
 }
 
-/** The dial's extras: the hollow marker at the room and, while working, the band to the target. */
-export interface ClimateGauge {
-  readonly marker: number
-  /** Filled between room and target; null unless the device is heating or cooling. */
-  readonly band: { readonly from: number; readonly to: number } | null
+/**
+ * The device moves towards its target, or does not say (then it counts as working, as on its tile).
+ * An automatic mode follows what it is doing, although its tile is always lit.
+ */
+export function climateWorks(model: Pick<ClimateCardModel, 'action' | 'lit' | 'dial'>): boolean {
+  if (!model.lit || model.dial === 'ring') return model.lit
+  return model.action === null || model.action === 'heating' || model.action === 'cooling'
 }
 
-/** Null when there is no single-setpoint dial or no room reading to mark. */
+/** The dial's extras: the hollow marker at the room and the stretch from there to the target. */
+export interface ClimateGauge {
+  /** Null without a room reading. */
+  readonly marker: number | null
+  /** The only coloured part of the dial: filled while the device works, an outline while it waits. */
+  readonly band: { readonly from: number; readonly to: number; readonly waits: boolean } | null
+}
+
+/** Null when there is no single-setpoint dial. */
 export function climateGauge(
-  model: Pick<ClimateCardModel, 'action' | 'current' | 'target' | 'range'>,
+  model: Pick<
+    ClimateCardModel,
+    'action' | 'activity' | 'current' | 'dial' | 'lit' | 'target' | 'tone' | 'range'
+  >,
 ): ClimateGauge | null {
-  if (model.current === null || model.target === null || model.range !== null) return null
-  const working = model.action === 'heating' || model.action === 'cooling'
+  const { current, target } = model
+  if (target === null || model.range !== null) return null
+  /** A device held by an open window goes nowhere, and one that is off has no colour. */
+  const still = model.tone === 'muted' || model.dial === 'ring' || model.activity === 'window'
   return {
-    marker: model.current,
-    band: working ? { from: model.current, to: model.target.value } : null,
+    marker: current,
+    band:
+      still || current === null || current === target.value
+        ? null
+        : { from: current, to: target.value, waits: !climateWorks(model) },
   }
 }

@@ -237,6 +237,7 @@ function build(spec: Spec, orientation: CardOrientation): ClimateFixture {
       canPower: true,
       activity: spec.activity,
       ...LOOK_OF[spec.activity],
+      dial: 'stretch',
       action: ACTION_OF[spec.activity],
       since: spec.since,
       current: spec.current,

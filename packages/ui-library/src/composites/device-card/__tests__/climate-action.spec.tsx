@@ -158,27 +158,52 @@ describe('the card has the colour of the mode, and is solid only while the devic
   })
 })
 
-describe('climateGauge — the marker and the band', () => {
-  it('draws the filled band between room and target only while heating or cooling', () => {
-    expect(climateGauge(cardOf('heating'))?.band).toEqual({ from: 19, to: 21 })
-    expect(climateGauge(cardOf('cooling', { current: 24 }))?.band).toEqual({ from: 24, to: 21 })
-    for (const action of ['idle', 'off', 'drying', 'fan', null] as const) {
-      expect(climateGauge(cardOf(action))?.band).toBeNull()
+describe('the stretch of the dial between room and target (planning#1639)', () => {
+  const bandOf = (patch: Partial<ClimateControlStatus>) => climateGauge(modelOf(patch))?.band
+  const filled = { from: 19, to: 21, waits: false }
+  const outline = { from: 19, to: 21, waits: true }
+
+  it('is filled while the device works and an outline while it waits, in heat, cool and automatic', () => {
+    for (const mode of ['heat', 'cool', 'auto', 'heat_cool'] as const) {
+      for (const action of ['heating', 'cooling'] as const)
+        expect(bandOf({ mode, action }), `${mode} ${action}`).toEqual(filled)
+      for (const action of ['idle', 'off', 'fan', 'drying'] as const)
+        expect(bandOf({ mode, action }), `${mode} ${action}`).toEqual(outline)
     }
+  })
+
+  it('is filled for a device that does not say what it does, as its tile is lit', () => {
+    for (const mode of ['heat', 'cool', 'auto', 'heat_cool'] as const) {
+      expect(bandOf({ mode, action: null }), mode).toEqual(filled)
+      expect(bandOf({ mode }), mode).toEqual(filled)
+    }
+  })
+
+  it('is absent for dry, fan-only and off, without a room reading, and with the room at the target', () => {
+    expect(bandOf({ mode: 'dry', action: 'drying' })).toBeNull()
+    expect(bandOf({ mode: 'fan_only', action: 'fan' })).toBeNull()
+    expect(bandOf({ mode: 'off' })).toBeNull()
+    expect(bandOf({ action: 'heating', currentTemp: null })).toBeNull()
+    expect(bandOf({ action: 'heating', currentTemp: 21 })).toBeNull()
+  })
+
+  it('goes from the room to the target when the room is above it too', () => {
+    expect(bandOf({ mode: 'cool', action: 'cooling', currentTemp: 24 })).toEqual({
+      from: 24,
+      to: 21,
+      waits: false,
+    })
   })
 
   it('puts the hollow marker at the room temperature whatever the action', () => {
-    for (const action of ['heating', 'idle', 'off', null] as const) {
-      expect(climateGauge(cardOf(action))?.marker).toBe(19)
-    }
-  })
-
-  it('has neither marker nor band without a room reading', () => {
-    expect(climateGauge(cardOf('heating', { current: null }))).toBeNull()
+    for (const action of ['heating', 'idle', 'off', null] as const)
+      expect(climateGauge(modelOf({ action }))?.marker).toBe(19)
+    expect(climateGauge(modelOf({ currentTemp: null }))?.marker).toBeNull()
   })
 
   it('has no gauge on a band dial or without a target', () => {
-    expect(climateGauge(cardOf('heating', { target: null }))).toBeNull()
+    expect(climateGauge(modelOf({ target: null }))).toBeNull()
+    expect(climateGauge(modelOf({ target: null, targetLow: 19, targetHigh: 24 }))).toBeNull()
   })
 })
 
@@ -201,54 +226,80 @@ describe('ClimateCard — the dial', () => {
     expect(screen.getByTestId('dc-climate-current').textContent).toBe('Current 19.0°')
   })
 
-  it('draws the band only for heating and cooling, the marker always', () => {
-    render(<ClimateCard model={cardOf('heating')} actions={actions} />)
-    expect(screen.queryByTestId('dc-dial-band')).not.toBeNull()
-    expect(screen.queryByTestId('dc-dial-marker')).not.toBeNull()
+  /** What the dial draws for a device that reports `patch`. */
+  const drawn = (patch: Partial<ClimateControlStatus>) => {
     cleanup()
-    render(<ClimateCard model={cardOf('idle')} actions={actions} />)
-    expect(screen.queryByTestId('dc-dial-band')).toBeNull()
-    expect(screen.queryByTestId('dc-dial-marker')).not.toBeNull()
-  })
-
-  const ringOf = (patch: Partial<ClimateCardModel>, action: ClimateAction | null = 'idle') => {
-    cleanup()
-    render(<ClimateCard model={{ ...cardOf(action), ...patch }} actions={actions} />)
-    const dial = screen.getByTestId('dc-dial')
+    render(<ClimateCard model={{ ...modelOf(patch), common: base.common }} actions={actions} />)
+    const by = (id: string) => screen.queryByTestId(id)
     return {
-      ring: screen.queryByTestId('dc-dial-ring')?.getAttribute('data-ring') ?? null,
-      colour: dial.getAttribute('class') ?? '',
+      track: by('dc-dial-track')?.getAttribute('class') ?? null,
+      band: by('dc-dial-band')?.getAttribute('data-band') ?? null,
+      ring: by('dc-dial-ring') !== null,
+      fill: by('dc-dial-fill') !== null,
+      marker: by('dc-dial-marker') !== null,
+      colour: by('dc-dial')?.getAttribute('class') ?? '',
+      label: by('dc-state')?.innerHTML ?? '',
     }
   }
 
-  it('is a hollow ring in the colour of the mode while the device waits (planning#1639)', () => {
-    const waits = ringOf({ tone: 'heat', lit: false })
-    expect(waits.ring).toBe('outline')
+  it('the track is grey in every mode, whatever the device does (planning#1639)', () => {
+    for (const mode of ['heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only', 'off'] as const)
+      for (const action of ['idle', 'heating', 'cooling', null] as const)
+        expect(drawn({ mode, action }).track, `${mode} ${action}`).toContain('text-border')
+  })
+
+  it('only the stretch has the colour of the mode: filled or an outline, never a whole ring', () => {
+    expect(drawn({ action: 'heating' })).toMatchObject({
+      band: 'filled',
+      ring: false,
+      marker: true,
+    })
+    const waits = drawn({ action: 'idle' })
+    expect(waits).toMatchObject({ band: 'outline', ring: false, fill: false, marker: true })
     expect(waits.colour).toContain('text-heat')
-    expect(screen.getByTestId('dc-state').innerHTML).toContain('text-heat')
+    expect(waits.label).toContain('text-heat')
+    expect(drawn({ mode: 'auto', action: 'idle' })).toMatchObject({ band: 'outline', ring: false })
+    expect(drawn({ mode: 'auto', action: null })).toMatchObject({ band: 'filled', ring: false })
   })
 
-  it('is a solid ring for a mode that works without a band, and grey for a device that is off', () => {
-    expect(ringOf({ tone: 'info', lit: true }, 'drying').ring).toBe('solid')
-    expect(ringOf({ tone: 'heat', lit: true }, 'heating').ring).toBeNull()
-    expect(ringOf({ tone: 'muted', lit: false, on: false, activity: 'off' }, 'off').ring).toBeNull()
+  it('dry and fan-only have a thin ring in place of the stretch, with or without a target', () => {
+    for (const mode of ['dry', 'fan_only'] as const) {
+      const dial = drawn({ mode })
+      expect(dial, mode).toMatchObject({ band: null, ring: true, fill: false })
+      expect(dial.colour).toContain('text-info')
+      expect(drawn({ mode, target: null }), mode).toMatchObject({ ring: true, colour: '' })
+    }
   })
 
-  it('without a room reading the arc is filled only while the device is solid', () => {
-    expect(ringOf({ tone: 'heat', lit: false, current: null }).ring).toBe('outline')
-    expect(screen.queryByTestId('dc-dial-fill')).toBeNull()
-    expect(ringOf({ tone: 'heat', lit: true, current: null }, 'heating').ring).toBeNull()
-    expect(screen.queryByTestId('dc-dial-fill')).not.toBeNull()
+  it('without a room or a target, or with the two equal, the arc is grey and the label keeps the colour', () => {
+    for (const patch of [{ currentTemp: null }, { target: null }, { currentTemp: 21 }]) {
+      const dial = drawn({ action: 'heating', ...patch })
+      expect(dial, JSON.stringify(patch)).toMatchObject({ band: null, ring: false, fill: false })
+      expect(dial.track).toContain('text-border')
+      expect(dial.label).toContain('text-heat')
+    }
   })
 
-  it('a held band is hollow while the device waits', () => {
-    const range = { low: 19, high: 24, min: 16, max: 30, step: 0.5, editable: true }
-    const model = { ...cardOf('idle'), target: null, range, tone: 'heat' as const }
-    render(<ClimateCard model={{ ...model, lit: false }} actions={actions} />)
-    expect(screen.queryByTestId('dc-range-dial-core')).not.toBeNull()
-    cleanup()
-    render(<ClimateCard model={{ ...model, lit: true }} actions={actions} />)
-    expect(screen.queryByTestId('dc-range-dial-core')).toBeNull()
+  it('off is grey, with nothing drawn on the track', () => {
+    const off = drawn({ mode: 'off' })
+    expect(off).toMatchObject({ band: null, ring: false, fill: false })
+    expect(off.colour).toContain('text-border')
+    expect(screen.getByTestId('dc-state').firstElementChild?.className).toContain(
+      'text-foreground-muted',
+    )
+  })
+
+  it('a held band is hollow while the device waits, in an automatic mode too', () => {
+    const held = { mode: 'heat_cool' as const, target: null, targetLow: 19, targetHigh: 24 }
+    const hollow = (patch: Partial<ClimateControlStatus>): boolean => {
+      drawn({ ...held, ...patch })
+      return screen.queryByTestId('dc-range-dial-core') !== null
+    }
+    expect(hollow({ action: 'idle' })).toBe(true)
+    expect(hollow({ mode: 'heat', action: 'idle' })).toBe(true)
+    expect(hollow({ action: 'heating' })).toBe(false)
+    expect(hollow({ action: null })).toBe(false)
+    expect(hollow({ mode: 'off' })).toBe(false)
   })
 
   it('what moves behind the dial has the colour of the mode, not of the activity', () => {

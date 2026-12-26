@@ -78,6 +78,7 @@ export function unknownStateFixtures(): UnknownStateFixtures {
       activity: 'unknown',
       tone: 'muted',
       lit: false,
+      dial: 'stretch',
       action: null,
       since: null,
       current: null,
