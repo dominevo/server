@@ -286,6 +286,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     readonly draft: Draft<HeroModel>
     /** The same model before any choice led it: what the automatic rules read. */
     readonly plain: Draft<HeroModel>
+    /** The raw slices the model was built from: the detail lists readings the model leaves out. */
+    readonly slices: Readonly<Record<string, unknown>>
     readonly changedAt: number | null
     readonly talk: boolean
     readonly choice: TileChoice | null
@@ -357,7 +359,15 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     const { choice, ownValue } = appliedChoice(built, stored, ownChoice)
     const draft = applyChoiceToHero(built, choice)
     const talk = hasIntercomBinding(bound)
-    return { draft, plain: built, changedAt: latestChange(slices), talk, choice, ownValue }
+    return {
+      draft,
+      plain: built,
+      slices,
+      changedAt: latestChange(slices),
+      talk,
+      choice,
+      ownValue,
+    }
   }
 
   /** The stored choice that applies: the device's own, or the container's when it stands in a child. */
@@ -486,7 +496,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
         }),
         lookup,
       )
-      return projectDeviceDetail(built.draft, tile, lookup)
+      return projectDeviceDetail(built.draft, tile, lookup, built.slices)
     } catch (error) {
       this.deps.logger.warn('device detail: the device could not be read; its detail is absent', {
         tags: { deviceId },

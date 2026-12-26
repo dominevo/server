@@ -82,6 +82,24 @@ describe('hero-layout provider', () => {
     expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":7}')).toBe(true)
   })
 
+  it('getDetail hands the station readings it read to the detail (planning#1654)', async () => {
+    const detail = await service({
+      device: async () => ({
+        type: DeviceType.WeatherStation,
+        role: null,
+        name: 'Station',
+        online: true,
+        features: [],
+      }),
+      caps: async () => [{ capName: 'weather-station' }],
+      slice: async () => ({ temperature: 18.4, dewPoint: 10.5, lastFetchedAt: 1 }),
+    }).getDetail({ caller: SESSION, deviceId: 7, locale: 'it' })
+    expect(detail?.rows.map((r) => `${r.label?.text} ${r.status?.text}`)).toEqual([
+      'Temperatura 18.4°C',
+      'Punto di rugiada 10.5°C',
+    ])
+  })
+
   it('resolveControlCall refuses an id the model does not offer as stale, with no call', async () => {
     expect(
       await service({}).resolveControlCall({ deviceId: 7, controlId: 'ghost', locale: 'en' }),

@@ -23,7 +23,10 @@ import { TamperStatusSchema } from '../../capabilities/tamper.cap.js'
 import { UpdateStatusSchema } from '../../capabilities/update.cap.js'
 import { VibrationStatusSchema } from '../../capabilities/vibration.cap.js'
 import { WeatherStatusSchema } from '../../capabilities/weather.cap.js'
-import { WeatherStationStatusSchema } from '../../capabilities/weather-station.cap.js'
+import {
+  WeatherStationStatusSchema,
+  type WeatherStationStatus,
+} from '../../capabilities/weather-station.cap.js'
 import {
   action,
   asAction,
@@ -523,6 +526,26 @@ function controlRows(slice: ControlStatus): Draft<HeroRow>[] {
   return []
 }
 
+const stationCelsius = (temperature: number): string => `${number(temperature)}°C`
+
+/**
+ * The three readings a station's card has room for. The detail of the device lists every reading by
+ * name instead (`detail-readings.ts`) and leaves these out.
+ */
+export function weatherStationFacts(slice: WeatherStationStatus): Draft<HeroFact>[] {
+  if (slice.temperature === null) return []
+  const facts: Draft<HeroFact>[] = [
+    fact('reading', 'thermometer', heroValue(stationCelsius(slice.temperature)), 'primary'),
+  ]
+  if (slice.humidity !== null) {
+    facts.push(fact('reading', 'droplets', heroValue(`${Math.round(slice.humidity)}%`)))
+  }
+  if (slice.windSpeed !== null) {
+    facts.push(fact('reading', 'wind', heroValue(`${number(slice.windSpeed)} m/s`)))
+  }
+  return facts
+}
+
 const weatherStationContribution = contribution(
   'weather-station',
   WeatherStationStatusSchema,
@@ -530,17 +553,9 @@ const weatherStationContribution = contribution(
     if (slice === undefined || slice.temperature === null) {
       return { reading: reading('weather', 'unknown') }
     }
-    const celsius = `${number(slice.temperature)}°C`
-    const facts: Draft<HeroFact>[] = [fact('reading', 'thermometer', heroValue(celsius), 'primary')]
-    if (slice.humidity !== null) {
-      facts.push(fact('reading', 'droplets', heroValue(`${Math.round(slice.humidity)}%`)))
-    }
-    if (slice.windSpeed !== null) {
-      facts.push(fact('reading', 'wind', heroValue(`${number(slice.windSpeed)} m/s`)))
-    }
     return {
-      reading: reading('weather', 'on', false, heroValue(celsius)),
-      facts,
+      reading: reading('weather', 'on', false, heroValue(stationCelsius(slice.temperature))),
+      facts: weatherStationFacts(slice),
     }
   },
 )

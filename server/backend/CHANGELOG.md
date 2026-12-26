@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A request the hub cannot read gets its own answer over the socket; the other calls sent with it are no longer left waiting.
+### Fixed
+
+- A weather station opened on the Watch lists every reading it has (temperature, humidity, pressure, wind, rain, sun), each with its name and unit, instead of three numbers without a name.
 
 ## [0.1.227] - 2026-12-26
 
