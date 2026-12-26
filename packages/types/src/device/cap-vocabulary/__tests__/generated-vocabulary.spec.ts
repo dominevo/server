@@ -101,6 +101,8 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
  * comparisons against the fixture leave them out.
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
+  // planning#1585 (D1261): films converted on the fly for a player that cannot take them.
+  'media-transcode',
   // planning#1504 (D1244): the rules every addon offers, and the one door to them.
   'notification-source',
   'app-rules',
