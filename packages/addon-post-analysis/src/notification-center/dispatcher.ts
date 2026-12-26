@@ -511,6 +511,8 @@ export interface NcNotificationAttachment {
   readonly name?: string
   /** The media's size, set on an app delivery's attachment when it was known; absent is unknown. */
   readonly sizeBytes?: number
+  /** A picture of what `content` draws: see `AttachmentSchema.undrawn`. */
+  readonly undrawn?: true
 }
 
 /**
@@ -3848,6 +3850,7 @@ export class NcDispatcher {
         artifactId: artifact.artifactId,
         mime: artifact.mime,
         name: artifact.name,
+        ...(artifact.undrawn === true ? { undrawn: true } : {}),
       })
     }
     if ('artifact' in entry.payload && entry.payload.artifact !== undefined) {

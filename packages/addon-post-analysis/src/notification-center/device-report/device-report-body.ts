@@ -1,18 +1,57 @@
 /**
- * Plain-text body and template variables of an energy summary.
+ * What an energy summary says in words (planning#1138, #1629): the sentence of the closed
+ * notification, and the whole text for whoever draws nothing.
  *
- * Words come from {@link NcTextCatalog} — the SAME language the rest of the
- * notification centre speaks. Numbers use that language's separators. A line the
- * device has no series for is left out; a value it has but could not be read is
- * "n/d" (D393), never a 0.
+ * Plain facts in, words out: no rule, no store, no target. Words come from {@link NcTextCatalog},
+ * numbers use that language's separators. A part the device does not have is left out; a value that
+ * could not be read is "n/d" (D393), never a 0; without a value before there is no comparison.
  */
 
 import type { NcTextCatalog } from '../text-catalog.js'
+import { ncSentenceCaseBody } from '../text-compose.js'
+import { directionalPeaks, type PeakFigure, shareText } from './device-report-figures.js'
 import type { EnergyReport, ReportLine } from './device-report-read.js'
+import type { Share } from './device-report-shares.js'
 
 const FRACTION_DIGITS = 1
+const ROUNDING = 10 ** FRACTION_DIGITS
 
-function numberText(texts: NcTextCatalog, value: number): string {
+export interface EnergyFacts {
+  readonly report: EnergyReport
+  /** The equally long window that ended where this one begins. Null = nothing to compare with. */
+  readonly previous: EnergyReport | null
+  readonly windowHours: number
+  /** The zone the hours are told in. Absent = the host's. */
+  readonly timezone?: string | undefined
+}
+
+/** The catalog texts of {@link energyText}: one the operator worded may say more than is drawn. */
+export const ENERGY_TEXT_KEYS = [
+  'device-report.energy.line.window',
+  'device-report.energy.line.produced',
+  'device-report.energy.line.exported',
+  'device-report.energy.line.imported',
+  'device-report.energy.line.house',
+  'device-report.energy.line.heatPump',
+  'device-report.energy.line.battery',
+  'device-report.energy.line.state',
+  'device-report.energy.line.withPrevious',
+  'device-report.energy.state.soc',
+  'device-report.energy.state.withStored',
+  'device-report.energy.state.withCapacity',
+  'device-report.energy.say.produced',
+  'device-report.energy.say.productionUnread',
+  'device-report.energy.say.house',
+  'device-report.energy.say.imported',
+  'device-report.energy.say.exported',
+  'device-report.energy.say.heatPump',
+  'device-report.energy.say.more',
+  'device-report.energy.say.less',
+  'device-report.energy.say.same',
+  'device-report.energy.say.selfSufficiency',
+] as const
+
+export function numberText(texts: NcTextCatalog, value: number): string {
   return new Intl.NumberFormat(texts.language, {
     maximumFractionDigits: FRACTION_DIGITS,
   }).format(value)
@@ -31,6 +70,155 @@ export function lineText(
   if (line.kind === 'unknown') return texts.text({ key: 'device-report.na' })
   const n = numberText(texts, line.value)
   return unit === '%' ? `${n} %` : `${n} kWh`
+}
+
+/** The totals that can lead the sentence, in that order: the first that was read does. */
+const LEADS = [
+  { field: 'producedKwh', name: 'produced' },
+  { field: 'houseKwh', name: 'house' },
+  { field: 'importedKwh', name: 'imported' },
+  { field: 'exportedKwh', name: 'exported' },
+  { field: 'heatPumpKwh', name: 'heatPump' },
+] as const
+type LeadName = (typeof LEADS)[number]['name']
+
+function leadOf(
+  report: EnergyReport,
+): { readonly lead: (typeof LEADS)[number]; readonly value: number } | undefined {
+  for (const lead of LEADS) {
+    const line = report[lead.field]
+    if (line.kind === 'value') return { lead, value: line.value }
+  }
+  return undefined
+}
+
+/** "2 kWh more than in the 24 h before": the difference of the two numbers as they are written. */
+function comparedText(
+  texts: NcTextCatalog,
+  now: number,
+  before: ReportLine | undefined,
+  windowHours: number,
+): string[] {
+  if (before?.kind !== 'value') return []
+  const tenths = Math.round(now * ROUNDING) - Math.round(before.value * ROUNDING)
+  const direction = tenths === 0 ? 'same' : tenths > 0 ? 'more' : 'less'
+  return [
+    texts.text({
+      key: `device-report.energy.say.${direction}`,
+      vars: {
+        value: `${numberText(texts, Math.abs(tenths) / ROUNDING)} kWh`,
+        windowHours: String(windowHours),
+      },
+    }),
+  ]
+}
+
+/** The result in one sentence, or "" when no total was read. */
+export function energySentence(texts: NcTextCatalog, facts: EnergyFacts): string {
+  const { report, previous, windowHours } = facts
+  const found = leadOf(report)
+  if (found === undefined) return ''
+  const { lead, value } = found
+  const { selfSufficiencyPct } = report.shares
+  const say = (key: string, own: string): string =>
+    texts.text({ key: `device-report.energy.say.${key}`, vars: { value: own } })
+  const clauses = [
+    ...(report.producedKwh.kind === 'unknown'
+      ? [say('productionUnread', texts.text({ key: 'device-report.na' }))]
+      : []),
+    say(lead.name, lineText(texts, { kind: 'value', value }, 'kWh')),
+    ...comparedText(texts, value, previous?.[lead.field], windowHours),
+    ...(selfSufficiencyPct.value === null
+      ? []
+      : [say('selfSufficiency', shareText(texts, selfSufficiencyPct))]),
+  ]
+  const [first = '', ...rest] = clauses
+  // Only the sentence is capitalised: "The house used" is a clause of its own after another one.
+  const inside = rest.map((clause) => clause.charAt(0).toLocaleLowerCase() + clause.slice(1))
+  return ncSentenceCaseBody([first, ...inside].join(', '))
+}
+
+/** Where a part of the house's energy came from. */
+export interface HouseSource {
+  readonly name: 'solar' | 'battery' | 'grid'
+  readonly label: string
+  /** "9 kWh"; absent when it could not be worked out. */
+  readonly energy?: string
+  /** "56,3 %"; absent when the shares do not add up to the house. */
+  readonly share?: string
+}
+
+/** The most the shares may miss 100 by: they are worked out from rounded counters. */
+const SHARES_TOLERANCE = 1
+
+/**
+ * The sources of the house, only those the system has. A battery filled from the grid makes them
+ * contradict each other: then no share is given, only the energy that was metered.
+ */
+export function houseSources(texts: NcTextCatalog, report: EnergyReport): readonly HouseSource[] {
+  const { houseKwh, producedKwh, importedKwh, dischargedKwh, shares } = report
+  if (houseKwh.kind !== 'value') return []
+  const label = (name: string): string => texts.text({ key: `device-report.chart.source.${name}` })
+  const solar = shares.houseFromSolarPct.value
+  const solarLine: ReportLine =
+    solar === null ? { kind: 'unknown' } : { kind: 'value', value: (solar * houseKwh.value) / 100 }
+  const parts: readonly {
+    readonly name: HouseSource['name']
+    readonly line: ReportLine
+    readonly share: Share
+  }[] = [
+    ...(producedKwh.kind === 'absent'
+      ? []
+      : [{ name: 'solar' as const, line: solarLine, share: shares.houseFromSolarPct }]),
+    ...(dischargedKwh.kind === 'absent'
+      ? []
+      : [{ name: 'battery' as const, line: dischargedKwh, share: shares.houseFromBatteryPct }]),
+    ...(importedKwh.kind === 'absent'
+      ? []
+      : [{ name: 'grid' as const, line: importedKwh, share: shares.houseFromGridPct }]),
+  ]
+  const total = parts.reduce((sum, { share }) => sum + (share.value ?? Number.NaN), 0)
+  const addsUp = Math.abs(total - 100) <= SHARES_TOLERANCE
+  if (!parts.some(({ line }) => line.kind === 'value')) return []
+  return parts.map(({ name, line, share }) => ({
+    name,
+    label: label(name),
+    ...(line.kind === 'value' ? { energy: lineText(texts, line, 'kWh') } : {}),
+    ...(addsUp ? { share: shareText(texts, share) } : {}),
+  }))
+}
+
+/** "25 % of the house", or "" without a share. */
+export function heatPumpShareText(texts: NcTextCatalog, { shares }: EnergyReport): string {
+  return shares.heatPumpOfHousePct.value === null
+    ? ''
+    : texts.text({
+        key: 'device-report.heatPump.share',
+        vars: { value: shareText(texts, shares.heatPumpOfHousePct) },
+      })
+}
+
+export interface PeakText {
+  readonly name: 'solar' | 'house'
+  readonly label: string
+  /** "4,2 kW at 13:05", or "n/d". */
+  readonly value: string
+}
+
+/** The peaks of the sun and of the house, those the system meters. */
+export function peakTexts(texts: NcTextCatalog, facts: EnergyFacts): readonly PeakText[] {
+  const peaks = directionalPeaks(texts, facts.report.peaks, facts.windowHours, facts.timezone)
+  const valueOf = ({ text, at }: PeakFigure): string =>
+    at === ''
+      ? text
+      : texts.text({ key: 'device-report.chart.peak.at', vars: { value: text, time: at } })
+  return (['solar', 'house'] as const)
+    .filter((name) => peaks[name].text !== '')
+    .map((name) => ({
+      name,
+      label: texts.text({ key: `device-report.peak.${name}` }),
+      value: valueOf(peaks[name]),
+    }))
 }
 
 /** The state-of-charge detail: "72 % (7,2 of 10 kWh)" with whatever is known. */
@@ -57,58 +245,89 @@ function stateDetail(texts: NcTextCatalog, report: EnergyReport): string {
   return texts.text({ key: 'device-report.energy.state.soc', vars: { soc } })
 }
 
-interface ValueLine {
-  readonly key: string
-  readonly line: ReportLine
+/** The totals, each with the one before; those the sentence said are not said again. */
+function totalLines(
+  texts: NcTextCatalog,
+  { report, previous }: EnergyFacts,
+  said: ReadonlySet<LeadName>,
+): string[] {
+  const totals = [
+    { name: 'produced', field: 'producedKwh' },
+    { name: 'exported', field: 'exportedKwh' },
+    { name: 'imported', field: 'importedKwh' },
+    { name: 'house', field: 'houseKwh' },
+  ] as const
+  return totals.flatMap(({ name, field }) => {
+    const line = report[field]
+    if (line.kind === 'absent' || said.has(name)) return []
+    const before = previous?.[field]
+    const own = lineText(texts, line, 'kWh')
+    const value =
+      line.kind === 'value' && before?.kind === 'value'
+        ? texts.text({
+            key: 'device-report.energy.line.withPrevious',
+            vars: { value: own, previous: lineText(texts, before, 'kWh') },
+          })
+        : own
+    return [texts.text({ key: `device-report.energy.line.${name}`, vars: { value } })]
+  })
 }
 
-/** The default body: the window, then one line per series the device has. */
-export function formatEnergyReportBody(
-  texts: NcTextCatalog,
-  report: EnergyReport,
-  windowHours: number,
-): string {
-  const lines: string[] = [
+/** Everything the drawing says, line by line: the sentence, then one line per part of the system. */
+export function energyText(texts: NcTextCatalog, facts: EnergyFacts): string {
+  const { report, windowHours } = facts
+  const na = texts.text({ key: 'device-report.na' })
+  const sentence = energySentence(texts, facts)
+  const lead = leadOf(report)?.lead.name
+  const said = new Set<LeadName>(
+    lead === undefined ? [] : report.producedKwh.kind === 'unknown' ? [lead, 'produced'] : [lead],
+  )
+  const sources = houseSources(texts, report)
+  const share = heatPumpShareText(texts, report)
+  const lines = [
+    sentence,
     texts.text({
       key: 'device-report.energy.line.window',
       vars: { windowHours: String(windowHours) },
     }),
+    ...totalLines(texts, facts, said),
+    ...(sources.length === 0
+      ? []
+      : [
+          `${texts.text({ key: 'device-report.chart.heading.sources' })}: ${sources
+            .map((source) => `${source.label} ${source.share ?? source.energy ?? na}`)
+            .join(', ')}`,
+        ]),
+    ...(report.heatPumpKwh.kind === 'absent' || (said.has('heatPump') && share === '')
+      ? []
+      : [
+          texts.text({
+            key: 'device-report.energy.line.heatPump',
+            vars: {
+              value: `${lineText(texts, report.heatPumpKwh, 'kWh')}${share === '' ? '' : ` (${share})`}`,
+            },
+          }),
+        ]),
+    ...(report.chargedKwh.kind === 'absent' && report.dischargedKwh.kind === 'absent'
+      ? []
+      : [
+          texts.text({
+            key: 'device-report.energy.line.battery',
+            vars: {
+              charged: lineText(texts, report.chargedKwh, 'kWh', na),
+              discharged: lineText(texts, report.dischargedKwh, 'kWh', na),
+            },
+          }),
+        ]),
+    ...([report.socPct, report.storedKwh, report.capacityKwh].every((l) => l.kind === 'absent')
+      ? []
+      : [
+          texts.text({
+            key: 'device-report.energy.line.state',
+            vars: { detail: stateDetail(texts, report) },
+          }),
+        ]),
+    ...peakTexts(texts, facts).map(({ label, value }) => `${label}: ${value}`),
   ]
-  const valueLines: readonly ValueLine[] = [
-    { key: 'produced', line: report.producedKwh },
-    { key: 'exported', line: report.exportedKwh },
-    { key: 'imported', line: report.importedKwh },
-    { key: 'house', line: report.houseKwh },
-    { key: 'heatPump', line: report.heatPumpKwh },
-  ]
-  for (const { key, line } of valueLines) {
-    if (line.kind === 'absent') continue
-    lines.push(
-      texts.text({
-        key: `device-report.energy.line.${key}`,
-        vars: { value: lineText(texts, line, 'kWh') },
-      }),
-    )
-  }
-  if (report.chargedKwh.kind !== 'absent' || report.dischargedKwh.kind !== 'absent') {
-    const na = texts.text({ key: 'device-report.na' })
-    lines.push(
-      texts.text({
-        key: 'device-report.energy.line.battery',
-        vars: {
-          charged: lineText(texts, report.chargedKwh, 'kWh', na),
-          discharged: lineText(texts, report.dischargedKwh, 'kWh', na),
-        },
-      }),
-    )
-  }
-  if ([report.socPct, report.storedKwh, report.capacityKwh].some((l) => l.kind !== 'absent')) {
-    lines.push(
-      texts.text({
-        key: 'device-report.energy.line.state',
-        vars: { detail: stateDetail(texts, report) },
-      }),
-    )
-  }
-  return lines.join('\n')
+  return lines.filter((line) => line !== '').join('\n')
 }

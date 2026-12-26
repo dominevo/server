@@ -7,6 +7,7 @@
  */
 
 import sharp from 'sharp'
+import { hourText, isoDayText } from '../hour-text.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import { lineText } from './device-report-body.js'
 import {
@@ -21,13 +22,6 @@ import { directionalPeaks, type PeakFigure, shareText } from './device-report-fi
 import type { EnergyReport, ReportLine } from './device-report-read.js'
 import type { Share } from './device-report-shares.js'
 
-/** `DD/MM HH:MM`, host timezone. */
-function clockOf(atMs: number): string {
-  const d = new Date(atMs)
-  const two = (n: number): string => String(n).padStart(2, '0')
-  return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`
-}
-
 function valueOf(line: ReportLine): number | null {
   return line.kind === 'value' ? line.value : null
 }
@@ -36,6 +30,8 @@ export interface EnergyChartContext {
   readonly texts: NcTextCatalog
   readonly deviceName: string
   readonly windowHours: number
+  /** The zone the hours are told in. Absent = the host's. */
+  readonly timezone?: string | undefined
 }
 
 interface EnergySpec {
@@ -59,6 +55,11 @@ export function buildEnergyChartInput(
   const t = (key: string, vars?: Record<string, string>): string =>
     texts.text({ key: `device-report.chart.${key}`, ...(vars !== undefined ? { vars } : {}) })
   const na = texts.text({ key: 'device-report.na' })
+  /** `DD/MM HH:MM`, in the zone of the report. */
+  const clockOf = (atMs: number): string => {
+    const [, month = '', day = ''] = isoDayText(atMs, ctx.timezone).split('-')
+    return `${day}/${month} ${hourText(atMs, ctx.timezone)}`
+  }
 
   const energySpec: readonly EnergySpec[] = [
     { key: 'produced', line: report.producedKwh, tone: 'solar' },
@@ -103,7 +104,7 @@ export function buildEnergyChartInput(
     ? { socPct: valueOf(report.socPct), text: batterySummary(texts, report, na) }
     : null
 
-  const dp = directionalPeaks(texts, report.peaks, ctx.windowHours)
+  const dp = directionalPeaks(texts, report.peaks, ctx.windowHours, ctx.timezone)
   const peakSpec: readonly { readonly key: string; readonly fig: PeakFigure }[] = [
     { key: 'solar', fig: dp.solar },
     { key: 'house', fig: dp.house },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { makeRecordingLogger } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { buildDeviceReportOutboxInputs } from '../device-report-delivery.js'
 import { reportFixture } from './history-fake.js'
@@ -8,6 +9,7 @@ const hhmm = (ms: number): string =>
 
 const base = {
   texts: new NcTextCatalog({ language: 'en' }),
+  logger: makeRecordingLogger([]),
   ruleId: 'dr-1',
   ruleName: 'Energy',
   deviceId: 42,
@@ -35,6 +37,7 @@ describe('buildDeviceReportOutboxInputs', () => {
           artifactId: ART,
           mime: 'image/png',
           name: 'energy-summary.png',
+          undrawn: true,
         },
       ])
     }
@@ -67,5 +70,47 @@ describe('buildDeviceReportOutboxInputs', () => {
       template: { body: '{{selfSufficiency}}' },
     })
     expect(nulled?.payload.template?.body).toBe('n/a')
+  })
+})
+
+describe('what a row says closed, whole and drawn (planning#1629)', () => {
+  const rowOf = (over: Partial<Parameters<typeof buildDeviceReportOutboxInputs>[0]> = {}) => {
+    const [row] = buildDeviceReportOutboxInputs({ ...base, timezone: 'UTC', ...over })
+    if (row === undefined) throw new Error('no row')
+    return row.payload
+  }
+
+  it('keeps the whole text, closes with the sentence, and says the drawing holds the text', () => {
+    const payload = rowOf()
+    expect(payload.content).toBeDefined()
+    expect(payload.bodyRepeatsContent).toBe(true)
+    expect(payload.closed).toEqual({
+      total: null,
+      body: 'Produced 20 kWh, self-sufficiency 75 %',
+    })
+    expect(payload.template?.body).toContain('Battery: charged 5 kWh / discharged 3 kWh')
+  })
+
+  it('a body of the author stays, and the drawing leaves out what it says', () => {
+    const payload = rowOf({ template: { body: 'Sun: {{produced}}' } })
+    expect(payload.template?.body).toBe('Sun: 20 kWh')
+    expect(payload.closed).toBeUndefined()
+    expect(payload.bodyRepeatsContent).toBeUndefined()
+    expect(JSON.stringify(payload.content)).not.toContain('Produced')
+    expect(JSON.stringify(payload.content)).toContain('Used, kWh')
+  })
+
+  it('a body that is the summary alone is ours', () => {
+    expect(rowOf({ template: { body: ' {{summary}} ' } }).closed).toEqual(rowOf().closed)
+  })
+
+  it('a text the operator worded in the catalog is never put away', () => {
+    const texts = new NcTextCatalog({
+      language: 'en',
+      overrides: { en: { 'device-report.energy.line.house': 'Home sweet home {{value}}' } },
+    })
+    const payload = rowOf({ texts })
+    expect(payload.content).toBeDefined()
+    expect(payload.closed).toBeUndefined()
   })
 })

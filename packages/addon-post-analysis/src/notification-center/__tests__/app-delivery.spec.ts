@@ -68,6 +68,26 @@ describe('nameMediaByDelivery', () => {
     ])
   })
 
+  it('says which picture repeats the content, so an app that draws it can do without (planning#1629)', () => {
+    const out = nameMediaByDelivery({
+      deliveryId: 'd3',
+      ownerUserId: 'ann',
+      cameraDeviceId: 12,
+      index: new NcDeliveryIndex(),
+      onLeftOut: vi.fn(),
+      notification: {
+        attachments: [
+          { mediaType: 'image' as const, artifactId: art('A'), undrawn: true as const },
+          { mediaType: 'image' as const, artifactId: art('B') },
+        ],
+      },
+    })
+    expect(out.attachments).toEqual([
+      { mediaType: 'image', artifactId: art('A'), undrawn: true },
+      { mediaType: 'image', artifactId: art('B') },
+    ])
+  })
+
   it('leaves a media attachment with no stored artifact out, and says so', () => {
     const onLeftOut = vi.fn()
     const out = nameMediaByDelivery({

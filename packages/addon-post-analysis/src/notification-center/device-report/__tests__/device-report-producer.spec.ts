@@ -13,7 +13,7 @@ import {
   type NcDeviceReportProducerDeps,
 } from '../device-report-producer.js'
 import type { NcDeviceReportRule } from '../device-report-rule.js'
-import { counterResult, type FakeHistory, fakeHistory } from './history-fake.js'
+import { counterResult, type FakeHistory, fakeHistory, gaugeOver } from './history-fake.js'
 
 /** A logger whose four levels are spies; `child` / `withTags` answer itself. */
 function recordingLogger(): IScopedLogger & {
@@ -68,6 +68,7 @@ interface HarnessOptions {
   publishChart?: NcDeviceReportProducerDeps['publishChart']
   renderChart?: NcDeviceReportProducerDeps['renderChart']
   enqueueAnswer?: () => NcEnqueueResult
+  timeZone?: () => string | undefined
 }
 
 function harness(opts: HarnessOptions = {}) {
@@ -88,6 +89,7 @@ function harness(opts: HarnessOptions = {}) {
     deviceName: () => 'Hybrid inverter',
     logger,
     now: () => opts.now ?? NOW,
+    ...(opts.timeZone !== undefined ? { timeZone: opts.timeZone } : {}),
     ...(opts.publishChart !== undefined ? { publishChart: opts.publishChart } : {}),
     ...(opts.renderChart !== undefined ? { renderChart: opts.renderChart } : {}),
   })
@@ -191,6 +193,76 @@ describe('NcDeviceReportProducer', () => {
   })
 })
 
+describe('the comparison with the window before (planning#1629)', () => {
+  const DAY = 86_400_000
+  const from = WINDOW_END - DAY
+  /** 3 kWh in the window, 5 in the one before it, whose own start is known or not. */
+  const solar = (startKnown = true) =>
+    fakeHistory({
+      'solar.energyKwh': (input) =>
+        counterResult([input.from >= from ? 3 : 5], startKnown ? { before: 100 } : {}),
+    })
+  const bodyOf = async (h: ReturnType<typeof harness>): Promise<string> => {
+    await h.producer.tick()
+    return h.enqueue.mock.calls[0]?.[0]?.[0]?.payload.template?.body ?? ''
+  }
+
+  it('reads the equally long window that ends where this one begins', async () => {
+    const h = harness({ history: solar() })
+    expect(await bodyOf(h)).toContain('Produced 3 kWh, 2 kWh less than in the 24 h before')
+    expect(h.history.queries.map((q) => [q.from, q.to])).toEqual([
+      [from, WINDOW_END - 1],
+      [from - DAY, from - 1],
+    ])
+  })
+
+  it('compares with nothing, and says why, when the history began inside the window before', async () => {
+    const h = harness({ history: solar(false) })
+    const body = await bodyOf(h)
+    expect(body).toContain('Produced 3 kWh')
+    expect(body).not.toContain('before')
+    expect(JSON.stringify(h.logger.info.mock.calls)).toContain('no comparison')
+  })
+
+  it('compares with nothing when hours of the window were not recorded', async () => {
+    const h = harness({
+      history: fakeHistory({
+        'solar.energyKwh': counterResult([3], { before: 100 }),
+        'house.powerW': gaugeOver((t) => (t >= from && t < from + DAY / 2 ? null : 300)),
+      }),
+    })
+    const body = await bodyOf(h)
+    expect(body).toContain('Produced 3 kWh')
+    expect(body).not.toContain('24 h before')
+  })
+
+  it('a window before that cannot be read costs the comparison, not the report', async () => {
+    const h = harness({
+      history: fakeHistory({
+        'solar.energyKwh': (input) => {
+          if (input.from < from) throw new Error('read down')
+          return counterResult([3], { before: 100 })
+        },
+      }),
+    })
+    expect(await bodyOf(h)).toContain('Produced 3 kWh')
+    expect(h.markGenerated).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the hours in the zone of the site', async () => {
+    const h = harness({
+      history: fakeHistory({
+        'solar.energyKwh': counterResult([3], { before: 100 }),
+        'house.powerW': gaugeOver(() => 300),
+      }),
+      timeZone: () => 'Asia/Tokyo',
+    })
+    await h.producer.tick()
+    // 20:05 UTC is 05:05 there.
+    expect(JSON.stringify(h.enqueue.mock.calls[0]?.[0]?.[0]?.payload.content)).toContain('05:05')
+  })
+})
+
 const CHART_ID = `art_${'H'.repeat(22)}`
 
 describe('NcDeviceReportProducer chart attachment', () => {
@@ -209,6 +281,7 @@ describe('NcDeviceReportProducer chart attachment', () => {
         artifactId: CHART_ID,
         mime: 'image/png',
         name: 'energy-summary.png',
+        undrawn: true,
       },
     ])
     expect(publishChart).toHaveBeenCalledWith(

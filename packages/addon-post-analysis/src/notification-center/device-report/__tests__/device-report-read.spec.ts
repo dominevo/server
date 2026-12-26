@@ -241,6 +241,23 @@ describe('readEnergyReport peaks', () => {
   })
 })
 
+describe('a system that has only a part (planning#1629)', () => {
+  it('the house is left out when what it is worked out from is not metered', async () => {
+    const solar = fakeHistory({ 'solar.energyKwh': counterResult([3]) })
+    expect((await readEnergyReport(solar, 7, window24)).houseKwh).toEqual({ kind: 'absent' })
+  })
+
+  it('the house meters itself when it cannot be worked out', async () => {
+    const load = fakeHistory({
+      'house.energyKwh': counterResult([9]),
+      'grid.importKwh': counterResult([9]),
+    })
+    const r = await readEnergyReport(load, 7, window24)
+    expect(r.houseKwh).toEqual({ kind: 'value', value: 9 })
+    expect(r.producedKwh).toEqual({ kind: 'absent' })
+  })
+})
+
 describe('readEnergyReport shares', () => {
   it('fills the shares from the totals the report already carries', async () => {
     const r = await readEnergyReport(

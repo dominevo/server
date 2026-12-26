@@ -49,7 +49,8 @@ export function bodyOverContent(
   key: string,
 ): NcBodyOverContent {
   // Worded when it was queued: its template is always there, and is ours when the row says so.
-  if (payload.delivery === 'timelapse') return payload.bodyRepeatsContent === true ? 'list' : 'own'
+  if (payload.delivery === 'timelapse' || payload.delivery === 'device-report')
+    return payload.bodyRepeatsContent === true ? 'list' : 'own'
   const written = payload.template?.body
   const shipped = written === undefined && !texts.isEdited(key)
   const text = written ?? texts.raw(key) ?? ''

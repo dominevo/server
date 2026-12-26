@@ -51,6 +51,8 @@ import {
   type NcRowDrawing,
   rowDrawing,
 } from '../../packages/addon-post-analysis/src/notification-center/drawn-content.js'
+import { reportFixture } from '../../packages/addon-post-analysis/src/notification-center/device-report/__tests__/history-fake.js'
+import { buildDeviceReportOutboxInputs } from '../../packages/addon-post-analysis/src/notification-center/device-report/device-report-delivery.js'
 import { incomingFromAlarmTransition } from '../../packages/addon-post-analysis/src/notification-center/event-intake.js'
 import {
   groupWindowBlocks,
@@ -412,6 +414,30 @@ async function timelapse(tracks = NIGHT, body?: string): Promise<Sent> {
   return sentBy(world)
 }
 
+/** The energy of a day, as its rule queues it. */
+async function energy(body?: string): Promise<Sent> {
+  const world = makeAskWorld()
+  await world.outbox.enqueue(
+    buildDeviceReportOutboxInputs({
+      texts,
+      logger: makeRecordingLogger([]),
+      ruleId: 'rule-1',
+      ruleName: 'Energy',
+      deviceId: 7,
+      deviceName: 'Hybrid',
+      scheduleWindow: { startMs: AT, endMs: AT + HOUR },
+      windowHours: 24,
+      report: reportFixture(),
+      previous: reportFixture(),
+      timezone: 'UTC',
+      targets: [{ targetId: 'phone-ann' }],
+      priority: 3,
+      ...(body === undefined ? {} : { template: { body } }),
+    }),
+  )
+  return sentBy(world)
+}
+
 /** A zone that filled, as its rule queues it; `debugTools` is the switch of its target. */
 async function occupancy(body?: string, debugTools = false): Promise<Sent> {
   const world = makeAskWorld()
@@ -578,6 +604,8 @@ const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => P
   ['timelapse: a night', 'facts', () => timelapse()],
   ['timelapse: a quiet night', 'undrawn', () => timelapse([])],
   ['timelapse: words of the rule', 'own', () => timelapse(NIGHT, 'Good morning')],
+  ['energy summary: a day', 'list', () => energy()],
+  ['energy summary: words of the rule', 'own', () => energy('Made {{produced}}')],
   ['occupancy: a zone that filled', 'facts', () => occupancy()],
   ['occupancy: with the debug tools', 'facts', () => occupancy(undefined, true)],
   ['occupancy: words of the rule', 'own', () => occupancy('A car came in')],
@@ -630,6 +658,7 @@ const SOURCES: readonly string[] = [
   'packages/addon-media-library/src/notifications/ready-message.ts',
   `${NC}/alarm/alarm-content.ts`,
   `${NC}/content-freeze.ts`,
+  `${NC}/device-report/device-report-content.ts`,
   `${NC}/drawn-content.ts`,
   `${NC}/group-window-summary.ts`,
   `${NC}/occupancy-content.ts`,

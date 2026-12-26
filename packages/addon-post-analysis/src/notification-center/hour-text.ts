@@ -34,3 +34,23 @@ export function dayText(language: string, atMs: number, timeZone?: string): stri
     return format()
   }
 }
+
+/** The day as `YYYY-MM-DD`, the same in every language. */
+export function isoDayText(atMs: number, timeZone?: string): string {
+  const format = (zone?: string): string => {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      ...(zone === undefined ? {} : { timeZone: zone }),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date(atMs))
+    const part = (type: 'year' | 'month' | 'day'): string =>
+      parts.find((own) => own.type === type)?.value ?? ''
+    return `${part('year')}-${part('month')}-${part('day')}`
+  }
+  try {
+    return format(timeZone)
+  } catch {
+    return format()
+  }
+}

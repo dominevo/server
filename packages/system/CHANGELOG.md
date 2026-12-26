@@ -326,6 +326,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People who are not administrators can list, add, change, test and delete their own notifiers
 - A person who is not an administrator cannot aim a notifier at an address of their choice; a failed test gives them a fixed reason
 - A person who changes where a notifier sends types its saved passwords and tokens again; what the notifiers addon says when it fails no longer reaches a person
+- The picture of an energy summary is no longer sent to an app that draws the same figures itself
 
 ### Removed
 

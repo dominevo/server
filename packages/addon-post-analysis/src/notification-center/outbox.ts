@@ -598,6 +598,8 @@ export interface NcOutboxPayload {
     readonly artifactId: string
     readonly mime: string
     readonly name: string
+    /** A picture of what `content` draws: see `AttachmentSchema.undrawn`. */
+    readonly undrawn?: true
   }>
   /**
    * Ids of the artefacts (still, then gif, then clip) THIS row's successful
