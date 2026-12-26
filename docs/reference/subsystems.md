@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 11948 source files · 2457 file(s) in no subsystem.**
+**31 subsystems · 11953 source files · 2457 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -26,7 +26,7 @@ commits. A generated page may not.
 | Kernel, addon lifecycle and boot | 144 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `architecture/overview.md` _(covers)_, +105 more, 14 ADRs | 2026-12-07 | ✅ |
 | Transport and cross-node routing | 130 | `architecture/transport.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/overview.md` _(covers)_, +76 more, 12 ADRs | 2026-10-22 | ✅ |
 | Capability system and codegen | 435 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +350 more, 53 ADRs | 2026-12-26 | ✅ |
-| Device model and the provider contract | 260 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +105 more, 10 ADRs | 2026-12-25 | ✅ |
+| Device model and the provider contract | 264 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +105 more, 10 ADRs | 2026-12-25 | ✅ |
 | Device providers (per vendor) | 1170 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +107 more, 14 ADRs | 2026-12-25 | ✅ |
 | Decode and the data planes | 91 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +33 more, 7 ADRs | 2026-10-13 | ⚠️ |
 | Detection execution and inference | 151 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-22 | ✅ |
@@ -46,7 +46,7 @@ commits. A generated page may not.
 | Update, release, OTA and agent delivery | 79 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +41 more, 10 ADRs | 2026-12-07 | ✅ |
 | Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 423 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +65 more, 20 ADRs | 2026-11-26 | ⚠️ |
 | Remote access and networking | 80 | `architecture/network.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +26 more | 2026-11-26 | ⚠️ |
-| Automations, blocks and declared devices | 262 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +75 more, 3 ADRs | 2026-12-02 | ⚠️ |
+| Automations, blocks and declared devices | 263 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +76 more, 3 ADRs | 2026-12-23 | ⚠️ |
 | Alerts, liveness and system health | 66 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +49 more | 2026-10-13 | ⚠️ |
 | Logging and log shipping | 40 | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +11 more, 1 ADR | 2026-11-26 | ⚠️ |
 | LLM runtimes and AI actions | 107 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +13 more, 1 ADR | 2026-12-26 | ⚠️ |
@@ -90,7 +90,7 @@ What a device IS across twenty vendors — identity, kinds, bindings, runtime st
 
 - **Owner doc**: `docs/architecture/device-model.md`
 - **Code**: `packages/types/src/device/**`, `packages/types/src/device-extension/**`, `packages/system/src/builtins/device-manager/**`, `packages/system/src/kernel/device-registry.ts`, `packages/system/src/kernel/provider-kind-drift.ts`, `server/backend/src/core/provider/**`
-- **Files**: 260 (259 claimed by some document)
+- **Files**: 264 (263 claimed by some document)
 - **Uncovered**: `server/backend/src/core/provider` (1)
 
 ### ✅ Device providers (per vendor)
@@ -270,7 +270,7 @@ The operator-authored logic layer — expression blocks, recipes and the devices
 
 - **Owner doc**: — none
 - **Code**: `packages/system/src/builtins/core-blocks/**`, `packages/system/src/builtins/composer/**`, `packages/types/src/expression/**`, `packages/types/src/automation/**`, `packages/types/src/composition/**`
-- **Files**: 262 (262 claimed by some document)
+- **Files**: 263 (263 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Alerts, liveness and system health
