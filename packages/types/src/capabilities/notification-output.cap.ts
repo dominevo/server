@@ -504,7 +504,7 @@ export const TargetKindCapsSchema = z.object({
    * How the kind shows the blocks of a message as text (planning#1614), used only when `format` holds
    * the format it is written in: `html-table` (a mail) and `html` (bold headings, one row a line)
    * need `html`, `markdown` and `whatsapp` (its own bold, and no escape) need `markdown`. Absent =
-   * plain text, the rows of danger and warning first.
+   * plain text.
    */
   listStyle: z.enum(['html-table', 'html', 'markdown', 'whatsapp']).optional(),
   clickUrl: z.boolean(),

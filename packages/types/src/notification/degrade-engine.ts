@@ -181,7 +181,6 @@ function saidBody(
     style,
     left,
     more,
-    urgentFirst: style === 'text',
   })
   return {
     format,

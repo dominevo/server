@@ -6528,7 +6528,7 @@ Turning a page calls nothing.
 | a group | each member as above; a member gets the drawing only when its push has a delivery of its own |
 | the notification history | title and whole text |
 
-The whole text is the sender's `body`, or, when that is empty, the blocks said line by line, in their order: the
+The whole text is the sender's `body`, or, when that is empty, the blocks said line by line: the
 heading, then a row a line, "• title · detail · value". It is cut at a whole line and closed with "…and N more" at
 `NOTIFICATION_BLOCKS_TEXT_MAX` characters (`POST_BODY_MAX` for a post to a group; a member of a group has
 its own limit). When the drawing cannot be
@@ -6553,13 +6553,17 @@ renderer (`schemas/notification-blocks-text.ts`), the style its descriptor names
 | Zentik | plain | none |
 | webhook | plain, and the blocks as data (`blocks`, `blocksRowsLeftOut`) | none |
 
-- **Plain text says what matters first**: the section with the most urgent row, and in it `danger`, then
-  `warning`. The other styles keep the sender's order.
+- **A cut never hides an urgent row behind a harmless one** ([D1264](../decisions/adr-1264-a-destination-that-draws-nothing-gets-the-blocks-as-text-written-for-it-and-a-cut-says-the-urgent-rows-first.md)).
+  A list that fits keeps the sender's order, everywhere. One that is cut says its `danger` and `warning`
+  rows first, in the order they were sent, each under the title of its section; a title is said again
+  where its section goes on. The text for the history and the app follows the same rule.
 - **A cut falls between two rows**, and the last line is "…and N more", N being every row left out. The
   line is inside the limit, no tag or marker stays open, and what escaping adds counts. When not even
   one row fits, the first one is said as far as it goes.
 - **Every text of a row is escaped, and is one line.** WhatsApp has no escape: `*`, `_`, `~` and the
   backtick become characters that look like them.
+- **ntfy with an uploaded file** takes the text in headers. A text that is not one line of ASCII goes there
+  as an RFC 2047 word, which ntfy decodes in every header; the 4 096 bytes are those of the text.
 - **A title and a link sent inside the text** (Telegram, WhatsApp) are taken off the limit (`blocksLimit`).
 - **The sender's own body wins** and is sent as it is; the webhook still gets the data.
 - `NOTIFICATION_BLOCKS_CARRIED_MAX` bounds the blocks a message carries: past it rows are dropped, the

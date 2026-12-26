@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mobile app notification offers an alarm mode change only while the alarm is disarmed, also when it is one of several targets; Disarm stays (#1550)
 ### Changed
 
-- A list sent to the Home Assistant app puts failed and urgent rows first and ends with the number of rows left out
+- A list too long for the Home Assistant app says its failed and urgent rows first and ends with the number of rows left out
 
 ## [0.1.16] - 2026-12-24
 

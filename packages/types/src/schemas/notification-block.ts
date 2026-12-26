@@ -42,6 +42,8 @@ export interface BlockWithin<Block> {
   readonly left: number
   /** The characters of what is kept. */
   readonly used: number
+  /** The characters of every urgent row the block was sent with. */
+  readonly urgent: number
 }
 
 /** One thing a block lists, for the line it gets in a notification nobody opened. */

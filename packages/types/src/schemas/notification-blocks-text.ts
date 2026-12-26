@@ -5,7 +5,7 @@
  */
 import type { TargetKindCaps } from '../capabilities/notification-output.cap.js'
 import type { SaidRow, SaidSection } from './notification-block.js'
-import { type BlockMoreWords, cutText, urgencyRankOf } from './notification-block-pages.js'
+import { type BlockMoreWords, cutText } from './notification-block-pages.js'
 import { type NotificationBlock, saidSections } from './notification-blocks.js'
 
 /** The text of the blocks where no destination has a limit of its own: the history and the app. */
@@ -35,8 +35,6 @@ export interface BlocksTextOptions extends BlocksTextLimit {
   readonly more?: string
   /** Rows the blocks had and no longer hold. */
   readonly left?: number
-  /** Sections and rows of danger, then of warning, come first. */
-  readonly urgentFirst?: boolean
 }
 
 export interface BlocksText {
@@ -106,11 +104,12 @@ const TABLE: StyleWriter = {
   close: '</table>',
   heading: (text) =>
     `<tr><th colspan="2" align="left" style="padding:16px 0 4px;text-align:left">${escapeHtml(text)}</th></tr>`,
-  row: ({ title, detail, value, mark }) => {
+  row: ({ title, detail, value, mark }, { apart }) => {
+    const gap = apart ? '<tr><td colspan="2" style="padding:8px 0"></td></tr>' : ''
     const dot = mark === undefined ? '' : `<span style="color:${escapeHtml(mark)}">&#9679;</span> `
     const second = detail === undefined ? '' : `<br><small>${escapeHtml(detail)}</small>`
     return (
-      `<tr><td style="${CELL}">${dot}${escapeHtml(title)}${second}</td>` +
+      `${gap}<tr><td style="${CELL}">${dot}${escapeHtml(title)}${second}</td>` +
       `<td align="right" style="${CELL};padding-left:16px;text-align:right">${escapeHtml(value ?? '')}</td></tr>`
     )
   },
@@ -153,47 +152,45 @@ interface PlacedRow {
   readonly apart: boolean
 }
 
-const mostUrgent = ({ rows }: SaidSection): number =>
-  rows.reduce(
-    (least, { urgency }) => Math.min(least, urgencyRankOf(urgency)),
-    urgencyRankOf(undefined),
+/** Every row with the section it stands in, in the order it was sent. */
+interface SectionRow {
+  readonly row: SaidRow
+  readonly section: SaidSection
+  readonly block: number
+}
+
+const sectionRows = (blocks: readonly NotificationBlock[]): readonly SectionRow[] =>
+  saidSections(blocks).flatMap((own, block) =>
+    own.flatMap((section) => section.rows.map((row) => ({ row, section, block }))),
   )
 
-function placedRows(
-  blocks: readonly NotificationBlock[],
-  urgentFirst: boolean,
-): readonly PlacedRow[] {
-  const sections = saidSections(blocks).flatMap((own) =>
-    own.map((section, at) => ({ section, opensBlock: at === 0 })),
-  )
-  const ordered = urgentFirst
-    ? sections
-        .toSorted((a, b) => mostUrgent(a.section) - mostUrgent(b.section))
-        .map(({ section, opensBlock }) => ({
-          opensBlock,
-          section: {
-            ...section,
-            rows: section.rows.toSorted(
-              (a, b) => urgencyRankOf(a.urgency) - urgencyRankOf(b.urgency),
-            ),
-          },
-        }))
-    : sections
-  return ordered.flatMap(({ section: { heading, rows }, opensBlock }, section) =>
-    rows.map((row, at): PlacedRow => {
-      const { title, detail, value, ...marks } = row
-      return {
-        row: {
-          ...marks,
-          title: flat(title),
-          ...(detail === undefined ? {} : { detail: flat(detail) }),
-          ...(value === undefined ? {} : { value: flat(value) }),
-        },
-        ...(at === 0 && heading !== undefined ? { heading: flat(heading) } : {}),
-        apart: at === 0 && section > 0 && (heading !== undefined || opensBlock),
-      }
-    }),
-  )
+/** What a cut must not hide comes first, under the titles it was sent with. */
+const urgentFirst = (rows: readonly SectionRow[]): readonly SectionRow[] => [
+  ...rows.filter(({ row }) => row.urgency !== undefined),
+  ...rows.filter(({ row }) => row.urgency === undefined),
+]
+
+/** A title is said again where its section goes on after another one. */
+function placedRows(rows: readonly SectionRow[]): readonly PlacedRow[] {
+  return rows.map(({ row, section, block }, at): PlacedRow => {
+    const { title, detail, value, ...marks } = row
+    const { heading } = section
+    const before = rows[at - 1]
+    const opens = before?.section !== section
+    return {
+      row: {
+        ...marks,
+        title: flat(title),
+        ...(detail === undefined ? {} : { detail: flat(detail) }),
+        ...(value === undefined ? {} : { value: flat(value) }),
+      },
+      ...(opens && heading !== undefined ? { heading: flat(heading) } : {}),
+      apart:
+        before !== undefined &&
+        opens &&
+        (heading !== undefined || before.section.heading !== undefined || before.block !== block),
+    }
+  })
 }
 
 const encoder = new TextEncoder()
@@ -222,8 +219,9 @@ function leftCounter(rows: readonly SaidRow[], before: number): (kept: number) =
 }
 
 /**
- * The blocks as text. Cut at a whole row when they do not fit, and closed with the true number of
- * rows left out; the closing line is inside the limit too.
+ * The blocks as text, in the order they were sent when all of them fit. Else cut at a whole row, the
+ * failed and urgent rows first, and closed with the true number of rows left out; the closing line is
+ * inside the limit too.
  */
 export function writeNotificationBlocks(
   blocks: readonly NotificationBlock[],
@@ -232,16 +230,24 @@ export function writeNotificationBlocks(
   const { max, unit, style = 'text', more = PLAIN_MORE, left: before = 0 } = options
   const writer = WRITERS[style]
   const words = moreWordsOf(more)
-  const placed = placedRows(blocks, options.urgentFirst === true)
+  const size = (text: string): number => sizeIn(unit, text)
+  const written = (rows: readonly PlacedRow[]): readonly string[] =>
+    rows.map((row, at) => writtenRow(writer, row, at === 0))
+
+  const sent = sectionRows(blocks)
+  if (before === 0 && sent.length > 0) {
+    const whole = writer.open + written(placedRows(sent)).join('') + writer.close
+    if (size(whole) <= max) return { text: whole, left: 0 }
+  }
+
+  const placed = placedRows(urgentFirst(sent))
   const leftAfter = leftCounter(
     placed.map(({ row }) => row),
     before,
   )
   const ending = (left: number): string =>
     `${left === 0 ? '' : writer.closing(words(left))}${writer.close}`
-  const size = (text: string): number => sizeIn(unit, text)
-
-  const parts = placed.map((row, at) => writtenRow(writer, row, at === 0))
+  const parts = written(placed)
   let used = size(writer.open)
   let fitting = 0
   for (const [at, part] of parts.entries()) {
@@ -305,7 +311,7 @@ function cutRow(
   return length === 0 ? '' : written(length, undefined)
 }
 
-/** The blocks as plain text in the order they were sent, for the history and the app. */
+/** The blocks as plain text for the history and the app. */
 export function notificationBlocksText(
   blocks: readonly NotificationBlock[],
   max: number = NOTIFICATION_BLOCKS_TEXT_MAX,
