@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
+### Fixed
+
+- A linked app (Home Assistant, Alexa, Google) can no longer turn its account link into a full sign-in session, or change the passkeys, two-factor sign-in or password of the person who linked it
 
 ## [0.1.221] - 2026-12-26
 

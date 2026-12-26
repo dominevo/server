@@ -27,6 +27,7 @@ import {
   type publicProcedure,
 } from '../trpc/trpc.middleware.js'
 import { trpcUserError } from '../trpc/user-error.js'
+import type { AssertRealUserSession } from './real-user-session.js'
 
 /** One login session as the UI lists it. */
 export const LoginSessionSchema = z.object({
@@ -70,6 +71,7 @@ const DEVICE_REFRESH_REASONS: Readonly<
 export interface SessionProcedureDeps {
   readonly registry: CapabilityRegistry | null
   readonly minter: SessionMinter
+  readonly assertRealUserSession: AssertRealUserSession
   /** The credential-tier, per-client rate-limited public procedure. */
   readonly credentialProcedure: typeof publicProcedure
   /** Ties a browser handoff's session to the one that asked for it; absent without the native wiring. */
@@ -90,18 +92,6 @@ function requireSessions(registry: CapabilityRegistry | null) {
     )
   }
   return internal.sessions
-}
-
-/** Real user sessions only — a scoped or share token has no login session to manage. */
-function assertLoginSession(user: { readonly userDelegated?: boolean }): void {
-  if (user.userDelegated !== true) {
-    throw trpcUserError(
-      'FORBIDDEN',
-      'auth.session-required',
-      undefined,
-      'Requires a signed-in user session',
-    )
-  }
 }
 
 export function createSessionProcedures(deps: SessionProcedureDeps) {
@@ -201,7 +191,7 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
       .input(z.object({ everywhere: z.boolean().optional() }).optional())
       .output(z.object({ success: z.literal(true), revoked: z.number() }))
       .mutation(async ({ ctx, input }) => {
-        assertLoginSession(ctx.user)
+        deps.assertRealUserSession(ctx.user, 'Managing login sessions')
         const sessions = requireSessions(deps.registry)
         if (input?.everywhere === true) {
           const revoked = await sessions.revokeAllForUser(ctx.user.id, {
@@ -236,7 +226,7 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
       .input(z.void())
       .output(z.array(LoginSessionSchema))
       .query(({ ctx }) => {
-        assertLoginSession(ctx.user)
+        deps.assertRealUserSession(ctx.user, 'Managing login sessions')
         return list(ctx.user.id, ctx.user.sessionId)
       }),
 
@@ -245,7 +235,7 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
       .input(z.object({ id: z.string().min(1) }))
       .output(z.object({ success: z.boolean() }))
       .mutation(async ({ ctx, input }) => {
-        assertLoginSession(ctx.user)
+        deps.assertRealUserSession(ctx.user, 'Managing login sessions')
         const sessions = requireSessions(deps.registry)
         const check = sessions.check(input.id)
         if (check.state !== 'active' || check.session.userId !== ctx.user.id) {

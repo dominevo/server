@@ -151,7 +151,7 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
 
   it('a minted token cannot approve', async () => {
     await expect(
-      as(user({ userDelegated: false, isApiKey: true })).cliLoginPending(),
+      as(user({ interactive: false, userDelegated: false, isApiKey: true })).cliLoginPending(),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

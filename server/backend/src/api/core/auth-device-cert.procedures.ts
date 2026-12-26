@@ -51,6 +51,7 @@ import type { TrpcRequest } from '../trpc/trpc.context.js'
 import { protectedProcedure, type publicProcedure } from '../trpc/trpc.middleware.js'
 import { assertReauthenticated, ReauthTokenInput } from './auth-reauth.procedures.js'
 import { trpcUserError } from '../trpc/user-error.js'
+import type { AssertRealUserSession, SessionGateCaller } from './real-user-session.js'
 
 const DeviceLoginResultSchema = z.discriminatedUnion('ok', [
   z.object({
@@ -71,6 +72,7 @@ const DeviceLoginResultSchema = z.discriminatedUnion('ok', [
 export interface DeviceCertProcedureDeps {
   readonly registry: CapabilityRegistry | null
   readonly minter: SessionMinter
+  readonly assertRealUserSession: AssertRealUserSession
   /** Public procedure; limiting is done here so a refusal can be TYPED. */
   readonly publicProcedure: typeof publicProcedure
   readonly auth: Pick<AuthService, 'verifyReauthToken'>
@@ -201,16 +203,8 @@ export function createDeviceCertProcedures(deps: DeviceCertProcedureDeps) {
     }
   }
 
-  const assertPerson = (user: { readonly userDelegated?: boolean }): void => {
-    if (user.userDelegated !== true) {
-      throw trpcUserError(
-        'FORBIDDEN',
-        'auth.session-required',
-        undefined,
-        'Requires a signed-in user session',
-      )
-    }
-  }
+  const assertPerson = (user: SessionGateCaller): void =>
+    deps.assertRealUserSession(user, 'Managing device credentials')
 
   const selfLimit = (userId: string, path: string): void => {
     const verdict = deps.selfLimiter.check(`${path}:${userId}`)

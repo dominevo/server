@@ -203,7 +203,7 @@ describe('auth — linking an external sign-in identity (D782)', () => {
         provider: 'auth-oidc/authentik',
         reauthToken: proof(),
       }),
-    ).rejects.toThrow(/real user session/)
+    ).rejects.toThrow(/signed-in user session/)
   })
 
   it('refuses an unknown provider', async () => {

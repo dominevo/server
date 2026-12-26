@@ -161,10 +161,10 @@ describe('auth — native link and browser handoff (D801)', () => {
     const code = deps.completions.park(PARKED)
     await expect(
       caller(makeUser({ interactive: false, userDelegated: false })).completeExternalLink({ code }),
-    ).rejects.toThrow(/real user session/)
+    ).rejects.toThrow(/signed-in user session/)
     await expect(
       caller(makeUser({ interactive: false, userDelegated: false })).createBrowserHandoff(),
-    ).rejects.toThrow(/real user session/)
+    ).rejects.toThrow(/signed-in user session/)
   })
 
   it('createBrowserHandoff mints a one-time code for the CALLER and names only the handoff route', async () => {

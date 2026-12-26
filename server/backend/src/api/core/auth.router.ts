@@ -106,6 +106,7 @@ import {
   createReauthProcedures,
   ReauthTokenInput,
 } from './auth-reauth.procedures.js'
+import { createRealUserSessionGate } from './real-user-session.js'
 import { createDeviceCertProcedures } from './auth-device-cert.procedures.js'
 import { createSessionProcedures } from './auth-sessions.procedures.js'
 import { serverNameReaderFor } from './server-name.js'
@@ -318,24 +319,6 @@ const OwnExternalIdentitySchema = z.object({
   available: z.boolean(),
 })
 
-/**
- * Token minting/management surfaces are for REAL user sessions only.
- * A minted token — whatever its scopes — must never mint handoff codes or
- * link sign-in accounts: a leaked restricted token would otherwise widen its
- * own reach.
- */
-function assertRealUserSession(user: { readonly userDelegated?: boolean }, what: string): void {
-  // A minted token (admin, scoped or share-view) is a script's
-  // credential, never a person's: it must not turn itself into a session
-  // (handoff codes) or mint links. Provenance, not permission (D892).
-  if (user.userDelegated !== true) {
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message: `${what} requires a real user session`,
-    })
-  }
-}
-
 // ── Session exchange (viewer same-origin session reuse) ──────────────
 //
 // The viewer web build is served by the hub under `/viewer/dominevo/`
@@ -435,6 +418,7 @@ export function createAuthRouter(
 ) {
   const network = options.network ?? DEFAULT_AUTH_NETWORK_POLICY
   const limiters = options.limiters ?? PROCESS_AUTH_LIMITERS
+  const assertRealUserSession = createRealUserSessionGate(options.logger)
   // The user manager's password re-checks (the break-glass move) spend this same account bucket.
   setAccountFailureGuard(accountFailureGuardOf(limiters))
   /** Secret-verifying legs (password / TOTP / passkey assertion / codes). */
@@ -1120,8 +1104,8 @@ export function createAuthRouter(
     // user — see `HandoffCodeService`.
 
     /** Mint a one-time handoff code for the CALLING user. Real user
-     *  sessions only — a minted token (scoped, admin or share-view)
-     *  must never convert itself into a full session. */
+     *  sessions only — an account link or a minted token (scoped, admin or
+     *  share-view) must never convert itself into a full session. */
     createHandoffCode: protectedProcedure
       .input(
         z
@@ -1423,6 +1407,7 @@ export function createAuthRouter(
       )
       .output(z.object({ success: z.literal(true) }))
       .mutation(async ({ input, ctx }) => {
+        assertRealUserSession(ctx.user, 'Changing the password')
         const userMgmt = registry?.getSingleton('user-management') as
           | {
               validateCredentials: (i: {
@@ -1528,6 +1513,7 @@ export function createAuthRouter(
       .input(z.void())
       .output(z.object({ secret: z.string(), otpauthUrl: z.string() }))
       .mutation(async ({ ctx }) => {
+        assertRealUserSession(ctx.user, 'Setting up two-factor sign-in')
         const userMgmt = registry?.getSingleton('user-management') as
           | {
               setupTotp: (i: { userId: string }) => Promise<{ secret: string; otpauthUrl: string }>
@@ -1548,6 +1534,7 @@ export function createAuthRouter(
       .input(z.object({ code: z.string().min(1) }))
       .output(z.object({ success: z.literal(true) }))
       .mutation(async ({ input, ctx }) => {
+        assertRealUserSession(ctx.user, 'Setting up two-factor sign-in')
         const userMgmt = registry?.getSingleton('user-management') as
           | { confirmTotp: (i: { userId: string; code: string }) => Promise<{ success: true }> }
           | null
@@ -1567,6 +1554,7 @@ export function createAuthRouter(
       .input(z.object({ reauthToken: ReauthTokenInput }).optional())
       .output(z.object({ success: z.literal(true) }))
       .mutation(async ({ ctx, input }) => {
+        assertRealUserSession(ctx.user, 'Removing two-factor sign-in')
         assertReauthenticated(auth, ctx.user, input?.reauthToken)
         const userMgmt = registry?.getSingleton('user-management') as
           | { disableTotp: (i: { userId: string }) => Promise<{ success: true }> }
@@ -1610,6 +1598,7 @@ export function createAuthRouter(
       .input(z.void())
       .output(OptionsJsonSchema)
       .mutation(async ({ ctx }) => {
+        assertRealUserSession(ctx.user, 'Adding a passkey')
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const provider = resolvePasskeyProvider(registry, moleculer)
         if (!provider)
@@ -1625,6 +1614,7 @@ export function createAuthRouter(
       .input(z.object({ response: z.record(z.string(), z.unknown()), label: z.string() }))
       .output(FinishRegistrationSchema)
       .mutation(async ({ input, ctx }) => {
+        assertRealUserSession(ctx.user, 'Adding a passkey')
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const provider = resolvePasskeyProvider(registry, moleculer)
         if (!provider)
@@ -1659,6 +1649,7 @@ export function createAuthRouter(
       .input(z.object({ credentialId: z.string(), reauthToken: ReauthTokenInput.optional() }))
       .output(z.object({ success: z.literal(true) }))
       .mutation(async ({ input, ctx }) => {
+        assertRealUserSession(ctx.user, 'Removing a passkey')
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         assertReauthenticated(auth, ctx.user, input.reauthToken)
         const provider = resolvePasskeyProvider(registry, moleculer)
@@ -1697,6 +1688,7 @@ export function createAuthRouter(
       .input(z.object({ enabled: z.boolean() }))
       .output(SetSecondFactorPreferenceSchema)
       .mutation(async ({ input, ctx }) => {
+        assertRealUserSession(ctx.user, 'Changing the passkey second factor')
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const provider = resolvePasskeyProvider(registry, moleculer)
         if (!provider)
@@ -1714,6 +1706,7 @@ export function createAuthRouter(
     ...createSessionProcedures({
       registry,
       minter,
+      assertRealUserSession,
       credentialProcedure,
       ...(nativeLink !== null ? { handoffs: nativeLink.browserHandoffs } : {}),
       ...(credentialTokens !== null ? { deviceTokens: credentialTokens } : {}),
@@ -1755,6 +1748,7 @@ export function createAuthRouter(
     ...createDeviceCertProcedures({
       registry,
       minter,
+      assertRealUserSession,
       publicProcedure,
       auth,
       credentialLimiter: limiters.credential,
@@ -1767,7 +1761,13 @@ export function createAuthRouter(
       resolveOrigin: resolveDeviceOrigin,
       issueFor,
     }),
-    ...createReauthProcedures({ auth, registry, moleculer, limiters }),
+    ...createReauthProcedures({
+      auth,
+      registry,
+      moleculer,
+      limiters,
+      assertRealUserSession,
+    }),
     ...createAuthAuditProcedures({ registry }),
     ...createTokenProcedures({ auth, registry, network, credentialTokens }),
     ...createRevokeCredentialsProcedures({ registry, network, credentialTokens }),

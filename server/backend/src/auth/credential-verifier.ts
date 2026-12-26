@@ -75,8 +75,10 @@ export interface Principal {
   /**
    * The user holds this credential THEMSELVES — a login session, or an
    * account link they consented to — rather than a token minted from one.
-   * Provenance again: such a principal may manage its share links and hand
-   * itself a code; a minted token may not widen its own reach.
+   * Provenance again: such a principal may mint and manage its share links; a
+   * minted token may not widen its own reach. It is NOT proof of a session: a
+   * link never becomes one, so whatever yields a session, a code or a factor
+   * asks `interactive` (D895).
    */
   readonly userDelegated: boolean
   /** The login session (`sid`) behind a session JWT. */

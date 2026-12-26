@@ -312,7 +312,12 @@ share-view formats authenticate nobody (401 everywhere, D895), and the guard
 admin and a fresh re-authentication (D813) and acts for the admin who mints it;
 `addon-routes` is an admin's only; a share-view grant with talk-back needs
 talk-back on every camera; an admin may name another `subjectId`. An account
-link (Home Assistant) may mint only a lone share-view grant. At most 90 days;
+link (Home Assistant) may mint only a lone share-view grant, and never becomes a
+session: handoff codes, terminal sign-in approval, re-authentication, device
+enrollment, passkeys, two-factor, the password, linked sign-in accounts and the
+own-sessions calls all go through `assertRealUserSession`
+(`server/backend/src/api/core/real-user-session.ts`), which asks for a login
+session (`interactive`) and logs each refusal. At most 90 days;
 `'never'` only for a lone share-view grant. The token is a JWT `{ kind:
 'credential', sub, jti, scopes }` signed with the audience
 `dominevo:credential`, with a `core-auth` `credential-tokens` row (hashed

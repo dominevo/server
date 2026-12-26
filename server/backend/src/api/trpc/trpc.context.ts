@@ -53,7 +53,9 @@ export interface AuthenticatedAgent extends AuthenticatedUser {
   /**
    * The user holds the credential themselves (a login session or an account
    * link they consented to), not a token minted from one. Provenance: it may
-   * manage its share links and hand itself a code. Absent = no.
+   * mint and manage its share links, and nothing else follows from it. A link
+   * never becomes a session: whatever yields one asks `interactive` (D895).
+   * Absent = no.
    */
   userDelegated?: boolean
   /** The provider of an account-link credential (`oauth-access`). Diagnostics only. */

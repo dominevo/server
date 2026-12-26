@@ -15,6 +15,7 @@ import { protectedProcedure, type publicProcedure } from '../trpc/trpc.middlewar
 import { trpcUserError } from '../trpc/user-error.js'
 import type { LoginResultSchema } from './auth.router.js'
 import { ReauthTokenInput } from './auth-reauth.procedures.js'
+import type { AssertRealUserSession } from './real-user-session.js'
 
 const UserCodeInput = z.string().min(4).max(16)
 const ClientLabelInput = z.string().min(1).max(80)
@@ -50,7 +51,7 @@ export interface CliLoginProcedureDeps {
     user: { id: string; sessionId?: string },
     reauthToken: string | undefined,
   ) => void
-  readonly assertRealUserSession: (user: { readonly userDelegated?: boolean }, what: string) => void
+  readonly assertRealUserSession: AssertRealUserSession
   readonly loginResultSchema: typeof LoginResultSchema
 }
 

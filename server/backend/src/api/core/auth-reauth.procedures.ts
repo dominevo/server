@@ -28,6 +28,7 @@ import {
   recordAccountFailure,
 } from './auth-limits.js'
 import { trpcUserError } from '../trpc/user-error.js'
+import type { AssertRealUserSession } from './real-user-session.js'
 
 /** The input field a re-auth-gated procedure takes. */
 export const ReauthTokenInput = z.string().min(1).max(4096)
@@ -72,18 +73,7 @@ export interface ReauthProcedureDeps {
   readonly registry: CapabilityRegistry | null
   readonly moleculer: MoleculerService | null
   readonly limiters: AuthLimiters
-}
-
-/** Real user sessions only: a scoped or share token cannot prove a password. */
-function assertPerson(user: AuthenticatedAgent): void {
-  if (user.userDelegated !== true) {
-    throw trpcUserError(
-      'FORBIDDEN',
-      'auth.session-required',
-      undefined,
-      'Requires a signed-in user session',
-    )
-  }
+  readonly assertRealUserSession: AssertRealUserSession
 }
 
 export function createReauthProcedures(deps: ReauthProcedureDeps) {
@@ -93,7 +83,7 @@ export function createReauthProcedures(deps: ReauthProcedureDeps) {
       .input(z.void())
       .output(OptionsJsonSchema)
       .mutation(async ({ ctx }) => {
-        assertPerson(ctx.user)
+        deps.assertRealUserSession(ctx.user, 'Re-authentication')
         limitByUser(deps.limiters.reauth, 'auth.reauthBeginPasskey', ctx.user.id)
         const provider = resolvePasskeyProvider(deps.registry, deps.moleculer)
         if (!provider) throw new Error('Passkey authentication is not available')
@@ -120,7 +110,7 @@ export function createReauthProcedures(deps: ReauthProcedureDeps) {
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        assertPerson(ctx.user)
+        deps.assertRealUserSession(ctx.user, 'Re-authentication')
         limitByUser(deps.limiters.reauth, 'auth.reauthenticate', ctx.user.id)
         assertAccountNotLocked(deps.limiters, ctx.user.username)
         let method: 'password' | 'passkey'

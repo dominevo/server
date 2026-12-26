@@ -128,7 +128,7 @@ async function callProc(
   router: ReturnType<typeof createAuthRouter>,
   name: string,
   input: unknown,
-  user?: { id: string; username: string; isAdmin: boolean },
+  user?: { id: string; username: string; isAdmin: boolean; interactive: boolean },
 ): Promise<unknown> {
   const caller = router.createCaller({ user: user ?? null } as never)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -282,7 +282,7 @@ describe('auth.router — passkey second factor', () => {
   })
 
   describe('own second-factor preference (self-service)', () => {
-    const sessionUser = { id: 'u-1', username: 'alice', isAdmin: false }
+    const sessionUser = { id: 'u-1', username: 'alice', isAdmin: false, interactive: true }
 
     it('getOwnPasskeySecondFactorPreference binds to the session user', async () => {
       passkeys.getSecondFactorPreference.mockResolvedValueOnce({ enabled: true })
@@ -431,7 +431,7 @@ describe('auth.router — passkey second factor', () => {
   })
 
   describe('self-service enrollment', () => {
-    const sessionUser = { id: 'u-1', username: 'alice', isAdmin: false }
+    const sessionUser = { id: 'u-1', username: 'alice', isAdmin: false, interactive: true }
 
     it('beginOwnPasskeyRegistration binds userId+username to the session', async () => {
       const router = createAuthRouter(auth, registry as never)
