@@ -34,6 +34,8 @@ export interface HeroSceneParams {
   readonly points?: readonly number[]
   /** Overrides the tone the scene derives from its state. */
   readonly tone?: SceneTone
+  /** ac, thermostat: `false` while the device waits; the scene keeps its tone and stands still. */
+  readonly lit?: boolean
 }
 
 /** The data a model hands over for one scene. */

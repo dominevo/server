@@ -588,6 +588,12 @@ export const HeroModelSchema = z.object({
   /** What a thermostat or a water heater measures and aims for, as numbers; absent for every other kind (a heat pump and a vehicle included), and for an unanswered or an offline device. */
   thermal: HeroThermalSchema.optional(),
   look: StateLookSchema,
+  /**
+   * The device's tile is drawn solid in its tone (`DeviceTile.lit`, one verdict: `tileShadeOf`).
+   * `false` with a tone other than `muted` is the colour without the fill: a thermostat that waits.
+   * A client reads this and never guesses it from `state`. Absent = an older server.
+   */
+  lit: z.boolean().optional(),
   background: HeroBackgroundSchema,
   /** Which animated picture the hero (and the list row) draws; its motion is `look.animation`. */
   scene: HeroSceneSchema,

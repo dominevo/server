@@ -40,8 +40,8 @@ import {
   type HeroMeasurement,
 } from './hero-measurement.js'
 import { resolveOwnPower } from './own-power.js'
-import { tileIdentityOf, tileStateOf } from '../tile/tile-identity.js'
-import { tileLookOf, tileToneOf } from '../tile/tile-look.js'
+import { tileIdentityOf } from '../tile/tile-identity.js'
+import { tileShadeOf, type TileShade } from '../tile/tile-shade.js'
 import { heroThermalOfDevice } from '../tile/device-thermal.js'
 import {
   heroEnglish,
@@ -324,19 +324,14 @@ function adoptTileLook(
   look: StateLook,
   type: string,
   role: string | null,
-  heroState: HeroState,
   reading: TileStateReading | undefined,
-  mode: HeroScene['mode'],
+  shade: TileShade,
 ): StateLook {
   if (reading === undefined) return look
-  const identity = tileIdentityOf(type, role)
   // A reading about another kind (an air-quality cap on a heat pump) is not this device's tile state.
-  if (reading.kind !== identity.kind) return look
-  const tileState = tileStateOf(identity, heroState, reading)
-  const tile = tileLookOf(identity.kind, identity.role, tileState)
-  if (tile === null) return look
-  const tone = tileToneOf(identity.kind, tileState, tile.tone, mode, reading.activity)
-  return { ...look, tone, animation: tile.animation }
+  if (reading.kind !== tileIdentityOf(type, role).kind) return look
+  if (shade.look === null) return look
+  return { ...look, tone: shade.tone, animation: shade.look.animation }
 }
 
 /** Levels that mean nothing while their light is off: a light's brightness. */
@@ -406,13 +401,18 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     caps: input.caps,
     slices: input.slices,
   })
+  const shade = tileShadeOf({
+    identity: tileIdentityOf(device.type, device.role),
+    hero: state,
+    reading: tileState,
+    mode: scene.mode,
+  })
   const look = adoptTileLook(
     resolveHeroLook(device.role, device.type, state, scene.mode),
     device.type,
     device.role,
-    state,
     tileState,
-    scene.mode,
+    shade,
   )
 
   const artworkUrl = fragments.find((f) => f.artworkUrl !== undefined)?.artworkUrl
@@ -513,6 +513,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     ...(tileState === undefined ? {} : { tileState }),
     ...(thermal === undefined ? {} : { thermal }),
     look,
+    lit: shade.lit,
     background,
     scene,
     facts,

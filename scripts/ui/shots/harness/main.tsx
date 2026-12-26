@@ -60,6 +60,9 @@ if (window.location.pathname === '/sso-complete') {
 } else if (window.location.pathname.startsWith('/boot-probe-banner-preview')) {
   const { BootProbeBannerPreview } = await import('./boot-probe-banner-preview')
   createRoot(root).render(<BootProbeBannerPreview />)
+} else if (window.location.pathname.startsWith('/climate-scenes-preview')) {
+  const { ClimateScenesPreview } = await import('./climate-scenes-preview')
+  createRoot(root).render(<ClimateScenesPreview />)
 } else if (window.location.pathname.startsWith('/hero-scenes-preview')) {
   const { HeroScenesPreview } = await import('./hero-scenes-preview')
   createRoot(root).render(<HeroScenesPreview />)

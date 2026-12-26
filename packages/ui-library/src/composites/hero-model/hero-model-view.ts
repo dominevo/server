@@ -54,19 +54,26 @@ export interface SceneProps {
   readonly state: string
   readonly level?: HeroSceneParams['level']
   readonly tone?: HeroSceneParams['tone']
+  readonly lit?: HeroSceneParams['lit']
 }
 
-/** Scenes whose "on" does not say what the device does: the model's tone does (planning#1422). */
-const MODEL_TONED_SCENES: ReadonlySet<HeroModel['scene']['id']> = new Set(['heat-pump', 'heater'])
+/** Scenes whose "on" does not say what the device does: the model's tone does (planning#1422, #1639). */
+const MODEL_TONED_SCENES: ReadonlySet<HeroModel['scene']['id']> = new Set([
+  'heat-pump',
+  'heater',
+  'ac',
+  'thermostat',
+])
 
-/** The tone the model gives a scene that moves; a scene at rest or in fault keeps its own. */
-function toneOf(model: HeroModel): Pick<SceneProps, 'tone'> {
-  const moving = model.state === 'on' || model.state === 'running'
-  return moving && MODEL_TONED_SCENES.has(model.scene.id) ? { tone: model.look.tone } : {}
+/** How the model draws a scene that is on; a scene at rest or in fault keeps its own look. */
+function shadeOf(model: HeroModel): Pick<SceneProps, 'tone' | 'lit'> {
+  const on = model.state === 'on' || model.state === 'running'
+  if (!on || !MODEL_TONED_SCENES.has(model.scene.id)) return {}
+  return { tone: model.look.tone, ...(model.lit === undefined ? {} : { lit: model.lit }) }
 }
 
 export function sceneOf(model: HeroModel): SceneProps {
-  const base = { scene: model.scene.id, state: sceneStateOf(model), ...toneOf(model) }
+  const base = { scene: model.scene.id, state: sceneStateOf(model), ...shadeOf(model) }
   return model.scene.level === null ? base : { ...base, level: model.scene.level }
 }
 

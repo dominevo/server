@@ -6,7 +6,10 @@ date: 2026-12-26
 supersedes:
 applies-to:
   - packages/types/src/device/tile/tile-look.ts
+  - packages/types/src/device/tile/tile-shade.ts
   - packages/types/src/device/hero/build-hero-model.ts
+  - packages/addon-admin-ui/src/dashboards/widgets/TileFrame.tsx
+  - packages/ui-library/src/composites/hero-scene/scene-map.ts
 ---
 
 ## Context
@@ -22,12 +25,16 @@ they draw the `tone` and `lit` the hub sends and hold no table of their own.
 This amends the tone rule of D1189 for climate devices; the rest of it stands. A climate device that
 is on takes the tone of its MODE, never of its activity: heat is `heat`; cool, dry and fan-only are
 `info`; auto and heat/cool are `primary`. Activity decides only `lit`, and only in heat and cool:
-solid while the device heats or cools, coloured but not lit while it reports that it does neither. Dry,
+solid while the device heats or cools, coloured but not lit while it reports that it does neither (idle, but also a fan that
+runs on or drying). Dry,
 fan-only and the automatic modes are always lit. Off, unknown and offline stay `muted` and not lit.
 
 A device that does not report its activity is lit in its mode's colour: not known is not "waiting"
 (D393), and that is how it was drawn before. The `state` word on the wire does not change: it still
 says what the device does.
+
+One function, `tileShadeOf`, gives the tone and `lit` of a device. The tile, the hero model and its row
+all carry its `lit`; on the last two it is optional, and absent means an older hub.
 
 The mode is the one the device's own climate cap reports, before any other cap's scene mode: a window
 contact on the same device says open or closed, which is not what a thermostat is set to.
@@ -36,8 +43,13 @@ contact on the same device says open or closed, which is not what a thermostat i
 
 `tone` other than `muted` with `lit: false` is now a normal combination of a device a person can
 drive, where it used to be a reading or an alarm. A renderer draws it as a coloured ring or a coloured
-glyph on a neutral face, never as a fill, and never as grey. `lit` is read from the tile: a renderer
-that guesses it from the hero state (`on`) draws a waiting thermostat as a working one.
+glyph on a neutral face, never as a fill, and never as grey. `lit` is read from what the hub sent: a
+renderer that guesses it from the hero state (`on`) draws a waiting thermostat as a working one.
+
+On the dashboards of the admin UI any device with a tone that is not lit is a ring in that tone, a
+reading or a gateway too, not only a thermostat. A colour a person chose for the icon still takes its
+place at rest. The scenes `ac` and `thermostat` pick only the movement from the mode, take their colour
+from the hub and stand still while the device waits.
 
 The table `TILE_LOOK` and `tile-contract-vectors.json` keep one row per kind, role and state, and a row
 has no mode: the climate `idle` row stays `muted`, the tone when no mode is known. The mode's tones are
@@ -49,5 +61,7 @@ the device waits.
 ## Enforcement
 
 `tile-thermal.spec.ts` holds every mode against every activity, the contact case, the hero card, the
-row, and the agreement of `cameraControlToneOf` with the tile. What a client draws for a coloured tile
-that is not lit is review only.
+row, and the agreement of `cameraControlToneOf` with the tile. `tile-shade.spec.ts` holds the `lit` of
+the model and the row equal to the tile's for every kind of device. `look.spec.tsx` and
+`auto-list.spec.tsx` hold the ring, `hero-scene.spec.tsx` and `hero-model-view.spec.ts` the scenes. What
+the other clients draw for a coloured tile that is not lit is review only.

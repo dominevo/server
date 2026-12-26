@@ -9,7 +9,7 @@ import {
   uncoveredCaps,
 } from '../hero-model-view'
 import { resolveSceneVisual } from '../../hero-scene'
-import { buildModel, MEDIA_SLICE, PLUG_SLICES, WASHER_SLICES } from './fixtures'
+import { buildModel, CLIMATE_SLICE, MEDIA_SLICE, PLUG_SLICES, WASHER_SLICES } from './fixtures'
 
 describe('hero model -> scene props', () => {
   it('draws a running washer with the moving state, not the idle one', () => {
@@ -71,6 +71,26 @@ describe('hero model -> scene props', () => {
       },
     })
     expect(toneOf(pump)).toBe('primary')
+  })
+
+  it.each([
+    ['heat', 'heating', 'heat', 'rise'],
+    ['heat', 'idle', 'heat', 'none'],
+    ['cool', 'cooling', 'info', 'fall'],
+    ['cool', 'fan', 'info', 'none'],
+    ['dry', 'drying', 'info', 'none'],
+    ['fan_only', 'fan', 'info', 'none'],
+    ['auto', 'idle', 'primary', 'none'],
+    ['off', 'off', 'subtle', 'none'],
+  ])('a thermostat in %s, %s takes the tone and the movement from the hub (planning#1639)', (mode, action, tone, kind) => {
+    const visual = resolveSceneVisual(
+      sceneOf(
+        buildModel('climate', ['climate-control'], {
+          'climate-control': { ...CLIMATE_SLICE, mode, action },
+        }),
+      ),
+    )
+    expect(visual).toMatchObject({ tone, kind })
   })
 
   it('carries a level only when the model has one', () => {

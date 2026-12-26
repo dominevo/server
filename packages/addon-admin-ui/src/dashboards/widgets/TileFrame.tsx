@@ -14,6 +14,21 @@ export const TONE_FILL: Readonly<Record<HeroTone, string>> = {
   muted: 'bg-surface-hover text-foreground-muted',
 }
 
+/** The colour without the fill: the device has it and is not lit (a thermostat that waits). */
+const TONE_RING: Readonly<Record<HeroTone, string>> = {
+  success: 'bg-surface text-success ring-2 ring-inset ring-success',
+  warning: 'bg-surface text-warning ring-2 ring-inset ring-warning',
+  danger: 'bg-surface text-danger ring-2 ring-inset ring-danger',
+  primary: 'bg-surface text-primary-text ring-2 ring-inset ring-primary',
+  heat: 'bg-surface text-heat ring-2 ring-inset ring-heat',
+  info: 'bg-surface text-info ring-2 ring-inset ring-info',
+  muted: TONE_FILL.muted,
+}
+
+/** The icon of a device: its tone and its lit are the hub's (planning#1639). */
+export const toneClass = (tone: HeroTone, lit: boolean): string =>
+  (lit ? TONE_FILL : TONE_RING)[tone]
+
 export interface TileFrameProps {
   readonly ref?: Ref<HTMLDivElement>
   /** How the state is drawn: a specimen of what is known, for the specs and for styling. */

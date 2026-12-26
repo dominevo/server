@@ -16,15 +16,9 @@ import type { HeroControl, HeroModel } from '../hero/hero-model.js'
 import { heroRemoteOpen } from '../hero/hero-row.js'
 import { phraseText, type Phrase } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
-import { tileIdentityOf, tileStateOf, type TileIdentity } from './tile-identity.js'
+import { tileIdentityOf, type TileIdentity } from './tile-identity.js'
 import { projectRowActions, confirmOfAction } from './tile-row-actions.js'
-import {
-  tileLitOf,
-  tileLookOf,
-  tileToneOf,
-  TILE_SECONDARY,
-  type TileSecondarySpec,
-} from './tile-look.js'
+import { tileLookOf, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.js'
 import {
   controlValueKey,
   measurementValueKey,
@@ -86,6 +80,7 @@ import {
   tileActionOpposite,
   tileSetpointUnit,
 } from './tile-vocabulary.js'
+import { tileShadeOf } from './tile-shade.js'
 import type { IconKey } from '../icon-catalog.js'
 import { deviceIconKey } from '../device-icon.js'
 import { DeviceType } from '../device-type.js'
@@ -583,8 +578,12 @@ export function projectDeviceTile(
   ctx: TileProjectionContext,
 ): DeviceTileDraft {
   const identity = tileIdentityOf(model.type, model.role)
-  const state = tileStateOf(identity, model.state, model.tileState)
-  const look = tileLookOf(identity.kind, identity.role, state)
+  const { state, look, tone, lit } = tileShadeOf({
+    identity,
+    hero: model.state,
+    reading: model.tileState,
+    mode: model.scene.mode,
+  })
   const live = !OFFLINE_STATES.has(state)
   const parts = tileChoiceParts(model, identity)
   const choice = ctx.choice ?? null
@@ -636,8 +635,6 @@ export function projectDeviceTile(
     live || state === 'unknown' ? projectRowActions({ model, identity, state, look, choice }) : []
   const pair = unknownPairOf(model, identity, state, look?.pair, choice, parts)
   const oscillation = live && identity.kind === 'fan' ? tileOscillationOf(model) : undefined
-  const doing = model.tileState?.kind === identity.kind ? model.tileState.activity : undefined
-  const tone = tileToneOf(identity.kind, state, look?.tone ?? 'muted', model.scene.mode, doing)
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
   const remote = heroRemoteOpen(model) !== null
@@ -662,15 +659,7 @@ export function projectDeviceTile(
     primary: primary.action,
     primaryGated: primary.gated,
     accent: tileAccentOf(identity.kind, state),
-    lit:
-      live &&
-      tileLitOf({
-        kind: identity.kind,
-        state,
-        tone,
-        primary: look?.primary ?? null,
-        mode: model.scene.mode,
-      }),
+    lit,
     ...(primary.action !== null && TILE_TOGGLE_ACTIONS.includes(primary.action.id)
       ? { primaryToggle: true as const }
       : {}),

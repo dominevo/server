@@ -33,6 +33,9 @@
  * The review of the same change moved 3 more cases, one member each: a pump at rest no longer has
  * a "HEATING" caption (2), and a pump that runs for no known circuit no longer names `heat` as its
  * tile activity (1).
+ *
+ * And once for planning#1639: the model and the row carry `lit`, the tile's own verdict. The refresh
+ * added that one member to every case after proving everything else equal.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

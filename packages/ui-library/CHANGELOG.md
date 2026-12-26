@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Drying and fan-only are blue in the climate controls instead of grey.
+- The picture of an air conditioner or a thermostat takes the colour of its mode from the hub, and stands still while the device waits
 
 ## [0.1.116] - 2026-12-26
 

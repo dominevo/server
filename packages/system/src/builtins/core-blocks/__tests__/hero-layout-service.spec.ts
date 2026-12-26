@@ -380,6 +380,60 @@ describe('hero-layout tiles (planning#1282)', () => {
     expect(tile?.stateText.key).toMatch(/^vocab:hero\./)
   })
 
+  it('a child thermostat standing in for its container keeps the colour of its mode (planning#1639)', async () => {
+    const CONTAINER = 60
+    const CHILD = 61
+    const child = (mode: string, action: string) =>
+      service({
+        device: async (id) => ({
+          type: id === CONTAINER ? DeviceType.Container : DeviceType.Climate,
+          role: null,
+          name: id === CONTAINER ? 'Air conditioner' : 'Climate',
+          online: true,
+          features: [],
+          tileChoice: id === CONTAINER ? { secondaryControls: [] } : null,
+        }),
+        caps: async () => [{ capName: 'climate-control' }],
+        slice: async () => ({
+          mode,
+          action,
+          availableModes: ['off', 'heat', 'cool', 'dry'],
+          fanMode: '',
+          availableFanModes: [],
+          preset: '',
+          availablePresets: [],
+          target: 21,
+          targetHigh: null,
+          targetLow: null,
+          targetHumidity: null,
+          currentTemp: 20,
+          currentHumidity: null,
+          swingVertical: null,
+          swingHorizontal: null,
+          lastFetchedAt: 1,
+        }),
+      })
+    const shade = async (mode: string, action: string) => {
+      const [tile] = await child(mode, action).getTiles({
+        items: [
+          {
+            deviceId: CHILD,
+            ref: { kind: 'device', deviceId: CHILD },
+            authority: CHILD,
+            choiceFrom: CONTAINER,
+          },
+        ],
+        locale: 'en',
+      })
+      const [row] = await child(mode, action).getRowModels({ deviceIds: [CHILD] })
+      expect({ tone: row?.look.tone, lit: row?.lit }).toEqual({ tone: tile?.tone, lit: tile?.lit })
+      return { tone: tile?.tone, lit: tile?.lit, choiceFrom: tile?.choiceFrom }
+    }
+    expect(await shade('heat', 'idle')).toEqual({ tone: 'heat', lit: false, choiceFrom: CONTAINER })
+    expect(await shade('heat', 'heating')).toMatchObject({ tone: 'heat', lit: true })
+    expect(await shade('dry', 'drying')).toMatchObject({ tone: 'info', lit: true })
+  })
+
   it('a tile says talk only for a device bound to intercom — the binding the talk plane reads', async () => {
     const withIntercom: Partial<HeroLayoutReader> = {
       ...lockReader,
