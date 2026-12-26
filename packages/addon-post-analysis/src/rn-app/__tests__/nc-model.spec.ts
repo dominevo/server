@@ -15,7 +15,6 @@ import {
   isSnoozeActive,
   isSnoozeComplete,
   NcViewerRuleSchema,
-  ownTargets,
   remainingLabel,
   roleOf,
   sectionsFor,
@@ -208,20 +207,6 @@ describe('snoozes', () => {
       deviceId: 3,
       durationMinutes: 10,
     })
-  })
-})
-
-describe('notifier rows', () => {
-  it("counts a row as the person's only when its owner key names them", () => {
-    const row = (id: string, owner: unknown) => ({
-      id,
-      name: id,
-      kind: 'push',
-      formValues: { ownerUserId: owner },
-    })
-    expect(
-      ownTargets([row('a', 'u1'), row('b', 'u2'), row('c', undefined)], 'u1').map((r) => r.id),
-    ).toEqual(['a'])
   })
 })
 

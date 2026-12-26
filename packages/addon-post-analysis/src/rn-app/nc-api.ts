@@ -33,7 +33,7 @@ import {
   NcProviderRowsSchema,
   type NcInstanceOption,
 } from './nc-instance-options.js'
-import { makeNcTargetWrites, type NcTargetWrites } from './nc-target-writes.js'
+import { makeNcTargetWrites, type NcTargetWrites, readOwnNotifiers } from './nc-target-writes.js'
 import { runConfirmedWrite, type NcWriteRequest } from './nc-write.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -148,17 +148,10 @@ export function useNcCameras(): NcData<readonly NcCamera[]> {
   )
 }
 
-/** The person's own notifier instances (`mine: true`; the owner key is re-checked by `ownTargets`). */
+/** The person's own notifiers. */
 export function useNcNotifiers(): NcData<readonly NcTargetInstance[]> {
   const client = useCapClient()
-  return useNcRead('notifiers', async () =>
-    NcTargetInstanceListSchema.parse(
-      await client.query('integrationInstances', 'listInstances', {
-        addonId: NOTIFIERS_ADDON_ID,
-        mine: true,
-      }),
-    ),
-  )
+  return useNcRead('notifiers', () => readOwnNotifiers(client))
 }
 
 /**
@@ -198,22 +191,10 @@ export function useNcTargetKinds(): NcData<readonly NcTargetKind[]> {
   })
 }
 
-/** The own-target writes, bound to the signed-in person's id; each re-checks ownership first. */
-export function useNcTargetWrites(userId: string): NcTargetWrites {
+/** The writes on the person's own notifiers. */
+export function useNcTargetWrites(): NcTargetWrites {
   const client = useCapClient()
-  return useMemo(
-    () =>
-      makeNcTargetWrites(
-        {
-          call: (method, input) =>
-            method === 'getInstance'
-              ? client.query('integrationInstances', method, input)
-              : client.mutate('integrationInstances', method, input),
-        },
-        userId,
-      ),
-    [client, userId],
-  )
+  return useMemo(() => makeNcTargetWrites(client), [client])
 }
 
 /** A write that needs no confirmation (a draft saved with Save, one explicit tap): reports its failure. */

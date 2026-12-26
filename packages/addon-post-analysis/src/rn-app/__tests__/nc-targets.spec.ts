@@ -11,7 +11,7 @@ import {
   type NcSchemaSource,
 } from '../nc-target-form.js'
 import { instanceOptionsFrom } from '../nc-instance-options.js'
-import { makeNcTargetWrites, type NcInstanceMethod } from '../nc-target-writes.js'
+import { makeNcTargetWrites, readOwnNotifiers } from '../nc-target-writes.js'
 
 const kind: NcSchemaSource = {
   configSchema: {
@@ -148,81 +148,57 @@ describe('target form', () => {
   })
 })
 
-function env(rows: Record<string, unknown>) {
-  const calls: { method: NcInstanceMethod; input: Readonly<Record<string, unknown>> }[] = []
-  return {
-    calls,
-    env: {
-      call: async (method: NcInstanceMethod, input: Readonly<Record<string, unknown>>) => {
-        calls.push({ method, input })
-        if (method === 'getInstance') return rows[String(input.id)] ?? null
-        if (method === 'createInstance') return { id: 'new1' }
-        return {}
-      },
-    },
+/** A hub that refuses the administrators' door, as it does for an ordinary person. */
+function hub(answers: Readonly<Record<string, unknown>> = {}) {
+  const calls: (readonly [string, unknown])[] = []
+  const call = async (cap: string, method: string, input?: unknown): Promise<unknown> => {
+    if (cap !== 'notificationGroups') throw new Error(`FORBIDDEN ${cap}.${method}`)
+    calls.push([method, input])
+    return answers[method] ?? { ok: true }
   }
+  return { calls, client: { query: call, mutate: call } }
 }
-const own = {
-  id: 'a',
-  name: 'Mine',
-  kind: 'ntfy',
-  enabled: true,
-  formValues: { ownerUserId: 'u1' },
-}
-const foreign = {
-  id: 'b',
-  name: 'Theirs',
-  kind: 'ntfy',
-  enabled: true,
-  formValues: { ownerUserId: 'u2' },
-}
+const own = { id: 'a', name: 'Mine', kind: 'ntfy', enabled: true, formValues: {} }
 
-describe('own target writes', () => {
-  it('stamps the owner on create and never lets config override it', async () => {
-    const e = env({})
-    await makeNcTargetWrites(e.env, 'u1').save({
-      existing: null,
-      name: 'N',
-      kind: 'ntfy',
-      enabled: true,
-      config: { topic: 't', ownerUserId: 'evil' },
-    })
-    expect(e.calls[0]?.input.values).toEqual({ topic: 't', ownerUserId: 'u1' })
+describe('own notifiers', () => {
+  it('reads the rows of the person who is signed in, naming nobody', async () => {
+    const row = { id: 'a', name: 'Mine', kind: 'ntfy', enabled: false }
+    const h = hub({ listOwnNotifiers: { notifiers: [{ ...row, settings: { topic: 't' } }] } })
+    expect(await readOwnNotifiers(h.client)).toEqual([{ ...row, formValues: { topic: 't' } }])
+    expect(h.calls).toEqual([['listOwnNotifiers', {}]])
   })
-  it('refuses to update, enable, delete or test a row owned by someone else, sending nothing', async () => {
-    const e = env({ b: foreign })
-    const w = makeNcTargetWrites(e.env, 'u1')
-    await expect(
-      w.save({ existing: { ...foreign }, name: 'x', kind: 'ntfy', enabled: true, config: {} }),
-    ).rejects.toThrow(/not owned/)
-    await expect(w.setEnabled('b', false)).rejects.toThrow(/not owned/)
-    await expect(w.remove('b')).rejects.toThrow(/not owned/)
-    await expect(w.test('b')).rejects.toThrow(/not owned/)
-    await expect(w.remove('missing')).rejects.toThrow(/not owned/)
-    expect(e.calls.every((c) => c.method === 'getInstance')).toBe(true)
+  it('an answer it cannot read is an error, never an empty list', async () => {
+    await expect(readOwnNotifiers(hub({ listOwnNotifiers: {} }).client)).rejects.toThrow()
   })
-  it('acts on an own row, and reports a hub without a test procedure as untestable', async () => {
-    const e = env({ a: own })
-    const w = makeNcTargetWrites(
-      {
-        call: async (m, i) => {
-          if (m === 'testInstance') throw new Error('No procedure found on path')
-          return e.env.call(m, i)
-        },
-      },
-      'u1',
-    )
-    await w.setEnabled('a', false)
+  it('creates, changes, switches and deletes with one call each', async () => {
+    const h = hub()
+    const w = makeNcTargetWrites(h.client)
+    const form = { name: 'N', kind: 'ntfy', enabled: false, config: { topic: 't' } }
+    await w.save({ existing: null, ...form })
+    await w.save({ existing: own, ...form })
+    await w.setEnabled('a', true)
     await w.remove('a')
-    expect(e.calls.map((c) => c.method)).toEqual([
-      'getInstance',
-      'setInstanceEnabled',
-      'getInstance',
-      'deleteInstance',
+    expect(h.calls).toEqual([
+      ['createOwnNotifier', { name: 'N', kind: 'ntfy', settings: { topic: 't' }, enabled: false }],
+      [
+        'updateOwnNotifier',
+        { notifierId: 'a', name: 'N', settings: { topic: 't' }, enabled: false },
+      ],
+      ['updateOwnNotifier', { notifierId: 'a', enabled: true }],
+      ['deleteOwnNotifier', { notifierId: 'a' }],
     ])
-    expect(await w.test('a')).toEqual({ kind: 'untestable' })
   })
-  it('requires a signed-in person', () => {
-    expect(() => makeNcTargetWrites(env({}).env, '')).toThrow(/authenticated/)
+  it.each([
+    [{ outcome: 'delivered' }, { kind: 'ok' }],
+    [
+      { outcome: 'failed', error: 'no' },
+      { kind: 'failed', error: 'no' },
+    ],
+    [{ outcome: 'failed' }, { kind: 'failed', error: null }],
+    [{ outcome: 'untestable' }, { kind: 'untestable' }],
+  ])('a test that answers %o reads %o', async (answer, outcome) => {
+    const h = hub({ testOwnNotifier: answer })
+    expect(await makeNcTargetWrites(h.client).test('a')).toEqual(outcome)
+    expect(h.calls).toEqual([['testOwnNotifier', { notifierId: 'a' }]])
   })
 })
