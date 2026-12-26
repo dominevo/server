@@ -160,12 +160,19 @@ export {
   type WaterHeaterActivity,
 } from './heating-activity.js'
 export {
+  type AppliancePhase,
+  dishwasherPhase,
+  plugAppliancePhase,
+  programDisplayLabel,
+} from './hero-page-appliance.js'
+export {
   CLIMATE_DEFAULT_SCALE,
   climateDialKindOf,
   climateMovesToTarget,
 } from './hero-page-climate.js'
 export { type HeroPageAnswers, type LinkedDoor } from './hero-page-parts.js'
 export type {
+  HeroPageAppliance,
   HeroPageControl,
   HeroPageFan,
   HeroPageLight,

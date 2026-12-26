@@ -1,6 +1,6 @@
 /**
  * What the page of ONE device needs beside its slices (planning#1422): the door linked to a lock, the presets
- * saved for a fan, what a siren can be asked for. Read only for the full hero of one device, never for rows or
+ * saved for a fan, what a siren can be asked for, the names of a dishwasher's programmes. Read only for the full hero of one device, never for rows or
  * tiles. A read that fails, or is late, is logged and left out: the page then keeps the web card, it never says "none".
  *
  * The linked door is another device: its name and its reading go only to a person who may see that device. Anyone else,
@@ -27,6 +27,9 @@ export interface HeroPageReaderDeps {
   readonly slice: (deviceId: number, capName: string) => Promise<unknown>
   readonly fanPresets: (deviceId: number) => Promise<NonNullable<HeroPageAnswers['fanPresets']>>
   readonly sirenOptions: (deviceId: number) => Promise<NonNullable<HeroPageAnswers['sirenOptions']>>
+  readonly dishwasherPrograms: (
+    deviceId: number,
+  ) => Promise<NonNullable<HeroPageAnswers['dishwasherPrograms']>>
 }
 
 export interface HeroPageSubject {
@@ -96,7 +99,7 @@ export function heroPageReader(deps: HeroPageReaderDeps): HeroPageReader {
     }
   }
   return async ({ deviceId, type, caps, caller }) => {
-    const [lockDoor, fanPresets, sirenOptions] = await Promise.all([
+    const [lockDoor, fanPresets, sirenOptions, dishwasherPrograms] = await Promise.all([
       type === DeviceType.Lock
         ? answered(deviceId, 'linked door', () => door(deviceId, caller))
         : undefined,
@@ -106,11 +109,15 @@ export function heroPageReader(deps: HeroPageReaderDeps): HeroPageReader {
       caps.includes('siren')
         ? answered(deviceId, 'siren options', () => deps.sirenOptions(deviceId))
         : undefined,
+      caps.includes('dishwasher')
+        ? answered(deviceId, 'programme names', () => deps.dishwasherPrograms(deviceId))
+        : undefined,
     ])
     return {
       ...(lockDoor === undefined ? {} : { lockDoor }),
       ...(fanPresets === undefined ? {} : { fanPresets }),
       ...(sirenOptions === undefined ? {} : { sirenOptions }),
+      ...(dishwasherPrograms === undefined ? {} : { dishwasherPrograms }),
     }
   }
 }

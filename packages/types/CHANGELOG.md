@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A siren has its own icon and is red while it sounds, a lock that is opening shows an open padlock, and a fan's mode has a capital letter.
 - Decimal numbers in device readings have a comma in Italian.
 - The page of a climate device can be told its dial, what it does, its low and high target and the mode to start in; a fan, a preset or a louvre the device cannot take is no longer offered.
+- The hero model tells the app's own page of a dishwasher, a washer and a dryer: the phase, the programmes by name, the commands the machine takes now and why it would refuse a start.
 
 ## [0.1.159] - 2026-12-26
 

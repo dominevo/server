@@ -465,6 +465,8 @@ export class CoreBlocksAddon extends BaseAddon {
           slice: heroSliceReader((input) => requireApi().deviceState.getCapSlice.query(input)),
           fanPresets: (deviceId) => requireApi().fanPresets.getPresets.query({ deviceId }),
           sirenOptions: (deviceId) => requireApi().siren.getOptions.query({ deviceId }),
+          dishwasherPrograms: async (deviceId) =>
+            (await requireApi().dishwasher.getOptions.query({ deviceId })).programs,
         }),
       },
     })

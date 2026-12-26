@@ -22,6 +22,7 @@ const reader = (part: Partial<HeroPageReaderDeps> = {}) =>
     slice: async () => ({ entryOpen: true, lastChangedAt: 1 }),
     fanPresets: async () => [{ id: 'p1', name: 'Night' }],
     sirenOptions: async () => Promise.reject(new Error('camera away')),
+    dishwasherPrograms: async () => [{ key: 'Eco50', name: 'Eco 50' }],
     ...part,
   })
 const alice: CapCaller = { userId: 'alice', isAdmin: false }
@@ -74,6 +75,15 @@ describe('hero page reader', () => {
     const slice = vi.fn(async () => ({ entryOpen: true, lastChangedAt: 1 }))
     expect(await reader({ slice, ...part })({ ...lock, caller })).toEqual({ lockDoor: null })
     expect(slice).not.toHaveBeenCalled()
+  })
+
+  it("reads the names of a dishwasher's programmes, and serves the page without them", async () => {
+    const dish = { deviceId: 6, type: DeviceType.Dishwasher, caps: ['dishwasher'], caller: alice }
+    expect(await reader()(dish)).toEqual({
+      dishwasherPrograms: [{ key: 'Eco50', name: 'Eco 50' }],
+    })
+    const dishwasherPrograms = async () => Promise.reject(new Error('away'))
+    expect(await reader({ dishwasherPrograms })(dish)).toEqual({})
   })
 
   it('a part that does not answer in time does not hold the page', async () => {

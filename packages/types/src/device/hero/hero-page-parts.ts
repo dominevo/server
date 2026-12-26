@@ -21,8 +21,9 @@ import {
   lightKelvinOf,
 } from '../light-color.js'
 import { action } from './hero-contribution-kit.js'
-import { climatePart } from './hero-page-climate.js'
 import { type Draft, heroPhrase, NOT_REPORTED_PHRASE } from './hero-draft.js'
+import { appliancePart } from './hero-page-appliance.js'
+import { climatePart } from './hero-page-climate.js'
 import type {
   HeroPageControl,
   HeroPageFan,
@@ -49,10 +50,13 @@ export interface HeroPageAnswers {
   readonly lockDoor?: LinkedDoor | null
   readonly fanPresets?: readonly { readonly id: string; readonly name: string }[]
   readonly sirenOptions?: SirenOptions
+  /** The names the device gives its programmes. */
+  readonly dishwasherPrograms?: readonly { readonly key: string; readonly name: string }[]
 }
 
 export interface HeroPageInput {
   readonly deviceId: number
+  readonly type: string
   readonly role: string | null
   readonly caps: readonly string[]
   readonly features: readonly string[]
@@ -302,7 +306,15 @@ function sirenOf(input: HeroPageInput): Draft<HeroPageParts> {
 }
 
 /** Which page a device has: the kinds whose parts are filled. */
-export type HeroPageKind = 'light' | 'control' | 'lock' | 'fan' | 'siren' | 'climate' | null
+export type HeroPageKind =
+  | 'light'
+  | 'control'
+  | 'lock'
+  | 'fan'
+  | 'siren'
+  | 'climate'
+  | 'appliance'
+  | null
 
 export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<HeroPageParts> {
   return {
@@ -314,6 +326,7 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
     ...(kind === 'fan' ? fanOf(input) : {}),
     ...(kind === 'siren' ? sirenOf(input) : {}),
     ...(kind === 'climate' ? climatePart(input) : {}),
+    ...(kind === 'appliance' ? appliancePart(input) : {}),
   }
 }
 
@@ -321,8 +334,8 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
 export function commandedPageParts(page: Draft<HeroPageParts>): readonly string[] {
   return [
     ...(page.powerCycle == null ? [] : ['page.powerCycle']),
-    ...(['light', 'control', 'lock', 'fan', 'siren', 'climate'] as const).flatMap((part) =>
-      page[part] === undefined ? [] : [`page.${part}`],
+    ...(['light', 'control', 'lock', 'fan', 'siren', 'climate', 'appliance'] as const).flatMap(
+      (part) => (page[part] === undefined ? [] : [`page.${part}`]),
     ),
   ]
 }

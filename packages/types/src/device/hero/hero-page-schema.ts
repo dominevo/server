@@ -160,6 +160,35 @@ export interface HeroPageClimate {
   readonly precision: number | null
 }
 
+/** A dishwasher, a washer or a dryer: where its cycle is and what it takes now. */
+export interface HeroPageAppliance {
+  readonly phase: 'idle' | 'run' | 'pause' | 'done' | 'off' | 'error' | 'unknown'
+  readonly title: HeroText
+  /** Epoch ms the phase began, when the device says. */
+  readonly since: number | null
+  /** `null` = it declares none. */
+  readonly program: {
+    readonly options: readonly { readonly id: string; readonly label: string }[]
+    readonly selected: string | null
+    /** `null` = it takes no other programme now. */
+    readonly call: HeroCall | null
+    readonly valueArg: string
+  } | null
+  /** What it takes in this phase, only what its provider implements; all of them while the phase is unknown. */
+  readonly commands: readonly HeroAction[]
+  /** Why it refuses a start or a resume; `null` = it does not say that it would. */
+  readonly startBlocked: HeroText | null
+  readonly startsIn: HeroText | null
+  /** 0..100 of the cycle. */
+  readonly progress: number | null
+  /** The machine's own power, apart from a plug that feeds it. */
+  readonly power: {
+    readonly on: boolean | null
+    readonly turnOn: HeroAction
+    readonly turnOff: HeroAction
+  } | null
+}
+
 export interface HeroPageParts {
   /** Epoch ms of the last change of the device's own power, or of a control's value. */
   readonly since?: number
@@ -171,6 +200,7 @@ export interface HeroPageParts {
   readonly fan?: HeroPageFan
   readonly siren?: HeroPageSiren
   readonly climate?: HeroPageClimate
+  readonly appliance?: HeroPageAppliance
 }
 
 const CLIMATE_SCALE = { min: z.number(), max: z.number(), step: z.number() }
@@ -197,6 +227,27 @@ const HeroPageClimateSchema: z.ZodType<HeroPageClimate> = z.object({
   startModes: z.array(HeroActionSchema),
   unread: z.object({ turnOn: HeroActionSchema, turnOff: HeroActionSchema }).nullable(),
   precision: z.number().nullable(),
+})
+
+const HeroPageApplianceSchema: z.ZodType<HeroPageAppliance> = z.object({
+  phase: z.enum(['idle', 'run', 'pause', 'done', 'off', 'error', 'unknown']),
+  title: HeroTextSchema,
+  since: z.number().nullable(),
+  program: z
+    .object({
+      options: z.array(z.object({ id: z.string(), label: z.string() })),
+      selected: z.string().nullable(),
+      call: HeroCallSchema.nullable(),
+      valueArg: z.string(),
+    })
+    .nullable(),
+  commands: z.array(HeroActionSchema),
+  startBlocked: HeroTextSchema.nullable(),
+  startsIn: HeroTextSchema.nullable(),
+  progress: z.number().nullable(),
+  power: z
+    .object({ on: z.boolean().nullable(), turnOn: HeroActionSchema, turnOff: HeroActionSchema })
+    .nullable(),
 })
 
 export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
@@ -270,4 +321,5 @@ export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
     })
     .optional(),
   climate: HeroPageClimateSchema.optional(),
+  appliance: HeroPageApplianceSchema.optional(),
 })

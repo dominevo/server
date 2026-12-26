@@ -1,3 +1,4 @@
+import type { AppliancePhase } from '@dominevo/types'
 import type { ApplianceKind } from '../../illustrations/ApplianceIllustration'
 import type { SwitchTimerActions, SwitchTimerModel } from '../../parts/switch-timer-model'
 import type { CardCommon, CardCommonActions } from '../../shell/model'
@@ -7,7 +8,7 @@ import type { CardCommon, CardCommonActions } from '../../shell/model'
  * powered; `off` = the switch feeding it is off; `unknown` = nothing reported
  * (never drawn as idle, D393).
  */
-export type AppliancePhase = 'idle' | 'run' | 'pause' | 'done' | 'off' | 'error' | 'unknown'
+export type { AppliancePhase }
 
 export interface ApplianceProgram {
   readonly id: string

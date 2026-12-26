@@ -370,6 +370,12 @@ function withInactiveLevels(rows: readonly Draft<HeroRow>[], lightOff: boolean):
   }))
 }
 
+const APPLIANCE_TYPES: ReadonlySet<string> = new Set([
+  DeviceType.Dishwasher,
+  DeviceType.Washer,
+  DeviceType.Dryer,
+])
+
 /** The kinds whose page has parts of its own; every other kind is told by its rows. */
 function pageKindOf(type: string, role: string | null): HeroPageKind {
   if (isSiren(type, role)) return 'siren'
@@ -378,6 +384,7 @@ function pageKindOf(type: string, role: string | null): HeroPageKind {
     return 'fan'
   if (type === DeviceType.Lock) return 'lock'
   if (type === DeviceType.Climate) return 'climate'
+  if (APPLIANCE_TYPES.has(type)) return 'appliance'
   return type === DeviceType.Control ? 'control' : null
 }
 
@@ -518,6 +525,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
 
   const page = heroPageParts(pageKindOf(device.type, device.role), {
     deviceId: device.id,
+    type: device.type,
     role: device.role,
     caps: input.caps,
     features: input.features,

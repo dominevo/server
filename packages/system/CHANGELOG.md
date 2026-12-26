@@ -348,6 +348,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The calendars can be read with the list of the accounts that did not answer
 - Reading many calendars for a question about the home ends in time, and the calendars that were not read are named
 - A push to the app carries the question about a zone count when there is no picture to correct
+- The hub reads the names of a dishwasher's programmes for the app's own device page.
 
 ### Removed
 
