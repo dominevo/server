@@ -498,13 +498,13 @@ describe('NcDispatcher occupancy template vars', () => {
     expect(h.sends[0]!.notification.body).toBe('[parking][]')
   })
 
-  it('default occupancy body: zone, op word and count/capacity', async () => {
+  it('default occupancy texts: the zone and its state, then the count and the state', async () => {
     const h = makeHarness()
     await h.dispatcher.deliver(
       makeOccupancyEntry({ zone: 'Parking', count: 3, capacity: 3, occupied: true }),
     )
-    expect(h.sends[0]!.notification.body).toBe('Parking occupied (3/3)')
-    expect(h.sends[0]!.notification.title).toBe('Person — Parking')
+    expect(h.sends[0]!.notification.body).toBe('3 people of 3\nNow occupied')
+    expect(h.sends[0]!.notification.title).toBe('Parking occupied')
   })
 
   it('a became-free edge renders the free op word', async () => {
@@ -512,13 +512,14 @@ describe('NcDispatcher occupancy template vars', () => {
     await h.dispatcher.deliver(
       makeOccupancyEntry({ zone: 'Parking', count: 0, capacity: 2, occupied: false }),
     )
-    expect(h.sends[0]!.notification.body).toBe('Parking free (0/2)')
+    expect(h.sends[0]!.notification.body).toBe('0 people of 2\nNow free')
   })
 
-  it('a frame-scoped edge (no zone) falls back to the camera name in the default body', async () => {
+  it('a frame-scoped edge (no zone) falls back to the camera name in the default title', async () => {
     const h = makeHarness()
     await h.dispatcher.deliver(makeOccupancyEntry({ count: 4, capacity: 2, occupied: true }))
-    expect(h.sends[0]!.notification.body).toBe('Driveway occupied (4/2)')
+    expect(h.sends[0]!.notification.body).toBe('4 people of 2\nNow occupied')
+    expect(h.sends[0]!.notification.title).toBe('Driveway occupied')
   })
 
   it('a frame-scoped edge renders {{zone}} empty (missing var stays empty)', async () => {

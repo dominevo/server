@@ -348,6 +348,8 @@ export interface NcOccupancySubject {
   readonly count: number
   /** Confirmed count before the edge. */
   readonly previousCount: number
+  /** When the state the edge ends had begun; absent = not known. */
+  readonly previousSinceMs?: number
   /** `count ≥ threshold` at the edge. */
   readonly occupied: boolean
   /** The capacity threshold of the key this edge belongs to. */
@@ -1026,6 +1028,7 @@ export function occupancySubjectFromEdge(edge: OccupancyEdge): NcOccupancySubjec
     ...(edge.className !== undefined ? { className: edge.className } : {}),
     count: edge.count,
     previousCount: edge.previousCount,
+    ...(edge.previousSinceMs !== undefined ? { previousSinceMs: edge.previousSinceMs } : {}),
     occupied: edge.occupied,
     threshold: edge.threshold,
   }
