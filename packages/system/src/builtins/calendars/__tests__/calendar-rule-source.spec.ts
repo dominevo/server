@@ -333,3 +333,33 @@ it('a deleted person leaves no rule, and nobody else loses one', async () => {
   expect((await annDigest(w)).map((r) => r.ownerUserId)).toEqual(['bob'])
   expect((await w.reminders.listAll()).rules.map((r) => r.userId)).toEqual(['bob'])
 })
+
+/** Beside the name, never in the settings (planning#1636). */
+describe('how a rule is delivered', () => {
+  it.each([
+    'digest',
+    'reminders',
+  ])('%s: kept as chosen, by a save that does not name it too', async (kindId) => {
+    const { source } = await sourceWorld()
+    const reminders = kindId === 'reminders'
+    const base = {
+      ...DIGEST,
+      kindId,
+      config: reminders ? { destinationIds: ['phone'] } : { ...CONFIG },
+      ...(reminders ? { id: remindersRuleId('ann') } : {}),
+    }
+    const first = ruleOf(await source.saveRule({ ...base }))
+    expect(first).not.toHaveProperty('delivery')
+    const again = { ...base, id: first.id }
+    const chosen = ruleOf(await source.saveRule({ ...again, delivery: { keepInFrontMin: 5 } }))
+    expect(chosen.delivery).toEqual({ keepInFrontMin: 5 })
+    expect(chosen.config).not.toHaveProperty('delivery')
+    expect(ruleOf(await source.saveRule(again)).delivery).toEqual({ keepInFrontMin: 5 })
+    expect(ruleOf(await source.setRuleEnabled({ id: first.id, enabled: false })).delivery).toEqual({
+      keepInFrontMin: 5,
+    })
+    const { rules } = await source.listRules({ kindId, ownerUserId: 'ann' })
+    expect(rules[0]?.delivery).toEqual({ keepInFrontMin: 5 })
+    expect(ruleOf(await source.saveRule({ ...again, delivery: {} })).delivery).toEqual({})
+  })
+})

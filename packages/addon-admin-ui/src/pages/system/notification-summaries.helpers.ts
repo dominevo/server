@@ -44,6 +44,8 @@
 import {
   NcTargetOverridesSchema,
   SUPPORTED_LOCALES,
+  KeepInFrontMinSchema,
+  type KeepInFrontMin,
   type NcRuleTarget,
   type NcSchedule,
   type NcTargetOverrides,
@@ -214,6 +216,7 @@ export interface SummaryRuleView {
   readonly captionText?: string
   readonly deliverEmpty: boolean
   readonly priority: number
+  readonly keepInFrontMin?: KeepInFrontMin
   /** Per-target settings keyed by target id (D1032); absent = every target follows the rule. */
   readonly targetOverrides?: NcTargetOverrides
   /** Epoch-ms of the END of the last window delivered; absent = never run. */
@@ -464,6 +467,8 @@ function parseRule(raw: unknown): SummaryRuleView | null {
   const targetOverrides = parseTargetOverrides(raw['targetOverrides'])
   if (targetOverrides === null) return null
   const tags = parseRuleTags(raw['tags'])
+  // A choice this build does not know is left alone: a save sends only what was picked.
+  const keepInFront = KeepInFrontMinSchema.safeParse(raw['keepInFrontMin'])
   return {
     id,
     name,
@@ -481,6 +486,7 @@ function parseRule(raw: unknown): SummaryRuleView | null {
     ...(captionText !== undefined ? { captionText } : {}),
     deliverEmpty,
     priority: raw['priority'],
+    ...(keepInFront.success ? { keepInFrontMin: keepInFront.data } : {}),
     ...(targetOverrides !== undefined ? { targetOverrides } : {}),
     ...(generatedAt !== undefined ? { generatedAt } : {}),
     ...(updatedAt !== undefined ? { updatedAt } : {}),
@@ -610,6 +616,7 @@ export interface SummaryFormState {
   readonly captionText: string
   readonly deliverEmpty: boolean
   readonly priority: number
+  readonly keepInFrontMin: KeepInFrontMin | undefined
   readonly targetOverrides: NcTargetOverrides
   // ── The AI section (#35 P2) ────────────────────────────────────────
   //
@@ -660,6 +667,7 @@ export function emptySummaryForm(): SummaryFormState {
     captionText: '',
     deliverEmpty: false,
     priority: 3,
+    keepInFrontMin: undefined,
     targetOverrides: {},
     aiEnabled: false,
     aiProfileId: '',
@@ -702,6 +710,7 @@ export function summaryRuleToForm(rule: SummaryEditableRule): SummaryFormState {
     captionText: rule.captionText ?? '',
     deliverEmpty: rule.deliverEmpty,
     priority: rule.priority,
+    keepInFrontMin: rule.keepInFrontMin,
     targetOverrides: rule.targetOverrides ?? {},
     aiEnabled: rule.ai?.enabled ?? base.aiEnabled,
     aiProfileId: rule.ai?.profileId ?? '',
@@ -734,6 +743,7 @@ export interface SummaryRuleInputWire extends TagsWire {
   readonly captionText?: string
   readonly deliverEmpty: boolean
   readonly priority: number
+  readonly keepInFrontMin?: KeepInFrontMin
   readonly targetOverrides?: NcTargetOverrides
   readonly ai?: SummaryAiView
 }
@@ -759,6 +769,7 @@ export interface SummaryRulePatchWire extends TagsWire {
   readonly captionText?: string
   readonly deliverEmpty?: boolean
   readonly priority?: number
+  readonly keepInFrontMin?: KeepInFrontMin
   /** Replaces the stored map whole — send every target, never only the edited one. */
   readonly targetOverrides?: NcTargetOverrides
   readonly ai?: SummaryAiView | null
@@ -863,6 +874,7 @@ export function buildSummaryCreateInput(
     ...(caption.length > 0 ? { captionText: caption } : {}),
     deliverEmpty: form.deliverEmpty,
     priority: form.priority,
+    ...(form.keepInFrontMin !== undefined ? { keepInFrontMin: form.keepInFrontMin } : {}),
     ...(Object.keys(targetOverrides).length > 0 ? { targetOverrides } : {}),
     ...(ai !== undefined ? { ai } : {}),
     ...tagsForCreate(form.tags),
@@ -900,6 +912,7 @@ export function buildSummaryPatch(
     captionText?: string
     deliverEmpty?: boolean
     priority?: number
+    keepInFrontMin?: KeepInFrontMin
     targetOverrides?: NcTargetOverrides
     ai?: SummaryAiView | null
   } = {}
@@ -926,6 +939,9 @@ export function buildSummaryPatch(
   }
   if (next.deliverEmpty !== existing.deliverEmpty) patch.deliverEmpty = next.deliverEmpty
   if (next.priority !== existing.priority) patch.priority = next.priority
+  if (next.keepInFrontMin !== undefined && next.keepInFrontMin !== existing.keepInFrontMin) {
+    patch.keepInFrontMin = next.keepInFrontMin
+  }
   if (!sameShape(next.targetOverrides ?? {}, existing.targetOverrides ?? {})) {
     // The map replaces the stored one whole: it carries every target, the
     // untouched ones included. `{}` is how the last override is cleared.
@@ -1167,6 +1183,7 @@ export const NC_SUMMARY_TABS: readonly SummaryTab[] = [
     fields: [
       'targetIds',
       'priority',
+      'keepInFrontMin',
       'deliverEmpty',
       'templateTitle',
       'templateBody',

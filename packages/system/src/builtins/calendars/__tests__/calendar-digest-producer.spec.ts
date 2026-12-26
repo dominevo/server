@@ -53,6 +53,14 @@ describe('one digest per window', () => {
     ])
   })
 
+  it('is kept in front only when its person chose so (planning#1636)', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    await w.store.create('r2', digestBodyRow({ delivery: { keepInFrontMin: 1 } }))
+    await w.producer().tick()
+    expect(w.raised.map((r) => r.keepInFront)).toEqual([undefined, { minutes: 1 }])
+  })
+
   it('a window the notification centre was done with is not sent again', async () => {
     const w = await digestWorld()
     await w.store.create('r1', digestBodyRow({ generatedAt: W0 }))

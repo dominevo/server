@@ -886,6 +886,8 @@ const NcSummaryAuthoredShape = {
   /** `''` is reachable and means "no caption at all"; absent = the default. */
   captionText: z.string().max(200).optional(),
   deliverEmpty: z.boolean().optional(),
+  /** Minutes in front of the others (planning#1636). A value this app does not know reads as none. */
+  keepInFrontMin: z.literal([0, 1, 2, 5]).optional().catch(undefined),
   ai: NcSummaryAiSchema.optional(),
 }
 

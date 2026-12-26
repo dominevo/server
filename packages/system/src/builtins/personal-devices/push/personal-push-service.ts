@@ -31,6 +31,7 @@ import { closedNotificationOf } from './closed-notification.js'
 import type { PushDeliveryStore } from './delivery-store.js'
 import { signPushActionToken } from './push-action-token.js'
 import { pushExpirationOf } from './push-ttl.js'
+import { KeepInFrontHolds, pushRuleIdOf, type PushHold } from './keep-in-front-hold.js'
 import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
@@ -645,6 +646,23 @@ export class PersonalPushService {
     }
   }
 
+  private readonly keptInFront = new KeepInFrontHolds()
+
+  private logQuieted(deviceId: number, notification: CanonicalNotification, hold: PushHold): void {
+    this.ports.logger.info(
+      'personal device push made quiet: another notification is kept in front',
+      {
+        tags: { deviceId },
+        meta: {
+          ruleId: pushRuleIdOf(notification),
+          aboutDeviceId: notification.deviceId,
+          heldRuleId: hold.ruleId,
+          leftMs: hold.untilMs - this.ports.now(),
+        },
+      },
+    )
+  }
+
   async send(
     deviceId: number,
     notification: CanonicalNotification,
@@ -690,6 +708,8 @@ export class PersonalPushService {
       )
     }
     const alertBody = this.neutralBodyOf(deviceId)
+    const front = this.keptInFront.judge(deviceId, notification, this.ports.now())
+    if (front.quietedBy !== null) this.logQuieted(deviceId, notification, front.quietedBy)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
@@ -701,6 +721,7 @@ export class PersonalPushService {
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
         nowMs: this.ports.now(),
+        quiet: front.quietedBy !== null,
         ...(identity === undefined ? {} : { face: identity }),
         ...(this.ports.more === undefined
           ? {}
@@ -715,6 +736,7 @@ export class PersonalPushService {
           : { notificationId: notification.deliveryRef }),
       })
     } catch (err: unknown) {
+      front.notSent()
       const reason =
         err instanceof EnvelopeKeyError
           ? 'key-invalid'
@@ -750,6 +772,7 @@ export class PersonalPushService {
       expiration: built.expiration,
       ...(built.collapseId === undefined ? {} : { collapseId: built.collapseId }),
     })
+    if (outcome.kind !== 'sent') front.notSent()
     switch (outcome.kind) {
       case 'sent':
         this.relayDisabledLogged.delete(deviceId)

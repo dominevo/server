@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An unused switch card is gone; nothing changes on screen.
+### Changed
+
+- New choice Keep in front (off, 1, 2 or 5 minutes) in the form of every notification rule.
 
 ## [0.1.187] - 2026-12-26
 

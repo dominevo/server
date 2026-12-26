@@ -183,6 +183,7 @@ const APP_RULE_SOURCES = {
           canCreate: true,
           canTest: false,
           defaults: { ...DIGEST_CONFIG, calendars: [], targetIds: [] },
+          defaultDelivery: { keepInFrontMin: 0 },
           form: {
             sections: [
               {

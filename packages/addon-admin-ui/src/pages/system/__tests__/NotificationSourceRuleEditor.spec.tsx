@@ -133,6 +133,56 @@ describe('NotificationSourceRuleEditor', () => {
     })
   })
 
+  describe('keep in front (planning#1636)', () => {
+    const withDefault = (keepInFrontMin: 0 | 2): AppRuleSources => {
+      const answer = sourcesAnswer()
+      return {
+        ...answer,
+        sources: answer.sources.map((source) => ({
+          ...source,
+          kinds: source.kinds.map((kind) => ({ ...kind, defaultDelivery: { keepInFrontMin } })),
+        })),
+      }
+    }
+    const row = async (): Promise<HTMLElement> => screen.findByTestId('keep-in-front')
+
+    it('shows the default of the kind and does not write it', async () => {
+      st.listSources.mockResolvedValue(withDefault(2))
+      answerSave({ status: 'saved', rule: RULE })
+      renderEditor(RULE)
+      expect(await row()).toHaveProperty('value', '2')
+      fireEvent.click(screen.getByTestId('source-rule-save'))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(st.save.mock.calls[0]?.[0]).not.toHaveProperty('delivery')
+    })
+
+    it('shows what the rule says and saves a pick, also over a newer version', async () => {
+      st.listSources.mockResolvedValue(withDefault(0))
+      answerSave({
+        status: 'conflict',
+        rule: { ...RULE, rev: 5, delivery: { keepInFrontMin: 1 } },
+      })
+      answerSave({ status: 'saved', rule: RULE })
+      renderEditor({ ...RULE, delivery: { keepInFrontMin: 5 } })
+      expect(await row()).toHaveProperty('value', '5')
+      fireEvent.click(await row())
+      fireEvent.click(screen.getByRole('option', { name: 'Off' }))
+      fireEvent.click(screen.getByTestId('source-rule-save'))
+      await waitFor(() => expect(screen.getByText(/changed by someone else/)).toBeTruthy())
+      fireEvent.click(screen.getByTestId('source-rule-save'))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(st.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ifRev: 5, delivery: { keepInFrontMin: 0 } }),
+      )
+    })
+
+    it('is not offered by a hub that does not know it', async () => {
+      renderEditor(RULE)
+      await greeting()
+      expect(screen.queryByTestId('keep-in-front')).toBeNull()
+    })
+  })
+
   it('a conflict keeps the changes over the newer version and saves with its rev', async () => {
     answerSave({
       status: 'conflict',

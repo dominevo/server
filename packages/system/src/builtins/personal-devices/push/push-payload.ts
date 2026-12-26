@@ -693,6 +693,8 @@ export class PayloadTooLargeError extends Error {
  */
 export async function buildRelayPush(input: {
   readonly notification: CanonicalNotification
+  /** Another notification is kept in front on this phone: listed only, sent as promptly as ever. */
+  readonly quiet?: boolean
   readonly publicKeyJwk: string
   /** Fingerprint of THAT key (never a previous one); written to `f`. */
   readonly keyFingerprint: string
@@ -727,9 +729,10 @@ export async function buildRelayPush(input: {
     alert: { title: NEUTRAL_ALERT_TITLE, body: input.alertBody ?? NEUTRAL_ALERT_BODY },
     'mutable-content': 1,
     'thread-id': threadIdOf(notification, input).slice(0, MAX_THREAD_ID_LENGTH),
-    'interruption-level': interruptionLevelOf(notification.priority),
+    'interruption-level':
+      input.quiet === true ? 'passive' : interruptionLevelOf(notification.priority),
   }
-  if (notification.sound !== undefined) aps.sound = notification.sound
+  if (notification.sound !== undefined && input.quiet !== true) aps.sound = notification.sound
   // `n` is always an opaque delivery reference: the one the notification centre minted, or a
   // fresh one for a push no delivery stands behind. The parked path is built from it alone.
   const n =

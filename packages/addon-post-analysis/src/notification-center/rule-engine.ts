@@ -210,6 +210,8 @@ export interface NcSystemEventSubject {
    * template was written for the event that went through.
    */
   readonly failure?: true
+  /** A burst with a danger in it (planning#1636): never made quiet for another notification. */
+  readonly safety?: true
   readonly subject: string
   /**
    * The catalog keys and the params to fill them, frozen at intake.

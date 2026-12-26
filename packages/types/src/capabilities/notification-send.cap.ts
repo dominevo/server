@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { NotificationKeepInFrontSchema } from '../notification/keep-in-front.js'
 import { NotificationAskChoiceIdSchema } from '../schemas/notification-ask.js'
 import { NotificationBlocksFieldSchema } from '../schemas/notification-blocks.js'
 import {
@@ -116,6 +117,8 @@ export const NotificationRaiseInputSchema = z.object({
   media: z.array(NotificationSendMediaSchema).max(4).optional(),
   /** 1..5, absent = 3. */
   priority: z.number().int().min(1).max(5).optional(),
+  /** Keep it in front on a phone: the others arrive there without a sound meanwhile. Absent = no. */
+  keepInFront: NotificationKeepInFrontSchema.optional(),
   /** Epoch ms, at most 24 h ahead: hold the notification until then. */
   notBefore: z.number().int().optional(),
   /** Epoch ms: a notification that would leave later is not sent. Absent = due time + 24 h. */

@@ -19,6 +19,7 @@
  *   write="the send pass closes an occurrence: one row per film or episode that was announced"
  *   retention="the daily sweep deletes what was announced more than three years ago"
  */
+import { RuleDeliverySchema } from '@dominevo/types'
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
 import { ItemRowSchema } from '../rows.js'
@@ -50,6 +51,7 @@ export const ReadyRuleBodySchema = z.object({
   ownerUserId: z.string().min(1).nullable(),
   name: z.string(),
   enabled: z.boolean(),
+  delivery: RuleDeliverySchema.optional(),
   config: ReadyConfigSchema,
   rev: z.number().int().min(1),
   createdAt: z.number().int(),

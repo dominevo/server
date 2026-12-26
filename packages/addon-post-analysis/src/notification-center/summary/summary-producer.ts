@@ -35,6 +35,7 @@
  */
 
 import type { IScopedLogger, Locale, NcRuleTarget, TimeSite } from '@dominevo/types'
+import { keepInFrontMinOf } from '@dominevo/types'
 import { deviceDisplayLabel, type NcDeviceIdentity } from '../device-directory.js'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import { artifactDownloadPath } from '../artifact-index.js'
@@ -52,6 +53,7 @@ import {
   buildSummaryOutboxInputs,
   type SummaryArtifactRef,
   summaryCaptionText,
+  SUMMARY_RULE_KIND,
 } from './summary-delivery.js'
 import { EnqueueRetry, type EnqueueRetryKey, enqueueRetryKey } from '../enqueue-retry.js'
 import { type NcEnqueueResult, failedRows } from '../enqueue-result.js'
@@ -729,6 +731,7 @@ export class NcSummaryProducer {
           ? { disabledTargetIds: this.deps.disabledTargetIds(rule.id) }
           : {}),
         priority: rule.priority,
+        keepInFrontMin: keepInFrontMinOf(SUMMARY_RULE_KIND, rule.keepInFrontMin),
         ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
         logger: this.deps.logger,
         site: this.deps.scheduleSite?.(),

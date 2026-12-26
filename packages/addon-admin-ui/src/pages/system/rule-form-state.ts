@@ -5,6 +5,7 @@
  */
 
 import type {
+  KeepInFrontMin,
   ActionEntry,
   ActionStep,
   NcConditionDescriptor,
@@ -181,6 +182,8 @@ export interface NcRuleFormState {
    * through; {@link ruleFormProblems} blocks the save.
    */
   readonly groupWithinSec: number
+  /** Minutes in front of the other notifications; `undefined` = the rule never said. */
+  readonly keepInFrontMin: KeepInFrontMin | undefined
   /**
    * The snooze durations this rule's notification offers as buttons, in
    * minutes.
@@ -433,6 +436,7 @@ export function emptyRuleForm(
     // Plain Immediate: grouping is a deliberate choice on the trigger.
     groupingSec: undefined,
     groupWithinSec: groupWithinSecOf({ delivery }),
+    keepInFrontMin: undefined,
     // Absent, not `[]`: a new rule has not said anything about its snooze
     // buttons, and the hub's defaults are the right answer for one.
     snoozeOptions: undefined,
@@ -484,6 +488,7 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     snoozeAllowGlobal: rule.snoozeAllowGlobal === true,
     groupingSec: rule.groupingSec,
     groupWithinSec: groupWithinSecOf(rule),
+    keepInFrontMin: rule.keepInFrontMin,
     // Carried verbatim, INCLUDING an empty list: `[]` is the operator saying
     // "no snooze buttons", and reading it back as absent would silently
     // restore the defaults on the next save.

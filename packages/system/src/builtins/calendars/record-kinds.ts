@@ -8,9 +8,11 @@ import {
   CALENDAR_REMINDERS_MAX,
   FollowedCalendarSchema,
   MyCalendarNotificationsSchema,
+  RuleDeliverySchema,
   defineRecordKinds,
   type DefinedRecordKind,
   type MyCalendarNotifications,
+  type RuleDelivery,
 } from '@dominevo/types'
 import { z } from 'zod'
 import type { IsolatedRecordKinds } from '../records-isolated.js'
@@ -50,11 +52,14 @@ export const KeptCalendarNotificationsSchema: z.ZodType<MyCalendarNotifications>
 export type CalendarNotifyUserBody = MyCalendarNotifications & {
   readonly ownerUserId: string
   readonly updatedAt: number
+  /** Beside the settings, never in them: an app that saves the settings does not know it. */
+  readonly delivery?: RuleDelivery | undefined
 }
 export const CalendarNotifyUserBodySchema: z.ZodType<CalendarNotifyUserBody> =
   _keptCalendarNotifications.extend({
     ownerUserId: z.string().min(1),
     updatedAt: z.number(),
+    delivery: RuleDeliverySchema.optional(),
   })
 
 /**

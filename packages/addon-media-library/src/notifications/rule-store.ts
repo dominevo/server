@@ -1,5 +1,5 @@
 /** The stored rules. A read that failed throws; a row that is not a rule is named, never dropped. */
-import type { RecordKindHandle } from '@dominevo/types'
+import type { RecordKindHandle, RuleDelivery } from '@dominevo/types'
 import {
   ReadyConfigSchema,
   type ReadyConfig,
@@ -57,6 +57,8 @@ export function unsavedRule(userId: string): StoredRule {
 export interface RuleEdit {
   readonly name: string
   readonly enabled: boolean
+  /** Absent: the stored one stays. */
+  readonly delivery?: RuleDelivery
   readonly config: ReadyConfig
 }
 
@@ -130,9 +132,9 @@ export class ReadyRuleStore {
       const current = await this.get(id)
       if (current === null) return { status: 'not-found' }
       if (ifRev !== undefined && ifRev !== current.rev) return { status: 'conflict', rule: current }
-      const { name, enabled, config } = next(current)
-      const same = JSON.stringify([current.name, current.enabled, current.config])
-      if (current.rev > 0 && same === JSON.stringify([name, enabled, config])) {
+      const { name, enabled, config, delivery = current.delivery } = next(current)
+      const same = JSON.stringify([current.name, current.enabled, current.config, current.delivery])
+      if (current.rev > 0 && same === JSON.stringify([name, enabled, config, delivery])) {
         return { status: 'saved', rule: current }
       }
       const at = this.now()
@@ -140,6 +142,7 @@ export class ReadyRuleStore {
         ownerUserId: current.ownerUserId,
         name,
         enabled,
+        ...(delivery !== undefined ? { delivery } : {}),
         config,
         rev: current.rev + 1,
         createdAt: current.rev === 0 ? at : current.createdAt,

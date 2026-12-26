@@ -3862,6 +3862,13 @@
       "noLock": "Scegli una serratura nella scheda Dispositivi per scegliere tra gli utenti che ha segnalato. Intanto puoi scrivere un nome.",
       "partial": "Sono state lette solo le operazioni più recenti. Scrivi un nome che non è in elenco.",
       "someFailed": "Alcune serrature non si sono potute leggere, l'elenco potrebbe essere incompleto. Puoi comunque scrivere un nome."
+    },
+    "keepInFront": {
+      "label": "Tieni in primo piano",
+      "off": "No",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minuti",
+      "hint": "Per questo tempo dopo la notifica, le altre arrivano sullo stesso telefono senza suono. Allarmi, pericoli e notifiche urgenti suonano comunque."
     }
   },
   "ruleScope": {

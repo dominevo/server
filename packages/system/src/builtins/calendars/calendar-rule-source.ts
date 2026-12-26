@@ -96,6 +96,7 @@ export function createCalendarRuleSource(
       kindId: DIGEST_KIND_ID,
       name: rule.name,
       enabled: rule.enabled,
+      ...(rule.delivery !== undefined ? { delivery: rule.delivery } : {}),
       ownerUserId: rule.ownerUserId,
       config: { ...rule.config },
       rev: rule.rev,
@@ -108,12 +109,13 @@ export function createCalendarRuleSource(
   }
 
   function remindersView(rule: StoredCalendarRule, locale: Locale): SourceRule {
-    const { settings, userId, rev } = rule
+    const { settings, userId, rev, delivery } = rule
     return {
       id: remindersRuleId(userId),
       kindId: REMINDERS_KIND_ID,
       name: calendarText(locale, 'reminders.label'),
       enabled: settings.remindersEnabled,
+      ...(delivery !== undefined ? { delivery } : {}),
       ownerUserId: userId,
       config: { ...remindersConfigOf(settings) },
       rev,
@@ -177,7 +179,13 @@ export function createCalendarRuleSource(
       })
       return { status: 'invalid', issues: [{ path: 'followed', message }] }
     }
-    const done = await reminders.change(userId, input.ifRev, () => parsed.data, deps.now())
+    const done = await reminders.change(
+      userId,
+      input.ifRev,
+      () => parsed.data,
+      deps.now(),
+      input.delivery,
+    )
     if (done.status === 'conflict') {
       return { status: 'conflict', rule: remindersView(done.rule, locale) }
     }
@@ -200,12 +208,14 @@ export function createCalendarRuleSource(
     }
     if (issues.length > 0) return { status: 'invalid', issues }
     const now = deps.now()
-    const { config } = input
+    const { config, delivery } = input
+    const said = delivery !== undefined ? { delivery } : {}
     if (id === undefined) {
       const created = await digests.create(deps.newId(), {
         ownerUserId,
         name,
         enabled,
+        ...said,
         config,
         rev: 1,
         createdAt: now,
@@ -219,7 +229,7 @@ export function createCalendarRuleSource(
       if (current.ownerUserId !== ownerUserId) return null
       conflict = ifRev !== undefined && ifRev !== current.rev
       if (conflict) return null
-      return { ...current, name, enabled, config, rev: current.rev + 1, updatedAt: now }
+      return { ...current, name, enabled, ...said, config, rev: current.rev + 1, updatedAt: now }
     })
     if (stored === null || stored.ownerUserId !== ownerUserId) return NOT_FOUND
     return { status: conflict ? 'conflict' : 'saved', rule: digestView(stored, locale) }

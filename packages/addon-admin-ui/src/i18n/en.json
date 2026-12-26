@@ -3786,6 +3786,13 @@
       "noLock": "Choose a lock on the Devices tab to pick from the users it has reported. You can type a name now.",
       "partial": "Only the most recent operations were read. Type a name that is not listed.",
       "someFailed": "Some locks could not be read, so the list may be incomplete. You can still type a name."
+    },
+    "keepInFront": {
+      "label": "Keep in front",
+      "off": "Off",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hint": "For this time after it, other notifications reach the same phone without a sound. Alarms, dangers and urgent notifications still sound."
     }
   },
   "ruleScope": {

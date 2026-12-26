@@ -34,5 +34,16 @@ export type {
   TestSourceRuleInput,
   UnreadableSourceRule,
 } from './capabilities/notification-source.cap.js'
+export {
+  defaultDelivery,
+  keepInFrontField,
+  keepInFrontMinOf,
+  RuleDeliverySchema,
+} from './notification/keep-in-front.js'
+export type {
+  KeepInFrontField,
+  KeepInFrontMin,
+  RuleDelivery,
+} from './notification/keep-in-front.js'
 export { ruleDevicesOf } from './capabilities/source-rule-devices.js'
 export type { RuleDevices } from './capabilities/source-rule-devices.js'

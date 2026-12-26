@@ -76,6 +76,14 @@ describe('buildSummaryOutboxInputs', () => {
     expect(rows.every((r) => r.payload.media === 'none')).toBe(true)
   })
 
+  it('keeps in front what its rule asks for, on every row (planning#1636)', () => {
+    const rows = buildSummaryOutboxInputs(makeInput({ keepInFrontMin: 5 }))
+    expect(rows.length).toBeGreaterThan(0)
+    for (const { payload } of rows) expect(payload.keepInFront).toEqual({ minutes: 5 })
+    for (const { payload } of buildSummaryOutboxInputs(makeInput({ keepInFrontMin: 0 })))
+      expect(payload).not.toHaveProperty('keepInFront')
+  })
+
   it('skips targets the owner opted out of', () => {
     const rows = buildSummaryOutboxInputs(makeInput({ disabledTargetIds: ['zentik-2'] }))
     expect(rows.map((r) => r.targetId)).toEqual(['zentik-1'])

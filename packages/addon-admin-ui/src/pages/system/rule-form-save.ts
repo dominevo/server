@@ -402,6 +402,8 @@ export function buildRuleInput(
     // Always a number. Absence would mean "the kind's default", and a later
     // change of that default would rewrite a rule the operator already saved.
     groupWithinSec: form.groupWithinSec,
+    // Only a pick: a rule that never said follows the default of its kind.
+    ...(form.keepInFrontMin !== undefined ? { keepInFrontMin: form.keepInFrontMin } : {}),
     // EMITTED when the operator chose a list, INCLUDING an empty one — `[]` is
     // "no snooze buttons on this rule" and omitting it would hand the rule
     // back the hub's defaults on every save. Absent stays absent.

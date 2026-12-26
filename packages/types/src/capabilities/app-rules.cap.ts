@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { LocaleSchema } from '../i18n/locales.js'
+import { RuleDeliverySchema } from '../notification/keep-in-front.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import {
   RuleChangeResultSchema,
@@ -196,6 +197,8 @@ export const SaveAppRuleInputSchema = z.object({
   ownerUserId: OwnerField,
   name: z.string().max(200),
   enabled: z.boolean(),
+  /** Absent: keep what is stored (a new rule follows its kind); `{}`: back to the kind's default. */
+  delivery: RuleDeliverySchema.optional(),
   /**
    * Merged by top-level key over the stored `config` (over the kind's `defaults` for a new rule):
    * an absent key keeps its value, `null` clears an optional one. A client that cannot draw a

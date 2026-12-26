@@ -54,6 +54,10 @@ capability, `notification-source`. It changes no core code, no web admin page an
 5. `saveRule`: validate `config` with your own schema and answer `invalid` with the field paths.
    Keep a stored key you do not know. Grow `rev` with every stored change, and answer `conflict`
    when `ifRev` is not the stored one. Answer `not-found` when the stored rule has another owner.
+   `delivery` is the hub's own part of a rule, beside `name`: store it as it is, answer it in
+   `SourceRule.delivery`, and leave it as stored when a save does not name it. When the rule fires,
+   spread `keepInFrontField(keepInFrontMinOf(kindId, rule.delivery?.keepInFrontMin))` into the raise
+   (from `@dominevo/types`; [D1278](../decisions/adr-1278-a-notification-kept-in-front-makes-the-others-quiet-on-that-phone-and-is-judged-at-the-push.md)). Never draw it in your form.
 6. `setRuleEnabled`, `deleteRule`, `testRule` (sends once, stores nothing), `removeUser`. Every
    change takes an optional `locale`: answer issues, refusals and `summary` in that language.
 7. When a rule fires, raise with `notification-send` under an occurrence key that names the rule

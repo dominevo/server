@@ -3,6 +3,7 @@
  * the targets and the template are spread over plain keys; every other key passes as it is, one
  * this version does not know included.
  */
+import type { SaveSourceRuleInput } from '@dominevo/types'
 import { z } from 'zod'
 import {
   type NcDeviceReportRule,
@@ -17,6 +18,7 @@ const NOT_SETTINGS: ReadonlySet<string> = new Set([
   'id',
   'name',
   'enabled',
+  'delivery',
   'ownerUserId',
   'generatedAt',
   'createdBy',
@@ -111,12 +113,19 @@ function settingsOf(config: Config): Record<string, unknown> {
   }
 }
 
+type DeviceReportToParse = Pick<SaveSourceRuleInput, 'name' | 'enabled' | 'config' | 'delivery'>
+
 export function parseDeviceReport(
-  { name, enabled, config }: { name: string; enabled: boolean; config: Config },
+  { name, enabled, config, delivery }: DeviceReportToParse,
   error: z.core.$ZodErrorMap,
 ): z.ZodSafeParseResult<NcDeviceReportRuleInput> {
   return NcDeviceReportRuleInputSchema.safeParse(
-    { ...settingsOf(config), name: name.trim(), enabled },
+    {
+      ...settingsOf(config),
+      name: name.trim(),
+      enabled,
+      ...(delivery !== undefined ? { delivery } : {}),
+    },
     { error },
   )
 }

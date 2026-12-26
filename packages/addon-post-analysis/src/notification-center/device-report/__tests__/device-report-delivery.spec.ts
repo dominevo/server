@@ -43,6 +43,14 @@ describe('buildDeviceReportOutboxInputs', () => {
     }
   })
 
+  it('keeps in front what its rule asks for, on every row (planning#1636)', () => {
+    const rows = buildDeviceReportOutboxInputs({ ...base, keepInFrontMin: 5 })
+    expect(rows.length).toBeGreaterThan(0)
+    for (const { payload } of rows) expect(payload.keepInFront).toEqual({ minutes: 5 })
+    for (const { payload } of buildDeviceReportOutboxInputs({ ...base, keepInFrontMin: 0 }))
+      expect(payload).not.toHaveProperty('keepInFront')
+  })
+
   it('no chart, no artifacts key', () => {
     for (const row of buildDeviceReportOutboxInputs(base)) {
       expect(row.payload.artifacts).toBeUndefined()

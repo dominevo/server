@@ -7,6 +7,7 @@ import {
   type SelectorOption,
   useSelectorLabels,
 } from '@dominevo/ui-library'
+import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 /**
  * Notification RULES management page (slice D1 — list + CRUD shell).
  *
@@ -44,6 +45,7 @@ import {
   DeviceType,
   imageModesForKind,
   isDoPickerDeviceType,
+  keepInFrontMinOfRule,
   NC_GROUP_WITHIN_MAX_SEC,
   NC_GROUPING_DEFAULT_SEC,
   NC_GROUPING_MAX_SEC,
@@ -943,6 +945,7 @@ function RuleFormDialog({
   // (D938) and the message fields it delivers (#483). A kind catalog that has
   // not answered narrows nothing and offers no parameter — never a guess.
   const kinds = useTargetKinds()
+  const keepInFront = useKeepInFrontSupported()
   const fieldSupport = fieldSupportForSelection(form.targetIds, targets, kinds)
   const shows = (field: NotificationField): boolean => fieldSupport.get(field)?.shown ?? true
   const fieldsOf = targetFieldsOf(targets, kinds)
@@ -1332,6 +1335,18 @@ function RuleFormDialog({
                 )}
               </p>
             </div>
+            {keepInFront && (
+              <div className="mt-2">
+                <KeepInFrontField
+                  value={form.keepInFrontMin}
+                  defaultMin={keepInFrontMinOfRule({
+                    delivery: form.delivery,
+                    conditions: form.conditions,
+                  })}
+                  onChange={(keepInFrontMin) => patch({ keepInFrontMin })}
+                />
+              </div>
+            )}
             {/* Plain Immediate with a name scope fires only on an event written
                     after recognition (D692 §3.7): said here, not discovered. */}
             {deliveryChoice === 'immediate' && ruleAwaitsRecognition && (

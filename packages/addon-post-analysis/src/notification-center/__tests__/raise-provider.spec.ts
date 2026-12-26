@@ -226,6 +226,15 @@ describe('raising through notification-send', () => {
     expect(rows(world)[0]).toMatchObject({ ruleId: 'addon:agenda', targetId: 'phone-ann' })
   })
 
+  it('freezes how long it stays in front, only when the addon asks (planning#1636)', async () => {
+    const world = makeWorld()
+    await world.provider.raise(stamped(visit({ keepInFront: { minutes: 5 } }), 'agenda'))
+    await world.provider.raise(stamped(visit({ occurrenceKey: 'other' }), 'agenda'))
+    const [asked, silent] = rows(world)
+    expect(asked?.['payload']).toHaveProperty('keepInFront', { minutes: 5 })
+    expect(silent?.['payload']).not.toHaveProperty('keepInFront')
+  })
+
   it('a person with several devices gets one row per device', async () => {
     clock.now = START
     const world = makeWorld()

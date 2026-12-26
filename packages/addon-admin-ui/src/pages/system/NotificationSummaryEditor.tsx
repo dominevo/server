@@ -37,7 +37,7 @@
  */
 
 import type { NcTaxonomy } from '@dominevo/types'
-import { LOCALE_DESCRIPTORS, pickerForCondition } from '@dominevo/types'
+import { defaultDelivery, LOCALE_DESCRIPTORS, pickerForCondition } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -83,6 +83,7 @@ import {
 } from './notification-digest-fields'
 import { profileModel, profileSupportsVision } from './ai-page.helpers'
 import type { DeviceFleetView } from './device-fleet-view'
+import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 import { OptionListField, useZoneOptions } from './notification-rule-pickers'
 import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { ScheduleField } from './notification-schedule-field'
@@ -213,6 +214,7 @@ export function NotificationSummaryEditor({
 
   // What each selected notifier delivers: an override it cannot deliver is not saved.
   const kinds = useTargetKinds()
+  const keepInFront = useKeepInFrontSupported()
   const fieldsOf = targetFieldsOf(targetsFromOptions(targets), kinds)
 
   const save = useMutation({
@@ -931,6 +933,13 @@ export function NotificationSummaryEditor({
                     onChange={(next) => patch({ priority: next ?? 3 })}
                     testId="summary-priority"
                   />
+                  {keepInFront && (
+                    <KeepInFrontField
+                      value={form.keepInFrontMin}
+                      defaultMin={defaultDelivery('summary').keepInFrontMin}
+                      onChange={(keepInFrontMin) => patch({ keepInFrontMin })}
+                    />
+                  )}
                   <DigestSwitchField
                     label={t(
                       'system.notificationSummaryEditor.deliverAWindowThatMatched',

@@ -32,7 +32,11 @@ import type {
   TimeSite,
   TimelapseTemplate,
 } from '@dominevo/types'
-import { DEFAULT_TIMELAPSE_PREVIEW_TEXT, notificationTextClosed } from '@dominevo/types'
+import {
+  DEFAULT_TIMELAPSE_PREVIEW_TEXT,
+  keepInFrontField,
+  notificationTextClosed,
+} from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
 import {
   closedMoreWords,
@@ -69,6 +73,8 @@ export interface TimelapseArtifactRef {
   readonly name: string
 }
 
+export const TIMELAPSE_RULE_KIND = 'timelapse'
+
 export interface TimelapseDeliveryInput {
   /**
    * Every word this delivery can print, in the hub's language AT ENQUEUE.
@@ -93,6 +99,8 @@ export interface TimelapseDeliveryInput {
   /** Target ids the rule owner opted out of (same semantics as `NcRule`). */
   readonly disabledTargetIds?: readonly string[]
   readonly priority: number
+  /** Keep it in front on a phone for so long (planning#1636); absent or 0 = no. */
+  readonly keepInFrontMin?: number
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger: IScopedLogger
@@ -349,6 +357,7 @@ export function buildTimelapseOutboxInputs(
       ruleName: input.ruleName,
       delivery: 'timelapse',
       priority: own.priority,
+      ...keepInFrontField(input.keepInFrontMin),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       // `{{var}}` is filled in here; the dispatcher renders the operator's device
       // templates in what is left, then restores the hidden literal braces.

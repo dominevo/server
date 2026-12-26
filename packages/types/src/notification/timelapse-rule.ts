@@ -29,6 +29,7 @@ import {
   NcTargetOverridesSchema,
 } from '../capabilities/notification-rules.cap.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
+import { KeepInFrontMinSchema } from './keep-in-front.js'
 
 /** `{{var}}` templating over camera/rule/time — same vocabulary as `NcRule`. */
 export const TimelapseTemplateSchema = z.object({
@@ -206,6 +207,8 @@ export const TimelapseRuleInputSchema = z.object({
   reportClasses: ReportClassesField.optional(),
   /** Canonical notification priority ordinal (1..5); per-target overridable. */
   priority: PriorityField.default(3),
+  /** Keep it in front on a phone for this many minutes; absent = the default (`defaultDelivery`). */
+  keepInFrontMin: KeepInFrontMinSchema.optional(),
   /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
   /** Operator labels (D1054) — optional and NEVER defaulted: an absent key leaves the stored tags alone; `[]` clears them. Admin-only. */
   tags: TagsFieldSchema.optional(),
@@ -255,6 +258,7 @@ export const TimelapseRulePatchSchema = z.object({
   previewMode: PreviewModeField.optional(),
   reportClasses: ReportClassesField.optional(),
   priority: PriorityField.optional(),
+  keepInFrontMin: KeepInFrontMinSchema.optional(),
   /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
   /** Absent = keep the stored tags; `[]` clears them (D1054). Never defaulted. */
   tags: TagsFieldSchema.optional(),

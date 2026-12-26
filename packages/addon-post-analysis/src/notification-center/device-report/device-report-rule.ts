@@ -14,6 +14,7 @@ import {
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  RuleDeliverySchema,
   TagIdsFieldSchema,
   TagsFieldSchema,
 } from '@dominevo/types'
@@ -49,6 +50,8 @@ const WindowHoursField = z
 export const NcDeviceReportRuleInputSchema = z.looseObject({
   name: NameField,
   enabled: z.boolean().default(true),
+  /** How it is delivered (planning#1636): beside the name at the door, never a setting of the form. */
+  delivery: RuleDeliverySchema.optional(),
   schedule: NcScheduleSchema,
   /** The ONE device the report is about. */
   deviceId: DeviceIdField,

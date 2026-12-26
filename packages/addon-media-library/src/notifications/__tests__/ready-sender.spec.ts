@@ -3,6 +3,7 @@ import {
   NotificationRaiseInputSchema,
   type NotificationRaiseResult,
   type NotificationTargetsRead,
+  type RuleDelivery,
 } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RecordingLogger, recordingLogger } from '../../__tests__/helpers.js'
@@ -14,7 +15,7 @@ import { ReadyOccurrences } from '../occurrences.js'
 import type { MediaPerson } from '../people.js'
 import { POSTER_JUDGE_MS, POSTER_KEEP_MS, READY_GIVE_UP_MS, ReadySender } from '../ready-sender.js'
 import { ReadyConfigSchema, readyRecordKinds, type StoredPoster } from '../record-kinds.js'
-import { personalRuleId, ReadyRuleStore } from '../rule-store.js'
+import { personalRuleId, ReadyRuleStore, type RuleEdit } from '../rule-store.js'
 import {
   appeared,
   episodeRow,
@@ -149,8 +150,14 @@ async function saveRule(
   id: string,
   config: Record<string, unknown>,
   enabled = true,
+  delivery?: RuleDelivery,
 ): Promise<void> {
-  const edit = { name: 'r', enabled, config: ReadyConfigSchema.parse(config) }
+  const edit: RuleEdit = {
+    name: 'r',
+    enabled,
+    config: ReadyConfigSchema.parse(config),
+    ...(delivery !== undefined ? { delivery } : {}),
+  }
   if (id.startsWith('house:')) await rules.create(id, edit)
   else await rules.change(personalRuleId(id), undefined, () => edit)
 }
@@ -201,6 +208,22 @@ describe('one notification per title', () => {
     expect(raised[0]?.choices).toBeUndefined()
     expect(filed).toEqual([['anna']])
     expect(NotificationRaiseInputSchema.safeParse(raised[0]).success).toBe(true)
+  })
+
+  it('is kept in front as long as the rule that asks for the most (planning#1636)', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] }, true, { keepInFrontMin: 1 })
+    await saveRule('boss', { targetIds: ['boss-phone', 'anna-phone'] }, true, { keepInFrontMin: 5 })
+    await saveRule('house:h', { targetIds: ['group'] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    const minutes = raised.map((each, index) => [sentTo()[index], each.keepInFront?.minutes])
+    expect(new Map(minutes.map(([to, kept]) => [to, kept]))).toEqual(
+      new Map([
+        ['anna-phone', 5],
+        ['boss-phone', 5],
+        ['group', undefined],
+      ]),
+    )
   })
 
   it('episodes that arrive together are one, sent after the quiet window', async () => {

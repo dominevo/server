@@ -19,6 +19,8 @@
 import {
   OPEN_APP_CALENDAR,
   calendarAccessOf,
+  keepInFrontField,
+  keepInFrontMinOf,
   logLeftOut,
   raiseDrawn,
   refusalReason,
@@ -30,6 +32,7 @@ import {
   type DestinationMiss,
   type IScopedLogger,
   type MyCalendarNotifications,
+  type RuleDelivery,
   type NotificationBlocks,
   type NotificationCancelInput,
   type NotificationCancelOutput,
@@ -41,7 +44,8 @@ import {
   type UsableDestinations,
 } from '@dominevo/types'
 import { calendarDayBlocks, type CalendarColorOf, type DayDrawing } from './calendar-blocks.js'
-import type { CalendarNotifyStore } from './calendar-notify-store.js'
+import type { CalendarNotifyStore, StoredCalendarRule } from './calendar-notify-store.js'
+import { REMINDERS_KIND_ID } from './calendar-rule-kinds.js'
 import {
   overlayReminderChoices,
   type ReminderChoiceLook,
@@ -90,7 +94,7 @@ export interface ReminderSender {
 }
 
 export interface ReminderEngineDeps {
-  readonly rules: Pick<CalendarNotifyStore, 'load' | 'listAll'>
+  readonly rules: Pick<CalendarNotifyStore, 'read' | 'listAll'>
   readonly ledger: CalendarReminderLedger
   readonly choices: (calendarIds: readonly string[]) => Promise<ReminderChoices>
   /** Forgets the choices of single events that ended long ago; how many rows went. */
@@ -736,15 +740,16 @@ export class CalendarReminderEngine {
     }
     // The rule as it is NOW. One that cannot be read is not an empty choice: nothing is sent and
     // the row stays planned, so the next pass asks again until the reminder is too late.
-    let settings: MyCalendarNotifications
+    let rule: StoredCalendarRule
     try {
-      settings = await deps.rules.load(row.body.userId)
+      rule = await deps.rules.read(row.body.userId)
     } catch (err: unknown) {
       deps.logger.warn('calendar reminder rule not readable at send time; it stays planned', {
         meta: { ...meta, error: messageOf(err) },
       })
       return
     }
+    const { settings } = rule
     const skip = !settings.remindersEnabled
       ? 'reminders-off'
       : settings.followed[row.body.calendarId]?.enabled !== true
@@ -770,7 +775,7 @@ export class CalendarReminderEngine {
       row.body.userId,
       settings.destinationIds.filter((id) => !handedTo.includes(id)),
     )
-    const { outcome, gone } = await this.raise(row, usable, now)
+    const { outcome, gone } = await this.raise(row, usable, now, rule.delivery)
     const leftOut = [...usable.leftOut, ...gone]
     const knownOut = this.owed.get(row.key)?.leftOut ?? []
     logLeftOut(deps.logger, 'calendar reminder', { meta }, leftOut, knownOut)
@@ -814,6 +819,7 @@ export class CalendarReminderEngine {
     row: LedgerRow,
     usable: UsableDestinations,
     now: number,
+    delivery: RuleDelivery | undefined,
   ): Promise<{ readonly outcome: RaiseOutcome; readonly gone: readonly DestinationMiss[] }> {
     const { deps } = this
     if (usable.ready.length === 0) {
@@ -828,7 +834,10 @@ export class CalendarReminderEngine {
       const colorOf = await deps.colorsOf(row.body.userId)
       const out = await raiseDrawn(
         deps.send.raise,
-        reminderNotification(row.key, row.body, recipients, now, deps.timeZone(), colorOf),
+        {
+          ...reminderNotification(row.key, row.body, recipients, now, deps.timeZone(), colorOf),
+          ...keepInFrontField(keepInFrontMinOf(REMINDERS_KIND_ID, delivery?.keepInFrontMin)),
+        },
         (refusal) =>
           deps.logger.warn('calendar reminder sent without its drawing', {
             meta: { key: row.key, userId: row.body.userId, refusal },

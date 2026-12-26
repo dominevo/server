@@ -13,6 +13,8 @@ import { describe, expect, it } from 'vitest'
 import { ADMIN, ANNA, draft, kind, rule, target as knownTarget, world } from './door-world.js'
 
 const PHONE = 'bob-phone'
+/** What the door itself writes on every kind (planning#1636). */
+const stamped = { defaultDelivery: { keepInFrontMin: 0 } }
 const NOT_SHOWN: AppRuleTargets = { kind: 'not-shown' }
 const readable = kind({
   level: 'admin',
@@ -228,7 +230,7 @@ describe('the form of a kind whose house rules a person only reads', () => {
     const { door } = world({ kinds: [personal] })
     for (const caller of [ANNA, ADMIN]) {
       const read = await door.listSources({ caller })
-      expect(read.sources[0]?.kinds[0]).toEqual(personal)
+      expect(read.sources[0]?.kinds[0]).toEqual({ ...personal, ...stamped })
     }
   })
 
@@ -377,7 +379,7 @@ describe('the form of a kind whose house rules a person only reads', () => {
     expect(AppRuleSourcesSchema.parse(read)).toEqual(read)
     expect(lines('warn').join()).toContain('without its form')
     const forAdmin = await door.listSources({ caller: ADMIN })
-    expect(forAdmin.sources[0]?.kinds[0]).toEqual(undeclared)
+    expect(forAdmin.sources[0]?.kinds[0]).toEqual({ ...undeclared, ...stamped })
   })
 })
 

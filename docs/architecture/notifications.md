@@ -2576,6 +2576,30 @@ A person who is not an administrator may name only rules they own; any other id 
 
 Saving refuses (both routes, `replaces-guard.ts`): a rule naming itself, an unknown id, a loop (direct or through other rules; the message names the rules) and times out of bounds. Deleting a rule removes it from the `replaces` of the others.
 
+## A notification kept in front — `keepInFront` (planning#1636, [D1278](../decisions/adr-1278-a-notification-kept-in-front-makes-the-others-quiet-on-that-phone-and-is-judged-at-the-push.md))
+
+Every rule may keep its notification in front for 1, 2 or 5 minutes: until then the other pushes to the same phone arrive quietly (listed, no sound, no banner, no wrist tap). A rule about doorbells only starts at 2 minutes, every other one at off; an absent value follows that default (`defaultDelivery`) and is never written back by a read. A rule that also listens to something else than a doorbell is not a doorbell rule.
+
+| Where | Field |
+| --- | --- |
+| rules behind `app-rules` (calendars, media, device reports) | `delivery: { keepInFrontMin }`, beside `name`; `{}` on a save = back to the default; `RuleKind.defaultDelivery` is filled in by the door |
+| rules with their own editor (event rules, summaries, timelapses) | `keepInFrontMin` on the rule (`delivery` is already the trigger there) |
+| on the way: outbox row, `notification-send`, `notification-output` | `keepInFront: { minutes }`, absent = nothing; and `safety: true` on a row that tells of a danger |
+
+The personal push `send` (`push/keep-in-front-hold.ts`) is the only reader. It holds one entry per PHONE: a person with two phones, or a group, has one for each phone that received it. It judges right before the push leaves:
+
+| Push, while another one is kept in front | |
+| --- | --- |
+| priority 4 or 5, the doorbell call included | passes |
+| category `alarm` | passes |
+| `safety`: smoke, water, gas, carbon monoxide or tamper sensors, alarming sounds, a critical alert, a burst that holds one | passes |
+| asks to be kept in front itself | passes and takes over, with its own minutes |
+| same delivery or same rule and device as the held one (an update, a replacement) | passes |
+| neither a category nor a rule (a test, a direct send) | passes |
+| everything else | quiet, sent at once |
+
+A push at priority 1 or 2 is quiet by itself and holds nothing. A push that did not reach the phone holds nothing. Snooze, quiet hours, mutes and `replaces` act earlier, so what they stop never gets here. Each push made quiet is logged once ("personal device push made quiet"), with the phone's `deviceId`, its own rule and the rule that holds. **A restart loses the holds**: the next notification sounds as usual. The `critical` level is never sent, so an urgent push is `time-sensitive` and stays so. There is no Android push transport yet: nothing changes there, and one that is added must map a quiet push to a channel without sound. Widgets and calls are not notifications and have their own senders.
+
 ## Snooze — what a cooldown is not
 
 A cooldown is the RULE's rate limit and belongs to the rule. A snooze is a

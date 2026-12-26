@@ -219,9 +219,9 @@ async function world(): Promise<World> {
     engine: new CalendarReminderEngine({
       colorsOf: async () => () => '#112233',
       rules: {
-        load: async (userId) => {
+        read: async (userId) => {
           if (w.failRules) throw new Error('settings store is busy')
-          return rules.load(userId)
+          return rules.read(userId)
         },
         listAll: async () => {
           if (w.failRules) throw new Error('settings store is busy')
@@ -441,6 +441,16 @@ describe('a read that failed changes nothing', () => {
       absentReads: 0,
     })
     expect(w.logger.lines.some((l) => l.includes('the stored plan stands'))).toBe(true)
+  })
+
+  it('a reminder is kept in front only when its person chose so (planning#1636)', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.rules.change('bob', undefined, () => rule(), T0, { keepInFrontMin: 5 })
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    await w.engine.fire()
+    expect(w.raised.map((r) => r.keepInFront)).toEqual([undefined, { minutes: 5 }])
   })
 
   it('a rule that cannot be read at send time sends nothing and settles nothing; the next pass sends it', async () => {

@@ -7,6 +7,8 @@
  * owner. It does not say WHO is asking, so what only an administrator may change of a person's own
  * report is refused here to everybody.
  */
+
+import { isDeepStrictEqual } from 'node:util'
 import type {
   INotificationSourceProvider,
   IScopedLogger,
@@ -16,7 +18,6 @@ import type {
   SaveSourceRuleInput,
   SourceRule,
 } from '@dominevo/types'
-import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { NcReadDeviceBindings } from '../alerts/battery-cap-census.js'
 import {
@@ -114,6 +115,7 @@ export function createNcRuleSource(deps: NcRuleSourceDeps): INotificationSourceP
       kindId: kindIdOf(rule),
       name: rule.name,
       enabled: rule.enabled,
+      ...(rule.delivery !== undefined ? { delivery: rule.delivery } : {}),
       ownerUserId: rule.ownerUserId ?? null,
       config: deviceReportConfigOf(rule),
       // Moves with every edit and not with a delivered window, unlike the revision of the row.
@@ -187,7 +189,16 @@ export function createNcRuleSource(deps: NcRuleSourceDeps): INotificationSourceP
       conflict = current.updatedAt !== ifRev
       if (conflict) return null
       const { id, createdBy, createdAt, updatedAt } = current
-      return { ...input, id, createdBy, createdAt, updatedAt }
+      // A save that does not say how it is delivered keeps what is stored.
+      const delivery = input.delivery ?? current.delivery
+      return {
+        ...input,
+        ...(delivery !== undefined ? { delivery } : {}),
+        id,
+        createdBy,
+        createdAt,
+        updatedAt,
+      }
     })
     if (rule === null) return NOT_FOUND
     if (!conflict) told('updated', rule)

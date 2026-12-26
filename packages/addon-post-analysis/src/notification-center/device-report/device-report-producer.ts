@@ -15,6 +15,7 @@ import {
   type IScopedLogger,
   sunTimes,
   type TimeSite,
+  keepInFrontMinOf,
 } from '@dominevo/types'
 import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcOutbox, NcOutboxEnqueueInput } from '../outbox.js'
@@ -40,6 +41,7 @@ import {
 import type { ReportEvidence } from './device-report-proof.js'
 import type { NcDeviceReportRule } from './device-report-rule.js'
 import type { NcDeviceReportStore } from './device-report-store.js'
+import { DEVICE_REPORT_KIND_ID } from '../rule-source/device-report-kinds.js'
 
 /** How far back a closed schedule window may still be owed. */
 const DEVICE_REPORT_LOOKBACK_MS = 36 * 60 * 60 * 1000
@@ -297,6 +299,7 @@ export class NcDeviceReportProducer {
       timezone,
       targets: rule.targets,
       priority: rule.priority,
+      keepInFrontMin: keepInFrontMinOf(DEVICE_REPORT_KIND_ID, rule.delivery?.keepInFrontMin),
       ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
       logger: this.deps.logger,
       ...(chart !== null ? { chart } : {}),

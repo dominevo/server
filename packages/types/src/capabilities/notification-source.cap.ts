@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { LocaleSchema } from '../i18n/locales.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
+import { ResolvedRuleDeliverySchema, RuleDeliverySchema } from '../notification/keep-in-front.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { unknownConfigFields } from './source-rule-devices.js'
 
@@ -74,6 +75,12 @@ const RuleKindFields = z.object({
   canTest: z.boolean(),
   /** `false`: rules of this kind exist on their own and are only edited. */
   canCreate: z.boolean(),
+  /**
+   * What a rule of this kind does while its `delivery` says nothing. The front door fills it in
+   * (`defaultDelivery`), so an addon leaves it out. Absent for an app: this hub has no `delivery`,
+   * and the option is not shown.
+   */
+  defaultDelivery: ResolvedRuleDeliverySchema.optional(),
 })
 export const RuleKindSchema = RuleKindFields.superRefine((kind, ctx) => {
   for (const name of ['deviceFields', 'targetFields'] as const) {
@@ -106,6 +113,8 @@ export const SourceRuleSchema = z.object({
   kindId: z.string().min(1),
   name: z.string(),
   enabled: z.boolean(),
+  /** Only what somebody chose: an absent key follows the kind's `defaultDelivery`. */
+  delivery: RuleDeliverySchema.optional(),
   /** `null` = a house rule (a kind of level `admin`). */
   ownerUserId: z.string().min(1).nullable(),
   config: z.record(z.string(), z.unknown()),
@@ -202,6 +211,8 @@ export const SaveSourceRuleInputSchema = z.object({
   ownerUserId: z.string().min(1).nullable(),
   name: z.string().max(200),
   enabled: z.boolean(),
+  /** Stored beside the name, never in `config`. Absent: keep what is stored; `{}`: back to the default. */
+  delivery: RuleDeliverySchema.optional(),
   config: z.record(z.string(), z.unknown()),
   locale: ChangeLocale,
 })

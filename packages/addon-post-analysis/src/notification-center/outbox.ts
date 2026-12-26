@@ -49,6 +49,7 @@ import {
   type JudgedNotificationContent,
   type NotificationClosedLines,
   type NcOccupancyCondition,
+  type NotificationKeepInFront,
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
@@ -468,6 +469,8 @@ export interface NcOutboxPayload {
    */
   readonly synthetic?: true
   readonly priority: number
+  /** What its rule said about keeping it in front (planning#1636), frozen. Absent = nothing. */
+  readonly keepInFront?: NotificationKeepInFront
   readonly template?: { readonly title?: string; readonly body?: string }
   /**
    * `'none'` = this row ships no still. Any other value means it does; WHAT the
@@ -820,6 +823,8 @@ export interface NcOutboxPayload {
       readonly silent?: true
       /** It names a failure: worded by the catalogue, never by the rule's template. */
       readonly failure?: true
+      /** A burst with a danger in it: never made quiet for another notification. */
+      readonly safety?: true
       /** `alarm-triggered` rows the pipeline set off — see
        *  {@link NcRuleFireRef}. Its presence is what makes this row the
        *  COMBINED delivery: alarm words, the triggering rule's pictures. */

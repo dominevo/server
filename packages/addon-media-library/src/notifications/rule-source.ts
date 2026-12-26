@@ -58,6 +58,7 @@ function viewOf(rule: StoredRule, locale: Locale, tokenOf: TokenOf): SourceRule 
     kindId: personal ? PERSONAL_KIND_ID : HOUSE_KIND_ID,
     name: personal ? notifyText(locale, 'kind.label') : rule.name,
     enabled: rule.enabled,
+    ...(rule.delivery !== undefined ? { delivery: rule.delivery } : {}),
     ownerUserId: rule.ownerUserId,
     config: {
       ...rule.config,
@@ -177,7 +178,13 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
       issues.push({ path: 'name', message: notifyText(locale, 'form.nameRequired') })
     }
     if (!parsed.success || issues.length > 0) return { status: 'invalid', issues }
-    const edit = { name, enabled, config: parsed.data }
+    const { delivery } = input
+    const edit = {
+      name,
+      enabled,
+      ...(delivery !== undefined ? { delivery } : {}),
+      config: parsed.data,
+    }
     if (id === undefined) {
       const created = await readyRules.create(`${HOUSE_PREFIX}${deps.newId()}`, edit)
       return { status: 'saved', rule: viewOf(created, locale, tokenOf) }

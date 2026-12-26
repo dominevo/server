@@ -40,6 +40,7 @@
  */
 
 import {
+  KeepInFrontMinSchema,
   LocaleSchema,
   NcRuleTargetSchema,
   NcScheduleSchema,
@@ -268,6 +269,8 @@ export const NcSummaryRuleInputSchema = z.object({
    *  is a line nobody reads, and it costs the lines beside it their reader. */
   deliverEmpty: z.boolean().default(false),
   priority: PriorityField.default(3),
+  /** Keep it in front on a phone for this many minutes; absent = the default (`defaultDelivery`). */
+  keepInFrontMin: KeepInFrontMinSchema.optional(),
   /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
   targetOverrides: NcTargetOverridesSchema.optional(),
   /** Operator labels (D1054) — optional and NEVER defaulted: an absent key leaves the stored tags alone; `[]` clears them. Admin-only. */
@@ -304,6 +307,7 @@ export const NcSummaryRulePatchSchema = z.object({
   captionText: z.string().max(200).optional(),
   deliverEmpty: z.boolean().optional(),
   priority: PriorityField.optional(),
+  keepInFrontMin: KeepInFrontMinSchema.optional(),
   /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
   targetOverrides: NcTargetOverridesSchema.optional(),
   /** Absent = keep the stored tags; `[]` clears them (D1054). Never defaulted. */

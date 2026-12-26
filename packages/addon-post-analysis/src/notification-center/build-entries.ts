@@ -33,7 +33,12 @@ import { effectiveMediaPolicyForRule, isLinkedSetSubject } from './rule-engine.j
 import { targetDelivery, targetsInSchedule } from './target-settings.js'
 import { NcRuleStore } from './rule-store.js'
 import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
-import { NC_MEDIA_IMAGE_DEFAULT, scheduleNamesUnreadModes } from '@dominevo/types'
+import {
+  keepInFrontField,
+  keepInFrontMinOfRule,
+  NC_MEDIA_IMAGE_DEFAULT,
+  scheduleNamesUnreadModes,
+} from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
 
 /** The user slice the rule→user fan-out needs (what a user may SEE is asked of the hub per device). */
@@ -264,6 +269,7 @@ export function buildEntries(
   )
   const given = rowDrawing(extras?.content !== undefined ? extras : subject)
   const ours = rowDrawing(extras?.drawing ?? {})
+  const keptInFront = keepInFrontField(keepInFrontMinOfRule(rule))
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
@@ -294,6 +300,7 @@ export function buildEntries(
       // reading exactly as it did.
       ...(origin === 'synthetic' ? { synthetic: true as const } : {}),
       priority: own.priority,
+      ...keptInFront,
       ...(template !== undefined ? { template } : {}),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       ...(noMedia ? { media: 'none' as const } : mediaPolicyFields(mediaRule, cropZoneIds)),

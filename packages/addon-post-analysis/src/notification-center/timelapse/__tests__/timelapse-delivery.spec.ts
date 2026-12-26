@@ -8,10 +8,10 @@
  * same notifier. Nothing here talks to a notifier.
  */
 import { describe, expect, it } from 'vitest'
+import { makeRecordingLogger } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import { renderAuthoredDeviceTemplates } from '../../device-template-pass.js'
 import { renderTemplate } from '../../render-template.js'
 import { NcTextCatalog } from '../../text-catalog.js'
-import { makeRecordingLogger } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import type { TimelapseTrackInterval } from '../dense-ranges.js'
 import { countDetections } from '../detection-counts.js'
 import { footageCoverage } from '../footage-coverage.js'
@@ -97,6 +97,14 @@ function makeInput(over: Partial<TimelapseDeliveryInput> = {}): TimelapseDeliver
 }
 
 describe('buildTimelapseOutboxInputs', () => {
+  it('keeps in front what its rule asks for, on every row (planning#1636)', () => {
+    const rows = buildTimelapseOutboxInputs(makeInput({ keepInFrontMin: 5 }))
+    expect(rows.length).toBeGreaterThan(0)
+    for (const { payload } of rows) expect(payload.keepInFront).toEqual({ minutes: 5 })
+    for (const { payload } of buildTimelapseOutboxInputs(makeInput({ keepInFrontMin: 0 })))
+      expect(payload).not.toHaveProperty('keepInFront')
+  })
+
   it('produces one ordinary outbox row per target', () => {
     const rows = buildTimelapseOutboxInputs(
       makeInput({ targets: [{ targetId: 't1' }, { targetId: 't2' }] }),

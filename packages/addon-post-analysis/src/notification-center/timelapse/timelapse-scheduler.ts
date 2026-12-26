@@ -32,18 +32,22 @@
  * Every log line carries `tags: { deviceId }`.
  */
 
-import type { IScopedLogger, NcRuleTarget, TimeSite, TimelapseRule } from '@dominevo/types'
-import { readTimelapseGeneratedAt } from '@dominevo/types'
+import type { IScopedLogger, NcRuleTarget, TimelapseRule, TimeSite } from '@dominevo/types'
+import { keepInFrontMinOf, readTimelapseGeneratedAt } from '@dominevo/types'
 import {
   genericDeviceName,
-  resolveDeviceDisplayName,
   type NcDeviceNameResolver,
+  resolveDeviceDisplayName,
 } from '../device-directory.js'
+import { failedRows, type NcEnqueueResult } from '../enqueue-result.js'
 import { EnqueueRetry, type EnqueueRetryKey, enqueueRetryKey } from '../enqueue-retry.js'
-import { type NcEnqueueResult, failedRows } from '../enqueue-result.js'
 import type { NcOutboxEnqueueInput } from '../outbox.js'
 import { NcTextCatalog } from '../text-catalog.js'
-import { buildTimelapseOutboxInputs, timelapsePreviewText } from './timelapse-delivery.js'
+import {
+  buildTimelapseOutboxInputs,
+  TIMELAPSE_RULE_KIND,
+  timelapsePreviewText,
+} from './timelapse-delivery.js'
 import type { TimelapseRenderOutcome, TimelapseRenderRequest } from './timelapse-renderer.js'
 import type { TimelapseStore } from './timelapse-store.js'
 import { type ClosedWindow, findLastClosedWindow } from './window-bounds.js'
@@ -468,6 +472,7 @@ export class TimelapseScheduler {
           ? { disabledTargetIds: this.deps.disabledTargetIds(rule.id) }
           : {}),
         priority: rule.priority,
+        keepInFrontMin: keepInFrontMinOf(TIMELAPSE_RULE_KIND, rule.keepInFrontMin),
         ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
         logger: this.deps.logger,
         site: this.deps.scheduleSite?.(),

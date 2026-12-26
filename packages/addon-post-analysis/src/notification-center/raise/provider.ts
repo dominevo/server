@@ -127,6 +127,7 @@ interface RaisePlan {
   readonly raise: NcOutboxRaise
   readonly sourceName: string
   readonly priority: number
+  readonly keepInFront?: NonNullable<NotificationRaiseInput['keepInFront']>
   readonly notBefore?: number
   readonly media: readonly RaisedMedia[]
   readonly content?: RaisedContent
@@ -477,6 +478,7 @@ export class NcRaiseProvider {
         raise,
         sourceName: source.name,
         priority: input.priority ?? RAISE_DEFAULT_PRIORITY,
+        ...(input.keepInFront !== undefined ? { keepInFront: input.keepInFront } : {}),
         ...(due > now ? { notBefore: due } : {}),
         media,
         ...(content !== undefined ? { content } : {}),
@@ -631,6 +633,7 @@ export class NcRaiseProvider {
           targetId: target.id,
           sourceName: plan.sourceName,
           priority: plan.priority,
+          ...(plan.keepInFront !== undefined ? { keepInFront: plan.keepInFront } : {}),
           now,
           ...(notBefore !== undefined ? { notBefore } : {}),
           artifacts: plan.media.map((media) => media.artifact),

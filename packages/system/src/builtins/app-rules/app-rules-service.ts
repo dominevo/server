@@ -4,6 +4,7 @@
  * checked again before it is handed on, so an addon that forgets a check opens nothing.
  */
 import {
+  defaultDelivery,
   forbiddenError,
   type AppRule,
   type AppRuleChangeResult,
@@ -15,6 +16,7 @@ import {
   type ListSourceRulesInput,
   type Locale,
   type RuleChangeResult,
+  type RuleDelivery,
   type RuleKind,
   type SaveSourceRuleInput,
   type SourceRule,
@@ -138,6 +140,13 @@ interface FoundRule extends Loaded {
   readonly rule: SourceRule
   /** Absent only for an administrator: the addon no longer lists the rule's kind. */
   readonly kind: RuleKind | undefined
+}
+
+/** Said only when it is known: an app that does not know it neither sets nor erases it. */
+function deliveryToStore(
+  delivery: RuleDelivery | undefined,
+): Pick<SaveSourceRuleInput, 'delivery'> {
+  return delivery === undefined ? {} : { delivery }
 }
 
 interface SourceList {
@@ -347,6 +356,8 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
               ownerUserId: previous.ownerUserId,
               name: previous.name,
               enabled: previous.enabled,
+              // Said even when nothing was: an absent one would keep what was just stored.
+              delivery: previous.delivery ?? {},
               config: previous.config,
             }),
       logger,
@@ -364,6 +375,19 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
         ruleId: saved.id,
         switchedOff: off.status === 'ok' && ['saved', 'done'].includes(off.value.status),
       },
+    })
+  }
+
+  /** An addon of an earlier version stores the rule without `delivery`: the rule then follows its kind. */
+  function noteDeliveryLost(
+    source: RuleSource,
+    asked: SaveSourceRuleInput,
+    stored: SourceRule,
+  ): void {
+    const wanted = asked.delivery?.keepInFrontMin
+    if (wanted === undefined || stored.delivery?.keepInFrontMin === wanted) return
+    logger.warn('notification rules: the addon did not store how long the rule stays in front', {
+      meta: { addonId: source.addonId, ruleId: stored.id, wanted },
     })
   }
 
@@ -402,6 +426,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       ...(input.id !== undefined ? { id: input.id } : {}),
     })
     if (result.status !== 'saved') return result
+    noteDeliveryLost(source, input, result.rule)
     const after = await judge(targetIdsOf(result.rule), result.rule.config)
     if (after === null) return result
     await undo(source, result.rule, previous)
@@ -472,7 +497,13 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
           }
           return visible === null
             ? null
-            : { ...sourceStatus(addonId, visible.skipped, caller), kinds: [...visible.kinds] }
+            : {
+                ...sourceStatus(addonId, visible.skipped, caller),
+                kinds: visible.kinds.map((kind) => ({
+                  ...kind,
+                  defaultDelivery: defaultDelivery(kind.kindId),
+                })),
+              }
         }),
       )
       return {
@@ -536,6 +567,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
           ownerUserId: owner,
           name: input.name,
           enabled: input.enabled,
+          ...deliveryToStore(input.delivery),
           config: mergeRuleConfig(kind.defaults, input.config),
           ...inLocale(locale),
         }
@@ -564,6 +596,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
         ownerUserId: rule.ownerUserId,
         name: input.name,
         enabled: input.enabled,
+        ...deliveryToStore(input.delivery ?? rule.delivery),
         config: mergeRuleConfig(rule.config, input.config),
         ...inLocale(locale),
       }

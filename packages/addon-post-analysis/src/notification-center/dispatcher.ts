@@ -52,6 +52,7 @@ import {
   vocabTextFor,
   decideOpenTarget,
   type NotificationOpen,
+  type NotificationKeepInFront,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
@@ -230,6 +231,7 @@ import {
   selectTriggerZoneCandidates,
   TRAIL_MATCH_MAX_MS,
 } from './trigger-zone-still.js'
+import { isSafetyRow } from './safety-notification.js'
 
 /**
  * Re-exported so every existing importer keeps its import path. The function
@@ -432,6 +434,16 @@ function isOwnApp(target: NcTargetRef): boolean {
   )
 }
 
+type FrontFields = Pick<NcNotificationInput, 'keepInFront' | 'safety'>
+
+function frontFields(entry: NcOutboxEntry): FrontFields {
+  const { keepInFront } = entry.payload
+  return {
+    ...(keepInFront !== undefined ? { keepInFront } : {}),
+    ...(isSafetyRow(entry) ? { safety: true } : {}),
+  }
+}
+
 /** Canonical notification input handed to `notification-output.send`. */
 export interface NcNotificationInput {
   readonly body: string
@@ -446,6 +458,10 @@ export interface NcNotificationInput {
   readonly tag?: string
   /** What kind of notification this is, judged by the centre (planning#1042). */
   readonly category?: NotificationCategory
+  /** What its rule asks for (planning#1636). Only a person's own app reads it. */
+  readonly keepInFront?: NotificationKeepInFront
+  /** It tells of a danger: never made quiet for another notification. */
+  readonly safety?: true
   readonly deviceId?: number
   readonly eventId?: string
   /** The opaque `dlv_` reference of THIS delivery: a phone push names its notification by it. */
@@ -3542,6 +3558,7 @@ export class NcDispatcher {
         paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority,
       ),
       ...params,
+      ...frontFields(entry),
       ...(delivery !== undefined ? { delivery } : {}),
       ...(clickUrl !== null && clickUrl !== undefined ? { clickUrl } : {}),
       ...(open !== undefined ? { open } : {}),
@@ -3639,6 +3656,7 @@ export class NcDispatcher {
       body: raise.body,
       title: raise.title,
       priority: clampPriority(entry.payload.priority),
+      ...frontFields(entry),
       ...(open !== undefined && 'url' in open ? { clickUrl: open.url } : {}),
       ...(open !== undefined ? { open } : {}),
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),

@@ -27,14 +27,15 @@
  */
 
 import type { IScopedLogger, NcRuleTarget, NcTargetOverrides, TimeSite } from '@dominevo/types'
+import { keepInFrontField } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
+import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
 import {
   escapeLiteralMarkup,
   holdVars,
   renderTemplate,
   templatePlaceholders,
 } from '../render-template.js'
-import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
 import { targetDelivery, targetsInSchedule } from '../target-settings.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import { type DetectionCounts, detectionTemplateVars } from '../timelapse/detection-counts.js'
@@ -55,6 +56,8 @@ export interface SummaryArtifactRef {
   readonly name: string
 }
 
+export const SUMMARY_RULE_KIND = 'summary'
+
 export interface SummaryDeliveryInput {
   readonly texts: NcTextCatalog
   readonly ruleId: string
@@ -74,6 +77,8 @@ export interface SummaryDeliveryInput {
   readonly targets: readonly NcRuleTarget[]
   readonly disabledTargetIds?: readonly string[]
   readonly priority: number
+  /** Keep it in front on a phone for so long (planning#1636); absent or 0 = no. */
+  readonly keepInFrontMin?: number
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger?: IScopedLogger
@@ -293,6 +298,7 @@ export function buildSummaryOutboxInputs(
       ruleName: input.ruleName,
       delivery: 'ai-summary',
       priority: own.priority,
+      ...keepInFrontField(input.keepInFrontMin),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       // `{{var}}` is filled in here; the dispatcher renders the operator's device
       // templates in what is left, then restores the hidden literal braces.

@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The energy summary carries its chart again: it was left out after every restart of the hub
 - The energy summary counts 0 kWh, not n/d, for a counter that stood still for days while its power was steady
+### Changed
+
+- Event rules, summaries, timelapses and device reports can keep their notification in front for 1, 2 or 5 minutes; doorbell rules start at 2 minutes.
 
 ## [0.1.106] - 2026-12-26
 

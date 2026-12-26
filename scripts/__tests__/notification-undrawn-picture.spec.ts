@@ -13,7 +13,7 @@ import {
   NotificationTargetStore,
   type SendResult,
 } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, type Mock, vi } from 'vitest'
 import { makeRecordingLogger } from '../../packages/addon-post-analysis/src/pipeline-analytics/__tests__/boot-analytics.js'
 import { makeAskWorld } from '../../packages/addon-post-analysis/src/notification-center/__tests__/support/ask-world.js'
 import { reportFixture } from '../../packages/addon-post-analysis/src/notification-center/device-report/__tests__/history-fake.js'
@@ -70,6 +70,7 @@ async function handed(toGroup: boolean): Promise<Notification> {
       timezone: 'UTC',
       targets: [{ targetId: toGroup ? 'grp-1' : phone.id }],
       priority: 3,
+      keepInFrontMin: 5,
       chart: { artifactId: PICTURE, mime: 'image/png', name: 'energy-summary.png' },
     }),
   )
@@ -80,8 +81,20 @@ async function handed(toGroup: boolean): Promise<Notification> {
   return NotificationSchema.parse(toWireNotification(sent))
 }
 
+interface Phone {
+  readonly push: PersonalPushService
+  readonly relay: { readonly send: Mock<RelayClient['send']> }
+}
+
 /** The push as the phone opens it. */
 async function pushed(platform: 'ios' | 'android', toGroup: boolean): Promise<string> {
+  const { relay } = await phoneThatGot(platform, toGroup)
+  const call = relay.send.mock.calls[0]
+  if (call === undefined) throw new Error('nothing was pushed')
+  return JSON.stringify(openEnvelope(call[0].payload.e, key.privateKey))
+}
+
+async function phoneThatGot(platform: 'ios' | 'android', toGroup: boolean): Promise<Phone> {
   const memory = makeInMemoryRecords(ADDON, { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
   await memory.records.declare(groupRecordKinds)
@@ -165,9 +178,7 @@ async function pushed(platform: 'ios' | 'android', toGroup: boolean): Promise<st
       notification: { ...rest, memberAttachments: { [targetId]: own } },
     })
   }
-  const call = relay.send.mock.calls[0]
-  if (call === undefined) throw new Error('nothing was pushed')
-  return JSON.stringify(openEnvelope(call[0].payload.e, key.privateKey))
+  return { push, relay }
 }
 
 describe('the picture of what the content draws, from the row to the push', () => {
@@ -187,5 +198,17 @@ describe('the picture of what the content draws, from the row to the push', () =
     const push = await pushed('android', toGroup)
     expect(push).toContain(PICTURE)
     expect(push).toContain('Battery: charged 5 kWh')
+  })
+})
+
+describe('what a rule keeps in front, from the row to the next push (planning#1636, D1278)', () => {
+  it.each([
+    ['direct', false],
+    ['in a group', true],
+  ])('the next everyday one is quiet on that phone (%s)', async (_name, toGroup) => {
+    const { push, relay } = await phoneThatGot('ios', toGroup)
+    await push.send(DEVICE, { title: 'Later', body: 'Later', priority: 3, category: 'home' })
+    const levels = relay.send.mock.calls.map(([sent]) => sent.payload.aps['interruption-level'])
+    expect(levels).toEqual(['active', 'passive'])
   })
 })

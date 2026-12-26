@@ -183,6 +183,25 @@ describe('the rules', () => {
     expect(rules[0]?.config).toMatchObject({ later: 1 })
   })
 
+  it('keeps how it is delivered beside the settings (planning#1636)', async () => {
+    const first = await source.saveRule(mine)
+    expect(first.status === 'saved' && 'delivery' in first.rule).toBe(false)
+    for (const [delivery, stored] of [
+      [{ keepInFrontMin: 5 as const }, { keepInFrontMin: 5 }],
+      [undefined, { keepInFrontMin: 5 }],
+      [{}, {}],
+    ] as const) {
+      await source.saveRule({ ...mine, ...(delivery !== undefined ? { delivery } : {}) })
+      const [rule] = (await source.listRules({ ownerUserId: 'anna' })).rules
+      expect(rule?.delivery).toEqual(stored)
+      expect(rule?.config).not.toHaveProperty('delivery')
+    }
+    await source.saveRule({ ...house, delivery: { keepInFrontMin: 1 } })
+    await source.setRuleEnabled({ id: 'house:n1', enabled: false })
+    const [forAll] = (await source.listRules({ ownerUserId: null })).rules
+    expect(forAll).toMatchObject({ enabled: false, delivery: { keepInFrontMin: 1 } })
+  })
+
   it('goes with its owner', async () => {
     await source.saveRule(mine)
     await source.removeUser({ userId: 'anna' })

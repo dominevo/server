@@ -10,6 +10,8 @@
 import {
   calendarAccessOf,
   DEFAULT_LOCALE,
+  keepInFrontField,
+  keepInFrontMinOf,
   raiseTimedSummary,
   SUPPORTED_LOCALES,
   TimedSummaryEngine,
@@ -31,7 +33,12 @@ import {
 } from '@dominevo/types'
 import type { CalendarColorOf } from '../calendar-blocks.js'
 import { digestReadWorstMs, readDigestCalendars, type DigestReadDeps } from './digest-read.js'
-import { DigestConfigSchema, type DigestConfig, type DigestRule } from './digest-rule.js'
+import {
+  DIGEST_KIND_ID,
+  DigestConfigSchema,
+  type DigestConfig,
+  type DigestRule,
+} from './digest-rule.js'
 import type { DigestStore } from './digest-store.js'
 import { digestBlocks, digestWords, type DigestWords } from './digest-text.js'
 
@@ -199,6 +206,7 @@ export class CalendarDigestProducer {
       bodyRepeatsContent: true,
       category: 'home',
       priority: config.priority,
+      ...keepInFrontField(keepInFrontMinOf(DIGEST_KIND_ID, rule.delivery?.keepInFrontMin)),
     }
   }
 

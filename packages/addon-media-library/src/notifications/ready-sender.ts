@@ -14,6 +14,8 @@
  */
 import {
   type IScopedLogger,
+  keepInFrontField,
+  keepInFrontMinOf,
   type Locale,
   type NotificationRaiseAboutInput,
   type NotificationRaiseChoice,
@@ -33,7 +35,8 @@ import { GONE, type Occurrence, type ReadyOccurrences } from './occurrences.js'
 import type { MediaPerson } from './people.js'
 import type { ReadyPosters } from './posters.js'
 import { type ReadyMessage, type ReadyTitle, readyMessage } from './ready-message.js'
-import type { ReadyRuleStore } from './rule-store.js'
+import { PERSONAL_KIND_ID } from './rule-kinds.js'
+import type { ReadyRuleStore, StoredRule } from './rule-store.js'
 import { notifyText } from './texts.js'
 import { episodePart, MOVIE_PART, occurrenceKeyOf } from './title-key.js'
 
@@ -51,6 +54,16 @@ export const POSTER_JUDGE_MS: number = 10 * MINUTE_MS
 /** How often a title without a TMDB match is looked at again. */
 const UNMATCHED_RETRY_MS = 10 * MINUTE_MS
 const LOGGED_MAX = 1_000
+
+/** A target that several rules name gets one message: the longest of what they ask for. */
+function keptInFrontMin(rules: readonly StoredRule[], ruleIds: readonly string[]): number {
+  return Math.max(
+    0,
+    ...rules
+      .filter(({ id }) => ruleIds.includes(id))
+      .map(({ delivery }) => keepInFrontMinOf(PERSONAL_KIND_ID, delivery?.keepInFrontMin)),
+  )
+}
 
 export interface ReadySenderDeps {
   readonly arrivals: ReadyArrivals
@@ -334,7 +347,13 @@ export class ReadySender {
           : await this.posterFor(current, title.row.id, destination, owedTo, audience)
       if (reads === true && poster.posterId === null) noPoster.add(body)
       current = poster.occurrence
-      const outcome = await this.raiseTo(current, targetId, message, poster.posterId)
+      const outcome = await this.raiseTo(
+        current,
+        targetId,
+        message,
+        poster.posterId,
+        keptInFrontMin(rules, ruleIds),
+      )
       if (outcome.kind === 'owed') {
         why.push(outcome.why)
         detail = outcome.detail ?? detail
@@ -522,12 +541,14 @@ export class ReadySender {
     targetId: string,
     message: ReadyMessage,
     posterId: string | null,
+    keepInFrontMin: number,
   ): Promise<Outcome> {
     const { content, ...words } = message
     const base: NotificationRaiseAboutInput = {
       occurrenceKey: occurrenceKeyOf(occurrence.id),
       recipients: [{ kind: 'target', targetId }],
       category: 'media',
+      ...keepInFrontField(keepInFrontMin),
       ...words,
       ...(occurrence.kind === 'series' ? { choices: [this.stopChoice()] } : {}),
     }

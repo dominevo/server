@@ -235,6 +235,27 @@ describe('a delivered window', () => {
     })
   }
 
+  it('is kept in front as chosen, beside its settings, by a save that does not name it too (planning#1636)', async () => {
+    expect((await listed(ADMIN))[0]).not.toHaveProperty('delivery')
+    await door.save({
+      caller: ADMIN,
+      addonId: ADDON,
+      kindId: 'device-report-everyone',
+      id: 'dr-1',
+      name: 'Energy',
+      enabled: true,
+      config: {},
+      delivery: { keepInFrontMin: 5 },
+    })
+    await save(ADMIN, { windowHours: 12 }, { id: 'dr-1' })
+    const [rule] = await listed(ADMIN)
+    expect(rule?.delivery).toEqual({ keepInFrontMin: 5 })
+    expect(rule?.config).not.toHaveProperty('delivery')
+    const enqueue = vi.fn()
+    await producer(enqueue).tick()
+    expect(enqueue.mock.calls[0]?.[0]?.[0]?.payload.keepInFront).toEqual({ minutes: 5 })
+  })
+
   it('is not sent again after a save through the door', async () => {
     const enqueue = vi.fn()
     const report = producer(enqueue)

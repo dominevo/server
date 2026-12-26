@@ -2926,6 +2926,26 @@ export {
 } from './notification/rule-kinds.js'
 export { groupWithinSecOf } from './notification/group-within.js'
 export {
+  defaultDelivery,
+  deliveryRuleKindOf,
+  KEEP_IN_FRONT_MINUTES,
+  keepInFrontField,
+  keepInFrontMinOf,
+  keepInFrontMinOfRule,
+  KeepInFrontMinSchema,
+  NotificationKeepInFrontSchema,
+  RuleDeliverySchema,
+} from './notification/keep-in-front.js'
+export type {
+  KeepInFrontField,
+  KeepInFrontMin,
+  KeepInFrontRule,
+  NotificationKeepInFront,
+  ResolvedRuleDelivery,
+  RuleDelivery,
+} from './notification/keep-in-front.js'
+export { isSafetyEventKind } from './notification/safety-event.js'
+export {
   imageModesForKind,
   NC_MEDIA_IMAGE_DEFAULT,
   NC_MEDIA_IMAGE_MODES,

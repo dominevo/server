@@ -4,6 +4,7 @@ import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
 import { NotificationCategorySchema } from '../notification/category.js'
+import { NotificationKeepInFrontSchema } from '../notification/keep-in-front.js'
 import { NotificationOpenSchema } from '../notification/open-target.js'
 import { CarriedBlocksSchema } from '../schemas/notification-blocks.js'
 import { AlarmArmModeSchema } from './alarm-panel.cap.js'
@@ -368,6 +369,13 @@ export const NotificationSchema = z.object({
    * It drives the sender identity, the grouping and the default audience. Absent means `system`.
    */
   category: NotificationCategorySchema.optional(),
+  /**
+   * For this many minutes the other notifications of the same phone arrive without a sound
+   * (planning#1636). Only the hub's own app reads it; every other notifier ignores it.
+   */
+  keepInFront: NotificationKeepInFrontSchema.optional(),
+  /** It tells of a danger (smoke, water, an alarm): never made quiet for another notification. */
+  safety: z.boolean().optional(),
   /** The sender face a group puts on what it fans out (planning#1259). */
   face: NotificationFaceSchema.optional(),
   /**

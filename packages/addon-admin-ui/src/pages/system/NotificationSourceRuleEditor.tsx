@@ -2,7 +2,7 @@
  * Create or edit a rule an app offers. The form is the app's own, drawn by the shared form builder;
  * this dialog adds only what every rule has: the kind, a name, on/off, a test and Save.
  */
-import type { AppRule, RuleChangeResult } from '@dominevo/types'
+import type { AppRule, KeepInFrontMin, RuleChangeResult } from '@dominevo/types'
 import {
   Button,
   ConfigFormBuilder,
@@ -17,6 +17,7 @@ import { AppWindow, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props'
+import { KeepInFrontField } from './KeepInFrontField'
 import { DigestSwitchField } from './notification-digest-fields'
 import {
   APP_RULES_QUERY_KEY,
@@ -40,6 +41,7 @@ export interface NotificationSourceRuleEditorProps {
 interface Draft {
   readonly name?: string
   readonly enabled?: boolean
+  readonly keepInFrontMin?: KeepInFrontMin
   readonly config?: Readonly<Record<string, unknown>>
 }
 
@@ -146,6 +148,9 @@ export function NotificationSourceRuleEditor({
         ...(base !== null ? { id: base.id, ifRev: base.rev } : {}),
         name,
         enabled,
+        ...(draft.keepInFrontMin !== undefined
+          ? { delivery: { keepInFrontMin: draft.keepInFrontMin } }
+          : {}),
         config: changedConfig(stored, config),
         locale,
       })
@@ -255,9 +260,10 @@ export function NotificationSourceRuleEditor({
             options={creatable.map((entry) => ({ value: entry.key, label: entry.kind.label }))}
             onChange={(event) => {
               setKindKey(event.target.value)
-              setDraft(({ name: typed, enabled: on }) => ({
+              setDraft(({ name: typed, enabled: on, keepInFrontMin }) => ({
                 ...(typed !== undefined ? { name: typed } : {}),
                 ...(on !== undefined ? { enabled: on } : {}),
+                ...(keepInFrontMin !== undefined ? { keepInFrontMin } : {}),
               }))
             }}
             data-testid="source-rule-kind"
@@ -288,6 +294,13 @@ export function NotificationSourceRuleEditor({
             checked={enabled}
             onChange={(next) => patch({ enabled: next })}
           />
+          {kind.defaultDelivery !== undefined && (
+            <KeepInFrontField
+              value={draft.keepInFrontMin ?? base?.delivery?.keepInFrontMin}
+              defaultMin={kind.defaultDelivery.keepInFrontMin}
+              onChange={(keepInFrontMin) => patch({ keepInFrontMin })}
+            />
+          )}
           <ConfigFormBuilder
             {...ADMIN_FORM_PROPS}
             schema={form}

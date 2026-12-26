@@ -34,6 +34,7 @@ export const appRulesContractFixture = {
       kindId: 'digest',
       name: 'Morning',
       enabled: true,
+      delivery: { keepInFrontMin: 5 },
       config: {
         targetIds: ['t-phone'],
       },
@@ -291,6 +292,7 @@ export const appRulesContractFixture = {
         kindId: 'digest',
         name: 'Morning',
         enabled: true,
+        delivery: { keepInFrontMin: 5 },
         ownerUserId: 'u-anna',
         config: {
           horizonDays: 7,

@@ -29,6 +29,7 @@
  *     `Timelapse {{camera}}`), empty (deliberately no caption), or a string.
  */
 
+import { defaultDelivery } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -67,6 +68,7 @@ import {
   DigestWarnings,
 } from './notification-digest-fields'
 import type { DeviceFleetView } from './device-fleet-view'
+import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { ScheduleField } from './notification-schedule-field'
 import {
@@ -151,6 +153,7 @@ export function NotificationTimelapseEditor({
 
   // What each selected notifier delivers: an override it cannot deliver is not saved.
   const kinds = useTargetKinds()
+  const keepInFront = useKeepInFrontSupported()
   const fieldsOf = targetFieldsOf(targetsFromOptions(targets), kinds)
 
   const save = useMutation({
@@ -468,6 +471,13 @@ export function NotificationTimelapseEditor({
                     onChange={(next) => patch({ priority: next ?? 3 })}
                     testId="timelapse-priority"
                   />
+                  {keepInFront && (
+                    <KeepInFrontField
+                      value={form.keepInFrontMin}
+                      defaultMin={defaultDelivery('timelapse').keepInFrontMin}
+                      onChange={(keepInFrontMin) => patch({ keepInFrontMin })}
+                    />
+                  )}
                 </div>
 
                 <div>

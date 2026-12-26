@@ -3,6 +3,7 @@ import { BecomesOperatorSchema } from '../automation/hold.js'
 import { DevicePrincipalMethodSchema } from '../audit/device-principal.js'
 import { DeviceIsLeafSchema } from '../automation/when.js'
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
+import { KeepInFrontMinSchema } from '../notification/keep-in-front.js'
 import { LockUserMatchSchema } from '../notification/lock-principal-match.js'
 import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -1895,6 +1896,11 @@ export const NcRuleInputSchema = z.object({
    * other kind. `0` sends each delivery as it does today.
    */
   groupWithinSec: z.number().int().min(0).max(NC_GROUP_WITHIN_MAX_SEC).optional(),
+  /**
+   * Keep its notifications in front on a phone for this many minutes (planning#1636). Absent =
+   * the default of the kind (`keepInFrontMinOfRule`): 2 for a doorbell rule, 0 for every other.
+   */
+  keepInFrontMin: KeepInFrontMinSchema.optional(),
   /**
    * An ALERT notification (`alert-critical`, `alert-error`, device attention)
    * carries the alert's own action — an open-URL button and, for an `invoke`

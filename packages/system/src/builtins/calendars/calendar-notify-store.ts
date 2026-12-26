@@ -11,6 +11,7 @@ import {
   type MyCalendarNotifications,
   type RecordKindHandle,
   type RecordsAccess,
+  type RuleDelivery,
 } from '@dominevo/types'
 import {
   CalendarNotifyUserBodySchema,
@@ -23,6 +24,8 @@ const PAGE = 200
 export interface StoredCalendarRule {
   readonly userId: string
   readonly settings: MyCalendarNotifications
+  /** Absent: the person never chose how it is delivered. */
+  readonly delivery?: RuleDelivery
   /** When it was last changed, in epoch ms, always later than the time before; 0 = never saved. */
   readonly rev: number
 }
@@ -49,8 +52,17 @@ export class CalendarRuleUnreadableError extends Error {
 
 /** The settings, with any key a later version stored beside them. */
 function settingsOf(body: CalendarNotifyUserBody): MyCalendarNotifications {
-  const { ownerUserId: _owner, updatedAt: _rev, ...settings } = body
+  const { ownerUserId: _owner, updatedAt: _rev, delivery: _delivery, ...settings } = body
   return settings
+}
+
+function ruleOf(userId: string, body: CalendarNotifyUserBody): StoredCalendarRule {
+  return {
+    userId,
+    settings: settingsOf(body),
+    rev: body.updatedAt,
+    ...(body.delivery !== undefined ? { delivery: body.delivery } : {}),
+  }
 }
 
 export class CalendarNotifyStore {
@@ -69,7 +81,7 @@ export class CalendarNotifyStore {
     if (row === null) return { userId, settings: defaultCalendarNotifications(), rev: 0 }
     const parsed = CalendarNotifyUserBodySchema.safeParse(row.data)
     if (!parsed.success) throw new CalendarRuleUnreadableError(userId)
-    return { userId, settings: settingsOf(parsed.data), rev: parsed.data.updatedAt }
+    return ruleOf(userId, parsed.data)
   }
 
   async load(userId: string): Promise<MyCalendarNotifications> {
@@ -80,26 +92,29 @@ export class CalendarNotifyStore {
     await this.change(userId, undefined, () => settings, nowMs)
   }
 
-  /** Changes a person's rule, only when it is still at `ifRev` if one is given. */
+  /**
+   * Changes a person's rule, only when it is still at `ifRev` if one is given. Without `delivery`
+   * the stored one stays.
+   */
   change(
     userId: string,
     ifRev: number | undefined,
     next: (current: MyCalendarNotifications) => MyCalendarNotifications,
     nowMs: number,
+    delivery?: RuleDelivery,
   ): Promise<CalendarRuleChange> {
     return this.locked(async () => {
       const current = await this.read(userId)
       if (ifRev !== undefined && ifRev !== current.rev) return { status: 'conflict', rule: current }
+      const kept = delivery ?? current.delivery
       const body = CalendarNotifyUserBodySchema.parse({
         ...next(current.settings),
+        ...(kept !== undefined ? { delivery: kept } : {}),
         ownerUserId: userId,
         updatedAt: Math.max(nowMs, current.rev + 1),
       })
       await this.kind.put({ id: userId, data: body })
-      return {
-        status: 'saved',
-        rule: { userId, settings: settingsOf(body), rev: body.updatedAt },
-      }
+      return { status: 'saved', rule: ruleOf(userId, body) }
     })
   }
 
@@ -130,11 +145,7 @@ export class CalendarNotifyStore {
       for (const row of page.records) {
         const parsed = CalendarNotifyUserBodySchema.safeParse(row.data)
         if (parsed.success) {
-          rules.push({
-            userId: row.id,
-            settings: settingsOf(parsed.data),
-            rev: parsed.data.updatedAt,
-          })
+          rules.push(ruleOf(row.id, parsed.data))
         } else unreadable.push(row.id)
       }
       cursor = page.nextCursor ?? undefined

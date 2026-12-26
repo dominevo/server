@@ -37,7 +37,7 @@
  * box cannot express the first two, which is why `previewTextSet` exists.
  */
 
-import type { NcRuleTarget, NcSchedule, NcTargetOverrides } from '@dominevo/types'
+import type { KeepInFrontMin, NcRuleTarget, NcSchedule, NcTargetOverrides } from '@dominevo/types'
 import {
   DEFAULT_TIMELAPSE_PREVIEW_TEXT,
   TIMELAPSE_DENSE_FLOOR_SEC,
@@ -155,6 +155,7 @@ export interface TimelapseFormState {
   readonly previewMode: TimelapsePreviewModeChoice
   readonly reportClasses: readonly string[]
   readonly priority: number
+  readonly keepInFrontMin: KeepInFrontMin | undefined
   readonly targetOverrides: NcTargetOverrides
   /** Operator labels (D1054); `[]` = none. */
   readonly tags: readonly string[]
@@ -179,6 +180,7 @@ export function emptyTimelapseForm(): TimelapseFormState {
     previewMode: 'image',
     reportClasses: [],
     priority: 3,
+    keepInFrontMin: undefined,
     targetOverrides: {},
     tags: [],
   }
@@ -202,6 +204,7 @@ export function timelapseRuleToForm(rule: TimelapseRuleView): TimelapseFormState
     previewMode: rule.previewMode,
     reportClasses: [...(rule.reportClasses ?? [])],
     priority: rule.priority,
+    keepInFrontMin: rule.keepInFrontMin,
     targetOverrides: rule.targetOverrides ?? {},
     tags: [...(rule.tags ?? [])],
   }
@@ -224,6 +227,7 @@ export interface TimelapseRuleInputWire extends TagsWire {
   readonly previewMode: TimelapsePreviewModeChoice
   readonly reportClasses?: readonly string[]
   readonly priority: number
+  readonly keepInFrontMin?: KeepInFrontMin
   readonly targetOverrides?: NcTargetOverrides
 }
 
@@ -248,6 +252,7 @@ export interface TimelapseRulePatchWire extends TagsWire {
   readonly previewMode?: TimelapsePreviewModeChoice
   readonly reportClasses?: readonly string[]
   readonly priority?: number
+  readonly keepInFrontMin?: KeepInFrontMin
   /** Replaces the stored map whole — send every target, never only the edited one. */
   readonly targetOverrides?: NcTargetOverrides
 }
@@ -295,6 +300,7 @@ export function buildTimelapseCreateInput(
     previewMode: form.previewMode,
     ...(form.reportClasses.length > 0 ? { reportClasses: [...form.reportClasses] } : {}),
     priority: form.priority,
+    ...(form.keepInFrontMin !== undefined ? { keepInFrontMin: form.keepInFrontMin } : {}),
     ...(Object.keys(targetOverrides).length > 0 ? { targetOverrides } : {}),
     ...tagsForCreate(form.tags),
   }
@@ -328,6 +334,7 @@ export function buildTimelapsePatch(
     previewMode?: TimelapsePreviewModeChoice
     reportClasses?: readonly string[]
     priority?: number
+    keepInFrontMin?: KeepInFrontMin
     targetOverrides?: NcTargetOverrides
   } = {}
 
@@ -357,6 +364,9 @@ export function buildTimelapsePatch(
     patch.reportClasses = next.reportClasses ?? []
   }
   if (next.priority !== existing.priority) patch.priority = next.priority
+  if (next.keepInFrontMin !== undefined && next.keepInFrontMin !== existing.keepInFrontMin) {
+    patch.keepInFrontMin = next.keepInFrontMin
+  }
   if (!sameShape(next.targetOverrides ?? {}, existing.targetOverrides ?? {})) {
     // The map replaces the stored one whole: every target, untouched ones included.
     patch.targetOverrides = next.targetOverrides ?? {}
@@ -589,6 +599,7 @@ export const NC_TIMELAPSE_TABS: readonly TimelapseTab[] = [
     fields: [
       'targetIds',
       'priority',
+      'keepInFrontMin',
       'previewMode',
       'previewText',
       'previewTextSet',

@@ -123,6 +123,7 @@ export interface NcRaiseRowInput {
   /** The addon's display name as the hub knows it: what history shows as the source. */
   readonly sourceName: string
   readonly priority: number
+  readonly keepInFront?: NonNullable<NotificationRaiseInput['keepInFront']>
   readonly now: number
   /** Hold the row until this instant (`notBefore`). */
   readonly notBefore?: number
@@ -149,6 +150,7 @@ export function raiseRowInput(input: NcRaiseRowInput): NcOutboxEnqueueInput {
       ruleName: input.sourceName,
       delivery: ADDON_RAISE_KIND,
       priority: input.priority,
+      ...(input.keepInFront !== undefined ? { keepInFront: input.keepInFront } : {}),
       media: 'none',
       raise,
       ...(input.artifacts !== undefined && input.artifacts.length > 0

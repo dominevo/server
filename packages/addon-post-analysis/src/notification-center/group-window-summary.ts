@@ -51,6 +51,7 @@ import {
   NC_STATE_SUMMARY_BODY_KEY,
   NC_STATE_SUMMARY_TITLE_KEY,
 } from './state-summary/state-summary-delivery.js'
+import { isSafetyRow } from './safety-notification.js'
 
 export interface GroupWindowSummaryInput {
   readonly rule: NcRule
@@ -73,6 +74,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   // One that may make a sound, or that names a failure, decides for the burst (planning#1580).
   const silent = members.every((system) => system?.silent === true)
   const failure = members.some((system) => system?.failure === true)
+  const safety = input.entries.some(isSafetyRow)
   // Its words are every member's: only who may see them all may read it (planning#1589).
   const concerns = input.entries.flatMap((entry) => audienceConcernsOf(entry))
   return {
@@ -86,6 +88,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
       kind,
       ...(silent ? { silent: true as const } : {}),
       ...(failure ? { failure: true as const } : {}),
+      ...(safety ? { safety: true as const } : {}),
       ...(concerns.length > 0 ? { concerns } : {}),
       subject: `group-window:${input.rule.id}:${input.targetId}`,
       titleKey: title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY,

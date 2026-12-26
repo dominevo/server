@@ -55,6 +55,7 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
       'delivery',
       'groupingSec',
       'groupWithinSec',
+      'keepInFrontMin',
       'targetIds',
       'targetUsers',
       'targetParams',

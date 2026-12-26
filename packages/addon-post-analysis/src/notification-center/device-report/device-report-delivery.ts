@@ -8,13 +8,14 @@
 
 import {
   type IScopedLogger,
+  keepInFrontField,
   type NcRuleTarget,
   type NcTargetOverrides,
   notificationTextClosed,
 } from '@dominevo/types'
-import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
 import { closedMoreWords, drawnContent, type NcRowDrawing, rowDrawing } from '../drawn-content.js'
 import { hourText, isoDayText } from '../hour-text.js'
+import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
 import { renderTemplate, templatePlaceholders } from '../render-template.js'
 import { targetDelivery, targetsInSchedule } from '../target-settings.js'
 import type { NcTextCatalog } from '../text-catalog.js'
@@ -47,6 +48,8 @@ export interface DeviceReportDeliveryInput {
   readonly targets: readonly NcRuleTarget[]
   readonly disabledTargetIds?: readonly string[]
   readonly priority: number
+  /** Keep it in front on a phone for so long (planning#1636); absent or 0 = no. */
+  readonly keepInFrontMin?: number
   readonly template?: NcDeviceReportTemplate
   /** Per-target settings (D1032). */
   readonly targetOverrides?: NcTargetOverrides
@@ -188,6 +191,7 @@ export function buildDeviceReportOutboxInputs(
       ruleName: input.ruleName,
       delivery: 'device-report',
       priority: own.priority,
+      ...keepInFrontField(input.keepInFrontMin),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       template: { title, body },
       ...drawingFor(input, body, template?.body),

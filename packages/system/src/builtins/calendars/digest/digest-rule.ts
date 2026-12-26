@@ -1,7 +1,12 @@
 /**
  * The calendar digest rule (planning#1452): what a person chooses, and what the hub keeps with it.
  */
-import { NcScheduleSchema, type NcSchedule } from '@dominevo/types'
+import {
+  NcScheduleSchema,
+  RuleDeliverySchema,
+  type NcSchedule,
+  type RuleDelivery,
+} from '@dominevo/types'
 import { z } from 'zod'
 
 export const DIGEST_KIND_ID = 'digest'
@@ -46,6 +51,7 @@ export type DigestRuleBody = {
   readonly ownerUserId: string
   readonly name: string
   readonly enabled: boolean
+  readonly delivery?: RuleDelivery | undefined
   readonly config: Readonly<Record<string, unknown>>
   /** Grows with every change a person makes; the producer's own notes do not move it. */
   readonly rev: number
@@ -66,6 +72,7 @@ export const DigestRuleBodySchema: z.ZodType<DigestRuleBody> = z.object({
   ownerUserId: z.string().min(1),
   name: z.string(),
   enabled: z.boolean(),
+  delivery: RuleDeliverySchema.optional(),
   config: z.record(z.string(), z.unknown()),
   rev: z.number().int().min(1),
   generatedAt: z.number().optional(),

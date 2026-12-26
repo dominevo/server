@@ -664,10 +664,10 @@ Enum: `"admin" \| "user"`
 
 ### `AppRuleChangeResultSchema`
 
-- `{ status: "saved"; rule: { id: string; kindId: string; name: string; enabled: boolean; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
+- `{ status: "saved"; rule: { id: string; kindId: string; name: string; enabled: boolean; delivery?: { keepInFrontMin?: 0 \| 1 \| 2 \| 5 }; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
 - `{ status: "done" }`
 - `{ status: "invalid"; issues: RuleIssueSchema[] }`
-- `{ status: "conflict"; rule: { id: string; kindId: string; name: string; enabled: boolean; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
+- `{ status: "conflict"; rule: { id: string; kindId: string; name: string; enabled: boolean; delivery?: { keepInFrontMin?: 0 \| 1 \| 2 \| 5 }; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
 - `{ status: "not-found" }`
 - `{ status: "refused"; code: string; message: string; deviceIds?: number[] }`
 
@@ -688,6 +688,7 @@ Enum: `"admin" \| "user"`
 - `kindId`: `string`
 - `name`: `string`
 - `enabled`: `boolean`
+- `delivery?`: `{ keepInFrontMin?: 0 \| 1 \| 2 \| 5 }`
 - `ownerUserId`: `string \| null`
 - `config`: `Record<string, unknown>`
 - `rev`: `number`
@@ -7300,6 +7301,7 @@ Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAl
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
+- `keepInFrontMin?`: `0 \| 1 \| 2 \| 5`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7352,6 +7354,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
+- `keepInFrontMin?`: `0 \| 1 \| 2 \| 5`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7380,6 +7383,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
+- `keepInFrontMin?`: `0 \| 1 \| 2 \| 5`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -8450,6 +8454,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `open?`: `NotificationSendOpenSchema`
 - `media?`: `NotificationSendMediaSchema[]`
 - `priority?`: `number`
+- `keepInFront?`: `{ minutes: number }`
 - `notBefore?`: `number`
 - `notAfter?`: `number`
 - `content?`: `<custom>`
@@ -8492,6 +8497,8 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `ttl?`: `number`
 - `tag?`: `string`
 - `category?`: `NotificationCategorySchema`
+- `keepInFront?`: `{ minutes: number }`
+- `safety?`: `boolean`
 - `face?`: `NotificationFaceSchema`
 - `memberAttachments?`: `Record<string, AttachmentSchema[]>`
 - `deviceId?`: `number`
@@ -10644,6 +10651,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `targetFields?`: `string[]`
 - `canTest`: `boolean`
 - `canCreate`: `boolean`
+- `defaultDelivery?`: `{ keepInFrontMin: 0 \| 1 \| 2 \| 5 }`
 
 ### `RuleTargetsSchema`
 
@@ -10754,6 +10762,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `ownerUserId?`: `string`
 - `name`: `string`
 - `enabled`: `boolean`
+- `delivery?`: `{ keepInFrontMin?: 0 \| 1 \| 2 \| 5 }`
 - `config`: `Record<string, unknown>`
 - `locale?`: `"en" \| "it"`
 
@@ -10765,6 +10774,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `ownerUserId`: `string \| null`
 - `name`: `string`
 - `enabled`: `boolean`
+- `delivery?`: `{ keepInFrontMin?: 0 \| 1 \| 2 \| 5 }`
 - `config`: `Record<string, unknown>`
 - `locale?`: `"en" \| "it"`
 
@@ -11267,6 +11277,7 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `kindId`: `string`
 - `name`: `string`
 - `enabled`: `boolean`
+- `delivery?`: `{ keepInFrontMin?: 0 \| 1 \| 2 \| 5 }`
 - `ownerUserId`: `string \| null`
 - `config`: `Record<string, unknown>`
 - `rev`: `number`
