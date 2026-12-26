@@ -5147,6 +5147,7 @@ export * from '../notification/face.js'
 export * from '../notification/group-posts.js'
 export * from '../notification/own-groups.js'
 export * from '../notification/own-notifiers.js'
+export * from '../notification/person-notifier-policy.js'
 export * from '../notification/mute.js'
 export * from '../notification/category.js'
 // ── Dashboards ──────────────────────────────────────────────────────

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1733 shared schemas.**
+**1734 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4704,6 +4704,7 @@ Enum: `"scan" \| "children" \| "none"`
 - `role?`: `IntegrationInstanceRoleSchema`
 - `canTest?`: `boolean`
 - `creatable?`: `boolean`
+- `person?`: `PersonNotifierPolicySchema`
 - `addDevice?`: `IntegrationInstanceAddDeviceSchema`
 - `signIn?`: `{ basePath: string; methods?: ("device-code" \| "proxy")[] }`
 - `connectPath?`: `string`
@@ -8624,6 +8625,8 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `kind`: `string`
 - `enabled`: `boolean`
 - `settings`: `Record<string, unknown>`
+- `hidden`: `string[]`
+- `editable`: `string[]`
 
 ### `OwnNotifierSettingsSchema`
 
@@ -8632,6 +8635,7 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 ### `OwnNotifierTestResultSchema`
 
 - `outcome`: `"delivered" \| "failed" \| "untestable"`
+- `reason?`: `"refused" \| "timed-out" \| "not-delivered"`
 - `error?`: `string`
 
 ### `OwnTileChoiceEntrySchema`
@@ -9022,6 +9026,12 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `pairingId`: `string`
 - `grant`: `string`
 - `expiresAt`: `number`
+
+### `PersonNotifierPolicySchema`
+
+- `create?`: `true`
+- `account?`: `string[]`
+- `preferences?`: `string[]`
 
 ### `PetFeederStatusSchema`
 
@@ -11383,6 +11393,7 @@ Enum: `"jwt-signing-key"`
 - `iconMediaType?`: `string`
 - `configSchema`: `unknown`
 - `destinationKeys?`: `string[]`
+- `person?`: `PersonNotifierPolicySchema`
 - `supportsDiscovery`: `boolean`
 - `deliveryParams?`: `DeliveryParamSchema[]`
 - `caps`: `TargetKindCapsSchema`

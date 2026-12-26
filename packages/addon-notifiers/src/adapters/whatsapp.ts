@@ -510,6 +510,11 @@ export const whatsappAdapter: HttpNotifierAdapter = {
     icon: 'message-circle',
     addonId: 'notifiers',
     configSchema: configSchema(),
+    // The messages go to the vendor's host; `apiHostMode`, `apiUrl` and `mediaUrl` are an administrator's.
+    person: {
+      create: true,
+      account: ['idInstance', 'apiTokenInstance', 'chatId', 'acknowledgeToS'],
+    },
     supportsDiscovery: true,
     caps: {
       attachments: { mediaTypes: ['image', 'video', 'audio'], mode: 'url', max: 1 },

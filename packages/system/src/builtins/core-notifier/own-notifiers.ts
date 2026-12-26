@@ -9,7 +9,11 @@
  *  - what: a value the form of the notifier's kind does not have is refused, the owner included. A
  *    link to another instance (a mail sender) is an administrator's to pick, and a stored secret is
  *    named only by the row that holds it;
- *  - whose: one refusal for a notifier of somebody else and for none at all.
+ *  - whose: one refusal for a notifier of somebody else and for none at all;
+ *  - where to: a person who is not an administrator never aims the hub at an address. What is theirs
+ *    is what the kind declares (`person-notifier-policy.ts`, the one place for the rule); the rest is
+ *    refused on a write and named, not shown, on a read. What the remote side or the door said
+ *    reaches the log only.
  */
 import { isDeepStrictEqual } from 'node:util'
 import {
@@ -19,17 +23,23 @@ import {
   type INotificationGroupsProvider,
   type IntegrationInstance,
   type IScopedLogger,
+  isSecretFieldView,
   type OwnNotifier,
   OwnNotifierRefSchema,
   type OwnNotifierSettings,
   type OwnNotifierTestResult,
   OWN_NOTIFIERS_MAX,
+  personKeysOfNotifier,
+  personMayCreateNotifier,
+  type PersonNotifierPolicy,
+  TARGET_MAX_CONCURRENT_KEY,
   TARGET_OWNER_KEY,
   targetOwnerOf,
   UpdateOwnNotifierInputSchema,
   userError,
 } from '@dominevo/types'
 import type { z } from 'zod'
+import { redactLogText } from '../../logging/log-redactor.js'
 import { createGroupQueue } from './group-queue.js'
 import { GroupSendLimiter } from './group-send-limiter.js'
 import {
@@ -42,11 +52,13 @@ import {
   shownSetting,
 } from './own-person.js'
 
-/** The longest reason of a failed test a person is shown. */
-const TEST_ERROR_MAX = 200
+/** The longest text of the remote side or the door that is kept. */
+const REMOTE_TEXT_MAX = 200
 
 export type OwnNotifierErrorCode =
   | 'not-allowed'
+  | 'admin-kind'
+  | 'not-saved'
   | 'setting-refused'
   | 'limit-reached'
   | 'rate-limited'
@@ -55,6 +67,18 @@ function notifierError(code: OwnNotifierErrorCode, retryAfterSec = 0, setting = 
   switch (code) {
     case 'not-allowed':
       return userError('own-notifier.not-allowed', undefined, 'This is not one of your notifiers')
+    case 'admin-kind':
+      return userError(
+        'own-notifier.admin-kind',
+        undefined,
+        'Only an administrator can add a notifier of this kind',
+      )
+    case 'not-saved':
+      return userError(
+        'own-notifier.not-saved',
+        undefined,
+        'The notifier could not be saved. Check its settings, or ask an administrator',
+      )
     case 'setting-refused':
       return userError(
         'own-notifier.setting-refused',
@@ -104,11 +128,15 @@ export type OwnNotifiersProvider = Pick<
   | 'testOwnNotifier'
 >
 
-/** The fields of a kind's form a person may fill, and those that pick another instance. */
-interface KindFields {
+/** A kind as its addon describes it: its form's fields, those that pick another instance apart. */
+interface KindForm {
   readonly plain: ReadonlySet<string>
   readonly links: ReadonlySet<string>
+  readonly defaults: ReadonlyMap<string, unknown>
+  readonly policy: PersonNotifierPolicy | undefined
 }
+
+type StoredSettings = Readonly<Record<string, unknown>>
 
 /** Every keychain reference inside `value`, whatever its depth. */
 function secretRefsIn(value: unknown): readonly string[] {
@@ -120,6 +148,59 @@ function secretRefsIn(value: unknown): readonly string[] {
 
 function isEmpty(value: unknown): boolean {
   return value === undefined || value === null || value === ''
+}
+
+/** What the hub keeps on a row for itself: neither shown to a person nor a sign of where it is aimed. */
+const BOOKKEEPING: ReadonlySet<string> = new Set([
+  TARGET_OWNER_KEY,
+  TARGET_MAX_CONCURRENT_KEY,
+  // The door mirrors the row's name in its values.
+  'name',
+])
+
+/** The keys a row holds a value of its own for: not empty, and not what the form fills in by itself. */
+function setKeysOf(form: KindForm | null, stored: StoredSettings): readonly string[] {
+  return Object.entries(stored).flatMap(([key, value]) =>
+    BOOKKEEPING.has(key) ||
+    isEmpty(value) ||
+    (form !== null && form.defaults.has(key) && isDeepStrictEqual(value, form.defaults.get(key)))
+      ? []
+      : [key],
+  )
+}
+
+/** The keys this person may change on a notifier that holds `stored` (`{}`: one they are adding). */
+function editableKeys(
+  form: KindForm | null,
+  stored: StoredSettings,
+  person: Person,
+): ReadonlySet<string> {
+  if (form === null) return new Set()
+  if (person.isAdministrator) return new Set([...form.plain, ...form.links])
+  const theirs = personKeysOfNotifier(form.policy, setKeysOf(form, stored))
+  return new Set([...form.plain].filter((key) => theirs.has(key)))
+}
+
+/** A secret as it is shown to a person: set or not, without the name it is stored under. */
+function shownValue(value: unknown): unknown {
+  return isSecretFieldView(value) ? { ...value, $secret: null } : value
+}
+
+/** A secret sent back exactly as `shownValue` shows it: nothing was typed. */
+function isUntouchedSecret(value: unknown): boolean {
+  return isSecretFieldView(value) && value.$secret === null
+}
+
+/** What the remote side said, for a log line or an administrator: no credential, no path of a URL. */
+function scrubbed(text: string): string {
+  return redactLogText(text)
+    .replace(/([a-z][a-z0-9+.-]*:\/\/[^\s/?#]+)[/?#]\S*/gi, '$1/…')
+    .slice(0, REMOTE_TEXT_MAX)
+}
+
+function reasonOf(error: string): NonNullable<OwnNotifierTestResult['reason']> {
+  if (/timed? ?out|ETIMEDOUT/i.test(error)) return 'timed-out'
+  return /\bHTTP 4\d\d\b/.test(error) ? 'refused' : 'not-delivered'
 }
 
 export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider {
@@ -144,10 +225,11 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
   const parsed = <T>(schema: z.ZodType<T>, input: object, action: string, person: Person): T =>
     parseStrictly(schema, input, (setting) => refuseSetting(setting, action, person))
 
-  async function fieldsOf(kind: string): Promise<KindFields | null> {
+  async function formOf(kind: string): Promise<KindForm | null> {
     const door = deps.door()
     const { kinds = [] } = await door.describe()
-    if (!kinds.some((known) => known.id === kind)) return null
+    const described = kinds.find((known) => known.id === kind)
+    if (described === undefined) return null
     const form = await door.instanceFormSchema({ id: null, kind })
     const fields = (form?.sections ?? []).flatMap((section) => section.fields)
     const keysOf = (links: boolean): ReadonlySet<string> =>
@@ -156,28 +238,56 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
           field.type !== 'info' && (field.type === 'instance-select') === links ? [field.key] : [],
         ),
       )
-    return { plain: keysOf(false), links: keysOf(true) }
+    return {
+      plain: keysOf(false),
+      links: keysOf(true),
+      defaults: new Map(
+        fields.flatMap((field) =>
+          'default' in field && field.default !== undefined ? [[field.key, field.default]] : [],
+        ),
+      ),
+      policy: described.person,
+    }
   }
 
-  async function requireSettings(
+  /** The settings to save: every one is the caller's to set, or nothing is saved. */
+  function requireSettings(
     settings: OwnNotifierSettings,
-    kind: string,
-    stored: Readonly<Record<string, unknown>>,
+    form: KindForm | null,
+    stored: StoredSettings,
     action: string,
     person: Person,
-  ): Promise<void> {
-    const fields = await fieldsOf(kind)
-    if (fields === null) return refuseSetting('kind', action, person)
+  ): OwnNotifierSettings {
+    if (form === null) return refuseSetting('kind', action, person)
+    const editable = editableKeys(form, stored, person)
     const refs = new Set(secretRefsIn(stored))
     for (const [key, value] of Object.entries(settings)) {
-      const known =
-        key !== TARGET_OWNER_KEY &&
-        (fields.plain.has(key) ||
-          (fields.links.has(key) &&
-            (person.isAdministrator || isEmpty(value) || isDeepStrictEqual(value, stored[key]))))
-      if (!known || secretRefsIn(value).some((ref) => !refs.has(ref))) {
+      if (
+        key === TARGET_OWNER_KEY ||
+        !editable.has(key) ||
+        secretRefsIn(value).some((ref) => !refs.has(ref))
+      ) {
         refuseSetting(key, action, person)
       }
+    }
+    return Object.fromEntries(
+      Object.entries(settings).filter(([, value]) => !isUntouchedSecret(value)),
+    )
+  }
+
+  /** The door's own words may name an address the person is not shown: they go to the log. */
+  async function saved<T>(action: string, person: Person, write: () => Promise<T>): Promise<T> {
+    try {
+      return await write()
+    } catch (error: unknown) {
+      if (person.isAdministrator) throw error
+      logger.warn(`own notifier ${action} failed`, {
+        meta: {
+          by: person.caller.userId,
+          error: scrubbed(error instanceof Error ? error.message : String(error)),
+        },
+      })
+      throw notifierError('not-saved')
     }
   }
 
@@ -199,43 +309,81 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
     return rows.filter((row) => targetOwnerOf(row) === person.caller.userId)
   }
 
-  function ownNotifierOf(row: IntegrationInstance): OwnNotifier[] {
+  function ownNotifierOf(
+    row: IntegrationInstance,
+    form: KindForm | null,
+    person: Person,
+  ): OwnNotifier[] {
     if (row.kind === undefined) return []
-    const { [TARGET_OWNER_KEY]: _owner, ...settings } = row.formValues
+    const { [TARGET_OWNER_KEY]: _owner, ...stored } = row.formValues
     const { id, name, kind } = row
-    return [{ id, name, kind, enabled: row.enabled !== false, settings }]
+    const base = { id, name, kind, enabled: row.enabled !== false }
+    const editable = editableKeys(form, stored, person)
+    if (person.isAdministrator) {
+      return [{ ...base, settings: stored, hidden: [], editable: [...editable] }]
+    }
+    return [
+      {
+        ...base,
+        settings: Object.fromEntries(
+          Object.entries(stored).flatMap(([key, value]) =>
+            editable.has(key) ? [[key, shownValue(value)]] : [],
+          ),
+        ),
+        hidden: setKeysOf(form, stored).filter((key) => !editable.has(key)),
+        editable: [...editable],
+      },
+    ]
   }
 
-  function testResultOf(
-    answer: Awaited<ReturnType<NonNullable<IIntegrationInstancesProvider['testInstance']>>>,
-  ): OwnNotifierTestResult {
-    if (answer.success) return { outcome: 'delivered' }
-    if (answer.status === 'unsupported') return { outcome: 'untestable' }
-    const error = answer.error?.slice(0, TEST_ERROR_MAX)
-    return { outcome: 'failed', ...(error === undefined ? {} : { error }) }
+  function failedTest(notifierId: string, remote: string, person: Person): OwnNotifierTestResult {
+    const reason = reasonOf(remote)
+    const error = scrubbed(remote)
+    logger.warn('own notifier test failed', {
+      meta: { notifierId, by: person.caller.userId, reason, error },
+    })
+    return { outcome: 'failed', reason, ...(person.isAdministrator ? { error } : {}) }
   }
 
   return {
     listOwnNotifiers: async (input) => {
       const person = admitted(input.caller, 'list', 'read')
-      return { notifiers: (await ownRows(person)).flatMap(ownNotifierOf) }
+      const rows = await ownRows(person)
+      const kinds = [...new Set(rows.flatMap((row) => row.kind ?? []))]
+      const forms = new Map(
+        await Promise.all(kinds.map(async (kind) => [kind, await formOf(kind)] as const)),
+      )
+      return {
+        notifiers: rows.flatMap((row) =>
+          ownNotifierOf(row, forms.get(row.kind ?? '') ?? null, person),
+        ),
+      }
     },
     createOwnNotifier: async (input) => {
       const person = admitted(input.caller, 'create', 'write')
       const { caller } = person
       const wanted = parsed(CreateOwnNotifierInputSchema, input, 'create', person)
-      await requireSettings(wanted.settings, wanted.kind, {}, 'create', person)
+      const form = await formOf(wanted.kind)
+      if (form !== null && !person.isAdministrator && !personMayCreateNotifier(form.policy)) {
+        logger.warn('own notifier create refused: a kind only an administrator adds', {
+          meta: { by: caller.userId, kind: wanted.kind },
+        })
+        throw notifierError('admin-kind')
+      }
+      const values = requireSettings(wanted.settings, form, {}, 'create', person)
       return perOwner(caller.userId, async () => {
         if ((await ownRows(person)).length >= OWN_NOTIFIERS_MAX) {
           logger.warn('own notifier create refused: limit reached', { meta: { by: caller.userId } })
           throw notifierError('limit-reached')
         }
-        const { name, kind, settings } = wanted
-        const { id } = await deps.door().createInstance({ name, kind, values: settings, caller })
-        if (wanted.enabled === false) {
-          await deps.door().setInstanceEnabled({ id, enabled: false, caller })
-        }
-        return { id }
+        const { name, kind } = wanted
+        return saved('create', person, async () => {
+          const { id } = await deps.door().createInstance({ name, kind, values, caller })
+          if (wanted.enabled === false) {
+            await deps.door().setInstanceEnabled({ id, enabled: false, caller })
+          }
+          return { id }
+        })
       })
     },
     updateOwnNotifier: async (input) => {
@@ -248,20 +396,29 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
         person,
       )
       const stored = await requireOwn(notifierId, person, 'update')
-      if (settings !== undefined) {
-        await requireSettings(settings, stored.kind ?? '', stored.formValues, 'update', person)
-      }
-      if (name !== undefined || settings !== undefined) {
-        await deps.door().updateInstance({
-          id: notifierId,
-          ...(name === undefined ? {} : { name }),
-          values: settings ?? {},
-          caller,
-        })
-      }
-      if (enabled !== undefined && enabled !== (stored.enabled !== false)) {
-        await deps.door().setInstanceEnabled({ id: notifierId, enabled, caller })
-      }
+      const values =
+        settings === undefined
+          ? undefined
+          : requireSettings(
+              settings,
+              await formOf(stored.kind ?? ''),
+              stored.formValues,
+              'update',
+              person,
+            )
+      await saved('update', person, async () => {
+        if (name !== undefined || values !== undefined) {
+          await deps.door().updateInstance({
+            id: notifierId,
+            ...(name === undefined ? {} : { name }),
+            values: values ?? {},
+            caller,
+          })
+        }
+        if (enabled !== undefined && enabled !== (stored.enabled !== false)) {
+          await deps.door().setInstanceEnabled({ id: notifierId, enabled, caller })
+        }
+      })
       return { ok: true }
     },
     deleteOwnNotifier: async (input) => {
@@ -284,14 +441,23 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
       const door = deps.door()
       if (door.testInstance === undefined) return { outcome: 'untestable' }
       // Only what is stored: values in the call would make the hub try any address the caller types.
-      return testResultOf(
-        await door.testInstance({
+      try {
+        const answer = await door.testInstance({
           id: notifierId,
           values: {},
           ...(kind === undefined ? {} : { kind }),
           caller: person.caller,
-        }),
-      )
+        })
+        if (answer.success) return { outcome: 'delivered' }
+        if (answer.status === 'unsupported') return { outcome: 'untestable' }
+        return failedTest(notifierId, answer.error ?? '', person)
+      } catch (error: unknown) {
+        return failedTest(
+          notifierId,
+          error instanceof Error ? error.message : String(error),
+          person,
+        )
+      }
     },
   }
 }

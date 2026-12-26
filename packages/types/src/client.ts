@@ -155,6 +155,8 @@ export {
   alarmPatchLanded,
   canonicalIconKey,
   deviceIconKey,
+  personKeysOfKind,
+  personMayCreateNotifier,
   resolveDeviceIconKey,
   deviceTypeIconKey,
   buildDeviceEnrollmentLink,

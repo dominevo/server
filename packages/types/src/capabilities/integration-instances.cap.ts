@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PersonNotifierPolicySchema } from '../notification/person-notifier-policy.js'
 import { NonEmptyString } from '../schema-parts.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import {
@@ -103,6 +104,8 @@ export const IntegrationInstanceKindSchema = z.object({
   canTest: z.boolean().optional(),
   /** `false`: Add never offers this kind (the system creates its one instance, e.g. a default integration). Absent = creatable. */
   creatable: z.boolean().optional(),
+  /** For a notifier kind: what a person who is not an administrator may do with it. Absent: name and switch only. */
+  person: PersonNotifierPolicySchema.optional(),
   /**
    * How a device gets under an instance of this kind. `scan` / `none`: the addon reaches each device
    * by itself, and the hub may make the kind's one integration; `children`: the instance is a
