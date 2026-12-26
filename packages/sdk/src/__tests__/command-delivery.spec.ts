@@ -337,10 +337,13 @@ describe('a message larger than the hub takes', () => {
     const { hub, system } = await limitedHub()
     expect(await unlockOf(system, FRONT_DOOR, 2 * MIB)).toBe('delivered')
 
+    const reconnected = nextState(system, 'connected')
     const error = await unlockOf(system, BACK_DOOR, 2 * LIMIT)
     expect(isMessageTooLargeError(error)).toBe(true)
     expect(isCommandOutcomeUnknownError(error)).toBe(false)
 
+    // As in `bringBack`: a query asked before this would lose its socket to the reconnect.
+    await reconnected
     await flushed(system)
     expect(hub.unlocked).toEqual([FRONT_DOOR])
   })
