@@ -7,19 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The rule that tells a counter that stood still from one that died is shared by the energy card and the energy summary
+## [0.1.160] - 2026-12-26
 
 ### Added
 
 - New entry media-protocol: the messages of the coming live and playback connection, for the hub and for the player page. Nothing uses it yet.
-### Added
-
 - A meter that reports a power factor shows it with its other readings.
 
 ### Changed
 
+- The rule that tells a counter that stood still from one that died is shared by the energy card and the energy summary
 - A device's page can be told when its power last changed, whether a plug restarts itself, a light's colours and any white, a value's unit and date, a lock's linked door, a fan's saved presets and a siren's durations.
 - Every action that makes a siren sound carries its question, from its own controls, its switch and its timer; stopping it never asks.
 - A siren has its own icon and is red while it sounds, a lock that is opening shows an open padlock, and a fan's mode has a capital letter.

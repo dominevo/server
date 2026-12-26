@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.107] - 2026-12-26
+
 ### Changed
 
 - The energy summary carries its chart again: it was left out after every restart of the hub

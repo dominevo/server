@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-media-transcode",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Films of the media library for players that cannot take the file as it is: the picture is copied, the sound converted when needed, and the result streamed while it plays.",
   "keywords": [
     "dominevo",
@@ -63,7 +63,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.221"
+      "server": ">=0.1.230"
     }
   },
   "files": [

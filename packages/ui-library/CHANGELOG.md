@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.119] - 2026-12-26
+
 ### Changed
 
 - The day view of the energy card shows 0 kWh, and the figures worked out from it, for a counter that stood still for days while its meter was heard that day
