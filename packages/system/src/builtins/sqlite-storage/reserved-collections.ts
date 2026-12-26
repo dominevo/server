@@ -3,8 +3,9 @@
  *
  * A collection is a table, and the caller names it. The database files also hold tables that belong
  * to the engine: the rows of every addon's records, their catalogue, the memo of the declarations,
- * SQLite's own. Reached by name, they would skip the owner check of `records`. So these names are
- * refused for every caller and every operation, the hub's own code included.
+ * the ledger of the migrations, the vector indexes, SQLite's own. Reached by name, they would skip
+ * the owner check of `records`. So these names are refused for every caller and every operation,
+ * the hub's own code included.
  *
  * SQLite compares names without regard to ASCII case, and every statement quotes the name with `"`:
  * a name that carries a quote or a control character could close it, so it is refused as well.
@@ -14,8 +15,12 @@ import type { DeclareCollectionInput } from '@dominevo/types'
 /** Why a name was refused. Travels on the error, so a caller need not read the message. */
 export type CollectionRefusalReason = 'reserved-collection' | 'unsafe-identifier'
 
-const RESERVED_NAMES: ReadonlySet<string> = new Set(['records', '_collection_declarations'])
-const RESERVED_PREFIXES: readonly string[] = ['_record_', 'sqlite_']
+const RESERVED_NAMES: ReadonlySet<string> = new Set([
+  'records',
+  '_collection_declarations',
+  '_migrations',
+])
+const RESERVED_PREFIXES: readonly string[] = ['_record_', 'sqlite_', 'vec_']
 // eslint-disable-next-line no-control-regex -- control characters are exactly what it looks for
 const UNSAFE_IDENTIFIER = /["\u0000-\u001f]/
 const COLUMN_TYPES: ReadonlySet<string> = new Set(['TEXT', 'INTEGER', 'REAL', 'JSON', 'BOOLEAN'])
