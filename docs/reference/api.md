@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**264 capabilities · 1988 methods.**
+**265 capabilities · 1995 methods.**
 
 ## Method index
 
@@ -898,6 +898,10 @@
 | `mediaLibrary.listEpisodes` | query | protected | media-library |
 | `mediaLibrary.getItem` | query | protected | media-library |
 | `mediaLibrary.getPlaybackLinks` | query | protected | media-library |
+| `mediaLibrary.openStream` | mutation | protected | media-library |
+| `mediaLibrary.renewStream` | mutation | protected | media-library |
+| `mediaLibrary.closeStream` | mutation | protected | media-library |
+| `mediaLibrary.conversionSource` | query | admin | media-library |
 | `mediaLibrary.listAbsentEpisodes` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
 | `mediaLibrary.browse` | query | protected | media-library |
@@ -961,6 +965,9 @@
 | `mediaPlayerCommands.getCommands` | query | admin | media-player-commands |
 | `mediaPlayerCommands.setCommands` | mutation | admin | media-player-commands |
 | `mediaPlayerCommands.describe` | query | protected | media-player-commands |
+| `mediaTranscode.start` | mutation | admin | media-transcode |
+| `mediaTranscode.renew` | mutation | admin | media-transcode |
+| `mediaTranscode.close` | mutation | admin | media-transcode |
 | `meshNetwork.getStatus` | query | protected | mesh-network |
 | `meshNetwork.join` | mutation | protected | mesh-network |
 | `meshNetwork.startLogin` | mutation | protected | mesh-network |
@@ -4334,7 +4341,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:853`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:939`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4349,6 +4356,10 @@
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | getPlaybackLinks | `mediaLibrary.getPlaybackLinks` | query | protected | `{ itemId: string }` | `{ video: string; subtitles: Record<string, string>; expiresAt: number } \| null` |
+| openStream | `mediaLibrary.openStream` | mutation | protected | `{ itemId: string; clientId: string; player: "ios" \| "android" \| "web"; quality?: "automatic" \| "original" \| "720p" \| "480p" \| "360p"; audioStream?: number; positionMs?: number; failed?: "original" \| "stream" }` | `MediaStreamOpenResultSchema \| null` |
+| renewStream | `mediaLibrary.renewStream` | mutation | protected | `{ streamId: string }` | `MediaStreamStateSchema` |
+| closeStream | `mediaLibrary.closeStream` | mutation | protected | `{ streamId: string }` | `MediaStreamStateSchema` |
+| conversionSource | `mediaLibrary.conversionSource` | query | admin | `{ itemId: string; userId: string }` | `MediaConversionSourceSchema` |
 | listAbsentEpisodes | `mediaLibrary.listAbsentEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number }` | `MediaAbsentEpisodesSchema \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | browse | `mediaLibrary.browse` | query | protected | `{ section: MediaBrowseSectionSchema; language?: string; limit?: number; cursor?: string; sort?: MediaBrowseSortSchema; filters?: MediaBrowseFiltersSchema; shelf?: MediaBrowseShelfSchema; playable?: boolean }` | `MediaBrowsePageSchema` |
@@ -4433,6 +4444,19 @@
 | getCommands | `mediaPlayerCommands.getCommands` | query | admin | `{ deviceId: number }` | `{ roles: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number }>; power?: "auto" \| "discrete" \| "toggle" = "auto"; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "channel" \| "app" \| "input"; number?: string; binding?: { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] }` |
 | setCommands | `mediaPlayerCommands.setCommands` | mutation | admin | `{ deviceId: number; commands: { roles: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number }>; power?: "auto" \| "discrete" \| "toggle" = "auto"; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "channel" \| "app" \| "input"; number?: string; binding?: { action: {…}; holdPeriodMs?: number } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] } }` | `MediaCommandsSetResultSchema` |
 | describe | `mediaPlayerCommands.describe` | query | protected | `{ deviceId: number }` | `{ roles: ({ role: string; resolution: "override" \| "native" \| "own-method" \| "absent"; label: string })[]; power: "discrete" \| "toggle" \| "none"; sources: ({ id: string; name: string; kind: "channel" \| "app" \| "input"; number?: string; binding?: { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number } })[] }` |
+
+### `media-transcode` → `mediaTranscode.*`
+
+- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:94`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
+- **Archetypes:** internal
+- **Provider interface:** `IMediaTranscodeProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| start | `mediaTranscode.start` | mutation | admin | `{ itemId: string; userId: string; clientId: string; plan: MediaTranscodePlanSchema }` | `{ ok: true; streamId: string; url: string; renewEveryMs: number } \| { ok: false; reason: "conversion-off" \| "converter-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable" }` |
+| renew | `mediaTranscode.renew` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
+| close | `mediaTranscode.close` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
 
 ### `mesh-network` → `meshNetwork.*`
 

@@ -11,9 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The notification of a title that is ready no longer shows its plot or its episodes twice when it is opened
 - The notification of a title that is ready keeps its text when a long title, plot or episode name does not fit the drawing
-
-### Changed
-
 - A film can be opened as a stream when the player cannot take the file as it is (needs Media Conversion; the app uses it from the next app update)
 - A playback link and a film being converted stop working within seconds when its person loses the right to use Media, not only when the account is disabled
 - An administrator's playback links keep working while the rights of the other people cannot be read, for example just after the hub started

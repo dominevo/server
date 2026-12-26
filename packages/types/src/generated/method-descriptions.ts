@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1972 of 1988 methods.
+ * Coverage: 1979 of 1995 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -874,6 +874,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaCast.stop": "Stop the receiver and end the session; the answer is the last position, written as progress.",
   "mediaLibrary.browse": "One page of a section, filtered and ordered on the hub, with what every filter value would leave. A list of any length is read by handing nextCursor back: the cursor names the last title read, so a library that changes between two pages repeats none and skips none. An unreadable cursor is refused (bad-cursor).",
   "mediaLibrary.calendar": "Episodes of followed series airing, and followed movies releasing, after today and within days days, soonest first; includeToday adds today's, on disk or not.",
+  "mediaLibrary.closeStream": "End a stream of the caller.",
+  "mediaLibrary.conversionSource": "The file of a film as one person may see it NOW, for the hub's own converter, which asks again while it serves them. It throws when that cannot be read: an unreadable answer is not \"hidden\".",
   "mediaLibrary.destination": "Where a file of one season belongs: the season folder the library already sees (named as it is on disk), else the series folder with a season folder named Season NN, else <first series library root>/<Title (Year)>/Season NN. Refused with unknown-follow or no-series-root (no series folder is configured to build a new path in).",
   "mediaLibrary.dismissContinue": "Take one title out of the caller's continue watching: a movie or a video by its id, a series by the id of any of its episodes or its own. Nothing of the watched history is deleted, and the title is listed again as soon as a position of the caller reaches the hub after the removal (the hub's own clock decides, never a device's). dismissed is false when the caller has nothing started there.",
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
@@ -903,6 +905,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.lookupSeries": "Read-only: what a tvdbId resolves to (TMDB id, title, year) and whether that series is followed already. Resolves exactly as follow does and writes nothing; refused with tvdb-not-found (or tmdb-not-configured) the same way.",
   "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
   "mediaLibrary.movieDestination": "Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its file, else <first movie library root>/<Title (Year)> (no year when unknown). Refused with not-followed (the TMDB id is not a followed movie) or no-movie-root (no movie folder is configured to build a new path in).",
+  "mediaLibrary.openStream": "How this device should play a film. The hub picks the first way that works: the file as it is, else the same picture in a segmented stream with the sound converted only if it must be. When the player then gives up, ask again with failed naming what was tried. A stream replaces the one this device had. null when the id is unknown, hidden from the caller, or has no file.",
+  "mediaLibrary.renewStream": "Keep a stream of the caller converting; call it every renewEveryMs while the player is open.",
   "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",
   "mediaLibrary.rescanPath": "Pick up new files under a path: it must lie inside a configured library folder (path-outside-library otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like rescan).",
   "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
@@ -943,6 +947,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaPlayerCommands.describe": "Where each role of a media player comes from (override, native, own method, absent) and its power style.",
   "mediaPlayerCommands.getCommands": "The command map of a media player: its overrides, sources and power style.",
   "mediaPlayerCommands.setCommands": "Save the command map of a media player.",
+  "mediaTranscode.close": "End a stream and delete what it wrote. For the media library's own use.",
+  "mediaTranscode.renew": "Keep a stream's conversion slot. For the media library's own use.",
+  "mediaTranscode.start": "Open a stream of one title for one person on one device; the one that device had is replaced. For the media library's own use.",
   "meshNetwork.getStatus": "Return the current join state + endpoints + peer count. Cheap poll-target — admin UI hits this every few seconds.",
   "meshNetwork.join": "Join the host to the provider's mesh using a one-time auth key (generated by the operator in the provider's admin dashboard). Implementations should be idempotent — re-calling with the same key while already joined is a no-op + success.",
   "meshNetwork.leave": "Leave the mesh. After this the meshIp/magicDnsHostname/etc. vanish until the next join. The bound account stays — a subsequent join reuses it without prompting for a new login.",

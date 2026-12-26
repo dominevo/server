@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - POST /api/notify takes blocks, a list the app draws; the body may then be left out
+- Log lines about a refused request name the addon's plane only, never the token in the address
 
 ## [0.1.220] - 2026-12-25
 
@@ -19,10 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The names, descriptions and settings of addon widgets are answered in the reader's language
 - The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
-
-### Changed
-
-- Log lines about a refused request name the addon's plane only, never the token in the address
 
 ## [0.1.219] - 2026-12-25
 

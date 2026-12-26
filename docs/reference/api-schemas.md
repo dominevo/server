@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1716 shared schemas.**
+**1720 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5903,6 +5903,11 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `progress`: `MediaProgressSchema`
 - `upNext`: `boolean`
 
+### `MediaConversionSourceSchema`
+
+- `{ state: "visible"; path: string; size: number; mtimeMs: number }`
+- `{ state: "hidden" \| "gone" }`
+
 ### `MediaEpisodeHitSchema`
 
 - `id`: `string`
@@ -6223,10 +6228,34 @@ Enum: `"new" \| "newEpisodes"`
 - `name`: `string`
 - `kind`: `"channel" \| "app" \| "input"`
 
+### `MediaStreamOpenResultSchema`
+
+- `{ delivery: "original" }`
+- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null }`
+- `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null }`
+
+### `MediaStreamStateSchema`
+
+- `state`: `"running" \| "sleeping" \| "ended"`
+- `endReason`: `"closed" \| "replaced" \| "lease-expired" \| "title-hidden" \| "file-changed" \| "disk-full" \| "format-changed" \| "converter-failed" \| "max-age" \| "shutdown" \| null`
+
 ### `MediaTitleCountsSchema`
 
 - `movies`: `number`
 - `series`: `number`
+
+### `MediaTranscodePlanSchema`
+
+- `videoStream`: `number`
+- `videoCodec`: `"h264" \| "hevc"`
+- `audioStream`: `number \| null`
+- `convertSound`: `boolean`
+- `segmentStartsSec`: `number[]`
+- `durationSec`: `number`
+- `startSec`: `number`
+- `size`: `number`
+- `mtimeMs`: `number`
+- `cause`: `string`
 
 ### `MediaTrickplaySchema`
 

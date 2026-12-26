@@ -4,7 +4,7 @@
 
 # Decisions
 
-1223 architecture decision records. One file per decision, never
+1224 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1237,6 +1237,7 @@ that rots.
 | D1258 | [A rule hides a dashboard widget and is never a permission](adr-1258-a-rule-hides-a-dashboard-widget-and-is-never-a-permission.md) | ✅ accepted | 2026-12-25 |
 | D1259 | [A device without an integration is reported first and repaired only when it can belong to one](adr-1259-a-device-without-an-integration-is-reported-first-and-repaired-only-when-it-can-belong-to-one.md) | ✅ accepted | 2026-12-25 |
 | D1260 | [The hub works out an automatic widget once for everybody and answers each person with what they may see](adr-1260-the-hub-works-out-an-automatic-widget-once-for-everybody-and-answers-each-person-with-what-they-may-see.md) | ✅ accepted | 2026-12-25 |
+| D1261 | [A film a player cannot take is copied into a whole-film playlist, on the film's own clock, behind a token in its path](adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md) | ✅ accepted | 2026-12-25 |
 | D1262 | [A notification carries blocks of plain data, and the hub draws, says and closes them](adr-1262-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md) | ✅ accepted | 2026-12-25 |
 
 Conventions, and why the numbering looks the way it does:
