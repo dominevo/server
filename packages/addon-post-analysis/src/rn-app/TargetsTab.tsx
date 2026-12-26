@@ -25,6 +25,7 @@ import { createBusyGuard, targetMenuItems, type TargetActionDeps } from './targe
 import { useNcTargetKinds, useNcTargetWrites, type NcData } from './nc-api.js'
 import { Muted, SectionRoot } from './NcUi.js'
 import { RowMenuButton, RowMenuSheet, type RowMenuItem } from './RowMenu.js'
+import { kindsToAdd } from './nc-target-form.js'
 import { TargetEditor } from './TargetEditor.js'
 import {
   buildTargetRows,
@@ -40,8 +41,11 @@ type Editing = { readonly target: NcTargetInstance | null } | null
 
 export function TargetsTab({
   notifiers,
+  isAdmin,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
+  /** What a person may add and fill is less than an administrator (`person-notifier-policy`). */
+  readonly isAdmin: boolean
 }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
@@ -134,7 +138,11 @@ export function TargetsTab({
     testTexts: {
       ok: t('app.targets.testOk'),
       unavailable: t('app.targets.testUnavailable'),
-      failed: t('app.targets.testFail'),
+      failed: {
+        refused: t('app.targets.testRefused'),
+        'timed-out': t('app.targets.testTimedOut'),
+        'not-delivered': t('app.targets.testFail'),
+      },
     },
     errorText,
     labels: {
@@ -180,7 +188,8 @@ export function TargetsTab({
     },
   ]
 
-  const canCreate = kinds.data !== undefined && kinds.data.length > 0
+  const addable = useMemo(() => kindsToAdd(kinds.data ?? [], isAdmin), [kinds.data, isAdmin])
+  const canCreate = addable.length > 0
   const loading = instances === undefined && notifiers.error === null
   const create = (): void => setEditing({ target: null })
   const actions =
@@ -205,6 +214,7 @@ export function TargetsTab({
       scroll={false}
     >
       {kinds.error !== null ? <Muted text={kinds.error} /> : null}
+      {kinds.data !== undefined && !canCreate ? <Muted text={t('app.targets.adminAdds')} /> : null}
       <View style={styles.fill}>
         <DataList
           table={table}
@@ -255,7 +265,9 @@ export function TargetsTab({
       )}
       {editing !== null && kinds.data !== undefined ? (
         <TargetEditor
-          kinds={kinds.data}
+          kinds={editing.target === null ? addable : kinds.data}
+          othersByAdmin={addable.length < kinds.data.length}
+          isAdmin={isAdmin}
           target={editing.target}
           writes={writes}
           onClose={() => setEditing(null)}

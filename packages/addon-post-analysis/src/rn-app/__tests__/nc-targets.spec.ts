@@ -1,7 +1,12 @@
+import type { PersonNotifierPolicy } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   buildInitialConfig,
   configFromStored,
+  fieldsOf,
+  formKeys,
+  hiddenLabels,
+  kindsToAdd,
   discoverReady,
   discoveryConfig,
   missingFields,
@@ -148,6 +153,48 @@ describe('target form', () => {
   })
 })
 
+describe('what a person may fill', () => {
+  const forPerson = { ...kind, keys: new Set(['topic', 'silent']) }
+  const vendor: PersonNotifierPolicy = {
+    create: true,
+    account: ['topic'],
+    preferences: ['silent'],
+  }
+
+  it('a field that is not theirs is neither shown, asked for nor sent', () => {
+    expect(fieldsOf(forPerson).map((f) => f.key)).toEqual(['topic', 'silent'])
+    expect(missingFields(forPerson, {}, false)).toEqual(['topic'])
+    expect(Object.keys(buildInitialConfig(forPerson))).toEqual(['topic', 'silent'])
+    expect(serializeConfig(forPerson, { topic: 't', token: 'x', device: 'd' })).toEqual({
+      topic: 't',
+      silent: false,
+    })
+  })
+  it('an administrator adds every kind, a person those that say so', () => {
+    const kinds: { kind: string; person?: PersonNotifierPolicy }[] = [
+      { kind: 'a', person: vendor },
+      { kind: 'b', person: {} },
+      { kind: 'c' },
+    ]
+    expect(kindsToAdd(kinds, true)).toEqual(kinds)
+    expect(kindsToAdd(kinds, false).map((k) => k.kind)).toEqual(['a'])
+  })
+  it('the keys of the form: the kind says for a new one, the hub for an existing one', () => {
+    expect(formKeys({ person: vendor }, null, true)).toBeUndefined()
+    expect([...(formKeys({ person: vendor }, null, false) ?? [])]).toEqual(['topic', 'silent'])
+    expect([...(formKeys({}, null, false) ?? [])]).toEqual([])
+    expect([...(formKeys({ person: vendor }, { editable: ['silent'] }, false) ?? [])]).toEqual([
+      'silent',
+    ])
+    // An answer that does not say is not a permission.
+    expect([...(formKeys({ person: vendor }, {}, false) ?? [])]).toEqual([])
+  })
+  it('names what an administrator set, by its label', () => {
+    expect(hiddenLabels(kind, { hidden: ['topic', 'gone'] })).toEqual(['Topic', 'gone'])
+    expect(hiddenLabels(kind, {})).toEqual([])
+  })
+})
+
 /** A hub that refuses the administrators' door, as it does for an ordinary person. */
 function hub(answers: Readonly<Record<string, unknown>> = {}) {
   const calls: (readonly [string, unknown])[] = []
@@ -163,8 +210,13 @@ const own = { id: 'a', name: 'Mine', kind: 'ntfy', enabled: true, formValues: {}
 describe('own notifiers', () => {
   it('reads the rows of the person who is signed in, naming nobody', async () => {
     const row = { id: 'a', name: 'Mine', kind: 'ntfy', enabled: false }
-    const h = hub({ listOwnNotifiers: { notifiers: [{ ...row, settings: { topic: 't' } }] } })
-    expect(await readOwnNotifiers(h.client)).toEqual([{ ...row, formValues: { topic: 't' } }])
+    const said = { hidden: ['serverUrl'], editable: ['topic'] }
+    const h = hub({
+      listOwnNotifiers: { notifiers: [{ ...row, settings: { topic: 't' }, ...said }] },
+    })
+    expect(await readOwnNotifiers(h.client)).toEqual([
+      { ...row, formValues: { topic: 't' }, ...said },
+    ])
     expect(h.calls).toEqual([['listOwnNotifiers', {}]])
   })
   it('an answer it cannot read is an error, never an empty list', async () => {
@@ -191,10 +243,10 @@ describe('own notifiers', () => {
   it.each([
     [{ outcome: 'delivered' }, { kind: 'ok' }],
     [
-      { outcome: 'failed', error: 'no' },
-      { kind: 'failed', error: 'no' },
+      { outcome: 'failed', reason: 'refused', error: 'no' },
+      { kind: 'failed', reason: 'refused', error: 'no' },
     ],
-    [{ outcome: 'failed' }, { kind: 'failed', error: null }],
+    [{ outcome: 'failed' }, { kind: 'failed', reason: 'not-delivered', error: null }],
     [{ outcome: 'untestable' }, { kind: 'untestable' }],
   ])('a test that answers %o reads %o', async (answer, outcome) => {
     const h = hub({ testOwnNotifier: answer })

@@ -13,13 +13,17 @@
  * then, or when the hub refuses the discovery, it stays a free-text input).
  */
 import { z } from 'zod'
-import { TargetKindSchema } from '@dominevo/types/client'
+import { personKeysOfKind, personMayCreateNotifier, TargetKindSchema } from '@dominevo/types/client'
+import type { NcTargetInstance } from './nc-model.js'
 
 export type NcTargetKind = z.infer<typeof TargetKindSchema>
 export const NcTargetKindsAnswerSchema = z.object({ kinds: z.array(TargetKindSchema) })
 
-/** What the form helpers read of a kind: its config schema tree. */
-export type NcSchemaSource = Pick<NcTargetKind, 'configSchema'>
+/** What the form helpers read of a kind: its config schema tree, and the keys that are the person's. */
+export type NcSchemaSource = Pick<NcTargetKind, 'configSchema'> & {
+  /** Absent: every field. A field outside it is neither shown, asked for nor sent. */
+  readonly keys?: ReadonlySet<string>
+}
 
 export type NcFormFieldType =
   | 'text'
@@ -164,6 +168,43 @@ export function parseConfigSchema(schema: unknown): readonly NcFormField[] {
   return out
 }
 
+/** The fields of a form the person may fill. */
+export function fieldsOf(source: NcSchemaSource): readonly NcFormField[] {
+  const fields = parseConfigSchema(source.configSchema)
+  const { keys } = source
+  return keys === undefined ? fields : fields.filter((field) => keys.has(field.key))
+}
+
+/**
+ * The keys a person may fill, for `NcSchemaSource.keys`. The hub decides and refuses the rest: a new
+ * notifier follows what the kind declares, an existing one what the hub answered about it.
+ */
+export function formKeys(
+  kind: Pick<NcTargetKind, 'person'>,
+  target: Pick<NcTargetInstance, 'editable'> | null,
+  isAdmin: boolean,
+): ReadonlySet<string> | undefined {
+  if (isAdmin) return undefined
+  return target === null ? personKeysOfKind(kind.person) : new Set(target.editable ?? [])
+}
+
+/** The kinds this person may add; an administrator adds the others. */
+export function kindsToAdd<K extends Pick<NcTargetKind, 'person'>>(
+  kinds: readonly K[],
+  isAdmin: boolean,
+): readonly K[] {
+  return isAdmin ? kinds : kinds.filter((kind) => personMayCreateNotifier(kind.person))
+}
+
+/** What an administrator set on a notifier and the person is not shown, by the names of the form. */
+export function hiddenLabels(
+  kind: NcSchemaSource,
+  target: Pick<NcTargetInstance, 'hidden'>,
+): readonly string[] {
+  const labels = new Map(parseConfigSchema(kind.configSchema).map((f) => [f.key, f.label]))
+  return (target.hidden ?? []).map((key) => labels.get(key) ?? key)
+}
+
 function initialValue(field: NcFormField): unknown {
   switch (field.type) {
     case 'boolean':
@@ -185,7 +226,7 @@ function initialValue(field: NcFormField): unknown {
 /** A default for every declared field: the values of a new target. */
 export function buildInitialConfig(kind: NcSchemaSource): NcConfigValues {
   const out: Record<string, unknown> = {}
-  for (const field of parseConfigSchema(kind.configSchema)) out[field.key] = initialValue(field)
+  for (const field of fieldsOf(kind)) out[field.key] = initialValue(field)
   return out
 }
 
@@ -195,7 +236,7 @@ export function configFromStored(
   stored: Readonly<Record<string, unknown>>,
 ): NcConfigValues {
   const out: Record<string, unknown> = {}
-  for (const field of parseConfigSchema(kind.configSchema)) {
+  for (const field of fieldsOf(kind)) {
     const value = stored[field.key]
     if (field.secret) out[field.key] = ''
     else if (value === undefined || value === null) out[field.key] = initialValue(field)
@@ -221,7 +262,7 @@ export function missingFields(
   editing: boolean,
 ): readonly string[] {
   const missing: string[] = []
-  for (const field of parseConfigSchema(kind.configSchema)) {
+  for (const field of fieldsOf(kind)) {
     if (!field.required || field.type === 'boolean') continue
     if (field.secret && editing) continue
     if (isEmpty(values[field.key])) missing.push(field.key)
@@ -235,7 +276,7 @@ export function serializeConfig(
   values: NcConfigValues,
 ): Readonly<Record<string, unknown>> {
   const out: Record<string, unknown> = {}
-  for (const field of parseConfigSchema(kind.configSchema)) {
+  for (const field of fieldsOf(kind)) {
     const value = values[field.key]
     if (field.type === 'boolean') {
       out[field.key] = value === true
