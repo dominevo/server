@@ -7,6 +7,7 @@ import type {
   AddonApi,
   IMediaLibraryProvider,
   IScopedLogger,
+  MediaConversionSlots,
   MediaStreamCause,
   MediaStreamRefusal,
 } from '@dominevo/types'
@@ -93,9 +94,10 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         reason: MediaStreamRefusal,
         cause: MediaStreamCause | null,
         detail: Record<string, unknown> = {},
+        slots: MediaConversionSlots | null = null,
       ) => {
         logger.info('conversion refused', { tags, meta: { reason, cause, player, ...detail } })
-        return { delivery: 'refused' as const, reason, cause }
+        return { delivery: 'refused' as const, reason, cause, slots }
       }
 
       const catalogued = await deps.file(caller.userId, itemId)
@@ -157,7 +159,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
           error: error instanceof Error ? error.message : String(error),
         })
       }
-      if (!started.ok) return refused(started.reason, cause)
+      if (!started.ok) return refused(started.reason, cause, {}, started.slots)
       logger.info('film opened as a stream', {
         tags: { ...tags, sessionId: started.streamId },
         meta: { cause, player, soundConverted: audio?.convert ?? false },

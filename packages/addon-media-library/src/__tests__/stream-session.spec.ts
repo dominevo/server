@@ -15,6 +15,7 @@ import { recordingLogger, type RecordingLogger } from './helpers.js'
 
 const PATH = '/films/secret-folder/a.mkv'
 const TOKEN = 'tok-0123456789'
+const SLOTS = { used: 2, limit: 2, own: 1, ownLimit: 1 }
 const ANN = { userId: 'ann', isAdmin: false }
 
 const streamOf = (index: number, kind: LibraryStream['kind'], codec: string): LibraryStream => ({
@@ -68,7 +69,8 @@ describe('media streams', () => {
         start: async (input) => {
           world.starts.push(input)
           if (world.transcoder === 'down') throw new Error('no provider')
-          if (world.transcoder === 'busy') return { ok: false, reason: 'converter-busy' }
+          if (world.transcoder === 'busy')
+            return { ok: false, reason: 'converter-busy', slots: SLOTS }
           return {
             ok: true,
             streamId: 's1',
@@ -79,8 +81,9 @@ describe('media streams', () => {
         renew: async ({ userId }) => ({
           state: userId === 'ann' ? 'running' : 'ended',
           endReason: null,
+          waitingFor: null,
         }),
-        close: async () => ({ state: 'ended', endReason: 'closed' }),
+        close: async () => ({ state: 'ended', endReason: 'closed', waitingFor: null }),
       },
     }
     streams = createMediaStreams(deps)
@@ -136,7 +139,12 @@ describe('media streams', () => {
     ['unreadable', 'file-unreadable'],
   ] as const)('an index that is %s refuses as %s', async (reason, refusal) => {
     world.index = { ok: false, reason }
-    expect(await open()).toEqual({ delivery: 'refused', reason: refusal, cause: 'container' })
+    expect(await open()).toEqual({
+      delivery: 'refused',
+      reason: refusal,
+      cause: 'container',
+      slots: null,
+    })
     expect(world.starts).toEqual([])
   })
 
@@ -153,9 +161,13 @@ describe('media streams', () => {
 
   it('a converter that is not there and one that is full are two answers', async () => {
     world.transcoder = 'down'
-    expect(await open()).toMatchObject({ delivery: 'refused', reason: 'converter-unavailable' })
+    expect(await open()).toMatchObject({
+      ...{ delivery: 'refused', reason: 'converter-unavailable', slots: null },
+    })
     world.transcoder = 'busy'
-    expect(await open()).toMatchObject({ delivery: 'refused', reason: 'converter-busy' })
+    expect(await open()).toEqual({
+      ...{ delivery: 'refused', reason: 'converter-busy', cause: 'container', slots: SLOTS },
+    })
   })
 
   it('a stream is renewed as the caller, whoever asks', async () => {

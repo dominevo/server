@@ -16,10 +16,15 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * addon ends every session.
  */
 
-/** Why a start was refused. `disk-unknown`: the free space could not be read, which is not "enough". */
+/**
+ * Why a start was refused. `converter-busy`: every slot this person may have is taken. `detection-busy`:
+ * the cameras' detection on this node is slower than normal, and conversions wait for it (D1282).
+ * `disk-unknown`: the free space could not be read, which is not "enough".
+ */
 export const MEDIA_TRANSCODE_REFUSALS = [
   'conversion-off',
   'converter-busy',
+  'detection-busy',
   'disk-full',
   'disk-unknown',
   'file-changed',
@@ -29,7 +34,19 @@ export const MEDIA_TRANSCODE_REFUSALS = [
 export const MediaTranscodeRefusalSchema = z.enum(MEDIA_TRANSCODE_REFUSALS)
 export type MediaTranscodeRefusal = z.infer<typeof MediaTranscodeRefusalSchema>
 
-/** How a session ended: exactly one reason each. */
+/**
+ * The conversion slots as the refused person may know them: numbers only, never who holds them or for
+ * what. `own` of `used` are this person's, who may hold `ownLimit` of the `limit`.
+ */
+export const MediaConversionSlotsSchema = z.object({
+  used: NonNegativeInt,
+  limit: NonNegativeInt,
+  own: NonNegativeInt,
+  ownLimit: NonNegativeInt,
+})
+export type MediaConversionSlots = z.infer<typeof MediaConversionSlotsSchema>
+
+/** How a session ended: exactly one reason each. `detection-busy`: stopped to give the cameras way. */
 export const MEDIA_STREAM_END_REASONS = [
   'closed',
   'replaced',
@@ -39,6 +56,7 @@ export const MEDIA_STREAM_END_REASONS = [
   'disk-full',
   'format-changed',
   'converter-failed',
+  'detection-busy',
   'max-age',
   'shutdown',
 ] as const
@@ -49,10 +67,12 @@ export type MediaStreamEndReason = z.infer<typeof MediaStreamEndReasonSchema>
  * `running`: the session holds a conversion slot. `sleeping`: nobody renewed it, its slot is free
  * and its address still works: the next segment asked for wakes it. An ended session, and one this
  * caller does not own, is `ended`; `endReason` is `null` when it is not known here any more.
+ * `waitingFor`: a sleeping session was asked for and could not wake, and why; else `null`.
  */
 export const MediaStreamStateSchema = z.object({
   state: z.enum(['running', 'sleeping', 'ended']),
   endReason: MediaStreamEndReasonSchema.nullable(),
+  waitingFor: z.enum(['converter-busy', 'detection-busy']).nullable(),
 })
 export type MediaStreamState = z.infer<typeof MediaStreamStateSchema>
 
@@ -85,7 +105,12 @@ export const MediaTranscodeStartResultSchema = z.discriminatedUnion('ok', [
     /** How often to renew. */
     renewEveryMs: NonNegativeInt,
   }),
-  z.object({ ok: z.literal(false), reason: MediaTranscodeRefusalSchema }),
+  z.object({
+    ok: z.literal(false),
+    reason: MediaTranscodeRefusalSchema,
+    /** With `converter-busy`; `null` for every other reason. */
+    slots: MediaConversionSlotsSchema.nullable(),
+  }),
 ])
 export type MediaTranscodeStartResult = z.infer<typeof MediaTranscodeStartResultSchema>
 

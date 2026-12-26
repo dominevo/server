@@ -10,12 +10,13 @@ applies-to:
   - packages/addon-media-transcode/src/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 
 # Films a player cannot take as they are
 
-Why it is like this: [D1261](../decisions/adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md).
+Why it is like this: [D1261](../decisions/adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md);
+the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md).
 
 ## Who does what
 
@@ -26,6 +27,7 @@ Why it is like this: [D1261](../decisions/adr-1261-a-film-a-player-cannot-take-i
 | Segment starts from the file's own tables | `keyframe-index.ts` (library) |
 | The plan goes to `mediaTranscode.start` | `stream-session.ts` (library) |
 | Slot, disk, token, lease, one end reason | `sessions.ts` (converter) |
+| Whether the cameras' detection has room for it | `detection-guard.ts` (converter) |
 | Which stretch is being copied, seeks, waiting | `conversion.ts` (converter) |
 | One ffmpeg child, read at the player's pace | `runner.ts` (converter) |
 | What the player reads | `stream-plane.ts` (converter) |
@@ -38,9 +40,19 @@ seconds, a disabled account or a withdrawn right within about fifteen.
 ## The life of a stream
 
 One per person and device; a new one replaces the old. `renewStream` every 15 s, or a segment asked
-for, holds one of the four slots; one person holds three at most. After 45 s of silence the stream sleeps: no child, no files, the
+for, holds one of the slots: two, unless the setting says otherwise, and one person never holds the last. After 45 s of silence the stream sleeps: no child, no files, the
 address still works and a segment asked for wakes it if a slot is free. After 15 more minutes it
 ends. Switching conversion off refuses new streams and lets the open ones end by themselves. End reasons are `MEDIA_STREAM_END_REASONS`; each stream logs `conversion ended` once.
+
+## Giving way to detection
+
+Every ten seconds the converter reads the cameras of its own node from the pipeline runner. With no
+conversion for a minute, what they report is their normal. While films are converted, three readings
+in a row over 1.5 times the normal, or with more than five frames waiting, refuse new conversions as
+`detection-busy`; three more end the newest stream with that reason, and so on. Three calm readings
+(1.2 times, two frames) let conversions start again. A sleeping stream that is asked for meanwhile
+stays asleep, and `renewStream` says `waitingFor`. A failed reading changes nothing; five minutes of
+them end a hold. Without detection on the node there is no guard.
 
 ## Reading the logs
 
@@ -52,7 +64,9 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
 | --- | --- |
 | "Cannot play", at once | `conversion refused` with its `reason` |
 | It starts and stops | `conversion ended`: `converter-failed` carries ffmpeg's own words, or the disk's error |
-| "Busy" with few people watching | `conversion refused` with `of: person`: that person holds three streams |
+| "Busy" with few people watching | `conversion refused` with `of: person`: that person holds all they may, `ownLimit` |
+| Refused or stopped for the cameras | `new conversions wait: detection is slower than normal` (`timesNormal`, `queue`), then `conversions may start again` |
+| Detection slow, and nothing waits | `the load of the detection cannot be read` says why there is no guard |
 | Every seek is slow | many `conversion restarted`; `conversion first segment` for the disk |
 | `503` on every segment | `stream not served`: the library does not answer |
 

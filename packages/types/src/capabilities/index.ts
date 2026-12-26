@@ -3283,12 +3283,14 @@ export {
 export {
   MEDIA_STREAM_END_REASONS,
   MEDIA_TRANSCODE_REFUSALS,
+  MediaConversionSlotsSchema,
   MediaStreamStateSchema,
   MediaTranscodePlanSchema,
   mediaTranscodeCapability,
 } from './media-transcode.cap.js'
 export type {
   IMediaTranscodeProvider,
+  MediaConversionSlots,
   MediaStreamEndReason,
   MediaStreamState,
   MediaTranscodePlan,

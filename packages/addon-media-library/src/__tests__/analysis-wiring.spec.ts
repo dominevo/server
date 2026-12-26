@@ -38,7 +38,7 @@ describe('what tells the analysis gate that someone is playing', () => {
     const written: string[] = []
     const base: Pick<IMediaLibraryProvider, 'setProgress' | 'openStream' | 'renewStream'> = {
       openStream: async () => null,
-      renewStream: async () => ({ state: 'running', endReason: null }),
+      renewStream: async () => ({ state: 'running', endReason: null, waitingFor: null }),
       setProgress: async (input) => {
         written.push(input.itemId)
         return { itemId: input.itemId, positionMs: 1, durationMs: 2, updatedAt: 3, watched: false }
@@ -57,7 +57,7 @@ describe('what tells the analysis gate that someone is playing', () => {
         throw new Error('not in this test')
       },
       openStream: async () => null,
-      renewStream: async () => ({ state: 'running', endReason: null }),
+      renewStream: async () => ({ state: 'running', endReason: null, waitingFor: null }),
     }
     const wrapped = withPlaybackSignal(base, () => gate.notePlayback())
     const caller = { userId: 'u', isAdmin: false }

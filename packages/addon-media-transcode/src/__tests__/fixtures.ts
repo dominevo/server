@@ -201,10 +201,12 @@ export interface AddonWorld {
   ffmpegPath: string
   /** Called when the addon serves its plane. */
   onServe: () => void
+  /** What the runner of a node answers; the node asked is in the call's own options. */
+  detection?: (options: unknown) => Promise<unknown>
 }
 
 /**
- * TYPE BOUNDARY: `AddonApi` is the generated client of every capability. The addon calls one method
+ * TYPE BOUNDARY: `AddonApi` is the generated client of every capability. The addon calls two methods
  * of it; any other fails at the call, by name.
  */
 const apiStub = (stub: Readonly<Record<string, unknown>>): AddonApi => stub as unknown as AddonApi
@@ -250,6 +252,12 @@ export function addonContext(world: AddonWorld): {
       listDeviceStoreIds: async () => [],
     },
     api: apiStub({
+      pipelineRunner: {
+        getAllCameraMetrics: {
+          query: async (_input: undefined, options: unknown) =>
+            world.detection?.(options) ?? unavailable('detection'),
+        },
+      },
       mediaLibrary: {
         conversionSource: {
           query: async () => ({ state: 'visible', path: '/films/a.mkv', size: 5, mtimeMs: 1 }),

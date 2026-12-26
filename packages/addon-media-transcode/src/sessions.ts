@@ -8,6 +8,7 @@ import {
   errMsg,
   type IMediaTranscodeProvider,
   type IScopedLogger,
+  type MediaConversionSlots,
   type MediaConversionSource,
   type MediaStreamEndReason,
   type MediaStreamState,
@@ -19,10 +20,11 @@ import { DISK_LIMIT_BYTES, type DiskSpace, diskRefusalOf } from './disk-budget.j
 import { buildFilmPlaylist, PLAYLIST_FILE } from './playlist.js'
 import { SegmentStore } from './segment-store.js'
 
-/** Streams that may convert at once. A copy costs the disk, hardly the processor. */
-export const SLOTS = 4
-/** Of those, for one person: a device names itself, so one person can look like many devices. */
-export const SLOTS_PER_PERSON = 3
+/**
+ * Of the slots, those one person may hold: a device names itself, so one person can look like many
+ * devices. The last slot is always somebody else's, unless there is only one.
+ */
+export const slotsPerPerson = (limit: number): number => Math.max(1, limit - 1)
 export const RENEW_EVERY_MS = 15_000
 /** Three renewals missed, and no segment asked for: the slot is free. */
 export const SLOT_SILENCE_MS = 45_000
@@ -42,6 +44,10 @@ export interface SessionsDeps {
   }) => Promise<MediaConversionSource>
   readonly read: FilmReader
   readonly enabled: () => boolean
+  /** Streams that may convert at once. A lower number ends none that is open. */
+  readonly maxConversions: () => number
+  /** Whether detection on this node is slow, and conversions give way to it. */
+  readonly detectionBusy: () => boolean
   /** Where a stream's folder goes: read once per stream. */
   readonly folder: () => string
   /** The free space there; `null` when it cannot be read. */
@@ -56,6 +62,9 @@ export interface SessionsDeps {
 }
 
 type StartInput = Parameters<IMediaTranscodeProvider['start']>[0]
+type StartResult = Awaited<ReturnType<IMediaTranscodeProvider['start']>>
+/** What a stream without a slot waits for. */
+type Wait = NonNullable<MediaStreamState['waitingFor']>
 
 export class StreamSession {
   readonly streamId = randomUUID()
@@ -67,6 +76,8 @@ export class StreamSession {
   state: MediaStreamState['state'] = 'running'
   heardAt: number
   sleptAt: number | null = null
+  /** Since when it has held its slot. */
+  runningSince: number
 
   constructor(
     readonly input: StartInput,
@@ -78,8 +89,12 @@ export class StreamSession {
     this.playlist = buildFilmPlaylist(input.plan.segmentStartsSec, input.plan.durationSec)
     this.startedAt = now
     this.heardAt = now
+    this.runningSince = now
   }
 }
+
+const isFull = ({ used, limit, own, ownLimit }: MediaConversionSlots): boolean =>
+  used >= limit || own >= ownLimit
 
 /** A stream with what makes its segments. */
 export interface LiveSession {
@@ -102,18 +117,19 @@ export class StreamSessions {
     this.timer.unref()
   }
 
-  async start(input: StartInput): Promise<Awaited<ReturnType<IMediaTranscodeProvider['start']>>> {
+  async start(input: StartInput): Promise<StartResult> {
     const { deps } = this
     const { itemId, userId, plan } = input
     const refuse = (
       reason: MediaTranscodeRefusal,
       detail: Readonly<Record<string, unknown>> = {},
-    ): { readonly ok: false; readonly reason: MediaTranscodeRefusal } => {
+      slots: MediaConversionSlots | null = null,
+    ): StartResult => {
       deps.logger.info('conversion refused', {
         tags: { itemId },
         meta: { reason, cause: plan.cause, ...detail },
       })
-      return { ok: false, reason }
+      return { ok: false, reason, slots }
     }
     if (this.down || !deps.enabled()) return refuse('conversion-off')
 
@@ -138,8 +154,15 @@ export class StreamSessions {
     const before = [...this.live.values()].find(
       ({ session }) => session.input.userId === userId && session.input.clientId === input.clientId,
     )
-    const busy = this.busy(userId, before)
-    if (busy !== null) return refuse('converter-busy', busy)
+    // A device that changes its running film for another adds no conversion: it is not made to wait.
+    if (deps.detectionBusy() && before?.session.state !== 'running') return refuse('detection-busy')
+    const slots = this.slots(userId, before)
+    if (isFull(slots))
+      return refuse(
+        'converter-busy',
+        { ...slots, of: slots.used >= slots.limit ? 'everybody' : 'person' },
+        slots,
+      )
     if (this.down) return refuse('conversion-off')
     if (before !== undefined) this.end(before, 'replaced')
 
@@ -174,9 +197,13 @@ export class StreamSessions {
     const verdict = await this.judge(entry)
     if (verdict.kind === 'ended') return this.endedState(input)
     // One that could not be judged keeps its slot: its segments are refused anyway.
-    if (this.live.has(entry.session.token)) this.wake(entry)
-    else return this.endedState(input)
-    return { state: entry.session.state, endReason: null }
+    if (!this.live.has(entry.session.token)) return this.endedState(input)
+    const woke = this.wake(entry)
+    return {
+      state: entry.session.state,
+      endReason: null,
+      waitingFor: woke === 'awake' || woke === 'ended' ? null : woke,
+    }
   }
 
   async close(input: {
@@ -199,16 +226,34 @@ export class StreamSessions {
     return verdict
   }
 
-  /** Someone is using this stream. `false`: it ended, or slept and every slot is taken. */
-  wake({ session }: LiveSession): boolean {
-    if (session.state === 'ended') return false
+  /** Someone is using this stream. Anything but `awake`: it converts nothing, and why. */
+  wake({ session }: LiveSession): 'awake' | 'ended' | Wait {
+    if (session.state === 'ended') return 'ended'
     session.heardAt = this.deps.now()
-    if (session.state === 'running') return true
-    if (this.busy(session.input.userId) !== null) return false
+    if (session.state === 'running') return 'awake'
+    if (this.deps.detectionBusy()) return 'detection-busy'
+    if (isFull(this.slots(session.input.userId))) return 'converter-busy'
     session.state = 'running'
     session.sleptAt = null
+    session.runningSince = session.heardAt
     this.deps.logger.info('conversion woke up', { tags: session.tags })
-    return true
+    return 'awake'
+  }
+
+  /** How many streams hold a slot. */
+  get running(): number {
+    return this.holders().length
+  }
+
+  /** Detection needs the node: the stream that took its slot last ends. */
+  stopNewest(detail: Readonly<Record<string, unknown>>): void {
+    const [first, ...others] = this.holders()
+    if (first === undefined) return
+    const newest = others.reduce(
+      (last, entry) => (entry.session.runningSince >= last.session.runningSince ? entry : last),
+      first,
+    )
+    void this.end(newest, 'detection-busy', detail)
   }
 
   /**
@@ -292,17 +337,20 @@ export class StreamSessions {
     return [...this.live.values()].reduce((sum, { session }) => sum + session.store.bytes, 0)
   }
 
-  /** The limit one more stream of this person would pass; `null`: there is room. */
-  private busy(
-    userId: string,
-    except?: LiveSession,
-  ): { readonly used: number; readonly limit: number; readonly of: 'everybody' | 'person' } | null {
-    const running = [...this.live.values()].filter(
-      (entry) => entry !== except && entry.session.state === 'running',
-    )
-    if (running.length >= SLOTS) return { used: running.length, limit: SLOTS, of: 'everybody' }
-    const own = running.filter(({ session }) => session.input.userId === userId).length
-    return own >= SLOTS_PER_PERSON ? { used: own, limit: SLOTS_PER_PERSON, of: 'person' } : null
+  private holders(): readonly LiveSession[] {
+    return [...this.live.values()].filter(({ session }) => session.state === 'running')
+  }
+
+  /** The slots as they are for this person, without the stream that would be replaced. */
+  private slots(userId: string, except?: LiveSession): MediaConversionSlots {
+    const holders = this.holders().filter((entry) => entry !== except)
+    const limit = this.deps.maxConversions()
+    return {
+      used: holders.length,
+      limit,
+      own: holders.filter(({ session }) => session.input.userId === userId).length,
+      ownLimit: slotsPerPerson(limit),
+    }
   }
 
   private ownedBy(input: {
@@ -322,6 +370,7 @@ export class StreamSessions {
     return {
       state: 'ended',
       endReason: known !== undefined && known.userId === input.userId ? known.reason : null,
+      waitingFor: null,
     }
   }
 
@@ -353,7 +402,7 @@ export class StreamSessions {
       }
       const { filmSec, speed } = conversion.produced
       const line = { tags: session.tags, meta: { reason, filmSec, speed, ...detail } }
-      if (reason === 'converter-failed' || reason === 'format-changed')
+      if (['converter-failed', 'format-changed', 'detection-busy'].includes(reason))
         this.deps.logger.warn('conversion ended', line)
       else this.deps.logger.info('conversion ended', line)
     }

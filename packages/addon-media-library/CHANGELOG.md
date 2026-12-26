@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A film refused because the converter is full says how many conversions run and how many may
+
 ## [0.1.57] - 2026-12-26
 
 ### Changed

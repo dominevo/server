@@ -8,6 +8,10 @@ on the disk, and leaves nothing when the film ends. The file of the film is only
 
 A film whose picture must be converted (for example MPEG-2) is not played by this version.
 
+Two films are converted at once, unless the settings say otherwise. When conversions slow the
+detection of the cameras on the same machine down, new ones wait, and the newest is stopped if that
+is not enough.
+
 <!-- readme:generated:start (derived from the manifest; edit outside this block) -->
 
 Package `@dominevo/addon-media-transcode` on npm.

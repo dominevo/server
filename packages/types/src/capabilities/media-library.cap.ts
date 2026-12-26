@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { MediaStreamStateSchema, MediaTranscodeRefusalSchema } from './media-transcode.cap.js'
+import {
+  MediaConversionSlotsSchema,
+  MediaStreamStateSchema,
+  MediaTranscodeRefusalSchema,
+} from './media-transcode.cap.js'
 
 /**
  * `media-library` — the catalogue of the self-hosted media stack (D1120) and each
@@ -917,6 +921,8 @@ export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
     delivery: z.literal('refused'),
     reason: MediaStreamRefusalSchema,
     cause: MediaStreamCauseSchema.nullable(),
+    /** With `converter-busy`: how many conversions run and how many may; else `null`. */
+    slots: MediaConversionSlotsSchema.nullable(),
   }),
 ])
 export type MediaStreamOpenResult = z.infer<typeof MediaStreamOpenResultSchema>

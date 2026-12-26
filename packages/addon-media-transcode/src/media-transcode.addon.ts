@@ -11,14 +11,17 @@ import {
   errMsg,
   type IMediaTranscodeProvider,
   mediaTranscodeCapability,
+  nodePin,
   type ScopedSettingsScope,
 } from '@dominevo/types'
 import { emptyChosenFolder, emptyDataFolder } from './clean-up.js'
+import { type CameraLoad, DetectionGuard } from './detection-guard.js'
 import { readDiskSpace } from './disk-budget.js'
 import { placesOfThisHub } from './hub-id.js'
 import { readFilm } from './runner.js'
 import { StreamSessions } from './sessions.js'
 import {
+  assertMaxConversions,
   assertTempFolder,
   CONVERSION_CLUSTER_SCHEMA,
   type ConversionSettings,
@@ -35,6 +38,7 @@ const PLACES_KEY = 'places'
 
 export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
+  private guard: DetectionGuard | null = null
   /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
   private places: Places = { hubId: '', dataDir: '', chosen: [] }
@@ -58,6 +62,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     nodeId?: string,
   ): Promise<void> {
     assertTempFolder(patch['tempFolder'])
+    assertMaxConversions(patch['maxConversions'])
     await super.updateScopedSettings(scope, cap, patch, nodeId)
   }
 
@@ -100,10 +105,20 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       if (!(await emptyChosenFolder(chosen, this.places.hubId, logger))) left.push(chosen)
     await this.remember(left)
 
+    const now = (): number => Date.now()
+    const guard: DetectionGuard = new DetectionGuard({
+      read: () => this.detectionLoad(),
+      running: () => sessions.running,
+      stopNewest: (detail) => sessions.stopNewest(detail),
+      logger,
+      now,
+    })
     const sessions = new StreamSessions({
       source: (input) => ctx.api.mediaLibrary.conversionSource.query(input),
       read: (job, signal) => readFilm({ ffmpegPath }, job, signal),
       enabled: () => this.settings.enabled,
+      maxConversions: () => this.settings.maxConversions,
+      detectionBusy: () => guard.holding,
       folder: () => this.folder(),
       space: async (dir) => {
         try {
@@ -115,9 +130,11 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       },
       addressOf: (token) => `${HUB_PLANE_BASE}/${STREAM_PLANE_PREFIX}/${token}`,
       logger,
-      now: () => Date.now(),
+      now,
     })
     this.sessions = sessions
+    this.guard = guard
+    guard.start()
     const provider: IMediaTranscodeProvider = {
       start: (input) => sessions.start(input),
       renew: (input) => sessions.renew(input),
@@ -135,8 +152,22 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    this.guard?.stop()
+    this.guard = null
     await this.sessions?.shutdown()
     this.sessions = null
+  }
+
+  /** The cameras whose detection runs on THIS node: that of another one is not slowed from here. */
+  private async detectionLoad(): Promise<readonly CameraLoad[]> {
+    const cameras = await this.ctx.api.pipelineRunner.getAllCameraMetrics.query(
+      undefined,
+      nodePin(this.ctx.kernel.localNodeId ?? 'hub'),
+    )
+    return cameras.map(({ deviceId, phase, avgInferenceTimeMs, queueDepth }) => ({
+      ...{ deviceId, active: phase === 'active' },
+      ...{ inferenceMs: avgInferenceTimeMs, queueDepth },
+    }))
   }
 
   private folder(): string {

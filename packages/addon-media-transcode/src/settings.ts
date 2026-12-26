@@ -9,8 +9,15 @@ export const SETTINGS_CAP = 'media-transcode'
 const OWN_FOLDER = 'sessions'
 const OWN_FOLDER_ELSEWHERE = 'dominevo-conversion'
 
+/** Two at once do not slow the detection of a node that shares its graphics chip with it (D1282). */
+export const DEFAULT_CONVERSIONS = 2
+export const MOST_CONVERSIONS = 8
+const ConversionsSchema = z.number().int().min(1).max(MOST_CONVERSIONS)
+
 export const ConversionSettingsSchema = z.object({
   enabled: z.boolean().default(true),
+  /** A stored value that is no such number must not keep the addon from starting. */
+  maxConversions: ConversionsSchema.catch(DEFAULT_CONVERSIONS).default(DEFAULT_CONVERSIONS),
   /** `''`: the addon's own data folder. */
   tempFolder: z.string().default(''),
 })
@@ -58,6 +65,14 @@ export function assertTempFolder(value: unknown): void {
     )
 }
 
+/** Refuse a number of conversions the addon would not follow. */
+export function assertMaxConversions(value: unknown): void {
+  if (value !== undefined && !ConversionsSchema.safeParse(value).success)
+    throw new Error(
+      `Conversions at the same time must be a whole number from 1 to ${String(MOST_CONVERSIONS)}.`,
+    )
+}
+
 const KEY = 'media-transcode:mediaTranscodeAddon.clusterSettings.s_conversion'
 
 export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
@@ -78,6 +93,19 @@ export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
             'Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film can no longer be opened there; one already open goes on to its end.',
           descriptionKey: `${KEY}.enabled.description`,
           default: true,
+        },
+        {
+          type: 'number',
+          key: 'maxConversions',
+          label: 'Conversions at the same time',
+          labelKey: `${KEY}.maxConversions.label`,
+          description:
+            'For the whole hub; one person never takes the last one. When they slow the detection of the cameras down, new ones wait and the newest is stopped. A lower number ends no film that is open.',
+          descriptionKey: `${KEY}.maxConversions.description`,
+          min: 1,
+          max: MOST_CONVERSIONS,
+          step: 1,
+          default: DEFAULT_CONVERSIONS,
         },
         {
           type: 'node-path',

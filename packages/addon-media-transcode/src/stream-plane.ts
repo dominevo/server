@@ -93,7 +93,8 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
     const { session, conversion } = entry
     if (index >= session.input.plan.segmentStartsSec.length)
       return refuse(res, 404, entry, 'no-such-segment')
-    if (!sessions.wake(entry)) return refuse(res, 503, entry, 'converter-busy')
+    const woke = sessions.wake(entry)
+    if (woke !== 'awake') return refuse(res, 503, entry, woke)
     const answer = await conversion.segment(index, signal)
     if (signal.aborted) return report(entry, 'closed', 'segment')
     // It may have been held for longer than an answer about access lasts.
@@ -146,7 +147,8 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
         report(entry, await sendBody(res, head ? '' : session.playlist, deadlineMs), 'playlist')
         return
       }
-      if (!sessions.wake(entry)) return await refuse(res, 503, entry, 'converter-busy')
+      const woke = sessions.wake(entry)
+      if (woke !== 'awake') return await refuse(res, 503, entry, woke)
       const init = await conversion.init(gone.signal)
       if (gone.signal.aborted) return report(entry, 'closed', 'init')
       if (!(await allowed(res, entry))) return

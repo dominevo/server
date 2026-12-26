@@ -4345,7 +4345,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:939`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:945`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4451,14 +4451,14 @@
 
 ### `media-transcode` → `mediaTranscode.*`
 
-- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:94`
+- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:119`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
 - **Archetypes:** internal
 - **Provider interface:** `IMediaTranscodeProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| start | `mediaTranscode.start` | mutation | admin | `{ itemId: string; userId: string; clientId: string; plan: MediaTranscodePlanSchema }` | `{ ok: true; streamId: string; url: string; renewEveryMs: number } \| { ok: false; reason: "conversion-off" \| "converter-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable" }` |
+| start | `mediaTranscode.start` | mutation | admin | `{ itemId: string; userId: string; clientId: string; plan: MediaTranscodePlanSchema }` | `{ ok: true; streamId: string; url: string; renewEveryMs: number } \| { ok: false; reason: "conversion-off" \| "converter-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; slots: MediaConversionSlotsSchema \| null }` |
 | renew | `mediaTranscode.renew` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
 | close | `mediaTranscode.close` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
 

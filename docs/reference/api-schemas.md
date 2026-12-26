@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1743 shared schemas.**
+**1744 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5959,6 +5959,13 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `progress`: `MediaProgressSchema`
 - `upNext`: `boolean`
 
+### `MediaConversionSlotsSchema`
+
+- `used`: `number`
+- `limit`: `number`
+- `own`: `number`
+- `ownLimit`: `number`
+
 ### `MediaConversionSourceSchema`
 
 - `{ state: "visible"; path: string; size: number; mtimeMs: number }`
@@ -6288,12 +6295,13 @@ Enum: `"new" \| "newEpisodes"`
 
 - `{ delivery: "original" }`
 - `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null }`
-- `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null }`
+- `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null; slots: MediaConversionSlotsSchema \| null }`
 
 ### `MediaStreamStateSchema`
 
 - `state`: `"running" \| "sleeping" \| "ended"`
-- `endReason`: `"closed" \| "replaced" \| "lease-expired" \| "title-hidden" \| "file-changed" \| "disk-full" \| "format-changed" \| "converter-failed" \| "max-age" \| "shutdown" \| null`
+- `endReason`: `"closed" \| "replaced" \| "lease-expired" \| "title-hidden" \| "file-changed" \| "disk-full" \| "format-changed" \| "converter-failed" \| "detection-busy" \| "max-age" \| "shutdown" \| null`
+- `waitingFor`: `"converter-busy" \| "detection-busy" \| null`
 
 ### `MediaTitleCountsSchema`
 

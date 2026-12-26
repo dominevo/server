@@ -5,17 +5,13 @@ import type { MediaTranscodePlan } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Conversion, type FilmReader } from '../conversion.js'
 import { SegmentStore } from '../segment-store.js'
-import {
-  SLOT_SILENCE_MS,
-  SLOTS,
-  SLOTS_PER_PERSON,
-  StreamSessions,
-  type SessionsDeps,
-} from '../sessions.js'
+import { SLOT_SILENCE_MS, slotsPerPerson, StreamSessions, type SessionsDeps } from '../sessions.js'
 import { type RecordingLogger, recordingLogger, until } from './fixtures.js'
 
 const stay = new AbortController().signal
 const GB = 1024 ** 3
+const SLOTS = 4
+const SLOTS_PER_PERSON = 3
 
 /** A hundred segments of ten seconds, of a film nobody has to read. */
 const PLAN: MediaTranscodePlan = {
@@ -32,6 +28,12 @@ const quick: FilmReader = async function* (job, signal) {
     if (signal.aborted) return
     yield { kind: 'fragment', bytes: new Uint8Array([2]), time: { startSec, key: true } }
   }
+}
+let crash = false
+/** A child that dies on its next start once `crash` is set. */
+const crashing: FilmReader = async function* (job, signal) {
+  if (crash) throw new Error('killed by the system')
+  yield* quick(job, signal)
 }
 /** A child in a read of a disk that does not answer: killing it does nothing. */
 const stuck: FilmReader = async function* () {
@@ -55,6 +57,8 @@ describe('a disk that refuses, a child that does not die, a person with many dev
       source: async () => ({ state: 'visible', path: '/films/a.mkv', size: 1000, mtimeMs: 1 }),
       read: quick,
       enabled: () => true,
+      maxConversions: () => SLOTS,
+      detectionBusy: () => false,
       folder: () => dir,
       space: async () => ({ freeBytes: 500 * GB, totalBytes: 1000 * GB }),
       addressOf: (token) => `/x/${token}`,
@@ -180,9 +184,9 @@ describe('a disk that refuses, a child that does not die, a person with many dev
   it('one person cannot take every slot, whatever their devices are called', async () => {
     const streams = []
     for (let i = 0; i < SLOTS_PER_PERSON; i += 1) streams.push(await opened(`d${String(i)}`))
-    expect(SLOTS_PER_PERSON).toBeLessThan(SLOTS)
-    expect(await start('one-more')).toEqual({ ok: false, reason: 'converter-busy' })
-    expect(logger.lines.at(-1)?.meta).toMatchObject({ of: 'person', limit: SLOTS_PER_PERSON })
+    const slots = { used: 3, limit: SLOTS, own: 3, ownLimit: SLOTS_PER_PERSON }
+    expect(await start('one-more')).toEqual({ ok: false, reason: 'converter-busy', slots })
+    expect(logger.lines.at(-1)?.meta).toMatchObject({ of: 'person', ...slots })
     expect((await start('d0')).ok).toBe(true)
     expect((await start('phone', 'bob')).ok).toBe(true)
 
@@ -191,6 +195,85 @@ describe('a disk that refuses, a child that does not die, a person with many dev
     await sessions.tick()
     for (let i = 0; i < SLOTS_PER_PERSON; i += 1) await opened(`e${String(i)}`)
     const [, asleep] = streams
-    expect(asleep === undefined ? null : sessions.wake(asleep.entry)).toBe(false)
+    expect(asleep === undefined ? null : sessions.wake(asleep.entry)).toBe('converter-busy')
+  })
+
+  it('with a single slot one person may have it', () => {
+    expect([1, 2, 3, 4].map(slotsPerPerson)).toEqual([1, 1, 2, 3])
+  })
+
+  it('the number of slots is read at each start, and a lower one ends nothing', async () => {
+    let slots = 2
+    make({ maxConversions: () => slots })
+    await opened('phone', 'ann')
+    await opened('phone', 'bob')
+    expect(await start('phone', 'cid')).toMatchObject({ ok: false, reason: 'converter-busy' })
+    slots = 3
+    await opened('phone', 'cid')
+    slots = 1
+    expect(sessions.running).toBe(3)
+    expect(ended()).toEqual([])
+  })
+
+  it.each<[string, (stream: Awaited<ReturnType<typeof opened>>) => Promise<unknown>]>([
+    ['the player closed it', (stream) => sessions.close(stream)],
+    [
+      'the player went away without a word',
+      async () => {
+        clock += SLOT_SILENCE_MS
+        await sessions.tick()
+      },
+    ],
+    [
+      'its child crashed',
+      async ({ entry }) => {
+        crash = true
+        void entry.conversion.segment(60, stay)
+        await until(() => ended().length === 1, 'the stream ended')
+      },
+    ],
+  ])('the slot is free again when %s', async (_what, leave) => {
+    crash = false
+    make({ maxConversions: () => 1, read: crashing })
+    const stream = await opened()
+    await stream.entry.conversion.segment(0, stay)
+    expect(await start('phone', 'bob')).toMatchObject({ ok: false, reason: 'converter-busy' })
+    await leave(stream)
+    expect(sessions.running).toBe(0)
+    crash = false
+    expect(await start('phone', 'bob')).toMatchObject({ ok: true })
+  })
+
+  it('slow detection refuses new streams by name; a device may still change its film', async () => {
+    let busy = false
+    make({ detectionBusy: () => busy })
+    await opened()
+    busy = true
+    expect(await start('phone', 'bob')).toEqual({
+      ...{ ok: false, reason: 'detection-busy', slots: null },
+    })
+    expect(await start()).toMatchObject({ ok: true })
+    expect(sessions.running).toBe(1)
+  })
+
+  it('makes way with the stream that took its slot last, one at a time', async () => {
+    const old = await opened('phone', 'ann')
+    clock += SLOT_SILENCE_MS
+    await sessions.tick()
+    clock += 1
+    const second = await opened('phone', 'bob')
+    clock += 1
+    // Opened first, but it took a slot again after the other.
+    expect(sessions.wake(old.entry)).toBe('awake')
+    sessions.stopNewest({ timesNormal: 1.8 })
+    await until(() => ended().length === 1, 'the stream ended')
+    expect(ended()[0]).toMatchObject({
+      level: 'warn',
+      meta: { reason: 'detection-busy', timesNormal: 1.8 },
+    })
+    expect(await sessions.renew(old)).toEqual({
+      ...{ state: 'ended', endReason: 'detection-busy', waitingFor: null },
+    })
+    expect(await sessions.renew(second)).toMatchObject({ state: 'running' })
   })
 })

@@ -14,7 +14,6 @@ import {
   type SessionsDeps,
   SLEEP_MS,
   SLOT_SILENCE_MS,
-  SLOTS,
   StreamSessions,
 } from '../sessions.js'
 import { createStreamPlaneHandler, HUB_PLANE_BASE } from '../stream-plane.js'
@@ -31,6 +30,7 @@ import {
 } from './fixtures.js'
 
 const GB = 1024 ** 3
+const SLOTS = 4
 
 describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL_FFMPEG, () => {
   let films: string
@@ -43,6 +43,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
   let asked: number
   let space: DiskSpace | null
   let enabled: boolean
+  let detectionBusy: boolean
   let children: number
   let sessions: StreamSessions
   let hub: Server
@@ -68,6 +69,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     asked = 0
     children = 0
     enabled = true
+    detectionBusy = false
     space = { freeBytes: 500 * GB, totalBytes: 1000 * GB }
     source = async () => visible(film)
     const read: FilmReader = async function* (job, signal) {
@@ -85,6 +87,8 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
       },
       read,
       enabled: () => enabled,
+      maxConversions: () => SLOTS,
+      detectionBusy: () => detectionBusy,
       folder: () => dir,
       space: async () => space,
       addressOf: (token) => `${HUB_PLANE_BASE}/stream/${token}`,
@@ -215,7 +219,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     await until(() => ends().length === 1, 'the stream ended')
     expect(ends()).toEqual(['title-hidden'])
     expect(await sessions.renew({ streamId: stream.streamId, userId: 'ann' })).toEqual({
-      ...{ state: 'ended', endReason: 'title-hidden' },
+      ...{ state: 'ended', endReason: 'title-hidden', waitingFor: null },
     })
   })
 
@@ -258,7 +262,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     ['disk not readable', () => (space = null), 'disk-unknown'],
   ])('%s: the start is refused by name, and nothing starts', async (_what, change, reason) => {
     change()
-    expect(await start()).toEqual({ ok: false, reason })
+    expect(await start()).toEqual({ ok: false, reason, slots: null })
     expect(children).toBe(0)
     expect(logger.lines.some((line) => line.meta['reason'] === reason)).toBe(true)
   })
@@ -276,15 +280,22 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
 
   it('every slot taken is busy; the same device may still replace its own', async () => {
     for (let i = 0; i < SLOTS; i += 1) await opened({ userId: `u${String(i)}` })
-    expect(await start({ userId: 'one-more' })).toEqual({ ok: false, reason: 'converter-busy' })
+    expect(await start({ userId: 'one-more' })).toEqual({
+      ...{ ok: false, reason: 'converter-busy' },
+      slots: { used: SLOTS, limit: SLOTS, own: 0, ownLimit: SLOTS - 1 },
+    })
     expect((await start({ userId: 'u0' })).ok).toBe(true)
   })
 
   it('nobody but its owner renews or closes a stream', async () => {
     const stream = await opened()
     const bob = { streamId: stream.streamId, userId: 'bob' }
-    expect(await sessions.renew(bob)).toEqual({ state: 'ended', endReason: null })
-    expect(await sessions.close(bob)).toEqual({ state: 'ended', endReason: null })
+    expect(await sessions.renew(bob)).toEqual({
+      ...{ state: 'ended', endReason: null, waitingFor: null },
+    })
+    expect(await sessions.close(bob)).toEqual({
+      ...{ state: 'ended', endReason: null, waitingFor: null },
+    })
     expect((await fetchIt(stream.url)).status).toBe(200)
   })
 
@@ -314,13 +325,29 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     expect((await fetchIt(stream.url)).status).toBe(404)
   })
 
+  it('asleep while detection is slow: 503 with the reason, and it wakes once that is over', async () => {
+    const stream = await opened()
+    clock += SLOT_SILENCE_MS
+    await sessions.tick()
+    detectionBusy = true
+    const mine = { streamId: stream.streamId, userId: 'ann' }
+    expect((await fetchIt(`${stream.base}s0.m4s`)).status).toBe(503)
+    expect(logger.lines.at(-1)?.meta['reason']).toBe('detection-busy')
+    expect(await sessions.renew(mine)).toEqual({
+      ...{ state: 'sleeping', endReason: null, waitingFor: 'detection-busy' },
+    })
+    expect(children).toBe(0)
+    detectionBusy = false
+    expect((await fetchIt(`${stream.base}s0.m4s`)).status).toBe(200)
+  })
+
   it('a stream nobody closes ends at its greatest age, renewed or not', async () => {
     const stream = await opened()
     clock += MAX_AGE_MS
     await sessions.renew({ streamId: stream.streamId, userId: 'ann' })
     await sessions.tick()
     expect(await sessions.renew({ streamId: stream.streamId, userId: 'ann' })).toEqual({
-      ...{ state: 'ended', endReason: 'max-age' },
+      ...{ state: 'ended', endReason: 'max-age', waitingFor: null },
     })
   })
 

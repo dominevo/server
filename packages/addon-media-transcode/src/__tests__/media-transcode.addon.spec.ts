@@ -13,9 +13,10 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AddonContext, IMediaTranscodeProvider } from '@dominevo/types'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { type AddonContext, type IMediaTranscodeProvider, nodePin } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaTranscodeAddon } from '../media-transcode.addon.js'
+import { IN_A_ROW, READ_EVERY_MS } from '../detection-guard.js'
 import { SETTINGS_CAP } from '../settings.js'
 import { type AddonWorld, addonContext, type RecordingLogger, until } from './fixtures.js'
 
@@ -216,6 +217,64 @@ describe('the addon', () => {
     expect(world.store['tempFolder']).toBe(chosen)
     await choose('')
     expect(world.store['tempFolder']).toBe('')
+  })
+
+  const childThatStays = (): void => {
+    world.ffmpegPath = join(root, 'stays.sh')
+    writeFileSync(world.ffmpegPath, '#!/bin/sh\nexec sleep 60\n')
+    chmodSync(world.ffmpegPath, 0o755)
+  }
+
+  it('takes two conversions at once unless told otherwise, and refuses a number it cannot follow', async () => {
+    childThatStays()
+    const { provider } = await boot()
+    const start = (userId: string) => provider.start({ ...START, userId })
+    expect(await start('ann')).toMatchObject({ ok: true })
+    expect(await start('bob')).toMatchObject({ ok: true })
+    expect(await start('cid')).toMatchObject({ ok: false, slots: { used: 2, limit: 2 } })
+    const set = (maxConversions: unknown) =>
+      addon?.updateScopedSettings('cluster', SETTINGS_CAP, { maxConversions })
+    for (const wrong of [0, 9, 1.5, '3', null])
+      await expect(set(wrong)).rejects.toThrow('from 1 to 8')
+    await set(3)
+    expect(await start('cid')).toMatchObject({ ok: true })
+  })
+
+  it('watches the detection of its own node, and gives way to it', async () => {
+    childThatStays()
+    const asked: unknown[] = []
+    let inferenceMs = 50
+    world.detection = async (options) => {
+      asked.push(options)
+      return [{ deviceId: 7, phase: 'active', avgInferenceTimeMs: inferenceMs, queueDepth: 0 }]
+    }
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      const { provider } = await boot()
+      await until(() => asked.length === 1, 'it reads at once')
+      expect(asked[0]).toEqual(nodePin('hub'))
+      const first = await provider.start(START)
+      if (!first.ok) throw new Error('refused')
+      inferenceMs = 90
+      const slowReadings = async (): Promise<void> => {
+        for (let i = 0; i < IN_A_ROW; i += 1) {
+          await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
+          await provider.renew({ streamId: first.streamId, userId: 'ann' })
+        }
+      }
+      await slowReadings()
+      const bob = { ...START, userId: 'bob' }
+      expect(await provider.start(bob)).toMatchObject({ ok: false, reason: 'detection-busy' })
+      await slowReadings()
+      expect(await provider.renew({ streamId: first.streamId, userId: 'ann' })).toMatchObject({
+        endReason: 'detection-busy',
+      })
+      expect(vi.getTimerCount()).toBeGreaterThan(0)
+      await addon?.shutdown()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a shutdown ends the streams and their children', async () => {
