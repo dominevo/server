@@ -1,5 +1,11 @@
-import type { Stay } from '@dominevo/types'
-import { DataTable, DeviceStaysTable, StatusBadge, type DataColumn } from '@dominevo/ui-library'
+import type { DeviceHistoryQueryManyEntry, Stay } from '@dominevo/types'
+import {
+  DataTable,
+  DeviceStaysTable,
+  HistoryCutNote,
+  StatusBadge,
+  type DataColumn,
+} from '@dominevo/ui-library'
 import { FIXTURE_ROWS, FX, type FixtureRow } from './fixtures'
 import { listEntry, type GalleryEntry } from './gallery-model'
 
@@ -66,6 +72,11 @@ const STAYS: readonly Stay[] = [
 ]
 
 const noop = (): void => undefined
+
+/** One answer of a history read that was cut: the only case in which the note is drawn. */
+const CUT_ANSWERS: readonly DeviceHistoryQueryManyEntry[] = [
+  { ok: true, result: { resolution: 'raw', series: [], truncated: true } },
+]
 
 export const DATA_ENTRIES: readonly GalleryEntry[] = [
   listEntry(
@@ -141,4 +152,5 @@ export const DATA_ENTRIES: readonly GalleryEntry[] = [
       ),
     ],
   ]),
+  listEntry('HistoryCutNote', [['State=cut', () => <HistoryCutNote entries={CUT_ANSWERS} />]]),
 ]
