@@ -6,7 +6,7 @@
  * door behind it (the hub's registry row, the group rules of `createGroupDoor`: the owner stamp, the
  * member rule of D1218, the limit per owner), and add in front of it:
  *
- *  - who: {@link personOf}, from the caller the hub stamped and never from the input;
+ *  - who: `personOf` (`own-person.ts`), from the caller the hub stamped and never from the input;
  *  - what: the input is parsed again, strictly. The router lets an unknown top-level key through,
  *    so a `kind` or an owner in the input is refused here and not ignored;
  *  - whose: {@link requireOwnGroup}, one refusal for a group of somebody else and for none at all.
@@ -19,18 +19,14 @@ import {
   type CapCaller,
   type CreateOwnGroupInput,
   CreateOwnGroupInputSchema,
-  forbiddenError,
   GroupImageSchema,
   groupMembersOf,
   groupScopeOf,
   HexColorSchema,
-  type ICapabilityRegistry,
   type IIntegrationInstancesProvider,
   type INotificationGroupsProvider,
   type IntegrationInstance,
   type IScopedLogger,
-  integrationInstancesCapability,
-  NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
   NotificationGlyphSchema,
   type OwnGroup,
@@ -42,80 +38,30 @@ import {
 import type { z } from 'zod'
 import { requireGroupAccess } from './group-access.js'
 import { groupError } from './group-errors.js'
-import { GroupSendLimiter } from './group-send-limiter.js'
+import {
+  admitPerson,
+  type OwnCallLimits,
+  type OwnThings,
+  parseStrictly,
+  type Person,
+  shownSetting,
+} from './own-person.js'
 
-/** How often one person may call the methods of their own, reads and writes apart. */
-export interface OwnGroupLimits {
-  readonly read: Pick<GroupSendLimiter, 'admit'>
-  readonly write: Pick<GroupSendLimiter, 'admit'>
-}
-
-/** A form saved again and again fits; a loop does not. In memory, one bucket per person. */
-export function ownGroupLimits(): OwnGroupLimits {
-  return {
-    read: new GroupSendLimiter({ burst: 60, refillMs: 1_000 }),
-    write: new GroupSendLimiter({ burst: 20, refillMs: 3_000 }),
-  }
-}
+const OWN_GROUPS: OwnThings = { one: 'own group', many: 'notification groups', error: groupError }
 
 export interface OwnGroupsDeps {
   readonly groups: { readonly getById: (id: string) => Promise<Target | null> }
   /** The REGISTERED instances door of the groups, with its hub half; throws while there is none. */
   readonly door: () => IIntegrationInstancesProvider
-  readonly limits: OwnGroupLimits
+  readonly limits: OwnCallLimits
   readonly now?: () => number
   readonly logger: IScopedLogger
-}
-
-/**
- * The groups' own instances as the hub REGISTERED them, with the hub half of a create, a change and
- * a delete (the registry row, the link guard, the events). The in-process api does not answer those
- * calls, it sends them on to the mesh, so the registry is asked (as `core-blocks` does).
- */
-export function registeredGroupDoor(
-  registry: Pick<ICapabilityRegistry, 'getProviderByAddon'> | undefined,
-): IIntegrationInstancesProvider {
-  const door = registry?.getProviderByAddon<IIntegrationInstancesProvider>(
-    integrationInstancesCapability.name,
-    NOTIFIER_GROUP_ADDON_ID,
-  )
-  if (door === undefined || door === null) {
-    throw new Error('The notification groups are not ready yet: try again in a moment')
-  }
-  return door
 }
 
 export type OwnGroupsProvider = Pick<
   INotificationGroupsProvider,
   'listOwn' | 'createOwn' | 'updateOwn' | 'deleteOwn'
 >
-
-/** The person behind a call: what they are allowed as an administrator does not travel with them. */
-interface Person {
-  readonly caller: CapCaller
-}
-
-/** The longest setting name a refusal repeats back. */
-const SETTING_NAME_MAX = 60
-
-function personOf(caller: CapCaller | undefined, action: string, logger: IScopedLogger): Person {
-  const refuse = (reason: string): never => {
-    logger.warn(`own group ${action} refused: ${reason}`, { meta: { by: caller?.userId ?? null } })
-    throw forbiddenError(reason)
-  }
-  if (caller === undefined || caller.userId === '') return refuse('sign in first')
-  if (caller.deviceBinding !== undefined) {
-    return refuse('a device credential has no notification groups of its own')
-  }
-  if (caller.shareView === true || caller.viaToken === true) {
-    return refuse('only a signed-in person has notification groups of their own')
-  }
-  // The hub stamps an administrator who signed in, and gives everybody else who did a feature list. A token has neither.
-  if (caller.isAdmin ? caller.interactive !== true : caller.features === undefined) {
-    return refuse('only a signed-in person has notification groups of their own')
-  }
-  return { caller: { userId: caller.userId, isAdmin: false } }
-}
 
 /**
  * Theirs is the MARKED group. An unmarked one is a house group, made by an administrator with
@@ -138,41 +84,22 @@ function valuesOf(settings: OwnGroupSettings): Record<string, unknown> {
 
 export function createOwnGroups(deps: OwnGroupsDeps): OwnGroupsProvider {
   const { logger } = deps
-
-  /** Who calls, and whether they may again so soon: before anything is read or parsed. */
-  function admitted(
+  const admitted = (
     caller: CapCaller | undefined,
     action: string,
-    bucket: keyof OwnGroupLimits,
-  ): Person {
-    const person = personOf(caller, action, logger)
-    const { userId } = person.caller
-    const verdict = deps.limits[bucket].admit(userId, (deps.now ?? Date.now)())
-    if (verdict.allowed) return person
-    logger.warn(`own group ${action} refused: rate limited`, {
-      meta: { by: userId, retryAfterMs: verdict.retryAfterMs },
-    })
-    throw groupError('rate-limited', Math.ceil(verdict.retryAfterMs / 1000))
-  }
+    bucket: keyof OwnCallLimits,
+  ): Person => admitPerson(deps, OWN_GROUPS, caller, action, bucket)
 
   function refuseSetting(setting: string, action: string, person: Person): never {
-    const named = setting.slice(0, SETTING_NAME_MAX)
+    const named = shownSetting(setting)
     logger.warn(`own group ${action} refused: a setting it may not carry`, {
       meta: { by: person.caller.userId, setting: named },
     })
     throw groupError('setting-refused', 0, named)
   }
 
-  /** The input without the caller, parsed strictly: an unknown key is refused by its name. */
-  function parsed<T>(schema: z.ZodType<T>, input: object, action: string, person: Person): T {
-    const { caller: _caller, ...sent } = { caller: undefined, ...input }
-    const read = schema.safeParse(sent)
-    if (read.success) return read.data
-    const issue = read.error.issues[0]
-    const setting =
-      issue?.code === 'unrecognized_keys' ? issue.keys.join(', ') : (issue?.path ?? []).join('.')
-    return refuseSetting(setting === '' ? 'input' : setting, action, person)
-  }
+  const parsed = <T>(schema: z.ZodType<T>, input: object, action: string, person: Person): T =>
+    parseStrictly(schema, input, (setting) => refuseSetting(setting, action, person))
 
   /**
    * "Only while the alarm is armed" would tell a person the state of a panel nobody checked they may

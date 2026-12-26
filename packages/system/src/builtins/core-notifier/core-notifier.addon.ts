@@ -18,6 +18,7 @@ import {
   listNotificationTargets,
   listNotificationTargetsFrom,
   NOTIFIER_GROUP_ADDON_ID,
+  NOTIFIERS_ADDON_ID,
   NotificationTargetStore,
   notificationGroupsCapability,
   notificationOutputCapability,
@@ -47,7 +48,9 @@ import {
 import { readMemberKinds } from './member-kinds.js'
 import { memberKindsSource } from './member-kinds-source.js'
 import { MemberLedger } from './member-ledger.js'
-import { createOwnGroups, ownGroupLimits, registeredGroupDoor } from './own-groups.js'
+import { createOwnGroups } from './own-groups.js'
+import { createOwnNotifiers, ownNotifierLimits } from './own-notifiers.js'
+import { ownCallLimits, registeredInstancesDoor } from './own-person.js'
 
 export class CoreNotifierAddon extends BaseAddon {
   readonly id: string = NOTIFIER_GROUP_ADDON_ID
@@ -134,12 +137,21 @@ export class CoreNotifierAddon extends BaseAddon {
       groups: store,
       images,
       codes,
-      own: createOwnGroups({
-        groups: store,
-        door: () => registeredGroupDoor(this.ctx.kernel.capabilityRegistry),
-        limits: ownGroupLimits(),
-        logger,
-      }),
+      own: {
+        ...createOwnGroups({
+          groups: store,
+          door: () =>
+            registeredInstancesDoor(this.ctx.kernel.capabilityRegistry, NOTIFIER_GROUP_ADDON_ID),
+          limits: ownCallLimits(),
+          logger,
+        }),
+        ...createOwnNotifiers({
+          door: () =>
+            registeredInstancesDoor(this.ctx.kernel.capabilityRegistry, NOTIFIERS_ADDON_ID),
+          limits: ownNotifierLimits(),
+          logger,
+        }),
+      },
       artifacts: {
         importUrl: (input) => api.artifacts.importUrl.mutate(input),
         setOwned: (input) => api.artifacts.setOwned.mutate(input),

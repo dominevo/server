@@ -2993,6 +2993,21 @@ export const useNotificationGroupsUpdateOwn: typeof trpc.notificationGroups.upda
 /** Generated alias around `trpc.notificationGroups.deleteOwn.useMutation`. */
 export const useNotificationGroupsDeleteOwn: typeof trpc.notificationGroups.deleteOwn.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.deleteOwn.useMutation)
 
+/** Generated alias around `trpc.notificationGroups.listOwnNotifiers.useQuery`. */
+export const useNotificationGroupsListOwnNotifiers: typeof trpc.notificationGroups.listOwnNotifiers.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.listOwnNotifiers.useQuery)
+
+/** Generated alias around `trpc.notificationGroups.createOwnNotifier.useMutation`. */
+export const useNotificationGroupsCreateOwnNotifier: typeof trpc.notificationGroups.createOwnNotifier.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.createOwnNotifier.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.updateOwnNotifier.useMutation`. */
+export const useNotificationGroupsUpdateOwnNotifier: typeof trpc.notificationGroups.updateOwnNotifier.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.updateOwnNotifier.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.deleteOwnNotifier.useMutation`. */
+export const useNotificationGroupsDeleteOwnNotifier: typeof trpc.notificationGroups.deleteOwnNotifier.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.deleteOwnNotifier.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.testOwnNotifier.useMutation`. */
+export const useNotificationGroupsTestOwnNotifier: typeof trpc.notificationGroups.testOwnNotifier.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.testOwnNotifier.useMutation)
+
 /** Generated alias around `trpc.notificationOutput.listTargetKinds.useQuery`. */
 export const useNotificationOutputListTargetKinds: typeof trpc.notificationOutput.listTargetKinds.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOutput.listTargetKinds.useQuery)
 
