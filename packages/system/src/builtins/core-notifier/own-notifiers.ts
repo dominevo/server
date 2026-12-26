@@ -18,6 +18,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import {
   type CapCaller,
+  classifySecretWrite,
   CreateOwnNotifierInputSchema,
   type IIntegrationInstancesProvider,
   type INotificationGroupsProvider,
@@ -240,6 +241,15 @@ function sameSetting(form: KindForm, key: string, sent: unknown, stored: unknown
   return String(a) === String(b)
 }
 
+/**
+ * A password typed again: text the store would write as a new secret. A redaction token is text too,
+ * but the store reads it as "keep the stored one", so it counts as nothing typed.
+ */
+function isTypedSecret(value: unknown): boolean {
+  const intent = classifySecretWrite(value)
+  return intent.kind === 'set' && intent.value.trim() !== ''
+}
+
 /** What a change does to the account, for `secretsToRetype`. */
 function accountChangeOf(
   form: KindForm,
@@ -247,7 +257,7 @@ function accountChangeOf(
   stored: StoredSettings,
 ): NotifierAccountChange {
   const typedSecrets = Object.entries(settings).flatMap(([key, value]) =>
-    form.secrets.has(key) && typeof value === 'string' && value.trim() !== '' ? [key] : [],
+    form.secrets.has(key) && isTypedSecret(value) ? [key] : [],
   )
   const changed = Object.entries(settings).flatMap(([key, value]) => {
     // A password is kept by an empty value and by what was shown; anything else replaces or clears it.

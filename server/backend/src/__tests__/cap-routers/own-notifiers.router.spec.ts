@@ -517,6 +517,9 @@ describe('own notifiers through the router', () => {
       { ...elsewhere, [secret]: '' },
       { ...elsewhere, [secret]: shown },
       { ...elsewhere, [secret]: before?.formValues[secret] },
+      // Text the store reads as "keep the stored secret".
+      { ...elsewhere, [secret]: '***' },
+      { ...elsewhere, [secret]: '__dominevo_redacted__' },
     ]) {
       expect(await change(world, id, { settings })).toMatchObject({
         ok: false,
