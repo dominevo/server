@@ -19,7 +19,7 @@
  * and holding the exclusions are the panel's and the centre's.
  */
 
-import type { AlarmArmMode, NcConditions } from '@dominevo/types'
+import { ALARM_OPEN_DEVICES_CODE, type AlarmArmMode, type NcConditions } from '@dominevo/types'
 import { z } from 'zod'
 import { armedStateFor } from './alarm-mode-coverage.js'
 
@@ -203,6 +203,8 @@ export function decideArm(input: NcAlarmArmDecisionInput): NcAlarmArmVerdict {
  */
 export class NcAlarmArmRefusedError extends Error {
   readonly code = 'alarm-arm-refused'
+  /** What survives a process hop: a device tile reads it to say why (planning#1622). */
+  readonly i18nCode = ALARM_OPEN_DEVICES_CODE
   readonly mode: AlarmArmMode
   readonly blocking: readonly NcAlarmOpenDevice[]
 

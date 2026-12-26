@@ -46,6 +46,9 @@ const REFUSALS: Readonly<Record<TileRunRefusal, string>> = {
   stale: 'dashboards.tile.refused.stale',
   'invalid-value': 'dashboards.tile.refused.invalidValue',
   unavailable: 'dashboards.tile.refused.unavailable',
+  'outside-schedule': 'dashboards.tile.refused.outsideSchedule',
+  'changed-meanwhile': 'dashboards.tile.refused.changedMeanwhile',
+  'open-devices': 'dashboards.tile.refused.openDevices',
 }
 
 const CONFIRMS: Readonly<Record<TileConfirm, string>> = {

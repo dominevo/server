@@ -32,6 +32,9 @@ import {
 import type { GridPresets } from './grid-presets.js'
 import type { WidgetLibrary, LibraryActor } from './widget-library.js'
 import {
+  ALARM_CHANGED_MEANWHILE_CODE,
+  ALARM_OPEN_DEVICES_CODE,
+  ALARM_OUTSIDE_SCHEDULE_CODE,
   callGuarded,
   IconKeySchema,
   resolveStandInChild,
@@ -220,6 +223,13 @@ const SATISFIED_STATES: Readonly<Record<string, readonly string[]>> = {
 
 /** What the caller is told when a list cannot be built; the cause is in the log. */
 const UNAVAILABLE = 'device tiles are unavailable'
+
+/** The coded failures of a device command that a tile names; any other one is `unavailable` (planning#1622). */
+const COMMAND_REFUSALS: ReadonlyMap<string, TileRunRefusal> = new Map<string, TileRunRefusal>([
+  [ALARM_OUTSIDE_SCHEDULE_CODE, 'outside-schedule'],
+  [ALARM_CHANGED_MEANWHILE_CODE, 'changed-meanwhile'],
+  [ALARM_OPEN_DEVICES_CODE, 'open-devices'],
+])
 
 /** The one `view` path every tile read is judged by. */
 const VIEW_PATH = 'heroLayout.getHeroModel'
@@ -1619,7 +1629,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
     }
     if (ran.status === 'failed') {
-      return refuse(authority, 'unavailable', 'the device command failed', {
+      const reason = COMMAND_REFUSALS.get(ran.code ?? '') ?? 'unavailable'
+      return refuse(authority, reason, 'the device command failed', {
         targetDeviceId: targetId,
         action: what,
         error: ran.error,

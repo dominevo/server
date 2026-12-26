@@ -16339,7 +16339,10 @@
         "phoneLocked": "Sblocca prima il telefono",
         "stale": "Lo stato è cambiato, riprova",
         "invalidValue": "Valore non accettato",
-        "unavailable": "Ora non è possibile"
+        "unavailable": "Ora non è possibile",
+        "outsideSchedule": "Non inserito: fuori orario",
+        "changedMeanwhile": "Non inserito: l'allarme è cambiato",
+        "openDevices": "Non inserito: qualcosa è aperto"
       },
       "notConnected": "Non inviato: l'hub non è connesso",
       "outcomeUnknown": "Nessuna risposta: forse è stato eseguito",

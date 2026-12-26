@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
 - An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
+- A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
 
 ## [0.1.150] - 2026-12-25
 

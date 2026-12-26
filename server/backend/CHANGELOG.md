@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Log lines about a refused request name the addon's plane only, never the token in the address
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
 - An alarm notification too large for a phone keeps Disarm as its last button (#1550)
-- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done
+- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done: the remaining steps of an action that does it do not run
+- A device tile, the watch included, says why an alarm was not armed instead of a plain not possible
 
 ## [0.1.220] - 2026-12-25
 

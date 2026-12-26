@@ -11446,7 +11446,7 @@ Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
 
 ### `TileRunRefusalSchema`
 
-Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-value" \| "unavailable"`
+Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-value" \| "unavailable" \| "outside-schedule" \| "changed-meanwhile" \| "open-devices"`
 
 ### `TileRunResultSchema`
 
