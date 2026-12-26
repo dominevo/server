@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Conditions show the states of a device by their name in your language, for example a lock that is unlocked
+- An arm dropped because the alarm changed meanwhile no longer reads as a refused Arm anyway (#1550)
 
 ## [0.1.176] - 2026-12-25
 
