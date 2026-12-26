@@ -236,6 +236,59 @@ describe('the row actions (planning#1422, D)', () => {
     expect(t.rowActions?.[0]?.keep).toBe(true)
     expect(actionIds(t)).toEqual(['pause', 'dock'])
   })
+  describe('a robot whose command is not the one its state leads with (planning#1422)', () => {
+    const vacuumIn = (state: string, choice: { primaryControl: string } | null = null) =>
+      tileOf(
+        DeviceType.Vacuum,
+        ['vacuum-control'],
+        {
+          'vacuum-control': {
+            state,
+            batteryLevel: 64,
+            fanSpeed: 'turbo',
+            availableFanSpeeds: ['quiet', 'turbo'],
+            progress: null,
+            errorCode: null,
+            errorLabel: null,
+            lastChangedAt: 0,
+          },
+        },
+        {},
+        choice,
+      )
+    it('a paused vacuum resumes from its tile and its row', () => {
+      const t = vacuumIn('paused')
+      expect(t.primary?.id).toBe('resume')
+      expect(actionIds(t)).toEqual(['resume', 'dock'])
+    })
+    it('a paused mower resumes from its tile and its row', () => {
+      const t = tileOf(DeviceType.LawnMower, ['lawn-mower-control'], {
+        'lawn-mower-control': {
+          activity: 'paused',
+          batteryLevel: 64,
+          progress: null,
+          currentCode: null,
+          currentCodeLabel: null,
+          severity: 'info',
+          lastChangedAt: 0,
+        },
+      })
+      expect(t.primary?.id).toBe('resume')
+      expect(actionIds(t)).toEqual(['resume', 'dock'])
+    })
+    it('a returning vacuum offers Pause on its row, and leads with it once Start and pause is chosen', () => {
+      expect(vacuumIn('returning').primary).toBeNull()
+      expect(actionIds(vacuumIn('returning'))).toEqual(['pause'])
+      const chosen = vacuumIn('returning', { primaryControl: 'start' })
+      expect(chosen.primary?.id).toBe('pause')
+      expect(actionIds(chosen)).toEqual(['pause'])
+    })
+    it('the other states keep their actions', () => {
+      expect(actionIds(vacuumIn('docked'))).toEqual(['start'])
+      expect(actionIds(vacuumIn('cleaning'))).toEqual(['pause', 'dock'])
+      expect(actionIds(vacuumIn('idle'))).toEqual(['start', 'dock'])
+    })
+  })
   it('a media player leads with the volume block and its mute, then play, then skip', () => {
     const t = tileOf(
       DeviceType.MediaPlayer,

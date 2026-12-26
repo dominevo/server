@@ -603,9 +603,14 @@ export function projectDeviceTile(
   let primary = automatic
   if (live && swapsPrimary) {
     const head = TILE_ACTION_IDS.find((id) => id === chosenControl.id)
-    const promoted =
-      head === undefined ? null : primaryOf(model, identity, head, confirmOfAction(identity, head))
-    if (promoted !== null && (promoted.action !== null || promoted.gated)) primary = promoted
+    // The head, else the command of its group the state offers: Start and pause is Pause on a robot that returns.
+    const offered = (TILE_TOGGLE_GROUPS[chosenControl.id] ?? []).filter(
+      (id) => id !== head && tileHeroAction(model, identity.kind, id) !== null,
+    )
+    const promoted = [...(head === undefined ? [] : [head]), ...offered]
+      .map((id) => primaryOf(model, identity, id, confirmOfAction(identity, id)))
+      .find((p) => p.action !== null || p.gated)
+    if (promoted !== undefined) primary = promoted
   }
   const chosenValue =
     ctx.ownValue ??

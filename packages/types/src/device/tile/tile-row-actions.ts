@@ -293,7 +293,12 @@ function unitsOf(input: TileRowInput): readonly TileRowUnitDraft[] {
       return alarmUnits(input)
     case 'vacuum':
     case 'mower':
-      return leadUnit(input, allOf(input, ['dock']), true)
+      // A robot on its way back leads with nothing, and can still be paused.
+      return leadUnit(
+        input,
+        allOf(input, input.state === 'returning' ? ['pause', 'dock'] : ['dock']),
+        true,
+      )
     case 'media':
       return [
         ...stepperUnit(input, 'setLevel', toggleControl(input, 'volume.mute')),

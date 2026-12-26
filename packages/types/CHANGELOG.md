@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
+
 ### Changed
 
 - CapCaller says when an administrator signed in themselves (interactive)
@@ -14,9 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notifier kind declares what a person who is not an administrator may do with it
 - The settings store refuses a filter with a condition it does not know, instead of ignoring it
 
-### Added
+### Fixed
 
-- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
+- A paused robot vacuum or mower offers Resume again on its tile and row; a vacuum returning to its base offers Pause, also when Start and pause is its chosen button
 
 ## [0.1.154] - 2026-12-26
 

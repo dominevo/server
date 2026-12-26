@@ -71,13 +71,13 @@ export const TILE_ACTION_SOURCES: Readonly<Record<TileKind, SourceMap>> = {
   },
   vacuum: {
     start: [row('vacuum.start')],
-    resume: [row('vacuum.start')],
+    resume: [row('vacuum.resume')],
     pause: [row('vacuum.pause')],
     dock: [row('vacuum.base')],
   },
   mower: {
     start: [row('mower.start')],
-    resume: [row('mower.start')],
+    resume: [row('mower.resume')],
     pause: [row('mower.pause')],
     dock: [row('mower.dock')],
   },
