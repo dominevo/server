@@ -2709,12 +2709,12 @@ export {
 } from './notification/open-target.js'
 
 // ── Notification degrade engine (pure, capability-gated) ────────────
+export { cutWithEllipsis } from './notification/character-cut.js'
 export {
   type BesideBody,
   type PreparedAction,
   type PreparedAttachment,
   type PreparedNotification,
-  cutWithEllipsis,
   prepareNotification,
   type PrepareOptions,
   type ResolvedLevel,

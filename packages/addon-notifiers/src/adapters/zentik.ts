@@ -129,7 +129,7 @@ function bodyFor(prepared: PreparedNotification): string {
 /**
  * `title` is a REQUIRED, `@MaxLength(100)` backend field — always emit a
  * non-empty, clamped value: the notification title if present, else the body
- * (first 100 chars), else the app-name constant.
+ * (cut to 100 chars), else the app-name constant.
  */
 function titleFor(prepared: PreparedNotification): string {
   const raw =
@@ -138,7 +138,7 @@ function titleFor(prepared: PreparedNotification): string {
       : prepared.body.length > 0
         ? prepared.body
         : FALLBACK_TITLE
-  return raw.slice(0, TITLE_MAX_LEN)
+  return cutWithEllipsis(raw, TITLE_MAX_LEN)
 }
 
 /**

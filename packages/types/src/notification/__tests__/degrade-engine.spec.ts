@@ -5,7 +5,8 @@ import {
   NotificationSchema,
   type TargetKindCaps,
 } from '../../capabilities/notification-output.cap.js'
-import { cutWithEllipsis, prepareNotification } from '../degrade-engine.js'
+import { cutWithEllipsis } from '../character-cut.js'
+import { prepareNotification } from '../degrade-engine.js'
 import { htmlToText, markdownToText, resolveFormat, transcodeBody } from '../format-transcode.js'
 
 const ART = `art_${'A'.repeat(22)}`
@@ -380,6 +381,7 @@ describe('body overflow truncate / split', () => {
     ['an emoji of two units', 'abc😀def', 4, ['abc', '😀de', 'f']],
     ['a joined emoji', 'ab👩‍🚒cd', 5, ['ab', '👩‍🚒', 'cd']],
     ['a flag', 'abc🇮🇹d', 5, ['abc', '🇮🇹d']],
+    ['the flag of a region', 'ab🏴󠁧󠁢󠁳󠁣󠁴󠁿', 15, ['ab', '🏴󠁧󠁢󠁳󠁣󠁴󠁿']],
     ['an accent written apart', 'abce\u0301f', 4, ['abc', 'e\u0301f']],
     ['one longer than the limit', '👩‍🚒', 2, ['👩', '‍', '🚒']],
   ])('never cuts %s in two, and loses nothing', (_, body, bodyMaxLen, parts) => {

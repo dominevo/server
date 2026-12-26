@@ -60,7 +60,7 @@ model's prose is never the whole sentence.
 Every answer carries a **word cap**. The rule may author one; absent, it is
 derived from the DELIVERY TARGET's declared `TargetKindCaps.bodyMaxLen` — the
 same number the degrade engine truncates the body on — logarithmically, so
-zentik (500) gets 12 words and a webhook gets 120. Words, not lines: a model
+pushover (1024) gets 24 words and a webhook gets 120. Words, not lines: a model
 counts lines badly and a notification wraps itself.
 
 **Language is per RULE**, defaulting to the hub's text language. Never per
