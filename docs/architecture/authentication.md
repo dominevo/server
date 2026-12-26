@@ -335,8 +335,9 @@ administrator. `oauthVerifyAccessToken` stays on the router because addons that 
 account link call it through `ctx.api`, a path that carries no session and passes no
 router gate. For the same reason `internal: true` keeps a method off the router and not away
 from the addon code of the hub, which is trusted. **Another node is not**: a paired agent is
-refused the seven, on the forward (`$hub-cap-fwd`) and by not publishing them on the mesh
-(`server/backend/src/core/moleculer/hub-only-methods.ts`, which reads the `internal` flag).
+refused every method of the capabilities that decide who can sign in, except the few it was
+granted (`server/backend/src/core/moleculer/agent-sign-in-grant.ts`,
+[D1266](../decisions/adr-1266-another-node-is-refused-the-sign-in-capabilities-unless-a-method-is-granted.md)).
 No method of the capability answers a password hash.
 
 **What the audit says about a sign-in handed over.** `handoff-code-minted`,

@@ -489,10 +489,13 @@ credentials. One read of it is, by path: `auth.usersWhoSeeDevice`
 `auth` procedure is refused at once by name, and another node is refused the
 read both on `$core-caps` and at the entry of `$hub-cap-fwd` (`refuseCall`):
 the forward re-issues a call from the hub's broker, so past that point its
-origin reads as the hub. `refuseCall` also refuses the `internal` methods of
-`user-management` (password and TOTP checks, account-link codes). An agent can
-call an in-process addon's published action without the forward, so
-`hubAddonService` does not publish those either (`hub-only-methods.ts`). `live`
+origin reads as the hub. `refuseCall` also refuses the sign-in
+capabilities (`user-management`, `user-passkeys`, `sso-bridge`, `auth-provider`,
+`device-credentials`, `live-view-link`) unless `AGENT_SIGN_IN_GRANT` names the
+method (D1266). An agent can call an in-process addon's published action without
+the forward, so `hubAddonService` asks the same question before each action. The
+error's `data.reason` is `sign-in-capability-is-hub-only`, and the hub warns once
+per node and method. `live`
 and `systemEvents` are excluded for a different reason — they are hub-only push
 streams, and `NEVER_BRIDGED_CAPS` in
 `packages/system/src/kernel/moleculer/trpc-links.ts` fast-fails them on the

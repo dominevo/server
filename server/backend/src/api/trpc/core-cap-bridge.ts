@@ -25,7 +25,10 @@ import {
 } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { Errors, type ServiceSchema } from 'moleculer'
-import { isHubOnlyMethod } from '../../core/moleculer/hub-only-methods.js'
+import {
+  isRefusedToAgents,
+  SIGN_IN_REFUSAL_REASON,
+} from '../../core/moleculer/agent-sign-in-grant.js'
 import {
   authorizeRemoteUpdatePackage,
   type RemoteUpdateGrantDeps,
@@ -153,12 +156,17 @@ function remotePrivilegeKey(nodeId: string, path: string): string {
   return `${nodeId}\0${path}`
 }
 
-function warnRemotePrivilegeOnce(nodeId: string, path: string, message: string): void {
+function warnRemotePrivilegeOnce(
+  nodeId: string,
+  path: string,
+  message: string,
+  named: Readonly<Record<string, string>> = {},
+): void {
   const key = remotePrivilegeKey(nodeId, path)
   if (remotePrivilegeObserved.has(key)) return
   remotePrivilegeObserved.add(key)
   remotePrivilegeLogSink?.warn(message, {
-    meta: { nodeId, path, principal: `node:${nodeId}` },
+    meta: { nodeId, path, principal: `node:${nodeId}`, ...named },
   })
 }
 
@@ -237,9 +245,12 @@ export function coreCallRefusal(capName: string, method: string): string | null 
 }
 
 /**
- * The refusal of a call another node sent through `$hub-cap-fwd`, or `null`: a
- * {@link BRIDGED_CORE_PATHS} read, or a `user-management` method only the hub may call
- * ({@link isHubOnlyMethod}). The forward re-issues the call from the hub's own broker, so by the time it reaches
+ * The refusal of a call another node made to a hub capability, or `null`: a
+ * {@link BRIDGED_CORE_PATHS} read, or a method of a sign-in capability that node was not granted
+ * ({@link isRefusedToAgents}). Asked at both ways in: `$hub-cap-fwd`, and the service of an addon in
+ * the hub process.
+ *
+ * The forward re-issues the call from the hub's own broker, so by the time it reaches
  * `$core-caps` its origin reads as the hub and the per-node check there cannot see the agent.
  */
 export function remoteForwardRefusal(
@@ -248,13 +259,26 @@ export function remoteForwardRefusal(
   senderNodeId: string | null,
 ): Error | null {
   const path = corePathOf(capName, method)
-  if (!BRIDGED_CORE_PATHS.has(path) && !isHubOnlyMethod(capName, method)) return null
+  const signIn = isRefusedToAgents(capName, method)
+  if (!signIn && !BRIDGED_CORE_PATHS.has(path)) return null
   const sender = senderNodeId ?? 'unknown'
-  observeRemotePrivilegeRefused(sender, path)
+  if (signIn) {
+    warnRemotePrivilegeOnce(
+      sender,
+      path,
+      `mesh privilege: node:${sender} called ${path} (refused; sign-in capability)`,
+      { capability: capName, method, reason: SIGN_IN_REFUSAL_REASON },
+    )
+  } else {
+    observeRemotePrivilegeRefused(sender, path)
+  }
   return new Errors.MoleculerClientError(
     `"${path}" is not callable from another node (caller "${sender}")`,
     403,
     CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+    signIn
+      ? { reason: SIGN_IN_REFUSAL_REASON, nodeId: sender, capability: capName, method }
+      : undefined,
   )
 }
 
