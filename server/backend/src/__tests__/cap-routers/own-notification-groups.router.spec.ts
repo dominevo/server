@@ -30,10 +30,8 @@ import { createGroupQueue } from '../../../../../packages/system/src/builtins/co
 import { GroupSendLimiter } from '../../../../../packages/system/src/builtins/core-notifier/group-send-limiter.js'
 import { createGroupDoor } from '../../../../../packages/system/src/builtins/core-notifier/group-instances.js'
 import { withGroupLook } from '../../../../../packages/system/src/builtins/core-notifier/group-look-instances.js'
-import {
-  createOwnGroups,
-  registeredGroupDoor,
-} from '../../../../../packages/system/src/builtins/core-notifier/own-groups.js'
+import { createOwnGroups } from '../../../../../packages/system/src/builtins/core-notifier/own-groups.js'
+import { registeredInstancesDoor } from '../../../../../packages/system/src/builtins/core-notifier/own-person.js'
 import { makeRecordsWorld } from '../../../../../packages/system/src/builtins/sqlite-storage/__tests__/support/records-world.js'
 import { integrationRegistryRecordKinds } from '../../../../../packages/system/src/builtins/sqlite-storage/integration-record-kinds.js'
 import type { TrpcContext } from '../../api/trpc/trpc.context.js'
@@ -210,7 +208,7 @@ async function makeWorld(): Promise<World> {
   capabilities.registerProvider('integration-instances', ADDON, door)
   const provider = createOwnGroups({
     groups: store,
-    door: () => registeredGroupDoor(capabilities),
+    door: () => registeredInstancesDoor(capabilities, ADDON),
     // How often a person may ask is the subject of `own-groups.spec.ts`.
     limits: { read: FREELY, write: FREELY },
     now: () => 0,

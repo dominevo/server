@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
 - CapCaller says when an administrator signed in themselves (interactive)
+- notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
 
 ## [0.1.150] - 2026-12-25
 

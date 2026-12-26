@@ -17,6 +17,13 @@ import {
   OwnGroupSchema,
   UpdateOwnGroupInputSchema,
 } from '../notification/own-groups.js'
+import {
+  CreateOwnNotifierInputSchema,
+  OwnNotifierRefSchema,
+  OwnNotifierSchema,
+  OwnNotifierTestResultSchema,
+  UpdateOwnNotifierInputSchema,
+} from '../notification/own-notifiers.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
@@ -215,6 +222,54 @@ export const notificationGroupsCapability = {
       auth: 'protected',
       kind: 'mutation',
       access: 'delete',
+      caller: 'required',
+    }),
+    /**
+     * The caller's OWN notifiers, their secrets shown as set or not set.
+     *
+     * planning#1600: the instances of the `notifiers` addon are read and written by
+     * administrators only, so a person reaches theirs here, admitted exactly like `listOwn`.
+     */
+    listOwnNotifiers: method(z.object({}), z.object({ notifiers: z.array(OwnNotifierSchema) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /**
+     * Create a notifier of the caller. Refused `setting-refused` for a value the form of its kind
+     * does not have, `limit-reached` at the most notifiers one person may have.
+     */
+    createOwnNotifier: method(CreateOwnNotifierInputSchema, z.object({ id: z.string().min(1) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /**
+     * Change a notifier of the caller: its name, its values and its switch, never its owner or
+     * kind. `not-allowed` for one that is not theirs and for one that does not exist.
+     */
+    updateOwnNotifier: method(UpdateOwnNotifierInputSchema, z.object({ ok: z.literal(true) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /** Delete a notifier of the caller. Refused like `updateOwnNotifier`, and while something uses it. */
+    deleteOwnNotifier: method(OwnNotifierRefSchema, z.object({ ok: z.literal(true) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'delete',
+      caller: 'required',
+    }),
+    /** Send the test message of a STORED notifier of the caller; the input carries no values to try. */
+    testOwnNotifier: method(OwnNotifierRefSchema, OwnNotifierTestResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
       caller: 'required',
     }),
   },

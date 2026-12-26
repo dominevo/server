@@ -89,6 +89,11 @@ function provider(): INotificationGroupsProvider {
     createOwn: unused,
     updateOwn: unused,
     deleteOwn: unused,
+    listOwnNotifiers: unused,
+    createOwnNotifier: unused,
+    updateOwnNotifier: unused,
+    deleteOwnNotifier: unused,
+    testOwnNotifier: unused,
   }
 }
 

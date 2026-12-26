@@ -5645,6 +5645,22 @@ unrestricted, no re-check, no migration.
 
 See the amendment of D1218 for the review rules: a deleted owner's group stops posting (D49 on an unreadable directory), a non-administrator-owned group is always personal, the limit is per-owner serialized, history reads through the `by_group` index, image imports are throttled per person.
 
+### A person's own notifiers
+
+`integrationInstances` is an administrator's door, so a person reaches the notifiers of the `notifiers`
+addon through `notificationGroups.listOwnNotifiers`, `createOwnNotifier`, `updateOwnNotifier`,
+`deleteOwnNotifier` and `testOwnNotifier` (`own-notifiers.ts`). They are admitted like the own groups
+(`own-person.ts`), end in the registered door of the addon, which stamps the owner, and add:
+
+- a value the form of the notifier's kind does not have is refused `own-notifier.setting-refused`, the
+  owner included; so is a link to another instance (the mail sender of an email notifier is an
+  administrator's to pick; one that is stored stays) and a keychain reference the row does not hold;
+- one refusal (`own-notifier.not-allowed`) for somebody else's notifier and for none; the kind never changes;
+- at most 50 per person, counted and created in one step; a test tries only what is stored, and is
+  limited more tightly than a write.
+
+A person can point a notifier at any address the hub reaches (a webhook, a self-hosted server).
+
 ### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))
 
 `requestImageUpload` / `importImageUrl` stage the original under the group's owner record

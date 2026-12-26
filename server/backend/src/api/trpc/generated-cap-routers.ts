@@ -13081,6 +13081,51 @@ export function createCapRouter_notificationGroups(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.deleteOwn(methodInput as any)
       }),
+    listOwnNotifiers: protectedProcedure
+      .input(notificationGroupsCapability.methods.listOwnNotifiers.input.loose())
+      .output(notificationGroupsCapability.methods.listOwnNotifiers.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listOwnNotifiers(methodInput as any)
+      }),
+    createOwnNotifier: protectedProcedure
+      .input(notificationGroupsCapability.methods.createOwnNotifier.input.loose())
+      .output(notificationGroupsCapability.methods.createOwnNotifier.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.createOwnNotifier(methodInput as any)
+      }),
+    updateOwnNotifier: protectedProcedure
+      .input(notificationGroupsCapability.methods.updateOwnNotifier.input.loose())
+      .output(notificationGroupsCapability.methods.updateOwnNotifier.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updateOwnNotifier(methodInput as any)
+      }),
+    deleteOwnNotifier: protectedProcedure
+      .input(notificationGroupsCapability.methods.deleteOwnNotifier.input.loose())
+      .output(notificationGroupsCapability.methods.deleteOwnNotifier.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.deleteOwnNotifier(methodInput as any)
+      }),
+    testOwnNotifier: protectedProcedure
+      .input(notificationGroupsCapability.methods.testOwnNotifier.input.loose())
+      .output(notificationGroupsCapability.methods.testOwnNotifier.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.testOwnNotifier(methodInput as any)
+      }),
   })
 }
 
