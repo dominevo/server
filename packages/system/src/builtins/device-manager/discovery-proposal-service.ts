@@ -93,11 +93,12 @@ export class DiscoveryProposalService {
 
   async runSweep(): Promise<{ providers: number; proposed: number }> {
     const addonIds = await this.deps.providerIds()
+    const since = this.deps.store.mark()
     const outcomes = await discoverProviders(this.deps.orchestrator, { addonIds })
     let proposed = 0
     for (const outcome of outcomes) {
       if (outcome.error !== null) continue
-      proposed += await this.deps.store.observe(outcome.addonId, outcome.candidates)
+      proposed += await this.deps.store.observe(outcome.addonId, outcome.candidates, since)
     }
     this.deps.logger.info('discovery sweep recorded', {
       meta: { providers: addonIds.length, proposed },
@@ -117,8 +118,9 @@ export class DiscoveryProposalService {
         const modes = await provider.getDiscoveryModes({})
         const hits = observations.flatMap((o) => hitsForObservation(modes, o))
         if (hits.length === 0) continue
+        const since = this.deps.store.mark()
         const candidates = await provider.classifyDiscoveryHits({ hits })
-        proposed += await this.deps.store.observe(addonId, candidates)
+        proposed += await this.deps.store.observe(addonId, candidates, since)
       } catch (err) {
         this.deps.logger.warn('passive discovery: provider could not classify', {
           meta: { addonId, error: errMsg(err) },

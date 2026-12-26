@@ -51,7 +51,11 @@ interface Hub {
 
 const offersOf = ({ devices, identities = null, stored, linkTo }: Hub): DiscoveryOffers =>
   new DiscoveryOffers({
-    store: { listReadable: async () => stored?.() ?? [], linkTo: linkTo ?? (async () => {}) },
+    store: {
+      listReadable: async () => stored?.() ?? [],
+      linkTo: linkTo ?? (async () => {}),
+      mark: () => 1,
+    },
     owners: { preview: async () => ({ kind: 'none' }) },
     devices,
     identities: () => identities,

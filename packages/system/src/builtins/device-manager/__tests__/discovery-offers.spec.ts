@@ -569,19 +569,43 @@ describe('an addon that stores its device under another id than it found it', ()
     expect(await refusalOf(run)).toBe('system.device-already-added')
   })
 
-  it('a sweep that looked before the add and writes after it does not undo the link', async () => {
-    const w = await added()
-    await sweep(w)
+  it.each([
+    ['stored before', true],
+    ['never stored', false],
+  ])('added while a sweep runs, the find (%s) stays that device', async (_what, storedBefore) => {
+    const w = await world()
+    await integration(w, CAST, 'Main')
+    await integration(w, HOUSE, 'My house')
+    const camera = found('host-1', { identifiers: identity() })
+    w.cast.storesAs = () => 'mac-1'
+    w.cast.tvs = [camera]
+    if (storedBefore) await sweep(w)
+    let finishLook = (): void => {}
+    w.cast.onDiscover = () => new Promise((resolve) => (finishLook = resolve))
+    const looking = vi.spyOn(w.cast, 'onDiscover')
+    const running = sweep(w)
+    await vi.waitFor(() => expect(looking).toHaveBeenCalled())
+    await w.h.provider.adoptDevice({ addonId: CAST, candidate: camera })
+    finishLook()
+    await running
     expect(await listed(w)).toEqual([])
     const run = w.h.provider.adoptDevice({ addonId: HOUSE, candidate: lamp })
     expect(await refusalOf(run)).toBe('system.device-already-added')
   })
 
-  it('a sweep that finds another device at its old address offers that one', async () => {
+  it.each([
+    ['the same find, which its addon no longer names', identity()],
+    ['another MAC', identity('02:00:5e:10:00:09')],
+    [
+      'another serial number',
+      normaliseIdentifiers({ serial: { manufacturer: 'acme', serial: 'B' }, ip: HOST }).identifiers,
+    ],
+    ['the address only', identity(null)],
+  ])('the next sweep has the last word: %s is offered', async (_what, identifiers) => {
     const w = await added()
-    w.cast.tvs = [found('host-1', { identifiers: identity('02:00:5e:10:00:09') })]
+    w.cast.tvs = [found('host-1', { identifiers })]
     await sweep(w)
-    expect(await listed(w)).toMatchObject([{ candidate: { stableId: 'host-1' }, addedAs: null }])
+    expect(names(await listed(w))).toEqual(['host-1'])
   })
 
   it('its own addon may add it again, whoever else has it', async () => {

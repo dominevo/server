@@ -41,8 +41,8 @@ not declared; that is dropped when the add fails or the device is removed.
 An addon may store a device under another id than it finds it by (`host-<ip>`, then `mac-<mac>`). The stored find is
 linked to its device by `onboardedDeviceId`, at the add or by the next sweep that names it. Without the link one
 addon would seem to have two devices that fit, and that proves nothing. A link that cannot be written is tried again
-before the next scan or add is judged. A sweep that does not name the device keeps the link, unless it found another
-MAC at that address.
+before the next scan or add is judged. What a sweep says of a find replaces the link, also when it names no device:
+another device may have the old address now. Only an add that ended after the sweep had started to look stands.
 
 A find that names no integration is offered in the tab of every integration of its addon that is on, and is added to
 the one it is added from; outside a tab it goes to the default one.

@@ -40,7 +40,7 @@ export interface HubDevice extends Omit<DeclaredDevice, 'identifiers'> {
 }
 
 export interface DiscoveryOffersDeps {
-  readonly store: Pick<DiscoveryProposalStore, 'listReadable' | 'linkTo'>
+  readonly store: Pick<DiscoveryProposalStore, 'listReadable' | 'linkTo' | 'mark'>
   readonly owners: Pick<DeviceOwners, 'preview'>
   readonly devices: () => Promise<readonly HubDevice[]>
   /** What the identity index holds; null until it has loaded. */
@@ -200,6 +200,8 @@ export class OfferJudge {
 interface NewDevice {
   readonly find: Find
   readonly deviceId: number
+  /** When it was added, as the store counts. */
+  readonly since: number
 }
 
 export class DiscoveryOffers {
@@ -301,7 +303,7 @@ export class DiscoveryOffers {
     try {
       const made = await create(integrationId)
       deviceId = made.device.id
-      await this.link(find, deviceId)
+      await this.link({ find, deviceId, since: this.deps.store.mark() })
       return made
     } finally {
       add.end(deviceId)
@@ -393,15 +395,16 @@ export class DiscoveryOffers {
   }
 
   /** The device is there whatever happens here: a link that is not written is tried again. */
-  private async link(find: Find, deviceId: number): Promise<void> {
+  private async link(made: NewDevice): Promise<void> {
+    const { find, deviceId, since } = made
     const { addonId, candidate } = find
     const id = proposalId(addonId, candidate.stableId)
     try {
-      await this.deps.store.linkTo(addonId, candidate.stableId, deviceId)
+      await this.deps.store.linkTo(addonId, candidate.stableId, deviceId, since)
       this.unlinked.delete(id)
     } catch (err) {
       const level = this.unlinked.has(id) ? 'debug' : 'warn'
-      this.unlinked.set(id, { find, deviceId })
+      this.unlinked.set(id, made)
       this.deps.logger[level]('discovery: the proposal of a new device was not linked to it', {
         tags: { deviceId, addonId },
         meta: { stableId: candidate.stableId, error: errMsg(err) },
@@ -429,7 +432,7 @@ export class DiscoveryOffers {
   }
 
   private async stored(): Promise<readonly DiscoveryProposal[]> {
-    for (const { find, deviceId } of [...this.unlinked.values()]) await this.link(find, deviceId)
+    for (const made of [...this.unlinked.values()]) await this.link(made)
     return this.read('proposals', () => this.deps.store.listReadable(), [])
   }
 

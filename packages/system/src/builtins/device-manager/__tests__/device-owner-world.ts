@@ -87,6 +87,7 @@ export interface FakeAddon {
   /** What its integrations are, when asked: it can fail or never answer. */
   describing: () => Promise<IntegrationInstanceDescription>
   /** Runs before the addon creates anything. */
+  onDiscover: () => Promise<void>
   onCreate: () => Promise<void>
   /** Runs once the device is registered, before the addon answers. */
   afterCreate: () => Promise<void>
@@ -234,6 +235,7 @@ export async function makeOwnerWorld(
       features: [],
       storesAs: (foundAs) => foundAs,
       describing: async () => description,
+      onDiscover: async () => {},
       onCreate: async () => {},
       afterCreate: async () => {},
     }
@@ -271,7 +273,11 @@ export async function makeOwnerWorld(
         ...(fake.tvs === null ? {} : { findsOnNetwork: ['video-player'] }),
       }),
       getDiscoveryModes: async () => [],
-      discoverDevices: async () => fake.tvs ?? [],
+      discoverDevices: async () => {
+        const seen = fake.tvs ?? []
+        await fake.onDiscover()
+        return seen
+      },
       supportsManualCreation: async () => true,
       adoptDiscoveredDevice: async (input: {
         candidate: { stableId: string }

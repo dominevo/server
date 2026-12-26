@@ -314,7 +314,7 @@ describe('what is offered', () => {
     const w = await World.open()
     w.provider(CAST, found('a'))
     await w.search()
-    await w.store.observe('provider-other', [found('speaker')])
+    await w.store.observe('provider-other', [found('speaker')], w.store.mark())
     expect(ids((await w.service.read()).found)).toEqual([`${CAST}::a`])
   })
 

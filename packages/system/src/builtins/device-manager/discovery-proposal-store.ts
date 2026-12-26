@@ -72,22 +72,20 @@ export function proposalId(addonId: string, stableId: string): string {
   return `${addonId}::${stableId}`
 }
 
-/** `now`, with the device `before` was linked to, unless another device answers at its address now. */
-function linkedAs(now: CandidateOf, before: CandidateOf): CandidateOf {
-  const { onboardedDeviceId } = before
-  if (now.onboardedDeviceId !== undefined || onboardedDeviceId === undefined) return now
-  return hasAnotherMac(now, before) ? now : { ...now, onboardedDeviceId }
-}
-
-function hasAnotherMac(x: CandidateOf, y: CandidateOf): boolean {
-  const [one, other] = [x.identifiers?.mac, y.identifiers?.mac]
-  if (one === undefined || other === undefined) return false
-  return !one.some((mac) => other.some(({ value }) => value === mac.value))
+/** Which device of its addon a find is, null for none, and when that was looked at or done. */
+interface FindVerdict {
+  readonly at: number
+  readonly deviceId: number | null
 }
 
 export class DiscoveryProposalStore {
   /** Proposals already reported unofferable: the UI polls the list, so each is named once. */
   private readonly reportedUnofferable = new Set<string>()
+
+  private marks = 0
+
+  /** The newest verdict on each find, by proposal id. In memory: it orders what runs at one time. */
+  private readonly verdicts = new Map<string, FindVerdict>()
 
   constructor(
     private readonly kind: RecordKindHandle<DiscoveryProposalBody>,
@@ -101,30 +99,45 @@ export class DiscoveryProposalStore {
     )
   }
 
+  /** This moment, for `since`. Counted, not timed: two in one millisecond have an order too. */
+  mark(): number {
+    this.marks += 1
+    return this.marks
+  }
+
   /**
-   * Record what a provider classified. Returns how many proposals are NEW. One the provider already
-   * has as a device makes none; a proposal there was is told which device it is, and keeps that when
-   * what was found now does not say: it may have been looked at before the device was added.
+   * Record what a provider classified, `since` being the {@link mark} from before it was asked.
+   * Returns how many proposals are NEW. One the provider already has as a device makes none; a
+   * proposal there was is told which device it is. A find the provider does not name a device for is
+   * none, unless it became one after `since`.
    */
-  async observe(addonId: string, candidates: readonly CandidateOf[]): Promise<number> {
+  async observe(
+    addonId: string,
+    candidates: readonly CandidateOf[],
+    since: number,
+  ): Promise<number> {
     const at = this.now()
     let created = 0
     for (const candidate of candidates) {
       if (candidate.alreadyOnboarded === true) {
         if (candidate.onboardedDeviceId !== undefined) {
-          await this.linkTo(addonId, candidate.stableId, candidate.onboardedDeviceId)
+          await this.linkTo(addonId, candidate.stableId, candidate.onboardedDeviceId, since)
         }
         continue
       }
       const id = proposalId(addonId, candidate.stableId)
       const existing = await this.kind.get(id)
       if (existing === null) created += 1
+      const { deviceId } = this.newestOf(id, {
+        at: since,
+        deviceId: candidate.onboardedDeviceId ?? null,
+      })
       await this.kind.put({
         id,
         at,
         data: {
           addonId,
-          candidate: existing === null ? candidate : linkedAs(candidate, existing.data.candidate),
+          candidate: deviceId === null ? candidate : { ...candidate, onboardedDeviceId: deviceId },
           firstSeenAt: existing?.data.firstSeenAt ?? at,
           lastSeenAt: at,
           dismissed: existing?.data.dismissed ?? false,
@@ -134,9 +147,13 @@ export class DiscoveryProposalStore {
     return created
   }
 
-  /** The proposal, when there is one, is this device of its addon from now on. */
-  async linkTo(addonId: string, stableId: string, deviceId: number): Promise<void> {
+  /**
+   * The proposal, when there is one, is this device of its addon since that {@link mark}, unless
+   * something newer is known of it.
+   */
+  async linkTo(addonId: string, stableId: string, deviceId: number, since: number): Promise<void> {
     const id = proposalId(addonId, stableId)
+    if (this.newestOf(id, { at: since, deviceId }).deviceId !== deviceId) return
     const existing = await this.kind.get(id)
     if (existing === null || existing.data.candidate.onboardedDeviceId === deviceId) return
     await this.kind.put({
@@ -147,6 +164,13 @@ export class DiscoveryProposalStore {
         candidate: { ...existing.data.candidate, onboardedDeviceId: deviceId },
       },
     })
+  }
+
+  private newestOf(id: string, verdict: FindVerdict): FindVerdict {
+    const known = this.verdicts.get(id)
+    if (known !== undefined && known.at > verdict.at) return known
+    this.verdicts.set(id, verdict)
+    return verdict
   }
 
   /**

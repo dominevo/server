@@ -37,7 +37,7 @@ export const TV_SEARCH_DEADLINE_MS: number = 120_000
 export type KnownTv = DeclaredDevice
 
 export interface TvSearchDeps {
-  readonly store: Pick<DiscoveryProposalStore, 'observe' | 'listReadable'>
+  readonly store: Pick<DiscoveryProposalStore, 'observe' | 'listReadable' | 'mark'>
   readonly orchestrator: DiscoveryOrchestratorDeps
   readonly providers: Pick<TvProviders, 'census' | 'stateOf'>
   /** The proposals as the operator is offered them. */
@@ -216,12 +216,13 @@ export class TvSearchService {
     for (const id of [...census.ready, ...census.off]) this.tvAddons.add(id)
     const providers = availabilityOf(census)
     if (this.last !== null) this.last = { ...this.last, providers }
+    const since = this.deps.store.mark()
     const outcomes =
       census.ready.length === 0
         ? []
         : await discoverProviders(this.deps.orchestrator, { addonIds: census.ready })
     for (const outcome of outcomes) {
-      await this.deps.store.observe(outcome.addonId, outcome.candidates)
+      await this.deps.store.observe(outcome.addonId, outcome.candidates, since)
     }
     const failed = outcomes.filter((o) => o.error !== null || o.scanErrors.length > 0)
     this.reportFailed(failed)

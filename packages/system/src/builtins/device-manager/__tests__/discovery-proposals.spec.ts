@@ -188,7 +188,7 @@ describe('discovery proposals', () => {
   it('a read of everything holds the hidden ones too, and uses up no report', async () => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
-    await store.observe('provider-esphome', [candidate('esp-1'), candidate('esp-2')])
+    await store.observe('provider-esphome', [candidate('esp-1'), candidate('esp-2')], store.mark())
     await store.dismiss('provider-esphome::esp-1')
     expect((await store.listReadable()).map((p) => p.dismissed).sort()).toEqual([false, true])
     expect(await visible(store)).toHaveLength(1)
@@ -197,7 +197,7 @@ describe('discovery proposals', () => {
   it('a proposal persists and survives a restart on the real store', async () => {
     const { open } = await openWorld()
     const first = DiscoveryProposalStore.of(await open(), () => 1_000)
-    await first.observe('provider-esphome', [candidate('esp-1')])
+    await first.observe('provider-esphome', [candidate('esp-1')], first.mark())
 
     // A restart: a brand new access and store over the same database.
     const afterRestart = DiscoveryProposalStore.of(await open(), () => 2_000)
@@ -215,9 +215,9 @@ describe('discovery proposals', () => {
     const { open } = await openWorld()
     let now = 1_000
     const store = DiscoveryProposalStore.of(await open(), () => now)
-    expect(await store.observe('provider-esphome', [candidate('esp-1')])).toBe(1)
+    expect(await store.observe('provider-esphome', [candidate('esp-1')], store.mark())).toBe(1)
     now = 5_000
-    expect(await store.observe('provider-esphome', [candidate('esp-1')])).toBe(0)
+    expect(await store.observe('provider-esphome', [candidate('esp-1')], store.mark())).toBe(0)
     const [only] = await visible(store)
     expect(only).toMatchObject({ firstSeenAt: 1_000, lastSeenAt: 5_000 })
   })
@@ -225,28 +225,28 @@ describe('discovery proposals', () => {
   it('a dismissed proposal stays dismissed when the device is seen again', async () => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
-    await store.observe('provider-esphome', [candidate('esp-1')])
+    await store.observe('provider-esphome', [candidate('esp-1')], store.mark())
     const [shown] = await visible(store)
     expect(shown).toBeDefined()
     expect(await store.dismiss(shown?.id ?? '')).toBe(true)
 
-    await store.observe('provider-esphome', [candidate('esp-1')])
+    await store.observe('provider-esphome', [candidate('esp-1')], store.mark())
     expect(await visible(store)).toHaveLength(0)
 
     // ...and it is still dismissed after a restart.
     const reopened = DiscoveryProposalStore.of(await open())
-    await reopened.observe('provider-esphome', [candidate('esp-1')])
+    await reopened.observe('provider-esphome', [candidate('esp-1')], reopened.mark())
     expect(await visible(reopened)).toHaveLength(0)
   })
 
   it('an adopted device, or an integration we own, is not shown', async () => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
-    await store.observe('provider-esphome', [
-      candidate('adopted'),
-      candidate('integration'),
-      candidate('fresh'),
-    ])
+    await store.observe(
+      'provider-esphome',
+      [candidate('adopted'), candidate('integration'), candidate('fresh')],
+      store.mark(),
+    )
     const shown = await visible(store, { devices: ['adopted'], origins: ['integration'] })
     expect(shown.map((p) => p.candidate.stableId)).toEqual(['fresh'])
   })
@@ -254,9 +254,11 @@ describe('discovery proposals', () => {
   it('a candidate the provider says it already owns is never proposed', async () => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
-    const created = await store.observe('provider-esphome', [
-      { ...candidate('owned'), alreadyOnboarded: true },
-    ])
+    const created = await store.observe(
+      'provider-esphome',
+      [{ ...candidate('owned'), alreadyOnboarded: true }],
+      store.mark(),
+    )
     expect(created).toBe(0)
     expect(await visible(store)).toHaveLength(0)
   })
@@ -321,11 +323,28 @@ describe('discovery proposals', () => {
     )
 
     // Seen again: the provider writes a live candidate and the proposal returns.
-    await store.observe('provider-esphome', [candidate('esphome:fan')])
+    await store.observe('provider-esphome', [candidate('esphome:fan')], store.mark())
     expect((await svc.list()).map((p) => [p.candidate.stableId, p.candidate.type])).toEqual([
       ['esphome:valve', DeviceType.Climate],
       ['esphome:fan', DeviceType.Container],
     ])
+  })
+
+  it('a link that is written late does not undo what a later sweep found', async () => {
+    const { open } = await openWorld()
+    const store = DiscoveryProposalStore.of(await open())
+    const sweeps = service(store)
+    await sweeps.reportObservations([sighting])
+    const addonId = 'provider-esphome'
+    const linking = vi.spyOn(store, 'linkTo').mockRejectedValueOnce(new Error('store down'))
+    const offers = offersOf(store)
+    const find = { addonId, candidate: candidate('esp-192.0.2.10') }
+    await offers.adding(find, undefined, async () => ({ device: { id: 7 } }))
+    await sweeps.reportObservations([sighting])
+    await offers.scanned(addonId, [])
+    expect(linking).toHaveBeenCalledTimes(2)
+    const stored = await store.listReadable()
+    expect(stored.map((p) => p.candidate.onboardedDeviceId)).toEqual([undefined])
   })
 
   it('hitsForObservation honours the instance pattern', () => {
