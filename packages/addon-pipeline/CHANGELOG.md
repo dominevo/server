@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-26
+
 ### Changed
 
 - An export belongs to the person who asked for it: administrators see every export, everybody else their own while they may view its camera.

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-benchmark",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound",
   "keywords": [
     "dominevo",
@@ -67,9 +67,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.132",
+      "server": ">=0.1.228",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.104"
+        "@dominevo/addon-admin-ui": ">=0.1.186"
       }
     }
   },

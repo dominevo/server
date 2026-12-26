@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.227",
+  "version": "0.1.228",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,15 +68,17 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.185",
-        "@dominevo/addon-agent-ui": ">=0.1.113",
-        "@dominevo/addon-pipeline": ">=0.1.37",
-        "@dominevo/addon-provider-amcrest": ">=0.1.6",
-        "@dominevo/addon-provider-esphome": ">=0.1.12",
-        "@dominevo/addon-provider-gree": ">=0.1.5",
-        "@dominevo/addon-provider-hikvision": ">=0.1.9",
-        "@dominevo/addon-provider-homeassistant": ">=0.1.19",
-        "@dominevo/addon-provider-onvif": ">=0.1.5"
+        "@dominevo/addon-admin-ui": ">=0.1.186",
+        "@dominevo/addon-agent-ui": ">=0.1.114",
+        "@dominevo/addon-auth": ">=0.1.11",
+        "@dominevo/addon-benchmark": ">=0.1.8",
+        "@dominevo/addon-cloudflare": ">=0.1.8",
+        "@dominevo/addon-export-hap": ">=0.1.20",
+        "@dominevo/addon-pipeline": ">=0.1.38",
+        "@dominevo/addon-post-analysis": ">=0.1.105",
+        "@dominevo/addon-provider-amcrest": ">=0.1.7",
+        "@dominevo/addon-provider-hikvision": ">=0.1.10",
+        "@dominevo/addon-provider-reolink": ">=0.1.15"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

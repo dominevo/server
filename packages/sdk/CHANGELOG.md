@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-26
+
 ### Added
 
 - A command refused for its size says so (`isMessageTooLargeError`) when it is certain that it did not run; before, its outcome was reported as unknown.

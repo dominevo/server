@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.228] - 2026-12-26
+
 ### Added
 
 - The request census also shows the largest message received for each method, never its content.

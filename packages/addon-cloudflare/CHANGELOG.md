@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-26
+
 ### Changed
 
 - The tunnel always forwards to the hub on its own machine (127.0.0.1); the Local Address setting, which had no effect, is gone
