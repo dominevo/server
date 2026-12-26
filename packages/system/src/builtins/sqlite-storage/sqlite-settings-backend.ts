@@ -36,6 +36,11 @@ import {
   UnsafeFilterError,
 } from './filter-compiler.js'
 import { prefixRange } from './prefix-range.js'
+import {
+  assertDeclarationIdentifiers,
+  callerTableName,
+  collectionRefusal,
+} from './reserved-collections.js'
 import { isImposedBound, resolveRowBound } from './query-bounds.js'
 import type { SqliteOpLabel } from './query-profiler.js'
 import { SqliteOpProfiler } from './query-profiler.js'
@@ -57,6 +62,12 @@ import {
   type TableSizeRow,
   toTableSizeRow,
 } from './table-sizes.js'
+
+/** A column default as a SQL literal; a quote in the text is doubled, so it stays text. */
+function sqlDefaultOf(value: string | number | boolean | null): string {
+  if (value === null) return 'NULL'
+  return typeof value === 'string' ? `'${value.replaceAll("'", "''")}'` : String(value)
+}
 
 /** What the backend remembers about a declared collection's shape. */
 interface DeclaredCollection {
@@ -2043,7 +2054,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
   // ── Declared collections (typed SQL tables behind the generic cap) ──
 
   private scopedName(namespace: string | undefined, collection: string): string {
-    return namespace ? `${namespace}:${collection}` : collection
+    return callerTableName(namespace, collection)
   }
 
   /**
@@ -2145,6 +2156,8 @@ export class SqliteSettingsBackend implements ISettingsBackend {
           .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
           .get(row.name)
         if (exists === undefined) continue
+        // Declared before the name was refused (D1267): the table is the engine's.
+        if (collectionRefusal(row.name) !== null) continue
         const parsed: unknown = JSON.parse(row.decl)
         if (typeof parsed !== 'object' || parsed === null) continue
         const d = parsed as {
@@ -2200,6 +2213,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
             ),
           }
     const table = this.scopedName(input.namespace, input.collection)
+    assertDeclarationIdentifiers(declared)
     this.declaredThisBoot.add(table)
     // `input.database` is the ROUTER's business (`placement-router.ts`): by the
     // time a declaration reaches a file, it is this file's.
@@ -2297,9 +2311,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
       if (col.notNull || compositeKey.has(col.name)) parts.push('NOT NULL')
       if (col.unique) parts.push('UNIQUE')
       if (col.defaultValue !== undefined) {
-        parts.push(
-          `DEFAULT ${typeof col.defaultValue === 'string' ? `'${col.defaultValue}'` : col.defaultValue === null ? 'NULL' : String(col.defaultValue)}`,
-        )
+        parts.push(`DEFAULT ${sqlDefaultOf(col.defaultValue)}`)
       }
       return parts.join(' ')
     })
@@ -2343,9 +2355,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
           const parts = [`"${col.name}" ${col.type}`]
           if (col.notNull) parts.push('NOT NULL')
           if (col.defaultValue !== undefined) {
-            parts.push(
-              `DEFAULT ${typeof col.defaultValue === 'string' ? `'${col.defaultValue}'` : col.defaultValue === null ? 'NULL' : String(col.defaultValue)}`,
-            )
+            parts.push(`DEFAULT ${sqlDefaultOf(col.defaultValue)}`)
           }
           this.getDb().exec(`ALTER TABLE "${table}" ADD COLUMN ${parts.join(' ')}`)
         }

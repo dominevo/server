@@ -19,6 +19,8 @@
  *  - every other op resolves its file from the map; an undeclared collection
  *    (the canonical KV set and its `<addonId>:<canonical>` variants) is
  *    `settings`;
+ *  - a name that belongs to the engine is refused for every op
+ *    (`reserved-collections.ts`, D1267);
  *  - a `transact` spans ONE file ({@link CrossDatabaseTransactError}).
  *
  * A file other than `settings` is created on the FIRST declaration that names
@@ -39,6 +41,8 @@ import {
   CrossDatabaseTransactError,
   DuplicatePlacementError,
 } from './placement-errors.js'
+import { callerTableName, ReservedCollectionError } from './reserved-collections.js'
+import { RefusalLog } from '../../kernel/refusal-log.js'
 
 /** Opens (creating it if needed) the file for a database id. Called at most once per id. */
 export type OpenDatabaseFile = (databaseId: DataStoreDatabase) => Promise<OwnedSqliteFile>
@@ -51,10 +55,6 @@ export interface PlacementRouterOptions {
   readonly logger: IScopedLogger
 }
 
-function scopedName(namespace: string | undefined, collection: string): string {
-  return namespace ? `${namespace}:${collection}` : collection
-}
-
 export class PlacementRouter implements IDataStoreProvider {
   private readonly files = new Map<DataStoreDatabase, OwnedSqliteFile>()
   private readonly opening = new Map<DataStoreDatabase, Promise<OwnedSqliteFile>>()
@@ -62,6 +62,7 @@ export class PlacementRouter implements IDataStoreProvider {
   private readonly placement = new Map<string, DataStoreDatabase>()
   private readonly open: OpenDatabaseFile
   private readonly logger: IScopedLogger
+  private readonly refusals = new RefusalLog()
 
   constructor(options: PlacementRouterOptions) {
     this.open = options.open
@@ -152,17 +153,41 @@ export class PlacementRouter implements IDataStoreProvider {
     }
   }
 
-  private route<K extends DataStoreOp>(
+  /** The table a caller names, refused (and said) when it is not a caller's to name (D1267). */
+  private tableFor(namespace: string | undefined, collection: string, op: DataStoreOp): string {
+    try {
+      return callerTableName(namespace, collection)
+    } catch (err) {
+      if (err instanceof ReservedCollectionError) {
+        const held = this.refusals.take('settings-store', `${op} ${err.message}`)
+        if (held !== null) {
+          this.logger.warn('settings-store: refused a collection name that is not for callers', {
+            meta: {
+              op,
+              collection: collection.slice(0, 80),
+              ...(namespace ? { namespace: namespace.slice(0, 80) } : {}),
+              reason: err.code,
+              heldBack: held,
+            },
+          })
+        }
+      }
+      throw err
+    }
+  }
+
+  private async route<K extends DataStoreOp>(
     namespace: string | undefined,
     collection: string,
     op: K,
     input: DataStoreInput<K>,
   ): Promise<DataStoreOutput<K>> {
-    return this.fileOf(this.databaseOf(scopedName(namespace, collection))).call(op, input)
+    const table = this.tableFor(namespace, collection, op)
+    return this.fileOf(this.databaseOf(table)).call(op, input)
   }
 
   async declareCollection(input: DataStoreInput<'declareCollection'>): Promise<void> {
-    const table = scopedName(input.namespace, input.collection)
+    const table = this.tableFor(input.namespace, input.collection, 'declareCollection')
     const target: DataStoreDatabase = input.database ?? 'settings'
     // A table that already lives in another file is refused — whether the
     // placement map knows it from a declaration, or only the file's catalogue
@@ -185,10 +210,12 @@ export class PlacementRouter implements IDataStoreProvider {
   async transact(input: DataStoreInput<'transact'>): Promise<DataStoreOutput<'transact'>> {
     const targets = new Set<DataStoreDatabase>()
     if (input.guard !== undefined) {
-      targets.add(this.databaseOf(scopedName(input.namespace, input.guard.collection)))
+      targets.add(
+        this.databaseOf(this.tableFor(input.namespace, input.guard.collection, 'transact')),
+      )
     }
     for (const op of input.ops) {
-      targets.add(this.databaseOf(scopedName(input.namespace, op.collection)))
+      targets.add(this.databaseOf(this.tableFor(input.namespace, op.collection, 'transact')))
     }
     if (targets.size > 1) throw new CrossDatabaseTransactError([...targets])
     const [only] = targets

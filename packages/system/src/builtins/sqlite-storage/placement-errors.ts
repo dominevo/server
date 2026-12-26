@@ -6,6 +6,7 @@
  * so a caller's `instanceof CollectionPlacementError` survives the hop.
  */
 import type { DataStoreDatabase } from '@dominevo/types'
+import { ReservedCollectionError } from './reserved-collections.js'
 
 /**
  * A collection was declared for one file while its table already lives in
@@ -90,6 +91,7 @@ const REHYDRATED: ReadonlyMap<string, object> = new Map<string, object>([
   ['DuplicatePlacementError', DuplicatePlacementError.prototype],
   ['DatabaseBusyError', DatabaseBusyError.prototype],
   ['CompositeKeyError', CompositeKeyError.prototype],
+  ['ReservedCollectionError', ReservedCollectionError.prototype],
 ])
 
 /**

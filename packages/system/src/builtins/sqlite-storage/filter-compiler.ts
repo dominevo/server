@@ -135,6 +135,8 @@ export class UnsafeFilterError extends Error {
  */
 export function fieldExprFor(field: string, shape: CollectionShape): string | null {
   if (field === shape.primaryKey || shape.columns.has(field)) return `"${field}"`
+  // The path is a SQL string literal: a field that could close it names nothing.
+  if (field.includes("'") || field.includes('\u0000')) return null
   if (shape.kvBlobColumn !== null) return `json_extract("${shape.kvBlobColumn}", '$.${field}')`
   return null
 }

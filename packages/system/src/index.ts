@@ -648,6 +648,13 @@ export {
   type BackupRecordStores,
 } from './builtins/backup-orchestrator/record-kinds.js'
 export { readAllRows } from './records/read-all-rows.js'
+// D1267: the hub asks the same rule at its door for another node, where the sender is known.
+export {
+  collectionRefusal,
+  type CollectionRefusalReason,
+  tablesNamedBy,
+} from './builtins/sqlite-storage/reserved-collections.js'
+export { RefusalLog } from './kernel/refusal-log.js'
 // D986: the node twin of `clearDeviceSettings` (one central delete of a forgotten node's rows).
 export { clearNodeSettings } from './kernel/addon-settings-store.js'
 export {
