@@ -27,17 +27,16 @@ describe('a list says itself in the format of each destination', () => {
   const inOrder = (open: string, close: string): string =>
     `${open}Done${close}\n• Database · 02:00\n• Photos\n\n` +
     `${open}Failed (1)${close}\n• Archive · Disk full · 03:10`
-  const PLAIN = 'Failed (1)\n• Archive · Disk full · 03:10\n\nDone\n• Database · 02:00\n• Photos'
 
   it.each([
     ['telegram', inOrder('<b>', '</b>')],
     ['discord', inOrder('**', '**')],
     ['whatsapp', inOrder('*', '*')],
-    ['pushover', PLAIN],
-    ['ntfy', PLAIN],
-    ['gotify', PLAIN],
-    ['zentik', PLAIN],
-    ['webhook', PLAIN],
+    ['pushover', inOrder('', '')],
+    ['ntfy', inOrder('', '')],
+    ['gotify', inOrder('', '')],
+    ['zentik', inOrder('', '')],
+    ['webhook', inOrder('', '')],
   ])('%s', async (kind, expected) => {
     expect(await textSentTo(kind, messageOf(SECTIONS))).toBe(expected)
   })
@@ -182,16 +181,56 @@ describe('a list too long is cut at a whole row, by the limit of the destination
     expect(mail?.html).toContain(`…and ${COUNT - rows} more</td></tr></table>`)
   })
 
-  it('the failed row leads where the text is plain, however late it was sent', async () => {
-    const failed = { title: 'Archive', value: 'full', tone: 'danger' as const }
-    const text = await textSentTo(
-      'pushover',
-      messageOf([
-        { title: 'Done', rows: manyRows(400) },
-        { title: 'Failed', rows: [...manyRows(2), failed] },
-      ]),
-    )
-    expect(text.split('\n').slice(0, 2)).toEqual(['Failed', '• Archive · full'])
+  const failed = (title: string) => ({ title, value: 'full', tone: 'danger' as const })
+  const late = { title: 'Late', value: 'soon', tone: 'warning' as const }
+  /** Two sections with an urgent row among harmless ones, both past what any limit holds. */
+  const MIXED = [
+    { title: 'Nightly', rows: [...manyRows(3000), late, ...manyRows(3000)] },
+    { title: 'Weekly', rows: [...manyRows(3000), failed('Archive'), failed('Mirror')] },
+  ]
+
+  it.each([
+    ['telegram', '<b>', '</b>'],
+    ['discord', '**', '**'],
+    ['whatsapp', '*', '*'],
+    ['pushover', '', ''],
+    ['ntfy', '', ''],
+    ['gotify', '', ''],
+  ])('%s: a cut shows every failed or urgent row first, under its own title', async (kind, open, close) => {
+    const text = await textSentTo(kind, messageOf(MIXED))
+    expect(text.split('\n').slice(0, 9)).toEqual([
+      `${open}Nightly${close}`,
+      '• Late · soon',
+      '',
+      `${open}Weekly${close}`,
+      '• Archive · full',
+      '• Mirror · full',
+      '',
+      `${open}Nightly${close}`,
+      '• Copy 1 · done',
+    ])
+  })
+
+  it('email does the same in both parts', async () => {
+    const { mail } = await sendBlocks('email', messageOf(MIXED))
+    expect(mail?.text.split('\n').slice(0, 6)).toEqual([
+      'Nightly',
+      '• Late · soon',
+      '',
+      'Weekly',
+      '• Archive · full',
+      '• Mirror · full',
+    ])
+    const order = [...(mail?.html ?? '').matchAll(/Nightly|Weekly|Late|Archive|Mirror|Copy 1</g)]
+    expect(order.slice(0, 7).map(([word]) => word)).toEqual([
+      'Nightly',
+      'Late',
+      'Weekly',
+      'Archive',
+      'Mirror',
+      'Nightly',
+      'Copy 1<',
+    ])
   })
 
   it.each([

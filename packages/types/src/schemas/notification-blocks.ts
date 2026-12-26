@@ -8,6 +8,7 @@
  */
 import { z } from 'zod'
 import type {
+  BlockWithin,
   ClosedRow,
   DrawnBlock,
   NotificationBlockKind,
@@ -271,11 +272,19 @@ export function carriedBlocks(
   blocks: readonly NotificationBlock[],
   { more, body }: Pick<CarriedBlocks, 'more' | 'body'>,
 ): CarriedBlocks {
+  const cut = (block: NotificationBlock, max: number): BlockWithin<NotificationBlock> =>
+    BLOCK_KINDS[block.kind].within(block, max)
+  const urgent = blocks.map((block) => cut(block, 0).urgent)
+  const urgentFrom = (at: number): number => urgent.slice(at).reduce((sum, own) => sum + own, 0)
+  const onlyUrgent = urgentFrom(0) > NOTIFICATION_BLOCKS_CARRIED_MAX
   let room = NOTIFICATION_BLOCKS_CARRIED_MAX
   let left = 0
-  // Every block has its share of what the ones before it left, so a long one hides no other.
+  // Every block has its share of what the ones before it left, so a long one hides no other. The
+  // urgent rows of all of them are kept before any harmless row of one.
   const kept = blocks.flatMap((block, at): NotificationBlock[] => {
-    const within = BLOCK_KINDS[block.kind].within(block, Math.floor(room / (blocks.length - at)))
+    const own = urgent[at] ?? 0
+    const share = onlyUrgent ? own : Math.max(own, Math.floor(room / (blocks.length - at)))
+    const within = cut(block, Math.min(share, onlyUrgent ? room : room - urgentFrom(at + 1)))
     room -= within.used
     left += within.left
     return within.block === undefined ? [] : [within.block]

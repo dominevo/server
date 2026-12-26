@@ -162,6 +162,17 @@ function buildJsonRequest(config: TargetConfig, prepared: PreparedNotification):
 }
 
 /**
+ * A text as a header value. A header holds one line of ASCII; any other text goes as an RFC 2047
+ * word, which ntfy decodes in every header: https://docs.ntfy.sh/publish/ ("you may also encode any
+ * header as RFC 2047"). A text that looks like such a word is encoded too, or it would be decoded.
+ */
+function headerText(text: string): string {
+  return /^[\x20-\x7e]*$/.test(text) && !text.includes('=?')
+    ? text
+    : `=?UTF-8?B?${Buffer.from(text, 'utf8').toString('base64')}?=`
+}
+
+/**
  * Bytes-upload path: raw `PUT {serverUrl}/{topic}` with the attachment bytes as
  * the body and every field moved into `X-*` headers (ntfy's binary-body shape).
  */
@@ -179,24 +190,26 @@ function buildUploadRequest(
     ...authHeaders(config),
     'x-priority': String(nativePriority(prepared)),
   }
-  if (prepared.title !== undefined) headers['x-title'] = prepared.title
-  if (prepared.body.length > 0) headers['x-message'] = prepared.body
+  if (prepared.title !== undefined) headers['x-title'] = headerText(prepared.title)
+  if (prepared.body.length > 0) headers['x-message'] = headerText(prepared.body)
   if (prepared.format === 'markdown') headers['x-markdown'] = 'true'
-  if (tags.length > 0) headers['x-tags'] = tags.join(',')
+  if (tags.length > 0) headers['x-tags'] = headerText(tags.join(','))
   if (prepared.clickUrl !== null) headers['x-click'] = prepared.clickUrl
-  if (attachment.name !== undefined) headers['x-filename'] = attachment.name
+  if (attachment.name !== undefined) headers['x-filename'] = headerText(attachment.name)
   if (actions.length > 0) {
     // The header form is `action, label, url[, extras]` — the ACTION word is
     // per button, not a constant: emitting `view` for an http action would
     // turn every background button into one that opens a browser, on exactly
     // the path (bytes upload) where nobody would notice.
-    headers['x-actions'] = actions
-      .map((a) =>
-        a.action === 'http'
-          ? `http, ${a.label}, ${a.url}, method=POST, clear=true`
-          : `view, ${a.label}, ${a.url}`,
-      )
-      .join('; ')
+    headers['x-actions'] = headerText(
+      actions
+        .map((a) =>
+          a.action === 'http'
+            ? `http, ${a.label}, ${a.url}, method=POST, clear=true`
+            : `view, ${a.label}, ${a.url}`,
+        )
+        .join('; '),
+    )
   }
 
   return {

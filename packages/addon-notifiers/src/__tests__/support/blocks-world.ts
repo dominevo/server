@@ -6,7 +6,7 @@ import type {
   RenderedAs,
 } from '@dominevo/types'
 import { buildNotifierAdapters } from '../../adapters/registry.js'
-import type { HttpRequestPlan } from '../../adapters/adapter.js'
+import type { HttpRequestPlan, HttpResponseLike } from '../../adapters/adapter.js'
 import { createNotificationOutputProvider } from '../../provider.js'
 import { TargetStore } from '../../target-store.js'
 import { makeNotifiersRecords } from '../fake-records.js'
@@ -53,7 +53,17 @@ export interface SentBlocks {
   readonly renderedAs?: RenderedAs
 }
 
-export async function sendBlocks(kind: string, notification: Notification): Promise<SentBlocks> {
+export interface SendBlocksOptions {
+  readonly config?: Readonly<Record<string, unknown>>
+  /** Where the request goes, once it is noted. Absent = nowhere. */
+  readonly httpSend?: (plan: HttpRequestPlan) => Promise<HttpResponseLike>
+}
+
+export async function sendBlocks(
+  kind: string,
+  notification: Notification,
+  options: SendBlocksOptions = {},
+): Promise<SentBlocks> {
   let request: HttpRequestPlan | undefined
   let mail: SentBlocks['mail']
   const adapters = buildNotifierAdapters({
@@ -75,13 +85,14 @@ export async function sendBlocks(kind: string, notification: Notification): Prom
     kind,
     addonId: 'notifiers',
     enabled: true,
-    config: { ...CONFIGS[kind] },
+    config: { ...CONFIGS[kind], ...options.config },
   })
   const provider = createNotificationOutputProvider({
     store,
     adapters,
     httpSend: async (plan) => {
       request = plan
+      if (options.httpSend !== undefined) return options.httpSend(plan)
       return { ok: true, status: 200, statusText: 'OK', text: async () => '{}' }
     },
   })

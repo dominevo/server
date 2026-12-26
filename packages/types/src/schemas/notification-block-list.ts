@@ -559,6 +559,9 @@ const rowLength = ({ title, detail = '', value = '', brief = '' }: NotificationL
 /** Rows go from the end, those of danger and warning last. */
 function listWithin(block: NotificationListBlock, max: number): BlockWithin<NotificationListBlock> {
   const rows = block.sections.flatMap((section) => section.rows)
+  const urgent = rows
+    .filter((row) => urgencyField(row).urgency !== undefined)
+    .reduce((sum, row) => sum + rowLength(row), 0)
   const kept = new Set<NotificationListRow>()
   let used = 0
   for (const row of rows.toSorted((a, b) => urgencyRank(a) - urgencyRank(b))) {
@@ -566,7 +569,7 @@ function listWithin(block: NotificationListBlock, max: number): BlockWithin<Noti
     kept.add(row)
     used += rowLength(row)
   }
-  if (kept.size === rows.length) return { block, left: 0, used }
+  if (kept.size === rows.length) return { block, left: 0, used, urgent }
   const sections = block.sections
     .map((section) => ({ ...section, rows: section.rows.filter((row) => kept.has(row)) }))
     .filter((section) => section.rows.length > 0)
@@ -574,6 +577,7 @@ function listWithin(block: NotificationListBlock, max: number): BlockWithin<Noti
     ...(sections.length > 0 ? { block: { ...block, sections } } : {}),
     left: rowsLeftOut(rows.filter((row) => !kept.has(row))),
     used,
+    urgent,
   }
 }
 const urgencyRank = (row: NotificationListRow): number => urgencyRankOf(urgencyField(row).urgency)

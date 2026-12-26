@@ -15,6 +15,7 @@ import {
   type NotificationContentNode,
   type NotificationListBlock,
   type NotificationListRow,
+  type NotificationListSection,
   notificationBlocksText,
   PLAIN_MORE,
   writeNotificationBlocks,
@@ -510,6 +511,60 @@ describe('the blocks a message carries', () => {
     expect(kept.flat().length + carried.left).toBe(601)
     expect(JSON.stringify(carried).length).toBeLessThan(NOTIFICATION_BLOCKS_CARRIED_MAX * 1.1)
     expect(writeNotificationBlocks(carried.blocks, { max: 500, left: carried.left }).left).toBe(600)
+  })
+
+  it('lose no urgent row of one block to harmless rows of another', () => {
+    const urgent = many.slice(0, 80).map((kept) => ({ ...kept, tone: 'danger' as const }))
+    for (const rows of [
+      [many, urgent],
+      [urgent, many],
+    ]) {
+      const carried = carriedBlocks(
+        rows.map((own) => ({ kind: 'list', sections: [{ rows: own }] })),
+        { more: PLAIN_MORE, body: 'said' },
+      )
+      const kept = carried.blocks.flatMap((block) => block.sections.flatMap((own) => own.rows))
+      expect(kept.filter(({ tone }) => tone === 'danger')).toHaveLength(80)
+      expect(kept.length).toBeGreaterThan(80)
+      expect(kept.length + carried.left).toBe(380)
+    }
+  })
+
+  it('keep no harmless row when not even the urgent ones fit', () => {
+    const urgent = many.map((kept) => ({ ...kept, tone: 'warning' as const }))
+    const carried = carriedBlocks(
+      [many, urgent].map((own) => ({ kind: 'list', sections: [{ rows: own }] })),
+      { more: PLAIN_MORE, body: 'said' },
+    )
+    const kept = carried.blocks.flatMap((block) => block.sections.flatMap((own) => own.rows))
+    expect(kept.length).toBeGreaterThan(90)
+    expect(kept.every(({ tone }) => tone === 'warning')).toBe(true)
+  })
+})
+
+describe('the order of blocks said as text', () => {
+  const failed = { title: 'Bad', tone: 'danger' as const }
+  const one = { title: 'One', rows: [{ title: 'A' }, failed, { title: 'B' }] }
+  const list = (...sections: NotificationListSection[]) => [{ kind: 'list' as const, sections }]
+
+  it('is the order they were sent in when all of them fit', () => {
+    expect(notificationBlocksText(list(one), 100)).toBe('One\n• A\n• Bad\n• B')
+  })
+
+  it('puts the urgent rows first when it is cut, and says a title once for rows that follow', () => {
+    expect(notificationBlocksText(list(one), 16)).toBe('One\n• Bad\n• A\n+1')
+  })
+
+  it('puts them first when rows were lost before', () => {
+    const { text } = writeNotificationBlocks(list(one), { max: 100, left: 5 })
+    expect(text).toBe('One\n• Bad\n• A\n• B\n+5')
+  })
+
+  it('leaves no row under a title that is not its own', () => {
+    const blocks = list({ title: 'One', rows: [failed] }, { rows: [{ title: 'A' }] })
+    expect(notificationBlocksText(blocks, 100)).toBe('One\n• Bad\n\n• A')
+    const table = writeNotificationBlocks(blocks, { max: 9000, style: 'html-table' }).text
+    expect(table).toMatch(/Bad.*<tr><td colspan="2"[^>]*><\/td><\/tr>.*A</)
   })
 })
 
