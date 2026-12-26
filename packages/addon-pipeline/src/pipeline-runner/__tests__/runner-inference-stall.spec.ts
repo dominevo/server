@@ -126,6 +126,27 @@ describe('PipelineRunner — a hung inference must not wedge the runner', () => 
     expect(started.length).toBeGreaterThan(2)
   })
 
+  it('counts what the engine never answered: a timeout and a failure, not only what it did', async () => {
+    let calls = 0
+    const processFrame = vi.fn(() => {
+      calls += 1
+      return calls === 1
+        ? Promise.reject(new Error('engine gone'))
+        : new Promise<FrameResult | null>(() => {})
+    })
+    runner = createRunner(processFrame)
+    runner.registerCamera(101, { detectionMode: 'always-on', fps: 10 })
+    runner.start()
+    for (let i = 0; i < 4; i++) {
+      runner.enqueueDetectionFrame(101, makeFrame(i), undefined)
+      await delay(20)
+    }
+    await delay(300)
+    const inference = runner.getCameraMetrics(101)?.inference
+    expect(inference).toMatchObject({ answered: 0, answeredMs: 0 })
+    expect(inference?.unanswered).toBeGreaterThan(1)
+  })
+
   it('logs the timeout with the deviceId tag rather than dropping work silently', async () => {
     const processFrame = vi.fn(() => new Promise<FrameResult | null>(() => {}))
 

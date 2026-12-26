@@ -6,7 +6,7 @@
   "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.label": "Converti i video quando serve",
   "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.description": "Riconfeziona il film durante la riproduzione e converte l'audio quando serve. Immagine e file non cambiano. Disattivato: lì quel film non si può più aprire; se è già aperto continua fino alla fine.",
   "mediaTranscodeAddon.clusterSettings.s_conversion.maxConversions.label": "Conversioni nello stesso momento",
-  "mediaTranscodeAddon.clusterSettings.s_conversion.maxConversions.description": "Per tutto l'hub; una persona sola non occupa mai l'ultima. Quando rallentano il rilevamento delle telecamere, le nuove aspettano e la più recente viene fermata. Un numero più basso non interrompe i film aperti.",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.maxConversions.description": "Per tutto l'hub; da tre in su, una persona sola non occupa mai l'ultima. Quando rallentano il rilevamento delle telecamere, le nuove aspettano e la più recente viene fermata. Un numero più basso non interrompe i film aperti.",
   "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.label": "Cartella per i file temporanei",
   "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.description": "Fino a 5 GB, eliminati quando il film finisce. Vuoto: la cartella dati di questo hub. Vale per i film aperti da ora in poi."
 }

@@ -22,6 +22,15 @@ export const CameraMetricsSchema = z.object({
    * it omits the field, which a reader treats as unknown, never zero.
    */
   nativeCropMisses: z.number().optional(),
+  /**
+   * What the inference engine did with this camera's frames, cumulative since attach: two readings give
+   * the exact rate and mean time between them, which `avgInferenceTimeMs` (its last hundred frames,
+   * sheds included) cannot. `unanswered`: timed out, failed or without a result. A shed frame is in
+   * `droppedFrames` only. Absent on a runner that predates it: unknown, never zero.
+   */
+  inference: z
+    .object({ answered: z.number(), answeredMs: z.number(), unanswered: z.number() })
+    .optional(),
   phase: z.enum(['idle', 'watching', 'active']),
 })
 

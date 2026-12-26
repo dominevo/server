@@ -40,19 +40,22 @@ seconds, a disabled account or a withdrawn right within about fifteen.
 ## The life of a stream
 
 One per person and device; a new one replaces the old. `renewStream` every 15 s, or a segment asked
-for, holds one of the slots: two, unless the setting says otherwise, and one person never holds the last. After 45 s of silence the stream sleeps: no child, no files, the
+for, holds one of the slots: two, unless the setting says otherwise. From three up, one person never holds the last. After 45 s of silence the stream sleeps: no child, no files, the
 address still works and a segment asked for wakes it if a slot is free. After 15 more minutes it
 ends. Switching conversion off refuses new streams and lets the open ones end by themselves. End reasons are `MEDIA_STREAM_END_REASONS`; each stream logs `conversion ended` once.
 
 ## Giving way to detection
 
-Every ten seconds the converter reads the cameras of its own node from the pipeline runner. With no
-conversion for a minute, what they report is their normal. While films are converted, three readings
-in a row over 1.5 times the normal, or with more than five frames waiting, refuse new conversions as
-`detection-busy`; three more end the newest stream with that reason, and so on. Three calm readings
-(1.2 times, two frames) let conversions start again. A sleeping stream that is asked for meanwhile
-stays asleep, and `renewStream` says `waitingFor`. A failed reading changes nothing; five minutes of
-them end a hold. Without detection on the node there is no guard.
+Every ten seconds the converter reads the counters of the cameras of its own node from the pipeline
+runner, and judges what happened since the reading before. With no conversion for a minute, that is
+the normal, for each camera and each number of active cameras: they share the engine, so more of them
+are slower with no film to blame. While films are converted, three readings in a row over 1.5 times the
+normal, or with 20 % more frames lost than normal, refuse new conversions as `detection-busy`;
+three more end the newest stream with that reason, and so on. Three calm readings (1.2 times, 10 %) let
+conversions start again. A sleeping stream that is asked for meanwhile stays asleep, and
+`renewStream` says `waitingFor`. A reading that failed, had no new frames or other cameras than the one
+before changes nothing; five minutes of them end a hold. Nothing is read while conversion is switched
+off and no film is open. Without detection on the node, or with a pipeline too old to count, there is no guard.
 
 ## Reading the logs
 
@@ -65,7 +68,7 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
 | "Cannot play", at once | `conversion refused` with its `reason` |
 | It starts and stops | `conversion ended`: `converter-failed` carries ffmpeg's own words, or the disk's error |
 | "Busy" with few people watching | `conversion refused` with `of: person`: that person holds all they may, `ownLimit` |
-| Refused or stopped for the cameras | `new conversions wait: detection is slower than normal` (`timesNormal`, `queue`), then `conversions may start again` |
+| Refused or stopped for the cameras | `new conversions wait: detection is slower than normal` (`timesNormal`, `lost` against `normallyLost`), then `conversions may start again` |
 | Detection slow, and nothing waits | `the load of the detection cannot be read` says why there is no guard |
 | Every seek is slow | many `conversion restarted`; `conversion first segment` for the disk |
 | `503` on every segment | `stream not served`: the library does not answer |

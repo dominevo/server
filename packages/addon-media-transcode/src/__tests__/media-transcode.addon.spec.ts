@@ -244,17 +244,22 @@ describe('the addon', () => {
     childThatStays()
     const asked: unknown[] = []
     let inferenceMs = 50
+    const inference = { answered: 0, answeredMs: 0, unanswered: 0 }
     world.detection = async (options) => {
       asked.push(options)
-      return [{ deviceId: 7, phase: 'active', avgInferenceTimeMs: inferenceMs, queueDepth: 0 }]
+      inference.answered += 50
+      inference.answeredMs += 50 * inferenceMs
+      return [{ deviceId: 7, phase: 'active', droppedFrames: 0, inference: { ...inference } }]
     }
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     try {
       const { provider } = await boot()
       await until(() => asked.length === 1, 'it reads at once')
       expect(asked[0]).toEqual(nodePin('hub'))
+      await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
       const first = await provider.start(START)
       if (!first.ok) throw new Error('refused')
+      await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
       inferenceMs = 90
       const slowReadings = async (): Promise<void> => {
         for (let i = 0; i < IN_A_ROW; i += 1) {
@@ -275,6 +280,13 @@ describe('the addon', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('a pipeline that does not count its inferences leaves no guard, and the log says why', async () => {
+    world.detection = async () => [{ deviceId: 7, phase: 'active', droppedFrames: 0 }]
+    const { logger } = await boot()
+    await until(() => logger.lines.some((line) => line.meta['error'] !== undefined), 'it says so')
+    expect(JSON.stringify(logger.lines)).toContain('too old to report its inferences')
   })
 
   it('a shutdown ends the streams and their children', async () => {

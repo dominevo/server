@@ -35,15 +35,13 @@ export const MediaTranscodeRefusalSchema = z.enum(MEDIA_TRANSCODE_REFUSALS)
 export type MediaTranscodeRefusal = z.infer<typeof MediaTranscodeRefusalSchema>
 
 /**
- * The conversion slots as the refused person may know them: numbers only, never who holds them or for
- * what. `own` of `used` are this person's, who may hold `ownLimit` of the `limit`.
+ * Which limit refused a person, as numbers only: never who holds the slots, or for what. `everybody`:
+ * every slot is taken. `person`: this person holds all they may, which says nothing about others.
  */
-export const MediaConversionSlotsSchema = z.object({
-  used: NonNegativeInt,
-  limit: NonNegativeInt,
-  own: NonNegativeInt,
-  ownLimit: NonNegativeInt,
-})
+export const MediaConversionSlotsSchema = z.discriminatedUnion('of', [
+  z.object({ of: z.literal('everybody'), used: NonNegativeInt, limit: NonNegativeInt }),
+  z.object({ of: z.literal('person'), own: NonNegativeInt, ownLimit: NonNegativeInt }),
+])
 export type MediaConversionSlots = z.infer<typeof MediaConversionSlotsSchema>
 
 /** How a session ended: exactly one reason each. `detection-busy`: stopped to give the cameras way. */

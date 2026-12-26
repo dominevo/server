@@ -109,6 +109,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     const guard: DetectionGuard = new DetectionGuard({
       read: () => this.detectionLoad(),
       running: () => sessions.running,
+      enabled: () => this.settings.enabled,
       stopNewest: (detail) => sessions.stopNewest(detail),
       logger,
       now,
@@ -164,10 +165,15 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       undefined,
       nodePin(this.ctx.kernel.localNodeId ?? 'hub'),
     )
-    return cameras.map(({ deviceId, phase, avgInferenceTimeMs, queueDepth }) => ({
-      ...{ deviceId, active: phase === 'active' },
-      ...{ inferenceMs: avgInferenceTimeMs, queueDepth },
-    }))
+    return cameras.map(({ deviceId, phase, droppedFrames, inference }) => {
+      if (inference === undefined)
+        throw new Error('the pipeline on this node is too old to report its inferences')
+      const { answered, answeredMs, unanswered } = inference
+      return {
+        ...{ deviceId, active: phase === 'active', answered, answeredMs, unanswered },
+        dropped: droppedFrames,
+      }
+    })
   }
 
   private folder(): string {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Each camera's metrics count the inferences answered, their time, and those never answered, so slow detection can be told from more cameras
+
 ## [0.1.38] - 2026-12-26
 
 ### Changed

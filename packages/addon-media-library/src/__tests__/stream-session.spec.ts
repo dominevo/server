@@ -15,7 +15,7 @@ import { recordingLogger, type RecordingLogger } from './helpers.js'
 
 const PATH = '/films/secret-folder/a.mkv'
 const TOKEN = 'tok-0123456789'
-const SLOTS = { used: 2, limit: 2, own: 1, ownLimit: 1 }
+const SLOTS = { of: 'everybody' as const, used: 2, limit: 2 }
 const ANN = { userId: 'ann', isAdmin: false }
 
 const streamOf = (index: number, kind: LibraryStream['kind'], codec: string): LibraryStream => ({

@@ -4451,7 +4451,7 @@
 
 ### `media-transcode` → `mediaTranscode.*`
 
-- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:119`
+- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:117`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
 - **Archetypes:** internal
 - **Provider interface:** `IMediaTranscodeProvider`

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- At most two films are converted at once (a setting), and conversions give way when they slow the detection of the cameras down; a refused person is told which of the two it is
+- At most two films are converted at once (a setting; one person may hold both, and from three up never the last), and conversions give way when they slow the detection of the cameras down; a refused person is told which of the two it is. Needs the server, Media Library and the pipeline of the same release
 
 ## [0.1.1] - 2026-12-26
 

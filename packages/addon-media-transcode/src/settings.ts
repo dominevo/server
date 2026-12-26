@@ -100,7 +100,7 @@ export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'Conversions at the same time',
           labelKey: `${KEY}.maxConversions.label`,
           description:
-            'For the whole hub; one person never takes the last one. When they slow the detection of the cameras down, new ones wait and the newest is stopped. A lower number ends no film that is open.',
+            'For the whole hub; from three up, one person never takes the last one. When they slow the detection of the cameras down, new ones wait and the newest is stopped. A lower number ends no film that is open.',
           descriptionKey: `${KEY}.maxConversions.description`,
           min: 1,
           max: MOST_CONVERSIONS,

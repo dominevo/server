@@ -1603,6 +1603,7 @@ Enum: `"pipeline" \| "onboard" \| "none"`
 - `avgInferenceTimeMs`: `number`
 - `droppedFrames`: `number`
 - `nativeCropMisses?`: `number`
+- `inference?`: `{ answered: number; answeredMs: number; unanswered: number }`
 - `phase`: `"idle" \| "watching" \| "active"`
 
 ### `CameraMetricsWithDeviceIdSchema`
@@ -1614,6 +1615,7 @@ Enum: `"pipeline" \| "onboard" \| "none"`
 - `avgInferenceTimeMs`: `number`
 - `droppedFrames`: `number`
 - `nativeCropMisses?`: `number`
+- `inference?`: `{ answered: number; answeredMs: number; unanswered: number }`
 - `phase`: `"idle" \| "watching" \| "active"`
 - `deviceId`: `number`
 
@@ -5961,10 +5963,8 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 
 ### `MediaConversionSlotsSchema`
 
-- `used`: `number`
-- `limit`: `number`
-- `own`: `number`
-- `ownLimit`: `number`
+- `{ of: "everybody"; used: number; limit: number }`
+- `{ of: "person"; own: number; ownLimit: number }`
 
 ### `MediaConversionSourceSchema`
 

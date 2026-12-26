@@ -420,6 +420,10 @@ interface CameraState {
   /** Frames of this camera currently inside `processWithSemaphore`. */
   inflight: number
   processedCount: number
+  /** Reported as `CameraMetrics.inference`: a shed is neither answered nor unanswered. */
+  answered: number
+  answeredMs: number
+  unanswered: number
   startTime: number
   phase: CameraPhase
   motionCooldownTimer: ReturnType<typeof setTimeout> | null
@@ -716,6 +720,9 @@ export class PipelineRunner {
       shedFrames: 0,
       inflight: 0,
       processedCount: 0,
+      answered: 0,
+      answeredMs: 0,
+      unanswered: 0,
       startTime: Date.now(),
       phase: initialPhase,
       motionCooldownTimer: null,
@@ -1247,6 +1254,11 @@ export class PipelineRunner {
       // is the only thing a consumer of this number cares about.
       droppedFrames:
         state.motionQueue.droppedFrames + state.detectionQueue.droppedFrames + state.shedFrames,
+      inference: {
+        answered: state.answered,
+        answeredMs: state.answeredMs,
+        unanswered: state.unanswered,
+      },
       phase: state.phase,
     }
   }
@@ -1465,6 +1477,8 @@ export class PipelineRunner {
         ? handle
         : undefined
     let frameReleaseReason: 'success' | 'error' | 'drop' = 'error'
+    // Until the engine gives a result: a timeout and a failure both leave it so.
+    let unanswered = true
     try {
       const result = await this.awaitInferenceBounded(deviceId, frameInput, executorHandle, release)
       // Timed out: the permit is already back, and this frame's result — if the
@@ -1484,6 +1498,11 @@ export class PipelineRunner {
       state.processedCount++
 
       if (result) {
+        unanswered = false
+        if (result.shed !== true) {
+          state.answered++
+          state.answeredMs += inferenceMs
+        }
         // A shed is work THROWN AWAY, and nothing counted it until 2026-08-13:
         // `droppedFrames` summed the two queue-overflow counters, which this
         // fleet does not produce (three nodes shedding at 563/283/114 episodes
@@ -1532,6 +1551,7 @@ export class PipelineRunner {
     } catch {
       frameReleaseReason = 'error'
     } finally {
+      if (unanswered) state.unanswered++
       state.inflight -= 1
       release()
       try {

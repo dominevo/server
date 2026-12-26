@@ -9,6 +9,7 @@ applies-to:
   - packages/addon-media-transcode/src/detection-guard.ts
   - packages/addon-media-transcode/src/sessions.ts
   - packages/addon-media-transcode/src/settings.ts
+  - packages/types/src/capabilities/schemas/orchestrator-metrics.ts
 ---
 
 ## Context
@@ -31,26 +32,38 @@ Measured on a hub whose graphics chip decodes, scales and encodes the film and a
 Two do not make detection queue there. Another machine, or more cameras, can be different, so the
 number alone does not protect anything.
 
-The obvious signal misleads: the runner's mean inference time over its cameras changes when a camera
-with a slower model wakes up, and it includes the old numbers of cameras at rest. A film would be
-stopped because another camera woke up.
+The obvious signals mislead, and the first version of this guard used them:
+
+- The time of an inference runs from the permit to the answer, so it holds the wait in the engine all
+  cameras share. With one camera 50 ms, with three 90, and no film running. A guard that knows one
+  normal for a camera ends a film because more cameras woke up.
+- The runner reports the mean of a camera's last hundred frames. One hiccup stays in it for many readings,
+  the frames an overloaded engine refuses pull it down, and the ones it never answers are not in it.
+- The runner's queues keep only the newest frame. Their length is 2 at most for a camera, however
+  overloaded the node is.
 
 ## Decision
 
-- **At most N conversions at once, 2 unless the operator says otherwise** (`maxConversions`). One
-  person never takes the last slot, unless there is only one: the rule of D1261, for any N. The next request is
-  refused as `converter-busy`, with the slots as numbers only: nobody learns who watches, or what.
-- **While films are converted, each camera is compared with itself**: its inference time now against
-  its own when no film had been converted for a minute. Slow is more than 1.5 times that, over the active
-  cameras together, or more than five frames waiting. The numbers are read from the runner of the same node
-  (`pipelineRunner.getAllCameraMetrics`) every ten seconds; the normal is kept in memory only.
+- **At most N conversions at once, 2 unless the operator says otherwise** (`maxConversions`). From
+  three up, one person never holds the last slot, the rule of D1261. With one or two a person may hold
+  them all, so a film moved from the phone to the TV starts at once. The next request is refused as
+  `converter-busy`, with the limit it met in numbers: all slots, or this person's own, which says
+  nothing about others. A device that changes its running film for another adds none and is never refused for a limit.
+- **While films are converted, each camera is compared with itself, with as many cameras active.** Its
+  normal is learned when no film has been converted for a minute, for each number of active cameras,
+  and is kept in memory only. Slow is a mean time over 1.5 times the normal, over the active cameras
+  together, or 20 % more of the frames without a detection than normal, or an engine that is asked and answers nothing.
+- **What is judged is the difference between two readings**, ten seconds apart, of counters the runner keeps
+  (`pipelineRunner.getAllCameraMetrics`: `inference` and `droppedFrames`), on the same node. A reading
+  counts only with new frames, the same cameras active at both ends, and something to compare with.
 - **Three slow readings in a row refuse new conversions (`detection-busy`); three more stop the one
-  that took its slot last, and so on, one at a time.** A device that changes its running film for another adds none
-  and is not made to wait.
-- **It ends by itself** after three readings at 1.2 times the normal or less, with two frames waiting
-  at most. Between the two limits nothing changes.
-- **A failed reading counts for neither side.** Five minutes without any end a hold: a node that runs
-  no detection has no guard.
+  that took its slot last, and so on, one at a time.**
+- **It ends by itself** after three readings at 1.2 times the normal or less, with at most 10 % more frames
+  lost. Between the two limits nothing changes.
+- **A reading that failed, or could not be judged, counts for neither side.** Five minutes of them end a
+  hold. A node that runs no detection has no guard.
+- **It reads also while nothing is converted**, or there would be no normal; not while conversion is
+  switched off and no film is open.
 
 Rejected: *slowing the newest conversion instead of stopping it*. It already runs at the lowest
 priority and waits once a minute of film is ready, so all that is left to take away is the film itself, and
@@ -58,18 +71,21 @@ a film that stutters without a reason is worse than one that says why it stopped
 
 ## Consequences
 
-- One person with two devices is refused the second film at the default of 2. Raising the number to 3 allows it.
 - Detection can be slow for about half a minute before new conversions wait, and about a minute
-  before one is stopped: a camera's own number is a mean of its last hundred inferences.
-- A camera first seen while a film is converted has no normal yet: it counts for the queue only.
+  before one is stopped.
+- With a number of active cameras never seen without a film, only an engine that answers nothing is
+  noticed. This is most likely just after a restart.
 - The guard cannot tell why detection is slow. Something else that slows it while a film is converted
   stops the film too.
-- The limits were measured with an encode of the picture, which this addon does not do yet. A copy
-  costs less.
+- The slot limit and the 1.5 were measured with an encode of the picture, which this addon does not do yet. A
+  copy costs less. The limits on lost frames are chosen, not measured.
+- The server, this addon, the library and the pipeline ship together: the contracts changed, and with a pipeline that does
+  not count its inferences there is no guard (the log says so).
 
 ## Enforcement
 
-`detection-guard.spec.ts` (thresholds, streaks, a camera that wakes up, failed readings, release),
-`faults-and-limits.spec.ts` (slots freed when the player closes, disappears, or the child crashes),
-`media-transcode.addon.spec.ts` (the addon asks its own node). No spec proves that real detection
-recovers: that needs a node under load.
+`detection-guard.spec.ts` (more cameras, lost frames, a silent engine, one hiccup, streaks, failed readings,
+release), `faults-and-limits.spec.ts` (slots freed when the player closes, disappears, or the child
+crashes; two starts for the last slot), `runner-shed-accounting.spec.ts` and
+`runner-inference-stall.spec.ts` (what the runner counts), `media-transcode.addon.spec.ts` (the addon asks its own
+node). No spec proves that real detection recovers: that needs a node under load.

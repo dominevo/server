@@ -921,7 +921,7 @@ export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
     delivery: z.literal('refused'),
     reason: MediaStreamRefusalSchema,
     cause: MediaStreamCauseSchema.nullable(),
-    /** With `converter-busy`: how many conversions run and how many may; else `null`. */
+    /** With `converter-busy`: which limit was met, in numbers; else `null`. */
     slots: MediaConversionSlotsSchema.nullable(),
   }),
 ])

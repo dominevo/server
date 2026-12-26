@@ -123,6 +123,23 @@ describe('PipelineRunner — a pool shed counts as a dropped frame', () => {
     expect(runner.getCameraMetrics(102)?.droppedFrames).toBe(0)
   })
 
+  it('a shed is no answer: its near-zero time stays out of the inference counters', async () => {
+    let calls = 0
+    const processFrame = vi.fn(async (deviceId: number) => {
+      calls += 1
+      const shed = calls % 2 === 0
+      if (!shed) await delay(5)
+      return makeResult(deviceId, shed)
+    })
+    runner = createRunner(processFrame)
+    runner.registerCamera(103, { detectionMode: 'always-on', fps: 10 })
+    runner.start()
+    await feed(103, 6)
+    const inference = runner.getCameraMetrics(103)?.inference
+    expect(inference).toMatchObject({ answered: Math.ceil(calls / 2), unanswered: 0 })
+    expect((inference?.answeredMs ?? 0) / (inference?.answered ?? 1)).toBeGreaterThanOrEqual(4)
+  })
+
   it('sheds are attributed PER CAMERA — the pool is shared, the blame is not', async () => {
     // One pool, two cameras, only one of them shedding. Attributing the pool's
     // shed count to the node would make both look equally bad, and the question

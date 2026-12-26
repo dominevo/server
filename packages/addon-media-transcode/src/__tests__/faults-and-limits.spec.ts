@@ -184,9 +184,10 @@ describe('a disk that refuses, a child that does not die, a person with many dev
   it('one person cannot take every slot, whatever their devices are called', async () => {
     const streams = []
     for (let i = 0; i < SLOTS_PER_PERSON; i += 1) streams.push(await opened(`d${String(i)}`))
-    const slots = { used: 3, limit: SLOTS, own: 3, ownLimit: SLOTS_PER_PERSON }
+    // Nothing about the slots of others: whether one is taken is not this person's to know.
+    const slots = { of: 'person', own: 3, ownLimit: SLOTS_PER_PERSON }
     expect(await start('one-more')).toEqual({ ok: false, reason: 'converter-busy', slots })
-    expect(logger.lines.at(-1)?.meta).toMatchObject({ of: 'person', ...slots })
+    expect(logger.lines.at(-1)?.meta).toMatchObject(slots)
     expect((await start('d0')).ok).toBe(true)
     expect((await start('phone', 'bob')).ok).toBe(true)
 
@@ -198,8 +199,20 @@ describe('a disk that refuses, a child that does not die, a person with many dev
     expect(asleep === undefined ? null : sessions.wake(asleep.entry)).toBe('converter-busy')
   })
 
-  it('with a single slot one person may have it', () => {
-    expect([1, 2, 3, 4].map(slotsPerPerson)).toEqual([1, 1, 2, 3])
+  it('with one or two slots a person may hold them all; from three up, never the last', async () => {
+    expect([1, 2, 3, 4].map(slotsPerPerson)).toEqual([1, 2, 2, 3])
+    make({ maxConversions: () => 2 })
+    await opened('phone')
+    await opened('tv')
+    expect(await start('tablet')).toMatchObject({ slots: { of: 'everybody', used: 2, limit: 2 } })
+  })
+
+  it('two starts at the same moment: one gets the last slot', async () => {
+    make({ maxConversions: () => 1 })
+    const both = await Promise.all([start('phone', 'ann'), start('phone', 'bob')])
+    expect(both.filter((result) => result.ok)).toHaveLength(1)
+    expect(both.find((result) => !result.ok)).toMatchObject({ reason: 'converter-busy' })
+    expect(sessions.running).toBe(1)
   })
 
   it('the number of slots is read at each start, and a lower one ends nothing', async () => {
@@ -213,6 +226,10 @@ describe('a disk that refuses, a child that does not die, a person with many dev
     slots = 1
     expect(sessions.running).toBe(3)
     expect(ended()).toEqual([])
+    // A device that changes its film takes no slot more, whatever the number is by now.
+    expect(await start('phone', 'ann')).toMatchObject({ ok: true })
+    expect(sessions.running).toBe(3)
+    expect(await start('tv', 'ann')).toMatchObject({ ok: false })
   })
 
   it.each<[string, (stream: Awaited<ReturnType<typeof opened>>) => Promise<unknown>]>([

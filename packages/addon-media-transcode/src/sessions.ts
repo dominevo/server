@@ -22,9 +22,10 @@ import { SegmentStore } from './segment-store.js'
 
 /**
  * Of the slots, those one person may hold: a device names itself, so one person can look like many
- * devices. The last slot is always somebody else's, unless there is only one.
+ * devices. From three slots up the last one is always somebody else's. With one or two a person may
+ * hold them all: a film moved from the phone to the TV needs two for a moment.
  */
-export const slotsPerPerson = (limit: number): number => Math.max(1, limit - 1)
+export const slotsPerPerson = (limit: number): number => (limit > 2 ? limit - 1 : limit)
 export const RENEW_EVERY_MS = 15_000
 /** Three renewals missed, and no segment asked for: the slot is free. */
 export const SLOT_SILENCE_MS = 45_000
@@ -93,9 +94,6 @@ export class StreamSession {
   }
 }
 
-const isFull = ({ used, limit, own, ownLimit }: MediaConversionSlots): boolean =>
-  used >= limit || own >= ownLimit
-
 /** A stream with what makes its segments. */
 export interface LiveSession {
   readonly session: StreamSession
@@ -154,15 +152,13 @@ export class StreamSessions {
     const before = [...this.live.values()].find(
       ({ session }) => session.input.userId === userId && session.input.clientId === input.clientId,
     )
-    // A device that changes its running film for another adds no conversion: it is not made to wait.
-    if (deps.detectionBusy() && before?.session.state !== 'running') return refuse('detection-busy')
-    const slots = this.slots(userId, before)
-    if (isFull(slots))
-      return refuse(
-        'converter-busy',
-        { ...slots, of: slots.used >= slots.limit ? 'everybody' : 'person' },
-        slots,
-      )
+    // A device that changes its running film for another adds no conversion: it is never made to
+    // wait, not even over a limit that was lowered meanwhile.
+    if (before?.session.state !== 'running') {
+      if (deps.detectionBusy()) return refuse('detection-busy')
+      const slots = this.fullFor(userId)
+      if (slots !== null) return refuse('converter-busy', slots, slots)
+    }
     if (this.down) return refuse('conversion-off')
     if (before !== undefined) this.end(before, 'replaced')
 
@@ -232,7 +228,7 @@ export class StreamSessions {
     session.heardAt = this.deps.now()
     if (session.state === 'running') return 'awake'
     if (this.deps.detectionBusy()) return 'detection-busy'
-    if (isFull(this.slots(session.input.userId))) return 'converter-busy'
+    if (this.fullFor(session.input.userId) !== null) return 'converter-busy'
     session.state = 'running'
     session.sleptAt = null
     session.runningSince = session.heardAt
@@ -341,16 +337,14 @@ export class StreamSessions {
     return [...this.live.values()].filter(({ session }) => session.state === 'running')
   }
 
-  /** The slots as they are for this person, without the stream that would be replaced. */
-  private slots(userId: string, except?: LiveSession): MediaConversionSlots {
-    const holders = this.holders().filter((entry) => entry !== except)
+  /** The limit one more stream of this person would pass; `null`: there is room. */
+  private fullFor(userId: string): MediaConversionSlots | null {
+    const holders = this.holders()
     const limit = this.deps.maxConversions()
-    return {
-      used: holders.length,
-      limit,
-      own: holders.filter(({ session }) => session.input.userId === userId).length,
-      ownLimit: slotsPerPerson(limit),
-    }
+    if (holders.length >= limit) return { of: 'everybody', used: holders.length, limit }
+    const own = holders.filter(({ session }) => session.input.userId === userId).length
+    const ownLimit = slotsPerPerson(limit)
+    return own >= ownLimit ? { of: 'person', own, ownLimit } : null
   }
 
   private ownedBy(input: {

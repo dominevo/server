@@ -282,7 +282,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     for (let i = 0; i < SLOTS; i += 1) await opened({ userId: `u${String(i)}` })
     expect(await start({ userId: 'one-more' })).toEqual({
       ...{ ok: false, reason: 'converter-busy' },
-      slots: { used: SLOTS, limit: SLOTS, own: 0, ownLimit: SLOTS - 1 },
+      slots: { of: 'everybody', used: SLOTS, limit: SLOTS },
     })
     expect((await start({ userId: 'u0' })).ok).toBe(true)
   })
