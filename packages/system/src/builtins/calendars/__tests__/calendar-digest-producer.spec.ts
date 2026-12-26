@@ -591,7 +591,12 @@ describe('a digest drawn (planning#1607)', () => {
     await w.producer().tick()
     const words = w.raised[0]?.translations?.['en']
     const block = words?.blocks?.[0]
-    return { w, body: words?.body ?? '', sections: block?.sections ?? [], blocks: words?.blocks }
+    return {
+      w,
+      body: words?.body ?? '',
+      sections: block?.kind === 'list' ? block.sections : [],
+      blocks: words?.blocks,
+    }
   }
 
   it('is a section a day, a row an event, in the colour of its calendar', async () => {

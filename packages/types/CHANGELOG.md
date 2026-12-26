@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A paused robot vacuum or mower offers Resume again on its tile and row; a vacuum returning to its base offers Pause, also when Start and pause is its chosen button
+### Changed
+
+- A notification can carry two new blocks: figures (a few big numbers side by side) and steps (what happened one after the other, with its times).
 
 ## [0.1.154] - 2026-12-26
 

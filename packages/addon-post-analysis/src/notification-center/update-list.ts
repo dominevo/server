@@ -5,7 +5,7 @@
  */
 import {
   fitNotificationList,
-  type NotificationBlocks,
+  type NotificationListBlock,
   type NotificationListRow,
   type NotificationListSection,
   type NotificationListTone,
@@ -220,7 +220,7 @@ export function updateSections(
 export function updateBlocks(
   texts: NcTextCatalog,
   facts: readonly NcUpdateFact[],
-): NotificationBlocks | undefined {
+): NotificationListBlock[] | undefined {
   const list = fitNotificationList({ kind: 'list', sections: updateSections(texts, facts) })
   return list === undefined ? undefined : [list]
 }

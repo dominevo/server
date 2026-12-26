@@ -8368,7 +8368,7 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `review?`: `string`
 - `content?`: `string`
 - `closed?`: `{ title?: string; body: string }`
-- `blocks?`: `{ blocks: ({ kind: "list"; sections: ({ title?: string; count?: number \| string; rows: {…}[] })[] })[]; left: number; more: string; body: "said" \| "own" }`
+- `blocks?`: `{ blocks: ({ kind: "list"; sections: ({ title?: string; count?: number \| string; rows: {…}[] })[] } \| { kind: "figures"; title?: string; figures: ({ value: string; label: string; detail?: string; tone?: "success" \| "warning" \| "danger" \| "info" \| "muted" })[] } \| { kind: "steps"; title?: string; steps: ({ time?: string; text: string; detail?: string; value?: string; tone?: "success" \| "warning" \| "danger" \| "info" \| "muted"; color?: string })[]; more?: number })[]; left: number; more: string; body: "said" \| "own" }`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 
