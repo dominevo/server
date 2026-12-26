@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A form field drawn by a page can show why its value was refused
+
 ## [0.1.116] - 2026-12-26
 
 ### Changed

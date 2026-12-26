@@ -3,6 +3,7 @@ import {
   type ConfigFormFieldProps,
   FORM_DESCRIPTION_MEASURE,
   fieldSpan,
+  FormFieldError,
   formSpanClass,
   useFormColumns,
   isFieldVisible,
@@ -99,6 +100,7 @@ function AdminFormField(props: ConfigFormFieldProps) {
           }
           testId={`config-tags-${field.key}`}
         />
+        <FormFieldError fieldKey={field.key} />
       </div>
     )
   }
@@ -125,6 +127,7 @@ function AdminFormField(props: ConfigFormFieldProps) {
           value={asNcSchedule(values[field.key])}
           onChange={(next) => onChange(field.key, next)}
         />
+        <FormFieldError fieldKey={field.key} />
       </div>
     )
   }
@@ -158,6 +161,7 @@ function AdminFormField(props: ConfigFormFieldProps) {
           testId={`config-multiselect-${field.key}`}
           listboxId={`msel-${field.key}`}
         />
+        <FormFieldError fieldKey={field.key} />
       </div>
     )
   }

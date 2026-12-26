@@ -16,6 +16,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { AppWindow, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props'
 import { DigestSwitchField } from './notification-digest-fields'
 import {
   APP_RULES_QUERY_KEY,
@@ -288,10 +289,10 @@ export function NotificationSourceRuleEditor({
             onChange={(next) => patch({ enabled: next })}
           />
           <ConfigFormBuilder
+            {...ADMIN_FORM_PROPS}
             schema={form}
             values={{ ...config }}
             onChange={(next) => patch({ config: next })}
-            adaptiveSections
             disabled={busy}
             fieldErrors={fieldErrors}
           />

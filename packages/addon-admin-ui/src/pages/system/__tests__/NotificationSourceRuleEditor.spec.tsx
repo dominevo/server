@@ -192,6 +192,65 @@ describe('NotificationSourceRuleEditor', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
+  /** The digest with its send times and more targets than fit as chips. */
+  function withAdminFields(): AppRuleSources {
+    const answer = sourcesAnswer()
+    const [source] = answer.sources
+    if (source?.status !== 'ok') throw new Error('fixture')
+    const [kind] = source.kinds
+    if (kind === undefined) throw new Error('fixture')
+    const form: typeof kind.form = {
+      sections: [
+        {
+          id: 'when',
+          title: 'When',
+          fields: [
+            { type: 'text', key: 'greeting', label: 'Greeting' },
+            { type: 'schedule', key: 'schedule', label: 'Send at', mode: 'times' },
+            { type: 'notification-target-multiselect', key: 'targetIds', label: 'Send to' },
+          ],
+        },
+      ],
+    }
+    return {
+      sources: [{ ...source, kinds: [{ ...kind, form }] }],
+      targetOptions: Array.from({ length: 40 }, (_, i) => ({ id: `t${i}`, label: `Phone ${i}` })),
+    }
+  }
+
+  it('draws the send times of a rule, and a change of them is saved', async () => {
+    st.listSources.mockResolvedValue(withAdminFields())
+    answerSave({ status: 'saved', rule: RULE })
+    // The end of the one-minute window is when it sends.
+    const windows = [{ days: [1, 2], startMinute: 419, endMinute: 420 }]
+    renderEditor({
+      ...RULE,
+      config: { ...RULE.config, schedule: { windows, timezone: 'Europe/Rome' } },
+    })
+    fireEvent.change(await screen.findByDisplayValue('07:00'), { target: { value: '08:30' } })
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(st.save.mock.calls[0]?.[0].config).toMatchObject({
+      schedule: { windows: [{ days: [1, 2], startMinute: 509, endMinute: 510 }] },
+    })
+  })
+
+  it('says what is wrong with the send times and with a long list of targets', async () => {
+    st.listSources.mockResolvedValue(withAdminFields())
+    answerSave({
+      status: 'invalid',
+      issues: [
+        { path: 'schedule', message: 'Choose a time' },
+        { path: 'targetIds', message: 'Choose a target' },
+      ],
+    })
+    renderEditor(RULE)
+    await greeting()
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    expect(await screen.findByText('Choose a time')).toBeTruthy()
+    expect(screen.getByText('Choose a target')).toBeTruthy()
+  })
+
   it('a new rule starts from the defaults and names no id', async () => {
     answerSave({ status: 'saved', rule: RULE })
     renderEditor(null)

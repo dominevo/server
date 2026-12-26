@@ -151,7 +151,11 @@ const ENERGY_RULE = {
     windowHours: 24,
     attachChart: true,
     priority: 3,
-    schedule: SCHEDULE,
+    // The end of the one-minute window is when it sends: 07:00.
+    schedule: {
+      windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 419, endMinute: 420 }],
+      timezone: 'Europe/Rome',
+    },
     targetIds: [TARGET],
     tags: ['Energy'],
   },

@@ -302,6 +302,7 @@ export { ImageCropDialog, type ImageCropDialogProps } from './image-crop-dialog'
 export { LookPresetPicker, type LookPresetPickerProps } from './look-preset-picker'
 export {
   ConfigFormField,
+  FormFieldError,
   isFieldVisible,
   NodeMultiSelectField,
   NodeSelectField,

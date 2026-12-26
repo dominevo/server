@@ -192,6 +192,25 @@ const FieldKeyContext = createContext<string | undefined>(undefined)
 export const FieldErrorsContext: Context<Readonly<Record<string, string>> | undefined> =
   createContext<Readonly<Record<string, string>> | undefined>(undefined)
 
+/**
+ * What is wrong with one field, or nothing. `FieldWrapper` draws it; a `fieldComponent` that draws
+ * a field without the wrapper places it itself, else the refusal is shown nowhere.
+ */
+export function FormFieldError({
+  fieldKey,
+}: {
+  readonly fieldKey: string | undefined
+}): React.ReactNode {
+  const fieldErrors = useContext(FieldErrorsContext)
+  const message = fieldKey !== undefined ? fieldErrors?.[fieldKey] : undefined
+  if (message === undefined) return null
+  return (
+    <p role="alert" className="mt-0.5 break-words text-caption text-danger">
+      {message}
+    </p>
+  )
+}
+
 function FieldWrapper({
   label,
   description,
@@ -214,8 +233,6 @@ function FieldWrapper({
   // forces an implicit column below the grid's first tier.
   const colSpanClass = formSpanClass(span, useFormColumns())
   const settingsFieldKey = useContext(FieldKeyContext)
-  const fieldErrors = useContext(FieldErrorsContext)
-  const fieldError = settingsFieldKey !== undefined ? fieldErrors?.[settingsFieldKey] : undefined
 
   const resolvedLabel = resolveLabel(label, translationFn)
   const resolvedDescription = resolveLabel(description, translationFn)
@@ -243,11 +260,7 @@ function FieldWrapper({
         </label>
       )}
       {children}
-      {fieldError !== undefined && (
-        <p role="alert" className="mt-0.5 break-words text-caption text-danger">
-          {fieldError}
-        </p>
-      )}
+      <FormFieldError fieldKey={settingsFieldKey} />
       {resolvedDescription && <p className={DESC_CLASS}>{resolvedDescription}</p>}
     </div>
   )
