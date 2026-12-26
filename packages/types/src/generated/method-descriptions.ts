@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1972 of 1988 methods.
+ * Coverage: 1981 of 1997 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1112,8 +1112,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationAnswers.deliver": "Hand one answer to the addon that raised the notification. A throw is retried.",
   "notificationAudience.whoMaySee": "Which of these people may see all of these ids.",
   "notificationGroups.clearImage": "Remove the group's image (the original too); the group falls back to its glyph.",
+  "notificationGroups.createOwn": "Create a personal group of the caller. Refused setting-refused when the input carries anything but a name, a glyph, a colour and members, member-not-owned for a member that is not the caller's own notifier, limit-reached at the most groups one person may have.",
+  "notificationGroups.createOwnNotifier": "Create a notifier of the caller. Refused setting-refused for a value the form of its kind does not have, limit-reached at the most notifiers one person may have.",
+  "notificationGroups.deleteOwn": "Delete a personal group of the caller, its image and its code with it. Refused like updateOwn.",
+  "notificationGroups.deleteOwnNotifier": "Delete a notifier of the caller. Refused like updateOwnNotifier, and while something uses it.",
   "notificationGroups.history": "The external posts to groups, newest first, with every member's outcome.",
   "notificationGroups.importImageUrl": "Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original.",
+  "notificationGroups.listOwn": "The caller's OWN personal groups, with their members and look.",
+  "notificationGroups.listOwnNotifiers": "The caller's OWN notifiers, their secrets shown as set or not set.",
   "notificationGroups.post": "Post a message to a group: it reaches every member under that member's own policy. Refused not-found for an unknown or disabled group, not-allowed for a caller who is neither an administrator nor the group's owner, rate-limited over the per-group or per-sender burst, bad-code for a magic code that names no group, image-refused when the message's imageUrl was not accepted (the post is then not delivered and not recorded).",
   "notificationGroups.presets": "The look catalogue: ready names with a glyph and a colour a group can take in one click.",
   "notificationGroups.requestImageUpload": "A one-shot upload ticket (60 s) for the group's image: PUT /addon/artifacts/a/<path> with the raw image, by the caller's own session, stores the staged original and answers its row. Then setImage crops it. Administrator only; refused not-found for an unknown group.",
@@ -1122,6 +1128,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationGroups.rotateMagicCode": "Issue a new magic code for the group; the previous one stops working at once. Administrator or the group's owner.",
   "notificationGroups.setImage": "Make a staged or kept original of THIS group the group's image, cut by crop: the square the phones draw is a new artifact, the original is kept for a later re-crop, and the artifacts of the image it replaces are deleted.",
   "notificationGroups.setImageCrop": "Cut the group's kept original again with a new crop; the original stays. Refused no-image when there is none.",
+  "notificationGroups.testOwnNotifier": "Send the test message of a STORED notifier of the caller; the input carries no values to try.",
+  "notificationGroups.updateOwn": "Change a personal group of the caller: its name, glyph, colour and members, never its owner, scope or kind. not-allowed for a group that is not theirs and for one that does not exist.",
+  "notificationGroups.updateOwnNotifier": "Change a notifier of the caller: its name, its values and its switch, never its owner or kind. not-allowed for one that is not theirs and for one that does not exist.",
   "notificationOutput.discoverTargets": "Discover the targets (chats, devices, channels) available for a kind with the given config.",
   "notificationOutput.listTargetKinds": "List the kinds of notification target this provider can deliver to.",
   "notificationOutput.probeTargetConfig": "Check that a target configuration works before saving it.",

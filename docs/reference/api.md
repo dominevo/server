@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**265 capabilities · 1988 methods.**
+**265 capabilities · 1997 methods.**
 
 ## Method index
 
@@ -1141,6 +1141,15 @@
 | `notificationGroups.setImage` | mutation | protected | notification-groups |
 | `notificationGroups.setImageCrop` | mutation | protected | notification-groups |
 | `notificationGroups.clearImage` | mutation | protected | notification-groups |
+| `notificationGroups.listOwn` | query | protected | notification-groups |
+| `notificationGroups.createOwn` | mutation | protected | notification-groups |
+| `notificationGroups.updateOwn` | mutation | protected | notification-groups |
+| `notificationGroups.deleteOwn` | mutation | protected | notification-groups |
+| `notificationGroups.listOwnNotifiers` | query | protected | notification-groups |
+| `notificationGroups.createOwnNotifier` | mutation | protected | notification-groups |
+| `notificationGroups.updateOwnNotifier` | mutation | protected | notification-groups |
+| `notificationGroups.deleteOwnNotifier` | mutation | protected | notification-groups |
+| `notificationGroups.testOwnNotifier` | mutation | protected | notification-groups |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
@@ -3908,7 +3917,7 @@
 
 ### `integration-instances` → `integrationInstances.*`
 
-- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:281`
+- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:284`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IIntegrationInstancesProvider`
@@ -4878,7 +4887,7 @@
 
 ### `notification-groups` → `notificationGroups.*`
 
-- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:67`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationGroupsProvider`
@@ -4896,10 +4905,19 @@
 | setImage | `notificationGroups.setImage` | mutation | protected | `{ groupId: string; artifactId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
 | setImageCrop | `notificationGroups.setImageCrop` | mutation | protected | `{ groupId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
 | clearImage | `notificationGroups.clearImage` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupImageSetResultSchema` |
+| listOwn | `notificationGroups.listOwn` | query | protected | `{}` | `{ groups: OwnGroupSchema[] }` |
+| createOwn | `notificationGroups.createOwn` | mutation | protected | `CreateOwnGroupInputSchema` | `{ id: string }` |
+| updateOwn | `notificationGroups.updateOwn` | mutation | protected | `UpdateOwnGroupInputSchema` | `{ ok: true }` |
+| deleteOwn | `notificationGroups.deleteOwn` | mutation | protected | `OwnGroupRefSchema` | `{ ok: true }` |
+| listOwnNotifiers | `notificationGroups.listOwnNotifiers` | query | protected | `{}` | `{ notifiers: OwnNotifierSchema[] }` |
+| createOwnNotifier | `notificationGroups.createOwnNotifier` | mutation | protected | `CreateOwnNotifierInputSchema` | `{ id: string }` |
+| updateOwnNotifier | `notificationGroups.updateOwnNotifier` | mutation | protected | `UpdateOwnNotifierInputSchema` | `{ ok: true }` |
+| deleteOwnNotifier | `notificationGroups.deleteOwnNotifier` | mutation | protected | `OwnNotifierRefSchema` | `{ ok: true }` |
+| testOwnNotifier | `notificationGroups.testOwnNotifier` | mutation | protected | `OwnNotifierRefSchema` | `OwnNotifierTestResultSchema` |
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:708`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:711`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
