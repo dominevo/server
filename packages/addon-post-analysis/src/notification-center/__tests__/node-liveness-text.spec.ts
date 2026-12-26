@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NcIncomingEvent } from '../event-intake.js'
-import { formatOutageDuration, withNodeLivenessFacts } from '../node-liveness-text.js'
+import { elapsedFigure, elapsedText } from '../elapsed-text.js'
+import { withNodeLivenessFacts } from '../node-liveness-text.js'
 
 function nodeEvent(online: boolean): NcIncomingEvent {
   const kind = online ? 'node-online' : 'node-offline'
@@ -28,7 +29,7 @@ function nodeEvent(online: boolean): NcIncomingEvent {
   }
 }
 
-describe('formatOutageDuration', () => {
+describe('elapsedText', () => {
   it.each([
     [0, '0 s'],
     [45_000, '45 s'],
@@ -40,7 +41,17 @@ describe('formatOutageDuration', () => {
     [86_400_000, '1 d'],
     [-5, '0 s'],
   ])('%d ms → %s', (ms, text) => {
-    expect(formatOutageDuration(ms)).toBe(text)
+    expect(elapsedText(ms)).toBe(text)
+  })
+})
+
+describe('elapsedFigure', () => {
+  it.each([
+    [200 * 60_000, '3 h 20'],
+    [2 * 3_600_000, '2 h'],
+    [47 * 60_000, '47 min'],
+  ])('%d ms → %s', (ms, text) => {
+    expect(elapsedFigure(ms)).toBe(text)
   })
 })
 

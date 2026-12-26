@@ -739,7 +739,7 @@ describe('TimelapseRenderer', () => {
   })
 
   it('counts the window per class from the SAME tracks the dense plan used', async () => {
-    const listTracks = vi.fn(async () => [
+    const listTracks = vi.fn(async (_input: { readonly since: number }) => [
       {
         firstSeen: WINDOW.startMs + 1000,
         lastSeen: WINDOW.startMs + 2000,
@@ -757,9 +757,11 @@ describe('TimelapseRenderer', () => {
       },
     ])
     const out = await render(makeHarness({ listTracks }))
-    // ONE read: a count from its own query could disagree with the ranges the
-    // video was actually cut from.
-    expect(listTracks).toHaveBeenCalledTimes(1)
+    // ONE read of the window: a count from its own query could disagree with the
+    // ranges the video was actually cut from. The other is the day before.
+    expect(listTracks.mock.calls.filter(([{ since }]) => since === WINDOW.startMs)).toHaveLength(1)
+    expect(out.detectionsRead).toBe(true)
+    expect(out.moments).toHaveLength(1)
     expect(out.detections.total).toBe(3)
     expect(out.detections.byClass).toEqual({ person: 2, vehicle: 1 })
   })
@@ -798,6 +800,56 @@ describe('TimelapseRenderer', () => {
     )
     expect(out.detections.total).toBe(0)
     expect(out.detections.classes).toEqual([])
+    // And nobody may read that 0 as a quiet night.
+    expect(out.detectionsRead).toBe(false)
+  })
+
+  describe('the counts of the day before', () => {
+    const DAY = 86_400_000
+    const vehicle = (at: number) => ({
+      firstSeen: at + 1000,
+      lastSeen: at + 2000,
+      className: 'vehicle',
+    })
+    const availableOn = (recordedMs: number): TimelapseRenderPorts['getAvailability'] =>
+      vi.fn(async ({ fromMs, toMs }) => ({
+        ranges: [
+          {
+            profile: 'main',
+            startMs: fromMs,
+            endMs: fromMs === WINDOW.startMs ? toMs : fromMs + recordedMs,
+          },
+        ],
+        profilesWithFootage: ['main'],
+      }))
+
+    it('are those of the same hours', async () => {
+      const out = await render(
+        makeHarness({
+          getAvailability: availableOn(WINDOW.endMs - WINDOW.startMs),
+          listTracks: async ({ since }) =>
+            since === WINDOW.startMs - DAY ? [vehicle(since), vehicle(since)] : [vehicle(since)],
+        }),
+      )
+      expect(out.detections.byClass).toEqual({ vehicle: 1 })
+      expect(out.previous?.byClass).toEqual({ vehicle: 2 })
+    })
+
+    it('are absent, never 0, when that day was not recorded or could not be read', async () => {
+      const unrecorded = await render(makeHarness({ getAvailability: availableOn(1000) }))
+      expect(unrecorded).not.toHaveProperty('previous')
+      const unread = await render(
+        makeHarness({
+          listDetectionEvents: async ({ since }) => {
+            if (since < WINDOW.startMs) throw new Error('store is gone')
+            return []
+          },
+          getAvailability: availableOn(WINDOW.endMs - WINDOW.startMs),
+        }),
+      )
+      expect(unread).not.toHaveProperty('previous')
+      expect(unread.detectionsRead).toBe(true)
+    })
   })
 
   it('still succeeds with a null artifact when publishing is unavailable or fails', async () => {
@@ -1039,7 +1091,8 @@ describe('the cheapest band is ASKED for, not hoped for', () => {
     const asked: (string | undefined)[] = []
     const h = makeHarness({
       getAvailability: async (input) => {
-        asked.push(input.profile)
+        // The day before is asked for its counts, not for a band.
+        if (input.fromMs === WINDOW.startMs) asked.push(input.profile)
         return {
           ranges: [
             { profile: input.profile ?? 'high', startMs: WINDOW.startMs, endMs: WINDOW.endMs },
@@ -1066,7 +1119,8 @@ describe('the cheapest band is ASKED for, not hoped for', () => {
     const asked: (string | undefined)[] = []
     const h = makeHarness({
       getAvailability: async (input) => {
-        asked.push(input.profile)
+        // The day before is asked for its counts, not for a band.
+        if (input.fromMs === WINDOW.startMs) asked.push(input.profile)
         return {
           ranges: [{ profile: 'low', startMs: WINDOW.startMs, endMs: WINDOW.endMs }],
           profilesWithFootage: ['low'],
