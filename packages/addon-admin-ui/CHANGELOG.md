@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- System → AI shows a broken default model with the reason and what stops working, lists the defaults kept for one feature, and names the defaults a profile is used by before it is deleted
+- System → AI says that the defaults are loading or could not be read instead of showing None, and warns again about a default whose last profile was deleted
+
 ## [0.1.183] - 2026-12-26
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- System → AI shows a broken default model with the reason and what stops working, lists the defaults kept for one feature, and names the defaults a profile is used by before it is deleted
-- System → AI says that the defaults are loading or could not be read instead of showing None, and warns again about a default whose last profile was deleted
 
 ## [0.1.182] - 2026-12-26
 

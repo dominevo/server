@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An addon's own web page or stream is told whether the signed-in person holds the permission it asks for, and a token never counts as that person there; apps of people need this version for the chat with the hub's model
+
 ## [0.1.225] - 2026-12-26
 
 ### Changed
@@ -22,7 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An agent can no longer change the settings of a device through an addon that runs inside the hub.
 - A function provided both by the hub and by an agent is answered by the hub, unless you chose the agent's.
 - The settings store no longer accepts the names of the storage engine's own tables, from any addon, and it refuses an input that does not match its definition.
-- An addon's own web page or stream is told whether the signed-in person holds the permission it asks for, and a token never counts as that person there; apps of people need this version for the chat with the hub's model
 
 ## [0.1.224] - 2026-12-26
 
