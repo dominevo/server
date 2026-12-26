@@ -106,6 +106,7 @@ describe('block shared state modules', () => {
     'device/cap-vocabulary/action-index.ts': 'index built from constants',
     'device/cap-vocabulary/command-catalog.ts': 'index built from constants',
     'device/icon-catalog.ts': 'search-word cache',
+    'device/tile/detail-readings.ts': 'lookup tables filled at load from constants',
     'expression/compile.ts': 'compile cache, pure',
     'helpers/process-time-zone.ts': 'warn-once flag',
     'i18n/addon-catalogs-node.ts': 'file scan cache, node only',
