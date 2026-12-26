@@ -300,6 +300,8 @@ export interface BuildAlarmButtonsInput {
    * `disarmed`. Absent when the row does not say: every mode is then offered, behind the unlock.
    */
   readonly current?: AlarmStanding
+  /** The target never asks for the unlock: it is offered no mode change, except from `disarmed`. */
+  readonly discardsUnlock?: boolean
   /**
    * The refusal an `alarm-arm-refused` row reports, read off the ROW (frozen
    * at intake) — never the panel's latest one. Absent on a row an older addon
@@ -327,7 +329,8 @@ export interface NcAlarmButtonLabels {
 /**
  * Disarm, Bypass this input, Arm anyway and a mode change weaken the alarm, so a notifier that can
  * demand an unlock asks for it first (planning#1550). Arming a disarmed alarm never carries this:
- * it stays free on a locked phone. A notifier without `actionUnlock` drops the variant and keeps the plain URL.
+ * it stays free on a locked phone. A notifier without `actionUnlock` drops the variant and keeps the
+ * plain URL, and is offered no mode change ({@link BuildAlarmButtonsInput.discardsUnlock}).
  */
 function unlockFirst(
   input: BuildAlarmButtonsInput,
@@ -451,6 +454,8 @@ function modeButtons(
   available: readonly AlarmArmMode[],
   current: AlarmStanding | undefined,
 ): readonly NotificationAction[] {
+  // Without an unlock to ask for, a mode change could end a siren from a locked phone.
+  if (input.discardsUnlock === true && current !== 'disarmed') return []
   const others = available.filter((mode) => mode !== current)
   const room = MAX_MODES - (others.length < available.length ? 1 : 0)
   return others.slice(0, room).map((mode) => {

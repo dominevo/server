@@ -9,9 +9,10 @@
  *    matched by position);
  *  - do not register it in `unlockDrafts` -> every case fails, the flag is dropped;
  *  - give an `arm` from disarmed an unlock -> "arming a disarmed alarm stays free" fails;
- *  - drop it from a mode change -> "a mode change asks for the unlock" fails.
+ *  - drop it from a mode change -> "a mode change asks for the unlock" fails;
+ *  - offer it whatever `discardsUnlock` says -> the two "discards the unlock" cases fail.
  */
-import type { AlarmArmMode } from '@dominevo/types'
+import type { AlarmArmMode, NotificationAction } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildAlarmButtons, type NcAlarmButtonMint } from '../action-buttons.js'
 import {
@@ -282,16 +283,36 @@ describe('the alarm buttons a phone is pushed', () => {
       [CHAT, OTHER_CHAT, group('g', 'ann', [{ targetId: CHAT.id }, { targetId: OTHER_CHAT.id }])],
       'g',
     ],
-  ])('%s that discards the unlock keeps its plain button', async (_n, targets, to) => {
+  ])('%s that discards the unlock keeps Disarm, and changes the mode only from disarmed', async (_n, targets, to) => {
     const w = worldWithoutUnlockLinks(targets)
-    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed', ...HOME }, { targetId: to }))
-    const actions = w.sends[0]?.notification.actions ?? []
-    // The mode changes are what Disarm is on such a notifier: a plain link, no unlock.
-    expect(actions.map((a) => a.id)).toEqual(['alarm-disarm', 'alarm-arm-away', 'alarm-arm-night'])
-    for (const action of actions) {
-      expect(action.url).toContain('https://hub.example.com/')
-      expect(action).not.toHaveProperty('unlock')
+    const sent = async (row: NcOutboxEntry): Promise<readonly NotificationAction[]> => {
+      await w.dispatcher.deliver(row)
+      return w.sends.at(-1)?.notification.actions ?? []
     }
+    const armed = await sent(alarmRow({ kind: 'alarm-armed', ...HOME }, { targetId: to }))
+    expect(armed.map((a) => a.id)).toEqual(['alarm-disarm'])
+    expect(armed[0]?.url).toContain('https://hub.example.com/')
+    expect(armed[0]).not.toHaveProperty('unlock')
+  })
+
+  it('a notifier that discards the unlock is offered the modes of a disarmed alarm', async () => {
+    const w = world({ targets: [CHAT] })
+    const ids = async (event: Parameters<typeof alarmRow>[0]): Promise<readonly string[]> => {
+      await w.dispatcher.deliver(alarmRow(event, { id: event.kind, targetId: CHAT.id }))
+      return (w.sends.at(-1)?.notification.actions ?? []).map((a) => a.id)
+    }
+    const modes = MODES.map((mode) => `alarm-arm-${mode}`)
+    expect(await ids({ kind: 'alarm-disarmed' })).toEqual(modes)
+    const refused = { refusalId: 'refusal-1' }
+    expect(
+      await ids({ kind: 'alarm-arm-refused', data: { ...refused, currentMode: 'disarmed' } }),
+    ).toEqual(['alarm-arm-anyway', ...modes])
+    // Armed, ringing, or a row that does not say: a plain link there could end a siren.
+    expect(
+      await ids({ kind: 'alarm-arm-refused', data: { ...refused, currentMode: 'home' } }),
+    ).toEqual(['alarm-arm-anyway'])
+    expect(await ids(TRIGGERED)).toEqual(['alarm-disarm', 'alarm-bypass-input'])
+    expect(await ids({ kind: 'alarm-rearmed' })).toEqual(['alarm-disarm'])
   })
 })
 

@@ -33,7 +33,7 @@ import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import { NcTextCatalog } from './text-catalog.js'
 import type { IScopedLogger } from '@dominevo/types'
-import { alarmPanelCapability, findVocabAction } from '@dominevo/types'
+import { AlarmArmModeSchema, alarmPanelCapability, findVocabAction } from '@dominevo/types'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
 
 /** The one cap whose `trigger` the combined alarm notification joins on. */
@@ -53,7 +53,10 @@ export const ARM_REFUSAL_COPY: Readonly<Record<NcActionRefusalWhy, string>> = {
   'already-in-mode': 'The alarm is already in this mode — nothing was changed',
   'not-disarmed':
     'The alarm is no longer disarmed — change its mode from the app or from its latest notification',
+  'outside-schedule': 'Outside the schedule of this mode — nothing was armed',
 }
+/** Something the mode covers is open: the refusal's own notification, with its Arm anyway, was sent. */
+const ARM_BLOCKED_COPY = 'Something is open — nothing was armed, see the new notification'
 /** What a pressed Bypass that did nothing tells the person holding the phone. */
 export const BYPASS_INPUT_REFUSAL_COPY: Readonly<Record<NcAlarmInputBypassRefusal, string>> = {
   disarmed: 'The alarm is disarmed — nothing to bypass',
@@ -172,7 +175,7 @@ export async function applyGrantedSnooze(
 function refuseIdleOrStaleArm(
   host: GrantedActionsHost,
   panel: NcAlarmPanelPort,
-  grant: NcAlarmMoveGrant,
+  grant: Pick<NcAlarmMoveGrant, 'mode' | 'onlyFromDisarmed' | 'targetId'>,
 ): void {
   const state = panel.currentState()
   if (state === 'disarmed') return
@@ -194,6 +197,37 @@ function refuseIdleOrStaleArm(
   })
   throw new NcActionRefusedError(ARM_REFUSAL_COPY[why], why)
 }
+/**
+ * Arm from a button — IN-PROCESS, `panel.armWith`, never the cap: `alarm-panel.arm` answers nothing,
+ * so a mode outside its schedule would read as armed. It also leaves no gap between the check above
+ * and the panel's own: `armWith` takes the state it compares with before it first waits.
+ */
+async function armFromButton(
+  host: GrantedActionsHost,
+  panel: NcAlarmPanelPort,
+  grant: Pick<NcAlarmMoveGrant, 'mode' | 'onlyFromDisarmed' | 'targetId'>,
+): Promise<void> {
+  if (grant.mode === undefined) throw new Error('this button names no mode')
+  refuseIdleOrStaleArm(host, panel, grant)
+  const outcome = await panel.armWith(grant.mode)
+  host.logger.info('alarm arm asked from a notification button', {
+    tags: { deviceId: panel.deviceId },
+    meta: { mode: grant.mode, outcome: outcome.outcome, targetId: grant.targetId ?? null },
+  })
+  switch (outcome.outcome) {
+    case 'outside-schedule':
+      throw new NcActionRefusedError(ARM_REFUSAL_COPY['outside-schedule'], 'outside-schedule')
+    case 'refused':
+      throw new NcActionRefusedError(ARM_BLOCKED_COPY)
+    case 'rejected':
+      // The alarm moved while the openings were read: the same answer a tap after that move gets.
+      refuseIdleOrStaleArm(host, panel, grant)
+      throw new NcActionRefusedError(ARM_ANYWAY_REJECTION_COPY[outcome.reason])
+    case 'arming':
+    case 'armed':
+      return
+  }
+}
 /** Arm or disarm the panel a button granted. Throws when the panel is gone —
  *  the plane turns that into the page that says so. */
 export async function applyGrantedAlarm(
@@ -213,7 +247,7 @@ export async function applyGrantedAlarm(
   if (grant.action === 'arm-anyway') return host.applyGrantedArmAnyway(panel, grant)
   // In-process too: the alarm-panel cap has no notion of a rule's input.
   if (grant.action === 'bypass-input') return host.applyGrantedBypassInput(panel, grant)
-  if (grant.action === 'arm') refuseIdleOrStaleArm(host, panel, grant)
+  if (grant.action === 'arm') return armFromButton(host, panel, grant)
   if (host.deps.actuate === undefined) throw new Error('no actuator is wired on this node')
   // Through the SAME seam a rule's step takes: no `origin`, because nobody
   // is attributing this to a detection — a person pressed it.
@@ -221,7 +255,7 @@ export async function applyGrantedAlarm(
     deviceId: panel.deviceId,
     cap: ALARM_PANEL_CAP,
     method: grant.action,
-    args: grant.action === 'arm' && grant.mode !== undefined ? { mode: grant.mode } : {},
+    args: {},
   })
 }
 /**
@@ -246,6 +280,8 @@ export async function applyGrantedArmAnyway(
       // A NEW blocker. The new refusal's own notification — with its own
       // Arm anyway — has already been sent by `armAnyway`.
       throw new NcActionRefusedError('Something else is open now — see the new notification')
+    case 'outside-schedule':
+      throw new NcActionRefusedError(ARM_REFUSAL_COPY['outside-schedule'], 'outside-schedule')
     case 'arming':
     case 'armed':
       host.logger.info('alarm armed from a refusal notification (Arm anyway)', {
@@ -420,6 +456,20 @@ export async function applyGrantedDeviceCommand(
       meta: { vocabActionId: grant.vocabActionId },
     })
     throw new Error(`'${grant.vocabActionId}' is not a vocabulary action`)
+  }
+  // This hub's own alarm: the cap would not say that nothing armed.
+  const mode = AlarmArmModeSchema.safeParse(found.action.args?.['mode'])
+  const panel = host.alarmPanel
+  if (
+    found.cap === ALARM_PANEL_CAP &&
+    found.action.method === 'arm' &&
+    panel?.deviceId === grant.deviceId &&
+    mode.success
+  ) {
+    return armFromButton(host, panel, {
+      mode: mode.data,
+      ...(grant.targetId !== undefined ? { targetId: grant.targetId } : {}),
+    })
   }
   try {
     await host.actuateWithAttribution({

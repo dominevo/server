@@ -209,7 +209,12 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
   }
 
   // ── Actions ─────────────────────────────────────────────────────
-  const inActions = n.actions ?? []
+  // A mode change of the alarm that asks for the unlock is no button where nobody asks: its plain
+  // link would end a siren from a locked phone. Before the slice, so it takes no slot.
+  const inActions = (n.actions ?? []).filter(
+    (action) =>
+      caps.actionUnlock === true || action.unlock === undefined || action.alarm?.do !== 'arm',
+  )
   const kept = inActions.slice(0, Math.max(0, caps.actions))
   if (inActions.length > kept.length) dropped.push('actions')
   // The icon is stripped HERE rather than left to each adapter. An adapter

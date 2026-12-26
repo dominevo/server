@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
+  type NotificationAction,
   NotificationSchema,
   type TargetKindCaps,
 } from '../../capabilities/notification-output.cap.js'
@@ -270,6 +271,26 @@ describe('action slice', () => {
     expect(withCap.actions[0]?.unlock).toEqual({
       url: 'https://x.test/direct',
     })
+  })
+
+  it('an alarm mode change that asks for the unlock is no button on a kind that cannot ask', () => {
+    const button = (id: string, alarm: NotificationAction['alarm'], unlock: boolean) => ({
+      id,
+      label: id,
+      url: `https://x.test/${id}`,
+      ...(unlock ? { unlock: { url: `https://x.test/u-${id}` } } : {}),
+      alarm,
+    })
+    const actions = [
+      button('disarm', { do: 'disarm' }, true),
+      button('locked', { do: 'arm', mode: 'away' }, true),
+      button('free', { do: 'arm', mode: 'night' }, false),
+    ]
+    const ids = (kind: TargetKindCaps): string[] =>
+      prepareNotification(kind, note({ actions })).actions.map((a) => a.id)
+    // It takes no slot either: the next button moves up.
+    expect(ids(caps({ actions: 2 }))).toEqual(['disarm', 'free'])
+    expect(ids(caps({ actions: 3, actionUnlock: true }))).toEqual(['disarm', 'locked', 'free'])
   })
 
   it('drops the alarm marker for every kind, one with actionUnlock included', () => {
