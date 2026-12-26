@@ -34,6 +34,7 @@ import { type AppleNodeView, withAppleVision } from './apple-profile.js'
 import { defaultsForModel } from './catalog/provider-catalog.js'
 import { providerTypeOf } from './catalog/provider-types.js'
 import { composeProfile } from './compose-profile.js'
+import type { DefaultGuard } from './default-watch.js'
 import { descriptorOf, type KindDescriptor } from './kinds/descriptors.js'
 import { validateProviderConfig } from './kinds/provider-config.js'
 import { type ProfileDraft, ProfileStore } from './profile-store.js'
@@ -61,6 +62,8 @@ export interface LlmInstancesDeps {
   /** The hub's records door: its owner binds the keychain refs of the profile secrets; its `llm-profiles` kind carries the switch. */
   readonly records: Pick<RecordsAccess, 'kind' | 'owner'>
   readonly testBudgetMs?: number
+  /** Told of every change to a profile: it names the defaults the change broke. */
+  readonly watch: Pick<DefaultGuard, 'changed'>
 }
 
 const NUMBER_FIELDS = [
@@ -629,15 +632,21 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
       await profiles.save(
         draftFromValues(base, false, requireDescriptor(provider.kind), provider, values, name),
       )
+      deps.watch.changed(id)
       return { ok: true as const }
     },
 
     // The one switch (D1066): the registry row's, which the hub writes before it notifies this
     // provider. The helper only mirrors it into this process; the record is never touched.
-    setInstanceEnabled: rowSwitch.setInstanceEnabled,
+    setInstanceEnabled: async (input) => {
+      const answer = await rowSwitch.setInstanceEnabled(input)
+      deps.watch.changed(input.id)
+      return answer
+    },
 
     deleteInstance: async ({ id }) => {
       await store.delete(id)
+      deps.watch.changed(id)
       return { ok: true as const }
     },
 

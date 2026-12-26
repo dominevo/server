@@ -40,6 +40,7 @@ import { listHttpModels } from './client/list-models.js'
 import { composeProfile } from './compose-profile.js'
 import type { LlmClient } from './client/llm-client.js'
 import { resolveRetryPolicy } from './client/retry-policy.js'
+import type { DefaultGuard } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
 import { descriptorOf } from './kinds/descriptors.js'
 import { mergeHeaders, redactHeaders } from './header-secrets.js'
@@ -96,6 +97,8 @@ export interface RuntimeClient {
 export interface LlmProviderDeps {
   readonly store: ProfileStore
   readonly defaults: DefaultsStore
+  /** Says which defaults do not work, and tells administrators once. */
+  readonly watch: DefaultGuard
   /** The transport. There is no second one — every kind goes through it. */
   readonly client: LlmClient
   readonly usage: UsageRecorder
@@ -461,7 +464,10 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     const defaults = await deps.defaults.list()
     const selector = { profileId: input.profileId, consumer: input.consumer, purpose }
     const resolved = resolveProfile(profiles, defaults, selector)
-    if (!resolved.ok) return record(resolved.err, undefined, startedAt)
+    if (!resolved.ok) {
+      if (input.profileId === undefined) deps.watch.unanswered(input.consumer, purpose)
+      return record(resolved.err, undefined, startedAt)
+    }
 
     const tried = new Set<string>()
     let profile = resolved.profile
@@ -755,9 +761,11 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       }
     },
 
-    getDefaults: async () => deps.defaults.list(),
+    getDefaults: async () => deps.watch.statuses(),
     setDefault: async ({ selector, profileId }) => {
+      if (profileId !== null) await deps.watch.requireUsable(selector, profileId)
       await deps.defaults.set(selector, profileId)
+      deps.watch.changed()
     },
 
     getUsage: async (filter) => deps.usage.rollup(filter),

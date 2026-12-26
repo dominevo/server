@@ -15,6 +15,7 @@ import { makeAiRecords } from './support/fake-records.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
 import { makeProfile } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 function profile(id: string, overrides: Record<string, unknown> = {}): LlmProfile {
   return makeProfile({ id, name: id, supportsVision: true, ...overrides })
@@ -80,6 +81,7 @@ describe('createLlmProvider.generate', () => {
     const usage = new FakeUsage()
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -107,6 +109,7 @@ describe('createLlmProvider.generate', () => {
     const usage = new FakeUsage()
     const { client } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -127,6 +130,7 @@ describe('createLlmProvider.generate', () => {
       message: 'timed out after 60000ms',
     })
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -144,6 +148,7 @@ describe('createLlmProvider.generate', () => {
     const usage = new FakeUsage()
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -164,6 +169,7 @@ describe('createLlmProvider retry policy', () => {
     await defaults.set({ purpose: 'text' }, 'a')
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -181,6 +187,7 @@ describe('createLlmProvider retry policy', () => {
     await defaults.set({ purpose: 'text' }, 'a')
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -199,6 +206,7 @@ describe('createLlmProvider retry policy', () => {
     await defaults.set({ purpose: 'text' }, 'a')
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -215,6 +223,7 @@ describe('createLlmProvider.generateVision', () => {
     const usage = new FakeUsage()
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -239,6 +248,7 @@ describe('profile save and the kind descriptors', () => {
     ])
     const { client } = fakeClient()
     const { provider, profiles } = buildLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -398,6 +408,7 @@ describe('createLlmProvider managed-local', () => {
     const { runtimeClient, calls, nodes } = fakeRuntime()
     const { client, calls: clientCalls } = fakeClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -426,6 +437,7 @@ describe('createLlmProvider managed-local', () => {
       },
     }
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -451,6 +463,7 @@ describe('createLlmProvider managed-local', () => {
       },
     }
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -513,6 +526,7 @@ describe('createLlmProvider cancellation', () => {
     const { store, defaults } = await seededStores([profile('a')], 'a')
     const { client, signals, finish } = cancellableClient()
     const provider = createLlmProvider({
+      watch: QUIET_WATCH,
       store,
       defaults,
       client,
@@ -540,7 +554,13 @@ describe('createLlmProvider cancellation', () => {
   it('cancelling an unknown or already-finished id is a silent no-op', async () => {
     const { store, defaults } = await seededStores([profile('a')], 'a')
     const { client } = fakeClient()
-    const provider = createLlmProvider({ store, defaults, client, usage: new FakeUsage() })
+    const provider = createLlmProvider({
+      watch: QUIET_WATCH,
+      store,
+      defaults,
+      client,
+      usage: new FakeUsage(),
+    })
 
     // A caller that has given up must never have to handle an error from
     // giving up — including when it gives up a millisecond too late.
@@ -552,7 +572,13 @@ describe('createLlmProvider cancellation', () => {
   it('the in-flight registry does not leak — a finished call is forgotten', async () => {
     const { store, defaults } = await seededStores([profile('a')], 'a')
     const { client, signals, finish } = cancellableClient()
-    const provider = createLlmProvider({ store, defaults, client, usage: new FakeUsage() })
+    const provider = createLlmProvider({
+      watch: QUIET_WATCH,
+      store,
+      defaults,
+      client,
+      usage: new FakeUsage(),
+    })
 
     const pending = provider.generate({
       consumer: 'ai-summary',

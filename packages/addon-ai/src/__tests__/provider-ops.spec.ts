@@ -10,6 +10,7 @@ import { DefaultsStore } from '../defaults-store.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
 import { makeAiRecords } from './support/fake-records.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const OK: LlmGenerateResult = {
   ok: true,
@@ -38,6 +39,7 @@ async function setup(answer: Answer) {
     })
   }
   const { provider } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),
     client,

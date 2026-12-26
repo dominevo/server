@@ -8,6 +8,7 @@
  * answers zero.
  */
 import type { INodeRemovalHookProvider, IScopedLogger } from '@dominevo/types'
+import type { DefaultGuard } from './default-watch.js'
 import { AppleConnectionSchema } from './kinds/provider-config.js'
 import type { ProfileStore } from './profile-store.js'
 import type { ProviderRecord } from './provider-store.js'
@@ -15,6 +16,7 @@ import type { ProviderRecord } from './provider-store.js'
 export interface NodeRemovalDeps {
   readonly store: Pick<ProfileStore, 'providers' | 'profileIdsOf' | 'delete'>
   readonly logger: IScopedLogger
+  readonly watch: Pick<DefaultGuard, 'changed'>
 }
 
 /** The node a provider is bound to; `null` = it runs wherever the endpoint is. */
@@ -35,6 +37,7 @@ export function createNodeRemovalHook(deps: NodeRemovalDeps): INodeRemovalHookPr
         if (boundNodeOf(provider) !== nodeId) continue
         for (const profileId of await deps.store.profileIdsOf(provider.id)) {
           await deps.store.delete(profileId)
+          deps.watch.changed(profileId)
           profiles += 1
           deps.logger.info('removed an LLM profile bound to a forgotten node', {
             meta: { nodeId, profileId, providerId: provider.id, kind: provider.kind },

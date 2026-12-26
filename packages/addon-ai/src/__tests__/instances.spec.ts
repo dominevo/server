@@ -14,6 +14,7 @@ import { buildLlmProvider } from '../provider.js'
 import { resolveProfile } from '../resolve-profile.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import { makeAiRecords } from './support/fake-records.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const URL_MARK = 'https://gw.example.com/marked-91c2/v1'
 
@@ -44,12 +45,14 @@ async function world(
     openStream: async () => ({ kind: 'unsupported' }),
   }
   const { profiles } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(w.records),
     client,
     usage: NO_USAGE,
   })
   const instances = createLlmInstances({
+    watch: QUIET_WATCH,
     store,
     profiles,
     records: w.records,

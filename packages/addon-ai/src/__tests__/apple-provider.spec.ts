@@ -21,6 +21,7 @@ import { fakeRuntimeClient, OK_RESULT } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile, saveProfile } from './support/put-profile.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 class FakeUsage implements UsageRecorder {
   readonly rows: UsageRowInput[] = []
@@ -97,6 +98,7 @@ async function setup(opts: {
   // What the background refresh would have produced by now.
   if (opts.prime !== false) await appleNodes.refresh()
   const { provider, profiles } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults,
     client: cloud.client,

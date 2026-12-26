@@ -184,6 +184,18 @@ export class AiAddon extends BaseAddon<AiConfig> {
       supervisor,
       ensureBinary: () => ensureLlamaServer({ binDir, logger: logger.child('llama-bin') }),
       ...(isHub && api !== undefined ? { runtimeApi: this.asRuntimeApi(api) } : {}),
+      ...(isHub && api !== undefined
+        ? {
+            alerts: {
+              emit: (alert) => api.alerts.emit.mutate(alert),
+              complete: (alertId) =>
+                api.alerts.update.mutate({
+                  alertId,
+                  patch: { status: 'completed', updatedAt: Date.now() },
+                }),
+            },
+          }
+        : {}),
       ...(isHub && api !== undefined ? { distributeModel: this.makeDistributeModel(api) } : {}),
       apple: createAppleFmBackend({
         nodeId: ownNodeId,
