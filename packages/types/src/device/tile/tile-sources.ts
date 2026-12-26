@@ -279,7 +279,7 @@ function valueCall(
           ...control.call,
           args: heroArgsWithValue(control.call.args, control.valueArg, v),
         },
-        confirm: null,
+        confirm: control.confirm ?? null,
       }
     }
     case 'picker': {

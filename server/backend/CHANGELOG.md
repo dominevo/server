@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
 - A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
 - The device page is told the device's faults and since when it is offline; a time that is not known is left out
+- Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
 
 ## [0.1.219] - 2026-12-25
 

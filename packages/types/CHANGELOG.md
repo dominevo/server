@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
 - The device hero states the device's faults and since when it is offline; a time that is not known is left out
+- The device hero says which movements of a garage, a gate and a door need a confirmation, its position and tilt included
 
 ## [0.1.149] - 2026-12-25
 

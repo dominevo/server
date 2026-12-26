@@ -9,7 +9,7 @@ import { ColorStatusSchema } from '../../capabilities/color.cap.js'
 import { CoverStatusSchema } from '../../capabilities/cover.cap.js'
 import { HumidifierStatusSchema } from '../../capabilities/humidifier.cap.js'
 import { ValveStatusSchema } from '../../capabilities/valve.cap.js'
-import { DeviceFeature } from '../device-type.js'
+import { DeviceFeature, DeviceRole } from '../device-type.js'
 import {
   action,
   asAction,
@@ -21,7 +21,7 @@ import {
   type HeroContribution,
 } from './hero-contribution-kit.js'
 import type { HeroContext, HeroFragment } from './hero-fragment.js'
-import type { HeroAction, HeroControl } from './hero-model.js'
+import type { HeroAction, HeroConfirm, HeroControl } from './hero-model.js'
 import type { HeroSceneMode } from './hero-scene.js'
 import type { HeroState } from './hero-state.js'
 import { type Draft, type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
@@ -236,7 +236,19 @@ interface TravelSurface {
   readonly source: 'cover' | 'valve'
   readonly stoppable: boolean
   readonly positionable: boolean
+  /** What a movement asks before it runs; `null` = it just runs. */
+  readonly confirm: HeroConfirm | null
 }
+
+/**
+ * The covers a person walks or drives through (planning#1422): a movement started by mistake, or
+ * from away, opens a way in or closes on somebody. Every movement of one asks first; Stop never does.
+ */
+const ASKS_BEFORE_MOVING: ReadonlySet<string> = new Set([
+  DeviceRole.CoverGarage,
+  DeviceRole.CoverGate,
+  DeviceRole.CoverDoor,
+])
 
 /** Open / stop / close are actions; the one that makes sense next carries the emphasis. */
 function travelActions(
@@ -253,6 +265,7 @@ function travelActions(
     'open',
     {},
     emphasis(state === 'closed' || state === 'closing'),
+    s.confirm,
   )
   const stop = action(
     `${s.cap}.stop`,
@@ -271,6 +284,7 @@ function travelActions(
     'close',
     {},
     emphasis(state === 'open' || state === 'opening'),
+    s.confirm,
   )
   return s.stoppable || moving ? [open, stop, close] : [open, close]
 }
@@ -287,6 +301,7 @@ function positionSlider(s: TravelSurface, position: number | null): Draft<HeroCo
     unit: '%',
     call: { cap: s.cap, method: 'setPosition', args: {} },
     valueArg: 'position',
+    ...(s.confirm === null ? {} : { confirm: s.confirm }),
   }
 }
 
@@ -341,6 +356,7 @@ function travelFragment(
       unit: '%',
       call: { cap: 'cover', method: 'setTiltPosition', args: {} },
       valueArg: 'tiltPosition',
+      ...(s.confirm === null ? {} : { confirm: s.confirm }),
     })
   }
   return {
@@ -382,6 +398,7 @@ const coverContribution = contribution('cover', CoverStatusSchema, (slice, ctx) 
       source: 'cover',
       stoppable: has(ctx, DeviceFeature.CoverStoppable),
       positionable: has(ctx, DeviceFeature.CoverPositionable),
+      confirm: ctx.role !== null && ASKS_BEFORE_MOVING.has(ctx.role) ? 'press' : null,
     },
     slice?.state,
     slice?.position ?? null,
@@ -398,6 +415,7 @@ const valveContribution = contribution('valve', ValveStatusSchema, (slice, ctx) 
       source: 'valve',
       stoppable: false,
       positionable: has(ctx, DeviceFeature.ValvePositionable),
+      confirm: null,
     },
     slice?.state,
     slice?.position ?? null,
