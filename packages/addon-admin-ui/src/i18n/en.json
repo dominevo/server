@@ -2484,7 +2484,10 @@
     "defaultForText": "Text",
     "defaultForVision": "Pictures",
     "deleteUsedBy": "It is the default for: {{names}}. What relies on it gets no answer until you choose another profile.",
-    "usedAsDefault": "Default for: {{names}}"
+    "usedAsDefault": "Default for: {{names}}",
+    "defaultsReadFailed": "Could not read the defaults, so they cannot be changed here.",
+    "usedAsDefaultUnknown": "Default for: not known",
+    "deleteDefaultsUnknown": "Whether it is a default is not known: the defaults were not read. What relies on it would get no answer."
   },
   "logging": {
     "levels": {

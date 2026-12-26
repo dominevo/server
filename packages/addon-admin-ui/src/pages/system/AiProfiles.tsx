@@ -32,7 +32,8 @@ import { navChromeForPath } from '../../lib/nav-items'
 import { InstancesTable } from '../../components/instances/InstancesTable'
 import type { PanelRow } from '../../components/instances/instances-model'
 import { profileModel, profileNode, profileSupportsVision } from './ai-page.helpers'
-import { defaultsUsing, useAiDefaults } from './ai-default-problem'
+import { defaultsReadOf, defaultsUsing, useAiDefaults } from './ai-default-problem'
+import type { AiDefaultsRead } from './ai-default-problem'
 import { AiDefaultsCard } from './AiDefaultsCard'
 import { AiProvidersSection } from './AiProviders'
 import { AiRuntimesPage } from './AiRuntimes'
@@ -143,6 +144,7 @@ function facts<T>(
 /** The Model / Vision / Node columns: the facts that tell two profiles apart at a glance. */
 function profileColumns(
   byId: ReadonlyMap<string, LinkableInstance>,
+  defaultsRead: AiDefaultsRead['state'],
   defaultFor: (profileId: string) => readonly string[],
   t: (key: string, fallback: string, vars?: Record<string, unknown>) => string,
 ): readonly DataColumn<PanelRow>[] {
@@ -160,6 +162,14 @@ function profileColumns(
       render: (row) => (
         <span className="flex flex-col items-start">
           <span className="font-mono text-xs text-foreground-muted">{modelOf(row) || '—'}</span>
+          {row.kind === 'instance' && defaultsRead === 'pending' && (
+            <Skeleton className="mt-1 h-3 w-24" data-testid={`${row.id}-default-pending`} />
+          )}
+          {row.kind === 'instance' && defaultsRead === 'failed' && (
+            <span className="text-caption text-foreground-subtle">
+              {t('ai.usedAsDefaultUnknown', 'Default for: not known')}
+            </span>
+          )}
           {defaultsOf(row).length > 0 && (
             <span className="text-caption text-foreground-subtle">
               {t('ai.usedAsDefault', 'Default for: {{names}}', {
@@ -195,13 +205,17 @@ function AiProfilesSection(): ReactElement {
     () => new Map((profiles.data ?? []).map((p) => [p.id, p] as const)),
     [profiles.data],
   )
-  const defaults = useAiDefaults().data
-  // Not answered yet names nothing; the hub's own alert is the backstop.
+  const defaultsQuery = useAiDefaults()
+  const defaultsRead = defaultsReadOf(defaultsQuery).state
+  const defaults = defaultsRead === 'answered' ? defaultsQuery.data : undefined
   const defaultFor = useCallback(
     (profileId: string) => defaultsUsing(defaults ?? [], profileId, t),
     [defaults, t],
   )
-  const columns = useMemo(() => profileColumns(byId, defaultFor, t), [byId, defaultFor, t])
+  const columns = useMemo(
+    () => profileColumns(byId, defaultsRead, defaultFor, t),
+    [byId, defaultsRead, defaultFor, t],
+  )
   return (
     <div className={STACK_GAP}>
       <AiDefaultsCard />
@@ -221,6 +235,12 @@ function AiProfilesSection(): ReactElement {
         addLabel={t('ai.addProfile', 'Add profile')}
         extraColumns={columns}
         deleteNote={(row) => {
+          if (defaultsRead !== 'answered') {
+            return t(
+              'ai.deleteDefaultsUnknown',
+              'Whether it is a default is not known: the defaults were not read. What relies on it would get no answer.',
+            )
+          }
           const names = defaultFor(row.id)
           return names.length === 0
             ? null

@@ -2560,7 +2560,10 @@
     "defaultForText": "Testo",
     "defaultForVision": "Immagini",
     "deleteUsedBy": "È il predefinito per: {{names}}. Ciò che lo usa non riceve risposta finché non scegli un altro profilo.",
-    "usedAsDefault": "Predefinito per: {{names}}"
+    "usedAsDefault": "Predefinito per: {{names}}",
+    "defaultsReadFailed": "Impossibile leggere i predefiniti, quindi qui non possono essere modificati.",
+    "usedAsDefaultUnknown": "Predefinito per: non noto",
+    "deleteDefaultsUnknown": "Non si sa se è un predefinito: i predefiniti non sono stati letti. Ciò che lo usa non riceverebbe risposta."
   },
   "logging": {
     "levels": {
