@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1981 of 1997 methods.
+ * Coverage: 1982 of 1998 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -412,7 +412,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.discoverDevices": "Trigger device discovery on a device-provider addon.",
   "deviceManager.discoverProvider": "Scan ONE provider with optional provider-specific params (subnet / broadcast addr) — the per-integration \"Scan network\" surface.",
   "deviceManager.discoveryProviders": "Addons whose device-provider reports supportsDiscovery (for the modal).",
-  "deviceManager.dismissDiscoveryProposal": "Hide a proposal for good; seeing the device again does not bring it back.",
+  "deviceManager.dismissDiscoveryProposal": "Hide a proposal; seeing the device again does not bring it back, restoreDiscoveryProposal does.",
   "deviceManager.dismissIdentityLink": "Dismiss a proposed link: sticky, never proposed again.",
   "deviceManager.enable": "Enable a device (writes enabled=true to device config).",
   "deviceManager.ensureArea": "Create the area named name under parentId (null = a root), or return the one that already has that name under that parent (trimmed, case-insensitive). A name is unique across ALL areas: the name used under another parent is refused (area-name-taken); an unknown parentId is refused (area-not-found).",
@@ -448,7 +448,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.listBindableCapsForDeviceType": "Return every device-scoped capability name that applies to a deviceType (scope:'device' + deviceTypes includes the given type), paired with the wrappers that can provide it. Backs the device bindings UI so it can show rows for bindable caps even when no native is registered yet — the user can still activate a wrapper to light the cap up (e.g. snapshot via ffmpeg fallback for a camera without snapshotUrl).",
   "deviceManager.listDeletedSince": "The tombstones of devices deleted at or after sinceMs. The reconcile feed of every device-removal-hook implementer: an addon that was down when a device was deleted asks here at start and periodically. A tombstone exists only for a DELETE — never for a device that is merely unregistered, offline or whose provider is restarting. Tombstones older than DEVICE_TOMBSTONE_RETENTION_MS are gone.",
   "deviceManager.listDeviceIdsByCaps": "The ids of every device bound to AT LEAST ONE of capNames — ids only, ascending.",
-  "deviceManager.listDiscoveryProposals": "Proposals still worth showing: not dismissed, not adopted, not an integration we own.",
+  "deviceManager.listDiscoveryProposals": "What was found and is not added yet, with where each would go. What the same addon already has, an integration that is set up and what was dismissed are left out; what another addon already added stays, with addedAs.",
   "deviceManager.listIdentityCandidates": "Devices of DIFFERENT integrations that may be the same physical device. Read-only, links nothing. Every pair that shares a strong identifier, with the identifiers they share and a confidence: auto (two strong kinds, or mac + ip), proposal (one strong kind). Weak identifiers alone never make a pair, nor do two devices of one integration. The answer is unknown until the identifiers have been loaded after a start (never an empty list); undeclaredDeviceIds are the devices whose identity is unknown, never \"no match\".",
   "deviceManager.listIdentityLinks": "Identity links: proposed, linked and dismissed relations between devices of different integrations, decided from their declared identifiers. With deviceId, only the links naming that device. not-loaded until the links have been read — never an empty list.",
   "deviceManager.listLocationDescriptions": "Every location that carries a DESCRIPTION — what the place LOOKS like, in plain words, given to the vision model alongside the pictures so it knows what it is looking at. A driveway of cobbles between a brick wall and three parking spaces reads very differently from a back garden.",
@@ -488,6 +488,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.repairOwnership": "Give every device without a valid integration the one it can only belong to; of one addon when named. A device that could belong to several is left as it is. For the whole hub it also ends the wait before the hub repairs by itself. unownedOnly: leave the devices whose row names an integration, even one that is gone (the delete of an integration claims with it).",
   "deviceManager.repointDeviceReferences": "Move everything that refers to fromDeviceId onto toDeviceId before the first is removed: every device-removal-hook implementer is asked through its own repointDeviceReferences (concurrently, bounded by a timeout), and device-manager re-points its own stores (the cameras' linked-device lists, the parent's primary child). dryRun reports only. A provider that throws or times out is failed, one without the method not-implemented — never an empty list standing in for an unknown one.",
   "deviceManager.reportDiscoveryObservations": "Raw passive sightings from local-network; classified by the matching providers.",
+  "deviceManager.restoreDiscoveryProposal": "Offer a dismissed proposal again. restored: false = there is no such proposal.",
   "deviceManager.runDeviceAction": "Run a named action on a device with the given input.",
   "deviceManager.runDiscoverySweep": "Run the providers' discovery once and record what it found as proposals.",
   "deviceManager.search": "Find devices and their values, for a picker: filter by text, capability and location / integration / type, with a count per filter value, pages by cursor, the live reading of each matching value, suggestions by the location of the context device, and ids to look up values already picked. A token limited to some devices is refused rather than shown every device.",

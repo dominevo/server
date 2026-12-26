@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1997 method paths across 265 capabilities.
+ * Coverage: 1998 method paths across 265 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -512,6 +512,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.repairOwnership': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.repointDeviceReferences': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.reportDiscoveryObservations': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'deviceManager.restoreDiscoveryProposal': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.runDeviceAction': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'deviceManager.runDiscoverySweep': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'deviceManager.search': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,

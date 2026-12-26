@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1740 shared schemas.**
+**1743 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3147,6 +3147,12 @@ Enum: `"online" \| "sleeping" \| "offline" \| "unknown"`
 - `suggestedName`: `string`
 - `config`: `Record<string, unknown>`
 
+### `DiscoveryAddedAsSchema`
+
+- `deviceId`: `number`
+- `name`: `string`
+- `integration`: `string \| null`
+
 ### `DiscoveryHitSchema`
 
 - `modeIndex`: `number`
@@ -3171,18 +3177,17 @@ Enum: `"online" \| "sleeping" \| "offline" \| "unknown"`
 - `{ kind: "mdns"; serviceType: string; instance: string; host: string; address: string \| null; port: number; txt: Record<string, string> }`
 - `{ kind: "ssdp"; host: string; port: number; target: string; headers: Record<string, string> }`
 
-### `DiscoveryProposalSchema`
-
-- `id`: `string`
-- `addonId`: `string`
-- `candidate`: `{ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean; model?: string; playsVideo?: boolean; identifiers?: { mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } } }`
-- `firstSeenAt`: `number`
-- `lastSeenAt`: `number`
-- `dismissed`: `boolean`
-
 ### `DiscoverySubjectSchema`
 
 Enum: `"video-player"`
+
+### `DiscoveryTargetSchema`
+
+- `{ kind: "integration"; integrationId: string; name: string; enabled: boolean }`
+- `{ kind: "create"; name: string }`
+- `{ kind: "setup" }`
+- `{ kind: "none" }`
+- `{ kind: "undecided" }`
 
 ### `DishwasherAccessSchema`
 
@@ -8483,6 +8488,39 @@ Enum: `"unknown-camera" \| "out-of-range" \| "no-burst-producer" \| "already-loo
 - `deviceId`: `number`
 - `afterMs`: `number`
 - `reason`: `string`
+
+### `OfferedCandidateSchema`
+
+- `stableId`: `string`
+- `type`: `"camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"`
+- `suggestedName`: `string`
+- `prefilledConfig`: `Record<string, unknown>`
+- `sourceInfo?`: `{ id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }`
+- `alreadyOnboarded?`: `boolean`
+- `onboardedDeviceId?`: `number`
+- `onboardedName?`: `string`
+- `setupIntegration?`: `boolean`
+- `parentStableId?`: `string`
+- `selectable?`: `boolean`
+- `needsParams?`: `string[]`
+- `multiLens?`: `boolean`
+- `model?`: `string`
+- `playsVideo?`: `boolean`
+- `identifiers?`: `{ mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } }`
+- `integrationId?`: `string`
+- `target`: `DiscoveryTargetSchema`
+- `addedAs`: `DiscoveryAddedAsSchema \| null`
+
+### `OfferedProposalSchema`
+
+- `id`: `string`
+- `addonId`: `string`
+- `candidate`: `{ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean; model?: string; playsVideo?: boolean; identifiers?: { mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } }; integrationId?: string }`
+- `firstSeenAt`: `number`
+- `lastSeenAt`: `number`
+- `dismissed`: `boolean`
+- `target`: `DiscoveryTargetSchema`
+- `addedAs`: `DiscoveryAddedAsSchema \| null`
 
 ### `OnboardFieldSupportSchema`
 
