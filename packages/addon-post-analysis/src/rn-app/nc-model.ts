@@ -315,6 +315,10 @@ export const NcTargetInstanceSchema = z.object({
   kind: z.string(),
   enabled: z.boolean().optional(),
   formValues: z.record(z.string(), z.unknown()),
+  /** An own notifier only: the settings an administrator made, named and not shown. */
+  hidden: z.array(z.string()).optional(),
+  /** An own notifier only: the settings this person may change. */
+  editable: z.array(z.string()).optional(),
 })
 export type NcTargetInstance = z.infer<typeof NcTargetInstanceSchema>
 export const NcTargetInstanceListSchema = z.array(NcTargetInstanceSchema)

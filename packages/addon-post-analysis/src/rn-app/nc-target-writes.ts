@@ -18,13 +18,17 @@ const OwnNotifiersSchema = z.object({
       kind: z.string(),
       enabled: z.boolean(),
       settings: z.record(z.string(), z.unknown()),
+      hidden: z.array(z.string()),
+      editable: z.array(z.string()),
     }),
   ),
 })
 const TestResultSchema = z.object({
   outcome: z.enum(['delivered', 'failed', 'untestable']),
+  reason: z.enum(['refused', 'timed-out', 'not-delivered']).optional(),
   error: z.string().optional(),
 })
+export type NcTestReason = NonNullable<z.infer<typeof TestResultSchema>['reason']>
 
 /** Every notifier of the person who is signed in. */
 export async function readOwnNotifiers(
@@ -39,7 +43,8 @@ export async function readOwnNotifiers(
 
 export type NcTestOutcome =
   | { readonly kind: 'ok' }
-  | { readonly kind: 'failed'; readonly error: string | null }
+  /** `error`: what the remote side said, for an administrator only. */
+  | { readonly kind: 'failed'; readonly reason: NcTestReason; readonly error: string | null }
   | { readonly kind: 'untestable' }
 
 export interface NcTargetSave {
@@ -84,7 +89,11 @@ export function makeNcTargetWrites(client: Pick<KitCapClient, 'mutate'>): NcTarg
         case 'untestable':
           return { kind: 'untestable' }
         case 'failed':
-          return { kind: 'failed', error: result.error ?? null }
+          return {
+            kind: 'failed',
+            reason: result.reason ?? 'not-delivered',
+            error: result.error ?? null,
+          }
       }
     },
   }

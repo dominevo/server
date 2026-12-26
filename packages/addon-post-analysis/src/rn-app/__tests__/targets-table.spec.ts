@@ -109,11 +109,17 @@ describe('target table', () => {
 })
 
 describe('the test notice', () => {
-  const texts = { ok: 'sent', unavailable: 'cannot', failed: 'failed' }
-  it('names what happened; a refusal shows the hub text', () => {
+  const texts = {
+    ok: 'sent',
+    unavailable: 'cannot',
+    failed: { refused: 'refused', 'timed-out': 'late', 'not-delivered': 'failed' },
+  }
+  it('names what happened: the reason, or what the hub told an administrator', () => {
     expect(testOutcomeText({ kind: 'ok' }, texts)).toBe('sent')
     expect(testOutcomeText({ kind: 'untestable' }, texts)).toBe('cannot')
-    expect(testOutcomeText({ kind: 'failed', error: 'bad token' }, texts)).toBe('bad token')
-    expect(testOutcomeText({ kind: 'failed', error: null }, texts)).toBe('failed')
+    expect(testOutcomeText({ kind: 'failed', reason: 'refused', error: 'bad' }, texts)).toBe('bad')
+    expect(testOutcomeText({ kind: 'failed', reason: 'timed-out', error: null }, texts)).toBe(
+      'late',
+    )
   })
 })
