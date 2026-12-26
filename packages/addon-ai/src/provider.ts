@@ -325,13 +325,13 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     return deps.store.getById(profileId)
   }
 
-  /** One profile, one attempt. Never writes usage — `dispatch` owns that. */
   /** Why a stored key or header value of `profile` cannot be used now; `null` = nothing is missing. */
   const secretLockOf = (profile: LlmProfile): string | null =>
     deps.store.lockedReason(profile.id) ??
     missingHeaderOf(httpConnectionOf(profile))?.message ??
     null
 
+  /** One profile, one attempt. Never writes usage — `dispatch` owns that. */
   async function runOn(
     profile: LlmProfile,
     input: LlmGenerateBaseInput,

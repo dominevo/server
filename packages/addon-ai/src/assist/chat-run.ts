@@ -6,7 +6,14 @@
 import type { LlmErrorCode, LlmProfile } from '@dominevo/types'
 import type { PeopleOps } from '../provider.js'
 import { type ModelStreamEnd, runModelStream } from '../stream/model-stream.js'
-import { estimateTokens, mostSpent, NOTHING_SPENT, type SpentTokens, turnedAway } from './bounds.js'
+import {
+  type CallProgress,
+  estimateTokens,
+  mostSpent,
+  NOTHING_SPENT,
+  type SpentTokens,
+  turnedAway,
+} from './bounds.js'
 import {
   CHAT_TOTAL_MS,
   type ChatDone,
@@ -112,7 +119,7 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
   const sent = history.reduce((sum, t) => sum + t.text.length, system.length + prompt.length)
   const most = mostSpent(sent, call.maxOutputChars)
   const answer = new AnswerText(call.maxOutputChars)
-  let connected = false
+  let connectedAt: number | null = null
   let answering = false
 
   // A stream that keeps producing meets none of the other bounds.
@@ -133,7 +140,7 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
     },
     {
       onConnected: () => {
-        connected = true
+        connectedAt = call.now()
       },
       onOpen: () => {
         answering = true
@@ -148,17 +155,21 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
     AbortSignal.any([call.signal, overdue]),
   )
 
+  const progress = (): CallProgress => ({
+    connected: connectedAt !== null,
+    waitedMs: call.now() - (connectedAt ?? call.now()),
+  })
   let end: ModelStreamEnd
   try {
     end = await run
   } catch (err) {
-    call.spent(connected || answering ? most : NOTHING_SPENT, 'adapter-error')
+    call.spent(connectedAt !== null || answering ? most : NOTHING_SPENT, 'adapter-error')
     throw err
   }
 
   if (end.kind === 'aborted') {
     const stopped = call.signal.aborted
-    call.spent(connected || answering ? most : NOTHING_SPENT, stopped ? null : 'timeout')
+    call.spent(connectedAt !== null || answering ? most : NOTHING_SPENT, stopped ? null : 'timeout')
     return { status: stopped ? 'cancelled' : 'error' }
   }
   if (end.kind === 'stopped') {
@@ -174,7 +185,7 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
     const began =
       answering ||
       end.kind === 'first-token-timeout' ||
-      (end.kind === 'provider-error' && !turnedAway(end.code))
+      (end.kind === 'provider-error' && !turnedAway(end.code, progress()))
     call.spent(began ? most : NOTHING_SPENT, errorCode)
     return outcome
   }

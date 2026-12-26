@@ -549,6 +549,9 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
     kindOf: () => PROFILE_KIND,
     configured: (body) => body.model.trim().length > 0,
   })
+  // Also once per profile when the registry has answered at the boot: until then no switch is known,
+  // so a default that a restart or the boot itself repaired is found here and its alert closed.
+  rowSwitch.onSwitched((id) => deps.watch.changed(id))
 
   function requireDescriptor(kind: string): KindDescriptor {
     const descriptor = descriptorOf(kind)
@@ -638,11 +641,7 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
 
     // The one switch (D1066): the registry row's, which the hub writes before it notifies this
     // provider. The helper only mirrors it into this process; the record is never touched.
-    setInstanceEnabled: async (input) => {
-      const answer = await rowSwitch.setInstanceEnabled(input)
-      deps.watch.changed(input.id)
-      return answer
-    },
+    setInstanceEnabled: (input) => rowSwitch.setInstanceEnabled(input),
 
     deleteInstance: async ({ id }) => {
       await store.delete(id)

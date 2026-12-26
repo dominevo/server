@@ -49,9 +49,28 @@ const TURNED_AWAY: ReadonlySet<LlmErrorCode> = new Set<LlmErrorCode>([
   'unavailable',
 ])
 
-/** Of a call that produced nothing. One that broke off after its first word did reach the model. */
-export function turnedAway(code: LlmErrorCode): boolean {
-  return TURNED_AWAY.has(code)
+/** A service that says "unavailable" at once has not worked. This long after it took the call, it has. */
+const WORKED_AFTER_MS = 5_000
+/** The same where nobody can tell when the call connected: longer than any dial lasts (10 s). */
+const WORKED_AFTER_DIAL_MS = 15_000
+
+/** How far a call that failed had got. */
+export interface CallProgress {
+  /** `null` = the way it was sent does not say. */
+  readonly connected: boolean | null
+  /** Since it connected, or since it was sent when `connected` is `null`. */
+  readonly waitedMs: number
+}
+
+/**
+ * Whether a call that produced nothing was turned away before the model worked on it, and so costs
+ * nothing. One that broke off after its first word did reach the model. An outage said late is a
+ * gateway that gave up on a model at work: free, it would let a slow prompt repeat all day.
+ */
+export function turnedAway(code: LlmErrorCode, { connected, waitedMs }: CallProgress): boolean {
+  if (!TURNED_AWAY.has(code)) return false
+  if (code !== 'unavailable' || connected === false) return true
+  return waitedMs < (connected === null ? WORKED_AFTER_DIAL_MS : WORKED_AFTER_MS)
 }
 
 export type BoundRefusal =

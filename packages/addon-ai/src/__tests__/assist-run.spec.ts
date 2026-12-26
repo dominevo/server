@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
 import {
   ALICE,
+  type AssistWorld,
   BOB,
   CAROL,
   CLOUD_PROFILE,
@@ -18,6 +19,7 @@ import {
   T0,
   untilAborted,
 } from './support/assist-world.js'
+import { fakeRuntimeClient } from './support/fake-runtime.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -297,6 +299,7 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
     expect(await w.provider.generate(gen())).toEqual({
       status: 'limit-reached',
       retryAfterMs: 54_000,
+      limit: 'runs-per-minute',
     })
     expect(w.calls).toHaveLength(6)
     expect(await w.provider.generate(gen({ caller: BOB }))).toMatchObject({ status: 'done' })
@@ -337,6 +340,7 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
     expect(await w.provider.generate(gen())).toEqual({
       status: 'limit-reached',
       retryAfterMs: 14 * 60 * 60 * 1000,
+      limit: 'tokens-per-day',
     })
     expect(w.calls).toHaveLength(1)
     expect(await w.provider.generate(gen({ caller: BOB }))).toMatchObject({ status: 'done' })
@@ -501,6 +505,49 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
       inputTokens: 0,
       outputTokens: 0,
     })
+  })
+
+  /** One call says nothing of when it connected: only a wait longer than any dial shows it did. */
+  it.each([
+    [15_000, AI_ASSIST_POLICY_DEFAULTS.maxOutputChars],
+    [14_999, 0],
+  ])('an outage said after %i ms costs %i: said late, the model had worked', async (ms, cost) => {
+    const worlds: AssistWorld[] = []
+    const w = await makeAssistWorld({
+      script: () => {
+        worlds[0]?.advance(ms)
+        return { ok: false, code: 'unavailable', message: 'gateway' }
+      },
+    })
+    worlds.push(w)
+    await w.provider.generate(gen())
+    expect((await usageRows(w))[0]).toMatchObject({ errorCode: 'unavailable', outputTokens: cost })
+  })
+
+  it('a node that could not start its model costs nothing, however long it tried', async () => {
+    const worlds: AssistWorld[] = []
+    const { runtime } = fakeRuntimeClient({
+      complete: async () => {
+        worlds[0]?.advance(60_000)
+        return { ok: false, code: 'unavailable', message: 'llama-server did not come up' }
+      },
+    })
+    const w = await makeAssistWorld({
+      runtime,
+      profile: {
+        id: 'p',
+        kind: 'managed-local',
+        baseUrl: undefined,
+        runtime: {
+          nodeId: 'agent-1',
+          engine: 'llama-cpp',
+          model: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' },
+        },
+      },
+    })
+    worlds.push(w)
+    await w.provider.generate(gen())
+    expect((await usageRows(w))[0]).toMatchObject({ errorCode: 'unavailable', outputTokens: 0 })
   })
 
   it('a refusal before the model costs nothing', async () => {

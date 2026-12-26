@@ -57,8 +57,19 @@ return, whatever the reason.
   A hub older than the header names no feature, so there only administrators
   can chat: the server is published before the addon.
 - A run stopped, cut or failed without a reported count is charged the most it
-  could have written. With the default bounds about twelve such runs use up a
-  person's day.
+  could have written. So is an outage a service states late (5 seconds after it
+  took the call; 15 after the sending where the hub cannot tell when it
+  connected): a gateway gave up on a model at work. With the default bounds nine
+  to twelve such runs use up a person's day, also on a model at home: the day
+  is counted for every model. It begins again at midnight UTC, and the refusal
+  says `limit: "tokens-per-day"`.
+- Turns of one role that follow each other reach the model as one, joined by a
+  blank line: after a stopped or failed answer the app sends two in a row, and
+  the template of some local models refuses that. The sizes and the number of
+  turns are still counted as sent, never more strictly than the app counts.
+- Taking `ai.assist` from a person does not cut an answer that is already
+  running. Nothing tells the addon that a person's features changed; the answer
+  ends within ten minutes, and the next request is refused.
 - A usage row of a chat names the app `chat`: the request carries no app id.
 - Whoever adds pictures sends `images` and drops the reason in the same change.
 

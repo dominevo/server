@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An addon's own route that asks for a feature is told whether the caller is a person who holds it, so it can refuse an access token
 - An app can see whether the hub's model holds a conversation, with its limits and where the text goes; the default AI models carry the reason one of them does not work
+- The limit an AI request of a person ran into is named: the requests of a minute or the tokens of a day
 
 ## [0.1.154] - 2026-12-26
 

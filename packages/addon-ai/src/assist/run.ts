@@ -8,7 +8,8 @@
  * codes and counts only.
  *
  * A gate that refuses has sent nothing to the model, writes no usage row and costs the person
- * nothing. A call that was DISPATCHED is paid for however it ends: the text left the hub.
+ * nothing. A call that REACHED the model is paid for however it ends, stopped and failed ones too;
+ * one that nobody took, or that the service turned away at once, is free (`bounds.ts`).
  */
 import { randomUUID } from 'node:crypto'
 import {
@@ -29,6 +30,7 @@ import { AI_ASSIST_CONSUMER, type PeopleOps } from '../provider.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import {
   type AssistBounds,
+  type CallProgress,
   estimateTokens,
   isBoundRefusal,
   mostSpent,
@@ -46,6 +48,7 @@ import {
 } from './chat-contract.js'
 import { streamsFromHub } from './chat-offer.js'
 import { type ChatSink, runChatCall } from './chat-run.js'
+import { joinedTurns } from './chat-turns.js'
 import { EarlyCancels } from './early-cancels.js'
 import { firstUnsupportedLanguage } from './languages.js'
 import { mayUse } from './may-use.js'
@@ -302,7 +305,8 @@ export class AssistRunner {
       acceptedReach: request.acceptedReach,
       appId: CHAT_APP_ID,
       languages: request.languages,
-      // Exactly what the app counts, or it would send what is refused here: no frame, no tags.
+      // Exactly what the app counts, or it would send what is refused here: no frame, no tags, and
+      // nothing for the blank lines that join two turns of one role on their way to the model.
       inputChars: (request.instructions?.length ?? 0) + charsOf(request.turns.map((t) => t.text)),
       batch: null,
       requestedOutputChars: request.maxOutputChars ?? null,
@@ -319,7 +323,7 @@ export class AssistRunner {
         const outcome = await runChatCall({
           people: this.deps.people,
           profile: served.profile,
-          request,
+          request: { ...request, turns: joinedTurns(request.turns) },
           maxOutputChars: request.maxOutputChars ?? served.policy.maxOutputChars,
           nonce: this.mintId(),
           sink: input.sink,
@@ -438,7 +442,11 @@ export class AssistRunner {
         frame,
         slot.kind === 'busy'
           ? { status: 'busy' }
-          : { status: 'limit-reached', retryAfterMs: slot.retryAfterMs },
+          : {
+              status: 'limit-reached',
+              retryAfterMs: slot.retryAfterMs,
+              limit: slot.kind === 'daily' ? 'tokens-per-day' : 'runs-per-minute',
+            },
         { bound: slot.kind },
       )
     }
@@ -556,6 +564,7 @@ export class AssistRunner {
     const engineId = this.mintId()
     run.engineId = engineId
     run.calls += 1
+    const sentAt = this.now()
     const most = mostSpent(prompt.system.length + prompt.prompt.length, maxTokens)
     let result: LlmGenerateResult
     try {
@@ -575,7 +584,12 @@ export class AssistRunner {
     }
     if (!result.ok) {
       // Of a call the person stopped, the code does not say how far it had got.
-      spend(run, !run.cancelled && turnedAway(result.code) ? NOTHING_SPENT : most)
+      const progress: CallProgress = {
+        // A node says `unavailable` for itself, before it asks its model.
+        connected: streamsFromHub(profile) ? null : false,
+        waitedMs: this.now() - sentAt,
+      }
+      spend(run, !run.cancelled && turnedAway(result.code, progress) ? NOTHING_SPENT : most)
       run.lastErrorCode = result.code
       if (run.cancelled) return { ok: false, failure: { status: 'cancelled' } }
       if (result.code === 'refusal') {

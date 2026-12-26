@@ -29,7 +29,7 @@ import { AssistRunner } from '../../assist/run.js'
 import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
 import { ProfileStore } from '../../profile-store.js'
-import { buildLlmProvider } from '../../provider.js'
+import { buildLlmProvider, type RuntimeClient } from '../../provider.js'
 import type { OpenStreamOutcome } from '../../stream/model-stream.js'
 import type { PeopleUsageReader, UsageRecorder } from '../../usage/usage-port.js'
 import { UsageStore } from '../../usage/usage-store.js'
@@ -95,6 +95,8 @@ export interface AssistWorldOptions {
   /** The key of the hub's fingerprints, for a spec that needs the same ids every time. */
   readonly salt?: string
   readonly appleNodes?: Pick<AppleNodeView, 'get'>
+  /** What the nodes answer, for a model that runs on one. */
+  readonly runtime?: RuntimeClient
   /** Wraps the usage reader, to make a read fail. */
   readonly usageReader?: (real: PeopleUsageReader) => PeopleUsageReader
   /** Wraps the policy store's read, to make it fail. */
@@ -190,6 +192,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     store,
     defaults,
     client,
+    ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     usage: llmUsage,
     logger,
   })

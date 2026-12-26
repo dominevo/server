@@ -2,6 +2,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fsp from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import {
+  AI_ASSIST_FEATURE,
+  AI_ASSIST_POLICY_DEFAULTS,
+  beginHydration,
+  clearInstanceSwitches,
+  type IAiAssistProvider,
+  recordInstanceSwitch,
+  settleHydration,
+} from '@dominevo/types'
 import { assembleAi } from '../assembly.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { makeAiRecords } from './support/fake-records.js'
@@ -31,6 +40,23 @@ function baseDeps(isHub: boolean) {
     ensureBinary: async () => '/bin/llama-server',
     execute: async () => ({ kind: 'timeout' as const }),
   }
+}
+
+const DESK = {
+  providerType: 'lmstudio',
+  name: 'Desk',
+  providerConfig: { baseUrl: 'http://llm.lan:1234/v1' },
+}
+const deskProfile = (supportsVision: boolean) => ({
+  name: 'Desk',
+  addonId: 'ai',
+  model: 'm',
+  supportsVision,
+  providerId: 'prov',
+})
+
+function isAiAssist(value: unknown): value is IAiAssistProvider {
+  return typeof value === 'object' && value !== null && 'getAvailability' in value
 }
 
 describe('assembleAi', () => {
@@ -100,6 +126,62 @@ describe('assembleAi', () => {
     expect(await assembly.store?.getById('old')).toMatchObject({ providerId: 'prov' })
     await assembly.llmProvider?.generate({ consumer: 'a-feature', prompt: 'q' })
     await vi.waitFor(() => expect(alerts).toEqual(['ai-default-broken:purpose:text']))
+  })
+
+  it('no alert is raised while the registry has not said which profiles are on', async () => {
+    clearInstanceSwitches()
+    beginHydration('ai')
+    try {
+      const world = await makeAiRecords()
+      world.seed('llm-providers', { id: 'prov', data: DESK })
+      world.seed('llm-profiles', { id: 'p', data: deskProfile(false) })
+      world.seed('llm-defaults', {
+        id: 'purpose:text',
+        data: { selector: { purpose: 'text' }, profileId: 'p' },
+      })
+      const alerts: string[] = []
+      const assembly = await assembleAi({
+        ...baseDeps(true),
+        records: world.records,
+        alerts: { emit: async (alert) => void alerts.push(alert.id), complete: async () => {} },
+      })
+      const ask = () => assembly.llmProvider?.generate({ consumer: 'a-feature', prompt: 'q' })
+      expect(await ask()).toMatchObject({ code: 'no-profile' })
+      // The look at the defaults runs beside the call; nothing tells when it found nothing.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(alerts).toEqual([])
+      // Same profile, now known to be off: the second call is what raises it.
+      settleHydration('ai')
+      recordInstanceSwitch('p', false)
+      await ask()
+      await vi.waitFor(() => expect(alerts).toHaveLength(1))
+    } finally {
+      clearInstanceSwitches()
+    }
+  })
+
+  it.each([
+    true,
+    false,
+  ])('people are told that no model sees pictures only when none does: %s', async (sees) => {
+    const world = await makeAiRecords()
+    world.seed('llm-providers', { id: 'prov', data: DESK })
+    world.seed('llm-profiles', { id: 'p', data: deskProfile(false) })
+    world.seed('llm-profiles', { id: 'other', data: deskProfile(sees) })
+    const assembly = await assembleAi({ ...baseDeps(true), records: world.records })
+    const provider = assembly.registrations.find((r) => r.capability.name === 'ai-assist')?.provider
+    if (!isAiAssist(provider)) throw new Error('ai-assist is not registered')
+    await provider.setPolicy({
+      ...AI_ASSIST_POLICY_DEFAULTS,
+      profileId: 'p',
+      cloudDestination: null,
+    })
+    const read = await provider.getAvailability({
+      caller: { userId: 'alice', isAdmin: false, features: [AI_ASSIST_FEATURE] },
+    })
+    const chat = read.state === 'available' ? read.chat : undefined
+    expect(chat).toMatchObject({ images: null })
+    expect(chat?.imagesUnavailable).toBe(sees ? undefined : 'no-vision-model')
   })
 
   it('the hub refuses to assemble without ctx.records', async () => {

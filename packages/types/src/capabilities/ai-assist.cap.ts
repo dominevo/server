@@ -155,8 +155,16 @@ const FAILURE_MEMBERS = [
   z.object({ status: z.literal('invalid-output') }),
   z.object({ status: z.literal('refused'), by: z.enum(['guardrail', 'model']) }),
   z.object({ status: z.literal('too-long'), limits: AiAssistLimitsSchema }),
-  /** The person's own bound; `retryAfterMs` is how long until it frees. */
-  z.object({ status: z.literal('limit-reached'), retryAfterMs: z.number().int().nullable() }),
+  /**
+   * The person's own bound; `retryAfterMs` is how long until it frees. `limit` says which one: the
+   * runs of a minute, or the tokens of a day, which begins again at midnight UTC. Absent from an
+   * addon older than the field.
+   */
+  z.object({
+    status: z.literal('limit-reached'),
+    retryAfterMs: z.number().int().nullable(),
+    limit: z.enum(['runs-per-minute', 'tokens-per-day']).optional(),
+  }),
   /** The text would go further than the person accepted. Nothing ran. */
   z.object({ status: z.literal('consent-needed'), reach: AiAssistReachSchema }),
   z.object({

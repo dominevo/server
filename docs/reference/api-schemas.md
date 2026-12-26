@@ -324,7 +324,7 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `{ status: "invalid-output" }`
 - `{ status: "refused"; by: "guardrail" \| "model" }`
 - `{ status: "too-long"; limits: AiAssistLimitsSchema }`
-- `{ status: "limit-reached"; retryAfterMs: number \| null }`
+- `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day" }`
 - `{ status: "consent-needed"; reach: AiAssistReachSchema }`
 - `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
 
@@ -396,7 +396,7 @@ Enum: `"hub-local" \| "hub-cloud"`
 - `{ status: "invalid-output" }`
 - `{ status: "refused"; by: "guardrail" \| "model" }`
 - `{ status: "too-long"; limits: AiAssistLimitsSchema }`
-- `{ status: "limit-reached"; retryAfterMs: number \| null }`
+- `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day" }`
 - `{ status: "consent-needed"; reach: AiAssistReachSchema }`
 - `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
 
