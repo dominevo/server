@@ -12,6 +12,7 @@ import {
   missingFields,
   optionsFromCandidates,
   parseConfigSchema,
+  secretsAgain,
   serializeConfig,
   type NcSchemaSource,
 } from '../nc-target-form.js'
@@ -188,6 +189,27 @@ describe('what a person may fill', () => {
     ])
     // An answer that does not say is not a permission.
     expect([...(formKeys({ person: vendor }, {}, false) ?? [])]).toEqual([])
+  })
+  it('asks for the saved secrets again when the account changes, not for a preference', () => {
+    const policy: PersonNotifierPolicy = {
+      create: true,
+      account: ['topic', 'token'],
+      preferences: ['silent'],
+    }
+    const form = { ...kind, keys: new Set(['topic', 'token', 'silent']) }
+    const target = { formValues: { topic: 'a', token: { set: true, $secret: null, v: 1 } } }
+    const saved = configFromStored(form, target.formValues)
+    const ask = (values: object) =>
+      secretsAgain(form, policy, target, saved, { ...saved, ...values })
+    expect(ask({})).toEqual([])
+    expect(ask({ silent: true })).toEqual([])
+    expect(ask({ topic: 'b' })).toEqual(['token'])
+    expect(ask({ topic: 'b', token: ' ' })).toEqual(['token'])
+    expect(ask({ topic: 'b', token: 'mine' })).toEqual([])
+    // Nothing is stored: nothing to type again.
+    expect(secretsAgain(form, policy, { formValues: {} }, saved, { ...saved, topic: 'b' })).toEqual(
+      [],
+    )
   })
   it('names what an administrator set, by its label', () => {
     expect(hiddenLabels(kind, { hidden: ['topic', 'gone'] })).toEqual(['Topic', 'gone'])

@@ -13,7 +13,12 @@
  * then, or when the hub refuses the discovery, it stays a free-text input).
  */
 import { z } from 'zod'
-import { personKeysOfKind, personMayCreateNotifier, TargetKindSchema } from '@dominevo/types/client'
+import {
+  personKeysOfKind,
+  personMayCreateNotifier,
+  secretsToRetype,
+  TargetKindSchema,
+} from '@dominevo/types/client'
 import type { NcTargetInstance } from './nc-model.js'
 
 export type NcTargetKind = z.infer<typeof TargetKindSchema>
@@ -194,6 +199,32 @@ export function kindsToAdd<K extends Pick<NcTargetKind, 'person'>>(
   isAdmin: boolean,
 ): readonly K[] {
   return isAdmin ? kinds : kinds.filter((kind) => personMayCreateNotifier(kind.person))
+}
+
+/**
+ * The saved secrets a person must type again because they changed the account or the recipient: the
+ * hub refuses the change without them (`secretsToRetype`, the same rule).
+ */
+export function secretsAgain(
+  source: NcSchemaSource,
+  policy: NcTargetKind['person'],
+  target: Pick<NcTargetInstance, 'formValues'>,
+  saved: NcConfigValues,
+  values: NcConfigValues,
+): readonly string[] {
+  const fields = fieldsOf(source)
+  const secrets = fields.filter((field) => field.secret).map((field) => field.key)
+  return secretsToRetype(policy, {
+    changed: fields
+      .map((field) => field.key)
+      .filter((key) =>
+        secrets.includes(key)
+          ? !isEmpty(values[key])
+          : String(values[key] ?? '') !== String(saved[key] ?? ''),
+      ),
+    storedSecrets: secrets.filter((key) => !isEmpty(target.formValues[key])),
+    typedSecrets: secrets.filter((key) => !isEmpty(values[key])),
+  })
 }
 
 /** What an administrator set on a notifier and the person is not shown, by the names of the form. */
