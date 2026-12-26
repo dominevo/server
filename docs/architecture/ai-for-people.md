@@ -228,10 +228,16 @@ catalog type must be placed: the reach spec fails until it is.
 Per person, in the hub's memory, with the day seeded from the usage rows:
 runs per minute, runs in flight, tokens per UTC day. Plus the sizes: characters
 in, characters out, strings per batch. Defaults: 6 a minute, 1 in flight,
-50,000 tokens a day, 6,000 characters in, 4,000 out, 20 strings. A service that
-reports no token count is charged a quarter of the characters. A call that was
-sent and then failed, timed out or was cancelled is charged what was sent, by
-the same weight: only a refusal before the model is free. The bounds apply
+50,000 tokens a day, 6,000 characters in, 4,000 out, 20 strings. A whole
+answer of a service that reports no token count is charged a quarter of the
+characters. A run that reached the model and was stopped, cut or failed with no
+count is charged what was sent, by the same weight, plus the most output tokens
+the call allowed: a model that thinks spends tokens the hub never sees, and
+stopping it in time must not be free. A run that never reached the model costs
+nothing: nobody accepted the connection, or the service turned the call away
+(credentials, a limit, a bad request, an outage). When a `generate` or a
+`translate` is cancelled the hub cannot tell whether it had connected, and
+charges it. The bounds apply
 to administrators too on this capability.
 
 ## Structured answers
@@ -275,11 +281,28 @@ JavaScript string length, and nothing else.
 
 A refusal before the first line is the same `error` object: with 401 or 403
 (who asks), 413 (a body over 10 MiB, unread) and 429 (`limit-reached`) as the body, otherwise as
-the only line of a 200. A request that is not of the contract is `error`; the
+the only line of a 200.
+
+The HUB's own refusals are not in that shape. They come before the addon, with a
+body `{ "error": "<text>" }` that is for a log: 401 for a session it does not
+know, 403 for a person without the feature. So an app reads the STATUS first.
+401 always means a sign-in to renew, whatever the body says. 403 always means
+`hub-not-permitted`, also when the body has no `failure`: it says so and does not
+send again by itself.
+
+A request that is not of the contract is `error`; the
 log names the field, never its content.
 
-**The gates** are the ones above, in the same runner, with two differences. The
-hub itself admits only administrators and people with the `ai.assist` feature.
+**The gates** are the ones above, in the same runner, with two differences.
+
+Who asks is judged twice. The hub refuses a person without the `ai.assist`
+feature before the addon sees the request. It lets through a token scoped to the
+addon's routes, whoever made it; the handler refuses that, and a device
+credential, with 403 `hub-not-permitted`. It knows them by
+`x-dominevo-user-feature`, which the hub writes only for a person's own session
+that holds the feature; a client's copy is dropped. An administrator needs no
+feature.
+
 And a chat with an online model also needs `acceptedDestinationId` to be the id
 offered now: it is derived from the destination's fingerprint, so another
 address, type or header asks the person again. The refusal names the new one.

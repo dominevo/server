@@ -27,7 +27,15 @@ import {
 } from '@dominevo/types'
 import { AI_ASSIST_CONSUMER, type PeopleOps } from '../provider.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
-import { type AssistBounds, estimateTokens, isBoundRefusal } from './bounds.js'
+import {
+  type AssistBounds,
+  estimateTokens,
+  isBoundRefusal,
+  mostSpent,
+  NOTHING_SPENT,
+  type SpentTokens,
+  turnedAway,
+} from './bounds.js'
 import {
   CHAT_APP_ID,
   CHAT_MAX_INSTRUCTIONS_CHARS,
@@ -160,6 +168,11 @@ function parseTranslations(text: string, count: number): Parsed<readonly string[
     return { value: null, reason: { violation: 'translation-count', path: 'translations' } }
   }
   return { value: texts, reason: null }
+}
+
+function spend(run: LiveRun, tokens: SpentTokens): void {
+  run.inputTokens += tokens.inputTokens
+  run.outputTokens += tokens.outputTokens
 }
 
 export class AssistRunner {
@@ -303,7 +316,7 @@ export class AssistRunner {
         if (signal.aborted) return { status: 'cancelled' }
         input.sink.started()
         run.calls += 1
-        const ended = await runChatCall({
+        const outcome = await runChatCall({
           people: this.deps.people,
           profile: served.profile,
           request,
@@ -312,13 +325,12 @@ export class AssistRunner {
           sink: input.sink,
           signal,
           now: this.now,
+          spent: (tokens, errorCode) => {
+            spend(run, tokens)
+            run.lastErrorCode = errorCode
+          },
         })
-        run.inputTokens += ended.tokens.inputTokens
-        run.outputTokens += ended.tokens.outputTokens
-        run.lastErrorCode = ended.errorCode
-        return ended.outcome.status === 'done'
-          ? { ...ended.outcome, reach: served.reach }
-          : ended.outcome
+        return outcome.status === 'done' ? { ...outcome, reach: served.reach } : outcome
       },
       (served) => this.chatRefusal(request, served),
     )
@@ -544,8 +556,7 @@ export class AssistRunner {
     const engineId = this.mintId()
     run.engineId = engineId
     run.calls += 1
-    // What a dispatched call weighs when nobody reports its tokens: a failure, a timeout, a cancel.
-    const sentTokens = estimateTokens(prompt.system.length + prompt.prompt.length)
+    const most = mostSpent(prompt.system.length + prompt.prompt.length, maxTokens)
     let result: LlmGenerateResult
     try {
       result = await this.deps.people.run({
@@ -557,13 +568,14 @@ export class AssistRunner {
         requestId: engineId,
       })
     } catch (err) {
-      run.inputTokens += sentTokens
+      spend(run, most)
       throw err
     } finally {
       run.engineId = null
     }
     if (!result.ok) {
-      run.inputTokens += sentTokens
+      // Of a call the person stopped, the code does not say how far it had got.
+      spend(run, !run.cancelled && turnedAway(result.code) ? NOTHING_SPENT : most)
       run.lastErrorCode = result.code
       if (run.cancelled) return { ok: false, failure: { status: 'cancelled' } }
       if (result.code === 'refusal') {
@@ -575,12 +587,11 @@ export class AssistRunner {
       if (result.code === 'rate-limited') return { ok: false, failure: { status: 'busy' } }
       return { ok: false, failure: { status: 'error' } }
     }
-    const reported = result.usage.inputTokens + result.usage.outputTokens
+    const blank = result.text.trim().length === 0
     // A service that reports no tokens is not free: charge what the text weighs.
-    run.inputTokens += reported > 0 ? result.usage.inputTokens : sentTokens
-    run.outputTokens +=
-      reported > 0 ? result.usage.outputTokens : estimateTokens(result.text.length)
-    if (result.text.trim().length === 0) {
+    const weighed = blank ? most : { ...most, outputTokens: estimateTokens(result.text.length) }
+    spend(run, result.usage.inputTokens + result.usage.outputTokens > 0 ? result.usage : weighed)
+    if (blank) {
       run.lastErrorCode = 'adapter-error'
       return { ok: false, failure: { status: 'error' } }
     }

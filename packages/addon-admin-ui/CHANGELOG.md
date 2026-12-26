@@ -12,16 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- System → AI shows a broken default model with the reason and what stops working, lists the defaults kept for one feature, and names the defaults a profile is used by before it is deleted
 
 ## [0.1.182] - 2026-12-26
 
 ### Added
 
 - The sign-in audit describes one-time sign-in codes and added passkeys in plain words, in English and Italian.
-
-### Changed
-
-- System → AI shows a broken default model with the reason and what stops working, lists the defaults kept for one feature, and names the defaults a profile is used by before it is deleted
 
 ## [0.1.181] - 2026-12-26
 

@@ -5,11 +5,16 @@
  * The addon reads them back with `dataPlaneCallerOf`. A caller whose subject id is empty is written
  * as nobody: an addon then answers "not known", never a half-written identity.
  */
+import { effectiveFeaturesOfItems } from '@dominevo/server/system'
 import {
   CALLER_DEVICE_BINDING_HEADER,
+  CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
+  type CredentialScope,
+  capabilityScopesOf,
+  grantItemsOf,
 } from '@dominevo/types'
 
 /** What the headers need of a verified principal. */
@@ -17,6 +22,9 @@ export interface VerifiedCaller {
   readonly username: string
   readonly subjectId: string
   readonly isAdmin: boolean
+  /** A person's own session. A token is not one, whoever made it. */
+  readonly interactive: boolean
+  readonly scopes: readonly CredentialScope[]
   /** The personal device a device credential is bound to; absent for any other caller. */
   readonly deviceBinding?: number
 }
@@ -24,9 +32,18 @@ export interface VerifiedCaller {
 /** A public plane: the hub verified nobody and says so by writing nothing. */
 export const NO_CALLER_HEADERS: Readonly<Record<string, string>> = {}
 
+/** The same reading of a person as a capability call's `caller.features`. */
+function holdsFeature(caller: VerifiedCaller, feature: string): boolean {
+  if (caller.isAdmin || !caller.interactive) return false
+  const items = grantItemsOf(capabilityScopesOf(caller.scopes))
+  return items !== null && effectiveFeaturesOfItems(items).has(feature)
+}
+
+/** `declaredFeature`: the one the plane declares; `undefined` = it declares none. */
 export function callerHeadersOf(
   shareHeaders: Readonly<Record<string, string>> | null,
   caller: VerifiedCaller,
+  declaredFeature: string | undefined,
 ): Readonly<Record<string, string>> {
   return {
     ...shareHeaders,
@@ -37,6 +54,9 @@ export function callerHeadersOf(
       ? {
           [CALLER_USER_ID_HEADER]: encodeURIComponent(caller.subjectId),
           [CALLER_IS_ADMIN_HEADER]: caller.isAdmin ? '1' : '0',
+          ...(declaredFeature !== undefined && holdsFeature(caller, declaredFeature)
+            ? { [CALLER_FEATURE_HEADER]: encodeURIComponent(declaredFeature) }
+            : {}),
         }
       : {}),
     ...(caller.deviceBinding !== undefined

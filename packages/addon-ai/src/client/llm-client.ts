@@ -589,8 +589,9 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
             message: request.signal.aborted ? 'the call was cancelled' : probe.message,
           }
         }
-        opts.onConnected?.()
       }
+      // Without an address to try there is no network wait to tell apart: the wait is the model's.
+      opts.onConnected?.()
 
       // ── 2. the FIRST CHUNK, under the FIRST-TOKEN bound ─────────────
       //

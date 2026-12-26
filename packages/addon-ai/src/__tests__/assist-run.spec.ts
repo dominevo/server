@@ -446,10 +446,15 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
     await vi.waitFor(() => expect(w.calls).toHaveLength(1))
     await w.provider.cancel({ requestId: id, caller: ALICE })
     expect(await run).toEqual({ status: 'cancelled' })
-    // The text left the hub: the row says what it weighed, so a restart still knows.
+    // The model may have been thinking all along, unseen: the row says the most it could have
+    // written, so a restart still knows.
     const rows = await usageRows(w)
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ ok: false, userId: 'alice', outputTokens: 0 })
+    expect(rows[0]).toMatchObject({
+      ok: false,
+      userId: 'alice',
+      outputTokens: AI_ASSIST_POLICY_DEFAULTS.maxOutputChars,
+    })
     expect(Number(rows[0]?.inputTokens)).toBeGreaterThanOrEqual(1000)
 
     expect(await w.provider.generate(gen({ prompt: HEAVY }))).toMatchObject({
@@ -477,6 +482,25 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
       })
       expect(w.calls).toHaveLength(1)
     }
+  })
+
+  it.each([
+    'auth',
+    'bad-request',
+    'rate-limited',
+    'unavailable',
+  ] as const)('a service that turned the call away, or was not there, costs nothing: %s', async (code) => {
+    const w = await makeAssistWorld({
+      script: () => ({ ok: false, code, message: 'm' }),
+      policy: { dailyTokensPerPerson: 1000 },
+    })
+    await w.provider.generate(gen({ prompt: HEAVY }))
+    expect((await usageRows(w))[0]).toMatchObject({
+      ok: false,
+      errorCode: code,
+      inputTokens: 0,
+      outputTokens: 0,
+    })
   })
 
   it('a refusal before the model costs nothing', async () => {

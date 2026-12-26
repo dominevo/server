@@ -18,6 +18,7 @@ describe('dataPlaneCallerOf', () => {
       username: 'ann b',
       isAdmin: false,
       deviceBinding: null,
+      feature: null,
     })
     expect(
       of({ ...PERSON, 'x-dominevo-user-admin': '1', 'x-dominevo-device-binding': '31' }),

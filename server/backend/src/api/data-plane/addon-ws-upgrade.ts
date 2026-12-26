@@ -226,7 +226,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
           return
         }
       }
-      principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal)
+      principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal, endpoint.feature)
     }
     proxyUpgradeToUpstream({
       baseUrl: endpoint.baseUrl,

@@ -1780,7 +1780,11 @@ async function bootstrap() {
             for (const [name, value] of Object.entries(refusal.headers)) reply.header(name, value)
             return reply.status(refusal.status).send(refusal.body)
           }
-          principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal)
+          principalHeaders = callerHeadersOf(
+            auth.shareHeaders,
+            auth.principal,
+            dpMatch.endpoint.feature,
+          )
         }
         const qIdx = request.url.indexOf('?')
         const queryString = qIdx >= 0 ? request.url.slice(qIdx) : ''

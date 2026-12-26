@@ -14,6 +14,7 @@ import {
   CLOUD_PROFILE,
   LOCAL_PROFILE,
   requestId,
+  type StreamScript,
   storedText,
 } from './support/assist-world.js'
 import {
@@ -25,6 +26,7 @@ import {
   personHeaders,
   says,
   saysThenHangs,
+  tokenHeaders,
 } from './support/chat-world.js'
 
 const open: ChatWorld[] = []
@@ -315,7 +317,7 @@ describe('chat: refused before anything is sent', () => {
     expect(options).toEqual({ prefix: 'chat', access: 'authenticated', feature: 'ai.assist' })
   })
 
-  it('a caller the hub names nobody for, and a device credential', async () => {
+  it('a caller the hub names nobody for, a device credential, and a token', async () => {
     const c = await world()
     const nobody = await c.post({ request: ask(), headers: {} })
     expect(nobody.status).toBe(401)
@@ -326,6 +328,8 @@ describe('chat: refused before anything is sent', () => {
     })
     const device = await c.post({ request: ask(), headers: deviceHeaders('alice') })
     expect(device.status).toBe(403)
+    const token = await c.post({ request: ask(), headers: tokenHeaders('alice') })
+    expect(token.status).toBe(403)
     // Refused for who it is, before its body is looked at.
     const unread = await c.post({
       raw: { contentType: 'text/plain', body: 'not a form' },
@@ -466,6 +470,124 @@ describe('chat: refused before anything is sent', () => {
       { type: 'error', failure: 'busy' },
     ])
     await first.body?.cancel()
+  })
+})
+
+describe('chat: what a run costs the day', () => {
+  /** The one usage row, once the run is accounted. */
+  const spent = async (c: ChatWorld) => {
+    await vi.waitFor(() => expect(c.w.world.tables.get('usage')?.size).toBe(1))
+    return [...(c.w.world.tables.get('usage')?.values() ?? [])].map((row) => row.data)[0]
+  }
+
+  it('stopping a model that is still thinking costs the most it could have written', async () => {
+    const held = saysThenHangs([])
+    const c = await world({ stream: held.script, policy: { dailyTokensPerPerson: 1000 } })
+    const leaving = new AbortController()
+    const response = await c.post({
+      request: ask({ maxOutputChars: 1500 }),
+      signal: leaving.signal,
+    })
+    expect(response.status).toBe(200)
+    leaving.abort()
+    expect(await spent(c)).toMatchObject({ ok: false, outputTokens: 1500 })
+    const next = await c.post({ request: ask() })
+    expect(next.status).toBe(429)
+    expect(await next.json()).toEqual({
+      type: 'error',
+      failure: 'limit-reached',
+      // 10:00 UTC: until the day turns.
+      retryAfterMs: 14 * 60 * 60 * 1000,
+    })
+    // Another person's day is their own.
+    expect((await c.post({ request: ask(), headers: personHeaders('bob') })).status).toBe(200)
+  })
+
+  it.each<[string, StreamScript]>([
+    ['cut at its length', says(['0123456789', 'abc'])],
+    [
+      'broken off half way',
+      () => ({
+        kind: 'open',
+        chunks: (async function* (): AsyncGenerator<StreamChunk> {
+          yield { kind: 'token', text: 'Half' }
+          yield { kind: 'failed', code: 'unavailable', message: 'gone' }
+        })(),
+      }),
+    ],
+    [
+      'a stream that throws',
+      () => ({
+        kind: 'open',
+        chunks: (async function* (): AsyncGenerator<StreamChunk> {
+          yield { kind: 'token', text: 'Half' }
+          throw new Error('SENTINEL-THROWN')
+        })(),
+      }),
+    ],
+    ['no first word in time', () => ({ kind: 'first-token-timeout', timeoutMs: 1 })],
+  ])('so does an answer nobody reported the tokens of: %s', async (_name, stream) => {
+    const c = await world({ stream })
+    await linesOf(await c.post({ request: ask({ maxOutputChars: 12 }) }))
+    const row = await spent(c)
+    expect(row).toMatchObject({ outputTokens: 12 })
+    expect(Number(row?.['inputTokens'])).toBeGreaterThan(0)
+    expect(JSON.stringify(c.w.logs)).not.toContain('SENTINEL')
+  })
+
+  it('a service that reported its tokens is believed, also for an empty answer', async () => {
+    const c = await world({
+      stream: says([' '], { inputTokens: 30, outputTokens: 700, truncated: false }),
+    })
+    expect((await linesOf(await c.post({ request: ask() }))).at(-1)).toMatchObject({
+      type: 'error',
+    })
+    expect(await spent(c)).toMatchObject({ inputTokens: 30, outputTokens: 700 })
+  })
+
+  it.each<[string, StreamScript]>([
+    ['nobody accepted the connection', () => ({ kind: 'connect-timeout', timeoutMs: 1 })],
+    ['there is no way to the service', () => ({ kind: 'network', message: 'x' })],
+    [
+      'the service turned it away',
+      (_request, opts) => {
+        opts.onConnected?.()
+        return { kind: 'provider-error', code: 'rate-limited', message: 'x' }
+      },
+    ],
+  ])('a run that never reached the model costs nothing: %s', async (_name, stream) => {
+    const c = await world({ stream })
+    await linesOf(await c.post({ request: ask() }))
+    expect(await spent(c)).toMatchObject({ ok: false, inputTokens: 0, outputTokens: 0 })
+  })
+
+  it('nor does one stopped while it was still connecting', async () => {
+    const c = await world({ stream: () => new Promise<never>(() => undefined) })
+    const leaving = new AbortController()
+    const response = await c.post({ request: ask(), signal: leaving.signal })
+    expect(response.status).toBe(200)
+    leaving.abort()
+    expect(await spent(c)).toMatchObject({ inputTokens: 0, outputTokens: 0 })
+  })
+
+  it('an answer that takes ten minutes is ended as an error, and the model told', async () => {
+    const overdue = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      expect(ms).toBe(10 * 60 * 1000)
+      return overdue.signal
+    })
+    try {
+      const held = saysThenHangs(['x'])
+      const c = await world({ stream: held.script })
+      const response = await c.post({ request: ask({ maxOutputChars: 50 }) })
+      await vi.waitFor(() => expect(held.signals).toHaveLength(1))
+      overdue.abort()
+      expect((await linesOf(response)).at(-1)).toEqual({ type: 'error', failure: 'error' })
+      expect(held.signals[0]?.aborted).toBe(true)
+      expect(await spent(c)).toMatchObject({ errorCode: 'timeout', outputTokens: 50 })
+    } finally {
+      timeout.mockRestore()
+    }
   })
 })
 
