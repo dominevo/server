@@ -4,7 +4,7 @@
 
 # Decisions
 
-1239 architecture decision records. One file per decision, never
+1240 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1254,6 +1254,7 @@ that rots.
 | D1276 | [A relayed request from an unknown proxy is never the home network](adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md) | ✅ accepted | 2026-12-26 |
 | D1277 | [A picture that stands in for the content goes only where nothing is drawn](adr-1277-a-picture-that-stands-in-for-the-content-goes-only-where-nothing-is-drawn.md) | ✅ accepted | 2026-12-26 |
 | D1281 | [A consumer of pictures attaches from the GOP the broker holds, through its own depacketizer](adr-1281-a-consumer-of-pictures-attaches-from-the-gop-the-broker-holds-through-its-own-depacketizer.md) | ✅ accepted | 2026-12-26 |
+| D1282 | [Film conversions are limited per node and give way to the cameras' detection](adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md) | ✅ accepted | 2026-12-26 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
