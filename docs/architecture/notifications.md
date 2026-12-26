@@ -4200,9 +4200,12 @@ wrote the row. What a tap may do is decided on the live alarm (`refuseIdleOrStal
   button on this hub's own panel say it too.
 
 A granted arm is `panel.armWith` in-process (`armFromButton`), never the cap, which
-returns nothing. `armWith` reads the openings, which takes time: when somebody armed,
-disarmed or triggered the alarm meanwhile it changes nothing and answers `stale`
-(`onlyTheClockMoved`), so a free link cannot replace a mode armed in that window.
+returns nothing. `armWith` reads the openings, which takes time, so two arms can finish
+in the other order. Requests are numbered as they arrive and the one asked last wins: an
+arm is dropped as `stale` when a disarm, an accepted trigger or a later-asked arm landed
+during its read, and an earlier one that landed first is replaced. A button passes
+`onlyIfUnchanged` and gives way to any of them, so a free link cannot replace a mode armed
+in that window. A dropped arm closes and locks nothing (`secureOpenings` runs after the check).
 
 The panel's own announcement rows
 (`nc-alarm-announce`) get these buttons too — until D630 they minted nothing,

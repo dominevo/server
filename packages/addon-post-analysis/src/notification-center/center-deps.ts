@@ -23,6 +23,7 @@ import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
 import type { NcAlarmOpening } from './alarm/alarm-openings.js'
 import type {
+  NcAlarmArmOptions,
   NcAlarmArmOutcome,
   NcAlarmExclusionPhase,
   NcAlarmInputBypassInput,
@@ -795,7 +796,7 @@ export interface NcAlarmPanelPort {
   /** The machine's target — `disarmed` or the `armed_<mode>` it is in or heading to. */
   currentTarget(): AlarmState
   /** A plain arm — refused on an open covered device the mode does not tolerate. */
-  armWith(mode: AlarmArmMode): Promise<NcAlarmArmOutcome>
+  armWith(mode: AlarmArmMode, options?: NcAlarmArmOptions): Promise<NcAlarmArmOutcome>
   /** The Arm anyway bound to ONE refusal — the only path that excludes a blocker (D630). */
   armAnyway(refusalId: string): Promise<NcAlarmArmOutcome>
   /** Disarm — the cap's own path, clearing the exclusions with the arm.

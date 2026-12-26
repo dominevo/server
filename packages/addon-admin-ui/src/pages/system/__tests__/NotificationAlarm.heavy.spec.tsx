@@ -744,6 +744,16 @@ describe('NotificationAlarm — arm outcomes and save errors are visible', () =>
     expect(screen.queryByTestId('alarm-refused')).toBeNull()
   })
 
+  it('a plain arm that somebody overtook says so, and names no Arm anyway', async () => {
+    mockCustom.mockImplementationOnce(() =>
+      Promise.resolve({ outcome: 'rejected', reason: 'stale' }),
+    )
+    renderPage()
+    fireEvent.click(await screen.findByTestId('alarm-arm-away'))
+    expect(await screen.findByText(/nothing was armed: the alarm changed/i)).toBeTruthy()
+    expect(screen.queryByText(/arm anyway/i)).toBeNull()
+  })
+
   it('refused, then refused again: the SECOND refusal replaces the first, and Arm anyway carries its id', async () => {
     mockCustom.mockImplementationOnce(() =>
       Promise.resolve({

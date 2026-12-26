@@ -880,6 +880,124 @@ describe('an arm whose openings read was overtaken', () => {
     expect(twice.device.currentState()).toBe('armed_home')
   })
 
+  /** The openings reads answer in the order the case picks, not in the order they were asked. */
+  function readsHeld(h: Harness): (index: number) => void {
+    const answers: (() => void)[] = []
+    h.device.setArmGuard({
+      openings: () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve({ open: [...h.open], unknown: [] }))
+        }),
+      secureOnArm: (devices) => void h.secured.push(...devices),
+      announceRefusal: () => undefined,
+      announceCheckFailed: () => undefined,
+    })
+    return (index) => answers[index]?.()
+  }
+
+  const ways: readonly {
+    readonly way: string
+    readonly arm: (h: Harness, mode: AlarmArmMode) => Promise<unknown>
+  }[] = [
+    { way: 'armWith', arm: (h, mode) => h.device.armWith(mode) },
+    { way: 'the cap', arm: (h, mode) => h.cap.arm({ deviceId: PANEL_ID, mode }) },
+  ]
+
+  describe.each(ways)('through $way', ({ way, arm }) => {
+    const settled = (request: Promise<unknown>): Promise<unknown> =>
+      request.then(
+        (outcome) => outcome,
+        (err: unknown) => String(err),
+      )
+    const dropped =
+      way === 'armWith'
+        ? { outcome: 'rejected', reason: 'stale' }
+        : expect.stringContaining('nothing was armed')
+
+    it.each([
+      { order: 'in order', first: 0, second: 1 },
+      { order: 'the other way round', first: 1, second: 0 },
+    ])('the arm asked last wins when the reads end $order', async ({ first, second }) => {
+      const h = buildPanel({ exitDelaySec: 0 })
+      const answer = readsHeld(h)
+      const requests = [settled(arm(h, 'home'))]
+      vi.setSystemTime(new Date(1_000_500))
+      requests.push(settled(arm(h, 'away')))
+      answer(first)
+      await requests[first]
+      vi.setSystemTime(new Date(1_001_000))
+      answer(second)
+      const [home, away] = await Promise.all(requests)
+      expect(h.device.currentState()).toBe('armed_away')
+      expect(away).not.toEqual(dropped)
+      if (first === 1) expect(home).toEqual(dropped)
+      else expect(home).not.toEqual(dropped)
+    })
+
+    it('a disarm during the read wins, over a disarmed alarm too, and nothing is secured', async () => {
+      for (const from of ['away', null] as const) {
+        const h = buildPanel({ exitDelaySec: 0 })
+        if (from !== null) await h.device.armWith(from)
+        h.open.push(LOCK_OPEN)
+        const answer = readsHeld(h)
+        const request = settled(arm(h, 'home'))
+        await h.device.disarm()
+        answer(0)
+        expect(await request).toEqual(dropped)
+        expect(h.device.currentState()).toBe('disarmed')
+        expect(h.secured).toEqual([])
+      }
+    })
+
+    it('a trigger during the read wins: the siren is not ended', async () => {
+      const h = buildPanel({ exitDelaySec: 0, entryDelaySec: 0 })
+      await h.device.armWith('away')
+      const answer = readsHeld(h)
+      const request = settled(arm(h, 'home'))
+      expect(h.device.triggerFromRule(fireRef(PORCH))).toBe('accepted')
+      answer(0)
+      expect(await request).toEqual(dropped)
+      expect(h.device.currentState()).toBe('triggered')
+    })
+
+    it('a trigger the alarm ignored changes nothing, and the arm lands', async () => {
+      const h = buildPanel({ exitDelaySec: 0 })
+      h.open.push(LOCK_OPEN)
+      const answer = readsHeld(h)
+      const request = settled(arm(h, 'home'))
+      expect(h.device.triggerFromRule(fireRef(PORCH))).toBe('refused')
+      answer(0)
+      expect(await request).not.toEqual(dropped)
+      expect(h.device.currentState()).toBe('armed_home')
+      expect(h.secured).toEqual([LOCK_OPEN])
+    })
+  })
+
+  it('a button arm gives way to any arm that landed, one asked before it too', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    const answer = readsHeld(h)
+    const home = h.device.armWith('home')
+    const button = h.device.armWith('away', { onlyIfUnchanged: true })
+    answer(0)
+    await home
+    answer(1)
+    expect(await button).toEqual({ outcome: 'rejected', reason: 'stale' })
+    expect(h.device.currentState()).toBe('armed_home')
+  })
+
+  it('an Arm anyway overtaken by a disarm secures nothing', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    h.open.push(PORCH_OPEN, LOCK_OPEN)
+    const id = refusalIdOf(await h.device.armWith('away'))
+    const answer = readsHeld(h)
+    const request = h.device.armAnyway(id)
+    vi.setSystemTime(new Date(1_002_000))
+    await h.device.disarm()
+    answer(0)
+    expect(await request).toEqual({ outcome: 'rejected', reason: 'stale' })
+    expect(h.secured).toEqual([])
+  })
+
   it('is not overtaken by the clock: a delay that ends during the read is nobody changing it', async () => {
     const h = buildPanel({ exitDelaySec: 30 })
     await h.device.armWith('away')

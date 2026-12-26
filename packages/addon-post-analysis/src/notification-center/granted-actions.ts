@@ -200,7 +200,7 @@ function refuseIdleOrStaleArm(
 /**
  * Arm from a button — IN-PROCESS, `panel.armWith`, never the cap: `alarm-panel.arm` answers nothing,
  * so a mode outside its schedule would read as armed. It also leaves no gap between the check above
- * and the panel's own: `armWith` takes the state it compares with before it first waits.
+ * and the panel's own: `onlyIfUnchanged` compares with the alarm as it is before `armWith` first waits.
  */
 async function armFromButton(
   host: GrantedActionsHost,
@@ -209,7 +209,7 @@ async function armFromButton(
 ): Promise<void> {
   if (grant.mode === undefined) throw new Error('this button names no mode')
   refuseIdleOrStaleArm(host, panel, grant)
-  const outcome = await panel.armWith(grant.mode)
+  const outcome = await panel.armWith(grant.mode, { onlyIfUnchanged: true })
   host.logger.info('alarm arm asked from a notification button', {
     tags: { deviceId: panel.deviceId },
     meta: { mode: grant.mode, outcome: outcome.outcome, targetId: grant.targetId ?? null },
