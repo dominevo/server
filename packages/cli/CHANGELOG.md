@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue knows the figures and steps blocks of a notification
+
 ## [0.1.95] - 2026-12-26
 
 ### Changed
 
 - The API catalogue knows how to restore a dismissed device found on the network and how to list the found devices of one integration.
-- The API catalogue knows the figures and steps blocks of a notification
 
 ## [0.1.94] - 2026-12-26
 
