@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createOpenMeteoSource,
+  OPEN_METEO_SOURCE_ID,
+  parseOpenMeteoForecast,
+  parseOpenMeteoPlaces,
+} from '../open-meteo.js'
+import { LANDMARK, recordingLogger } from './support.js'
+
+const sec = (iso: string): number => Date.parse(iso) / 1_000
+
+/** The service cuts every day at midnight under the ONE offset of the moment of the request. */
+function answerFrom(firstMidnight: string, offsetSec: number, days: number) {
+  const start = sec(firstMidnight)
+  return {
+    utc_offset_seconds: offsetSec,
+    current: { time: start, weather_code: 0, is_day: 0, temperature_2m: 0 },
+    hourly: {
+      time: Array.from({ length: days * 24 }, (_, i) => start + i * 3_600),
+      temperature_2m: [0, null],
+      precipitation: [0, null],
+      precipitation_probability: [0, null],
+      weather_code: [61, null],
+      is_day: [1, null],
+    },
+    daily: {
+      time: Array.from({ length: days }, (_, i) => start + i * 86_400),
+      weather_code: [71],
+      snowfall_sum: [2.5, 0, null],
+      precipitation_sum: [0, null],
+      sunrise: [start + 25_200, 0],
+      sunset: [start + 61_200, 0],
+    },
+  }
+}
+const ignore = (): void => undefined
+
+describe('the days of the built-in source', () => {
+  it('keep their dates past the end of summer time (Rome, 25 October 2026)', () => {
+    const parsed = parseOpenMeteoForecast(answerFrom('2026-10-23T22:00:00Z', 7_200, 4), ignore)
+    expect(parsed?.daily?.map((d) => d.date)).toEqual([
+      '2026-10-24',
+      '2026-10-25',
+      '2026-10-26',
+      '2026-10-27',
+    ])
+  })
+
+  it('and past its start (Rome, 29 March 2026)', () => {
+    const parsed = parseOpenMeteoForecast(answerFrom('2026-03-27T23:00:00Z', 3_600, 3), ignore)
+    expect(parsed?.daily?.map((d) => d.date)).toEqual(['2026-03-28', '2026-03-29', '2026-03-30'])
+  })
+
+  it('and far from Greenwich, on both sides', () => {
+    const auckland = parseOpenMeteoForecast(answerFrom('2026-01-09T11:00:00Z', 46_800, 1), ignore)
+    const honolulu = parseOpenMeteoForecast(answerFrom('2026-01-10T10:00:00Z', -36_000, 1), ignore)
+    expect(auckland?.daily?.[0]?.date).toBe('2026-01-10')
+    expect(honolulu?.daily?.[0]?.date).toBe('2026-01-10')
+  })
+})
+
+describe('unknown and zero', () => {
+  it('a missing value is null and a zero stays zero', () => {
+    const parsed = parseOpenMeteoForecast(answerFrom('2026-01-10T00:00:00Z', 0, 3), ignore)
+    const [dry, silent] = parsed?.hourly ?? []
+    expect(dry).toMatchObject({
+      condition: 'light-rain',
+      isDay: true,
+      temperature: 0,
+      precipitation: 0,
+      precipitationProbability: 0,
+      windSpeed: null,
+    })
+    expect(silent).toMatchObject({
+      condition: 'unknown',
+      isDay: null,
+      temperature: null,
+      precipitation: null,
+      precipitationProbability: null,
+    })
+    expect(parsed?.daily?.map((d) => d.snowfall)).toEqual([0.025, 0, null])
+    expect(parsed?.daily?.map((d) => d.precipitation)).toEqual([0, null, null])
+    // A day the sun does not rise is not a sunrise in 1970.
+    expect(parsed?.daily?.[1]).toMatchObject({ sunriseMs: null, sunsetMs: null })
+    expect(parsed?.alerts).toBeNull()
+  })
+
+  it('an answer that is no forecast is refused', () => {
+    expect(parseOpenMeteoForecast({ error: true, reason: 'x' }, ignore)).toBeNull()
+  })
+})
+
+function source(reply: () => Response) {
+  const lines: string[] = []
+  const calls: { url: URL; agent: string | null }[] = []
+  const provider = createOpenMeteoSource({
+    fetchFn: (input, init) => {
+      calls.push({
+        url: new URL(String(input)),
+        agent: new Headers(init?.headers).get('user-agent'),
+      })
+      return Promise.resolve(reply())
+    },
+    logger: recordingLogger(lines),
+    now: () => 0,
+  })
+  const ask = () => provider.getForecast({ sourceId: OPEN_METEO_SOURCE_ID, position: LANDMARK })
+  return { lines, calls, provider, ask }
+}
+
+describe('the request', () => {
+  it('goes to the fixed host with a rounded position and a generic agent', async () => {
+    const { calls, ask } = source(() => new Response('{}'))
+    expect(await ask()).toEqual({ ok: false, reason: 'bad-answer' })
+    const [call] = calls
+    expect(call?.url.origin).toBe('https://api.open-meteo.com')
+    expect(call?.url.searchParams.get('latitude')).toBe('48.86')
+    expect(call?.url.searchParams.get('longitude')).toBe('2.29')
+    expect(call?.url.searchParams.get('wind_speed_unit')).toBe('ms')
+    expect(call?.agent).toBe('Dominevo-Weather/1')
+  })
+
+  it('an unknown code is unknown and is logged once', async () => {
+    const body = answerFrom('2026-01-10T00:00:00Z', 0, 1)
+    const { lines, ask } = source(() =>
+      Response.json({ ...body, hourly: { ...body.hourly, weather_code: [42, 42] } }),
+    )
+    const answer = await ask()
+    await ask()
+    expect(answer.ok && answer.forecast.hourly?.[0]?.condition).toBe('unknown')
+    expect(lines.filter((l) => l.includes('42'))).toHaveLength(1)
+  })
+
+  it('names what a refusal asked for', async () => {
+    const { ask } = source(
+      () => new Response('slow down', { status: 429, headers: { 'retry-after': '120' } }),
+    )
+    expect(await ask()).toEqual({ ok: false, reason: 'rate-limited', retryAfterMs: 120_000 })
+  })
+})
+
+it('a found place is rounded, with region and country apart; one without a zone is left out', () => {
+  const hit = { name: 'Paris', latitude: 48.85341, longitude: 2.3488 }
+  expect(
+    parseOpenMeteoPlaces({
+      results: [{ ...hit, timezone: 'Europe/Paris', admin1: '', country: 'France' }, hit],
+    }),
+  ).toEqual([
+    {
+      name: 'Paris',
+      region: null,
+      country: 'France',
+      latitude: 48.85,
+      longitude: 2.35,
+      timeZone: 'Europe/Paris',
+    },
+  ])
+  // The service leaves `results` out when nothing matched.
+  expect(parseOpenMeteoPlaces({ generationtime_ms: 1 })).toEqual([])
+})

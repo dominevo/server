@@ -573,6 +573,30 @@
         ]
       },
       {
+        "id": "weather-forecast",
+        "category": "system",
+        "name": "Weather forecast",
+        "icon": "assets/weather-forecast/icon.svg",
+        "color": "#0284c7",
+        "description": "The weather forecast of the home and of the places people save. It asks one chosen source at a time, keeps the last answer and serves every screen from it; a built-in source works without a key. Hub-only.",
+        "entry": "./dist/builtins/weather-forecast/index.js",
+        "protected": true,
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "weather-forecast"
+          },
+          {
+            "name": "weather-forecast-admin"
+          },
+          {
+            "name": "weather-forecast-source"
+          }
+        ]
+      },
+      {
         "id": "core-notifier",
         "category": "system",
         "name": "Core Notifier",

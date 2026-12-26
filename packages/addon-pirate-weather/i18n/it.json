@@ -1,0 +1,8 @@
+{
+  "account.s_account.title": "Account",
+  "account.s_account.description": "Crea una chiave gratuita su pirate-weather.apiable.io. Poi scegli questo account come fonte delle previsioni.",
+  "account.s_account.apiKey.label": "Chiave API",
+  "account.s_account.apiKey.description": "Conservata nel portachiavi dell'hub e inviata solo a Pirate Weather.",
+  "manifest.pirate-weather.name": "Pirate Weather",
+  "manifest.pirate-weather.description": "Previsioni meteo da un account Pirate Weather, offerte come fonte delle previsioni dell'hub."
+}

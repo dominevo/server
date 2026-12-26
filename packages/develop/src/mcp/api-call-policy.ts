@@ -368,6 +368,8 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'trainingProvider',
   'vectorStore',
   'vehicle',
+  'weatherForecast',
+  'weatherForecastAdmin',
   'webrtcSession',
   'workload',
   'zoneRules',

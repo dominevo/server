@@ -8,7 +8,7 @@
  * `providerKind` set lights up its section on that page automatically
  * — no manual registry edit required.
  *
- * Coverage: 8 capabilities tagged with providerKind.
+ * Coverage: 9 capabilities tagged with providerKind.
  */
 import type { ProviderKind } from '../capabilities/capability-definition.js'
 
@@ -21,6 +21,7 @@ export const CAP_PROVIDER_KIND_MAP: Readonly<Record<string, ProviderKind>> = Obj
   "mqtt-broker": "broker",
   "network-access": "ingress",
   "smtp-provider": "email",
+  "weather-forecast-source": "weather",
 } as const)
 
 /** Every cap name tagged with a `providerKind`. */
@@ -33,6 +34,7 @@ export const PROVIDER_KIND_CAP_NAMES: readonly string[] = [
   "mqtt-broker",
   "network-access",
   "smtp-provider",
+  "weather-forecast-source",
 ] as const
 
 /**

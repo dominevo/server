@@ -3623,6 +3623,14 @@ export {
   usableProcessTimeZone,
   type ProcessTimeZoneProbe,
 } from './helpers/process-time-zone.js'
+export {
+  fetchBoundedJson,
+  maxAgeMsOf,
+  retryAfterMsOf,
+  type BoundedJsonRequest,
+  type BoundedJsonResult,
+} from './helpers/bounded-json.js'
+export { weatherFailureOfHttp } from './helpers/weather-source-http.js'
 export type {
   DeviceOption,
   InferenceDeviceDescriptor,

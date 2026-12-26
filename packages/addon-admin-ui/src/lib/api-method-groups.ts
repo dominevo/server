@@ -234,6 +234,9 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'scriptRunner',
     'smtpProvider',
     'toast',
+    'weatherForecast',
+    'weatherForecastAdmin',
+    'weatherForecastSource',
   ],
   integrations: [
     'addonPages',

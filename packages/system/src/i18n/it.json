@@ -359,6 +359,8 @@
   "manifest.filesystem-storage.name": "Archiviazione su filesystem",
   "manifest.sqlite-settings.name": "Impostazioni SQLite",
   "manifest.sqlite-settings.description": "Il MOTORE relazionale dietro la porta dei dati (SQLite WAL). Registra `data-store-provider`, una cap di collezione interna; la porta pubblica `settings-store` appartiene a `storage-orchestrator`, che smista qui. I chiamanti non raggiungono mai direttamente questo addon: è ciò che rende sostituibile il motore. Registra ANCHE `vector-store` (sqlite-vec) dallo stesso file di database e con lo stesso handle aperto, `storage-admin` (elenca le tabelle, elimina quella che nessuno possiede) e `database-snapshot`: la copia verificata del database che il backup notturno archivia al posto dei file attivi, scritta da questo runner su un thread con una propria connessione. Gira in un processo PROPRIO (`execution.isolate`): `Statement.run` di `better-sqlite3` non deve stare sull'event loop che serve l'API.",
+  "manifest.weather-forecast.name": "Previsioni meteo",
+  "manifest.weather-forecast.description": "Le previsioni meteo della casa e dei luoghi salvati dalle persone. Interroga una fonte scelta alla volta, conserva l'ultima risposta e serve ogni schermata da quella; la fonte integrata funziona senza chiave. Solo hub.",
   "manifest.winston-logging.name": "Log Winston",
   "manifest.console-logging.name": "Log su console",
   "manifest.loki-logging.name": "Log Loki",

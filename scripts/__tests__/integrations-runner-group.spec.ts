@@ -39,6 +39,7 @@ const MEMBERS: Readonly<Record<string, string>> = {
   'export-google': 'packages/addon-export-google',
   'homeassistant-export': 'packages/addon-provider-homeassistant',
   'waste-collections': 'packages/addon-waste-collections',
+  'pirate-weather': 'packages/addon-pirate-weather',
   'osd-manager': 'packages/addon-osd-manager',
 }
 

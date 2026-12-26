@@ -68,6 +68,9 @@ const base = buildLibPreset({
     'builtins/system-config/index': 'src/builtins/system-config/index.ts',
     'builtins/system-config/system-config.addon':
       'src/builtins/system-config/system-config.addon.ts',
+    'builtins/weather-forecast/index': 'src/builtins/weather-forecast/index.ts',
+    'builtins/weather-forecast/weather-forecast.addon':
+      'src/builtins/weather-forecast/weather-forecast.addon.ts',
     'builtins/calendars/index': 'src/builtins/calendars/index.ts',
     'builtins/calendars/calendars.addon': 'src/builtins/calendars/calendars.addon.ts',
     'builtins/core-notifier/index': 'src/builtins/core-notifier/index.ts',

@@ -8,7 +8,7 @@
  * barrel (`ALL_CAPABILITY_DEFINITIONS`), which would cost ~144MB RSS per
  * forked runner. See docs/decisions/adr-0028.md.
  *
- * Coverage: 37 collection caps, 58 array methods.
+ * Coverage: 38 collection caps, 59 array methods.
  */
 export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -49,6 +49,7 @@ export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]
   "turn-provider": ["getTurnServers"],
   "user-passkeys": ["listPasskeys"],
   "videoclips": ["listClips", "listSources"],
+  "weather-forecast-source": ["listSources"],
 } as const)
 
 /**
@@ -65,7 +66,7 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
  * Every COLLECTION-mode capability, whether or not it has an array method. This, not the
  * keys of `COLLECTION_ARRAY_METHODS`, says whether `{ addonId }` names a provider.
  *
- * Coverage: 50 caps.
+ * Coverage: 51 caps.
  */
 export const COLLECTION_CAP_NAMES: readonly string[] = Object.freeze([
   "action-source",
@@ -118,6 +119,7 @@ export const COLLECTION_CAP_NAMES: readonly string[] = Object.freeze([
   "turn-provider",
   "user-passkeys",
   "videoclips",
+  "weather-forecast-source",
 ])
 
 /** True when `capName` is a COLLECTION-mode capability. */
@@ -129,7 +131,7 @@ export function isCollectionCapName(capName: string): boolean {
  * Per capability, the methods declared `optionalMethod` — the ones whose
  * ABSENCE on a provider is a fact about that provider, not a bug.
  *
- * Coverage: 19 caps, 76 methods.
+ * Coverage: 20 caps, 77 methods.
  */
 export const PROVIDER_OPTIONAL_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -151,6 +153,7 @@ export const PROVIDER_OPTIONAL_METHODS: Readonly<Record<string, readonly string[
   "valve": ["setPosition"],
   "vehicle": ["requestRefresh"],
   "videoclips": ["dialClipStream", "getPlaybackOptions", "offerClipBytes", "readClipBytes"],
+  "weather-forecast-source": ["searchPlaces"],
   "workload": ["forceStop", "pause", "restart", "resume", "start", "stop"],
 } as const)
 
@@ -173,7 +176,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 24 caps, 194 methods.
+ * Coverage: 25 caps, 200 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -201,6 +204,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],
   "storage-admin": ["dropOrphanedKind", "unsetStaleSettingsKey"],
   "user-management": ["renameUser", "setUserDisabled", "transferBreakGlass"],
+  "weather-forecast": ["addPlace", "getForecast", "listPlaces", "removePlace", "renamePlace", "searchPlaces"],
 } as const)
 
 /** True when `method` on cap `capName` is declared `caller: 'required'`. */

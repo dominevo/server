@@ -5149,6 +5149,93 @@ export {
   calendarsReadCapability,
 } from './calendars-read.cap.js'
 export {
+  WEATHER_COORDINATE_DECIMALS,
+  WeatherConditionSchema,
+  WeatherCurrentSchema,
+  WeatherHourSchema,
+  WeatherDateSchema,
+  WeatherDaySchema,
+  WeatherAlertSeveritySchema,
+  WeatherAlertSchema,
+  WeatherForecastDataSchema,
+  WeatherCreditSchema,
+  WeatherSourceBlockedReasonSchema,
+  WeatherSourceInfoSchema,
+  WeatherPositionSchema,
+  WeatherFailureReasonSchema,
+  WeatherSourceForecastInputSchema,
+  WeatherSourceForecastResultSchema,
+  WEATHER_PLACE_QUERY_MAX_LENGTH,
+  WEATHER_PLACE_SEARCH_MAX_RESULTS,
+  WeatherPlaceSearchInputSchema,
+  WeatherPlaceHitSchema,
+  WeatherSourceSearchResultSchema,
+  weatherForecastSourceCapability,
+  type WeatherCondition,
+  type WeatherCurrent,
+  type WeatherHour,
+  type WeatherDay,
+  type WeatherAlertSeverity,
+  type WeatherAlert,
+  type WeatherForecastData,
+  type WeatherCredit,
+  type WeatherSourceBlockedReason,
+  type WeatherSourceInfo,
+  type WeatherPosition,
+  type WeatherFailureReason,
+  type WeatherSourceForecastInput,
+  type WeatherSourceForecastResult,
+  type WeatherPlaceSearchInput,
+  type WeatherPlaceHit,
+  type WeatherSourceSearchResult,
+  type IWeatherForecastSourceProvider,
+} from './weather-forecast-source.cap.js'
+export {
+  WEATHER_VIEW_FEATURE,
+  WEATHER_HOME_PLACE_ID,
+  WEATHER_PLACES_PER_PERSON,
+  WEATHER_BELIEVED_MS,
+  WEATHER_HOUSE_PLACES_MAX,
+  WEATHER_PLACES_TOTAL,
+  WEATHER_PLACE_NAME_MAX_LENGTH,
+  WEATHER_MAX_DAYS,
+  WEATHER_MAX_HOURS,
+  WeatherPlaceSchema,
+  WeatherSourceRefSchema,
+  WeatherNextPrecipitationSchema,
+  WeatherRefreshFailureSchema,
+  WeatherForecastInputSchema,
+  WeatherForecastAnswerSchema,
+  WeatherAddPlaceInputSchema,
+  WeatherPlaceRefusalSchema,
+  WeatherPlaceResultSchema,
+  WeatherRemovePlaceResultSchema,
+  WeatherPlaceSearchAnswerSchema,
+  weatherForecastCapability,
+  type WeatherPlace,
+  type WeatherSourceRef,
+  type WeatherNextPrecipitation,
+  type WeatherRefreshFailure,
+  type WeatherForecastInput,
+  type WeatherForecastAnswer,
+  type WeatherAddPlaceInput,
+  type WeatherPlaceRefusal,
+  type WeatherPlaceResult,
+  type WeatherRemovePlaceResult,
+  type WeatherPlaceSearchAnswer,
+  type IWeatherForecastProvider,
+} from './weather-forecast.cap.js'
+export {
+  WeatherSourceEntrySchema,
+  WeatherSourcesAnswerSchema,
+  WeatherSetSourceResultSchema,
+  weatherForecastAdminCapability,
+  type WeatherSourceEntry,
+  type WeatherSourcesAnswer,
+  type WeatherSetSourceResult,
+  type IWeatherForecastAdminProvider,
+} from './weather-forecast-admin.cap.js'
+export {
   type INotificationOwnHistoryProvider,
   NC_OWN_INBOX_IDS_MAX,
   NC_OWN_TRACK_TEXTS_MAX,
@@ -5488,6 +5575,9 @@ import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { calendarsEditCapability } from './calendars-edit.cap.js'
 import type { calendarsReadCapability } from './calendars-read.cap.js'
+import type { weatherForecastSourceCapability } from './weather-forecast-source.cap.js'
+import type { weatherForecastCapability } from './weather-forecast.cap.js'
+import type { weatherForecastAdminCapability } from './weather-forecast-admin.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
@@ -5770,6 +5860,9 @@ type AnyCapability =
   | typeof calendarsCapability
   | typeof calendarsEditCapability
   | typeof calendarsReadCapability
+  | typeof weatherForecastSourceCapability
+  | typeof weatherForecastCapability
+  | typeof weatherForecastAdminCapability
   | typeof aiAssistCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability

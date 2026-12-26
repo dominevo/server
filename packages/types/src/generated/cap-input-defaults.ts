@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 49 caps, 124 methods with defaults.
+ * Coverage: 52 caps, 129 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -233,6 +233,17 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   "vector-store": {
     "declareIndex": {"metric":"cosine"},
     "scan": {"cursor":0},
+  },
+  "weather-forecast": {
+    "addPlace": {"region":null,"country":null},
+    "getForecast": {"placeId":"home","days":16,"hours":48},
+    "searchPlaces": {"locale":"en","limit":10},
+  },
+  "weather-forecast-admin": {
+    "addHousePlace": {"region":null,"country":null},
+  },
+  "weather-forecast-source": {
+    "searchPlaces": {"locale":"en","limit":10},
   },
   "zones": {
     "addZone": {"zone":{"__nested__":{"kind":"polygon","color":"#3b82f6"}}},

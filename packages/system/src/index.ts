@@ -188,6 +188,7 @@ export {
 } from './auth/jwt-signing-key.js'
 export { AlertCenterAddon } from './builtins/alerts/index.js'
 export { CalendarsAddon } from './builtins/calendars/index.js'
+export { WeatherForecastAddon } from './builtins/weather-forecast/index.js'
 export { ComposerAddon } from './builtins/composer/index.js'
 export { ConsoleDestination, ConsoleLoggingAddon } from './builtins/console-logging/index.js'
 export { CoreBlocksAddon } from './builtins/core-blocks/index.js'

@@ -136,6 +136,7 @@ export type ProviderKind =
   | 'device-export'
   | 'email'
   | 'calendar'
+  | 'weather'
   | 'mesh'
   | 'ingress'
   | 'ai'

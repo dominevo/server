@@ -1,0 +1,82 @@
+{
+  "name": "@dominevo/addon-pirate-weather",
+  "version": "0.1.0",
+  "description": "Weather forecasts from a Pirate Weather account, offered as a source of the hub's weather forecast.",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon",
+    "weather",
+    "forecast"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dominevo/server.git",
+    "directory": "packages/addon-pirate-weather"
+  },
+  "homepage": "https://dominevo.app/docs",
+  "bugs": {
+    "url": "https://github.com/dominevo/server/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "Pirate Weather",
+    "addons": [
+      {
+        "id": "pirate-weather",
+        "category": "messaging",
+        "name": "Pirate Weather",
+        "description": "Weather forecasts from a Pirate Weather account, offered as a source of the hub's weather forecast.",
+        "entry": "./dist/pirate-weather.addon.js",
+        "execution": {
+          "placement": "hub-only",
+          "group": "integrations"
+        },
+        "capabilities": [
+          {
+            "name": "weather-forecast-source"
+          },
+          {
+            "name": "integration-instances"
+          }
+        ],
+        "icon": "assets/icon.svg",
+        "color": "#0f766e"
+      }
+    ],
+    "requires": {
+      "server": ">=0.1.229"
+    }
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "assets",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@dominevo/types": "*"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^4.0.0",
+    "zod": "^4.3.6"
+  }
+}

@@ -47,6 +47,9 @@ export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
   // `calendars-read` (planning#1364): the `calendars.view` feature decides it, and reaching its
   // methods needs the feature, so `capabilityScopeReachableUnderGrants` mints it only for a holder.
   'calendars-read',
+  // `weather-forecast` (planning#1660): the `weather.view` feature decides it, and every method
+  // answers for the CALLER the hub stamps: their own places, never an input's.
+  'weather-forecast',
   // `personal-device-self` (planning#1305): baseline methods that each name a `deviceId` the
   // provider checks against the caller's own device; no admin or device-role method.
   'personal-device-self',

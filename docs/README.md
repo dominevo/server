@@ -54,6 +54,7 @@ repo path mentioned must resolve.
 | [architecture/unraid.md](architecture/unraid.md) | you are installing, updating or packaging for Unraid |
 | [architecture/network.md](architecture/network.md) | you are touching hub addresses, the public endpoint, tunnels, mesh or the Network page |
 | [architecture/maps.md](architecture/maps.md) | you are drawing a map, showing an address, or touching where tiles and geocoder answers come from |
+| [architecture/weather-forecast.md](architecture/weather-forecast.md) | you are touching the weather forecast: its sources, places, cache or limits |
 | [architecture/ui.md](architecture/ui.md) | you need the Admin UI's architecture: mounting, data flow, where a settings schema lands |
 | [architecture/native-apps.md](architecture/native-apps.md) | an addon ships a React Native app for the viewer shell: declaration, bundle, host modules, versioning, refusal paths |
 | [architecture/desktop-viewer.md](architecture/desktop-viewer.md) | you are touching the desktop app's viewer role: its product split, its windows, framed apps or its screen updates |

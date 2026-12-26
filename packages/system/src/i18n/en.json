@@ -359,6 +359,8 @@
   "manifest.filesystem-storage.name": "Filesystem Storage",
   "manifest.sqlite-settings.name": "SQLite Settings",
   "manifest.sqlite-settings.description": "The relational ENGINE behind the data door (SQLite WAL). Registers `data-store-provider`, an internal collection cap; the public `settings-store` door is owned by `storage-orchestrator`, which dispatches here. Callers never reach this addon directly — that is what makes the engine replaceable. It ALSO registers `vector-store` (sqlite-vec) from the same database file and the same open handle, `storage-admin` (list tables, drop one nothing owns) and `database-snapshot`: the verified copy of its database that the nightly backup archives in place of the live files, written by this runner on a thread over its own connection. Runs in its OWN process (`execution.isolate`) — `better-sqlite3` `Statement.run` does not belong on the event loop that serves the API.",
+  "manifest.weather-forecast.name": "Weather forecast",
+  "manifest.weather-forecast.description": "The weather forecast of the home and of the places people save. It asks one chosen source at a time, keeps the last answer and serves every screen from it; a built-in source works without a key. Hub-only.",
   "manifest.winston-logging.name": "Winston Logging",
   "manifest.console-logging.name": "Console Logging",
   "manifest.loki-logging.name": "Loki Logging",

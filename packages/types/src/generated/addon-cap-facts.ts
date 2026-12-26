@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 92 caps with 533 state leaves, 24 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 533 state leaves, 25 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -282,6 +282,9 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "viewer-ui",
   "water-heater",
   "weather",
+  "weather-forecast",
+  "weather-forecast-admin",
+  "weather-forecast-source",
   "weather-station",
   "webrtc-session",
   "workload",
@@ -515,4 +518,5 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "terminal-session": { "pullOutput": 15000 },
   "training": { "canaryResult": 120000, "cancelJob": 120000, "planJob": 60000, "registerResult": 1800000, "rollbackCanary": 120000, "startJob": 120000, "startJobBatch": 120000 },
   "training-provider": { "cancelJob": 60000, "cleanupJob": 300000, "getJob": 60000, "listJobEvents": 60000, "listJobs": 120000, "offerArtifact": 300000, "readResult": 300000, "submitJob": 1800000, "uploadDataset": 7200000 },
+  "weather-forecast": { "getForecast": 30000, "searchPlaces": 30000 },
 })

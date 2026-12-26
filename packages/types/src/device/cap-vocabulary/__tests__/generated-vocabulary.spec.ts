@@ -136,6 +136,10 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'ai-assist',
   // planning#1364: a phone's calendar widget reads the hub calendars.
   'calendars-read',
+  // planning#1660 (D1285): the weather forecast, its sources and the choice of one.
+  'weather-forecast-source',
+  'weather-forecast',
+  'weather-forecast-admin',
   // planning#1393: create, edit and delete calendar events (feature calendars.edit).
   'calendars-edit',
   // planning#1282 (D1189): device tiles, the hero projected as small cards.

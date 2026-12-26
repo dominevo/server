@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1982 of 1998 methods.
+ * Coverage: 1996 of 2012 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1960,6 +1960,20 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "waterHeater.setOperationMode": "Set the water heater operation mode.",
   "waterHeater.setTargetTemp": "Set the target water temperature.",
   "weather.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "weatherForecast.addPlace": "Save a place of the caller. The position is kept rounded to about 1 km.",
+  "weatherForecast.getForecast": "The forecast of the home, of a place of the house or of one of the caller's, refreshed first when it is due.",
+  "weatherForecast.listPlaces": "The home, the places of the house, then the caller's own, each in the order they were added.",
+  "weatherForecast.removePlace": "Remove a place of the caller; a later read of it answers place-removed.",
+  "weatherForecast.renamePlace": "Give a place of the caller another name.",
+  "weatherForecast.searchPlaces": "Find a place by name, to add it.",
+  "weatherForecastAdmin.addHousePlace": "Add a place of the house. The position is kept rounded to about 1 km.",
+  "weatherForecastAdmin.listSources": "Every source on the hub, the chosen one marked.",
+  "weatherForecastAdmin.removeHousePlace": "Never refused because something names the place: a later read answers place-removed.",
+  "weatherForecastAdmin.renameHousePlace": "Give a place of the house another name.",
+  "weatherForecastAdmin.setSource": "Choose the source; null goes back to the built-in one.",
+  "weatherForecastSource.getForecast": "Ask one source for the forecast of a position. One outbound call; the caller caches.",
+  "weatherForecastSource.listSources": "The sources this addon offers now, a blocked one included with its reason. No outbound call.",
+  "weatherForecastSource.searchPlaces": "Find places by name. Optional: a source without it leaves the search to the built-in one.",
   "weatherStation.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "webrtcSession.addIceCandidate": "Trickle ICE — add a remote (client) ICE candidate to a live session. Lets the client send its SDP offer/answer IMMEDIATELY (before ICE gathering finishes) and deliver candidates as they arrive, so the connection establishes in ~0s instead of waiting for full gathering. The dual of getIceCandidates in the trickle-ICE signaling exchange.",
   "webrtcSession.applyDownlinkProbe": "The viewer's downlink probe, for ONE live session.",

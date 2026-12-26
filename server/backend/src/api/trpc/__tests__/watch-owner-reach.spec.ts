@@ -93,6 +93,30 @@ describe('a watch token reaches its owner devices', () => {
     }
   })
 
+  it('a credential holding the weather read asks for a forecast, and neither saves a place nor sees the sources (planning#1660)', () => {
+    const user: AuthenticatedAgent = {
+      ...watch(undefined),
+      scopes: [
+        DEVICE_EXTENSION_SCOPE,
+        { type: 'capability', target: 'weather-forecast', access: ['view'] },
+      ],
+    }
+    const reaches = (path: string) => authorizeProcedureFor(user, path, {}, lookup).ok
+    expect(['getForecast', 'listPlaces'].map((m) => reaches(`weatherForecast.${m}`))).toEqual([
+      true,
+      true,
+    ])
+    for (const path of [
+      'weatherForecast.addPlace',
+      'weatherForecast.renamePlace',
+      'weatherForecast.removePlace',
+      'weatherForecastAdmin.listSources',
+      'weatherForecastSource.getForecast',
+    ]) {
+      expect(reaches(path), path).toBe(false)
+    }
+  })
+
   it('a phone credential holding calendars-read reads the two calendar methods and no other calendars method (planning#1364)', () => {
     const scopes: readonly CredentialScope[] = [
       DEVICE_EXTENSION_SCOPE,

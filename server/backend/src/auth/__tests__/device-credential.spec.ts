@@ -12,7 +12,7 @@
  *   - build the scopes without `intersectScopes` for a person → the person's token keeps
  *     `snapshot` and `pipeline-analytics` it does not hold.
  */
-import { DEVICE_EXTENSION_SCOPE, type UserScope } from '@dominevo/types'
+import { DEVICE_EXTENSION_SCOPE, type GrantItem, type UserScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { authorizeAddonBearer } from '../addon-route-auth.js'
 import {
@@ -102,6 +102,7 @@ describe('mintDeviceToken', () => {
       'intercom:create',
       'notification-own-history:view',
       'personal-device-self:view+create',
+      'weather-forecast:view',
       'webrtc-session:create',
     ])
     expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
@@ -175,6 +176,33 @@ describe('mintDeviceToken', () => {
         expect(grants).toContain('notification-own-history:view')
         expect(grants.some((g) => g.startsWith('notification-rules'))).toBe(false)
       }
+    } finally {
+      await removePolicy()
+    }
+  })
+
+  it('phone and watch credentials read the forecast for an owner who holds weather.view, and never save a place (planning#1660)', async () => {
+    await installPolicy()
+    try {
+      const person = (...extra: GrantItem[]): DeviceOwnerFacts => ({
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }, ...extra] }],
+      })
+      const { tokens, provider } = await setup({
+        nina: person(),
+        otto: person({ kind: 'feature', featureId: 'weather.view', effect: 'revoke' }),
+      })
+      const weatherOf = async (owner: string, deviceId: number, surface: 'phone' | 'watch') => {
+        await provider.mintDeviceToken({ ...STAMP, deviceId, ownerUserId: owner, surface })
+        const row = (await tokens.list(owner)).find((r) => r.deviceBinding === deviceId)
+        return (row?.scopes ?? []).flatMap((s) =>
+          s !== '*' && s.type === 'capability' && s.target.startsWith('weather') ? [s] : [],
+        )
+      }
+      const read = [{ type: 'capability', target: 'weather-forecast', access: ['view'] }]
+      expect(await weatherOf('nina', 91, 'phone')).toEqual(read)
+      expect(await weatherOf('nina', 92, 'watch')).toEqual(read)
+      expect(await weatherOf('otto', 93, 'phone')).toEqual([])
     } finally {
       await removePolicy()
     }

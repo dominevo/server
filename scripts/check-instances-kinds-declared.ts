@@ -10,7 +10,7 @@
  *    the type says so; this is the textual twin that names the addon.
  * 1. S = the configurable functions its package declares (`broker`, `device-provider` (also
  *    `device-adoption`, the same section), `smtp-provider`, `device-export`, `calendar-source`,
- *    `notification-output`). With |S| >= 2 its source must declare `kinds`
+ *    `notification-output`, `weather-forecast-source`). With |S| >= 2 its source must declare `kinds`
  *    (a `kinds:` array or `composeInstanceKinds(`) and every `functionCap:` literal it writes
  *    must be one of S, with at least one written.
  * 2. Every entry of a `kinds:` array that names an `id:` also names a `functionCap:`.
@@ -40,6 +40,7 @@ export const SECTION_CAPS: ReadonlySet<string> = new Set([
   'device-export',
   'calendar-source',
   'notification-output',
+  'weather-forecast-source',
 ])
 
 const FUNCTION_CAP_RE = /\bfunctionCap:\s*['"]([^'"]+)['"]/g

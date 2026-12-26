@@ -5225,6 +5225,39 @@ export const useWaterHeaterGetStatus: typeof trpc.waterHeater.getStatus.useQuery
 /** Generated alias around `trpc.weather.getStatus.useQuery`. */
 export const useWeatherGetStatus: typeof trpc.weather.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.weather.getStatus.useQuery)
 
+/** Generated alias around `trpc.weatherForecast.getForecast.useQuery`. */
+export const useWeatherForecastGetForecast: typeof trpc.weatherForecast.getForecast.useQuery = /*#__PURE__*/ alias(() => trpc.weatherForecast.getForecast.useQuery)
+
+/** Generated alias around `trpc.weatherForecast.listPlaces.useQuery`. */
+export const useWeatherForecastListPlaces: typeof trpc.weatherForecast.listPlaces.useQuery = /*#__PURE__*/ alias(() => trpc.weatherForecast.listPlaces.useQuery)
+
+/** Generated alias around `trpc.weatherForecast.searchPlaces.useQuery`. */
+export const useWeatherForecastSearchPlaces: typeof trpc.weatherForecast.searchPlaces.useQuery = /*#__PURE__*/ alias(() => trpc.weatherForecast.searchPlaces.useQuery)
+
+/** Generated alias around `trpc.weatherForecast.addPlace.useMutation`. */
+export const useWeatherForecastAddPlace: typeof trpc.weatherForecast.addPlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecast.addPlace.useMutation)
+
+/** Generated alias around `trpc.weatherForecast.renamePlace.useMutation`. */
+export const useWeatherForecastRenamePlace: typeof trpc.weatherForecast.renamePlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecast.renamePlace.useMutation)
+
+/** Generated alias around `trpc.weatherForecast.removePlace.useMutation`. */
+export const useWeatherForecastRemovePlace: typeof trpc.weatherForecast.removePlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecast.removePlace.useMutation)
+
+/** Generated alias around `trpc.weatherForecastAdmin.listSources.useQuery`. */
+export const useWeatherForecastAdminListSources: typeof trpc.weatherForecastAdmin.listSources.useQuery = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.listSources.useQuery)
+
+/** Generated alias around `trpc.weatherForecastAdmin.setSource.useMutation`. */
+export const useWeatherForecastAdminSetSource: typeof trpc.weatherForecastAdmin.setSource.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.setSource.useMutation)
+
+/** Generated alias around `trpc.weatherForecastAdmin.addHousePlace.useMutation`. */
+export const useWeatherForecastAdminAddHousePlace: typeof trpc.weatherForecastAdmin.addHousePlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.addHousePlace.useMutation)
+
+/** Generated alias around `trpc.weatherForecastAdmin.renameHousePlace.useMutation`. */
+export const useWeatherForecastAdminRenameHousePlace: typeof trpc.weatherForecastAdmin.renameHousePlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.renameHousePlace.useMutation)
+
+/** Generated alias around `trpc.weatherForecastAdmin.removeHousePlace.useMutation`. */
+export const useWeatherForecastAdminRemoveHousePlace: typeof trpc.weatherForecastAdmin.removeHousePlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.removeHousePlace.useMutation)
+
 /** Generated alias around `trpc.weatherStation.getStatus.useQuery`. */
 export const useWeatherStationGetStatus: typeof trpc.weatherStation.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.weatherStation.getStatus.useQuery)
 

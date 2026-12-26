@@ -107,6 +107,8 @@ import type { toastCapability } from '../capabilities/toast.cap.js'
 import type { trainingCapability } from '../capabilities/training.cap.js'
 import type { turnProviderCapability } from '../capabilities/turn-provider.cap.js'
 import type { userManagementCapability } from '../capabilities/user-management.cap.js'
+import type { weatherForecastCapability } from '../capabilities/weather-forecast.cap.js'
+import type { weatherForecastAdminCapability } from '../capabilities/weather-forecast-admin.cap.js'
 
 /**
  * Cluster-wide facade over every `scope: 'system'` capability. Each entry
@@ -219,6 +221,8 @@ export interface SystemProxy {
   readonly training: Pick<InferProvider<typeof trainingCapability>, 'listBaseModels' | 'planJob' | 'startJob' | 'startJobBatch' | 'listJobs' | 'getJob' | 'cancelJob' | 'getJobResult' | 'listCanaryTargets' | 'registerResult' | 'canaryResult' | 'rollbackCanary' | 'discardResult'>
   readonly turnProvider: Pick<InferProvider<typeof turnProviderCapability>, 'getTurnServers'>
   readonly userManagement: Pick<InferProvider<typeof userManagementCapability>, 'listUsers' | 'getAdminBootstrapStatus' | 'createUser' | 'updateUser' | 'setUserDisabled' | 'setUserProfile' | 'renameUser' | 'transferBreakGlass' | 'deleteUser' | 'resetPassword' | 'setUserAccess' | 'disableTotp' | 'getTotpStatus' | 'migrateRawSecrets' | 'oauthVerifyAccessToken' | 'listExternalIdentities' | 'findUserByExternalIdentity' | 'unlinkExternalIdentity' | 'listOauthSessions' | 'revokeOauthSession'>
+  readonly weatherForecast: Pick<InferProvider<typeof weatherForecastCapability>, 'getForecast' | 'listPlaces' | 'searchPlaces' | 'addPlace' | 'renamePlace' | 'removePlace'>
+  readonly weatherForecastAdmin: Pick<InferProvider<typeof weatherForecastAdminCapability>, 'listSources' | 'setSource' | 'addHousePlace' | 'renameHousePlace' | 'removeHousePlace'>
 }
 
 /**
@@ -1621,6 +1625,23 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     revokeOauthSession: (input?: unknown) => dispatch('userManagement', 'revokeOauthSession', 'mutation', input),
   }
 
+  const weatherForecastInterface = {
+    getForecast: (input?: unknown) => dispatch('weatherForecast', 'getForecast', 'query', input),
+    listPlaces: (input?: unknown) => dispatch('weatherForecast', 'listPlaces', 'query', input),
+    searchPlaces: (input?: unknown) => dispatch('weatherForecast', 'searchPlaces', 'query', input),
+    addPlace: (input?: unknown) => dispatch('weatherForecast', 'addPlace', 'mutation', input),
+    renamePlace: (input?: unknown) => dispatch('weatherForecast', 'renamePlace', 'mutation', input),
+    removePlace: (input?: unknown) => dispatch('weatherForecast', 'removePlace', 'mutation', input),
+  }
+
+  const weatherForecastAdminInterface = {
+    listSources: (input?: unknown) => dispatch('weatherForecastAdmin', 'listSources', 'query', input),
+    setSource: (input?: unknown) => dispatch('weatherForecastAdmin', 'setSource', 'mutation', input),
+    addHousePlace: (input?: unknown) => dispatch('weatherForecastAdmin', 'addHousePlace', 'mutation', input),
+    renameHousePlace: (input?: unknown) => dispatch('weatherForecastAdmin', 'renameHousePlace', 'mutation', input),
+    removeHousePlace: (input?: unknown) => dispatch('weatherForecastAdmin', 'removeHousePlace', 'mutation', input),
+  }
+
   return {
     actions: actionsInterface,
     actionSource: actionSourceInterface,
@@ -1724,5 +1745,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     training: trainingInterface,
     turnProvider: turnProviderInterface,
     userManagement: userManagementInterface,
+    weatherForecast: weatherForecastInterface,
+    weatherForecastAdmin: weatherForecastAdminInterface,
   }
 }

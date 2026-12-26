@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**265 capabilities · 1998 methods.**
+**268 capabilities · 2012 methods.**
 
 ## Method index
 
@@ -1980,6 +1980,20 @@
 | `waterHeater.setAway` | mutation | protected | water-heater |
 | `waterHeater.setTargetTemp` | mutation | protected | water-heater |
 | `weather.getStatus` | query | protected | weather (auto) |
+| `weatherForecast.getForecast` | query | protected | weather-forecast |
+| `weatherForecast.listPlaces` | query | protected | weather-forecast |
+| `weatherForecast.searchPlaces` | query | protected | weather-forecast |
+| `weatherForecast.addPlace` | mutation | protected | weather-forecast |
+| `weatherForecast.renamePlace` | mutation | protected | weather-forecast |
+| `weatherForecast.removePlace` | mutation | protected | weather-forecast |
+| `weatherForecastAdmin.listSources` | query | admin | weather-forecast-admin |
+| `weatherForecastAdmin.setSource` | mutation | admin | weather-forecast-admin |
+| `weatherForecastAdmin.addHousePlace` | mutation | admin | weather-forecast-admin |
+| `weatherForecastAdmin.renameHousePlace` | mutation | admin | weather-forecast-admin |
+| `weatherForecastAdmin.removeHousePlace` | mutation | admin | weather-forecast-admin |
+| `weatherForecastSource.listSources` | query | admin | weather-forecast-source |
+| `weatherForecastSource.getForecast` | query | admin | weather-forecast-source |
+| `weatherForecastSource.searchPlaces` | query | admin | weather-forecast-source |
 | `weatherStation.getStatus` | query | protected | weather-station (auto) |
 | `webrtcSession.listStreams` | query | protected | webrtc-session |
 | `webrtcSession.createSession` | mutation | protected | webrtc-session |
@@ -6682,6 +6696,50 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `weather.getStatus` | query | protected | `{ deviceId: number }` | `WeatherStatusSchema` |
+
+### `weather-forecast` → `weatherForecast.*`
+
+- **Source:** `packages/types/src/capabilities/weather-forecast.cap.ts:212`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IWeatherForecastProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getForecast | `weatherForecast.getForecast` | query | protected | `WeatherForecastInputSchema` | `WeatherForecastAnswerSchema` |
+| listPlaces | `weatherForecast.listPlaces` | query | protected | `{}` | `WeatherPlaceSchema[]` |
+| searchPlaces | `weatherForecast.searchPlaces` | query | protected | `WeatherPlaceSearchInputSchema` | `WeatherPlaceSearchAnswerSchema` |
+| addPlace | `weatherForecast.addPlace` | mutation | protected | `WeatherAddPlaceInputSchema` | `WeatherPlaceResultSchema` |
+| renamePlace | `weatherForecast.renamePlace` | mutation | protected | `{ placeId: string; name: string }` | `WeatherPlaceResultSchema` |
+| removePlace | `weatherForecast.removePlace` | mutation | protected | `{ placeId: string }` | `WeatherRemovePlaceResultSchema` |
+
+### `weather-forecast-admin` → `weatherForecastAdmin.*`
+
+- **Source:** `packages/types/src/capabilities/weather-forecast-admin.cap.ts:58`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IWeatherForecastAdminProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listSources | `weatherForecastAdmin.listSources` | query | admin | `void` | `WeatherSourcesAnswerSchema` |
+| setSource | `weatherForecastAdmin.setSource` | mutation | admin | `{ sourceId: string \| null }` | `WeatherSetSourceResultSchema` |
+| addHousePlace | `weatherForecastAdmin.addHousePlace` | mutation | admin | `WeatherAddPlaceInputSchema` | `WeatherPlaceResultSchema` |
+| renameHousePlace | `weatherForecastAdmin.renameHousePlace` | mutation | admin | `{ placeId: string; name: string }` | `WeatherPlaceResultSchema` |
+| removeHousePlace | `weatherForecastAdmin.removeHousePlace` | mutation | admin | `{ placeId: string }` | `WeatherRemovePlaceResultSchema` |
+
+### `weather-forecast-source` → `weatherForecastSource.*`
+
+- **Source:** `packages/types/src/capabilities/weather-forecast-source.cap.ts:298`
+- **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `weather`
+- **Archetypes:** internal
+- **Provider interface:** `IWeatherForecastSourceProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listSources | `weatherForecastSource.listSources` | query | admin | `void` | `WeatherSourceInfoSchema[]` |
+| getForecast | `weatherForecastSource.getForecast` | query | admin | `WeatherSourceForecastInputSchema` | `WeatherSourceForecastResultSchema` |
+| searchPlaces | `weatherForecastSource.searchPlaces` | query | admin | `WeatherPlaceSearchInputSchema` | `WeatherSourceSearchResultSchema` |
 
 ### `weather-station` → `weatherStation.*`
 

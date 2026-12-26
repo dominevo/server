@@ -4,7 +4,7 @@
 
 # Capabilities
 
-265 capability definitions in `packages/types/src/capabilities/`.
+268 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (149)
+## System-scoped (152)
 
 Singleton or collection providers, addressed without a device.
 
@@ -206,7 +206,7 @@ Singleton or collection providers, addressed without a device.
 | `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
 | `geocoder` | 3 | — | — | — | — | `geocoder` |
 | `hero-layout` | 8 | — | — | — | — | `core-blocks` |
-| `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `provider-personal-devices` `terminal` `calendars` `core-notifier` `core-blocks` |
+| `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pirate-weather` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `provider-personal-devices` `terminal` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 12 | — | — | — | — | — |
 | `ir-library` | 5 | — | — | — | — | `core-blocks` |
 | `job-source` | 3 | — | — | — | ✓ | — |
@@ -295,3 +295,6 @@ Singleton or collection providers, addressed without a device.
 | `user-passkeys` | 11 | — | — | — | ✓ | `auth-webauthn` |
 | `vector-store` | 9 | — | — | — | ✓ | `sqlite-settings` |
 | `viewer-ui` | 2 | — | — | — | ✓ | `pipeline-orchestrator` |
+| `weather-forecast` | 6 | — | — | — | — | `weather-forecast` |
+| `weather-forecast-admin` | 5 | — | — | — | — | `weather-forecast` |
+| `weather-forecast-source` | 3 | — | — | — | ✓ | `pirate-weather` `weather-forecast` |

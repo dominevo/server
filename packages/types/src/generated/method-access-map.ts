@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1998 method paths across 265 capabilities.
+ * Coverage: 2012 method paths across 268 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1997,6 +1997,20 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'waterHeater.setOperationMode': { capName: "water-heater", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'waterHeater.setTargetTemp': { capName: "water-heater", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'weather.getStatus': { capName: "weather", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
+  'weatherForecast.addPlace': { capName: "weather-forecast", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "weather.view", adminGate: false } as const,
+  'weatherForecast.getForecast': { capName: "weather-forecast", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "weather.view", adminGate: false } as const,
+  'weatherForecast.listPlaces': { capName: "weather-forecast", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "weather.view", adminGate: false } as const,
+  'weatherForecast.removePlace': { capName: "weather-forecast", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "weather.view", adminGate: false } as const,
+  'weatherForecast.renamePlace': { capName: "weather-forecast", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "weather.view", adminGate: false } as const,
+  'weatherForecast.searchPlaces': { capName: "weather-forecast", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "weather.view", adminGate: false } as const,
+  'weatherForecastAdmin.addHousePlace': { capName: "weather-forecast-admin", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastAdmin.listSources': { capName: "weather-forecast-admin", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastAdmin.removeHousePlace': { capName: "weather-forecast-admin", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastAdmin.renameHousePlace': { capName: "weather-forecast-admin", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastAdmin.setSource': { capName: "weather-forecast-admin", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastSource.getForecast': { capName: "weather-forecast-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastSource.listSources': { capName: "weather-forecast-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'weatherForecastSource.searchPlaces': { capName: "weather-forecast-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'weatherStation.getStatus': { capName: "weather-station", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'webrtcSession.addIceCandidate': { capName: "webrtc-session", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'webrtcSession.applyDownlinkProbe': { capName: "webrtc-session", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
@@ -2291,6 +2305,9 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "viewer-ui",
   "water-heater",
   "weather",
+  "weather-forecast",
+  "weather-forecast-admin",
+  "weather-forecast-source",
   "weather-station",
   "webrtc-session",
   "workload",
@@ -2570,4 +2587,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "user-passkeys",
   "vector-store",
   "viewer-ui",
+  "weather-forecast",
+  "weather-forecast-admin",
+  "weather-forecast-source",
 ] as const

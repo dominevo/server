@@ -19,7 +19,7 @@ import { readingMeta } from '../units/quantity.js'
  * Every numeric reading is nullable — a given weather integration only
  * populates the metrics it actually provides.
  *
- * Forecast deferred — current conditions only for v1.
+ * Current conditions of ONE device only. The forecast of a place is the hub's `weather-forecast` cap.
  */
 export const WeatherStatusSchema = z.object({
   /** Verbatim condition state (`sunny`, `cloudy`, `rainy`, …). Null when none yet. */

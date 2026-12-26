@@ -4,7 +4,7 @@
 
 # Addons
 
-112 addon manifests across 59 packages.
+114 addon manifests across 60 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -81,6 +81,7 @@ this column exists to stop.
 | `pipeline-analytics` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `addon-widgets-source` `ai-actions` `app-source` `audio-metrics` `device-removal-hook` `face-gallery` `failure-contribution` `integration-instances` `node-removal-hook` `notification-own-history` `notification-rules` `notification-send` `notification-source` `pipeline-analytics` `plate-gallery` `scene-monitor` `storage-occupancy` `zone-analytics` |
 | `pipeline-orchestrator` | `@dominevo/addon-pipeline-orchestrator` | pipeline | own runner | `hub-only` | — | — | `addon-widgets-source` `app-source` `camera-pipeline-config` `display-palette` `node-removal-hook` `pipeline-orchestrator` `places` `viewer-ui` `zone-rules` `zones` |
 | `pipeline-runner` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `failure-contribution` `load-contribution` `pipeline-runner` |
+| `pirate-weather` | `@dominevo/addon-pirate-weather` | messaging | own runner | `hub-only` | `integrations` | — | `integration-instances` `weather-forecast-source` |
 | `platform-probe` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `platform-probe` |
 | `provider-amcrest` | `@dominevo/addon-provider-amcrest` | providers | own runner | `hub-only` | — | unique | `day-night` `device-provider` `image-settings` `integration-instances` `motion-zones` `privacy-mask` `recording-onboard` `stream-params` `videoclips` |
 | `provider-chromecast` | `@dominevo/addon-provider-chromecast` | providers | own runner | `hub-only` | — | unique | `device-provider` `integration-instances` |
@@ -128,6 +129,7 @@ this column exists to stop.
 | `training` | `@dominevo/addon-training` | system | own runner | `hub-only` | — | — | `addon-pages-source` `training` |
 | `training-modal` | `@dominevo/addon-training` | system | own runner | `hub-only` | — | — | `integration-instances` `training-provider` |
 | `waste-collections` | `@dominevo/addon-waste-collections` | messaging | own runner | `hub-only` | `integrations` | — | `calendar-source` `integration-instances` |
+| `weather-forecast` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `weather-forecast` `weather-forecast-admin` `weather-forecast-source` |
 | `webdav-storage` | `@dominevo/addon-remote-storage` | system | own runner | `any-node` | `remote-storage` | unique | `storage-provider` |
 | `winston-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `log-destination` |
 
@@ -135,8 +137,8 @@ this column exists to stop.
 
 - `analytics` — 3
 - `exports` — 5
-- `messaging` — 6
+- `messaging` — 7
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 31
-- `system` — 54
+- `system` — 55
