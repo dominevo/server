@@ -7,16 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.117] - 2026-12-26
-
-### Changed
-
-- A form field drawn by a page can show why its value was refused
 ### Changed
 
 - Drying and fan-only are blue in the climate controls instead of grey.
 - The picture of an air conditioner or a thermostat takes the colour of its mode from the hub, and stands still while the device waits
 - The climate card on the device page takes the colour of its mode, also while the device waits; on the dial only the stretch from the room temperature to the target is coloured, filled while it works and an outline while it waits. Dry and fan-only show a thin blue line.
+
+## [0.1.117] - 2026-12-26
+
+### Changed
+
+- A form field drawn by a page can show why its value was refused
 
 ## [0.1.116] - 2026-12-26
 

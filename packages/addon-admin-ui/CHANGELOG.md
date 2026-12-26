@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- On the dashboards a thermostat that waits keeps the colour of its mode as a ring instead of turning grey
+
 ## [0.1.186] - 2026-12-26
 
 ### Changed
 
 - Energy summaries are listed, created and edited under Apps on the Rules page; their own section is gone. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
 - The editor of a rule from an app shows its send times, which were missing, and says what is wrong with them
-### Changed
-
-- On the dashboards a thermostat that waits keeps the colour of its mode as a ring instead of turning grey
 
 ## [0.1.185] - 2026-12-26
 

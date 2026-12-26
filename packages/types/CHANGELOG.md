@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A notification attachment can say that it pictures what the content draws (`undrawn`)
+- A notification attachment can say that it stands in for the content where nothing is drawn (`undrawn`)
+
+### Changed
+
+- The icon of a thermostat or air conditioner has the colour of its mode: solid while it heats or cools, coloured but not filled while it waits; drying and fan-only are blue.
+- The device page model and the device row say whether a device is drawn solid, so a thermostat that waits is not shown as one that heats
+- climateShadeOf gives the colour of a climate device from its own status, the same as its tile.
+
 ## [0.1.158] - 2026-12-26
 
 ### Added
@@ -14,8 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New text variable for occupancy rules: the occupancy summary, the count with the count before and how long the zone had been free or occupied.
 - notification-output: `undrawnBody`, the body for the members of a group that draw no content
 - The request census reports the size of the largest WebSocket message per method.
-- A notification attachment can say that it pictures what the content draws (`undrawn`)
-- A notification attachment can say that it stands in for the content where nothing is drawn (`undrawn`)
 
 ### Changed
 
@@ -25,11 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A capability method can declare callerReach, and a vector search can be limited to a list of devices.
 - The reads of the training review set declare callerReach.
 - The writes that move frames between training collections declare callerReach.
-### Changed
-
-- The icon of a thermostat or air conditioner has the colour of its mode: solid while it heats or cools, coloured but not filled while it waits; drying and fan-only are blue.
-- The device page model and the device row say whether a device is drawn solid, so a thermostat that waits is not shown as one that heats
-- climateShadeOf gives the colour of a climate device from its own status, the same as its tile.
 
 ## [0.1.157] - 2026-12-26
 

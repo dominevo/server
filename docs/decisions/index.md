@@ -4,7 +4,7 @@
 
 # Decisions
 
-1236 architecture decision records. One file per decision, never
+1238 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1250,7 +1250,9 @@ that rots.
 | D1271 | [The hub never restores the object identity noted beside an input](adr-1271-the-hub-never-restores-the-object-identity-noted-beside-an-input.md) | ✅ accepted | 2026-12-26 |
 | D1273 | [An occupancy change keeps a clean picture, and what its count was made of goes through the debug tools](adr-1273-an-occupancy-change-keeps-a-clean-picture-and-its-debug-data-goes-through-the-debug-tools.md) | ✅ accepted | 2026-12-26 |
 | D1274 | [Recorded media asks for the camera's access on every request, and a picture names its camera to the hub](adr-1274-recorded-media-asks-for-the-cameras-access-on-every-request-and-a-picture-names-its-camera-to-the-hub.md) | ✅ accepted | 2026-12-26 |
+| D1275 | [The colour of a climate device is its mode, and lit says whether it works or waits](adr-1275-the-colour-of-a-climate-device-is-its-mode-and-lit-says-whether-it-works-or-waits.md) | ✅ accepted | 2026-12-26 |
 | D1276 | [A relayed request from an unknown proxy is never the home network](adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md) | ✅ accepted | 2026-12-26 |
+| D1277 | [A picture that stands in for the content goes only where nothing is drawn](adr-1277-a-picture-that-stands-in-for-the-content-goes-only-where-nothing-is-drawn.md) | ✅ accepted | 2026-12-26 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
