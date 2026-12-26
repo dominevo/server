@@ -375,6 +375,12 @@ type NcArmGuardRead =
   | { readonly kind: 'unguarded' }
   | { readonly kind: 'check-failed'; readonly error: string }
 
+/** How one plain arm meets a change that lands while it reads the openings. */
+export interface NcAlarmArmOptions {
+  /** Give way to ANY change, an arm asked before this one included. For a notification's button. */
+  readonly onlyIfUnchanged?: boolean
+}
+
 /** The covered devices' openings, as the centre read them for one arm. */
 export interface NcAlarmOpenings {
   /** Covered devices that read OPEN now. */
@@ -742,6 +748,10 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
   private scheduleSiteSource: (() => TimeSite | undefined) | null = null
   /** The refusal whose Arm anyway was pressed last — a second press is `used`. */
   private spentRefusalId: string | null = null
+  /** Numbers the requests that move the alarm, in the order they ARRIVE: an arm waits for a read. */
+  private moveSeq = 0
+  /** The number of the request that moved the alarm last. A delay that runs out is no request. */
+  private landedMove = 0
   /** Makes refusal ids unique inside one millisecond. */
   private refusalSeq = 0
 
@@ -1362,10 +1372,12 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * left as they were, since there is no reading to replace them with. An
    * `unknown` device neither blocks nor is excluded — nobody was shown it.
    *
-   * The openings read is async: a disarm or an arm that landed meanwhile wins, and this one is
-   * `stale`. A caller may have been allowed to arm only because the alarm was disarmed.
+   * The openings read is async, so two arms can finish in the other order. The one ASKED last wins:
+   * this one is `stale` when a disarm, a trigger or a later arm landed meanwhile, and an earlier
+   * arm that lands first is replaced. With `onlyIfUnchanged` (a notification button, which may be
+   * allowed only because the alarm was disarmed) any of them makes it `stale`.
    */
-  async armWith(mode: AlarmArmMode): Promise<NcAlarmArmOutcome> {
+  async armWith(mode: AlarmArmMode, options: NcAlarmArmOptions = {}): Promise<NcAlarmArmOutcome> {
     const now = Date.now()
     if (!this.modeScheduleAllows(mode, now)) {
       this.ctx.logger.info('alarm arm refused — outside activation schedule', {
@@ -1374,22 +1386,28 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       })
       return { outcome: 'outside-schedule' }
     }
-    const before = this.machine
+    const landedBefore = this.landedMove
+    const request = this.nextMove()
     const read = await this.applyArmGuard(mode)
-    if (!this.onlyTheClockMoved(before)) {
+    const overtaken =
+      options.onlyIfUnchanged === true
+        ? this.landedMove !== landedBefore
+        : this.landedMove > request
+    if (overtaken) {
       this.ctx.logger.info('alarm arm dropped — the alarm was changed during the openings check', {
         tags: { deviceId: this.id },
         meta: { mode, target: this.machine.target },
       })
       return { outcome: 'rejected', reason: 'stale' }
     }
-    if (read.kind === 'unguarded') return this.settleArm(mode, null, now)
+    if (read.kind === 'unguarded') return this.settleArm(mode, null, now, request)
     if (read.kind === 'check-failed') {
-      const outcome = this.settleArm(mode, null, now)
+      const outcome = this.settleArm(mode, null, now, request)
       this.announceUncheckedArm(mode, read.error, now)
       return outcome
     }
     if (read.verdict.kind === 'refused') return this.refuse(mode, read.verdict.blocking, now)
+    this.secureOpenings(mode, read.openings)
     return this.settleArm(
       mode,
       read.verdict.excluded.map((device) => ({
@@ -1397,19 +1415,14 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         why: this.exclusionWhyFor(mode, device),
       })),
       now,
+      request,
     )
   }
 
-  /** Whether nobody armed, disarmed or triggered since `before`: a delay that ran out is no change. */
-  private onlyTheClockMoved(before: AlarmMachine): boolean {
-    const now = Date.now()
-    const then = settle(before, now)
-    const current = settle(this.machine, now)
-    return (
-      then.changedAt === current.changedAt &&
-      then.target === current.target &&
-      then.fired === current.fired
-    )
+  /** The number of a request that moves the alarm, taken when it arrives. */
+  private nextMove(): number {
+    this.moveSeq += 1
+    return this.moveSeq
   }
 
   /** Absent schedule = always allowed (`isScheduleActive`). */
@@ -1474,6 +1487,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     // Spent BEFORE the read, so a second press racing this one is `used`.
     this.refusal = null
     this.spentRefusalId = held.id
+    const request = this.nextMove()
     const read = await this.applyArmGuard(held.mode, held.blockingIds)
     // The read is async: a disarm or an arm that landed meanwhile wins.
     if (this.machine.changedAt !== held.panelChangedAt) {
@@ -1484,6 +1498,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         held.mode,
         held.blocking.map((device) => ({ device, why: 'arm-anyway-unverified' })),
         now,
+        request,
       )
       if (read.kind === 'check-failed') this.announceUncheckedArm(held.mode, read.error, now)
       return outcome
@@ -1511,6 +1526,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       ]
       return this.refuse(held.mode, blocking, now)
     }
+    this.secureOpenings(held.mode, read.openings)
     return this.settleArm(
       held.mode,
       [
@@ -1525,6 +1541,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
           .map((device): NcArmExclusion => ({ device, why: 'arm-anyway-unknown' })),
       ],
       now,
+      request,
     )
   }
 
@@ -1555,6 +1572,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     const actor = userId?.trim() ?? ''
     this.disarmActor = actor.length > 0 ? actor : null
     this.machine = disarm(Date.now())
+    this.landedMove = this.nextMove()
     this.attribution.clear()
     this.exclusions.clear()
     // The bypasses are ended by `publish`, which sees EVERY disarm — this one
@@ -1769,21 +1787,25 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       blocking: this.blockingFor(mode),
       ...(acknowledged !== undefined ? { acknowledged } : {}),
     })
-    // Controllable openings with secure-on-arm: fire-and-forget close/lock/off
-    // only when the arm proceeds. A refused arm must not slam shutters. They
-    // are tolerated (default) and excluded; the exit delay gives the hardware
-    // time to move.
-    if (verdict.kind === 'arm') {
-      const toSecure = openings.open.filter((d) =>
-        alarmDeviceSecureOnArm({
-          controllable: d.controllable,
-          deviceId: d.deviceId,
-          secureOnArmOff: this.secureOnArmOffFor(mode),
-        }),
-      )
-      if (toSecure.length > 0) this.armGuard?.secureOnArm(toSecure)
-    }
     return { kind: 'read', openings, verdict }
+  }
+
+  /**
+   * Controllable openings with secure-on-arm: fire-and-forget close/lock/off,
+   * only when the arm proceeds. A refused or an overtaken arm must not slam
+   * shutters. They are tolerated (default) and excluded; the exit delay gives
+   * the hardware time to move.
+   */
+  private secureOpenings(mode: AlarmArmMode, openings: NcAlarmOpenings): void {
+    const secureOnArmOff = this.secureOnArmOffFor(mode)
+    const toSecure = openings.open.filter((d) =>
+      alarmDeviceSecureOnArm({
+        controllable: d.controllable,
+        deviceId: d.deviceId,
+        secureOnArmOff,
+      }),
+    )
+    if (toSecure.length > 0) this.armGuard?.secureOnArm(toSecure)
   }
 
   /**
@@ -1851,6 +1873,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     mode: AlarmArmMode,
     exclusions: readonly NcArmExclusion[] | null,
     now: number,
+    request: number,
   ): NcAlarmArmOutcome {
     const excluded = (exclusions ?? []).map((e) => e.device)
     if (exclusions !== null) {
@@ -1870,6 +1893,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     this.endInputBypasses('arm')
     void this.config.set('armSessionAt', now)
     this.machine = arm(mode, resolved, now)
+    this.landedMove = request
     this.ctx.logger.info('alarm delays applied', {
       tags: { deviceId: this.id },
       meta: {
@@ -2077,6 +2101,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     // manual trigger clears whatever a rule left behind instead of inheriting it.
     this.attribution.claim(source)
     this.machine = next
+    this.landedMove = this.nextMove()
     this.ctx.logger.info('alarm delays applied', {
       tags: { deviceId: this.id },
       meta: {

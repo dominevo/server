@@ -5,7 +5,7 @@
  * Disarm, one per gate:
  *  - drop `refuseIdleOrStaleArm` -> the same-mode, the no-longer-disarmed and the two delay cases fail;
  *  - take the `outside-schedule` branch out of `armFromButton` -> the schedule cases fail;
- *  - drop `onlyTheClockMoved` from `armWith` -> "while it was reading the openings" fails;
+ *  - drop `onlyIfUnchanged` from `armFromButton` -> "an arm asked before it" fails;
  *  - drop `currentMode` from the row -> the first describe fails;
  *  - build the modes before Disarm -> "every plain link runs the button it sits on" fails;
  *  - read the panel at mint instead of the row -> "the mode it reports" fails.
@@ -247,6 +247,31 @@ describe('a tap on a mode', () => {
     const url = urlOf(await buttons(h), 'alarm-arm-home')
     duringTheRead(h, () => arm(h, 'away'))
     expect(await tap(h, url)).toBe(NOT_DISARMED)
+    expect(h.panel.currentState()).toBe('armed_away')
+  })
+
+  it('offered free gives way to an arm asked before it that lands during its read', async () => {
+    const h = await world(['alarm-disarmed'])
+    await arm(h, 'night')
+    await h.cap.disarm({ deviceId: PANEL_ID })
+    const url = urlOf(await buttons(h), 'alarm-arm-home')
+    const answers: (() => void)[] = []
+    h.panel.setArmGuard({
+      openings: () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve({ open: [], unknown: [] }))
+        }),
+      secureOnArm: () => undefined,
+      announceRefusal: () => undefined,
+      announceCheckFailed: () => undefined,
+    })
+    const earlier = arm(h, 'away')
+    const tapped = tap(h, url)
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[0]?.()
+    await earlier
+    answers[1]?.()
+    expect(await tapped).toBe(NOT_DISARMED)
     expect(h.panel.currentState()).toBe('armed_away')
   })
 

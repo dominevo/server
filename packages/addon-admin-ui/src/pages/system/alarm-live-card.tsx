@@ -28,7 +28,7 @@ import {
   type NcAlarmLiveView,
   type NcAlarmOpenDeviceView,
   parseArmOutcome,
-  rejectReasonLabel,
+  rejectReasonText,
 } from './notification-alarm.helpers'
 import { useTranslation } from 'react-i18next'
 
@@ -78,7 +78,7 @@ export function AlarmLiveCard({ live, onChanged }: AlarmLiveCardProps) {
     }
     setRefusal(null)
     if (outcome.outcome === 'rejected') {
-      setProblem(`Arm anyway was not accepted: ${rejectReasonLabel(outcome.reason)}.`)
+      setProblem(rejectReasonText(outcome.reason))
       return
     }
     if (outcome.outcome === 'outside-schedule') {

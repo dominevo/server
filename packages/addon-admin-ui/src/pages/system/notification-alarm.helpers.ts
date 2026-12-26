@@ -422,15 +422,17 @@ export function parseArmOutcome(value: unknown): NcAlarmArmOutcomeView | null {
   return null
 }
 
-const REJECT_REASON_LABEL: Readonly<Record<NcAlarmRejectReason, string>> = {
-  'unknown-refusal': 'the hub no longer knows that refusal',
-  stale: 'the panel changed since it refused — arm again',
-  expired: 'the refusal expired — arm again',
-  used: 'that refusal was already used',
+const REJECT_REASON_TEXT: Readonly<Record<NcAlarmRejectReason, string>> = {
+  'unknown-refusal': 'Arm anyway was not accepted: the hub no longer knows that refusal.',
+  // The one reason a plain arm can give too.
+  stale: 'Nothing was armed: the alarm changed in the meantime.',
+  expired: 'Arm anyway was not accepted: the refusal expired — arm again.',
+  used: 'Arm anyway was not accepted: that refusal was already used.',
 }
 
-export function rejectReasonLabel(reason: NcAlarmRejectReason): string {
-  return REJECT_REASON_LABEL[reason]
+/** The sentence for an arm, plain or Arm anyway, that did nothing. */
+export function rejectReasonText(reason: NcAlarmRejectReason): string {
+  return REJECT_REASON_TEXT[reason]
 }
 
 /**

@@ -32,7 +32,7 @@ export function ncAlarmPanelPort(panel: NcAlarmPanelDevice): NcAlarmPanelPort {
     pruneInputBypasses: (keep) => panel.pruneInputBypasses(keep),
     currentState: () => panel.currentState(),
     currentTarget: () => panel.currentTarget(),
-    armWith: (mode) => panel.armWith(mode),
+    armWith: (mode, options) => panel.armWith(mode, options),
     armAnyway: (refusalId) => panel.armAnyway(refusalId),
     disarm: (userId) => panel.disarm(userId),
     observeOpening: (deviceId, reading, now, options) =>
