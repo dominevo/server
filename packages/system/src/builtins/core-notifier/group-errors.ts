@@ -47,6 +47,12 @@ export function groupError(
         { reason: detail ?? 'unknown' },
         `The blocks were not accepted (${detail ?? 'unknown'}); nothing was posted`,
       )
+    case 'setting-refused':
+      return userError(
+        'notification-group.setting-refused',
+        { setting: detail ?? 'unknown' },
+        `${detail ?? 'A setting'} cannot be set on a group of your own, or is over its limit: nothing was saved`,
+      )
     case 'image-refused':
       return userError(
         'notification-group.image-refused',

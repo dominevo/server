@@ -28,6 +28,7 @@ import { createGroupNotificationOutputProvider } from '../group-notification-out
 import { groupPostRecordKinds } from '../group-post-records.js'
 import { GroupPostStore } from '../group-post-store.js'
 import { createNotificationGroupsProvider, type GroupPostsDeps } from '../group-posts-provider.js'
+import { NO_OWN_GROUPS } from './support/no-own-groups.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
 import type { GroupImageService } from '../group-image.js'
 import { MemberLedger } from '../member-ledger.js'
@@ -136,6 +137,7 @@ async function setup(options: SetupOptions = {}) {
     throw NETWORK_TOUCHED
   })
   const provider = createNotificationGroupsProvider({
+    own: NO_OWN_GROUPS,
     ownerActive: async () => true,
     keepContent: options.keepContent ?? (async () => ({ ok: true })),
     moreWords: async () => ({
@@ -284,6 +286,7 @@ describe('a post image', () => {
         text: (left: number) => `and ${left} more`,
         closed: (left: number | null) => `plus ${left ?? 'some'}`,
       }),
+      own: NO_OWN_GROUPS,
       ownerActive: async () => true,
       groups: {
         getById: async (id) => (id === 'grp-1' ? GROUP : null),
@@ -345,6 +348,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
       text: (left: number) => `and ${left} more`,
       closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
+    own: NO_OWN_GROUPS,
     ownerActive: async () => true,
     groups: {
       getById: async (id) => (id === 'grp-1' ? GROUP : null),

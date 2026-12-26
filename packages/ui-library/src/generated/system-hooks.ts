@@ -2981,6 +2981,18 @@ export const useNotificationGroupsSetImageCrop: typeof trpc.notificationGroups.s
 /** Generated alias around `trpc.notificationGroups.clearImage.useMutation`. */
 export const useNotificationGroupsClearImage: typeof trpc.notificationGroups.clearImage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.clearImage.useMutation)
 
+/** Generated alias around `trpc.notificationGroups.listOwn.useQuery`. */
+export const useNotificationGroupsListOwn: typeof trpc.notificationGroups.listOwn.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.listOwn.useQuery)
+
+/** Generated alias around `trpc.notificationGroups.createOwn.useMutation`. */
+export const useNotificationGroupsCreateOwn: typeof trpc.notificationGroups.createOwn.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.createOwn.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.updateOwn.useMutation`. */
+export const useNotificationGroupsUpdateOwn: typeof trpc.notificationGroups.updateOwn.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.updateOwn.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.deleteOwn.useMutation`. */
+export const useNotificationGroupsDeleteOwn: typeof trpc.notificationGroups.deleteOwn.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.deleteOwn.useMutation)
+
 /** Generated alias around `trpc.notificationOutput.listTargetKinds.useQuery`. */
 export const useNotificationOutputListTargetKinds: typeof trpc.notificationOutput.listTargetKinds.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOutput.listTargetKinds.useQuery)
 

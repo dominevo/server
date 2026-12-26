@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
 
+### Added
+
+- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
+
 ## [0.1.150] - 2026-12-25
 
 ### Changed
