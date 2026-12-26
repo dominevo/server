@@ -135,6 +135,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'imageSettings',
     'intercom',
     'mediaLibrary',
+    'mediaTranscode',
     'navigation',
     'osd',
     'osdManager',

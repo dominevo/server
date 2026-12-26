@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API page lists the film conversion methods under Media
+
 ## [0.1.178] - 2026-12-25
 
 ### Changed
