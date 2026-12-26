@@ -13,7 +13,8 @@ import {
 import { aiRecordKinds } from './record-kinds.js'
 import { readAllRows } from './record-pages.js'
 
-function selectorKey(selector: LlmDefaultSelector): string {
+/** The stable id of a selector: the record id of its default. */
+export function selectorKey(selector: LlmDefaultSelector): string {
   return 'consumer' in selector ? `consumer:${selector.consumer}` : `purpose:${selector.purpose}`
 }
 

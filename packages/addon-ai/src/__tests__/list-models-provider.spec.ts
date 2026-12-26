@@ -19,6 +19,7 @@ import { makeAiRecords } from './support/fake-records.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile, saveProfile } from './support/put-profile.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const STORED_KEY = 'fake-stored-key-0001'
 const DRAFT_KEY = 'fake-draft-key-0002'
@@ -74,6 +75,7 @@ async function setup(rows: readonly LlmProfile[] = []) {
   }
   const { runtime } = fakeRuntimeClient()
   const { provider, profiles } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),
     client,

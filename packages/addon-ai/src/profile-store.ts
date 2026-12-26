@@ -20,6 +20,7 @@ import {
   recordInstanceSwitch,
 } from '@dominevo/types'
 import { composeProfile } from './compose-profile.js'
+import { namesProvider, sameConnection } from './orphan-profile.js'
 import { type ProviderRecord, ProviderStore } from './provider-store.js'
 import { aiRecordKinds, type LlmMetaBody, type LlmProfileBody } from './record-kinds.js'
 import { readAllRows } from './record-pages.js'
@@ -131,6 +132,45 @@ export class ProfileStore {
   async delete(id: string): Promise<void> {
     await this.profiles.delete(id)
     this.providerOf.delete(id)
+  }
+
+  /**
+   * Link the profile rows that name no provider to the one they already ran on (planning#1565).
+   *
+   * Such a row was written before providers were records of their own, on a hub that did not run
+   * the version that moved it. Safe only when nothing is guessed: exactly one saved provider is the
+   * same connection (kind and every setting), and neither side holds a secret. Anything else is
+   * left for an administrator, who repairs it by choosing a provider in the profile. Runs at every
+   * start and finds nothing once done; never throws.
+   */
+  async relinkOrphans(): Promise<void> {
+    try {
+      const orphans = (await this.rows()).filter((row) => !namesProvider(row.data))
+      if (orphans.length === 0) return
+      const providers = await this.providers.list()
+      for (const row of orphans) {
+        const found = sameConnection(row.data, providers)
+        if (typeof found === 'string') {
+          this.logger?.warn('an LLM profile without a provider was not repaired', {
+            tags: { profileId: row.id },
+            meta: { profileId: row.id, reason: found },
+          })
+          continue
+        }
+        await this.profiles.put(
+          { id: row.id, data: { ...row.data, providerId: found.id } },
+          { ifRev: row.rev },
+        )
+        this.logger?.info('an LLM profile without a provider was linked to the one it ran on', {
+          tags: { profileId: row.id },
+          meta: { profileId: row.id, providerId: found.id },
+        })
+      }
+    } catch (err: unknown) {
+      this.logger?.warn('LLM profiles without a provider could not be repaired at this start', {
+        meta: { error: err instanceof Error ? err.name : 'unknown' },
+      })
+    }
   }
 
   /** Idempotent template seed (spec §2): one DISABLED LAN-Ollama provider and profile,

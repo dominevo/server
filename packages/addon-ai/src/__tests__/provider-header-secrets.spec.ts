@@ -22,6 +22,7 @@ import { runTestChatStream } from '../test-chat/run-stream.js'
 import { type TestChatEvent, TestChatRequestSchema } from '../test-chat/contract.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const TOKEN = 'fake-gateway-token-0001'
 const TEAM = 'fake-team-0002'
@@ -55,6 +56,7 @@ async function setup(world?: FakeRecords) {
     return new Response(JSON.stringify({ data: [{ id: 'm' }] }), { status: 200 })
   }
   const { provider, profiles } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(records.records),
     client,
@@ -192,6 +194,7 @@ describe('no answer carries a header value', () => {
   it('nor a model listing the endpoint refused by repeating it', async () => {
     const world = await makeAiRecords()
     const { provider } = buildLlmProvider({
+      watch: QUIET_WATCH,
       store: ProfileStore.of(world.records),
       defaults: DefaultsStore.of(world.records),
       client: {

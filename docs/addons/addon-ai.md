@@ -64,6 +64,32 @@ Consequences to keep in mind:
 - **The streamed path writes its own usage row**, because it never passes
   through `llmProvider.generate`. Exactly one row per run, ok or not.
 
+## A default that does not work is said, once
+
+A default (`llm-defaults`) names a profile by id and outlives it. `default-watch.ts` is the ONE
+place that decides whether a default answers:
+
+- `llm.getDefaults` carries `problem` on a default that answers nobody: `missing`, `not-served` (its
+  provider is gone or was never named), `disabled`, `no-model`, `no-vision` (the vision default
+  only). No `problem` means it answers. The AI page draws it with what stops working.
+- `llm.setDefault` refuses such a profile. `null` always clears.
+- Deleting a profile, switching it off or saving it logs the defaults it broke, by name; the page
+  names them in the row and in the delete confirmation. Deleting a provider in use stays refused.
+- The first caller answered `no-profile` because of a broken default raises ONE alert
+  (`ai-default-broken:<selector>`). "Told" is a marker row in `llm-meta`, so a restart does not
+  repeat it. The marker goes, and the alert closes, when the default works again or is cleared; a
+  new break then raises one more. A caller for whom nothing was ever chosen raises none.
+- Until the registry answered, every switch reads as off. That is neither a break nor a repair, and
+  neither is a read that fails (D49).
+
+**Why a profile can have no provider.** Before planning#880 a profile row carried its own
+connection. The one-shot migration that moved it to a provider record existed for about a day and a
+half (planning#916 removed it), so a hub that skipped those versions, or whose keychain refused the
+key then, keeps a row that names no provider. Nothing writes one today. `relinkOrphans` links it at
+start only when nothing is guessed: exactly one saved provider has the same kind and the same
+settings, and neither side holds a secret. Otherwise it says why in the log, and choosing a provider
+in the profile's editor repairs it.
+
 ## Rules for anything that consumes media here
 
 - **An image reference is resolved SERVER-SIDE, always.** A caller names a

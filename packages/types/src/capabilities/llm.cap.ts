@@ -344,6 +344,25 @@ export const LlmDefaultSchema = z.object({
 })
 export type LlmDefault = z.infer<typeof LlmDefaultSchema>
 
+/**
+ * Why a stored default answers nobody: its profile is gone, switched off, runs on no provider the
+ * hub has, names no model, or cannot read the images its purpose is for.
+ */
+export const LlmDefaultProblemSchema = z.enum([
+  'missing',
+  'disabled',
+  'not-served',
+  'no-model',
+  'no-vision',
+])
+export type LlmDefaultProblem = z.infer<typeof LlmDefaultProblemSchema>
+
+/** A default as `getDefaults` answers it. No `problem` = its profile answers. */
+export const LlmDefaultStatusSchema = LlmDefaultSchema.extend({
+  problem: LlmDefaultProblemSchema.optional(),
+})
+export type LlmDefaultStatus = z.infer<typeof LlmDefaultStatusSchema>
+
 /** Server-side rollup row — getUsage never dumps raw call rows (spec §6). */
 export const LlmUsageRollupSchema = z.object({
   day: z.string(), // YYYY-MM-DD (UTC)
@@ -500,9 +519,12 @@ export const llmCapability = {
       LlmListModelsResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** The default model profile chosen for each LLM use. */
-    getDefaults: method(z.object({}), z.array(LlmDefaultSchema)),
-    /** Choose the default model profile for one LLM use, or clear it with null. */
+    /** The default model profile chosen for each LLM use, with the reason when it cannot answer. */
+    getDefaults: method(z.object({}), z.array(LlmDefaultStatusSchema)),
+    /**
+     * Choose the default model profile for one LLM use, or clear it with null. A profile that is
+     * missing, switched off or not served is refused.
+     */
     setDefault: method(
       z.object({
         selector: LlmDefaultSelectorSchema,

@@ -35,6 +35,7 @@ import { type FakeRecords, makeAiRecords } from './fake-records.js'
 import { createTestLogger, type RecordedLogEntry } from './logger.js'
 import { makeProfile } from './profile.js'
 import { putProfile } from './put-profile.js'
+import { QUIET_WATCH } from './quiet-watch.js'
 
 export const ALICE: CapCaller = { userId: 'alice', isAdmin: false, features: [AI_ASSIST_FEATURE] }
 export const BOB: CapCaller = { userId: 'bob', isAdmin: false, features: [AI_ASSIST_FEATURE] }
@@ -161,6 +162,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     rollup: async () => [],
   }
   const { people, provider: llm } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults,
     client,

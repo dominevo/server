@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1722 shared schemas.**
+**1723 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5203,15 +5203,20 @@ Enum: `"no-access" \| "mint-failed"`
 - `{ status: "ok"; token: string; expiresAt: number; talk: boolean }`
 - `{ status: "refused"; reason: LiveViewMintRefusalSchema }`
 
-### `LlmDefaultSchema`
+### `LlmDefaultProblemSchema`
 
-- `selector`: `LlmDefaultSelectorSchema`
-- `profileId`: `string`
+Enum: `"missing" \| "disabled" \| "not-served" \| "no-model" \| "no-vision"`
 
 ### `LlmDefaultSelectorSchema`
 
 - `{ consumer: string }`
 - `{ purpose: "text" \| "vision" }`
+
+### `LlmDefaultStatusSchema`
+
+- `selector`: `LlmDefaultSelectorSchema`
+- `profileId`: `string`
+- `problem?`: `LlmDefaultProblemSchema`
 
 ### `LlmDownloadProgressSchema`
 

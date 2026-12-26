@@ -4097,7 +4097,7 @@
 
 ### `llm` → `llm.*`
 
-- **Source:** `packages/types/src/capabilities/llm.cap.ts:433`
+- **Source:** `packages/types/src/capabilities/llm.cap.ts:452`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · nodeIdMode: `data` · providerKind: `ai`
 - **Archetypes:** —
 - **Provider interface:** `ILlmProvider`
@@ -4113,7 +4113,7 @@
 | saveProvider | `llm.saveProvider` | mutation | admin | `LlmSaveProviderInputSchema` | `LlmProviderSchema` |
 | deleteProvider | `llm.deleteProvider` | mutation | admin | `{ addonId: string; id: string }` | `void` |
 | testProvider | `llm.testProvider` | mutation | admin | `{ addonId: string; providerId: string }` | `LlmListModelsResultSchema` |
-| getDefaults | `llm.getDefaults` | query | protected | `{}` | `LlmDefaultSchema[]` |
+| getDefaults | `llm.getDefaults` | query | protected | `{}` | `LlmDefaultStatusSchema[]` |
 | setDefault | `llm.setDefault` | mutation | admin | `{ selector: LlmDefaultSelectorSchema; profileId: string \| null }` | `void` |
 | getUsage | `llm.getUsage` | query | protected | `{ since?: number; until?: number; consumer?: string; profileId?: string }` | `LlmUsageRollupSchema[]` |
 | listModelCatalog | `llm.listModelCatalog` | query | protected | `{}` | `ManagedModelCatalogEntrySchema[]` |
