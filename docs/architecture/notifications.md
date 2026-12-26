@@ -6252,6 +6252,13 @@ expired (a set past its `expiresAt` is expired for every reader, before the hour
 `camera-gone` (a removed camera has no ownership to judge), 403 `no-access`, 409 `camera-disabled`
 (access is judged first), 503 `unavailable`.
 
+The frame takes `?w=<px>` (`review-frame.ts`), as an artifact does: a whole number, snapped up to a fixed
+list that ends at 1280, never enlarging, JPEG quality 80. Without it the stored bytes go out untouched;
+anything else is 400 `invalid-width`, judged after the caller and the camera. The boxes are fractions of
+the picture, so an answer does not depend on the size fetched. Each send logs one line, `review frame
+sent` or `review frame not delivered` (the reader left, or took nothing for 60 s and was cut), with the
+bytes, the width, the source's bytes and width, and the duration.
+
 One function answers: `answerBox` (`review-answers.ts`), under the set's commit lock. Answers are
 `correct`, `wrong`, `wrong-as:<class>` and `box-off`. It marks the track for retraining, lands the
 FROZEN frame as the training still (`addVerdictFrameFromBytes`; several subjects answered on one instant

@@ -12,7 +12,7 @@
  * (the real reason is logged); `expired` 404 (the delivery or the set is gone); `unavailable` 503
  * (a read failed, or the review is not loaded on this node); `camera-gone` 409 (a removed camera has
  * no ownership to judge); `no-access` 403 (the person may no longer see the camera);
- * `camera-disabled` 409.
+ * `camera-disabled` 409. Only then is the frame's `?w=` read: 400 `invalid-width` (`review-frame.ts`).
  */
 import type { IncomingMessage } from 'node:http'
 import { type DataPlaneHandler, type IScopedLogger, isDeliveryRef } from '@dominevo/types'
@@ -27,6 +27,7 @@ import {
   type NcReviewAnswerFacts,
   type NcReviewAnswerResult,
 } from './review-answers.js'
+import { reviewFrameWidthOf, sendReviewFrame } from './review-frame.js'
 import { labelsOfBox } from './review-labels.js'
 import type { ReviewSetRow } from './review-set.js'
 import type { NcTextCatalog } from './text-catalog.js'
@@ -70,6 +71,8 @@ export interface NcReviewPlaneDeps {
   readonly review: () => NcReviewPlanePorts | null
   readonly hub: NcReviewHubPorts
   readonly logger: IScopedLogger
+  /** How long a reader of the frame may take nothing before it is cut. */
+  readonly frameStallMs?: number
 }
 
 const PostBodySchema = z.object({
@@ -208,7 +211,12 @@ export function createReviewHandler(deps: NcReviewPlaneDeps): DataPlaneHandler {
         })
       }
       if (row === null) return refuse(404, 'expired', cameraId)
-      if (wantsFrame) return await sendFrame(deps, review, row, res, cameraId, refuse)
+      if (wantsFrame) {
+        const width = reviewFrameWidthOf(req.url)
+        if (width.kind === 'invalid') return refuse(400, 'invalid-width', cameraId)
+        const asked = width.kind === 'width' ? width.px : undefined
+        return await sendFrame(deps, review, row, res, caller.userId, cameraId, asked, refuse)
+      }
       if (method === 'POST') {
         return await answerAll(deps, review, row, req, res, caller.userId, cameraId)
       }
@@ -238,12 +246,14 @@ async function sendFrame(
   review: NcReviewPlanePorts,
   row: ReviewSetRow,
   res: Parameters<DataPlaneHandler>[1],
+  userId: string,
   cameraId: number,
+  width: number | undefined,
   refuse: Refuse,
 ): Promise<void> {
-  let bytes: Buffer
+  let stored: Buffer
   try {
-    bytes = await review.readFrame(row)
+    stored = await review.readFrame(row)
   } catch (err: unknown) {
     deps.logger.warn('review frame unreadable', {
       tags: { deviceId: cameraId },
@@ -252,12 +262,15 @@ async function sendFrame(
     // The set lives (its row said so): a frame that cannot be read is a failure, never `expired`.
     return refuse(503, 'unavailable', cameraId, { why: 'frame-unreadable' })
   }
-  res.writeHead(200, {
-    'content-type': 'image/jpeg',
-    'content-length': String(bytes.length),
-    'cache-control': 'private, no-store',
+  await sendReviewFrame(res, {
+    row,
+    stored,
+    width,
+    userId,
+    cameraId,
+    logger: deps.logger,
+    ...(deps.frameStallMs === undefined ? {} : { stallMs: deps.frameStallMs }),
   })
-  res.end(bytes)
 }
 
 async function answerAll(

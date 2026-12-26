@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
+### Changed
+
+- The review picture is sent at the width the Watch asks for instead of the full camera frame, so it opens on a slow link
 
 ## [0.1.104] - 2026-12-26
 
