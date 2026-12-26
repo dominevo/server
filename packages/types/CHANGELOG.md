@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The rule that tells a counter that stood still from one that died is shared by the energy card and the energy summary
+
+### Added
+
+- New entry media-protocol: the messages of the coming live and playback connection, for the hub and for the player page. Nothing uses it yet.
+
 ## [0.1.159] - 2026-12-26
 
 ### Added
@@ -19,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The icon of a thermostat or air conditioner has the colour of its mode: solid while it heats or cools, coloured but not filled while it waits; drying and fan-only are blue.
 - The device page model and the device row say whether a device is drawn solid, so a thermostat that waits is not shown as one that heats
 - climateShadeOf gives the colour of a climate device from its own status, the same as its tile.
-- The rule that tells a counter that stood still from one that died is shared by the energy card and the energy summary
 
 ### Fixed
 
@@ -33,7 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New text variable for occupancy rules: the occupancy summary, the count with the count before and how long the zone had been free or occupied.
 - notification-output: `undrawnBody`, the body for the members of a group that draw no content
 - The request census reports the size of the largest WebSocket message per method.
-- New entry media-protocol: the messages of the coming live and playback connection, for the hub and for the player page. Nothing uses it yet.
 
 ### Changed
 

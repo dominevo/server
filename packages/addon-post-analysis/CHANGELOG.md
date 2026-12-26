@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The energy summary carries its chart again: it was left out after every restart of the hub
+- The energy summary counts 0 kWh, not n/d, for a counter that stood still for days while its power was steady
+
 ## [0.1.106] - 2026-12-26
 
 ### Changed
 
 - The energy summary says its result in one sentence, compares it with the window before, and draws figures, power over the day, sources of the house and peaks when opened
 - The energy summary knows that a heat pump, a battery or the sun is at rest from what the system says now and from sunset, so an evening report has no missing hours; when the heat pump cannot be read the house is drawn without it
-- The energy summary carries its chart again: it was left out after every restart of the hub
-- The energy summary counts 0 kWh, not n/d, for a counter that stood still for days while its power was steady
 
 ## [0.1.105] - 2026-12-26
 

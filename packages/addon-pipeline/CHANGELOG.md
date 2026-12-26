@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Each camera's metrics count the inferences answered, their time, and those never answered, so slow detection can be told from more cameras
 
+### Changed
+
+- A camera relayed from another node starts from the picture that node already holds, instead of waiting for the camera's next keyframe. Update the nodes that own cameras first, or all nodes together: until its owner node is updated, a relayed camera has no picture on an updated node.
+
 ## [0.1.38] - 2026-12-26
 
 ### Changed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An export belongs to the person who asked for it: administrators see every export, everybody else their own while they may view its camera.
 - Recorded footage and stills ask for the camera's access. Update the server first.
 - Exports and recorded playback on a live session follow the cameras the caller may view.
-- A camera relayed from another node starts from the picture that node already holds, instead of waiting for the camera's next keyframe. Update the nodes that own cameras first, or all nodes together: until its owner node is updated, a relayed camera has no picture on an updated node.
 
 ## [0.1.37] - 2026-12-26
 

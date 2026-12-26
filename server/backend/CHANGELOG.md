@@ -7,19 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.229] - 2026-12-26
 ### Changed
 
 - A counter that did not move for more than a week keeps its last value in the history charts
+- The media contracts carry the conversion slots and the reason detection-busy, for Media Conversion's new limit; ships together with Media Conversion and Media Library
+
+### Fixed
+
+- An API answer keeps its status and content type when it is compressed, so a tunnel, a proxy or a monitor sees a refusal as a refusal
+
+## [0.1.229] - 2026-12-26
 
 ### Fixed
 
 - A weather station opened on the Watch lists every reading it has (temperature, humidity, pressure, wind, rain, sun), each with its name and unit, instead of three numbers without a name.
 - A value that rounds to zero is shown as 0, never as -0.
-- An API answer keeps its status and content type when it is compressed, so a tunnel, a proxy or a monitor sees a refusal as a refusal
-### Changed
-
-- The media contracts carry the conversion slots and the reason detection-busy, for Media Conversion's new limit; ships together with Media Conversion and Media Library
 
 ## [0.1.228] - 2026-12-26
 
