@@ -41,10 +41,11 @@ person's one is handed to widgets.
   that is gone or blocked stays chosen: the answer says why there is no refresh, and nothing takes its
   place unasked.
 - A source states `requestsPerDay`, well under its service's allowance. The hub divides it in two: a
-  part only the home and the places of the house may use, large enough to keep all of them under 6
-  hours, and the rest for the places of people. Each part has its own interval,
-  `max(30 min, places x 24 h / its requests)`, never earlier than the expiry the service named, and its
-  own limit. One person starts a bounded number of new places a day. One shared pool was the
+  part for the home and the places of the house, large enough to keep all of them under 6 hours, and
+  the rest for the places of people. Each part has its own interval,
+  `max(30 min, places x 24 h / its requests)`, never earlier than the expiry the service named. The
+  limit is the source's total, with a few requests kept for the home alone: a part that shrinks slows
+  the next requests and refuses none. One person starts a bounded number of new places a day. One shared pool was the
   alternative: it lets the lists of people decide how old the forecast of the home is.
 - A forecast is believed for 6 hours by its AGE alone, whatever made it old, and the answer says why.
 - Coordinates are rounded to 2 decimals when they are stored, in the key and in the request.

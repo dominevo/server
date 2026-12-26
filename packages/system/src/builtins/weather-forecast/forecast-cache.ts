@@ -19,9 +19,14 @@ import {
   type WeatherSourceForecastResult,
   WeatherSourceForecastResultSchema,
 } from '@dominevo/types'
-import { type PlaceOwner, roundCoordinate } from './places-store.js'
+import { roundCoordinate } from './places-store.js'
 import type { WeatherForecastRowBody } from './record-kinds.js'
-import { type RefreshIntervals, RequestShare, WEATHER_REFRESH_MS } from './request-share.js'
+import {
+  type PlaceReader,
+  type RefreshIntervals,
+  RequestShare,
+  WEATHER_REFRESH_MS,
+} from './request-share.js'
 import type { DirectorySource, SourceDirectory } from './source-directory.js'
 
 const MINUTE_MS = 60_000
@@ -123,8 +128,8 @@ interface Asked {
   readonly spot: string
   readonly rowId: string
   readonly position: WeatherPosition
-  /** On whose behalf: the home and the places of the house, or one person. */
-  readonly reader: PlaceOwner
+  /** On whose behalf: the home, the places of the house, or one person. */
+  readonly reader: PlaceReader
 }
 
 export class ForecastCache {
@@ -144,15 +149,15 @@ export class ForecastCache {
   }
 
   /** The forecast of a position from the chosen source, refreshed first when it is due. */
-  async read(where: WeatherPosition, reader: PlaceOwner): Promise<ForecastRead> {
+  async read(where: WeatherPosition, reader: PlaceReader): Promise<ForecastRead> {
     const spot = spotOf(where)
     const sourceId = await this.deps.directory.selectedId()
     const rowId = rowIdOf(sourceId, spot)
     let joined = this.inFlight.get(rowId)
     while (joined !== undefined) {
       const answer = await joined
-      // The limit that refused somebody else is not this reader's.
-      if (answer.failure?.reason !== 'request-limit') {
+      // The limit that refused somebody else, or the turn they wait for, is not this reader's.
+      if (answer.failure?.reason !== 'request-limit' && answer.waitsUntilMs === null) {
         if (answer.row !== null) this.share.noteServed(sourceId, rowId, reader)
         return answer
       }
@@ -179,7 +184,7 @@ export class ForecastCache {
     }
   }
 
-  /** How often a place is asked for now: one of the house, and one of a person. */
+  /** How often a place is asked for now: the home, one of the house, and one of a person. */
   intervalsOf(sourceId: string, requestsPerDay: number): Promise<RefreshIntervals> {
     this.dropUnread(sourceId)
     return this.share.intervals(sourceId, requestsPerDay)
@@ -266,7 +271,7 @@ export class ForecastCache {
     const { requestsPerDay } = source.info
     if (row !== null) {
       const intervals = await this.intervalsOf(sourceId, requestsPerDay)
-      const interval = asked.reader === 'house' ? intervals.house : intervals.people
+      const interval = intervals[typeof asked.reader === 'string' ? asked.reader : 'people']
       const turn = this.earliestRefresh(row, interval)
       if (this.deps.now() < turn) return served(turn)
     }

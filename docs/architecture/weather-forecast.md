@@ -32,7 +32,7 @@ integration such as `packages/addon-pirate-weather` adds one source per account.
 | --- | --- | --- | --- |
 | the home (`home`) | `house` | everybody with `weather.view` | the site location in the system settings |
 | a place of the house | `house` | everybody with `weather.view` | administrators |
-| a person's place | `mine` | that person only, administrators excluded | that person |
+| a person's place | `mine` | through this capability that person only | that person |
 
 An id is opaque, unique over both lists and never reused. People save 10 each and 100 together; the
 house has 20 of its own, counted apart. A removal is never refused. The list keeps the ids of its last
@@ -70,23 +70,29 @@ Nothing runs on a timer: a place nobody reads costs nothing.
 
 ## Who may spend the requests
 
-`requestsPerDay` is divided in two (`request-share.ts`), and each part has its own interval,
+`requestsPerDay` is shared by the interval (`request-share.ts`): two parts, each with its own,
 `max(30 min, places x 24 h / its requests)`:
 
 | Part | Requests | Places |
 | --- | --- | --- |
 | the house | enough for every half hour, up to 101 a day (5/8 of a small allowance), or all that 100 places of people leave | the home and every place of the house |
-| people | the rest | the places of people served in the last day |
+| people | the rest, less 10 kept for the home | the places of people served in the last day |
 
 A place counts for people only once a forecast was served for it, and stops when it is removed or not read
-for a day. The home and the places of the house therefore stay under 6 hours on a hub with every place it
+for a day. 
+The limit is the total: nobody passes `requestsPerDay`, and the last 10 are for the home alone, which asks
+every 5 hours once it is down to them. When places are added or removed the parts change, so the next
+requests come slower or faster; nobody is refused for what was spent before. Only a place nobody read
+before must also leave the house what the house has not spent yet.
+
+The home and the places of the house therefore stay under 6 hours on a hub with every place it
 may hold; the places of people may not on a small allowance, and then say so. One person reads at most 20
 places a day the hub holds no forecast for; past that the answer is `request-limit` for that person only.
 
 | Source | Requests a day | The home alone | Home + 20 | 100 places of people |
 | --- | --- | --- | --- | --- |
-| built-in (its service bills one of ours as about 5 of a free 10,000) | 600 | 30 min | 4.2 h | 5 h |
-| a Pirate Weather account (half of the 322 a day that 10,000 a month gives) | 160 | 30 min | 5 h | 40 h |
+| built-in (its service bills one of ours as about 5 of a free 10,000) | 600 | 30 min | 4.2 h | 5.1 h |
+| a Pirate Weather account (half of the 322 a day that 10,000 a month gives) | 160 | 30 min | 5 h | 48 h |
 
 **The search** has 500 requests a day, of which one person takes at most 60 an hour and 100 a day. The same
 search asked again while it runs is one request, and its answer is kept for a day. A phone widget or a watch

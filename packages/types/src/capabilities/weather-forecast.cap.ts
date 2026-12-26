@@ -40,7 +40,7 @@ export const WeatherPlaceSchema = z.object({
   kind: z.enum(['home', 'saved']),
   /**
    * `house`: the home, and the places an administrator added for everybody. `mine`: the caller's own,
-   * seen by nobody else, administrators included.
+   * shown to nobody else through this capability.
    */
   owner: z.enum(['house', 'mine']),
   /** `null` for the home: the client writes its own word for it. */
@@ -217,7 +217,7 @@ export type WeatherPlaceSearchAnswer = z.infer<typeof WeatherPlaceSearchAnswerSc
  * administrator picks it on `weather-forecast-admin`, a cap of its own because a capability scope
  * reaches every method of its cap and this one is handed to a phone widget. A person sees the places
  * of the house, which an administrator changes there, and their own: the router stamps who is asking,
- * and nobody reads or changes another person's.
+ * and nobody reads or changes another person's through this capability.
  */
 export const weatherForecastCapability = {
   name: 'weather-forecast',

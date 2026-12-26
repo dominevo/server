@@ -1,7 +1,11 @@
 /**
- * Who may spend the requests a source allows per day (D1285). The home and the places of the house
- * have a part nobody else can take; the places of people share the rest, and one person starts only
- * so many places nobody read before. In memory: a restart starts the counts again.
+ * Who may spend the requests a source allows per day (D1285). Two things decide it:
+ * - the INTERVAL shares the day: the house and people each have a part, and a place waits its turn;
+ * - the LIMIT is the source's total, less a few requests only the home may take. A place nobody read
+ *   before has no turn to wait for, so it also leaves the house what the house has not spent yet, and
+ *   one person starts only so many of them.
+ * A part that shrinks because places come or go therefore slows the next requests and never refuses
+ * them for what was spent before. In memory: a restart starts the counts again.
  */
 import { WEATHER_HOUSE_PLACES_MAX, WEATHER_PLACES_TOTAL } from '@dominevo/types'
 import type { PlaceOwner } from './places-store.js'
@@ -22,6 +26,10 @@ export const NEW_PLACES_PER_PERSON_DAY = 20
 const FULL_INTERVAL_MS = 5 * HOUR_MS
 const HOUSE_FULL_REQUESTS = Math.ceil((HOUSE_POSITIONS_MAX * DAY_MS) / FULL_INTERVAL_MS)
 const PEOPLE_FULL_REQUESTS = Math.ceil((WEATHER_PLACES_TOTAL * DAY_MS) / FULL_INTERVAL_MS)
+/** Kept for the home alone, with a margin: at the full interval it needs 5 a day. */
+const HOME_RESERVE = 10
+/** A very small allowance keeps no more than this for it. */
+const HOME_LARGEST_PART = 1 / 16
 /** The most a source with a small allowance gives to the house: people keep a part too. */
 const HOUSE_LARGEST_PART = 5 / 8
 
@@ -34,14 +42,23 @@ export function refreshIntervalMs(places: number, requests: number): number {
   return Math.max(WEATHER_REFRESH_MS, Math.ceil((places * DAY_MS) / requests))
 }
 
-/** The part of a day's requests that only the home and the places of the house may use. */
+/** The requests of a day only the home may take. */
+export function homeReserve(requestsPerDay: number): number {
+  return Math.min(HOME_RESERVE, Math.floor(requestsPerDay * HOME_LARGEST_PART))
+}
+
+/** The part of a day's requests the home and the places of the house are paced by. */
 export function houseRequests(housePositions: number, requestsPerDay: number): number {
   const everyHalfHour = (housePositions * DAY_MS) / WEATHER_REFRESH_MS
   const floor = Math.min(HOUSE_FULL_REQUESTS, Math.ceil(requestsPerDay * HOUSE_LARGEST_PART))
   return Math.min(everyHalfHour, Math.max(floor, requestsPerDay - PEOPLE_FULL_REQUESTS))
 }
 
+/** On whose behalf a place is read. */
+export type PlaceReader = PlaceOwner | 'home'
+
 export interface RefreshIntervals {
+  readonly home: number
   readonly house: number
   readonly people: number
 }
@@ -78,10 +95,15 @@ export class RequestShare {
   async intervals(sourceId: string, requestsPerDay: number): Promise<RefreshIntervals> {
     const positions = await this.housePositions()
     const house = houseRequests(positions, requestsPerDay)
+    const reserve = homeReserve(requestsPerDay)
     const places = this.useOf(sourceId).peopleReaders.size
+    const houseMs = refreshIntervalMs(positions, house)
+    // Down to its reserve, the home makes it last the day.
+    const tight = requestsPerDay - this.requestsLast24h(sourceId) < reserve
     return {
-      house: refreshIntervalMs(positions, house),
-      people: refreshIntervalMs(places, requestsPerDay - house),
+      home: tight ? Math.max(houseMs, FULL_INTERVAL_MS) : houseMs,
+      house: houseMs,
+      people: refreshIntervalMs(places, requestsPerDay - house - reserve),
     }
   }
 
@@ -89,23 +111,26 @@ export class RequestShare {
   async take(
     sourceId: string,
     requestsPerDay: number,
-    reader: PlaceOwner,
+    reader: PlaceReader,
     isNew: boolean,
   ): Promise<Refusal | null> {
-    const house = houseRequests(await this.housePositions(), requestsPerDay)
-    const use = this.useOf(sourceId)
-    if (use.house.count() + use.people.count() >= requestsPerDay) return 'source'
-    if (reader === 'house') return use.house.take(house) ? null : 'source'
-    const own = isNew ? this.newPlacesOf(reader.userId) : null
-    if (own !== null && own.count() >= NEW_PLACES_PER_PERSON_DAY) return 'person'
-    if (!use.people.take(requestsPerDay - house)) return 'source'
-    own?.take(NEW_PLACES_PER_PERSON_DAY)
+    const housePart = houseRequests(await this.housePositions(), requestsPerDay)
+    const { house, people } = this.useOf(sourceId)
+    if (reader === 'home') return house.take(requestsPerDay - people.count()) ? null : 'source'
+    const shared = requestsPerDay - homeReserve(requestsPerDay)
+    if (reader === 'house') return house.take(shared - people.count()) ? null : 'source'
+    if (!isNew) return people.take(shared - house.count()) ? null : 'source'
+
+    const own = this.newPlacesOf(reader.userId)
+    if (own.count() >= NEW_PLACES_PER_PERSON_DAY) return 'person'
+    if (!people.take(shared - Math.max(house.count(), housePart))) return 'source'
+    own.take(NEW_PLACES_PER_PERSON_DAY)
     return null
   }
 
-  noteServed(sourceId: string, rowId: string, reader: PlaceOwner): void {
+  noteServed(sourceId: string, rowId: string, reader: PlaceReader): void {
     const { houseReaders, peopleReaders } = this.useOf(sourceId)
-    const readers = reader === 'house' ? houseReaders : peopleReaders
+    const readers = typeof reader === 'string' ? houseReaders : peopleReaders
     readers.set(rowId, this.deps.now())
   }
 

@@ -19,8 +19,9 @@ import type { ForecastCache } from './forecast-cache.js'
 import type { ForgetPlaces } from './forget-places.js'
 import { nextPrecipitationOf } from './next-precipitation.js'
 import type { PlaceSearch } from './place-search.js'
-import type { PlaceOwner, WeatherPlacesStore } from './places-store.js'
+import type { WeatherPlacesStore } from './places-store.js'
 import type { StoredWeatherPlace } from './record-kinds.js'
+import type { PlaceReader } from './request-share.js'
 
 const HOUR_MS = 60 * 60 * 1_000
 
@@ -97,7 +98,7 @@ type Located =
       readonly ok: true
       readonly place: WeatherPlace
       readonly position: WeatherPosition
-      readonly reader: PlaceOwner
+      readonly reader: PlaceReader
     }
   | { readonly ok: false; readonly answer: WeatherForecastAnswer }
 
@@ -129,7 +130,7 @@ export function createWeatherForecastProvider(
       ok: true,
       place: homeView(status),
       position: { latitude, longitude, timeZone: status.timeZone },
-      reader: 'house',
+      reader: 'home',
     }
   }
 

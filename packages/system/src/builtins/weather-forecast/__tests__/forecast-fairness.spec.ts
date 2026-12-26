@@ -158,6 +158,105 @@ describe('a hub with every place it may hold, on a source of 160 requests a day'
   })
 })
 
+describe('when the number of places changes', () => {
+  /** Reads these places every 5 minutes; the oldest age of the home and the most requests in 24 h. */
+  async function readAll(rig: Rig, hours: number, placeIds: readonly string[]) {
+    let oldest = 0
+    let requests = 0
+    for (let step = 0; step < hours * 12; step += 1) {
+      const home = await read(rig, BRUNO)
+      if (home.state !== 'ready') throw new Error(JSON.stringify(home))
+      oldest = Math.max(oldest, home.ageMs)
+      for (const placeId of placeIds) await read(rig, BRUNO, placeId)
+      requests = Math.max(requests, (await sourceOf(rig)).requestsLast24h)
+      rig.clock.now += 5 * MINUTE
+    }
+    return { oldest, requests }
+  }
+  async function addHousePlaces(rig: Rig, count: number): Promise<string[]> {
+    const ids: string[] = []
+    for (let i = 0; i < count; i += 1) {
+      const added = await rig.admin.addHousePlace({ ...SPOT, latitude: i })
+      if (added.ok) ids.push(added.place.id)
+    }
+    return ids
+  }
+
+  for (const requestsPerDay of [160, 600]) {
+    for (const count of [1, 5, 20]) {
+      it(`the home stays under 6 hours after ${String(count)} are removed (${String(requestsPerDay)} a day)`, async () => {
+        const rig = await makeRig()
+        rig.first.info = { ...rig.first.info, requestsPerDay }
+        const ids = await addHousePlaces(rig, count)
+        const before = await readAll(rig, 26, ids)
+        for (const placeId of ids) await rig.admin.removeHousePlace({ placeId })
+        // The room is now for the places of people, who take what they can.
+        for (let i = 0; i < 8; i += 1) await passThrough(rig, caller(`p-${String(i)}`), 20)
+        const after = await readAll(rig, 26, [])
+        expect(Math.max(before.oldest, after.oldest)).toBeLessThan(WEATHER_BELIEVED_MS)
+        expect(Math.max(before.requests, after.requests)).toBeLessThanOrEqual(requestsPerDay)
+      })
+    }
+  }
+
+  it('removing a place of the house does not refuse the home what the day still has', async () => {
+    const rig = await makeRig()
+    const ids = await addHousePlaces(rig, 20)
+    await readAll(rig, 26, ids)
+    for (const placeId of ids) await rig.admin.removeHousePlace({ placeId })
+    const { oldest } = await readAll(rig, 26, [])
+    expect(oldest).toBeLessThanOrEqual(30 * MINUTE)
+  })
+
+  it('the home stays under 6 hours when the house gets 20 places on a full small source', async () => {
+    const rig = await makeRig()
+    rig.first.info = { ...rig.first.info, requestsPerDay: 160 }
+    await readAll(rig, 12, [])
+    for (let i = 0; i < 8; i += 1) await passThrough(rig, caller(`p-${String(i)}`), 20)
+    await readAll(rig, 13, [])
+    const after = await readAll(rig, 40, await addHousePlaces(rig, 20))
+    expect(after.oldest).toBeLessThan(WEATHER_BELIEVED_MS)
+    expect(after.requests).toBeLessThanOrEqual(160)
+  })
+
+  /** A source of 160 whose day the house and a person spent at once, all but the home's reserve. */
+  async function spentAtOnce() {
+    const rig = await makeRig()
+    rig.first.info = { ...rig.first.info, requestsPerDay: 160 }
+    await read(rig, BRUNO)
+    await read(rig, ANNA, await addFor(rig, ANNA, 85))
+    for (let i = 0; i < 160; i += 1) {
+      await rig.forecasts.read({ ...LANDMARK, latitude: i / 2 - 80 }, 'house')
+    }
+    expect(rig.first.asked).toHaveLength(150)
+    return rig
+  }
+
+  it('the home makes its reserve last until the day has room again', async () => {
+    const { oldest, requests } = await readAll(await spentAtOnce(), 30, [])
+    expect(oldest).toBeLessThan(WEATHER_BELIEVED_MS)
+    expect(requests).toBeLessThanOrEqual(160)
+  })
+
+  it('and never passes the total of the source, also while it fails', async () => {
+    const rig = await spentAtOnce()
+    rig.first.answer = () => Promise.resolve({ ok: false, reason: 'timeout' })
+    await readAll(rig, 23, [])
+    expect(rig.first.asked).toHaveLength(160)
+  })
+
+  it('places of the house added do not refuse a person what the day still has', async () => {
+    const rig = await makeRig()
+    rig.first.info = { ...rig.first.info, requestsPerDay: 160 }
+    const hers = await addFor(rig, ANNA, 60)
+    await read(rig, ANNA, hers)
+    for (let i = 0; i < 8; i += 1) await passThrough(rig, caller(`p-${String(i)}`), 20)
+    await addHousePlaces(rig, 20)
+    rig.clock.now += HOUR
+    expect(await read(rig, ANNA, hers)).toMatchObject({ ageMs: 0, refreshFailure: null })
+  })
+})
+
 describe('a place that was removed', () => {
   it('takes its forecast with it, from memory and from disk', async () => {
     const rig = await makeRig()

@@ -44,6 +44,23 @@ describe('when a place is fetched', () => {
     expect(new Set(reads.map(temperatureOf))).toEqual(new Set([21]))
   })
 
+  it('the home does not wait for the turn of a person who reads the same spot', async () => {
+    const rig = await makeRig()
+    rig.first.info = { ...rig.first.info, requestsPerDay: 160 }
+    const anna = { userId: 'anna' }
+    await rig.forecasts.read(LANDMARK, anna)
+    for (let i = 0; i < 40; i += 1) {
+      await rig.forecasts.read({ ...LANDMARK, latitude: i }, { userId: `p-${String(i)}` })
+    }
+    rig.clock.now += 2 * HOUR
+    const [hers, home] = await Promise.all([
+      rig.forecasts.read(LANDMARK, anna),
+      rig.forecasts.read(LANDMARK, 'house'),
+    ])
+    expect(hers.waitsUntilMs).toBeGreaterThan(rig.clock.now)
+    expect([home.waitsUntilMs, home.row?.fetchedAtMs]).toEqual([null, rig.clock.now])
+  })
+
   it('rounds the position before it leaves and in the key', async () => {
     const rig = await makeRig()
     await rig.forecasts.read(LANDMARK, 'house')
