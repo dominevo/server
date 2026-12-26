@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1722 shared schemas.**
+**1736 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2271,6 +2271,18 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `kind`: `string`
 - `name`: `string`
 - `enabled`: `boolean`
+
+### `CreateOwnGroupInputSchema`
+
+- `name`: `string`
+- `settings`: `OwnGroupSettingsSchema`
+
+### `CreateOwnNotifierInputSchema`
+
+- `name`: `string`
+- `kind`: `string`
+- `settings`: `OwnNotifierSettingsSchema`
+- `enabled?`: `boolean`
 
 ### `CreateUserInputSchema`
 
@@ -4697,6 +4709,7 @@ Enum: `"scan" \| "children" \| "none"`
 - `role?`: `IntegrationInstanceRoleSchema`
 - `canTest?`: `boolean`
 - `creatable?`: `boolean`
+- `person?`: `PersonNotifierPolicySchema`
 - `addDevice?`: `IntegrationInstanceAddDeviceSchema`
 - `signIn?`: `{ basePath: string; methods?: ("device-code" \| "proxy")[] }`
 - `connectPath?`: `string`
@@ -8180,6 +8193,10 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 - `image?`: `ArtifactImageRefSchema`
 - `color`: `string`
 
+### `NotificationFieldSchema`
+
+Enum: `"title" \| "body" \| "attachments" \| "actions" \| "priority" \| "sound" \| "clickUrl"`
+
 ### `NotificationFormatSchema`
 
 Enum: `"text" \| "markdown" \| "html"`
@@ -8570,6 +8587,63 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `text`: `string`
 - `position`: `OsdVirtualAnchorEnum`
 
+### `OwnGroupMemberInputSchema`
+
+- `targetId`: `string`
+- `enabled?`: `boolean`
+- `when?`: `{ kind: "always" } \| { kind: "schedule"; schedule: { windows: ({ days: number[]; startMinute: number; endMinute: number; between?: {…} })[]; timezone?: string; invert?: boolean; modes?: { season?: "summer" \| "winter"; holiday?: boolean } } } \| { kind: "alarm"; deviceId: number; states: AlarmStateSchema[] }`
+- `fields?`: `NotificationFieldSchema[]`
+- `templates?`: `{ title?: string; body?: string }`
+- `minPriority?`: `number`
+- `throttleSec?`: `number`
+- `onlyIfUndelivered?`: `string[]`
+
+### `OwnGroupRefSchema`
+
+- `groupId`: `string`
+
+### `OwnGroupSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `glyph`: `NotificationGlyphSchema \| null`
+- `color`: `string \| null`
+- `image`: `{ artifactId: string; original: { artifactId: string; crop: { x: number; y: number; size: number } } } \| null`
+- `members`: `({ targetId: string; enabled?: boolean; when?: { kind: "always" } \| { kind: "schedule"; schedule: NcScheduleSchema } \| { kind: "alarm"; deviceId: number; states: AlarmStateSchema[] }; fields?: NotificationFieldSchema[]; templates?: { title?: string; body?: string }; minPriority?: number; throttleSec?: number; onlyIfUndelivered?: string[] })[]`
+- `hasAppMember?`: `boolean`
+- `hasMagicCode?`: `boolean`
+
+### `OwnGroupSettingsSchema`
+
+- `glyph?`: `NotificationGlyphSchema \| null`
+- `color?`: `string \| null`
+- `members?`: `OwnGroupMemberInputSchema[]`
+
+### `OwnNotifierRefSchema`
+
+- `notifierId`: `string`
+
+### `OwnNotifierSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `kind`: `string`
+- `enabled`: `boolean`
+- `settings`: `Record<string, unknown>`
+- `hidden`: `string[]`
+- `editable`: `string[]`
+
+### `OwnNotifierSettingsSchema`
+
+`Record<string, unknown>`
+
+### `OwnNotifierTestResultSchema`
+
+- `outcome`: `"delivered" \| "failed" \| "untestable"`
+- `reason?`: `"refused" \| "timed-out" \| "not-delivered"`
+- `error?`: `string`
+
 ### `OwnTileChoiceEntrySchema`
 
 - `deviceId`: `number`
@@ -8958,6 +9032,12 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `pairingId`: `string`
 - `grant`: `string`
 - `expiresAt`: `number`
+
+### `PersonNotifierPolicySchema`
+
+- `create?`: `true`
+- `account?`: `string[]`
+- `preferences?`: `string[]`
 
 ### `PetFeederStatusSchema`
 
@@ -11328,6 +11408,7 @@ Enum: `"jwt-signing-key"`
 - `iconMediaType?`: `string`
 - `configSchema`: `unknown`
 - `destinationKeys?`: `string[]`
+- `person?`: `PersonNotifierPolicySchema`
 - `supportsDiscovery`: `boolean`
 - `deliveryParams?`: `DeliveryParamSchema[]`
 - `caps`: `TargetKindCapsSchema`
@@ -11985,6 +12066,19 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `name?`: `string`
 - `enabled?`: `boolean`
 - `info?`: `Record<string, unknown>`
+
+### `UpdateOwnGroupInputSchema`
+
+- `groupId`: `string`
+- `name?`: `string`
+- `settings`: `OwnGroupSettingsSchema`
+
+### `UpdateOwnNotifierInputSchema`
+
+- `notifierId`: `string`
+- `name?`: `string`
+- `settings?`: `OwnNotifierSettingsSchema`
+- `enabled?`: `boolean`
 
 ### `UpdateStatusSchema`
 
