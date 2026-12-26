@@ -159,6 +159,25 @@ describe('H.264: "no reordering"', () => {
     expect(result.ok && result.value.nal).toBe(nal)
   })
 
+  it('refuses a set it did not read to the end', () => {
+    const set = nalOf([...BASELINE, u(1, 0)])
+    expect(withoutReordering('h264', Uint8Array.from([...set, 0xde, 0xad]))).toEqual({
+      ok: false,
+      reason: 'malformed',
+    })
+    // The fields of a high profile under a profile number this reader has no layout for.
+    const unknown = [
+      ...HIGH_PREFIX(1).with(1, u(8, 144)),
+      u(1, 0),
+      ue(4),
+      ue(0),
+      ue(6),
+      ...SIZE,
+      u(1, 0),
+    ]
+    expect(withoutReordering('h264', nalOf(unknown))).toEqual({ ok: false, reason: 'malformed' })
+  })
+
   it('is stable: a second pass changes nothing', () => {
     const once = withoutReordering('h264', nalOf([...BASELINE, u(1, 0)]))
     if (!once.ok) throw new Error(once.reason)
@@ -188,9 +207,9 @@ describe('H.264: "no reordering"', () => {
       reason: 'not-a-sequence-set',
     })
     const whole = nalOf([...BASELINE, ...FULL_VUI, ...restriction(2, 3)])
-    for (let length = 0; length <= whole.length; length += 1) {
+    for (let length = 0; length < whole.length; length += 1) {
       const result = withoutReordering('h264', whole.subarray(0, length))
-      if (length < 12) expect(result.ok).toBe(false)
+      expect(result.ok).toBe(false)
     }
     expect(withoutReordering('h264', new Uint8Array(5000).fill(0x67)).ok).toBe(false)
     expect(withoutReordering('h264', fromHex('67640029')).ok).toBe(false)
@@ -312,6 +331,15 @@ describe('H.265: "no reordering"', () => {
     const result = withoutReordering('h265', nal)
     expect(result.ok && result.value.action).toBe('unchanged')
     expect(result.ok && result.value.nal).toBe(nal)
+  })
+
+  it('refuses values the standard does not allow', () => {
+    const at = (buffering: number, reorder: number, chroma = 1): Uint8Array =>
+      hevc(0, true, [{ buffering, reorder, latency: 0 }], chroma)
+    expect(withoutReordering('h265', at(2, 2)).ok).toBe(true)
+    for (const nal of [at(2, 3), at(16, 1), at(2, 1, 4)]) {
+      expect(withoutReordering('h265', nal)).toEqual({ ok: false, reason: 'malformed' })
+    }
   })
 
   it('refuses other sets, other layers and cut bytes', () => {

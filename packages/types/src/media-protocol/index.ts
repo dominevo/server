@@ -10,6 +10,7 @@ export {
   MEDIA_HEADER_BYTES,
   MEDIA_KIND_CODES,
   MEDIA_KIND_MAX_BYTES,
+  MEDIA_MAX_NALS,
   MEDIA_MAX_PIECES,
   MEDIA_MAX_WAITING_BYTES,
   MEDIA_MAX_WAITING_MESSAGES,
@@ -17,6 +18,7 @@ export {
   MEDIA_SUBPROTOCOL,
   MEDIA_TEXT_MAX_CHARS,
   MEDIA_UNIT_MAX_BYTES,
+  MEDIA_WAITING_PIECE_COST,
   type MediaKind,
   PAGE_TO_HUB_KINDS,
 } from './limits.js'
@@ -28,16 +30,13 @@ export {
   type MediaMessage,
   decodeMediaMessage,
   encodeMediaMessage,
+  wrapMediaRun,
 } from './header.js'
 export {
-  EMPTY_REASSEMBLY,
+  MediaReassembler,
   type ReassemblyOptions,
   type ReassemblyOutcome,
-  type ReassemblyState,
-  type ReassemblyStep,
   encodeMediaPieces,
-  forgetStream,
-  reassemble,
 } from './pieces.js'
 export {
   type AudioConfig,

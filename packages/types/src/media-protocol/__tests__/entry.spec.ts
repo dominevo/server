@@ -1,8 +1,78 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import * as root from '../../index.js'
+import * as page from '../index.js'
 
 const FOLDER = fileURLToPath(new URL('../', import.meta.url))
+
+const EXPORTS: readonly string[] = [
+  'HUB_TO_PAGE_KINDS',
+  'HubMessageSchema',
+  'MEDIA_CLOSE_CODES',
+  'MEDIA_HEADER_BYTES',
+  'MEDIA_KIND_CODES',
+  'MEDIA_KIND_MAX_BYTES',
+  'MEDIA_MAX_NALS',
+  'MEDIA_MAX_PIECES',
+  'MEDIA_MAX_RATE',
+  'MEDIA_MAX_WAITING_BYTES',
+  'MEDIA_MAX_WAITING_MESSAGES',
+  'MEDIA_MIN_RATE',
+  'MEDIA_PIECE_MAX_BYTES',
+  'MEDIA_SUBPROTOCOL',
+  'MEDIA_TEXT_MAX_CHARS',
+  'MEDIA_UNIT_MAX_BYTES',
+  'MEDIA_WAITING_PIECE_COST',
+  'MediaAcceptSchema',
+  'MediaByeReasonSchema',
+  'MediaLimitsSchema',
+  'MediaQualitySchema',
+  'MediaReassembler',
+  'MediaRefusalWordSchema',
+  'MediaStartSchema',
+  'PAGE_TO_HUB_KINDS',
+  'PageMessageSchema',
+  'decodeAudioConfig',
+  'decodeHubMessage',
+  'decodeMediaMessage',
+  'decodePageMessage',
+  'decodeVideoConfig',
+  'encodeAudioConfig',
+  'encodeMediaMessage',
+  'encodeMediaPieces',
+  'encodeMediaText',
+  'encodeVideoConfig',
+  'joinNalUnits',
+  'mediaByeReasonOf',
+  'splitNalUnits',
+  'withoutReordering',
+  'withoutReorderingInSets',
+  'wrapMediaRun',
+]
+
+describe('the entry of the media protocol', () => {
+  it('exports exactly these values', () => {
+    expect(Object.keys(page).toSorted()).toEqual(EXPORTS)
+  })
+
+  it('is the same code for a page and, through the root entry, for the hub', () => {
+    const shared = new Map<string, unknown>(Object.entries(root))
+    for (const [name, value] of Object.entries(page)) expect(shared.get(name)).toBe(value)
+  })
+
+  it('is published under its own name, built from this folder', () => {
+    const text = (path: string): string => readFileSync(`${FOLDER}../../${path}`, 'utf8')
+    const manifest: unknown = JSON.parse(text('package.json'))
+    expect(manifest).toHaveProperty(['exports', './media-protocol'], {
+      types: './dist/media-protocol/index.d.ts',
+      module: './dist/esm/media-protocol.mjs',
+      import: './dist/media-protocol.mjs',
+      require: './dist/media-protocol.js',
+    })
+    expect(text('vite.config.ts')).toContain("'media-protocol': 'src/media-protocol/index.ts'")
+  })
+})
 
 describe('the media protocol runs in a page and in Node alike', () => {
   const files = readdirSync(FOLDER).filter((name) => name.endsWith('.ts'))

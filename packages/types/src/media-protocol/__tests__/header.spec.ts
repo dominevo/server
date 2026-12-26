@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MEDIA_HEADER_BYTES, MEDIA_KIND_MAX_BYTES } from '../limits.js'
+import { MEDIA_HEADER_BYTES, MEDIA_KIND_MAX_BYTES, MEDIA_PIECE_MAX_BYTES } from '../limits.js'
 import { decodeMediaMessage, encodeMediaMessage, type MediaHeaderInput } from '../header.js'
 import { fromHex, hex } from './bit-builder.js'
 
@@ -52,13 +52,13 @@ describe('the binary header', () => {
   })
 
   it('reads every field back, from a view that does not start at byte 0', () => {
-    const backing = fromHex(`ffffff 01 1f 0014 fffffffe fffffffd 1234 0001 0002 0003 cafe`)
+    const backing = fromHex(`ffffff 02 1f 0014 fffffffe fffffffd 1234 0001 0002 0003 cafe`)
     const decoded = decodeMediaMessage(backing.subarray(3))
     expect(decoded).toEqual({
       ok: true,
       value: {
         header: {
-          kind: 'video-config',
+          kind: 'video-unit',
           flags: { keyframe: true, discontinuity: true, burst: true, still: true, more: true },
           seq: 0xfffffffe,
           timeMs: 0xfffffffd,
@@ -115,6 +115,19 @@ describe('the binary header', () => {
     expect(
       decodeMediaMessage(fromHex('06 00 0014 00000001 00000002 0000 0000 0000 0000 aa')),
     ).toEqual({ ok: false, reason: 'malformed' })
+  })
+
+  it('refuses a message over the piece size, and pieces of a kind that has none', () => {
+    const large = new Uint8Array(MEDIA_PIECE_MAX_BYTES + 1)
+    large.set(fromHex(GOLDEN))
+    expect(decodeMediaMessage(large)).toEqual({ ok: false, reason: 'too-large' })
+    expect(decodeMediaMessage(large.subarray(0, -1)).ok).toBe(true)
+    const cut = (code: string): Uint8Array =>
+      fromHex(`${code} 10 0014 00000001 00000002 0000 0000 0000 0001 aa`)
+    for (const code of ['01', '03', '04', '06']) {
+      expect(decodeMediaMessage(cut(code))).toEqual({ ok: false, reason: 'malformed' })
+    }
+    for (const code of ['02', '05']) expect(decodeMediaMessage(cut(code)).ok).toBe(true)
   })
 
   it('wraps the counters and never wraps the stream', () => {

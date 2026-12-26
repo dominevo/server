@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MEDIA_MAX_NALS } from '../limits.js'
 import {
   type AudioConfig,
   type VideoConfig,
@@ -117,6 +118,13 @@ describe('a video unit', () => {
     expect(splitNalUnits(fromHex('ffffffff 65'))).toEqual({ ok: false, reason: 'truncated' })
     expect(splitNalUnits(fromHex('00000000'))).toEqual({ ok: false, reason: 'malformed' })
     expect(splitNalUnits(new Uint8Array(0))).toEqual({ ok: false, reason: 'empty' })
+    const many = (count: number): Uint8Array =>
+      Uint8Array.from({ length: count * 5 }, (_, at) => (at % 5 === 3 ? 1 : 0))
+    expect(splitNalUnits(many(MEDIA_MAX_NALS)).ok).toBe(true)
+    expect(splitNalUnits(many(MEDIA_MAX_NALS + 1))).toEqual({ ok: false, reason: 'too-many-nals' })
+    expect(() =>
+      joinNalUnits(Array.from({ length: MEDIA_MAX_NALS + 1 }, () => Uint8Array.of(1))),
+    ).toThrow(RangeError)
     expect(() => joinNalUnits([])).toThrow(RangeError)
     expect(() => joinNalUnits([new Uint8Array(4 * 1024 * 1024)])).toThrow(RangeError)
   })

@@ -1,7 +1,12 @@
-/** JSON text <-> message. A reader never throws and never repeats a value the peer sent. */
+/**
+ * JSON text <-> message. A reader never throws; of what the peer sent, a refusal repeats only the
+ * name of the message and the stream, so that it can be answered.
+ */
 import { z } from 'zod'
+import { wrapMediaRun } from './header.js'
 import type { HubMessage } from './hub-messages.js'
 import { MEDIA_TEXT_MAX_CHARS } from './limits.js'
+import { MediaStreamIdSchema, droppable } from './message-fields.js'
 import type { PageMessage } from './page-messages.js'
 
 /** `unknown-message` means "skip it": a later version sent it. */
@@ -12,6 +17,10 @@ export interface MediaTextRefused {
   readonly reason: MediaTextRefusalReason
   /** The path of the first wrong field, when the message is known but wrong. */
   readonly field?: string
+  /** The `t` that was sent, cut to what `refused.command` takes. */
+  readonly command?: string
+  /** Only a valid stream id. */
+  readonly stream?: number
 }
 export interface MediaTextTaken<T> {
   readonly ok: true
@@ -19,7 +28,8 @@ export interface MediaTextTaken<T> {
 }
 export type MediaTextResult<T> = MediaTextTaken<T> | MediaTextRefused
 
-const NamedSchema = z.object({ t: z.string() })
+const COMMAND_MAX_CHARS = 64
+const NamedSchema = z.object({ t: z.string().min(1), stream: droppable(MediaStreamIdSchema) })
 
 function parseJson(text: string): MediaTextResult<unknown> {
   try {
@@ -40,11 +50,17 @@ export function decodeMediaText<T>(
   if (!json.ok) return json
   const named = NamedSchema.safeParse(json.value)
   if (!named.success) return { ok: false, reason: 'invalid', field: 't' }
-  if (!names.has(named.data.t)) return { ok: false, reason: 'unknown-message' }
+  const { t, stream } = named.data
+  const sent = {
+    command: t.slice(0, COMMAND_MAX_CHARS),
+    ...(stream === undefined ? {} : { stream }),
+  }
+  if (!names.has(t)) return { ok: false, reason: 'unknown-message', ...sent }
   const parsed = schema.safeParse(json.value)
   if (parsed.success) return { ok: true, value: parsed.data }
-  return { ok: false, reason: 'invalid', field: parsed.error.issues[0]?.path.join('.') ?? '' }
+  const field = parsed.error.issues[0]?.path.join('.') ?? ''
+  return { ok: false, reason: 'invalid', field, ...sent }
 }
 
 export const encodeMediaText = (message: HubMessage | PageMessage): string =>
-  JSON.stringify(message)
+  JSON.stringify(message.t === 'run' ? { ...message, run: wrapMediaRun(message.run) } : message)

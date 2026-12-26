@@ -164,23 +164,36 @@ function skipProfileTierLevel(reader: BitReader, subLayers: number): void {
   for (const { profile, level } of present) reader.skip((profile ? 88 : 0) + (level ? 8 : 0))
 }
 
-function planH265(reader: BitReader): PlannedRewrite {
+/**
+ * The depth sits in the middle of the set and what follows is copied unread, so the fields up to it
+ * are held to the ranges of the standard instead: `null` when one is outside.
+ */
+function planH265(reader: BitReader): PlannedRewrite | null {
   reader.skip(16 + 4)
   const subLayers = reader.bits(3)
   reader.skip(1)
   skipProfileTierLevel(reader, subLayers)
   reader.skipUe(1)
-  if (reader.ue() === 3) reader.skip(1)
+  const chroma = reader.ue()
+  if (chroma === 3) reader.skip(1)
   reader.skipUe(2)
   if (reader.flag()) reader.skipUe(4)
-  reader.skipUe(3)
+  const bitDepths = [reader.ue(), reader.ue()]
+  const orderBits = reader.ue()
+  if (chroma > 3 || orderBits > 12 || bitDepths.some((depth) => depth > 8)) return null
   const written = reader.flag() ? subLayers + 1 : 1
-  const replacements = Array.from({ length: written }, () => {
+  const layers = Array.from({ length: written }, () => {
+    const buffer = reader.ue()
+    const from = reader.position
+    const depth = reader.ue()
+    const to = reader.position
     reader.skipUe(1)
-    const depth = depthAt(reader)
-    reader.skipUe(1)
-    return depth
-  }).filter((depth) => depth !== null)
+    return { buffer, depth, from, to }
+  })
+  if (layers.some(({ buffer, depth }) => buffer > 15 || depth > buffer)) return null
+  const replacements = layers
+    .filter(({ depth }) => depth !== 0)
+    .map(({ from, to }) => ({ from, to, bits: ueBits(0) }))
   return replacements.length === 0 ? UNCHANGED : { action: 'changed', replacements }
 }
 
@@ -203,7 +216,11 @@ export function withoutReordering(
   if (length === null) return refused('malformed')
   const reader = new BitReader(raw, length)
   const plan = codec === 'h264' ? planH264(reader) : planH265(reader)
-  if (reader.overrun) return refused('malformed')
+  // H.264 is read to its last field: anything left over means the fields were not what they seemed.
+  if (reader.overrun || (codec === 'h264' && reader.position !== length)) {
+    return refused('malformed')
+  }
+  if (plan === null) return refused('malformed')
   if (plan.action === 'unchanged') return taken({ action: 'unchanged', nal })
   return taken({ action: plan.action, nal: replaceBits(raw, length, plan.replacements) })
 }

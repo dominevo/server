@@ -31,7 +31,7 @@ export const PAGE_TO_HUB_KINDS: readonly MediaKind[] = ['voice']
 /** The header this version writes. A reader takes the length from the header, never from here. */
 export const MEDIA_HEADER_BYTES = 20
 
-/** One binary message on the carrier, header included. A longer one travels in pieces. */
+/** One binary message on the carrier, header included, for writer and reader. A longer one travels in pieces. */
 export const MEDIA_PIECE_MAX_BYTES = 60 * 1024
 
 /** One picture, every NAL with its length. */
@@ -42,7 +42,7 @@ export const MEDIA_MAX_PIECES = 1024
 
 /** The largest payload of each kind, whole. */
 export const MEDIA_KIND_MAX_BYTES: Readonly<Record<MediaKind, number>> = {
-  'video-config': 64 * 1024,
+  'video-config': 32 * 1024,
   'video-unit': MEDIA_UNIT_MAX_BYTES,
   'audio-config': 1024,
   'audio-frame': 8 * 1024,
@@ -50,7 +50,16 @@ export const MEDIA_KIND_MAX_BYTES: Readonly<Record<MediaKind, number>> = {
   voice: 4 * 1024,
 }
 
-/** Unfinished messages of ALL streams of a connection together, unless the reader says otherwise. */
+/** What one waiting piece costs a reader besides its bytes (the array and its buffer). */
+export const MEDIA_WAITING_PIECE_COST = 256
+
+/** NAL units of one picture. */
+export const MEDIA_MAX_NALS = 4096
+
+/**
+ * Unfinished messages of ALL streams of a connection together, `MEDIA_WAITING_PIECE_COST` per piece
+ * included, unless the reader says otherwise.
+ */
 export const MEDIA_MAX_WAITING_BYTES = 16 * 1024 * 1024
 
 /** Unfinished messages a reader follows at once: far over any stream limit, one per stream and kind. */
@@ -58,3 +67,7 @@ export const MEDIA_MAX_WAITING_MESSAGES = 256
 
 /** One JSON message, in characters. The largest valid one stays below it. */
 export const MEDIA_TEXT_MAX_CHARS = 16 * 1024
+
+/** A kind whose largest payload fits one message never travels in pieces: only `video-unit` and `still` do. */
+export const travelsInPieces = (kind: MediaKind): boolean =>
+  MEDIA_KIND_MAX_BYTES[kind] > MEDIA_PIECE_MAX_BYTES - MEDIA_HEADER_BYTES

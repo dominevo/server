@@ -20,9 +20,18 @@ import {
   MEDIA_HEADER_BYTES,
   MEDIA_KIND_CODES,
   MEDIA_KIND_MAX_BYTES,
+  MEDIA_PIECE_MAX_BYTES,
   type MediaKind,
+  travelsInPieces,
 } from './limits.js'
-import { type MediaResult, refused, requireInteger, taken, viewOf } from './result.js'
+import {
+  type MediaRefusalReason,
+  type MediaResult,
+  refused,
+  requireInteger,
+  taken,
+  viewOf,
+} from './result.js'
 
 export interface MediaFlags {
   readonly keyframe: boolean
@@ -101,14 +110,21 @@ function flagByte(flags: MediaHeaderInput['flags'], more: boolean): number {
 const counter = (name: string, value: number, size: number): number =>
   requireInteger(name, value, 0, Number.MAX_SAFE_INTEGER) % size
 
-/** One message on the carrier. The size is NOT checked against the piece limit: `encodeMediaPieces` is. */
+/** A run number as it is on the wire, in the header and in the `run` message alike. */
+export const wrapMediaRun = (run: number): number => counter('run', run, U16)
+
+/** One message on the carrier, at most `MEDIA_PIECE_MAX_BYTES` with its header. */
 export function encodeMediaPiece(
   header: MediaHeaderInput,
   payload: Uint8Array,
   more: boolean,
 ): Uint8Array {
   requireInteger(`${header.kind} payload`, payload.byteLength, 1, MEDIA_KIND_MAX_BYTES[header.kind])
-  const bytes = new Uint8Array(MEDIA_HEADER_BYTES + payload.byteLength)
+  if (more && !travelsInPieces(header.kind)) {
+    throw new RangeError(`media protocol: ${header.kind} never travels in pieces`)
+  }
+  const size = MEDIA_HEADER_BYTES + payload.byteLength
+  const bytes = new Uint8Array(requireInteger('message', size, 1, MEDIA_PIECE_MAX_BYTES))
   const view = viewOf(bytes)
   view.setUint8(0, MEDIA_KIND_CODES[header.kind])
   view.setUint8(1, flagByte(header.flags, more))
@@ -117,40 +133,56 @@ export function encodeMediaPiece(
   view.setUint32(8, counter('timeMs', header.timeMs, U32))
   view.setUint16(12, requireInteger('ptsMinusDtsMs', header.ptsMinusDtsMs ?? 0, 0, U16 - 1))
   view.setUint16(14, counter('epoch', header.epoch, U16))
-  view.setUint16(16, counter('run', header.run, U16))
+  view.setUint16(16, wrapMediaRun(header.run))
   view.setUint16(18, requireInteger('stream', header.stream, 1, U16 - 1))
   bytes.set(payload, MEDIA_HEADER_BYTES)
   return bytes
 }
 
+/** One message that fits the carrier as it is; `encodeMediaPieces` takes any size. */
 export const encodeMediaMessage = (header: MediaHeaderInput, payload: Uint8Array): Uint8Array =>
   encodeMediaPiece(header, payload, false)
 
-/** Reads one message, or one piece of a message. The payload is a view, not a copy. */
-export function decodeMediaMessage(bytes: Uint8Array): MediaResult<MediaMessage> {
+/** A message whose header could be read. With a `refusal` the payload must not be used. */
+export interface ReadMessage extends MediaMessage {
+  readonly refusal: MediaRefusalReason | null
+}
+
+function payloadRefusal(
+  bytes: Uint8Array,
+  headerLength: number,
+  kind: MediaKind,
+  more: boolean,
+): MediaRefusalReason | null {
+  if (headerLength < MEDIA_HEADER_BYTES) return 'bad-header-length'
+  if (headerLength > bytes.byteLength) return 'truncated'
+  if (headerLength === bytes.byteLength) return 'empty'
+  if (bytes.byteLength > MEDIA_PIECE_MAX_BYTES) return 'too-large'
+  if (bytes.byteLength - headerLength > MEDIA_KIND_MAX_BYTES[kind]) return 'too-large'
+  return more && !travelsInPieces(kind) ? 'malformed' : null
+}
+
+/** Tells a message that names its stream, kind and number, but cannot be used, from an unreadable one. */
+export function readMediaMessage(bytes: Uint8Array): MediaResult<ReadMessage> {
   if (bytes.byteLength < MEDIA_HEADER_BYTES) return refused('truncated')
   const view = viewOf(bytes)
-  const headerLength = view.getUint16(2)
-  if (headerLength < MEDIA_HEADER_BYTES) return refused('bad-header-length')
-  if (headerLength > bytes.byteLength) return refused('truncated')
   const kind = kindOf(view.getUint8(0))
   if (kind === null) return refused('unknown-kind')
-  const payload = bytes.subarray(headerLength)
-  if (payload.byteLength === 0) return refused('empty')
-  if (payload.byteLength > MEDIA_KIND_MAX_BYTES[kind]) return refused('too-large')
   const stream = view.getUint16(18)
   if (stream === 0) return refused('malformed')
-  const flags = view.getUint8(1)
+  const bits = view.getUint8(1)
+  const flags: MediaFlags = {
+    keyframe: (bits & FLAG_BITS.keyframe) !== 0,
+    discontinuity: (bits & FLAG_BITS.discontinuity) !== 0,
+    burst: (bits & FLAG_BITS.burst) !== 0,
+    still: (bits & FLAG_BITS.still) !== 0,
+    more: (bits & FLAG_BITS.more) !== 0,
+  }
+  const headerLength = view.getUint16(2)
   return taken({
     header: {
       kind,
-      flags: {
-        keyframe: (flags & FLAG_BITS.keyframe) !== 0,
-        discontinuity: (flags & FLAG_BITS.discontinuity) !== 0,
-        burst: (flags & FLAG_BITS.burst) !== 0,
-        still: (flags & FLAG_BITS.still) !== 0,
-        more: (flags & FLAG_BITS.more) !== 0,
-      },
+      flags,
       seq: view.getUint32(4),
       timeMs: view.getUint32(8),
       ptsMinusDtsMs: view.getUint16(12),
@@ -158,6 +190,15 @@ export function decodeMediaMessage(bytes: Uint8Array): MediaResult<MediaMessage>
       run: view.getUint16(16),
       stream,
     },
-    payload,
+    payload: bytes.subarray(headerLength),
+    refusal: payloadRefusal(bytes, headerLength, kind, flags.more),
   })
+}
+
+/** Reads one message, or one piece of a message. The payload is a view, not a copy. */
+export function decodeMediaMessage(bytes: Uint8Array): MediaResult<MediaMessage> {
+  const read = readMediaMessage(bytes)
+  if (!read.ok) return read
+  const { header, payload, refusal } = read.value
+  return refusal === null ? taken({ header, payload }) : refused(refusal)
 }

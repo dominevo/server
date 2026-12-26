@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { CamProfileSchema } from '../capabilities/schemas/streaming-shared.js'
 import { CODEC_STRING, MAX_CODEC_STRING } from './payloads.js'
 
-/** Chosen by the page, unique on its connection while the stream is open. */
+/** Chosen by the page, never reused on a connection: what is still on the way belongs to nobody else. */
 export const MediaStreamIdSchema = z.number().int().min(1).max(0xffff)
 export const MediaCounter32Schema = z.number().int().min(0).max(0xffff_ffff)
 export const MediaCounter16Schema = z.number().int().min(0).max(0xffff)
@@ -27,10 +27,10 @@ export const MediaRateSchema = z
   .refine((rate) => Math.abs(rate) >= MEDIA_MIN_RATE)
 
 /**
- * A reason word. Hub and page are released apart, so a word the reader does not know becomes
- * `other`: the refusal or the end it explains must never be lost with it.
+ * One of a list of words. Hub and page are released apart, so a word the reader does not know becomes
+ * `other`: the message that carries it must never be lost with it.
  */
-export function openReasonSchema<const T extends readonly [string, ...string[]]>(words: T) {
+export function openWordSchema<const T extends readonly string[]>(words: T) {
   return z.union([
     z.enum(words),
     z
@@ -40,3 +40,6 @@ export function openReasonSchema<const T extends readonly [string, ...string[]]>
       .transform((): 'other' => 'other'),
   ])
 }
+
+/** A field a message can do without: a value the reader cannot use is left out, the message stays. */
+export const droppable = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined)

@@ -9,7 +9,7 @@
  * Video unit: one picture, per NAL u32 length and the NAL.
  * Audio frame: one AAC frame without a transport header. Still: a JPEG. Voice: mu-law samples.
  */
-import { MEDIA_UNIT_MAX_BYTES } from './limits.js'
+import { MEDIA_MAX_NALS, MEDIA_UNIT_MAX_BYTES } from './limits.js'
 import { type MediaResult, refused, requireInteger, taken, viewOf } from './result.js'
 
 export type MediaVideoCodec = 'h264' | 'h265'
@@ -146,6 +146,7 @@ export function decodeAudioConfig(bytes: Uint8Array): MediaResult<AudioConfig> {
 
 /** NAL units without start codes -> the payload of a video unit. */
 export function joinNalUnits(nals: readonly Uint8Array[]): Uint8Array {
+  requireInteger('number of NALs', nals.length, 1, MEDIA_MAX_NALS)
   const size = nals.reduce(
     (sum, nal) => sum + 4 + requireInteger('NAL', nal.byteLength, 1, MEDIA_UNIT_MAX_BYTES),
     0,
@@ -171,6 +172,7 @@ export function splitNalUnits(unit: Uint8Array): MediaResult<readonly Uint8Array
     if (at + 4 > unit.byteLength) return refused('truncated')
     const length = view.getUint32(at)
     if (length === 0) return refused('malformed')
+    if (nals.length === MEDIA_MAX_NALS) return refused('too-many-nals')
     if (at + 4 + length > unit.byteLength) return refused('truncated')
     nals.push(unit.subarray(at + 4, at + 4 + length))
     at += 4 + length

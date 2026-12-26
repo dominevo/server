@@ -3,7 +3,7 @@
  * lost. A data channel has no close code: there `bye` is the only carrier of the reason.
  */
 import { z } from 'zod'
-import { openReasonSchema } from './message-fields.js'
+import { openWordSchema } from './message-fields.js'
 
 export const MEDIA_CLOSE_CODES = {
   normal: 1000,
@@ -18,7 +18,7 @@ export const MEDIA_CLOSE_CODES = {
   'protocol-error': 4006,
 } as const
 
-export const MediaByeReasonSchema = openReasonSchema([
+export const MediaByeReasonSchema = openWordSchema([
   'normal',
   'access-changed',
   'signed-out',

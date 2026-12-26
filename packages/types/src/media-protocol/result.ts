@@ -8,6 +8,7 @@ export type MediaRefusalReason =
   | 'too-large'
   | 'too-many-pieces'
   | 'too-much-waiting'
+  | 'too-many-nals'
   | 'unknown-codec'
   | 'malformed'
   | 'not-a-sequence-set'

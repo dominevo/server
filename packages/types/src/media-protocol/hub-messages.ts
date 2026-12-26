@@ -11,7 +11,8 @@ import {
   MediaPositionSchema,
   MediaRateSchema,
   MediaStreamIdSchema,
-  openReasonSchema,
+  droppable,
+  openWordSchema,
 } from './message-fields.js'
 import { type MediaTextResult, decodeMediaText } from './message-text.js'
 
@@ -20,7 +21,7 @@ export const MediaLimitsSchema = z.object({ streams: z.number().int().positive()
 export type MediaLimits = z.infer<typeof MediaLimitsSchema>
 
 /** The words of the live and talk planes, and what only this protocol can refuse. */
-export const MediaRefusalWordSchema = openReasonSchema([
+export const MediaRefusalWordSchema = openWordSchema([
   ...WATCH_TALK_REFUSAL_REASONS,
   /** The device said no, and there is no stream or conversion for it. */
   'codec-unsupported',
@@ -33,16 +34,21 @@ export type MediaRefusalWord = z.infer<typeof MediaRefusalWordSchema>
 
 const onStream = { stream: MediaStreamIdSchema }
 
+const KnownProfilesSchema = z
+  .array(z.string())
+  .max(32)
+  .transform((words) => CamProfileSchema.options.filter((profile) => words.includes(profile)))
+
 /** What is on the wire now. Quality menu and notices are drawn from it. */
 const servedPicture = {
   /** `null` for a file that has no quality of its own. */
-  served: CamProfileSchema.nullable(),
-  codecPath: z.enum(['as-is', 'lower-stream', 'converted']),
+  served: openWordSchema(CamProfileSchema.options).nullable(),
+  codecPath: openWordSchema(['as-is', 'lower-stream', 'converted']),
   /** Smaller than asked for a while: the full quality comes back by itself. */
-  reduced: openReasonSchema(['detection-busy', 'conversion-starting']).nullable(),
+  reduced: openWordSchema(['detection-busy', 'conversion-starting']).nullable(),
 }
 
-const SilenceReasonSchema = openReasonSchema([
+const SilenceReasonSchema = openWordSchema([
   'not-asked',
   'no-track',
   'unsupported-codec',
@@ -58,8 +64,8 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('opened'),
     ...onStream,
-    /** The qualities this camera has. */
-    profiles: z.array(CamProfileSchema),
+    /** The qualities this camera has; one the reader does not know is left out. */
+    profiles: KnownProfilesSchema,
     ...servedPicture,
     /** Is there sound to ask for, can the camera be talked to, are there recordings. */
     audio: z.boolean(),
@@ -75,15 +81,15 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     /** Take the whole view to the other transport. `false`: show the reason, or ask again. */
     fallback: z.boolean(),
     /** `codec-unasked` and `codec-unsupported`: which one. */
-    codec: MediaCodecStringSchema.optional(),
+    codec: droppable(MediaCodecStringSchema),
     /** `battery-asleep`: an `open` with `intent: 'play'` would wake it. */
-    wakeable: z.boolean().optional(),
-    retryAfterS: z.number().int().positive().optional(),
+    wakeable: droppable(z.boolean()),
+    retryAfterS: droppable(z.number().int().positive()),
   }),
   z.object({
     t: z.literal('state'),
     ...onStream,
-    state: openReasonSchema(['waking', 'loading', 'converting', 'live', 'playing', 'paused']),
+    state: openWordSchema(['waking', 'loading', 'converting', 'live', 'playing', 'paused']),
   }),
   /** What the attach cost and gave, once per attach. */
   z.object({
@@ -92,7 +98,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     burstMs: MediaDurationSchema,
     burstBytes: MediaDurationSchema,
     drainMs: MediaDurationSchema,
-    source: openReasonSchema(['current-gop', 'next-keyframe', 'recorded', 'clip']),
+    source: openWordSchema(['current-gop', 'next-keyframe', 'recorded', 'clip']),
   }),
   /**
    * A new source, position or speed. The moment of a picture of this run is
@@ -102,7 +108,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     t: z.literal('run'),
     ...onStream,
     run: MediaCounter16Schema,
-    source: z.enum(['live', 'recorded', 'clip']),
+    source: openWordSchema(['live', 'recorded', 'clip']),
     atMs: MediaPositionSchema,
     rate: MediaRateSchema,
     ptsBase: MediaCounter32Schema,
@@ -126,7 +132,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('ended'),
     ...onStream,
-    reason: openReasonSchema(['closed', 'clip-end', 'recording-end', 'source-lost', 'failed']),
+    reason: openWordSchema(['closed', 'clip-end', 'recording-end', 'source-lost', 'failed']),
     fallback: z.boolean(),
   }),
   z.object({
@@ -137,7 +143,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     audio: z.boolean(),
     audioReason: SilenceReasonSchema.nullable(),
     /** The provider says the file did not arrive whole; `null` when it does not say so. */
-    incomplete: openReasonSchema(['stream-short', 'stream-empty']).nullable(),
+    incomplete: openWordSchema(['stream-short', 'stream-empty']).nullable(),
   }),
   /** Whether sound is being sent, each time that changes. */
   z.object({
@@ -154,7 +160,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('talk.ended'),
     ...onStream,
-    reason: openReasonSchema([
+    reason: openWordSchema([
       'stopped',
       'silence',
       'time-limit',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MEDIA_CLOSE_CODES, mediaByeReasonOf } from '../close.js'
+import { decodeMediaMessage, encodeMediaMessage, wrapMediaRun } from '../header.js'
 import { type HubMessage, decodeHubMessage } from '../hub-messages.js'
 import { MEDIA_TEXT_MAX_CHARS } from '../limits.js'
 import { encodeMediaText } from '../message-text.js'
@@ -155,16 +156,119 @@ describe('text messages', () => {
     expect(decodePageMessage(text).ok).toBe(true)
   })
 
-  it('names a message it does not know, so the caller can skip it, and ignores later fields', () => {
-    expect(decodePageMessage('{"t":"zoom","stream":1}')).toEqual({
+  it('hands back what is needed to answer a message it does not know, or cannot take', () => {
+    expect(decodePageMessage('{"t":"zoom","stream":3}')).toEqual({
       ok: false,
       reason: 'unknown-message',
+      command: 'zoom',
+      stream: 3,
     })
-    expect(decodeHubMessage('{"t":"open"}')).toEqual({ ok: false, reason: 'unknown-message' })
+    expect(decodePageMessage('{"t":"setProfile","stream":3,"profile":"ultra"}')).toEqual({
+      ok: false,
+      reason: 'invalid',
+      field: 'profile',
+      command: 'setProfile',
+      stream: 3,
+    })
+    for (const stream of ['0', '65536', '"3"', '1.5', 'null']) {
+      expect(decodePageMessage(`{"t":"zoom","stream":${stream}}`)).toEqual({
+        ok: false,
+        reason: 'unknown-message',
+        command: 'zoom',
+      })
+    }
+    const long = decodePageMessage(JSON.stringify({ t: 'z'.repeat(500), stream: 3 }))
+    if (long.ok || long.command === undefined || long.stream === undefined)
+      throw new Error('no answer')
+    const answer: HubMessage = {
+      t: 'refused',
+      stream: long.stream,
+      command: long.command,
+      reason: 'command-unsupported',
+      fallback: true,
+    }
+    expect(long.command).toBe('z'.repeat(64))
+    expect(decodeHubMessage(encodeMediaText(answer))).toEqual({ ok: true, value: answer })
+  })
+
+  it('ignores fields it does not know', () => {
     expect(decodeHubMessage('{"t":"pong","id":1,"later":true}')).toEqual({
       ok: true,
       value: { t: 'pong', id: 1 },
     })
+  })
+
+  it('keeps an `opened` with words newer than the reader', () => {
+    const later = {
+      t: 'opened',
+      stream: 1,
+      profiles: ['ultra', 'low', 'high'],
+      served: 'ultra',
+      codecPath: 'repackaged',
+      reduced: 'moon-phase',
+      audio: true,
+      talk: false,
+      recorded: true,
+    }
+    expect(decodeHubMessage(JSON.stringify(later))).toEqual({
+      ok: true,
+      value: {
+        ...later,
+        profiles: ['high', 'low'],
+        served: 'other',
+        codecPath: 'other',
+        reduced: 'other',
+      },
+    })
+  })
+
+  it('keeps a `run` whose source is newer than the reader', () => {
+    const later = { t: 'run', stream: 1, run: 1, source: 'prebuffer', atMs: 0, rate: 1, ptsBase: 0 }
+    expect(decodeHubMessage(JSON.stringify(later))).toEqual({
+      ok: true,
+      value: { ...later, source: 'other' },
+    })
+  })
+
+  it.each([
+    ['codec', ''],
+    ['codec', 7],
+    ['retryAfterS', 0],
+    ['retryAfterS', 'soon'],
+    ['wakeable', 'yes'],
+  ])('keeps a refusal without its unusable %s (%j)', (field, value) => {
+    const kept = { t: 'refused', stream: 1, command: 'open', reason: 'busy', fallback: true }
+    const result = decodeHubMessage(JSON.stringify({ ...kept, [field]: value }))
+    expect(result).toEqual({ ok: true, value: kept })
+  })
+
+  it('keeps a gesture without the parts that are only for the log', () => {
+    expect(
+      decodePageMessage('{"t":"scrubTo","stream":1,"atMs":5,"mode":"later","velocity":"x"}'),
+    ).toEqual({
+      ok: true,
+      value: { t: 'scrubTo', stream: 1, atMs: 5 },
+    })
+    expect(decodePageMessage('{"t":"scrubCommit","stream":1,"atMs":5,"dragId":""}')).toEqual({
+      ok: true,
+      value: { t: 'scrubCommit', stream: 1, atMs: 5 },
+    })
+  })
+
+  it('writes a run number as the binary header does', () => {
+    const run = 65536 + 3
+    const text = decodeHubMessage(
+      encodeMediaText({ t: 'run', stream: 1, run, source: 'live', atMs: 0, rate: 1, ptsBase: 0 }),
+    )
+    const binary = decodeMediaMessage(
+      encodeMediaMessage(
+        { kind: 'voice', seq: 0, timeMs: 0, epoch: 0, run, stream: 1 },
+        Uint8Array.of(1),
+      ),
+    )
+    expect(text).toMatchObject({ ok: true, value: { run: 3 } })
+    expect(binary).toMatchObject({ ok: true, value: { header: { run: 3 } } })
+    expect(wrapMediaRun(run)).toBe(3)
   })
 
   it('keeps a refusal whose reason is newer than the reader', () => {
@@ -214,6 +318,8 @@ describe('text messages', () => {
       ok: false,
       reason: 'invalid',
       field: 'talkSid',
+      command: 'talk.start',
+      stream: 1,
     })
   })
 })

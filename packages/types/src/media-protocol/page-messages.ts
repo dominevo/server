@@ -10,6 +10,7 @@ import {
   MediaQualitySchema,
   MediaRateSchema,
   MediaStreamIdSchema,
+  droppable,
 } from './message-fields.js'
 import { type MediaTextResult, decodeMediaText } from './message-text.js'
 
@@ -67,7 +68,10 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('ack'),
     ...onStream,
-    /** The newest message of the stream taken, of any kind. */
+    /**
+     * The newest `video-unit` taken, whole. Pictures only: sound and stills overtake the pieces of
+     * a picture, so their numbers say nothing about the pictures before them.
+     */
     seq: MediaCounter32Schema,
     /** Picture time waiting in the page. */
     bufferMs: MediaDurationSchema,
@@ -76,20 +80,20 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('setAudio'), ...onStream, on: z.boolean() }),
   z.object({ t: z.literal('keyframe'), ...onStream }),
   z.object({ t: z.literal('warm'), ...onStream, atMs: MediaPositionSchema }),
-  z.object({ t: z.literal('scrubStart'), ...onStream, dragId: GestureIdSchema.optional() }),
+  z.object({ t: z.literal('scrubStart'), ...onStream, dragId: droppable(GestureIdSchema) }),
   z.object({
     t: z.literal('scrubTo'),
     ...onStream,
     atMs: MediaPositionSchema,
     /** How the finger was read (jog dial or absolute) and its speed in CSS px/s: for the log. */
-    mode: z.enum(['fine', 'coarse']).optional(),
-    velocity: z.number().optional(),
+    mode: droppable(z.enum(['fine', 'coarse'])),
+    velocity: droppable(z.number()),
   }),
   z.object({
     t: z.literal('scrubCommit'),
     ...onStream,
     atMs: MediaPositionSchema,
-    dragId: GestureIdSchema.optional(),
+    dragId: droppable(GestureIdSchema),
   }),
   z.object({ t: z.literal('seek'), ...onStream, atMs: MediaPositionSchema }),
   z.object({ t: z.literal('setRate'), ...onStream, rate: MediaRateSchema }),
@@ -99,7 +103,7 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
     t: z.literal('step'),
     ...onStream,
     dir: z.union([z.literal(1), z.literal(-1)]),
-    stepId: GestureIdSchema.optional(),
+    stepId: droppable(GestureIdSchema),
   }),
   z.object({ t: z.literal('goLive'), ...onStream }),
   /** `talkSid`: the session the gated talk request opened. */
