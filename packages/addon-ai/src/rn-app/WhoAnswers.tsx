@@ -19,13 +19,12 @@ import type { ChatView } from './use-chat-session.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 
-function WhoPill({
-  who,
-  onPress,
-}: {
+interface WhoPillProps {
   readonly who: Who
   readonly onPress: () => void
-}): React.JSX.Element {
+}
+
+function WhoPill({ who, onPress }: WhoPillProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
   const device = useDeviceNoun()
@@ -54,7 +53,11 @@ function WhoPill({
   )
 }
 
-export function WhoAnswers({ view }: { readonly view: ChatView }): React.JSX.Element {
+export interface WhoAnswersProps {
+  readonly view: ChatView
+}
+
+export function WhoAnswers({ view }: WhoAnswersProps): React.JSX.Element {
   const { late, askAgain, openSettings } = view
   const { run } = view.state
   // While an answer is written, who writes it; a choice changed meanwhile is for the next one.

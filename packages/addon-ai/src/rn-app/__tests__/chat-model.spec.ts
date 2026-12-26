@@ -127,7 +127,7 @@ describe('the answer', () => {
   it('a limit remembers which one it is and when it starts again', () => {
     const state = settle(play(say('ciao')), { status: 'limit-reached', retryAfterMs: 60_000 }, 1000)
     expect(lastAnswer(state)).toMatchObject({
-      end: { kind: 'failed', limit: { kind: 'minute', startsAgainAt: 61_000 } },
+      end: { kind: 'failed', limit: { kind: 'minute', passesAt: 61_000 } },
     })
     const never = settle(play(say('ciao')), { status: 'limit-reached', retryAfterMs: null }, 1000)
     expect(lastAnswer(never)).toMatchObject({ end: { limit: { kind: 'unknown' } } })
@@ -195,6 +195,68 @@ describe('redo', () => {
     const state = settle(redone, { status: 'too-long', limits: LIMITS })
     expect(state.draft).toBe('')
     expect(state.exchanges).toHaveLength(1)
+  })
+})
+
+describe('a redo that brings no answer', () => {
+  const good = answered('uno', 'A')
+  const redo = (from = good): ChatState =>
+    reduceChat(from, { type: 'redone', now: 5, reach: 'hub-local' })
+  const failures: readonly AiFailure[] = [
+    { status: 'limit-reached', retryAfterMs: 60_000 },
+    { status: 'busy' },
+    { status: 'unavailable', reason: 'hub-unreachable' },
+    { status: 'too-long', limits: LIMITS },
+    { status: 'consent-needed', reach: 'hub-cloud' },
+  ]
+
+  it('puts the answer it was to replace back, and says why', () => {
+    for (const failure of failures) {
+      const state = settle(redo(), failure, 1000)
+      expect(state.exchanges).toEqual(good.exchanges)
+      expect(state).toMatchObject({
+        run: null,
+        draft: '',
+        notice: { kind: 'kept', end: { failure } },
+      })
+    }
+    expect(settle(redo(), { status: 'limit-reached', retryAfterMs: 60_000 }, 1000)).toMatchObject({
+      notice: { end: { limit: { kind: 'minute', passesAt: 61_000 } } },
+    })
+    // An answer without a word is none either.
+    expect(settle(redo(), done(' ')).exchanges).toEqual(good.exchanges)
+  })
+
+  it('also when it is stopped before the first word, by the person or by the shell', () => {
+    for (const state of [
+      reduceChat(redo(), { type: 'stopped' }),
+      settle(redo(), { status: 'cancelled' }),
+    ]) {
+      expect(state.exchanges).toEqual(good.exchanges)
+      expect(state).toMatchObject({ run: null, notice: { kind: 'kept', end: { kind: 'stopped' } } })
+    }
+  })
+
+  it('goes with the next message, as it did before', () => {
+    const state = settle(redo(), { status: 'too-long', limits: LIMITS })
+    expect(turnsToAsk(play(say('due'), state))).toEqual([
+      { role: 'person', text: 'uno' },
+      { role: 'assistant', text: 'A' },
+      { role: 'person', text: 'due' },
+    ])
+  })
+
+  it('keeps the new words when some had arrived', () => {
+    const state = reduceChat(write(redo(), 'Nuova'), { type: 'stopped' })
+    expect(lastAnswer(state)).toMatchObject({ text: 'Nuova', end: { kind: 'stopped' } })
+    expect(state.notice).toBeNull()
+  })
+
+  it('had no words to put back: the new reason takes the place of the old one', () => {
+    const empty = settle(play(say('uno')), { status: 'busy' })
+    const state = settle(redo(empty), { status: 'limit-reached', retryAfterMs: null })
+    expect(lastAnswer(state)).toMatchObject({ end: { failure: { status: 'limit-reached' } } })
+    expect(state.notice).toBeNull()
   })
 })
 

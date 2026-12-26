@@ -5,6 +5,7 @@
  *   changes nothing, so an answer lands in the chat that asked or nowhere.
  * - The text typed is never lost: a message no engine took (`too-long`, `consent-needed`) goes back to the field,
  *   unless the field already holds another text or the run was a redo; then the reason stays under the message.
+ * - An answer is never lost to a redo that brings none: it comes back, and the reason is said at the field.
  * - Nothing here is stored, logged or sent.
  */
 import type {
@@ -17,6 +18,16 @@ import type {
 } from '@dominevo/viewer-kit'
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
 
+/** An end that may come without a word. */
+export type KeptEnd =
+  | { readonly kind: 'stopped' }
+  | {
+      readonly kind: 'failed'
+      readonly failure: AiFailure
+      /** Set when a limit is why. */
+      readonly limit: ReachedLimit | null
+    }
+
 export type AnswerEnd =
   | {
       readonly kind: 'done'
@@ -27,13 +38,7 @@ export type AnswerEnd =
       /** How many of the oldest messages the engine did not get. */
       readonly droppedTurns: number
     }
-  | { readonly kind: 'stopped' }
-  | {
-      readonly kind: 'failed'
-      readonly failure: AiFailure
-      /** Set when a limit is why. */
-      readonly limit: ReachedLimit | null
-    }
+  | KeptEnd
 
 export type Answer =
   | { readonly phase: 'waiting'; readonly since: number }
@@ -57,11 +62,15 @@ export type ChatNotice =
   | { readonly kind: 'consent' }
   /** Nobody can answer right now: the words come from who could, as it is when they are drawn. */
   | { readonly kind: 'nobody' }
+  /** The answer asked again did not come, and the one before is back. */
+  | { readonly kind: 'kept'; readonly end: KeptEnd }
 
 export interface ChatRun {
   readonly id: number
   readonly startedAt: number
   readonly redo: boolean
+  /** The answer a redo is to replace, when it had words: back in its place if the run ends without any. */
+  readonly replaced: Answer | null
   /** Where the engine it was given is, whatever the choice becomes meanwhile. */
   readonly reach: AiReach
 }
@@ -142,10 +151,13 @@ function withLastAnswer(state: ChatState, answer: Answer): ChatState {
   return { ...state, exchanges: [...state.exchanges.slice(0, -1), { ...last, answer }] }
 }
 
-/** The last answer ends with the text it had. */
-function ended(state: ChatState, end: AnswerEnd): ChatState {
+/** The last answer ends with the text it had; without any, the one it was to replace comes back. */
+function ended(state: ChatState, end: KeptEnd): ChatState {
   const last = state.exchanges.at(-1)
   const text = last === undefined ? '' : answerText(last.answer)
+  const replaced = state.run?.replaced ?? null
+  if (text === '' && replaced !== null)
+    return { ...withLastAnswer(state, replaced), run: null, notice: { kind: 'kept', end } }
   return { ...withLastAnswer(state, { phase: 'ended', text, end }), run: null }
 }
 
@@ -216,17 +228,26 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         draft: '',
         notice: null,
         exchanges: [...state.exchanges, exchange],
-        run: { id: state.nextId + 1, startedAt: event.now, redo: false, reach: event.reach },
+        run: {
+          id: state.nextId + 1,
+          startedAt: event.now,
+          redo: false,
+          replaced: null,
+          reach: event.reach,
+        },
       }
     }
-    case 'redone':
-      if (state.run !== null || state.exchanges.length === 0) return state
+    case 'redone': {
+      const last = state.exchanges.at(-1)
+      if (state.run !== null || last === undefined) return state
+      const replaced = answerText(last.answer) === '' ? null : last.answer
       return {
         ...withLastAnswer(state, { phase: 'waiting', since: event.now }),
         nextId: state.nextId + 1,
         notice: null,
-        run: { id: state.nextId, startedAt: event.now, redo: true, reach: event.reach },
+        run: { id: state.nextId, startedAt: event.now, redo: true, replaced, reach: event.reach },
       }
+    }
     case 'progress':
       if (state.run?.id !== event.runId || event.progress.text === '') return state
       return withLastAnswer(state, { phase: 'writing', text: event.progress.text })

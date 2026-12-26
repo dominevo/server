@@ -240,12 +240,14 @@ The text-only Chat of the viewer: a React Native plugin (`docs/architecture/nati
   hub's, and every person would read "No assistant can answer here". The flag goes on after that viewer is out.
 - **Limits.** `chat-limit.ts` tells the limit of a minute from the one of the day by how long it lasts, because the
   viewer does not hand on the hub's `limit`. The day starts again at midnight UTC, shown in the person's own time.
+  Whether a limit has passed is judged by the wait alone, never by that midnight: the clock of a phone may be wrong.
 - **It talks to the shell's assistant and to nothing else** (`useKitAi`). Who answers, consent, limits and the choice
   of engine are the shell's; the app draws what the kit answers. It has no cap call, store, file or log:
   `__tests__/privacy.spec.ts` fails on the first one.
 - **The model is apart from the screens.** `chat-model.ts` is a pure reducer (one run at a time, every event carries
   its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
-  React, so a second tap on Send finds the first one's run already there. The screens only draw.
+  React, so a second tap on Send finds the first one's run already there. The screens only draw. A redo that ends
+  without a word puts the answer it was to replace back, and says why above the field.
 - **Leaving ends it.** The app does not use `useKitKeepFrame`: closing it unmounts the screen, which stops the run and
   forgets the conversation. So does signing out or another person, also in a frame that stays mounted
   (`use-person-gone.ts`). The limit: the kit names no person, so the app watches the kit's per-person store, which is

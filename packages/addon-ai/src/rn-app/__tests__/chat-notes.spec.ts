@@ -61,8 +61,13 @@ describe('every state has its words, in both languages', () => {
       { kind: 'too-long', maxChars: null },
       { kind: 'too-long', maxChars: 10 },
       { kind: 'nobody' },
+      { kind: 'kept', end: { kind: 'stopped' } },
+      ...FAILURES.map((failure) => ({
+        kind: 'kept' as const,
+        end: { kind: 'failed' as const, failure, limit: null },
+      })),
     ] as const) {
-      const note = noticeNote(notice, { kind: 'checking' }, false)
+      const note = noticeNote(notice, { kind: 'checking' }, NOW, 'it', false)
       expect(note).not.toBeNull()
       if (note !== null) hasWords(note)
     }
@@ -80,7 +85,7 @@ describe('every state has its words, in both languages', () => {
 describe('which limit was reached, and when it starts again', () => {
   const EVENING = Date.UTC(2026, 11, 26, 18, 0, 0)
   const MIDNIGHT = Date.UTC(2026, 11, 27)
-  const today: ReachedLimit = { kind: 'day', startsAgainAt: MIDNIGHT }
+  const today: ReachedLimit = { kind: 'day', passesAt: MIDNIGHT, startsAgainAt: MIDNIGHT }
   const wordsIn = (zone: string, now: number, limit: ReachedLimit = today): Note => {
     vi.stubEnv('TZ', zone)
     return limitNote(limit, now, 'it')
@@ -90,7 +95,7 @@ describe('which limit was reached, and when it starts again', () => {
   it('up to a minute is the limit of a minute, longer is the limit of the day', () => {
     expect(reachedLimit(60_000, EVENING)).toEqual({
       kind: 'minute',
-      startsAgainAt: EVENING + 60_000,
+      passesAt: EVENING + 60_000,
     })
     expect(reachedLimit(MIDNIGHT - EVENING, EVENING)).toEqual(today)
     expect(reachedLimit(null, EVENING)).toEqual({ kind: 'unknown' })
@@ -99,7 +104,22 @@ describe('which limit was reached, and when it starts again', () => {
   it('the day starts again at midnight UTC, not when the answer came plus the wait', () => {
     // The hub counted the wait before the answer travelled, and the clock of a phone may be wrong.
     for (const late of [1, 900, 4 * 60_000, -4 * 60_000])
-      expect(reachedLimit(MIDNIGHT - EVENING, EVENING + late)).toEqual(today)
+      expect(reachedLimit(MIDNIGHT - EVENING, EVENING + late)).toEqual({
+        ...today,
+        passesAt: MIDNIGHT + late,
+      })
+  })
+
+  it('a clock that is wrong here does not end the limit early or late', () => {
+    // Ahead by ten hours: past midnight here, with six hours still to wait. Behind by two: the other way round.
+    for (const wrong of [10 * 3_600_000, -2 * 3_600_000]) {
+      const here = EVENING + wrong
+      const limit = reachedLimit(MIDNIGHT - EVENING, here)
+      expect(wordsIn('Europe/Rome', here, limit)).toMatchObject({ vars: { time: '01:00' } })
+      const passes = here + (MIDNIGHT - EVENING)
+      expect(limitNote(limit, passes - 1, 'it').key).not.toBe('chat.limit.now')
+      expect(limitNote(limit, passes, 'it').key).toBe('chat.limit.now')
+    }
   })
 
   it("says it in the person's own time, with the day when it is not today", () => {
@@ -136,6 +156,40 @@ describe('which limit was reached, and when it starts again', () => {
     for (const zone of ['Europe/Rome', 'America/New_York'])
       for (const limit of [today, minute, { kind: 'unknown' }] as const)
         for (const now of [EVENING, MIDNIGHT]) hasWords(wordsIn(zone, now, limit))
+  })
+})
+
+describe('what can be done when nobody can answer', () => {
+  it('the hub has nobody for this person: the settings may choose another one, where there is one', () => {
+    for (const reason of ['hub-not-configured', 'hub-not-permitted'] as const) {
+      expect(unavailableNote(reason, false).action).toBe('settings')
+      expect(unavailableNote(reason, true).action).toBeNull()
+    }
+  })
+
+  it('no model for the chat at the hub: nothing is said about the device, which may be able to', () => {
+    for (const onWeb of [true, false])
+      for (const catalog of catalogs)
+        expect(catalog[unavailableNote('hub-not-configured', onWeb).key]).not.toContain(
+          '{{device}}',
+        )
+  })
+
+  it('nobody here: first the choice, then the model of the hub, and the app last, never in a browser', () => {
+    const next = (onWeb: boolean): readonly string[] =>
+      catalogs.map((catalog) => {
+        const note = unavailableNote('not-supported', onWeb)
+        expect(note.action).toBe('settings')
+        return catalog[note.nextKey ?? ''] ?? ''
+      })
+    const inOrder = [
+      /In the settings.*model.*update the app/i,
+      /Nelle impostazioni.*modello.*aggiorna l'app/i,
+    ]
+    inOrder.forEach((order, i) => expect(next(false)[i]).toMatch(order))
+    const inBrowser = [/In the settings.*model/, /Nelle impostazioni.*modello/]
+    inBrowser.forEach((order, i) => expect(next(true)[i]).toMatch(order))
+    for (const text of next(true)) expect(text).not.toMatch(/update|aggiorna/i)
   })
 })
 

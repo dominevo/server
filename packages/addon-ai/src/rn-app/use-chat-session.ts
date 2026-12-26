@@ -51,7 +51,7 @@ export function useChatSession(): ChatView {
   useEffect(() => () => session.leave(), [session])
   usePersonGone(session.leave)
 
-  // Asked in every render, as the kit wants it: `askAgain` is a render more, and the hub is read again.
+  // Asked in every render, as the kit wants it.
   const [asked, setAsked] = useState(0)
   const requirement = useMemo(() => chatRequirement([resolved]), [resolved])
   const answerer = answererOf(kitAi.availability(requirement))
@@ -67,12 +67,18 @@ export function useChatSession(): ChatView {
     }
   }, [checking, asked])
 
+  const askAgain = (): void => {
+    setAsked((count) => count + 1)
+    // The shell reads again only when it is asked from a tap; a render repeats what it knows.
+    if (checking) void kitAi.requestConsent(requirement)
+  }
+
   return {
     state,
     session,
     answerer,
     late: checking && lateFor === asked,
-    askAgain: () => setAsked((count) => count + 1),
+    askAgain,
     openSettings: () => kitAi.openSettings(),
   }
 }

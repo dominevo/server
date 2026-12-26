@@ -70,7 +70,10 @@ describe('who answers', () => {
     expect(view.queryByTestId('chat-unavailable')).toBeNull()
     act(() => vi.advanceTimersByTime(8_000))
     expect(it_('chat-unknown')).toContain('Non si sa ancora chi può rispondere.')
+    expect(host.engine.consentAsked).toBe(0)
     press('chat-unknown-action')
+    // Drawing again asks nobody: only this makes the shell read again.
+    expect(host.engine.consentAsked).toBe(1)
     expect(view.getByTestId('chat-checking')).toBeTruthy()
     host.engine.answer = host.engine.ready()
     act(bump)
@@ -84,6 +87,13 @@ describe('who answers', () => {
     expect(it_('chat-unavailable')).toContain("Chi amministra l'hub può sceglierne uno")
     type('ciao')
     expect(isOff('chat-send')).toBe(true)
+  })
+
+  it('a hub that cannot be reached is looked at again without a question about consent', () => {
+    host.engine.answer = { state: 'unavailable', reason: 'hub-unreachable' }
+    mount()
+    press('chat-unavailable-action')
+    expect(host.engine.consentAsked).toBe(0)
   })
 
   it('a choice of the person is changed in the settings of the shell', () => {
@@ -114,6 +124,21 @@ describe('a limit', () => {
     act(() => vi.advanceTimersByTime(1_000))
     expect(it_('chat-failed')).toContain('Ora puoi riprovare.')
     expect(host.engine.runs).toHaveLength(1)
+  })
+
+  it('reached by a redo: the answer stays, and the reason above the field changes by itself too', async () => {
+    vi.useFakeTimers()
+    mount()
+    await answered('ciao', 'Ciao!')
+    fireEvent.contextMenu(view.getByTestId('chat-answer-text'))
+    await happens(() => press('action-redo'))
+    expect(host.engine.runs).toHaveLength(2)
+    await happens(() => host.engine.fail({ status: 'limit-reached', retryAfterMs: 30_000 }))
+    expect(it_('chat-answer-text')).toBe('Ciao!')
+    expect(view.queryByTestId('chat-failed')).toBeNull()
+    expect(it_('chat-notice')).toContain('Hai inviato troppi messaggi in un minuto.')
+    act(() => vi.advanceTimersByTime(30_000))
+    expect(it_('chat-notice')).toContain('Ora puoi riprovare.')
   })
 })
 

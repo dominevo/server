@@ -5,7 +5,7 @@
 import type { AiFailure, AiUnavailableReason, KitTextVars } from '@dominevo/viewer-kit'
 import type { Answerer } from './chat-answerer.js'
 import type { ReachedLimit } from './chat-limit.js'
-import type { ChatNotice } from './chat-model.js'
+import type { ChatNotice, KeptEnd } from './chat-model.js'
 
 export type NoteAction = 'retry' | 'settings'
 
@@ -21,7 +21,7 @@ export interface Note {
 export function limitNote(limit: ReachedLimit, now: number, locale: string): Note {
   const action = 'retry'
   if (limit.kind === 'unknown') return { key: 'chat.limit.later', action }
-  if (limit.startsAgainAt <= now) return { key: 'chat.limit.now', action }
+  if (limit.passesAt <= now) return { key: 'chat.limit.now', action }
   if (limit.kind === 'minute') return { key: 'chat.limit.minute', action }
   const at = new Date(limit.startsAgainAt)
   const time = at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -37,6 +37,12 @@ const BY_SETTINGS: ReadonlySet<AiUnavailableReason> = new Set([
   'language-not-supported',
   'excluded-by-choice',
   'switched-off',
+  'not-supported',
+])
+/** What the hub has not for this person: where the device may have a model of its own, the choice can change it. */
+const BY_CHOICE: ReadonlySet<AiUnavailableReason> = new Set([
+  'hub-not-configured',
+  'hub-not-permitted',
 ])
 /** What may pass by itself: worth asking again. The others change only when somebody does something. */
 const BY_RETRY: ReadonlySet<AiUnavailableReason> = new Set([
@@ -44,17 +50,18 @@ const BY_RETRY: ReadonlySet<AiUnavailableReason> = new Set([
   'hub-session-renewing',
 ])
 
-/** `onWeb`: a browser has no model of its own, so nothing is said about it. */
+function actionOn(reason: AiUnavailableReason, onWeb: boolean): NoteAction | null {
+  if (BY_SETTINGS.has(reason) || (!onWeb && BY_CHOICE.has(reason))) return 'settings'
+  return BY_RETRY.has(reason) ? 'retry' : null
+}
+
+/** `onWeb`: a browser has no model of its own, and always the app of its hub: there is nothing to update. */
 export function unavailableNote(reason: AiUnavailableReason, onWeb: boolean): Note {
   // The chat has no photos; a host that says so anyway is told as the plain "nobody can".
   const told = reason === 'images-not-supported' ? 'not-supported' : reason
   const key = `chat.none.${told}`
-  const web = onWeb && told === 'hub-not-configured' ? '.web' : ''
-  return {
-    key: `${key}${web}`,
-    nextKey: `${key}.next`,
-    action: BY_SETTINGS.has(told) ? 'settings' : BY_RETRY.has(told) ? 'retry' : null,
-  }
+  const web = onWeb && told === 'not-supported' ? '.web' : ''
+  return { key, nextKey: `${key}.next${web}`, action: actionOn(told, onWeb) }
 }
 
 export interface FailedRun {
@@ -113,9 +120,22 @@ export function nobodyNote(answerer: Answerer, onWeb: boolean): Note | null {
   }
 }
 
-/** Why a message was not sent; `null` once the reason has passed. */
-export function noticeNote(notice: ChatNotice, answerer: Answerer, onWeb: boolean): Note | null {
+/** Why the answer asked again did not come: the one before is still there. */
+function keptNote(end: KeptEnd, now: number, locale: string, onWeb: boolean): Note {
+  if (end.kind === 'stopped') return { key: 'chat.stopped', action: null }
+  return failureNote({ ...end, partial: false }, now, locale, onWeb)
+}
+
+/** Why a message was not sent, or not answered again; `null` once the reason has passed. */
+export function noticeNote(
+  notice: ChatNotice,
+  answerer: Answerer,
+  now: number,
+  locale: string,
+  onWeb: boolean,
+): Note | null {
   if (notice.kind === 'nobody') return nobodyNote(answerer, onWeb)
+  if (notice.kind === 'kept') return keptNote(notice.end, now, locale, onWeb)
   if (notice.kind === 'consent') return { key: 'chat.notice.consent', action: null }
   if (notice.maxChars === null) return { key: 'chat.notice.tooLongFor', action: null }
   return { key: 'chat.notice.tooLong', vars: { max: notice.maxChars }, action: null }

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Composer } from './Composer.js'
 import { canRedo } from './chat-model.js'
 import { noticeNote } from './chat-notes.js'
+import { useDateLocale } from './kit-parts.js'
 import { NewChat } from './NewChat.js'
 import { SpokenStatus } from './SpokenStatus.js'
 import { Transcript } from './Transcript.js'
@@ -18,6 +19,7 @@ import { useChatSession } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
 import { useFollow } from './use-follow.js'
 import { useKeyboardOverlap } from './use-keyboard-overlap.js'
+import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
@@ -32,6 +34,7 @@ export function ChatScreen(): React.JSX.Element {
   const text = useChatText()
   const confirm = useConfirm()
   const insets = useSafeAreaInsets()
+  const locale = useDateLocale()
   const view = useChatSession()
   const { state, session, answerer } = view
   const root = useRef<ViewHandle | null>(null)
@@ -67,8 +70,10 @@ export function ChatScreen(): React.JSX.Element {
     input.current?.focus()
   }
 
+  const said = state.notice
+  usePassed(said?.kind === 'kept' && said.end.kind === 'failed' ? said.end.limit : null)
   const notice =
-    state.notice === null ? null : noticeNote(state.notice, answerer, Platform.OS === 'web')
+    said === null ? null : noticeNote(said, answerer, Date.now(), locale, Platform.OS === 'web')
   const fresh = state.exchanges.length === 0
   const loading = answerer.kind === 'checking'
   const nobody = answerer.kind === 'none' || view.late

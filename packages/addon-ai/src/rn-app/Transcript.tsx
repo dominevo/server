@@ -7,13 +7,12 @@ import type { Exchange } from './chat-model.js'
 import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
 
-function Question({
-  question,
-  ref,
-}: {
+interface QuestionProps {
   readonly question: string
   readonly ref: Ref<ViewHandle>
-}): React.JSX.Element {
+}
+
+function Question({ question, ref }: QuestionProps): React.JSX.Element {
   const { colors, mode } = useKitTheme()
   const text = useChatText()
   const backgroundColor = mode === 'dark' ? colors.neutralFill : colors.border
@@ -40,6 +39,12 @@ interface Actions {
 /** Where each drawn exchange begins, by its id. */
 type Places = Map<number, ViewHandle>
 
+interface ExchangeRowProps extends Actions {
+  readonly exchange: Exchange
+  readonly redoable: boolean
+  readonly places: Places
+}
+
 /** Drawn again only when its own exchange changes: a finished one never does. The actions must not change. */
 const ExchangeRow = memo(function ExchangeRow({
   exchange,
@@ -49,11 +54,7 @@ const ExchangeRow = memo(function ExchangeRow({
   onSettings,
   onMenu,
   onCopy,
-}: Actions & {
-  readonly exchange: Exchange
-  readonly redoable: boolean
-  readonly places: Places
-}): React.JSX.Element {
+}: ExchangeRowProps): React.JSX.Element {
   const { id } = exchange
   const place = useCallback(
     (view: ViewHandle | null) => void (view === null ? places.delete(id) : places.set(id, view)),

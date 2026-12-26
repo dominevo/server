@@ -6,7 +6,6 @@ import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { useEffect, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { whoOf } from './chat-answerer.js'
-import type { ReachedLimit } from './chat-limit.js'
 import type { AnswerEnd, Answer as ChatAnswer } from './chat-model.js'
 import { answerText } from './chat-model.js'
 import { failureNote, type NoteAction } from './chat-notes.js'
@@ -15,6 +14,7 @@ import { NoteCard } from './NoteCard.js'
 import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
+import { usePassed } from './use-passed.js'
 
 /** After this long without a word, say why it takes time. */
 const SLOW_MS = 3_000
@@ -39,28 +39,13 @@ function useSlow(since: number | null): boolean {
   return since !== null && slowSince === since
 }
 
-/** Draws again when a limit has passed: the card would go on saying that it has not. */
-function usePassed(limit: ReachedLimit | null): void {
-  const [, setPassed] = useState(false)
-  const at = limit === null || limit.kind === 'unknown' ? null : limit.startsAgainAt
-  useEffect(() => {
-    if (at === null) return undefined
-    const timer = setTimeout(() => setPassed(true), Math.max(0, at - Date.now()))
-    return () => {
-      clearTimeout(timer)
-      setPassed(false)
-    }
-  }, [at])
+interface EndLineProps {
+  readonly end: AnswerEnd
+  readonly onRedo: (() => void) | undefined
 }
 
 /** The small line under an answer. */
-function EndLine({
-  end,
-  onRedo,
-}: {
-  readonly end: AnswerEnd
-  readonly onRedo: (() => void) | undefined
-}): React.JSX.Element | null {
+function EndLine({ end, onRedo }: EndLineProps): React.JSX.Element | null {
   const { colors } = useKitTheme()
   const text = useChatText()
   const device = useDeviceNoun()
@@ -69,22 +54,23 @@ function EndLine({
   if (end.kind === 'failed') return null
   if (end.kind === 'stopped')
     return (
-      <Text testID="chat-stopped" style={muted}>
-        {text('chat.stopped')}
+      <View testID="chat-stopped" style={styles.row}>
+        <Text style={[styles.lineText, { color: colors.foregroundMuted }]}>
+          {onRedo === undefined ? text('chat.stopped') : `${text('chat.stopped')} · `}
+        </Text>
         {onRedo === undefined ? null : (
-          <>
-            {' · '}
-            <Text
-              testID="chat-redo"
-              accessibilityRole="button"
-              style={[styles.redo, { color: colors.primary }]}
-              onPress={onRedo}
-            >
+          <Pressable
+            testID="chat-redo"
+            accessibilityRole="button"
+            hitSlop={SPACING.xl}
+            onPress={onRedo}
+          >
+            <Text style={[styles.lineText, styles.redo, { color: colors.primary }]}>
               {text('chat.redo')}
             </Text>
-          </>
+          </Pressable>
         )}
-      </Text>
+      </View>
     )
   const seconds = (end.durationMs / 1000).toLocaleString(locale, {
     minimumFractionDigits: 1,
@@ -174,15 +160,18 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   )
 }
 
+const LINE_TEXT = { fontSize: TYPOGRAPHY.size.sm, lineHeight: SPACING.xl } as const
+
 const styles = StyleSheet.create({
   root: { gap: SPACING.sm },
   words: { marginLeft: SPACING.sm, marginRight: SPACING['2xl'] },
   line: {
     marginLeft: SPACING.sm,
     marginRight: SPACING['2xl'],
-    fontSize: TYPOGRAPHY.size.sm,
-    lineHeight: SPACING.xl,
+    ...LINE_TEXT,
   },
+  lineText: LINE_TEXT,
+  row: { flexDirection: 'row', marginLeft: SPACING.sm, marginRight: SPACING['2xl'] },
   redo: { fontWeight: TYPOGRAPHY.weight.bold },
   cursor: {
     width: SPACING.md,

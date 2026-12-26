@@ -193,10 +193,10 @@ describe('a limit', () => {
     if (line?.type !== 'error' || line.failure !== 'limit-reached' || line.limit === undefined)
       throw new Error('the route named no limit')
     // The clock of this world stands still, so the app's time is the hub's wait to the millisecond.
-    const startsAgainAt = app.world.w.now() + (line.retryAfterMs ?? Number.NaN)
+    const passesAt = app.world.w.now() + (line.retryAfterMs ?? Number.NaN)
     expect(app.end()).toMatchObject({
       kind: 'failed',
-      limit: { kind: NAMED[line.limit], startsAgainAt },
+      limit: { kind: NAMED[line.limit], passesAt },
     })
   }
 
@@ -223,7 +223,7 @@ describe('a limit', () => {
     const app = await reach({ dailyTokensPerPerson: DAY })
     const last = app.end()
     if (last?.kind !== 'failed' || last.limit?.kind !== 'day') throw new Error('no limit of a day')
-    app.world.w.advance(last.limit.startsAgainAt - app.world.w.now())
+    app.world.w.advance(last.limit.passesAt - app.world.w.now())
     expect(app.note()?.key).toBe('chat.limit.now')
     app.session.redo()
     await app.ended()
@@ -275,7 +275,7 @@ describe('nobody can answer', () => {
 
   it('a hub without a model for the apps', async () => {
     const app = await appOn({ profile: null })
-    expect(above(app.kit.availability(), true)?.key).toBe('chat.none.hub-not-configured.web')
+    expect(above(app.kit.availability(), true)?.key).toBe('chat.none.hub-not-configured')
   })
 
   it('a model that runs on a node holds no conversation: updating the hub would not help', async () => {
@@ -293,11 +293,10 @@ describe('nobody can answer', () => {
     })
     const note = above(app.kit.availability(), true)
     expect(note?.key).toBe('chat.none.not-supported')
-    // This app comes from the hub that serves the route, so an old hub is never the reason.
+    expect(note?.action).toBe('settings')
+    // This app comes from the hub that serves the route: neither is ever too old for the other.
     for (const catalog of catalogs)
-      expect(catalog[note?.nextKey ?? '']).not.toMatch(
-        /Update the app and your hub|Aggiorna l'app e il tuo hub/,
-      )
+      expect(catalog[note?.nextKey ?? '']).not.toMatch(/update|aggiorna/i)
   })
 })
 
