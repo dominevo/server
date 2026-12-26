@@ -23,11 +23,12 @@ import {
   type BlockPages,
   closingFields,
   cutText,
+  keepUrgentRows,
   PAGE_POINTS,
   pagedNode,
   rowsLeftOut,
+  storedBytes,
   tallestPage,
-  urgencyRankOf,
 } from './notification-block-pages.js'
 import {
   DRAWN_WIDTH,
@@ -57,10 +58,12 @@ export const NOTIFICATION_LIST_MAX_VALUE = 40
 export const NotificationListToneSchema = z.enum(['success', 'warning', 'danger', 'info', 'muted'])
 export type NotificationListTone = z.infer<typeof NotificationListToneSchema>
 
-const words = z
+/** A text of a block, as it may be sent. */
+export const NotificationWordsSchema = z
   .string()
   .max(NOTIFICATION_LIST_MAX_SENT_TEXT)
   .regex(/\S/, 'must hold a visible character')
+const words = NotificationWordsSchema
 
 export const NotificationListRowSchema = z.strictObject({
   title: words,
@@ -103,7 +106,10 @@ export const NotificationListBlockSchema = z
     kind: z.literal('list'),
     sections: z.array(NotificationListSectionSchema).min(1).max(NOTIFICATION_LIST_MAX_ROWS),
   })
-  .refine((list) => rowsOf(list) > 0, { path: ['sections'], message: 'a list needs a row' })
+  .refine((list) => rowsOf(list) > 0, {
+    path: ['sections'],
+    message: 'a list needs a row',
+  })
   .refine((list) => rowsOf(list) <= NOTIFICATION_LIST_MAX_ROWS, {
     path: ['sections'],
     message: `a list is sent with at most ${NOTIFICATION_LIST_MAX_ROWS} rows`,
@@ -165,7 +171,10 @@ const PART_GAP = 8
 type Fields = Record<string, NotificationContentField>
 
 const text = (v: string): NotificationContentField => ({ t: 'text', v })
-const ink = (v: NotificationContentInk): NotificationContentField => ({ t: 'ink', v })
+const ink = (v: NotificationContentInk): NotificationContentField => ({
+  t: 'ink',
+  v,
+})
 const YES: NotificationContentField = { t: 'flag', v: true }
 
 const countText = (section: NotificationListSection): string =>
@@ -295,7 +304,14 @@ function headingNode(
     align: 'center',
     ...(showIf !== undefined ? { showIf } : {}),
     children: [
-      { kind: 'text', bind: title, size: 's', ink: 'muted', grow: true, ...linesOf(tall) },
+      {
+        kind: 'text',
+        bind: title,
+        size: 's',
+        ink: 'muted',
+        grow: true,
+        ...linesOf(tall),
+      },
       { kind: 'text', bind: count, size: 's', ink: 'muted' },
     ],
   }
@@ -330,13 +346,24 @@ function lineNode(
           space: 'xs',
           grow: true,
           children: [
-            { kind: 'text', bind: '$.name', size: 'm', ...linesOf(traits.tall.title) },
+            {
+              kind: 'text',
+              bind: '$.name',
+              size: 'm',
+              ...linesOf(traits.tall.title),
+            },
             detailed === 'some'
               ? { kind: 'column', showIf: '$.double', children: [detail] }
               : detail,
           ],
         }
-      : { kind: 'text', bind: '$.name', size: 'm', grow: true, ...linesOf(traits.tall.title) }
+      : {
+          kind: 'text',
+          bind: '$.name',
+          size: 'm',
+          grow: true,
+          ...linesOf(traits.tall.title),
+        }
   return {
     kind: 'row',
     space: 'm',
@@ -449,7 +476,11 @@ function drawList(block: NotificationListBlock, head: string, pages: BlockPages)
     collections: {
       [`${head}.items`]: rows.map(({ row, heads, apart, lined, left }) => ({
         ...(heads !== undefined
-          ? { headed: YES, title: headingText(heads.title ?? ''), count: text(countText(heads)) }
+          ? {
+              headed: YES,
+              title: headingText(heads.title ?? ''),
+              count: text(countText(heads)),
+            }
           : {}),
         ...(apart ? { apart: YES } : {}),
         ...(lined ? { lined: YES } : {}),
@@ -529,8 +560,15 @@ const MARKS: Readonly<Record<NotificationListTone, string>> = {
 const urgencyField = ({ tone }: NotificationListRow): Pick<SaidRow, 'urgency'> =>
   tone === 'danger' || tone === 'warning' ? { urgency: tone } : {}
 
+/** The dot of a row for a destination with no theme. */
+export const markOf = ({
+  tone,
+  color,
+}: Pick<NotificationListRow, 'tone' | 'color'>): string | undefined =>
+  color ?? (tone === undefined ? undefined : MARKS[tone])
+
 function sayRow(row: NotificationListRow): SaidRow {
-  const mark = row.color ?? (row.tone === undefined ? undefined : MARKS[row.tone])
+  const mark = markOf(row)
   return {
     title: row.title,
     ...(row.detail !== undefined ? { detail: row.detail } : {}),
@@ -553,38 +591,27 @@ function sayList(block: NotificationListBlock): readonly SaidSection[] {
     }))
 }
 
-const encoder = new TextEncoder()
-/** The bytes a part adds to the JSON of its block, with the comma after it. */
-const storedBytes = (part: unknown): number => encoder.encode(JSON.stringify(part)).length + 1
-
 /** Rows go from the end, those of danger and warning last; a section weighs with its first row. */
 function listWithin(block: NotificationListBlock, max: number): BlockWithin<NotificationListBlock> {
   const placed = block.sections.flatMap((section) => {
     const head = storedBytes({ ...section, rows: [] })
-    return section.rows.map((row) => ({ row, section, head, bytes: storedBytes(row) }))
+    return section.rows.map((row) => ({
+      row,
+      section,
+      head,
+      bytes: storedBytes(row),
+      urgency: urgencyField(row).urgency,
+    }))
   })
-  const urgentRows = placed.filter(({ row }) => urgencyField(row).urgency !== undefined)
-  const heads = new Map(urgentRows.map(({ section, head }) => [section, head]))
-  const urgent =
-    urgentRows.reduce((sum, { bytes }) => sum + bytes, 0) +
-    [...heads.values()].reduce((sum, head) => sum + head, 0)
   const whole = storedBytes(block)
+  const { kept, used, urgent } = keepUrgentRows(placed, max)
   if (whole <= max) return { block, left: 0, used: whole, urgent }
 
-  const kept = new Set<NotificationListRow>()
-  const opened = new Set<NotificationListSection>()
-  let used = 0
-  for (const { row, section, head, bytes } of placed.toSorted(
-    (a, b) => urgencyRank(a.row) - urgencyRank(b.row),
-  )) {
-    const cost = bytes + (opened.has(section) ? 0 : head)
-    if (used + cost > max) break
-    kept.add(row)
-    opened.add(section)
-    used += cost
-  }
   const sections = block.sections
-    .map((section) => ({ ...section, rows: section.rows.filter((row) => kept.has(row)) }))
+    .map((section) => ({
+      ...section,
+      rows: section.rows.filter((row) => kept.has(row)),
+    }))
     .filter((section) => section.rows.length > 0)
   return {
     ...(sections.length > 0 ? { block: { ...block, sections } } : {}),
@@ -593,7 +620,6 @@ function listWithin(block: NotificationListBlock, max: number): BlockWithin<Noti
     urgent,
   }
 }
-const urgencyRank = (row: NotificationListRow): number => urgencyRankOf(urgencyField(row).urgency)
 
 /** A value that is an hour, or a span of hours, of which the closed line says where it begins. */
 const HOUR = /^[\u2013-]?\d{1,2}:\d{2}(?:\s?[ap]\.?m\b\.?)?/i

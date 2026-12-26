@@ -127,6 +127,8 @@ covers:
   - packages/types/src/capabilities/notification-send.cap.ts
   - packages/types/src/notification/group-posts.ts
   - packages/types/src/schemas/notification-block-list.ts
+  - packages/types/src/schemas/notification-block-figures.ts
+  - packages/types/src/schemas/notification-block-steps.ts
   - packages/types/src/schemas/notification-blocks.ts
   - packages/types/src/schemas/notification-blocks-text.ts
   - packages/system/src/builtins/personal-devices/push/closed-notification.ts
@@ -6566,8 +6568,8 @@ post kept and served by the centre.
 
 ### Blocks
 
-`blocks` is an ordered array of plain data, each with a `kind`. The sender lays out nothing. Today
-there is one kind, `list`. A later kind is one schema and one entry in the table of
+`blocks` is an ordered array of plain data, each with a `kind`. The sender lays out nothing. There
+are three kinds: `list`, `figures` and `steps`. A later kind is one schema and one entry in the table of
 `schemas/notification-blocks.ts` (how it is drawn, said as text, and said in few lines); no sender and no producer changes.
 
 What is refused, by the word the judge answers (`content-refused` on the addon door, 422 outside):
@@ -6600,9 +6602,45 @@ and `bad-ask` ("A notification's own content").
 | `rows[].brief` | no | the row in one line of its own, for the closed notification: when title and value alone would not say what happened ("Media not updated: disk full"). It stands alone, no section or value is added |
 | `rows[].remark` | no | `true` for a row that is a word about the others ("The state could not be read"): drawn, in no total |
 
+### The `figures` block
+
+One to eight big numbers side by side, each on a tile of its own: up to four on one line, more on
+two. They turn no pages. A number the sender could not measure is a figure left out, never a `0`.
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `kind` | yes | `figures` |
+| `title` | no | a quiet line above them: what they were counted over |
+| `figures[].value` | yes | the number as it is read, with its unit ("5", "2 of 3", "3 h 20"); 24 characters are drawn |
+| `figures[].label` | yes | what it counts; 60 characters are drawn, on two lines at most |
+| `figures[].detail` | no | a line under the label: the number before this one, since when; as long as a label |
+| `figures[].tone` | no | the ink of `value`, one of the tones |
+
+As text a figure is "label: value · detail". Closed, figures are said after everything else and add
+to no total. The Watch does not shrink a text: four tiles there break a longer label over two lines.
+
+### The `steps` block
+
+Things that happened one after the other. They are drawn, said and cut in the order they were sent,
+and turn pages as a list does, the title repeated on each.
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `kind` | yes | `steps` |
+| `title` | no | the heading |
+| `steps` | yes | 1 or more |
+| `steps[].time` | no | in front, as it is read ("06:42"); 12 characters are drawn |
+| `steps[].text` | yes | what happened |
+| `steps[].detail` | no | a second line |
+| `steps[].value` | no | at the end: how long, how many |
+| `steps[].tone`, `steps[].color` | no | the dot, as in a list. With none in the whole block no dot is drawn |
+| `more` | no | how many steps the sender left out: added to the closing "…and N more", drawn and said |
+
+### Pages and length
+
 **Pages.** All sections turn pages as one list, and a page that opens inside a section repeats its
 heading. A title, a detail or a value that needs more than one line gets up to `NOTIFICATION_TEXT_LINES_MAX`.
-A page holds up to `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` rows, fewer when tall rows or
+A page holds up to `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` rows or steps, fewer when tall rows or
 several blocks would not fit the height the phone draws. **Length refuses nothing.** What is kept is
 `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` rows a list and `NOTIFICATION_CONTENT_MAX_BYTES` of drawing;
 past that each block is cut at a whole row and ends with "…and N more", N being every row left out.

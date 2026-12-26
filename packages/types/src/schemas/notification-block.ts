@@ -24,6 +24,8 @@ export interface SaidRow {
   readonly mark?: string
   /** Where rows are said in order of urgency, it comes before those that have none. */
   readonly urgency?: 'danger' | 'warning'
+  /** The value is what the row is about, `title` only names it: they are said together. */
+  readonly measured?: true
   /** A word about the others: a cut text does not count it among those left out. */
   readonly remark?: true
 }
@@ -32,6 +34,8 @@ export interface SaidRow {
 export interface SaidSection {
   readonly heading?: string
   readonly rows: readonly SaidRow[]
+  /** The rows its sender left out. */
+  readonly left?: number
 }
 
 /** A block cut to a size. */
