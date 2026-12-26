@@ -12,6 +12,7 @@ import {
   makeFilm,
   pictureTimes,
   planOf,
+  REAL_FFMPEG,
   type RecordingLogger,
   recordingLogger,
   shownTimes,
@@ -20,7 +21,7 @@ import {
 
 const stay = new AbortController().signal
 
-describe('a conversion, with the real ffmpeg', () => {
+describe('a conversion, with the real ffmpeg', REAL_FFMPEG, () => {
   let films: string
   let h264: Film
   let hevc: Film

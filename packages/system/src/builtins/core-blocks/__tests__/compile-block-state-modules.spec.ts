@@ -97,7 +97,8 @@ describe('block shared state modules', () => {
 
   /** Module-level singletons that are safe to hold a copy of, and why. */
   const NOT_SHARED: Readonly<Record<string, string>> = {
-    'capabilities/notification-rules.cap.ts': 'constant table of retired picture names, never written',
+    'capabilities/notification-rules.cap.ts':
+      'constant table of retired picture names, never written',
     'catalogs/audio-classmap.ts': 'lookup table filled at load from constants',
     'catalogs/event-taxonomy.ts': 'table filled at load by the module itself',
     'composition/helpers/catalog.ts': 'lookup table filled at load from constants',
@@ -113,6 +114,7 @@ describe('block shared state modules', () => {
     'notification/email-mime.ts': 'boundary counter',
     'notification/system-event-classes.ts': 'lookup table filled at load from constants',
     'notification/system-event-families.ts': 'lookup table filled at load from constants',
+    'schemas/notification-text-lines.ts': 'letter width cache, pure',
     'time/clock-range.ts': 'host zone cache',
     'time/time-spec.ts': 'Intl formatter cache',
     'time/time-window-flip.ts': 'jump cache, pure',

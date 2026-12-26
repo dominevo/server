@@ -122,6 +122,9 @@ export function recordingLogger(): RecordingLogger {
   return logger
 }
 
+/** Real films through a real child: on a busy machine a test takes far longer than vitest's 5 s. */
+export const REAL_FFMPEG = { timeout: 60_000 } as const
+
 export async function until(what: () => boolean, message: string, ms = 10_000): Promise<void> {
   const deadline = Date.now() + ms
   while (!what()) {

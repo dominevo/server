@@ -11,11 +11,11 @@ import type { DiskSpace } from '../disk-budget.js'
 import { readFilm } from '../runner.js'
 import {
   MAX_AGE_MS,
+  type SessionsDeps,
   SLEEP_MS,
   SLOT_SILENCE_MS,
   SLOTS,
   StreamSessions,
-  type SessionsDeps,
 } from '../sessions.js'
 import { createStreamPlaneHandler, HUB_PLANE_BASE } from '../stream-plane.js'
 import {
@@ -23,6 +23,7 @@ import {
   type Film,
   makeFilm,
   planOf,
+  REAL_FFMPEG,
   type RecordingLogger,
   recordingLogger,
   shownTimes,
@@ -31,7 +32,7 @@ import {
 
 const GB = 1024 ** 3
 
-describe('a stream, through the real proxy of the hub and the real ffmpeg', () => {
+describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL_FFMPEG, () => {
   let films: string
   let film: Film
   let heavy: Film

@@ -1,15 +1,15 @@
-import { spawn, type SpawnOptions } from 'node:child_process'
+import { type SpawnOptions, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ConverterFailed, filmArgs, type FilmPiece, readFilm } from '../runner.js'
-import { FFMPEG, type Film, makeFilm, planOf } from './fixtures.js'
+import { ConverterFailed, type FilmPiece, filmArgs, readFilm } from '../runner.js'
+import { FFMPEG, type Film, makeFilm, planOf, REAL_FFMPEG } from './fixtures.js'
 
 const spawnSleep = (options?: SpawnOptions) => spawn('sleep', ['30'], options ?? {})
 const never = new AbortController().signal
 
-describe('the converter child, with the real ffmpeg', () => {
+describe('the converter child, with the real ffmpeg', REAL_FFMPEG, () => {
   let dir: string
   let film: Film
   beforeAll(() => {

@@ -6,10 +6,11 @@
  *
  * Core (non-cap) routers are not walked here: they need the hub's services.
  */
+
+import type { CapabilityDefinition } from '@dominevo/types'
+import * as capsModule from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import * as capsModule from '@dominevo/types'
-import type { CapabilityDefinition } from '@dominevo/types'
 import { formSeed } from '../api-input-fields'
 
 function isCapabilityDefinition(value: unknown): value is CapabilityDefinition {
@@ -92,6 +93,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'ai-assist.translate',
   // stepId goes with kind step (a refine); the seed names the kind and no step.
   'notification-answers.deliver',
+  // At least one ref and a non-empty id are named; the seed names neither.
+  'notification-send.keepContent',
 ])
 
 interface AuditResult {
