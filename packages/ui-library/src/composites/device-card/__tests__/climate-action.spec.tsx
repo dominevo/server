@@ -9,7 +9,6 @@ import {
   type ClimateCardActions,
   type ClimateCardModel,
   climateGauge,
-  climateToneOf,
 } from '../scenes/climate/model'
 
 afterEach(cleanup)
@@ -64,7 +63,7 @@ const base: ClimateCardModel = first
 
 function cardOf(
   action: ClimateAction | null,
-  patch: Partial<Pick<ClimateCardModel, 'activity' | 'current' | 'target'>> = {},
+  patch: Partial<Pick<ClimateCardModel, 'activity' | 'current' | 'target' | 'tone' | 'lit'>> = {},
 ): ClimateCardModel {
   return {
     ...base,
@@ -122,31 +121,40 @@ describe('climate activity comes from the device action, never from target vs ro
   })
 })
 
-describe('climateToneOf: a device in auto is amber whatever it is doing (planning#1422)', () => {
-  it('idle, heating, cooling or not saying, in auto and in heat/cool', () => {
+describe('the card has the colour of the mode, and is solid only while the device works (planning#1639)', () => {
+  const shade = (patch: Partial<ClimateControlStatus>) => {
+    const { tone, lit } = modelOf(patch)
+    return { tone, lit }
+  }
+
+  it('heat and cool: solid while they work or do not say, not solid while they wait', () => {
+    expect(shade({ mode: 'heat', action: 'heating' })).toEqual({ tone: 'heat', lit: true })
+    expect(shade({ mode: 'heat' })).toEqual({ tone: 'heat', lit: true })
+    expect(shade({ mode: 'heat', action: 'idle' })).toEqual({ tone: 'heat', lit: false })
+    expect(shade({ mode: 'cool', action: 'cooling' })).toEqual({ tone: 'info', lit: true })
+    expect(shade({ mode: 'cool', action: 'fan' })).toEqual({ tone: 'info', lit: false })
+  })
+
+  it('dry and fan-only are blue, an automatic mode amber, off grey', () => {
+    expect(shade({ mode: 'dry', action: 'drying' })).toEqual({ tone: 'info', lit: true })
+    expect(shade({ mode: 'fan_only', action: 'fan' })).toEqual({ tone: 'info', lit: true })
     for (const mode of ['auto', 'heat_cool'] as const)
       for (const action of ['idle', 'heating', 'cooling', 'off', null] as const)
-        expect(climateToneOf(modelOf({ mode, action })), `${mode} ${action}`).toBe('primary')
+        expect(shade({ mode, action }), `${mode} ${action}`).toEqual({ tone: 'primary', lit: true })
+    expect(shade({ mode: 'off' })).toEqual({ tone: 'muted', lit: false })
   })
 
-  it('needs no list of modes: the mode the device is in is enough', () => {
-    expect(climateToneOf(modelOf({ mode: 'auto', availableModes: [], action: 'idle' }))).toBe(
-      'primary',
-    )
-  })
-
-  it('every other mode keeps the tone of its activity', () => {
-    expect(climateToneOf(modelOf({ mode: 'heat', action: 'heating' }))).toBe('heat')
-    expect(climateToneOf(modelOf({ mode: 'heat', action: 'idle' }))).toBe('muted')
-    expect(climateToneOf(modelOf({ mode: 'cool', action: 'cooling' }))).toBe('info')
-    expect(climateToneOf(modelOf({ mode: 'dry', action: 'drying' }))).toBe('muted')
-    expect(climateToneOf(modelOf({ mode: 'off' }))).toBe('muted')
-  })
-
-  it('an open window keeps its warning and an unknown device stays muted', () => {
-    const auto = modelOf({ mode: 'auto', action: 'idle' })
-    expect(climateToneOf({ ...auto, activity: 'window' })).toBe('warning')
-    expect(climateToneOf({ ...auto, unknown: true })).toBe('muted')
+  it('a device whose state is not known, or a shut valve, is grey; an open valve is heat', () => {
+    const none = { role: null, climate: undefined, commands: NONE, modeLabel: (m: string) => m }
+    const valve = (position: number | null) =>
+      climateModelOf({ ...none, valve: { position, lastFetchedAt: 0 } })
+    expect(climateModelOf({ ...none, valve: undefined, stateUnknown: true })).toMatchObject({
+      tone: 'muted',
+      lit: false,
+    })
+    expect(valve(40)).toMatchObject({ tone: 'heat', lit: true })
+    expect(valve(0)).toMatchObject({ tone: 'muted', lit: false })
+    expect(valve(null)).toMatchObject({ tone: 'muted', lit: false })
   })
 })
 
@@ -201,6 +209,56 @@ describe('ClimateCard — the dial', () => {
     render(<ClimateCard model={cardOf('idle')} actions={actions} />)
     expect(screen.queryByTestId('dc-dial-band')).toBeNull()
     expect(screen.queryByTestId('dc-dial-marker')).not.toBeNull()
+  })
+
+  const ringOf = (patch: Partial<ClimateCardModel>, action: ClimateAction | null = 'idle') => {
+    cleanup()
+    render(<ClimateCard model={{ ...cardOf(action), ...patch }} actions={actions} />)
+    const dial = screen.getByTestId('dc-dial')
+    return {
+      ring: screen.queryByTestId('dc-dial-ring')?.getAttribute('data-ring') ?? null,
+      colour: dial.getAttribute('class') ?? '',
+    }
+  }
+
+  it('is a hollow ring in the colour of the mode while the device waits (planning#1639)', () => {
+    const waits = ringOf({ tone: 'heat', lit: false })
+    expect(waits.ring).toBe('outline')
+    expect(waits.colour).toContain('text-heat')
+    expect(screen.getByTestId('dc-state').innerHTML).toContain('text-heat')
+  })
+
+  it('is a solid ring for a mode that works without a band, and grey for a device that is off', () => {
+    expect(ringOf({ tone: 'info', lit: true }, 'drying').ring).toBe('solid')
+    expect(ringOf({ tone: 'heat', lit: true }, 'heating').ring).toBeNull()
+    expect(ringOf({ tone: 'muted', lit: false, on: false, activity: 'off' }, 'off').ring).toBeNull()
+  })
+
+  it('without a room reading the arc is filled only while the device is solid', () => {
+    expect(ringOf({ tone: 'heat', lit: false, current: null }).ring).toBe('outline')
+    expect(screen.queryByTestId('dc-dial-fill')).toBeNull()
+    expect(ringOf({ tone: 'heat', lit: true, current: null }, 'heating').ring).toBeNull()
+    expect(screen.queryByTestId('dc-dial-fill')).not.toBeNull()
+  })
+
+  it('a held band is hollow while the device waits', () => {
+    const range = { low: 19, high: 24, min: 16, max: 30, step: 0.5, editable: true }
+    const model = { ...cardOf('idle'), target: null, range, tone: 'heat' as const }
+    render(<ClimateCard model={{ ...model, lit: false }} actions={actions} />)
+    expect(screen.queryByTestId('dc-range-dial-core')).not.toBeNull()
+    cleanup()
+    render(<ClimateCard model={{ ...model, lit: true }} actions={actions} />)
+    expect(screen.queryByTestId('dc-range-dial-core')).toBeNull()
+  })
+
+  it('what moves behind the dial has the colour of the mode, not of the activity', () => {
+    const model = {
+      ...cardOf('heating', { activity: 'heat' }),
+      tone: 'primary' as const,
+      lit: true,
+    }
+    const { container } = render(<ClimateCard model={model} actions={actions} />)
+    expect(container.querySelector('.dc-fx')?.className).toContain('text-primary-text')
   })
 
   it('names the activity from the action, and says nothing when the device does not say', () => {

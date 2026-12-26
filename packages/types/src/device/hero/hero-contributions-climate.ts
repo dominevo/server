@@ -12,7 +12,6 @@ import { AmbientLightSensorStatusSchema } from '../../capabilities/ambient-light
 import { CarbonMonoxideStatusSchema } from '../../capabilities/carbon-monoxide.cap.js'
 import {
   ClimateControlStatusSchema,
-  type ClimateControlStatus,
   type HvacMode,
 } from '../../capabilities/climate-control.cap.js'
 import { EnumSensorStatusSchema } from '../../capabilities/enum-sensor.cap.js'
@@ -48,8 +47,8 @@ import type { HeroControl, HeroFact, HeroRow, HeroSideTile } from './hero-model.
 import type { HeroSceneMode } from './hero-scene.js'
 import {
   climateStatusText,
+  climateTileStateOf,
   deriveClimateView,
-  type ClimateView,
   fanLabelOf,
   modeLabelsOf,
   formatDegrees,
@@ -99,27 +98,6 @@ function setpointRow(
 }
 
 // ── climate-control ────────────────────────────────────────────────────────
-
-/**
- * What a climate device is doing, for its tile: its own report when it gives one, else the mode
- * it runs (a heating mode is heating, a cooling mode is cooling, anything else is idle).
- */
-function climateTileState(slice: ClimateControlStatus, view: ClimateView): string {
-  if (view.isOff) return 'off'
-  switch (slice.action) {
-    case 'heating':
-      return 'heat'
-    case 'cooling':
-      return 'cool'
-    case 'drying':
-    case 'fan':
-    case 'idle':
-    case 'off':
-      return 'idle'
-    default:
-      return slice.mode === 'heat' ? 'heat' : slice.mode === 'cool' ? 'cool' : 'idle'
-  }
-}
 
 const climateContribution = contribution(
   'climate-control',
@@ -269,7 +247,7 @@ const climateContribution = contribution(
     const sceneMode: HeroSceneMode | null = view.sceneMode
     return {
       reading: reading('climate-control', view.isOff ? 'off' : 'on'),
-      tileState: { kind: 'climate', state: climateTileState(slice, view) },
+      tileState: { kind: 'climate', state: climateTileStateOf(slice) },
       title: view.modeLabel,
       ...(view.isOff || slice.fanMode === ''
         ? {}

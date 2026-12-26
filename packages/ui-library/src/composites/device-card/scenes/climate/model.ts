@@ -45,6 +45,10 @@ export interface ClimateCardModel {
   /** False when nothing turns the device on or off (a valve that only reports). */
   readonly canPower: boolean
   readonly activity: ClimateActivity
+  /** The colour of the card: the mode's, as on the device's tile (D1275). Never chosen here. */
+  readonly tone: CardTone
+  /** Solid in `tone`. False with a colour = the device waits: the ring is an outline. */
+  readonly lit: boolean
   /** What the device reports it is doing; null = it does not say (no activity label). */
   readonly action: ClimateAction | null
   /** After the state word: "for 40 min", or the mode when the state is assumed. */
@@ -59,8 +63,6 @@ export interface ClimateCardModel {
   readonly range: ClimateRange | null
   readonly valve: ClimateValve | null
   readonly mode: ClimateChoice | null
-  /** The device is on in a mode where it chooses by itself between heating and cooling. */
-  readonly automatic?: boolean
   readonly fan: ClimateChoice | null
   readonly swing: boolean | null
   readonly swingHorizontal: boolean | null
@@ -110,28 +112,6 @@ export function climateActivityOf(input: {
     default:
       return 'unknown'
   }
-}
-
-export type ClimateTone = Exclude<CardTone, 'success' | 'danger'>
-
-const TONE: Readonly<Record<ClimateActivity, ClimateTone>> = {
-  off: 'muted',
-  idle: 'muted',
-  unknown: 'muted',
-  cool: 'info',
-  heat: 'heat',
-  window: 'warning',
-}
-
-/**
- * The card's tone: what the device is doing, except in an automatic mode, where it is amber
- * whatever it is doing, like its tile. An open window keeps its warning.
- */
-export function climateToneOf(
-  model: Pick<ClimateCardModel, 'on' | 'activity' | 'automatic' | 'unknown'>,
-): ClimateTone {
-  const automatic = model.on && model.automatic === true && model.unknown !== true
-  return automatic && model.activity !== 'window' ? 'primary' : TONE[model.activity]
 }
 
 /** The dial's extras: the hollow marker at the room and, while working, the band to the target. */
