@@ -4770,11 +4770,10 @@ bottom.
 
 | kind (declared `bodyMaxLen`) | words |
 | --- | --- |
-| zentik (500) | 12 |
 | pushover (1024) | 24 |
 | discord (2000) | 36 |
 | home-assistant (3500) | 46 |
-| ntfy · gotify · telegram · whatsapp (4096) | 48 |
+| zentik (4000) · ntfy · gotify · telegram · whatsapp (4096) | 48 |
 | webhook (1 000 000) | 120 |
 
 A catalog that does not answer is UNKNOWN, never "no cap": 24 words, a
@@ -6641,7 +6640,7 @@ renderer (`schemas/notification-blocks-text.ts`), the style its descriptor names
 | ntfy | plain | 4 096 bytes |
 | Gotify | plain | 4 096 characters, ours |
 | Home Assistant app | plain | what the title, picture, link and buttons leave of the 4 096 bytes of a push, less 500 for its service (ours) |
-| Zentik | plain | 500 characters, a written body too: over it the service refuses the whole message |
+| Zentik | plain | 4 000 characters, a written body too: over it the service refuses the whole message, so the hub cuts and ends with "…". The push carries what fits, the app downloads the rest |
 | webhook | plain, and the blocks as data (`blocks`, `blocksRowsLeftOut`) | none |
 
 - **A cut never hides an urgent row behind a harmless one** ([D1264](../decisions/adr-1264-a-destination-that-draws-nothing-gets-the-blocks-as-text-written-for-it-and-a-cut-says-the-urgent-rows-first.md)).

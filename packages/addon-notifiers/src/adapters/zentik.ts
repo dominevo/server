@@ -10,8 +10,9 @@
  *  class-validator decorators in `create-message.dto.ts`):
  *   - `title` (string, REQUIRED, `@MaxLength(100)`) — we ALWAYS emit a clamped,
  *     non-empty title (falls back to the body/app name), else the backend 400s.
- *   - `body` (string, optional, `@MaxLength(500)`) — over it the whole message is
- *     refused, so nothing would arrive: cut here (planning#1614).
+ *   - `body` (string, optional, `@MaxLength(4000)`) — over it the whole message is
+ *     refused, so nothing would arrive: cut here (planning#1614). A push carries what fits and the
+ *     app downloads the rest.
  *     `subtitle` (string, `@MaxLength(100)`).
  *   - `userIds` (string[], optional) — target specific users of a shared bucket
  *     (CSV or array; empty ⇒ omitted ⇒ all users).
@@ -52,6 +53,7 @@
  * `buildRequest` is PURE — it never touches the network (the provider executes
  * the returned plan). Only `discover` performs I/O.
  */
+import { cutWithEllipsis } from '@dominevo/types'
 import type {
   AttachmentMediaType,
   ConfigUISchema,
@@ -70,12 +72,12 @@ const BUCKETS_PATH = '/api/v1/buckets'
 const DEFAULT_DELIVERY_TYPE = 'NORMAL'
 
 /**
- * `title` (required) `@MaxLength(100)` and `body` `@MaxLength(500)` of the service's `CreateMessageDto`,
+ * `title` (required) `@MaxLength(100)` and `body` `@MaxLength(4000)` of the service's `CreateMessageDto`,
  * behind a global validation that answers 400 to the whole message:
  * https://github.com/Zentik-notifier/backend, src/messages/dto/create-message.dto.ts.
  */
 const TITLE_MAX_LEN = 100
-const BODY_MAX_LEN = 500
+const BODY_MAX_LEN = 4_000
 
 /** Non-empty fallback title when a notification carries no title. */
 const FALLBACK_TITLE = 'Dominevo'
@@ -117,6 +119,11 @@ function baseUrlFrom(config: TargetConfig): string {
 /** The resolved level id IS the native `deliveryType`; fall back to config default. */
 function deliveryType(config: TargetConfig, prepared: PreparedNotification): string {
   return prepared.level?.id ?? readString(config, 'defaultDeliveryType') ?? DEFAULT_DELIVERY_TYPE
+}
+
+/** The body the service takes. A written one that was split loses its tail here, and says so. */
+function bodyFor(prepared: PreparedNotification): string {
+  return cutWithEllipsis(prepared.bodyParts.join(''), BODY_MAX_LEN)
 }
 
 /**
@@ -558,7 +565,7 @@ export const zentikAdapter: HttpNotifierAdapter = {
     const body: Record<string, unknown> = {
       // `title` is a required backend field — always emit a clamped, non-empty value.
       title: titleFor(prepared),
-      body: prepared.body,
+      body: bodyFor(prepared),
       deliveryType: deliveryType(config, prepared),
     }
 

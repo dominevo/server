@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: everybody can create, change and delete their own notification groups, not administrators alone
 - Notifications app: an image address you are typing, or a file you are choosing, is kept while the group is being created
 - Notifications app: a notification you delete no longer comes back when the list refreshes at the same moment
+- AI descriptions sent through Zentik may be as long as on the other push services
 
 ### Changed
 

@@ -120,7 +120,7 @@ describe('zentik descriptor', () => {
     expect(descriptor.caps.sound).toBe(true)
     expect(descriptor.caps.ttl).toBe(true)
     // The service refuses the whole message over it.
-    expect(descriptor.caps.bodyMaxLen).toBe(500)
+    expect(descriptor.caps.bodyMaxLen).toBe(4_000)
     expect(descriptor.caps.levels.map((l) => [l.id, l.ordinal])).toEqual([
       ['SILENT', 1],
       ['NORMAL', 3],
@@ -366,9 +366,14 @@ describe('zentik buildRequest — access-token auth', () => {
     expect((jsonBody(plan).title as string).length).toBe(100)
   })
 
-  it('cuts a long body at the 500 characters the service takes', () => {
-    const plan = planFor(TOKEN_CONFIG, notification({ body: 'b'.repeat(900) }))
-    expect(jsonBody(plan).body).toBe('b'.repeat(500))
+  it('cuts a long body at the 4000 characters the service takes, and says so', () => {
+    const plan = planFor(TOKEN_CONFIG, notification({ body: 'b'.repeat(4_001) }))
+    expect(jsonBody(plan).body).toBe(`${'b'.repeat(3_999)}…`)
+  })
+
+  it('sends a body of exactly 4000 characters whole', () => {
+    const plan = planFor(TOKEN_CONFIG, notification({ body: 'b'.repeat(4_000) }))
+    expect(jsonBody(plan).body).toBe('b'.repeat(4_000))
   })
 
   it('maps a userIds CSV config field to a userIds string array', () => {

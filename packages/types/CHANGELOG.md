@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A paused robot vacuum or mower offers Resume again on its tile and row; a vacuum returning to its base offers Pause, also when Start and pause is its chosen button
+### Changed
+
+- A long notification text is never cut in the middle of an emoji or an accented letter
 
 ## [0.1.154] - 2026-12-26
 
