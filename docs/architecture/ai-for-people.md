@@ -235,10 +235,22 @@ count is charged what was sent, by the same weight, plus the most output tokens
 the call allowed: a model that thinks spends tokens the hub never sees, and
 stopping it in time must not be free. A run that never reached the model costs
 nothing: nobody accepted the connection, or the service turned the call away
-(credentials, a limit, a bad request, an outage). When a `generate` or a
-`translate` is cancelled the hub cannot tell whether it had connected, and
-charges it. The bounds apply
+(credentials, a limit, a bad request, an outage said at once). An outage said
+late is charged: a gateway gave up on a model at work. Late is 5 seconds after
+the service took a chat, and 15 seconds after the sending of a `generate` or a
+`translate`, where the hub cannot tell when it connected (a dial gives up after
+10). A model on a node says `unavailable` for itself, before it is asked, and is
+never charged for it. When a `generate` or a `translate` is cancelled the hub
+cannot tell whether it had connected either, and charges it. The bounds apply
 to administrators too on this capability.
+
+The day of tokens counts for every model, one on the hub's own network
+included: it protects the machine the model runs on, not only a bill. With the
+defaults a stopped run costs about 4,250 to 5,750 tokens (4,000 the call allowed,
+plus what was sent), so nine to twelve stopped runs end a person's day until
+midnight UTC. `limit-reached` says which bound it was in `limit`:
+`runs-per-minute` or `tokens-per-day`; an addon older than the field says
+nothing.
 
 ## Structured answers
 
@@ -306,6 +318,13 @@ feature.
 And a chat with an online model also needs `acceptedDestinationId` to be the id
 offered now: it is derived from the destination's fingerprint, so another
 address, type or header asks the person again. The refusal names the new one.
+
+Turns of one role that follow each other reach the model as one message, joined
+by a blank line. After an answer that was stopped, failed or was `busy` the app
+sends the next question right after the last one, and the template of some local
+models refuses a conversation that does not alternate. The number of turns and
+the characters are counted as sent: the blank line costs the person nothing
+against `maxInputChars`.
 
 **Stopping.** Closing the request stops the model, as does `cancel` with the
 request's id. So does everything else that ends a run: the length asked for, a

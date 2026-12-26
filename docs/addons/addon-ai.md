@@ -89,6 +89,8 @@ place that decides whether a default answers:
   new break then raises one more. A caller for whom nothing was ever chosen raises none.
 - Until the registry answered, every switch reads as off. That is neither a break nor a repair, and
   neither is a read that fails (D49).
+- When the registry has answered at a boot, the defaults are looked at once more, so a default that
+  was repaired while the addon was down has its alert closed without anybody asking a model.
 
 **Why a profile can have no provider.** Before planning#880 a profile row carried its own
 connection. The one-shot migration that moved it to a provider record existed for about a day and a

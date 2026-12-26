@@ -57,6 +57,29 @@ describe('addon-ai node-removal-hook', () => {
     expect((await store.list()).map((p) => p.id).sort()).toEqual(['cloud', 'other-local'])
   })
 
+  it('has the defaults of the removed profiles looked at, and of no other', async () => {
+    const world = await makeAiRecords()
+    const store = ProfileStore.of(world.records)
+    const looked: { readonly id: string | undefined; readonly stored: boolean }[] = []
+    const hook = createNodeRemovalHook({
+      store,
+      logger: makeTestLogger(),
+      watch: {
+        changed: (id) =>
+          void looked.push({
+            id,
+            stored: world.tables.get('llm-profiles')?.has(id ?? '') ?? false,
+          }),
+      },
+    })
+    const onNode = { kind: 'managed-local', providerConfig: { nodeId: 'mac.local' } }
+    await putProfile(store, makeProfile({ id: 'mac-local', ...onNode }))
+    await putProfile(store, makeProfile({ id: 'cloud' }))
+    await hook.onNodeRemoved({ nodeId: 'mac.local', removedAt: 1 })
+    // Looked at after it is gone, or it would still read as there.
+    expect(looked).toEqual([{ id: 'mac-local', stored: false }])
+  })
+
   it('is idempotent: a second call finds nothing and answers zero', async () => {
     const { store, hook } = await setup()
     await putProfile(

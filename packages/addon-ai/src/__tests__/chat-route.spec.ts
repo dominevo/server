@@ -365,6 +365,23 @@ describe('chat: refused before anything is sent', () => {
     expect(c.w.streams).toHaveLength(1)
   })
 
+  it('turns sent as one message count as the app counted them, never one character more', async () => {
+    const c = await world({ policy: { maxInputChars: 200 } })
+    const at = (last: string) =>
+      ask({
+        instructions: '',
+        turns: [
+          ...Array.from({ length: 39 }, () => ({ role: 'person', text: 'aaaaa' })),
+          { role: 'person', text: last },
+        ],
+      })
+    const fits = await linesOf(await c.post({ request: at('bbbbb') }))
+    expect(fits.at(-1)).toMatchObject({ type: 'done' })
+    expect(await linesOf(await c.post({ request: at('bbbbbb') }))).toEqual([
+      expect.objectContaining({ failure: 'too-long' }),
+    ])
+  })
+
   it('more turns than the hub takes are too long: it drops none', async () => {
     const c = await world()
     const turns = Array.from({ length: 41 }, (_, i) => ({
@@ -461,6 +478,7 @@ describe('chat: refused before anything is sent', () => {
       type: 'error',
       failure: 'limit-reached',
       retryAfterMs: 60_000,
+      limit: 'runs-per-minute',
     })
 
     const held = saysThenHangs(['x'])
@@ -498,6 +516,7 @@ describe('chat: what a run costs the day', () => {
       failure: 'limit-reached',
       // 10:00 UTC: until the day turns.
       retryAfterMs: 14 * 60 * 60 * 1000,
+      limit: 'tokens-per-day',
     })
     // Another person's day is their own.
     expect((await c.post({ request: ask(), headers: personHeaders('bob') })).status).toBe(200)
@@ -559,6 +578,25 @@ describe('chat: what a run costs the day', () => {
     const c = await world({ stream })
     await linesOf(await c.post({ request: ask() }))
     expect(await spent(c)).toMatchObject({ ok: false, inputTokens: 0, outputTokens: 0 })
+  })
+
+  /** A gateway that gives up on a model at work: the model worked, and nobody says how much. */
+  it.each([
+    [5_000, true, 12],
+    [4_999, true, 0],
+    [60_000, false, 0],
+  ])('an outage said after %i ms, connected: %s, costs %i tokens of answer', async (ms, connected, cost) => {
+    const worlds: ChatWorld[] = []
+    const c = await world({
+      stream: (_request, opts) => {
+        if (connected) opts.onConnected?.()
+        worlds[0]?.w.advance(ms)
+        return { kind: 'provider-error', code: 'unavailable', message: 'x' }
+      },
+    })
+    worlds.push(c)
+    await linesOf(await c.post({ request: ask({ maxOutputChars: 12 }) }))
+    expect(await spent(c)).toMatchObject({ errorCode: 'unavailable', outputTokens: cost })
   })
 
   it('nor does one stopped while it was still connecting', async () => {

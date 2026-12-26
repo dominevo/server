@@ -716,7 +716,7 @@
       },
       "status": 429,
       "contentType": "application/json",
-      "body": "{\"type\":\"error\",\"failure\":\"limit-reached\",\"retryAfterMs\":60000}\n"
+      "body": "{\"type\":\"error\",\"failure\":\"limit-reached\",\"retryAfterMs\":60000,\"limit\":\"runs-per-minute\"}\n"
     },
     {
       "name": "too-long: over the bytes (413)",

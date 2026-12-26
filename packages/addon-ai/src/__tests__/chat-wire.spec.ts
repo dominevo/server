@@ -90,6 +90,39 @@ describe('chat on the wire', () => {
     ])
   })
 
+  /**
+   * After an answer that was stopped, failed or never began, the app sends the next question right
+   * after the last one. Some local chat templates refuse two turns of one role in a row.
+   */
+  it('turns of the same role that follow each other arrive as one message', async () => {
+    const p = await provider((res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.end(`${chunk({ content: 'four' })}${chunk({}, 'stop')}data: [DONE]\n\n`)
+    })
+    const c = await chatOn(p.baseUrl)
+    const turns = [
+      { role: 'person', text: 'one' },
+      { role: 'assistant', text: 'two' },
+      { role: 'assistant', text: 'and a half' },
+      { role: 'person', text: 'three' },
+      { role: 'person', text: 'four' },
+      { role: 'person', text: 'five' },
+    ]
+    expect((await linesOf(await c.post({ request: { ...ask(), turns } }))).at(-1)).toMatchObject({
+      type: 'done',
+    })
+    expect(p.bodies).toEqual([
+      expect.objectContaining({
+        messages: [
+          { role: 'system', content: expect.any(String) },
+          { role: 'user', content: 'one' },
+          { role: 'assistant', content: 'two\n\nand a half' },
+          { role: 'user', content: 'three\n\nfour\n\nfive' },
+        ],
+      }),
+    ])
+  })
+
   it('the reasoning of a model is never sent to the person', async () => {
     const p = await provider((res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' })

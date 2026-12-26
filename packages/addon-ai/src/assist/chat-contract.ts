@@ -117,7 +117,12 @@ export function errorLineOf(failure: ChatFailure): ChatErrorLine {
     case 'too-long':
       return { type: 'error', failure: failure.status, limits: failure.limits }
     case 'limit-reached':
-      return { type: 'error', failure: failure.status, retryAfterMs: failure.retryAfterMs }
+      return {
+        type: 'error',
+        failure: failure.status,
+        retryAfterMs: failure.retryAfterMs,
+        ...(failure.limit !== undefined ? { limit: failure.limit } : {}),
+      }
     case 'unavailable':
       return { type: 'error', failure: failure.status, reason: failure.reason }
     case 'consent-needed':
