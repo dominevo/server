@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.181] - 2026-12-26
 ### Added
 
 - The sign-in audit describes one-time sign-in codes and added passkeys in plain words, in English and Italian.
+
+## [0.1.181] - 2026-12-26
 
 ### Changed
 

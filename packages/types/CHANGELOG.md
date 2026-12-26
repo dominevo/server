@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
+
 ## [0.1.153] - 2026-12-26
 
 ### Changed
@@ -29,7 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
 - readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
-- A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
 
 ## [0.1.151] - 2026-12-26
 
