@@ -7,6 +7,8 @@ applies-to:
   - packages/addon-pipeline/src/pipeline-runner/detail-subtree.ts
   - packages/addon-pipeline/src/stream-broker/battery-wake-on-play.ts
   - packages/addon-pipeline/src/stream-broker/paced-rtp-replay.ts
+  - packages/addon-pipeline/src/stream-broker/webrtc/nack-resend-governor.ts
+  - packages/addon-pipeline/src/stream-broker/webrtc/pli-resend-policy.ts
   - packages/addon-pipeline/src/stream-broker/live-viewers.ts
   - packages/addon-pipeline/src/stream-broker/rtsp/join-burst-bound.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/dead-decode-backends.ts
@@ -1104,6 +1106,29 @@ These are all field-learned; each cost a debugging session.
   audio waits for that keyframe too.** A session whose DTLS never completes is
   closed (`DTLS never connected — closing session`) rather than left feeding a
   transport that is not connected.
+
+- **Loss must not be answered with more traffic than the path lost**
+  ([D1270](../decisions/adr-1270-a-nack-is-answered-under-a-limit-and-the-limit-lives-in-the-addon.md)).
+  werift re-sends whatever a NACK lists, without limit; an Echo that lists
+  everything it misses ten times a second got ten times the live rate back and
+  froze for good. `webrtc/nack-resend-governor.ts` shortens the list before the
+  library sees it. Every consumer: not the same packet within 90 ms, nor more
+  than 4 times. Alexa only: one re-send per 4 live packets plus a burst of 150,
+  newest first, nothing from before the newest keyframe once the budget is short.
+- **An Alexa session's AnnexB / transcode keyframes are paced** over about
+  100 ms (`startKeyframePace`), the live one as well as the cached one that
+  answers a PLI. Later frames wait behind it, at most 300 ms, then follow in
+  order; audio does not wait. A cut never drops the rest of a live keyframe.
+  Video forwarded as source RTP is not paced.
+- **An Alexa PLI gets a cached keyframe only when it helps**
+  (`webrtc/pli-resend-policy.ts`): the first one of a healthy session at once;
+  later ones not within 250 ms of a live keyframe, before or after, and with a
+  1 → 4 s back-off while the reports show 10 % loss or more. Other consumers
+  keep the plain 500 ms cooldown.
+- **What was refused is in the log.** `egress summary` (Alexa) carries
+  `nack.resent`, `nack.suppressed` (`interval` / `count` / `budget` / `stale` /
+  `unavailable`) and `pli.suppressed` by reason; every consumer logs
+  `webrtc NACK re-sends limited` (at most every 10 s) and totals at close.
 
 - **A client-offer session answers audio `sendonly` — unless a trusted caller
   asked for talk-back.** `webrtcSession.handleOffer({ talkback: true })` (the
