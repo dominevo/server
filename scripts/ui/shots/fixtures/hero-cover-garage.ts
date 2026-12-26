@@ -1,6 +1,7 @@
 /**
  * Model-driven hero of a garage door: `/devices/973` "Garage door", open at 40 % with a tilt, whose
- * movements ask first. Its history has one series kept for administrators. Load with `hero-model`
+ * movements ask first, there and on its row in `/devices`. Its history is cut to its newest points
+ * and has one series kept for administrators. Load with `hero-model`
  * BEFORE `helpers` (`--fixtures hero-model,hero-cover-garage,helpers`).
  */
 import { DeviceFeature, DeviceRole } from '../../../../packages/types/src/device/device-type.ts'
@@ -110,7 +111,8 @@ export default defineFixtures({
         ok: true,
         result: {
           resolution: 'raw',
-          truncated: false,
+          // The chart says that only the most recent part is drawn.
+          truncated: true,
           series: [
             {
               scope: '',

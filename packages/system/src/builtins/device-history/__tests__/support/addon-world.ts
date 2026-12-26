@@ -38,6 +38,10 @@ export interface AddonWorld {
     input: Readonly<Record<string, unknown>>,
     caller?: CapCaller,
   ) => Promise<DeviceHistoryQueryResult>
+  /** An administrator's read of many series; the answer is validated and dropped. */
+  readonly queryMany: (input: Readonly<Record<string, unknown>>) => Promise<void>
+  /** The context of each line the addon logged that a read was cut. */
+  readonly logged: () => readonly unknown[]
   /** A member of the running addon's store, for a spec that counts what a call reads. */
   readonly store: () => object
   readonly close: () => Promise<void>
@@ -54,6 +58,13 @@ export async function openAddonWorld(devices: readonly HeldDevice[]): Promise<Ad
     ownerSince: d.ownerSince,
     parentDeviceId: d.parentDeviceId ?? null,
   }))
+  const logged: unknown[] = []
+  const logger = {
+    ...silentLogger(),
+    info: (message: string, context?: unknown): void => {
+      if (message.includes('cut')) logged.push(context)
+    },
+  }
   const ctx = {
     records: createRecordsAccess({
       owner: 'device-history',
@@ -61,7 +72,7 @@ export async function openAddonWorld(devices: readonly HeldDevice[]): Promise<Ad
       secrets: null,
     }),
     id: 'device-history',
-    logger: silentLogger(),
+    logger,
     kernel: { localNodeId: 'hub/device-history' },
     eventBus: { emit: () => undefined, subscribe: () => () => undefined },
     settings: { readAddonStore: async () => ({}) },
@@ -105,6 +116,12 @@ export async function openAddonWorld(devices: readonly HeldDevice[]): Promise<Ad
       deviceHistoryCapability.methods.query.output.parse(
         await call('query', { resolution: 'raw', maxPoints: 100, ...input, ...stamped(caller) }),
       ),
+    queryMany: async (input) => {
+      deviceHistoryCapability.methods.queryMany.output.parse(
+        await call('queryMany', { resolution: 'raw', maxPoints: 100, ...input }),
+      )
+    },
+    logged: () => logged,
     store: () => Object(Reflect.get(runtime(), 'store')),
     close: async () => {
       await addon.shutdown()

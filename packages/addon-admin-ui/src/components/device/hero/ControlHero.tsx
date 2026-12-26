@@ -60,7 +60,12 @@ export function ControlHero({
           <OfflineBadge lastChangedAt={offlineSince} />
         </div>
       ) : null}
-      <HeroCard trpc={system.trpcClient} deviceId={deviceId} features={features} />
+      <HeroCard
+        trpc={system.trpcClient}
+        deviceId={deviceId}
+        role={deviceRole}
+        features={features}
+      />
       {/* A media player with a saved remote (an infrared TV) gets the Remote
           button even when it has no media-player binding: the HeroCard above is
           then empty, and the remote is the whole control surface. */}

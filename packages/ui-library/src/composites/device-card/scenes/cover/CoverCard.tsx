@@ -2,8 +2,7 @@ import { TILE_GUARDED_COVER_ROLES, type TileConfirm } from '@dominevo/types'
 import { type ReactElement, useState } from 'react'
 import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
-import { useConfirmIfAvailable } from '../../../confirm-dialog'
-import { confirmCopy } from '../../../hero-model/confirm-copy'
+import { useCoverQuestion } from '../../../hero-model/use-cover-question'
 import {
   CoverIllustration,
   type CoverIllustrationProps,
@@ -295,34 +294,6 @@ function usePositionDraft(reported: number): {
   }
 }
 
-interface TiltControl {
-  /** `null`: the slats cannot be moved from here. */
-  readonly onTilt: ((tilt: number) => void) | null
-  /** Counts the refusals: a slider drawn anew shows the real tilt again. */
-  readonly refusals: number
-}
-
-/** A gate, a garage or a door asks before its slats move, and offers none where nothing can ask. */
-function useGuardedTilt(secure: boolean, send: (tilt: number) => void): TiltControl {
-  const t = useUiText()
-  const confirm = useConfirmIfAvailable()
-  const [refusals, setRefusals] = useState(0)
-  if (!secure) return { onTilt: send, refusals }
-  if (confirm === undefined) return { onTilt: null, refusals }
-  const copy = confirmCopy('press', t)
-  return {
-    refusals,
-    onTilt: (tilt) => {
-      void confirm({
-        title: copy.title,
-        message: copy.message,
-        confirmLabel: copy.confirm,
-        variant: 'default',
-      }).then((ok) => (ok ? send(tilt) : setRefusals((n) => n + 1)))
-    },
-  }
-}
-
 /**
  * The cover: drawn as its role (a shutter, an awning, a gate …) at its
  * position. One that takes a position moves with the arrows, the slider or by
@@ -351,7 +322,8 @@ export function CoverCard({
   const commit = (value: number): void => {
     draft.hold(value, actions.onPosition(positionOf(spec.kind, value)))
   }
-  const { onTilt, refusals } = useGuardedTilt(spec.secure, actions.onTilt)
+  const { canMove, refusals, ask } = useCoverQuestion(spec.secure)
+  const onTilt = canMove ? (tilt: number): void => ask(() => actions.onTilt(tilt)) : null
   const tiltSlider =
     model.tilt === null || onTilt === null ? null : (
       <HorizontalSlider

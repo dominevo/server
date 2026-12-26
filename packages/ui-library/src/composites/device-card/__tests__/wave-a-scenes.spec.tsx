@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  coverAsksBeforeMoving,
   DeviceFeature,
   DeviceRole,
   FanControlStatusSchema,
@@ -641,4 +642,10 @@ describe('heater card', () => {
     fireEvent.click(screen.getByTestId('dc-heater-power'))
     expect(actions.onPower).toHaveBeenCalledWith(false)
   })
+})
+
+it('the card, the row and the model ask for the same covers', () => {
+  for (const role of [null, ...Object.values(DeviceRole)]) {
+    expect(coverRoleSpec(role).secure, String(role)).toBe(coverAsksBeforeMoving(role))
+  }
 })

@@ -9,6 +9,7 @@ import type { DeviceHistoryQueryManyEntry } from '@dominevo/types'
 import { useUiText } from '../../contexts/ui-text'
 import { StateTimeline, type StateRowDef } from '../charts/StateTimeline'
 import { booleanLabels, HistoryChart, type HistoryChartProps } from './HistoryChart'
+import { HistoryCutNote } from './HistoryCutNote'
 import { historyLanes, type HistoryLane } from './history-lanes'
 import { stateRow, type HistoryChartSpec } from './history-model'
 
@@ -89,6 +90,7 @@ export function HistoryLanes({
                 ]
               })}
             />
+            <HistoryCutNote entries={lane.specs.map((spec) => entryFor(spec.series.key, false))} />
             {lane.specs.map((spec) => {
               const error = failure(entryFor(spec.series.key, false))
               return error === null ? null : (

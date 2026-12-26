@@ -1,14 +1,22 @@
 import { CommandSlider } from '../command-slider'
+import { coverAsksBeforeMoving } from '@dominevo/types'
 import type { ReactNode } from 'react'
 import { ChevronUp, ChevronDown, Square } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
 import { useUiText } from '../../contexts/ui-text'
+import { useCoverQuestion } from '../hero-model/use-cover-question'
 import { useControlState } from './use-unknown-state'
 import type { ControlPanelProps } from './types'
 
-export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelProps): ReactNode {
+export function CoverPanel({
+  trpc,
+  deviceId,
+  role,
+  features,
+  layout,
+}: ControlPanelProps): ReactNode {
   const t = useUiText()
   const {
     cap,
@@ -22,6 +30,7 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
     slice: (d) => d.state.cover,
   })
   const runCommand = useDeviceCommand()
+  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role))
   // Gate on the slice/availability, NOT just `cap` (the proxy facade is always
   // present). A device without the cover cap bound has no slice → render nothing.
   // A bound cover with no state yet keeps its three commands (planning#1465).
@@ -47,8 +56,8 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
       <div className="inline-flex items-center gap-1">
         <CoverButton
           label={t('uiLibrary.coverPanel.open', 'Open')}
-          busy={busy}
-          onClick={() => press(cap?.open)}
+          busy={busy || !question.canMove}
+          onClick={() => question.ask(() => press(cap?.open))}
         >
           <ChevronUp className="h-3.5 w-3.5" />
         </CoverButton>
@@ -61,8 +70,8 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
         </CoverButton>
         <CoverButton
           label={t('uiLibrary.coverPanel.close', 'Close')}
-          busy={busy}
-          onClick={() => press(cap?.close)}
+          busy={busy || !question.canMove}
+          onClick={() => question.ask(() => press(cap?.close))}
         >
           <ChevronDown className="h-3.5 w-3.5" />
         </CoverButton>
@@ -71,14 +80,15 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span>{t('uiLibrary.coverPanel.position', 'Position')}</span>
           <CommandSlider
+            key={question.refusals}
             aria-label={t('uiLibrary.coverPanel.position', 'Position')}
             min={0}
             max={100}
             step={1}
             value={position ?? 0}
-            disabled={busy}
+            disabled={busy || !question.canMove}
             onCommit={(next) => {
-              if (!busy) runCommand(() => cap?.setPosition({ position: next }))
+              if (!busy) question.ask(() => runCommand(() => cap?.setPosition({ position: next })))
             }}
             valueLabel={(shown) => (
               <span className="tabular-nums w-8 text-right">

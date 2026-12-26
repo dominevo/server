@@ -324,8 +324,9 @@ describe('the wave E rows draw the projected model, the same one the card reads'
   })
 })
 
-describe('a garage row asks before it moves (planning#1422)', () => {
-  // The position slider alone, as a row whose operator chose it shows it.
+describe('a slider whose movement asks first (planning#1422)', () => {
+  // `ModelRowControl` on its own: the list row of a cover is not drawn by it, see
+  // `cover-row-confirm.test.tsx`. A garage's position is the slider that carries a question.
   const garage = (role: string | null): unknown => {
     const model = buildHeroModel({
       device: { id: 1, type: DeviceType.Cover, role, name: 'Door', online: true },

@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe('CoverPanel', () => {
   it('renders open/close/stop and wires them to the cap', () => {
-    render(<CoverPanel trpc={trpc} deviceId={1} features={[]} layout="full" />)
+    render(<CoverPanel trpc={trpc} deviceId={1} role={null} features={[]} layout="full" />)
     fireEvent.click(screen.getByLabelText('Open'))
     fireEvent.click(screen.getByLabelText('Close'))
     fireEvent.click(screen.getByLabelText('Stop'))
@@ -38,10 +38,18 @@ describe('CoverPanel', () => {
   })
 
   it('shows the position slider only when cover-positionable', () => {
-    const { rerender } = render(<CoverPanel trpc={trpc} deviceId={1} features={[]} layout="full" />)
+    const { rerender } = render(
+      <CoverPanel trpc={trpc} deviceId={1} role={null} features={[]} layout="full" />,
+    )
     expect(screen.queryByLabelText('Position')).toBeNull()
     rerender(
-      <CoverPanel trpc={trpc} deviceId={1} features={['cover-positionable']} layout="full" />,
+      <CoverPanel
+        trpc={trpc}
+        deviceId={1}
+        role={null}
+        features={['cover-positionable']}
+        layout="full"
+      />,
     )
     expect(screen.getByLabelText('Position')).toBeTruthy()
   })
@@ -49,7 +57,7 @@ describe('CoverPanel', () => {
   it('renders nothing when the cap slice has not landed (unbound)', () => {
     mockResult = { cap: { open, close, stop, setPosition }, slice: undefined, available: false }
     const { container } = render(
-      <CoverPanel trpc={trpc} deviceId={1} features={[]} layout="full" />,
+      <CoverPanel trpc={trpc} deviceId={1} role={null} features={[]} layout="full" />,
     )
     expect(container.firstChild).toBeNull()
   })

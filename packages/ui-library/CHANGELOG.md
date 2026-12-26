@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hooks for a film's stream: open, keep and close
 ### Changed
 
-- The position and tilt sliders of a garage, a gate and a door ask before they move, on the device card and in a list row; a no sends nothing
+- Every movement of a garage, a gate and a door asks first: the position and tilt sliders of the device card, and Open and Close in a list row; a no sends nothing, and Stop is immediate
+- A history chart with too many points for its period says that only the most recent part is drawn
 - A history chart whose values only an administrator can read says so
 
 ## [0.1.112] - 2026-12-25

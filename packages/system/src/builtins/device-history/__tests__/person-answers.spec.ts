@@ -98,7 +98,9 @@ describe('device-history: what a person learns of other devices', () => {
       w.list({ deviceId: LOCK }, caller).then((l) => l.find((s) => s.key === LOCK_STATE)?.values)
     const all = await lock(root)
     expect(all).toContain('Anna words')
-    expect(await lock(bob)).toEqual(all?.map((v) => (v === 'Anna words' ? '' : v)))
+    // Nor does the length of the list say how many words the hub learned.
+    expect(all?.at(-1)).toBe('Anna words')
+    expect(await lock(bob)).toEqual(all?.slice(0, -1))
     const { series } = await w.query({ deviceId: LOCK, key: LOCK_STATE, ...window }, bob)
     const [point] = series[0]?.points ?? []
     expect(all?.[point?.last ?? -1]).toBe('locked')
@@ -173,6 +175,16 @@ describe('device-history: what one call of a person may read', () => {
     }
     expect(await ask(root)).toEqual({ scopes: SCOPES, rows: SCOPES * CHANGES, truncated: false })
     expect(await ask(bob)).toEqual({ scopes: SCOPES, rows: 5000, truncated: true })
+    // A chart that is not whole leaves a line, on the device, with what was asked.
+    expect(w.logged()).toContainEqual({
+      tags: { deviceId: LOCK },
+      meta: { key, resolution: 'raw', maxPoints: 5000, series: SCOPES, points: 5000 },
+    })
+    await w.queryMany({ items: [{ deviceId: LOCK, key, scope: 'item-0' }], ...window })
+    expect(w.logged().at(-1)).toMatchObject({
+      tags: { deviceId: LOCK },
+      meta: { key, series: 1, points: 100 },
+    })
     // One scope is not cut by the others.
     expect(await ask(bob, 'item-0')).toEqual({ scopes: 1, rows: CHANGES, truncated: false })
   })

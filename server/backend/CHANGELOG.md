@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device page is told the device's faults and since when it is offline; a time that is not known is left out
 - Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
 - A person who is not an administrator no longer sees, in a device's history, words learned from other devices; places and presence are shown to their owner and administrators only, and free text to administrators only.
+- A history chart with too many points for its period no longer starts with a line drawn from an older value, and the hub logs which device was cut
 
 ## [0.1.220] - 2026-12-25
 

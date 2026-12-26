@@ -5737,7 +5737,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-controls/cover-inline.tsx",
-      "summary": "CoverInlineControl — compact, state-aware cover controls for a device-list row. Renders ↑ ■ ↓ buttons + optional % open badge. Reuses `useDeviceCapability` exactly as `CoverPanel` does."
+      "summary": "CoverInlineControl — compact, state-aware cover controls for a device-list row. Renders ↑ ■ ↓ buttons + optional % open badge. Reuses `useDeviceCapability` exactly as `CoverPanel` does. A garage, a gate or a door asks…"
     },
     {
       "name": "CoverPanel",
@@ -12253,7 +12253,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-history/HistoryChart.tsx",
-      "summary": "One chart of a device's History view, from its spec and the reads. Lines → `TimeSeriesChart`, states → `StateTimeline`, energy → `BarSeries` with the window total, occupancy → one `TimeSeriesChart` of every (zone × cl…",
+      "summary": "A chart, and under it the sentence that says its read was cut.",
       "props": [
         {
           "name": "spec",
@@ -12314,6 +12314,21 @@
           "type": "ReadingDisplaySubject | null",
           "optional": true,
           "doc": "The device's role and display override: its display unit drives the axis, tooltip and readout."
+        }
+      ]
+    },
+    {
+      "name": "HistoryCutNote",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-history/HistoryCutNote.tsx",
+      "summary": "Under a chart whose read was cut (`truncated`): the period starts before what is drawn.",
+      "props": [
+        {
+          "name": "entries",
+          "type": "readonly (DeviceHistoryQueryManyEntry | undefined)[]",
+          "optional": false,
+          "doc": "The answers a chart is drawn from."
         }
       ]
     },

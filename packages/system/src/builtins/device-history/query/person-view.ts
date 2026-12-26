@@ -13,13 +13,17 @@ export function personMaxPoints(asked: number, scopes: number): number {
   return Math.min(asked, Math.max(1, Math.floor(PERSON_MAX_ROWS / Math.max(1, scopes))))
 }
 
-/** The learned list with only the `declared` words in it, each at its ordinal; `null` = none declared. */
+/**
+ * The learned list with only the `declared` words in it, each at its ordinal; `null` = none declared.
+ * It ends at the last declared word: blanks after it would say how many words the hub learned.
+ */
 export function declaredWords(
   learned: readonly string[],
   declared: readonly string[] | null,
 ): readonly string[] | null {
   if (declared === null) return null
-  return learned.map((word) => (declared.includes(word) ? word : ''))
+  const kept = learned.slice(0, learned.findLastIndex((word) => declared.includes(word)) + 1)
+  return kept.map((word) => (declared.includes(word) ? word : ''))
 }
 
 /** An ordinal of a list this person was not given counts, and matches, the words of other devices. */

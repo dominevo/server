@@ -4,7 +4,8 @@ import { ChevronUp, ChevronDown, Square } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
-import type { CoverStatus, CoverState } from '@dominevo/types'
+import { coverAsksBeforeMoving, type CoverStatus, type CoverState } from '@dominevo/types'
+import { useCoverQuestion } from '../hero-model/use-cover-question'
 import type { DeviceControlProps } from './control-registry'
 
 /** Button highlight variant for cover state-aware colouring. */
@@ -99,9 +100,10 @@ function CoverCtrlButton({
 /**
  * CoverInlineControl — compact, state-aware cover controls for a
  * device-list row. Renders ↑ ■ ↓ buttons + optional % open badge.
- * Reuses `useDeviceCapability` exactly as `CoverPanel` does.
+ * Reuses `useDeviceCapability` exactly as `CoverPanel` does. A garage, a gate or a
+ * door asks before it opens or closes; Stop is immediate.
  */
-export function CoverInlineControl({ trpc, deviceId }: DeviceControlProps): ReactNode {
+export function CoverInlineControl({ trpc, deviceId, role }: DeviceControlProps): ReactNode {
   const t = useUiText()
   const {
     cap,
@@ -133,6 +135,7 @@ export function CoverInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
 
   const display = slice
   const runCommand = useDeviceCommand()
+  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role))
 
   // Only hide the control entirely when the device has no cover cap at all.
   // A transient undefined slice (state refetch / mid-transition re-render) must NOT
@@ -160,9 +163,9 @@ export function CoverInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
     <div className="inline-flex items-center gap-1">
       <CoverCtrlButton
         label={t('uiLibrary.coverInline.open', 'Open')}
-        busy={busy}
+        busy={busy || !question.canMove}
         variant={hl.up}
-        onClick={() => press(cap?.open, { state: 'opening' })}
+        onClick={() => question.ask(() => press(cap?.open, { state: 'opening' }))}
       >
         <ChevronUp className="h-3.5 w-3.5" />
       </CoverCtrlButton>
@@ -176,9 +179,9 @@ export function CoverInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
       </CoverCtrlButton>
       <CoverCtrlButton
         label={t('uiLibrary.coverInline.close', 'Close')}
-        busy={busy}
+        busy={busy || !question.canMove}
         variant={hl.down}
-        onClick={() => press(cap?.close, { state: 'closing' })}
+        onClick={() => question.ask(() => press(cap?.close, { state: 'closing' }))}
       >
         <ChevronDown className="h-3.5 w-3.5" />
       </CoverCtrlButton>

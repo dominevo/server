@@ -60,7 +60,7 @@ const PRIMARY = 'bg-primary text-primary-foreground'
 describe('CoverInlineControl — renders the served slice (D1061)', () => {
   it('open sends the command and shows "opening" only once the slice says so', () => {
     const { getByLabelText, rerender } = render(
-      <CoverInlineControl trpc={trpc} deviceId={1} features={[]} />,
+      <CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />,
     )
     fireEvent.click(getByLabelText('Open'))
     expect(open).toHaveBeenCalledWith({})
@@ -70,7 +70,7 @@ describe('CoverInlineControl — renders the served slice (D1061)', () => {
       ...coverMockResult,
       slice: { state: 'opening', position: 0, tiltPosition: null, lastChangedAt: 2000 },
     }
-    rerender(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    rerender(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     expect(getByLabelText('Open').className).toContain(PRIMARY)
   })
 
@@ -79,7 +79,9 @@ describe('CoverInlineControl — renders the served slice (D1061)', () => {
       ...coverMockResult,
       slice: { state: 'open', position: 100, tiltPosition: null, lastChangedAt: 1000 },
     }
-    const { getByLabelText } = render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    const { getByLabelText } = render(
+      <CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />,
+    )
     fireEvent.click(getByLabelText('Close'))
     expect(close).toHaveBeenCalledWith({})
     expect(getByLabelText('Close').className).not.toContain(PRIMARY)

@@ -11167,7 +11167,8 @@
         "bands": "Acceso / spento"
       },
       "points": "Punti",
-      "withheld": "Questi valori li può leggere solo un amministratore."
+      "withheld": "Questi valori li può leggere solo un amministratore.",
+      "cut": "Troppi punti per questo periodo: è disegnata solo la parte più recente."
     },
     "consumableLevel": {
       "ok": "OK",

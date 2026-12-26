@@ -225,7 +225,8 @@ export class HistoryQuery {
     )
     const series: QuerySeries[] = []
     for (const [s, read] of reads) {
-      const held = await this.before(chosen, s, input.from, meaning)
+      // A cut read starts later than the window: the value before the window is not the one held into it.
+      const held = read.overflow ? null : await this.before(chosen, s, input.from, meaning)
       const heldIsOlder = held !== null && held.t < (notBefore ?? -Infinity)
       const before = heldIsOlder ? null : held
       const points =
@@ -394,11 +395,13 @@ export class HistoryQuery {
     }
     let points: readonly DeviceHistoryQueryPoint[]
     if (source.from === 'meter') {
-      const prev = await this.deps.store.rollupBefore(
-        read.tier,
-        source.series.id,
-        bucketStartOf(read.tier, input.from),
-      )
+      const prev = read.overflow
+        ? null
+        : await this.deps.store.rollupBefore(
+            read.tier,
+            source.series.id,
+            bucketStartOf(read.tier, input.from),
+          )
       points = rollupPoints(read.rows, { kind: 'counter', values: null }, prev?.last ?? null)
     } else {
       points = integratedEnergyPoints(read.rows)

@@ -181,7 +181,7 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
   })
 
   it('cover panel keeps Open, Stop and Close with no state', () => {
-    render(<CoverPanel trpc={trpc} deviceId={1} layout="compact" features={[]} />)
+    render(<CoverPanel trpc={trpc} deviceId={1} role={null} layout="compact" features={[]} />)
     fireEvent.click(screen.getByLabelText('Open'))
     fireEvent.click(screen.getByLabelText('Close'))
     expect(open).toHaveBeenCalledTimes(1)
@@ -229,7 +229,7 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
       <HumidifierHeroCard key="h" trpc={trpc} deviceId={1} features={[]} />,
       <AlarmHeroCard key="a" trpc={trpc} deviceId={1} features={[]} />,
       <ScriptHeroCard key="s" trpc={trpc} deviceId={1} features={[]} />,
-      <CoverPanel key="c" trpc={trpc} deviceId={1} layout="compact" features={[]} />,
+      <CoverPanel key="c" trpc={trpc} deviceId={1} role={null} layout="compact" features={[]} />,
     ]) {
       const view = render(el)
       expect(view.container.firstChild).toBeNull()

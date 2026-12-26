@@ -11145,7 +11145,8 @@
         "bands": "On / off"
       },
       "points": "Points",
-      "withheld": "Only an administrator can read these values."
+      "withheld": "Only an administrator can read these values.",
+      "cut": "Too many points for this period: only the most recent part is drawn."
     },
     "consumableLevel": {
       "ok": "OK",

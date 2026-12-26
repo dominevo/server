@@ -386,7 +386,7 @@ export const deviceHistoryCapability = {
      * One series (or every scope of it) at one resolution. `auto` picks the
      * finest tier whose retention covers `from` and whose point count fits
      * `maxPoints`; when even the coarsest tier does not fit, the newest
-     * `maxPoints` points are returned and `truncated` is true. A series fed by
+     * `maxPoints` points are returned and `truncated` is true, with no `before`. A series fed by
      * closed buckets has no raw rows, so `auto` never answers it from raw; nor
      * {@link DEVICE_HISTORY_ENERGY_KEY}, which is computed from rollups.
      *

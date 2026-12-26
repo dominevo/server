@@ -41,6 +41,7 @@ import { chartUnitState, convertPoints, titleInUnit, type ChartUnitContext } fro
 import { quantityFromUnit } from '../charts/chart-tooltip-model'
 import type { ReadingDisplaySubject } from '../hero-model/measurement-display'
 import { useRoleDisplayDefaults } from '../device-item/role-display-defaults-context'
+import { HistoryCutNote } from './HistoryCutNote'
 import type { HistoryReads } from './use-device-history'
 import type { HistoryWindow } from './history-window'
 
@@ -93,7 +94,32 @@ function failure(entry: DeviceHistoryQueryManyEntry | undefined): string | null 
   return entry !== undefined && !entry.ok ? entry.error : null
 }
 
-export function HistoryChart({
+/** The keys a chart reads, once each. */
+function keysOf(spec: HistoryChartSpec): readonly string[] {
+  return 'key' in spec.series ? [spec.series.key] : [...new Set(spec.series.map((s) => s.key))]
+}
+
+/** A chart, and under it the sentence that says its read was cut. */
+export function HistoryChart(props: HistoryChartProps): JSX.Element {
+  const { spec, entryFor, compare, reads } = props
+  // The period before is only drawn behind lines.
+  const past =
+    compare && reads?.previous != null && spec.type !== 'states' && spec.type !== 'energy'
+  const keys = isWithheld(spec) ? [] : keysOf(spec)
+  return (
+    <>
+      <ChartDrawing {...props} />
+      <HistoryCutNote
+        entries={keys.flatMap((key) => [
+          entryFor(key, false),
+          past ? entryFor(key, true) : undefined,
+        ])}
+      />
+    </>
+  )
+}
+
+function ChartDrawing({
   spec,
   entryFor,
   reads,

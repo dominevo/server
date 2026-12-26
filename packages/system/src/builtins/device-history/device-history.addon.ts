@@ -42,6 +42,7 @@ import {
   type IRetentionSourceProvider,
   type ProviderRegistration,
   type CapCaller,
+  type DeviceHistoryQueryResult,
   type DeviceHistorySeriesInfo,
   ownerInChain,
   forbiddenError,
@@ -234,6 +235,25 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
     return this.transitions
   }
 
+  /** A read too long for its points answers its newest part only (`truncated`): said once per read. */
+  private logCutRead(
+    deviceId: number,
+    asked: { readonly key: string; readonly maxPoints: number },
+    result: DeviceHistoryQueryResult,
+  ): void {
+    if (!result.truncated) return
+    this.ctx.logger.info('device-history: a read was cut to its newest points', {
+      tags: { deviceId },
+      meta: {
+        key: asked.key,
+        resolution: result.resolution,
+        maxPoints: asked.maxPoints,
+        series: result.series.length,
+        points: result.series.reduce((sum, s) => sum + s.points.length, 0),
+      },
+    })
+  }
+
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IDeviceHistoryProvider = {
       listSeries: async ({ deviceId, caller }) => {
@@ -254,21 +274,33 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
       query: async ({ deviceId, caller, ...window }) => {
         const cut = isPositionKey(window.key) ? await this.positionCut(deviceId, caller) : null
         if (cut === false) throw forbiddenError('the positions of a device are read by its owner')
-        return this.requireRuntime().query.query({
+        const result = await this.requireRuntime().query.query({
           ...window,
           subject: { kind: 'device', deviceId },
           forPerson: isPerson(caller),
           ...(cut === null ? {} : { notBefore: cut }),
         })
+        this.logCutRead(deviceId, window, result)
+        return result
       },
       queryNode: async ({ forNodeId, ...window }) =>
         this.requireRuntime().query.query({
           ...window,
           subject: { kind: 'node', nodeId: forNodeId },
         }),
-      queryMany: async (input) => ({
-        results: await this.requireRuntime().query.queryMany(input),
-      }),
+      queryMany: async (input) => {
+        const results = await this.requireRuntime().query.queryMany(input)
+        input.items.forEach((item, i) => {
+          const entry = results[i]
+          if (!('deviceId' in item) || entry?.ok !== true) return
+          this.logCutRead(
+            item.deviceId,
+            { key: item.key, maxPoints: input.maxPoints },
+            entry.result,
+          )
+        })
+        return { results }
+      },
       declareSeries: async (input) =>
         this.requireRuntime().ingest.declareSeries(callerOf(input), input),
       record: async (input) => this.requireRuntime().ingest.record(callerOf(input), input.points),
