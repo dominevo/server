@@ -14,6 +14,7 @@ import {
   formKeys,
   hiddenLabels,
   missingFields,
+  secretsAgain,
   serializeConfig,
   type NcConfigValues,
   type NcFormField,
@@ -75,6 +76,7 @@ export function TargetEditor({
   const [name, setName] = useState(savedName)
   const [values, setValues] = useState<NcConfigValues>(saved)
   const [invalid, setInvalid] = useState<readonly string[]>([])
+  const [again, setAgain] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -97,8 +99,11 @@ export function TargetEditor({
       ...missingFields(form, values, target !== null),
       ...(trimmed === '' ? ['__name__'] : []),
     ]
-    setInvalid(missing)
-    if (missing.length > 0) return
+    const retype =
+      target === null || isAdmin ? [] : secretsAgain(form, kind.person, target, saved, values)
+    setInvalid([...missing, ...retype])
+    setAgain(retype.length > 0)
+    if (missing.length + retype.length > 0) return
     setBusy(true)
     setFailure(null)
     try {
@@ -241,7 +246,9 @@ export function TargetEditor({
           </CardRow>
         </Block>
       ))}
-      {invalid.length > 0 ? <Muted text={t('app.targets.required')} /> : null}
+      {invalid.length > 0 ? (
+        <Muted text={t(again ? 'app.targets.retypeSecrets' : 'app.targets.required')} />
+      ) : null}
       {failure !== null ? <Muted text={failure} /> : null}
       <View style={styles.actions}>
         <ActionButton

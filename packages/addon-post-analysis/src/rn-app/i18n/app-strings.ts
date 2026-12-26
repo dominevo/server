@@ -91,6 +91,8 @@ export const APP_EN: Readonly<Record<string, string>> = {
   'app.targets.adminKinds': 'An administrator can add the other types for you.',
   'app.targets.adminAdds': 'An administrator can add a device for you.',
   'app.targets.setByAdmin': 'Set by an administrator',
+  'app.targets.retypeSecrets':
+    'To change the account or the recipient, type the marked passwords and tokens again.',
   'app.targets.testUnavailable': 'This type cannot be tested',
   'app.targets.deleteTitle': 'Delete this device?',
   'app.targets.editMissing': 'This device is no longer available to edit',
@@ -333,6 +335,8 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.targets.adminKinds': 'Un amministratore può aggiungere gli altri tipi per te.',
   'app.targets.adminAdds': 'Un amministratore può aggiungere un dispositivo per te.',
   'app.targets.setByAdmin': 'Impostato da un amministratore',
+  'app.targets.retypeSecrets':
+    'Per cambiare l’account o il destinatario, scrivi di nuovo le password e i token evidenziati.',
   'app.targets.testUnavailable': 'Questo tipo non si puo provare',
   'app.targets.deleteTitle': 'Eliminare questo dispositivo?',
   'app.targets.editMissing': 'Questo dispositivo non e piu disponibile per la modifica',
