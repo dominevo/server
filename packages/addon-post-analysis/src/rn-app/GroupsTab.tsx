@@ -19,14 +19,17 @@ type Open = { readonly kind: 'group'; readonly id: string } | { readonly kind: '
 
 export function GroupsTab({
   userId,
+  isAdmin,
   onOpenHistory,
 }: {
   readonly userId: string
+  /** An administrator also sees and changes the house groups they are not in. */
+  readonly isAdmin: boolean
   /** The group's history is the History tab filtered by that group. */
   readonly onOpenHistory: (groupId: string) => void
 }): React.JSX.Element {
   const t = useNcT()
-  const groups = useGroups(userId)
+  const groups = useGroups(userId, isAdmin)
   const [open, setOpen] = useState<Open | null>(null)
   const actions: readonly KitHeaderAction[] = [
     {

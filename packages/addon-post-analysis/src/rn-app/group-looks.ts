@@ -1,6 +1,6 @@
 /**
  * group-looks — the look of the groups a person receives through (planning#1600). A group whose row the hub serves
- * (`integrationInstances`: theirs, or any for an administrator) carries its look there. A house group's row is not
+ * (`group-rows`: theirs, or any for an administrator) carries its look there. A house group's row is not
  * served to a member; its look is the `face` the hub lists for each of the person's own phones in it
  * (`personalDeviceApp.listMyGroups`). A group reached through neither has no look here, and none is made up.
  */
@@ -9,7 +9,6 @@ import { type KitCapClient, useCapClient } from '@dominevo/viewer-kit'
 import { useMemo } from 'react'
 import { z } from 'zod'
 import {
-  GroupInstanceSchema,
   type GroupLook,
   lookOf,
   type MuteScope,
@@ -17,8 +16,8 @@ import {
   type PersonalDeviceRow,
   PersonalDeviceRowSchema,
 } from './groups-model.js'
+import { readGroupRows } from './group-rows.js'
 import { useNcRead } from './nc-api.js'
-import { NOTIFIER_GROUP_ADDON_ID, NOTIFIER_GROUP_KIND } from './nc-model.js'
 
 export type GroupLooks = ReadonlyMap<string, GroupLook>
 const NO_LOOKS: GroupLooks = new Map()
@@ -51,15 +50,14 @@ export async function readFaces(input: {
   return looks
 }
 
-async function loadLooks(client: KitCapClient, groupIds: readonly string[]): Promise<GroupLooks> {
-  const served = await client
-    .query('integrationInstances', 'listInstances', { addonId: NOTIFIER_GROUP_ADDON_ID })
-    .then((raw) => z.array(GroupInstanceSchema).parse(raw))
-    .catch(() => [])
+async function loadLooks(
+  client: KitCapClient,
+  groupIds: readonly string[],
+  isAdmin: boolean,
+): Promise<GroupLooks> {
+  const served = await readGroupRows(client, isAdmin).catch(() => [])
   const own: GroupLooks = new Map(
-    served
-      .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
-      .map((row): readonly [string, GroupLook] => [row.id, lookOf(row.formValues)]),
+    served.map((row): readonly [string, GroupLook] => [row.id, lookOf(row.formValues)]),
   )
   const missing = groupIds.filter((id) => !own.has(id))
   if (missing.length === 0) return own
@@ -75,11 +73,12 @@ async function loadLooks(client: KitCapClient, groupIds: readonly string[]): Pro
 }
 
 /** The looks of these groups; a group that is absent has no known look (yet, or at all). */
-export function useGroupLooks(groupIds: readonly string[]): GroupLooks {
+export function useGroupLooks(groupIds: readonly string[], isAdmin: boolean): GroupLooks {
   const client = useCapClient()
   const ids = useMemo(() => [...new Set(groupIds)].sort(), [groupIds])
-  const read = useNcRead(ids.length === 0 ? null : `group-looks:${ids.join('|')}`, () =>
-    loadLooks(client, ids),
+  const who = isAdmin ? 'admin' : 'person'
+  const read = useNcRead(ids.length === 0 ? null : `group-looks:${who}:${ids.join('|')}`, () =>
+    loadLooks(client, ids, isAdmin),
   )
   return read.data ?? NO_LOOKS
 }
