@@ -495,6 +495,25 @@ describe('alarm zones — a refused match is held until it is over', () => {
     expect(h.panel.currentState()).toBe('triggered')
   })
 
+  it('is asked at once after a wrong identity is withdrawn, however short the exit is', async () => {
+    const h = await makeHarness({ identitiesExclude: ['id-known'] })
+    h.center.onObjectEventPersisted(objectEvent(INSIDE))
+    h.center.onTrackLabelChanged({
+      deviceId: CAM,
+      trackId: 'trk-1',
+      change: 'accepted',
+      label: { label: 'Known', identityId: 'id-known', labelKind: 'identity' },
+    })
+    await h.settle()
+    h.box(OUTSIDE, 'trk-1', { at: T0 + 1_000 })
+    await h.settle()
+    h.center.onTrackLabelChanged({ deviceId: CAM, trackId: 'trk-1', change: 'cleared', label: {} })
+    await h.settle()
+    h.box(OUTSIDE, 'trk-1', { at: T0 + 1_500 })
+    await h.settle()
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
   it('asks a rule that refuses it at most once a second', async () => {
     const h = await makeHarness({ conditions: { zones: { ids: ['z-other'], match: 'any' } } })
     const spy = vi.spyOn(h.center, 'consumeEventAndReport')

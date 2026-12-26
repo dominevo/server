@@ -284,8 +284,9 @@ export class NcAlarmZoneGate {
     const key = this.keyOf(deviceId, trackId)
     const entry = this.held.get(key)
     if (entry === undefined) return
+    // The last answer was about the old name, so `askedAt` goes: the next frame asks at once.
     this.held.set(key, {
-      ...entry,
+      heldAt: entry.heldAt,
       events: new Map(
         [...entry.events].map(([ruleId, event]) => [
           ruleId,

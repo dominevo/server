@@ -61,7 +61,7 @@
     "hint": {
       "motion": "Decide quale movimento conta come movimento rilevato. Su una telecamera che inizia a rilevare dal movimento, quello escluso qui può non avviarla: eventi e allarme possono non accorgersene. Per escludere una zona solo dall'allarme usa le regole dell'allarme qui sotto.",
       "alarm": "Decide solo se l’allarme scatta. Registrazioni ed eventi non cambiano.",
-      "alarmInclude": "Tutto ciò che è fuori da queste zone non fa scattare l'allarme. Se scegli delle classi, non lo fanno scattare nemmeno le altre."
+      "alarmInclude": "Fa scattare l'allarme solo ciò che è quasi tutto (85%) dentro le zone di una regola Includi. Se una regola sceglie delle classi, conta solo quelle."
     },
     "add": "Aggiungi regola",
     "addShort": "Aggiungi",
