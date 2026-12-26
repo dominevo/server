@@ -192,17 +192,23 @@ one of its runners, `MoleculerService` checks it against what the hub knows itse
   node id and never enters the `CapabilityRegistry`. A registration that arrives before the hub has
   read its manifests is kept and applied then; `rescreenRemoteNodes` judges the last one of every
   node again after an install, an update or a removal.
+- **The shape.** `parseAgentDeclaration` (`agent-declaration.ts`) checks a registration before it is
+  kept. A malformed one is answered `NODE_DECLARATION_INVALID` (`malformed-declaration`) and not kept;
+  the node's previous one stays in force. Unknown fields are dropped. `rescreenRemoteNodes` logs a
+  node it fails for and goes on: it also runs while the hub boots.
 - **The singleton.** Of a provider here and one on another node, the registry makes the one here
   active, whichever registered first, unless the operator chose.
 - **A missing stamp.** `remoteUnstampedRefusal` refuses the methods whose provider would read it as
   the operator (`caller-not-stated`).
+- **The addon's own actions.** `<addon>.settings.*` and `<addon>.custom.*` of an addon in the hub
+  process are refused to another node (`addon-door-is-hub-only`): only the hub calls them, on agents.
 - **The config reads.** `$hub.getAddonConfig` follows the rule of the stamp, `$hub.getSettings` is
   refused (`hub-settings-are-hub-only`).
 - **The settings store.** `remoteForwardRefusal` refuses a call that names a table of the storage
   engine. The engine refuses the same names for every caller (`reserved-collections.ts`).
 
-A refusal is one warning per node and name, for the stamps, the providers, the config reads and the
-tables every ten minutes with the count of those held back. A shared runner whose stamp is refused
+A refusal is one warning per node and name, for the stamps, the providers, the malformed registrations,
+the config reads and the tables every ten minutes with the count of those held back. A shared runner whose stamp is refused
 on a capability that is not addon-keyed is logged at debug: it is expected.
 
 `stampCallerAddonId` (`cap-route-resolver.ts`) is the one rule: a stamp

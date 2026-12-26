@@ -6,7 +6,9 @@ date: 2026-12-26
 supersedes:
 applies-to:
   - server/backend/src/core/moleculer/agent-caller-stamp.ts
+  - server/backend/src/core/moleculer/agent-declaration.ts
   - server/backend/src/core/moleculer/agent-provider-refusal.ts
+  - server/backend/src/core/moleculer/hub-addon-service.ts
   - packages/system/src/builtins/sqlite-storage/reserved-collections.ts
   - packages/system/src/builtins/sqlite-storage/sql-text.ts
   - packages/system/src/builtins/sqlite-storage/store-input.ts
@@ -50,14 +52,23 @@ knowledge agrees with it.
 7. `$hub.getAddonConfig` answers another node only for an addon it may speak for, and
    `$hub.getSettings` not at all.
 8. Where a provider reads a missing stamp as the operator (`device-manager.persistConfig`,
-   `integrations.adoptInstanceRows`), a call from another node without a believed stamp is refused.
+   `integrations.adoptInstanceRows`), a call from another node without a believed stamp is refused. The
+   `settings.*` and `custom.*` actions of an addon in the hub process reach the addon past its
+   capabilities, `persistConfig` included, so they are refused to another node by name. The hub calls
+   them on the agents, never the other way.
+9. A registration is parsed with a schema before it is kept (`agent-declaration.ts`). A malformed one
+   is refused whole; what the node declared before it stays in force until the node declares again or
+   goes. A field the hub does not know is dropped, not refused.
 
 What the hub knows is every manifest it has read, also of an addon whose code did not load on the hub.
 Until it has read them, a stamped call waits and a registration is kept; when they change, what each
-node declared is judged again.
+node declared is judged again. That pass runs during boot: a node it fails for is logged, and stops
+neither the other nodes nor the hub.
 
-A refusal has a typed reason and a bounded warning, and never makes the node try again: the stamp is
-dropped, the registration is acknowledged.
+A refusal has a typed reason and a bounded warning. A refused stamp is dropped, and a registration
+with refused capabilities is acknowledged, so the node does not try again. Only a malformed
+registration is answered with an error (`NODE_DECLARATION_INVALID`), which an agent of ours never
+sends; whoever does may repeat it, and nothing of it is kept.
 
 ## Consequences
 
@@ -87,4 +98,6 @@ real `MoleculerService`, and checks that every addon the repository places on ag
 itself and that every capability their manifests give them there still registers. It fails when a sign-in capability appears in a manifest an agent can run, and when another
 group mixes hub-only addons with the rest. `reserved-collections.spec.ts` runs the settings store,
 `sql-text-inputs.spec.ts` gives each door and each engine the values it must refuse,
-and `grouped-addon-secrets.spec.ts` reads back a value stored under the old stamp.
+and `grouped-addon-secrets.spec.ts` reads back a value stored under the old stamp. The specs of the
+media library and of the analytics stores that run over real SQLite call it through the door
+(`door-over-backend.ts`), so an input the hub would refuse fails there first.
