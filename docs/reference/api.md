@@ -6685,7 +6685,7 @@
 
 ### `weather-station` → `weatherStation.*`
 
-- **Source:** `packages/types/src/capabilities/weather-station.cap.ts:185`
+- **Source:** `packages/types/src/capabilities/weather-station.cap.ts:191`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `weather-station`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IWeatherStationProvider`

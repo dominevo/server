@@ -36,7 +36,9 @@ export function unwrapSchema(schema: z.ZodType): z.ZodType {
   return s
 }
 
-function isMetaBag(value: unknown): value is { readonly quantity?: unknown } {
+function isMetaBag(
+  value: unknown,
+): value is { readonly quantity?: unknown; readonly precision?: unknown } {
   return typeof value === 'object' && value !== null
 }
 
@@ -49,6 +51,16 @@ function metaQuantity(schema: z.ZodType): ReadingQuantity | undefined {
 /** Quantity declared with `readingMeta` on the field or on the unwrapped leaf. */
 function quantityOfField(schema: z.ZodType): ReadingQuantity | undefined {
   return metaQuantity(schema) ?? metaQuantity(unwrapSchema(schema))
+}
+
+function metaPrecision(schema: z.ZodType): number | undefined {
+  const bag: unknown = z.globalRegistry.get(schema)
+  return isMetaBag(bag) && typeof bag.precision === 'number' ? bag.precision : undefined
+}
+
+/** Decimals declared with `readingMeta` on the field or on the unwrapped leaf; undefined = none declared. */
+export function precisionOfField(schema: z.ZodType): number | undefined {
+  return metaPrecision(schema) ?? metaPrecision(unwrapSchema(schema))
 }
 
 interface LeafKind {

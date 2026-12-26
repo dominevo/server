@@ -22,7 +22,13 @@ export const WeatherStationReadingsSchema = z.object({
     .nullable()
     .default(null)
     .meta(readingMeta('temperature', { precision: 1 })),
-  humidity: z.number().min(0).max(100).nullable().default(null).meta(readingMeta('humidity')),
+  humidity: z
+    .number()
+    .min(0)
+    .max(100)
+    .nullable()
+    .default(null)
+    .meta(readingMeta('humidity', { precision: 0 })),
   pressure: z.number().nullable().default(null).meta(readingMeta('pressure')),
   windSpeed: z.number().nullable().default(null).meta(readingMeta('speed')),
   windGust: z.number().nullable().default(null).meta(readingMeta('speed')),

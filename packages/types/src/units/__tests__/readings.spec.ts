@@ -101,6 +101,18 @@ describe('formatReading', () => {
     )
   })
 
+  it('never shows a value that rounds to zero as a negative zero', () => {
+    const text = (value: number, precision?: number): string =>
+      formatReading({ value, quantity: 'temperature', precision }).text
+    expect([text(-0.001), text(-0.04, 1), text(-0.4, 0), text(-0, 1)]).toEqual([
+      '0',
+      '0.0',
+      '0',
+      '0.0',
+    ])
+    expect([text(-0.06, 1), text(-3)]).toEqual(['-0.1', '-3'])
+  })
+
   it('scales a duration in seconds up to days', () => {
     expect(formatReading({ value: 2 * 86400, quantity: 'duration', precision: 0 })).toEqual({
       text: '2',

@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A weather station opened on the Watch lists every reading it has, each with its name and unit, instead of three numbers without a name.
+- A value that rounds to zero is shown as 0, never as -0.
 
 ## [0.1.157] - 2026-12-26
 

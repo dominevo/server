@@ -94,11 +94,11 @@ describe('the detail of a weather station', () => {
       'Rain event: 3.1 mm',
       'Rain today: 4.6 mm',
       'Rain 24 h: 5.4 mm',
-      'Rain week: 12 mm',
+      'Rain week: 12.0 mm',
       'Rain month: 48.5 mm',
-      'Rain year: 612 mm',
+      'Rain year: 612.0 mm',
       'Solar: 420 W/m²',
-      'UV: 3',
+      'UV: 3.0',
       'VPD: 0.85 kPa',
     ])
   })
@@ -114,10 +114,28 @@ describe('the detail of a weather station', () => {
   it('a reading the station does not report is absent; a zero it reports is there', () => {
     expect(lines(station({ ...NOTHING, humidity: 60, rainRate: 0 }))).toEqual([
       'Humidity: 60%',
-      'Rain rate: 0 mm/h',
+      'Rain rate: 0.0 mm/h',
     ])
     expect(station(NOTHING).rows).toEqual([])
     expect(station(undefined).rows).toEqual([])
+  })
+
+  it('reads at the precision the cap declares, and never as a negative zero', () => {
+    const detail = station({
+      ...NOTHING,
+      temperature: 18.3333,
+      dewPoint: -0.001,
+      humidity: 60.4,
+      rainWeekly: 12.345,
+      vpd: 0.856,
+    })
+    expect(lines(detail)).toEqual([
+      'Temperature: 18.3°C',
+      'Dew point: 0.0°C',
+      'Humidity: 60%',
+      'Rain week: 12.3 mm',
+      'VPD: 0.86 kPa',
+    ])
   })
 
   it('is written in the caller language', () => {

@@ -46,7 +46,13 @@ const INFO_STEPS: readonly { readonly factor: number; readonly unit: string }[] 
   { factor: 1024, unit: 'KiB' },
 ]
 
+/** A small negative that rounds to nothing is a zero, not "-0". */
 function formatMagnitude(value: number, precision: number | undefined): string {
+  const text = magnitudeText(value, precision)
+  return Number(text) === 0 ? text.replace('-', '') : text
+}
+
+function magnitudeText(value: number, precision: number | undefined): string {
   if (!Number.isFinite(value)) return ''
   if (precision !== undefined) return value.toFixed(precision)
   if (Number.isInteger(value)) return String(value)

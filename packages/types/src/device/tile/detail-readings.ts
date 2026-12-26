@@ -19,7 +19,7 @@ import { CAP_VOCABULARY_BY_NAME } from '../cap-vocabulary/vocabulary.js'
 import { type Draft, heroValue } from '../hero/hero-draft.js'
 import { weatherStationFacts } from '../hero/hero-contributions-sensors.js'
 import type { HeroFact } from '../hero/hero-model.js'
-import { enumerateSchemaFields } from '../schema-fields.js'
+import { enumerateSchemaFields, precisionOfField } from '../schema-fields.js'
 
 const STATION_CAP = 'weather-station'
 
@@ -67,14 +67,26 @@ const STATION_QUANTITIES: ReadonlyMap<string, ReadingQuantity | undefined> = new
   enumerateSchemaFields(WeatherStationReadingsSchema).map((f) => [f.path, f.quantity]),
 )
 
+const STATION_PRECISIONS: ReadonlyMap<string, number | undefined> = new Map(
+  Object.entries(WeatherStationReadingsSchema.shape).map(([field, schema]) => [
+    field,
+    precisionOfField(schema),
+  ]),
+)
+
 function orderOf(field: string): number {
   const at = STATION_ORDER.findIndex((listed) => listed === field)
   return at === -1 ? STATION_ORDER.length : at
 }
 
-/** "18.4°C", "60%", "3.2 m/s", "3": a degree and a percent sign touch the number, as on the hero. */
-function valueText(value: number, quantity: ReadingQuantity, declaredUnit: string): string {
-  const shown = formatReading({ value, quantity })
+/** "18.4°C", "60%", "3.2 m/s", "3.0": a degree and a percent sign touch the number, as on the hero. */
+function valueText(
+  value: number,
+  quantity: ReadingQuantity,
+  precision: number | undefined,
+  declaredUnit: string,
+): string {
+  const shown = formatReading({ value, quantity, precision })
   // A quantity with no base unit (the vapour-pressure deficit) reads in the unit its cap declares.
   const unit = shown.unit === '' ? declaredUnit : shown.unit
   if (unit === '') return shown.text
@@ -97,7 +109,9 @@ export function detailReadingsOf(slices: Readonly<Record<string, unknown>>): Det
           id: `${STATION_CAP}.${entry.field}`,
           icon: entry.icon,
           label: entry.label,
-          value: heroValue(valueText(value, quantity, entry.unit ?? '')),
+          value: heroValue(
+            valueText(value, quantity, STATION_PRECISIONS.get(entry.field), entry.unit ?? ''),
+          ),
         },
       ]
     })
