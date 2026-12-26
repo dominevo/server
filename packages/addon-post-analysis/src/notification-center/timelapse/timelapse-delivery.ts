@@ -32,29 +32,35 @@ import type {
   TimeSite,
   TimelapseTemplate,
 } from '@dominevo/types'
-import { DEFAULT_TIMELAPSE_PREVIEW_TEXT } from '@dominevo/types'
+import { DEFAULT_TIMELAPSE_PREVIEW_TEXT, notificationTextClosed } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
+import {
+  closedMoreWords,
+  drawnContent,
+  type NcDrawnMessage,
+  type NcRowDrawing,
+  rowDrawing,
+} from '../drawn-content.js'
 import { renderTemplate } from '../dispatcher.js'
-import { escapeLiteralMarkup, holdVars } from '../render-template.js'
+import { hourText } from '../hour-text.js'
+import { escapeLiteralMarkup, holdVars, templatePlaceholders } from '../render-template.js'
 import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
 import { targetDelivery, targetsInSchedule } from '../target-settings.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import { type DetectionCounts, detectionTemplateVars } from './detection-counts.js'
+import type { DetectionMoment } from './detection-moments.js'
 import type { FootageCoverage } from './footage-coverage.js'
+import {
+  TIMELAPSE_BODY_KEYS,
+  timelapseBlocks,
+  type TimelapseFacts,
+  timelapseText,
+} from './timelapse-content.js'
 import type { ClosedWindow } from './window-bounds.js'
 
 /** What a caller that counted nothing looks like — so `{{detections}}` renders
  *  `0` and `{{detectionSummary}}` renders empty, never the literal braces. */
 const NO_DETECTIONS: DetectionCounts = { total: 0, byClass: {}, classes: [] }
-
-/**
- * What joins the derived body's clauses.
- *
- * A module constant and not a catalog key on purpose: it is punctuation, not
- * prose. A translator has nothing to say about it, and every key the guard has
- * to check is a key somebody can get wrong.
- */
-const BODY_SEPARATOR = ' · '
 
 /** The rendered video, named by its id in the hub `artifacts` store. */
 export interface TimelapseArtifactRef {
@@ -89,7 +95,7 @@ export interface TimelapseDeliveryInput {
   readonly priority: number
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
-  readonly logger?: IScopedLogger
+  readonly logger: IScopedLogger
   /** The site a target's own schedule reads its season / holiday from (planning#1137). */
   readonly site?: TimeSite | undefined
   readonly coverage: FootageCoverage
@@ -118,8 +124,6 @@ export interface TimelapseDeliveryInput {
   readonly exportId: string
   /** How many dense ranges the plan carried (0 when uniform). */
   readonly denseRanges: number
-  /** The plan exceeded the range ceiling and rendered at base cadence only. */
-  readonly denseCapped?: boolean
   readonly generatedAt: number
   readonly template?: TimelapseTemplate
   /**
@@ -127,11 +131,19 @@ export interface TimelapseDeliveryInput {
    * render already fetched for its dense plan (never a second query).
    *
    * Absent behaves as "nothing counted": the placeholders still resolve (to `0`
-   * and to the empty string) and the derived body gains no line. Absent is
+   * and to the empty string) and the derived body says they are not known. Absent is
    * therefore always safe, which matters because a durable outbox row enqueued
    * by an older build carries no counts.
    */
   readonly detections?: DetectionCounts
+  /** False when a read of the detections failed: `detections` is then less than the window held. */
+  readonly detectionsRead?: boolean
+  /** When things happened, from the same subjects as `detections`. */
+  readonly moments?: readonly DetectionMoment[]
+  /** The counts of the same hours of the day before; absent = not known. */
+  readonly previous?: DetectionCounts
+  /** The zone the window is told in (the rule's). Absent = the host's. */
+  readonly timezone?: string
 }
 
 /** What {@link timelapsePreviewText} needs, and no more. */
@@ -140,14 +152,9 @@ export interface TimelapsePreviewTextInput {
   readonly deviceName: string
   readonly ruleName?: string
   readonly window?: ClosedWindow
+  readonly timezone?: string
   /** The rule's caption. Absent ⇒ the default; `''` ⇒ no caption. */
   readonly text?: string
-}
-
-/** `HH:MM` in the host timezone — the two numbers a body actually needs. */
-function clockOf(atMs: number): string {
-  const d = new Date(atMs)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 /** Template vocabulary. Deliberately the same NAMES the rule templates use
@@ -164,8 +171,8 @@ export function timelapseTemplateVars(
   return {
     device: deviceName,
     rule: input.ruleName,
-    from: clockOf(input.window.startMs),
-    to: clockOf(input.window.endMs),
+    from: hourText(input.window.startMs, input.timezone),
+    to: hourText(input.window.endMs, input.timezone),
     // In the NOTIFICATION language, exactly like the rule family's `{{time}}`
     // (`buildTemplateVars`) — the catalog declares ONE `time` for all three
     // families, so the three producers must mean the same thing by it.
@@ -180,46 +187,20 @@ export function timelapseTemplateVars(
   }
 }
 
-/**
- * The body an operator reads when he did not author one.
- *
- * **No coverage sentence.** It used to end with one whenever the window was
- * short, and it was removed on the operator's instruction: the clause fired on
- * every night the recorder had stumbled at all — including once at a printed
- * *100%* (2026-08-12, device 101: 141 s missing out of 10 h, so the window was
- * incomplete while the rounded figure was 100) — and a line that cries wolf is
- * a line the reader skips, which costs the clauses beside it too. The figure
- * is not lost: it rides the `timelapse produced` log line as `coveragePct`,
- * which is where a short video is diagnosed, and `{{coverage}}` still resolves
- * for an operator who puts it in a body HE wrote.
- */
-function derivedBody(
-  input: TimelapseDeliveryInput,
-  vars: Readonly<Record<string, string>>,
-): string {
-  const texts = input.texts
-  const parts = [texts.text({ key: 'timelapse.body.window', vars })]
-  if (input.denseCapped === true) {
-    parts.push(texts.text({ key: 'timelapse.body.tooManyEvents', vars }))
-  } else if (input.denseRanges > 0) {
-    // Plural by the LANGUAGE's rules, which is why this is a catalog key and
-    // not a template string: the hard-coded line said "1 intervalli ripresi".
-    parts.push(
-      texts.text({
-        key: 'timelapse.body.denseRanges',
-        count: input.denseRanges,
-        vars,
-      }),
-    )
-  }
-  // What the night HELD, when it held anything. Only non-zero: a nightly
-  // "0 rilevamenti" is a line nobody reads, which makes the lines beside it
-  // slightly less likely to be read too. An operator who wrote his own body
-  // never reaches here — `{{detectionSummary}}` is how he asks for it.
-  const counted = input.detections ?? NO_DETECTIONS
-  if (counted.total > 0) parts.push(texts.text({ key: 'timelapse.body.detections', vars }))
-  return parts.filter((part) => part.length > 0).join(BODY_SEPARATOR)
-}
+/** The placeholders of the counts: a body that says them needs no figures under it. */
+const saysCounts = (body: string): boolean =>
+  templatePlaceholders(body).some(
+    (name) => name === 'detections' || name === 'detectionSummary' || name.startsWith('count_'),
+  )
+
+const factsOf = (input: TimelapseDeliveryInput): TimelapseFacts => ({
+  window: input.window,
+  ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
+  coveragePercent: input.coverage.percent,
+  counts: input.detectionsRead === false ? null : (input.detections ?? null),
+  moments: input.moments ?? [],
+  ...(input.previous === undefined ? {} : { previous: input.previous }),
+})
 
 /** Per-target params with the derived `clickUrl` filled in where absent. */
 function paramsFor(
@@ -248,7 +229,10 @@ export function timelapsePreviewText(input: TimelapsePreviewTextInput): string {
     device: deviceName,
     ...(input.ruleName !== undefined ? { rule: input.ruleName } : {}),
     ...(input.window !== undefined
-      ? { from: clockOf(input.window.startMs), to: clockOf(input.window.endMs) }
+      ? {
+          from: hourText(input.window.startMs, input.timezone),
+          to: hourText(input.window.endMs, input.timezone),
+        }
       : {}),
   }
   const template = input.text ?? DEFAULT_TIMELAPSE_PREVIEW_TEXT
@@ -256,6 +240,27 @@ export function timelapsePreviewText(input: TimelapsePreviewTextInput): string {
   // "no caption" answer, so it collapses to the empty string rather than to
   // the default.
   return renderTemplate(template, vars) ?? ''
+}
+
+interface RowTexts {
+  readonly title: string
+  readonly body: string
+  readonly drawing: NcRowDrawing
+}
+
+/**
+ * The drawing beside the hub's own text. It stands for the text once opened, unless something of
+ * it is cut, or the operator worded a text of the catalog: his words may say more than is drawn.
+ */
+function ownDrawing(
+  texts: NcTextCatalog,
+  body: string,
+  drawn: NcDrawnMessage | undefined,
+): NcRowDrawing {
+  if (drawn?.closed === undefined || TIMELAPSE_BODY_KEYS.some((key) => texts.isEdited(key))) {
+    return rowDrawing({ ...drawn, closed: undefined, besideBody: true })
+  }
+  return rowDrawing({ ...drawn, closed: notificationTextClosed(body, closedMoreWords(texts)) })
 }
 
 /** Stable, retry-safe outbox record id for one (device, closed window). */
@@ -277,14 +282,35 @@ export function buildTimelapseOutboxInputs(
   // dispatcher's device-template pass; every value and catalog sentence stays hidden.
   const held = holdVars(vars)
   // A target's own texts replace the rule's for that target only (D1032).
-  const textsFor = (template: TimelapseTemplate | undefined): { title: string; body: string } => ({
-    title:
-      renderTemplate(template?.title, held, { keepLiteralHeld: true }) ??
-      escapeLiteralMarkup(input.texts.text({ key: 'timelapse.title', vars })),
-    body:
-      renderTemplate(template?.body, held, { keepLiteralHeld: true }) ??
-      escapeLiteralMarkup(derivedBody(input, vars)),
-  })
+  const facts = factsOf(input)
+  const derived = timelapseText(input.texts, facts, vars)
+  const drawn = (counted: boolean): NcDrawnMessage | undefined =>
+    drawnContent({
+      logger: input.logger,
+      texts: input.texts,
+      deviceId: input.deviceId,
+      meta: { ruleId: input.ruleId, message: 'timelapse' },
+      blocks: () => timelapseBlocks(input.texts, facts, { counted }),
+    })
+  const ours = ownDrawing(input.texts, derived, drawn(false))
+  const textsFor = (template: TimelapseTemplate | undefined): RowTexts => {
+    const written = renderTemplate(template?.body, held, { keepLiteralHeld: true })
+    return {
+      title:
+        renderTemplate(template?.title, held, { keepLiteralHeld: true }) ??
+        escapeLiteralMarkup(input.texts.text({ key: 'timelapse.title', vars })),
+      body: written ?? escapeLiteralMarkup(derived),
+      drawing:
+        written === null
+          ? ours
+          : // The author's words are shown, and the drawing under them (D1230).
+            rowDrawing({
+              ...drawn(saysCounts(template?.body ?? '')),
+              closed: undefined,
+              besideBody: true,
+            }),
+    }
+  }
   const rule = {
     id: input.ruleId,
     name: input.ruleName,
@@ -298,20 +324,17 @@ export function buildTimelapseOutboxInputs(
   ]
 
   const enabled = input.targets.filter((t) => !optedOut.has(t.targetId))
-  const scheduled =
-    input.logger === undefined
-      ? enabled
-      : targetsInSchedule(
-          input.logger,
-          rule,
-          enabled,
-          input.window.endMs,
-          input.deviceId,
-          input.site,
-        )
+  const scheduled = targetsInSchedule(
+    input.logger,
+    rule,
+    enabled,
+    input.window.endMs,
+    input.deviceId,
+    input.site,
+  )
   return scheduled.map((target) => {
     const own = targetDelivery(rule, target)
-    const { title, body } = textsFor(
+    const { title, body, drawing } = textsFor(
       own.texts === undefined ? input.template : { ...input.template, ...own.texts },
     )
     const params = paramsFor(own.params, input.clickUrl)
@@ -323,6 +346,7 @@ export function buildTimelapseOutboxInputs(
       // `{{var}}` is filled in here; the dispatcher renders the operator's device
       // templates in what is left, then restores the hidden literal braces.
       template: { title, body },
+      ...drawing,
       // A timelapse owns no event and no track, so there is no media ladder
       // to climb. Asking for one would log "no still could be resolved" on
       // every single delivery — a real signal, turned into noise.

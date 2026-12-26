@@ -49,18 +49,33 @@ function normalise(name: string): string {
   return name.trim().toLowerCase()
 }
 
-/** Count per class over the tracks, honouring the rule's selection. */
-export function countDetections(input: DetectionCountsInput): DetectionCounts {
-  const selected = (input.reportClasses ?? []).map(normalise).filter((c) => c.length > 0)
-  const seen = new Map<string, number>()
-  for (const t of input.tracks) {
+/** A subject with the class it is counted under. */
+export interface ReportedInterval extends TimelapseTrackInterval {
+  readonly className: string
+}
+
+const selectedClasses = ({ reportClasses }: DetectionCountsInput): readonly string[] =>
+  (reportClasses ?? []).map(normalise).filter((c) => c.length > 0)
+
+/** The subjects that count, honouring the selection, each under its normalised class. */
+export function reportedIntervals(input: DetectionCountsInput): readonly ReportedInterval[] {
+  const selected = selectedClasses(input)
+  return input.tracks.flatMap((track) => {
     // A track with no class is a legacy row or a synthetic sensor track.
     // Counting it would put the word "undefined" in a notification.
-    if (t.className === undefined) continue
-    const key = normalise(t.className)
-    if (key.length === 0) continue
-    if (selected.length > 0 && !selected.includes(key)) continue
-    seen.set(key, (seen.get(key) ?? 0) + 1)
+    const className = normalise(track.className ?? '')
+    if (className.length === 0) return []
+    if (selected.length > 0 && !selected.includes(className)) return []
+    return [{ ...track, className }]
+  })
+}
+
+/** Count per class over the tracks, honouring the rule's selection. */
+export function countDetections(input: DetectionCountsInput): DetectionCounts {
+  const selected = selectedClasses(input)
+  const seen = new Map<string, number>()
+  for (const { className } of reportedIntervals(input)) {
+    seen.set(className, (seen.get(className) ?? 0) + 1)
   }
   // A SELECTED class the window never contained is reported as 0, not omitted:
   // "0 veicoli" is an answer, a missing placeholder is a defect.
