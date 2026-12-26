@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
 - The API no longer returns a password hash to anybody
+### Changed
+
+- A person who deletes something still in use is told so without the names of what uses it; only an administrator sees them
 
 ## [0.1.222] - 2026-12-26
 

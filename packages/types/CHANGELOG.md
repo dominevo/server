@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
 - A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
 - The user-management methods that check a password or a two-factor code, or issue an account link, are internal to the hub and answer no API call any more
+### Added
+
+- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
+
+### Changed
+
+- CapCaller says when an administrator signed in themselves (interactive)
+- notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
+- A notifier kind declares what a person who is not an administrator may do with it
 
 ## [0.1.152] - 2026-12-26
 
@@ -45,19 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
-### Added
-
-- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
-- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
 
 ### Changed
 
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
-- CapCaller says when an administrator signed in themselves (interactive)
-- notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
-- A notifier kind declares what a person who is not an administrator may do with it
 
 ## [0.1.150] - 2026-12-25
 
