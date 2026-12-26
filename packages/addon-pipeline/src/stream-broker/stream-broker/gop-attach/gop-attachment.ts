@@ -76,6 +76,8 @@ export interface GopAttachHandlers {
   onAttached?(report: GopAttachReport): void
   /** A stream reported as `none` started to reorder. Called before the picture that showed it. */
   onReordering?(handle: GopAttachHandle): void
+  /** The broker ended this attach and nothing more comes. Not called for the consumer's own close. */
+  onClosed?(reason: string): void
 }
 
 /** What an attachment needs from its broker. */
@@ -97,6 +99,14 @@ export interface HeldGop {
   readonly accessUnits: readonly EncodedPacket[]
 }
 
+export const NOTHING_HELD: HeldGop = { rtp: [], accessUnits: [] }
+
+/** One packet, picture or restart on its way to the attachments that were there when it came. */
+export interface AttachDelivery {
+  readonly to: readonly GopAttachment[]
+  readonly deliver: (attachment: GopAttachment) => void
+}
+
 interface Picture {
   readonly data: Buffer
   readonly keyframe: boolean
@@ -105,6 +115,17 @@ interface Picture {
 }
 
 const TICKS_PER_MS = 90
+
+/**
+ * A GOP whose newest picture is older than this is not the current one any more.
+ *
+ * It bounds the SILENCE, never the age of the keyframe: a camera may send one keyframe a minute
+ * and its GOP is current as long as pictures keep arriving. Eight seconds is what the broker's
+ * own RTP watchdog waits before it calls a connection dead and dials again. Under it the next
+ * picture still continues this GOP; over it the next picture belongs to another connection.
+ */
+export const HELD_GOP_MAX_SILENCE_MS = 8_000
+
 const ANNEXB_START_CODE = Buffer.from([0, 0, 0, 1])
 
 /**
@@ -239,6 +260,14 @@ export class GopAttachment implements GopAttachHandle {
     })
   }
 
+  /** The broker is over: close, and tell the consumer, which did not ask for it. */
+  end(reason: string): void {
+    if (this.currentPhase === 'closed') return
+    this.log('gop attach ended by the broker', { phase: this.currentPhase, reason })
+    this.close()
+    this.call('onClosed', () => this.handlers.onClosed?.(reason))
+  }
+
   private codecOfRun(codec: string | undefined): GopVideoCodec {
     this.codec ??= videoCodecOf(codec)
     return this.codec
@@ -268,8 +297,9 @@ export class GopAttachment implements GopAttachHandle {
         return
       }
       this.currentPhase = 'holding'
-      // Nothing was passed over, so this keyframe is the held one, finished live if need be.
-      this.runSource = this.heldAny && this.skippedUnits === 0 ? 'current-gop' : 'next-keyframe'
+      // Read out of the ring, or the held one that live packets finished: nothing was passed over.
+      const held = this.replaying || (this.heldAny && this.skippedUnits === 0)
+      this.runSource = held ? 'current-gop' : 'next-keyframe'
       this.firstTicks = picture.ticks
       this.probe = new ReorderProbe(codec)
     }

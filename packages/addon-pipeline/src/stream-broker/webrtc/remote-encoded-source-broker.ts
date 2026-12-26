@@ -88,8 +88,16 @@ export interface IStreamBrokerWithSourceProvider extends IStreamBroker {
  */
 export type CreateStreamBroker = (deps: RemoteEncodedBrokerDeps) => IStreamBrokerWithSourceProvider
 
+/** The calls a relay makes on the node that owns the camera. */
+export interface RelayOwnerApi {
+  readonly streamBroker: Pick<
+    AddonApi['streamBroker'],
+    'listAllProfileSlots' | 'getStreamWithCodec' | 'releaseStreamWithCodec'
+  >
+}
+
 export interface RemoteEncodedSourceBrokerOptions {
-  readonly api: AddonApi
+  readonly api: RelayOwnerApi
   readonly logger: IScopedLogger
   /** The camera this broker sources. */
   readonly deviceId: number
@@ -118,7 +126,7 @@ interface AcquiredEntry {
 }
 
 export class RemoteEncodedSourceBroker {
-  private readonly api: AddonApi
+  private readonly api: RelayOwnerApi
   private readonly logger: IScopedLogger
   private readonly deviceId: number
   private readonly streamId: string

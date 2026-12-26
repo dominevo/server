@@ -476,13 +476,19 @@ stays unarmed. What a consumer can rely on:
 
 - `onStart` comes before the first picture and names the codec, where the first
   picture came from (`current-gop` or `next-keyframe`) and whether the stream
-  reorders its pictures. When the parameter sets do not say, the first two
-  pictures are held until they answer (a third when they are not one frame apart);
-  a later correction arrives on `onReordering`.
+  reorders its pictures. When the parameter sets do not rule reordering out, the
+  first pictures are held until they answer: two for H.264 when they are one frame
+  apart, three otherwise, and always three for H.265. A later correction arrives on
+  `onReordering`.
 - With nothing to start from (a cold ring, or a source read through ffmpeg, which
   fills no packet ring) it waits for the next keyframe, and the report and the log
   line `gop attach waits for the next keyframe` say so.
-- A source that restarts begins a new `run`: a new `onStart`, a new clock.
+- A source that is dialed again, or that sends again after more than
+  `HELD_GOP_MAX_SILENCE_MS` (8 s) of silence, begins a new `run`: a new `onStart`, a
+  new clock, a new keyframe. What was held before is nobody's current GOP. The bound
+  is on the silence, not on the age of the keyframe, so a long keyframe interval is
+  fine. The rings themselves and their other readers are not touched.
+- A broker that stops ends its attaches and calls `onClosed` with the reason.
 - The burst is NOT paced and has no span bound: the consumer re-times it.
 
 **A relay to another node is dialled `/muted-relay`.** The broker that relays a

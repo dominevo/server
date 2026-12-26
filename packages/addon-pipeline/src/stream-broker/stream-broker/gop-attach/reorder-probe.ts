@@ -35,9 +35,12 @@ const PICTURES_THAT_DECIDE = 3
  *
  * A parameter set that rules reordering out decides at once. One that merely ALLOWS it decides
  * nothing: many cameras state the level's maximum, or nothing, and never reorder. Then the
- * display positions decide: two pictures one frame apart are enough, three always are. The
- * display position is the picture order count when the slice carries it, because a camera that
- * steps its clock back must not read as a reordering one; else the timestamp.
+ * display positions decide. H.264: two pictures one frame apart are enough, by their picture
+ * order count; three always are. H.265: three pictures, because its order count is not read here
+ * and a timestamp does not say how far apart two neighbours should be.
+ *
+ * The display position is the picture order count when the slice carries it, because a camera
+ * that steps its clock back must not read as a reordering one; else the timestamp.
  *
  * `reordered` is final. `none` read off the pictures is not: an encoder may start using
  * B-frames later, so the probe keeps looking.

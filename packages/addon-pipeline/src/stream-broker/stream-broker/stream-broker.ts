@@ -72,14 +72,18 @@ import {
 import { rtpPayloadOf } from './rtp-payload.js'
 import { AudioChunkPlane } from './audio-chunk-plane.js'
 import type { AudioCodecCapApi } from './audio-codec-proxy.js'
+import { refusedRelayReason } from '../rtsp/restream-intent.js'
 import { AudioCodecSession } from './audio-codec-session.js'
 import { type AudioClipFormat, audioRingMaxBytes } from './event-audio-clip.js'
 import { EncodedRingBuffer } from './encoded-ring-buffer'
 import {
+  type AttachDelivery,
   GopAttachment,
   type GopAttachHandle,
   type GopAttachHandlers,
+  HELD_GOP_MAX_SILENCE_MS,
   type HeldGop,
+  NOTHING_HELD,
 } from './gop-attach/gop-attachment.js'
 import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
 import { PacketSlabPool, holdPacket, releasePackets } from './slab-pool'
@@ -549,7 +553,17 @@ export class StreamBroker implements IStreamBroker {
    * `rtpVideoCallbacks` entry, which carries its demand, its identity and the RTP it is fed;
    * this set only reaches the sources that deliver whole pictures and no RTP.
    */
-  private readonly gopAttachments = new Set<GopAttachment>()
+  private gopAttachments: readonly GopAttachment[] = []
+  /** What the attachments are still owed, oldest first, each with the ones it is owed to. */
+  private readonly attachFeed: AttachDelivery[] = []
+  private feedingAttachments = false
+  /**
+   * The rings still hold pictures of a source that was dialed again or went silent. Until its next
+   * keyframe they are nobody's current GOP. The other readers of the rings are not affected.
+   */
+  private heldGopEnded = false
+  /** When the source last delivered video, on the monotonic clock. */
+  private lastHeldVideoAt: number | null = null
   private subscriberIdCounter = 0
   /**
    * Codec parameter sets harvested from the camera's SDP (a=fmtp
@@ -1503,7 +1517,11 @@ export class StreamBroker implements IStreamBroker {
     // rather than at each reader's first packet: subscribers re-arm on the next
     // packet whenever it arrives, and a dial that never delivers must still be
     // visible as a restart that stalled.
-    if (this.dialCount > 0) this.notifySourceRestart(source.url)
+    if (this.dialCount > 0) {
+      this.endHeldGop(`dial#${String(this.dialCount + 1)}`)
+      this.lastHeldVideoAt = null
+      this.notifySourceRestart(source.url)
+    }
     this.lastDialedUrl = source.url
     this.dialCount += 1
     this.armSessionLimit(source)
@@ -1555,6 +1573,7 @@ export class StreamBroker implements IStreamBroker {
     this.logger?.info('Broker stopping')
     this.kickedDial = false
     this.stopping = true
+    for (const attachment of this.gopAttachments) attachment.end('the broker stopped')
     this.dialGaveUp = null
     this.clearSleepWaitBound()
     this.clearSessionLimit()
@@ -2457,12 +2476,15 @@ export class StreamBroker implements IStreamBroker {
     // same GOP — its video is never flushed for RTP sources (the WebRTC
     // AnnexB flush is gated on push sources) and profile derivation reads SDP
     // first. So only AnnexB/push sources populate this one.
+    const picturesOnly = packet.type === 'video' && this.deliversPicturesOnly()
+    if (picturesOnly && packet.isPlaceholder !== true) {
+      this.noteHeldVideo()
+      if (packet.keyframe) this.heldGopEnded = false
+    }
     if (packet.type === 'video' && !this.isRtpSource()) {
       this.preBuffer.push(packet)
     }
-    if (packet.type === 'video' && this.gopAttachments.size > 0 && this.deliversPicturesOnly()) {
-      for (const attachment of this.gopAttachments) attachment.pushAccessUnit(packet)
-    }
+    if (picturesOnly) this.feedAttachments((attachment) => attachment.pushAccessUnit(packet))
 
     // Clip retention is a SEPARATE ring, not a wider `preBuffer`. The AnnexB
     // pre-buffer is empty for RTP sources by design and the WebRTC join path
@@ -2721,22 +2743,66 @@ export class StreamBroker implements IStreamBroker {
       },
       handlers,
     )
-    // One tick from the snapshot to the subscription: no packet can fall in between.
+    // One tick from the snapshot to the feed: no packet can fall in between.
     attachment.replay(this.heldGop())
-    this.gopAttachments.add(attachment)
-    const offRestart = this.onSourceRestart((reason) => attachment.sourceRestarted(reason))
-    const offRtp = this.onVideoRtp((rtpData) => attachment.pushRtp(rtpData), attribution)
+    this.gopAttachments = [...this.gopAttachments, attachment]
+    // Its demand and its line in the consumer list. The packets come from `feedAttachments`.
+    const offRtp = this.onVideoRtp(() => {}, attribution)
     release = () => {
-      this.gopAttachments.delete(attachment)
-      offRestart()
+      this.gopAttachments = this.gopAttachments.filter((other) => other !== attachment)
       offRtp()
     }
     attachment.joinLive()
     return attachment
   }
 
+  /**
+   * Hand one thing to every attachment there is NOW, after everything handed over before it.
+   *
+   * A handler runs inside this and may attach a consumer or let the next packet in. The newcomer
+   * read this packet out of the ring, so it is not in the list this delivery is owed to; the
+   * nested packet waits its turn, so the attachments that come later see it second.
+   */
+  private feedAttachments(deliver: (attachment: GopAttachment) => void): void {
+    if (this.gopAttachments.length === 0) return
+    this.attachFeed.push({ to: this.gopAttachments, deliver })
+    if (this.feedingAttachments) return
+    this.feedingAttachments = true
+    for (let next = this.attachFeed.shift(); next !== undefined; next = this.attachFeed.shift()) {
+      for (const attachment of next.to) {
+        try {
+          next.deliver(attachment)
+        } catch (err) {
+          this.logger?.warn('gop attach: a packet could not be read, it was lost', {
+            tags: { deviceId: this.numericDeviceId },
+            meta: { brokerId: this.deviceId, error: errMsg(err) },
+          })
+        }
+      }
+    }
+    this.feedingAttachments = false
+  }
+
+  /** Before a packet or picture of the source is held: did it come after a silence? */
+  private noteHeldVideo(): void {
+    const now = performance.now()
+    const silentMs = this.lastHeldVideoAt === null ? 0 : now - this.lastHeldVideoAt
+    this.lastHeldVideoAt = now
+    if (silentMs > HELD_GOP_MAX_SILENCE_MS) {
+      this.endHeldGop(`the source was silent for ${String(Math.round(silentMs))} ms`)
+    }
+  }
+
+  /** What is held belongs to a connection that is over: every attach starts again at a keyframe. */
+  private endHeldGop(reason: string): void {
+    this.heldGopEnded = true
+    this.feedAttachments((attachment) => attachment.sourceRestarted(reason))
+  }
+
   /** The current GOP in whichever form this source is held. */
   private heldGop(): HeldGop {
+    const silentMs = performance.now() - (this.lastHeldVideoAt ?? Number.NEGATIVE_INFINITY)
+    if (this.heldGopEnded || silentMs > HELD_GOP_MAX_SILENCE_MS) return NOTHING_HELD
     if (this.isRtpSource()) return { rtp: this.getRtpPreBuffer(), accessUnits: [] }
     const held = this.preBuffer.getPackets()
     // A placeholder means the camera went away: what lies before it is not the current GOP.
@@ -2826,6 +2892,7 @@ export class StreamBroker implements IStreamBroker {
             index: auStart,
             ts: auPacket.readUInt32BE(4),
           })
+          this.heldGopEnded = false
         }
         // Once per keyframe AU, at its mark — not once per flagged packet. The
         // flags are per packet now, so a 4K IDR fragmented into a hundred
@@ -3191,7 +3258,9 @@ export class StreamBroker implements IStreamBroker {
     // Capture into the source-RTP pre-buffer (current GOP) BEFORE fan-out
     // so a subscriber bootstrapping from it sees this packet as the tail —
     // exactly as the native reader does (`buildRtpStreamCallbacks.onVideoRtp`).
+    this.noteHeldVideo()
     this.captureRtpForPreBuffer(rtpData)
+    this.feedAttachments((attachment) => attachment.pushRtp(rtpData))
 
     if (this.rtpVideoCallbacks.size === 0) return
     for (const [cb, entry] of this.rtpVideoCallbacks) {
@@ -3999,7 +4068,9 @@ export class StreamBroker implements IStreamBroker {
         // fan-out, so a subscriber that bootstraps from it sees the current
         // packet as the ring's tail. Keyframe flags were set by the
         // depacketizer above.
+        this.noteHeldVideo()
         this.captureRtpForPreBuffer(rtpData)
+        this.feedAttachments((attachment) => attachment.pushRtp(rtpData))
 
         // Fan out source RTP to direct-RTP subscribers (WebRTC
         // H.265 path uses this to feed a packet-level repacketizer).
@@ -4249,6 +4320,7 @@ export class StreamBroker implements IStreamBroker {
       onError: (error) => {
         if (this.manualStop) return
         this.logger?.warn(`${label} error`, {
+          tags: { deviceId: this.numericDeviceId },
           meta: {
             error: error.message,
             ...this.sourceMetaForLog(),
@@ -4324,8 +4396,14 @@ export class StreamBroker implements IStreamBroker {
 
     client.connect().catch((err) => {
       if (this.manualStop || this._suspended) return
+      const reason = refusedRelayReason(source.url, errMsg(err))
       this.logger?.warn('native RTSP connect failed', {
-        meta: { error: errMsg(err), ...this.sourceMetaForLog() },
+        tags: { deviceId: this.numericDeviceId },
+        meta: {
+          error: errMsg(err),
+          ...(reason === null ? {} : { reason }),
+          ...this.sourceMetaForLog(),
+        },
       })
       this.destroyNativeClient()
       this._status = 'error'

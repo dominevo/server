@@ -440,6 +440,19 @@ export function withRelayIntent(restreamUrl: string): string {
 }
 
 /**
+ * Why the node that owns a camera refused a relay dial, in words an operator can act on; `null`
+ * when this is no relay dial or the failure was another one. A server that does not know a path
+ * suffix reads it as part of the token and answers 404, the same as for a stream it dropped.
+ */
+export function refusedRelayReason(url: string, error: string): string | null {
+  if (parseRestreamPath(url).declaration.intent !== 'relay' || !error.endsWith(': 404')) return null
+  return (
+    'the node that owns this camera refused the relay: it runs an older version that does not ' +
+    'know /muted-relay (update that node), or it no longer serves this stream; dialing again'
+  )
+}
+
+/**
  * Rewrite an acquired restream URL into the SENTRY dial — the counterpart of
  * {@link withDetectionIntent} and {@link withRecordingIntent}, and the one the
  * sentry path shipped without.

@@ -135,6 +135,8 @@ export class NativeRtspClient {
 
   /** Whether a teardown was requested (prevents reconnect on close). */
   private tornDown = false
+  /** The server refused OPTIONS. The cause to report if it hangs up before it says more. */
+  private refusal: Error | null = null
 
   constructor(options: RtspClientOptions, callbacks: RtspClientCallbacks) {
     this.callbacks = callbacks
@@ -159,6 +161,7 @@ export class NativeRtspClient {
     }
 
     this.tornDown = false
+    this.refusal = null
     this.state = 'connecting'
     this.cseq = 0
     this.sessionId = null
@@ -196,6 +199,7 @@ export class NativeRtspClient {
       })
 
       socket.on('close', () => {
+        if (this.refusal !== null && !this.tornDown) reject(this.refusal)
         if (this.state === 'streaming' && !this.tornDown) {
           this.callbacks.onError?.(new Error('RTSP connection closed unexpectedly'))
         }
@@ -207,11 +211,12 @@ export class NativeRtspClient {
           clearTimeout(this.connectTimer)
           this.connectTimer = undefined
         }
+        const cause = this.refusal ?? err
         if (this.state !== 'closed' && this.state !== 'teardown') {
-          this.callbacks.onError?.(err)
+          this.callbacks.onError?.(cause)
         }
         this.cleanup()
-        reject(err)
+        reject(cause)
       })
     })
   }
@@ -265,13 +270,17 @@ export class NativeRtspClient {
   private async negotiate(): Promise<void> {
     // Step 1: OPTIONS (optional but standard — probes server capabilities)
     this.state = 'options'
-    await this.sendRequest('OPTIONS', this.url)
+    const options = await this.sendRequest('OPTIONS', this.url)
+    // Not fatal by itself: some cameras refuse OPTIONS and stream all the same. But a server that
+    // refuses it and hangs up never answers DESCRIBE, and this status is the only reason it gave.
+    if (options.statusCode >= 400) this.refusal = new Error(`OPTIONS failed: ${options.statusCode}`)
 
     // Step 2: DESCRIBE — get SDP
     this.state = 'describe'
     const describeResult = await this.sendRequest('DESCRIBE', this.url, {
       Accept: 'application/sdp',
     })
+    this.refusal = null
 
     if (describeResult.statusCode === 401) {
       // Parse auth challenge and retry
@@ -484,7 +493,7 @@ export class NativeRtspClient {
   ): Promise<{ statusCode: number; headers: ReadonlyMap<string, string>; body: string }> {
     return new Promise((resolve, reject) => {
       if (!this.socket || this.socket.destroyed) {
-        reject(new Error('Socket not connected'))
+        reject(this.refusal ?? new Error('Socket not connected'))
         return
       }
 
