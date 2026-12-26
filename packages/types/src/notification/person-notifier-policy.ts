@@ -43,3 +43,27 @@ export function personKeysOfNotifier(
   const keys = personKeysOfKind(policy)
   return setKeys.every((key) => keys.has(key)) ? keys : new Set(policy?.preferences ?? [])
 }
+
+export interface NotifierAccountChange {
+  /** The keys whose value changes, a password that was typed included. */
+  readonly changed: readonly string[]
+  /** The passwords the notifier holds. */
+  readonly storedSecrets: readonly string[]
+  /** The passwords typed in this change. */
+  readonly typedSecrets: readonly string[]
+}
+
+/**
+ * The passwords a person must type again for a change of the account to be theirs. A notifier may
+ * hold a secret somebody else typed (an administrator's bot token): it must not write anywhere but
+ * where it was set to. So the account changes with every secret of it, or not at all; preferences
+ * are free.
+ */
+export function secretsToRetype(
+  policy: PersonNotifierPolicy | undefined,
+  { changed, storedSecrets, typedSecrets }: NotifierAccountChange,
+): readonly string[] {
+  const account = new Set(policy?.account ?? [])
+  if (!changed.some((key) => account.has(key))) return []
+  return storedSecrets.filter((key) => account.has(key) && !typedSecrets.includes(key))
+}

@@ -5659,7 +5659,8 @@ addon through `notificationGroups.listOwnNotifiers`, `createOwnNotifier`, `updat
 - at most 50 per person, counted and created in one step; a test tries only what is stored, and is
   limited more tightly than a write.
 
-**A person who is not an administrator never aims the hub at an address.** The one place for the rule is
+**A person who is not an administrator never aims the hub at an address**
+([D1265](../decisions/adr-1265-a-notifier-kind-says-what-a-person-may-do-and-the-rest-is-an-administrators.md)). The one place for the rule is
 `packages/types/src/notification/person-notifier-policy.ts`; addresses are not filtered, they are an
 administrator's. A kind declares `person` on its descriptor, and what it does not declare is not a person's:
 
@@ -5667,12 +5668,20 @@ administrator's. A kind declares `person` on its descriptor, and what it does no
   Pushover, Telegram, WhatsApp, Zentik); without it the create is refused `own-notifier.admin-kind`;
 - `account` and `preferences`: the form keys a person may set. A custom server is in neither, so it is
   refused also on a kind a person may add;
+- the account changes with every stored password of it typed again in the same call, or it is refused
+  `own-notifier.retype-secrets`: a person must not send elsewhere with a token an administrator typed.
+  A password that is typed counts as a change too (an ntfy topic, a Pushover user key). Name, switch and
+  `preferences` are free, and so are values sent back unchanged;
+- a change reads the row, judges it and writes in one queue per notifier. An administrator writes through
+  their own door, outside that queue: the row is read last thing before the write, not locked;
+- a keychain reference is accepted only in the password field that holds it;
 - a stored notifier that holds a value a person could not have set was aimed by an administrator: name,
   switch and `preferences` stay the person's, the account and its secrets do not;
 - a read shows only the keys the person may change (`editable`), a secret as set or not, and names the
   rest in `hidden`;
 - a failed test answers `refused`, `timed-out` or `not-delivered`; the remote text goes to the log,
-  scrubbed, and to an administrator. A refusal of the door becomes `own-notifier.not-saved`.
+  scrubbed, and to an administrator. What the door says when it fails becomes `own-notifier.not-saved` or
+  `own-notifier.unavailable`; only `system.instance-in-use` passes, which names nothing.
 
 `discoverTargets` and `probeTargetConfig` take an address too and are an administrator's by their role. If
 one of them is ever opened, it asks the same policy.
