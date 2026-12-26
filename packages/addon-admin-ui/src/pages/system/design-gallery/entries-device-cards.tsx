@@ -6,6 +6,7 @@ import {
 import {
   AngleRangeArc,
   type CardOrientation,
+  DialTrack,
   FanCard,
   type FanCardActions,
   type FanCardModel,
@@ -189,5 +190,16 @@ export const DEVICE_CARD_ENTRIES: readonly GalleryEntry[] = [
     ],
     { covers: ['AxisControls'] },
   ),
+  listEntry('DialTrack', [
+    ['Tone=off', () => <DialTrack tone="off">Off</DialTrack>],
+    [
+      'Tone=heat, Ring=on',
+      () => (
+        <DialTrack tone="heat" ring>
+          Heating
+        </DialTrack>
+      ),
+    ],
+  ]),
 ]
 // i18n-ignore-end
