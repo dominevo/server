@@ -398,6 +398,11 @@ export const NotificationSchema = z.object({
    */
   closed: z.object({ title: z.string().optional(), body: z.string() }).optional(),
   /**
+   * The body for a member of a group that draws no `content` (planning#1627): what the content
+   * draws, in words, under `body`. The group hands each member one of the two and never forwards it.
+   */
+  undrawnBody: z.string().optional(),
+  /**
    * The blocks of the message (planning#1614). When nobody wrote a body (`body: 'said'`), a notifier
    * says them in its own format and within its own limit instead of sending `body`.
    */

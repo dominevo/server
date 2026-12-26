@@ -173,7 +173,7 @@ describe('a cold occupancy key seeds from its first snapshot', () => {
     const edges = observeFor(watcher, parking(1, ['track-arrived']), 60 * SEC, SUSTAIN * 2)
 
     expect(edges).toHaveLength(1)
-    expect(edges[0]).toMatchObject({ occupied: true, previousCount: 0 })
+    expect(edges[0]).toMatchObject({ occupied: true, count: 1 })
   })
 
   it('seeds each threshold of the same zone independently', () => {

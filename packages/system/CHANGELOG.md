@@ -382,6 +382,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A saved Terminal keeps only what you typed and the node fills in the rest at start; an old saved path to a missing colour-repair folder is ignored with a warning, so Glances on macOS is readable again.
 - A widget declaration that cannot be read is left out and logged, instead of making the list of every addon's widgets fail
 - A call that names one provider of a collection capability is answered by that provider, also when the capability returns no list
+- In a group, the app no longer repeats as text the debug data it already draws
 
 ## [1.2.537] - 2026-11-01
 

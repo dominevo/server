@@ -10,6 +10,7 @@ import { dayText, hourText } from './hour-text.js'
 import type { NcTextCatalog } from './text-catalog.js'
 import { ncClassNoun } from './text-compose.js'
 
+const SEPARATOR = ' \u00B7 '
 const DAY_MS = 24 * 60 * 60_000
 /** A reason up to this long is quoted in the tile of the verdict; a longer one has a row. */
 const QUOTED_REASON_MAX = 24
@@ -78,8 +79,11 @@ export function occupancyHeadline(texts: NcTextCatalog, place: string, occupied:
   return place === '' ? state : texts.text({ key: 'occupancy.headline', vars: { place, state } })
 }
 
-/** "2 vehicles of 3, 1 before", then how long it had been free or occupied. */
-export function occupancyText(texts: NcTextCatalog, facts: OccupancyFacts): string {
+/**
+ * "2 vehicles of 3, 1 before", then how long it had been free or occupied. `place` leads it: for a
+ * title that does not say where.
+ */
+export function occupancyText(texts: NcTextCatalog, facts: OccupancyFacts, place = ''): string {
   const { previousCount, occupied } = facts
   const counted = texts.text({
     key: previousCount === undefined ? 'occupancy.counted' : 'occupancy.countedBefore',
@@ -97,7 +101,7 @@ export function occupancyText(texts: NcTextCatalog, facts: OccupancyFacts): stri
           key: occupied ? 'occupancy.wasFree' : 'occupancy.wasOccupied',
           vars: { elapsed: elapsedText(held) },
         })
-  return `${counted}\n${state}`
+  return `${place === '' ? '' : `${place}${SEPARATOR}`}${counted}\n${state}`
 }
 
 function countFigure(texts: NcTextCatalog, facts: OccupancyFacts): NotificationFigure {

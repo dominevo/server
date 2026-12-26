@@ -177,6 +177,7 @@ function notificationForMember(
     metadata,
     review,
     content,
+    undrawnBody,
     ...rest
   } = notification
   const {
@@ -186,13 +187,15 @@ function notificationForMember(
   } = metadata ?? {}
   const own = memberAttachments?.[member.targetId]
   const opensPaths = own !== undefined && isAppKind(kind, ownCaps)
+  const drawsContent = opensPaths && content !== undefined
   return {
     ...rest,
+    ...(undrawnBody !== undefined && !drawsContent ? { body: undrawnBody } : {}),
     metadata: { ...kept, [NOTIFICATION_META_GROUP_ID]: group.id },
     ...(own !== undefined ? { attachments: [...own] } : {}),
     // A member the hub registered no delivery for would open a path that answers 404.
     ...(opensPaths && review !== undefined ? { review } : {}),
-    ...(opensPaths && content !== undefined ? { content } : {}),
+    ...(drawsContent ? { content } : {}),
     ...(face === undefined ? {} : { face }),
   }
 }

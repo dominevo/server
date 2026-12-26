@@ -216,7 +216,7 @@ export interface NcOutboxOccupancySubject {
   readonly occupied: boolean
   /** What is counted; absent = every object, or a row queued before this field. */
   readonly className?: string
-  /** The count before the edge; absent on a row queued before this field. */
+  /** The count before the edge; absent = not known, or a row queued before this field. */
   readonly previousCount?: number
   /** When the state the edge ends had begun; absent = not known. */
   readonly previousSinceMs?: number

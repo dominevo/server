@@ -448,6 +448,8 @@ export interface NcNotificationInput {
   readonly content?: string
   /** What a phone that draws the content shows while the notification is closed (planning#1607). */
   readonly closed?: ClosedNotificationText
+  /** Of a send to a group: the body for the members that draw no content (planning#1627). */
+  readonly undrawnBody?: string
   /** The blocks of a raised row, for a notifier that draws nothing (planning#1614). */
   readonly blocks?: CarriedBlocks
   /**
@@ -928,6 +930,8 @@ export interface NcDispatcherDeps {
    * carry its type. Absent in tests that only stub `getDeviceName`.
    */
   readonly deviceIdentity?: (deviceId: number) => NcDeviceIdentity | undefined
+  /** The zone of the site, for the hours a notification draws. Undefined = not known: the host's. */
+  readonly getTimeZone?: () => string | undefined
   /** Warm the device directory (bounded) before a notification is worded; never throws. */
   readonly ensureDeviceNames?: () => Promise<void>
   /**
@@ -1562,18 +1566,24 @@ export class NcDispatcher {
     // #483: only the fields this target's kind delivers leave the hub.
     const worded = narration === null ? built.notification : built.withAiText(narration.text ?? '')
     const debugRows = await this.occupancyDebugOf(entry, built, narration, verdict)
+    const timezone = this.deps.getTimeZone?.()
     const drawnRow = withOccupancyDrawing(entry, {
       logger: this.deps.logger,
       texts: this.texts,
       narration,
       body: worded.body,
       debug: debugRows,
+      ...(timezone === undefined ? {} : { timezone }),
     })
-    // A notifier that is not the app draws no content: it is told in words, under its own.
-    const told =
+    // A notifier that is not the app draws no content: it is told in words, under its own. A group
+    // carries both bodies, so its app members are not told in words what they draw.
+    const told = withDebugWords(
+      worded,
       debug === null || debugRows.length === 0
-        ? worded
-        : { ...worded, body: `${worded.body}\n\n${occupancyDebugText(this.texts, debugRows)}` }
+        ? undefined
+        : `${worded.body}\n\n${occupancyDebugText(this.texts, debugRows)}`,
+      target,
+    )
     const deliverable = deliverableNotification(
       drawnRow === entry ? told : { ...told, ...closedField(drawnRow, worded.title) },
       target.fields,
@@ -5294,6 +5304,15 @@ function withDebugStill(
   }
 }
 
+function withDebugWords(
+  worded: NcNotificationInput,
+  undrawnBody: string | undefined,
+  { memberIds }: NcTargetRef,
+): NcNotificationInput {
+  if (undrawnBody === undefined) return worded
+  return memberIds === undefined ? { ...worded, body: undrawnBody } : { ...worded, undrawnBody }
+}
+
 function reviewField(id: string | undefined): { readonly reviewSetId?: string } {
   return id === undefined ? {} : { reviewSetId: id }
 }
@@ -5540,7 +5559,14 @@ export function buildTemplateVars(
   const locale = texts.language
   const cameraName = deviceName.toLocaleLowerCase(locale)
   const zonesLower = zoneLabels.map((z) => z.toLocaleLowerCase(locale))
-  return {
+  const occupancyPlace =
+    occupancy === undefined
+      ? ''
+      : ncTitlePlace(
+          deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName,
+          occupancy.zone ?? zoneLabels[0],
+        )
+  const vars: Readonly<Record<string, string>> = {
     device: cameraName,
     // `subject.className` is a REQUIRED field even on a plain system event,
     // where the enqueue path fills it with the literal filler `'event'`
@@ -5649,14 +5675,7 @@ export function buildTemplateVars(
       systemEvent !== undefined
         ? ''
         : occupancy !== undefined
-          ? occupancyHeadline(
-              texts,
-              ncTitlePlace(
-                deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName,
-                occupancy.zone ?? zoneLabels[0],
-              ),
-              occupancy.occupied,
-            )
+          ? occupancyHeadline(texts, occupancyPlace, occupancy.occupied)
           : ncEventHeadline(
               ncTitleNoun(texts, {
                 className: subject.className,
@@ -5685,9 +5704,7 @@ export function buildTemplateVars(
     capacity: occupancy !== undefined ? `${occupancy.capacity}` : '',
     op: occupancy !== undefined ? ncOccupancyOp(texts, occupancy.occupied) : '',
     occupancySummary:
-      occupancy !== undefined
-        ? occupancyText(texts, occupancyFacts(occupancy, subject, timeZone))
-        : '',
+      occupancy !== undefined ? occupancyText(texts, occupancyFacts(occupancy, subject)) : '',
     // A STATE SUMMARY (D647) is about every kind of its rule at once — no one
     // kind is its event, so the variable is empty on it.
     eventKind:
@@ -5733,6 +5750,15 @@ export function buildTemplateVars(
     // is rendering in, while `deviceName` stays the bare name frozen at intake.
     ...deviceLabelParam(systemEvent, texts.language, deviceName),
   }
+  if (occupancy === undefined || occupancyPlace === '') return vars
+  // A title somebody worded may not say where it is: then the summary does.
+  const title = renderRowTitle(texts, entry, vars).toLocaleLowerCase(locale)
+  return title.includes(occupancyPlace.toLocaleLowerCase(locale))
+    ? vars
+    : {
+        ...vars,
+        occupancySummary: occupancyText(texts, occupancyFacts(occupancy, subject), occupancyPlace),
+      }
 }
 
 /**

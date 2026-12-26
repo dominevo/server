@@ -4501,15 +4501,21 @@ Every change is its own notification, one push, as before. `occupancy-content.ts
 gives back words and blocks; `occupancy-drawing.ts` reads the facts off the row.
 
 - **Title**: the zone (or the camera) and its state. **Text**, the variable `{{occupancySummary}}`: the count
-  against the count of the rule with the count before, then how long the other state had lasted.
+  against the count of the rule with the count before, then how long the other state had lasted. A title that
+  does not say where (the rule's own, usually) puts the zone or the camera in front of the text.
 - **Drawn, once opened** (`figures`, under the hour of the change): the count, the duration with its start,
   and the AI check only when a model answered. A short reason of a "yes" is quoted in its tile; any other
   has a row. It is drawn when it is SENT, because only then is the answer known.
 - **The duration** runs between the two moments the changes HAPPENED (`observedAt`, else the conclusion).
   The start is `sinceMs` on the durable occupancy row, so it survives a restart. A level the watch FOUND
-  when it began has none: the text then names the state ("Now free") and no duration is drawn.
-- **"Before"** is the count confirmed at the change before this one: the watch commits a count only when the
-  threshold is crossed.
+  when it began has none: the text then names the state ("Now free") and no duration is drawn. The same when the
+  first look after a restart finds the zone changed: the change may have come while the hub was off, so neither
+  this duration nor the next one is known. A zone that changed AND changed back while the hub was off is not
+  noticed: the row keeps the changes, not the last look.
+- **"Before"** is the count of the last look that still agreed with the old state (`baselineCount`), so it moves
+  without a change: 0, 1, 2, 3, 0 with a threshold of 1 says "3 before". It is kept in memory only: after a
+  restart it is left out until a look agrees with the level on the row. The rule's dry run has none.
+- **The hours** are told in the zone of the site (`getTimeZone`), not in the hub's.
 - **A body the rule's author wrote**, or a worded `occupancy.body`, is shown with the drawing under it. The
   drawing leaves out the count when the body names it, and always the AI check, whose sentence is in
   that body.
@@ -4518,7 +4524,7 @@ gives back words and blocks; `occupancy-drawing.ts` reads the facts off the row.
   two there is no section, which is every row written before the field existed.
 - **The picture** has nothing drawn on it (D1249).
 
-#### The debug tools of an occupancy change (D1271)
+#### The debug tools of an occupancy change (D1273)
 
 A target with `debugTools` gets what the count was made of, through the tools a detection has ("The correction
 bar" below). `occupancy-debug.ts` words it; the row freezes it as `occupancy.debug`, only for such a target.
@@ -4526,7 +4532,8 @@ bar" below). `occupancy-debug.ts` words it; the row freezes it as `occupancy.deb
 - **The boxes** are those counted at the change plus the one that changed, which is the subject; the only zone
   is the watched one. Parked objects are boxes too (`stationary:<id>`). The set needs no subject track, so a
   zone that emptied, or one filled by a parked car, has its bar. Other notifiers get the same in the debug still.
-- **The text** (a `list` in the app, lines after the body elsewhere): zone, count before and
+- **The text** (a `list` in the app, lines after the body elsewhere; a group carries both bodies, `undrawnBody`
+  for its members that draw no content): zone, count before and
   after, threshold, confirmation wait, each counted box with its score, which one changed, the detector model,
   and the AI check's question, answer and reason.
 - **What is not known is said so, or left out.** A parked object keeps no score and no detector model. "Which one
@@ -4545,12 +4552,17 @@ no store and no target. The renderer collects the facts, `timelapse-delivery.ts`
 | with detections | hours, count per class with people first, then the last person | `figures`: one per class, with the day before; `steps`: the main moments, and how many are left out |
 | recorded for less than 90% (`MOSTLY_RECORDED_PERCENT`), with detections | the same | the same, the share recorded beside the hours |
 | nothing detected | "Nothing to report" | nothing |
+| nothing detected, and detection is off or its switch could not be read (`unwatched`) | the hours alone; `{{detections}}` is empty | nothing |
 | nothing detected and less than 90% recorded | "Nothing detected, the recordings cover N%" | nothing |
 | a read of the detections failed | "The detections could not be read" | nothing |
 
 - **The day before** is a second read of the same hours, on the same recording profile
-  (`countDayBefore`). A failed read, a day recorded for less than 90%, or a window longer than a day
-  leaves the comparison out, with a line in the log: a "0" there is always a counted zero.
+  (`countDayBefore`). A failed read, a day recorded for less than 90%, a window longer than a day, or a day on
+  which nothing of any class was detected leaves the comparison out, with a line in the log: a "0" there is
+  a class not seen on a day that saw others.
+- **Whether detection was on** is the state of the camera's switches when the window is rendered
+  (`detection-switch.ts`): nothing keeps when a switch was turned. A camera switched back on before the end of
+  the window still reads as quiet.
 - **A moment** is one subject, or several that came together (`detection-moments.ts`). The rows are the last
   moment with a person, the longest of each class, then people before others. A row has no picture:
   a content has no node for one.

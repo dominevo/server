@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { NcTimelapseRenderPorts } from '../../notification-center/index.js'
 import { buildTimelapseArtifactPublisher } from '../../notification-center/timelapse/artifact-publish.js'
+import { detectionOff } from '../../notification-center/timelapse/detection-switch.js'
 import {
   execFileCapturingStdout,
   renderTimelapsePreview,
@@ -116,6 +117,10 @@ export class BuildNotificationPorts extends BuildNotificationPortsBase {
           className: e.className,
           ...(e.trackId !== undefined ? { trackId: e.trackId } : {}),
         }))
+      },
+      isDetectionOff: async ({ deviceId }) => {
+        const status = await api.pipelineOrchestrator.getCameraStatus.query({ deviceId })
+        return detectionOff(status)
       },
       // Rebuilt as a literal rather than forwarded: the generated cap proxy
       // takes an index-signature-bearing input, which a readonly interface is

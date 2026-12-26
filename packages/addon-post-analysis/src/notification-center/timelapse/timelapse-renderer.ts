@@ -180,6 +180,11 @@ export interface TimelapseRenderPorts {
     readonly since: number
     readonly until: number
   }) => Promise<readonly TimelapseDetectionEvent[]>
+  /**
+   * Whether detection of the camera is switched off NOW: nothing keeps when a switch was turned.
+   * `null` = not known.
+   */
+  readonly isDetectionOff: (input: { readonly deviceId: number }) => Promise<boolean | null>
   readonly createExport: (input: TimelapseCreateExportInput) => Promise<ExportRecord>
   readonly getExport: (input: { readonly exportId: string }) => Promise<ExportRecord>
   /**
@@ -298,6 +303,11 @@ export interface TimelapseRenderOutcome {
   readonly detections: DetectionCounts
   /** False when one of the two reads failed: the counts are then less than the window held. */
   readonly detectionsRead: boolean
+  /**
+   * True when nothing at all was detected and nobody knows that detection was on: it is switched
+   * off, or the switches could not be read. Such a window is not a quiet one.
+   */
+  readonly unwatched: boolean
   /** The same subjects by when they came. */
   readonly moments: readonly DetectionMoment[]
   /** The counts of the same hours of the day before; absent when they are not known. */
@@ -570,6 +580,7 @@ export class TimelapseRenderer {
       ...(request.reportClasses !== undefined ? { reportClasses: request.reportClasses } : {}),
     }
     const detections = countDetections(reported)
+    const unwatched = subjects.length === 0 && (await this.maybeUnwatched(request))
     const previous = await this.countDayBefore(request, chosen.profile)
     const plan = planDenseRanges({
       tracks: subjects,
@@ -718,6 +729,7 @@ export class TimelapseRenderer {
       plan,
       detections,
       detectionsRead,
+      unwatched,
       moments: detectionMoments(reported),
       ...(previous === undefined ? {} : { previous }),
       artifact: published.video,
@@ -727,9 +739,31 @@ export class TimelapseRenderer {
     }
   }
 
+  /** Asked of a window that held nothing: true unless detection is known to be on. */
+  private async maybeUnwatched({ ruleId, deviceId }: TimelapseRenderRequest): Promise<boolean> {
+    let off: boolean | null = null
+    let error: string | undefined
+    try {
+      off = await this.ports.isDetectionOff({ deviceId })
+    } catch (err) {
+      error = errMsg(err)
+    }
+    if (off === false) return false
+    this.ports.logger.info('timelapse of a window with no detections says no count', {
+      tags: { deviceId },
+      meta: {
+        ruleId,
+        reason: off === true ? 'detection-off' : 'switches-not-read',
+        ...(error === undefined ? {} : { error }),
+      },
+    })
+    return true
+  }
+
   /**
    * What the same hours of the day before held, to compare with. `undefined` when it cannot be
-   * told: a read failed, or too little was recorded for "none" to mean none. Never fails the window.
+   * told: a read failed, too little was recorded for "none" to mean none, or nothing at all was
+   * detected (detection may have been off, and nothing keeps that). Never fails the window.
    */
   private async countDayBefore(
     { ruleId, deviceId, window, reportClasses }: TimelapseRenderRequest,
@@ -763,8 +797,10 @@ export class TimelapseRenderer {
         this.ports.listTracks({ deviceId, since, until }),
         this.ports.listDetectionEvents({ deviceId, since, until }),
       ])
+      const subjects = mergeDetectionIntervals({ tracks, events })
+      if (subjects.length === 0) return leftOut({ reason: 'nothing-detected' })
       return countDetections({
-        tracks: mergeDetectionIntervals({ tracks, events }),
+        tracks: subjects,
         ...(reportClasses === undefined ? {} : { reportClasses }),
       })
     } catch (err) {
