@@ -1,0 +1,729 @@
+{
+  "about": "Written by packages/addon-ai/src/__tests__/chat-fixture.spec.ts from the real route. Do not edit.",
+  "availability": {
+    "local": {
+      "state": "available",
+      "reach": "hub-local",
+      "limits": {
+        "contextTokens": null,
+        "maxInputChars": 6000,
+        "maxOutputChars": 4000,
+        "maxBatch": 20
+      },
+      "capabilities": {
+        "structured": "validated",
+        "incremental": false,
+        "offline": false
+      },
+      "languages": null,
+      "chat": {
+        "maxTurns": 40,
+        "maxTotalChars": 6000,
+        "maxOutputChars": 4000,
+        "text": {
+          "reach": "hub-local",
+          "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+          "provider": "Ollama"
+        },
+        "images": null,
+        "imagesUnavailable": "no-vision-model",
+        "tools": []
+      }
+    },
+    "cloud": {
+      "state": "available",
+      "reach": "hub-cloud",
+      "limits": {
+        "contextTokens": null,
+        "maxInputChars": 6000,
+        "maxOutputChars": 4000,
+        "maxBatch": 20
+      },
+      "capabilities": {
+        "structured": "validated",
+        "incremental": false,
+        "offline": false
+      },
+      "languages": null,
+      "chat": {
+        "maxTurns": 40,
+        "maxTotalChars": 6000,
+        "maxOutputChars": 4000,
+        "text": {
+          "reach": "hub-cloud",
+          "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+          "provider": "OpenAI-compatible endpoint"
+        },
+        "images": null,
+        "imagesUnavailable": "no-vision-model",
+        "tools": []
+      }
+    },
+    "aModelThatSees": {
+      "state": "available",
+      "reach": "hub-local",
+      "limits": {
+        "contextTokens": null,
+        "maxInputChars": 6000,
+        "maxOutputChars": 4000,
+        "maxBatch": 20
+      },
+      "capabilities": {
+        "structured": "validated",
+        "incremental": false,
+        "offline": false
+      },
+      "languages": null,
+      "chat": {
+        "maxTurns": 40,
+        "maxTotalChars": 6000,
+        "maxOutputChars": 4000,
+        "text": {
+          "reach": "hub-local",
+          "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+          "provider": "Ollama"
+        },
+        "images": null,
+        "tools": []
+      }
+    }
+  },
+  "runs": [
+    {
+      "name": "done, on a model of the hub",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-local\"}\n"
+    },
+    {
+      "name": "done, on an online model the person agreed to",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "acceptedDestinationId": "0c9ad10ad1018a53cae021afd318459a"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-cloud\"}\n"
+    },
+    {
+      "name": "done, no usage reported, cut by the model",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Cut\"}\n{\"type\":\"done\",\"truncated\":true,\"reach\":\"hub-local\"}\n"
+    },
+    {
+      "name": "done, cut at the length asked for",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local",
+        "maxOutputChars": 5
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"01234\"}\n{\"type\":\"done\",\"truncated\":true,\"reach\":\"hub-local\"}\n"
+    },
+    {
+      "name": "done, characters beyond the basic plane, one split by the model",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"😀 è “ok”\\n\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-local\"}\n"
+    },
+    {
+      "name": "done, after a ping",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"ping\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Slow\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":5,\"outputTokens\":1},\"reach\":\"hub-local\"}\n"
+    },
+    {
+      "name": "refused by the model",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"error\",\"failure\":\"refused\",\"by\":\"model\"}\n"
+    },
+    {
+      "name": "busy: the service",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"error\",\"failure\":\"busy\"}\n"
+    },
+    {
+      "name": "error: the model did not answer",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"error\",\"failure\":\"error\"}\n"
+    },
+    {
+      "name": "error: the model broke off after a piece",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Half\"}\n{\"type\":\"error\",\"failure\":\"error\"}\n"
+    },
+    {
+      "name": "busy: this person already has a run",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e60",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"busy\"}\n"
+    },
+    {
+      "name": "cancelled by aiAssist.cancel",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"One\"}\n{\"type\":\"error\",\"failure\":\"cancelled\"}\n"
+    },
+    {
+      "name": "too-long: the text",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"too-long\",\"limits\":{\"contextTokens\":null,\"maxInputChars\":200,\"maxOutputChars\":4000,\"maxBatch\":20}}\n"
+    },
+    {
+      "name": "too-long: the turns",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          },
+          {
+            "role": "person",
+            "text": "x"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"too-long\",\"limits\":{\"contextTokens\":null,\"maxInputChars\":6000,\"maxOutputChars\":4000,\"maxBatch\":20}}\n"
+    },
+    {
+      "name": "consent-needed: nothing online was accepted",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\"}\n"
+    },
+    {
+      "name": "consent-needed: another destination was accepted",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "acceptedDestinationId": "another"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\"}\n"
+    },
+    {
+      "name": "images-not-supported",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Look",
+            "images": [
+              "photo-1"
+            ]
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"images-not-supported\"}\n"
+    },
+    {
+      "name": "unavailable: no model for people",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"unavailable\",\"reason\":\"hub-not-configured\"}\n"
+    },
+    {
+      "name": "unavailable: not permitted, a device credential (403)",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"type\":\"error\",\"failure\":\"unavailable\",\"reason\":\"hub-not-permitted\"}\n"
+    },
+    {
+      "name": "unavailable: nobody is signed in (401)",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 401,
+      "contentType": "application/json",
+      "body": "{\"type\":\"error\",\"failure\":\"unavailable\",\"reason\":\"hub-not-permitted\"}\n"
+    },
+    {
+      "name": "error: the policy could not be read",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"error\"}\n"
+    },
+    {
+      "name": "error: a request that is not of the contract",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local",
+        "tools": [
+          "x"
+        ]
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"error\"}\n"
+    },
+    {
+      "name": "limit-reached: runs per minute (429)",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local"
+      },
+      "status": 429,
+      "contentType": "application/json",
+      "body": "{\"type\":\"error\",\"failure\":\"limit-reached\",\"retryAfterMs\":60000}\n"
+    },
+    {
+      "name": "too-long: over the bytes (413)",
+      "status": 413,
+      "contentType": "application/json",
+      "body": "{\"type\":\"error\",\"failure\":\"too-long\"}\n",
+      "request": null
+    }
+  ]
+}

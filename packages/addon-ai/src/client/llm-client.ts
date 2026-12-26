@@ -69,7 +69,7 @@ import {
   scrub,
   secretValuesOf,
 } from '../kinds/http-connection.js'
-import type { OpenStreamOutcome, StreamChunk } from '../test-chat/run-stream.js'
+import type { OpenStreamOutcome, StreamChunk } from '../stream/model-stream.js'
 import {
   type ConnectImpl,
   defaultConnectImpl,
@@ -93,10 +93,21 @@ const SUPPORTED_KINDS: ReadonlySet<LlmProfile['kind']> = new Set<LlmProfile['kin
   'google',
 ])
 
+/** One earlier or present turn of a conversation, as the model is told it. */
+export interface LlmTurn {
+  readonly role: 'user' | 'assistant'
+  readonly text: string
+}
+
 export interface LlmCallRequest {
   readonly profile: LlmProfile
   readonly system?: string
   readonly prompt: string
+  /**
+   * The turns BEFORE `prompt`, oldest first, each sent as a message of its own. `prompt` is the
+   * last user turn. Absent = one user message.
+   */
+  readonly history?: readonly LlmTurn[]
   readonly images?: readonly LlmImage[]
   readonly jsonSchema?: Readonly<Record<string, unknown>>
   readonly maxTokens?: number
@@ -346,10 +357,14 @@ function instructionsFor(
  */
 export function messagesFor(request: LlmCallRequest): ModelMessage[] {
   const images = request.images ?? []
+  const history = (request.history ?? []).map(
+    (turn): ModelMessage => ({ role: turn.role, content: turn.text }),
+  )
   if (images.length === 0) {
-    return [{ role: 'user', content: request.prompt }]
+    return [...history, { role: 'user', content: request.prompt }]
   }
   return [
+    ...history,
     {
       role: 'user',
       content: [
@@ -544,7 +559,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
     async openStream(request, opts) {
       if (!SUPPORTED_KINDS.has(request.profile.kind)) return { kind: 'unsupported' }
       const secrets = secretValuesOf(httpConnectionOf(request.profile))
-      const model = modelFor(request.profile)
+      const model = modelFor(request.profile, request.noRedirect === true)
       if (model === null) return { kind: 'unsupported' }
 
       // ── 1. the SOCKET, under the connect bound ──────────────────────
@@ -643,7 +658,14 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
             ? { kind: 'network', message: 'the call was cancelled' }
             : { kind: 'first-token-timeout', timeoutMs: opts.firstTokenTimeoutMs }
         }
-        return { kind: 'open', chunks: resumeFrom(first, iterator) }
+        return {
+          kind: 'open',
+          chunks: resumeFrom(first, iterator, () => {
+            if (streamFailure === undefined) return null
+            const mapped = mapLibraryError(streamFailure, secrets)
+            return { ...mapped, message: scrub(mapped.message, secrets) }
+          }),
+        }
       } catch (error) {
         // Reached only by the faults the library raises eagerly — an invalid
         // prompt, a model the provider cannot build.
@@ -686,15 +708,26 @@ interface LibraryTextStream {
  * `openStream` has to consume one chunk to know the model started — that is
  * what its bound measures — and the caller must still receive it. Replaying it
  * here is what keeps "the first token is the load signal" true for the reader.
+ *
+ * The library ends the stream the same silent way when the provider fails half way, so an end is
+ * believed only while `failure` has nothing to say: a cut answer must not read as a whole one.
  */
 async function* resumeFrom(
   first: IteratorResult<StreamChunk>,
   iterator: AsyncIterator<StreamChunk>,
+  failure: () => { readonly code: LlmErrorCode; readonly message: string } | null,
 ): AsyncGenerator<StreamChunk, void, unknown> {
   if (first.done === true) return
   yield first.value
   for (;;) {
     const next = await iterator.next()
+    if (next.done === true || next.value.kind === 'end') {
+      const failed = failure()
+      if (failed !== null) {
+        yield { kind: 'failed', ...failed }
+        return
+      }
+    }
     if (next.done === true) return
     yield next.value
   }

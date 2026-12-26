@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1723 shared schemas.**
+**1726 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -282,7 +282,7 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 
 ### `AiAssistAvailabilitySchema`
 
-- `{ state: "available"; reach: AiAssistReachSchema; limits: AiAssistLimitsSchema; capabilities: AiAssistCapabilitiesSchema; languages: string[] \| null }`
+- `{ state: "available"; reach: AiAssistReachSchema; limits: AiAssistLimitsSchema; capabilities: AiAssistCapabilitiesSchema; languages: string[] \| null; chat?: AiAssistChatSchema }`
 - `{ state: "unavailable"; reason: "hub-not-configured" \| "hub-not-permitted" }`
 - `{ state: "unknown" }`
 
@@ -291,6 +291,32 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `structured`: `"constrained" \| "validated"`
 - `incremental`: `false`
 - `offline`: `false`
+
+### `AiAssistChatDestinationSchema`
+
+- `reach`: `AiAssistReachSchema`
+- `destinationId`: `string`
+- `provider`: `string`
+
+### `AiAssistChatImagesSchema`
+
+- `reach`: `AiAssistReachSchema`
+- `destinationId`: `string`
+- `provider`: `string`
+- `maxPerRun`: `number`
+- `maxBytes`: `number`
+- `maxTotalBytes`: `number`
+- `mimeTypes`: `string[]`
+
+### `AiAssistChatSchema`
+
+- `maxTurns`: `number`
+- `maxTotalChars`: `number`
+- `maxOutputChars`: `number`
+- `text`: `AiAssistChatDestinationSchema`
+- `images`: `AiAssistChatImagesSchema \| null`
+- `imagesUnavailable?`: `"no-vision-model" \| "cloud-not-allowed"`
+- `tools`: `string[]`
 
 ### `AiAssistDestinationSchema`
 

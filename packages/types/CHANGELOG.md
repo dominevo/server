@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An app can see whether the hub's model holds a conversation, with its limits and where the text goes; the default AI models carry the reason one of them does not work
+
 ## [0.1.152] - 2026-12-26
 
 ### Added

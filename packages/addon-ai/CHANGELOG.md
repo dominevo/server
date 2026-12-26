@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A default AI model that is missing, switched off or without a provider is reported with the reason, cannot be chosen, and raises one alert the first time a feature gets no answer because of it
 - An AI profile left without a provider by an old version is linked again at the start when exactly one saved provider is the same connection and no key is involved
+- People can hold a conversation with the hub's model from an app: the answer arrives as it is written, stops when the person stops it or leaves, follows the same permission, consent and limits as the other requests, and nothing of it is stored or logged; text only, and not for models that run on a node
+- Test chat: a provider that fails in the middle of an answer is shown as an error, not as a short answer, and a stalled answer is told to stop
 
 ## [0.1.7] - 2026-12-24
 

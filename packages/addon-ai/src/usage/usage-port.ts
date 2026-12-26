@@ -26,7 +26,7 @@ export interface UsageRowInput {
   /** Set only on a run a person asked for (`ai-assist`). */
   readonly userId?: string
   readonly appId?: string
-  readonly verb?: 'generate' | 'translate'
+  readonly verb?: 'generate' | 'translate' | 'chat'
 }
 
 export interface PeopleUsageWindow {
