@@ -25,6 +25,7 @@ const LISTS: ReadonlySet<string> = new Set([
   'names',
   'skippedNames',
   'bypassedNames',
+  'occupancySummary',
 ])
 
 const LONE_PLACEHOLDER = /^\s*\{\{\s*[\w.-]+\s*\}\}\s*$/
