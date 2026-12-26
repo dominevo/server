@@ -10,6 +10,11 @@ const state = vi.hoisted(() => ({
   /** The answers the spec gives when it wants to. */
   waits: new Map<string, Promise<unknown>>(),
   calls: [] as { readonly method: string; readonly input: unknown }[],
+  /** Set: the file chooser answers when it resolves. */
+  pick: null as Promise<void> | null,
+  /** The files whose bytes went to the hub before the app let them go. */
+  uploaded: [] as string[],
+  released: [] as string[],
 }))
 interface ButtonProps {
   readonly label: string
@@ -86,13 +91,15 @@ const hubUrl = (path: string): string => `https://192.168.1.5${path}`
 const noHeaders = (): undefined => undefined
 const yes = async (): Promise<boolean> => true
 const upload = {
-  pickFiles: async () => [{ name: 'face.png', size: 1, handle: 'h1', mimeType: 'image/png' }],
-  uploadFile: async () => ({
-    ok: true,
-    status: 200,
-    body: JSON.stringify({ id: ID, width: 40, height: 20 }),
-  }),
-  release: async () => undefined,
+  pickFiles: async () => {
+    await state.pick
+    return [{ name: 'face.png', size: 1, handle: 'h1', mimeType: 'image/png' }]
+  },
+  uploadFile: async (handle: string) => {
+    if (!state.released.includes(handle)) state.uploaded.push(handle)
+    return { ok: true, status: 200, body: JSON.stringify({ id: ID, width: 40, height: 20 }) }
+  },
+  release: async (handle: string) => void state.released.push(handle),
 }
 const answer = async (_cap: string, method: string, input: unknown): Promise<unknown> => {
   state.calls.push({ method, input })
@@ -101,19 +108,23 @@ const answer = async (_cap: string, method: string, input: unknown): Promise<unk
   switch (method) {
     case 'getOwnUnread':
       return { total: 0, groups: [] }
-    case 'listInstances':
-      return state.groups.map((name) => ({
-        id: `g-${name}`,
-        name,
-        kind: 'group',
-        allows: { edit: true, delete: true },
-        formValues: { ownerUserId: 'u1', hasMagicCode: true },
-      }))
+    case 'listOwn':
+      return {
+        groups: state.groups.map((name) => ({
+          id: `g-${name}`,
+          name,
+          glyph: null,
+          color: null,
+          image: null,
+          members: [],
+          hasMagicCode: true,
+        })),
+      }
     case 'listMine':
       return [{ deviceId: 7, name: 'Phone' }]
     case 'presets':
       return { presets: [] }
-    case 'createInstance':
+    case 'createOwn':
       return { id: 'g-new' }
     case 'rotateMagicCode':
       return { code: 'fixture-secret-1' }
@@ -152,6 +163,20 @@ const hold = (method: string): ((value: unknown) => Promise<void>) => {
       await settle()
     })
 }
+const later = (): { readonly promise: Promise<void>; readonly give: () => Promise<void> } => {
+  let done: () => void = () => undefined
+  const promise = new Promise<void>((resolve) => {
+    done = resolve
+  })
+  return {
+    promise,
+    give: () =>
+      act(async () => {
+        done()
+        await settle()
+      }),
+  }
+}
 const type = (field: string, text: string): Promise<void> =>
   act(async () => fields.get(field)?.(text))
 const calls = (method: string): number => state.calls.filter((c) => c.method === method).length
@@ -160,13 +185,25 @@ const page = (): string | null | undefined =>
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  Object.assign(state, { groups: ['House', 'Garden'], calls: [] })
+  Object.assign(state, {
+    groups: ['House', 'Garden'],
+    calls: [],
+    pick: null,
+    uploaded: [],
+    released: [],
+  })
   state.waits.clear()
   fields.clear()
   host = document.createElement('div')
   root = createRoot(host)
   await act(async () => {
-    root.render(React.createElement(GroupsTab, { userId: 'u1', onOpenHistory: () => undefined }))
+    root.render(
+      React.createElement(GroupsTab, {
+        userId: 'u1',
+        isAdmin: false,
+        onOpenHistory: () => undefined,
+      }),
+    )
     await settle()
   })
 })
@@ -184,21 +221,21 @@ describe('an answer that comes after its page was left', () => {
     expect(page()).toBeUndefined()
   })
   it('a deleted group leaves the group opened since open, and the list is read again', async () => {
-    const deleted = hold('deleteInstance')
+    const deleted = hold('deleteOwn')
     await press('House')
     await press('Delete group')
     await press('Close')
     await press('Garden')
-    const reads = calls('listInstances')
+    const reads = calls('listOwn')
     state.groups = ['Garden']
     await deleted({ ok: true })
-    expect(calls('deleteInstance')).toBe(1)
+    expect(calls('deleteOwn')).toBe(1)
     expect(page()).toBe('Garden')
-    expect(calls('listInstances')).toBe(reads + 1)
+    expect(calls('listOwn')).toBe(reads + 1)
     expect(host.textContent).not.toContain('House')
   })
   it('a deleted group leaves the form of a new one open, with what was typed', async () => {
-    const deleted = hold('deleteInstance')
+    const deleted = hold('deleteOwn')
     await press('House')
     await press('Delete group')
     await press('Close')
@@ -209,7 +246,7 @@ describe('an answer that comes after its page was left', () => {
     expect(host.querySelector('[data-field="Name"]')?.textContent).toBe('Pets')
   })
   it('a saved group, and a changed code, leave the group opened since open', async () => {
-    const saved = hold('updateInstance')
+    const saved = hold('updateOwn')
     const changed = hold('rotateMagicCode')
     await press('House')
     await type('Name', 'Home')
@@ -224,7 +261,7 @@ describe('an answer that comes after its page was left', () => {
     expect(host.querySelector('[data-field="Name"]')?.textContent).toBe('Orchard')
   })
   it('a created group leaves the group opened since open', async () => {
-    const created = hold('createInstance')
+    const created = hold('createOwn')
     await press('New group')
     await type('Name', 'Pets')
     await press('Create group')
@@ -234,7 +271,7 @@ describe('an answer that comes after its page was left', () => {
     expect(page()).toBe('Garden')
   })
   it('a created group does not take away the choice of its image', async () => {
-    const created = hold('createInstance')
+    const created = hold('createOwn')
     await press('New group')
     await type('Name', 'Pets')
     await press('Create group')
@@ -248,7 +285,7 @@ describe('an answer that comes after its page was left', () => {
     })
   })
   it('a created group gets the image chosen while it was being created', async () => {
-    const created = hold('createInstance')
+    const created = hold('createOwn')
     await press('New group')
     await type('Name', 'Pets')
     await press('Create group')
@@ -256,6 +293,6 @@ describe('an answer that comes after its page was left', () => {
     await press('Choose an image')
     await created({ id: 'g-new' })
     expect(page()).toBe('Frame the image')
-    expect(calls('createInstance')).toBe(1)
+    expect(calls('createOwn')).toBe(1)
   })
 })

@@ -60,7 +60,7 @@ export function useGroupEditor(
       setSaving(true)
       try {
         const values = groupValues(draft, instance.formValues, devices)
-        await writes.update(instance.id, draft.name.trim(), values)
+        await writes.update(instance, draft.name.trim(), values)
         onSaved()
       } catch (err) {
         notice({ title: t('app.groups.saveFailed'), message: groupProblem(err, t) })
@@ -104,7 +104,7 @@ export function ManagedGroup({
     })
     if (!ok) return
     try {
-      await writes.remove(instance.id)
+      await writes.remove(instance)
       onDeleted()
     } catch (err) {
       notice({ title: t('app.groups.deleteFailed'), message: groupProblem(err, t) })

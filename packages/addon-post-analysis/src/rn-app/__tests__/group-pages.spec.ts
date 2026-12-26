@@ -136,7 +136,7 @@ const answer = async (_cap: string, method: string, input: unknown): Promise<unk
   switch (method) {
     case 'presets':
       return { presets: PRESETS }
-    case 'createInstance':
+    case 'createOwn':
       return { id: 'g-new' }
     case 'revealMagicCode':
       return { code: state.code }
@@ -245,10 +245,10 @@ describe('a new group', () => {
     await type('Name', 'Backups')
     await press('System')
     await press('Create group')
-    expect(called('createInstance')).toMatchObject([
+    expect(called('createOwn')).toMatchObject([
       {
         name: 'Backups',
-        values: { glyph: 'gear', color: '#4F46E5', members: [{ targetId: 'dominevo-app-7' }] },
+        settings: { glyph: 'gear', color: '#4F46E5', members: [{ targetId: 'dominevo-app-7' }] },
       },
     ])
     expect(onClose).toHaveBeenCalledOnce()
@@ -256,11 +256,11 @@ describe('a new group', () => {
   it('is not created without a name', async () => {
     await draw(page())
     await press('Create group')
-    expect(called('createInstance')).toEqual([])
+    expect(called('createOwn')).toEqual([])
     expect(text()).toContain('Give the group a name.')
   })
   it('says a refusal in plain words and keeps the form', async () => {
-    state.answers.set('createInstance', new Error('notification-group.limit-reached'))
+    state.answers.set('createOwn', new Error('notification-group.limit-reached'))
     await draw(page())
     await press('System')
     await press('Create group')
@@ -293,7 +293,7 @@ describe('a new group', () => {
     expect(onClose).not.toHaveBeenCalled()
     state.answers.clear()
     await press('Retry')
-    expect(called('createInstance')).toHaveLength(1)
+    expect(called('createOwn')).toHaveLength(1)
     expect(called('setImage')).toHaveLength(1)
     expect(onClose).toHaveBeenCalledOnce()
   })
@@ -375,7 +375,7 @@ describe('leaving while a picture is on its way', () => {
   })
   it('closes nothing when a group is created after its form was left', async () => {
     const creating = later<object>()
-    state.answers.set('createInstance', creating.promise)
+    state.answers.set('createOwn', creating.promise)
     await draw(page())
     await press('System')
     await press('Create group')

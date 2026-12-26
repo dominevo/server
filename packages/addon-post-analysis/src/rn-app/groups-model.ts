@@ -7,11 +7,13 @@ import { z } from 'zod'
 import type { NotificationGlyph } from '@dominevo/types'
 import { isArtifactId } from './nc-artifact-thumb.js'
 
-/** The `integrationInstances` row of a group, as far as this tab reads it. */
+/** A group's row, as far as this tab reads it (`group-rows`). */
 export const GroupInstanceSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.string(),
+  /** Served by `notificationGroups.listOwn`: the person's own, changed through the same door. */
+  own: z.boolean().default(false),
   allows: z.object({ edit: z.boolean(), delete: z.boolean() }).optional(),
   formValues: z.record(z.string(), z.unknown()),
 })
@@ -217,7 +219,7 @@ export function buildGroupLists(input: {
         instance === undefined ? (input.faces.get(id) ?? lookOf({})) : lookOf(instance.formValues),
       member: membership !== undefined,
       manage: canManage(instance),
-      personal: instance?.formValues['ownerUserId'] === input.userId,
+      personal: instance?.own === true || instance?.formValues['ownerUserId'] === input.userId,
       unread: input.unreadKnown && membership !== undefined ? membership.unread : null,
       mute,
     }

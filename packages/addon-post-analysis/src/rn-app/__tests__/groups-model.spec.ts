@@ -19,7 +19,7 @@ import {
 
 const NOW = new Date(2026, 11, 23, 15, 30).getTime()
 function instance(id: string, extra: Partial<GroupInstance> = {}): GroupInstance {
-  return { id, name: id, kind: 'group', formValues: {}, ...extra }
+  return { id, name: id, kind: 'group', own: false, formValues: {}, ...extra }
 }
 const lists = (over: Partial<Parameters<typeof buildGroupLists>[0]>) =>
   buildGroupLists({

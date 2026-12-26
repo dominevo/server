@@ -1,14 +1,13 @@
 /**
  * groups-api — the Groups tab's reads and writes (planning#1426, #1259). Reads: the person's memberships and unread
- * counts (`notificationOwnHistory.getOwnUnread`), the group rows the hub serves them (`integrationInstances`), their
+ * counts (`notificationOwnHistory.getOwnUnread`), the group rows the hub serves them (`group-rows`), their
  * own devices and what this phone mutes (`personalDeviceApp`). A read that failed is not an empty list: the page says
- * so. Writes go through the same doors a manager already has; the hub decides who may.
+ * so. Writes go through the door each row came from; the hub decides who may.
  */
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { z } from 'zod'
 import { useCapClient, useKitPushStatus } from '@dominevo/viewer-kit'
 import {
-  GroupInstanceSchema,
   MuteResultSchema,
   PersonalDeviceRowSchema,
   buildGroupLists,
@@ -22,10 +21,9 @@ import {
 } from './groups-model.js'
 import { InboxUnreadSchema } from './inbox-schemas.js'
 import { useNcRead, type NcData } from './nc-api.js'
-import { NOTIFIER_GROUP_ADDON_ID, NOTIFIER_GROUP_KIND } from './nc-model.js'
 import { readFaces, readMuteScopes } from './group-looks.js'
+import { createGroup, readGroupRows, removeGroup, updateGroup } from './group-rows.js'
 
-const CreatedSchema = z.object({ id: z.string().min(1) })
 const OWN_HISTORY = 'notificationOwnHistory'
 
 export interface GroupsData {
@@ -38,27 +36,22 @@ export interface GroupsData {
   readonly unreadKnown: boolean
 }
 
-export function useGroups(userId: string): NcData<GroupsData> {
+export function useGroups(userId: string, isAdmin: boolean): NcData<GroupsData> {
   const client = useCapClient()
   const push = useKitPushStatus()
   const phoneName = push.deviceName
-  return useNcRead(`groups:${userId}:${phoneName ?? ''}`, async (): Promise<GroupsData> => {
+  const key = `groups:${userId}:${isAdmin ? 'admin' : 'person'}:${phoneName ?? ''}`
+  return useNcRead(key, async (): Promise<GroupsData> => {
     const [unread, instances, devices] = await Promise.allSettled([
       client.query(OWN_HISTORY, 'getOwnUnread', {}),
-      client.query('integrationInstances', 'listInstances', { addonId: NOTIFIER_GROUP_ADDON_ID }),
+      readGroupRows(client, isAdmin),
       client.query('personalDeviceApp', 'listMine', {}),
     ])
     const unreadAnswer =
       unread.status === 'fulfilled' ? InboxUnreadSchema.safeParse(unread.value) : null
-    const instanceRows =
-      instances.status === 'fulfilled'
-        ? z.array(GroupInstanceSchema).safeParse(instances.value)
-        : null
     // Without the memberships AND the served rows there is no list to show: that is a failure, not "no groups".
-    if (!(unreadAnswer?.success ?? false) && !(instanceRows?.success ?? false)) {
-      throw new Error(
-        instances.status === 'rejected' ? String(instances.reason) : 'The groups could not be read',
-      )
+    if (!(unreadAnswer?.success ?? false) && instances.status === 'rejected') {
+      throw new Error(String(instances.reason))
     }
     const deviceRows =
       devices.status === 'fulfilled'
@@ -76,9 +69,7 @@ export function useGroups(userId: string): NcData<GroupsData> {
         phone = { kind: 'failed' }
       }
     }
-    const groupInstances = (instanceRows?.success === true ? instanceRows.data : []).filter(
-      (row) => row.kind === NOTIFIER_GROUP_KIND,
-    )
+    const groupInstances = instances.status === 'fulfilled' ? instances.value : []
     const unreadKnown = unreadAnswer?.success === true
     const memberships = unreadKnown ? unreadAnswer.data.groups : []
     const phoneId = phone.kind === 'found' ? phone.deviceId : null
@@ -116,21 +107,16 @@ export interface GroupWrites {
   /** The new group's id. */
   readonly create: (name: string, values: Readonly<Record<string, unknown>>) => Promise<string>
   readonly update: (
-    id: string,
+    instance: GroupInstance,
     name: string,
     values: Readonly<Record<string, unknown>>,
   ) => Promise<void>
-  readonly remove: (id: string) => Promise<void>
+  readonly remove: (instance: GroupInstance) => Promise<void>
 }
 
 /** The writes throw on failure: the screen says what could not be done and keeps the form. */
 export function useGroupWrites(): GroupWrites {
   const client = useCapClient()
-  const mutate = useCallback(
-    (method: string, input: Readonly<Record<string, unknown>>) =>
-      client.mutate('integrationInstances', method, { addonId: NOTIFIER_GROUP_ADDON_ID, ...input }),
-    [client],
-  )
   return useMemo(
     () => ({
       mute: async (deviceId, groupId, input) => {
@@ -142,17 +128,10 @@ export function useGroupWrites(): GroupWrites {
           }),
         )
       },
-      create: async (name, values) => {
-        const made = await mutate('createInstance', { name, kind: NOTIFIER_GROUP_KIND, values })
-        return CreatedSchema.parse(made).id
-      },
-      update: async (id, name, values) => {
-        await mutate('updateInstance', { id, name, values })
-      },
-      remove: async (id) => {
-        await mutate('deleteInstance', { id })
-      },
+      create: (name, values) => createGroup(client, name, values),
+      update: (instance, name, values) => updateGroup(client, instance, name, values),
+      remove: (instance) => removeGroup(client, instance),
     }),
-    [client, mutate],
+    [client],
   )
 }
