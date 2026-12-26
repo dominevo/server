@@ -214,20 +214,26 @@ const climateContribution = contribution(
       ),
     )
 
+    // A fan, a preset and a louvre are optional commands: no control for one the provider does not implement.
+    const offered = (c: Draft<HeroControl>): boolean => {
+      const call = c.kind === 'action' ? c.action.call : c.kind === 'toggle' ? c.turnOn.call : c.call
+      return ctx.implementedMethods?.[call.cap]?.includes(call.method) ?? true
+    }
+    const offeredFan = fanControls.filter(offered)
     const rows: Draft<HeroRow>[] = [
       {
         id: 'climate-mode',
         icon: 'thermometer',
         status: view.modeLabel,
-        controls: modeControls,
+        controls: modeControls.filter(offered),
       },
     ]
-    if (fanControls.length > 0) {
+    if (offeredFan.length > 0) {
       rows.push({
         id: 'climate-fan',
         icon: 'fan',
         status: slice.fanMode === '' ? null : same(slice.fanMode),
-        controls: fanControls,
+        controls: offeredFan,
       })
     }
     rows.push(

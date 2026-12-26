@@ -21,6 +21,7 @@ import {
   lightKelvinOf,
 } from '../light-color.js'
 import { action } from './hero-contribution-kit.js'
+import { climatePart } from './hero-page-climate.js'
 import { type Draft, heroPhrase, NOT_REPORTED_PHRASE } from './hero-draft.js'
 import type {
   HeroPageControl,
@@ -52,6 +53,7 @@ export interface HeroPageAnswers {
 
 export interface HeroPageInput {
   readonly deviceId: number
+  readonly role: string | null
   readonly caps: readonly string[]
   readonly features: readonly string[]
   readonly slices: Readonly<Record<string, unknown>>
@@ -300,7 +302,7 @@ function sirenOf(input: HeroPageInput): Draft<HeroPageParts> {
 }
 
 /** Which page a device has: the kinds whose parts are filled. */
-export type HeroPageKind = 'light' | 'control' | 'lock' | 'fan' | 'siren' | null
+export type HeroPageKind = 'light' | 'control' | 'lock' | 'fan' | 'siren' | 'climate' | null
 
 export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<HeroPageParts> {
   return {
@@ -311,6 +313,7 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
     ...(kind === 'lock' ? lockOf(input) : {}),
     ...(kind === 'fan' ? fanOf(input) : {}),
     ...(kind === 'siren' ? sirenOf(input) : {}),
+    ...(kind === 'climate' ? climatePart(input) : {}),
   }
 }
 
@@ -318,7 +321,7 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
 export function commandedPageParts(page: Draft<HeroPageParts>): readonly string[] {
   return [
     ...(page.powerCycle == null ? [] : ['page.powerCycle']),
-    ...(['light', 'control', 'lock', 'fan', 'siren'] as const).flatMap((part) =>
+    ...(['light', 'control', 'lock', 'fan', 'siren', 'climate'] as const).flatMap((part) =>
       page[part] === undefined ? [] : [`page.${part}`],
     ),
   ]

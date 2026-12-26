@@ -1,4 +1,4 @@
-import type { ClimateAction } from '@dominevo/types'
+import { type ClimateAction, climateMovesToTarget } from '@dominevo/types'
 import type { ClimateAmbientActivity } from '../../illustrations/AmbientFx'
 import type { ClimateRole } from '../../illustrations/ClimateRoleGlyph'
 import type { MenuOption } from '../../parts/MenuButton'
@@ -116,13 +116,9 @@ export function climateActivityOf(input: {
   }
 }
 
-/**
- * The device moves towards its target, or does not say (then it counts as working, as on its tile).
- * An automatic mode follows what it is doing, although its tile is always lit.
- */
+/** It moves towards its target: the hub's own rule, so the app's page and this card never differ. */
 export function climateWorks(model: Pick<ClimateCardModel, 'action' | 'lit' | 'dial'>): boolean {
-  if (!model.lit || model.dial === 'ring') return model.lit
-  return model.action === null || model.action === 'heating' || model.action === 'cooling'
+  return climateMovesToTarget(model)
 }
 
 /** The dial's extras: the hollow marker at the room and the stretch from there to the target. */

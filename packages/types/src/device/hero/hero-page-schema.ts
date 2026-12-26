@@ -114,6 +114,52 @@ export interface HeroPageSiren {
   readonly amounts: readonly HeroPageSirenAmount[]
 }
 
+/** The bounds and the grid a temperature is set on. */
+export interface HeroPageClimateScale {
+  readonly min: number
+  readonly max: number
+  readonly step: number
+}
+
+/** The dial of a climate device and what its card says beside its rows (D1275). */
+export interface HeroPageClimate {
+  /** What it does now, in words; `null` = off, or it does not say. */
+  readonly doing: HeroText | null
+  readonly current: number | null
+  readonly humidity: number | null
+  /** `ring` = a mode that moves towards no temperature: a thin line, never a stretch. */
+  readonly dial: 'stretch' | 'ring'
+  /** It moves towards its target (or does not say): the stretch is filled, else an outline. */
+  readonly works: boolean
+  /** One setpoint; `null` = none, or it holds a band. */
+  readonly target:
+    | (HeroPageClimateScale & {
+        readonly value: number
+        readonly call: HeroCall
+        readonly valueArg: string
+      })
+    | null
+  /** A low and a high setpoint held at once; both ends are sent together. */
+  readonly band:
+    | (HeroPageClimateScale & {
+        readonly low: number
+        readonly high: number
+        /** `null` = reported, and the device offers no way to set it. */
+        readonly call: HeroCall | null
+        readonly lowArg: string
+        readonly highArg: string
+      })
+    | null
+  /** A radiator valve and its opening, 0..100, `null` until it reports; `null` = there is none. */
+  readonly valve: { readonly position: number | null } | null
+  /** Turning on starts one of these and the device remembers none: the person is asked. Empty = it need not be. */
+  readonly startModes: readonly HeroAction[]
+  /** Both commands of a device that has not reported its mode; `null` = its power says it. */
+  readonly unread: { readonly turnOn: HeroAction; readonly turnOff: HeroAction } | null
+  /** Decimals to print; `null` = as reported. */
+  readonly precision: number | null
+}
+
 export interface HeroPageParts {
   /** Epoch ms of the last change of the device's own power, or of a control's value. */
   readonly since?: number
@@ -124,7 +170,34 @@ export interface HeroPageParts {
   readonly lock?: HeroPageLock
   readonly fan?: HeroPageFan
   readonly siren?: HeroPageSiren
+  readonly climate?: HeroPageClimate
 }
+
+const CLIMATE_SCALE = { min: z.number(), max: z.number(), step: z.number() }
+const HeroPageClimateSchema: z.ZodType<HeroPageClimate> = z.object({
+  doing: HeroTextSchema.nullable(),
+  current: z.number().nullable(),
+  humidity: z.number().nullable(),
+  dial: z.enum(['stretch', 'ring']),
+  works: z.boolean(),
+  target: z
+    .object({ ...CLIMATE_SCALE, value: z.number(), call: HeroCallSchema, valueArg: z.string() })
+    .nullable(),
+  band: z
+    .object({
+      ...CLIMATE_SCALE,
+      low: z.number(),
+      high: z.number(),
+      call: HeroCallSchema.nullable(),
+      lowArg: z.string(),
+      highArg: z.string(),
+    })
+    .nullable(),
+  valve: z.object({ position: z.number().nullable() }).nullable(),
+  startModes: z.array(HeroActionSchema),
+  unread: z.object({ turnOn: HeroActionSchema, turnOff: HeroActionSchema }).nullable(),
+  precision: z.number().nullable(),
+})
 
 export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
   since: z.number().optional(),
@@ -196,4 +269,5 @@ export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
       ),
     })
     .optional(),
+  climate: HeroPageClimateSchema.optional(),
 })

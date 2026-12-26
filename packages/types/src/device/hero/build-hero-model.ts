@@ -377,6 +377,7 @@ function pageKindOf(type: string, role: string | null): HeroPageKind {
   if (type === DeviceType.Fan || (type === DeviceType.Switch && role === DeviceRole.SwitchFan))
     return 'fan'
   if (type === DeviceType.Lock) return 'lock'
+  if (type === DeviceType.Climate) return 'climate'
   return type === DeviceType.Control ? 'control' : null
 }
 
@@ -517,6 +518,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
 
   const page = heroPageParts(pageKindOf(device.type, device.role), {
     deviceId: device.id,
+    role: device.role,
     caps: input.caps,
     features: input.features,
     slices: input.slices,

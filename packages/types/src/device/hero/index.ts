@@ -159,6 +159,11 @@ export {
   type HeatPumpActivity,
   type WaterHeaterActivity,
 } from './heating-activity.js'
+export {
+  CLIMATE_DEFAULT_SCALE,
+  climateDialKindOf,
+  climateMovesToTarget,
+} from './hero-page-climate.js'
 export { type HeroPageAnswers, type LinkedDoor } from './hero-page-parts.js'
 export type {
   HeroPageControl,
@@ -167,6 +172,8 @@ export type {
   HeroPageLock,
   HeroPageParts,
   HeroPageReading,
+  HeroPageClimate,
+  HeroPageClimateScale,
   HeroPageSiren,
   HeroPageSirenAmount,
   HeroRgb,

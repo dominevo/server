@@ -5,7 +5,9 @@
  * pinned by a spec without a device.
  */
 import {
+  CLIMATE_DEFAULT_SCALE,
   CLIMATE_ROLES,
+  climateDialKindOf,
   climateRoleOf as deviceClimateRoleOf,
   climateShadeOf,
   type ClimateControlStatus,
@@ -55,9 +57,7 @@ const MODE_GLYPH: Readonly<Partial<Record<HvacMode, CardGlyph>>> = {
   dry: 'dry',
 }
 
-const DEFAULT_MIN = 16
-const DEFAULT_MAX = 30
-const DEFAULT_STEP = 0.5
+const { min: DEFAULT_MIN, max: DEFAULT_MAX, step: DEFAULT_STEP } = CLIMATE_DEFAULT_SCALE
 
 /** The card's glyph for each climate device role (D1033). */
 const CARD_ROLE: Readonly<Record<string, ClimateRole>> = {
@@ -187,7 +187,7 @@ export function climateModelOf(input: ClimateModelInput): ClimateSceneModel | nu
     canPower: true,
     activity: climateActivityOf({ on, action }),
     ...climateShadeOf(climate, role),
-    dial: climate.mode === 'dry' || climate.mode === 'fan_only' ? 'ring' : 'stretch',
+    dial: climateDialKindOf(climate.mode),
     action,
     since: null,
     current,

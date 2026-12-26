@@ -3852,7 +3852,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/climate/model.ts",
-      "summary": "The device moves towards its target, or does not say (then it counts as working, as on its tile). An automatic mode follows what it is doing, although its tile is always lit."
+      "summary": "It moves towards its target: the hub's own rule, so the app's page and this card never differ."
     },
     {
       "name": "clipAtInstant",
