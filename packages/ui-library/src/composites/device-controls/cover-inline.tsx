@@ -103,7 +103,7 @@ function CoverCtrlButton({
  * Reuses `useDeviceCapability` exactly as `CoverPanel` does. A garage, a gate or a
  * door asks before it opens or closes; Stop is immediate.
  */
-export function CoverInlineControl({ trpc, deviceId, role }: DeviceControlProps): ReactNode {
+export function CoverInlineControl({ trpc, deviceId, name, role }: DeviceControlProps): ReactNode {
   const t = useUiText()
   const {
     cap,
@@ -135,7 +135,7 @@ export function CoverInlineControl({ trpc, deviceId, role }: DeviceControlProps)
 
   const display = slice
   const runCommand = useDeviceCommand()
-  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role))
+  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role), name)
 
   // Only hide the control entirely when the device has no cover cap at all.
   // A transient undefined slice (state refetch / mid-transition re-render) must NOT
@@ -165,7 +165,11 @@ export function CoverInlineControl({ trpc, deviceId, role }: DeviceControlProps)
         label={t('uiLibrary.coverInline.open', 'Open')}
         busy={busy || !question.canMove}
         variant={hl.up}
-        onClick={() => question.ask(() => press(cap?.open, { state: 'opening' }))}
+        onClick={() =>
+          question.ask(() => press(cap?.open, { state: 'opening' }), {
+            label: t('uiLibrary.coverInline.open', 'Open'),
+          })
+        }
       >
         <ChevronUp className="h-3.5 w-3.5" />
       </CoverCtrlButton>
@@ -181,7 +185,11 @@ export function CoverInlineControl({ trpc, deviceId, role }: DeviceControlProps)
         label={t('uiLibrary.coverInline.close', 'Close')}
         busy={busy || !question.canMove}
         variant={hl.down}
-        onClick={() => question.ask(() => press(cap?.close, { state: 'closing' }))}
+        onClick={() =>
+          question.ask(() => press(cap?.close, { state: 'closing' }), {
+            label: t('uiLibrary.coverInline.close', 'Close'),
+          })
+        }
       >
         <ChevronDown className="h-3.5 w-3.5" />
       </CoverCtrlButton>

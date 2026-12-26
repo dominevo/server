@@ -1,7 +1,8 @@
-import type { HeroAction, HeroCall } from '@dominevo/types'
+import type { HeroCall } from '@dominevo/types'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { DeviceLocationButton, useHasLocationBinding } from '../device-location-dialog'
 import { useTrpcClient } from '../../contexts/system-context'
+import { useUiText } from '../../contexts/ui-text'
 import { capRefusalMessage } from '../../lib/cap-refusal'
 import { Skeleton } from '../../primitives/skeleton'
 import {
@@ -10,10 +11,11 @@ import {
 } from '../../generated/system-hooks'
 import { useAlertIfAvailable, useConfirm } from '../confirm-dialog'
 import { callHeroAction } from './call-hero-action'
+import { confirmCopy } from './confirm-copy'
 import { CardDisplaySubjectProvider } from './card-display-subject'
 import type { HeroLabels } from './hero-labels'
-import { HeroModelCard } from './HeroModelCard'
-import { type HeroLang, heroModelCovers } from './hero-model-view'
+import { type HeroAsked, HeroModelCard } from './HeroModelCard'
+import { type HeroLang, heroModelCovers, pickText } from './hero-model-view'
 import { useHeroLiveRefresh } from './use-hero-live-refresh'
 
 export interface ModelHeroProps {
@@ -53,6 +55,7 @@ export function ModelHero({
   onDrawn,
   showName = true,
 }: ModelHeroProps): ReactNode {
+  const t = useUiText()
   const client = useTrpcClient()
   const confirm = useConfirm()
   const alert = useAlertIfAvailable()
@@ -62,14 +65,19 @@ export function ModelHero({
   const bindings = useDeviceManagerGetBindings({ deviceId })
   const hasLocation = useHasLocationBinding(deviceId)
 
+  const deviceName = model.data?.name
   const run = useCallback(
-    (call: HeroCall, action: Pick<HeroAction, 'confirm'> | null, onCancel?: () => void): void => {
+    (call: HeroCall, action: HeroAsked | null, onCancel?: () => void): void => {
       const show = (message: string): Promise<void> | undefined =>
         alert?.({ title: labels.callFailed, message, variant: 'danger' })
       void (async () => {
         try {
           if (action?.confirm != null) {
-            const copy = labels.confirm[action.confirm]
+            const copy = confirmCopy(action.confirm, t, {
+              ...(deviceName === undefined ? {} : { device: deviceName }),
+              label: pickText(action.label, lang),
+              ...(action.value === undefined ? {} : { value: action.value }),
+            })
             const ok = await confirm({
               title: copy.title,
               message: copy.message,
@@ -94,7 +102,7 @@ export function ModelHero({
         }
       })()
     },
-    [alert, bindings.data, confirm, deviceId, model, client, labels],
+    [alert, bindings.data, confirm, deviceId, deviceName, lang, model, client, labels, t],
   )
 
   const drawn =

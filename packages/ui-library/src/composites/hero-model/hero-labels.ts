@@ -1,16 +1,7 @@
-import type { HeroConfirm } from '@dominevo/types'
-
-/** The words of one confirmation dialog the card asks before a risky action. */
-export interface HeroConfirmLabels {
-  readonly title: string
-  readonly message: string
-  readonly confirm: string
-}
-
 /**
  * Every string the hero card draws that the hero model does not carry itself
  * (the model's own texts are `{ en, it }` and are picked with the host's `lang`).
- * The host supplies them in its language; the library holds no copy of its own.
+ * The host supplies them in its language; a confirmation's words are `confirmCopy`'s.
  */
 export interface HeroLabels {
   /** A picker with no current value. */
@@ -31,5 +22,4 @@ export interface HeroLabels {
     readonly tooltip: string
     readonly tooltipReadOnly: string
   }
-  readonly confirm: Readonly<Record<HeroConfirm, HeroConfirmLabels>>
 }

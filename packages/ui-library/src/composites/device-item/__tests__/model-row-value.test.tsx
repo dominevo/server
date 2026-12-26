@@ -92,7 +92,7 @@ function device(
     readonly type?: string
   } = {},
 ): RowValueDevice {
-  return { id: 1, role: null, type: DeviceType.Control, ...extra }
+  return { id: 1, name: 'Dev', role: null, type: DeviceType.Control, ...extra }
 }
 
 function inFahrenheit(node: ReactNode): ReactNode {
@@ -245,7 +245,9 @@ describe('the wave E rows draw the projected model, the same one the card reads'
     render(<ModelRowControl device={device({ type: DeviceType.Button })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Press' }))
     await waitFor(() => expect(h.mutate).toHaveBeenCalled())
-    expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Run' }))
+    expect(h.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Press Dev?', confirmLabel: 'Press' }),
+    )
     expect(lastSent()).toMatchObject({ deviceId: 1, nodeId: 'agent-1' })
   })
 
@@ -357,6 +359,9 @@ describe('a slider whose movement asks first (planning#1422)', () => {
       fireEvent.blur(field())
     })
     expect(h.confirm).toHaveBeenCalledOnce()
+    expect(h.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Dev: Position 80%?', confirmLabel: 'Set' }),
+    )
     expect(h.mutate).not.toHaveBeenCalled()
     expect(field()).toHaveProperty('value', '40')
   })

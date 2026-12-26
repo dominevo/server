@@ -15319,7 +15319,13 @@
         "press": {
           "title": "Eseguire ora?",
           "message": "Il dispositivo agisce appena confermi.",
-          "confirm": "Esegui"
+          "confirm": "Esegui",
+          "named": "{{label}} {{device}}?"
+        },
+        "named": "{{device}}: {{label}}?",
+        "set": {
+          "title": "{{device}}: {{label}} {{value}}?",
+          "confirm": "Imposta"
         }
       },
       "noValue": "–"

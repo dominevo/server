@@ -15297,7 +15297,13 @@
         "press": {
           "title": "Run it now?",
           "message": "The device acts as soon as you confirm.",
-          "confirm": "Run"
+          "confirm": "Run",
+          "named": "{{label}} {{device}}?"
+        },
+        "named": "{{device}}: {{label}}?",
+        "set": {
+          "title": "{{device}}: {{label}} {{value}}?",
+          "confirm": "Set"
         }
       },
       "noValue": "–"

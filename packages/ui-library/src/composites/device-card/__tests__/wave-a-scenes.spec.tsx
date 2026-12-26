@@ -146,7 +146,7 @@ describe('cover card', () => {
     expect(actions.onTilt).not.toHaveBeenCalled()
     expect(screen.getByTestId('dc-cover-tilt')).toHaveProperty('value', '30')
     move()
-    await answer('Run')
+    await answer('Set')
     expect(actions.onTilt).toHaveBeenCalledOnce()
     expect(actions.onTilt).toHaveBeenCalledWith(asked)
   })

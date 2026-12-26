@@ -113,6 +113,20 @@ export function rollupPoints(
   })
 }
 
+/**
+ * The rows a cut read kept; `droppedLast` is the `last` of the bucket it left out just before
+ * them. Without it the growth of the first bucket is not known: never the growth inside it.
+ */
+export function cutRollupPoints(
+  rows: readonly RollupRow[],
+  meaning: SeriesMeaning,
+  droppedLast: number | null,
+): readonly DeviceHistoryQueryPoint[] {
+  const points = rollupPoints(rows, meaning, droppedLast)
+  if (droppedLast !== null) return points
+  return points.map((point, i) => (i === 0 ? { ...point, delta: null } : point))
+}
+
 /** Energy used in each bucket of a `power` gauge: its time-weighted integral, in kWh. */
 export function integratedEnergyPoints(
   rows: readonly RollupRow[],

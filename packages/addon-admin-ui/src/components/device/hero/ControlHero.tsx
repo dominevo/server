@@ -63,6 +63,7 @@ export function ControlHero({
       <HeroCard
         trpc={system.trpcClient}
         deviceId={deviceId}
+        name={deviceName}
         role={deviceRole}
         features={features}
       />

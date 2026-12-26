@@ -52,6 +52,7 @@ import {
   type SeriesMeaning,
   integratedEnergyPoints,
   rawPoints,
+  cutRollupPoints,
   rollupPoints,
   stateName,
 } from './point-shape.js'
@@ -156,16 +157,20 @@ type TierRead =
       readonly tier: 'raw'
       readonly rows: readonly RawPoint[]
       readonly overflow: boolean
+      readonly dropped: RawPoint | null
     }
   | {
       readonly tier: RollupTier
       readonly rows: readonly RollupRow[]
       readonly overflow: boolean
+      readonly dropped: RollupRow | null
     }
 
 interface Bounded<T> {
   readonly rows: readonly T[]
   readonly overflow: boolean
+  /** The row just before the first one kept, when the read was cut: what a counter grew from. */
+  readonly dropped: T | null
 }
 
 /** The tier a query answers from, with each series' read of it. */
@@ -184,7 +189,7 @@ interface EnergySource {
 function bounded<T>(newestFirst: readonly T[], maxPoints: number): Bounded<T> {
   const overflow = newestFirst.length > maxPoints
   const kept = overflow ? newestFirst.slice(0, maxPoints) : newestFirst
-  return { rows: kept.toReversed(), overflow }
+  return { rows: kept.toReversed(), overflow, dropped: newestFirst[maxPoints] ?? null }
 }
 
 function errorText(err: unknown): string {
@@ -231,13 +236,19 @@ export class HistoryQuery {
       const before = heldIsOlder ? null : held
       const points =
         read.tier === 'raw'
-          ? rawPoints(read.rows, meaning, before?.value ?? null)
-          : rollupPoints(
-              // The first bucket counts the time and the extremes of the value held into it.
-              heldIsOlder && !read.overflow ? read.rows.slice(1) : read.rows,
+          ? rawPoints(
+              read.rows,
               meaning,
-              before?.value ?? null,
+              read.overflow ? (read.dropped?.value ?? null) : (before?.value ?? null),
             )
+          : read.overflow
+            ? cutRollupPoints(read.rows, meaning, read.dropped?.last ?? null)
+            : rollupPoints(
+                // The first bucket counts the time and the extremes of the value held into it.
+                heldIsOlder ? read.rows.slice(1) : read.rows,
+                meaning,
+                before?.value ?? null,
+              )
       series.push({
         scope: s.scope,
         before: before !== null && hidesOrdinals ? { ...before, value: null } : before,
@@ -395,14 +406,14 @@ export class HistoryQuery {
     }
     let points: readonly DeviceHistoryQueryPoint[]
     if (source.from === 'meter') {
-      const prev = read.overflow
-        ? null
-        : await this.deps.store.rollupBefore(
-            read.tier,
-            source.series.id,
-            bucketStartOf(read.tier, input.from),
-          )
-      points = rollupPoints(read.rows, { kind: 'counter', values: null }, prev?.last ?? null)
+      const counter: SeriesMeaning = { kind: 'counter', values: null }
+      if (read.overflow) {
+        points = cutRollupPoints(read.rows, counter, read.dropped?.last ?? null)
+      } else {
+        const from = bucketStartOf(read.tier, input.from)
+        const prev = await this.deps.store.rollupBefore(read.tier, source.series.id, from)
+        points = rollupPoints(read.rows, counter, prev?.last ?? null)
+      }
     } else {
       points = integratedEnergyPoints(read.rows)
     }

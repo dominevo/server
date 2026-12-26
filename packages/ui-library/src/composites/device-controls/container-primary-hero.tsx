@@ -81,6 +81,7 @@ export function ContainerPrimaryHero({
       <HeroCard
         trpc={trpc}
         deviceId={primaryChild.id}
+        name={primaryChild.name}
         role={primaryChild.role ?? null}
         features={primaryChild.features}
       />

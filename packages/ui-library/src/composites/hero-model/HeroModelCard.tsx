@@ -46,18 +46,20 @@ import { badgeVariantOf, type HeroLang, pickText, sceneOf, tilesOf } from './her
 import { useHeroUtilities } from './hero-utilities'
 import { MeasurementScene } from './MeasurementScene'
 
+/** The action or slider a call comes from, as its question names it. */
+export interface HeroAsked extends Pick<HeroAction, 'confirm' | 'label'> {
+  /** The value a slider sets, with its unit. */
+  readonly value?: string
+}
+
 /** What the card asks its host to do: run the cap method an action or a control names. */
 export interface HeroCardHost {
   readonly lang: HeroLang
   /** The words the model does not carry, in the host's language. */
   readonly labels: HeroLabels
   readonly busy: boolean
-  /** Runs the call; `confirm` asks first, and `onCancel` is told when the answer was no. */
-  readonly run: (
-    call: HeroCall,
-    action: Pick<HeroAction, 'confirm'> | null,
-    onCancel?: () => void,
-  ) => void
+  /** Runs the call; `confirm` asks first, in the words of `label`, and `onCancel` is told a no. */
+  readonly run: (call: HeroCall, action: HeroAsked | null, onCancel?: () => void) => void
   /** Opens the device's history (cycles, meals, access ...). Absent: the history utility is not drawn. */
   readonly openHistory?: () => void
 }
@@ -144,7 +146,11 @@ function SliderControl({
         args: heroArgsWithValue(control.call.args, control.valueArg, snapped),
       }
       if (control.confirm === undefined) host.run(call, null)
-      else host.run(call, { confirm: control.confirm }, () => drag.reset())
+      else {
+        const { confirm, label } = control
+        const shown = `${formatNumeric(scale.toShown(snapped), scale.precision)}${unit}`
+        host.run(call, { confirm, label, value: shown }, () => drag.reset())
+      }
     },
   })
   return (

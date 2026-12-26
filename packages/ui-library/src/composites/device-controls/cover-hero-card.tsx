@@ -286,7 +286,13 @@ function WindowStateOnly({ isOpen }: WindowStateOnlyProps): ReactNode {
  * Only hides when the device truly has no cover cap — a transient undefined slice
  * renders a neutral "unknown" state with all buttons still mounted.
  */
-export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlProps): ReactNode {
+export function CoverHeroCard({
+  trpc,
+  deviceId,
+  name,
+  role,
+  features,
+}: DeviceControlProps): ReactNode {
   const t = useUiText()
   const {
     cap,
@@ -320,7 +326,7 @@ export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlP
 
   const display = slice
   const runCommand = useDeviceCommand()
-  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role))
+  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role), name)
 
   // Only hide entirely when the device has no cover cap at all.
   if (cap === undefined) return null
@@ -347,7 +353,10 @@ export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlP
 
   const handleSetPosition = (pos: number): void => {
     if (busy) return
-    question.ask(() => runCommand(() => cap?.setPosition({ position: pos })))
+    question.ask(() => runCommand(() => cap?.setPosition({ position: pos })), {
+      label: t('uiLibrary.coverHeroCard.position', 'Position'),
+      value: `${String(pos)}%`,
+    })
   }
 
   return (
@@ -395,7 +404,11 @@ export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlP
               label={t('uiLibrary.coverHeroCard.open', 'Open')}
               busy={busy || !question.canMove}
               variant={hl.up}
-              onClick={() => question.ask(() => press(cap?.open))}
+              onClick={() =>
+                question.ask(() => press(cap?.open), {
+                  label: t('uiLibrary.coverHeroCard.open', 'Open'),
+                })
+              }
             >
               <ChevronUp className="h-5 w-5" />
             </HeroButton>
@@ -411,7 +424,11 @@ export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlP
               label={t('uiLibrary.coverHeroCard.close', 'Close')}
               busy={busy || !question.canMove}
               variant={hl.down}
-              onClick={() => question.ask(() => press(cap?.close))}
+              onClick={() =>
+                question.ask(() => press(cap?.close), {
+                  label: t('uiLibrary.coverHeroCard.close', 'Close'),
+                })
+              }
             >
               <ChevronDown className="h-5 w-5" />
             </HeroButton>
@@ -475,7 +492,10 @@ export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlP
             className="flex-1"
             onCommit={(tp) => {
               if (busy) return
-              question.ask(() => runCommand(() => cap?.setTiltPosition({ tiltPosition: tp })))
+              question.ask(() => runCommand(() => cap?.setTiltPosition({ tiltPosition: tp })), {
+                label: t('uiLibrary.coverHeroCard.tilt', 'Tilt'),
+                value: `${String(tp)}%`,
+              })
             }}
             valueLabel={(shown) => (
               <span className="w-8 text-right tabular-nums">

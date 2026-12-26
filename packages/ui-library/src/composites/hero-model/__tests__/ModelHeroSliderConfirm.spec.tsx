@@ -87,7 +87,8 @@ describe('ModelHero: a slider that asks before it moves', () => {
     await release(name)
     expect(mocks.confirm).toHaveBeenCalledOnce()
     expect(mocks.confirm.mock.calls[0]?.[0]).toMatchObject({
-      title: TEST_LABELS.confirm.press.title,
+      title: `Device: ${name} 80%?`,
+      confirmLabel: 'Set',
     })
     expect(call()).not.toHaveBeenCalled()
     expect(shown(name)).toBe(real)

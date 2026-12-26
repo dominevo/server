@@ -2,7 +2,8 @@ import { DeviceRole } from './device-type.js'
 
 /**
  * The covers a person walks or drives through (planning#1422): a movement started by mistake, or
- * from away, opens a way in or closes on somebody. Every movement of one asks first; Stop never does.
+ * from away, opens a way in or closes on somebody. On a device page and in a list every movement of
+ * one asks first; Stop never does. A dashboard tile has its own rule (`TILE_CONFIRMS`): no door there.
  */
 const ASKS_BEFORE_MOVING: ReadonlySet<string> = new Set([
   DeviceRole.CoverGarage,

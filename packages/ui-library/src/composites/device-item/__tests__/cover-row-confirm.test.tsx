@@ -58,11 +58,13 @@ const device = (over: Partial<DeviceItemDevice>): DeviceItemDevice => ({
 })
 
 const ownRow = (role: DeviceRole | null): void => {
-  render(<DeviceItemActions trpc={trpc} device={device({ role })} flags={flags} />)
+  render(
+    <DeviceItemActions trpc={trpc} device={device({ role, name: 'Garage door' })} flags={flags} />,
+  )
 }
 const containerRow = (role: DeviceRole | null): void => {
   const parent = device({ id: 100, stableId: 'st-100', type: DeviceType.Container })
-  const child = device({ role, parentDeviceId: 100 })
+  const child = device({ role, name: 'Garage door', parentDeviceId: 100 })
   render(
     <ContainerChildrenProvider value={new Map([[100, [child]]])}>
       <DeviceItemActions trpc={trpc} device={parent} flags={flags} />
@@ -95,6 +97,18 @@ describe.each([
     expect(h.close).not.toHaveBeenCalled()
     await waitFor(() => expect(h.close).toHaveBeenCalledOnce())
     expect(h.state.confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('the question names the cover and the direction, in its title and on its button', async () => {
+    show(DeviceRole.CoverGarage)
+    press('Open')
+    await waitFor(() => expect(h.open).toHaveBeenCalledOnce())
+    press('Close')
+    await waitFor(() => expect(h.close).toHaveBeenCalledOnce())
+    expect(h.state.confirm?.mock.calls.map(([asked]) => asked)).toMatchObject([
+      { title: 'Open Garage door?', confirmLabel: 'Open' },
+      { title: 'Close Garage door?', confirmLabel: 'Close' },
+    ])
   })
 
   it('a no sends nothing, and Stop never asks', async () => {
