@@ -336,7 +336,8 @@ function offersDelete(
  * an app without the marker shows them as plain buttons), then the other modes offered beside
  * Disarm or Arm anyway, then the media dropped one at a time from
  * the tail (the first still survives longest) down to the live entries only, then without any
- * attachment, then without every rule button but the first, then without the rule buttons, and
+ * attachment, then without every rule button but the first (Disarm, when there is one: it outlives
+ * every other button, Delete included), then without the rule buttons, and
  * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
  * typed action: Delete costs a few bytes and says nothing of the content. The `media` list (kind
  * and size per media) and the push meta (`sentAt`, `ttl`, `kind`, `asleep`, `deviceId`) are small and ride
@@ -380,7 +381,7 @@ export function shrinkingSteps(
   const markedAct = actionsOf(notification, typed)
   const rulesAct = lighterAlarm(markedAct, 'marker')
   // Every push that carries typed actions also carries Delete, after the rule's own buttons.
-  // It is the LAST action the budget gives up, after every media entry.
+  // The budget gives it up after every media entry, and last of the buttons but Disarm.
   const deleteEntry: TypedPlainAction = { t: 'DELETE' }
   const hasDelete = offersDelete(rulesAct, typed)
   const withDelete = (
@@ -390,6 +391,12 @@ export function shrinkingSteps(
   const leanMarked = withoutModeChanges(markedAct)
   const leanAct = lighterAlarm(leanMarked, 'marker')
   const act = withDelete(leanAct)
+  // The buttons go down to one, then none. That one is Disarm wherever it stands in the list, and
+  // then Delete goes before it too.
+  const disarmAt = leanMarked.findIndex(
+    (entry) => entry.t === 'RULE' && entry.alarm?.do === 'disarm',
+  )
+  const lastRule = leanAct.slice(Math.max(disarmAt, 0), Math.max(disarmAt, 0) + 1)
   const alarms = markedAct.flatMap((entry) =>
     entry.t === 'RULE' && entry.alarm !== undefined ? [entry.alarm] : [],
   )
@@ -496,21 +503,27 @@ export function shrinkingSteps(
     step('no-attachments', noAtt, make({ body, att: [], act, tap: true })),
     step(
       'first-rule-button-only',
-      [...noAtt, 'rule buttons after the first'],
+      [...noAtt, disarmAt < 0 ? 'rule buttons after the first' : 'rule buttons but Disarm'],
       make({
         body,
         att: [],
-        act: [...leanAct.slice(0, 1), ...typedTail],
+        act: [...lastRule, ...typedTail],
         tap: true,
       }),
     ),
     ...(hasDelete
       ? [
-          step(
-            'typed-only',
-            [...noAtt, 'every rule button'],
-            make({ body, att: [], act: typedTail, tap: true }),
-          ),
+          disarmAt < 0
+            ? step(
+                'typed-only',
+                [...noAtt, 'every rule button'],
+                make({ body, att: [], act: typedTail, tap: true }),
+              )
+            : step(
+                'disarm-only',
+                [...noAtt, 'rule buttons but Disarm', 'Delete'],
+                make({ body, att: [], act: lastRule, tap: true }),
+              ),
         ]
       : []),
     step(

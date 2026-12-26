@@ -502,6 +502,7 @@ export async function mintButtons(
                   availableModes: panel.availableModes(),
                 },
           ...(standing !== undefined ? { current: standing } : {}),
+          ...(input.discardsUnlock === true ? { discardsUnlock: true } : {}),
           ...(refusalId !== undefined ? { refusalId } : {}),
           ...(bypassable !== undefined ? { bypassable } : {}),
           ...(bypassDeviceName !== null ? { bypassDeviceName } : {}),

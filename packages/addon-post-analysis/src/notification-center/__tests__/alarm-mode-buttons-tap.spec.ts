@@ -3,7 +3,9 @@
  * real panel. "Current" is what the row froze; what a tap may do is decided on the live alarm.
  *
  * Disarm, one per gate:
- *  - drop `refuseIdleOrStaleArm` -> the same-mode and the no-longer-disarmed cases fail;
+ *  - drop `refuseIdleOrStaleArm` -> the same-mode, the no-longer-disarmed and the two delay cases fail;
+ *  - take the `outside-schedule` branch out of `armFromButton` -> the schedule cases fail;
+ *  - drop `onlyTheClockMoved` from `armWith` -> "while it was reading the openings" fails;
  *  - drop `currentMode` from the row -> the first describe fails;
  *  - build the modes before Disarm -> "every plain link runs the button it sits on" fails;
  *  - read the panel at mint instead of the row -> "the mode it reports" fails.
@@ -61,6 +63,41 @@ function urlOf(actions: readonly NotificationAction[], id: string): string {
 async function arm(h: AlarmButtonWorld, mode: AlarmArmMode): Promise<void> {
   await h.cap.arm({ deviceId: PANEL_ID, mode })
 }
+
+/** The activation schedule of `mode`, one minute long and half an hour away from the clock of the case. */
+function closedSchedule(mode: AlarmArmMode) {
+  const now = new Date(T0)
+  const startMinute = (now.getHours() * 60 + now.getMinutes() + 30) % 1440
+  return {
+    modeDelays: [
+      {
+        mode,
+        schedule: { windows: [{ days: [now.getDay()], startMinute, endMinute: startMinute + 1 }] },
+      },
+    ],
+  }
+}
+
+/** Somebody else moves the alarm while the arm that is running reads the openings. */
+function duringTheRead(h: AlarmButtonWorld, move: () => Promise<void>): void {
+  let moved = false
+  h.panel.setArmGuard({
+    openings: async () => {
+      if (!moved) {
+        moved = true
+        await move()
+      }
+      return { open: [], unknown: [] }
+    },
+    secureOnArm: () => undefined,
+    announceRefusal: () => undefined,
+    announceCheckFailed: () => undefined,
+  })
+}
+
+const OUTSIDE_SCHEDULE = 'Nothing was done: Outside the schedule of this mode — nothing was armed'
+const NOT_DISARMED =
+  'Nothing was done: The alarm is no longer disarmed — change its mode from the app or from its latest notification'
 
 const SAME_MODE = 'Nothing was done: The alarm is already in this mode — nothing was changed'
 
@@ -177,6 +214,65 @@ describe('a tap on a mode', () => {
       'Nothing was done: The alarm is no longer disarmed — change its mode from the app or from its latest notification',
     )
     expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('offered free does nothing during the exit delay of another mode, nor during the entry delay', async () => {
+    const h = await world(['alarm-disarmed'], { exitDelaySec: 30, entryDelaySec: 20 })
+    const freeHome = async (): Promise<string> => {
+      await arm(h, 'night')
+      await h.cap.disarm({ deviceId: PANEL_ID })
+      return urlOf(await buttons(h), 'alarm-arm-home')
+    }
+    const first = await freeHome()
+    await arm(h, 'away')
+    vi.setSystemTime(new Date(T0 + 10_000))
+    expect(h.panel.currentState()).toBe('arming')
+    expect(await tap(h, first)).toBe(NOT_DISARMED)
+    expect(h.panel.currentTarget()).toBe('armed_away')
+
+    const second = await freeHome()
+    await arm(h, 'away')
+    vi.setSystemTime(new Date(T0 + 50_000))
+    await h.cap.trigger({ deviceId: PANEL_ID })
+    expect(h.panel.currentState()).toBe('pending')
+    expect(await tap(h, second)).toBe(NOT_DISARMED)
+    expect(h.panel.currentState()).toBe('pending')
+    expect(h.panel.currentTarget()).toBe('armed_away')
+  })
+
+  it('offered free never replaces a mode armed while it was reading the openings', async () => {
+    const h = await world(['alarm-disarmed'])
+    await arm(h, 'night')
+    await h.cap.disarm({ deviceId: PANEL_ID })
+    const url = urlOf(await buttons(h), 'alarm-arm-home')
+    duringTheRead(h, () => arm(h, 'away'))
+    expect(await tap(h, url)).toBe(NOT_DISARMED)
+    expect(h.panel.currentState()).toBe('armed_away')
+  })
+
+  it('outside the schedule of that mode says that nothing armed, siren or not', async () => {
+    const h = await world(['alarm-triggered'], { entryDelaySec: 0, ...closedSchedule('away') })
+    await arm(h, 'home')
+    await h.cap.trigger({ deviceId: PANEL_ID })
+    expect(await tap(h, urlOf(await buttons(h), 'alarm-arm-away'))).toBe(OUTSIDE_SCHEDULE)
+    expect(h.panel.currentState()).toBe('triggered')
+  })
+
+  it('outside the schedule, an authored arm button and an Arm anyway say so too', async () => {
+    const h = await world(['alarm-arm-refused'], closedSchedule('away'))
+    const common = { id: 'x', deviceId: PANEL_ID, actionId: 'x', expiresAt: T0 + 1_000 }
+    const authored = { ...common, kind: 'device-command', vocabActionId: 'alarm.arm.away' } as const
+    await expect(h.center.runGrantedAction(authored)).rejects.toMatchObject({
+      why: 'outside-schedule',
+    })
+    expect(h.panel.currentState()).toBe('disarmed')
+
+    h.open.set('home', [PORCH_OPEN])
+    await h.panel.armWith('home')
+    const url = urlOf(await buttons(h), 'alarm-arm-anyway')
+    await h.panel.applySettings(closedSchedule('home'))
+    expect(await tap(h, url)).toBe(OUTSIDE_SCHEDULE)
+    expect(h.panel.currentState()).toBe('disarmed')
   })
 
   it('tells the app why in a word', async () => {

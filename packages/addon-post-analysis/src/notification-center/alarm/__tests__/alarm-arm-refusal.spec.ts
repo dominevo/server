@@ -820,3 +820,72 @@ describe('an ignored trigger says WHY, in the state it was ignored in', () => {
     }
   })
 })
+
+describe('an arm whose openings read was overtaken', () => {
+  /** The guard answers only after `move` ran, the first time it is asked. */
+  function overtakenBy(h: Harness, move: () => Promise<void>): void {
+    let asked = false
+    h.device.setArmGuard({
+      openings: async () => {
+        if (!asked) {
+          asked = true
+          await move()
+        }
+        return { open: [...h.open], unknown: [] }
+      },
+      secureOnArm: () => undefined,
+      announceRefusal: (input) =>
+        h.refusals.push({
+          refusal: input.refusal,
+          blocking: input.blocking,
+          state: input.state,
+        }),
+      announceCheckFailed: () => undefined,
+    })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date(1_000_000))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('leaves the mode somebody else armed meanwhile, in the same millisecond too', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    overtakenBy(h, async () => void (await h.device.armWith('away')))
+    expect(await h.device.armWith('home')).toEqual({ outcome: 'rejected', reason: 'stale' })
+    expect(h.device.currentState()).toBe('armed_away')
+  })
+
+  it('leaves a disarm that landed meanwhile, and announces no refusal for it', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    await h.device.armWith('away')
+    vi.setSystemTime(new Date(1_001_000))
+    h.open.push(PORCH_OPEN)
+    overtakenBy(h, () => h.device.disarm())
+    expect(await h.device.armWith('home')).toEqual({ outcome: 'rejected', reason: 'stale' })
+    expect(h.device.currentState()).toBe('disarmed')
+    expect(h.refusals).toEqual([])
+  })
+
+  it('the cap says so instead of answering done, unless the alarm is in that mode anyway', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    overtakenBy(h, async () => void (await h.device.armWith('away')))
+    await expect(h.cap.arm({ deviceId: PANEL_ID, mode: 'home' })).rejects.toThrow(
+      'nothing was armed',
+    )
+    const twice = buildPanel({ exitDelaySec: 0 })
+    overtakenBy(twice, async () => void (await twice.device.armWith('home')))
+    await twice.cap.arm({ deviceId: PANEL_ID, mode: 'home' })
+    expect(twice.device.currentState()).toBe('armed_home')
+  })
+
+  it('is not overtaken by the clock: a delay that ends during the read is nobody changing it', async () => {
+    const h = buildPanel({ exitDelaySec: 30 })
+    await h.device.armWith('away')
+    overtakenBy(h, async () => void vi.advanceTimersByTime(31_000))
+    expect((await h.device.armWith('home')).outcome).toBe('arming')
+    expect(h.device.currentTarget()).toBe('armed_home')
+    h.device.stopCountdown()
+  })
+})

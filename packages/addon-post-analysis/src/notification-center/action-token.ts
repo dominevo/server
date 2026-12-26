@@ -163,7 +163,7 @@ export type NcAlarmGrant = NcAlarmMoveGrant | NcAlarmArmAnywayGrant | NcAlarmByp
  * generic "it did not work". `why` is the same reason as a word, for the app,
  * which has its own sentence for it.
  */
-export type NcActionRefusalWhy = 'already-in-mode' | 'not-disarmed'
+export type NcActionRefusalWhy = 'already-in-mode' | 'not-disarmed' | 'outside-schedule'
 
 export class NcActionRefusedError extends Error {
   constructor(

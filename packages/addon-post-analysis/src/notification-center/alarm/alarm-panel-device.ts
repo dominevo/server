@@ -80,7 +80,7 @@ import {
   type NcAlarmInputBypassRequest,
   NcAlarmInputBypasses,
 } from './alarm-input-bypasses.js'
-import { armModeOf } from './alarm-mode-coverage.js'
+import { armModeOf, armedStateFor } from './alarm-mode-coverage.js'
 import { modeDelaysFromPersisted } from './alarm-mode-delays.js'
 import {
   type AlarmDelays,
@@ -1361,6 +1361,9 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * as a check failure) and EXCLUDES NOTHING NEW: the previous exclusions are
    * left as they were, since there is no reading to replace them with. An
    * `unknown` device neither blocks nor is excluded — nobody was shown it.
+   *
+   * The openings read is async: a disarm or an arm that landed meanwhile wins, and this one is
+   * `stale`. A caller may have been allowed to arm only because the alarm was disarmed.
    */
   async armWith(mode: AlarmArmMode): Promise<NcAlarmArmOutcome> {
     const now = Date.now()
@@ -1371,7 +1374,15 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       })
       return { outcome: 'outside-schedule' }
     }
+    const before = this.machine
     const read = await this.applyArmGuard(mode)
+    if (!this.onlyTheClockMoved(before)) {
+      this.ctx.logger.info('alarm arm dropped — the alarm was changed during the openings check', {
+        tags: { deviceId: this.id },
+        meta: { mode, target: this.machine.target },
+      })
+      return { outcome: 'rejected', reason: 'stale' }
+    }
     if (read.kind === 'unguarded') return this.settleArm(mode, null, now)
     if (read.kind === 'check-failed') {
       const outcome = this.settleArm(mode, null, now)
@@ -1386,6 +1397,18 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         why: this.exclusionWhyFor(mode, device),
       })),
       now,
+    )
+  }
+
+  /** Whether nobody armed, disarmed or triggered since `before`: a delay that ran out is no change. */
+  private onlyTheClockMoved(before: AlarmMachine): boolean {
+    const now = Date.now()
+    const then = settle(before, now)
+    const current = settle(this.machine, now)
+    return (
+      then.changedAt === current.changedAt &&
+      then.target === current.target &&
+      then.fired === current.fired
     )
   }
 
@@ -1932,6 +1955,10 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         const outcome = await this.armWith(mode)
         if (outcome.outcome === 'refused') {
           throw new NcAlarmArmRefusedError({ mode, blocking: outcome.blocking })
+        }
+        // Somebody else's arm or disarm won. In the mode that was asked for, there is nothing to say.
+        if (outcome.outcome === 'rejected' && this.machine.target !== armedStateFor(mode)) {
+          throw new Error('the alarm changed during the openings check — nothing was armed')
         }
       },
       disarm: async () => this.disarm(),
