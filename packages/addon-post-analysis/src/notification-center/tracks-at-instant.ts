@@ -25,6 +25,7 @@
  * known frame), so it scales onto any JPEG of that scene. A track with no box at the
  * instant was not visibly there and is left out.
  */
+import type { TrackPlacement } from '@dominevo/types'
 import type { NcTrackAtInstant } from './notification-image.js'
 
 /** The parts of a track this read uses. */
@@ -37,6 +38,7 @@ export interface NcTrackAtInstantSource {
   readonly subLabel?: string
   readonly frameWidth?: number
   readonly frameHeight?: number
+  readonly openedPlacement?: TrackPlacement
   readonly positions: ReadonlyArray<{
     readonly timestamp: number
     readonly bbox: {
@@ -212,6 +214,9 @@ export function tracksAtInstant(
       className: track.className,
       ...(label !== undefined && label !== track.className ? { label } : {}),
       ...(at.score !== undefined ? { confidence: at.score } : {}),
+      ...(track.openedPlacement?.modelId !== undefined
+        ? { modelId: track.openedPlacement.modelId }
+        : {}),
       bbox: {
         x: at.bbox.x / w,
         y: at.bbox.y / h,

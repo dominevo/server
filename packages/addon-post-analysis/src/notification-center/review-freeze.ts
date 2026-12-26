@@ -10,6 +10,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import { readJpegSize } from '../pipeline-analytics/retrain/jpeg-dimensions.js'
 import { isLinkedStillId } from './linked-stills.js'
 import type { NcTrackAtInstant } from './notification-image.js'
+import { occupancyBoxesAt, occupancyDrawnBoxes } from './occupancy-debug.js'
 import type { NcOutboxEntry } from './outbox.js'
 import {
   buildReviewSet,
@@ -80,10 +81,14 @@ export async function freezeReviewSet(
   }
   if (deps.reviewSets === undefined) return skip('no-store')
   if (entry.payload.subject.packagePhase !== undefined) return skip('package-row')
+  // An occupancy change knows the boxes it counted even when its picture belongs to no track: a
+  // parked object has none, and an emptied zone is photographed (planning#1627).
+  const { occupancy } = entry.payload.subject
+  const counted = occupancy?.debug
   if (
     subjectTrackId === undefined ||
     isLinkedStillId(subjectTrackId) ||
-    isStillShelfId(subjectTrackId)
+    (isStillShelfId(subjectTrackId) && counted === undefined)
   ) {
     return skip('no-subject-track')
   }
@@ -115,10 +120,12 @@ export async function freezeReviewSet(
       })
     }
   }
+  const boxes = occupancy === undefined ? undefined : occupancyBoxesAt(occupancy, tracks ?? [])
+  const changedId = boxes === undefined ? subjectTrackId : boxes.changed[0]?.trackId
   let trail: readonly NcSubjectTrailPoint[] | null = []
-  if (deps.getSubjectTrail !== undefined) {
+  if (deps.getSubjectTrail !== undefined && changedId !== undefined) {
     try {
-      trail = await deps.getSubjectTrail(cameraDeviceId, subjectTrackId)
+      trail = await deps.getSubjectTrail(cameraDeviceId, changedId)
     } catch (err) {
       trail = null
       deps.logger.warn('review set trail read failed', {
@@ -134,8 +141,12 @@ export async function freezeReviewSet(
     at: source.timestamp,
     width: size.width,
     height: size.height,
-    tracks,
-    zones,
+    tracks: boxes === undefined ? tracks : occupancyDrawnBoxes(boxes),
+    ...(boxes === undefined ? {} : { subjectBoxOf: changedId ?? null }),
+    zones:
+      counted?.zoneId === undefined
+        ? zones
+        : (zones?.filter(({ id }) => id === counted.zoneId) ?? null),
     trail,
     now: deps.now(),
   })

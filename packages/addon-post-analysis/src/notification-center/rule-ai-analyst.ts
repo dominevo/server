@@ -292,6 +292,13 @@ export interface NcRuleAiInput {
   readonly frames: readonly NcRuleAiFrame[]
 }
 
+/** The question put to the model: the operator's own, else the one of the shape. */
+function ruleAiQuestion(input: NcRuleAiInput): string {
+  const authored = input.policy.prompt?.trim() ?? ''
+  if (authored.length > 0) return authored
+  return isGroupedInput(input) ? GROUPED_DEFAULT_QUESTION : DEFAULT_QUESTION[input.policy.shape]
+}
+
 /** `HH:MM` in the host timezone. */
 function clockOf(atMs: number): string {
   const d = new Date(atMs)
@@ -317,13 +324,7 @@ function clockOf(atMs: number): string {
  */
 export function buildRuleAiPrompt(input: NcRuleAiInput): string {
   const shape = input.policy.shape
-  const authored = input.policy.prompt?.trim() ?? ''
-  const question =
-    authored.length > 0
-      ? authored
-      : isGroupedInput(input)
-        ? GROUPED_DEFAULT_QUESTION
-        : DEFAULT_QUESTION[shape]
+  const question = ruleAiQuestion(input)
   const camera = plainLabel(input.deviceName)
   const subject = plainVocabulary(input.className) || 'subject'
   // A location that flattens to nothing (or was never set) contributes nothing.
@@ -492,6 +493,8 @@ export interface NcRuleAiOutcome {
   readonly observedCount?: number
   /** OCCUPANCY only: why, in the model's words, as long as the target takes. */
   readonly explanation?: string
+  /** OCCUPANCY only: what the model was asked. */
+  readonly question?: string
 }
 
 export interface NcRuleAiStats {
@@ -622,6 +625,7 @@ export class NcRuleAiAnalyst {
         ? {
             agreed: answer.confirmed,
             observedCount: answer.count,
+            question: ruleAiQuestion(input),
             ...(answer.reason.trim() === ''
               ? {}
               : { explanation: capWords(answer.reason, input.maxWords) }),
@@ -660,7 +664,13 @@ export class NcRuleAiAnalyst {
         ...this.stats(),
       },
     })
-    return { text: null, failure, reason, ...facts }
+    return {
+      text: null,
+      failure,
+      reason,
+      ...facts,
+      ...(input.policy.shape === 'occupancy' ? { question: ruleAiQuestion(input) } : {}),
+    }
   }
 }
 

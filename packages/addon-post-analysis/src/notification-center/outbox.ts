@@ -30,6 +30,7 @@
  * persist and its outbox insert.
  */
 
+import type { OccupancyChange, OccupancyWitness } from './occupancy-watcher.js'
 import type { NcUpdateFact } from './update-list.js'
 import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
 import { loggedOccurrenceKey } from './raise/logged-key.js'
@@ -47,6 +48,7 @@ import {
   type RecordKindHandle,
   type JudgedNotificationContent,
   type NotificationClosedLines,
+  type NcOccupancyCondition,
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
@@ -218,6 +220,17 @@ export interface NcOutboxOccupancySubject {
   readonly previousCount?: number
   /** When the state the edge ends had begun; absent = not known. */
   readonly previousSinceMs?: number
+  /** The edge and the changes seen before it, newest first; absent = not known. */
+  readonly recentChanges?: readonly OccupancyChange[]
+  /** Only on a row to a target with `debugTools`. */
+  readonly debug?: NcOutboxOccupancyDebug
+}
+
+/** What the count was made of and what the rule asked of it. */
+export interface NcOutboxOccupancyDebug extends OccupancyWitness {
+  /** Absent = the rule counts the whole frame. */
+  readonly zoneId?: string
+  readonly op?: NcOccupancyCondition['op']
 }
 
 /**

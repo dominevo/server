@@ -504,6 +504,7 @@ export function persistOccupancyEdge(
       occupied: edge.occupied,
       lastChangeAt: edge.timestamp,
       sinceMs: edge.observedAt ?? edge.timestamp,
+      ...(edge.recentChanges !== undefined ? { recentChanges: edge.recentChanges } : {}),
       updatedAt: now,
     },
     now,

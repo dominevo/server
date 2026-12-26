@@ -72,7 +72,7 @@ import {
 } from './audio-rule-matcher.js'
 import type { NcAlarmZoneRefusal } from './alarm/alarm-zone-gate.js'
 import type { NcLinkedStills } from './linked-stills.js'
-import type { OccupancyEdge } from './occupancy-watcher.js'
+import type { OccupancyChange, OccupancyEdge, OccupancyWitness } from './occupancy-watcher.js'
 import { type NcSceneObservation, sceneConditionSatisfied } from './scene-state-cache.js'
 import { type NcZoneOwnerLookup, scopeZoneIdsForRule } from './zone-ownership.js'
 
@@ -350,6 +350,10 @@ export interface NcOccupancySubject {
   readonly previousCount: number
   /** When the state the edge ends had begun; absent = not known. */
   readonly previousSinceMs?: number
+  /** The edge and the changes seen before it, newest first. */
+  readonly recentChanges?: readonly OccupancyChange[]
+  /** What the count was made of, for the debug tools. */
+  readonly witness?: OccupancyWitness
   /** `count ≥ threshold` at the edge. */
   readonly occupied: boolean
   /** The capacity threshold of the key this edge belongs to. */
@@ -1029,6 +1033,8 @@ export function occupancySubjectFromEdge(edge: OccupancyEdge): NcOccupancySubjec
     count: edge.count,
     previousCount: edge.previousCount,
     ...(edge.previousSinceMs !== undefined ? { previousSinceMs: edge.previousSinceMs } : {}),
+    ...(edge.recentChanges !== undefined ? { recentChanges: edge.recentChanges } : {}),
+    ...(edge.witness !== undefined ? { witness: edge.witness } : {}),
     occupied: edge.occupied,
     threshold: edge.threshold,
   }
