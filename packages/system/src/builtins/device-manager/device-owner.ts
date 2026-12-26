@@ -57,6 +57,8 @@ export interface OwnerRequest {
   readonly addonId: string
   /** The integration the caller named; absent = the hub decides. */
   readonly requested?: string | undefined
+  /** Refuse the integration named when it is switched off, as the default one always is. */
+  readonly onlyIfOn?: boolean | undefined
 }
 
 export interface OwningIntegration {
@@ -91,6 +93,31 @@ interface CreatePlan {
 
 export type OwnerPlan = ResolvedOwner | CreatePlan
 
+interface Chosen {
+  readonly kind: 'chosen'
+  /** The default one; switched off only when every one is. */
+  readonly row: OwnerIntegration
+  readonly among: readonly OwnerIntegration[]
+}
+
+type Decision =
+  | Chosen
+  | CreatePlan
+  /** `declared`: the addon says its devices have none; otherwise nothing describes them. */
+  | { readonly kind: 'none'; readonly declared: boolean }
+  | { readonly kind: 'required' }
+  | { readonly kind: 'unread'; readonly integrationIds: readonly string[] }
+
+/** What {@link DeviceOwners.preview} answers. */
+export type OwnerPreview =
+  | { readonly kind: 'integration'; readonly integration: OwnerIntegration }
+  | { readonly kind: 'create'; readonly name: string }
+  | { readonly kind: 'none' }
+  /** Not known now, or the add would be refused with a reason only the add can give. */
+  | { readonly kind: 'undecided' }
+  /** The integration named does not exist, or cannot hold devices of the addon. */
+  | { readonly kind: 'unknown' }
+
 const NO_OWNER: ResolvedOwner = { kind: 'none' }
 
 function owning(integration: OwnerIntegration): OwningIntegration {
@@ -107,6 +134,22 @@ export function homeAddonOf(addonId: string): string {
   return bare === COMPOSER_ADDON_ID || coreBlockIdFromAddonId(bare) !== null
     ? CORE_BLOCKS_ADDON_ID
     : bare
+}
+
+function mayHold(row: OwnerIntegration, addonId: string): boolean {
+  const holder = bareAddonId(row.addonId)
+  return holder === bareAddonId(addonId) || holder === homeAddonOf(addonId)
+}
+
+/** The default one of several: the addon's own, else the lowest-numbered that is on. */
+function choose(
+  rows: readonly OwnerIntegration[],
+  addonDefaults: readonly string[],
+): Chosen | null {
+  const on = rows.filter((row) => row.enabled)
+  const row =
+    on.find((r) => addonDefaults.includes(r.id)) ?? defaultIntegrationOf(on) ?? rows[0] ?? null
+  return row === null ? null : { kind: 'chosen', row, among: rows }
 }
 
 export class DeviceOwners {
@@ -126,30 +169,91 @@ export class DeviceOwners {
 
   /** {@link resolve} without its one effect: a caller shows it before anything is created. */
   async plan(request: OwnerRequest): Promise<OwnerPlan> {
-    if (request.requested !== undefined) {
-      return owning(await this.requireHome(request.addonId, request.requested))
+    const { addonId, requested, onlyIfOn } = request
+    if (requested !== undefined) {
+      return owning(
+        onlyIfOn === true
+          ? await this.requireOpenHome(addonId, requested)
+          : await this.requireHome(addonId, requested),
+      )
     }
     const home = homeAddonOf(request.addonId)
-    const rows = (await this.integrations(home)).filter((i) => bareAddonId(i.addonId) === home)
+    const decision = await this.reading(home, () => this.decide(home))
+    switch (decision.kind) {
+      case 'none':
+        if (!decision.declared) {
+          this.deps.logger.info(
+            'device owner: the addon has no integrations, its device has none',
+            {
+              tags: { addonId: home },
+            },
+          )
+        }
+        return NO_OWNER
+      case 'create':
+        return decision
+      case 'required': {
+        const addon = await this.nameOf(home)
+        throw userError(
+          'system.device-owner-required',
+          { addon },
+          `"${addon}" needs an integration before its devices can be added. Create it on the Integrations page, then add the device to it.`,
+        )
+      }
+      case 'unread':
+        return this.refuseUnread(home, decision.integrationIds)
+      case 'chosen':
+        return this.takeChosen(home, decision)
+    }
+  }
+
+  /**
+   * Where a device found by the addon would go, for a list that is read again and again: nothing is
+   * created and nothing is refused.
+   */
+  async preview(request: OwnerRequest): Promise<OwnerPreview> {
+    try {
+      if (request.requested !== undefined) {
+        const row = (await this.deps.listIntegrations()).find((i) => i.id === request.requested)
+        return row !== undefined && mayHold(row, request.addonId)
+          ? { kind: 'integration', integration: row }
+          : { kind: 'unknown' }
+      }
+      const decision = await this.decide(homeAddonOf(request.addonId))
+      switch (decision.kind) {
+        case 'none':
+          return { kind: 'none' }
+        case 'create':
+          return { kind: 'create', name: decision.name }
+        case 'chosen':
+          return { kind: 'integration', integration: decision.row }
+        case 'required':
+        case 'unread':
+          return { kind: 'undecided' }
+      }
+    } catch (err) {
+      this.deps.logger.debug('device owner: not known where a found device would go', {
+        tags: { addonId: bareAddonId(request.addonId) },
+        meta: { error: errMsg(err) },
+      })
+      return { kind: 'undecided' }
+    }
+  }
+
+  /** The rule for a device nobody named an integration for. Reads only; a read that fails throws. */
+  private async decide(home: string): Promise<Decision> {
+    const rows = (await this.deps.listIntegrations()).filter((i) => bareAddonId(i.addonId) === home)
     const instances = this.deps.instancesOf(home)
     if (instances === null) {
       // Nothing describes the addon's integrations: a device goes to the one it has, if any.
-      return rows.length === 0 ? this.withoutIntegrations(home) : this.pick(home, rows, [])
+      return choose(rows, []) ?? { kind: 'none', declared: false }
     }
-    const kinds = await this.reading(home, async () => deviceKindsOf(await instances.describe()))
-    if (kinds.length === 0) return NO_OWNER
+    const kinds = deviceKindsOf(await instances.describe())
+    if (kinds.length === 0) return { kind: 'none', declared: true }
     const defaultKind = defaultKindOf(kinds)
-    if (defaultKind === null) {
-      // Only the operator can make a connection; the ones already made can hold the device.
-      if (rows.length > 0) return this.pick(home, rows, [])
-      const addon = await this.nameOf(home)
-      throw userError(
-        'system.device-owner-required',
-        { addon },
-        `"${addon}" needs an integration before its devices can be added. Create it on the Integrations page, then add the device to it.`,
-      )
-    }
-    const listed = await this.reading(home, () => instances.listInstances({}))
+    // Only the operator can make a connection; the ones already made can hold the device.
+    if (defaultKind === null) return choose(rows, []) ?? { kind: 'required' }
+    const listed = await instances.listInstances({})
     const shaped = rows.map((row) => ({
       row,
       shape: shapeOfInstance(
@@ -158,18 +262,16 @@ export class DeviceOwners {
       ),
     }))
     const direct = shaped.filter((s) => s.shape === 'direct').map((s) => s.row)
-    if (direct.length === 0) {
-      // One of them may be the default: neither guess it nor make a second one.
-      const unread = shaped.filter((s) => s.shape === 'unknown').map((s) => s.row.id)
-      if (unread.length > 0) return this.refuseUnread(home, unread)
-      return { kind: 'create', name: await this.nameOf(home), instanceKind: defaultKind.id }
-    }
     const addonDefaults = kinds.filter((kind) => kind.addonDefault).map((kind) => kind.id)
-    return this.pick(
-      home,
+    const chosen = choose(
       direct,
       listed.filter((i) => addonDefaults.includes(i.kind)).map((i) => i.id),
     )
+    if (chosen !== null) return chosen
+    // One of them may be the default: neither guess it nor make a second one.
+    const unread = shaped.filter((s) => s.shape === 'unknown').map((s) => s.row.id)
+    if (unread.length > 0) return { kind: 'unread', integrationIds: unread }
+    return { kind: 'create', name: await this.nameOf(home), instanceKind: defaultKind.id }
   }
 
   /** The live integration a device has now; null when it has none, or one that no longer exists. */
@@ -191,9 +293,8 @@ export class DeviceOwners {
         `The integration "${integrationId}" does not exist. Nothing was changed.`,
       )
     }
-    const holder = bareAddonId(row.addonId)
-    if (holder !== bareAddonId(addonId) && holder !== homeAddonOf(addonId)) {
-      this.refused(addonId, integrationId, `it belongs to ${holder}`)
+    if (!mayHold(row, addonId)) {
+      this.refused(addonId, integrationId, `it belongs to ${bareAddonId(row.addonId)}`)
       const addon = await this.nameOf(addonId)
       throw userError(
         'system.device-owner-foreign',
@@ -201,6 +302,13 @@ export class DeviceOwners {
         `The integration "${row.name}" belongs to another addon and cannot hold devices of "${addon}".`,
       )
     }
+    return row
+  }
+
+  /** {@link requireHome}, and it is switched on: what a found device is added to. */
+  async requireOpenHome(addonId: string, integrationId: string): Promise<OwnerIntegration> {
+    const row = await this.requireHome(addonId, integrationId)
+    if (!row.enabled) this.refuseOff(addonId, row)
     return row
   }
 
@@ -332,37 +440,24 @@ export class DeviceOwners {
     return { kind: 'integration', id, name: plan.name, created: true }
   }
 
-  private async withoutIntegrations(home: string): Promise<ResolvedOwner> {
-    this.deps.logger.info('device owner: the addon has no integrations, its device has none', {
-      tags: { addonId: home },
-    })
-    return NO_OWNER
-  }
-
-  /** The default one of several: the addon's own, else the lowest-numbered that is on. */
-  private async pick(
-    home: string,
-    rows: readonly OwnerIntegration[],
-    addonDefaults: readonly string[],
-  ): Promise<OwningIntegration> {
-    const on = rows.filter((row) => row.enabled)
-    const chosen = on.find((row) => addonDefaults.includes(row.id)) ?? defaultIntegrationOf(on)
-    if (chosen === null) {
-      const integration = rows[0]?.name ?? home
-      this.refused(home, rows[0]?.id ?? '', 'it is switched off')
-      throw userError(
-        'system.device-owner-disabled',
-        { integration },
-        `The integration "${integration}" is switched off. Turn it on, then add the device.`,
-      )
-    }
-    if (rows.length > 1) {
+  private takeChosen(home: string, { row, among }: Chosen): OwningIntegration {
+    if (!row.enabled) this.refuseOff(home, row)
+    if (among.length > 1) {
       this.deps.logger.info('device owner: the addon has several integrations, using its default', {
-        tags: { addonId: home, integrationId: chosen.id },
-        meta: { all: rows.map((row) => row.id) },
+        tags: { addonId: home, integrationId: row.id },
+        meta: { all: among.map((i) => i.id) },
       })
     }
-    return owning(chosen)
+    return owning(row)
+  }
+
+  private refuseOff(addonId: string, { id, name }: OwnerIntegration): never {
+    this.refused(addonId, id, 'it is switched off')
+    throw userError(
+      'system.device-owner-disabled',
+      { integration: name },
+      `The integration "${name}" is switched off. Turn it on, then add the device.`,
+    )
   }
 
   /**

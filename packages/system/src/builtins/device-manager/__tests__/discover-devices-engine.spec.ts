@@ -10,6 +10,7 @@
 import type { DiscoveryHit, DiscoveryMode, IScopedLogger, LogExtras } from '@dominevo/types'
 import { DeviceType, normaliseIdentifiers } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
+import { DiscoveryOffers } from '../discovery-offers.js'
 import type { DiscoveryOrchestratorDeps } from '../discovery-orchestrator.js'
 import { type DiscoverDevicesContext, discoverDevices } from '../device-queries.js'
 
@@ -54,7 +55,19 @@ function contextOf(
     originStableIds: async () => new Set(),
     logger: new QuietLogger(),
   }
-  return { host: { requireDeviceProvider: async () => provider, discoveryDeps: () => deps } }
+  const offers = new DiscoveryOffers({
+    store: { listReadable: async () => [] },
+    owners: { preview: async () => ({ kind: 'none' }) },
+    devices: async () => [],
+    identities: () => [],
+    integrations: async () => [],
+    originStableIds: async () => new Set(),
+    logger: new QuietLogger(),
+  })
+  return {
+    host: { requireDeviceProvider: async () => provider, discoveryDeps: () => deps },
+    offers,
+  }
 }
 
 const emptyStats = { hostsProbed: 0, hits: 0, timeouts: 0, byMode: {} }
@@ -77,6 +90,7 @@ describe('discoverDevices on an engine-discovery provider', () => {
       model: 'TV 1',
       playsVideo: false,
       identifiers: normaliseIdentifiers({ ip: '192.0.2.10' }).identifiers,
+      integrationId: 'int_1',
     }
     const provider = {
       ...engineProvider(),

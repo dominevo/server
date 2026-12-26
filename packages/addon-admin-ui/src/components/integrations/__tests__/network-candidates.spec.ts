@@ -186,4 +186,39 @@ describe('mergeNetworkCandidates', () => {
     })
     expect(rows.map((r) => r.multiLens)).toEqual([true, false])
   })
+
+  it('a device another addon already added is added, and names what it is', () => {
+    const [row] = mergeNetworkCandidates({
+      adoption: [{ childNativeId: 'esp-attic', name: 'attic' }],
+      scan: [
+        hit('esp-attic', '192.0.2.10', {
+          addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Cameras' },
+        }),
+      ],
+      proposals: [],
+      existingStableIds: NONE,
+    })
+    expect(row).toMatchObject({
+      alreadyAdded: true,
+      deviceId: 12,
+      block: { kind: 'added', deviceId: 12, name: 'Hall camera', integration: 'Cameras' },
+    })
+  })
+
+  it('a device whose integration is off is blocked, not added', () => {
+    const target = {
+      kind: 'integration',
+      integrationId: 'i',
+      name: 'Boards',
+      enabled: false,
+    } as const
+    const [row, free] = mergeNetworkCandidates({
+      adoption: [],
+      scan: [hit('a', '192.0.2.10', { target }), hit('b', '192.0.2.11')],
+      proposals: [],
+      existingStableIds: NONE,
+    })
+    expect(row).toMatchObject({ alreadyAdded: false, block: { kind: 'off', name: 'Boards' } })
+    expect(free?.block).toBeNull()
+  })
 })

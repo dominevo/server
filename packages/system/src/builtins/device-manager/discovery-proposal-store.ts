@@ -3,8 +3,9 @@
  *
  * One row per (addon, candidate stableId). A device seen again moves
  * `lastSeenAt` and refreshes the candidate, never `dismissed` and never
- * `firstSeenAt`. What the operator already owns is filtered at READ time, so an
- * adoption done by any other path hides the proposal without a write.
+ * `firstSeenAt`. What of them is offered is decided at READ time
+ * (`discovery-offers.ts`), so an adoption done by any other path hides the
+ * proposal without a write.
  */
 import {
   canonicalStoredDeviceType,
@@ -18,12 +19,6 @@ import { readAllRows } from '../../records/read-all-rows.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 
 type CandidateOf = DiscoveryProposalBody['candidate']
-
-/** What a read hides: devices and integrations the operator already has. */
-export interface ProposalOwnership {
-  readonly deviceStableIds: ReadonlySet<string>
-  readonly integrationOriginIds: ReadonlySet<string>
-}
 
 /** Told about a stored proposal a read could not offer, and why. */
 export type UnofferableProposalSink = (proposalId: string, reason: string) => void
@@ -101,23 +96,9 @@ export class DiscoveryProposalStore {
   }
 
   /**
-   * Not dismissed, not already a device, not an integration the operator owns,
-   * and readable by the current schema — a row that is not goes to `unofferable`,
-   * once per proposal id for the life of this store.
+   * Every proposal the current schema reads, whether or not it is offered. One it does not read goes
+   * to `unofferable`, once per proposal id for the life of this store.
    */
-  async listVisible(
-    owned: ProposalOwnership,
-    unofferable?: UnofferableProposalSink,
-  ): Promise<readonly DiscoveryProposal[]> {
-    return (await this.listReadable(unofferable)).filter(
-      ({ dismissed, candidate }) =>
-        !dismissed &&
-        !owned.deviceStableIds.has(candidate.stableId) &&
-        !owned.integrationOriginIds.has(candidate.stableId),
-    )
-  }
-
-  /** Every proposal the current schema reads, hidden ones included. */
   async listReadable(unofferable?: UnofferableProposalSink): Promise<readonly DiscoveryProposal[]> {
     const rows = await readAllRows(this.kind, { order: 'at' })
     const out: DiscoveryProposal[] = []
@@ -140,13 +121,22 @@ export class DiscoveryProposalStore {
     return out
   }
 
-  async dismiss(id: string): Promise<boolean> {
+  dismiss(id: string): Promise<boolean> {
+    return this.setDismissed(id, true)
+  }
+
+  restore(id: string): Promise<boolean> {
+    return this.setDismissed(id, false)
+  }
+
+  /** False: there is no such proposal. */
+  private async setDismissed(id: string, dismissed: boolean): Promise<boolean> {
     const existing = await this.kind.get(id)
     if (existing === null) return false
     await this.kind.put({
       id,
       at: existing.data.lastSeenAt,
-      data: { ...existing.data, dismissed: true },
+      data: { ...existing.data, dismissed },
     })
     return true
   }

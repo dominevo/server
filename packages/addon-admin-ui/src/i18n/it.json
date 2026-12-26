@@ -2247,7 +2247,9 @@
       "added": "{{name}} è stato aggiunto.",
       "addedTo": "{{name}} è stato aggiunto all'integrazione {{integration}}.",
       "addedToNew": "{{name}} è stato aggiunto. È stata creata per lui l'integrazione {{integration}}.",
-      "unknownError": "Errore sconosciuto"
+      "unknownError": "Errore sconosciuto",
+      "dismissed": "Ignorati ({{count}})",
+      "restore": "Ripristina"
     },
     "filters": "Filtri delle integrazioni",
     "clearFilters": "Azzera i filtri",
@@ -2257,7 +2259,12 @@
     "adoptTreeOrder": "I candidati sono elencati con i figli sotto di loro.",
     "tabServices": "Servizi",
     "cameraRedirected": "Questo indirizzo e una telecamera: aggiunta all'integrazione Reolink come {{name}}",
-    "cameraRedirectedOpen": "Apri dispositivo"
+    "cameraRedirectedOpen": "Apri dispositivo",
+    "offer": {
+      "addedAs": "Già aggiunto come {{name}}",
+      "addedAsIn": "Già aggiunto come {{name}} ({{integration}})",
+      "integrationOff": "L'integrazione {{name}} è disattivata. Attivala per aggiungere questo dispositivo."
+    }
   },
   "serverManagement": {
     "title": "Gestione server",

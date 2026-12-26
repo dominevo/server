@@ -1,6 +1,6 @@
 import type { DiscoveryHit } from '@dominevo/types'
-import type { OnboardedAmcrestCamera } from '../amcrest-discovery.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { OnboardedAmcrestCamera } from '../amcrest-discovery.js'
 
 const getDeviceInfo = vi.fn()
 vi.mock('../amcrest-cgi-client.js', () => ({
@@ -15,6 +15,7 @@ const {
   amcrestFromWsdHits,
   findOnboardedAmcrestMatch,
   mapAmcrestDiscoveryToCandidates,
+  oneAmcrestPerHost,
 } = await import('../amcrest-discovery.js')
 
 afterEach(() => getDeviceInfo.mockReset())
@@ -60,7 +61,9 @@ describe('Amcrest discovery classification', () => {
       username: 'admin',
       password: 'secret',
     })
-    expect(cams).toEqual([{ host: '192.0.2.20', port: 80, name: 'IP2M', model: 'IP2M' }])
+    expect(cams).toEqual([
+      { host: '192.0.2.20', port: 80, name: 'IP2M', model: 'IP2M', serialNumber: 'SN1' },
+    ])
   })
 
   it('never calls a host without credentials', async () => {
@@ -100,5 +103,40 @@ describe('already-onboarded marking (#541)', () => {
       onboarded,
     )
     expect(candidate?.alreadyOnboarded).toBeUndefined()
+  })
+})
+
+describe('the identity a found camera declares', () => {
+  it('takes the MAC the announcement carries', () => {
+    const [candidate] = mapAmcrestDiscoveryToCandidates(
+      amcrestFromWsdHits([
+        wsd('192.0.2.30', [
+          'onvif://www.onvif.org/name/Amcrest%20CAM',
+          'onvif://www.onvif.org/MAC/AA:BB:CC:DD:EE:30',
+        ]),
+      ]),
+      {},
+    )
+    expect(candidate?.identifiers?.mac?.map((m) => m.value)).toEqual(['aa:bb:cc:dd:ee:30'])
+    expect(candidate?.identifiers?.ip?.value).toBe('192.0.2.30')
+  })
+
+  it('takes the serial the confirming call read', () => {
+    const [candidate] = mapAmcrestDiscoveryToCandidates(
+      [{ host: '192.0.2.31', port: 80, serialNumber: 'SN31' }],
+      {},
+    )
+    expect(candidate?.identifiers?.serial?.value).toBe('amcrest:sn31')
+    expect(candidate?.identifiers?.mac).toBeUndefined()
+  })
+
+  it('keeps the serial of a camera that answered both probes', () => {
+    const cameras = oneAmcrestPerHost([
+      { host: '192.0.2.32', port: 8000, name: 'Announced' },
+      { host: '192.0.2.32', port: 80, name: 'Probed', serialNumber: 'SN32' },
+    ])
+    expect(cameras).toEqual([
+      { host: '192.0.2.32', port: 8000, name: 'Announced', serialNumber: 'SN32' },
+    ])
   })
 })

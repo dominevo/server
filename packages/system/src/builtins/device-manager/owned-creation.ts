@@ -7,7 +7,12 @@ import { errMsg, type IScopedLogger, readErrorI18n, userError } from '@dominevo/
 import type { AdoptResult } from './adoption-job-engine.js'
 import type { DeviceMetaStore } from './device-meta-store.js'
 import { DEVICE_ALREADY_OWNED, hasOwner } from './device-meta-types.js'
-import type { DeviceOwners, OwningIntegration, ResolvedOwner } from './device-owner.js'
+import type {
+  DeviceOwners,
+  OwnerRequest,
+  OwningIntegration,
+  ResolvedOwner,
+} from './device-owner.js'
 
 export interface OwnedCreationDeps {
   readonly owners: DeviceOwners
@@ -17,10 +22,7 @@ export interface OwnedCreationDeps {
   readonly remove: (deviceId: number) => Promise<unknown>
 }
 
-export interface OwnedCreateInput {
-  readonly addonId: string
-  /** The integration the caller named; absent = the hub decides. */
-  readonly requested?: string | undefined
+export interface OwnedCreateInput extends OwnerRequest {
   /** The device being added, when it is known before it exists. */
   readonly stableId?: string | undefined
 }
@@ -55,7 +57,7 @@ export async function createOwned<T extends { readonly id: number }>(
 }
 
 /**
- * Adopt a batch under the integration the caller named, which is checked first. Every device that
+ * Adopt a batch under the integration the caller named, which must be there and on. Every device that
  * landed is judged before a refusal is thrown, so one of them never hides the others.
  */
 export async function adoptOwned(
@@ -63,7 +65,7 @@ export async function adoptOwned(
   input: { readonly addonId: string; readonly integrationId: string },
   adopt: () => Promise<AdoptResult>,
 ): Promise<AdoptResult> {
-  await deps.owners.requireHome(input.addonId, input.integrationId)
+  await deps.owners.requireOpenHome(input.addonId, input.integrationId)
   return whileOpen(deps, input.addonId, async (add) => {
     const result = await adopt()
     const failures: unknown[] = []

@@ -1270,6 +1270,35 @@ administrator settles it with `moveToIntegration`.
 The delete of an integration claims with `unownedOnly`: never a device that names another integration.
 `removeByIntegration` answers `{ removed, failed }`. An integration with a device in `failed` is not deleted.
 
+### What discovery offers, and what it refuses ([D1268](../decisions/adr-1268-a-found-device-is-offered-and-refused-by-one-rule.md))
+
+`DiscoveryOffers` (`packages/system/src/builtins/device-manager/discovery-offers.ts`) judges every found device: for
+the proposal list, for the tab of an integration (`listDiscoveryProposals({ integrationId })`), for a scan and at the
+door that adds it (`adoptDevice`). Each answer carries `target` (where it would go, the owner rule asked without
+effect) and `addedAs`.
+
+| The found device | List and tab | Adding it |
+| --- | --- | --- |
+| is already a device of the same addon, in any integration | hidden; a scan keeps it, marked | the provider's own answer |
+| is a device of ANOTHER addon | shown as added, with its name and integration | refused |
+| goes to an integration that is off | shown, with the reason | refused, also through the adoption methods |
+| was dismissed | hidden, also from a scan; `{ dismissed: true }` lists it, `restoreDiscoveryProposal` brings it back | allowed |
+| names an integration that is gone | hidden | refused |
+| comes from an addon that names the integration only inside `prefilledConfig` | hidden, one warning per addon | refused, update the addon |
+
+A provider that knows the integration (it found the device THROUGH a connection) sends the typed `integrationId`.
+"Another addon has it" is the identity index's answer (D1059, `same-device.ts`): two strong identifiers in common, or
+the MAC and the address, and no second device that fits. So a provider sends `identifiers` when discovery already
+holds them; it makes no extra call for them. A read that fails hides nothing and refuses nothing.
+
+| `identifiers` during discovery | Providers |
+| --- | --- |
+| MAC and address | Gree, ESPHome (when the board announces its MAC) |
+| address; MAC when the WS-Discovery answer carries it; serial when a scan with credentials read it | Hikvision, Amcrest (ONVIF: no serial) |
+| MAC and serial, as the source system lists them | Home Assistant |
+| what the renderer describes | DLNA |
+| none at hand | Reolink, Chromecast, and the gateways that are set up as an integration |
+
 ## A machine an integration talks to is a Host (D1064)
 
 A Gateway exists only when necessary: a bridge box (D976). An account-only integration whose account has no machine to stand for (VeSync) creates none: its connection state is the integration's status.

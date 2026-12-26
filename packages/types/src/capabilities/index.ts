@@ -4736,12 +4736,20 @@ export {
   sceneMonitorCapability,
 } from './scene-monitor.cap.js'
 export {
+  type DiscoveryAddedAs,
+  DiscoveryAddedAsSchema,
   type DiscoveryObservation,
   DiscoveryObservationSchema,
   type DiscoveryProposal,
   type DiscoveryProposalBody,
   DiscoveryProposalBodySchema,
   DiscoveryProposalSchema,
+  type DiscoveryTarget,
+  DiscoveryTargetSchema,
+  type OfferedCandidate,
+  OfferedCandidateSchema,
+  type OfferedProposal,
+  OfferedProposalSchema,
 } from './schemas/discovery-proposals.js'
 export {
   type PackageLlmVerdict,

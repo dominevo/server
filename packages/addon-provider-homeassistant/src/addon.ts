@@ -54,7 +54,7 @@ import {
   parseContainerEntities,
 } from './ha-container-reconcile.js'
 import { readHaSource } from './ha-device-source.js'
-import { buildDiscoveryCandidates } from './ha-discovery.js'
+import { adoptedContainerConfig, buildDiscoveryCandidates } from './ha-discovery.js'
 import {
   HA_ORPHAN_ENTITIES_DEVICE_ID,
   type HaDiscoveredDevice,
@@ -429,12 +429,14 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
 
   override async adoptDiscoveredDevice({
     candidate,
+    integrationId,
   }: {
     candidate: DiscoveryCandidate
+    integrationId?: string
   }): Promise<DeviceSummary> {
     return this.createDevice({
       type: candidate.type,
-      config: { ...candidate.prefilledConfig, name: candidate.suggestedName },
+      config: adoptedContainerConfig(candidate, integrationId),
     })
   }
 

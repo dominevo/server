@@ -4,6 +4,7 @@
  * is shown as "Already added" even when its stableId differs from the stored one
  * (scan key `host-<ip>` vs stored `mac-<mac>`), a gateway child included.
  */
+
 import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -32,6 +33,25 @@ const found = vi.hoisted(() => ({
           prefilledConfig: {},
           parentStableId: 'host-192.0.2.60',
           alreadyOnboarded: true,
+        },
+        {
+          stableId: 'host-192.0.2.63',
+          type: 'camera',
+          suggestedName: 'Porch',
+          prefilledConfig: { host: '192.0.2.63' },
+          alreadyOnboarded: true,
+          onboardedDeviceId: 12,
+          onboardedName: 'Hall camera',
+          addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Cameras' },
+          target: { kind: 'none' },
+        },
+        {
+          stableId: 'host-192.0.2.64',
+          type: 'camera',
+          suggestedName: 'Shed',
+          prefilledConfig: { host: '192.0.2.64' },
+          addedAs: null,
+          target: { kind: 'integration', integrationId: 'i', name: 'Reolink', enabled: false },
         },
         {
           stableId: 'host-192.0.2.62',
@@ -90,5 +110,39 @@ describe('Scan network modal — already onboarded candidates', () => {
     const fresh = screen.getByTestId('scan-row-host-192.0.2.62')
     expect(within(fresh).queryByText('Already added')).toBeNull()
     expect(within(fresh).getByRole('button', { name: /add/i })).toBeTruthy()
+  })
+
+  function renderScan(pickMode: 'adopt' | 'fill'): void {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ScanNetworkModal open onClose={vi.fn()} pickMode={pickMode} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('names the device and the integration that already hold a camera found by another addon', () => {
+    renderScan('adopt')
+    const row = screen.getByTestId('scan-row-host-192.0.2.63')
+    expect(
+      within(row).getByRole('link', { name: 'Already added as Hall camera (Cameras)' }),
+    ).toBeTruthy()
+    expect(within(row).queryByRole('button')).toBeNull()
+    expect(within(row).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('offers nothing for a device whose integration is off, and says why', () => {
+    renderScan('adopt')
+    const row = screen.getByTestId('scan-row-host-192.0.2.64')
+    expect(row.textContent).toContain('The integration Reolink is off')
+    expect(within(row).queryByRole('button')).toBeNull()
+    expect(within(row).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('a pick that fills a new integration form does not care that another one is off', () => {
+    renderScan('fill')
+    const row = screen.getByTestId('scan-row-host-192.0.2.64')
+    expect(within(row).getByRole('button', { name: 'Use' })).toBeTruthy()
   })
 })

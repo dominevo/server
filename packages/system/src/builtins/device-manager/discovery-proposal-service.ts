@@ -15,8 +15,8 @@ import {
   type DiscoveryHit,
   type DiscoveryMode,
   type DiscoveryObservation,
-  type DiscoveryProposal,
   type IScopedLogger,
+  type OfferedProposal,
 } from '@dominevo/types'
 import { normalizeServiceType } from '../local-network/scan/dns-wire.js'
 import {
@@ -24,7 +24,8 @@ import {
   type DiscoveryProvider,
   discoverProviders,
 } from './discovery-orchestrator.js'
-import type { DiscoveryProposalStore, ProposalOwnership } from './discovery-proposal-store.js'
+import type { DiscoveryOffers } from './discovery-offers.js'
+import type { DiscoveryProposalStore } from './discovery-proposal-store.js'
 
 /**
  * The hit a declared mode would have produced for this sighting, per matching mode. An mDNS
@@ -83,7 +84,7 @@ export interface DiscoveryProposalServiceDeps {
   readonly orchestrator: DiscoveryOrchestratorDeps
   readonly providerIds: () => Promise<readonly string[]>
   readonly requireProvider: (addonId: string) => Promise<DiscoveryProvider>
-  readonly ownership: () => Promise<ProposalOwnership>
+  readonly offers: Pick<DiscoveryOffers, 'proposals'>
   readonly logger: IScopedLogger
 }
 
@@ -127,16 +128,23 @@ export class DiscoveryProposalService {
     return { proposed }
   }
 
-  async list(): Promise<readonly DiscoveryProposal[]> {
-    return this.deps.store.listVisible(await this.deps.ownership(), (proposalId, reason) => {
+  async list(
+    view: Parameters<DiscoveryOffers['proposals']>[1] = {},
+  ): Promise<readonly OfferedProposal[]> {
+    const stored = await this.deps.store.listReadable((proposalId, reason) => {
       this.deps.logger.warn(
         'discovery proposal not offered: its stored candidate no longer reads (written by an older build); it returns when the device is seen again',
         { meta: { proposalId, reason } },
       )
     })
+    return this.deps.offers.proposals(stored, view)
   }
 
   dismiss(id: string): Promise<boolean> {
     return this.deps.store.dismiss(id)
+  }
+
+  restore(id: string): Promise<boolean> {
+    return this.deps.store.restore(id)
   }
 }

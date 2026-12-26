@@ -53,6 +53,7 @@ import { secretConfigPathsField } from './secret-config-paths.js'
 import type { OwningIntegration } from './device-owner.js'
 import { adoptOwned, createOwned, type OwnedCreationDeps } from './owned-creation.js'
 import type { ProviderContext } from './device-provider-context.js'
+import type { DiscoveryOffers } from './discovery-offers.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import type { DeviceRow } from './device-row-store.js'
 
@@ -1212,6 +1213,7 @@ export interface DiscoverDevicesContext {
     requireDeviceProvider(addonId: string): Promise<Pick<IDeviceProviderCap, 'supportsDiscovery'>>
     discoveryDeps(): DiscoveryOrchestratorDeps
   }
+  readonly offers: Pick<DiscoveryOffers, 'scanned'>
 }
 
 export async function discoverDevices(
@@ -1238,7 +1240,7 @@ export async function discoverDevices(
     throw new Error(`discovery of "${input.addonId}" answered nothing`)
   }
   if (outcome.error !== null) throw new Error(outcome.error)
-  const discovered = outcome.candidates
+  const discovered = await pctx.offers.scanned(input.addonId, outcome.candidates)
   // Field-by-field so the wire shape is explicit — but every field a provider
   // sets must be listed. `alreadyOnboarded` was invisible to the operator for
   // exactly as long as this projection dropped it.
@@ -1255,6 +1257,8 @@ export async function discoverDevices(
     ...(d.model !== undefined ? { model: d.model } : {}),
     ...(d.playsVideo !== undefined ? { playsVideo: d.playsVideo } : {}),
     ...(d.identifiers !== undefined ? { identifiers: d.identifiers } : {}),
+    ...(d.setupIntegration === true ? { setupIntegration: true } : {}),
+    ...(d.integrationId !== undefined ? { integrationId: d.integrationId } : {}),
   }))
 }
 
@@ -1273,15 +1277,14 @@ export async function adoptDevice(
     )
   }
 
-  // A candidate may name the integration it was found through.
-  const found = input.candidate.prefilledConfig['integrationId']
+  const requested = await pctx.offers.admit(input.addonId, input.candidate, input.integrationId)
   const { device, integration } = await createOwned(
     ownedCreationOf(pctx),
     {
       addonId: input.addonId,
       stableId: input.candidate.stableId,
-      requested:
-        input.integrationId ?? (typeof found === 'string' && found !== '' ? found : undefined),
+      requested,
+      onlyIfOn: true,
     },
     // Same operator-action bypass as `createDevice` (D376).
     (integrationId) =>

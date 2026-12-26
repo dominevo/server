@@ -6,6 +6,85 @@
  */
 import { defineFixtures } from './_define'
 
+function proposal(
+  addonId: string,
+  candidate: {
+    stableId: string
+    type: string
+    suggestedName: string
+    prefilledConfig: Record<string, unknown>
+  },
+  offer: Record<string, unknown>,
+) {
+  return {
+    id: `${addonId}::${candidate.stableId}`,
+    addonId,
+    firstSeenAt: 1_700_000_000_000,
+    lastSeenAt: 1_700_000_600_000,
+    dismissed: false,
+    candidate,
+    addedAs: null,
+    ...offer,
+  }
+}
+
+const REOLINK_ON = {
+  kind: 'integration',
+  integrationId: 'int_reolink',
+  name: 'Reolink',
+  enabled: true,
+}
+const GREE_OFF = { kind: 'integration', integrationId: 'int_gree', name: 'Gree', enabled: false }
+
+const PROPOSALS = [
+  proposal(
+    'provider-esphome',
+    {
+      stableId: 'esp-kitchen',
+      type: 'container',
+      suggestedName: 'Kitchen board',
+      prefilledConfig: { host: '192.0.2.10' },
+    },
+    { target: { kind: 'create', name: 'ESPHome' } },
+  ),
+  proposal(
+    'provider-onvif',
+    {
+      stableId: 'onvif-192-0-2-61',
+      type: 'camera',
+      suggestedName: 'Network camera',
+      prefilledConfig: { host: '192.0.2.61' },
+    },
+    {
+      target: { kind: 'create', name: 'ONVIF' },
+      addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Reolink' },
+    },
+  ),
+  proposal(
+    'provider-gree',
+    {
+      stableId: 'gree-bedroom',
+      type: 'climate',
+      suggestedName: 'Bedroom AC',
+      prefilledConfig: { host: '192.0.2.31' },
+    },
+    { target: GREE_OFF },
+  ),
+]
+
+const DISMISSED = [
+  proposal(
+    'provider-esphome',
+    {
+      stableId: 'esp-bench',
+      type: 'container',
+      suggestedName: 'Bench board',
+      prefilledConfig: { host: '192.0.2.11' },
+    },
+    { dismissed: true, target: { kind: 'create', name: 'ESPHome' } },
+  ),
+]
+
 export default defineFixtures({
   area: 'integrations',
   description: 'Integrations page with a Bosch SHC scan proposal',
@@ -20,36 +99,10 @@ export default defineFixtures({
       },
     ],
     'deviceManager.listAll': [],
-    'deviceManager.listDiscoveryProposals': {
-      proposals: [
-        {
-          id: 'provider-esphome::esp-kitchen',
-          addonId: 'provider-esphome',
-          firstSeenAt: 1_700_000_000_000,
-          lastSeenAt: 1_700_000_600_000,
-          dismissed: false,
-          candidate: {
-            stableId: 'esp-kitchen',
-            type: 'container',
-            suggestedName: 'Kitchen board',
-            prefilledConfig: { host: '192.0.2.10' },
-          },
-        },
-        {
-          id: 'provider-gree::gree-bedroom',
-          addonId: 'provider-gree',
-          firstSeenAt: 1_700_000_000_000,
-          lastSeenAt: 1_700_000_600_000,
-          dismissed: false,
-          candidate: {
-            stableId: 'gree-bedroom',
-            type: 'climate',
-            suggestedName: 'Bedroom AC',
-            prefilledConfig: { host: '192.0.2.31' },
-          },
-        },
-      ],
-    },
+    // Can be added, added by another integration, integration off; the dismissed ones are asked apart.
+    'deviceManager.listDiscoveryProposals': (input: { dismissed?: boolean } | undefined) => ({
+      proposals: input?.dismissed === true ? DISMISSED : PROPOSALS,
+    }),
     // One proposal is added (the hub made its integration), the other is refused with a reason.
     'mut:deviceManager.adoptDevice': (input: { addonId: string }) =>
       input.addonId === 'provider-esphome'
@@ -121,6 +174,39 @@ export default defineFixtures({
               type: 'sensor',
               suggestedName: 'attic-node',
               prefilledConfig: { host: '198.51.100.13' },
+            },
+          ],
+        },
+        {
+          addonId: 'provider-reolink',
+          label: 'Reolink',
+          error: null,
+          candidates: [
+            {
+              stableId: 'host-192.0.2.62',
+              type: 'camera',
+              suggestedName: 'Yard camera',
+              prefilledConfig: { host: '192.0.2.62' },
+              alreadyOnboarded: true,
+              onboardedDeviceId: 14,
+              onboardedName: 'Yard',
+              addedAs: { deviceId: 14, name: 'Yard', integration: 'ONVIF' },
+              target: REOLINK_ON,
+            },
+          ],
+        },
+        {
+          addonId: 'provider-gree',
+          label: 'Gree',
+          error: null,
+          candidates: [
+            {
+              stableId: 'gree:office',
+              type: 'climate',
+              suggestedName: 'Office AC',
+              prefilledConfig: { host: '192.0.2.32' },
+              addedAs: null,
+              target: GREE_OFF,
             },
           ],
         },

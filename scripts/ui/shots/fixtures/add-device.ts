@@ -55,6 +55,34 @@ const PROPOSALS = [
       setupIntegration: true,
     }),
   },
+  // Another integration already holds this one.
+  {
+    id: 'p5',
+    addonId: 'provider-esphome',
+    candidate: hit('esphome-hall-plug', 'hall-plug', '192.0.2.35'),
+    addedAs: { deviceId: 12, name: 'Hall plug', integration: 'Smart home hub' },
+  },
+  {
+    id: 'p6',
+    addonId: 'provider-esphome',
+    candidate: hit('esphome-shed-sensor', 'shed-sensor', '192.0.2.36'),
+    addedAs: null,
+    target: {
+      kind: 'integration',
+      integrationId: 'int_esp',
+      name: 'ESPHome boards',
+      enabled: false,
+    },
+  },
+]
+
+const DISMISSED = [
+  {
+    id: 'p7',
+    addonId: 'provider-esphome',
+    candidate: hit('esphome-bench-board', 'bench-board', '192.0.2.37'),
+    dismissed: true,
+  },
 ]
 
 /** The instance as its provider serves it: `addDevice` is the provider's per-instance decision. */
@@ -107,7 +135,9 @@ export function addDeviceFixtures(
       'deviceManager.discoveryProviders': {
         providers: [{ addonId: 'provider-esphome', label: 'ESPHome' }],
       },
-      'deviceManager.listDiscoveryProposals': { proposals: PROPOSALS },
+      'deviceManager.listDiscoveryProposals': (input: { dismissed?: boolean } | undefined) => ({
+        proposals: input?.dismissed === true ? DISMISSED : PROPOSALS,
+      }),
       'deviceManager.providerDiscoveryParamsSchema': null,
       'deviceManager.adoptionListCandidates': {
         candidates: [

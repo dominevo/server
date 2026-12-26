@@ -1,4 +1,10 @@
-import { DeviceType, type DiscoveredChildDevice, type DiscoveryCandidate } from '@dominevo/types'
+import {
+  DeviceType,
+  type DiscoveredChildDevice,
+  type DiscoveryCandidate,
+  normaliseIdentifiers,
+} from '@dominevo/types'
+import { greeIdentifiers } from './gree-identifiers.js'
 
 /**
  * Minimal structural subset of a Gree discovery row the discovery code needs.
@@ -82,6 +88,8 @@ export function buildGreeProposals(
         host: d.ip,
         ...(d.model !== undefined ? { model: d.model } : {}),
       },
+      identifiers: normaliseIdentifiers(greeIdentifiers({ mac: d.mac, ip: d.ip }).identifiers)
+        .identifiers,
       ...(owned !== undefined
         ? {
             alreadyOnboarded: true,

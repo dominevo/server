@@ -34,6 +34,11 @@ const state = vi.hoisted(() => ({
   } as { sections: { id: string; fields: unknown[] }[] },
   scan: [] as unknown[],
   proposals: [] as unknown[],
+  dismissed: [] as unknown[],
+  /** Every input the proposal list was asked with. */
+  proposalsAsked: [] as { integrationId?: string; dismissed?: boolean }[],
+  scanMutate: vi.fn(),
+  restore: vi.fn().mockResolvedValue({ restored: true }),
   adoption: [] as unknown[],
   /** Devices the hub already holds. */
   devices: [] as { id: number; stableId: string }[],
@@ -98,7 +103,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceManagerDiscoverProvider: () => (
       state.discoverRenders++,
       {
-        mutate: vi.fn(),
+        mutate: state.scanMutate,
         isPending: false,
         isError: false,
         data: { candidates: state.scan },
@@ -108,11 +113,22 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       data: null,
       isLoading: false,
     }),
-    useDeviceManagerListDiscoveryProposals: () => ({
-      data: state.proposalsAnswer === 'answered' ? { proposals: state.proposals } : undefined,
-      isSuccess: state.proposalsAnswer === 'answered',
-      isError: state.proposalsAnswer === 'failed',
-    }),
+    useDeviceManagerListDiscoveryProposals: (input: {
+      integrationId?: string
+      dismissed?: boolean
+    }) => (
+      state.proposalsAsked.push(input),
+      {
+        data:
+          state.proposalsAnswer === 'answered'
+            ? { proposals: input.dismissed === true ? state.dismissed : state.proposals }
+            : undefined,
+        isSuccess: state.proposalsAnswer === 'answered',
+        isError: state.proposalsAnswer === 'failed',
+        refetch: vi.fn(),
+      }
+    ),
+    useDeviceManagerRestoreDiscoveryProposal: () => ({ mutateAsync: state.restore }),
     useDeviceManagerAdoptionListCandidates: (args: { addonId: string }) => (
       state.adoptionAsked.push(args.addonId),
       {
@@ -237,6 +253,9 @@ describe('AddDeviceModal', () => {
     state.typeAsked = []
     state.scan = []
     state.proposals = []
+    state.dismissed = []
+    state.proposalsAsked = []
+    state.scanMutate.mockClear()
     state.adoption = []
     state.devices = []
     state.proposalsAnswer = 'answered'
@@ -712,6 +731,82 @@ describe('AddDeviceModal', () => {
     ]
     renderModal()
     expect(screen.queryAllByTestId(/^network-row-/)).toHaveLength(0)
+  })
+
+  describe.each([
+    { kind: 'device-provider' as const, list: 'the standalone list' },
+    { kind: 'device-adoption' as const, list: 'the single adoption list' },
+  ])('what cannot be added, in $list', ({ kind }) => {
+    const addedAs = { deviceId: 12, name: 'Hall camera', integration: 'Cameras' }
+    const off = { kind: 'integration', integrationId: 'int_1', name: 'Boards', enabled: false }
+
+    it('a device another integration holds names it and offers nothing', () => {
+      state.scan = [hit('esp-held', '192.0.2.14', { alreadyOnboarded: true, addedAs })]
+      renderModal({ kind, canScan: true })
+      const link = screen.getByRole('link', { name: 'Already added as Hall camera (Cameras)' })
+      expect(link.getAttribute('href')).toBe('/devices/12')
+      expect(screen.queryByRole('button', { name: /^add$/i })).toBeNull()
+    })
+
+    it('a background proposal says the same', () => {
+      state.proposals = [
+        { id: 'p1', addonId: 'provider-esphome', candidate: hit('esp-p', '192.0.2.15'), addedAs },
+      ]
+      renderModal({ kind, canScan: true })
+      expect(
+        screen.getByRole('link', { name: 'Already added as Hall camera (Cameras)' }),
+      ).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /^add$/i })).toBeNull()
+    })
+
+    it('a device whose integration is off says so and offers nothing', () => {
+      state.scan = [hit('esp-off', '192.0.2.16', { target: off, addedAs: null })]
+      renderModal({ kind, canScan: true })
+      expect(screen.getByText(/The integration Boards is off/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /^add$/i })).toBeNull()
+    })
+
+    it('lists what was dismissed here and restores it', async () => {
+      state.dismissed = [
+        {
+          id: 'p9',
+          addonId: 'provider-esphome',
+          candidate: hit('esp-gone', '192.0.2.17'),
+          dismissed: true,
+        },
+      ]
+      renderModal({ kind, canScan: true })
+      expect(screen.queryByText('esp-gone')).toBeNull()
+      fireEvent.click(screen.getByText('Dismissed (1)'))
+      fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+      await waitFor(() => expect(state.restore).toHaveBeenCalledWith({ id: 'p9' }))
+    })
+  })
+
+  it('a candidate of the adoption list cannot be selected once the scan says another addon holds it', () => {
+    state.adoption = [adoptionEntry('esp-attic', 'attic')]
+    state.scan = [
+      hit('esp-attic', '192.0.2.10', {
+        addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Cameras' },
+      }),
+    ]
+    renderModal({ kind: 'device-adoption', canScan: true })
+    expect(screen.queryByRole('button', { name: /^select$/i })).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Already added as Hall camera (Cameras)' }),
+    ).toBeTruthy()
+  })
+
+  it('asks the proposals and the scan for this integration', () => {
+    renderModal()
+    expect(state.proposalsAsked).toContainEqual({ integrationId: 'int_1' })
+    expect(state.proposalsAsked).toContainEqual({ integrationId: 'int_1', dismissed: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Scan now' }))
+    expect(state.scanMutate).toHaveBeenCalledWith({
+      addonId: 'provider-esphome',
+      integrationId: 'int_1',
+      params: {},
+    })
   })
 
   it('adds a candidate that needs nothing in one click, for this integration', async () => {

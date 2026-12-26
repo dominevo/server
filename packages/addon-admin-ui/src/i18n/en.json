@@ -2247,7 +2247,9 @@
       "added": "{{name}} was added.",
       "addedTo": "{{name}} was added to the integration {{integration}}.",
       "addedToNew": "{{name}} was added. The integration {{integration}} was created for it.",
-      "unknownError": "Unknown error"
+      "unknownError": "Unknown error",
+      "dismissed": "Dismissed ({{count}})",
+      "restore": "Restore"
     },
     "filters": "Integration filters",
     "clearFilters": "Clear filters",
@@ -2257,7 +2259,12 @@
     "adoptTreeOrder": "Candidates are listed with their children under them.",
     "tabServices": "Services",
     "cameraRedirected": "This address is a camera: added to the Reolink integration as {{name}}",
-    "cameraRedirectedOpen": "Open device"
+    "cameraRedirectedOpen": "Open device",
+    "offer": {
+      "addedAs": "Already added as {{name}}",
+      "addedAsIn": "Already added as {{name}} ({{integration}})",
+      "integrationOff": "The integration {{name}} is off. Turn it on to add this device."
+    }
   },
   "ai": {
     "addProfile": "Add profile",

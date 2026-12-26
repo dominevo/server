@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { AddonContext, DeviceSummary, IDeviceAdoptionProvider } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
-import type { AddonContext, IDeviceAdoptionProvider, DeviceSummary } from '@dominevo/types'
-import { buildDiscoveryCandidates } from '../ha-discovery.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HaProviderAddon } from '../addon.js'
+import { adoptedContainerConfig, buildDiscoveryCandidates } from '../ha-discovery.js'
 import type { HaDiscoveredDevice, HaDiscoveredEntity } from '../ha-discovery-types.js'
 
 /**
@@ -98,10 +98,7 @@ async function simulateAdopt(
 
   if (!candidate) throw new Error(`candidate not found: ${haDeviceId}`)
 
-  const config: Record<string, unknown> = {
-    ...candidate.prefilledConfig,
-    name: candidate.suggestedName,
-  }
+  const config = adoptedContainerConfig(candidate)
 
   await (
     createDevice as (input: {

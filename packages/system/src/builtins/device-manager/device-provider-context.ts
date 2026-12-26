@@ -30,6 +30,7 @@ import type { BindingsDeps } from './device-bindings-store.js'
 import type { DeviceConfigReads } from './device-config-memo.js'
 import type { DeviceManagerSettings, DeviceMetaStore } from './device-meta-store.js'
 import type { DeviceOwners } from './device-owner.js'
+import type { DiscoveryOffers } from './discovery-offers.js'
 import type { DiscoveryOrchestratorDeps } from './discovery-orchestrator.js'
 import type { FieldClaimsIndex } from './field-claims-index.js'
 import type { OwnedCaps } from './field-ownership.js'
@@ -140,6 +141,8 @@ export interface ProviderContext {
   /** Resolve tag names to ids through `ensureTag` (D1089). */
   readonly ensureTagIds: (names: readonly string[]) => Promise<string[]>
   readonly metaStore: DeviceMetaStore
+  /** What discovery offers, and what the doors that add a found device refuse (planning#1593). */
+  readonly offers: DiscoveryOffers
   readonly settings: DeviceManagerSettings
   /**
    * Device configs for the READ projections (`listAll`, `getDevice`,

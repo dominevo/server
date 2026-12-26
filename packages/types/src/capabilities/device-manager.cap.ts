@@ -82,7 +82,8 @@ import { DeviceReferenceSchema, DeviceRepointedReferenceSchema } from './device-
 import { DeviceSearchInputSchema, DeviceSearchResultSchema } from './device-search.js'
 import {
   DiscoveryObservationSchema,
-  DiscoveryProposalSchema,
+  OfferedCandidateSchema,
+  OfferedProposalSchema,
 } from './schemas/discovery-proposals.js'
 import { StreamSourceEntrySchema } from './schemas/streaming-shared.js'
 import { AddFoundTvResultSchema, TvSearchSchema } from './schemas/tv-search.js'
@@ -2853,7 +2854,7 @@ export const deviceManagerCapability = {
             z.object({
               addonId: z.string(),
               label: z.string(),
-              candidates: z.array(DiscoveryCandidateSchema).readonly(),
+              candidates: z.array(OfferedCandidateSchema).readonly(),
               error: z.string().nullable(),
             }),
           )
@@ -2869,8 +2870,10 @@ export const deviceManagerCapability = {
         addonId: z.string(),
         params: z.record(z.string(), z.unknown()).optional(),
         subnets: z.array(z.string()).optional(),
+        /** Only what can be added to this integration: what another one found is left out. */
+        integrationId: z.string().optional(),
       }),
-      z.object({ candidates: z.array(DiscoveryCandidateSchema).readonly() }),
+      z.object({ candidates: z.array(OfferedCandidateSchema).readonly() }),
       { kind: 'mutation', auth: 'admin' },
     ),
 
@@ -2880,17 +2883,33 @@ export const deviceManagerCapability = {
     // integration setup form for a `setupIntegration` candidate), never a
     // parallel flow.
 
-    /** Proposals still worth showing: not dismissed, not adopted, not an integration we own. */
+    /**
+     * What was found and is not added yet, with where each would go. What the same addon already has,
+     * an integration that is set up and what was dismissed are left out; what another addon already
+     * added stays, with `addedAs`.
+     */
     listDiscoveryProposals: method(
-      z.object({}),
-      z.object({ proposals: z.array(DiscoveryProposalSchema).readonly() }),
+      z.object({
+        /** Only what would go to this integration. */
+        integrationId: z.string().optional(),
+        /** True: the dismissed ones INSTEAD, to restore one. */
+        dismissed: z.boolean().optional(),
+      }),
+      z.object({ proposals: z.array(OfferedProposalSchema).readonly() }),
       { auth: 'admin' },
     ),
 
-    /** Hide a proposal for good; seeing the device again does not bring it back. */
+    /** Hide a proposal; seeing the device again does not bring it back, `restoreDiscoveryProposal` does. */
     dismissDiscoveryProposal: method(
       z.object({ id: z.string() }),
       z.object({ dismissed: z.boolean() }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /** Offer a dismissed proposal again. `restored: false` = there is no such proposal. */
+    restoreDiscoveryProposal: method(
+      z.object({ id: z.string() }),
+      z.object({ restored: z.boolean() }),
       { kind: 'mutation', auth: 'admin' },
     ),
 

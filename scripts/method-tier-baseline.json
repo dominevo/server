@@ -447,6 +447,7 @@
   "deviceManager.repairOwnership": "admin",
   "deviceManager.repointDeviceReferences": "admin",
   "deviceManager.reportDiscoveryObservations": "admin",
+  "deviceManager.restoreDiscoveryProposal": "admin",
   "deviceManager.runDeviceAction": "protected",
   "deviceManager.runDiscoverySweep": "admin",
   "deviceManager.search": "protected",

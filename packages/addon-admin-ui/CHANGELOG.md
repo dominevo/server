@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The sign-in audit describes one-time sign-in codes and added passkeys in plain words, in English and Italian.
 
+### Changed
+
+- The lists of devices found on the network say when a device is already added by another integration or its integration is off, and dismissed devices can be seen and restored.
+
 ## [0.1.181] - 2026-12-26
 
 ### Changed

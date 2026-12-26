@@ -1418,6 +1418,9 @@ export const useDeviceManagerListDiscoveryProposals: typeof trpc.deviceManager.l
 /** Generated alias around `trpc.deviceManager.dismissDiscoveryProposal.useMutation`. */
 export const useDeviceManagerDismissDiscoveryProposal: typeof trpc.deviceManager.dismissDiscoveryProposal.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.dismissDiscoveryProposal.useMutation)
 
+/** Generated alias around `trpc.deviceManager.restoreDiscoveryProposal.useMutation`. */
+export const useDeviceManagerRestoreDiscoveryProposal: typeof trpc.deviceManager.restoreDiscoveryProposal.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.restoreDiscoveryProposal.useMutation)
+
 /** Generated alias around `trpc.deviceManager.reportDiscoveryObservations.useMutation`. */
 export const useDeviceManagerReportDiscoveryObservations: typeof trpc.deviceManager.reportDiscoveryObservations.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.reportDiscoveryObservations.useMutation)
 

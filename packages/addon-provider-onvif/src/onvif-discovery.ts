@@ -3,6 +3,7 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
+  normaliseIdentifiers,
 } from '@dominevo/types'
 import type { DiscoveredOnvifCamera } from './onvif-types.js'
 
@@ -55,11 +56,13 @@ export function onvifCamerasFromHits(
     seen.add(hit.host)
     const name = scopeValue(wsd.scopes, 'name')
     const model = scopeValue(wsd.scopes, 'hardware')
+    const mac = scopeValue(wsd.scopes, 'MAC')
     out.push({
       host: hit.host,
       port: portOfXaddr(wsd.xaddrs),
       ...(name !== undefined ? { name } : {}),
       ...(model !== undefined ? { model } : {}),
+      ...(mac !== undefined ? { mac } : {}),
       scopes: wsd.scopes,
     })
   }
@@ -109,6 +112,7 @@ export function mapOnvifDiscoveryToCandidates(
         username: '',
         password: '',
       },
+      identifiers: normaliseIdentifiers({ mac: c.mac, host: c.host }).identifiers,
       ...(match !== undefined
         ? { alreadyOnboarded: true, onboardedDeviceId: match.deviceId, onboardedName: match.name }
         : {}),

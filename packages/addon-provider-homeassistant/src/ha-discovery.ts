@@ -1,12 +1,14 @@
 import {
+  type DeviceIdentifiers,
   DeviceType,
   type DiscoveryCandidate,
-  type SourceInfo,
   type EnumSensorDateTimeFormat,
+  normaliseIdentifiers,
+  type SourceInfo,
 } from '@dominevo/types'
+import type { HaEntityCategory } from './ha-discovery-types.js'
 import { mapHaEntityToDominevo } from './ha-domain-mapping.js'
 import type { HaEntityState } from './ha-types.js'
-import type { HaEntityCategory } from './ha-discovery-types.js'
 
 /**
  * Raw shapes returned by HA WS registry endpoints.
@@ -18,6 +20,10 @@ interface HaDeviceRegistryEntry {
   readonly name: string | null
   readonly name_by_user: string | null
   readonly disabled_by: string | null
+  readonly manufacturer: string | null
+  readonly serial_number: string | null
+  /** The MACs among the row's `connections` pairs (`['mac', …]`). */
+  readonly macs: readonly string[]
 }
 
 interface HaEntityRegistryEntry {
@@ -66,6 +72,27 @@ export interface BuildDiscoveryCandidatesInput {
   readonly states: Record<string, HaEntityState>
 }
 
+function macsOf(connections: unknown): readonly string[] {
+  if (!Array.isArray(connections)) return []
+  const macs: string[] = []
+  for (const pair of connections) {
+    if (!Array.isArray(pair) || pair[0] !== 'mac') continue
+    const mac: unknown = pair[1]
+    if (typeof mac === 'string') macs.push(mac)
+  }
+  return macs
+}
+
+/** What the registry row says about the physical unit; undefined when it says nothing. */
+function identifiersOf(device: HaDeviceRegistryEntry): DeviceIdentifiers | undefined {
+  const { manufacturer, serial_number: serial, macs } = device
+  const { identifiers } = normaliseIdentifiers({
+    mac: macs,
+    serial: manufacturer !== null && serial !== null ? { manufacturer, serial } : null,
+  })
+  return Object.keys(identifiers).length > 0 ? identifiers : undefined
+}
+
 function toDeviceEntry(raw: Record<string, unknown>): HaDeviceRegistryEntry | null {
   const id = typeof raw['id'] === 'string' ? raw['id'] : null
   if (!id) return null
@@ -74,6 +101,9 @@ function toDeviceEntry(raw: Record<string, unknown>): HaDeviceRegistryEntry | nu
     name: typeof raw['name'] === 'string' ? raw['name'] : null,
     name_by_user: typeof raw['name_by_user'] === 'string' ? raw['name_by_user'] : null,
     disabled_by: typeof raw['disabled_by'] === 'string' ? raw['disabled_by'] : null,
+    manufacturer: typeof raw['manufacturer'] === 'string' ? raw['manufacturer'] : null,
+    serial_number: typeof raw['serial_number'] === 'string' ? raw['serial_number'] : null,
+    macs: macsOf(raw['connections']),
   }
 }
 
@@ -195,7 +225,6 @@ export function buildDiscoveryCandidates(
       system: 'homeassistant',
       brokerId,
       haDeviceId: device.id,
-      ...(integrationId !== undefined ? { integrationId } : {}),
       entities: mappedEntities,
     }
 
@@ -204,14 +233,35 @@ export function buildDiscoveryCandidates(
       system: 'homeassistant',
     }
 
+    const identifiers = identifiersOf(device)
+
     candidates.push({
       stableId,
       type: DeviceType.Container,
       suggestedName,
       prefilledConfig,
       sourceInfo,
+      ...(integrationId !== undefined ? { integrationId } : {}),
+      ...(identifiers !== undefined ? { identifiers } : {}),
     })
   }
 
   return candidates
+}
+
+/**
+ * The config a found device is created with. The container keeps the integration
+ * it belongs to in its own config: the one the operator adopted into, else the one
+ * that owns the connection the device was found through.
+ */
+export function adoptedContainerConfig(
+  candidate: DiscoveryCandidate,
+  chosenIntegrationId?: string,
+): Record<string, unknown> {
+  const integrationId = chosenIntegrationId ?? candidate.integrationId
+  return {
+    ...candidate.prefilledConfig,
+    name: candidate.suggestedName,
+    ...(integrationId !== undefined ? { integrationId } : {}),
+  }
 }

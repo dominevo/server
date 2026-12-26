@@ -13,8 +13,10 @@
  * `deviceManager.adoptDevice` takes.
  */
 
+import { type OfferBlock, type OfferVerdict, offerBlockOf } from './offer-block'
+
 /** The part of a scan hit or proposal candidate the list reads. */
-export interface ScanHit {
+export interface ScanHit extends OfferVerdict {
   readonly stableId: string
   readonly suggestedName: string
   readonly prefilledConfig: Readonly<Record<string, unknown>>
@@ -67,6 +69,8 @@ export interface NetworkCandidate<H extends ScanHit = ScanHit> {
   /** The hub device this row already is, when one is known; null for a row that is not added. */
   readonly deviceId: number | null
   readonly needsParams: readonly string[]
+  /** Why the row cannot be added although it is not this integration's own device; null when it can. */
+  readonly block: OfferBlock | null
   /** The provider hints this may be a multi-lens device; a hint, not a fact. */
   readonly multiLens: boolean
   readonly parentKey: string | null
@@ -96,6 +100,7 @@ interface Draft<H extends ScanHit> {
   deviceId: number | null
   needsParams: readonly string[]
   parentId: string | null
+  block: OfferBlock | null
 }
 
 function hostOf(config: Readonly<Record<string, unknown>>): string | null {
@@ -151,6 +156,7 @@ export function mergeNetworkCandidates<H extends ScanHit>(
       deviceId: null,
       needsParams: [],
       parentId: entry.parentStableId ?? null,
+      block: null,
     }))
     addSource(draft, 'adoption')
     draft.adoptionId = entry.childNativeId
@@ -176,6 +182,7 @@ export function mergeNetworkCandidates<H extends ScanHit>(
         deviceId: null,
         needsParams: [],
         parentId: null,
+        block: null,
       }),
     )
     addSource(draft, source)
@@ -186,6 +193,13 @@ export function mergeNetworkCandidates<H extends ScanHit>(
     if (proposalId !== null) draft.proposalId = proposalId
     draft.parentId = hit.parentStableId ?? draft.parentId
     draft.needsParams = hit.needsParams ?? draft.needsParams
+    const block = offerBlockOf(hit)
+    draft.block = draft.block ?? block
+    if (block?.kind === 'added') {
+      draft.alreadyAdded = true
+      draft.addedName = block.name
+      draft.deviceId = block.deviceId
+    }
     if (
       hit.alreadyOnboarded === true ||
       hit.onboardedDeviceId !== undefined ||
@@ -223,6 +237,7 @@ export function mergeNetworkCandidates<H extends ScanHit>(
       addedName: d.addedName,
       deviceId: d.deviceId,
       needsParams: d.needsParams,
+      block: d.block,
       multiLens: d.hit?.multiLens === true,
       parentKey: parent !== undefined && parent !== d ? parent.key : null,
     }

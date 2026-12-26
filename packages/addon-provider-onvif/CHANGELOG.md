@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Cameras found on the network carry the identity they announce, so the hub recognises one that another integration already added.
+
 ## [0.1.4] - 2026-12-14
 
 ### Changed

@@ -3,6 +3,7 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
+  normaliseIdentifiers,
 } from '@dominevo/types'
 import { ESPHOME_DEFAULT_PORT } from './config.js'
 
@@ -92,6 +93,11 @@ export function boardCandidates(
       port: board.port || ESPHOME_DEFAULT_PORT,
     },
     selectable: true,
+    identifiers: normaliseIdentifiers({
+      mac: board.mac,
+      hostname: board.mdnsName,
+      ip: board.host,
+    }).identifiers,
     ...(board.mac.length > 0
       ? { sourceInfo: { id: board.id, system: 'esphome', uniqueId: board.mac } }
       : {}),

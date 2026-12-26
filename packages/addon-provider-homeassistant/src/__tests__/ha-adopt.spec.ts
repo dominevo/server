@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import { buildDiscoveryCandidates } from '../ha-discovery.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { adoptedContainerConfig, buildDiscoveryCandidates } from '../ha-discovery.js'
 
 /**
  * Minimal stubs for testing the discovery + adoption pipeline.
@@ -155,7 +155,7 @@ describe('HA discovery → adoption round-trip (unit stubs)', () => {
     expect(candidate.stableId).toBe(`ha:${BROKER_ID}:dev:${HA_DEVICE_ID}`)
   })
 
-  it('candidate prefilledConfig.integrationId is set', async () => {
+  it('the candidate names its integration', async () => {
     const manager = buildManagerStub({
       deviceRegistryEntries: deviceEntries,
       entityRegistryEntries: entityEntries,
@@ -175,9 +175,7 @@ describe('HA discovery → adoption round-trip (unit stubs)', () => {
     })
 
     const candidate0 = candidates[0]!
-    expect((candidate0.prefilledConfig as Record<string, unknown>)['integrationId']).toBe(
-      INTEGRATION_ID,
-    )
+    expect(candidate0.integrationId).toBe(INTEGRATION_ID)
   })
 
   it('candidate has at least one entity in entities list', async () => {
@@ -226,12 +224,10 @@ describe('HA discovery → adoption round-trip (unit stubs)', () => {
     })
 
     const candidate = candidates[0]!
-    const prefilledConfig = candidate.prefilledConfig as Record<string, unknown>
-
     // Simulate what BaseDeviceProvider.createDevice does:
     // 1. calls onCreateDevice to get spec
     // 2. calls kernel.devices.create(stableId, Class, config, null, meta)
-    const config: Record<string, unknown> = { ...prefilledConfig, name: candidate.suggestedName }
+    const config = adoptedContainerConfig(candidate)
     const integrationId =
       typeof config['integrationId'] === 'string' ? config['integrationId'] : undefined
     const name = typeof config['name'] === 'string' ? config['name'] : String(config['haDeviceId'])

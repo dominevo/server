@@ -774,6 +774,11 @@ has no add action, whether or not the network shows it right now. Add stays disa
 device list has answered, and an empty or failed answer is never worded as "none found" (D315). The
 list's scroller carries `overscroll-contain`, so a flick that reaches an end never scrolls the page
 behind the modal.
+A found device that cannot be added has no action and one line that says why (`OfferBlockNote`, from
+`offerBlockOf`): "Already added as <name> (<integration>)", linked to the device, or that its
+integration is off. The "Found in the background" list uses the same line, and its pill counts only
+what can be added. What was dismissed sits under a closed "Dismissed (n)" card with Restore
+(`DismissedProposals`), in both places.
 Inside an integration the LAN scan is drawn only when the instance's provider says so: each served
 instance carries `addDevice` (`scan`: the scan finds devices this instance holds; `children`: only its
 own children, via adoption; `none`: manual add only). It is decided per instance, not per provider

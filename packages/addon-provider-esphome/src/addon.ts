@@ -520,7 +520,7 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
     const { candidate } = input
     const board = this.boardFromConfig(candidate.prefilledConfig, candidate.suggestedName)
     const taken = await this.takeBoard(
-      input.integrationId ?? candidate.prefilledConfig?.['integrationId'],
+      input.integrationId ?? candidate.integrationId,
       board,
       candidate.needsParams?.includes('encryptionKey') === true,
     )

@@ -52,6 +52,8 @@ import {
   type CandidateNode,
 } from './scan-candidate-tree'
 import { DiscoveredProposalsSection } from './DiscoveredProposalsSection'
+import { offerBlockOf } from './offer-block'
+import { OfferBlockNote } from './OfferBlockNote'
 import { ScanSubnetEditor } from './ScanSubnetEditor'
 
 interface ScanScope {
@@ -197,8 +199,19 @@ export function ScanNetworkModal({
       pick: handlePick,
       adoptOne,
       fill: pickMode === 'fill',
+      leave: onClose,
     }),
-    [existingStableIds, adopted, adopting, failures, selected, toggle, handlePick, pickMode],
+    [
+      existingStableIds,
+      adopted,
+      adopting,
+      failures,
+      selected,
+      toggle,
+      handlePick,
+      pickMode,
+      onClose,
+    ],
   )
 
   const title = scope
@@ -253,11 +266,18 @@ interface RowContext {
   readonly pick: (addonId: string, candidate: Candidate) => Promise<void>
   readonly adoptOne: (addonId: string, candidate: Candidate) => Promise<void>
   readonly fill: boolean
+  /** Leaves the modal before a link in a row navigates. */
+  readonly leave: () => void
 }
 
 /** Whether a row can be ticked and added in bulk. */
 function isBulkSelectable(candidate: Candidate, fill: boolean): boolean {
-  return !fill && candidate.selectable !== false && !needsIntegrationSetup(candidate)
+  return (
+    !fill &&
+    candidate.selectable !== false &&
+    !needsIntegrationSetup(candidate) &&
+    offerBlockOf(candidate) === null
+  )
 }
 
 function CandidateRows({
@@ -311,9 +331,13 @@ function CandidateRow({
     candidate.alreadyOnboarded === true ||
     candidate.onboardedDeviceId !== undefined
   const isAdopted = row.adopted.has(candidate.stableId) || alreadyExists
+  const verdict = offerBlockOf(candidate)
+  // A pick that fills the form of a NEW integration goes to none that exists: one that is off is no
+  // obstacle to it.
+  const block = row.fill && verdict?.kind === 'off' ? null : verdict
   const isBusy = row.adopting.has(candidate.stableId)
   const setup = row.fill || needsIntegrationSetup(candidate)
-  const actionable = !isAdopted && (setup || candidate.selectable !== false)
+  const actionable = !isAdopted && block === null && (setup || candidate.selectable !== false)
   const bulk = actionable && isBulkSelectable(candidate, row.fill)
 
   return (
@@ -336,11 +360,12 @@ function CandidateRow({
         {address && (
           <p className="truncate font-mono text-caption text-foreground-subtle">{address}</p>
         )}
-        {alreadyExists && candidate.onboardedName !== undefined && (
+        {block !== null && <OfferBlockNote block={block} onNavigate={row.leave} />}
+        {block === null && alreadyExists && candidate.onboardedName !== undefined && (
           <p className="truncate text-caption text-foreground-subtle">{candidate.onboardedName}</p>
         )}
       </div>
-      {isAdopted ? (
+      {block !== null ? null : isAdopted ? (
         <span className="flex items-center gap-1 text-caption text-foreground-subtle">
           <Check className="h-3.5 w-3.5" />{' '}
           {alreadyExists

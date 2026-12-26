@@ -92,7 +92,7 @@ const _deviceManagerRecordKinds = defineRecordKinds({
     schema: DiscoveryProposalBodySchema,
     class: 'config',
     writeTrigger:
-      'the passive listener and the 30-minute sweep of `local-network` re-see a device (`lastSeenAt` and `at` move); `dismissDiscoveryProposal` sets `dismissed`',
+      'the passive listener and the 30-minute sweep of `local-network` re-see a device (`lastSeenAt` and `at` move); `dismissDiscoveryProposal` / `restoreDiscoveryProposal` set `dismissed`',
     device: 'none',
     at: 'required',
     indexes: [{ name: 'last_seen_at', fields: ['lastSeenAt'] }],

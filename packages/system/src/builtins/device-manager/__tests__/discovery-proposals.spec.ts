@@ -10,9 +10,10 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { parseSsdpPacket } from '../../local-network/passive/passive-packets.js'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
+import { DiscoveryOffers } from '../discovery-offers.js'
 import type { DiscoveryProvider } from '../discovery-orchestrator.js'
 import { DiscoveryProposalService, hitsForObservation } from '../discovery-proposal-service.js'
-import { DiscoveryProposalStore, type ProposalOwnership } from '../discovery-proposal-store.js'
+import { DiscoveryProposalStore } from '../discovery-proposal-store.js'
 import { deviceManagerRecordKinds } from '../record-kinds.js'
 
 class QuietLogger implements IScopedLogger {
@@ -52,10 +53,37 @@ function provider(): DiscoveryProvider {
   }
 }
 
-const nothingOwned: ProposalOwnership = {
-  deviceStableIds: new Set(),
-  integrationOriginIds: new Set(),
+interface Owned {
+  /** Stable ids of the devices of `provider-esphome`. */
+  readonly devices?: readonly string[]
+  /** Candidates that became an integration. */
+  readonly origins?: readonly string[]
 }
+
+function offersOf(
+  store: DiscoveryProposalStore,
+  { devices = [], origins = [] }: Owned = {},
+): DiscoveryOffers {
+  return new DiscoveryOffers({
+    store,
+    owners: { preview: async () => ({ kind: 'none' }) },
+    devices: async () =>
+      devices.map((stableId, i) => ({
+        deviceId: i + 1,
+        addonId: 'provider-esphome',
+        stableId,
+        name: stableId,
+        integrationId: null,
+      })),
+    identities: () => [],
+    integrations: async () => [],
+    originStableIds: async () => new Set(origins),
+    logger: new QuietLogger(),
+  })
+}
+
+const visible = async (store: DiscoveryProposalStore, owned: Owned = {}) =>
+  offersOf(store, owned).proposals(await store.listReadable(), {})
 
 async function openWorld() {
   const world = makeRecordsWorld()
@@ -74,7 +102,6 @@ async function openWorld() {
 
 function service(
   store: DiscoveryProposalStore,
-  owned: () => Promise<ProposalOwnership>,
   served: DiscoveryProvider = provider(),
   logger: QuietLogger = new QuietLogger(),
 ) {
@@ -93,7 +120,7 @@ function service(
     },
     providerIds: async () => ['provider-esphome'],
     requireProvider: async () => served,
-    ownership: owned,
+    offers: offersOf(store),
     logger,
   })
 }
@@ -126,10 +153,10 @@ describe('an SSDP sighting', () => {
       expect(hit).toMatchObject({ modeIndex: version - 1, host: '192.0.2.60' })
     }
     const store = DiscoveryProposalStore.of(await open())
-    const svc = service(store, async () => nothingOwned, byLocation)
+    const svc = service(store, byLocation)
     const heard = [1, 2].map((v) => parseSsdpPacket(announcement(v), '192.0.2.60'))
     await svc.reportObservations(heard.filter((o) => o !== null))
-    const shown = await store.listVisible(nothingOwned)
+    const shown = await visible(store)
     expect(shown.map((p) => p.candidate.stableId)).toEqual(['http://192.0.2.60:9000/d.xml'])
   })
 
@@ -151,8 +178,8 @@ describe('an mDNS sighting without an address', () => {
   ])('heard %s next to one with the address: the address wins', async (_order, heard) => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
-    await service(store, async () => nothingOwned).reportObservations(heard)
-    const shown = await store.listVisible(nothingOwned)
+    await service(store).reportObservations(heard)
+    const shown = await visible(store)
     expect(shown.map((p) => p.candidate.stableId)).toEqual(['esp-192.0.2.10'])
   })
 })
@@ -164,7 +191,7 @@ describe('discovery proposals', () => {
     await store.observe('provider-esphome', [candidate('esp-1'), candidate('esp-2')])
     await store.dismiss('provider-esphome::esp-1')
     expect((await store.listReadable()).map((p) => p.dismissed).sort()).toEqual([false, true])
-    expect(await store.listVisible(nothingOwned)).toHaveLength(1)
+    expect(await visible(store)).toHaveLength(1)
   })
 
   it('a proposal persists and survives a restart on the real store', async () => {
@@ -174,7 +201,7 @@ describe('discovery proposals', () => {
 
     // A restart: a brand new access and store over the same database.
     const afterRestart = DiscoveryProposalStore.of(await open(), () => 2_000)
-    const list = await afterRestart.listVisible(nothingOwned)
+    const list = await visible(afterRestart)
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({
       addonId: 'provider-esphome',
@@ -191,7 +218,7 @@ describe('discovery proposals', () => {
     expect(await store.observe('provider-esphome', [candidate('esp-1')])).toBe(1)
     now = 5_000
     expect(await store.observe('provider-esphome', [candidate('esp-1')])).toBe(0)
-    const [only] = await store.listVisible(nothingOwned)
+    const [only] = await visible(store)
     expect(only).toMatchObject({ firstSeenAt: 1_000, lastSeenAt: 5_000 })
   })
 
@@ -199,17 +226,17 @@ describe('discovery proposals', () => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
     await store.observe('provider-esphome', [candidate('esp-1')])
-    const [shown] = await store.listVisible(nothingOwned)
+    const [shown] = await visible(store)
     expect(shown).toBeDefined()
     expect(await store.dismiss(shown?.id ?? '')).toBe(true)
 
     await store.observe('provider-esphome', [candidate('esp-1')])
-    expect(await store.listVisible(nothingOwned)).toHaveLength(0)
+    expect(await visible(store)).toHaveLength(0)
 
     // ...and it is still dismissed after a restart.
     const reopened = DiscoveryProposalStore.of(await open())
     await reopened.observe('provider-esphome', [candidate('esp-1')])
-    expect(await reopened.listVisible(nothingOwned)).toHaveLength(0)
+    expect(await visible(reopened)).toHaveLength(0)
   })
 
   it('an adopted device, or an integration we own, is not shown', async () => {
@@ -220,11 +247,8 @@ describe('discovery proposals', () => {
       candidate('integration'),
       candidate('fresh'),
     ])
-    const visible = await store.listVisible({
-      deviceStableIds: new Set(['adopted']),
-      integrationOriginIds: new Set(['integration']),
-    })
-    expect(visible.map((p) => p.candidate.stableId)).toEqual(['fresh'])
+    const shown = await visible(store, { devices: ['adopted'], origins: ['integration'] })
+    expect(shown.map((p) => p.candidate.stableId)).toEqual(['fresh'])
   })
 
   it('a candidate the provider says it already owns is never proposed', async () => {
@@ -234,13 +258,13 @@ describe('discovery proposals', () => {
       { ...candidate('owned'), alreadyOnboarded: true },
     ])
     expect(created).toBe(0)
-    expect(await store.listVisible(nothingOwned)).toHaveLength(0)
+    expect(await visible(store)).toHaveLength(0)
   })
 
   it('a passive sighting reaches the provider whose declared mode matches, and no other', async () => {
     const { open } = await openWorld()
     const store = DiscoveryProposalStore.of(await open())
-    const svc = service(store, async () => nothingOwned)
+    const svc = service(store)
     expect(await svc.reportObservations([sighting])).toEqual({ proposed: 1 })
     expect((await svc.list()).map((p) => p.candidate.stableId)).toEqual(['esp-192.0.2.10'])
 
@@ -251,7 +275,7 @@ describe('discovery proposals', () => {
   it('a sweep records the providers candidates as proposals', async () => {
     const { open } = await openWorld()
     const legacy: DiscoveryProvider = { ...provider(), getDiscoveryModes: async () => [] }
-    const svc = service(DiscoveryProposalStore.of(await open()), async () => nothingOwned, legacy)
+    const svc = service(DiscoveryProposalStore.of(await open()), legacy)
     expect(await svc.runSweep()).toEqual({ providers: 1, proposed: 1 })
     expect((await svc.list()).map((p) => p.candidate.stableId)).toEqual(['swept-device'])
   })
@@ -280,7 +304,7 @@ describe('discovery proposals', () => {
     await stale('esphome:valve', 'thermostat')
     const logger = new QuietLogger()
     const store = DiscoveryProposalStore.of(records, () => 2_000)
-    const svc = service(store, async () => nothingOwned, provider(), logger)
+    const svc = service(store, provider(), logger)
 
     const listed = await svc.list()
     expect(listed.map((p) => [p.candidate.stableId, p.candidate.type])).toEqual([

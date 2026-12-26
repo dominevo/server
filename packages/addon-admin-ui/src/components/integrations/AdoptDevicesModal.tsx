@@ -35,6 +35,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { OfferBlockNote } from './OfferBlockNote'
+import type { OfferBlock } from './offer-block'
 import { AdoptedMark } from './AdoptedMark'
 import { AdoptJobProgress } from './AdoptJobProgress'
 import { candidateDistinguisher, orderCandidatesAsTree } from './adopt-candidate-rows'
@@ -121,6 +123,11 @@ function adoptedStateOf(item: ListItem, added: ReadonlySet<string>): AdoptedStat
   }
 }
 
+/** Why the scan says a row cannot be added, whichever source listed it. */
+function blockOf(item: ListItem): OfferBlock | null {
+  return item.kind === 'found' ? item.row.block : (item.found?.block ?? null)
+}
+
 function itemKey(item: ListItem): string {
   return item.kind === 'candidate' ? item.candidate.childNativeId : item.row.key
 }
@@ -196,7 +203,7 @@ export function AdoptDevicesPanel({
   // Selection persists across the client-paginated/filtered list, so the
   // "Add selected (N)" counter reflects every candidate, not just the page.
   const queryClient = useQueryClient()
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [ticked, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   // childNativeId → override. Only candidates with a non-empty hidden set
   // appear here, so the common path sends no `perCandidate` payload.
@@ -342,6 +349,11 @@ export function AdoptDevicesPanel({
       : []
     return [...fromAdoption, ...foundOnly]
   }, [treeRows, scan.rows, scanActive])
+  // A candidate ticked before the scan said it cannot be added is no longer part of the selection.
+  const selected = useMemo<ReadonlySet<string>>(() => {
+    const blocked = new Set(items.filter((i) => blockOf(i) !== null).map(itemKey))
+    return new Set([...ticked].filter((id) => !blocked.has(id)))
+  }, [ticked, items])
   const itemFilter = useDataTableFilter<ListItem>(items, {
     searchText: (item) => [itemSearchText(item)],
     facetGroups: [{ id: 'type', value: itemType }],
@@ -697,6 +709,7 @@ export function AdoptDevicesPanel({
                       expanded={expanded.has(c.childNativeId)}
                       onToggleExpand={() => toggleExpand(c.childNativeId)}
                       adopted={state.adopted}
+                      block={blockOf(item)}
                       deviceId={state.deviceId}
                       onNavigate={onClose}
                       typeLabel={deviceTypeMetaOf(c.type, uiText).label}
@@ -739,7 +752,7 @@ export function AdoptDevicesPanel({
                 notSortableReason: treeOrderReason,
                 render: (item) => {
                   const state = adoptedStateOf(item, scan.added)
-                  if (state.adopted) return null
+                  if (state.adopted || blockOf(item) !== null) return null
                   const found = item.kind === 'found' ? item.row : item.found
                   const asksDetails =
                     found !== null && found.hit !== null && found.needsParams.length > 0
@@ -913,6 +926,8 @@ export interface CandidateNameCellProps {
   onToggleExpand: () => void
   /** The hub already holds this device: it carries the Adopted mark and no add action. */
   adopted: boolean
+  /** Why it cannot be added, when the scan said so. */
+  block?: OfferBlock | null
   /** The hub device it is, to link to. */
   deviceId: number | null
   /** Leaves the modal before the device link navigates. */
@@ -936,6 +951,7 @@ export function CandidateNameCell({
   expanded,
   onToggleExpand,
   adopted,
+  block = null,
   deviceId,
   onNavigate,
   typeLabel,
@@ -996,6 +1012,7 @@ export function CandidateNameCell({
                 })}
           </div>
         )}
+        {block !== null && <OfferBlockNote block={block} onNavigate={onNavigate} />}
         {/* Hints, never blocks: the row stays selectable. They wrap, so the sentence is read whole. */}
         {!adopted && candidate.group?.allMembersAdopted === true && (
           <div className="text-caption text-info" data-testid="candidate-group-members-here">
@@ -1029,7 +1046,8 @@ export function CandidateNameCell({
         {/* The Type column is hidden on a phone: its label rides under the name. */}
         <div className="truncate text-caption text-foreground-subtle sm:hidden">{typeLabel}</div>
       </div>
-      {adopted && <AdoptedMark deviceId={deviceId} onNavigate={onNavigate} />}
+      {/* A blocked row says what it is on its own line, link included. */}
+      {adopted && block === null && <AdoptedMark deviceId={deviceId} onNavigate={onNavigate} />}
     </div>
   )
 }
@@ -1065,9 +1083,10 @@ function FoundNameCell({
             {row.address}
           </div>
         )}
+        {row.block !== null && <OfferBlockNote block={row.block} onNavigate={onNavigate} />}
         <div className="truncate text-caption text-foreground-subtle sm:hidden">{typeLabel}</div>
       </div>
-      {adopted && (
+      {adopted && row.block === null && (
         <AdoptedMark deviceId={deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
       )}
     </div>

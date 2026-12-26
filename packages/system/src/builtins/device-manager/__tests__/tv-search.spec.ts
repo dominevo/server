@@ -15,7 +15,8 @@ import {
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
-import { DiscoveryProposalStore, type ProposalOwnership } from '../discovery-proposal-store.js'
+import { DiscoveryOffers } from '../discovery-offers.js'
+import { DiscoveryProposalStore } from '../discovery-proposal-store.js'
 import { deviceManagerRecordKinds } from '../record-kinds.js'
 import type { TvProviderCensus, TvProviderState } from '../tv-providers.js'
 import {
@@ -64,6 +65,8 @@ class World {
   readonly finds = new Map<string, Finds>()
   readonly states = new Map<string, TvProviderState>()
   readonly known: KnownTv[] = []
+  /** Devices of the hub no film can be played on. */
+  readonly unplayable: KnownTv[] = []
   readonly adopted: string[] = []
   scanError: string | null = null
   complete = true
@@ -89,6 +92,20 @@ class World {
       return holder.world
     }
     const store = DiscoveryProposalStore.of(records, () => at().clock)
+    const offers = new DiscoveryOffers({
+      store,
+      owners: { preview: async () => ({ kind: 'none' }) },
+      devices: async () =>
+        [...at().known, ...at().unplayable].map((device) => ({
+          ...device,
+          name: device.stableId,
+          integrationId: null,
+        })),
+      identities: () => [...at().known, ...at().unplayable],
+      integrations: async () => [],
+      originStableIds: async () => new Set<string>(),
+      logger: silent,
+    })
     const service = new TvSearchService({
       store,
       orchestrator: {
@@ -116,10 +133,7 @@ class World {
         census: async () => at().census(),
         stateOf: async (addonId) => at().states.get(addonId) ?? 'unanswered',
       },
-      ownership: async (): Promise<ProposalOwnership> => ({
-        deviceStableIds: new Set(at().known.map((tv) => tv.stableId)),
-        integrationOriginIds: new Set(),
-      }),
+      offered: async () => offers.proposals(await store.listReadable(), {}),
       knownTvs: async () => at().known,
       addonName: async (addonId) => `Name of ${addonId}`,
       adopt: async ({ addonId, candidate }) => {
@@ -378,6 +392,13 @@ describe('what is offered', () => {
     w.known.push({ deviceId: 7, addonId: RENDER, stableId: 'b', identifiers: identity(MAC) })
     w.provider(CAST, found('a', { identifiers: identity(MAC) }))
     expect(await w.offered()).toEqual([])
+  })
+
+  it('not a TV another add-on added as something no film plays on: adding it is refused', async () => {
+    const w = await World.open()
+    w.unplayable.push({ deviceId: 7, addonId: RENDER, stableId: 'b', identifiers: identity(MAC) })
+    w.provider(CAST, found('a', { identifiers: identity(MAC) }), found('free'))
+    expect(ids(await w.offered())).toEqual([`${CAST}::free`])
   })
 
   it('not one whose device has told nothing yet, but whose find is the same TV', async () => {

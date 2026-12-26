@@ -48,6 +48,42 @@ export const DiscoveryProposalBodySchema: z.ZodType<DiscoveryProposalBody> = z.o
   dismissed: z.boolean(),
 })
 
+/** Where a found device would go if it were added now. Computed at every read, never stored. */
+export const DiscoveryTargetSchema = z.discriminatedUnion('kind', [
+  /** `enabled: false`: that integration is switched off, and nothing can be added to it. */
+  z.object({
+    kind: z.literal('integration'),
+    integrationId: z.string(),
+    name: z.string(),
+    enabled: z.boolean(),
+  }),
+  /** The addon has no integration yet: the hub creates its default one, with this name. */
+  z.object({ kind: z.literal('create'), name: z.string() }),
+  /** Not a device: an integration the operator sets up. */
+  z.object({ kind: z.literal('setup') }),
+  /** The devices of the addon have no integration. */
+  z.object({ kind: z.literal('none') }),
+  /** Not known now, or the addon needs an integration first: adding it answers with the reason. */
+  z.object({ kind: z.literal('undecided') }),
+])
+export type DiscoveryTarget = z.infer<typeof DiscoveryTargetSchema>
+
+/** The device ANOTHER addon already made of what was found: it cannot be added a second time. */
+export const DiscoveryAddedAsSchema = z.object({
+  deviceId: z.number().int(),
+  name: z.string(),
+  /** The name of its integration; null when it has none, or it is not known. */
+  integration: z.string().nullable(),
+})
+export type DiscoveryAddedAs = z.infer<typeof DiscoveryAddedAsSchema>
+
+/** A candidate as a scan answers it: with where it would go, and what it already is. */
+export const OfferedCandidateSchema = DiscoveryCandidateSchema.extend({
+  target: DiscoveryTargetSchema,
+  addedAs: DiscoveryAddedAsSchema.nullable(),
+})
+export type OfferedCandidate = z.infer<typeof OfferedCandidateSchema>
+
 export type DiscoveryProposal = DiscoveryProposalBody & { id: string }
 export const DiscoveryProposalSchema: z.ZodType<DiscoveryProposal> = z.object({
   id: z.string(),
@@ -57,3 +93,16 @@ export const DiscoveryProposalSchema: z.ZodType<DiscoveryProposal> = z.object({
   lastSeenAt: z.number(),
   dismissed: z.boolean(),
 })
+
+/** A proposal as the list answers it. */
+export const OfferedProposalSchema = z.object({
+  id: z.string(),
+  addonId: z.string(),
+  candidate: DiscoveryCandidateSchema,
+  firstSeenAt: z.number(),
+  lastSeenAt: z.number(),
+  dismissed: z.boolean(),
+  target: DiscoveryTargetSchema,
+  addedAs: DiscoveryAddedAsSchema.nullable(),
+})
+export type OfferedProposal = z.infer<typeof OfferedProposalSchema>

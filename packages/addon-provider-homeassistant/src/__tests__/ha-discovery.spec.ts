@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import { buildDiscoveryCandidates } from '../ha-discovery.js'
+import { describe, expect, it } from 'vitest'
+import { adoptedContainerConfig, buildDiscoveryCandidates } from '../ha-discovery.js'
 
 describe('buildDiscoveryCandidates', () => {
   const brokerId = 'ha_001'
@@ -243,7 +243,7 @@ describe('buildDiscoveryCandidates', () => {
     expect(sensor?.unitOfMeasurement).toBe('°C')
   })
 
-  it('prefilledConfig includes system=homeassistant, brokerId, haDeviceId, integrationId', () => {
+  it('names its integration in the typed field, never inside prefilledConfig', () => {
     const candidate = buildDiscoveryCandidates({
       brokerId,
       integrationId,
@@ -254,10 +254,11 @@ describe('buildDiscoveryCandidates', () => {
     expect(candidate.prefilledConfig['system']).toBe('homeassistant')
     expect(candidate.prefilledConfig['brokerId']).toBe(brokerId)
     expect(candidate.prefilledConfig['haDeviceId']).toBe('dev-abc')
-    expect(candidate.prefilledConfig['integrationId']).toBe(integrationId)
+    expect(candidate.integrationId).toBe(integrationId)
+    expect(candidate.prefilledConfig).not.toHaveProperty('integrationId')
   })
 
-  it('omits integrationId from prefilledConfig when not provided', () => {
+  it('omits integrationId when the connection belongs to none', () => {
     const candidates = buildDiscoveryCandidates({
       brokerId,
       integrationId: undefined,
@@ -265,7 +266,58 @@ describe('buildDiscoveryCandidates', () => {
       entities,
       states,
     })
+    expect(candidates[0]).not.toHaveProperty('integrationId')
     expect(candidates[0]!.prefilledConfig).not.toHaveProperty('integrationId')
+  })
+
+  it('adopts into the integration the operator chose, else the one the candidate names', () => {
+    const candidate = buildDiscoveryCandidates({
+      brokerId,
+      integrationId,
+      devices,
+      entities,
+      states,
+    })[0]!
+    expect(adoptedContainerConfig(candidate)).toMatchObject({
+      integrationId,
+      brokerId,
+      name: 'Living Room Hub',
+    })
+    expect(adoptedContainerConfig(candidate, 'integration-other')['integrationId']).toBe(
+      'integration-other',
+    )
+  })
+
+  it('declares the MACs and the serial the device registry already carries', () => {
+    const [candidate] = buildDiscoveryCandidates({
+      brokerId,
+      integrationId,
+      devices: [
+        {
+          ...devices[0],
+          connections: [
+            ['mac', 'AA:BB:CC:DD:EE:01'],
+            ['zigbee', '00:11:22:33:44:55:66:77'],
+          ],
+          serial_number: 'SN-1',
+        },
+      ],
+      entities,
+      states,
+    })
+    expect(candidate?.identifiers?.mac?.map((m) => m.value)).toEqual(['aa:bb:cc:dd:ee:01'])
+    expect(candidate?.identifiers?.serial?.value).toBe('aqara:sn-1')
+  })
+
+  it('declares no identity for a device whose registry row carries none', () => {
+    const [candidate] = buildDiscoveryCandidates({
+      brokerId,
+      integrationId,
+      devices,
+      entities,
+      states,
+    })
+    expect(candidate).not.toHaveProperty('identifiers')
   })
 
   it('sourceInfo has system=homeassistant and id=device.id', () => {

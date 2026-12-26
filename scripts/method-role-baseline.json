@@ -470,6 +470,7 @@
   "deviceManager.repairMigrationSecrets": "admin",
   "deviceManager.repointDeviceReferences": "admin",
   "deviceManager.reportDiscoveryObservations": "admin",
+  "deviceManager.restoreDiscoveryProposal": "admin",
   "deviceManager.runDeviceAction": "admin",
   "deviceManager.runDiscoverySweep": "admin",
   "deviceManager.search": "baseline",

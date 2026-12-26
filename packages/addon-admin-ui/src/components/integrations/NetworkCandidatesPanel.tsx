@@ -28,6 +28,8 @@ import { setupIntegrationUrl } from '../../lib/add-device-targets'
 import type { ConfigUISchema } from '../../types/config-ui'
 import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
 import { AdoptedMark } from './AdoptedMark'
+import { DismissedProposals } from './DismissedProposals'
+import { OfferBlockNote } from './OfferBlockNote'
 import { ScanSubnetEditor } from './ScanSubnetEditor'
 import { type NetworkRow, type NetworkScan, useNetworkScan } from './use-network-scan'
 
@@ -215,6 +217,7 @@ export function ScanControls({
           )}
         </div>
       </CollapsibleCard>
+      <DismissedProposals proposals={scan.dismissed} onRestored={scan.refreshProposals} />
       {/* Outside the card: a failure stays visible while the section is collapsed. */}
       {scan.scanFailed && (
         <ErrorLine
@@ -268,7 +271,7 @@ export function ErrorLine({ text }: { readonly text: string }): ReactElement {
 }
 
 /**
- * The add action of a found row: Add, or Enter details when the provider needs a value it cannot
+ * The add action of a found row (none for one that cannot be added): Add, or Enter details when the provider needs a value it cannot
  * guess. Disabled until the hub's device list has answered, so a device that is already added is
  * never offered as new (D315).
  */
@@ -284,7 +287,7 @@ export function RowAddButton({
   readonly onPick: (row: NetworkRow) => void
 }): ReactElement | null {
   const { t } = useTranslation()
-  if (row.hit?.selectable === false) return null
+  if (row.hit?.selectable === false || row.block !== null) return null
   const asks = row.needsParams.length > 0
   return (
     <Button
@@ -336,13 +339,14 @@ function CandidateRow({
         {row.address !== null && (
           <p className="truncate font-mono text-caption text-foreground-subtle">{row.address}</p>
         )}
+        {row.block !== null && <OfferBlockNote block={row.block} onNavigate={onNavigate} />}
       </div>
-      {row.multiLens && !already && (
+      {row.multiLens && !already && row.block === null && (
         <Badge variant="info" size="sm" data-testid="multi-lens-hint">
           {t('integrations.addDeviceModal.mayBeMultiLens', 'May be multi-lens')}
         </Badge>
       )}
-      {already ? (
+      {row.block !== null ? null : already ? (
         <AdoptedMark deviceId={row.deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
       ) : (
         <RowAddButton row={row} busy={busy} devicesKnown={devicesKnown} onPick={onPick} />

@@ -1,6 +1,6 @@
 import { DeviceType, type DiscoveryHit } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { setBrokerDevicesOnline, type OfflineTarget } from '../esphome-broker-devices.js'
+import { type OfflineTarget, setBrokerDevicesOnline } from '../esphome-broker-devices.js'
 import {
   boardCandidates,
   boardsFromHits,
@@ -50,7 +50,7 @@ describe('ESPHome mDNS discovery', () => {
 
   it('turns a hit into a pickable candidate and skips a configured host', () => {
     const hit = boardHit('192.0.2.30', 'kitchen._esphomelib._tcp.local', 'kitchen.local', 6053)
-    expect(boardCandidates([hit], [])).toEqual([
+    expect(boardCandidates([hit], [])).toMatchObject([
       {
         stableId: 'esphome:kitchen',
         type: DeviceType.Container,
@@ -75,6 +75,22 @@ describe('ESPHome mDNS discovery', () => {
       system: 'esphome',
       uniqueId: '3aa912f8ab01',
     })
+  })
+
+  it('declares the MAC, name and address a board announced', () => {
+    const [board] = boardCandidates(
+      [boardHit('192.0.2.50', 'attic', 'attic.local', 6053, { mac: 'aabbccddee01' })],
+      [],
+    )
+    expect(board?.identifiers?.mac?.map((m) => m.value)).toEqual(['aa:bb:cc:dd:ee:01'])
+    expect(board?.identifiers?.ip?.value).toBe('192.0.2.50')
+    expect(board?.identifiers?.hostname?.value).toBe('attic')
+  })
+
+  it('declares no MAC for a board that announced none', () => {
+    const [board] = boardCandidates([boardHit('192.0.2.51', 'shed', 'shed.local', 6053)], [])
+    expect(board?.identifiers?.mac).toBeUndefined()
+    expect(board?.identifiers?.ip?.value).toBe('192.0.2.51')
   })
 
   it('asks for the key of an encrypted board only', () => {

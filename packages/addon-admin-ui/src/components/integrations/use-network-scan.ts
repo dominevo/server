@@ -7,6 +7,8 @@
  * Every answer is kept apart from "nothing": a query that has not answered is `pending`, one that
  * failed is `failed`, and only an answered query that is empty may be shown as empty (D315).
  */
+
+import type { DiscoveryProposal } from '@dominevo/types'
 import {
   useDeviceManagerAdoptDevice,
   useDeviceManagerAdoptionStartJob,
@@ -18,6 +20,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import type { ConfigUISchema } from '../../types/config-ui'
+import { dismissedOf } from './DismissedProposals'
 import { needsIntegrationSetup } from './integration-setup-seed'
 import {
   type AdoptionEntry,
@@ -44,6 +47,10 @@ export interface NetworkScan {
   readonly scanAnswered: boolean
   readonly runScan: () => void
   readonly proposals: AnswerState
+  /** What was dismissed among the proposals of this integration. */
+  readonly dismissed: readonly DiscoveryProposal[]
+  /** Read both proposal lists again. */
+  readonly refreshProposals: () => void
   /** Which devices the hub already holds: unknown until it answers, so a row cannot yet read "not added". */
   readonly devices: AnswerState
   readonly busy: ReadonlySet<string>
@@ -86,7 +93,21 @@ export function useNetworkScan({
   const [scanParams, setScanParams] = useState<Record<string, unknown>>({})
   const scan = useDeviceManagerDiscoverProvider()
 
-  const proposalsQuery = useDeviceManagerListDiscoveryProposals({}, { enabled })
+  const proposalsQuery = useDeviceManagerListDiscoveryProposals({ integrationId }, { enabled })
+  const dismissedQuery = useDeviceManagerListDiscoveryProposals(
+    { integrationId, dismissed: true },
+    { enabled },
+  )
+  const { refetch: refetchOpen } = proposalsQuery
+  const { refetch: refetchDismissed } = dismissedQuery
+  const refreshProposals = useCallback(() => {
+    void refetchOpen()
+    void refetchDismissed()
+  }, [refetchOpen, refetchDismissed])
+  const dismissed = useMemo(
+    () => dismissedOf(dismissedQuery.data?.proposals).filter((p) => p.addonId === addonId),
+    [dismissedQuery.data, addonId],
+  )
   const devicesQuery = useDeviceManagerListAll({ projection: 'slim' }, { enabled })
 
   const adoptDevice = useDeviceManagerAdoptDevice()
@@ -102,7 +123,10 @@ export function useNetworkScan({
     // integration to set up (a console, a host) belongs to the Integrations page, never here.
     const proposals = (proposalsQuery.data?.proposals ?? [])
       .filter((p) => p.addonId === addonId && !needsIntegrationSetup(p.candidate))
-      .map((p) => ({ id: p.id, candidate: p.candidate }))
+      .map((p) => ({
+        id: p.id,
+        candidate: { ...p.candidate, addedAs: p.addedAs, target: p.target },
+      }))
     const devices = devicesQuery.data ?? []
     return mergeNetworkCandidates<NetworkHit>({
       adoption,
@@ -115,8 +139,8 @@ export function useNetworkScan({
 
   const runScan = useCallback(() => {
     setError(null)
-    scan.mutate({ addonId, params: scanParams })
-  }, [scan, addonId, scanParams])
+    scan.mutate({ addonId, integrationId, params: scanParams })
+  }, [scan, addonId, integrationId, scanParams])
 
   const withBusy = useCallback(
     async (key: string, work: () => Promise<void>) => {
@@ -186,6 +210,8 @@ export function useNetworkScan({
     scanAnswered: scan.data !== undefined,
     runScan,
     proposals: enabled ? answerOf(proposalsQuery) : 'answered',
+    dismissed,
+    refreshProposals,
     devices: enabled ? answerOf(devicesQuery) : 'answered',
     busy,
     added,

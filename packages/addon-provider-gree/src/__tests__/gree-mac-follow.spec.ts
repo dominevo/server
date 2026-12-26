@@ -75,6 +75,8 @@ describe('buildGreeProposals', () => {
       name: 'Bedroom',
     })
     expect(candidate?.alreadyOnboarded).toBeUndefined()
+    expect(candidate?.identifiers?.mac?.map((m) => m.value)).toEqual(['aa:bb:cc:dd:ee:02'])
+    expect(candidate?.identifiers?.ip?.value).toBe('198.51.100.20')
   })
 
   it('recognises an owned AC by MAC', () => {

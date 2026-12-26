@@ -189,6 +189,11 @@ const DiscoveryCandidateSchema = z.object({
    * providers found the same one, or that it is already a device. Absent = nothing was read.
    */
   identifiers: DeviceIdentifiersSchema.optional(),
+  /**
+   * The integration this candidate was found THROUGH (a device behind a connection): it can be added
+   * to that one only. Absent = a device reached by itself, and the hub decides where it goes (D1256).
+   */
+  integrationId: z.string().optional(),
 })
 
 /**

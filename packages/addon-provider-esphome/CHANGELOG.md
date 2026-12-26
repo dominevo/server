@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A system backup no longer carries the ESPHome Builder toolchain environments (builder/envs); the builder config stays backed up.
 - An ESPHome board added by hand with a .local hostname now connects: the name is resolved with an mDNS query before each connection attempt.
 - A board is now dialled on its IP first with its .local name as the fallback, the working address is learned and saved on connect, the device details show the board IP, and its web UI link keeps working while it is offline
+- Boards found on the network carry their MAC address, name and address, so the hub recognises one that another integration already added.
 
 ### Removed
 

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue knows the list a notification carries to a notifier
+- The API catalogue knows how to restore a dismissed device found on the network and how to list the found devices of one integration.
 
 ## [0.1.91] - 2026-12-26
 

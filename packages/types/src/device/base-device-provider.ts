@@ -69,6 +69,9 @@ export interface DiscoveryCandidate {
   readonly playsVideo?: boolean
   /** What the found device is, as a device would declare it (D1059). */
   readonly identifiers?: DeviceIdentifiers
+  /** The integration it was found THROUGH: it can be added to that one only. Absent = the hub
+   *  decides (D1256). */
+  readonly integrationId?: string
 }
 
 /** Where an operator's create request came from, for a provider with several integrations. */

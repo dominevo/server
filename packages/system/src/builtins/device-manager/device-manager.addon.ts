@@ -143,7 +143,8 @@ import { DeviceTombstoneStore } from './device-tombstone-store.js'
 import { getDeviceUse } from './device-use.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
-import { DiscoveryProposalStore, type ProposalOwnership } from './discovery-proposal-store.js'
+import { DiscoveryOffers } from './discovery-offers.js'
+import { DiscoveryProposalStore } from './discovery-proposal-store.js'
 import {
   FeatureDeriver,
   IN_PROCESS_CONNECTION,
@@ -1038,18 +1039,6 @@ export class DeviceManagerAddon extends BaseAddon {
       logger: this.ctx.logger.child('identity-links'),
     })
     const proposalStore = DiscoveryProposalStore.of(records)
-    const proposalOwnership = async (): Promise<ProposalOwnership> => ({
-      deviceStableIds: new Set((await deviceRows.listAll()).map((r) => r.meta.stableId)),
-      integrationOriginIds: await this.discoveryDeps().originStableIds(),
-    })
-    const discoveryProposals = new DiscoveryProposalService({
-      store: proposalStore,
-      orchestrator: this.discoveryDeps(),
-      providerIds: () => this.listDiscoveryCapableProviderIds(),
-      requireProvider: (addonId) => this.requireDeviceProvider(addonId),
-      ownership: proposalOwnership,
-      logger: this.ctx.logger.child('discovery-proposals'),
-    })
 
     // Once per process, read-only: name every stored activation of a RETIRED
     // wrapper, even on a device nobody asks about (task 17 review M1). Not
@@ -1185,6 +1174,30 @@ export class DeviceManagerAddon extends BaseAddon {
 
     // Which integration owns a device (D1256): every door that adds one asks this.
     const owners = this.makeDeviceOwners(metaStore)
+    const offers = new DiscoveryOffers({
+      store: proposalStore,
+      owners,
+      devices: async () =>
+        (await deviceRows.listAll()).map(({ meta }) => ({
+          deviceId: meta.id,
+          addonId: meta.addonId,
+          stableId: meta.stableId,
+          name: meta.name,
+          integrationId: meta.integrationId ?? null,
+        })),
+      identities: () => identityIndex.declared(),
+      integrations: () => this.ctx.api.integrations.list.query(),
+      originStableIds: () => this.discoveryDeps().originStableIds(),
+      logger: this.ctx.logger.child('discovery-offers'),
+    })
+    const discoveryProposals = new DiscoveryProposalService({
+      store: proposalStore,
+      orchestrator: this.discoveryDeps(),
+      providerIds: () => this.listDiscoveryCapableProviderIds(),
+      requireProvider: (addonId) => this.requireDeviceProvider(addonId),
+      offers,
+      logger: this.ctx.logger.child('discovery-proposals'),
+    })
     const ownership = this.makeOwnershipRepair(owners, metaStore, records)
 
     // Dependency context the extracted provider-method modules
@@ -1222,6 +1235,7 @@ export class DeviceManagerAddon extends BaseAddon {
       requireDeviceOps,
       owners,
       ownership,
+      offers,
       get provider(): IDeviceManagerProvider {
         return provider
       },
@@ -1240,7 +1254,7 @@ export class DeviceManagerAddon extends BaseAddon {
       store: proposalStore,
       orchestrator: this.discoveryDeps(),
       providers: this.makeTvProviders(owners, tvLogger),
-      ownership: proposalOwnership,
+      offered: () => discoveryProposals.list(),
       // The same devices `media-cast` lists as targets.
       knownTvs: async () =>
         (await deviceRows.listAll())
@@ -1519,12 +1533,14 @@ export class DeviceManagerAddon extends BaseAddon {
           ...(input.subnets !== undefined ? { subnets: input.subnets } : {}),
         })
         return {
-          groups: outcomes.map((o) => ({
-            addonId: o.addonId,
-            label: this.discoveryProviderLabel(o.addonId),
-            candidates: o.candidates,
-            error: o.error,
-          })),
+          groups: await Promise.all(
+            outcomes.map(async (o) => ({
+              addonId: o.addonId,
+              label: this.discoveryProviderLabel(o.addonId),
+              candidates: await offers.scanned(o.addonId, o.candidates),
+              error: o.error,
+            })),
+          ),
         }
       },
       discoverProvider: async (input) => {
@@ -1534,11 +1550,22 @@ export class DeviceManagerAddon extends BaseAddon {
           ...(input.subnets !== undefined ? { subnets: input.subnets } : {}),
         })
         if (outcome?.error) throw new Error(outcome.error)
-        return { candidates: outcome?.candidates ?? [] }
+        return {
+          candidates: await offers.scanned(
+            input.addonId,
+            outcome?.candidates ?? [],
+            input.integrationId,
+          ),
+        }
       },
-      listDiscoveryProposals: async () => ({ proposals: await discoveryProposals.list() }),
+      listDiscoveryProposals: async (input) => ({
+        proposals: await discoveryProposals.list(input),
+      }),
       dismissDiscoveryProposal: async (input) => ({
         dismissed: await discoveryProposals.dismiss(input.id),
+      }),
+      restoreDiscoveryProposal: async (input) => ({
+        restored: await discoveryProposals.restore(input.id),
       }),
       reportDiscoveryObservations: (input) =>
         discoveryProposals.reportObservations(input.observations),

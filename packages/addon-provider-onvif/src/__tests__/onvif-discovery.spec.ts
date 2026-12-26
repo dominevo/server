@@ -51,6 +51,19 @@ describe('ONVIF discovery classification', () => {
     expect(onvifCamerasFromHits([other, plain])).toEqual([])
   })
 
+  it('declares the address, and the MAC only when the answer carries one', () => {
+    const announced = wsd('192.0.2.14', {
+      scopes: ['onvif://www.onvif.org/MAC/AA:BB:CC:DD:EE:14'],
+    })
+    const [withMac, without] = mapOnvifDiscoveryToCandidates(
+      onvifCamerasFromHits([announced, wsd('192.0.2.15')]),
+    )
+    expect(withMac?.identifiers?.mac?.map((m) => m.value)).toEqual(['aa:bb:cc:dd:ee:14'])
+    expect(withMac?.identifiers?.ip?.value).toBe('192.0.2.14')
+    expect(without?.identifiers?.mac).toBeUndefined()
+    expect(without?.identifiers?.ip?.value).toBe('192.0.2.15')
+  })
+
   it('keeps one camera per host', () => {
     expect(onvifCamerasFromHits([wsd('192.0.2.10'), wsd('192.0.2.10')])).toHaveLength(1)
   })

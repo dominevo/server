@@ -24,5 +24,7 @@ export interface DiscoveredOnvifCamera {
   readonly model?: string
   readonly firmwareVersion?: string
   readonly hardwareId?: string
+  /** The MAC the WS-Discovery answer carries, when it carries one. */
+  readonly mac?: string
   readonly scopes?: readonly string[]
 }

@@ -4,29 +4,28 @@
  *
  * Nothing is stored here: a search records what it found as proposals, and a read filters them by
  * when they were last seen. One TV found by two add-ons is one entry, and a TV that is a device
- * already is none, when their identifiers prove it (`sameTv`); in doubt both are shown.
+ * already is none, when their identifiers prove it (`SameDevices`); in doubt both are shown.
  */
 import {
   type AddFoundTvRefusal,
   type AddFoundTvResult,
-  type DeviceIdentifiers,
   DeviceType,
   type DiscoveryProposal,
   errMsg,
   type FoundTv,
   type IScopedLogger,
-  isSameAddonId,
+  type OfferedProposal,
   readErrorI18n,
   type TvProviderAvailability,
   type TvSearch,
 } from '@dominevo/types'
-import { isProvenSame } from './device-identity-index.js'
 import {
   type DiscoveryOrchestratorDeps,
   discoverProviders,
   type ProviderDiscoveryOutcome,
 } from './discovery-orchestrator.js'
-import type { DiscoveryProposalStore, ProposalOwnership } from './discovery-proposal-store.js'
+import type { DiscoveryProposalStore } from './discovery-proposal-store.js'
+import { type AddonView, type DeclaredDevice, SameDevices } from './same-device.js'
 import type { TvProviderCensus, TvProviders } from './tv-providers.js'
 
 /** Past this an answer says nothing of what is on the network now. */
@@ -35,18 +34,14 @@ export const TV_SEARCH_FRESH_MS: number = 5 * 60_000
 export const TV_SEARCH_DEADLINE_MS: number = 120_000
 
 /** A device a film can be played on. */
-export interface KnownTv {
-  readonly deviceId: number
-  readonly addonId: string
-  readonly stableId: string
-  readonly identifiers: DeviceIdentifiers | null
-}
+export type KnownTv = DeclaredDevice
 
 export interface TvSearchDeps {
-  readonly store: Pick<DiscoveryProposalStore, 'observe' | 'listReadable' | 'listVisible'>
+  readonly store: Pick<DiscoveryProposalStore, 'observe' | 'listReadable'>
   readonly orchestrator: DiscoveryOrchestratorDeps
   readonly providers: Pick<TvProviders, 'census' | 'stateOf'>
-  readonly ownership: () => Promise<ProposalOwnership>
+  /** The proposals as the operator is offered them. */
+  readonly offered: () => Promise<readonly OfferedProposal[]>
   readonly knownTvs: () => Promise<readonly KnownTv[]>
   readonly addonName: (addonId: string) => Promise<string>
   readonly adopt: (proposal: DiscoveryProposal) => Promise<{ readonly id: number }>
@@ -100,60 +95,17 @@ function availabilityOf(census: TvProviderCensus): TvProviderAvailability {
   return census.off.length > 0 ? 'off' : 'none'
 }
 
-/** A TV as one add-on has it: a device of it, or something it found. */
-interface TvOfAddon {
-  readonly addonId: string
-  readonly stableId: string
-  readonly deviceId: number | null
-  /** As the device declared it, and as the network last showed it. */
-  readonly identities: readonly DeviceIdentifiers[]
-}
-
-function isOf(
-  { addonId, candidate }: DiscoveryProposal,
-  tv: Pick<TvOfAddon, 'addonId' | 'stableId'>,
-): boolean {
-  return addonId === tv.addonId && candidate.stableId === tv.stableId
-}
-
-function asFound({ addonId, candidate }: DiscoveryProposal): TvOfAddon {
-  const { stableId, identifiers } = candidate
-  return {
-    addonId,
-    stableId,
-    deviceId: null,
-    identities: identifiers === undefined ? [] : [identifiers],
-  }
-}
-
-function tvOf(proposal: DiscoveryProposal, all: readonly TvOfAddon[]): TvOfAddon {
-  return all.find((tv) => isOf(proposal, tv)) ?? asFound(proposal)
-}
-
-/**
- * Another add-on's view of the same TV. Two finds of ONE add-on are two TVs whatever they share, and
- * for that reason a match with two of them proves neither.
- */
-function sameTv(x: TvOfAddon, y: TvOfAddon, all: readonly TvOfAddon[]): boolean {
-  const proven = (a: TvOfAddon, b: TvOfAddon): boolean =>
-    !isSameAddonId(a.addonId, b.addonId) &&
-    a.identities.some((one) => b.identities.some((other) => isProvenSame(one, other)))
-  const isOnly = (a: TvOfAddon, b: TvOfAddon): boolean =>
-    all.filter((c) => isSameAddonId(c.addonId, b.addonId) && proven(a, c)).length === 1
-  return proven(x, y) && isOnly(x, y) && isOnly(y, x)
-}
-
 interface Find {
-  readonly proposal: DiscoveryProposal
-  readonly tv: TvOfAddon
+  readonly proposal: OfferedProposal
+  readonly tv: AddonView
 }
 
 /** One entry per TV: a find joins the first group that holds a match. */
-function groupByTv(finds: readonly Find[], all: readonly TvOfAddon[]): readonly Find[][] {
+function groupByTv(finds: readonly Find[], all: SameDevices): readonly Find[][] {
   const groups: Find[][] = []
   for (const find of finds) {
     const [first, ...others] = groups.filter((group) =>
-      group.some((other) => sameTv(other.tv, find.tv, all)),
+      group.some((other) => all.same(other.tv, find.tv)),
     )
     if (first === undefined) {
       groups.push([find])
@@ -312,8 +264,7 @@ export class TvSearchService {
   private async found(): Promise<readonly FoundTv[] | null> {
     const { answer } = this
     if (answer === null || this.now() - answer.at > TV_SEARCH_FRESH_MS) return null
-    const visible = await this.deps.store.listVisible(await this.deps.ownership())
-    const seen = visible.filter(
+    const seen = (await this.deps.offered()).filter(
       (p) =>
         answer.addonIds.has(p.addonId) &&
         p.lastSeenAt >= answer.since &&
@@ -321,14 +272,16 @@ export class TvSearchService {
     )
     if (seen.length === 0) return []
     const all = await this.allTvs()
-    const devices = all.filter((tv) => tv.deviceId !== null)
-    const finds = seen.map((proposal) => ({ proposal, tv: tvOf(proposal, all) }))
+    const finds = seen.map((proposal) => ({ proposal, tv: all.viewOf(proposal) }))
     const offered = groupByTv(finds, all)
       .filter(
         (group) =>
           !group.some(
             ({ proposal, tv }) =>
-              proposal.candidate.playsVideo === false || devices.some((d) => sameTv(tv, d, all)),
+              proposal.candidate.playsVideo === false ||
+              all.deviceOf(tv) !== null ||
+              // A device no film can be played on, added by another add-on: the add is refused.
+              proposal.addedAs !== null,
           ),
       )
       .flatMap((group) => representative(group.map((find) => find.proposal)) ?? [])
@@ -347,23 +300,12 @@ export class TvSearchService {
   }
 
   /** The TVs that are devices, and the finds that are not. */
-  private async allTvs(): Promise<readonly TvOfAddon[]> {
+  private async allTvs(): Promise<SameDevices> {
     const [devices, proposals] = await Promise.all([
       this.deps.knownTvs(),
       this.deps.store.listReadable(),
     ])
-    // A device just added has declared nothing yet, and one that is off may have an old address.
-    const known = devices.map((device) => {
-      const find = proposals.find((p) => isOf(p, device))
-      return {
-        ...device,
-        identities: [device.identifiers, find?.candidate.identifiers].flatMap((i) => i ?? []),
-      }
-    })
-    return [
-      ...known,
-      ...proposals.filter((p) => !devices.some((device) => isOf(p, device))).map(asFound),
-    ]
+    return SameDevices.of(devices, proposals)
   }
 
   // ── Adding one ─────────────────────────────────────────────────────
@@ -400,10 +342,8 @@ export class TvSearchService {
 
   private async deviceOf(proposal: DiscoveryProposal): Promise<number | null> {
     const all = await this.allTvs()
-    const tv = tvOf(proposal, all)
-    return (
-      tv.deviceId ?? all.find((d) => d.deviceId !== null && sameTv(tv, d, all))?.deviceId ?? null
-    )
+    const tv = all.viewOf(proposal)
+    return tv.deviceId ?? all.deviceOf(tv)?.deviceId ?? null
   }
 
   private refuse(id: string, reason: AddFoundTvRefusal, error?: string): AddFoundTvResult {

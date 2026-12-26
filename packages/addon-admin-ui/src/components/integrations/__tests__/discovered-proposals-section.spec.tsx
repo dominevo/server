@@ -4,10 +4,18 @@
  * go through the existing adoption mutation and the dismiss mutation.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 interface FakeProposal {
+  readonly dismissed?: boolean
+  readonly target?: { readonly kind: string; readonly name?: string; readonly enabled?: boolean }
+  readonly addedAs?: {
+    readonly deviceId: number
+    readonly name: string
+    readonly integration: string | null
+  } | null
   readonly id: string
   readonly addonId: string
   readonly candidate: {
@@ -19,7 +27,10 @@ interface FakeProposal {
   }
 }
 
-const state: { proposals: FakeProposal[] | undefined } = { proposals: undefined }
+const state: { proposals: FakeProposal[] | undefined; dismissed: FakeProposal[] } = {
+  proposals: undefined,
+  dismissed: [],
+}
 interface AdoptAnswer {
   readonly id: number
   readonly name: string
@@ -33,6 +44,7 @@ const adoptMutate = vi.fn(
   async (_input: unknown): Promise<AdoptAnswer> => ({ id: 1, name: 'Board', integration: null }),
 )
 const dismissMutate = vi.fn(async (_input: unknown) => ({ dismissed: true }))
+const restoreMutate = vi.fn(async (_input: unknown) => ({ restored: true }))
 const refetch = vi.fn()
 
 vi.mock('@dominevo/ui-library', async () => {
@@ -40,12 +52,16 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     ...actual,
-    useDeviceManagerListDiscoveryProposals: () => ({
-      data: state.proposals === undefined ? undefined : { proposals: state.proposals },
+    useDeviceManagerListDiscoveryProposals: (input: { dismissed?: boolean }) => ({
+      data:
+        state.proposals === undefined
+          ? undefined
+          : { proposals: input.dismissed === true ? state.dismissed : state.proposals },
       refetch,
     }),
     useDeviceManagerAdoptDevice: () => ({ mutateAsync: adoptMutate }),
     useDeviceManagerDismissDiscoveryProposal: () => ({ mutateAsync: dismissMutate }),
+    useDeviceManagerRestoreDiscoveryProposal: () => ({ mutateAsync: restoreMutate }),
   }
 })
 
@@ -182,5 +198,88 @@ describe('discovered proposals', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Adopt' }))
     await screen.findByRole('status')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  describe('what cannot be added', () => {
+    const inRouter = (ui: ReactNode): ReactElement => <MemoryRouter>{ui}</MemoryRouter>
+    const elsewhere: FakeProposal = {
+      ...proposal(1),
+      target: { kind: 'integration', name: 'Boards', enabled: true },
+      addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Cameras' },
+    }
+    const off: FakeProposal = {
+      ...proposal(2),
+      target: { kind: 'integration', name: 'Boards', enabled: false },
+      addedAs: null,
+    }
+    const open: FakeProposal = {
+      ...proposal(3),
+      target: { kind: 'integration', name: 'Boards', enabled: true },
+      addedAs: null,
+    }
+
+    it('shows a device another integration already added, linked, and without Adopt', () => {
+      state.proposals = [elsewhere]
+      render(inRouter(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />))
+      const row = screen.getByTestId('discovery-proposal')
+      const link = within(row).getByRole('link', {
+        name: 'Already added as Hall camera (Cameras)',
+      })
+      expect(link.getAttribute('href')).toContain('12')
+      expect(within(row).queryByRole('button', { name: 'Adopt' })).toBeNull()
+      expect(within(row).getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+    })
+
+    it('names no integration when the device has none', () => {
+      state.proposals = [
+        { ...elsewhere, addedAs: { deviceId: 12, name: 'Hall camera', integration: null } },
+      ]
+      render(inRouter(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />))
+      expect(screen.getByRole('link', { name: 'Already added as Hall camera' })).toBeTruthy()
+    })
+
+    it('says the integration is off, without Adopt', () => {
+      state.proposals = [off]
+      render(inRouter(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />))
+      const row = screen.getByTestId('discovery-proposal')
+      expect(row.textContent).toContain('The integration Boards is off')
+      expect(within(row).queryByRole('button', { name: 'Adopt' })).toBeNull()
+    })
+
+    it('the pill counts only what can be added', () => {
+      state.proposals = [elsewhere, off, open]
+      const { rerender } = render(<Pill />)
+      expect(screen.getByTestId('discovery-pill').textContent).toBe('1')
+      state.proposals = [elsewhere, off]
+      rerender(<Pill />)
+      expect(screen.queryByTestId('discovery-pill')).toBeNull()
+    })
+  })
+
+  describe('dismissed proposals', () => {
+    it('are listed on request and can be restored, also when nothing else was found', async () => {
+      state.proposals = []
+      state.dismissed = [{ ...proposal(5), dismissed: true }]
+      render(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />)
+      expect(screen.queryByText('Board 5')).toBeNull()
+      fireEvent.click(screen.getByText('Dismissed (1)'))
+      expect(screen.getByText('Board 5')).toBeTruthy()
+      refetch.mockClear()
+      fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+      await vi.waitFor(() =>
+        expect(restoreMutate).toHaveBeenCalledWith({ id: 'provider-esphome::esp-5' }),
+      )
+      // Both lists are read again: the row leaves one and returns to the other.
+      await vi.waitFor(() => expect(refetch).toHaveBeenCalledTimes(2))
+      state.dismissed = []
+    })
+
+    it('a hub that does not know the question lists nothing as dismissed', () => {
+      state.proposals = [proposal(1)]
+      state.dismissed = [proposal(1)]
+      render(<DiscoveredProposalsSection onSetupIntegration={vi.fn()} />)
+      expect(screen.queryByText(/^Dismissed/)).toBeNull()
+      state.dismissed = []
+    })
   })
 })

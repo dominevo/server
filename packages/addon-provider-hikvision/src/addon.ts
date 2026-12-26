@@ -25,11 +25,11 @@ import {
 import { type ClipService, createClipService } from './clips/clip-service.js'
 import { HIKVISION_ADDON_ID, HikvisionCamera, hikvisionCameraSchema } from './hikvision-camera.js'
 import {
-  type DiscoveredHikvisionCamera,
   HIKVISION_DISCOVERY_MODES,
   hikvisionFromHttpHits,
   hikvisionFromWsdHits,
   mapHikvisionDiscoveryToCandidates,
+  oneHikvisionPerHost,
   type OnboardedHikvisionCamera,
   slugifyHikvisionHost,
 } from './hikvision-discovery.js'
@@ -455,9 +455,7 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
       input.hits,
       password.length > 0 ? { username, password } : null,
     )
-    const byHost = new Map<string, DiscoveredHikvisionCamera>()
-    for (const cam of [...ws, ...http]) if (!byHost.has(cam.host)) byHost.set(cam.host, cam)
-    const cameras = [...byHost.values()]
+    const cameras = oneHikvisionPerHost([...ws, ...http])
     this.ctx.logger.info('Hikvision discovery classified', {
       meta: { count: cameras.length, ws: ws.length, httpConfirmed: http.length },
     })

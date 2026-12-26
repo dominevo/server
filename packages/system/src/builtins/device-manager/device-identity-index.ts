@@ -105,6 +105,14 @@ function keysOf(identifiers: DeviceIdentifiers | null): readonly string[] {
   return out
 }
 
+/** The keys of one declaration that can prove, with another, which device it is. */
+export function strongKeysOf(identifiers: DeviceIdentifiers | null): readonly string[] {
+  return keysOf(identifiers).filter((key) => {
+    const parsed = parseKey(key)
+    return parsed !== null && identifierStrength(parsed.key) === 'strong'
+  })
+}
+
 function isIdentifierKind(value: string): value is DeviceIdentifierKey {
   return DEVICE_IDENTIFIER_KEYS.some((k) => k === value)
 }
@@ -375,6 +383,13 @@ export class DeviceIdentityIndex implements DeviceRowObserver {
     return pairs.map((p) =>
       (perTarget.get(p.b.deviceId) ?? 0) > 1 ? { ...p, confidence: 'proposal' } : p,
     )
+  }
+
+  /** Every device with what it declared; null until the index has loaded (D315). */
+  declared():
+    | readonly Pick<IndexedDevice, 'deviceId' | 'addonId' | 'stableId' | 'identifiers'>[]
+    | null {
+    return this.pending === null ? [...this.devices.values()] : null
   }
 
   private changed(): void {

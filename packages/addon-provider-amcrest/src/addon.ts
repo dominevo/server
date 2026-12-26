@@ -31,8 +31,8 @@ import {
   AMCREST_DISCOVERY_MODES,
   amcrestFromHttpHits,
   amcrestFromWsdHits,
-  type DiscoveredAmcrestCamera,
   mapAmcrestDiscoveryToCandidates,
+  oneAmcrestPerHost,
   type OnboardedAmcrestCamera,
   slugifyAmcrestHost,
 } from './amcrest-discovery.js'
@@ -410,9 +410,7 @@ export class AmcrestProviderAddon extends BaseDeviceProvider {
       input.hits,
       password.length > 0 ? { username, password } : null,
     )
-    const byHost = new Map<string, DiscoveredAmcrestCamera>()
-    for (const cam of [...ws, ...http]) if (!byHost.has(cam.host)) byHost.set(cam.host, cam)
-    const cameras = [...byHost.values()]
+    const cameras = oneAmcrestPerHost([...ws, ...http])
     this.ctx.logger.info('Amcrest discovery classified', {
       meta: { count: cameras.length, ws: ws.length, httpConfirmed: http.length },
     })

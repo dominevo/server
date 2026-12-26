@@ -3,6 +3,7 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
+  normaliseIdentifiers,
 } from '@dominevo/types'
 import { AmcrestCgiClient } from './amcrest-cgi-client.js'
 
@@ -12,6 +13,10 @@ export interface DiscoveredAmcrestCamera {
   readonly port: number
   readonly name?: string
   readonly model?: string
+  /** The MAC the WS-Discovery answer carries, when it carries one. */
+  readonly mac?: string
+  /** Read by the confirming call of an HTTP hit. */
+  readonly serialNumber?: string
 }
 
 const CGI_PORT = 80
@@ -71,11 +76,13 @@ export function amcrestFromWsdHits(
     if (!named.some((t) => VENDOR_NEEDLES.some((n) => t.includes(n)))) continue
     const name = scopeValue(wsd.scopes, 'name')
     const model = scopeValue(wsd.scopes, 'hardware')
+    const mac = scopeValue(wsd.scopes, 'MAC')
     out.set(hit.host, {
       host: hit.host,
       port: portOfXaddr(wsd.xaddrs),
       ...(name !== undefined ? { name } : {}),
       ...(model !== undefined ? { model } : {}),
+      ...(mac !== undefined ? { mac } : {}),
     })
   }
   return [...out.values()]
@@ -113,13 +120,31 @@ export async function amcrestFromHttpHits(
       try {
         const info = await client.getDeviceInfo()
         if (info.deviceType === null || info.serialNumber === null) return
-        found.push({ host, port: CGI_PORT, name: info.deviceType, model: info.deviceType })
+        found.push({
+          host,
+          port: CGI_PORT,
+          name: info.deviceType,
+          model: info.deviceType,
+          serialNumber: info.serialNumber,
+        })
       } catch {
         // unreachable, bad credentials or not CGI: not a camera we can offer
       }
     }),
   )
   return found
+}
+
+/**
+ * One camera per host. The first answer wins; a later one only adds what the first did
+ * not say, so a camera that answered both probes keeps the serial the second one read.
+ */
+export function oneAmcrestPerHost(
+  cameras: readonly DiscoveredAmcrestCamera[],
+): readonly DiscoveredAmcrestCamera[] {
+  const byHost = new Map<string, DiscoveredAmcrestCamera>()
+  for (const cam of cameras) byHost.set(cam.host, { ...cam, ...byHost.get(cam.host) })
+  return [...byHost.values()]
 }
 
 /** Flatten a host into a flat row-key slug — must match `generateStableId`'s host fallback so a
@@ -189,6 +214,12 @@ export function mapAmcrestDiscoveryToCandidates(
         ...(username ? { username } : {}),
         ...(password ? { password } : {}),
       },
+      identifiers: normaliseIdentifiers({
+        mac: c.mac,
+        host: c.host,
+        serial:
+          c.serialNumber !== undefined ? { manufacturer: 'Amcrest', serial: c.serialNumber } : null,
+      }).identifiers,
       ...(match !== undefined
         ? { alreadyOnboarded: true, onboardedDeviceId: match.deviceId, onboardedName: match.name }
         : {}),
