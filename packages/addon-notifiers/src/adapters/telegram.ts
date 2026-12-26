@@ -186,7 +186,10 @@ const clickLineOf = ({ clickUrl }: BesideBody): string =>
 /** The title and the link stand in the text, and the text is a caption when a file goes with it. */
 function blocksLimit(beside: BesideBody): BlocksTextLimit {
   const most = beside.attachments.length > 0 ? CAPTION_MAX_LEN : MESSAGE_MAX_LEN
-  return { max: most - titleLineOf(beside).length - clickLineOf(beside).length }
+  // "After entities parsing": of a title and a link, what somebody reads, each once.
+  const title = beside.title ? beside.title.length + 1 : 0
+  const link = beside.clickUrl === null ? 0 : beside.clickUrl.length + 1
+  return { max: most - title - link, unit: 'shown' }
 }
 
 /** Inline keyboard rows built from url-bearing actions (already capped by the engine). */

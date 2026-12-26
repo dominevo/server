@@ -40,9 +40,9 @@ export interface BlockWithin<Block> {
   readonly block?: Block
   /** The rows left out. */
   readonly left: number
-  /** The characters of what is kept. */
+  /** The bytes of what is kept, as JSON. */
   readonly used: number
-  /** The characters of every urgent row the block was sent with. */
+  /** The bytes of every urgent row the block was sent with, and of their sections. */
   readonly urgent: number
 }
 
@@ -80,7 +80,7 @@ export interface NotificationBlockKind<Block> {
   readonly draw: (block: Block, head: string, pages: BlockPages) => DrawnBlock
   /** The block as text, without a word of its own: it is in whatever language its data is. */
   readonly say: (block: Block) => readonly SaidSection[]
-  /** The block with whole rows of about `max` characters, the urgent ones kept first. */
+  /** The block with whole rows of about `max` bytes of JSON, the urgent ones kept first. */
   readonly within: (block: Block, max: number) => BlockWithin<Block>
   /** What the closed notification says of it. `leads` = it is the first block of the message. */
   readonly close: (block: Block, leads: boolean) => ClosedBlock

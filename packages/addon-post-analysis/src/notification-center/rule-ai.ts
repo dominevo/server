@@ -113,12 +113,12 @@ export const NC_RULE_AI_WORDS_FALLBACK = 24
  *
  * | kind (declared `bodyMaxLen`) | words |
  * | --- | --- |
- * | (legacy 500-char push) | 12 |
+ * | zentik (500) | 12 |
  * | pushover (1024) | 24 |
  * | discord (2000) | 36 |
  * | home-assistant (3500) | 46 |
  * | ntfy · gotify · telegram · whatsapp (4096) | 48 |
- * | webhook · zentik (1 000 000) | 120 |
+ * | webhook (1 000 000) | 120 |
  *
  * Which is the operator's sentence, arrived at from a declared number: a push
  * notification is truncated by the screen and wants few words; a webhook or a

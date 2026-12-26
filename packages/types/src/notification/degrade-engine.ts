@@ -153,13 +153,16 @@ function splitBody(body: string, maxLen: number): string[] {
   return parts
 }
 
-/** What a kind sends in the same field as the body, or that changes which field it is. */
-export type BesideBody = Pick<PreparedNotification, 'title' | 'clickUrl' | 'attachments'>
+/** Everything a kind sends beside the body: it may stand in the same field, or share its limit. */
+export type BesideBody = Omit<
+  PreparedNotification,
+  'body' | 'plainBody' | 'blocks' | 'format' | 'bodyParts' | 'renderedAs'
+>
 
 export interface PrepareOptions {
   /**
    * The room the blocks have, for a kind whose limit covers more than the body (a title line, a
-   * caption) or counts bytes. Absent = `caps.bodyMaxLen` characters.
+   * caption, a whole push) or counts something else. Absent = `caps.bodyMaxLen` characters.
    */
   readonly blocksLimit?: (beside: BesideBody) => BlocksTextLimit
 }
@@ -188,7 +191,7 @@ function saidBody(
     ...(format === 'html'
       ? { plainBody: writeNotificationBlocks(blocks, { ...limit, left, more }).text }
       : {}),
-    truncated: written.left > 0,
+    truncated: written.cut,
   }
 }
 
@@ -328,7 +331,19 @@ export function prepareNotification(
   if (!titleDelivered && n.title !== undefined) dropped.push('title')
 
   // ── Body ────────────────────────────────────────────────────────
-  const beside: BesideBody = { ...(title !== undefined ? { title } : {}), clickUrl, attachments }
+  const beside: BesideBody = {
+    ...(title !== undefined ? { title } : {}),
+    level,
+    attachments,
+    actions,
+    clickUrl,
+    sound,
+    ttl,
+    tag,
+    ...(n.category !== undefined ? { category: n.category } : {}),
+    ...(n.deviceId !== undefined ? { deviceId: n.deviceId } : {}),
+    ...(n.delivery !== undefined ? { delivery: n.delivery } : {}),
+  }
   const { format, bodyParts, plainBody, truncated } =
     said === undefined
       ? writtenBody(caps, n, bodyDelivered)
@@ -347,18 +362,8 @@ export function prepareNotification(
     body: bodyParts[0] ?? '',
     ...(plainBody !== undefined ? { plainBody } : {}),
     ...(bodyDelivered && n.blocks !== undefined ? { blocks: n.blocks } : {}),
-    ...(title !== undefined ? { title } : {}),
+    ...beside,
     format,
-    level,
-    attachments,
-    actions,
-    clickUrl,
-    sound,
-    ttl,
-    tag,
-    ...(n.category !== undefined ? { category: n.category } : {}),
-    ...(n.deviceId !== undefined ? { deviceId: n.deviceId } : {}),
-    ...(n.delivery !== undefined ? { delivery: n.delivery } : {}),
     bodyParts,
     renderedAs,
   }

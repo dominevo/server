@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Of two arms asked close together the last one asked wins, and a disarm or a trigger that lands while the openings are being read is no longer undone by the arm (#1550)
 - An arm dropped because the alarm changed while the openings were read closes no cover and locks no door (#1550)
 - A list an addon sends without a text of its own reaches email, chat and push notifiers row by row in their own format, not as one text cut for all of them
+- The default length of an AI description for a Zentik target is 12 words, for the 500 characters that service takes
 
 ## [0.1.99] - 2026-12-26
 

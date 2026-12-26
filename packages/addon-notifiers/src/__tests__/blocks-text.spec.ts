@@ -20,6 +20,14 @@ const SECTIONS = [
     rows: [{ title: 'Archive', detail: 'Disk full', value: '03:10', tone: 'danger' as const }],
   },
 ]
+/** What a message in html reads as: Telegram counts this, "after entities parsing". */
+const shown = (text: string): string =>
+  text
+    .replace(/<[^>]+>/g, '')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&amp;', '&')
 const manyRows = (count: number, title = (i: number): string => `Copy ${i + 1}`) =>
   Array.from({ length: count }, (_, i) => ({ title: title(i), value: 'done' }))
 
@@ -123,16 +131,19 @@ describe('row text from outside is escaped', () => {
 describe('a list too long is cut at a whole row, by the limit of the destination', () => {
   const COUNT = 4000
   const HEADED = [{ title: 'Jobs', rows: manyRows(COUNT, (i) => `Copy <${i + 1}> & *more*`) }]
-  const size = (text: string, unit: 'characters' | 'bytes'): number =>
-    unit === 'bytes' ? Buffer.byteLength(text, 'utf8') : text.length
+  const size = (text: string, unit: 'characters' | 'bytes' | 'shown'): number =>
+    unit === 'bytes'
+      ? Buffer.byteLength(text, 'utf8')
+      : (unit === 'shown' ? shown(text) : text).length
 
   it.each([
-    ['telegram', 4096, 'characters', /^• Copy &lt;\d+&gt; &amp; \*more\* · done$/],
+    ['telegram', 4096, 'shown', /^• Copy &lt;\d+&gt; &amp; \*more\* · done$/],
     ['discord', 2000, 'characters', /^• Copy \\<\d+\\> & \\\*more\\\* · done$/],
     ['whatsapp', 4096, 'characters', /^• Copy <\d+> & \u2217more\u2217 · done$/],
     ['pushover', 1024, 'characters', /^• Copy <\d+> & \*more\* · done$/],
     ['ntfy', 4096, 'bytes', /^• Copy <\d+> & \*more\* · done$/],
     ['gotify', 4096, 'characters', /^• Copy <\d+> & \*more\* · done$/],
+    ['zentik', 500, 'characters', /^• Copy <\d+> & \*more\* · done$/],
   ] as const)('%s, %i %s', async (kind, max, unit, whole) => {
     const message = messageOf(HEADED)
     const text = await textSentTo(kind, message)
@@ -156,8 +167,30 @@ describe('a list too long is cut at a whole row, by the limit of the destination
       clickUrl: 'https://example.com/?a=1&b=2',
     })
     expect(text).toContain('example.com')
-    expect(text.length).toBeLessThanOrEqual(max)
-    expect(text.length).toBeGreaterThan(max - 80)
+    const { length } = kind === 'telegram' ? shown(text) : text
+    expect(length).toBeLessThanOrEqual(max)
+    expect(length).toBeGreaterThan(max - 80)
+  })
+
+  it('telegram counts a long link once, as the text somebody reads', async () => {
+    const clickUrl = `https://example.com/?a=1&b=${'x'.repeat(490)}`
+    const text = await textSentTo('telegram', {
+      ...messageOf(HEADED),
+      title: 'Night & day',
+      clickUrl,
+      attachments: [{ mediaType: 'image', url: 'https://example.com/a.jpg' }],
+    })
+    const seen = shown(text)
+    expect(seen).toContain('• Copy <1> & *more* · done')
+    expect(seen.endsWith(clickUrl)).toBe(true)
+    expect(seen.length).toBeLessThanOrEqual(1024)
+    expect(text.match(/^• /gm)?.length).toBeGreaterThan(8)
+  })
+
+  it('one row that is itself cut is reported as cut', async () => {
+    const message = messageOf([{ rows: [{ title: 'x '.repeat(900) }] }])
+    expect((await sendBlocks('pushover', message)).renderedAs?.truncated).toBe(true)
+    expect((await sendBlocks('gotify', message)).renderedAs?.truncated).toBe(false)
   })
 
   it.each(['telegram', 'whatsapp'])('%s: a caption holds 1024', async (kind) => {
@@ -166,8 +199,9 @@ describe('a list too long is cut at a whole row, by the limit of the destination
       title: 'Night',
       attachments: [{ mediaType: 'image', url: 'https://example.com/a.jpg' }],
     })
-    expect(text.length).toBeLessThanOrEqual(1024)
-    expect(text.length).toBeGreaterThan(900)
+    const { length } = kind === 'telegram' ? shown(text) : text
+    expect(length).toBeLessThanOrEqual(1024)
+    expect(length).toBeGreaterThan(900)
   })
 
   it('email cuts each part by its own weight, and the table is still closed', async () => {
@@ -196,6 +230,7 @@ describe('a list too long is cut at a whole row, by the limit of the destination
     ['pushover', '', ''],
     ['ntfy', '', ''],
     ['gotify', '', ''],
+    ['zentik', '', ''],
   ])('%s: a cut shows every failed or urgent row first, under its own title', async (kind, open, close) => {
     const text = await textSentTo(kind, messageOf(MIXED))
     expect(text.split('\n').slice(0, 9)).toEqual([
@@ -256,7 +291,7 @@ describe('a list too long is cut at a whole row, by the limit of the destination
     expect(text).toMatch(/…\n…and 1 more$/)
     expect(text).not.toMatch(/&(?!amp;|lt;)\w|\\…/)
     expect(
-      Buffer.byteLength(text, kind === 'ntfy' ? 'utf8' : 'utf16le') / (kind === 'ntfy' ? 1 : 2),
+      size(text, kind === 'ntfy' ? 'bytes' : kind === 'telegram' ? 'shown' : 'characters'),
     ).toBeLessThanOrEqual(4096)
   })
 })
