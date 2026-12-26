@@ -7,6 +7,10 @@
  * an energy summary beside the event rules — and one does not, so the All
  * view's Type column, the tag filter and the by-tag grouping render.
  */
+import {
+  DEVICE_REPORT_EVERYONE_KIND_ID,
+  deviceReportKinds,
+} from '../../../../packages/addon-post-analysis/src/notification-center/rule-source/device-report-kinds.js'
 import { defineFixtures } from './_define'
 import { notificationInstanceHandlers } from './_notification-instances'
 import { tagHandlers } from './_tags'
@@ -131,6 +135,34 @@ const APP_RULES = [
     summary: '2 calendars followed',
   },
 ]
+/** The energy summary, with the kinds and the form the notification centre really offers. */
+const ENERGY_RULE = {
+  ...APP_RULE_BASE,
+  id: 'dr-energy',
+  addonId: 'pipeline-analytics',
+  kindId: DEVICE_REPORT_EVERYONE_KIND_ID,
+  name: 'House energy',
+  ownerUserId: null,
+  ownerName: undefined,
+  config: {
+    deviceId: '9001',
+    cap: 'energy-system',
+    preset: 'energy-summary',
+    windowHours: 24,
+    attachChart: true,
+    priority: 3,
+    schedule: SCHEDULE,
+    targetIds: [TARGET],
+    tags: ['Energy'],
+  },
+  summary: 'Inverter · 07:00 · last 24 hours',
+  lastSentAt: NOW - 5 * 3_600_000,
+}
+const ENERGY_SOURCE = {
+  addonId: 'pipeline-analytics',
+  status: 'ok',
+  kinds: deviceReportKinds('en'),
+}
 const APP_RULE_SOURCES = {
   sources: [
     {
@@ -206,6 +238,7 @@ const APP_RULE_SOURCES = {
         },
       ],
     },
+    ENERGY_SOURCE,
   ],
   targetOptions: [{ id: TARGET, label: 'Family phones', kindId: 'ntfy' }],
 }
@@ -217,18 +250,6 @@ const DIGEST_LEFT = {
   schedule: SCHEDULE,
   readOnly: true,
   notMoved: 'its owner no longer exists',
-}
-
-const DEVICE_REPORT = {
-  ...PRODUCER_BASE,
-  id: 'dr-energy',
-  name: 'House energy',
-  schedule: SCHEDULE,
-  deviceId: 9001,
-  cap: 'energy-system',
-  preset: 'energy-summary',
-  windowHours: 24,
-  tags: ['Energy'],
 }
 
 // What `nc.getRuleStatus` answers for the garage dwell rule (planning#1145): one sensor held,
@@ -498,8 +519,9 @@ export default defineFixtures({
       },
     ],
     'appRules.list': {
-      rules: APP_RULES,
+      rules: [...APP_RULES, ENERGY_RULE],
       sources: [
+        { addonId: 'pipeline-analytics', status: 'ok' },
         { addonId: 'calendars', status: 'partial', skipped: 1, skippedIds: ['cal-garden'] },
       ],
     },
@@ -520,7 +542,6 @@ export default defineFixtures({
       if (action === 'nc.listSummaryRules') return { rules: [SUMMARY], canAuthor: true }
       if (action === 'nc.listTimelapseRules') return { rules: [TIMELAPSE] }
       if (action === 'nc.listCalendarEventsRules') return { rules: [DIGEST_LEFT] }
-      if (action === 'nc.listDeviceReportRules') return { rules: [DEVICE_REPORT], canAuthor: true }
       return { ok: true }
     },
     ...tagHandlers,

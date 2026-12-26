@@ -105,6 +105,9 @@
             "name": "notification-send"
           },
           {
+            "name": "notification-source"
+          },
+          {
             "name": "app-source"
           },
           {

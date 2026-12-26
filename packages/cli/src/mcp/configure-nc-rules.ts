@@ -819,15 +819,9 @@ export const LIST_RULES_TOOL = 'configure_notification_rules_list'
 
 /**
  * Where a notification rule lives: detection/system rules, the scheduled producers, and `app`, a rule
- * an add-on offers (the calendar digests). `calendar-events` is a digest that did not move there.
+ * an add-on offers (the calendar digests, the energy summaries). `calendar-events` is a digest that did not move there.
  */
-export type RuleKind =
-  | 'event'
-  | 'summary'
-  | 'timelapse'
-  | 'calendar-events'
-  | 'device-report'
-  | 'app'
+export type RuleKind = 'event' | 'summary' | 'timelapse' | 'calendar-events' | 'app'
 
 export interface RuleSummary {
   readonly id: string | null
@@ -860,7 +854,6 @@ const PRODUCER_LIST_ACTIONS: readonly {
   readonly action: string
 }[] = [
   { kind: 'calendar-events', action: 'nc.listCalendarEventsRules' },
-  { kind: 'device-report', action: 'nc.listDeviceReportRules' },
   { kind: 'summary', action: 'nc.listSummaryRules' },
   { kind: 'timelapse', action: 'nc.listTimelapseRules' },
 ]
@@ -997,7 +990,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIST_RULES_TOOL,
-    'List the notification rules that exist, of every kind (event, summary, timelapse, device-report, app = offered by an add-on such as the calendar digest), and any calendar digest that has not moved to the calendars yet: name, id, kind, enabled, delivery, conditions, schedule in words, number of targets (0 = no destination, nothing is sent); `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
+    'List the notification rules that exist, of every kind (event, summary, timelapse, app = offered by an add-on such as the calendar digest or the energy summary), and any calendar digest that has not moved to the calendars yet: name, id, kind, enabled, delivery, conditions, schedule in words, number of targets (0 = no destination, nothing is sent); `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
     {},
     async (): Promise<ToolTextResult> =>
       text(await withHub(ctx, ({ client }) => listRules(client))),

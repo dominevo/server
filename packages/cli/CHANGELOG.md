@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue knows the figures and steps blocks of a notification
+- The list of notification rules shows an energy summary as a rule of an app
 
 ## [0.1.95] - 2026-12-26
 

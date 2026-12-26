@@ -19,21 +19,20 @@ describe('parseRulesArea', () => {
     expect(parseRulesArea('summaries')).toBe('summaries')
     expect(parseRulesArea('timelapses')).toBe('timelapses')
     expect(parseRulesArea('apps')).toBe('apps')
-    // The calendar digests are app rules now: an old link falls back to All.
+    // The calendar digests and the energy summaries are app rules now: an old link falls back to All.
     expect(parseRulesArea('calendar-events')).toBeUndefined()
-    expect(parseRulesArea('device-reports')).toBe('device-reports')
+    expect(parseRulesArea('device-reports')).toBeUndefined()
     expect(parseRulesArea('nope')).toBeUndefined()
   })
 })
 
 describe('visibleRulesAreas', () => {
-  it('always appends Summaries, Timelapses, Apps and Energy summary after the rule sections', () => {
+  it('always appends Summaries, Timelapses and Apps after the rule sections', () => {
     const areas = visibleRulesAreas(new Map())
     const keys = areas.map((a) => a.key)
-    expect(keys.at(-4)).toBe('summaries')
-    expect(keys.at(-3)).toBe('timelapses')
-    expect(keys.at(-2)).toBe('apps')
-    expect(keys.at(-1)).toBe('device-reports')
+    expect(keys.at(-3)).toBe('summaries')
+    expect(keys.at(-2)).toBe('timelapses')
+    expect(keys.at(-1)).toBe('apps')
     expect(keys[0]).toBe('all')
   })
 })
@@ -51,7 +50,6 @@ describe('create type menu', () => {
       'summary',
       'timelapse',
       'source',
-      'device-report',
     ])
   })
 })
@@ -60,12 +58,10 @@ describe('area predicates', () => {
   it('separates producer areas from event-rule sections', () => {
     expect(isProducerAreaKey('summaries')).toBe(true)
     expect(isProducerAreaKey('apps')).toBe(true)
-    expect(isProducerAreaKey('device-reports')).toBe(true)
     expect(isProducerAreaKey('detection')).toBe(false)
     expect(isRuleSectionArea('detection')).toBe(true)
     expect(isRuleSectionArea('timelapses')).toBe(false)
     expect(isRuleSectionArea('apps')).toBe(false)
-    expect(isRuleSectionArea('device-reports')).toBe(false)
   })
 })
 

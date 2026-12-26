@@ -5,9 +5,9 @@
  * preset is a new value, not a new rule kind.
  *
  * Same ownership model as the calendar-events digest: lives in the addon (not
- * `@dominevo/types`) so a field is live on the next post-analysis deploy, rides
- * no `NcDelivery` member, and reaches the operator through the
- * `nc.*DeviceReportRule*` bridge actions.
+ * `@dominevo/types`) so a field is live on the next post-analysis deploy, and rides
+ * no `NcDelivery` member. The operator reaches it as a rule this addon offers through
+ * `notification-source` (`../rule-source/`, planning#1504).
  */
 
 import {
@@ -45,7 +45,8 @@ const WindowHoursField = z
   .min(DEVICE_REPORT_MIN_WINDOW_HOURS)
   .max(DEVICE_REPORT_MAX_WINDOW_HOURS)
 
-export const NcDeviceReportRuleInputSchema = z.object({
+/** Loose: a key this version does not know is kept through every read and write of the rule. */
+export const NcDeviceReportRuleInputSchema = z.looseObject({
   name: NameField,
   enabled: z.boolean().default(true),
   schedule: NcScheduleSchema,
@@ -72,25 +73,6 @@ export const NcDeviceReportRuleInputSchema = z.object({
   targetOverrides: NcTargetOverridesSchema.optional(),
 })
 export type NcDeviceReportRuleInput = z.infer<typeof NcDeviceReportRuleInputSchema>
-
-/** `cap` and `preset` are fixed at creation: a different preset is a different rule. */
-export const NcDeviceReportRulePatchSchema = z.object({
-  name: NameField.optional(),
-  enabled: z.boolean().optional(),
-  schedule: NcScheduleSchema.optional(),
-  deviceId: DeviceIdField.optional(),
-  windowHours: WindowHoursField.optional(),
-  targets: TargetsField.optional(),
-  template: NcDeviceReportTemplateSchema.nullable().optional(),
-  attachChart: z.boolean().optional(),
-  priority: PriorityField.optional(),
-  /** Absent = keep the stored tags; `[]` clears them (D1054). Never defaulted. */
-  tags: TagsFieldSchema.optional(),
-  /** The ids of those tags, index-aligned with `tags` (D1089). */
-  tagIds: TagIdsFieldSchema.optional(),
-  targetOverrides: NcTargetOverridesSchema.optional(),
-})
-export type NcDeviceReportRulePatch = z.infer<typeof NcDeviceReportRulePatchSchema>
 
 export const NcDeviceReportRuleSchema = NcDeviceReportRuleInputSchema.extend({
   id: z.string(),

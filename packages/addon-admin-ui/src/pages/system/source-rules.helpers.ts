@@ -62,6 +62,12 @@ export function kindOf(
     ?.kinds.find((kind) => kind.kindId === kindId)
 }
 
+/** The labels of a rule that keeps some in its settings: the list filters and groups by them. */
+function tagsIn(config: AppRule['config']): Pick<SourceRuleView, 'tags'> {
+  const parsed = z.array(z.string()).safeParse(config['tags'])
+  return parsed.success ? { tags: parsed.data } : {}
+}
+
 export function viewOfAppRule(rule: AppRule, sources: readonly AppRuleSource[]): SourceRuleView {
   const kind = kindOf(sources, rule.addonId, rule.kindId)
   return {
@@ -75,8 +81,9 @@ export function viewOfAppRule(rule: AppRule, sources: readonly AppRuleSource[]):
     targets: rule.targets,
     ...(rule.knownTargets !== undefined ? { knownTargets: rule.knownTargets } : {}),
     ...(rule.lastSentAt !== undefined ? { lastSentAt: rule.lastSentAt } : {}),
-    // A kind nobody can create exists on its own: there is nothing to delete.
-    deletable: rule.readOnly !== true && kind?.canCreate === true,
+    ...tagsIn(rule.config),
+    // The one rule a person always has of such a kind exists on its own: nothing to delete.
+    deletable: rule.readOnly !== true && (kind?.canCreate === true || kind?.cardinality === 'many'),
     rule,
   }
 }

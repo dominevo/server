@@ -1,6 +1,6 @@
 /**
- * How every rule editor sends `tags` (D1054) — event rules, summaries,
- * timelapses and device-report rules alike.
+ * How every rule editor sends `tags` (D1054) — event rules, summaries and
+ * timelapses alike.
  *
  * A create names `tags` only when there are some. An edit names them only when
  * they CHANGED, and then as the whole list (`[]` clears them): the upsert

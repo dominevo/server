@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Detection pictures follow the access to the camera that took them. Update the server first.
 - People, plates and the search over events follow the cameras the caller may view.
 - The training review set shows the frames, boxes and tracks of the cameras the caller may view. Update the server first.
+### Changed
+
+- The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again
 
 ## [0.1.104] - 2026-12-26
 

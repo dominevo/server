@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Energy summaries are listed, created and edited under Apps on the Rules page; their own section is gone
+
 ## [0.1.185] - 2026-12-26
 
 ### Changed

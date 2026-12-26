@@ -866,6 +866,11 @@ const RETRAIN_EXPORT_MAX = 20_000
 
 import { AnalyticsLtsSeriesSchema } from '@dominevo/types'
 import { frameworkCatalogUnavailable } from '@dominevo/types/node'
+import {
+  type INotificationSourceProvider,
+  notificationSourceCapability,
+} from '@dominevo/types/notification-source'
+import { createNcRuleSource } from '../notification-center/rule-source/rule-source.js'
 import { buildNotificationsApps } from '../app-source.js'
 import { applianceCycleFactsFromRuns } from '../notification-center/appliance-cycle-runs.js'
 import { packageRootOf, readPluginVersion } from '../rn-app/plugin-version.js'
@@ -4087,10 +4092,6 @@ export default class PipelineAnalyticsAddon
         store: center.calendarEventsStore,
         notMoved: (rule) => center.calendarEventsNotMoved(rule),
       },
-      deviceReports: {
-        store: center.deviceReportStore,
-        readDeviceBindings: (deviceId) => api.deviceManager.getBindings.query({ deviceId }),
-      },
       // The Texts tab's whole server side. It writes the hub's centralized
       // settings store, so wiring it on every node that builds a centre is
       // correct — and the editor re-applies the result to THIS node's live
@@ -6426,6 +6427,18 @@ export default class PipelineAnalyticsAddon
     }
   }
 
+  private buildRuleSourceProvider(): INotificationSourceProvider | null {
+    const center = this.notificationCenter
+    const api = this.ctx.api
+    if (center === null || !api) return null
+    return createNcRuleSource({
+      deviceReports: center.deviceReportStore,
+      readDeviceBindings: (deviceId) => api.deviceManager.getBindings.query({ deviceId }),
+      deviceName: (deviceId) => center.deviceNameOf(deviceId),
+      logger: this.ctx.logger,
+    })
+  }
+
   private buildProviderRegistrations(
     stores: AnalyticsStores,
     providers: AnalyticsCapProviders,
@@ -6518,6 +6531,7 @@ export default class PipelineAnalyticsAddon
     })
 
     const notificationSendProvider = this.notificationCenter?.buildSendProvider() ?? null
+    const ruleSourceProvider = this.buildRuleSourceProvider()
     return [
       {
         capability: pipelineAnalyticsCapability,
@@ -6559,6 +6573,10 @@ export default class PipelineAnalyticsAddon
       // The door an installed addon raises its own notification through (planning#1504).
       ...(notificationSendProvider !== null
         ? [{ capability: notificationSendCapability, provider: notificationSendProvider }]
+        : []),
+      // The rules this addon offers through the same front door as every other app (planning#1504).
+      ...(ruleSourceProvider !== null
+        ? [{ capability: notificationSourceCapability, provider: ruleSourceProvider }]
         : []),
       // How many bytes THIS addon holds on each storage location (D388). The
       // orchestrator stamps the merged figure on `listLocations` so every

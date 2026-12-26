@@ -1,6 +1,5 @@
 /**
- * The per-target settings of the summary, timelapse and energy-summary
- * editors (#487, D1032): the SAME panel the notification rule editor shows
+ * The per-target settings of the summary and timelapse editors (#487, D1032): the SAME panel the notification rule editor shows
  * (`NotificationRuleTargetSettings`), fed from what an editor already holds —
  * the picker's target options — plus the notifier catalog it reads itself.
  *
@@ -26,8 +25,8 @@ export interface NotificationTargetOverridesFieldProps {
   /** The rule's own priority — what a target without an override inherits. */
   readonly rulePriority: number
   readonly onChange: (next: NcTargetOverrides) => void
-  /** The template catalog family, when this kind has one (an energy summary has none). */
-  readonly templateFamily?: 'summary' | 'timelapse'
+  /** The template catalog family of this kind. */
+  readonly templateFamily: 'summary' | 'timelapse'
 }
 
 /** What each selected notifier declares; `[]` until the catalog answers (never a guess). */
@@ -48,9 +47,7 @@ export function NotificationTargetOverridesField(props: NotificationTargetOverri
   const targets = useMemo(() => targetsFromOptions(props.targets), [props.targets])
   const family = props.templateFamily
   const varsFor = (field: 'title' | 'body'): readonly NcTemplateVarDescriptor[] | undefined =>
-    catalog.data !== undefined && family !== undefined
-      ? varsForContext(catalog.data, { family, field })
-      : undefined
+    catalog.data !== undefined ? varsForContext(catalog.data, { family, field }) : undefined
   return (
     <NotificationRuleTargetSettings
       surface={props.surface}

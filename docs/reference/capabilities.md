@@ -249,7 +249,7 @@ Singleton or collection providers, addressed without a device.
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
 | `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
 | `notification-send` | 4 | — | — | — | — | `pipeline-analytics` |
-| `notification-source` | 7 | — | — | — | ✓ | `media-library` `calendars` |
+| `notification-source` | 7 | — | — | — | ✓ | `media-library` `pipeline-analytics` `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |

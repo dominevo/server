@@ -124,5 +124,5 @@ stay usable. An unknown status of a change is a refusal, never a success. One ex
 shape: `appRulesContractFixture` from `@dominevo/types/testing`
 (`packages/types/src/capabilities/__tests__/fixtures/app-rules-contract.ts`), which the hub's specs use too.
 
-The web admin lists and edits these rules, and the calendar digests moved to them:
+The web admin lists and edits these rules; the calendar digests and the device reports are among them:
 [notifications.md](notifications.md), "The rules of the apps".

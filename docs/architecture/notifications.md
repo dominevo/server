@@ -975,7 +975,7 @@ mirror the two keys strips them on save. Until the viewer carries them keep-only
 
 What both editors must keep true (operator review, 2026-10-01):
 
-- **Tags on every kind the centre owns.** Event, summary, timelapse and device-report rules
+- **Tags on every kind the centre edits.** Event, summary and timelapse rules
   carry optional, admin-only `tags` ([D1054](../decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md));
   every Rules area, All included, filters and groups them through
   `TaggedDataTable`, and a kind whose list failed shows an error, never "no rules".
@@ -6062,10 +6062,18 @@ pump, battery charged/discharged and the current state of charge.
   hides it; it is reached from the notification that carries it. A device with no heat pump
   has an `absent` heat-pump share (not computed, not drawn, not logged), unlike a heat pump
   whose reading is missing (null with a reason).
-- Actions: `nc.listDeviceReportRules`, `nc.upsertDeviceReportRule`,
-  `nc.deleteDeviceReportRule`; creating a rule or changing its device is admin-only, and
-  the device must bind `energy-system` (one `getBindings` read at save time; a failed
-  read refuses as "could not verify", never accepts).
+- Written and read like the rules of an app ("The rules of the apps" below, planning#1504):
+  `notification-center/rule-source/` offers two kinds over the same store, `device-report` (one
+  person's) and `device-report-everyone` (no owner). There is no `nc.*` action.
+  - Nobody creates a personal one, and its device and `tags` are refused to EVERYBODY, administrators
+    included: the door does not say who asks. One for everyone is made and changed by administrators;
+    a person who may see its device reads it, without its targets.
+  - The device must bind `energy-system` (one `getBindings` read when it is set or changed; a failed
+    read refuses as "could not verify", never accepts).
+  - `rev` is the rule's `updatedAt`. A delivered window writes `generatedAt` and leaves `updatedAt`,
+    so a send never turns a person's save into a conflict; an edit keeps `generatedAt`, so a window
+    already sent is not sent again. Every write of the store goes through one queue.
+  - A stored key the centre does not know is kept, and a row it cannot read is named `unreadable`.
 
 ## Live view from a notification (D1165)
 
@@ -6950,7 +6958,11 @@ delivers what such a rule raises.
   So does one whose every destination is switched off or gone, once that is known (`knownTargets`,
   [addon-rules.md](addon-rules.md)).
   "Last sent" is the rule's `lastSentAt`. A save answered `conflict` keeps the person's changes over the new version.
-- **Not offered on these rules:** tags, a text template and per-target settings.
+- **Not offered on these rules:** a field for tags or per-target settings. A device report made
+  earlier keeps both: the list shows and filters its tags, and its line says how many targets have
+  settings of their own.
+- **An addon may be this one.** The centre offers its device reports through the same capability
+  (`notification-center/rule-source/`), registered by `pipeline-analytics`.
 - **An app may draw its own page** over the same methods.
 - **MCP.** The rule list tool answers them as kind `app`.
 

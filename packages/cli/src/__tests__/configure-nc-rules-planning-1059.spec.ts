@@ -212,8 +212,20 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
         targets: { kind: 'ids', ids: ['t', 'u'] },
         summary: '07:00 · 7 days',
       },
+      {
+        id: 'd1',
+        addonId: 'pipeline-analytics',
+        kindId: 'device-report-everyone',
+        name: 'Energy',
+        enabled: true,
+        targets: { kind: 'ids', ids: ['t'] },
+        summary: 'Inverter · 08:00 · last 24 hours',
+      },
     ],
-    sources: [{ addonId: 'calendars', status: 'ok' }],
+    sources: [
+      { addonId: 'calendars', status: 'ok' },
+      { addonId: 'pipeline-analytics', status: 'ok' },
+    ],
   }
   const answers = {
     'notificationRules.listRules': {
@@ -229,23 +241,20 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
         ],
         canAuthor: true,
       },
-      'nc.listDeviceReportRules': {
-        rules: [{ id: 'd1', name: 'Energy', enabled: true, targets: [{ targetId: 't' }] }],
-      },
       'nc.listSummaryRules': { rules: [{ id: 's1', name: 'Daily', enabled: false }] },
       'nc.listTimelapseRules': { rules: [{ id: 't1', name: 'Garden', enabled: true }] },
     }),
   }
 
-  it('lists calendar, device-report, summary and timelapse rules next to the event rules, tagged by kind', async () => {
+  it('lists app, summary and timelapse rules next to the event rules, tagged by kind', async () => {
     const { ctx } = fakeHub(answers)
     const out = await listRules(await clientOf(ctx))
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
     expect(out.rules.map((r) => [r.id, r.kind])).toEqual([
       ['e1', 'event'],
       ['a1', 'app'],
+      ['d1', 'app'],
       ['c1', 'calendar-events'],
-      ['d1', 'device-report'],
       ['s1', 'summary'],
       ['t1', 'timelapse'],
     ])
@@ -253,6 +262,10 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
       delivery: 'calendars/digest',
       schedule: '07:00 · 7 days',
       targets: 2,
+    })
+    expect(out.rules.find((r) => r.id === 'd1')).toMatchObject({
+      delivery: 'pipeline-analytics/device-report-everyone',
+      targets: 1,
     })
     expect(out.rules.find((r) => r.id === 'c1')?.targets).toBe(1)
     expect(out.rules.find((r) => r.id === 's1')?.enabled).toBe(false)
@@ -264,14 +277,13 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
       ...answers,
       'addons.custom': custom({
         'nc.listCalendarEventsRules': new Error('boom'),
-        'nc.listDeviceReportRules': { rules: [] },
         'nc.listSummaryRules': { rules: [] },
         'nc.listTimelapseRules': { rules: [] },
       }),
     })
     const out = await listRules(await clientOf(ctx))
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
-    expect(out.rules.map((r) => r.id)).toEqual(['e1', 'a1'])
+    expect(out.rules.map((r) => r.id)).toEqual(['e1', 'a1', 'd1'])
     expect(out.unreadKinds).toEqual(['calendar-events'])
   })
 

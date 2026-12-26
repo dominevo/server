@@ -104,6 +104,16 @@ describe('the rows', () => {
     expect(viewOfAppRule(appRule(), [SOURCE]).deletable).toBe(true)
     expect(viewOfAppRule(appRule({ kindId: 'reminders' }), [SOURCE]).deletable).toBe(false)
     expect(viewOfAppRule(appRule({ readOnly: true }), [SOURCE]).deletable).toBe(false)
+    // One of many can be deleted also when only somebody else could make it.
+    const kinds = SOURCE.kinds.map((kind) => ({ ...kind, canCreate: false }))
+    expect(viewOfAppRule(appRule(), [{ ...SOURCE, kinds }]).deletable).toBe(true)
+  })
+
+  it('keeps the labels a rule holds in its settings, so the list can filter by them', () => {
+    const labelled = appRule({ config: { tags: ['Energy'] } })
+    expect(viewOfAppRule(labelled, [SOURCE]).tags).toEqual(['Energy'])
+    expect(viewOfAppRule(appRule({ config: { tags: 'Energy' } }), [SOURCE]).tags).toBeUndefined()
+    expect(viewOfAppRule(appRule({ config: {} }), [SOURCE]).tags).toBeUndefined()
   })
 
   it('an answer that is no list is null, never "no rules"', () => {

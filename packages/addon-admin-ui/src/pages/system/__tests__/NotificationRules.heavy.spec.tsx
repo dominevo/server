@@ -69,6 +69,23 @@ const APP_RULE_SOURCES: AppRuleSources = {
         },
       ],
     },
+    {
+      addonId: 'pipeline-analytics',
+      status: 'ok',
+      kinds: [
+        {
+          kindId: 'device-report-everyone',
+          label: 'Energy summary, for everyone',
+          icon: 'zap',
+          level: 'admin',
+          cardinality: 'many',
+          form: { sections: [] },
+          defaults: {},
+          canTest: false,
+          canCreate: true,
+        },
+      ],
+    },
   ],
   targetOptions: [{ id: 't1', label: 'Alerts' }],
 }
@@ -464,7 +481,6 @@ describe('NotificationRules page', () => {
       'nc.listSummaryRules': { rules: [] },
       'nc.listTimelapseRules': { rules: [] },
       'nc.listCalendarEventsRules': { rules: [] },
-      'nc.listDeviceReportRules': { rules: [] },
     }
     renderPage()
     await waitFor(() => expect(screen.getByText(/No rules yet/i)).toBeTruthy())
@@ -1884,20 +1900,16 @@ const SUMMARY_ROW = {
   readOnly: false,
 }
 
-const DEVICE_REPORT_ROW = {
+/** An energy summary: a rule the notification centre itself offers like an app (planning#1504). */
+const ENERGY_RULE: AppRule = {
+  ...DIGEST_RULE,
   id: 'dr_1',
+  addonId: 'pipeline-analytics',
+  kindId: 'device-report-everyone',
   name: 'House energy',
-  enabled: true,
-  schedule: {
-    timezone: 'Europe/Rome',
-    windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 480, endMinute: 481 }],
-  },
-  deviceId: 42,
-  cap: 'energy-system',
-  preset: 'energy-summary',
-  windowHours: 24,
-  targets: [{ targetId: 't1' }],
-  priority: 3,
+  ownerUserId: null,
+  config: { deviceId: '42', targetIds: ['t1'], tags: ['Energy'] },
+  summary: 'Inverter · 08:00 · last 24 hours',
 }
 
 function answerProducers(): void {
@@ -1905,9 +1917,8 @@ function answerProducers(): void {
     'nc.listSummaryRules': { rules: [SUMMARY_ROW] },
     'nc.listTimelapseRules': { rules: [] },
     'nc.listCalendarEventsRules': { rules: [] },
-    'nc.listDeviceReportRules': { rules: [DEVICE_REPORT_ROW] },
   }
-  mockAppRulesList = () => Promise.resolve({ ...NO_APP_RULES, rules: [DIGEST_RULE] })
+  mockAppRulesList = () => Promise.resolve({ ...NO_APP_RULES, rules: [DIGEST_RULE, ENERGY_RULE] })
 }
 
 describe('the unified Rules table', () => {
@@ -1928,7 +1939,9 @@ describe('the unified Rules table', () => {
     expect(screen.getByTestId('rule-type-sum_1').textContent).toBe('Summary')
     expect(screen.getByTestId('rule-type-calendars:cal_1').textContent).toBe('Calendar digest')
     expect(screen.getByText('At 07:00, next 7 days')).toBeTruthy()
-    expect(screen.getByTestId('rule-type-dr_1').textContent).toBe('Energy summary')
+    expect(screen.getByTestId('rule-type-pipeline-analytics:dr_1').textContent).toBe(
+      'Energy summary, for everyone',
+    )
     // Name · Type · When — one header row for every family.
     expect(screen.getByRole('columnheader', { name: 'Type' })).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: 'When' })).toBeTruthy()
@@ -1940,12 +1953,12 @@ describe('the unified Rules table', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Overnight sweep')).toBeTruthy())
 
-    // 1 event + 1 summary + 1 app rule + 1 energy summary.
+    // 1 event + 1 summary + 2 app rules, one of them the energy summary.
     expect(screen.getByRole('tab', { name: /All rules/ }).textContent).toContain('4')
     expect(screen.getByRole('tab', { name: /Summaries/ }).textContent).toContain('1')
     expect(screen.getByRole('tab', { name: /Timelapses/ }).textContent).toContain('0')
-    expect(screen.getByRole('tab', { name: /^Apps/ }).textContent).toContain('1')
-    expect(screen.getByRole('tab', { name: /Energy summary/ }).textContent).toContain('1')
+    expect(screen.getByRole('tab', { name: /^Apps/ }).textContent).toContain('2')
+    expect(screen.queryByRole('tab', { name: /Energy summary/ })).toBeNull()
   })
 
   it('a producer tab keeps only its own rows, under its own columns', async () => {
@@ -1972,31 +1985,21 @@ describe('the unified Rules table', () => {
     )
   })
 
-  it('New rule → Energy summary opens its editor in place, staying on All', async () => {
+  it('an energy summary is one row, read from the app rules and nowhere else', async () => {
     answerProducers()
-    renderPage()
-    await openNewRuleTypeFromAll('device-report')
-
-    await waitFor(() => expect(screen.getByTestId('device-report-name')).toBeTruthy())
-    expect(screen.getByRole('tab', { name: /All rules/ }).getAttribute('aria-selected')).toBe(
-      'true',
-    )
-  })
-
-  it('an unreadable energy-summary list names that kind and is never "no rules"', async () => {
-    answerProducers()
+    // A notification centre that still answered its old list would not add a second row.
     mockBridgeAnswers = {
       ...mockBridgeAnswers,
-      'nc.listDeviceReportRules': { kind: 'none', reason: 'down' },
+      'nc.listDeviceReportRules': { rules: [{ id: 'dr_1', name: 'House energy' }] },
     }
-    mockRules = [rule()]
     renderPage()
+    await waitFor(() => expect(screen.getAllByText('House energy')).toHaveLength(1))
+    expect(screen.getByText('Inverter · 08:00 · last 24 hours')).toBeTruthy()
 
-    await waitFor(() =>
-      expect(screen.getByText('Energy summaries are not available on this hub')).toBeTruthy(),
-    )
-    expect(screen.queryByText('House energy')).toBeNull()
-    expect(screen.getByText('Front door')).toBeTruthy()
+    await openSection(/^Apps/)
+    expect(screen.getAllByText('House energy')).toHaveLength(1)
+    const asked = mockCustom.mock.calls.map(([input]) => JSON.stringify(input))
+    expect(asked.filter((input) => input.includes('DeviceReport'))).toEqual([])
   })
 
   it('New rule → Summary opens the summary editor in place, staying on All', async () => {
@@ -2212,7 +2215,10 @@ describe('the rules of the apps on the Rules page', () => {
     const left = {
       name: 'Old digest',
       enabled: true,
-      schedule: DEVICE_REPORT_ROW.schedule,
+      schedule: {
+        timezone: 'Europe/Rome',
+        windows: [{ days: [1], startMinute: 480, endMinute: 481 }],
+      },
       targets: [{ targetId: 't1' }],
       readOnly: true,
     }

@@ -4,7 +4,7 @@
  * `rowsForArea` (see `unified-rules-model`) decides WHICH rows a strip tab
  * shows; this module decides how they are drawn. Every family keeps its own
  * column builder — the event rules' `ruleColumns` / `systemRuleColumns`, and the
- * Summaries / Timelapses / Energy-summary builders exported from their producer files,
+ * Summaries / Timelapses builders exported from their producer files,
  * and the apps' rules' — and each is lifted onto `UnifiedRuleRow` by narrowing the
  * row to the family's own view. A cell is therefore the SAME control wherever
  * it appears: a second copy is how two tables start behaving differently.
@@ -16,14 +16,8 @@
 
 import type { NcRule } from '@dominevo/types'
 import { type DataColumn, forwardRowApi } from '@dominevo/ui-library'
-import { sendTimesLabel } from './notification-digest.helpers'
 import { sourceRuleColumns, type SourceRuleColumnsDeps } from './notification-source-rule-columns'
 import type { SourceRuleView } from './source-rules.helpers'
-import {
-  deviceReportColumns,
-  type DeviceReportColumnsDeps,
-} from './notification-device-report-columns'
-import type { DeviceReportRuleView } from './notification-device-report.helpers'
 import { ruleColumns, type RuleColumnsDeps, systemRuleColumns } from './NotificationRuleColumns'
 import { summaryColumns, type SummaryColumnsDeps } from './NotificationSummaries'
 import { timelapseColumns, type TimelapseColumnsDeps } from './NotificationTimelapses'
@@ -40,7 +34,6 @@ export interface UnifiedColumnsDeps {
   readonly summary: SummaryColumnsDeps
   readonly timelapse: TimelapseColumnsDeps
   readonly source: SourceRuleColumnsDeps
-  readonly deviceReport: DeviceReportColumnsDeps
 }
 
 /**
@@ -63,10 +56,6 @@ function timelapseOf(row: UnifiedRuleRow): TimelapseRuleView | null {
 function sourceOf(row: UnifiedRuleRow): SourceRuleView | null {
   return row.family === 'source' ? row.rule : null
 }
-function deviceReportOf(row: UnifiedRuleRow): DeviceReportRuleView | null {
-  return row.family === 'device-report' ? row.rule : null
-}
-
 /**
  * A family's column re-typed onto unified rows. A row of another family renders
  * nothing — which cannot happen for a tab (`rowsForArea` filters by family) and
@@ -113,7 +102,6 @@ function sharedColumn(
   const summary = columnOf(summaryColumns(deps.summary), key)
   const timelapse = columnOf(timelapseColumns(deps.timelapse), key)
   const source = columnOf(sourceRuleColumns(deps.source), key)
-  const deviceReport = columnOf(deviceReportColumns(deps.deviceReport), key)
   return {
     key,
     header,
@@ -131,8 +119,6 @@ function sharedColumn(
           return timelapse?.render(row.rule, index, api) ?? null
         case 'source':
           return source?.render(row.rule, index, api) ?? null
-        case 'device-report':
-          return deviceReport?.render(row.rule, index, api) ?? null
       }
     },
   }
@@ -149,8 +135,6 @@ function producerWhenLabel(row: UnifiedRuleRow): string | null {
       return timelapseScheduleLabel(row.rule.schedule)
     case 'source':
       return row.rule.summary ?? ''
-    case 'device-report':
-      return sendTimesLabel(row.rule.schedule)
   }
 }
 
@@ -220,9 +204,6 @@ export function columnsForArea(
   if (area === 'summaries') return liftAll(summaryColumns(deps.summary), summaryOf)
   if (area === 'timelapses') return liftAll(timelapseColumns(deps.timelapse), timelapseOf)
   if (area === 'apps') return liftAll(sourceRuleColumns(deps.source), sourceOf)
-  if (area === 'device-reports') {
-    return liftAll(deviceReportColumns(deps.deviceReport), deviceReportOf)
-  }
   if (isRuleSectionArea(area) && isSystemSectionKey(area)) {
     return liftAll(systemRuleColumns(deps.event), eventOf)
   }
