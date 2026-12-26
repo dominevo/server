@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue has the alarm mode of a notification button (#1550)
+
 ## [0.1.87] - 2026-12-25
 
 ### Changed

@@ -948,6 +948,37 @@ describe('the alarm marker on a RULE entry (planning#1550)', () => {
     throw new Error('no size reached the step')
   })
 
+  it('Disarm is the last button to go: a rule button, a snooze and Delete go before it', () => {
+    const base = alarmed('', 'full')
+    const [disarm, exclude] = base.actions ?? []
+    if (disarm === undefined || exclude === undefined) throw new Error('two buttons expected')
+    const rule = { id: 'r', label: 'Open the gate', url: 'https://hub.test/a/rule' }
+    const snooze = {
+      id: 's',
+      label: 'Snooze',
+      url: 'https://hub.test/a/snooze',
+      typed: { t: 'SNOOZE' as const, v: 30 },
+    }
+    const typed = { hub: 'https://hub.example.test', k: 'key-1' }
+    const buttonsLeft = (access: typeof typed | undefined): (readonly string[])[] =>
+      shrinkingSteps(
+        { ...base, actions: [snooze, rule, disarm, exclude] },
+        undefined,
+        undefined,
+        undefined,
+        access,
+      )
+        .map((entry) => (entry.plain.act ?? []).map((a) => (a.t === 'RULE' ? a.c : a.t)))
+        .filter((left, index, all) => left.join() !== all[index - 1]?.join())
+    expect(buttonsLeft(typed)).toEqual([
+      ['SNOOZE', 'rule', 'one', 'two', 'DELETE'],
+      ['one', 'DELETE'],
+      ['one'],
+      [],
+    ])
+    expect(buttonsLeft(undefined)).toEqual([['snooze', 'rule', 'one', 'two'], ['one'], []])
+  })
+
   it('past the marker the push shrinks exactly as before', () => {
     const body = 'b'.repeat(9_000)
     const names = (marked: 'none' | 'full'): string[] =>
@@ -959,7 +990,16 @@ describe('the alarm marker on a RULE entry (planning#1550)', () => {
       'no-alarm-marker',
       ...before.slice(1),
     ])
+    // The marker says which button is Disarm, so the step that keeps one button names it.
     const tail = shrinkingSteps(alarmed(body, 'full')).slice(3)
-    expect(tail).toEqual(shrinkingSteps(alarmed(body, 'none')).slice(1))
+    const plain = shrinkingSteps(alarmed(body, 'none')).slice(1)
+    expect(tail).toEqual(
+      plain.map((entry) => ({
+        ...entry,
+        dropped: entry.dropped.map((what) =>
+          what === 'rule buttons after the first' ? 'rule buttons but Disarm' : what,
+        ),
+      })),
+    )
   })
 })

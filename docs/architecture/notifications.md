@@ -1847,7 +1847,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   the media by delivery id (`Attachment.sizeBytes`); a link it never held stays `null`. Under the
   4 KB budget the shrink gives up, in order: the open target, an alarm button's `alarm.device`, then
   its whole `alarm` (none of the three costs the phone a button or a picture, so the push does not
-  count as trimmed), the other alarm modes offered beside Disarm or Arm anyway, media (tail first), every attachment, buttons, body
+  count as trimmed), the other alarm modes offered beside Disarm or Arm anyway, media (tail first), every attachment, buttons (Disarm outlives every other one, Delete included), body
   text, the tap URL, the face look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
   `GET /addon/artifacts/a/<artifact id>` (the one artifact read route, [artifacts.md](artifacts.md)) takes `?w=<px>` on a `still` or `gif`: a copy no wider than
@@ -4185,7 +4185,15 @@ wrote the row. What a tap may do is decided on the live alarm (`refuseIdleOrStal
   `why: 'already-in-mode'`;
 - an arm offered on a disarmed alarm, once the alarm is no longer disarmed: nothing
   runs, `why: 'not-disarmed'`. That button asks for no unlock, so it must not change
-  an armed or a ringing alarm (`onlyFromDisarmed` on the grant).
+  an armed or a ringing alarm (`onlyFromDisarmed` on the grant);
+- a mode outside its schedule: nothing arms, `why: 'outside-schedule'`
+  (planning#1622). The Arm anyway of a refusal and an authored `alarm.arm.*`
+  button on this hub's own panel say it too.
+
+A granted arm is `panel.armWith` in-process (`armFromButton`), never the cap, which
+returns nothing. `armWith` reads the openings, which takes time: when somebody armed,
+disarmed or triggered the alarm meanwhile it changes nothing and answers `stale`
+(`onlyTheClockMoved`), so a free link cannot replace a mode armed in that window.
 
 The panel's own announcement rows
 (`nc-alarm-announce`) get these buttons too — until D630 they minted nothing,
@@ -4203,7 +4211,9 @@ keeps the plain button. The unlock link runs only on a POST; a GET gets the conf
 **The unlock is asked by the phone, not proven to the hub:** `POST action/<dlv>/<code>`
 checks whose delivery it is and that the code is unspent, nothing about an unlock.
 A notifier with no `actionUnlock` that is not the app keeps the plain link and its
-single tap, for a mode change as for Disarm.
+single tap for Disarm. It is offered no mode change unless the alarm is disarmed: with
+no unlock to ask for, that link would end a siren from a locked phone. The mint leaves
+the modes out, and for a group with other targets the degrade engine drops them.
 
 **An alarm button says what it does** (`NotificationAction.alarm`, copied onto the
 push's `RULE` entry; the degrade engine drops it for every other notifier), so the app can draw its own alarm controls; an app that does not read it shows plain buttons.
