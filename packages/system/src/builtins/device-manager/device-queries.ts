@@ -1277,24 +1277,24 @@ export async function adoptDevice(
     )
   }
 
-  const requested = await pctx.offers.admit(input.addonId, input.candidate, input.integrationId)
-  const { device, integration } = await createOwned(
-    ownedCreationOf(pctx),
-    {
-      addonId: input.addonId,
-      stableId: input.candidate.stableId,
-      requested,
-      onlyIfOn: true,
-    },
-    // Same operator-action bypass as `createDevice` (D376).
-    (integrationId) =>
-      pctx.removalFence.runUnfenced(() =>
-        dp.adoptDiscoveredDevice({
-          candidate: input.candidate as Parameters<
-            IDeviceProviderCap['adoptDiscoveredDevice']
-          >[0]['candidate'],
-          ...(integrationId !== undefined ? { integrationId } : {}),
-        }),
+  const { addonId, candidate } = input
+  const { device, integration } = await pctx.offers.adding(
+    { addonId, candidate },
+    input.integrationId,
+    (requested) =>
+      createOwned(
+        ownedCreationOf(pctx),
+        { addonId, stableId: candidate.stableId, requested, onlyIfOn: true },
+        // Same operator-action bypass as `createDevice` (D376).
+        (integrationId) =>
+          pctx.removalFence.runUnfenced(() =>
+            dp.adoptDiscoveredDevice({
+              candidate: candidate as Parameters<
+                IDeviceProviderCap['adoptDiscoveredDevice']
+              >[0]['candidate'],
+              ...(integrationId !== undefined ? { integrationId } : {}),
+            }),
+          ),
       ),
   )
   return { ...device, integration: ownerView(integration) }

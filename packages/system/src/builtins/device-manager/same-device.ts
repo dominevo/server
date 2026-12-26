@@ -25,11 +25,19 @@ export interface DeclaredDevice {
 
 type Find = Pick<DiscoveryProposal, 'addonId' | 'candidate'>
 
-function isOf(
+/**
+ * The find is this device (or this very find) of its addon: by the id it has, or because the addon
+ * said which of its devices it is. An addon may store a device under another id than it finds it by.
+ */
+export function isOf(
   { addonId, candidate }: Find,
-  view: Pick<AddonView, 'addonId' | 'stableId'>,
+  view: Pick<AddonView, 'addonId' | 'stableId' | 'deviceId'>,
 ): boolean {
-  return candidate.stableId === view.stableId && isSameAddonId(addonId, view.addonId)
+  return (
+    isSameAddonId(addonId, view.addonId) &&
+    (candidate.stableId === view.stableId ||
+      (view.deviceId !== null && candidate.onboardedDeviceId === view.deviceId))
+  )
 }
 
 function asFound({ addonId, candidate }: Find): AddonView {
@@ -42,7 +50,7 @@ function asFound({ addonId, candidate }: Find): AddonView {
   }
 }
 
-function provesSame(a: AddonView, b: AddonView): boolean {
+export function provesSame(a: AddonView, b: AddonView): boolean {
   return (
     !isSameAddonId(a.addonId, b.addonId) &&
     a.identities.some((one) => b.identities.some((other) => isProvenSame(one, other)))
@@ -68,14 +76,17 @@ export class SameDevices {
    * added has declared nothing yet, and one that is off may have an old address.
    */
   static of(devices: readonly DeclaredDevice[], finds: readonly Find[]): SameDevices {
-    const byStableId = new Map<string, Find[]>()
+    const byId = new Map<string | number, Set<Find>>()
     for (const find of finds) {
-      const { stableId } = find.candidate
-      byStableId.set(stableId, [...(byStableId.get(stableId) ?? []), find])
+      const { stableId, onboardedDeviceId } = find.candidate
+      for (const id of [stableId, onboardedDeviceId ?? stableId]) {
+        byId.set(id, (byId.get(id) ?? new Set<Find>()).add(find))
+      }
     }
     const taken = new Set<Find>()
     const views = devices.map(({ deviceId, addonId, stableId, identifiers }): AddonView => {
-      const own = (byStableId.get(stableId) ?? []).filter((f) => isOf(f, { addonId, stableId }))
+      const near = new Set([...(byId.get(stableId) ?? []), ...(byId.get(deviceId) ?? [])])
+      const own = [...near].filter((f) => isOf(f, { addonId, stableId, deviceId }))
       for (const find of own) taken.add(find)
       return {
         deviceId,

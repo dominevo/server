@@ -20,6 +20,18 @@ import { deviceManagerRecordKinds } from './record-kinds.js'
 
 type CandidateOf = DiscoveryProposalBody['candidate']
 
+/**
+ * The integration, as an addon from before the typed field names it: inside the candidate's
+ * configuration.
+ */
+export function untypedIntegrationOf(candidate: CandidateOf): string | undefined {
+  const { integrationId, prefilledConfig } = candidate
+  const untyped = prefilledConfig['integrationId']
+  return integrationId === undefined && typeof untyped === 'string' && untyped !== ''
+    ? untyped
+    : undefined
+}
+
 /** Told about a stored proposal a read could not offer, and why. */
 export type UnofferableProposalSink = (proposalId: string, reason: string) => void
 
@@ -30,16 +42,21 @@ export type UnofferableProposalSink = (proposalId: string, reason: string) => vo
  * input schema there. A retired type that has a live alias is read as it
  * (`canonicalStoredDeviceType`); one without stays unknown and is not offered —
  * the provider writes a live candidate the next time it sees the device.
+ *
+ * A row from before the typed `integrationId` is read with it, so an update of the hub hides nothing
+ * it had offered. The untyped one stays where it was: an addon not updated yet still reads it there.
  */
 function readStoredProposal(
   data: DiscoveryProposalBody,
 ):
   | { readonly ok: true; readonly body: DiscoveryProposalBody }
   | { readonly ok: false; readonly reason: string } {
+  const integrationId = untypedIntegrationOf(data.candidate)
   const parsed = DiscoveryProposalBodySchema.safeParse({
     ...data,
     candidate: {
       ...data.candidate,
+      ...(integrationId === undefined ? {} : { integrationId }),
       type: canonicalStoredDeviceType(data.candidate.type),
     },
   })
@@ -71,12 +88,20 @@ export class DiscoveryProposalStore {
     )
   }
 
-  /** Record what a provider classified. Returns how many proposals are NEW. */
+  /**
+   * Record what a provider classified. Returns how many proposals are NEW. One the provider already
+   * has as a device makes none; a proposal there was is told which device it is.
+   */
   async observe(addonId: string, candidates: readonly CandidateOf[]): Promise<number> {
     const at = this.now()
     let created = 0
     for (const candidate of candidates) {
-      if (candidate.alreadyOnboarded === true) continue
+      if (candidate.alreadyOnboarded === true) {
+        if (candidate.onboardedDeviceId !== undefined) {
+          await this.linkTo(addonId, candidate.stableId, candidate.onboardedDeviceId)
+        }
+        continue
+      }
       const id = proposalId(addonId, candidate.stableId)
       const existing = await this.kind.get(id)
       if (existing === null) created += 1
@@ -93,6 +118,21 @@ export class DiscoveryProposalStore {
       })
     }
     return created
+  }
+
+  /** The proposal, when there is one, is this device of its addon from now on. */
+  async linkTo(addonId: string, stableId: string, deviceId: number): Promise<void> {
+    const id = proposalId(addonId, stableId)
+    const existing = await this.kind.get(id)
+    if (existing === null || existing.data.candidate.onboardedDeviceId === deviceId) return
+    await this.kind.put({
+      id,
+      at: existing.data.lastSeenAt,
+      data: {
+        ...existing.data,
+        candidate: { ...existing.data.candidate, onboardedDeviceId: deviceId },
+      },
+    })
   }
 
   /**

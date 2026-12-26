@@ -82,6 +82,10 @@ export interface FakeAddon {
   tvs: readonly DiscoveryCandidate[] | null
   /** What the devices it creates can do. */
   features: readonly DeviceFeature[]
+  /** The id a device gets from the one it was found under: some addons store another. */
+  storesAs: (foundAs: string) => string
+  /** What its integrations are, when asked: it can fail or never answer. */
+  describing: () => Promise<IntegrationInstanceDescription>
   /** Runs before the addon creates anything. */
   onCreate: () => Promise<void>
   /** Runs once the device is registered, before the addon answers. */
@@ -228,6 +232,8 @@ export async function makeOwnerWorld(
       unread: { ids: [], silently: false },
       tvs: null,
       features: [],
+      storesAs: (foundAs) => foundAs,
+      describing: async () => description,
       onCreate: async () => {},
       afterCreate: async () => {},
     }
@@ -270,12 +276,12 @@ export async function makeOwnerWorld(
       adoptDiscoveredDevice: async (input: {
         candidate: { stableId: string }
         integrationId?: string
-      }) => create(input.candidate.stableId, input.integrationId),
+      }) => create(fake.storesAs(input.candidate.stableId), input.integrationId),
       createDevice: async (input: { config: Record<string, unknown>; integrationId?: string }) =>
         create(String(input.config['stableId']), input.integrationId),
     })
     const instances: IIntegrationInstancesProvider = {
-      describe: async () => description,
+      describe: () => fake.describing(),
       instanceFormSchema: async () => ({ sections: [] }),
       listInstances: async (): Promise<IntegrationInstance[]> =>
         (await integrations.listIntegrations())

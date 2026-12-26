@@ -12,7 +12,7 @@ import {
   type OfferedProposal,
   readErrorI18n,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CONNECTION, DIRECT, makeOwnerWorld, type OwnerWorld } from './device-owner-world.js'
 
 const CAST = 'provider-cast'
@@ -290,17 +290,307 @@ describe('a candidate found through an integration', () => {
     const two = await integration(w, HOUSE, 'Two')
     const old = found('lamp', { prefilledConfig: { integrationId: two } })
     w.house.tvs = [old]
-    await sweep(w)
-    expect(await listed(w)).toEqual([])
     const { groups } = await w.h.provider.discoverAllProviders({})
     expect(groups.find((g) => g.addonId === HOUSE)?.candidates).toEqual([])
     const run = w.h.provider.adoptDevice({ addonId: HOUSE, candidate: old })
     expect(await refusalOf(run)).toBe('system.discovery-outdated')
     expect(w.house.handed).toEqual([])
-    // The addon is updated: the same find returns by itself.
-    w.house.tvs = [found('lamp', { integrationId: two })]
+  })
+
+  it('stored the old way is offered in the tab it was found through, and added there', async () => {
+    const w = await world()
+    const one = await integration(w, HOUSE, 'One')
+    const two = await integration(w, HOUSE, 'Two')
+    w.house.tvs = [found('lamp', { prefilledConfig: { integrationId: two } })]
     await sweep(w)
-    expect(await listed(w)).toMatchObject([{ target: { integrationId: two } }])
+    expect(await listed(w, { integrationId: one })).toEqual([])
+    const [offer] = await listed(w, { integrationId: two })
+    expect(offer).toMatchObject({ target: { integrationId: two } })
+    if (offer === undefined) throw new Error('not offered')
+    // An addon that is not updated yet still reads its own key.
+    expect(offer.candidate.prefilledConfig).toEqual({ integrationId: two })
+    const added = await w.h.provider.adoptDevice({ addonId: HOUSE, candidate: offer.candidate })
+    expect(await w.ownerOf(added.id)).toBe(two)
+  })
+})
+
+describe('inside an integration, when something cannot be read', () => {
+  const both = async (w: World, integrationId: string) => ({
+    list: names(await listed(w, { integrationId })),
+    scan: (await w.h.provider.discoverProvider({ addonId: CAST, integrationId })).candidates,
+  })
+
+  it('the registry: what was found stays, not decided, and only another integration’s own is left out', async () => {
+    const w = await world()
+    const main = await integration(w, CAST, 'Main')
+    w.cast.tvs = [found('tv'), found('elsewhere', { integrationId: 'another' })]
+    await sweep(w)
+    w.unreadable.current = true
+    const { list, scan } = await both(w, main)
+    expect(list).toEqual(['tv'])
+    expect(scan).toMatchObject([{ stableId: 'tv', target: { kind: 'undecided' } }])
+    expect(w.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('not known where a found device would go'),
+      expect.objectContaining({ meta: { error: 'registry down' } }),
+    )
+  })
+
+  it('what the addon says of its integrations: the tab does not need it', async () => {
+    const w = await world()
+    const main = await integration(w, CAST, 'Main')
+    w.cast.tvs = [found('tv')]
+    await sweep(w)
+    w.cast.describing = async () => {
+      throw new Error('addon down')
+    }
+    const { list, scan } = await both(w, main)
+    expect(list).toEqual(['tv'])
+    expect(scan).toMatchObject([{ stableId: 'tv', target: { integrationId: main } }])
+    expect(await listed(w)).toMatchObject([{ target: { kind: 'undecided' } }])
+  })
+})
+
+describe('an addon with several integrations', () => {
+  it('a find of none of them is offered in every one that is on, and added to the one it is added from', async () => {
+    const w = await world()
+    const main = await integration(w, CAST, 'Main')
+    const other = await integration(w, CAST, 'Other')
+    const off = await integration(w, CAST, 'Off')
+    await w.integrations.updateIntegration(off, { enabled: false })
+    w.cast.tvs = [found('tv'), found('radio')]
+    await sweep(w)
+    const target = async (integrationId?: string) =>
+      (await listed(w, integrationId === undefined ? {} : { integrationId })).map((p) => p.target)
+    expect(await target(main)).toMatchObject([{ integrationId: main }, { integrationId: main }])
+    expect(await target(other)).toMatchObject([{ integrationId: other }, { integrationId: other }])
+    expect(await target(off)).toEqual([])
+    // Outside any of them: the default one.
+    expect(await target()).toMatchObject([{ integrationId: main }, { integrationId: main }])
+    expect(await w.ownerOf((await w.adopt(CAST, 'tv', other)).id)).toBe(other)
+    expect(await w.ownerOf((await w.adopt(CAST, 'radio')).id)).toBe(main)
+  })
+})
+
+describe('an addon that does not answer', () => {
+  it('delays the list once, and never again while that answer is missing', async () => {
+    const w = await world()
+    w.cast.tvs = [found('tv')]
+    await sweep(w)
+    let asked = 0
+    w.cast.describing = () => {
+      asked += 1
+      return new Promise(() => {})
+    }
+    vi.useFakeTimers()
+    try {
+      const first = listed(w)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(await first).toMatchObject([{ target: { kind: 'undecided' } }])
+      expect(await listed(w)).toMatchObject([{ target: { kind: 'undecided' } }])
+      expect(asked).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 2_000)
+})
+
+describe('two addons adding one device', () => {
+  const candidate = (stableId: string, over: Partial<Candidate> = {}) =>
+    found(stableId, { identifiers: identity(), ...over })
+  const add = (w: World, addonId: string, stableId: string) =>
+    w.h.provider.adoptDevice({ addonId, candidate: candidate(stableId) })
+
+  async function both() {
+    const w = await world()
+    await integration(w, CAST, 'Main')
+    await integration(w, HOUSE, 'My house')
+    return w
+  }
+
+  it('at the same time: one is added, the other is refused', async () => {
+    const w = await both()
+    w.cast.onCreate = () => new Promise((resolve) => setTimeout(resolve, 20))
+    const answers = await Promise.all([
+      refusalOf(add(w, CAST, 'tv')),
+      refusalOf(add(w, HOUSE, 'lamp')),
+    ])
+    expect([...answers].sort()).toEqual(['system.device-already-added', null].sort())
+    expect(await w.deviceIds()).toHaveLength(1)
+  })
+
+  it('one after the other, before the first has said what it is', async () => {
+    const w = await both()
+    const first = await add(w, CAST, 'tv')
+    w.house.tvs = [candidate('lamp')]
+    await sweep(w)
+    expect(await listed(w)).toMatchObject([{ addedAs: { deviceId: first.id } }])
+    expect(await refusalOf(add(w, HOUSE, 'lamp'))).toBe('system.device-already-added')
+  })
+
+  it('what the device says of itself takes over', async () => {
+    const w = await both()
+    const { id } = await add(w, CAST, 'tv')
+    const other = identity('02:00:5e:10:00:02')
+    const stamped = { deviceId: id, identifiers: other, callerAddonId: CAST }
+    await w.h.provider.setIdentifiers(stamped)
+    expect(await refusalOf(add(w, HOUSE, 'lamp'))).toBeNull()
+  })
+
+  it('one that could not be added is in nobody’s way', async () => {
+    const w = await both()
+    w.cast.onCreate = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      throw new Error('wrong password')
+    }
+    const [failed, waited] = await Promise.all([
+      refusalOf(add(w, CAST, 'tv')),
+      refusalOf(add(w, HOUSE, 'lamp')),
+    ])
+    expect(failed).toContain('wrong password')
+    expect(waited).toBeNull()
+  })
+
+  it('one that was removed is in nobody’s way', async () => {
+    const w = await both()
+    const { id } = await add(w, CAST, 'tv')
+    await w.h.provider.remove({ deviceId: id })
+    expect(await refusalOf(add(w, HOUSE, 'lamp'))).toBeNull()
+  })
+
+  it('an unrelated device does not wait', async () => {
+    const w = await both()
+    let finish = (): void => {}
+    w.cast.onCreate = () => new Promise((resolve) => (finish = resolve))
+    const slow = add(w, CAST, 'tv')
+    const other = found('other', { identifiers: identity('02:00:5e:10:00:02', '192.0.2.11') })
+    await w.h.provider.adoptDevice({ addonId: HOUSE, candidate: other })
+    finish()
+    expect(await refusalOf(slow)).toBeNull()
+  })
+
+  it('a wait for one that does not finish ends, and says so', async () => {
+    const w = await both()
+    w.cast.onCreate = () => new Promise(() => {})
+    void add(w, CAST, 'tv')
+    await vi.waitFor(() => expect(w.cast.handed).toHaveLength(1))
+    vi.useFakeTimers()
+    try {
+      const second = refusalOf(add(w, HOUSE, 'lamp'))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(await second).toBe('system.device-being-added')
+      expect(w.house.handed).toEqual([])
+      // An add that never ends does not hold its device for good.
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      const third = refusalOf(add(w, HOUSE, 'lamp'))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(await third).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 3_000)
+})
+
+describe('an addon that stores its device under another id than it found it', () => {
+  async function added() {
+    const w = await world()
+    await integration(w, CAST, 'Main')
+    const home = await integration(w, HOUSE, 'My house')
+    w.cast.storesAs = () => 'mac-1'
+    w.cast.tvs = [found('host-1', { identifiers: identity() })]
+    await sweep(w)
+    const { id } = await w.h.provider.adoptDevice({
+      addonId: CAST,
+      candidate: found('host-1', { identifiers: identity() }),
+    })
+    const stamped = { deviceId: id, identifiers: identity(), callerAddonId: CAST }
+    await w.h.provider.setIdentifiers(stamped)
+    return { ...w, home, id }
+  }
+  const lamp = found('lamp', { identifiers: identity() })
+
+  it('the find is that device: not offered again, and another addon is refused', async () => {
+    const w = await added()
+    expect(await listed(w)).toEqual([])
+    const run = w.h.provider.adoptDevice({ addonId: HOUSE, candidate: lamp })
+    expect(await refusalOf(run)).toBe('system.device-already-added')
+  })
+
+  it('an add that ends while another one is still reading is seen by it', async () => {
+    const w = await world()
+    await integration(w, CAST, 'Main')
+    await integration(w, HOUSE, 'My house')
+    const camera = found('host-1', { identifiers: identity() })
+    w.cast.storesAs = () => 'mac-1'
+    w.cast.tvs = [camera]
+    await sweep(w)
+    let finishAdd = (): void => {}
+    w.cast.onCreate = () => new Promise((resolve) => (finishAdd = resolve))
+    const first = w.h.provider.adoptDevice({ addonId: CAST, candidate: camera })
+    await vi.waitFor(() => expect(w.cast.handed).toHaveLength(1))
+
+    let finishRead = (): void => {}
+    const reading = vi
+      .spyOn(w.integrations, 'listIntegrations')
+      .mockImplementationOnce(() => new Promise((resolve) => (finishRead = () => resolve([]))))
+    const second = refusalOf(w.h.provider.adoptDevice({ addonId: HOUSE, candidate: lamp }))
+    await vi.waitFor(() => expect(reading).toHaveBeenCalled())
+    finishAdd()
+    await first
+    finishRead()
+    expect(await second).toBe('system.device-already-added')
+  })
+
+  it('a device added in another way is linked by the next sweep, when the addon names it', async () => {
+    const w = await world()
+    await integration(w, HOUSE, 'My house')
+    w.cast.tvs = [found('host-1', { identifiers: identity() })]
+    await sweep(w)
+    const id = await w.register(CAST, 'mac-1')
+    const stamped = { deviceId: id, identifiers: identity(), callerAddonId: CAST }
+    await w.h.provider.setIdentifiers(stamped)
+    w.cast.tvs = [
+      found('host-1', { identifiers: identity(), alreadyOnboarded: true, onboardedDeviceId: id }),
+    ]
+    await sweep(w)
+    expect(await listed(w)).toEqual([])
+    const run = w.h.provider.adoptDevice({ addonId: HOUSE, candidate: lamp })
+    expect(await refusalOf(run)).toBe('system.device-already-added')
+  })
+
+  it('its own addon may add it again, whoever else has it', async () => {
+    const w = await added()
+    const again = found('host-1', { identifiers: identity() })
+    await known(w, 'television')
+    const run = w.h.provider.adoptDevice({ addonId: CAST, candidate: again })
+    expect((await run).id).toBe(w.id)
+  })
+
+  it('another device seen at its old address is not taken for it', async () => {
+    const w = await added()
+    w.cast.tvs = [found('host-1', { identifiers: identity('02:00:5e:10:00:09') })]
+    const { candidates } = await w.h.provider.discoverProvider({ addonId: CAST })
+    expect(candidates).toMatchObject([{ stableId: 'host-1', addedAs: null }])
+    expect(candidates[0]?.alreadyOnboarded).toBeUndefined()
+  })
+
+  it('is offered again, as not added, once the device is removed', async () => {
+    const w = await added()
+    await w.h.provider.remove({ deviceId: w.id })
+    const [offer] = await listed(w)
+    expect(offer).toMatchObject({ candidate: { stableId: 'host-1' }, addedAs: null })
+    expect(offer?.candidate.alreadyOnboarded).toBeUndefined()
+    expect(offer?.candidate.onboardedDeviceId).toBeUndefined()
+  })
+})
+
+describe('what the door does not refuse', () => {
+  it('a dismissed device: the operator can still add it by name', async () => {
+    const w = await world()
+    await integration(w, CAST, 'Main')
+    w.cast.tvs = [found('tv')]
+    await sweep(w)
+    await w.h.provider.dismissDiscoveryProposal({ id: `${CAST}::tv` })
+    expect(await refusalOf(w.adopt(CAST, 'tv'))).toBeNull()
   })
 })
 

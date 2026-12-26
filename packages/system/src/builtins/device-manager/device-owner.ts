@@ -152,9 +152,18 @@ function choose(
   return row === null ? null : { kind: 'chosen', row, among: rows }
 }
 
+/** How long a list waits for an addon to say what its integrations are. */
+const PREVIEW_WAIT_MS = 2_000
+
 export class DeviceOwners {
   /** The default integration being created, per addon: concurrent adoptions make ONE. */
   private readonly creating = new Map<string, Promise<OwningIntegration>>()
+
+  /** The addons that did not answer a preview in time, while that answer is still missing. */
+  private readonly late = new Set<string>()
+
+  /** The previews that fail now, so that a polled list says it once. */
+  private readonly failing = new Set<string>()
 
   /** The adds running now: what one of them made is not another's to take away. */
   readonly adds: OpenAdds = new OpenAdds()
@@ -209,34 +218,64 @@ export class DeviceOwners {
 
   /**
    * Where a device found by the addon would go, for a list that is read again and again: nothing is
-   * created and nothing is refused.
+   * created and nothing is refused, and an addon that does not answer delays it once, not each time.
    */
   async preview(request: OwnerRequest): Promise<OwnerPreview> {
+    const asked = `${bareAddonId(request.addonId)}\n${request.requested === undefined ? 'default' : 'named'}`
     try {
-      if (request.requested !== undefined) {
-        const row = (await this.deps.listIntegrations()).find((i) => i.id === request.requested)
-        return row !== undefined && mayHold(row, request.addonId)
-          ? { kind: 'integration', integration: row }
-          : { kind: 'unknown' }
-      }
-      const decision = await this.decide(homeAddonOf(request.addonId))
-      switch (decision.kind) {
-        case 'none':
-          return { kind: 'none' }
-        case 'create':
-          return { kind: 'create', name: decision.name }
-        case 'chosen':
-          return { kind: 'integration', integration: decision.row }
-        case 'required':
-        case 'unread':
-          return { kind: 'undecided' }
-      }
+      const preview = await this.previewNow(request)
+      this.failing.delete(asked)
+      return preview
     } catch (err) {
-      this.deps.logger.debug('device owner: not known where a found device would go', {
+      const level = this.failing.has(asked) ? 'debug' : 'warn'
+      this.failing.add(asked)
+      this.deps.logger[level]('device owner: not known where a found device would go', {
         tags: { addonId: bareAddonId(request.addonId) },
         meta: { error: errMsg(err) },
       })
       return { kind: 'undecided' }
+    }
+  }
+
+  private async previewNow(request: OwnerRequest): Promise<OwnerPreview> {
+    if (request.requested !== undefined) {
+      const row = (await this.deps.listIntegrations()).find((i) => i.id === request.requested)
+      return row !== undefined && mayHold(row, request.addonId)
+        ? { kind: 'integration', integration: row }
+        : { kind: 'unknown' }
+    }
+    const decision = await this.decideInTime(homeAddonOf(request.addonId))
+    switch (decision.kind) {
+      case 'none':
+        return { kind: 'none' }
+      case 'create':
+        return { kind: 'create', name: decision.name }
+      case 'chosen':
+        return { kind: 'integration', integration: decision.row }
+      case 'required':
+      case 'unread':
+        return { kind: 'undecided' }
+    }
+  }
+
+  /** {@link decide}, given up on after a moment; not asked again until the addon has answered. */
+  private async decideInTime(home: string): Promise<Decision> {
+    if (this.late.has(home)) throw new Error(`"${home}" has not answered yet`)
+    const deciding = this.decide(home)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tooLate = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        this.late.add(home)
+        const answered = (): boolean => this.late.delete(home)
+        deciding.then(answered, answered)
+        reject(new Error(`"${home}" did not answer in ${PREVIEW_WAIT_MS} ms`))
+      }, PREVIEW_WAIT_MS)
+      timer.unref()
+    })
+    try {
+      return await Promise.race([deciding, tooLate])
+    } finally {
+      clearTimeout(timer)
     }
   }
 

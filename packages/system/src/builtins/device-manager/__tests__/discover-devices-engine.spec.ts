@@ -56,7 +56,7 @@ function contextOf(
     logger: new QuietLogger(),
   }
   const offers = new DiscoveryOffers({
-    store: { listReadable: async () => [] },
+    store: { listReadable: async () => [], linkTo: async () => {} },
     owners: { preview: async () => ({ kind: 'none' }) },
     devices: async () => [],
     identities: () => [],
