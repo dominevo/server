@@ -252,7 +252,9 @@ defaults a stopped run costs about 4,250 to 5,750 tokens (4,000 the call allowed
 plus what was sent), so nine to twelve stopped runs end a person's day until
 midnight UTC. `limit-reached` says which bound it was in `limit`:
 `runs-per-minute` or `tokens-per-day`; an addon older than the field says
-nothing.
+nothing. The viewer's kit does not hand `limit` on to an app, only the wait. The
+Chat app tells the two apart by it (`src/rn-app/chat-limit.ts`): the limit of a
+minute never lasts longer than one.
 
 ## Structured answers
 
@@ -374,4 +376,7 @@ sentinel in every text field and searches every log entry and stored row.
 `support/chat-world.ts` puts the chat's real handler on a loopback socket;
 `chat-wire.spec.ts` adds the real model client and a provider on a socket of its
 own. `fixtures/ai-chat-wire.json` is what the route wrote for every line and
-every refusal; the app's reader is tested against the same file.
+every refusal. `chat-app-contract.spec.ts` lets the Chat app's real conversation ask
+the real route, through a stand-in for the viewer (`support/hub-kit.ts`) that
+follows the viewer's own reader: a change of the request, of a failure or of a
+limit on either side fails there.

@@ -223,8 +223,8 @@ no retry, under a request id the hub mints.
 - `POST /addon/ai/chat` (`src/assist/chat-*.ts`) is the conversation: the same
   runner and gates, streamed. `src/__tests__/fixtures/ai-chat-wire.json` holds
   one recorded run of every line and every refusal, written by the real route in
-  `chat-fixture.spec.ts`; the app reads the same file. A change to it is a change
-  of the contract: regenerate it with `-u` only when that is what you mean.
+  `chat-fixture.spec.ts`. `chat-app-contract.spec.ts` holds the Chat app against the
+  same route. A change to the fixture is a change of the contract: regenerate it with `-u` only when that is what you mean.
 
 The gates, the reach rules, the bounds and the chat's wire are in
 `docs/architecture/ai-for-people.md`.
@@ -234,9 +234,12 @@ The gates, the reach rules, the bounds and the chat's wire are in
 The text-only Chat of the viewer: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
 `dist/rn-app/` and declares through `app-source`, on the hub only.
 
-- **Hidden by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `false`: `listApps` answers nothing, so nobody sees
-  an app the hub cannot answer yet. Turn it on in the change that ships the hub's half of the chat, after the viewer
-  release that offers the assistant (host API 29) is out.
+- **Hidden by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `false`: `listApps` answers nothing. The hub's
+  half is live; what is missing is a viewer that lets an app use the assistant. While `ASSISTANT_PAGE_LISTED` is off
+  in the viewer (`src/screens/settings/settings-pages.ts` there) its shell has no engine at all, neither the phone's nor the
+  hub's, and every person would read "No assistant can answer here". The flag goes on after that viewer is out.
+- **Limits.** `chat-limit.ts` tells the limit of a minute from the one of the day by how long it lasts, because the
+  viewer does not hand on the hub's `limit`. The day starts again at midnight UTC, shown in the person's own time.
 - **It talks to the shell's assistant and to nothing else** (`useKitAi`). Who answers, consent, limits and the choice
   of engine are the shell's; the app draws what the kit answers. It has no cap call, store, file or log:
   `__tests__/privacy.spec.ts` fails on the first one.

@@ -102,6 +102,21 @@ describe('who answers', () => {
   })
 })
 
+describe('a limit', () => {
+  it('the card says so by itself once it has started again', async () => {
+    vi.useFakeTimers()
+    mount()
+    ask()
+    await happens(() => host.engine.fail({ status: 'limit-reached', retryAfterMs: 30_000 }))
+    expect(it_('chat-failed')).toContain('Hai inviato troppi messaggi in un minuto.')
+    act(() => vi.advanceTimersByTime(29_000))
+    expect(it_('chat-failed')).toContain('Hai inviato troppi messaggi in un minuto.')
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(it_('chat-failed')).toContain('Ora puoi riprovare.')
+    expect(host.engine.runs).toHaveLength(1)
+  })
+})
+
 describe('who is writing', () => {
   it('the line names the engine of the answer being written, then the choice of now', async () => {
     host.engine.answer = host.engine.ready({}, 'device')

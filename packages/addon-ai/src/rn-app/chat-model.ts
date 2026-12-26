@@ -15,6 +15,7 @@ import type {
   AiFailure,
   AiReach,
 } from '@dominevo/viewer-kit'
+import { type ReachedLimit, reachedLimit } from './chat-limit.js'
 
 export type AnswerEnd =
   | {
@@ -30,8 +31,8 @@ export type AnswerEnd =
   | {
       readonly kind: 'failed'
       readonly failure: AiFailure
-      /** From when one may ask again (epoch ms); `null` when nobody said it. */
-      readonly retryAt: number | null
+      /** Set when a limit is why. */
+      readonly limit: ReachedLimit | null
     }
 
 export type Answer =
@@ -176,18 +177,17 @@ function settled(
 ): ChatState {
   if (outcome.status === 'cancelled') return ended(state, { kind: 'stopped' })
   if (outcome.status !== 'done') {
-    const wait = outcome.status === 'limit-reached' ? outcome.retryAfterMs : null
     return (
       handedBack(state, run, outcome) ??
       ended(state, {
         kind: 'failed',
         failure: outcome,
-        retryAt: wait === null ? null : now + wait,
+        limit: outcome.status === 'limit-reached' ? reachedLimit(outcome.retryAfterMs, now) : null,
       })
     )
   }
   if (outcome.text.trim() === '')
-    return ended(state, { kind: 'failed', failure: { status: 'error' }, retryAt: null })
+    return ended(state, { kind: 'failed', failure: { status: 'error' }, limit: null })
   const end: AnswerEnd = {
     kind: 'done',
     reach: outcome.reach,

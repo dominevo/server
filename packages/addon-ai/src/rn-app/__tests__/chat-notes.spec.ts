@@ -1,9 +1,10 @@
 import type { AiFailure, AiUnavailableReason } from '@dominevo/viewer-kit'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import en from '../../../i18n/en.json'
 import it_ from '../../../i18n/it.json'
 import { answererOf } from '../chat-answerer.js'
 import { FOLLOWING, nextFollow } from '../chat-follow.js'
+import { type ReachedLimit, reachedLimit } from '../chat-limit.js'
 import { failureNote, limitNote, type Note, noticeNote, unavailableNote } from '../chat-notes.js'
 
 const REASONS: Readonly<Record<AiUnavailableReason, true>> = {
@@ -54,7 +55,7 @@ describe('every state has its words, in both languages', () => {
   it('each way a run fails, and each notice at the field', () => {
     for (const failure of FAILURES)
       for (const partial of [true, false])
-        hasWords(failureNote({ failure, retryAt: null, partial }, NOW, 'it', false))
+        hasWords(failureNote({ failure, limit: null, partial }, NOW, 'it', false))
     for (const notice of [
       { kind: 'consent' },
       { kind: 'too-long', maxChars: null },
@@ -69,29 +70,72 @@ describe('every state has its words, in both languages', () => {
 
   it('a refusal and a message too long are not asked again as they are', () => {
     for (const failure of FAILURES) {
-      const { action } = failureNote({ failure, retryAt: null, partial: false }, NOW, 'it', false)
+      const { action } = failureNote({ failure, limit: null, partial: false }, NOW, 'it', false)
       const same = failure.status === 'refused' || failure.status === 'too-long'
       expect(action).toBe(same ? null : 'retry')
     }
   })
 })
 
-describe('when one may ask again after a limit', () => {
-  const at = (ms: number | null): Note => limitNote(ms === null ? null : NOW + ms, NOW, 'it')
+describe('which limit was reached, and when it starts again', () => {
+  const EVENING = Date.UTC(2026, 11, 26, 18, 0, 0)
+  const MIDNIGHT = Date.UTC(2026, 11, 27)
+  const today: ReachedLimit = { kind: 'day', startsAgainAt: MIDNIGHT }
+  const wordsIn = (zone: string, now: number, limit: ReachedLimit = today): Note => {
+    vi.stubEnv('TZ', zone)
+    return limitNote(limit, now, 'it')
+  }
+  afterEach(() => vi.unstubAllEnvs())
 
-  it('says the time, rounded up to the minute', () => {
-    expect(at(10 * 60_000 + 1)).toMatchObject({ key: 'chat.limit.at', vars: { time: '18:11' } })
+  it('up to a minute is the limit of a minute, longer is the limit of the day', () => {
+    expect(reachedLimit(60_000, EVENING)).toEqual({
+      kind: 'minute',
+      startsAgainAt: EVENING + 60_000,
+    })
+    expect(reachedLimit(MIDNIGHT - EVENING, EVENING)).toEqual(today)
+    expect(reachedLimit(null, EVENING)).toEqual({ kind: 'unknown' })
   })
-  it('adds the day when it is not today', () => {
-    expect(at(24 * 3_600_000)).toMatchObject({
-      key: 'chat.limit.on',
-      vars: { day: 'sabato 26 dicembre', time: '18:00' },
+
+  it('the day starts again at midnight UTC, not when the answer came plus the wait', () => {
+    // The hub counted the wait before the answer travelled, and the clock of a phone may be wrong.
+    for (const late of [1, 900, 4 * 60_000, -4 * 60_000])
+      expect(reachedLimit(MIDNIGHT - EVENING, EVENING + late)).toEqual(today)
+  })
+
+  it("says it in the person's own time, with the day when it is not today", () => {
+    expect(wordsIn('Europe/Rome', EVENING)).toEqual({
+      key: 'chat.limit.day.on',
+      vars: { day: 'domenica 27 dicembre', time: '01:00' },
+      action: 'retry',
+    })
+    expect(wordsIn('America/New_York', EVENING)).toEqual({
+      key: 'chat.limit.day.at',
+      vars: { time: '19:00' },
+      action: 'retry',
+    })
+    // Half past midnight in Rome: the day of the limit is not over yet.
+    expect(wordsIn('Europe/Rome', MIDNIGHT - 30 * 60_000)).toMatchObject({
+      key: 'chat.limit.day.at',
+      vars: { time: '01:00' },
     })
   })
-  it('does not invent a time', () => {
-    expect(at(null).key).toBe('chat.limit.later')
-    expect(at(59_000).key).toBe('chat.limit.soon')
-    expect(at(0).key).toBe('chat.limit.now')
+
+  it('names the limit of a minute, and does not invent a time', () => {
+    const minute = reachedLimit(60_000, EVENING)
+    expect(limitNote(minute, EVENING, 'it')).toEqual({ key: 'chat.limit.minute', action: 'retry' })
+    expect(limitNote({ kind: 'unknown' }, EVENING, 'it').key).toBe('chat.limit.later')
+  })
+
+  it('says so once it has started again', () => {
+    expect(limitNote(today, MIDNIGHT, 'it').key).toBe('chat.limit.now')
+    expect(limitNote(reachedLimit(1, EVENING), EVENING + 1, 'it').key).toBe('chat.limit.now')
+  })
+
+  it('every sentence is there in both languages', () => {
+    const minute = reachedLimit(1000, EVENING)
+    for (const zone of ['Europe/Rome', 'America/New_York'])
+      for (const limit of [today, minute, { kind: 'unknown' }] as const)
+        for (const now of [EVENING, MIDNIGHT]) hasWords(wordsIn(zone, now, limit))
   })
 })
 

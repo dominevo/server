@@ -4,6 +4,7 @@
  */
 import type { AiFailure, AiUnavailableReason, KitTextVars } from '@dominevo/viewer-kit'
 import type { Answerer } from './chat-answerer.js'
+import type { ReachedLimit } from './chat-limit.js'
 import type { ChatNotice } from './chat-model.js'
 
 export type NoteAction = 'retry' | 'settings'
@@ -16,21 +17,18 @@ export interface Note {
   readonly action: NoteAction | null
 }
 
-const MINUTE_MS = 60_000
-
-/** When one may ask again: a time of the clock, with the day when it is not today. */
-export function limitNote(retryAt: number | null, now: number, locale: string): Note {
+/** Which limit was reached, and when it starts again: a time of the clock here, with the day when it is not today. */
+export function limitNote(limit: ReachedLimit, now: number, locale: string): Note {
   const action = 'retry'
-  if (retryAt === null) return { key: 'chat.limit.later', action }
-  if (retryAt <= now) return { key: 'chat.limit.now', action }
-  if (retryAt - now < MINUTE_MS) return { key: 'chat.limit.soon', action }
-  // The clock shows whole minutes: rounded up, or the time shown would still be too early.
-  const at = new Date(Math.ceil(retryAt / MINUTE_MS) * MINUTE_MS)
+  if (limit.kind === 'unknown') return { key: 'chat.limit.later', action }
+  if (limit.startsAgainAt <= now) return { key: 'chat.limit.now', action }
+  if (limit.kind === 'minute') return { key: 'chat.limit.minute', action }
+  const at = new Date(limit.startsAgainAt)
   const time = at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   if (at.toDateString() === new Date(now).toDateString())
-    return { key: 'chat.limit.at', vars: { time }, action }
+    return { key: 'chat.limit.day.at', vars: { time }, action }
   const day = at.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
-  return { key: 'chat.limit.on', vars: { day, time }, action }
+  return { key: 'chat.limit.day.on', vars: { day, time }, action }
 }
 
 /** Where the settings of the assistant can change the answer. */
@@ -61,13 +59,13 @@ export function unavailableNote(reason: AiUnavailableReason, onWeb: boolean): No
 
 export interface FailedRun {
   readonly failure: AiFailure
-  readonly retryAt: number | null
+  readonly limit: ReachedLimit | null
   /** Some words had arrived. */
   readonly partial: boolean
 }
 
 export function failureNote(
-  { failure, retryAt, partial }: FailedRun,
+  { failure, limit, partial }: FailedRun,
   now: number,
   locale: string,
   onWeb: boolean,
@@ -78,7 +76,7 @@ export function failureNote(
     case 'too-long':
       return { key: 'chat.failed.tooLong', action: null }
     case 'limit-reached':
-      return limitNote(retryAt, now, locale)
+      return limitNote(limit ?? { kind: 'unknown' }, now, locale)
     case 'consent-needed':
       return { key: 'chat.failed.consent', action: 'retry' }
     case 'busy':

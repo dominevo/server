@@ -6,6 +6,7 @@ import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { useEffect, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { whoOf } from './chat-answerer.js'
+import type { ReachedLimit } from './chat-limit.js'
 import type { AnswerEnd, Answer as ChatAnswer } from './chat-model.js'
 import { answerText } from './chat-model.js'
 import { failureNote, type NoteAction } from './chat-notes.js'
@@ -36,6 +37,20 @@ function useSlow(since: number | null): boolean {
     return () => clearTimeout(timer)
   }, [since])
   return since !== null && slowSince === since
+}
+
+/** Draws again when a limit has passed: the card would go on saying that it has not. */
+function usePassed(limit: ReachedLimit | null): void {
+  const [, setPassed] = useState(false)
+  const at = limit === null || limit.kind === 'unknown' ? null : limit.startsAgainAt
+  useEffect(() => {
+    if (at === null) return undefined
+    const timer = setTimeout(() => setPassed(true), Math.max(0, at - Date.now()))
+    return () => {
+      clearTimeout(timer)
+      setPassed(false)
+    }
+  }, [at])
 }
 
 /** The small line under an answer. */
@@ -108,6 +123,7 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   const words = answerText(answer)
   const ended = answer.phase === 'ended'
   const failed = answer.phase === 'ended' && answer.end.kind === 'failed' ? answer.end : null
+  usePassed(failed?.limit ?? null)
   const act = (action: NoteAction): void => (action === 'retry' ? onRedo?.() : onSettings())
   const actions = [
     { name: 'copy', label: text('chat.copy') },

@@ -124,11 +124,15 @@ describe('the answer', () => {
     })
   })
 
-  it('a limit remembers from when one may ask again', () => {
+  it('a limit remembers which one it is and when it starts again', () => {
     const state = settle(play(say('ciao')), { status: 'limit-reached', retryAfterMs: 60_000 }, 1000)
-    expect(lastAnswer(state)).toMatchObject({ end: { kind: 'failed', retryAt: 61_000 } })
+    expect(lastAnswer(state)).toMatchObject({
+      end: { kind: 'failed', limit: { kind: 'minute', startsAgainAt: 61_000 } },
+    })
     const never = settle(play(say('ciao')), { status: 'limit-reached', retryAfterMs: null }, 1000)
-    expect(lastAnswer(never)).toMatchObject({ end: { retryAt: null } })
+    expect(lastAnswer(never)).toMatchObject({ end: { limit: { kind: 'unknown' } } })
+    const other = settle(play(say('ciao')), { status: 'busy' }, 1000)
+    expect(lastAnswer(other)).toMatchObject({ end: { kind: 'failed', limit: null } })
   })
 })
 
