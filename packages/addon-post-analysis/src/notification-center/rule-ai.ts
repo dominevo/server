@@ -113,11 +113,10 @@ export const NC_RULE_AI_WORDS_FALLBACK = 24
  *
  * | kind (declared `bodyMaxLen`) | words |
  * | --- | --- |
- * | zentik (500) | 12 |
  * | pushover (1024) | 24 |
  * | discord (2000) | 36 |
  * | home-assistant (3500) | 46 |
- * | ntfy · gotify · telegram · whatsapp (4096) | 48 |
+ * | zentik (4000) · ntfy · gotify · telegram · whatsapp (4096) | 48 |
  * | webhook (1 000 000) | 120 |
  *
  * Which is the operator's sentence, arrived at from a declared number: a push

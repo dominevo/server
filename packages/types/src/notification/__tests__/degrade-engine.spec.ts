@@ -5,7 +5,7 @@ import {
   NotificationSchema,
   type TargetKindCaps,
 } from '../../capabilities/notification-output.cap.js'
-import { prepareNotification } from '../degrade-engine.js'
+import { cutWithEllipsis, prepareNotification } from '../degrade-engine.js'
 import { htmlToText, markdownToText, resolveFormat, transcodeBody } from '../format-transcode.js'
 
 const ART = `art_${'A'.repeat(22)}`
@@ -374,6 +374,30 @@ describe('body overflow truncate / split', () => {
     const p = prepareNotification(caps({ bodyMaxLen: 4 }), note({ body: 'abcdefg' }))
     expect(p.bodyParts).toEqual(['abcd', 'efg'])
     expect(p.renderedAs.truncated).toBe(true)
+  })
+
+  it.each([
+    ['an emoji of two units', 'abc😀def', 4, ['abc', '😀de', 'f']],
+    ['a joined emoji', 'ab👩‍🚒cd', 5, ['ab', '👩‍🚒', 'cd']],
+    ['a flag', 'abc🇮🇹d', 5, ['abc', '🇮🇹d']],
+    ['an accent written apart', 'abce\u0301f', 4, ['abc', 'e\u0301f']],
+    ['one longer than the limit', '👩‍🚒', 2, ['👩', '‍', '🚒']],
+  ])('never cuts %s in two, and loses nothing', (_, body, bodyMaxLen, parts) => {
+    const p = prepareNotification(caps({ bodyMaxLen }), note({ body }))
+    expect(p.bodyParts).toEqual(parts)
+    expect(p.bodyParts.join('')).toBe(body)
+  })
+})
+
+describe('cutWithEllipsis', () => {
+  it('leaves a text that fits alone', () => {
+    expect(cutWithEllipsis('abcde', 5)).toBe('abcde')
+  })
+
+  it('says that a longer one was cut, within the limit and on a whole character', () => {
+    expect(cutWithEllipsis('abcdef', 5)).toBe('abcd…')
+    expect(cutWithEllipsis('ab cdef', 4)).toBe('ab…')
+    expect(cutWithEllipsis('abc😀def', 5)).toBe('abc…')
   })
 })
 

@@ -143,7 +143,7 @@ describe('a list too long is cut at a whole row, by the limit of the destination
     ['pushover', 1024, 'characters', /^• Copy <\d+> & \*more\* · done$/],
     ['ntfy', 4096, 'bytes', /^• Copy <\d+> & \*more\* · done$/],
     ['gotify', 4096, 'characters', /^• Copy <\d+> & \*more\* · done$/],
-    ['zentik', 500, 'characters', /^• Copy <\d+> & \*more\* · done$/],
+    ['zentik', 4_000, 'characters', /^• Copy <\d+> & \*more\* · done$/],
   ] as const)('%s, %i %s', async (kind, max, unit, whole) => {
     const message = messageOf(HEADED)
     const text = await textSentTo(kind, message)

@@ -2714,6 +2714,7 @@ export {
   type PreparedAction,
   type PreparedAttachment,
   type PreparedNotification,
+  cutWithEllipsis,
   prepareNotification,
   type PrepareOptions,
   type ResolvedLevel,

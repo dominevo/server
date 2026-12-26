@@ -323,8 +323,9 @@ describe('the word cap default follows the delivery target', () => {
     expect(ruleAiWordCap(undefined, 500)).toBe(12) // short lock-screen budget
     expect(ruleAiWordCap(undefined, 1_024)).toBe(24) // pushover
     expect(ruleAiWordCap(undefined, 2_000)).toBe(36) // discord
+    expect(ruleAiWordCap(undefined, 4_000)).toBe(48) // zentik
     expect(ruleAiWordCap(undefined, 4_096)).toBe(48) // ntfy · telegram · gotify
-    expect(ruleAiWordCap(undefined, 1_000_000)).toBe(NC_RULE_AI_WORDS_MAX) // webhook · zentik
+    expect(ruleAiWordCap(undefined, 1_000_000)).toBe(NC_RULE_AI_WORDS_MAX) // webhook
   })
 
   it('is push-shaped when the kind catalog did not answer', () => {

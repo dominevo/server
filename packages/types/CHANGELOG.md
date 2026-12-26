@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A long notification text is never cut in the middle of an emoji or an accented letter
+
 ## [0.1.154] - 2026-12-26
 
 ### Changed

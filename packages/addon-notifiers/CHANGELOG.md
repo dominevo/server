@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Zentik takes texts up to 4000 characters instead of 500; a longer one ends with an ellipsis
+
 ## [0.1.15] - 2026-12-26
 
 ### Changed
