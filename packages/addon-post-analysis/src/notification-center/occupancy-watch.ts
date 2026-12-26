@@ -489,7 +489,7 @@ export function persistSeededOccupancy(host: OccupancyWatchHost, now: number): v
  *  boolean flip). Best-effort: a failed persist is logged, never thrown into
  *  the frame path (the boot reseed + next edge recover). */
 export function persistOccupancyEdge(
-  host: OccupancyWatchHost,
+  host: Pick<OccupancyWatchHost, 'persistOccupancyRow'>,
   edge: OccupancyEdge,
   now: number,
 ): Promise<void> {
@@ -503,6 +503,7 @@ export function persistOccupancyEdge(
       confirmedCount: edge.count,
       occupied: edge.occupied,
       lastChangeAt: edge.timestamp,
+      sinceMs: edge.observedAt ?? edge.timestamp,
       updatedAt: now,
     },
     now,
@@ -566,7 +567,9 @@ export function occupancyStillOwner(
     if (!edge.occupied) host.registerDepartureFallback(shelf, edge, edge.mediaTrackId)
     return undefined
   }
-  return edge.occupied ? arrivalStillOwner(host, shelf, edge) : host.departureStillOwner(shelf, edge)
+  return edge.occupied
+    ? arrivalStillOwner(host, shelf, edge)
+    : host.departureStillOwner(shelf, edge)
 }
 /**
  * The picture of an arrival that owns no track (every member is a parked

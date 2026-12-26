@@ -256,6 +256,9 @@ export interface OccupancyEdge {
   readonly count: number
   /** The confirmed count before this edge. */
   readonly previousCount: number
+  /** When the state this edge ends had begun. Absent = nobody saw it begin (a level that was there
+   *  when the watch started). */
+  readonly previousSinceMs?: number
   /** `count ≥ threshold` at commit. */
   readonly occupied: boolean
   /** The capacity threshold of the key this edge belongs to — the engine
@@ -304,6 +307,8 @@ export interface OccupancyStateRow {
   readonly confirmedCount: number
   readonly occupied: boolean
   readonly lastChangeAt: number
+  /** When the state began. Absent on a seeded row: a first look does not see a beginning. */
+  readonly sinceMs?: number
   readonly updatedAt: number
 }
 
@@ -324,6 +329,8 @@ interface WatcherState {
   confirmedCount: number
   occupied: boolean
   lastChangeAt: number
+  /** When the state began; undefined = nobody saw it begin. */
+  sinceMs?: number
   pendingTargetOccupied?: boolean
   pendingSince?: number
   /** The moment the DEPARTING read said the change happened, captured when the
@@ -620,6 +627,7 @@ export class OccupancyWatcher {
         confirmedCount: row.confirmedCount,
         occupied: row.occupied,
         lastChangeAt: row.lastChangeAt,
+        ...(row.sinceMs !== undefined ? { sinceMs: row.sinceMs } : {}),
         // Membership is not persisted (it is a per-frame fact, not a level):
         // the first post-boot sample that agrees with the confirmed level
         // refills it, and until then every member reads as an arrival.
@@ -654,6 +662,7 @@ function stateToRow(key: OccupancyKey, state: WatcherState, updatedAt: number): 
     confirmedCount: state.confirmedCount,
     occupied: state.occupied,
     lastChangeAt: state.lastChangeAt,
+    ...(state.sinceMs !== undefined ? { sinceMs: state.sinceMs } : {}),
     updatedAt,
   }
 }
@@ -681,7 +690,8 @@ function stateToRow(key: OccupancyKey, state: WatcherState, updatedAt: number): 
  *
  * `lastChangeAt` is the seeding instant. It is the honest answer available: the
  * level has held since at least now, and the watcher cannot know since when in
- * truth. Nothing downstream reads it as a duration.
+ * truth. Nothing downstream reads it as a duration: that is `sinceMs`, which a
+ * seed leaves out.
  *
  * A durable row still WINS — `hydrate` populates the map, so a reseeded key is
  * not cold and takes the ordinary transition path. Only a key with neither a
@@ -841,6 +851,7 @@ function step(
 
   // Sustained — commit the edge.
   const previousCount = state.confirmedCount
+  const previousSinceMs = state.sinceMs
   // A departure is pictured on who LEFT (D691); an arrival on who came.
   const mediaTrackId =
     (rawOccupied
@@ -851,6 +862,7 @@ function step(
   state.confirmedCount = resolved.count
   state.occupied = rawOccupied
   state.lastChangeAt = now
+  state.sinceMs = observedAt ?? now
   state.pendingTargetOccupied = undefined
   state.pendingSince = undefined
   state.pendingObservedAt = undefined
@@ -865,6 +877,7 @@ function step(
     ...(spec.className !== undefined ? { className: spec.className } : {}),
     count: resolved.count,
     previousCount,
+    ...(previousSinceMs !== undefined ? { previousSinceMs } : {}),
     occupied: rawOccupied,
     threshold: spec.threshold,
     timestamp: now,

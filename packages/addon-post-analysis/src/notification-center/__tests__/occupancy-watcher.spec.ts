@@ -160,6 +160,8 @@ describe('OccupancyWatcher — became-free (symmetric)', () => {
         deviceId: DEVICE,
         count: 0,
         previousCount: 4,
+        // Occupied since the change before this one was concluded: the read had no date of its own.
+        previousSinceMs: 10 * SEC,
         occupied: false,
         threshold: 1,
         timestamp: 22 * SEC,

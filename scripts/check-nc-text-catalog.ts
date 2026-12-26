@@ -221,10 +221,12 @@ for (const language of LANGUAGES) {
 //   - `snooze.*` — the snooze digest (snooze-digest.ts), its own
 //     `{ scope, from, to, count, camera, rule, total, hours, minutes }`.
 //   - `test.prefix` — the dispatcher's marker wrapper, `{ body }` only.
+//   - every `occupancy.*` but the body — `occupancy-content.ts`, the parts of `{{occupancySummary}}`
+//     and the figures, each with the variables it hands over itself.
 const DISPATCHER_TEXT_PREFIXES = [
   'detection.',
   'package.',
-  'occupancy.',
+  'occupancy.body',
   'system.',
   'timelapse.',
   'summary.',

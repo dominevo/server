@@ -116,6 +116,9 @@ export function frozenOccupancy(rule: NcRule, occ: NcOccupancySubject): NcOutbox
     count: occ.count,
     capacity: rule.conditions.occupancy?.count ?? occ.threshold,
     occupied: occ.occupied,
+    ...(occ.className !== undefined ? { className: occ.className } : {}),
+    previousCount: occ.previousCount,
+    ...(occ.previousSinceMs !== undefined ? { previousSinceMs: occ.previousSinceMs } : {}),
   }
 }
 export function notificationZones(rule: NcRule, subject: NcRuleSubject): readonly string[] {
