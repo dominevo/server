@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { FaceGalleryProvider } from '../face-gallery-provider.js'
 import { SCRFD_V2_ALIGNMENT_SINCE_MS } from '../face-alignment-version.js'
 import { EventStore } from '../store/event-store.js'
-import { FaceStore } from '../store/face-store.js'
+import { type Face, FaceStore } from '../store/face-store.js'
 import { IdentityStore } from '../store/identity-store.js'
 import { MediaStore } from '../store/media-store.js'
 import { TrackStore } from '../store/track-store.js'
@@ -341,7 +341,7 @@ describe('FaceGalleryProvider — listIdentitySamples', () => {
     expect(samples[0]!.base64).toBeUndefined()
   })
 
-  it('a sample without its own crop returns the source face key frame and box', async () => {
+  it('a sample without its own crop returns the source face key frame, with no box from another instant', async () => {
     const { provider, faceStore } = await makeProviderWithSpies()
     const identity = await provider.createIdentity({ name: 'Bare' })
     await faceStore.insert({
@@ -359,7 +359,79 @@ describe('FaceGalleryProvider — listIdentitySamples', () => {
     expect(samples[0]!.mediaId).toBeUndefined()
     expect(samples[0]!.base64).toBeUndefined()
     expect(samples[0]!.keyFrameMediaId).toBe(55)
-    expect(samples[0]!.faceBbox).toEqual({ x: 1, y: 2, w: 3, h: 4 })
+    expect(samples[0]!.faceBbox).toBeUndefined()
+  })
+})
+
+/**
+ * planning#1631: `faceBbox` was measured on the frame of the best FACE; `keyFrameMediaId` is the
+ * TRACK's key frame, another instant. The two never travel together.
+ *
+ * Disarm: answer `faceBbox` + `keyFrameMediaId` from the row in any reader -> its case fails.
+ */
+describe('FaceGalleryProvider — the picture and the box are of one instant (planning#1631)', () => {
+  const KEY_FRAME = 4101
+  const SOURCE_FRAME = 4102
+  /** The box on the detector's own small frame, as the recogniser stores it. */
+  const HELD_BOX = { x: 212, y: 96, w: 21, h: 28 }
+  /** The same face on the stored native frame. */
+  const SOURCE_BOX = { x: 1272, y: 576, w: 126, h: 168 }
+
+  /** One stored face as the recogniser writes it, with what the case leaves out. */
+  async function withFace(over: Partial<Face>) {
+    const h = await makeProviderWithSpies()
+    await h.faceStore.insert({
+      id: 'face-tk1',
+      deviceId: 7,
+      trackId: 'tk1',
+      timestamp: 1_800_000_000_000,
+      embedding: [0.2, 0.3],
+      embeddingModelId: 'arcface-r100',
+      assigned: false,
+      keyFrameMediaId: KEY_FRAME,
+      faceBbox: HELD_BOX,
+      bestMatchScore: 0.61,
+      nativeFaceShortSidePx: 126,
+      ...over,
+    })
+    const pictureOf = (f: { keyFrameMediaId?: number; faceBbox?: unknown } | null | undefined) => ({
+      frame: f?.keyFrameMediaId,
+      box: f?.faceBbox,
+    })
+    /** What each reader answers for that face: the lists, the detail, the enrolled sample. */
+    return async () => {
+      const list = pictureOf((await h.provider.listRecentFaces())[0])
+      const detail = pictureOf(await h.provider.getFaceByTrack({ deviceId: 7, trackId: 'tk1' }))
+      const identity = await h.provider.createIdentity({ name: 'Bare' })
+      await h.provider.assignFace({ faceId: 'face-tk1', identityId: identity.id })
+      const samples = await h.provider.listIdentitySamples({ identityId: identity.id })
+      return { list, detail, sample: pictureOf(samples[0]) }
+    }
+  }
+
+  it('a face with its source frame answers that frame and the box measured on it', async () => {
+    const read = await withFace({ sourceFrameMediaId: SOURCE_FRAME, sourceFrameBbox: SOURCE_BOX })
+    const pair = { frame: SOURCE_FRAME, box: SOURCE_BOX }
+    expect(await read()).toEqual({ list: pair, detail: pair, sample: pair })
+  })
+
+  it.each([
+    ['an older face, with no source frame', {}],
+    [
+      'a face whose source frame was detached and whose box stayed',
+      { sourceFrameBbox: SOURCE_BOX },
+    ],
+    ['a source frame with no box on it', { sourceFrameMediaId: SOURCE_FRAME }],
+  ])('%s still opens on the key frame, without a box', async (_name, over) => {
+    const read = await withFace(over)
+    const bare = { frame: KEY_FRAME, box: undefined }
+    expect(await read()).toEqual({ list: bare, detail: bare, sample: bare })
+  })
+
+  it('a face with neither frame answers neither, not a box alone', async () => {
+    const read = await withFace({ keyFrameMediaId: undefined })
+    const none = { frame: undefined, box: undefined }
+    expect(await read()).toEqual({ list: none, detail: none, sample: none })
   })
 })
 

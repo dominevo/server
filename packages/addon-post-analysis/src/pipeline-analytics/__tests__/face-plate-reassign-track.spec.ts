@@ -19,6 +19,8 @@
  *    (review H2);
  *  - drop the `stillPresent` check on `keyFrameMediaId`: "a carried face row
  *    drops a keyFrameMediaId the media leg no longer has" fails (review M2);
+ *  - drop the same check on `sourceFrameMediaId`: "a carried / surviving face
+ *    row drops a source frame…" fails (planning#1631);
  *  - in `PlateStore.reassignTrack`, remove both enrolled-row guards: "an
  *    enrolled survivor plate is never deleted…" fails (review M3);
  *  - drop the survivor's-own-reference check at the top of the keep-survivor
@@ -196,6 +198,30 @@ describe('reassignTrack on face and plate rows', () => {
     const media = recordingMediaPort()
     await faces.reassignTrack({ ...fuse, media })
     expect((await faces.get('face-A'))?.keyFrameMediaId).toBe(777)
+  })
+
+  it.each([
+    { row: 'carried', trackId: 'B' },
+    { row: 'surviving', trackId: 'A' },
+  ])('a $row face row drops a source frame the media leg no longer has, so its key frame is shown (planning#1631)', async ({
+    trackId,
+  }) => {
+    const faces = await buildFaceStoreForTest()
+    const framed = { keyFrameMediaId: 777, sourceFrameMediaId: 999, timestamp: 9000 }
+    await faces.insert(faceRow({ trackId, ...framed }))
+    if (trackId === 'A') await faces.insert(faceRow({ trackId: 'B', timestamp: 1 }))
+    const media = recordingMediaPort({ absentMediaIds: new Set([999]) })
+    await faces.reassignTrack({ ...fuse, media })
+    const kept = await faces.get('face-A')
+    expect(kept?.sourceFrameMediaId).toBeUndefined()
+    expect(kept?.keyFrameMediaId).toBe(777)
+  })
+
+  it('a carried face row keeps a source frame the media leg still has (planning#1631)', async () => {
+    const faces = await buildFaceStoreForTest()
+    await faces.insert(faceRow({ trackId: 'B', sourceFrameMediaId: 888 }))
+    await faces.reassignTrack({ ...fuse, media: recordingMediaPort() })
+    expect((await faces.get('face-A'))?.sourceFrameMediaId).toBe(888)
   })
 
   it('a carried plate row drops a keyFrameMediaId the media leg no longer has (review M2)', async () => {

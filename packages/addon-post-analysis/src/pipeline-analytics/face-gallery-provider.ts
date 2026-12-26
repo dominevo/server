@@ -44,15 +44,14 @@ import type {
   IdentityStore,
 } from './store/identity-store.js'
 import { type AuditSampleInput, auditIdentitySamples } from './identity-audit.js'
+import { type FacePicture, facePictureOf } from './face-picture.js'
 import { alignmentForCapturedFace } from './face-alignment-version.js'
 import type { MediaStore } from './store/media-store.js'
 import type { TrackStore } from './store/track-store.js'
 
 /** What an identity sample can be drawn from — its crop, or the source frame. */
-interface IdentitySampleDrawing {
+interface IdentitySampleDrawing extends FacePicture {
   readonly mediaId?: number
-  readonly keyFrameMediaId?: number
-  readonly faceBbox?: Face['faceBbox']
 }
 
 /** The source frame an enrolment carries into the sample (D644). */
@@ -353,8 +352,9 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
   }
 
   /**
-   * Own crop, or the source face's key frame and box (a photo uses its source
-   * frame). Never the JPEG bytes.
+   * Own crop, or the source face's picture ({@link facePictureOf}); a frame the
+   * sample itself names with its box (a photo) goes before one without a box.
+   * Never the JPEG bytes.
    */
   private async drawableForIdentitySample(
     identityId: string,
@@ -363,15 +363,12 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
     if (sample.mediaId !== undefined) return { mediaId: sample.mediaId }
     const faces = await this.faceStore.listFacesForSample(identityId, sample.id)
     const faceId = faces[0]?.faceId
+    let picture: FacePicture = {}
     if (faceId !== undefined) {
       const face = await this.faceStore.get(faceId)
-      if (face?.keyFrameMediaId !== undefined) {
-        return {
-          keyFrameMediaId: face.keyFrameMediaId,
-          ...(face.faceBbox !== undefined ? { faceBbox: face.faceBbox } : {}),
-        }
-      }
+      if (face !== null) picture = facePictureOf(face)
     }
+    if (picture.faceBbox !== undefined) return picture
     if (sample.sourceMediaId !== undefined && sample.sourceBbox !== undefined) {
       return {
         keyFrameMediaId: sample.sourceMediaId,
@@ -383,7 +380,7 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
         },
       }
     }
-    return {}
+    return picture
   }
 
   async moveIdentitySample(input: { sampleId: string; toIdentityId: string }): Promise<void> {
@@ -767,8 +764,7 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
         assigned: face.assigned,
         ...(base64 !== undefined ? { base64 } : {}),
         ...(cropUrl !== undefined ? { cropUrl } : {}),
-        ...(face.faceBbox !== undefined ? { faceBbox: face.faceBbox } : {}),
-        ...(face.keyFrameMediaId !== undefined ? { keyFrameMediaId: face.keyFrameMediaId } : {}),
+        ...facePictureOf(face),
         ...(face.bestMatchScore != null ? { bestMatchScore: face.bestMatchScore } : {}),
         ...(face.nativeFaceShortSidePx != null
           ? { nativeFaceShortSidePx: face.nativeFaceShortSidePx }
@@ -816,8 +812,7 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
       ...(identityName !== undefined ? { identityName } : {}),
       assigned: face.assigned,
       ...(cropUrl !== undefined ? { cropUrl } : {}),
-      ...(face.faceBbox !== undefined ? { faceBbox: face.faceBbox } : {}),
-      ...(face.keyFrameMediaId !== undefined ? { keyFrameMediaId: face.keyFrameMediaId } : {}),
+      ...facePictureOf(face),
       ...(face.bestMatchScore != null ? { bestMatchScore: face.bestMatchScore } : {}),
       ...(face.nativeFaceShortSidePx != null
         ? { nativeFaceShortSidePx: face.nativeFaceShortSidePx }

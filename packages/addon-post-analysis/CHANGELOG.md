@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The review picture is sent at the width the Watch asks for instead of the full camera frame, so it opens on a slow link
+- The face detail draws the box on the picture the face was found on; when that picture was not kept, the track's picture is shown without a box
 
 ## [0.1.104] - 2026-12-26
 
