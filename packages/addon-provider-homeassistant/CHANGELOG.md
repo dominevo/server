@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-26
+
 ### Changed
 
 - A list too long for the Home Assistant app says its failed and urgent rows first and ends with the number of rows left out

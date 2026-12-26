@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.224] - 2026-12-26
+
 ### Added
 
 - The sign-in audit names the session a one-time code opened, and records a passkey an administrator adds for a user.
