@@ -467,6 +467,17 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     fields: [...RULE_TEXT],
     kinds: ['occupancy'],
   },
+  {
+    name: 'occupancySummary',
+    label: 'Occupancy summary',
+    description:
+      'The count against the threshold with the count before, then how long it had been free or occupied.',
+    example: '2 veicoli su 3, prima 1',
+    group: 'occupancy',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['occupancy'],
+  },
   // ── Sound (NEW) ────────────────────────────────────────────────────────
   {
     name: 'sounds',

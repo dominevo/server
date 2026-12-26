@@ -412,6 +412,43 @@ async function timelapse(tracks = NIGHT, body?: string): Promise<Sent> {
   return sentBy(world)
 }
 
+/** A zone that filled, as its rule queues it. */
+async function occupancy(body?: string): Promise<Sent> {
+  const world = makeAskWorld()
+  await world.outbox.enqueue([
+    {
+      ruleId: 'rule-1',
+      targetId: 'phone-ann',
+      deviceId: 7,
+      recordKind: 'device-event',
+      recordId: 'occ:7',
+      payload: {
+        ruleName: 'Yard',
+        delivery: 'device-event',
+        priority: 3,
+        media: 'none',
+        ...(body === undefined ? {} : { template: { body } }),
+        subject: {
+          deviceId: 7,
+          className: 'vehicle',
+          zones: [],
+          timestamp: AT,
+          occupancy: {
+            zone: 'Yard',
+            className: 'vehicle',
+            count: 2,
+            capacity: 3,
+            occupied: true,
+            previousCount: 1,
+            previousSinceMs: AT - 3 * HOUR,
+          },
+        },
+      },
+    },
+  ])
+  return sentBy(world)
+}
+
 const film = itemRow({ id: MOVIE_ID, kind: 'movie', title: 'The Keeper', overview: 'He returns.' })
 const series = itemRow({ id: SERIES_ID, kind: 'series', title: 'North Coast', filePath: null })
 function media(title: Parameters<typeof readyMessage>[0]): Promise<Sent> {
@@ -539,6 +576,8 @@ const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => P
   ['timelapse: a night', 'facts', () => timelapse()],
   ['timelapse: a quiet night', 'undrawn', () => timelapse([])],
   ['timelapse: words of the rule', 'own', () => timelapse(NIGHT, 'Good morning')],
+  ['occupancy: a zone that filled', 'facts', () => occupancy()],
+  ['occupancy: words of the rule', 'own', () => occupancy('A car came in')],
   ['calendar: digest', 'list', () => digest()],
   ['calendar: reminder', 'facts', () => reminder()],
   ['media: a film', 'list', () => media({ kind: 'movie', row: film, minutes: 90 })],
@@ -590,6 +629,7 @@ const SOURCES: readonly string[] = [
   `${NC}/content-freeze.ts`,
   `${NC}/drawn-content.ts`,
   `${NC}/group-window-summary.ts`,
+  `${NC}/occupancy-content.ts`,
   `${NC}/raise/keep-content.ts`,
   `${NC}/raise/provider.ts`,
   `${NC}/state-summary/state-summary-blocks.ts`,

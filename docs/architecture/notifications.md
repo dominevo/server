@@ -9,6 +9,12 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-state-machine.ts
   - packages/addon-post-analysis/src/notification-center/audio-rule-matcher.ts
   - packages/addon-post-analysis/src/notification-center/default-tap-url.ts
+  - packages/addon-post-analysis/src/notification-center/elapsed-text.ts
+  - packages/addon-post-analysis/src/notification-center/hour-text.ts
+  - packages/addon-post-analysis/src/notification-center/occupancy-content.ts
+  - packages/addon-post-analysis/src/notification-center/occupancy-drawing.ts
+  - packages/addon-post-analysis/src/notification-center/timelapse/timelapse-content.ts
+  - packages/addon-post-analysis/src/notification-center/timelapse/detection-moments.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/detection-intervals.ts
   - packages/addon-post-analysis/src/notification-center/device-mute-store.ts
   - packages/addon-post-analysis/src/notification-center/device-prune.ts
@@ -4489,6 +4495,26 @@ NC mirrors guard).
   waking the camera" contract, and a scheduler using it impersonates the
   operator.
 
+### What an occupancy change says and draws (planning#1627)
+
+Every change is its own notification, one push, as before. `occupancy-content.ts` takes plain facts and
+gives back words and blocks; `occupancy-drawing.ts` reads the facts off the row.
+
+- **Title**: the zone (or the camera) and its state. **Text**, the variable `{{occupancySummary}}`: the count
+  against the count of the rule with the count before, then how long the other state had lasted.
+- **Drawn, once opened** (`figures`, under the hour of the change): the count, the duration with its start,
+  and the AI check only when a model answered. A short reason of a "yes" is quoted in its tile; any other
+  has a row. It is drawn when it is SENT, because only then is the answer known.
+- **The duration** runs between the two moments the changes HAPPENED (`observedAt`, else the conclusion).
+  The start is `sinceMs` on the durable occupancy row, so it survives a restart. A level the watch FOUND
+  when it began has none: the text then names the state ("Now free") and no duration is drawn.
+- **"Before"** is the count confirmed at the change before this one: the watch commits a count only when the
+  threshold is crossed.
+- **A body the rule's author wrote**, or a worded `occupancy.body`, is shown with the drawing under it. The
+  drawing leaves out the count when the body names it, and always the AI check, whose sentence is in
+  that body.
+- **The picture** has nothing drawn on it (D1249). **The last changes** are not stored, so they are not shown.
+
 ### What a timelapse says and draws (planning#1627)
 
 `timelapse/timelapse-content.ts` takes plain facts and gives back words and blocks: it knows no rule,
@@ -6820,7 +6846,7 @@ Read from the constants by the spec. The two allowances of the addon door count 
 ### Who uses blocks
 
 Each producer builds blocks from its own facts; none draws. The calendar agenda
-(`calendars/digest`), the timelapse ("What a timelapse says and draws"), the state summaries and grouped notifications of the centre, and the update
+(`calendars/digest`), the timelapse and the occupancy changes ("What an occupancy change says and draws"), the state summaries and grouped notifications of the centre, and the update
 notifications of addons and servers, one section per node (`update-list.ts`). The
 alarm keeps its own `content` ("What an alarm message draws"), which has more than lists in it, and
 draws its sections with the same list code. Arming, armed and a refused arm say in their text what

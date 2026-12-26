@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - AI descriptions sent through Zentik may be as long as on the other push services
+### Changed
+
+- An occupancy notification says the count against the threshold with the count before, and how long the zone had been free or occupied; opened, it shows them as figures, with the AI check when a model looked at the picture.
+- The timelapse notification says how many people, vehicles and animals the window held and when the last person came; opened, it shows the counts beside those of the day before and the main moments. A quiet night says so.
+
+### Fixed
+
+- The hours of a timelapse notification, and of its preview caption, are told in the time zone of the rule.
 
 ## [0.1.103] - 2026-12-26
 
@@ -33,13 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the Notifications app, people who are not administrators see, add, change, test and delete their own notifiers instead of getting an error
 - The Notifications app offers a person only the device types they may add, and shows what an administrator set as such
 - The Notifications app asks for a device's saved passwords again when its account or recipient changes
-### Changed
-
-- The timelapse notification says how many people, vehicles and animals the window held and when the last person came; opened, it shows the counts beside those of the day before and the main moments. A quiet night says so.
-
-### Fixed
-
-- The hours of a timelapse notification, and of its preview caption, are told in the time zone of the rule.
 
 ## [0.1.102] - 2026-12-26
 

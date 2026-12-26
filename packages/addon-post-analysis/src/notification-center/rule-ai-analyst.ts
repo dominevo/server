@@ -490,6 +490,8 @@ export interface NcRuleAiOutcome {
   readonly agreed?: boolean
   /** OCCUPANCY only: what the model counted instead. */
   readonly observedCount?: number
+  /** OCCUPANCY only: why, in the model's words, as long as the target takes. */
+  readonly explanation?: string
 }
 
 export interface NcRuleAiStats {
@@ -617,7 +619,13 @@ export class NcRuleAiAnalyst {
       latencyMs: outcome.latencyMs,
       images: images.length,
       ...(answer.shape === 'occupancy'
-        ? { agreed: answer.confirmed, observedCount: answer.count }
+        ? {
+            agreed: answer.confirmed,
+            observedCount: answer.count,
+            ...(answer.reason.trim() === ''
+              ? {}
+              : { explanation: capWords(answer.reason, input.maxWords) }),
+          }
         : {}),
     }
   }
