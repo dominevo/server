@@ -21,15 +21,7 @@ import { SqliteSettingsBackend } from '@dominevo/server/system'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { TRACKS_COLLECTION, TrackStore } from '../track-store.js'
-
-/** Same documented test boundary as the other `*-over-real-sqlite` specs. */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    insertMany: { mutate: (i: never) => backend.insertMany(i) },
-    count: { query: (i: never) => backend.count(i) },
-  } as unknown as SettingsStoreClient
-}
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 
 interface PreparedStatement {
   readonly sql: string
@@ -46,7 +38,7 @@ describe('countBenchPinned over the real SQLite settings store', () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-tracks-benchpinned-plan-'))
     backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
-    store = clientOver(backend)
+    store = clientThroughDoor(backend)
     await TrackStore.declare(store)
     trackStore = new TrackStore({ store, logger: makeSilentLogger() })
     await backend.insertMany({

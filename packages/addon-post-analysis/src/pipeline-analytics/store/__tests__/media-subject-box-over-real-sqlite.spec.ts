@@ -19,25 +19,11 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SettingsStoreClient } from '@dominevo/types'
 import { SqliteSettingsBackend } from '@dominevo/server/system'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeFakeStorageProvider, makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { MediaStore, parseMediaSubjectBox, type MediaSubjectBox } from '../media-store.js'
-
-/** Same documented test boundary as the slot spec next door. */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    upsert: { mutate: (i: never) => backend.upsert(i) },
-    insert: { mutate: (i: never) => backend.insert(i) },
-    get: { query: (i: never) => backend.get(i) },
-    set: { mutate: (i: never) => backend.set(i) },
-    query: { query: (i: never) => backend.query(i) },
-    delete: { mutate: (i: never) => backend.delete(i) },
-    count: { query: (i: never) => backend.count(i) },
-  } as unknown as SettingsStoreClient
-}
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 
 const DEVICE = 102
 const TRACK = 'track-with-a-box'
@@ -52,7 +38,7 @@ describe('the media row carries its subject box, over the real SQLite settings s
     dir = mkdtempSync(join(tmpdir(), 'dominevo-media-subject-box-'))
     backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
-    const store = clientOver(backend)
+    const store = clientThroughDoor(backend)
     await MediaStore.declare(store)
     mediaStore = new MediaStore({
       storage: makeFakeStorageProvider(),

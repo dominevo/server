@@ -15,6 +15,7 @@ import type { SettingsStoreClient } from '@dominevo/types'
 import { SqliteSettingsBackend } from '@dominevo/server/system'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeFakeSettingsStore } from './test-helpers.js'
+import { clientThroughDoor } from './support/settings-store-door.js'
 
 const COLLECTION = 'parity:json-columns'
 
@@ -27,17 +28,6 @@ const COLUMNS = [
   { name: 'flag', type: 'BOOLEAN' as const },
   { name: 'n', type: 'INTEGER' as const },
 ]
-
-/** Same documented test boundary as the `*-over-real-sqlite` specs. */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    insert: { mutate: (i: never) => backend.insert(i) },
-    update: { mutate: (i: never) => backend.update(i) },
-    query: { query: (i: never) => backend.query(i) },
-    get: { query: (i: never) => backend.get(i) },
-  } as unknown as SettingsStoreClient
-}
 
 async function writeAndRead(store: SettingsStoreClient): Promise<unknown> {
   await store.declareCollection.mutate({ collection: COLLECTION, columns: COLUMNS })
@@ -112,7 +102,7 @@ describe('the shared fake settings store decodes JSON text like the real backend
   })
 
   it('the same writes read back identically from the fake and from SQLite', async () => {
-    const real = await writeAndRead(clientOver(backend))
+    const real = await writeAndRead(clientThroughDoor(backend))
     const fake = await writeAndRead(makeFakeSettingsStore().client)
     const stringified = {
       id: 'stringified',

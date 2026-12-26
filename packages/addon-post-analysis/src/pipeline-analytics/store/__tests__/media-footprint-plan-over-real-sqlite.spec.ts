@@ -39,18 +39,7 @@ import { SqliteSettingsBackend } from '@dominevo/server/system'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeFakeStorageProvider, makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { MEDIA_COLLECTION, MediaStore } from '../media-store.js'
-
-/** Same documented test boundary as `cascade-over-real-sqlite.spec.ts`. */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    insertMany: { mutate: (i: never) => backend.insertMany(i) },
-    aggregate: { query: (i: never) => backend.aggregate(i) },
-    histogram: { query: (i: never) => backend.histogram(i) },
-    query: { query: (i: never) => backend.query(i) },
-    count: { query: (i: never) => backend.count(i) },
-  } as unknown as SettingsStoreClient
-}
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 
 /** `MEDIA_COLLECTION` is already namespaced — it is the table name the plan prints. */
 const SCOPED = MEDIA_COLLECTION
@@ -70,7 +59,7 @@ describe('media footprint by location over the real SQLite settings store', () =
     dir = mkdtempSync(join(tmpdir(), 'dominevo-media-footprint-plan-'))
     backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
-    store = clientOver(backend)
+    store = clientThroughDoor(backend)
     await MediaStore.declare(store)
     mediaStore = new MediaStore({
       storage: makeFakeStorageProvider(),

@@ -24,22 +24,7 @@ import {
   type OwnerKind,
   slotTsFor,
 } from '../media-store.js'
-
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    insertMany: { mutate: (i: never) => backend.insertMany(i) },
-    aggregate: { query: (i: never) => backend.aggregate(i) },
-    histogram: { query: (i: never) => backend.histogram(i) },
-    query: { query: (i: never) => backend.query(i) },
-    count: { query: (i: never) => backend.count(i) },
-    get: { query: (i: never) => backend.get(i) },
-    set: { mutate: (i: never) => backend.set(i) },
-    delete: { mutate: (i: never) => backend.delete(i) },
-    updateWhere: { mutate: (i: never) => backend.updateWhere(i) },
-  } as unknown as SettingsStoreClient
-}
-
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 interface Capture {
   readonly path: string
   readonly sql: string
@@ -58,7 +43,7 @@ describe('D481 — capture every prepared statement against pipeline-analytics:m
     dir = mkdtempSync(join(tmpdir(), 'dominevo-d481-capture-'))
     backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
-    store = clientOver(backend)
+    store = clientThroughDoor(backend)
     await MediaStore.declare(store)
     mediaStore = new MediaStore({
       storage: makeFakeStorageProvider(),

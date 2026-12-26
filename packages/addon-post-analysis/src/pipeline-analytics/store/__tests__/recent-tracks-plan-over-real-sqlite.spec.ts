@@ -7,30 +7,12 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SettingsStoreClient } from '@dominevo/types'
 import { SqliteSettingsBackend } from '@dominevo/server/system'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { TRACKS_COLLECTION, TrackStore } from '../track-store.js'
-
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    get: { query: (i: never) => backend.get(i) },
-    set: { mutate: (i: never) => backend.set(i) },
-    upsert: { mutate: (i: never) => backend.upsert(i) },
-    insert: { mutate: (i: never) => backend.insert(i) },
-    update: { mutate: (i: never) => backend.update(i) },
-    delete: { mutate: (i: never) => backend.delete(i) },
-    deleteWhere: { mutate: (i: never) => backend.deleteWhere(i) },
-    query: { query: (i: never) => backend.query(i) },
-    count: { query: (i: never) => backend.count(i) },
-    isEmpty: { query: (i: never) => backend.isEmpty(i) },
-    // Documented test boundary shared with cascade-over-real-sqlite.spec.ts.
-  } as unknown as SettingsStoreClient
-}
-
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 describe('listRecentTracks statements over the real settings engine', () => {
   let dir: string
   let backend: SqliteSettingsBackend
@@ -43,7 +25,7 @@ describe('listRecentTracks statements over the real settings engine', () => {
     const path = join(dir, 'test.db')
     backend = new SqliteSettingsBackend(path)
     await backend.initialize()
-    const client = clientOver(backend)
+    const client = clientThroughDoor(backend)
     await TrackStore.declare(client)
     store = new TrackStore({ store: client, logger: makeSilentLogger() })
     prepared = []

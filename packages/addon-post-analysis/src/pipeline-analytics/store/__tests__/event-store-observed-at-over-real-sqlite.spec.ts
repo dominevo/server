@@ -24,27 +24,7 @@ import {
 } from '../../__tests__/fake-records.js'
 import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { EventStore, OBJECT_COLUMNS, OBJECT_EVENTS_COLLECTION } from '../event-store.js'
-
-/**
- * The tRPC-shaped `SettingsStoreClient` over a real backend — the documented
- * test boundary `cascade-over-real-sqlite.spec.ts` uses: the generated client
- * type is a tRPC router, and only the procedures the stores call are modelled.
- */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    get: { query: (i: never) => backend.get(i) },
-    set: { mutate: (i: never) => backend.set(i) },
-    upsert: { mutate: (i: never) => backend.upsert(i) },
-    insert: { mutate: (i: never) => backend.insert(i) },
-    update: { mutate: (i: never) => backend.update(i) },
-    delete: { mutate: (i: never) => backend.delete(i) },
-    deleteWhere: { mutate: (i: never) => backend.deleteWhere(i) },
-    query: { query: (i: never) => backend.query(i) },
-    count: { query: (i: never) => backend.count(i) },
-    isEmpty: { query: (i: never) => backend.isEmpty(i) },
-  } as unknown as SettingsStoreClient
-}
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 
 const DEVICE = 101
 const PICKUP_AT = 1_790_000_000_000
@@ -78,7 +58,7 @@ describe('a pick-up row keeps its instant over the real SQLite store (D684)', ()
     dir = mkdtempSync(join(tmpdir(), 'dominevo-observed-at-'))
     backend = new SqliteSettingsBackend(join(dir, 'test.db'))
     await backend.initialize()
-    store = clientOver(backend)
+    store = clientThroughDoor(backend)
   })
 
   afterEach(async () => {

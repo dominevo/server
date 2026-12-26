@@ -25,29 +25,7 @@ import { EventStore, OBJECT_EVENTS_COLLECTION } from '../../store/event-store.js
 import { MEDIA_COLLECTION, MediaStore } from '../../store/media-store.js'
 import { TRACKS_COLLECTION, TrackStore } from '../../store/track-store.js'
 import { buildAnalyticsCascadeRegistry, cascadeDeleteTracks } from '../delete-track-cascade.js'
-
-/**
- * The tRPC-shaped `SettingsStoreClient` over a real backend.
- *
- * The `as unknown as` is the same documented test boundary
- * `makeFakeSettingsStore` uses: the generated client type is a tRPC router,
- * and only the handful of procedures the analytics stores call are modelled.
- */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    get: { query: (i: never) => backend.get(i) },
-    set: { mutate: (i: never) => backend.set(i) },
-    upsert: { mutate: (i: never) => backend.upsert(i) },
-    insert: { mutate: (i: never) => backend.insert(i) },
-    update: { mutate: (i: never) => backend.update(i) },
-    delete: { mutate: (i: never) => backend.delete(i) },
-    deleteWhere: { mutate: (i: never) => backend.deleteWhere(i) },
-    query: { query: (i: never) => backend.query(i) },
-    count: { query: (i: never) => backend.count(i) },
-    isEmpty: { query: (i: never) => backend.isEmpty(i) },
-  } as unknown as SettingsStoreClient
-}
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 
 const DEVICE = 104
 const TRACK = 'track-under-test'
@@ -65,7 +43,7 @@ describe('track cascade over the real SQLite settings store', () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-cascade-'))
     backend = new SqliteSettingsBackend(join(dir, 'test.db'))
     await backend.initialize()
-    store = clientOver(backend)
+    store = clientThroughDoor(backend)
     const logger = makeSilentLogger()
     storage = makeFakeStorageProvider()
     await MediaStore.declare(store)

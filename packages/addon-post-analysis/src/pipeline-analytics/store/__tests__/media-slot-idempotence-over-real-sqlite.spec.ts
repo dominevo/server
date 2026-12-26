@@ -45,20 +45,7 @@ import {
   SINGLE_SLOT_TS,
   slotTsFor,
 } from '../media-store.js'
-
-/** Same documented test boundary as `media-footprint-plan-over-real-sqlite.spec.ts`. */
-function clientOver(backend: SqliteSettingsBackend): SettingsStoreClient {
-  return {
-    declareCollection: { mutate: (i: never) => backend.declareCollection(i) },
-    upsert: { mutate: (i: never) => backend.upsert(i) },
-    insert: { mutate: (i: never) => backend.insert(i) },
-    get: { query: (i: never) => backend.get(i) },
-    set: { mutate: (i: never) => backend.set(i) },
-    query: { query: (i: never) => backend.query(i) },
-    delete: { mutate: (i: never) => backend.delete(i) },
-    count: { query: (i: never) => backend.count(i) },
-  } as unknown as SettingsStoreClient
-}
+import { clientThroughDoor } from '../../__tests__/support/settings-store-door.js'
 
 const DEVICE = 101
 const TRACK = 'track-abc'
@@ -73,7 +60,7 @@ describe('the media write slot, over the real SQLite settings store', () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-media-slot-'))
     backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
-    store = clientOver(backend)
+    store = clientThroughDoor(backend)
     await MediaStore.declare(store)
     mediaStore = new MediaStore({
       storage: makeFakeStorageProvider(),

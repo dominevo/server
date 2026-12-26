@@ -11,5 +11,5 @@
     "paths": { "@dominevo/viewer-kit": ["../viewer-kit/index.d.ts"] }
   },
   "include": ["src/**/*"],
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["dist", "node_modules", "**/__tests__/**"]
 }

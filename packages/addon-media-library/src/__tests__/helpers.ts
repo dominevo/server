@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SqliteSettingsBackend } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
+import { doorOver } from '../../../system/src/builtins/sqlite-storage/__tests__/support/door-over-backend.js'
 import type { AuditEvent, AuditWriter } from '../audit-ledger.js'
 import { createLibraryDb, withOptionalId } from '../db-adapter.js'
 import type { LibraryDb } from '../db.js'
@@ -55,29 +56,30 @@ export interface RealDb {
   close(): void
 }
 
-/** The real SQLite settings backend behind the {@link LibraryDb} door. */
+/** The real SQLite settings backend behind the {@link LibraryDb} adapter, reached through the hub's own door (D1267). */
 export async function openRealDb(): Promise<RealDb> {
   const dir = mkdtempSync(join(tmpdir(), 'dominevo-media-library-'))
   const backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
   await backend.initialize()
+  const door = doorOver(backend)
   const db = createLibraryDb({
-    declareCollection: (declaration) => backend.declareCollection(declaration),
+    declareCollection: (declaration) => door.declareCollection(declaration),
     query: (collection, filter, columns) =>
-      backend.query({
+      door.query({
         collection,
         ...(filter ? { filter } : {}),
         ...(columns ? { columns } : {}),
       }),
-    count: (collection, filter) => backend.count({ collection, ...(filter ? { filter } : {}) }),
+    count: (collection, filter) => door.count({ collection, ...(filter ? { filter } : {}) }),
     upsertMany: async (collection, conflict, records) => {
-      await backend.upsertMany({
+      await door.upsertMany({
         collection,
         conflict,
         records: records.map(withOptionalId),
       })
     },
     deleteWhere: async (collection, filter) =>
-      (await backend.deleteWhere({ collection, filter })).deleted,
+      (await door.deleteWhere({ collection, filter })).deleted,
   })
   return {
     db,
