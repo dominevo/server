@@ -1281,15 +1281,18 @@ effect) and `addedAs`.
 | --- | --- | --- |
 | is already a device of the same addon, in any integration | hidden; a scan keeps it, marked | the provider's own answer |
 | is a device of ANOTHER addon | shown as added, with its name and integration | refused |
+| is being added by ANOTHER addon now | shown | waits for that add, then refused or added |
+| names no integration, and its addon has several | in the tab of every one that is on; the global list sends it to the default one | goes to the tab it is added from |
 | goes to an integration that is off | shown, with the reason | refused, also through the adoption methods |
 | was dismissed | hidden, also from a scan; `{ dismissed: true }` lists it, `restoreDiscoveryProposal` brings it back | allowed |
 | names an integration that is gone | hidden | refused |
-| comes from an addon that names the integration only inside `prefilledConfig` | hidden, one warning per addon | refused, update the addon |
+| comes from an addon that names the integration only inside `prefilledConfig` | left out of a scan, with a warning; one already stored is read with that name | refused, update the addon |
 
 A provider that knows the integration (it found the device THROUGH a connection) sends the typed `integrationId`.
 "Another addon has it" is the identity index's answer (D1059, `same-device.ts`): two strong identifiers in common, or
 the MAC and the address, and no second device that fits. So a provider sends `identifiers` when discovery already
-holds them; it makes no extra call for them. A read that fails hides nothing and refuses nothing.
+holds them; it makes no extra call for them. A provider that stores a device under another id than it finds it by sends
+`onboardedDeviceId`, or its find counts as a second device. A read that fails hides nothing and refuses nothing.
 
 | `identifiers` during discovery | Providers |
 | --- | --- |

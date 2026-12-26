@@ -776,7 +776,9 @@ list's scroller carries `overscroll-contain`, so a flick that reaches an end nev
 behind the modal.
 A found device that cannot be added has no action and one line that says why (`OfferBlockNote`, from
 `offerBlockOf`): "Already added as <name> (<integration>)", linked to the device, or that its
-integration is off. The "Found in the background" list uses the same line, and its pill counts only
+integration is off. A device the addon already has keeps its Adopted mark and link instead, off or
+not (`NameWithMark` puts the mark under the name on a phone). A row with that line is never dimmed.
+The "Found in the background" list uses the same line, and its pill counts only
 what can be added. What was dismissed sits under a closed "Dismissed (n)" card with Restore
 (`DismissedProposals`), in both places.
 Inside an integration the LAN scan is drawn only when the instance's provider says so: each served

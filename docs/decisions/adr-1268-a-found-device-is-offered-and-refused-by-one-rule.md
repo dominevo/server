@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/system/src/builtins/device-manager/discovery-offers.ts
   - packages/system/src/builtins/device-manager/same-device.ts
+  - packages/system/src/builtins/device-manager/running-adds.ts
 ---
 
 ## Context
@@ -28,12 +29,30 @@ that is switched off, not even when the caller names it. Where a device would go
 "Another addon already added it" is answered by the identity index (D1059) at the grade it links devices by itself:
 two strong identifiers, or the MAC and the address, with no second device that fits.
 
-An addon that still names the integration in the untyped field is not offered and is refused with "update the addon".
+The door refuses what another addon has or is adding, what goes to an integration that is off or gone, and what an
+outdated addon found. It does not refuse a dismissed device or one that became an integration: those are only left
+out of the lists.
+
+Two addons adding one device take turns. An add is known before its addon is asked; another add that may be of the
+same device waits for it, up to 30 seconds, and is then judged again or refused as "being added". Adds of other
+devices do not wait. What discovery read of the new device stands in for it until it declares its own identifiers,
+and is dropped when the add fails or the device is removed.
+
+An addon may store a device under another id than it finds it by (`host-<ip>`, then `mac-<mac>`). The stored find is
+linked to its device by `onboardedDeviceId`, at the add or by the next sweep that names it. Without the link one
+addon would seem to have two devices that fit, and that proves nothing.
+
+A find that names no integration is offered in the tab of every integration of its addon that is on, and is added to
+the one it is added from; outside a tab it goes to the default one.
+
+An addon that still names the integration in the untyped field is not offered by a scan and is refused with "update
+the addon". A find it had already STORED is read with that name, which also stays where the addon reads it.
 
 Rejected: hiding a device another addon has, because the operator looks for it and finds nothing that explains why;
 one identifier as proof, because a bridge and the devices behind it can report one MAC; a test in the page only,
-because the command line and the tools add devices too; reading the untyped field as a fallback, because the two
-would drift and a miss puts the device under the wrong integration.
+because the command line and the tools add devices too; reading the untyped field of a new find as a fallback,
+because the two would drift and a miss puts the device under the wrong integration; one lock around every add,
+because an add waits for a device on the network and would hold up all the others.
 
 ## Consequences
 
@@ -42,7 +61,12 @@ offered. Dismissed devices are not in a scan's answer for any caller until they 
 adoption provider are not compared with other addons. A manual add (`createDevice`) into a named integration that
 is off is still obeyed (D1256).
 
-A read that fails hides nothing and refuses nothing: the owner rule still stands behind the door.
+A read that fails hides nothing and refuses nothing: the owner rule still stands behind the door. Inside a tab the
+find stays, with an undecided target. An addon that does not answer delays a list by at most two seconds, once: it
+is not asked again until it has answered.
+
+The stand-in for a device that has not declared anything is in memory. A provider that never declares identifiers
+(Home Assistant) loses it when the hub restarts, and its device can then be added again through another addon.
 
 ## Enforcement
 
