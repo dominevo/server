@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - POST /api/notify takes blocks, a list the app draws; the body may then be left out
 - Log lines about a refused request name the addon's plane only, never the token in the address
+- A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
 
 ## [0.1.220] - 2026-12-25
 

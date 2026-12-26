@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A TV seen at another address keeps its working connection; the new address is used when that connection is lost
+
 ## [0.1.7] - 2026-12-25
 
 ### Changed

@@ -237,9 +237,9 @@ export function parseMdnsRecords(buf: Buffer): MdnsRecords {
   return out
 }
 
-/** The services advertised on one mDNS message; a malformed packet yields none. */
-export function parseMdnsMessage(buf: Buffer): readonly MdnsService[] {
-  const { ptrs, srv, txt, addresses } = parseMdnsRecords(buf)
+/** The services a set of records advertises; `address` is null when no A record names the host. */
+export function mdnsServicesOf(records: MdnsRecords): readonly MdnsService[] {
+  const { ptrs, srv, txt, addresses } = records
   const out: MdnsService[] = []
   for (const { serviceType, instance } of ptrs) {
     const service = srv.get(instance.toLowerCase())

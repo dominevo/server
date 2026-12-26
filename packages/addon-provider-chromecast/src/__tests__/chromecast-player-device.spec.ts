@@ -403,15 +403,62 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.device.online).toBe(true)
   })
 
-  it('a newer address for the same receiver is persisted and used by the next connect', async () => {
+  it('a newer address is kept without touching a live connection, and used once that one is lost', async () => {
     const r = rig()
     await r.device.onActivate()
     await flush()
     await r.device.updateReceiverAddress({ host: '192.0.2.99', port: 8010 })
     expect(r.persisted.at(-1)).toMatchObject({ castId: 'abc', host: '192.0.2.99', port: 8010 })
-    expect(r.links[0]?.closed).toBe(true)
-    await flush()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 2)
+    expect(r.links[0]?.closed).toBe(false)
+    expect(r.opened).toHaveLength(1)
+    expect(r.device.online).toBe(true)
+    r.links[0]?.drop()
+    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
     expect(r.opened.at(-1)).toMatchObject({ host: '192.0.2.99', port: 8010 })
+    expect(r.device.online).toBe(true)
+  })
+
+  it('a newer address kept while a connection has not answered yet starts a fresh backoff', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS * 3)
+    // The old address takes the connection but never answers, so the backoff is not reset.
+    r.failOpens.value = false
+    r.onConnect.value = null
+    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS * 4)
+    expect(r.links).toHaveLength(1)
+    await r.device.updateReceiverAddress({ host: '192.0.2.99', port: 8009 })
+    r.links[0]?.drop()
+    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
+    expect(r.opened.at(-1)?.host).toBe('192.0.2.99')
+  })
+
+  it('a receiver with no connection is dialled at once at its newer address', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await flush()
+    r.failOpens.value = false
+    await r.device.updateReceiverAddress({ host: '192.0.2.99', port: 8009 })
+    await flush()
+    expect(r.opened.map((o) => o.host)).toEqual([CONFIG.host, '192.0.2.99'])
+    expect(r.device.online).toBe(true)
+  })
+
+  it('a stored .local host is tried until a sighting brings the address, then heals', async () => {
+    const r = rig({ ...CONFIG, host: 'abc.local' })
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
+    expect(r.opened.map((o) => o.host)).toEqual(['abc.local', 'abc.local'])
+    r.failOpens.value = false
+    await r.device.updateReceiverAddress({ host: CONFIG.host, port: CONFIG.port })
+    await flush()
+    expect(r.persisted.at(-1)).toMatchObject({ host: CONFIG.host })
+    expect(r.opened.at(-1)?.host).toBe(CONFIG.host)
+    expect(r.device.online).toBe(true)
   })
 
   it('the same address again changes nothing', async () => {

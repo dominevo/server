@@ -26,7 +26,11 @@ import {
 } from './discovery-orchestrator.js'
 import type { DiscoveryProposalStore, ProposalOwnership } from './discovery-proposal-store.js'
 
-/** The hit a declared mode would have produced for this sighting, per matching mode. */
+/**
+ * The hit a declared mode would have produced for this sighting, per matching mode. An mDNS
+ * sighting with no address is no hit, as in a scan: its `.local` name is not a host a node can
+ * be expected to resolve, and a provider would store it over the address it knows.
+ */
 export function hitsForObservation(
   modes: readonly DiscoveryMode[],
   observation: DiscoveryObservation,
@@ -34,6 +38,7 @@ export function hitsForObservation(
   const hits: DiscoveryHit[] = []
   modes.forEach((mode, modeIndex) => {
     if (observation.kind === 'mdns' && mode.kind === 'mdns') {
+      if (observation.address === null) return
       if (normalizeServiceType(mode.serviceType) !== observation.serviceType) return
       if (
         mode.instancePattern !== undefined &&
@@ -43,7 +48,7 @@ export function hitsForObservation(
       }
       hits.push({
         modeIndex,
-        host: observation.address ?? observation.host,
+        host: observation.address,
         port: observation.port,
         mdns: {
           instance: observation.instance,

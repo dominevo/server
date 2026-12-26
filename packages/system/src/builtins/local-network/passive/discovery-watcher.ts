@@ -5,7 +5,9 @@
  *
  * The listener never asks anything on the wire. It de-duplicates what it hears
  * (a chatty device announces every few seconds), batches it, and hands the batch
- * over; the sweep runs the discovery the integrations already offer, at most one
+ * over. An mDNS answer may leave its address to another packet: the two are joined
+ * when they fall in one batch, and an answer still without an address is left out,
+ * as the scan leaves it out. The sweep runs the discovery the integrations already offer, at most one
  * at a time, once per {@link SWEEP_INTERVAL_MS}.
  */
 import { errMsg, type DiscoveryObservation, type IScopedLogger } from '@dominevo/types'
@@ -50,6 +52,8 @@ export class DiscoveryWatcher {
   private readonly now: () => number
   private readonly seen = new Map<string, number>()
   private pending: DiscoveryObservation[] = []
+  /** The A records heard since the last flush, by lower-cased host name. */
+  private heardAddresses = new Map<string, string>()
   private dropped = 0
   private listener: { close(): void } | null = null
   private flushTimer: NodeJS.Timeout | null = null
@@ -87,12 +91,13 @@ export class DiscoveryWatcher {
     this.listener?.close()
     this.listener = null
     this.pending = []
+    this.heardAddresses = new Map()
   }
 
   private onPacket(packet: PassivePacket): void {
     const sightings =
       packet.protocol === 'mdns'
-        ? parseMdnsPacket(packet.data)
+        ? this.readMdns(packet.data)
         : [parseSsdpPacket(packet.data, packet.from)].filter((o) => o !== null)
     const at = this.now()
     for (const sighting of sightings) {
@@ -106,6 +111,50 @@ export class DiscoveryWatcher {
       this.remember(key, at)
       this.pending.push(sighting)
     }
+  }
+
+  private readMdns(data: Buffer): readonly DiscoveryObservation[] {
+    const { sightings, addresses } = parseMdnsPacket(data)
+    for (const [host, address] of addresses) {
+      if (this.heardAddresses.size >= MAX_SEEN) break
+      this.heardAddresses.set(host, address)
+    }
+    return sightings
+  }
+
+  /** The batch with every address known: joined from another packet, or the sighting is left out. */
+  private withAddresses(
+    batch: readonly DiscoveryObservation[],
+    addresses: ReadonlyMap<string, string>,
+  ): readonly DiscoveryObservation[] {
+    const at = this.now()
+    const out: DiscoveryObservation[] = []
+    const unaddressed: string[] = []
+    for (const sighting of batch) {
+      if (sighting.kind !== 'mdns' || sighting.address !== null) {
+        out.push(sighting)
+        continue
+      }
+      // Forgotten, so the next answer of this device is heard again and may find its address.
+      this.seen.delete(observationKey(sighting))
+      const address = addresses.get(sighting.host.toLowerCase())
+      if (address === undefined) {
+        unaddressed.push(sighting.instance)
+        continue
+      }
+      const joined: DiscoveryObservation = { ...sighting, address }
+      const key = observationKey(joined)
+      const last = this.seen.get(key)
+      if (last !== undefined && at - last < SEEN_WINDOW_MS) continue
+      this.remember(key, at)
+      out.push(joined)
+    }
+    if (unaddressed.length > 0) {
+      this.deps.logger.debug('passive discovery: mdns answers without an address left out', {
+        meta: { count: unaddressed.length, instances: unaddressed.slice(0, 10) },
+      })
+    }
+    return out
   }
 
   private remember(key: string, at: number): void {
@@ -124,9 +173,11 @@ export class DiscoveryWatcher {
       })
       this.dropped = 0
     }
-    if (this.pending.length === 0) return
-    const batch = this.pending
+    const addresses = this.heardAddresses
+    this.heardAddresses = new Map()
+    const batch = this.withAddresses(this.pending, addresses)
     this.pending = []
+    if (batch.length === 0) return
     try {
       await this.deps.sink.report(batch)
     } catch (err) {

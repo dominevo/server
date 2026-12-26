@@ -3,13 +3,20 @@
  * Pure: a malformed or irrelevant packet yields nothing.
  */
 import type { DiscoveryObservation } from '@dominevo/types'
-import { parseMdnsMessage } from '../scan/dns-wire.js'
+import { mdnsServicesOf, parseMdnsRecords } from '../scan/dns-wire.js'
 
 const MAX_HEADERS = 32
 const SSDP_PORT = 1900
 
-export function parseMdnsPacket(data: Buffer): readonly DiscoveryObservation[] {
-  return parseMdnsMessage(data)
+export interface MdnsPacketContent {
+  readonly sightings: readonly DiscoveryObservation[]
+  /** Every A record of the packet, by lower-cased host name: it may belong to another packet's service. */
+  readonly addresses: ReadonlyMap<string, string>
+}
+
+export function parseMdnsPacket(data: Buffer): MdnsPacketContent {
+  const records = parseMdnsRecords(data)
+  const sightings = mdnsServicesOf(records)
     .filter((service) => service.port > 0)
     .map(
       (service): DiscoveryObservation => ({
@@ -22,6 +29,7 @@ export function parseMdnsPacket(data: Buffer): readonly DiscoveryObservation[] {
         txt: service.txt,
       }),
     )
+  return { sightings, addresses: records.addresses }
 }
 
 /** A NOTIFY (`NT`) or a search response (`ST`); an M-SEARCH request is somebody asking. */

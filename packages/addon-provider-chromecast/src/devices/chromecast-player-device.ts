@@ -173,23 +173,24 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   }
 
   /**
-   * A newer sighting of this receiver. A changed address is kept and the next connection uses it;
-   * an unchanged one does nothing.
+   * A newer sighting of this receiver. A changed address is stored. A connection that is open stays:
+   * a receiver that really moved loses it within the heartbeat timeout, and the reconnect dials the
+   * stored address. With no open connection the new address is dialled at once.
    */
   async updateReceiverAddress(seen: Pick<ChromecastDeviceConfig, 'host' | 'port'>): Promise<void> {
     const now = this.config.values
     if (now.host === seen.host && now.port === seen.port) return
     await this.config.setAll({ host: seen.host, port: seen.port })
-    this.log('info', 'cast receiver moved, reconnecting at the new address', {
-      from: `${now.host}:${now.port}`,
-      to: `${seen.host}:${seen.port}`,
-    })
+    const move = { from: `${now.host}:${now.port}`, to: `${seen.host}:${seen.port}` }
+    this.failures = 0
+    if (this.link !== null) {
+      this.log('info', 'cast receiver seen at another address, kept for the next connection', move)
+      return
+    }
+    this.log('info', 'cast receiver moved, reconnecting at the new address', move)
     if (this.removed) return
     this.clearReconnect()
-    this.failures = 0
     this.generation += 1
-    this.link?.close()
-    this.link = null
     this.connectingGeneration = null
     this.appRunning = false
     await this.connectNow()

@@ -138,6 +138,25 @@ describe('an SSDP sighting', () => {
   })
 })
 
+describe('an mDNS sighting without an address', () => {
+  const unaddressed: DiscoveryObservation = { ...sighting, address: null }
+
+  it('is no hit: its .local name is never handed over as the host', () => {
+    expect(hitsForObservation([mdnsMode], unaddressed)).toEqual([])
+  })
+
+  it.each([
+    ['first', [unaddressed, sighting]],
+    ['last', [sighting, unaddressed]],
+  ])('heard %s next to one with the address: the address wins', async (_order, heard) => {
+    const { open } = await openWorld()
+    const store = DiscoveryProposalStore.of(await open())
+    await service(store, async () => nothingOwned).reportObservations(heard)
+    const shown = await store.listVisible(nothingOwned)
+    expect(shown.map((p) => p.candidate.stableId)).toEqual(['esp-192.0.2.10'])
+  })
+})
+
 describe('discovery proposals', () => {
   it('a read of everything holds the hidden ones too, and uses up no report', async () => {
     const { open } = await openWorld()
