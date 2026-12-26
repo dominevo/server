@@ -173,6 +173,7 @@ export {
 export { type HeroPageAnswers, type LinkedDoor } from './hero-page-parts.js'
 export type {
   HeroPageAppliance,
+  HeroPageMedia,
   HeroPageControl,
   HeroPageFan,
   HeroPageLight,

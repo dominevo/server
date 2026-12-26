@@ -189,6 +189,54 @@ export interface HeroPageAppliance {
   } | null
 }
 
+/** A media player: what plays and where it is, and every command it takes now. */
+export interface HeroPageMedia {
+  readonly phase: 'unknown' | 'off' | 'on'
+  readonly title: HeroText
+  /** Epoch ms it went off, when it is. */
+  readonly since: number | null
+  readonly track: string | null
+  readonly artist: string | null
+  /** Where the track is, in ms; `null` = it cannot be moved, or the player has not said. */
+  readonly seek: {
+    readonly position: number
+    readonly duration: number
+    /** When `position` was true of a track that plays; `null` = it does not move. */
+    readonly playingSince: number | null
+    readonly call: HeroCall
+    readonly valueArg: string
+  } | null
+  /** In the order they are drawn. */
+  readonly transport: readonly HeroAction[]
+  readonly volume: {
+    /** 0..100; `null` = not reported. */
+    readonly level: number | null
+    readonly set: {
+      readonly min: number
+      readonly max: number
+      readonly step: number
+      readonly call: HeroCall
+      readonly valueArg: string
+    } | null
+    readonly down: HeroAction | null
+    readonly up: HeroAction | null
+    readonly mute: {
+      /** `false` = it never says whether it is muted: a key that sends, no state. */
+      readonly reads: boolean
+      readonly on: boolean | null
+      readonly turnOn: HeroAction
+      readonly turnOff: HeroAction
+    } | null
+  } | null
+  readonly source: {
+    readonly current: string | null
+    readonly options: readonly string[]
+    /** `null` = it is only shown. */
+    readonly call: HeroCall | null
+    readonly valueArg: string
+  } | null
+}
+
 export interface HeroPageParts {
   /** Epoch ms of the last change of the device's own power, or of a control's value. */
   readonly since?: number
@@ -201,9 +249,10 @@ export interface HeroPageParts {
   readonly siren?: HeroPageSiren
   readonly climate?: HeroPageClimate
   readonly appliance?: HeroPageAppliance
+  readonly media?: HeroPageMedia
 }
 
-const CLIMATE_SCALE = { min: z.number(), max: z.number(), step: z.number() }
+const SCALE = { min: z.number(), max: z.number(), step: z.number() }
 const HeroPageClimateSchema: z.ZodType<HeroPageClimate> = z.object({
   doing: HeroTextSchema.nullable(),
   current: z.number().nullable(),
@@ -211,11 +260,11 @@ const HeroPageClimateSchema: z.ZodType<HeroPageClimate> = z.object({
   dial: z.enum(['stretch', 'ring']),
   works: z.boolean(),
   target: z
-    .object({ ...CLIMATE_SCALE, value: z.number(), call: HeroCallSchema, valueArg: z.string() })
+    .object({ ...SCALE, value: z.number(), call: HeroCallSchema, valueArg: z.string() })
     .nullable(),
   band: z
     .object({
-      ...CLIMATE_SCALE,
+      ...SCALE,
       low: z.number(),
       high: z.number(),
       call: HeroCallSchema.nullable(),
@@ -247,6 +296,48 @@ const HeroPageApplianceSchema: z.ZodType<HeroPageAppliance> = z.object({
   progress: z.number().nullable(),
   power: z
     .object({ on: z.boolean().nullable(), turnOn: HeroActionSchema, turnOff: HeroActionSchema })
+    .nullable(),
+})
+
+const HeroPageMediaSchema: z.ZodType<HeroPageMedia> = z.object({
+  phase: z.enum(['unknown', 'off', 'on']),
+  title: HeroTextSchema,
+  since: z.number().nullable(),
+  track: z.string().nullable(),
+  artist: z.string().nullable(),
+  seek: z
+    .object({
+      position: z.number(),
+      duration: z.number(),
+      playingSince: z.number().nullable(),
+      call: HeroCallSchema,
+      valueArg: z.string(),
+    })
+    .nullable(),
+  transport: z.array(HeroActionSchema),
+  volume: z
+    .object({
+      level: z.number().nullable(),
+      set: z.object({ ...SCALE, call: HeroCallSchema, valueArg: z.string() }).nullable(),
+      down: HeroActionSchema.nullable(),
+      up: HeroActionSchema.nullable(),
+      mute: z
+        .object({
+          reads: z.boolean(),
+          on: z.boolean().nullable(),
+          turnOn: HeroActionSchema,
+          turnOff: HeroActionSchema,
+        })
+        .nullable(),
+    })
+    .nullable(),
+  source: z
+    .object({
+      current: z.string().nullable(),
+      options: z.array(z.string()),
+      call: HeroCallSchema.nullable(),
+      valueArg: z.string(),
+    })
     .nullable(),
 })
 
@@ -322,4 +413,5 @@ export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
     .optional(),
   climate: HeroPageClimateSchema.optional(),
   appliance: HeroPageApplianceSchema.optional(),
+  media: HeroPageMediaSchema.optional(),
 })

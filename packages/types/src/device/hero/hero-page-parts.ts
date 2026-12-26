@@ -24,6 +24,7 @@ import { action } from './hero-contribution-kit.js'
 import { type Draft, heroPhrase, NOT_REPORTED_PHRASE } from './hero-draft.js'
 import { appliancePart } from './hero-page-appliance.js'
 import { climatePart } from './hero-page-climate.js'
+import { mediaPart } from './hero-page-media.js'
 import type {
   HeroPageControl,
   HeroPageFan,
@@ -314,6 +315,7 @@ export type HeroPageKind =
   | 'siren'
   | 'climate'
   | 'appliance'
+  | 'media'
   | null
 
 export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<HeroPageParts> {
@@ -327,6 +329,7 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
     ...(kind === 'siren' ? sirenOf(input) : {}),
     ...(kind === 'climate' ? climatePart(input) : {}),
     ...(kind === 'appliance' ? appliancePart(input) : {}),
+    ...(kind === 'media' ? mediaPart(input) : {}),
   }
 }
 
@@ -334,8 +337,8 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
 export function commandedPageParts(page: Draft<HeroPageParts>): readonly string[] {
   return [
     ...(page.powerCycle == null ? [] : ['page.powerCycle']),
-    ...(['light', 'control', 'lock', 'fan', 'siren', 'climate', 'appliance'] as const).flatMap(
-      (part) => (page[part] === undefined ? [] : [`page.${part}`]),
-    ),
+    ...(
+      ['light', 'control', 'lock', 'fan', 'siren', 'climate', 'appliance', 'media'] as const
+    ).flatMap((part) => (page[part] === undefined ? [] : [`page.${part}`])),
   ]
 }
