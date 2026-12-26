@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.225] - 2026-12-26
+
 ### Changed
 
 - A person who deletes something still in use is told so without the names of what uses it; only an administrator sees them

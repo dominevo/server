@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.115] - 2026-12-26
+
 ### Changed
 
 - Generated hooks for a person's own notifiers and notification groups

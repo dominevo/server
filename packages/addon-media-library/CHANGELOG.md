@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.57] - 2026-12-26
+
 ### Changed
 
 - Internal: the tests now check the library's calls against the hub's own rules for stored data; nothing changes in use

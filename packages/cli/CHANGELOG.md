@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.93] - 2026-12-26
+
 ### Changed
 
 - The API catalogue lists the methods of a person's own notifiers and notification groups

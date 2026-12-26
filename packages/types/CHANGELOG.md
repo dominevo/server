@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.155] - 2026-12-26
+
 ### Added
 
 - New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)

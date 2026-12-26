@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-26
+
 ### Fixed
 
 - Each notifier type says whether a person may add it themselves; types with a free address are for administrators
