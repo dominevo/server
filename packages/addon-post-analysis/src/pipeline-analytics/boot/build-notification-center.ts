@@ -1054,8 +1054,11 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
     // AFTER the center exists: the plane claims against its registry and runs
     // its sequences, so there is nothing to serve until it does.
     await this.serveNcActionPlane(this.notificationCenter)
-    await this.notificationCenter.start({
-      evaluation: this.isPostProcessingNode,
-    })
+    await Promise.all([
+      this.notificationCenter.start({ evaluation: this.isPostProcessingNode }),
+      // Read with the other rules: a store never read refuses to answer the Rules page, and the
+      // first reload tick is 30 s away.
+      this.notificationCenter.deviceReportStore.load(),
+    ])
   }
 }

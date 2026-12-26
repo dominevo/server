@@ -271,7 +271,7 @@
   "ruleSource.deviceReport.descriptionEveryone": "The energy one device produced, used, imported and exported over the last hours, sent at fixed times to the destinations an administrator chooses.",
   "ruleSource.deviceReport.form.what": "What to send",
   "ruleSource.deviceReport.form.device": "Energy device",
-  "ruleSource.deviceReport.form.deviceHelp": "Only devices with an energy system, such as an inverter or a home battery.",
+  "ruleSource.deviceReport.form.deviceHelp": "Only devices with an energy system, such as an inverter or a home battery. If the list is empty, add an inverter or battery integration first.",
   "ruleSource.deviceReport.form.deviceFixed": "Chosen by an administrator.",
   "ruleSource.deviceReport.form.windowHours": "Window (hours)",
   "ruleSource.deviceReport.form.windowHoursHelp": "How far back each summary reaches from the send time. 24 is a day, 168 a week.",

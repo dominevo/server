@@ -178,9 +178,13 @@ function allColumns(deps: UnifiedColumnsDeps): readonly DataColumn<UnifiedRuleRo
       mobile: 'detail',
       key: 'type',
       header: i18n.t('system.unifiedRulesColumns.type', 'Type'),
-      nowrap: true,
+      // An app names its kinds, at any length: it wraps, so the actions stay in view.
+      nowrap: false,
       render: (row) => (
-        <span className="text-caption text-foreground-subtle" data-testid={`rule-type-${row.id}`}>
+        <span
+          className="text-caption text-foreground-subtle md:block md:min-w-24"
+          data-testid={`rule-type-${row.id}`}
+        >
           {unifiedTypeLabel(row)}
         </span>
       ),

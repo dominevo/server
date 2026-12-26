@@ -1,5 +1,6 @@
 import type { ConfigDeviceMultiSelectField, ConfigDeviceSelectField } from '@dominevo/types'
 import type { JSX, ReactNode } from 'react'
+import { FormFieldError } from '../config-field-error'
 import { resolveLabel, type TranslationFn } from '../config-form-builder'
 import { DeviceValuePicker } from './DeviceValuePicker'
 import {
@@ -20,6 +21,8 @@ const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1 break-w
 const DESC_CLASS = 'text-caption text-foreground-subtle mt-0.5 break-words'
 
 export interface FieldShellProps {
+  /** The schema key of the field: why its value was refused is then said under the control. */
+  readonly fieldKey?: string
   readonly label?: string
   readonly description?: string
   readonly required?: boolean
@@ -29,6 +32,7 @@ export interface FieldShellProps {
 
 /** A schema field's label, required mark and description around its control. */
 export function FieldShell({
+  fieldKey,
   label,
   description,
   required,
@@ -47,6 +51,7 @@ export function FieldShell({
         </label>
       )}
       {children}
+      <FormFieldError fieldKey={fieldKey} />
       {resolvedDescription && <p className={DESC_CLASS}>{resolvedDescription}</p>}
     </div>
   )
@@ -79,6 +84,7 @@ export function DeviceSelectFormField(
   const parts = filterParts(field.deviceFilter)
   return (
     <FieldShell
+      fieldKey={field.key}
       label={field.label}
       description={field.description}
       required={field.required}
@@ -108,6 +114,7 @@ export function DeviceMultiSelectFormField(
   const parts = filterParts(field.deviceFilter)
   return (
     <FieldShell
+      fieldKey={field.key}
       label={field.label}
       description={field.description}
       required={field.required}

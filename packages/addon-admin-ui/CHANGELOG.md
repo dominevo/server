@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Energy summaries are listed, created and edited under Apps on the Rules page; their own section is gone
+- Energy summaries are listed, created and edited under Apps on the Rules page; their own section is gone. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
 - The editor of a rule from an app shows its send times, which were missing, and says what is wrong with them
 
 ## [0.1.185] - 2026-12-26

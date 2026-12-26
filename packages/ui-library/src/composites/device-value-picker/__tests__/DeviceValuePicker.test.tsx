@@ -141,6 +141,7 @@ const { defaultUiText, UiTextProvider } = await import('../../../contexts/ui-tex
 const { DeviceValuePicker } = await import('../DeviceValuePicker')
 const { DeviceSelectFormField } = await import('../device-value-form-fields')
 const { DeviceFleetProvider } = await import('../../device-name/device-fleet')
+const { ConfigFormBuilder } = await import('../../config-form-builder')
 
 const requires = { caps: ['temperature-sensor'] }
 
@@ -476,6 +477,25 @@ describe('device-select form field', () => {
     })
     fireEvent.click(screen.getByRole('option', { name: /Stazione meteo/ }))
     expect(onChange).toHaveBeenCalledWith('2')
+  })
+
+  it.each([
+    'device-select',
+    'device-multiselect',
+  ] as const)('a %s says why its own value was refused', (type) => {
+    render(
+      <ConfigFormBuilder
+        schema={{
+          sections: [
+            { id: 'main', title: 'Main', fields: [{ type, key: 'src', label: 'Source' }] },
+          ],
+        }}
+        values={{}}
+        onChange={() => undefined}
+        fieldErrors={{ src: 'It has no energy system', other: 'Not this one' }}
+      />,
+    )
+    expect(screen.getByRole('alert').textContent).toBe('It has no energy system')
   })
 })
 

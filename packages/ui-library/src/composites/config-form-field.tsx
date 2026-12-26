@@ -60,7 +60,6 @@ import {
 } from 'lucide-react'
 import {
   createContext,
-  type Context,
   type JSX,
   useCallback,
   useContext,
@@ -96,6 +95,7 @@ import { ConfigDiscoveredSelectControl } from './config-discovered-select-field'
 import type { TranslationFn } from './config-form-builder'
 import { NO_ROW_KEYS, type RowKeys, rowKeysFor } from './editable-array-row-keys'
 import { resolveLabel } from './config-form-builder'
+import { FormFieldError } from './config-field-error'
 import { ConfigIconFieldControl } from './config-icon-field'
 import { ConfigNodePathFieldControl } from './config-node-path-field'
 import { ConfigInstanceSelectControl } from './config-instance-select-field'
@@ -184,32 +184,6 @@ const DESC_CLASS = `text-caption text-foreground-subtle mt-0.5 break-words ${FOR
  * `data-settings-field` so a deep link (`?field=<key>`, `useScrollToSetting`) finds the control.
  */
 const FieldKeyContext = createContext<string | undefined>(undefined)
-
-/**
- * Operator text per field key, drawn under the field by `FieldWrapper` (a broken rule, a refused
- * write). Provided by `ConfigFormBuilder`'s `fieldErrors`; absent means nothing is drawn.
- */
-export const FieldErrorsContext: Context<Readonly<Record<string, string>> | undefined> =
-  createContext<Readonly<Record<string, string>> | undefined>(undefined)
-
-/**
- * What is wrong with one field, or nothing. `FieldWrapper` draws it; a `fieldComponent` that draws
- * a field without the wrapper places it itself, else the refusal is shown nowhere.
- */
-export function FormFieldError({
-  fieldKey,
-}: {
-  readonly fieldKey: string | undefined
-}): React.ReactNode {
-  const fieldErrors = useContext(FieldErrorsContext)
-  const message = fieldKey !== undefined ? fieldErrors?.[fieldKey] : undefined
-  if (message === undefined) return null
-  return (
-    <p role="alert" className="mt-0.5 break-words text-caption text-danger">
-      {message}
-    </p>
-  )
-}
 
 function FieldWrapper({
   label,

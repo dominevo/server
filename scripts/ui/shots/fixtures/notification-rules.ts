@@ -532,6 +532,11 @@ export default defineFixtures({
     'appRules.listSources': APP_RULE_SOURCES,
     'notificationRules.listSnoozes': { snoozes: [] },
     'auth.listLoginMethods': [],
+    // A save is refused at the device, so the editor's own refusal renders (`source-rule-save`).
+    'mut:appRules.save': {
+      status: 'invalid',
+      issues: [{ path: 'deviceId', message: 'This device has no energy system.' }],
+    },
     'mut:addons.custom': (input: unknown) => {
       const action =
         input !== null && typeof input === 'object' && 'action' in input ? input.action : undefined

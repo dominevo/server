@@ -11190,8 +11190,16 @@
       "name": "FormFieldError",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/config-form-field.tsx",
-      "summary": "What is wrong with one field, or nothing. `FieldWrapper` draws it; a `fieldComponent` that draws a field without the wrapper places it itself, else the refusal is shown nowhere."
+      "file": "packages/ui-library/src/composites/config-field-error.tsx",
+      "summary": "What is wrong with one field, or nothing. The form's own field wrapper draws it; a control that draws its label without that wrapper places it itself, else the refusal is shown nowhere.",
+      "props": [
+        {
+          "name": "fieldKey",
+          "type": "string | undefined",
+          "optional": false,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "formGridClass",

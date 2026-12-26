@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The training review set shows the frames, boxes and tracks of the cameras the caller may view. Update the server first.
 ### Changed
 
-- The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again
+- The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
 
 ## [0.1.104] - 2026-12-26
 

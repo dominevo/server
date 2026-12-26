@@ -7,12 +7,8 @@ import type {
   ConfigField,
   FieldProbeResult,
 } from '@dominevo/types'
-import {
-  ConfigFormField,
-  FieldErrorsContext,
-  WEB_FIELD_WIDGETS,
-  type ConfigFormFieldProps,
-} from './config-form-field'
+import { FieldErrorsContext } from './config-field-error'
+import { ConfigFormField, WEB_FIELD_WIDGETS, type ConfigFormFieldProps } from './config-form-field'
 import { planSettingsForm } from '../headless/settings-form/form-plan'
 import { DisclosureChevron } from '../primitives/disclosure-chevron'
 import type { ProbeState } from './config-form-field'

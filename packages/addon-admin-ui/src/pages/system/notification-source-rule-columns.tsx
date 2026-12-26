@@ -83,7 +83,8 @@ export function sourceRuleColumns(
       mobile: 'detail',
       key: 'kind',
       header: i18n.t('system.sourceRules.columnType'),
-      nowrap: true,
+      // An app names its kinds, at any length: it wraps, so the actions stay in view.
+      nowrap: false,
       render: (view) => textCell(view.kindLabel),
     },
     {

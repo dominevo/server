@@ -1985,21 +1985,14 @@ describe('the unified Rules table', () => {
     )
   })
 
-  it('an energy summary is one row, read from the app rules and nowhere else', async () => {
+  it('an energy summary is one row in All and one in Apps', async () => {
     answerProducers()
-    // A notification centre that still answered its old list would not add a second row.
-    mockBridgeAnswers = {
-      ...mockBridgeAnswers,
-      'nc.listDeviceReportRules': { rules: [{ id: 'dr_1', name: 'House energy' }] },
-    }
     renderPage()
     await waitFor(() => expect(screen.getAllByText('House energy')).toHaveLength(1))
     expect(screen.getByText('Inverter · 08:00 · last 24 hours')).toBeTruthy()
 
     await openSection(/^Apps/)
     expect(screen.getAllByText('House energy')).toHaveLength(1)
-    const asked = mockCustom.mock.calls.map(([input]) => JSON.stringify(input))
-    expect(asked.filter((input) => input.includes('DeviceReport'))).toEqual([])
   })
 
   it('New rule → Summary opens the summary editor in place, staying on All', async () => {

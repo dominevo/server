@@ -271,7 +271,7 @@
   "ruleSource.deviceReport.descriptionEveryone": "L'energia prodotta, usata, importata ed esportata da un dispositivo nelle ultime ore, inviata a orari fissi alle destinazioni scelte da un amministratore.",
   "ruleSource.deviceReport.form.what": "Cosa inviare",
   "ruleSource.deviceReport.form.device": "Dispositivo energia",
-  "ruleSource.deviceReport.form.deviceHelp": "Solo dispositivi con un sistema energetico, come un inverter o una batteria domestica.",
+  "ruleSource.deviceReport.form.deviceHelp": "Solo dispositivi con un sistema energetico, come un inverter o una batteria domestica. Se l'elenco è vuoto, aggiungi prima un'integrazione di inverter o batteria.",
   "ruleSource.deviceReport.form.deviceFixed": "Scelto da un amministratore.",
   "ruleSource.deviceReport.form.windowHours": "Finestra (ore)",
   "ruleSource.deviceReport.form.windowHoursHelp": "Quanto indietro arriva ogni riepilogo dall'ora di invio. 24 è un giorno, 168 una settimana.",
