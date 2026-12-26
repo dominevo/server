@@ -1,5 +1,5 @@
 {
-  "version": "0.1.229",
+  "version": "0.1.230",
   "bridgeContract": 1,
   "files": [
     {
@@ -88,9 +88,9 @@
       "sha256": "1ca7de2340a896d2eb33503ee2ba3319cc5c1d43045ba05f8e091d3244e6264e"
     },
     {
-      "path": "_expo/static/js/web/__common-3b57dcf152444690863c0ec8b8416743.js",
-      "size": 18558624,
-      "sha256": "dcb07a47936cdbd7df63707fd357c152fe25758d988174a1a24aab55c4a5484f"
+      "path": "_expo/static/js/web/__common-beefe67519f951402ab94a9e9ee15f68.js",
+      "size": 18558814,
+      "sha256": "146710d8be9fee180873256dd2c4afc8c63e90c98e2befc0a66a15afeaf53018"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -268,6 +268,11 @@
       "sha256": "53699f6b24fc2fcd6b04579a62b269bd8954199a408477b60e360dab639b989f"
     },
     {
+      "path": "_expo/static/js/web/index-9e9a60a10650cdb685c38f0685e141b3.js",
+      "size": 1266474,
+      "sha256": "edd2aac2b02f0fa6e92374598019080b37fbe3528c6e0533ba9b3628b6ed851a"
+    },
+    {
       "path": "_expo/static/js/web/index-b2022ce0ff1619252de9a769a1d2f06e.js",
       "size": 8871,
       "sha256": "c2b8b2131b44cafeb8471a966b0e0ac2363a05ae197484bb2850ea269cb7dfcb"
@@ -281,11 +286,6 @@
       "path": "_expo/static/js/web/index-b99d74ec31741ccddd7483fba715e39a.js",
       "size": 46707,
       "sha256": "a6024038fcb420c207bf992cd908b87204db582bcc6c5a824a40ae3a7d3e40fc"
-    },
-    {
-      "path": "_expo/static/js/web/index-c0a6ac898dc14788ca1f1ab766318347.js",
-      "size": 1266474,
-      "sha256": "b45ef8e6df770267b92db8ae5f9b98687b9065a7d39eeef0b6607820e3c7095f"
     },
     {
       "path": "_expo/static/js/web/index-fe5e5590e7ebf917a8dc548aa891ca1b.js",
@@ -745,7 +745,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "289b1a93475188bdb5fcf6e4c6aa4dbb55eb4dc470a223a0509bab765703c267"
+      "sha256": "1365260997e6440e390cf1569ee8512d37f0c7b2bbf5cfe660bda066b1e50aa7"
     },
     {
       "path": "index.template.html",
