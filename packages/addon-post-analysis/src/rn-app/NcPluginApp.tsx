@@ -85,7 +85,13 @@ export function NcPluginApp(): React.JSX.Element {
           />
         )
       case 'groups':
-        return <GroupsTab userId={meData.id} onOpenHistory={openGroupHistory} />
+        return (
+          <GroupsTab
+            userId={meData.id}
+            isAdmin={roleOf(meData) === 'admin'}
+            onOpenHistory={openGroupHistory}
+          />
+        )
       case 'rules':
         return (
           <RulesTab

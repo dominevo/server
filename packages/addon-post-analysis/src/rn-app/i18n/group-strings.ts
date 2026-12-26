@@ -28,6 +28,7 @@ export const GROUP_EN: Readonly<Record<string, string>> = {
     'The hub could not check whose devices these are. Try again in a moment.',
   'app.groups.problem.limit-reached':
     'You already have the largest number of groups. Delete one first.',
+  'app.groups.problem.setting-refused': 'The hub does not accept one of these values.',
   'app.groups.problem.other': 'The hub did not accept this. Try again.',
   'app.groups.image.button': 'Image',
   'app.groups.image.title': 'Group image',
@@ -136,6 +137,7 @@ export const GROUP_IT: Readonly<Record<string, string>> = {
   'app.groups.problem.member-unverifiable':
     "L'hub non è riuscito a controllare di chi sono i dispositivi. Riprova tra poco.",
   'app.groups.problem.limit-reached': 'Hai già il numero massimo di gruppi. Eliminane uno.',
+  'app.groups.problem.setting-refused': "L'hub non accetta uno di questi valori.",
   'app.groups.problem.other': "L'hub non ha accettato la richiesta. Riprova.",
   'app.groups.image.button': 'Immagine',
   'app.groups.image.title': 'Immagine del gruppo',

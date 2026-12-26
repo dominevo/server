@@ -1851,7 +1851,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   what is collected goes at once when the list closes, its filters change or the app leaves the screen. A refused batch is
   rolled back without a message and goes with the next movement. A list or a count asked while a mark is on its way may be
   answered with what the hub knew before it, in either order (`inbox-marks.ts`): the page is corrected with the marks that
-  crossed it, and a crossed count is not used but asked again once nothing is on its way. A group's face is its look image, read from the artifact
+  crossed it and leaves out the entries of a delete that did (one the hub then refuses has the list read again), and a crossed count is not used but asked again once nothing is on its way. A group's face is its look image, read from the artifact
   route; the look of a house group, whose instance row a member is not served, comes from the `face` in
   `personalDeviceApp.listMyGroups` of one of their own phones, and a group on none of them has no known look.
   The list has named views (`inbox-layout.ts`, remembered per person on the device): timeline, the time and a dot on
@@ -1862,9 +1862,10 @@ send to it answers `success: false` with `push-lost: <reason>`.
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
   The list is asked again on a pull and when the person returns after a minute or more (`use-refresh-on-return.ts`);
   the app declares no refresh action, because the viewer's own menu has Reload.
-  **A group in that app** (planning#1600). A new group starts from the hub's look catalogue (`notificationGroups.presets`,
+  **A group in that app** (planning#1600). `group-rows.ts` reads the person's own groups and writes them through
+  `notificationGroups.*Own`; only for an administrator it also asks `integrationInstances`, for the house groups. A new group starts from the hub's look catalogue (`notificationGroups.presets`,
   `GroupPresets.tsx`). Its picture hangs on a group id, so a picture chosen in the form waits: `NewGroupPage.tsx` creates the
-  group once, then `GroupImagePage.tsx` brings the picture over (the viewer's `useKitFileUpload` with a `requestImageUpload`
+  group once, then `GroupImagePage.tsx` brings the picture over, once a choice being made is made (the viewer's `useKitFileUpload` with a `requestImageUpload`
   ticket, or `importImageUrl`), and a failure there leaves the group and offers a retry.
   A page of the Groups tab closes only itself: a delete, a create or a write answered after it was left reads the list again
   and leaves what is open now.
@@ -1872,7 +1873,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   picked file is released when it is forgotten, replaced or its page closes, and one over the hub's 5 MB is refused at the pick. `group-image-crop.ts` holds the crop
   in the hub's terms; a template's own picture is cut in the middle without asking. "Send from outside"
   (`GroupOutside.tsx`, for who manages the group) learns WHETHER there is a code from `hasMagicCode`
-  on the group's instance row (derived on read by `withGroupLook`, never stored, served to the owner and administrators
+  on the group's row (derived on read by `withGroupLook`, never stored, served to the owner and administrators
   alone; absent on an older hub, where the tap tells), calls `revealMagicCode` only when the person shows or copies it, and draws every example with a mask: the real code is in the copied text alone.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix

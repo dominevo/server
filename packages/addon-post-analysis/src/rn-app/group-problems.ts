@@ -14,6 +14,7 @@ export const GROUP_PROBLEMS = [
   'member-not-owned',
   'member-unverifiable',
   'limit-reached',
+  'setting-refused',
 ] as const
 
 /** An error of a group call: the refusal when it is one, otherwise what the error itself says. */

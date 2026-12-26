@@ -129,7 +129,7 @@ export function InboxTab({
     ],
     [counts.unread, paging.entries],
   )
-  const looks = useGroupLooks(groupIds)
+  const looks = useGroupLooks(groupIds, isAdmin)
 
   const readOnView = useReadOnView<Row>({
     entries: paging.entries,
