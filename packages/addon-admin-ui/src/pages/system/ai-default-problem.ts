@@ -21,6 +21,18 @@ export function useAiDefaults(): UseQueryResult<readonly LlmDefaultStatus[]> {
   })
 }
 
+/** What is known of the defaults: one that was not read is not one that is not set (D315). */
+export type AiDefaultsRead =
+  | { readonly state: 'pending' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'answered'; readonly defaults: readonly LlmDefaultStatus[] }
+
+export function defaultsReadOf(query: UseQueryResult<readonly LlmDefaultStatus[]>): AiDefaultsRead {
+  // `status`, not `data`: a refetch that failed keeps the older answer in `data`.
+  if (query.status === 'success') return { state: 'answered', defaults: query.data }
+  return { state: query.status === 'error' ? 'failed' : 'pending' }
+}
+
 /** One pick of the card: a selector has one default. */
 export function selectorKeyOf(selector: LlmDefaultSelector): string {
   return 'consumer' in selector ? `consumer:${selector.consumer}` : `purpose:${selector.purpose}`
@@ -37,6 +49,24 @@ export function problemOfPick(
   if (profileModel(profile) === '') return 'no-model'
   const vision = 'purpose' in selector && selector.purpose === 'vision'
   return vision && !profileSupportsVision(profile) ? 'no-vision' : null
+}
+
+/**
+ * Why a STORED default does not answer. The hub judges it; where the hub says nothing (an addon
+ * older than `problem`, or an answer from before the profile changed) the page still says the two
+ * things its own rows prove. Whether a node's model sees pictures only the hub knows.
+ */
+export function problemOfStored(
+  stored: LlmDefaultStatus,
+  profiles: readonly LinkableInstance[] | undefined,
+): LlmDefaultProblem | null {
+  if (stored.problem !== undefined) return stored.problem
+  if (profiles === undefined) return null
+  const seen = problemOfPick(
+    profiles.find((p) => p.id === stored.profileId),
+    stored.selector,
+  )
+  return seen === 'missing' || seen === 'disabled' ? seen : null
 }
 
 const REASON_KEY: Readonly<Record<LlmDefaultProblem, string>> = {

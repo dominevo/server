@@ -12,7 +12,7 @@ import type { LlmDefaultStatus } from '@dominevo/types'
 import { DETACHED_ROW_API, type LinkableInstance } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InstancesTableProps } from '../../../components/instances/InstancesTable'
@@ -32,6 +32,7 @@ const mockTableProps = vi.fn((_p: Pick<InstancesTableProps, 'functionCap' | 'add
 interface ErrorBoxProps {
   readonly title?: string
   readonly message: ReactNode
+  readonly onRetry?: () => void
 }
 
 vi.mock('react-i18next', () => ({
@@ -74,7 +75,16 @@ vi.mock('@dominevo/ui-library', async () => {
         addons: { custom: { mutate: vi.fn() } },
       },
     }),
-    ErrorBox: ({ message }: ErrorBoxProps) => <div>{message}</div>,
+    ErrorBox: ({ message, onRetry }: ErrorBoxProps) => (
+      <div>
+        {message}
+        {onRetry !== undefined && (
+          <button type="button" onClick={onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
+    ),
     useCapabilityPresence: () => mockPresence,
     useInstancesOfCap: () => ({
       data: mockProfiles,
@@ -151,17 +161,20 @@ function profile(
   } satisfies LinkableInstance
 }
 
-function renderPage(initialUrl = '/system/ai?tab=profiles'): void {
+/** Answers what draws the page again, for a spec that changed what the hub serves. */
+function renderPage(initialUrl = '/system/ai?tab=profiles'): () => void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  render(
+  const page = (): ReactElement => (
     <MemoryRouter initialEntries={[initialUrl]}>
       <QueryClientProvider client={client}>
         <AiProfilesPage />
       </QueryClientProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  const { rerender } = render(page())
+  return () => rerender(page())
 }
 
 describe('AiProfilesPage — default profiles', () => {
@@ -289,6 +302,61 @@ describe('AiProfilesPage — default profiles', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('cannot be a default')
     expect(picker).toHaveValue('p-vision')
+  })
+
+  /** An answer that has not come is not "None" (D315). */
+  it('defaults that are still being read are drawn as loading, never as None', async () => {
+    mockGetDefaults.mockImplementationOnce(() => new Promise<never>(() => {}))
+    renderPage()
+    expect(await screen.findAllByTestId('llm-default-pending')).toHaveLength(2)
+    expect(screen.queryByLabelText('Default text profile')).toBeNull()
+    expect(screen.getByTestId('p-vision-default-pending')).toBeInTheDocument()
+    expect(screen.getByTestId('delete-note-p-vision')).toHaveTextContent(/not known/)
+  })
+
+  it('defaults that could not be read are an error with a way to ask again', async () => {
+    mockGetDefaults.mockRejectedValueOnce(new Error('no answer'))
+    mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
+    renderPage()
+    expect(await screen.findByText(/Could not read the defaults/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Default text profile')).toBeNull()
+    expect(screen.getByTestId('p-vision-model')).toHaveTextContent('Default for: not known')
+    expect(screen.getByTestId('delete-note-p-vision')).toHaveTextContent(/not known/)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByLabelText('Default vision profile')).toHaveValue('p-vision')
+    expect(screen.queryByText(/Could not read the defaults/)).toBeNull()
+  })
+
+  /** The hub judges a default when it is read; the last profile going is a change like any other. */
+  it('asks the hub again when the last profile goes', async () => {
+    mockProfiles = [profile()]
+    mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
+    const rerender = renderPage()
+    await screen.findByLabelText('Default vision profile')
+    expect(mockGetDefaults).toHaveBeenCalledTimes(1)
+    mockProfiles = []
+    mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision', problem: 'missing' }]
+    rerender()
+    await waitFor(() => expect(mockGetDefaults).toHaveBeenCalledTimes(2))
+  })
+
+  it.each([
+    ['gone', [], 'ai.problemMissing'],
+    ['switched off', [profile({ enabled: false })], 'ai.problemDisabled'],
+  ] as const)('a default whose profile is %s is broken also when an older addon says nothing', async (_how, left, reason) => {
+    mockProfiles = [...left]
+    mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
+    renderPage()
+    expect(await screen.findByTestId('llm-default-problem-vision')).toHaveTextContent(reason)
+  })
+
+  /** What a node reports about pictures reaches the hub, not this row. */
+  it('leaves to the hub what the row cannot know', async () => {
+    mockProfiles = [profile({ formValues: { supportsVision: false } })]
+    mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
+    renderPage()
+    await screen.findByLabelText('Default vision profile')
+    expect(screen.queryByTestId('llm-default-problem-vision')).toBeNull()
   })
 
   it('names the defaults a profile is used by, in its row and before it is deleted', async () => {
