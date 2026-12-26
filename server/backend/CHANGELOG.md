@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device found on the network that another integration already added is shown as already added and cannot be added twice; one whose integration is off cannot be added until it is turned on; dismissed devices can be restored.
+
 ## [0.1.226] - 2026-12-26
 
 ### Fixed
@@ -39,7 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A paired agent can no longer use the hub's functions for users, passkeys, sign-in tokens and device certificates; it can still read the user list.
-- A device found on the network that another integration already added is shown as already added and cannot be added twice; one whose integration is off cannot be added until it is turned on; dismissed devices can be restored.
 
 ## [0.1.223] - 2026-12-26
 

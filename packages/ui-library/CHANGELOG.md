@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New call to restore a dismissed device found on the network.
+
 ## [0.1.115] - 2026-12-26
 
 ### Changed
 
 - Generated hooks for a person's own notifiers and notification groups
 - The card of a motorised door opens its confirmation when a widget or the Watch sends you there to open or close it, as a garage door and a gate do.
-### Changed
-
-- New call to restore a dismissed device found on the network.
 
 ## [0.1.114] - 2026-12-26
 
