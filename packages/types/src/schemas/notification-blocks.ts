@@ -247,7 +247,7 @@ export function saidSections(
   return blocks.map((block) => BLOCK_KINDS[block.kind].say(block))
 }
 
-/** What of the blocks travels with a message, in characters of their rows: over any limit a text has. */
+/** What of the blocks travels with a message, in bytes of their JSON: it is stored for every target. */
 export const NOTIFICATION_BLOCKS_CARRIED_MAX = 100_000
 
 /**

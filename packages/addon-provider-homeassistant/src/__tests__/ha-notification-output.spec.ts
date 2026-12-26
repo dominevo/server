@@ -349,6 +349,51 @@ describe('createHaNotificationOutputProvider', () => {
     expect(lines.at(-1)).toBe(`…and ${501 - (lines.length - 3)} more`)
   })
 
+  it.each([
+    ['Latin', 'Copy "done"'],
+    ['Cyrillic', '\u0410\u0440\u0445\u0438\u0432'],
+    ['Chinese', '\u5907\u4EFD\u5B8C\u6210'],
+  ])('a list in %s, with a title, a picture and buttons, fits the 4 KB of a push', async (_, word) => {
+    const { store, publish, provider } = await harness()
+    await store.upsert({
+      id: 't10',
+      name: 'Phone',
+      kind: HA_NOTIFICATION_KIND,
+      addonId: ADDON_ID,
+      enabled: true,
+      config: { service: 'mobile_app_x' },
+    })
+    const rows = Array.from({ length: 500 }, (_row, i) => ({ title: `${word} ${i + 1}` }))
+    await provider.send({
+      targetId: 't10',
+      notification: {
+        title: word,
+        body: 'x',
+        format: 'text',
+        priority: 3,
+        clickUrl: `https://example.com/${'c'.repeat(200)}`,
+        attachments: [{ mediaType: 'image', url: `https://example.com/${'p'.repeat(400)}` }],
+        actions: [
+          { id: 'a', label: word, url: `https://example.com/${'a'.repeat(200)}` },
+          { id: 'b', label: word, url: `https://example.com/${'b'.repeat(200)}` },
+        ],
+        blocks: {
+          blocks: [{ kind: 'list', sections: [{ rows }] }],
+          left: 0,
+          more: '+{{count}}',
+          body: 'said',
+        },
+      },
+    })
+    const sent = publish.mock.calls[0]?.[2]
+    const said = sent?.message.split('\n').filter((line) => line.startsWith('\u2022')).length ?? 0
+    expect(sent?.message.endsWith(`\n+${500 - said}`)).toBe(true)
+    const bytes = Buffer.byteLength(JSON.stringify(sent))
+    // What the app's own service puts around it has its room too.
+    expect(bytes).toBeLessThanOrEqual(3596)
+    expect(bytes).toBeGreaterThan(3500)
+  })
+
   it('a publish failure is captured into SendResult.error (never thrown)', async () => {
     const store = HaTargetStore.of((await makeHaRecords()).records)
     const provider = createHaNotificationOutputProvider({

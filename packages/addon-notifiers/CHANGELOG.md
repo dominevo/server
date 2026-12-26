@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A list sent without a text of its own arrives as a table by email, with bold section titles on Telegram, Discord and WhatsApp, and as plain text on Pushover, ntfy, Gotify and Zentik; one too long says its failed and urgent rows first and ends with the number of rows left out. A webhook also gets the list as data
 
+### Fixed
+
+- A text longer than 500 characters reaches Zentik cut at 500: the service refused the whole message before
+- A notification with an uploaded picture reaches ntfy when its text has line breaks or letters outside ASCII
+
 ## [0.1.13] - 2026-12-25
 
 ### Changed

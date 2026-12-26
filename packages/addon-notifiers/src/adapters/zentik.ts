@@ -10,8 +10,8 @@
  *  class-validator decorators in `create-message.dto.ts`):
  *   - `title` (string, REQUIRED, `@MaxLength(100)`) — we ALWAYS emit a clamped,
  *     non-empty title (falls back to the body/app name), else the backend 400s.
- *   - `body` (string, optional) — no Dominevo-side length cap (operator request;
- *     the historical `@MaxLength(500)` mirror was truncating alarm/AI bodies).
+ *   - `body` (string, optional, `@MaxLength(500)`) — over it the whole message is
+ *     refused, so nothing would arrive: cut here (planning#1614).
  *     `subtitle` (string, `@MaxLength(100)`).
  *   - `userIds` (string[], optional) — target specific users of a shared bucket
  *     (CSV or array; empty ⇒ omitted ⇒ all users).
@@ -70,12 +70,12 @@ const BUCKETS_PATH = '/api/v1/buckets'
 const DEFAULT_DELIVERY_TYPE = 'NORMAL'
 
 /**
- * Backend `CreateMessageDto` title is REQUIRED and `@MaxLength(100)`.
- * Body has no Dominevo truncate — model "no cap" like webhook (positive int).
+ * `title` (required) `@MaxLength(100)` and `body` `@MaxLength(500)` of the service's `CreateMessageDto`,
+ * behind a global validation that answers 400 to the whole message:
+ * https://github.com/Zentik-notifier/backend, src/messages/dto/create-message.dto.ts.
  */
 const TITLE_MAX_LEN = 100
-/** Positive int required by caps; large enough that degrade never truncates. */
-const NO_BODY_CAP = 1_000_000
+const BODY_MAX_LEN = 500
 
 /** Non-empty fallback title when a notification carries no title. */
 const FALLBACK_TITLE = 'Dominevo'
@@ -532,8 +532,7 @@ const zentikDescriptor: TargetKind = {
     // `ephemeral` is Zentik's only TTL lever: a fixed ~1h auto-cleanup, not a
     // configurable duration. We flip it on whenever a canonical `ttl` is set.
     ttl: true,
-    // No Dominevo body truncate (webhook precedent: large positive int).
-    bodyMaxLen: NO_BODY_CAP,
+    bodyMaxLen: BODY_MAX_LEN,
   },
 }
 

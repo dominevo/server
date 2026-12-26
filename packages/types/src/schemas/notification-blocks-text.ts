@@ -25,8 +25,11 @@ export type BlocksTextStyle = 'text' | NonNullable<TargetKindCaps['listStyle']>
 
 export interface BlocksTextLimit {
   readonly max: number
-  /** What `max` counts. Absent = characters. */
-  readonly unit?: 'bytes'
+  /**
+   * What `max` counts. Absent = characters as sent; `shown` = characters of html as it reads, without
+   * tags and with an entity as one; `json-bytes` = bytes of the text inside a JSON document.
+   */
+  readonly unit?: 'bytes' | 'json-bytes' | 'shown'
 }
 
 export interface BlocksTextOptions extends BlocksTextLimit {
@@ -41,6 +44,8 @@ export interface BlocksText {
   readonly text: string
   /** The rows left out, as the closing line says. */
   readonly left: number
+  /** Something is missing: rows, or the end of the only one said. */
+  readonly cut: boolean
 }
 
 /** How one style writes the parts. Every part closes what it opens: a cut falls between two. */
@@ -194,8 +199,14 @@ function placedRows(rows: readonly SectionRow[]): readonly PlacedRow[] {
 }
 
 const encoder = new TextEncoder()
-const sizeIn = (unit: BlocksTextLimit['unit'], text: string): number =>
-  unit === 'bytes' ? encoder.encode(text).length : text.length
+const bytesOf = (text: string): number => encoder.encode(text).length
+const SIZES = {
+  characters: (text: string): number => text.length,
+  bytes: bytesOf,
+  'json-bytes': (text: string): number => bytesOf(JSON.stringify(text)) - 2,
+  shown: (text: string): number =>
+    text.replace(/<[^>]*>/g, '').replace(/&(?:amp|lt|gt|quot);/g, '&').length,
+} as const
 
 function writtenRow(
   writer: StyleWriter,
@@ -230,14 +241,14 @@ export function writeNotificationBlocks(
   const { max, unit, style = 'text', more = PLAIN_MORE, left: before = 0 } = options
   const writer = WRITERS[style]
   const words = moreWordsOf(more)
-  const size = (text: string): number => sizeIn(unit, text)
+  const size = SIZES[unit ?? 'characters']
   const written = (rows: readonly PlacedRow[]): readonly string[] =>
     rows.map((row, at) => writtenRow(writer, row, at === 0))
 
   const sent = sectionRows(blocks)
   if (before === 0 && sent.length > 0) {
     const whole = writer.open + written(placedRows(sent)).join('') + writer.close
-    if (size(whole) <= max) return { text: whole, left: 0 }
+    if (size(whole) <= max) return { text: whole, left: 0, cut: false }
   }
 
   const placed = placedRows(urgentFirst(sent))
@@ -257,13 +268,17 @@ export function writeNotificationBlocks(
   }
   if (fitting > 0) {
     const left = leftAfter(fitting)
-    return { text: writer.open + parts.slice(0, fitting).join('') + ending(left), left }
+    return {
+      text: writer.open + parts.slice(0, fitting).join('') + ending(left),
+      left,
+      cut: left > 0,
+    }
   }
   const [first] = placed
-  if (first === undefined) return { text: '', left: before }
+  if (first === undefined) return { text: '', left: before, cut: before > 0 }
   const left = leftAfter(1)
   const room = max - size(writer.open + ending(left))
-  return { text: writer.open + cutRow(writer, first, room, size) + ending(left), left }
+  return { text: writer.open + cutRow(writer, first, room, size) + ending(left), left, cut: true }
 }
 
 /** The most of a heading beside a first row that is cut. */

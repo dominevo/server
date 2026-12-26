@@ -38,14 +38,17 @@ afterEach(() => new Promise((resolve) => server.close(resolve)))
 
 const BYTES = new Uint8Array([1, 2, 3, 4])
 
-async function upload(notification: Notification): Promise<Received> {
+async function upload(
+  notification: Notification,
+  { name = 'a.jpg', tags = [] }: { readonly name?: string; readonly tags?: readonly string[] } = {},
+): Promise<Received> {
   await sendBlocks(
     'ntfy',
     {
       ...notification,
-      attachments: [{ mediaType: 'image', bytes: BYTES, mime: 'image/jpeg', name: 'a.jpg' }],
+      attachments: [{ mediaType: 'image', bytes: BYTES, mime: 'image/jpeg', name }],
     },
-    { config: { serverUrl }, httpSend: sendHttpPlan },
+    { config: { serverUrl, tags }, httpSend: sendHttpPlan },
   )
   const [request] = received
   if (request === undefined) throw new Error('nothing arrived')
@@ -77,6 +80,24 @@ describe('a list beside a picture uploaded to ntfy', () => {
     expect(message.endsWith(`\n…and ${4000 - said} more`)).toBe(true)
     expect(Buffer.byteLength(message)).toBeLessThanOrEqual(4096)
     expect(Buffer.byteLength(message)).toBeGreaterThan(4050)
+  })
+
+  it('its tags, the name of its file and its buttons arrive with their letters', async () => {
+    const request = await upload(
+      {
+        ...messageOf([{ rows: [{ title: 'A' }] }]),
+        actions: [{ id: 'open', label: 'Открыть', url: 'https://example.com/a' }],
+      },
+      { name: '快照.jpg', tags: ['warning', 'café'] },
+    )
+    for (const [header, value] of [
+      ['x-tags', 'warning,café'],
+      ['x-filename', '快照.jpg'],
+      ['x-actions', 'view, Открыть, https://example.com/a'],
+    ] as const) {
+      expect(request.headers[header]).toMatch(/^=\?UTF-8\?B\?/)
+      expect(headerOf(request, header)).toBe(value)
+    }
   })
 
   it('leaves a plain text readable in the header, and encodes one that looks encoded', async () => {

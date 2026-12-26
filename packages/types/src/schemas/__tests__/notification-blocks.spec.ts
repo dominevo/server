@@ -530,6 +530,27 @@ describe('the blocks a message carries', () => {
     }
   })
 
+  it('are bounded in the bytes that are stored, section titles and letters included', () => {
+    const titled = Array.from({ length: 2000 }, (_, at) => ({
+      title: `${at} ${'\u5907'.repeat(80)}`,
+      rows: [{ title: 'A' }],
+    }))
+    const empty = Array.from({ length: 2000 }, () => ({ title: 'x'.repeat(200), rows: [] }))
+    for (const sections of [titled, [...empty, { rows: [{ title: 'A' }] }]]) {
+      const sent = sections.flatMap((section) => section.rows).length
+      const carried = carriedBlocks([{ kind: 'list', sections }], {
+        more: PLAIN_MORE,
+        body: 'said',
+      })
+      const kept = carried.blocks.flatMap((block) => block.sections.flatMap((own) => own.rows))
+      expect(Buffer.byteLength(JSON.stringify(carried))).toBeLessThan(
+        NOTIFICATION_BLOCKS_CARRIED_MAX + 200,
+      )
+      expect(kept.length).toBeGreaterThan(0)
+      expect(kept.length + carried.left).toBe(sent)
+    }
+  })
+
   it('keep no harmless row when not even the urgent ones fit', () => {
     const urgent = many.map((kept) => ({ ...kept, tone: 'warning' as const }))
     const carried = carriedBlocks(

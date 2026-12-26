@@ -238,13 +238,13 @@ describe('NcDispatcher — the AI narration pass', () => {
 
   describe('the word cap default follows the target', () => {
     it('gives a push target few words and a webhook many', async () => {
-      const push = makeHarness({ target: { ...NTFY, kind: 'zentik', bodyMaxLen: 1_000_000 } })
+      const push = makeHarness({ target: { ...NTFY, kind: 'zentik', bodyMaxLen: 500 } })
       await push.dispatcher.deliver(makeEntry({ ai: { shape: 'detection-immediate' } }))
       const hook = makeHarness({
         target: { ...NTFY, kind: 'webhook', bodyMaxLen: 1_000_000 },
       })
       await hook.dispatcher.deliver(makeEntry({ ai: { shape: 'detection-immediate' } }))
-      expect(push.aiCalls[0]?.maxWords).toBe(120)
+      expect(push.aiCalls[0]?.maxWords).toBe(12)
       expect(hook.aiCalls[0]?.maxWords).toBe(120)
     })
 

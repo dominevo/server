@@ -553,29 +553,42 @@ function sayList(block: NotificationListBlock): readonly SaidSection[] {
     }))
 }
 
-const rowLength = ({ title, detail = '', value = '', brief = '' }: NotificationListRow): number =>
-  title.length + detail.length + value.length + brief.length
+const encoder = new TextEncoder()
+/** The bytes a part adds to the JSON of its block, with the comma after it. */
+const storedBytes = (part: unknown): number => encoder.encode(JSON.stringify(part)).length + 1
 
-/** Rows go from the end, those of danger and warning last. */
+/** Rows go from the end, those of danger and warning last; a section weighs with its first row. */
 function listWithin(block: NotificationListBlock, max: number): BlockWithin<NotificationListBlock> {
-  const rows = block.sections.flatMap((section) => section.rows)
-  const urgent = rows
-    .filter((row) => urgencyField(row).urgency !== undefined)
-    .reduce((sum, row) => sum + rowLength(row), 0)
+  const placed = block.sections.flatMap((section) => {
+    const head = storedBytes({ ...section, rows: [] })
+    return section.rows.map((row) => ({ row, section, head, bytes: storedBytes(row) }))
+  })
+  const urgentRows = placed.filter(({ row }) => urgencyField(row).urgency !== undefined)
+  const heads = new Map(urgentRows.map(({ section, head }) => [section, head]))
+  const urgent =
+    urgentRows.reduce((sum, { bytes }) => sum + bytes, 0) +
+    [...heads.values()].reduce((sum, head) => sum + head, 0)
+  const whole = storedBytes(block)
+  if (whole <= max) return { block, left: 0, used: whole, urgent }
+
   const kept = new Set<NotificationListRow>()
+  const opened = new Set<NotificationListSection>()
   let used = 0
-  for (const row of rows.toSorted((a, b) => urgencyRank(a) - urgencyRank(b))) {
-    if (used + rowLength(row) > max) break
+  for (const { row, section, head, bytes } of placed.toSorted(
+    (a, b) => urgencyRank(a.row) - urgencyRank(b.row),
+  )) {
+    const cost = bytes + (opened.has(section) ? 0 : head)
+    if (used + cost > max) break
     kept.add(row)
-    used += rowLength(row)
+    opened.add(section)
+    used += cost
   }
-  if (kept.size === rows.length) return { block, left: 0, used, urgent }
   const sections = block.sections
     .map((section) => ({ ...section, rows: section.rows.filter((row) => kept.has(row)) }))
     .filter((section) => section.rows.length > 0)
   return {
     ...(sections.length > 0 ? { block: { ...block, sections } } : {}),
-    left: rowsLeftOut(rows.filter((row) => !kept.has(row))),
+    left: rowsLeftOut(placed.flatMap(({ row }) => (kept.has(row) ? [] : [row]))),
     used,
     urgent,
   }

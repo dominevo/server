@@ -6480,14 +6480,14 @@ renderer (`schemas/notification-blocks-text.ts`), the style its descriptor names
 | Destination | Style | Limit |
 | --- | --- | --- |
 | email | the html part a table with inline styles, the text part plain | 100 000 characters a part, ours |
-| Telegram | HTML, section titles bold | 4 096 characters, 1 024 as the caption of a file |
+| Telegram | HTML, section titles bold | 4 096 characters, 1 024 as the caption of a file, counted as they read: no tags, an entity is one |
 | Discord | Markdown, section titles bold | 2 000 characters |
 | WhatsApp | its own bold | 4 096 characters, ours, 1 024 as a caption |
 | Pushover | plain | 1 024 characters |
 | ntfy | plain | 4 096 bytes |
 | Gotify | plain | 4 096 characters, ours |
-| Home Assistant app | plain | 3 500 characters, ours |
-| Zentik | plain | none |
+| Home Assistant app | plain | what the title, picture, link and buttons leave of the 4 096 bytes of a push, less 500 for its service (ours) |
+| Zentik | plain | 500 characters, a written body too: over it the service refuses the whole message |
 | webhook | plain, and the blocks as data (`blocks`, `blocksRowsLeftOut`) | none |
 
 - **A cut never hides an urgent row behind a harmless one** ([D1264](../decisions/adr-1264-a-destination-that-draws-nothing-gets-the-blocks-as-text-written-for-it-and-a-cut-says-the-urgent-rows-first.md)).
@@ -6597,7 +6597,7 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | `NOTIFICATION_CONTENT_MAX_BYTES` | 65 536 | bytes of the whole drawing |
 | `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` | 6 | rows of one page |
 | `NOTIFICATION_BLOCKS_TEXT_MAX` | 2 000 | characters of blocks said as text in the history and in the app |
-| `NOTIFICATION_BLOCKS_CARRIED_MAX` | 100 000 | characters of the blocks a message carries to a notifier |
+| `NOTIFICATION_BLOCKS_CARRIED_MAX` | 100 000 | bytes, as JSON, of the blocks a message carries to a notifier, section titles included |
 | `NOTIFICATION_CLOSED_LINES` | 4 | lines of the closed text |
 | `NOTIFICATION_CLOSED_LINE_MAX` | 36 | characters of one of them; few rows run on into the free lines, and the only `danger` row, when it has a `brief`, takes a second line in place of a row after it |
 | `CONTENT_SET_POSTS_MAX` | 100 | drawings of group posts kept, apart from the centre's 500 |

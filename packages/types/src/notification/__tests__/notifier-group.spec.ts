@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { TargetKindCaps } from '../../capabilities/notification-output.cap.js'
 import type { Notification } from '../../interfaces/notification.js'
+import type { CarriedBlocks } from '../../schemas/notification-blocks.js'
+import { prepareNotification } from '../degrade-engine.js'
 import {
   clampToCaps,
   decideMember,
@@ -149,6 +151,32 @@ describe('shapeForMember', () => {
     )
     expect(shaped.body).toBe('Porch: Front door opened (p3)')
     expect(shaped.attachments).toHaveLength(1)
+  })
+  describe('the blocks of a message (planning#1614)', () => {
+    const blocks: CarriedBlocks = {
+      blocks: [{ kind: 'list', sections: [{ rows: [{ title: 'Photos' }] }] }],
+      left: 0,
+      more: '+{{count}}',
+      body: 'said',
+    }
+    const listed: Notification = { ...BASE, blocks }
+
+    it('go to a member as they are', () => {
+      expect(shapeForMember({ targetId: 'a' }, listed).blocks).toEqual(blocks)
+    })
+    it('stay beside a body the member words itself, and do not replace it', () => {
+      const shaped = shapeForMember(
+        { targetId: 'a', templates: { body: 'Look: {{body}}' } },
+        listed,
+      )
+      expect(shaped.blocks).toEqual({ ...blocks, body: 'own' })
+      expect(prepareNotification(caps({}), shaped).body).toBe('Look: Front door opened')
+    })
+    it('go with the body for a member that takes none', () => {
+      const shaped = shapeForMember({ targetId: 'a', fields: ['title'] }, listed)
+      expect(shaped.blocks).toBeUndefined()
+      expect(prepareNotification(caps({}), shaped).body).toBe('')
+    })
   })
   it('renderMemberTemplate leaves an unknown variable empty', () => {
     expect(renderMemberTemplate('x{{nope}}y', BASE)).toBe('xy')

@@ -29,6 +29,8 @@
  * id round-trips as the `mobile_app_notification_action` event).
  */
 import {
+  type BesideBody,
+  type BlocksTextLimit,
   type ConfigUISchema,
   type DiscoveredTarget,
   errMsg,
@@ -168,7 +170,7 @@ export function homeassistantTargetKind(addonId: string): TargetKind {
       sound: true,
       ttl: true,
       // No limit is documented (https://companion.home-assistant.io/docs/notifications/notifications-basic/):
-      // this one is ours, under the 4 KB of a push.
+      // this one is ours. A list is cut by the bytes of the push instead, see `blocksLimit`.
       bodyMaxLen: 3500,
     },
   }
@@ -247,6 +249,28 @@ const HA_ACTION_ICONS: Record<NotificationActionIcon, string> = {
  * notification. PURE — no WS, unit-testable in isolation.
  */
 export function buildNotifyServiceData(prepared: PreparedNotification): NotifyServiceData {
+  return { message: prepared.body, ...serviceDataBeside(prepared) }
+}
+
+/**
+ * A push of Apple and of Google holds 4096 bytes, all of it counted:
+ * https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification and
+ * https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type.
+ */
+const PUSH_MAX_BYTES = 4096
+/** For what the app's push service writes around the message. It documents none: this is ours. */
+const PUSH_ENVELOPE_BYTES = 500
+/** However much stands beside it, a list says this much. */
+const LIST_MIN_BYTES = 200
+
+/** What the title, the picture, the link and the buttons leave of a push. */
+function blocksLimit(beside: BesideBody): BlocksTextLimit {
+  const around = JSON.stringify({ message: '', ...serviceDataBeside(beside) })
+  const room = PUSH_MAX_BYTES - PUSH_ENVELOPE_BYTES - Buffer.byteLength(around, 'utf8')
+  return { max: Math.max(room, LIST_MIN_BYTES), unit: 'json-bytes' }
+}
+
+function serviceDataBeside(prepared: BesideBody): Omit<NotifyServiceData, 'message'> {
   const data: Record<string, unknown> = {}
 
   // Attachments — first URL per media type (caps cap to max:1, url mode).
@@ -297,7 +321,6 @@ export function buildNotifyServiceData(prepared: PreparedNotification): NotifySe
   }
 
   return {
-    message: prepared.body,
     ...(prepared.title !== undefined ? { title: prepared.title } : {}),
     data,
   }
@@ -511,7 +534,7 @@ export function createHaNotificationOutputProvider(
             readPublicEndpoint: deps.readPublicEndpoint,
             ...(logger !== undefined ? { logger } : {}),
           })
-    const prepared = prepareNotification(descriptor.caps, notification)
+    const prepared = prepareNotification(descriptor.caps, notification, { blocksLimit })
     const service = readService(target.config)
     if (!service) {
       return {

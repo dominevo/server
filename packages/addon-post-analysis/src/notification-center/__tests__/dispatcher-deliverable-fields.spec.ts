@@ -12,7 +12,8 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it, type MockInstance, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { NcDispatcher, type NcSendInput } from '../dispatcher.js'
+import { deliverableNotification } from '../deliverable-fields.js'
+import { NcDispatcher, type NcNotificationInput, type NcSendInput } from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
 
 interface Template {
@@ -183,5 +184,28 @@ describe('NcDispatcher — deliverable fields (#483)', () => {
       const { sent } = await sendTo(undefined)
       expect(sent.notification).not.toHaveProperty('open')
     })
+  })
+})
+
+describe('the blocks of a message (planning#1614)', () => {
+  const listed: NcNotificationInput = {
+    title: 'Backups',
+    body: 'Photos',
+    blocks: {
+      blocks: [{ kind: 'list', sections: [{ rows: [{ title: 'Photos' }] }] }],
+      left: 0,
+      more: '+{{count}}',
+      body: 'said',
+    },
+  }
+
+  it('go where the body goes, and not where the target or the rule hides it', () => {
+    const { notification: hidden, dropped } = deliverableNotification(listed, ['title'])
+    expect(hidden).toMatchObject({ title: 'Backups', body: '' })
+    expect(hidden.blocks).toBeUndefined()
+    expect(dropped).toEqual(['body'])
+    for (const fields of [['title', 'body'] as const, undefined]) {
+      expect(deliverableNotification(listed, fields).notification.blocks).toEqual(listed.blocks)
+    }
   })
 })
