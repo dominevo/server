@@ -17,6 +17,7 @@ const pump = (value: number, counter: number | null): Pick<PartReads, 'power' | 
             kind: 'read',
             beforeMs: LAST,
             moves: [],
+            stepKwh: 0.01,
             last: { value: counter, t: LAST },
           },
         ],

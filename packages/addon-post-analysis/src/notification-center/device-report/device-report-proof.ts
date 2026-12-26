@@ -4,11 +4,12 @@
  *
  * The recorder writes a power only when it moves by 50 W and a counter only when it moves. When the
  * part answers now with the value it had at its last row, and its counters stand where they stood,
- * the row held all along. That another part is read, or that a counter wrote nothing, proves
+ * the row held all along, unless a counter grew after it by more than rest explains. That another part is read, or that a counter wrote nothing, proves
  * nothing.
  */
 import type { EnergySystemStatus } from '@dominevo/types'
 import type { CounterRead, PartReads, PowerProof, ReadWindow } from './device-report-coverage.js'
+import { movesPastRest } from './device-report-rest.js'
 
 const MINUTE_MS = 60_000
 /** A reading older than this says nothing about now. */
@@ -107,7 +108,7 @@ export async function provePart(
   name: PartName,
   { power, counters }: Pick<PartReads, 'power' | 'counters'>,
   live: EnergySystemStatus | null,
-  { toMs }: ReadWindow,
+  window: ReadWindow,
   hasRowAfter: () => Promise<boolean>,
 ): Promise<PartProof> {
   const now = live === null ? null : livePart(name, live)
@@ -126,12 +127,14 @@ export async function provePart(
   }
   // A load that draws moves its counter: a power that is not at rest beside one that stood is dead.
   const agrees = Math.abs(last.value) < DEADBAND_W || counters.length === 0
+  const hasWorked = [...movesPastRest({ power, counters }, window)].some((t) => t > last.t)
   const isHeld =
     agrees &&
+    !hasWorked &&
     Math.abs(now.powerW - last.value) < DEADBAND_W &&
     counters.every(isStill) &&
     !(await hasRowAfter())
-  const isAlive = isHeld || last.t >= toMs - ALIVE_MS
+  const isAlive = isHeld || last.t >= window.toMs - ALIVE_MS
   return {
     sinceMs: isHeld ? last.t : null,
     still: new Map(

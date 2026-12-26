@@ -9,7 +9,16 @@ import type { NcOutbox } from '../../outbox.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { NcDeviceReportProducer } from '../device-report-producer.js'
 import type { NcDeviceReportRule } from '../device-report-rule.js'
-import { DAY, DEVICE, type Flow, HOUR, MINUTE, openWorld, type World } from './real-history.js'
+import {
+  DAY,
+  DEVICE,
+  type Flow,
+  HOUR,
+  MINUTE,
+  openWorld,
+  type Unheard,
+  type World,
+} from './real-history.js'
 
 type EnqueueBatch = Parameters<NcOutbox['enqueue']>[0]
 
@@ -167,6 +176,51 @@ describe('a sun meter that was dead from 04:00 to 12:00', () => {
     expect(report.sun.slice(2, 4)).toEqual(['Sun n/a', 'Sun n/a'])
     expect(report.compared).toBe('none')
     expect(report.reasons[0]).toContain('solar')
+  })
+})
+
+describe.each<Unheard>(['power', 'all'])('a part that worked unheard (%s)', (what) => {
+  const sky = clearSky(2500)
+  const between = (t: number, fromHour: number, toHour: number): boolean =>
+    t >= DECEMBER + (fromHour - 20) * HOUR && t < DECEMBER + (toHour - 20) * HOUR
+
+  it.each([true, false])('is no sun at rest, back after dark (site: %s)', async (hasSite) => {
+    const own = await december((t) => ({
+      sun: sky(t),
+      house: house(t),
+      ...(between(t, 4, 18) ? { unheard: { sun: what } } : {}),
+    }))
+    const report = await reportOf(own, { end: DECEMBER, hasSite, live: live(own) })
+    expect(report.body).toContain('Produced 12.3 kWh')
+    // Parts of four hours from 20:00 UTC: up to 16:00 nothing tells the night from the outage.
+    expect(report.sun.slice(0, 5)).toEqual(Array.from({ length: 5 }, () => 'Sun n/a'))
+    expect(report.compared).toBe('none')
+    expect(report.reasons[0]).toContain('solar')
+    expect(report.body).toMatch(/[Ss]olar peak: n\/a/)
+  })
+
+  it('is no sun that rose, back at dusk under 200 W', async () => {
+    const own = await december((t) => ({
+      sun: sky(t),
+      house: house(t),
+      ...(between(t, 4, 15.2) ? { unheard: { sun: what } } : {}),
+    }))
+    const report = await reportOf(own, { end: DECEMBER })
+    expect(report.sun.slice(2, 4)).toEqual(['Sun n/a', 'Sun n/a'])
+    expect(report.compared).toBe('none')
+    expect(report.reasons[0]).toContain('solar')
+  })
+
+  it('is no heat pump at rest: the house is drawn without it', async () => {
+    const own = await december((t) => ({
+      sun: sky(t),
+      house: house(t),
+      pump: between(t, 8, 12) ? 1125 : 0,
+      ...(between(t, 8, 12) ? { unheard: { pump: what } } : {}),
+    }))
+    const report = await reportOf(own, { end: DECEMBER, hasSite: true, live: live(own) })
+    expect(report.body).toContain('Heat pump: 4.5 kWh')
+    expect(report.title).toBe('Average power, sun and house without the heat pump')
   })
 })
 

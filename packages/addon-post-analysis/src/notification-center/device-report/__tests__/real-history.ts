@@ -16,7 +16,10 @@ export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
 export const DEVICE = 42
 
-/** Watts of each part at a moment; null = the system does not answer for that part. */
+/** What a part leaves out while it works: its watts, or its meter with them. */
+export type Unheard = 'power' | 'all'
+
+/** Watts of each part at a moment; null = the part is dead, and its meter stands. */
 export interface Flow {
   readonly sun: number | null
   readonly house: number | null
@@ -24,6 +27,8 @@ export interface Flow {
   readonly pump?: number | null
   /** Absent = no battery. + charging, - discharging. */
   readonly battery?: number | null
+  /** The parts that work, and whose lifetime counter grows, while the system says less of them. */
+  readonly unheard?: { readonly sun?: Unheard; readonly pump?: Unheard }
 }
 
 const kwh = (watts: number, ms: number): number => (watts * ms) / 3_600_000_000
@@ -47,15 +52,15 @@ export async function openWorld(start: number): Promise<World> {
   let meters = { sun: 500, in: 900, out: 300, house: 1000, pump: 200, charged: 80, discharged: 70 }
   let last: EnergySystemStatus | null = null
   const statusOf = (flow: Flow, t: number): EnergySystemStatus => {
-    const { sun, house, pump, battery } = flow
+    const { sun, house, pump, battery, unheard } = flow
     const grid = (house ?? 0) + (pump ?? 0) + (battery ?? 0) - (sun ?? 0)
-    const consumer = (powerW: number | null, energy: number) => ({
-      powerW,
-      energyKwh: powerW === null ? null : shown(energy),
+    const consumer = (powerW: number | null, energy: number, missing?: Unheard) => ({
+      powerW: missing === undefined ? powerW : null,
+      energyKwh: powerW === null || missing === 'all' ? null : shown(energy),
       todayKwh: null,
     })
     return {
-      solar: consumer(sun, meters.sun),
+      solar: consumer(sun, meters.sun, unheard?.sun),
       grid: {
         powerW: grid,
         importKwh: shown(meters.in),
@@ -64,7 +69,7 @@ export async function openWorld(start: number): Promise<World> {
         exportTodayKwh: null,
       },
       house: consumer(house, meters.house),
-      heatPump: pump === undefined ? null : consumer(pump, meters.pump),
+      heatPump: pump === undefined ? null : consumer(pump, meters.pump, unheard?.pump),
       storage:
         battery === undefined
           ? null
