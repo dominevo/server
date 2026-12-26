@@ -37,6 +37,17 @@ describe('app-rules: the caller is the session', () => {
   })
   afterEach(removePolicy)
 
+  it('the calendar app lists the rules of an ordinary person', async () => {
+    const callers: unknown[] = []
+    // The input of `LIST_INPUT` in the calendar's notify context.
+    const answer = await invokeProcedure(router(callers), 'list', person(), {
+      addonId: 'calendars',
+      mine: true,
+    })
+    expect(answer).toMatchObject({ ok: true })
+    expect(callers).toHaveLength(1)
+  })
+
   it('a caller field sent by the client is discarded', async () => {
     const callers: unknown[] = []
     const ctx = person()
