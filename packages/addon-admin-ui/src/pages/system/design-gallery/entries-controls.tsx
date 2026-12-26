@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  ConfigFormBuilder,
   CopyButton,
   FormField,
   IconButton,
@@ -232,6 +233,27 @@ export const CONTROL_ENTRIES: readonly GalleryEntry[] = [
       </FormField>
     ),
   ),
+  listEntry('FormFieldError', [
+    [
+      'State=refused',
+      () => (
+        <ConfigFormBuilder
+          schema={{
+            sections: [
+              {
+                id: 'gallery',
+                title: FX.label,
+                fields: [{ type: 'text', key: 'name', label: FX.label }],
+              },
+            ],
+          }}
+          values={{ name: FX.name }}
+          onChange={() => {}}
+          fieldErrors={{ name: FX.problem }}
+        />
+      ),
+    ],
+  ]),
   listEntry(
     'PasswordInput',
     [

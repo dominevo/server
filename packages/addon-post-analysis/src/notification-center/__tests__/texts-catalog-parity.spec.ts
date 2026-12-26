@@ -30,13 +30,14 @@ const EN = flatten(en)
 const IT = flatten(it_)
 
 /**
- * Keys whose Italian text may equal the English one: `in` is the same word in
- * both languages, and the singular `camera` is the loanword the plural
+ * Keys whose Italian text may equal the English one: `in` and `No` are the same
+ * words in both languages, and the singular `camera` is the loanword the plural
  * (`camere`) is built on.
  */
 const LOANWORD_ALLOW_LIST: readonly string[] = [
   'detection.inZones',
   'summary.body.cameras.one',
+  'occupancy.figures.no',
   'update.part.server',
   // Unit symbols (h, min, kWh) are international, not words.
   'appliance.duration.hours',

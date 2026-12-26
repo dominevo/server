@@ -1164,6 +1164,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.nodeId': 'ID nodo',
   'v2.nc.templateVars.nodeName': 'Nome del nodo',
   'v2.nc.templateVars.nodes': 'Nodi',
+  'v2.nc.templateVars.occupancySummary': 'Riepilogo occupazione',
   'v2.nc.templateVars.offendingIds': 'Dispositivi o destinazioni eliminati',
   'v2.nc.templateVars.offlineCount': 'Riepilogo: quanti sono andati offline',
   'v2.nc.templateVars.offlineFor': 'Offline da',
