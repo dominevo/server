@@ -163,6 +163,21 @@ describe('formatTrpcError', () => {
     expect(bad.data.httpStatus).toBe(400)
   })
 
+  it.each([
+    'alarm.outside-schedule',
+    'alarm.changed-meanwhile',
+  ])('answers an arm that armed nothing (%s) as CONFLICT carrying its code (planning#1622)', (code) => {
+    const error = new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Nothing was armed',
+      cause: userError(code, undefined, 'Nothing was armed'),
+    })
+    const result = formatTrpcError({ error, shape: makeShape({ message: error.message }) })
+    expect(result.data.code).toBe('CONFLICT')
+    expect(result.data.httpStatus).toBe(409)
+    expect(result.data.i18n?.code).toBe(code)
+  })
+
   it('leaves an ordinary internal error a 500', () => {
     const error = new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'disk full' })
     const result = formatTrpcError({ error, shape: makeShape({ message: 'disk full' }) })

@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Added
+
+- An alarm button says which mode the alarm was in when its notification was sent (#1550)
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
 
 ### Changed
@@ -35,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device hero states the device's faults and since when it is offline; a time that is not known is left out
 - The device hero says which movements of a garage, a gate and a door need a confirmation, its position and tilt included
 - Device history says when the words of a series are kept for administrators (wordsWithheld)
+- An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
+- An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
 
 ## [0.1.150] - 2026-12-25
 

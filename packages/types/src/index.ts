@@ -2881,6 +2881,13 @@ export {
   stepPullsAlarmTrigger,
 } from './notification/alarm-steps.js'
 export {
+  ALARM_CHANGED_MEANWHILE_CODE,
+  ALARM_OUTSIDE_SCHEDULE_CODE,
+  alarmChangedMeanwhileError,
+  alarmOutsideScheduleError,
+  isAlarmOutsideScheduleError,
+} from './notification/alarm-arm-errors.js'
+export {
   alarmDeviceBlocksArming,
   alarmDeviceSecureOnArm,
   type AlarmDeviceBlocksInput,

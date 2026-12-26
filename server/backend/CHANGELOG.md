@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person who is not an administrator no longer sees, in a device's history, words learned from other devices; places and presence are shown to their owner and administrators only, and free text to administrators only.
 - A history chart with too many points for its period no longer starts with a line drawn from an older value, and the hub logs which device was cut
 - The first bar of an energy chart with too many points shows the growth since the bar before it, not 0
+- An alarm notification too large for a phone keeps Disarm as its last button (#1550)
+- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done
 
 ## [0.1.220] - 2026-12-25
 

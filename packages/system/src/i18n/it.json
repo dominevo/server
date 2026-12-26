@@ -787,5 +787,7 @@
   "calendars.rules.cannotTest": "Le regole del calendario non si possono provare.",
   "system.integration-devices-remain": "\"{integration}\" non è stata eliminata, perché questi dispositivi non si sono potuti rimuovere: {devices}. Riprova.",
   "system.integration-devices-unknown": "\"{integration}\" non è stata eliminata: i suoi dispositivi non si sono potuti controllare. Riprova tra poco.",
-  "zigbee.device-list-pending": "L'elenco dei dispositivi non è ancora arrivato dal server Zigbee2MQTT. Riprova tra poco."
+  "zigbee.device-list-pending": "L'elenco dei dispositivi non è ancora arrivato dal server Zigbee2MQTT. Riprova tra poco.",
+  "alarm.outside-schedule": "Non è stato inserito nulla: questa modalità è fuori dal suo orario.",
+  "alarm.changed-meanwhile": "Non è stato inserito nulla: nel frattempo l’allarme è cambiato."
 }
