@@ -9,6 +9,7 @@ import type { DeviceHistoryQueryManyEntry } from '@dominevo/types'
 import {
   BarSeries,
   EmptyState,
+  HistoryCutNote,
   ErrorBox,
   StateTimeline,
   TimeSeriesChart,
@@ -183,6 +184,7 @@ export function HistoryOverlay({ part, window }: HistoryOverlayProps) {
           pending={pending}
         />
       )}
+      <HistoryCutNote entries={all.map(entryOf)} />
     </div>
   )
 }

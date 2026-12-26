@@ -309,7 +309,8 @@ An administrator, and an addon's own call (no caller), read everything. Anyone e
 
 - **No word of another device.** The value list of an `enum` key is learned over the
   whole hub. A person gets the values the capability declares, a learned one blank
-  (`''`) at its position. A key that declares no list answers `values: null` and no
+  (`''`) at its position; the list ends at the last declared value, so its length does
+  not count the learned ones. A key that declares no list answers `values: null` and no
   ordinal in its points: the points name the states this device was in.
 - **Positions are the owner's.** The series of `location` and `presence` are read by the
   owner of the device and by administrators, those of a device nobody owns by
@@ -322,6 +323,11 @@ An administrator, and an addon's own call (no caller), read everything. Anyone e
   can read it; it draws neither an empty chart nor an error.
 - **One total of rows.** A call reads at most 5000 rows of a tier over ALL the scopes of
   the key, so `auto` picks a coarser tier sooner, and `truncated` says when it was cut.
+
+A cut read is never drawn as the whole period: the addon logs it (`a read was cut to its
+newest points`, tagged with the device), the series carry no `before` (the value held
+before the window is not the one held into the first point given), and every chart says
+that only the most recent part is drawn.
 
 `query` with `resolution: 'auto'` picks the finest tier whose retention covers
 `from` and whose point count fits `maxPoints` (a rollup tier by

@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The position and tilt sliders of a garage, a gate and a door ask before they move
+- Every movement of a garage, a gate and a door asks first, also from a list row; Stop is immediate
+- A history chart with too many points for its period says that only the most recent part is drawn
 
 ## [0.1.178] - 2026-12-25
 

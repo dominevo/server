@@ -141,6 +141,18 @@ describe('auto resolution', () => {
     expect(points.map((p) => p.t)).toEqual([...points.map((p) => p.t)].sort((a, b) => a - b))
     expect(points[points.length - 1]?.t).toBeGreaterThan(T0 - 2 * DAY_MS)
   })
+
+  it('a cut read holds no value over the part it left out', async () => {
+    const s = await seed()
+    await fill(s.id, '1d', DAY_MS, T0 - 1200 * DAY_MS, T0)
+    // The last point before the window is not the one before the first point given.
+    const cut = await query({ from: T0 - 1100 * DAY_MS, maxPoints: 10 })
+    expect(cut.truncated).toBe(true)
+    expect(cut.series[0]?.before).toBeNull()
+    const whole = await query({ from: T0 - 1100 * DAY_MS, maxPoints: 1200 })
+    expect(whole.truncated).toBe(false)
+    expect(whole.series[0]?.before).toMatchObject({ value: 50 })
+  })
 })
 
 describe('auto resolution over a bucket-ingested series', () => {

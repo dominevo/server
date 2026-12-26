@@ -30,14 +30,14 @@ beforeEach(() => {
 
 describe('CoverInlineControl', () => {
   it('renders open/stop/close buttons', () => {
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     expect(screen.getByLabelText('Open')).toBeTruthy()
     expect(screen.getByLabelText('Stop')).toBeTruthy()
     expect(screen.getByLabelText('Close')).toBeTruthy()
   })
 
   it('wires buttons to cap methods', () => {
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     fireEvent.click(screen.getByLabelText('Open'))
     fireEvent.click(screen.getByLabelText('Stop'))
     fireEvent.click(screen.getByLabelText('Close'))
@@ -47,7 +47,7 @@ describe('CoverInlineControl', () => {
   })
 
   it('shows "42%" when state is opening and position is 42', () => {
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     expect(screen.getByText('42%')).toBeTruthy()
   })
 
@@ -55,7 +55,7 @@ describe('CoverInlineControl', () => {
   // bg-primary text-primary-foreground for accent and bg-primary/15 text-primary
   // for filled.  Tests assert the real class strings.
   it('up button has bg-primary class (accent) when state is opening', () => {
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     const upBtn = screen.getByLabelText('Open')
     expect(upBtn.className).toContain('bg-primary')
     expect(upBtn.className).toContain('text-primary-foreground')
@@ -67,7 +67,7 @@ describe('CoverInlineControl', () => {
       slice: { state: 'closing', position: 60, tiltPosition: null, lastChangedAt: 0 },
       available: true,
     }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     const downBtn = screen.getByLabelText('Close')
     expect(downBtn.className).toContain('bg-primary')
     expect(downBtn.className).toContain('text-primary-foreground')
@@ -79,7 +79,7 @@ describe('CoverInlineControl', () => {
       slice: { state: 'open', position: 100, tiltPosition: null, lastChangedAt: 0 },
       available: true,
     }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     const upBtn = screen.getByLabelText('Open')
     // bg-primary/15 is the filled token — subtler active state
     expect(upBtn.className).toContain('bg-primary/15')
@@ -92,7 +92,7 @@ describe('CoverInlineControl', () => {
       slice: { state: 'closed', position: 0, tiltPosition: null, lastChangedAt: 0 },
       available: true,
     }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     const downBtn = screen.getByLabelText('Close')
     expect(downBtn.className).toContain('bg-primary/15')
     expect(downBtn.className).toContain('text-primary-text')
@@ -104,7 +104,7 @@ describe('CoverInlineControl', () => {
       slice: { state: 'closed', position: null, tiltPosition: null, lastChangedAt: 0 },
       available: true,
     }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     expect(screen.queryByText(/%$/)).toBeNull()
   })
 
@@ -112,7 +112,7 @@ describe('CoverInlineControl', () => {
   // must still render — the control must NOT vanish during a transient refetch.
   it('still renders 3 buttons when slice is undefined but cap is present (no disappear)', () => {
     mockResult = { cap: { open, close, stop, setPosition }, slice: undefined, available: false }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     expect(screen.getByLabelText('Open')).toBeTruthy()
     expect(screen.getByLabelText('Stop')).toBeTruthy()
     expect(screen.getByLabelText('Close')).toBeTruthy()
@@ -121,7 +121,9 @@ describe('CoverInlineControl', () => {
   // When cap is truly undefined (device has no cover cap) the control renders nothing.
   it('renders nothing when cap is undefined (device has no cover cap)', () => {
     mockResult = { cap: undefined, slice: undefined, available: false }
-    const { container } = render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    const { container } = render(
+      <CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />,
+    )
     expect(container.firstChild).toBeNull()
   })
 
@@ -131,7 +133,7 @@ describe('CoverInlineControl', () => {
       slice: { state: 'opening', position: 42, tiltPosition: null, lastChangedAt: 0 },
       available: false,
     }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     const upBtn = screen.getByLabelText('Open') as HTMLButtonElement
     expect(upBtn.disabled).toBe(true)
   })
@@ -144,7 +146,7 @@ describe('CoverInlineControl', () => {
       slice: { state: 'opening', position: 30, tiltPosition: null, lastChangedAt: 0 },
       available: false,
     }
-    render(<CoverInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    render(<CoverInlineControl trpc={trpc} deviceId={1} role={null} features={[]} />)
     const upBtn = screen.getByLabelText('Open') as HTMLButtonElement
     // Button is disabled (busy) but still rendered and still carries the accent class
     expect(upBtn.disabled).toBe(true)

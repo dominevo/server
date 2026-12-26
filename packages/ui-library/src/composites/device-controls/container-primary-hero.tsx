@@ -78,7 +78,12 @@ export function ContainerPrimaryHero({
 
   return (
     <div className="flex h-full w-full flex-col items-stretch gap-3 p-3 sm:p-4">
-      <HeroCard trpc={trpc} deviceId={primaryChild.id} features={primaryChild.features} />
+      <HeroCard
+        trpc={trpc}
+        deviceId={primaryChild.id}
+        role={primaryChild.role ?? null}
+        features={primaryChild.features}
+      />
     </div>
   )
 }

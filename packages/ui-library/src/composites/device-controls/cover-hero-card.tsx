@@ -7,7 +7,8 @@ import { useDeviceCommand } from '../../hooks/use-device-command'
 import { useDragValue } from '../../hooks/use-drag-value'
 import { cn } from '../../lib/cn'
 import { useUiText } from '../../contexts/ui-text'
-import { type CoverStatus, DeviceFeature } from '@dominevo/types'
+import { coverAsksBeforeMoving, type CoverStatus, DeviceFeature } from '@dominevo/types'
+import { useCoverQuestion } from '../hero-model/use-cover-question'
 import type { DeviceControlProps } from './control-registry'
 import { coverHighlight, type CoverHighlightVariant } from './cover-inline'
 
@@ -281,10 +282,11 @@ function WindowStateOnly({ isOpen }: WindowStateOnlyProps): ReactNode {
  * The interactive setPosition slider is gated on `DeviceFeature.CoverPositionable`.
  *
  * Follows the same `useDeviceCapability` pattern as CoverPanel / CoverInlineControl.
+ * A garage, a gate or a door asks before every movement; Stop is immediate.
  * Only hides when the device truly has no cover cap — a transient undefined slice
  * renders a neutral "unknown" state with all buttons still mounted.
  */
-export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
+export function CoverHeroCard({ trpc, deviceId, role, features }: DeviceControlProps): ReactNode {
   const t = useUiText()
   const {
     cap,
@@ -318,6 +320,7 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
 
   const display = slice
   const runCommand = useDeviceCommand()
+  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role))
 
   // Only hide entirely when the device has no cover cap at all.
   if (cap === undefined) return null
@@ -344,7 +347,7 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
 
   const handleSetPosition = (pos: number): void => {
     if (busy) return
-    runCommand(() => cap?.setPosition({ position: pos }))
+    question.ask(() => runCommand(() => cap?.setPosition({ position: pos })))
   }
 
   return (
@@ -354,9 +357,10 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
         {/* Window graphic — lever variant or state-only variant */}
         {hasPosition ? (
           <WindowWithLever
+            key={question.refusals}
             position={position}
-            interactive={positionable}
-            onSetPosition={positionable ? handleSetPosition : undefined}
+            interactive={positionable && question.canMove}
+            onSetPosition={positionable && question.canMove ? handleSetPosition : undefined}
           />
         ) : (
           <WindowStateOnly isOpen={isOpenState} />
@@ -389,9 +393,9 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
           <div className="flex items-center gap-2">
             <HeroButton
               label={t('uiLibrary.coverHeroCard.open', 'Open')}
-              busy={busy}
+              busy={busy || !question.canMove}
               variant={hl.up}
-              onClick={() => press(cap?.open)}
+              onClick={() => question.ask(() => press(cap?.open))}
             >
               <ChevronUp className="h-5 w-5" />
             </HeroButton>
@@ -405,9 +409,9 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
             </HeroButton>
             <HeroButton
               label={t('uiLibrary.coverHeroCard.close', 'Close')}
-              busy={busy}
+              busy={busy || !question.canMove}
               variant={hl.down}
-              onClick={() => press(cap?.close)}
+              onClick={() => question.ask(() => press(cap?.close))}
             >
               <ChevronDown className="h-5 w-5" />
             </HeroButton>
@@ -420,12 +424,13 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.coverHeroCard.position', 'Position')}</span>
           <CommandSlider
+            key={question.refusals}
             aria-label={t('uiLibrary.coverHeroCard.position', 'Position')}
             min={0}
             max={100}
             step={1}
             value={position ?? 0}
-            disabled={busy}
+            disabled={busy || !question.canMove}
             className="flex-1"
             onCommit={handleSetPosition}
             valueLabel={(shown) => (
@@ -460,15 +465,17 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.coverHeroCard.tilt', 'Tilt')}</span>
           <CommandSlider
+            key={question.refusals}
             aria-label={t('uiLibrary.coverHeroCard.tiltPosition', 'Tilt position')}
             min={0}
             max={100}
             step={1}
             value={display.tiltPosition ?? 0}
-            disabled={busy}
+            disabled={busy || !question.canMove}
             className="flex-1"
             onCommit={(tp) => {
-              if (!busy) runCommand(() => cap?.setTiltPosition({ tiltPosition: tp }))
+              if (busy) return
+              question.ask(() => runCommand(() => cap?.setTiltPosition({ tiltPosition: tp })))
             }}
             valueLabel={(shown) => (
               <span className="w-8 text-right tabular-nums">

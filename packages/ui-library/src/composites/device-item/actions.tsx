@@ -261,7 +261,14 @@ interface TypeInlineControlProps {
 }
 
 function TypeInlineControl({ trpc, device, InlineControl }: TypeInlineControlProps): ReactNode {
-  return <InlineControl trpc={trpc} deviceId={device.id} features={device.features} />
+  return (
+    <InlineControl
+      trpc={trpc}
+      deviceId={device.id}
+      role={device.role ?? null}
+      features={device.features}
+    />
+  )
 }
 
 // ── ContainerPrimaryInline ──────────────────────────────────────────

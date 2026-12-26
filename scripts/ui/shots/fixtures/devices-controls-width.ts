@@ -136,6 +136,14 @@ const ROWS: readonly Row[] = [
     slices: { cover: { state: 'open', position: 100, tiltPosition: null, lastChangedAt: SINCE } },
   },
   {
+    // Asks before it opens: a press on its Open button draws the question.
+    id: 980,
+    name: 'Garage door',
+    type: 'cover',
+    role: 'cover-garage',
+    slices: { cover: { state: 'closed', position: 0, tiltPosition: null, lastChangedAt: SINCE } },
+  },
+  {
     id: 977,
     name: 'Front door lock',
     type: 'lock',

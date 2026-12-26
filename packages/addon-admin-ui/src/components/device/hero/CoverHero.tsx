@@ -11,11 +11,16 @@ import type { HeroProps } from './HeroRegistry'
  * sourced via `useSystem().trpcClient` — the same pattern used by
  * SwitchHero / LightHero.
  */
-export function CoverHero({ deviceId, features }: HeroProps): ReactElement {
+export function CoverHero({ deviceId, deviceRole, features }: HeroProps): ReactElement {
   const system = useSystem()
   return (
     <div className="flex h-full w-full flex-col items-stretch gap-3 p-3 sm:p-4">
-      <CoverHeroCard trpc={system.trpcClient} deviceId={deviceId} features={features} />
+      <CoverHeroCard
+        trpc={system.trpcClient}
+        deviceId={deviceId}
+        role={deviceRole}
+        features={features}
+      />
     </div>
   )
 }
