@@ -1,7 +1,7 @@
-import { TILE_GUARDED_COVER_ROLES, type TileConfirm } from '@dominevo/types'
+import type { TileConfirm } from '@dominevo/types'
 import { type ReactElement, useState } from 'react'
-import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
+import { cn } from '../../../../lib/cn'
 import { useCoverQuestion } from '../../../hero-model/use-cover-question'
 import {
   CoverIllustration,
@@ -9,17 +9,17 @@ import {
   SlatGlyph,
 } from '../../illustrations/CoverIllustration'
 import { HorizontalSlider } from '../../parts/sliders'
+import { rowSlider } from '../../shell/bottom-rows'
 import {
   type ColumnItem,
   columnArmedButton,
   columnButton,
   columnValue,
 } from '../../shell/column-items'
-import { useCardGating } from '../../shell/gating'
-import { rowSlider } from '../../shell/bottom-rows'
-import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
+import { useCardGating } from '../../shell/gating'
 import type { CardOrientation, CardTone } from '../../shell/model'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import {
   type CoverCardActions,
   type CoverCardModel,
@@ -119,11 +119,6 @@ function moveItems(
   return kind !== 'closure' ? [closer, ...stop, opener] : [opener, ...stop, closer]
 }
 
-/** The hub's rule for who owns a garage word (a garage or a gate, not a door): the tile's own list. */
-function garageWord(model: CoverCardModel, word: TileConfirm): TileConfirm | undefined {
-  return TILE_GUARDED_COVER_ROLES.includes(model.spec.drawing) ? word : undefined
-}
-
 /**
  * With no state there is no "the other direction": Open, Stop and Close are all
  * offered, and a gate, a garage or a door asks twice for both moves.
@@ -147,7 +142,7 @@ function unknownItems(
     label: string,
     glyph: 'up' | 'down' | 'spread' | 'gather',
     run: () => void,
-    confirmWord: TileConfirm | undefined,
+    confirmWord: TileConfirm,
   ): ColumnItem =>
     secure
       ? columnArmedButton(key, {
@@ -159,13 +154,7 @@ function unknownItems(
           testId: `dc-cover-${key}`,
         })
       : columnButton(key, { glyph, label, testId: `dc-cover-${key}`, onPress: run })
-  const opener = move(
-    'open',
-    open,
-    drag === 'x' ? 'spread' : 'up',
-    actions.onOpen,
-    garageWord(model, 'garage-open'),
-  )
+  const opener = move('open', open, drag === 'x' ? 'spread' : 'up', actions.onOpen, 'garage-open')
   const closer = move(
     'close',
     close,
@@ -207,7 +196,7 @@ function mainItems(
           label,
           caption: label,
           onConfirm: run,
-          confirmWord: garageWord(model, shut ? 'garage-open' : 'garage-close'),
+          confirmWord: shut ? 'garage-open' : 'garage-close',
           testId: 'dc-cover-main',
         })
       : columnButton('main', {

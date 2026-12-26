@@ -1340,7 +1340,7 @@ The mower capability has no `stop` method, so no Stop is offered. A command also
 
 Both times are epoch milliseconds. A client that finds no time says "offline" or names the fault and stops there.
 
-**A movement that needs a confirmation says so.** Open, Close and the position and tilt sliders of a garage, a gate and a door (`cover-garage`, `cover-gate`, `cover-door`) carry `confirm: 'press'`; Stop never does. An action always has the field (`null` = no question); a slider has it only when it asks. `resolveControlCall` returns the same word with the call. The hub states the question and does not refuse a call made without it: the surface asks. A tile keeps its own words (`garage-open`, `garage-close`), which cover the garage and the gate.
+**A movement that needs a confirmation says so.** Open, Close and the position and tilt sliders of a garage, a gate and a door (`cover-garage`, `cover-gate`, `cover-door`) carry `confirm: 'press'`; Stop never does. An action always has the field (`null` = no question); a slider has it only when it asks. `resolveControlCall` returns the same word with the call. The hub states the question and does not refuse a call made without it: the surface asks. A tile, its row and a widget keep their own words (`garage-open`, `garage-close`), which cover the same three covers (`TILE_GUARDED_COVER_ROLES`, the one list): installed apps know only those two.
 
 ## The temperature on a tile (planning#1524)
 

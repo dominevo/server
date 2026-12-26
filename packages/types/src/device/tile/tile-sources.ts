@@ -16,12 +16,12 @@ import {
 import { OSCILLATION_SPAN_PRESETS } from '../hero/fan-oscillation.js'
 import type { Draft } from '../hero/hero-draft.js'
 import {
-  heroArgsWithValue,
   type HeroAction,
   type HeroCall,
   type HeroControl,
   type HeroModel,
   type HeroOscillationAxis,
+  heroArgsWithValue,
 } from '../hero/hero-model.js'
 import type { TileIdentity } from './tile-identity.js'
 import type { TileActionId, TileKind, TileValueActionId } from './tile-vocabulary.js'
@@ -543,8 +543,12 @@ export const TILE_NOTIFICATION_DEFAULT: Readonly<Record<TileKind, boolean>> = {
   generic: false,
 }
 
-/** The cover roles that are guarded and shown by default: a gate and a garage door. */
-export const TILE_GUARDED_COVER_ROLES: readonly string[] = ['gate', 'garage']
+/**
+ * The covers a person walks or drives through: a gate, a garage and a motorised door. The ONE list
+ * (planning#1422): they ask before they move on every surface, a locked phone may not drive them,
+ * and they are in a camera's notification by default.
+ */
+export const TILE_GUARDED_COVER_ROLES: readonly string[] = ['gate', 'garage', 'door']
 
 /** The kinds a locked phone may not drive, with the capability whose call is that kind's. */
 const TILE_GUARDED_KIND_CAPS: Readonly<Record<string, string>> = {
@@ -555,13 +559,13 @@ const TILE_GUARDED_KIND_CAPS: Readonly<Record<string, string>> = {
 /**
  * Whether a CALL is one a locked phone may not make: a lock's or an alarm's, on whatever device
  * exposes it (a detail control of a non-guarded device can carry one). Same vocabulary as
- * {@link tileGuarded}; a gate or garage cover is guarded by its device role, not by its call.
+ * {@link tileGuarded}; a gate, garage or door cover is guarded by its device role, not by its call.
  */
 export function callGuarded(call: { readonly cap: string }): boolean {
   return Object.values(TILE_GUARDED_KIND_CAPS).includes(call.cap)
 }
 
-/** A tile a locked phone may not drive: a lock, a gate or garage cover, an alarm. */
+/** A tile a locked phone may not drive: a lock, a gate, garage or door cover, an alarm. */
 export function tileGuarded(identity: TileIdentity): boolean {
   if (identity.kind in TILE_GUARDED_KIND_CAPS) return true
   return identity.kind === 'cover' && TILE_GUARDED_COVER_ROLES.includes(identity.role)

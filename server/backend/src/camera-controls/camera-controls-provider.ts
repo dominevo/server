@@ -339,7 +339,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
         control,
       })
     }
-    // A phone extension's tap on a GUARDED control (a lock, a gate or garage, an alarm) is allowed
+    // A phone extension's tap on a GUARDED control (a lock, a gate, garage or door, an alarm) is allowed
     // only when it states the phone was unlocked (planning#1285, #1282).
     if (
       caller.deviceBinding !== undefined &&

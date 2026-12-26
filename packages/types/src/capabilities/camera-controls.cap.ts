@@ -144,7 +144,7 @@ export const CameraControlDeviceEntrySchema = z.object({
   /** A second tap is required: lock, cover/gate and siren. */
   confirm: z.boolean(),
   /**
-   * A lock, a gate or a garage: a phone credential runs it only with `unlocked: true`
+   * A lock, a gate, a garage or a motorised door: a phone credential runs it only with `unlocked: true`
    * (`phone-locked` otherwise). Narrower than `confirm`: a plain cover and a siren are not guarded.
    */
   guarded: z.boolean(),

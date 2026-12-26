@@ -478,7 +478,7 @@ export interface DeviceTileOf<T> {
    * answered. `value` is the measured one, as text in the same unit.
    */
   readonly thermal?: TileThermal
-  /** Lock, gate or garage cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */
+  /** Lock, gate, garage or door cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */
   readonly guarded: boolean
   /** The device can be talked to (an `intercom` binding): a surface draws a mic only when true. */
   readonly talk: boolean

@@ -17,7 +17,7 @@
  *     confirmation, an input or runs locally; its label binds `tile.primary.label` and its icon
  *     `tile.primary.id` (the glyph is `LEVEL_ACTION_ICONS[id]`). A tile with no primary draws no
  *     button. A cover keeps its three fixed buttons (`commands.primary.cover.*`), which never flip.
- *     Those of a garage or a gate open the device on their question, and its position is read only
+ *     Those of a garage, a gate or a door open the device on their question, and its position is read only
  *     (`tile-confirm.ts`).
  *   - `tile.secondary.<type>.value` / `.current`: the current value of a tile slider / chips
  *     (`getTiles`), named by the control's `valueBind` / `selectedBind`.

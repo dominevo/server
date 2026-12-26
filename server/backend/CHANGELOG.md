@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A person who deletes something still in use is told so without the names of what uses it; only an administrator sees them
 - A stored password or key belongs to one addon, also when addons share a process. Update the agents together with the hub: until an agent is updated, addons that share a process there cannot read their stored keys; nothing has to be entered again.
+- A motorised door is treated as a gate in a camera's notification: shown by default, and run from a phone only while it is unlocked. A choice you already made for the camera is kept.
 
 ### Fixed
 

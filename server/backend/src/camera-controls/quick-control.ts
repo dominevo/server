@@ -28,19 +28,20 @@
  * lock or a switch is run without re-reading what it accepts.
  */
 import {
-  climateControlCapability,
-  climateOnModeOf,
-  DeviceRole,
-  findVocabAction,
-  HvacModeSchema,
-  waterHeaterCapability,
-  waterHeaterOnModeOf,
   type CameraControl,
   type CameraControlFamily,
   type CameraControlKind,
   type CameraControlState,
+  climateControlCapability,
+  climateOnModeOf,
+  coverAsksBeforeMoving,
+  DeviceRole,
+  findVocabAction,
   type HvacMode,
+  HvacModeSchema,
   type PowerHintMode,
+  waterHeaterCapability,
+  waterHeaterOnModeOf,
 } from '@dominevo/types'
 
 /** The arguments of a device command. */
@@ -361,7 +362,7 @@ export interface NotificationDefaultInput {
 }
 
 /**
- * Whether a linked device is a guarded control: a lock, a gate or garage cover. A phone
+ * Whether a linked device is a guarded control: a lock, a gate, garage or door cover. A phone
  * credential runs it only while the phone is unlocked. A plain cover, a siren and a switch
  * are not guarded (planning#1282).
  */
@@ -369,15 +370,13 @@ export function isGuarded(features: readonly string[], role: string | null | und
   const family = quickFamilyOf(features)
   if (family === null) return false
   if (family.family === 'lock') return true
-  return (
-    family.family === 'cover' && (role === DeviceRole.CoverGate || role === DeviceRole.CoverGarage)
-  )
+  return family.family === 'cover' && coverAsksBeforeMoving(role ?? null)
 }
 
 /**
  * Whether a linked device is in the notification controls when the operator made no choice
  * (planning#1282): a switch or a button, a thermostat or a water heater (planning#1524), and a
- * lock, gate or garage (behind the unlock). A siren and a plain cover are off. A switch that is
+ * lock, gate, garage or door (behind the unlock). A siren and a plain cover are off. A switch that is
  * one of the camera's OWN functions is off unless it is an actuator.
  */
 export function isShownInNotification(input: NotificationDefaultInput): boolean {

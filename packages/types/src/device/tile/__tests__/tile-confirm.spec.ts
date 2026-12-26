@@ -1,19 +1,20 @@
 /**
  * What a control's question becomes where nobody can be asked (planning#1422): the levels of a
- * widget, a detail row in one, and the row of a tile. A garage and a gate do not move at one tap there.
+ * widget, a detail row in one, and the row of a tile. A garage, a gate and a door do not move at one tap there.
  */
 import { describe, expect, it } from 'vitest'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
 import { type WidgetNode, widgetNodeChildren } from '../../../schemas/widget-design.js'
+import { coverAsksBeforeMoving } from '../../cover-asks.js'
 import { DeviceFeature, DeviceRole, DeviceType } from '../../device-type.js'
 import { buildHeroModel } from '../../hero/build-hero-model.js'
 import type { DetailRow, DeviceDetail } from '../detail-schema.js'
 import { projectDeviceDesign } from '../project-device-design.js'
 import { projectDeviceDetail } from '../project-device-detail.js'
 import { projectDeviceTile, resolveDeviceTile } from '../project-device-tile.js'
-import { controlAskOf } from '../tile-confirm.js'
 import { tileIdentityOf } from '../tile-identity.js'
 import { projectRowActions } from '../tile-row-actions.js'
+import { tileGuarded, tileNotificationDefault } from '../tile-sources.js'
 import { buildFixture, TILE_FIXTURES } from './tile-fixtures.js'
 
 const lookup = frameworkCatalogLookup('en')
@@ -53,7 +54,7 @@ const nodesOf = (node: WidgetNode): readonly WidgetNode[] => [
   ...widgetNodeChildren(node).flatMap(nodesOf),
 ]
 
-const GUARDED = [DeviceRole.CoverGarage, DeviceRole.CoverGate]
+const GUARDED = [DeviceRole.CoverGarage, DeviceRole.CoverGate, DeviceRole.CoverDoor]
 const FREE = [null, DeviceRole.CoverShutter, DeviceRole.CoverBlind, DeviceRole.CoverCurtain]
 
 describe('the levels of a cover in a widget', () => {
@@ -94,8 +95,7 @@ describe('the levels of a cover in a widget', () => {
     ).toHaveLength(1)
   })
 
-  // The door is the operator's open question: today it moves at one tap, position included.
-  it.each([...FREE, DeviceRole.CoverDoor])('%s moves at one tap', (role) => {
+  it.each(FREE)('%s moves at one tap', (role) => {
     const { commands, controls } = designOf(detailOf(role))
     for (const id of ['open', 'stop', 'close']) {
       expect(commands[`primary.cover.${id}`]).toEqual({ ref, action: `control:cover.${id}` })
@@ -104,12 +104,16 @@ describe('the levels of a cover in a widget', () => {
   })
 })
 
-describe('the door exception', () => {
-  const door = { kind: 'cover', role: 'door' } as const
-  it('is the word press alone: any other question follows the general rule', () => {
-    expect(controlAskOf(door, 'cover.open', 'press')).toEqual({ confirm: null, opensDevice: false })
-    expect(controlAskOf(door, 'x', 'unlock')).toEqual({ confirm: 'unlock', opensDevice: false })
-    expect(controlAskOf(door, 'x', 'install')).toEqual({ confirm: null, opensDevice: true })
+describe('what a garage, a gate and a door share', () => {
+  const roles = [...GUARDED, ...FREE]
+  it.each(
+    roles,
+  )('%s: one list says who asks, who is guarded and who is in a notification', (role) => {
+    const identity = tileIdentityOf(DeviceType.Cover, role)
+    const asks = GUARDED.some((r) => r === role)
+    expect(coverAsksBeforeMoving(role)).toBe(asks)
+    expect(tileGuarded(identity)).toBe(asks)
+    expect(tileNotificationDefault(identity)).toBe(asks)
   })
 })
 
@@ -164,7 +168,7 @@ describe('the row of a tile', () => {
       ['close', 'garage-close'],
     ])
   })
-  it.each([DeviceRole.CoverShutter, DeviceRole.CoverDoor])('%s: nothing asks', (role) => {
+  it.each([DeviceRole.CoverShutter, DeviceRole.CoverWindow])('%s: nothing asks', (role) => {
     expect(coverRow(role, 'open').map(([, confirm]) => confirm)).toEqual([null, null, null])
   })
 

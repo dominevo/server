@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
 - A notifier kind declares what a person who is not an administrator may do with it
 - The settings store refuses a filter with a condition it does not know, instead of ignoring it
+- A motorised door asks before it opens or closes everywhere a garage door and a gate do: dashboard tiles, tile rows, phone tiles, widgets and the Watch; Stop still runs at once. In a widget its position is shown, not moved.
 
 ### Fixed
 

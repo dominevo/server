@@ -25,9 +25,9 @@ import type { HeroSceneMode } from '../hero/hero-scene.js'
 import type { HeroTone } from '../hero/hero-state.js'
 import type {
   TileActionId,
-  TileHeatActivity,
   TileAnimation,
   TileConfirm,
+  TileHeatActivity,
   TileKind,
   TileRolesOf,
   TileSecondaryType,
@@ -88,21 +88,21 @@ const POWER_PAIR = ['turnOn', 'turnOff'] as const satisfies readonly TileActionI
 const UNKNOWN_POWER = unknownOf(...POWER_PAIR)
 const pulse: LookOptions = { animation: 'pulse' }
 
-/** Position covers share one lifecycle; a window, gate or door has no `partial`, and a garage or gate asks before opening. */
-function coverLook(garageConfirm: boolean) {
-  const closing = garageConfirm ? { confirm: 'garage-close' as const } : {}
+/** Position covers share one lifecycle; a window, gate or door has no `partial`, and a garage, gate or door asks before it moves. */
+function coverLook(asks: boolean) {
+  const closing = asks ? { confirm: 'garage-close' as const } : {}
   return {
     open: look('primary', 'close', closing),
     partial: look('primary', 'close', closing),
-    closed: look('muted', 'open', garageConfirm ? { confirm: 'garage-open' } : {}),
+    closed: look('muted', 'open', asks ? { confirm: 'garage-open' } : {}),
     moving: look('primary', 'stop', pulse),
     unknown: unknownOf('open', 'stop', 'close'),
     offline: MUTED,
   } as const
 }
 
-function noPartial(garageConfirm: boolean) {
-  const { partial: _partial, ...rest } = coverLook(garageConfirm)
+function noPartial(asks: boolean) {
+  const { partial: _partial, ...rest } = coverLook(asks)
   return rest
 }
 
@@ -245,7 +245,7 @@ export const TILE_LOOK: TileLookTable = {
     window: noPartial(false),
     garage: coverLook(true),
     gate: noPartial(true),
-    door: noPartial(false),
+    door: noPartial(true),
   },
   valve: {
     valve: {

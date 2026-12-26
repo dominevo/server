@@ -2,8 +2,7 @@
  * What a control's own question becomes on a surface that takes a {@link TileConfirm}: a level of a
  * widget and the row of a tile (planning#1422). The hero names its questions in its own words
  * (`HeroConfirmSchema`), and only some of them have a tile word. This is the one place that maps
- * them: a question with no tile word opens the device, it never turns into "no question" (but the
- * `press` of a motorised door, {@link DOOR_RUNS_AT_ONE_TAP}).
+ * them: a question with no tile word opens the device, it never turns into "no question".
  */
 import type { TileIdentity } from './tile-identity.js'
 import { TILE_GUARDED_COVER_ROLES } from './tile-sources.js'
@@ -19,20 +18,14 @@ export interface ControlAsk {
 
 const RUNS: ControlAsk = { confirm: null, opensDevice: false }
 
-/**
- * A motorised door asks on its page and in a list, and still runs at one tap from a tile, a row and
- * a widget: the operator has not decided yet. `false` makes its buttons open the device and takes
- * its position out of the widgets.
- */
-const DOOR_RUNS_AT_ONE_TAP: boolean = true
-
-const isDoor = (identity: TileIdentity): boolean =>
-  identity.kind === 'cover' && identity.role === 'door'
-
-const isGarageOrGate = (identity: TileIdentity): boolean =>
+/** A garage, a gate or a motorised door ({@link TILE_GUARDED_COVER_ROLES}). */
+const isWayIn = (identity: TileIdentity): boolean =>
   identity.kind === 'cover' && TILE_GUARDED_COVER_ROLES.includes(identity.role)
 
-/** The words installed apps, widgets and the Watch already know for the two movements of a garage or a gate. */
+/**
+ * The question of the two movements of a way in. A gate and a door take the garage's words: they are
+ * the ones installed apps, widgets and the Watch know.
+ */
 function garageWordOf(controlId: string): TileConfirm | null {
   if (controlId === 'cover.open') return 'garage-open'
   return controlId === 'cover.close' ? 'garage-close' : null
@@ -45,9 +38,8 @@ export function controlAskOf(
   word: string | null,
 ): ControlAsk {
   if (word === null) return RUNS
-  if (word === 'press' && isDoor(identity) && DOOR_RUNS_AT_ONE_TAP) return RUNS
   const confirm =
-    (isGarageOrGate(identity) ? garageWordOf(controlId) : null) ??
+    (isWayIn(identity) ? garageWordOf(controlId) : null) ??
     TileConfirmSchema.safeParse(word).data ??
     null
   return { confirm, opensDevice: confirm === null }
@@ -56,9 +48,9 @@ export function controlAskOf(
 /**
  * Whether a widget may move this device by a number (a position, a tilt). A slider carries ONE
  * command for both its directions, and a tile word names only a full opening or closing, so the
- * question of a garage or a gate has no true word there: the slider is not offered
+ * question of a garage, a gate or a door has no true word there: the slider is not offered
  * and the value is only shown.
  */
 export function widgetMovesByNumber(identity: TileIdentity): boolean {
-  return !isGarageOrGate(identity) && (!isDoor(identity) || DOOR_RUNS_AT_ONE_TAP)
+  return !isWayIn(identity)
 }

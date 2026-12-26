@@ -12,16 +12,16 @@ import { alarmFixtures } from '../__fixtures__/alarm'
 import { coverFixtures } from '../__fixtures__/cover'
 import { lockFixtures } from '../__fixtures__/lock'
 import { sirenFixtures } from '../__fixtures__/siren'
-import { AlarmCard } from '../scenes/alarm/AlarmCard'
-import { CoverCard } from '../scenes/cover/CoverCard'
-import { LockCard } from '../scenes/lock/LockCard'
-import { SirenCard } from '../scenes/siren/SirenCard'
 import { ArmedButton } from '../parts/ArmedButton'
 import {
   type DeviceConfirmRequest,
   DeviceConfirmRequestProvider,
   REQUEST_SETTLE_MS,
 } from '../parts/confirm-request'
+import { AlarmCard } from '../scenes/alarm/AlarmCard'
+import { CoverCard } from '../scenes/cover/CoverCard'
+import { LockCard } from '../scenes/lock/LockCard'
+import { SirenCard } from '../scenes/siren/SirenCard'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
@@ -237,29 +237,13 @@ describe('a host request on the cards', () => {
     expect(opened).toHaveLength(1)
   })
 
-  it('opens no garage word on a door', () => {
-    const door = fixture(coverFixtures(), 'cover-door').model
-    for (const word of ['garage-open', 'garage-close'] as const) {
-      render(
-        <DeviceConfirmRequestProvider request={request(1, word)}>
-          <CoverCard
-            model={door}
-            actions={{ onOpen: noop, onClose: noop, onStop: noop, onPosition: noop, onTilt: noop }}
-          />
-        </DeviceConfirmRequestProvider>,
-      )
-      expect(armed('dc-cover-main')).toBe('false')
-      cleanup()
-    }
-  })
-
-  it('opens a garage word on a gate', () => {
-    const gate = fixture(coverFixtures(), 'cover-gate').model
+  it.each(['cover-gate', 'cover-door'])('opens a garage word on %s', (id) => {
+    const cover = fixture(coverFixtures(), id).model
     const opened = ['garage-open', 'garage-close'].filter((word) => {
       render(
         <DeviceConfirmRequestProvider request={request(1, word as TileConfirm)}>
           <CoverCard
-            model={gate}
+            model={cover}
             actions={{ onOpen: noop, onClose: noop, onStop: noop, onPosition: noop, onTilt: noop }}
           />
         </DeviceConfirmRequestProvider>,

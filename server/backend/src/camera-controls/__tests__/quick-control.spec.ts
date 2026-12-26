@@ -97,20 +97,22 @@ describe('guarded controls and notification defaults (planning#1282)', () => {
   const shown = (features: string[], role?: string) =>
     isShownInNotification({ cameraId: 1, features, info: { parentDeviceId: null, role } })
 
-  it('a lock, a gate and a garage are guarded; a plain cover, a siren and a switch are not', () => {
+  it('a lock, a gate, a garage and a door are guarded; a plain cover, a siren and a switch are not', () => {
     expect(isGuarded(['lock-control'], null)).toBe(true)
     expect(isGuarded(['cover'], DeviceRole.CoverGate)).toBe(true)
     expect(isGuarded(['cover'], DeviceRole.CoverGarage)).toBe(true)
+    expect(isGuarded(['cover'], DeviceRole.CoverDoor)).toBe(true)
     expect(isGuarded(['cover'], null)).toBe(false)
     expect(isGuarded(['siren'], null)).toBe(false)
     expect(isGuarded(['switch'], null)).toBe(false)
   })
 
-  it('a siren and a plain cover are off by default; a lock, gate, garage and switch are on', () => {
+  it('a siren and a plain cover are off by default; a lock, gate, garage, door and switch are on', () => {
     expect(shown(['siren'])).toBe(false)
     expect(shown(['cover'])).toBe(false)
     expect(shown(['cover'], DeviceRole.CoverGate)).toBe(true)
     expect(shown(['cover'], DeviceRole.CoverGarage)).toBe(true)
+    expect(shown(['cover'], DeviceRole.CoverDoor)).toBe(true)
     expect(shown(['lock-control'])).toBe(true)
     expect(shown(['switch'])).toBe(true)
   })
