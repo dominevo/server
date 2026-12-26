@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.226] - 2026-12-26
+
 ### Fixed
 
 - An addon's own web page or stream is told whether the signed-in person holds the permission it asks for, and a token never counts as that person there; apps of people need this version for the chat with the hub's model

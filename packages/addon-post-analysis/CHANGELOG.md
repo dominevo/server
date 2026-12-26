@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.104] - 2026-12-26
+
 ### Added
 
 - AI descriptions sent through Zentik may be as long as on the other push services

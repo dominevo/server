@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.184] - 2026-12-26
+
 ### Changed
 
 - System → AI shows a broken default model with the reason and what stops working, lists the defaults kept for one feature, and names the defaults a profile is used by before it is deleted

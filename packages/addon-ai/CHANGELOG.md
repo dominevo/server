@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-26
+
 ### Changed
 
 - A default AI model that is missing, switched off or without a provider is reported with the reason, cannot be chosen, and raises one alert the first time a feature gets no answer because of it
