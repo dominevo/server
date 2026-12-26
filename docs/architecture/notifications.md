@@ -4513,7 +4513,27 @@ gives back words and blocks; `occupancy-drawing.ts` reads the facts off the row.
 - **A body the rule's author wrote**, or a worded `occupancy.body`, is shown with the drawing under it. The
   drawing leaves out the count when the body names it, and always the AI check, whose sentence is in
   that body.
-- **The picture** has nothing drawn on it (D1249). **The last changes** are not stored, so they are not shown.
+- **The last changes** (`steps`): up to ten, the newest first and this one included, each with its hour, state
+  and count, and the day under the state when it is another one. They are `recentChanges` on the durable occupancy row (`OCCUPANCY_CHANGES_MAX`). With fewer than
+  two there is no section, which is every row written before the field existed.
+- **The picture** has nothing drawn on it (D1249).
+
+#### The debug tools of an occupancy change (D1271)
+
+A target with `debugTools` gets what the count was made of, through the tools a detection has ("The correction
+bar" below). `occupancy-debug.ts` words it; the row freezes it as `occupancy.debug`, only for such a target.
+
+- **The boxes** are those counted at the change plus the one that changed, which is the subject; the only zone
+  is the watched one. Parked objects are boxes too (`stationary:<id>`). The set needs no subject track, so a
+  zone that emptied, or one filled by a parked car, has its bar. Other notifiers get the same in the debug still.
+- **The text** (a `list` in the app, lines after the body elsewhere): zone, count before and
+  after, threshold, confirmation wait, each counted box with its score, which one changed, the detector model,
+  and the AI check's question, answer and reason.
+- **What is not known is said so, or left out.** A parked object keeps no score and no detector model. "Which one
+  changed" is said not to be known when the baseline was lost at a restart, and when more boxes came or went than the count
+  moved by. A score is the one at the picture's instant, not at the confirmation.
+- **The AI is asked about the clean frame.** Where the still takes the place of the picture, the confirm gate and
+  the narration of every rule still get the picture without drawings.
 
 ### What a timelapse says and draws (planning#1627)
 
@@ -6665,7 +6685,12 @@ two. They turn no pages. A number the sender could not measure is a figure left 
 | `figures[].tone` | no | the ink of `value`, one of the tones |
 
 As text a figure is "label: value · detail". Closed, figures are said after everything else and add
-to no total. The Watch does not shrink a text: four tiles there break a longer label over two lines.
+to no total.
+
+On the Watch four figures are two by two, and more than four are on more lines (`DrawBox.evenColumns`: a tile under
+56 points gives up half the columns); the phone keeps its rows. On both a word is never broken in the middle:
+the text shrinks first, down to half its size; so does a word in a row that wraps on the Watch. This is in the native app, not in the content: an app
+installed before it draws four narrow tiles on the Watch and breaks a longer word there.
 
 ### The `steps` block
 
