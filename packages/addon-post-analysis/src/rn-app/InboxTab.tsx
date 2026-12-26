@@ -119,6 +119,7 @@ export function InboxTab({
     filters.order,
     inboxQueryKey(filters),
     marks,
+    list.reload,
   )
 
   const groupIds = useMemo(

@@ -56,7 +56,7 @@ function List({
   })
   const [unread, setUnread] = useState<InboxUnread>(COUNTS)
   const marks = useInboxMarks()
-  const writes = useInboxWrites(paging, setPaging, setUnread, 'newest', listKey, marks)
+  const writes = useInboxWrites(paging, setPaging, setUnread, 'newest', listKey, marks, vi.fn())
   const { listProps } = useReadOnView<InboxEntry>({
     entries: paging.entries,
     idsOf: (e) => [e.id],
