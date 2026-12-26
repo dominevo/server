@@ -559,7 +559,7 @@ const SOURCES: readonly string[] = [
   `${SYSTEM}/core-notifier/group-posts-provider.ts`,
 ]
 const DRAWS =
-  /\b(fitNotificationList|judgeNotificationContent|judgeNotificationBlocks|notificationBlocksClosed|NotificationContentDraft|NotificationBlocks)\b/
+  /\b(fitNotificationList|judgeNotificationContent|judgeNotificationBlocks|notificationBlocksClosed|NotificationContentDraft|Notification(List|Figures|Steps)?Blocks?)\b/
 
 describe('the body of a message that draws a content', () => {
   it.each(PRODUCERS)('%s', async (_name, says, send) => {

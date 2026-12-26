@@ -541,6 +541,16 @@ describe('blocks on a post (planning#1607)', () => {
     }
   })
 
+  it('are figures and steps too, by the same field', async () => {
+    const { provider, sent } = await setup()
+    const message: GroupMessage = JSON.parse(
+      '{"body":"","blocks":[{"kind":"figures","figures":[{"value":"5","label":"people"}]},{"kind":"steps","steps":[{"time":"06:42","text":"Person"}]}]}',
+    )
+    await provider.post(post(message))
+    expect(sent[0]?.body).toBe('\u2022 people: 5\n\n\u2022 06:42 Person')
+    expect(sent[0]?.blocks?.blocks.map(({ kind }) => kind)).toEqual(['figures', 'steps'])
+  })
+
   it('are refused by name when they do not hold: nothing goes out', async () => {
     const { provider, sent } = await setup()
     const unknown: GroupMessage = JSON.parse('{"body":"x","blocks":[{"kind":"hologram"}]}')

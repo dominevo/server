@@ -90,8 +90,12 @@ function lines(escape: (text: string) => string, bold: (text: string) => string)
     open: '',
     close: '',
     heading: (text, apart) => `${apart ? '\n\n' : ''}${bold(escape(text))}`,
-    row: ({ title, detail, value }, { first, apart }) => {
-      const parts = [title, detail, value].filter((part) => part !== undefined)
+    row: ({ title, detail, value, measured }, { first, apart }) => {
+      const parts = (
+        measured === true && value !== undefined
+          ? [`${title}: ${value}`, detail]
+          : [title, detail, value]
+      ).filter((part) => part !== undefined)
       return `${first ? '' : apart ? '\n\n' : '\n'}\u2022 ${parts.map(escape).join(' \u00B7 ')}`
     },
     closing: (text) => `\n${escape(text)}`,
@@ -238,7 +242,12 @@ export function writeNotificationBlocks(
   blocks: readonly NotificationBlock[],
   options: BlocksTextOptions,
 ): BlocksText {
-  const { max, unit, style = 'text', more = PLAIN_MORE, left: before = 0 } = options
+  const { max, unit, style = 'text', more = PLAIN_MORE, left: lost = 0 } = options
+  // What the sender itself left out is no reason to change the order of what it sent.
+  const own = saidSections(blocks)
+    .flat()
+    .reduce((sum, section) => sum + (section.left ?? 0), 0)
+  const before = lost + own
   const writer = WRITERS[style]
   const words = moreWordsOf(more)
   const size = SIZES[unit ?? 'characters']
@@ -246,9 +255,11 @@ export function writeNotificationBlocks(
     rows.map((row, at) => writtenRow(writer, row, at === 0))
 
   const sent = sectionRows(blocks)
-  if (before === 0 && sent.length > 0) {
-    const whole = writer.open + written(placedRows(sent)).join('') + writer.close
-    if (size(whole) <= max) return { text: whole, left: 0, cut: false }
+  const ending = (left: number): string =>
+    `${left === 0 ? '' : writer.closing(words(left))}${writer.close}`
+  if (lost === 0 && sent.length > 0) {
+    const whole = writer.open + written(placedRows(sent)).join('') + ending(own)
+    if (size(whole) <= max) return { text: whole, left: own, cut: own > 0 }
   }
 
   const placed = placedRows(urgentFirst(sent))
@@ -256,8 +267,6 @@ export function writeNotificationBlocks(
     placed.map(({ row }) => row),
     before,
   )
-  const ending = (left: number): string =>
-    `${left === 0 ? '' : writer.closing(words(left))}${writer.close}`
   const parts = written(placed)
   let used = size(writer.open)
   let fitting = 0
@@ -278,7 +287,11 @@ export function writeNotificationBlocks(
   if (first === undefined) return { text: '', left: before, cut: before > 0 }
   const left = leftAfter(1)
   const room = max - size(writer.open + ending(left))
-  return { text: writer.open + cutRow(writer, first, room, size) + ending(left), left, cut: true }
+  return {
+    text: writer.open + cutRow(writer, first, room, size) + ending(left),
+    left,
+    cut: true,
+  }
 }
 
 /** The most of a heading beside a first row that is cut. */
@@ -301,7 +314,10 @@ function cutRow(
     writtenRow(
       writer,
       {
-        row: { title: cutText(said, length), ...(mark === undefined ? {} : { mark }) },
+        row: {
+          title: cutText(said, length),
+          ...(mark === undefined ? {} : { mark }),
+        },
         ...(over === undefined ? {} : { heading: over }),
         apart: false,
       },
