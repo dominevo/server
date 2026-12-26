@@ -164,6 +164,7 @@ export const HeroCallSchema = z.object({
 })
 export type HeroCall = z.infer<typeof HeroCallSchema>
 
+/** The question a surface asks before it runs a control; the words are the surface's own. */
 export const HeroConfirmSchema = z.enum(['off-while-running', 'unlock', 'install', 'press'])
 export type HeroConfirm = z.infer<typeof HeroConfirmSchema>
 
@@ -221,6 +222,8 @@ export const HeroControlSchema = z.discriminatedUnion('kind', [
      * switch that has not reported.
      */
     inactive: z.boolean().optional(),
+    /** Moving it asks first, as an action's `confirm` does (a garage's position). Absent = no question. */
+    confirm: HeroConfirmSchema.optional(),
   }),
   z.object({
     kind: z.literal('picker'),

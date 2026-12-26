@@ -1338,6 +1338,8 @@ The mower capability has no `stop` method, so no Stop is offered. A command also
 
 Both times are epoch milliseconds. A client that finds no time says "offline" or names the fault and stops there.
 
+**A movement that needs a confirmation says so.** Open, Close and the position and tilt sliders of a garage, a gate and a door (`cover-garage`, `cover-gate`, `cover-door`) carry `confirm: 'press'`; Stop never does. An action always has the field (`null` = no question); a slider has it only when it asks. `resolveControlCall` returns the same word with the call. The hub states the question and does not refuse a call made without it: the surface asks. A tile keeps its own words (`garage-open`, `garage-close`), which cover the garage and the gate.
+
 ## The temperature on a tile (planning#1524)
 
 A thermostat and a water heater lead with the temperature the device MEASURED: `tile.value` is the current temperature with its unit (`20.9 °C`), and `null` when the device does not report one. It is never the target and never `0` for a missing reading. Both numbers also travel apart from any sentence, on the hero model and on the tile, as `thermal`:
