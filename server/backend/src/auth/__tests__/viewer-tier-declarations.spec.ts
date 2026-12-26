@@ -32,6 +32,7 @@ const VIEWER_DIR = process.env['DOMINEVO_VIEWER_DIR'] ?? join(ROOT, 'viewer')
 /** Routes an admin tool or a machine caller uses; no cap output stamps them for a client app. */
 const ADMIN_TOOL_FILES: ReadonlySet<string> = new Set([
   'packages/addon-ai/src/addon.ts', // the test-chat plane
+  'packages/addon-ai/src/assist/chat-plane.ts', // a person's chat, gated by the ai.assist feature (D1269); a token is refused
   'packages/develop/src/scaffold/app-page.ts', // scaffold template for an addon's own app page
   'packages/addon-provider-homeassistant/src/ha-export/ha-export.addon.ts', // POST /command, a machine webhook
   'packages/addon-net-tools/src/hub/files-data-plane.ts', // SFTP download and upload, gated by the net-tools.use feature (D1170)
