@@ -98,6 +98,7 @@ import { getLifecycleRunner } from '../../core/lifecycle/lifecycle-runner.single
 import type { LoggingService } from '../../core/logging/logging.service'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service'
 import { readHubServerVersion } from '../../core/moleculer/hub-server-version.js'
+import { requestedVersionRefusal } from '../../server-root/index.js'
 import type { NetworkQualityService } from '../../core/network/network-quality.service'
 import type { ServerUpdateService } from '../../core/server-update/server-update.service'
 import {
@@ -1855,6 +1856,8 @@ export function buildAddonsProvider(
       }))
     },
     updatePackage: async (input) => {
+      const versionRefusal = requestedVersionRefusal(input.version)
+      if (versionRefusal !== null) return { success: false, error: versionRefusal }
       const nodeId = input.nodeId
       if (isAgentTrackedPackage(input.name) && (nodeId === undefined || isHubNode(nodeId))) {
         // An agent-only package the hub tracks without loading it (agent-ui, D982):

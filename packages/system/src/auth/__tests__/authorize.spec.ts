@@ -257,8 +257,9 @@ describe('authorize: the mesh (D857 stays in the transport)', () => {
     expect(authorize(NODE, hub('event:device.updated')).ok).toBe(true)
   })
 
-  it('the hub never serves $process, $node or setLogLevel to another node', () => {
-    for (const action of ['$process.list', '$node.list', '$hub.setLogLevel']) {
+  it('the hub never serves $process, $node, setLogLevel or its recent events to another node', () => {
+    const actions = ['$process.list', '$node.list', '$hub.setLogLevel', '$hub.getRecentEvents']
+    for (const action of actions) {
       expect(authorize(NODE, hub(action))).toMatchObject({
         ok: false,
         denial: 'mesh-forbidden-action',
@@ -462,7 +463,11 @@ describe('authorize: feature enforcement (planning#921)', () => {
 describe('authorize: the device remote (device.remote, on by default)', () => {
   const REMOTE_FEATURE = 'device.remote'
   const SENDING = ['remote.sendCommand', 'remote.sendMediaCommand'] as const
-  const READING = ['mediaPlayerCommands.describe', 'remote.getAssumedStatus', 'remote.getLayout'] as const
+  const READING = [
+    'mediaPlayerCommands.describe',
+    'remote.getAssumedStatus',
+    'remote.getLayout',
+  ] as const
   const lookup = {
     getType: (id: number): string | null => (id === 7 || id === 8 ? 'media-player' : null),
     getLocation: (): string | null => null,

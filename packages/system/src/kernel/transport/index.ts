@@ -143,6 +143,7 @@ export { ADDON_KEYED_CAPS } from './acting-addon.js'
 export type { ParentUnownedCallDeps, ParentUnownedCallLogger } from './parent-unowned-call.js'
 export {
   createHubCapForwardService,
+  FORWARDED_FROM_META,
   HUB_CAP_FWD_SERVICE,
   HUB_CAP_FWD_ACTION,
   CALLER_NODE_ID_KEY,
@@ -152,6 +153,8 @@ export {
 } from './hub-cap-forward.js'
 export type {
   ForwardedCall,
+  ForwardedCapCallInput,
+  ForwardOrigin,
   HubCapForwardOptions,
   HubCapForwardParams,
   HubUnownedCallHandler,

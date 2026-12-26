@@ -14,6 +14,9 @@ applies-to:
   - packages/system/src/builtins/sqlite-storage/store-input.ts
   - packages/system/src/kernel/refusal-log.ts
   - packages/system/src/kernel/transport/acting-addon.ts
+  - server/backend/src/api/trpc/forward-refused-paths.ts
+  - packages/node-root/src/requested-version.ts
+  - server/backend/src/api/trpc/forward-observations.ts
 ---
 
 ## Context
@@ -68,7 +71,8 @@ neither the other nodes nor the hub.
 A refusal has a typed reason and a bounded warning. A refused stamp is dropped, and a registration
 with refused capabilities is acknowledged, so the node does not try again. Only a malformed
 registration is answered with an error (`NODE_DECLARATION_INVALID`), which an agent of ours never
-sends; whoever does may repeat it, and nothing of it is kept.
+sends, and nothing of it is kept. Since 2026-12-26 an agent that gets that answer waits for its next
+trigger instead of repeating it (planning#1559); an older agent still repeats it.
 
 ## Consequences
 
@@ -86,8 +90,7 @@ sends; whoever does may repeat it, and nothing of it is kept.
 - A capability that only a newer version of the addon on the agent has is not registered until the hub
   has that version's manifest.
 - A node can still say that an addon it may run drives a device that is on another node.
-- `$hub-cap-fwd` still carries every capability not refused by name. The operator's methods of a
-  capability it carries are among them.
+- What `$hub-cap-fwd` carries is the subject of the amendment below.
 - The `records` provider does not parse its input with the schema: the bounds there are tighter than
   what callers send today. Its planner makes the same checks where it writes SQL text.
 
@@ -101,3 +104,20 @@ group mixes hub-only addons with the rest. `reserved-collections.spec.ts` runs t
 and `grouped-addon-secrets.spec.ts` reads back a value stored under the old stamp. The specs of the
 media library and of the analytics stores that run over real SQLite call it through the door
 (`door-over-backend.ts`), so an input the hub would refuse fails there first.
+
+## Amendment (2026-12-26): what the forward carries of the hub's own routers (planning#1559)
+
+1. A call the hub passes on keeps the node it came from. The `forward` handler states it from the
+   transport's sender; `$core-caps` reads it only when the immediate caller is the hub, runs the call
+   as `node:<id>` and counts it for that node.
+2. The forward refuses another node `logs`, `addonSettingsRaw`, the two other reads of the log store
+   (`system.readLogs`, `addons.getLogs`) and the methods that install, update, restart or deploy which
+   `FORWARD_REFUSED_PATHS` names. `addons.restartAddon` is carried for the calling addon only.
+   `$hub.getRecentEvents` is refused to every other node.
+3. `addons.updatePackage` and `serverManagement.applyServerUpdate` are carried for the update buttons
+   of a notification only: the caller is `pipeline-analytics`, believed, and it names what to update
+   and where. A version is chosen at the hub.
+4. Whoever asks, both providers take as a version one published version or the name of a dist-tag
+   (`requested-version.ts`), and refuse anything else before it is read.
+
+The remaining paths are reviewed in a later step.

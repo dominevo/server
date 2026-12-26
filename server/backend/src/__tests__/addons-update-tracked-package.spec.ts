@@ -64,4 +64,39 @@ describe('addons.updatePackage — an agent-tracked package', () => {
     expect(result).toMatchObject({ success: false })
     expect(JSON.stringify(result)).toContain('agent-a')
   })
+
+  it.each([
+    'latest',
+    'beta',
+    '1.2.3',
+    '1.2.3-dev.1766700000',
+  ])('passes the version %s on', async (version) => {
+    const env = build(['agent-a'])
+    const name = '@dominevo/addon-agent-ui'
+    await expect(env.provider.updatePackage({ name, version })).resolves.toMatchObject({
+      success: true,
+    })
+    expect(env.packPackage).toHaveBeenCalledWith(name, version)
+  })
+
+  it.each([
+    undefined,
+    'agent-a',
+    'hub',
+  ])('SECURITY: a version that is no version and no tag reaches nothing (node %s)', async (nodeId) => {
+    const env = build(['agent-a'])
+    for (const version of ['npm:other@1.0.0', '../x', '^1.2.0', '']) {
+      const result = await env.provider.updatePackage({
+        name: nodeId === 'hub' ? '@dominevo/addon-recorder' : '@dominevo/addon-agent-ui',
+        version,
+        ...(nodeId !== undefined ? { nodeId } : {}),
+      })
+      expect(result, version).toMatchObject({
+        success: false,
+        error: expect.stringContaining('not a version'),
+      })
+    }
+    expect(env.packPackage).not.toHaveBeenCalled()
+    expect(env.brokerCall).not.toHaveBeenCalled()
+  })
 })

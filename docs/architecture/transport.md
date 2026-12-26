@@ -194,8 +194,9 @@ one of its runners, `MoleculerService` checks it against what the hub knows itse
   node again after an install, an update or a removal.
 - **The shape.** `parseAgentDeclaration` (`agent-declaration.ts`) checks a registration before it is
   kept. A malformed one is answered `NODE_DECLARATION_INVALID` (`malformed-declaration`) and not kept;
-  the node's previous one stays in force. Unknown fields are dropped. `rescreenRemoteNodes` logs a
-  node it fails for and goes on: it also runs while the hub boots.
+  the node's previous one stays in force, and the node waits for its next trigger before it declares
+  itself again. Unknown fields are dropped. `rescreenRemoteNodes` logs a node it fails for and goes
+  on: it also runs while the hub boots.
 - **The singleton.** Of a provider here and one on another node, the registry makes the one here
   active, whichever registered first, unless the operator chose.
 - **A missing stamp.** `remoteUnstampedRefusal` refuses the methods whose provider would read it as
@@ -413,7 +414,7 @@ transport logger is pinned to `error`).
 
 | Action | Node without a verified certificate | Node with one |
 | --- | --- | --- |
-| `$process.*`, `$node.*`, `$hub.setLogLevel` | refused | **refused** — never from another node |
+| `$process.*`, `$node.*`, `$hub.setLogLevel`, `$hub.getRecentEvents` | refused | **refused** — never from another node |
 | `$hub.registerNode` | refused | allowed (itself only) |
 | `$hub.unregisterNode` | refused | itself only |
 | anything else | refused | allowed |
@@ -451,7 +452,11 @@ every time the hub node connects (`agent-hub-registration.ts`), and the hub call
 `$agent.requestRegistration` on every agent `$node.connected`
 (`agent-registration-request.ts`). If the hub refuses the registration because it
 does not accept the agent's certificate (revoked, issued by another CA) the agent
-reports `certificate-rejected` and keeps retrying until it is paired again. An online
+reports `certificate-rejected` and keeps retrying until it is paired again. Every attempt
+builds the manifest anew, so what the agent changed meanwhile is what the hub gets. The
+one answer that ends the attempts is `NODE_DECLARATION_INVALID`: the same declaration
+would get the same answer. The agent logs it and declares itself again at its next
+trigger (a reconnect, a request of the hub, a runner that registers, an addon reload). An online
 agent the hub holds no registration for is reported (`nodes.topology`
 `capabilitiesRegistered: false`), never silently capless. Proven in
 `agent-registration-rejoin.cluster.spec.ts` (2026-10-14: the D848 rollout left two
@@ -511,9 +516,35 @@ all (it executes code in the hub), and `logs` / `addonSettingsRaw` are refused
 to `node:<id>` (`REMOTE_DENIED_NAMESPACES`). Narrowing `node:<id>` to a per-method grant is enforced in
 `core-cap-bridge.ts`: `REMOTE_PRIVILEGE_ALLOWLIST` names the dotted procedure
 paths another node may call (census-seeded); anything else is refused with
-`CORE_CAP_REMOTE_FORBIDDEN`, with one hub warn per `(nodeId, path)` per process
-before the throw. Set `REMOTE_PRIVILEGE_LOG_ONLY` to log non-grant calls without
-refusing (measurement mode). Two things follow, and both matter:
+`CORE_CAP_REMOTE_FORBIDDEN`, with a hub warn before the throw: one per `(nodeId, path)` and at most
+twenty per node and kind of refusal in ten minutes, the rest counted in `heldBack` (`RefusalLog`). Set
+`REMOTE_PRIVILEGE_LOG_ONLY` to log non-grant calls without refusing (measurement mode).
+
+**A call that arrives through `$hub-cap-fwd`** is re-issued by the hub's own broker, so its immediate
+caller reads as the hub. A forked addon on an agent always takes this road; an addon in the agent's
+main process usually calls `$core-caps` directly. The `forward` handler states the sending node in the
+request's `meta` (`forwardedFrom`: node, addon named, whether the stamp was believed). It builds that
+from the transport's sender and copies nothing the envelope, the args or the request's own `meta` say,
+and `$core-caps` reads it only when the immediate caller is the hub. The call then runs as `node:<id>`
+and the census counts it as `node:<id> via $hub-cap-fwd <addon>`. A call that is not
+on the grant list is recorded, one warn per node, addon and path for the life of the process
+(`mesh forward: node:<id> called <path> through the hub`, bounded by `ForwardObservations`).
+
+What the forward does not carry for another node is refused at its entry with
+`CORE_CAP_REMOTE_FORBIDDEN` and the same bounded warn: `logs`, `addonSettingsRaw`, the two other
+reads of the log store (`system.readLogs`, `addons.getLogs`), and the methods that install, update,
+restart or deploy, named in `FORWARD_REFUSED_PATHS` (reason `operator-method-is-hub-only`). No addon
+that may run on an agent calls one. Three methods are carried under a condition.
+`addons.updatePackage` and `serverManagement.applyServerUpdate` are carried for the update buttons of a
+notification: `pipeline-analytics`, which may run on an agent, asks for them, and it says what to update
+and on which node, nothing else (`not-a-notification-update` otherwise).
+`addons.restartAddon`, which `BaseAddon` calls after a setting that needs a restart, is carried only
+when the addon named is the caller, or lives in the calling runner, and the hub believes that node
+speaks for it (`not-its-own-addon` otherwise). `agent-trust.spec.ts` picks the paths out of the real
+router by their verb, their name or the log lines in their answer, and scans the addon sources for a
+caller, so a new method or a new caller fails there.
+
+Two things follow, and both matter:
 
 - Tightening a core router to `adminProcedure` never regresses an addon caller.
   That is what made it safe to close the `eventBusProxy.emit` and

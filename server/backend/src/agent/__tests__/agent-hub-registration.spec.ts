@@ -116,6 +116,74 @@ describe('agent hub registration', () => {
   })
 })
 
+/** The hub's answer to a declaration it cannot read (`agent-declaration.ts`), as the wire carries it. */
+function declarationInvalid(): Errors.MoleculerError {
+  return new Errors.MoleculerClientError(
+    'malformed-declaration: the registration of "agent-a" is not valid at "addons"',
+    422,
+    'NODE_DECLARATION_INVALID',
+  )
+}
+
+describe('agent hub registration: a declaration the hub refuses as invalid', () => {
+  it('is not sent again until something triggers it, and frees whoever waits for it', async () => {
+    const h = setup()
+    h.answer = async () => {
+      throw declarationInvalid()
+    }
+    h.reg.trigger('boot')
+    await h.reg.settled()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(h.sent).toHaveLength(1)
+    expect(h.logs.filter((l) => l.includes('not valid'))).toHaveLength(1)
+
+    h.caps = ['recorder']
+    h.answer = async () => ({ ok: true })
+    h.reg.trigger('child gone')
+    await h.reg.settled()
+    expect(h.sent).toHaveLength(2)
+    expect(h.sent[1]?.addons[0]?.capabilities).toEqual(['recorder'])
+    expect(h.logs.some((l) => l.includes('the hub acked'))).toBe(true)
+  })
+
+  it('does not hold back a trigger that came while it was in flight', async () => {
+    const h = setup()
+    let refuse: () => void = () => {}
+    h.answer = (n) =>
+      n === 1
+        ? new Promise((_resolve, reject) => {
+            refuse = () => reject(declarationInvalid())
+          })
+        : Promise.resolve({ ok: true })
+    h.reg.trigger('boot')
+    await flush()
+    h.caps = ['recorder']
+    h.reg.trigger('child a')
+    refuse()
+    await h.reg.settled()
+    expect(h.sent.map((m) => m.addons[0]?.capabilities)).toEqual([
+      ['pipeline-runner'],
+      ['recorder'],
+    ])
+  })
+
+  it('any other failure is still tried again, with the declaration as it is by then', async () => {
+    const h = setup()
+    h.answer = async (n) => {
+      if (n === 1) throw new Error('Service $hub is not available')
+      return { ok: true }
+    }
+    h.reg.trigger('boot')
+    await flush()
+    h.caps = ['recorder']
+    await h.reg.settled()
+    expect(h.sent.map((m) => m.addons[0]?.capabilities)).toEqual([
+      ['pipeline-runner'],
+      ['recorder'],
+    ])
+  })
+})
+
 describe('agent hub registration: the hub version on the ack', () => {
   it('hands the hub server version to onAcked (null when the ack does not carry it)', async () => {
     const acks: Array<string | null> = []

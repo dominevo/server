@@ -219,10 +219,14 @@ export function authorize(subject: AuthSubject, target: AuthTarget): AuthVerdict
  * Services and actions no other node ever calls on the hub. `$process` spawns
  * runners with an arbitrary environment (code execution); `$node` is
  * Moleculer's introspection; `setLogLevel` is an operator action the hub
- * issues itself.
+ * issues itself; `getRecentEvents` reads the events of the whole cluster, and
+ * no node asks for them.
  */
 const HUB_FORBIDDEN_SERVICES: ReadonlySet<string> = new Set(['$process', '$node'])
-const HUB_FORBIDDEN_ACTIONS: ReadonlySet<string> = new Set(['$hub.setLogLevel'])
+const HUB_FORBIDDEN_ACTIONS: ReadonlySet<string> = new Set([
+  '$hub.setLogLevel',
+  '$hub.getRecentEvents',
+])
 /** Moleculer introspection — never from another node, on an agent either. */
 const AGENT_FORBIDDEN_SERVICES: ReadonlySet<string> = new Set(['$node'])
 

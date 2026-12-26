@@ -50,6 +50,7 @@ import {
 } from './desktop-app-channel.js'
 import { assessImageContract } from './image-contract.js'
 import type { RootPackageSpec } from './root-package-spec.js'
+import { requestedVersionRefusal } from './requested-version.js'
 import { compareSemver } from './semver-compare.js'
 import { rootEntryPath, rootPackageDir, serverRootDir, validateClosureDir } from './root-state.js'
 import {
@@ -282,6 +283,8 @@ export type UpdateRefusalReason =
   | 'workspace-boot-mode'
   | 'operation-in-flight'
   | 'already-staged'
+  /** The version asked for is neither a version nor a dist-tag. */
+  | 'version-invalid'
   | 'latest-unresolved'
   | 'already-running'
   | 'dev-uploads-missing'
@@ -824,8 +827,15 @@ export class RootUpdateService {
     // can carry that, because a request that is never made has no outcome.
     this.logger.info('root package update requested', {
       tags: this.logTags,
-      meta: { requestedVersion: input.version ?? null, packageName: this.spec.packageName },
+      meta: {
+        requestedVersion: input.version?.slice(0, 80) ?? null,
+        packageName: this.spec.packageName,
+      },
     })
+    const versionRefusal = requestedVersionRefusal(input.version)
+    if (versionRefusal !== null) {
+      return this.refuseUpdate('version-invalid', null, `Refused: ${versionRefusal}.`)
+    }
     const bootMode = this.resolveBootMode()
     if (bootMode === 'workspace') {
       return this.refuseUpdate(

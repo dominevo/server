@@ -18,7 +18,8 @@
  * hub already uses to route its own forked children's unowned calls
  * (resolver-first: hub-in-process → hub-local-uds → remote; broker-fallback for
  * the hub's `$`-core services). So the agent gets the hub's full routing for
- * free, with no duplication.
+ * free, with no duplication. The one thing it adds is `forwardedFrom`, the node the
+ * call came from: past this point the immediate caller is the hub.
  */
 
 import type { ServiceSchema, Context } from 'moleculer'
@@ -62,6 +63,42 @@ export interface HubCapForwardParams {
   readonly callerAddonId?: string
 }
 
+/**
+ * Where a call the hub re-issues for another node came from. Only the `forward` handler builds it:
+ * the envelope, the args and the request's `meta` are the sender's, and none of them is copied here.
+ */
+export interface ForwardOrigin {
+  /** The node the transport says sent it. */
+  readonly nodeId: string
+  /** The addon that node named, believed or not; `null` when it named none. */
+  readonly addonId: string | null
+  readonly addonBelieved: boolean
+}
+
+/** The hub's `onUnownedCall` input. A child's call never carries `forwardedFrom`. */
+export type ForwardedCapCallInput = CapCallInput & { readonly forwardedFrom?: ForwardOrigin }
+
+/** The Moleculer `meta` key that carries a {@link ForwardOrigin} on the hub's own broker. */
+export const FORWARDED_FROM_META = 'forwardedFrom'
+
+/**
+ * The {@link ForwardOrigin} in a request's `meta`, or `null`. Any node can write a `meta`, so whoever
+ * reads this must first know that the immediate caller is the hub itself.
+ */
+export function readForwardOrigin(meta: unknown): ForwardOrigin | null {
+  if (meta === null || typeof meta !== 'object') return null
+  const stated: unknown = Reflect.get(meta, FORWARDED_FROM_META)
+  if (stated === null || typeof stated !== 'object') return null
+  const nodeId: unknown = Reflect.get(stated, 'nodeId')
+  const addonId: unknown = Reflect.get(stated, 'addonId')
+  if (typeof nodeId !== 'string' || nodeId.length === 0) return null
+  return {
+    nodeId,
+    addonId: typeof addonId === 'string' ? addonId : null,
+    addonBelieved: Reflect.get(stated, 'addonBelieved') === true,
+  }
+}
+
 /** What a forwarded call asked, for whoever refuses it or reports a dropped stamp. */
 export interface ForwardedCall {
   readonly capName: string
@@ -102,6 +139,11 @@ export interface HubCapForwardOptions {
     method: string,
     senderNodeId: string | null,
   ) => Error | null
+  /**
+   * Asked last, once the stamp has been judged: a call whose answer depends on WHICH addon of the
+   * node makes it. The error to answer with, or `null`.
+   */
+  readonly refuseAddon?: (senderNodeId: string | null, call: ForwardedCall) => Error | null
   /** Told about a dropped stamp — a misrouted or lying runner deserves a line. */
   readonly onRejectedCaller?: (nodeId: string, callerAddonId: string, call: ForwardedCall) => void
 }
@@ -186,7 +228,7 @@ function narrowParams(raw: unknown): HubCapForwardParams {
  * Handler that routes an agent-originated cap call through the hub's own
  * unowned-call routing. Structurally the hub's `onUnownedCall`.
  */
-export type HubUnownedCallHandler = (input: CapCallInput) => Promise<unknown>
+export type HubUnownedCallHandler = (input: ForwardedCapCallInput) => Promise<unknown>
 
 /**
  * Build the `$hub-cap-fwd` Moleculer `ServiceSchema`. The hub registers this on
@@ -231,7 +273,9 @@ export function createHubCapForwardService(
             const unstamped = options.refuseUnstamped?.(capName, method, sender) ?? null
             if (unstamped !== null) throw unstamped
           }
-          const input: CapCallInput = {
+          const addonRefusal = options.refuseAddon?.(sender, call) ?? null
+          if (addonRefusal !== null) throw addonRefusal
+          const input: ForwardedCapCallInput = {
             capName,
             method,
             args: stampCallerNodeId(capName, args, sender),
@@ -239,6 +283,15 @@ export function createHubCapForwardService(
             ...(nodeId !== undefined ? { nodeId } : {}),
             ...(native === true ? { native: true } : {}),
             ...(caller !== undefined ? { callerAddonId: caller } : {}),
+            ...(sender !== null
+              ? {
+                  forwardedFrom: {
+                    nodeId: sender,
+                    addonId: callerAddonId ?? null,
+                    addonBelieved: caller !== undefined,
+                  },
+                }
+              : {}),
           }
           return onUnownedCall(input)
         },

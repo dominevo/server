@@ -9,7 +9,7 @@ import type { RunnerBootCheck, UpdateBlocker } from '@dominevo/types'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HUB_ROOT_SPEC } from '../root-package-spec.js'
 import { RootUpdateService, type NpmExecFn } from '../root-update-service.js'
 
@@ -121,5 +121,45 @@ describe('applyServerUpdate pre-flight (D877)', () => {
       planKnown: true,
     }
     expect((await svc.getServerPackageStatus()).runners).toEqual(check)
+  })
+})
+
+describe('applyServerUpdate and the version it is asked for (planning#1559)', () => {
+  it.each(['1.2.585', '1.2.585-beta.1', 'latest', 'beta'])('takes %s', async (version) => {
+    await make({}).applyServerUpdate({ version })
+    expect(npmCalls.length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    'npm:other@1.0.0',
+    'https://example.com/x.tgz',
+    'git+ssh://example.com/x',
+    'owner/repo',
+    'file:../x',
+    '../x',
+    '/tmp/x',
+    '../../x-dev.1',
+    '^1.2.0',
+    '>=1',
+    '1.x',
+    'x',
+    'vx',
+    'VX',
+    '1.2',
+    'v1.2.3',
+    '1.2.3-x.tgz',
+    'x.tar',
+    '1.2.3 ',
+    '--global',
+    '',
+    `1.2.3-${'a'.repeat(300)}`,
+  ])('SECURITY: refuses "%s" before anything reads it', async (version) => {
+    const asked = vi.fn(async () => [])
+    const res = await make({ updatePreflight: asked }).applyServerUpdate({ version })
+    expect(res).toMatchObject({ accepted: false, outcome: 'refused', reason: 'version-invalid' })
+    expect(res.message.length).toBeLessThan(300)
+    expect(asked).not.toHaveBeenCalled()
+    expect(npmCalls).toHaveLength(0)
+    expect(restarts).toHaveLength(0)
   })
 })

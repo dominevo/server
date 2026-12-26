@@ -44,7 +44,12 @@ import {
   capBareAction,
   UDS_NO_ROUTE_PREFIX,
 } from '../transport/index.js'
-import { HUB_CAP_FWD_ACTION, type HubCapForwardParams } from '../transport/hub-cap-forward.js'
+import {
+  FORWARDED_FROM_META,
+  type ForwardOrigin,
+  HUB_CAP_FWD_ACTION,
+  type HubCapForwardParams,
+} from '../transport/hub-cap-forward.js'
 import { serializeTypedArrays } from './typed-array-serde.js'
 
 /**
@@ -813,6 +818,8 @@ export interface BrokerCapCallOpts {
    * Defaults to a never-aborted flag when omitted.
    */
   readonly abort?: { aborted: boolean }
+  /** The hub re-issues a call another node sent: who that was, for the service that serves it. */
+  readonly forwardedFrom?: ForwardOrigin
 }
 
 /**
@@ -856,8 +863,12 @@ export async function brokerCallForCap(
     throw new Error(`brokerCallForCap: aborted while awaiting "${capName}.${method}" discovery`)
   }
 
+  const sendOpts =
+    opts?.forwardedFrom === undefined
+      ? callOpts
+      : { ...callOpts, meta: { [FORWARDED_FROM_META]: opts.forwardedFrom } }
   // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-  return broker.call(action, callInput, callOpts)
+  return broker.call(action, callInput, sendOpts)
 }
 
 /**

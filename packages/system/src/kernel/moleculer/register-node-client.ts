@@ -5,12 +5,19 @@
  * `$agent.registerNode` for an agent's own children). Retries the CALL
  * until the parent acks — reliability is the ack, never a timer.
  */
+import { meshErrorType } from './mesh-identity.js'
 import type {
   NodeRootPackageInfo,
   RegisteredAddonManifest,
   RegisteredNativeCap,
   RegisterNodeParams,
 } from './node-registry.js'
+
+/**
+ * The Moleculer error `type` of a declaration the receiver cannot read. The same declaration gets
+ * the same answer, so it is the one refusal that is not tried again.
+ */
+export const NODE_DECLARATION_INVALID_TYPE = 'NODE_DECLARATION_INVALID'
 
 /** Minimal broker surface this client needs. */
 interface RegisterNodeBroker {
@@ -28,7 +35,7 @@ interface CallRegisterNodeOptions {
   readonly signal?: AbortSignal
   /** Optional logger for retry diagnostics. */
   readonly log?: (msg: string) => void
-  /** Told about every failed attempt (the loop keeps going); lets the caller surface a cause. */
+  /** Told about every failed attempt; lets the caller surface a cause. */
   readonly onAttemptFailed?: (err: unknown) => void
 }
 
@@ -91,14 +98,20 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Call `<target>.registerNode` and retry until the parent acks. The loop
- * terminates ONLY on a successful ack or an abort — there is no fixed
- * attempt cap, because the real terminating condition is "the hub
- * received it", not "we tried N times".
+ * Call `<target>.registerNode` and retry until the parent acks. There is no
+ * fixed attempt cap, because the real terminating condition is "the hub
+ * received it", not "we tried N times". `manifestNow` is asked at every
+ * attempt, so a retry never carries what the node no longer runs; a manifest
+ * that cannot be built is a failed attempt like any other.
+ *
+ * It rejects on an abort, and with the parent's own error when the parent
+ * received the declaration and found it invalid
+ * ({@link NODE_DECLARATION_INVALID_TYPE}): the caller's next trigger sends
+ * the next one.
  */
 async function callRegisterNodeWithRetry(
   broker: RegisterNodeBroker,
-  params: RegisterNodeParams,
+  manifestNow: () => RegisterNodeParams,
   opts: CallRegisterNodeOptions,
 ): Promise<unknown> {
   const action = opts.target === 'hub' ? '$hub.registerNode' : '$agent.registerNode'
@@ -117,11 +130,12 @@ async function callRegisterNodeWithRetry(
   for (;;) {
     if (opts.signal?.aborted) throw new Error('aborted')
     try {
-      const ack = await broker.call(action, params, callOpts)
+      const ack = await broker.call(action, manifestNow(), callOpts)
       if (attempt > 0) opts.log?.(`[register-node] ${action} acked after ${attempt + 1} attempt(s)`)
       return ack
     } catch (err) {
       opts.onAttemptFailed?.(err)
+      if (meshErrorType(err) === NODE_DECLARATION_INVALID_TYPE) throw err
       attempt++
       const wait = Math.min(base * 2 ** (attempt - 1), 5000)
       opts.log?.(

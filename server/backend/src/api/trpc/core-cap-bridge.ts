@@ -22,8 +22,10 @@ import {
   type CoreCapAction,
   type CoreCapCallOrigin,
   createCoreCapService,
+  HUB_CAP_FWD_SERVICE,
   type DeviceScopeLookup,
   type ForwardedCall,
+  type ForwardOrigin,
   RefusalLog,
   tablesNamedBy,
 } from '@dominevo/server/system'
@@ -33,9 +35,22 @@ import {
   isRefusedToAgents,
   SIGN_IN_REFUSAL_REASON,
 } from '../../core/moleculer/agent-sign-in-grant.js'
+import { ForwardObservations } from './forward-observations.js'
+import {
+  FORWARD_REFUSED_PATHS,
+  isNotificationUpdate,
+  isNotificationUpdatePath,
+  isOwnAddonRestart,
+  NOT_A_NOTIFICATION_UPDATE_REASON,
+  NOT_ITS_OWN_ADDON_REASON,
+  NOTIFICATION_UPDATE_ADDON,
+  OPERATOR_METHOD_REASON,
+  OWN_ADDON_RESTART_PATH,
+} from './forward-refused-paths.js'
 import {
   authorizeRemoteUpdatePackage,
   type RemoteUpdateGrantDeps,
+  remoteUpdateWouldBeAllowed,
 } from './remote-addon-update-grant.js'
 import type { HttpRequestCensus } from './http-request-census.js'
 import { getHttpRequestCensus } from './http-request-census.singleton.js'
@@ -134,7 +149,7 @@ export const REMOTE_UPDATE_PACKAGE_PATH = 'addons.updatePackage'
 
 /**
  * When true, remote bridged calls outside {@link REMOTE_PRIVILEGE_ALLOWLIST} are
- * logged once per `(nodeId, path)` per process — still admin, not refused.
+ * logged ({@link warnRemotePrivilege}) — still admin, not refused.
  */
 export const REMOTE_PRIVILEGE_LOG_ONLY = false
 
@@ -148,13 +163,15 @@ export function setRemotePrivilegeLogSink(sink: RemotePrivilegeLogSink | null): 
   remotePrivilegeLogSink = sink
 }
 
-const remotePrivilegeObserved = new Set<string>()
 let remoteRefusals = new RefusalLog()
+let privilegeRefusals = new RefusalLog()
+let forwardObservations = new ForwardObservations()
 
 /** Clears dedupe state and the sink — tests only. */
 export function __resetRemotePrivilegeObservationForTests(): void {
-  remotePrivilegeObserved.clear()
   remoteRefusals = new RefusalLog()
+  privilegeRefusals = new RefusalLog()
+  forwardObservations = new ForwardObservations()
   remotePrivilegeLogSink = null
 }
 
@@ -163,28 +180,39 @@ function shownPath(path: string): string {
   return path.slice(0, 120)
 }
 
-function warnRemotePrivilegeOnce(
+/**
+ * Which lines share a bound. `any-name`: the caller writes the method name. The other two are the
+ * names this file knows, so no name a node makes up takes their place in the log: the
+ * {@link FORWARD_REFUSED_PATHS}, and the calls with a condition of their own.
+ */
+type RefusalKind = 'any-name' | 'operator-path' | 'own-condition'
+
+/**
+ * One line per `(node, path)` in a window. The caller writes the method name, so the number of
+ * distinct paths of a node is bounded too, and `heldBack` counts what was left out ({@link RefusalLog}).
+ */
+function warnRemotePrivilege(
   nodeId: string,
   path: string,
   describe: (shown: string) => string,
   named: Readonly<Record<string, string>> = {},
+  kind: RefusalKind = 'any-name',
 ): void {
   const shown = shownPath(path)
-  const key = `${nodeId}\0${shown}`
-  if (remotePrivilegeObserved.has(key)) return
-  remotePrivilegeObserved.add(key)
+  const heldBack = privilegeRefusals.take(`${kind} ${nodeId}`, shown)
+  if (heldBack === null) return
   remotePrivilegeLogSink?.warn(describe(shown), {
-    meta: { nodeId, path: shown, principal: `node:${nodeId}`, ...named },
+    meta: { nodeId, path: shown, principal: `node:${nodeId}`, ...named, heldBack },
   })
 }
 
 /**
- * One warn per `(nodeId, path)` while {@link REMOTE_PRIVILEGE_LOG_ONLY} is on.
+ * The warn of a `(nodeId, path)` while {@link REMOTE_PRIVILEGE_LOG_ONLY} is on.
  * Call only after {@link REMOTE_DENIED_NAMESPACES} has passed.
  */
 export function observeRemotePrivilege(nodeId: string, path: string): void {
   if (!REMOTE_PRIVILEGE_LOG_ONLY) return
-  warnRemotePrivilegeOnce(
+  warnRemotePrivilege(
     nodeId,
     path,
     (shown) => `mesh privilege: node:${nodeId} called ${shown} (log-only; still allowed)`,
@@ -192,14 +220,37 @@ export function observeRemotePrivilege(nodeId: string, path: string): void {
 }
 
 /**
- * One warn per `(nodeId, path)` when enforcement refuses a path not on
+ * The warn of a `(nodeId, path)` when enforcement refuses a path not on
  * {@link REMOTE_PRIVILEGE_ALLOWLIST}. Call immediately before throwing.
  */
 export function observeRemotePrivilegeRefused(nodeId: string, path: string): void {
-  warnRemotePrivilegeOnce(
+  warnRemotePrivilege(
     nodeId,
     path,
     (shown) => `mesh privilege: node:${nodeId} called ${shown} (refused; not on grant)`,
+  )
+}
+
+/**
+ * One warn per `(node, addon, path)` for a core call that arrived through `$hub-cap-fwd` and is not on
+ * the grant list. It is a record, not a judgement (planning#1559), and has no switch in common with
+ * {@link REMOTE_PRIVILEGE_LOG_ONLY}.
+ */
+function observeForwardedCall(from: ForwardOrigin, path: string): void {
+  const addonId = from.addonId?.slice(0, 80) ?? 'not stated'
+  const verdict = forwardObservations.note(from.nodeId, addonId, path)
+  if (verdict === 'seen') return
+  const meta = { nodeId: from.nodeId, principal: `node:${from.nodeId}` }
+  if (verdict === 'full') {
+    remotePrivilegeLogSink?.warn(
+      `mesh forward: node:${from.nodeId} calls too many paths to list, no more are logged`,
+      { meta },
+    )
+    return
+  }
+  remotePrivilegeLogSink?.warn(
+    `mesh forward: node:${from.nodeId} called ${path} through the hub (recorded)`,
+    { meta: { ...meta, path, addonId, addonBelieved: from.addonBelieved } },
   )
 }
 
@@ -295,7 +346,8 @@ function reservedCollectionRefusal(
 
 /**
  * The refusal of a call another node made to a hub capability, or `null`: a
- * {@link BRIDGED_CORE_PATHS} read, or a method of a sign-in capability that node was not granted
+ * {@link BRIDGED_CORE_PATHS} read, a namespace of {@link REMOTE_DENIED_NAMESPACES}, a path of
+ * {@link FORWARD_REFUSED_PATHS}, or a method of a sign-in capability that node was not granted
  * ({@link isRefusedToAgents}). Asked at both ways in: `$hub-cap-fwd`, and the service of an addon in
  * the hub process.
  *
@@ -310,12 +362,22 @@ export function remoteForwardRefusal(
 ): Error | null {
   const path = corePathOf(capName, method)
   const sender = senderNodeId ?? 'unknown'
+  const operatorPath = FORWARD_REFUSED_PATHS.has(path)
+  if (operatorPath || REMOTE_DENIED_NAMESPACES.has(capNameToNamespace(capName))) {
+    return forwardedPathRefusal(
+      sender,
+      path,
+      OPERATOR_METHOD_REASON,
+      'an operator method',
+      operatorPath ? 'operator-path' : 'any-name',
+    )
+  }
   const signIn = isRefusedToAgents(capName, method)
   if (!signIn && !BRIDGED_CORE_PATHS.has(path)) {
     return reservedCollectionRefusal(sender, path, call)
   }
   if (signIn) {
-    warnRemotePrivilegeOnce(
+    warnRemotePrivilege(
       sender,
       path,
       (shown) => `mesh privilege: node:${sender} called ${shown} (refused; sign-in capability)`,
@@ -335,6 +397,74 @@ export function remoteForwardRefusal(
     signIn
       ? { reason: SIGN_IN_REFUSAL_REASON, nodeId: sender, capability: capName, method }
       : undefined,
+  )
+}
+
+/** The warn and the typed error, for a core path the forward does not carry. */
+function forwardedPathRefusal(
+  sender: string,
+  path: string,
+  reason: string,
+  why: string,
+  kind: RefusalKind,
+): Error {
+  warnRemotePrivilege(
+    sender,
+    path,
+    (shown) => `mesh privilege: node:${sender} called ${shown} (refused; ${why})`,
+    { reason },
+    kind,
+  )
+  return new Errors.MoleculerClientError(
+    `"${path}" is not callable from another node (caller "${sender}")`,
+    403,
+    CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+    { reason, nodeId: sender },
+  )
+}
+
+/**
+ * The refusal of an {@link OWN_ADDON_RESTART_PATH} another node asked for, or `null`: an addon
+ * restarts itself and no other. `speaksFor` says whether the caller is that addon, or the runner it
+ * lives in, and the hub believes it of that node.
+ */
+export function remoteRestartRefusal(
+  senderNodeId: string | null,
+  call: ForwardedCall,
+  speaksFor: (addonId: string) => boolean,
+): Error | null {
+  const path = corePathOf(call.capName, call.method)
+  if (path !== OWN_ADDON_RESTART_PATH) return null
+  const sender = senderNodeId ?? 'unknown'
+  if (isOwnAddonRestart(call.args, sender, speaksFor)) return null
+  return forwardedPathRefusal(
+    sender,
+    path,
+    NOT_ITS_OWN_ADDON_REASON,
+    'not its own addon',
+    'own-condition',
+  )
+}
+
+/**
+ * The refusal of an update another node asked for, or `null`: it is carried for the button of a
+ * notification, which names what to update and where and never which version. `speaksFor` as in
+ * {@link remoteRestartRefusal}.
+ */
+export function remoteUpdateRefusal(
+  senderNodeId: string | null,
+  call: ForwardedCall,
+  speaksFor: (addonId: string) => boolean,
+): Error | null {
+  const path = corePathOf(call.capName, call.method)
+  if (!isNotificationUpdatePath(path)) return null
+  if (isNotificationUpdate(path, call.args) && speaksFor(NOTIFICATION_UPDATE_ADDON)) return null
+  return forwardedPathRefusal(
+    senderNodeId ?? 'unknown',
+    path,
+    NOT_A_NOTIFICATION_UPDATE_REASON,
+    'not the update of a notification',
+    'own-condition',
   )
 }
 
@@ -365,7 +495,7 @@ export function remoteUnstampedRefusal(
   const path = corePathOf(capName, method)
   if (!UNSTAMPED_IS_THE_OPERATOR.has(path)) return null
   const sender = senderNodeId ?? 'unknown'
-  warnRemotePrivilegeOnce(
+  warnRemotePrivilege(
     sender,
     path,
     (shown) => `mesh privilege: node:${sender} called ${shown} (refused; no addon stated)`,
@@ -396,7 +526,7 @@ export function remoteAddonDoorRefusal(
   if (!action.startsWith('settings.') && !action.startsWith('custom.')) return null
   const sender = senderNodeId ?? 'unknown'
   const path = `${serviceName}.${action}`
-  warnRemotePrivilegeOnce(
+  warnRemotePrivilege(
     sender,
     path,
     (shown) => `mesh privilege: node:${sender} called ${shown} (refused; the hub's own addon)`,
@@ -466,7 +596,12 @@ type ProcedureInvoker = (input: unknown) => Promise<unknown>
  * Disarmed it is one boolean read: `observe` returns before it looks at
  * anything, and the `principal` string is built INSIDE the guard.
  */
-function countMeshCall(census: HttpRequestCensus, path: string, origin: CoreCapCallOrigin): void {
+function countMeshCall(
+  census: HttpRequestCensus,
+  path: string,
+  origin: CoreCapCallOrigin,
+  forwarded: ForwardOrigin | null,
+): void {
   if (!census.armed) return
   census.observe({
     plane: 'mesh',
@@ -476,7 +611,7 @@ function countMeshCall(census: HttpRequestCensus, path: string, origin: CoreCapC
     // unknown rather than as a blank, which would read as a logging defect.
     userAgent: null,
     ip: null,
-    principal: describeMeshOrigin(origin),
+    principal: forwarded === null ? describeMeshOrigin(origin) : describeForward(forwarded),
   })
 }
 
@@ -488,6 +623,12 @@ function countMeshCall(census: HttpRequestCensus, path: string, origin: CoreCapC
 export function describeMeshOrigin(origin: CoreCapCallOrigin): string {
   const node = origin.nodeId ?? 'unknown'
   return origin.caller === null ? `mesh:${node}` : `mesh:${node} via ${origin.caller}`
+}
+
+/** `node:<id> via $hub-cap-fwd <addon>`: a call the hub re-issued counts for the node that sent it. */
+function describeForward({ nodeId, addonId }: ForwardOrigin): string {
+  const addon = addonId === null ? '' : ` ${addonId.slice(0, 80)}`
+  return `node:${nodeId} via ${HUB_CAP_FWD_SERVICE}${addon}`
 }
 
 /**
@@ -537,7 +678,8 @@ export interface CoreCapServiceBuildOptions {
  * request/reply only).
  *
  * Each call runs under a principal naming its origin (D802): `mesh` for the
- * hub's own runners, `node:<nodeId>` for another node.
+ * hub's own runners, `node:<nodeId>` for another node, whether it called here or
+ * through `$hub-cap-fwd`.
  */
 export function buildCoreCapService(
   appRouter: AppRouter,
@@ -571,8 +713,15 @@ export function buildCoreCapService(
     actions.push({
       actionName: `${toKebab(namespace)}.${method}`,
       invoke: async (input, origin) => {
-        countMeshCall(census, path, origin)
         const remoteNode = remoteOrigin(origin, options?.ownNodeId)
+        const forwarded = forwardedOrigin(origin, options?.ownNodeId)
+        countMeshCall(census, path, origin, forwarded)
+        if (
+          forwarded !== null &&
+          directCallRefused(path, forwarded.nodeId, input, options?.remoteUpdateGrant)
+        ) {
+          observeForwardedCall(forwarded, path)
+        }
         if (remoteNode !== null && REMOTE_DENIED_NAMESPACES.has(namespace)) {
           throw new Errors.MoleculerClientError(
             `"${path}" is not callable from another node (caller "${remoteNode}")`,
@@ -605,8 +754,9 @@ export function buildCoreCapService(
             )
           }
         }
+        const callingNode = remoteNode ?? forwarded?.nodeId ?? null
         const invoke = resolveInvoker(
-          callerFor(remoteNode === null ? 'mesh' : `node:${remoteNode}`),
+          callerFor(callingNode === null ? 'mesh' : `node:${callingNode}`),
           path,
         )
         if (invoke === null) throw new Error(`$core-caps: "${path}" is not invocable`)
@@ -622,4 +772,31 @@ export function buildCoreCapService(
 function remoteOrigin(origin: CoreCapCallOrigin, ownNodeId: string | undefined): string | null {
   if (ownNodeId === undefined || origin.nodeId === null) return null
   return origin.nodeId === ownNodeId ? null : origin.nodeId
+}
+
+/**
+ * The node behind a call the hub re-issued for it, or `null`. What the request says is the hub's own
+ * word only when the hub is the immediate caller; another node's request may say anything.
+ */
+function forwardedOrigin(
+  origin: CoreCapCallOrigin,
+  ownNodeId: string | undefined,
+): ForwardOrigin | null {
+  if (ownNodeId === undefined || origin.nodeId !== ownNodeId) return null
+  const from = origin.forwardedFrom
+  if (from === undefined || from.nodeId === ownNodeId) return null
+  return from.nodeId.startsWith(`${ownNodeId}/`) ? null : from
+}
+
+/** Would `nodeId` be refused this call if it made it on `$core-caps` directly? Writes nothing. */
+function directCallRefused(
+  path: string,
+  nodeId: string,
+  input: unknown,
+  grant: RemoteUpdateGrantDeps | undefined,
+): boolean {
+  if (path === REMOTE_UPDATE_PACKAGE_PATH && grant !== undefined) {
+    return !remoteUpdateWouldBeAllowed(nodeId, input, grant)
+  }
+  return !REMOTE_PRIVILEGE_ALLOWLIST.has(path)
 }

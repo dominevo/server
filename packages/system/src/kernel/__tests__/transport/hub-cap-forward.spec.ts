@@ -16,7 +16,10 @@ import {
   HUB_CAP_FWD_SERVICE,
   HUB_CAP_FWD_ACTION,
 } from '../../transport/hub-cap-forward.js'
-import type { HubUnownedCallHandler } from '../../transport/hub-cap-forward.js'
+import type {
+  ForwardedCapCallInput,
+  HubUnownedCallHandler,
+} from '../../transport/hub-cap-forward.js'
 import { createParentUnownedCallHandler } from '../../transport/parent-unowned-call.js'
 import type { CapCallInput } from '../../transport/child-cap-protocol.js'
 
@@ -138,6 +141,72 @@ describe('$hub-cap-fwd service', () => {
       ctxWith({ capName: 'records', method: 'x', args: { a: 1, callerNodeId: 'agent-victim' } }),
     )
     expect(seen[0]?.args).toEqual({ a: 1 })
+  })
+
+  // Disarm: read `forwardedFrom` off the params -> the node named in the envelope wins.
+  it('SECURITY: states the node a call came from, never one the call names', async () => {
+    const seen: ForwardedCapCallInput[] = []
+    const schema = createHubCapForwardService(
+      async (input) => {
+        seen.push(input)
+        return null
+      },
+      { isCallerOnNode: (_node, addonId) => addonId === 'recorder' },
+    )
+    const forward = schema.actions?.['forward']
+    if (typeof forward !== 'object' || forward === null || forward.handler === undefined) {
+      throw new Error('forward action or handler missing')
+    }
+    const handler = forward.handler as unknown as (ctx: unknown) => Promise<unknown>
+    const claim = { nodeId: 'agent-other', addonId: 'keychain', addonBelieved: true }
+    const params = {
+      capName: 'nodes',
+      method: 'directory',
+      args: { q: 1 },
+      forwardedFrom: claim,
+    }
+    const meta = { forwardedFrom: claim }
+    await handler({ nodeID: 'agent-7', params: { ...params, callerAddonId: 'recorder' }, meta })
+    await handler({ nodeID: 'agent-7', params: { ...params, callerAddonId: 'keychain' }, meta })
+    await handler({ nodeID: 'agent-7', params, meta })
+    expect(seen.map((input) => input.forwardedFrom)).toEqual([
+      { nodeId: 'agent-7', addonId: 'recorder', addonBelieved: true },
+      { nodeId: 'agent-7', addonId: 'keychain', addonBelieved: false },
+      { nodeId: 'agent-7', addonId: null, addonBelieved: false },
+    ])
+    expect(seen.map((input) => input.args)).toEqual([{ q: 1 }, { q: 1 }, { q: 1 }])
+  })
+
+  it('asks refuseAddon after the stamp is judged, and answers with its error', async () => {
+    const order: string[] = []
+    const schema = createHubCapForwardService(
+      async () => {
+        order.push('served')
+        return null
+      },
+      {
+        isCallerOnNode: async () => {
+          order.push('stamp')
+          return true
+        },
+        refuseAddon: (node, call) => {
+          order.push(`${node} ${call.claimedCaller} ${JSON.stringify(call.args)}`)
+          return call.method === 'restartAddon' ? new Error('not yours') : null
+        },
+      },
+    )
+    const forward = schema.actions?.['forward']
+    if (typeof forward !== 'object' || forward === null || forward.handler === undefined) {
+      throw new Error('forward action or handler missing')
+    }
+    const handler = forward.handler as unknown as (ctx: unknown) => Promise<unknown>
+    const params = { capName: 'addons', args: { addonId: 'a' }, callerAddonId: 'recorder' }
+    await expect(
+      handler({ nodeID: 'agent-7', params: { ...params, method: 'restartAddon' } }),
+    ).rejects.toThrow('not yours')
+    expect(order).toEqual(['stamp', 'agent-7 recorder {"addonId":"a"}'])
+    await handler({ nodeID: 'agent-7', params: { ...params, method: 'list' } })
+    expect(order.at(-1)).toBe('served')
   })
 
   it('throws on invalid params (missing capName/method)', async () => {

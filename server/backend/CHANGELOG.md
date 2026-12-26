@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A request the hub cannot read gets its own answer over the socket; the other calls sent with it are no longer left waiting.
+### Changed
+
+- A call an agent's addon makes through the hub is recorded under that agent
+- The calls an agent passes to the hub no longer include installing, rolling back or deploying an addon, restarting a node or the server, or reading the hub's logs and the raw settings of addons. An addon on an agent can still ask for a restart of itself, and the update buttons of a notification still ask for the latest version
+- An update is refused when the version asked for is neither a version number nor the name of a release tag
+- An agent whose declaration the hub finds invalid says so in its log and waits for the next change, instead of sending the same one again for ever
 
 ## [0.1.225] - 2026-12-26
 

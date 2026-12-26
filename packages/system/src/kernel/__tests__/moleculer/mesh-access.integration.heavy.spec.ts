@@ -290,6 +290,14 @@ describe('mesh gate — node identity is the certificate', () => {
     ).toBe(MESH_ACTION_FORBIDDEN_TYPE)
   }, 30_000)
 
+  it('the recent events of the cluster are read by the hub only', async () => {
+    const h = await startHub()
+    h.certified.add('agent-a')
+    const node = await startNode('agent-a', h.ns)
+    expect(await typeOf(node.call('$hub.getRecentEvents', {}))).toBe(MESH_ACTION_FORBIDDEN_TYPE)
+    await expect(h.hub.call('$hub.getRecentEvents', {})).resolves.toEqual([])
+  }, 30_000)
+
   it('events from a node without a certificate are dropped', async () => {
     const h = await startHub()
     const bare = await startNode('mac', h.ns)

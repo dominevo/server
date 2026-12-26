@@ -276,6 +276,9 @@ describe('sign-in capabilities across the mesh', () => {
   ])('SECURITY: an agent is refused all the others over %s, and none runs', async (_n, call) => {
     for (const path of REFUSED) {
       const [capability, method] = split(path)
+      // A window of its own for each: the lines of one node are bounded (agent-trust.spec.ts).
+      __resetRemotePrivilegeObservationForTests()
+      setRemotePrivilegeLogSink({ warn })
       await expect(call(path), path).rejects.toMatchObject({
         code: 403,
         type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,

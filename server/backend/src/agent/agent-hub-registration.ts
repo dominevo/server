@@ -22,20 +22,25 @@
  * re-pairs, and the next attempt succeeds.
  *
  * Each send is ONE atomic `$hub.registerNode` carrying the full set; sends are
- * coalesced (one in flight, at most one queued, the manifest built when it
- * goes). Nothing waits on a timer: the triggers are events, the retry is the ack.
+ * coalesced (one in flight, at most one queued, the manifest built at every
+ * attempt). Nothing waits on a timer: the triggers are events, the retry is the ack.
+ *
+ * A declaration the hub answers as INVALID is not sent again: the same one gets
+ * the same answer. It ends that send, a queued trigger goes out at once, and the
+ * next trigger sends the declaration as it is by then (planning#1559).
  */
 import {
   callRegisterNodeWithRetry,
   hubServerVersionOf,
   meshErrorType,
   MESH_NODE_UNAUTHENTICATED_TYPE,
+  NODE_DECLARATION_INVALID_TYPE,
   type RegisterNodeBroker,
   type RegisterNodeParams,
 } from '@dominevo/server/system'
 
 export interface AgentHubRegistrationOptions {
-  /** The COMPLETE manifest, built at send time. */
+  /** The COMPLETE manifest, built at every attempt. */
   readonly buildManifest: () => RegisterNodeParams
   /** The CURRENT broker (the agent replaces it on reconnect). */
   readonly broker: () => RegisterNodeBroker
@@ -51,8 +56,9 @@ export interface AgentHubRegistration {
   /** Send the complete manifest (coalesced). */
   trigger(reason: string): void
   /**
-   * Resolves once no registration is in flight or queued, i.e. the hub holds the manifest as of
-   * the last trigger. Event-driven: no timer, it is the ack that resolves it.
+   * Resolves once no registration is in flight or queued: the hub holds the manifest as of the last
+   * trigger, or answered that it is invalid, and waiting longer changes nothing. Event-driven: no
+   * timer, it is the hub's answer that resolves it.
    */
   settled(): Promise<void>
   /** The hub node connected: its view of this agent was reset, so the full set goes again. */
@@ -68,14 +74,17 @@ export function createAgentHubRegistration(
 
   const send = (reason: string): void => {
     sending = true
-    const manifest = opts.buildManifest()
-    const bindings = manifest.addons.reduce((n, a) => n + a.capabilities.length, 0)
+    let sent: RegisterNodeParams | null = null
+    const manifestNow = (): RegisterNodeParams => {
+      sent = opts.buildManifest()
+      return sent
+    }
     // Each attempt resolves the CURRENT broker: a retry that outlives a
     // `reconnect()` must not keep calling the stopped one.
     const broker: RegisterNodeBroker = {
       call: (action, params, callOpts) => opts.broker().call(action, params, callOpts),
     }
-    callRegisterNodeWithRetry(broker, manifest, {
+    callRegisterNodeWithRetry(broker, manifestNow, {
       target: 'hub',
       ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
       log: opts.log,
@@ -84,13 +93,21 @@ export function createAgentHubRegistration(
       },
     })
       .then((ack) => {
+        const addons = sent?.addons ?? []
+        const bindings = addons.reduce((n, a) => n + a.capabilities.length, 0)
         opts.log(
-          `[register-node] the hub acked this node's capabilities: ${manifest.addons.length} addon(s), ${bindings} binding(s) (${reason})`,
+          `[register-node] the hub acked this node's capabilities: ${addons.length} addon(s), ${bindings} binding(s) (${reason})`,
         )
         opts.onAcked?.(hubServerVersionOf(ack))
       })
-      .catch(() => {
-        // Aborted: shutting down.
+      .catch((err: unknown) => {
+        if (opts.signal?.aborted) return
+        const cause = err instanceof Error ? err.message : String(err)
+        opts.log(
+          meshErrorType(err) === NODE_DECLARATION_INVALID_TYPE
+            ? `[register-node] the hub answered that this node's declaration is not valid; it is sent again when something changes (${reason}): ${cause}`
+            : `[register-node] this node's declaration was not sent (${reason}): ${cause}`,
+        )
       })
       .finally(() => {
         sending = false

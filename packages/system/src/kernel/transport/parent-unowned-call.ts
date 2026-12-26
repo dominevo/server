@@ -29,6 +29,7 @@
  */
 
 import type { CapCallInput } from './child-cap-protocol.js'
+import type { ForwardedCapCallInput } from './hub-cap-forward.js'
 import { CapRouteError, type CapRoute } from './cap-route.js'
 import type { CapRouteResolver, HubLocalChildDispatcher } from './cap-route-resolver.js'
 import {
@@ -424,8 +425,8 @@ function wrapperReachable(deps: ParentUnownedCallDeps, capName: string): boolean
 
 export function createParentUnownedCallHandler(
   deps: ParentUnownedCallDeps,
-): (input: CapCallInput) => Promise<unknown> {
-  return async (input: CapCallInput): Promise<unknown> => {
+): (input: ForwardedCapCallInput) => Promise<unknown> {
+  return async (input: ForwardedCapCallInput): Promise<unknown> => {
     // Derive the deviceId ONCE — top-level when the child supplied it, else
     // pulled out of `input.args` (where device-scoped caps carry it). Used for
     // BOTH the resolver attempt (device-scoped routing to the owning provider)
@@ -806,6 +807,8 @@ export function createParentUnownedCallHandler(
         input.capName,
         input.method,
         stampCallerAddonId(input.args, input.callerAddonId),
+        // From here the immediate caller is the hub: this says who asked it to call.
+        input.forwardedFrom !== undefined ? { forwardedFrom: input.forwardedFrom } : undefined,
       )
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause)

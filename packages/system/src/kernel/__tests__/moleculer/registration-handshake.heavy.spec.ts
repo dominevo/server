@@ -47,7 +47,8 @@ describe('D3 registration handshake — end to end', () => {
 
     await callRegisterNodeWithRetry(
       worker,
-      buildNodeManifest('hub/reolink', [{ addonId: 'reolink', capabilities: ['switch', 'ptz'] }]),
+      () =>
+        buildNodeManifest('hub/reolink', [{ addonId: 'reolink', capabilities: ['switch', 'ptz'] }]),
       { target: 'hub', baseDelayMs: 10 },
     )
 
@@ -77,12 +78,13 @@ describe('D3 registration handshake — end to end', () => {
 
     await callRegisterNodeWithRetry(
       worker,
-      buildNodeManifest('hub/reolink', [{ addonId: 'reolink', capabilities: ['switch', 'ptz'] }]),
+      () =>
+        buildNodeManifest('hub/reolink', [{ addonId: 'reolink', capabilities: ['switch', 'ptz'] }]),
       { target: 'hub', baseDelayMs: 10 },
     )
     await callRegisterNodeWithRetry(
       worker,
-      buildNodeManifest('hub/reolink', [{ addonId: 'reolink', capabilities: ['switch'] }]),
+      () => buildNodeManifest('hub/reolink', [{ addonId: 'reolink', capabilities: ['switch'] }]),
       { target: 'hub', baseDelayMs: 10 },
     )
 
@@ -146,7 +148,7 @@ describe('D3 registration handshake — end to end', () => {
               allAddons,
               allNativeCaps.length > 0 ? allNativeCaps : undefined,
             )
-            void callRegisterNodeWithRetry(agent, agentManifest, {
+            void callRegisterNodeWithRetry(agent, () => agentManifest, {
               target: 'hub',
               signal: agentAbort.signal,
               baseDelayMs: 10,
@@ -166,10 +168,11 @@ describe('D3 registration handshake — end to end', () => {
     // ── Child calls `$agent.registerNode` with its capability manifest ───────
     await callRegisterNodeWithRetry(
       child,
-      buildNodeManifest('agent-1/group-a', [
-        { addonId: 'reolink', capabilities: ['switch', 'ptz'] },
-        { addonId: 'onvif', capabilities: ['stream'] },
-      ]),
+      () =>
+        buildNodeManifest('agent-1/group-a', [
+          { addonId: 'reolink', capabilities: ['switch', 'ptz'] },
+          { addonId: 'onvif', capabilities: ['stream'] },
+        ]),
       { target: 'agent', targetNodeId: 'agent-1', baseDelayMs: 10 },
     )
 
@@ -231,7 +234,7 @@ describe('D3 registration handshake — end to end', () => {
       nativeCaps,
     }
     // One ack — the protocol guarantees the hub processed the full manifest.
-    await callRegisterNodeWithRetry(worker, params, { target: 'hub', baseDelayMs: 10 })
+    await callRegisterNodeWithRetry(worker, () => params, { target: 'hub', baseDelayMs: 10 })
 
     // System caps must be present.
     expect(registry.listEntries()).toEqual([

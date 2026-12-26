@@ -27,6 +27,7 @@ import {
   type MeshCallVerdict,
 } from './mesh-identity.js'
 import { HUB_CAP_FWD_ACTION } from '../transport/hub-cap-forward.js'
+import { RefusalLog } from '../refusal-log.js'
 
 /** Identity fields only the hub's own router / transport may set (D787, D-1). */
 const IDENTITY_KEYS = ['caller', 'callerAddonId'] as const
@@ -106,6 +107,8 @@ export function createMeshAccessMiddleware(options: MeshAccessMiddlewareOptions)
   // Refused events are high-frequency (a whole unauthenticated neighbour's
   // telemetry): report them per sender, at most once a minute, with the count.
   const dropped = new Map<string, { lastLogAt: number; count: number }>()
+  // A refused call may be repeated at any rate: one line per sender and action, then a count.
+  const refusedCalls = new RefusalLog()
   const noteDroppedEvent = (sender: string, eventName: string): void => {
     const now = Date.now()
     const entry = dropped.get(sender) ?? { lastLogAt: 0, count: 0 }
@@ -138,7 +141,15 @@ export function createMeshAccessMiddleware(options: MeshAccessMiddlewareOptions)
         verdict: MeshCallVerdict,
       ): unknown {
         if (verdict.verdict === 'deny') {
-          logger?.warn('mesh call refused', { sender, action: name, reason: verdict.errorType })
+          const heldBack = refusedCalls.take(sender, name)
+          if (heldBack !== null) {
+            logger?.warn('mesh call refused', {
+              sender,
+              action: name,
+              reason: verdict.errorType,
+              heldBack,
+            })
+          }
           return Promise.reject(
             new Errors.MoleculerClientError(verdict.message, 403, verdict.errorType),
           )

@@ -6,7 +6,7 @@
  * would fail every later pass, the one at boot included. A field this hub does not know is no
  * reason to refuse (a newer or older agent may send it) and is dropped.
  */
-import type { RegisterNodeParams } from '@dominevo/server/system'
+import { NODE_DECLARATION_INVALID_TYPE, type RegisterNodeParams } from '@dominevo/server/system'
 import { Errors } from 'moleculer'
 import { z } from 'zod'
 
@@ -50,7 +50,7 @@ export function malformedDeclarationError(nodeId: string, where: string): Error 
   return new Errors.MoleculerClientError(
     `${MALFORMED_DECLARATION_REASON}: the registration of "${nodeId}" is not valid at "${where}"`,
     422,
-    'NODE_DECLARATION_INVALID',
+    NODE_DECLARATION_INVALID_TYPE,
     { reason: MALFORMED_DECLARATION_REASON, nodeId, where },
   )
 }

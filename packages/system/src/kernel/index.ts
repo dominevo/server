@@ -295,6 +295,7 @@ export type {
 } from './moleculer/node-registry.js'
 export {
   callRegisterNodeWithRetry,
+  NODE_DECLARATION_INVALID_TYPE,
   buildNodeManifest,
   hubServerVersionOf,
 } from './moleculer/register-node-client.js'

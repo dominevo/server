@@ -39,10 +39,14 @@ import { ServiceBroker } from 'moleculer'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   __resetRemotePrivilegeObservationForTests,
+  buildCoreCapService,
   CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+  isCoreServiceCall,
   observeRemotePrivilegeRefused,
+  REMOTE_PRIVILEGE_ALLOWLIST,
   setRemotePrivilegeLogSink,
 } from '../api/trpc/core-cap-bridge.js'
+import { HttpRequestCensus } from '../api/trpc/http-request-census.js'
 import { AGENT_DECLARED_CAPABILITIES } from '../agent/agent-declared-capabilities.js'
 import { AGENT_RUNTIME_ADDON_ID, agentRuntimeManifestEntry } from '../agent/agent-update-service.js'
 import { createForwardToHub } from '../agent/forward-to-hub.js'
@@ -58,6 +62,8 @@ import {
 import { hubAddonService } from '../core/moleculer/hub-addon-service.js'
 import { MoleculerService } from '../core/moleculer/moleculer.service.js'
 import type { StreamProbeService } from '../core/streaming/stream-probe.service.js'
+import { coreCallersInSource } from './support/core-callers.js'
+import { answersLogLines, realProcedures, whoCallsRouter } from './support/core-router.js'
 import { manifestsOnTheHub, shippedManifests } from './support/shipped-manifests.js'
 
 const mesh = vi.hoisted(() => {
@@ -795,6 +801,320 @@ describe('what a certified agent can claim', () => {
     await expect(
       hub.broker.call('$hub.getAddonConfig', { addonId: 'local-auth' }),
     ).resolves.toEqual({})
+  })
+
+  describe('a core call another node makes through the forward (planning#1559)', () => {
+    const census = new HttpRequestCensus()
+    const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+    const corePaths = realProcedures()
+      .filter(({ type }) => type !== 'subscription')
+      .map(({ path }) => path)
+      .filter((path) => !path.startsWith('auth.'))
+      .filter((path) => isCoreServiceCall(path.split('.')[0] ?? '', path.split('.')[1] ?? ''))
+    const forward = (path: string, more: object = {}, options: object = {}): Promise<unknown> => {
+      const [namespace = '', method = ''] = path.split('.')
+      const params = { capName: kebab(namespace), method, args: {}, ...more }
+      return agent.call(HUB_CAP_FWD_ACTION, params, options)
+    }
+
+    beforeAll(async () => {
+      hub.registerCoreCapService(
+        buildCoreCapService(whoCallsRouter(), census, {
+          ownNodeId: mesh.hubNodeId,
+          deviceScopeLookup: {
+            getAncestors: () => [],
+            getType: () => null,
+            getLocation: () => null,
+          },
+        }),
+      )
+      await agent.waitForServices(['$core-caps'], 10_000)
+    })
+
+    const NOTIFICATION_UPDATES = ['addons.updatePackage', 'serverManagement.applyServerUpdate']
+    /** `REFUSAL_LOG_KEYS_PER_SCOPE`: distinct lines of one node in a window. */
+    const LINES_PER_NODE = 20
+
+    /** What addons on agents call through the hub, beside the paths of the grant list. */
+    const CALLED_BY_AGENTS = [
+      'integrations.adoptInstanceRows',
+      'integrations.update',
+      'streamProbe.probe',
+      'streamProbe.probeField',
+      'networkQuality.getDeviceStats',
+      'capabilities.getCapability',
+      'nodes.directory',
+      'nodes.getNodeAddons',
+      'nodes.listAddonEventKinds',
+      'serverManagement.getServerPackageStatus',
+      'clusterUpdate.getClusterUpdateJob',
+    ]
+
+    it('every path the addons of an agent call today still answers, as the node that called', async () => {
+      await registerAddons(['recorder'])
+      expect(CALLED_BY_AGENTS.filter((path) => !corePaths.includes(path))).toEqual([])
+      expect(CALLED_BY_AGENTS.filter((path) => REMOTE_PRIVILEGE_ALLOWLIST.has(path))).toEqual([])
+      for (const path of [...CALLED_BY_AGENTS, ...REMOTE_PRIVILEGE_ALLOWLIST]) {
+        const answer = forward(path, { callerAddonId: 'recorder' })
+        await expect(answer, path).resolves.toBe(`node:${agentId}`)
+      }
+      const reported = warn.mock.calls.map(([, extras]) => Reflect.get(Object(extras), 'meta'))
+      expect(reported.map((meta) => meta.path)).toEqual(CALLED_BY_AGENTS)
+      expect(reported[0]).toEqual({
+        nodeId: agentId,
+        principal: `node:${agentId}`,
+        path: CALLED_BY_AGENTS[0],
+        addonId: 'recorder',
+        addonBelieved: true,
+      })
+    })
+
+    /**
+     * What acts on the installation: installs, updates, restarts, deploys. The verbs pick them out of
+     * the real router, so a new one is refused here or named in `OWN_RULE`.
+     */
+    const ACTS_ON_THE_INSTALLATION =
+      /^(addons|nodes|serverManagement|clusterUpdate)\.(un)?(install|update|apply|rollback|restart|deploy|shutdown|reload|retry|start|cancel)/
+    const OWN_RULE: Readonly<Record<string, string>> = {
+      'addons.updatePackage': 'pipeline-analytics, the update button of a notification, only',
+      'serverManagement.applyServerUpdate':
+        'pipeline-analytics, the update button of a notification, only',
+      'addons.restartAddon': 'BaseAddon, after a setting that needs a restart: its own addon only',
+      'addons.applyAutoUpdateToAll': 'a setting',
+    }
+    /**
+     * Every other way to the log store: by the name of the method, or by lines in its answer. A new
+     * one is refused here or named in `NOT_THE_LOG_STORE`.
+     */
+    const logPaths = corePaths.filter(
+      (path) =>
+        /[lL]ogs?(ging|Level)?(?![a-z])/.test(path.split('.')[1] ?? '') || answersLogLines(path),
+    )
+    const NOT_THE_LOG_STORE: Readonly<Record<string, string>> = {
+      'system.getLoggingSettings': 'the levels, not the lines; on the grant of the direct calls',
+      'system.setLoggingSettings': 'a setting',
+      'nodes.setProcessLogLevel': 'a setting',
+    }
+    const refusedPaths = corePaths.filter(
+      (path) =>
+        /^(logs|addonSettingsRaw)\./.test(path) ||
+        (logPaths.includes(path) && !(path in NOT_THE_LOG_STORE)) ||
+        (ACTS_ON_THE_INSTALLATION.test(path) && !(path in OWN_RULE)),
+    )
+
+    it('SECURITY: what acts on the installation, the log store and raw settings are refused', async () => {
+      await registerAddons(['recorder'])
+      expect(Object.keys(OWN_RULE).filter((path) => !corePaths.includes(path))).toEqual([])
+      expect(Object.keys(NOT_THE_LOG_STORE).filter((path) => !logPaths.includes(path))).toEqual([])
+      expect(refusedPaths).toEqual(
+        expect.arrayContaining([
+          'logs.query',
+          'system.readLogs',
+          'addons.getLogs',
+          'nodes.restartNode',
+        ]),
+      )
+      for (const path of refusedPaths) {
+        for (const capName of [path.split('.')[0], kebab(path.split('.')[0] ?? '')]) {
+          const answer = forward(path, { capName, callerAddonId: 'recorder' })
+          await expect(answer, path).rejects.toMatchObject({
+            code: 403,
+            type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+            data: { reason: 'operator-method-is-hub-only', nodeId: agentId },
+          })
+        }
+        // The hub's own runners are served as before.
+        const [namespace = '', method = ''] = path.split('.')
+        const own = runner.callOut({ capName: kebab(namespace), method, args: {} })
+        await expect(own, path).resolves.toBe('mesh')
+      }
+      expect(warn).toHaveBeenCalledTimes(refusedPaths.length)
+    })
+
+    it('SECURITY: the names a node makes up fill neither the log nor the memory of the hub', async () => {
+      const names = Array.from({ length: LINES_PER_NODE * 3 }, (_, i) => `made-up-${i}`)
+      for (const capName of ['logs', 'addon-settings-raw', 'user-management']) {
+        for (const name of names) {
+          const answer = agent.call(HUB_CAP_FWD_ACTION, { capName, method: name, args: {} })
+          await expect(answer, `${capName}.${name}`).rejects.toMatchObject({ code: 403 })
+        }
+      }
+      expect(warn).toHaveBeenCalledTimes(LINES_PER_NODE)
+      // They hide nothing either: a refusal with a name the hub knows has its own lines.
+      for (const path of [...NOTIFICATION_UPDATES, 'addons.restartAddon', 'nodes.restartNode']) {
+        await expect(forward(path, { args: { version: '1.2.3' } }), path).rejects.toMatchObject({
+          code: 403,
+        })
+        expect(Reflect.get(Object(warn.mock.lastCall?.[1]), 'meta'), path).toMatchObject({ path })
+      }
+    })
+
+    it('the refusals are those paths and no others', async () => {
+      await registerAddons(['recorder'])
+      const ofOneAddon = ['addons.restartAddon', ...NOTIFICATION_UPDATES]
+      const open = corePaths.filter(
+        (path) => !refusedPaths.includes(path) && !ofOneAddon.includes(path),
+      )
+      expect(open.length).toBeGreaterThan(CALLED_BY_AGENTS.length)
+      for (const path of open) {
+        const answer = forward(path, { callerAddonId: 'recorder' })
+        await expect(answer, path).resolves.toBe(`node:${agentId}`)
+      }
+    })
+
+    it('no addon that may run on an agent calls a path refused here', () => {
+      const callers = coreCallersInSource(refusedPaths)
+      const onAgents = new Set([...PLACED.map(({ id }) => id), ...AGENT_INFRA])
+      expect(callers.filter(({ addonId }) => addonId === null || onAgents.has(addonId))).toEqual([])
+      // The scan sees something: these two run on the hub only.
+      expect(callers.map(({ addonId }) => addonId).sort()).toEqual(['composer', 'core-blocks'])
+    })
+
+    it('SECURITY: an update is carried for the button of a notification, and for nothing else', async () => {
+      await registerAddons(['recorder', 'pipeline-analytics'])
+      const button: Readonly<Record<string, object>> = {
+        'addons.updatePackage': { name: '@dominevo/addon-recorder' },
+        'serverManagement.applyServerUpdate': {},
+      }
+      for (const path of NOTIFICATION_UPDATES) {
+        const update = (callerAddonId: string | undefined, more: object): Promise<unknown> =>
+          forward(path, {
+            args: { ...button[path], ...more },
+            ...(callerAddonId ? { callerAddonId } : {}),
+          })
+        await expect(update('pipeline-analytics', {}), path).resolves.toBe(`node:${agentId}`)
+        const refused: ReadonlyArray<readonly [string | undefined, object]> = [
+          ['pipeline-analytics', { version: '1.2.3' }],
+          ['pipeline-analytics', { version: 'latest' }],
+          ['pipeline-analytics', { acknowledgeRefusals: true }],
+          ['pipeline-analytics', { addedLater: 1 }],
+          ['recorder', {}],
+          // On agents, but this node did not register it.
+          ['net-tools', {}],
+          [undefined, {}],
+        ]
+        for (const [caller, more] of refused) {
+          await expect(
+            update(caller, more),
+            JSON.stringify([path, caller, more]),
+          ).rejects.toMatchObject({
+            code: 403,
+            type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+            data: { reason: 'not-a-notification-update', nodeId: agentId },
+          })
+        }
+        // A button names the node to update, and that is carried too.
+        await expect(
+          update('pipeline-analytics', { nodeId: mesh.hubNodeId }),
+          `${path} on the hub`,
+        ).resolves.toBe(`node:${agentId}`)
+        // Another node is named the same way: where that call goes is the routing's to say.
+        const other = await update('pipeline-analytics', { nodeId: 'agent-other' }).catch(
+          (err: unknown) => err,
+        )
+        expect(Reflect.get(Object(other), 'type'), path).not.toBe(CORE_CAP_REMOTE_FORBIDDEN_TYPE)
+      }
+    })
+
+    it('the buttons of a notification send what is carried, and no other addon asks', () => {
+      const calls = coreCallersInSource(NOTIFICATION_UPDATES)
+      expect(calls.map(({ addonId, path, inputKeys }) => [addonId, path, inputKeys])).toEqual([
+        ['pipeline-analytics', 'addons.updatePackage', ['name', 'nodeId']],
+        ['pipeline-analytics', 'serverManagement.applyServerUpdate', ['nodeId']],
+      ])
+    })
+
+    it('SECURITY: an addon restarts itself through the forward, and no other addon', async () => {
+      const mixed = shippedManifests().find(
+        (d) => PLACED.includes(d) && MIXED_RUNNERS.has(resolveRunnerId(d, d.id)),
+      )
+      await registerAddons(['recorder', 'terminal', 'motion-wasm', ...(mixed ? [mixed.id] : [])])
+      const restart = (callerAddonId: string | undefined, args: object): Promise<unknown> =>
+        forward('addons.restartAddon', { args, ...(callerAddonId ? { callerAddonId } : {}) })
+      const allowed: ReadonlyArray<readonly [string, object]> = [
+        ['recorder', { addonId: 'recorder' }],
+        // A grouped addon is stamped with its runner.
+        ['detection', { addonId: 'motion-wasm' }],
+        ...(mixed ? [[resolveRunnerId(mixed, mixed.id), { addonId: mixed.id }] as const] : []),
+      ]
+      for (const [caller, args] of allowed) {
+        await expect(restart(caller, args), caller).resolves.toBe(`node:${agentId}`)
+      }
+      const refused: ReadonlyArray<readonly [string | undefined, object]> = [
+        ['recorder', { addonId: 'terminal' }],
+        ['recorder', { addonId: 'local-auth' }],
+        ['recorder', {}],
+        ['recorder', { addonId: 'recorder', nodeId: 'agent-other' }],
+        ['detection', { addonId: 'recorder' }],
+        ['local-auth', { addonId: 'local-auth' }],
+        // On agents, but this node did not register it.
+        ['net-tools', { addonId: 'net-tools' }],
+        [undefined, { addonId: 'recorder' }],
+      ]
+      for (const [caller, args] of refused) {
+        await expect(restart(caller, args), JSON.stringify([caller, args])).rejects.toMatchObject({
+          code: 403,
+          type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+          data: { reason: 'not-its-own-addon', nodeId: agentId },
+        })
+      }
+    })
+
+    it('one line per node, addon and path; a call of the hub itself is no line', async () => {
+      await registerAddons(['recorder', 'terminal'])
+      for (const callerAddonId of ['recorder', 'recorder', 'terminal', 'terminal']) {
+        await forward('nodes.directory', { callerAddonId })
+      }
+      await forward('nodes.directory')
+      await forward('nodes.topology', { callerAddonId: 'recorder' })
+      await expect(hub.broker.call('$core-caps.nodes.getNodeAddons')).resolves.toBe('mesh')
+      expect(
+        warn.mock.calls.map(([, extras]) => Reflect.get(Object(extras), 'meta').addonId),
+      ).toEqual(['recorder', 'terminal', 'not stated'])
+    })
+
+    it('the census counts it for the node that sent it, with its addon', async () => {
+      await registerAddons(['recorder'])
+      census.arm(60_000)
+      await forward('nodes.directory', { callerAddonId: 'recorder' })
+      expect(census.snapshot().groups.map(({ principal }) => principal)).toEqual([
+        `node:${agentId} via $hub-cap-fwd recorder`,
+      ])
+    })
+
+    it('SECURITY: the node is the one that sent the call, whatever the call says', async () => {
+      const claim = { nodeId: mesh.hubNodeId, addonId: 'recorder', addonBelieved: true }
+      const said = { meta: { forwardedFrom: { ...claim, nodeId: 'agent-other' } } }
+      await expect(
+        forward('nodes.directory', { forwardedFrom: claim, args: { forwardedFrom: claim } }, said),
+      ).resolves.toBe(`node:${agentId}`)
+      // Directly, the claim opens nothing and changes no name, nor what is written about the call.
+      warn.mockClear()
+      census.arm(60_000)
+      await expect(agent.call('$core-caps.nodes.topology', {}, said)).resolves.toBe(
+        `node:${agentId}`,
+      )
+      await expect(
+        agent.call('$core-caps.nodes.directory', {}, { meta: { forwardedFrom: claim } }),
+      ).rejects.toMatchObject({ type: CORE_CAP_REMOTE_FORBIDDEN_TYPE })
+      await expect(agent.call('$core-caps.nodes.directory', {}, said)).rejects.toMatchObject({
+        type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+      })
+      const written = [census.snapshot().groups.map((g) => g.principal), warn.mock.calls]
+      expect(written[0]).not.toEqual([])
+      expect(JSON.stringify(written)).not.toContain('agent-other')
+      // A child of the hub writes it into the frame itself: it stays the hub's own call.
+      const channel: { request(frame: object): Promise<unknown> } = Reflect.get(runner, 'channel')
+      const fromChild = await channel.request({
+        kind: 'cap-call-out',
+        capName: 'nodes',
+        method: 'directory',
+        args: { forwardedFrom: said.meta.forwardedFrom },
+        forwardedFrom: said.meta.forwardedFrom,
+        meta: said.meta,
+      })
+      expect(fromChild).toBe('mesh')
+    })
   })
 
   it.each([

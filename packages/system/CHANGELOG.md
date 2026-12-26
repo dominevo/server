@@ -326,6 +326,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People who are not administrators can list, add, change, test and delete their own notifiers
 - A person who is not an administrator cannot aim a notifier at an address of their choice; a failed test gives them a fixed reason
 - A person who changes where a notifier sends types its saved passwords and tokens again; what the notifiers addon says when it fails no longer reaches a person
+- The hub knows which node a call passed on for an agent came from, not only that the hub passed it on
+- Another node can no longer read the recent events of the cluster, and a call the hub keeps refusing is one line in the log with a count
+- A node builds its registration anew at every attempt, so the hub gets what the node offers now and not what it offered when the attempts began
 
 ### Removed
 

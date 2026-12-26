@@ -34,7 +34,7 @@ import { EventBusService } from '../events/event-bus.service'
 import { LoggingService } from '../logging/logging.service'
 import { NotificationServiceWrapper } from '../notification/notification-wrapper.service'
 import { ToastServiceWrapper } from '../notification/toast-wrapper.service'
-import type { RootRestartUpdate } from '../../server-root/index.js'
+import { requestedVersionRefusal, type RootRestartUpdate } from '../../server-root/index.js'
 import type { UpdateAvailablePayload } from '../update-availability-emitter.js'
 import { UpdateAvailabilityEmitter } from '../update-availability-emitter.js'
 import type { IUpdateAvailabilityStore } from '../update-availability-store.js'
@@ -454,6 +454,7 @@ export class AddonPackageService {
 
   /** Install an addon from npm registry */
   async installFromNpm(name: string, version?: string): Promise<{ name: string; version: string }> {
+    assertRequestedVersion(version)
     await this.assertInstallable(name, version)
     this.requireInstaller()
     this.logger.info(`installFromNpm: ${name}@${version ?? 'latest'}`, {
@@ -927,6 +928,7 @@ export class AddonPackageService {
     name: string,
     version?: string,
   ): Promise<{ buffer: Buffer; version: string; filename: string }> {
+    assertRequestedVersion(version)
     const registry = process.env['DOMINEVO_NPM_REGISTRY']
     const resolvedVersion = await resolveNpmVersion(
       name,
@@ -1263,6 +1265,10 @@ export class AddonPackageService {
         requiresRestart: false,
         error: `Package "${name}" is not a valid npm package name`,
       }
+    }
+    const versionRefusal = requestedVersionRefusal(version)
+    if (versionRefusal !== null) {
+      return { success: false, version: '', requiresRestart: false, error: versionRefusal }
     }
     const frameworkRefusal = this.refuseExcludedFramework(name)
     if (frameworkRefusal) return frameworkRefusal
@@ -2739,11 +2745,18 @@ function readResolvedPackageManifest(packageName: string): Record<string, unknow
   return null
 }
 
+/** Throws on a requested version that is neither a version nor a dist-tag. */
+function assertRequestedVersion(version: string | undefined): void {
+  const refusal = requestedVersionRefusal(version)
+  if (refusal !== null) throw new Error(refusal)
+}
+
 /**
- * Resolve a version specifier (`'latest'`, semver tag, exact) to a concrete
+ * Resolve a version specifier (`'latest'`, dist-tag, exact) to a concrete
  * version string via `npm view <pkg>@<spec> version`. Returns the spec as-is
  * when `npm view` is unavailable or fails — better to attempt the install
- * than to block.
+ * than to block. The caller has judged the spec: what comes back is a version
+ * or a tag, never another kind of package spec.
  */
 async function resolveNpmVersion(
   packageName: string,

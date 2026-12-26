@@ -1,4 +1,5 @@
 import type { ServiceSchema } from 'moleculer'
+import { type ForwardOrigin, readForwardOrigin } from '../transport/hub-cap-forward.js'
 import { deserializeTypedArrays } from './typed-array-serde.js'
 
 /**
@@ -8,9 +9,10 @@ import { deserializeTypedArrays } from './typed-array-serde.js'
  * shape is the same one-site narrowing `moleculer.service.ts` applies to the
  * broker.
  *
- * `nodeID` and `caller` are read for ATTRIBUTION only — never for a gate. A
- * mesh call has no HTTP request behind it, so without them the in-process plane
- * of the transport census could name a plane but never a caller.
+ * A mesh call has no HTTP request behind it, so without `nodeID` and `caller` the
+ * in-process plane of the transport census could name a plane but never a caller.
+ * `nodeID` is the transport's word and the hub's bridge decides on it (D802);
+ * `caller` is for attribution only.
  */
 interface ActionContext {
   readonly params?: unknown
@@ -18,6 +20,8 @@ interface ActionContext {
   readonly nodeID?: unknown
   /** The action or event that issued the call, when Moleculer knows one. */
   readonly caller?: unknown
+  /** Travels with the request, so its content is the immediate caller's word. */
+  readonly meta?: unknown
 }
 
 /**
@@ -28,6 +32,11 @@ interface ActionContext {
 export interface CoreCapCallOrigin {
   readonly nodeId: string | null
   readonly caller: string | null
+  /**
+   * For a call the hub re-issued for another node: that node. It is true only when `nodeId` is the
+   * hub itself; in the call of any other node it is that node's own claim. Absent when not stated.
+   */
+  readonly forwardedFrom?: ForwardOrigin
 }
 
 /**
@@ -57,9 +66,9 @@ export interface CoreCapAction {
   /**
    * Invoke the underlying tRPC procedure with a trusted mesh context.
    *
-   * `origin` is diagnostics only — the transport census uses it to name the
-   * caller of an in-process call, which has no request and therefore no other
-   * identity. No implementation may gate on it.
+   * `origin` names the caller of an in-process call, which has no request and
+   * therefore no other identity. Decide on `origin.nodeId` only, and on
+   * `origin.forwardedFrom` only when that node is the hub.
    */
   readonly invoke: (input: unknown, origin: CoreCapCallOrigin) => Promise<unknown> | unknown
 }
@@ -111,7 +120,12 @@ export function createCoreCapService(options: CoreCapServiceOptions): ServiceSch
 
 /** Structural read of the calling node/action. Anything unrecognised is `null`. */
 function readOrigin(ctx: ActionContext): CoreCapCallOrigin {
-  return { nodeId: asName(ctx.nodeID), caller: asName(ctx.caller) }
+  const forwardedFrom = readForwardOrigin(ctx.meta)
+  return {
+    nodeId: asName(ctx.nodeID),
+    caller: asName(ctx.caller),
+    ...(forwardedFrom !== null ? { forwardedFrom } : {}),
+  }
 }
 
 function asName(value: unknown): string | null {

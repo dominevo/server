@@ -82,14 +82,10 @@ describe('buildNodeManifest', () => {
 describe('callRegisterNodeWithRetry', () => {
   it('returns once the hub acks on the first attempt', async () => {
     const { broker, calls } = brokerStub(['ok'])
-    await callRegisterNodeWithRetry(
-      broker as never,
-      {
-        nodeId: 'hub/x',
-        addons: [],
-      },
-      { baseDelayMs: 1, target: 'hub' },
-    )
+    await callRegisterNodeWithRetry(broker as never, () => ({ nodeId: 'hub/x', addons: [] }), {
+      baseDelayMs: 1,
+      target: 'hub',
+    })
     expect(calls).toHaveLength(1)
     expect(calls[0]?.action).toBe('$hub.registerNode')
     // Pinned to the hub — undirected discovery is not enough on the TLS mesh.
@@ -98,14 +94,10 @@ describe('callRegisterNodeWithRetry', () => {
 
   it('retries until the hub acks (terminates on the real condition, not a fixed count)', async () => {
     const { broker, calls } = brokerStub(['fail', 'fail', 'ok'])
-    await callRegisterNodeWithRetry(
-      broker as never,
-      {
-        nodeId: 'hub/x',
-        addons: [],
-      },
-      { baseDelayMs: 1, target: 'hub' },
-    )
+    await callRegisterNodeWithRetry(broker as never, () => ({ nodeId: 'hub/x', addons: [] }), {
+      baseDelayMs: 1,
+      target: 'hub',
+    })
     expect(calls).toHaveLength(3)
   })
 
@@ -113,26 +105,65 @@ describe('callRegisterNodeWithRetry', () => {
     const { broker, calls } = brokerStub(['ok'])
     await callRegisterNodeWithRetry(
       broker as never,
-      {
-        nodeId: 'dev-agent-0/grp',
-        addons: [],
-      },
+      () => ({ nodeId: 'dev-agent-0/grp', addons: [] }),
       { baseDelayMs: 1, target: 'agent', targetNodeId: 'dev-agent-0' },
     )
     expect(calls[0]?.action).toBe('$agent.registerNode')
   })
 
+  it('a manifest that cannot be built this time is built again at the next attempt', async () => {
+    const broker = { call: async () => ({ ok: true }) }
+    const failed: unknown[] = []
+    let built = 0
+    const manifestNow = (): { nodeId: string; addons: [] } => {
+      if (++built === 1) throw new Error('not readable yet')
+      return { nodeId: 'a', addons: [] }
+    }
+    await expect(
+      callRegisterNodeWithRetry(broker, manifestNow, {
+        baseDelayMs: 1,
+        target: 'hub',
+        onAttemptFailed: (err) => failed.push(err),
+      }),
+    ).resolves.toEqual({ ok: true })
+    expect(failed).toEqual([new Error('not readable yet')])
+  })
+
+  it('a declaration found invalid is not sent again; any other refusal is, built anew', async () => {
+    const sent: unknown[] = []
+    const answers = [
+      Object.assign(new Error('offline'), { type: 'SERVICE_NOT_AVAILABLE' }),
+      Object.assign(new Error('not valid at "addons"'), { type: 'NODE_DECLARATION_INVALID' }),
+    ]
+    const broker = {
+      call: async (_action: string, params: unknown) => {
+        sent.push(params)
+        const answer = answers[sent.length - 1]
+        if (answer !== undefined) throw answer
+        return { ok: true }
+      },
+    }
+    let built = 0
+    await expect(
+      callRegisterNodeWithRetry(broker, () => ({ nodeId: `build-${++built}`, addons: [] }), {
+        baseDelayMs: 1,
+        target: 'hub',
+      }),
+    ).rejects.toMatchObject({ type: 'NODE_DECLARATION_INVALID' })
+    expect(sent).toEqual([
+      { nodeId: 'build-1', addons: [] },
+      { nodeId: 'build-2', addons: [] },
+    ])
+  })
+
   it('stops retrying when aborted', async () => {
     const { broker } = brokerStub(['fail', 'fail', 'fail', 'fail', 'fail'])
     const ac = new AbortController()
-    const p = callRegisterNodeWithRetry(
-      broker as never,
-      {
-        nodeId: 'hub/x',
-        addons: [],
-      },
-      { baseDelayMs: 5, target: 'hub', signal: ac.signal },
-    )
+    const p = callRegisterNodeWithRetry(broker as never, () => ({ nodeId: 'hub/x', addons: [] }), {
+      baseDelayMs: 5,
+      target: 'hub',
+      signal: ac.signal,
+    })
     ac.abort()
     await expect(p).rejects.toThrow(/abort/i)
   })
@@ -148,11 +179,9 @@ describe('hubServerVersionOf', () => {
 
   it('callRegisterNodeWithRetry resolves with the ack', async () => {
     const broker = { call: async () => ({ ok: true, hubServerVersion: '1.2.650' }) }
-    const ack = await callRegisterNodeWithRetry(
-      broker,
-      { nodeId: 'a', addons: [] },
-      { target: 'hub' },
-    )
+    const ack = await callRegisterNodeWithRetry(broker, () => ({ nodeId: 'a', addons: [] }), {
+      target: 'hub',
+    })
     expect(hubServerVersionOf(ack)).toBe('1.2.650')
   })
 })

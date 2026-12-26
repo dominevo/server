@@ -90,6 +90,8 @@ import {
   coreCallRefusal,
   isCoreServiceCall,
   remoteForwardRefusal,
+  remoteRestartRefusal,
+  remoteUpdateRefusal,
   remoteUnstampedRefusal,
 } from '../../api/trpc/core-cap-bridge.js'
 import { CapabilityService } from '../capability/capability.service'
@@ -369,6 +371,23 @@ export class MoleculerService {
   private stampRefusalOf(nodeId: string, runnerId: string): string | null {
     const placements = this.hubAddonPlacements?.() ?? []
     return agentStampRefusal(this.nodeRegistry, placements, nodeId, runnerId)
+  }
+
+  /**
+   * Is `claimedCaller` of `nodeId` the addon `addonId`, by its own id or by the runner it lives in?
+   * The addon is judged and not the runner, whose id is not believed when it also hosts a hub-only
+   * addon ({@link isMixedRunner}).
+   */
+  private isCallerTheAddon(
+    nodeId: string | null,
+    claimedCaller: string | undefined,
+    addonId: string,
+  ): boolean {
+    if (nodeId === null || claimedCaller === undefined) return false
+    const placement = this.hubAddonPlacements?.().find((addon) => addon.addonId === addonId)
+    if (placement === undefined) return false
+    if (claimedCaller !== addonId && claimedCaller !== placement.runnerId) return false
+    return this.stampRefusalOf(nodeId, addonId) === null
   }
 
   /** Another node reads the config of an addon it may speak for, never the hub's own settings. */
@@ -798,6 +817,17 @@ export class MoleculerService {
             senderNodeId !== null && this.isOwnNode(senderNodeId)
               ? null
               : remoteUnstampedRefusal(capName, method, senderNodeId),
+          // An addon of an agent may restart itself, never another, and an update is asked for by
+          // the button of a notification (planning#1559).
+          refuseAddon: (senderNodeId, call) => {
+            if (senderNodeId !== null && this.isOwnNode(senderNodeId)) return null
+            const speaksFor = (addonId: string): boolean =>
+              this.isCallerTheAddon(senderNodeId, call.claimedCaller, addonId)
+            return (
+              remoteRestartRefusal(senderNodeId, call, speaksFor) ??
+              remoteUpdateRefusal(senderNodeId, call, speaksFor)
+            )
+          },
           // The agent stamps WHO is calling (its child's runner id) into the
           // envelope (D787). Believe it only when the hub's own manifests place
           // that addon on agents and the sender registered it (D1267).

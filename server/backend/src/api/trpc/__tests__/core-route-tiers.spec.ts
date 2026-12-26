@@ -6,7 +6,8 @@
  */
 import { authorize, CORE_ROUTE_TIERS, METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
-import { buildAppRouter, type RouterServices } from '../trpc.router.js'
+import { inertRouterServices } from '../../../__tests__/support/core-router.js'
+import { buildAppRouter } from '../trpc.router.js'
 
 /** Routes anyone may call: `publicProcedure`, never reaching the matcher. */
 const PUBLIC_CORE_ROUTES: ReadonlySet<string> = new Set<string>([
@@ -36,22 +37,8 @@ const PUBLIC_CORE_ROUTES: ReadonlySet<string> = new Set<string>([
   'auth.pollSignInApproval',
 ])
 
-/** Documented test boundary: the builders only store the services, never call them at build time. */
-function inertServices(): RouterServices {
-  const inert: unknown = new Proxy(function inertTarget() {}, {
-    get: (_t, prop) => (prop === 'then' || typeof prop === 'symbol' ? undefined : inert),
-    apply: () => inert,
-  })
-  const services: unknown = new Proxy(
-    {},
-    { get: (_t, prop) => (prop === 'configService' ? { get: () => 'x' } : inert) },
-  )
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
-  return services as RouterServices
-}
-
 function procedurePaths(): readonly string[] {
-  const router = buildAppRouter(inertServices())
+  const router = buildAppRouter(inertRouterServices())
   return Object.keys(router._def.procedures)
 }
 

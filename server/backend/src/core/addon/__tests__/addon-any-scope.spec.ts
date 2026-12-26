@@ -205,4 +205,17 @@ describe('addon packages from any npm scope (planning#868)', () => {
       expect(await sweepFetches(undefined)).toBeGreaterThan(0)
     })
   })
+
+  it('SECURITY: no door of the service takes a version that is no version and no tag', async () => {
+    const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
+    for (const version of ['npm:other@1.0.0', 'https://example.com/x.tgz', '../x', '>=1']) {
+      await expect(build().installFromNpm(NAME, version)).rejects.toThrow(/not a version/)
+      await expect(build().packPackage(NAME, version)).rejects.toThrow(/not a version/)
+      await expect(build().updatePackage(NAME, version)).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining('not a version'),
+      })
+    }
+    expect(asked).not.toHaveBeenCalled()
+  })
 })

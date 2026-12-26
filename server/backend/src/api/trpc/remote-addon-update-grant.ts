@@ -58,7 +58,7 @@ function readRequest(input: unknown): UpdateRequest | null {
 function decide(
   callerNodeId: string,
   input: unknown,
-  deps: RemoteUpdateGrantDeps,
+  deps: Pick<RemoteUpdateGrantDeps, 'hubInstalledVersion'>,
 ): RemoteUpdateDecision & { readonly detail: Record<string, string> } {
   const request = readRequest(input)
   if (request === null) {
@@ -92,6 +92,15 @@ function decide(
     }
   }
   return { allowed: true, reason: null, detail }
+}
+
+/** The decision alone: nothing is written. For a call that is observed, not judged. */
+export function remoteUpdateWouldBeAllowed(
+  callerNodeId: string,
+  input: unknown,
+  deps: Pick<RemoteUpdateGrantDeps, 'hubInstalledVersion'>,
+): boolean {
+  return decide(callerNodeId, input, deps).allowed
 }
 
 /** Decide, audit, and return the decision. */
