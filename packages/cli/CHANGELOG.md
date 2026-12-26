@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue marks deviceHistory.listSeries and query as readable by a person for the devices they were granted
+
 ## [0.1.88] - 2026-12-25
 
 ### Changed

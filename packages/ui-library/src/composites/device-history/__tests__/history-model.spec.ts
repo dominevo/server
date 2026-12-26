@@ -10,6 +10,7 @@ import {
   occupancyLines,
   stateRow,
 } from '../history-model'
+import { historyLanes } from '../history-lanes'
 
 const info = (
   key: string,
@@ -287,6 +288,24 @@ describe('stateRow — enum durations', () => {
     expect(row.totals.get('idle')).toBe(1.25 * H)
     expect(row.totals.get('running')).toBe(0.75 * H)
     expect(row.segments.map((s) => s.state)).toEqual(['running', 'idle'])
+  })
+
+  it('takes the states from the points when the hub gives no list, and leaves out a blank word', () => {
+    const r = result('1h', [
+      { t: 0, state: 'running', states: { idle: 0.25 * H, running: 0.75 * H } },
+    ])
+    const of = (values: readonly string[] | null): readonly string[] =>
+      stateRow(info('cap:x.state', { kind: 'enum', values }), r, 0, H).states
+    expect(of(null)).toEqual(['idle', 'running'])
+    expect(of(['idle', '', 'running'])).toEqual(['idle', 'running'])
+  })
+
+  it('does not ask for a series whose words are withheld, nor makes a lane of it', () => {
+    const word = info('cap:enum-sensor.value', { kind: 'enum', wordsWithheld: true })
+    const charts = groupDeviceSeries([word], (n) => n).flatMap((s) => s.charts)
+    expect(charts).toHaveLength(1)
+    expect(chartKeys(charts)).toEqual([])
+    expect(historyLanes(charts, (u) => u ?? '')).toEqual([])
   })
 
   it('turns raw boolean points into changes, starting at the held state', () => {

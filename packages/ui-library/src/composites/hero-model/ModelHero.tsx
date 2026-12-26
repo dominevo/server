@@ -63,7 +63,7 @@ export function ModelHero({
   const hasLocation = useHasLocationBinding(deviceId)
 
   const run = useCallback(
-    (call: HeroCall, action: HeroAction | null): void => {
+    (call: HeroCall, action: Pick<HeroAction, 'confirm'> | null, onCancel?: () => void): void => {
       const show = (message: string): Promise<void> | undefined =>
         alert?.({ title: labels.callFailed, message, variant: 'danger' })
       void (async () => {
@@ -76,7 +76,10 @@ export function ModelHero({
               confirmLabel: copy.confirm,
               variant: action.confirm === 'press' ? 'default' : 'danger',
             })
-            if (!ok) return
+            if (!ok) {
+              onCancel?.()
+              return
+            }
           }
           const nodeId = bindings.data?.entries.find((e) => e.capName === call.cap)?.providerNodeId
           setBusy(true)

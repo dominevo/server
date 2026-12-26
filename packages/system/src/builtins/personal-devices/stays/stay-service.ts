@@ -9,6 +9,7 @@ import {
   type PersonalDeviceMovement,
   type Place,
   type Stay,
+  mayReadPositions,
   positionPastCut,
 } from '@dominevo/types'
 import { personalDeviceError } from '../personal-device-errors.js'
@@ -163,7 +164,7 @@ export class StayService {
   private async gate(deviceId: number, caller: CapCaller): Promise<PastView> {
     const owner = await this.ports.ownerOf(deviceId)
     if (owner === null) throw personalDeviceError('not-found', deviceId)
-    if (!caller.isAdmin && owner !== caller.userId) throw personalDeviceError('not-owner', deviceId)
+    if (!mayReadPositions(caller, owner)) throw personalDeviceError('not-owner', deviceId)
     if (caller.isAdmin) return { whole: true, cutMs: null }
     return {
       whole: false,

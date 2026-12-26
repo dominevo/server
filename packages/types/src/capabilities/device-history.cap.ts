@@ -89,8 +89,18 @@ const SeriesInfoSchema = z.object({
   unit: z.string().nullable(),
   displayName: z.string(),
   source: z.enum(['cap', 'addon', 'derived']),
-  /** `enum`: the value of each ordinal (index = ordinal); `null` for every other kind. */
+  /**
+   * `enum`: the value of each ordinal (index = ordinal); `null` for every other kind. The list is
+   * learned over the WHOLE hub, so a non-administrator gets the declared values only: a learned one
+   * is `''` at its position, and a key that declares no list answers `null` (its points name the
+   * states this device was in).
+   */
   values: z.array(z.string()).readonly().nullable(),
+  /**
+   * `true`: the values of this series are free text (an address, a network name), kept for
+   * administrators, and `query` refuses this caller. Say so rather than draw it empty.
+   */
+  wordsWithheld: z.literal(true).optional(),
   firstTs: z.number(),
   lastTs: z.number(),
 })
@@ -106,7 +116,11 @@ const QueryPointSchema = z.object({
   twMean: z.number().nullable(),
   min: z.number(),
   max: z.number(),
-  /** `null` is unknown, never zero (D393). For an `enum` series: the ordinal of {@link state}. */
+  /**
+   * `null` is unknown, never zero (D393). For an `enum` series: the ordinal of {@link state}. A
+   * non-administrator gets no ordinal (`null`, and 0 in `min` / `max`) for a key that declares no
+   * list of values: it would count, and match, the words of other devices.
+   */
   last: z.number().nullable(),
   /**
    * The increase over the point: a `counter`'s growth since the previous point

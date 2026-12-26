@@ -297,9 +297,31 @@ ROUTING key, and `nodeId: 'agent-a'` used to send the read to that agent,
 which hosts no device-history. `queryMany` (admin) answers up to 24 reads
 (`{ deviceId | forNodeId, key, scope? }`) over one window, in order, one entry
 per item (`{ ok: true, result } | { ok: false, error }`). Its device ids are
-nested, where the check cannot see them, so it stays an administrator read; a chart
-widget on a dashboard opens it, which is why only an administrator may place one
-(`CHART_PROBE` in `server/backend/src/auth/person-device-reach.ts`).
+nested, where the check cannot see them, so it stays an administrator read. Only an
+administrator may place a chart widget on a dashboard, because that right is asked of
+`queryMany` (`CHART_PROBE` in `server/backend/src/auth/person-device-reach.ts`). It is a
+choice: the chart itself falls back to `query` and would draw for a person.
+
+### What a person is answered
+
+An administrator, and an addon's own call (no caller), read everything. Anyone else
+(`packages/system/src/builtins/device-history/query/person-view.ts`):
+
+- **No word of another device.** The value list of an `enum` key is learned over the
+  whole hub. A person gets the values the capability declares, a learned one blank
+  (`''`) at its position. A key that declares no list answers `values: null` and no
+  ordinal in its points: the points name the states this device was in.
+- **Positions are the owner's.** The series of `location` and `presence` are read by the
+  owner of the device and by administrators, those of a device nobody owns by
+  administrators. The rule is the one of the stays (`mayReadPositions` in
+  `packages/types/src/device/position-owner-since.ts`): `listSeries` leaves the series
+  out, `query` answers FORBIDDEN. After a change of owner the past is cut as well (D1250).
+- **Free text is not given.** An `enum` key with no declared list that is not a position
+  (`enum-sensor.value`: an address, a network name) carries `wordsWithheld: true` in
+  `listSeries`, and `query` answers FORBIDDEN. A client says that only an administrator
+  can read it; it draws neither an empty chart nor an error.
+- **One total of rows.** A call reads at most 5000 rows of a tier over ALL the scopes of
+  the key, so `auto` picks a coarser tier sooner, and `truncated` says when it was cut.
 
 `query` with `resolution: 'auto'` picks the finest tier whose retention covers
 `from` and whose point count fits `maxPoints` (a rollup tier by

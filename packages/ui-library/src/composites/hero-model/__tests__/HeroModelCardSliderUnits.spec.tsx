@@ -4,7 +4,7 @@
  * display unit, the same resolution a row uses. A release lands on the cap's
  * own step, so a °F thumb does not store a fraction of a °C.
  */
-import type { HeroAction, HeroCall } from '@dominevo/types'
+import type { HeroCall } from '@dominevo/types'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -21,10 +21,10 @@ vi.mock('../../../generated/system-hooks', async (importOriginal) => ({
 
 import { UnitPreferencesProvider } from '../../../contexts/unit-preferences'
 import { CardDisplaySubjectProvider } from '../card-display-subject'
-import { HeroModelCard } from '../HeroModelCard'
+import { type HeroCardHost, HeroModelCard } from '../HeroModelCard'
 import { MEDIA_FEATURES, MEDIA_SLICE, TEST_LABELS, buildModel } from './fixtures'
 
-type Run = (call: HeroCall, action: HeroAction | null) => void
+type Run = HeroCardHost['run']
 
 function isRecord(value: unknown): value is { readonly [key: string]: unknown } {
   return typeof value === 'object' && value !== null

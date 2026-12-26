@@ -52,6 +52,8 @@ export interface DragValue {
   readonly shown: number
   readonly move: (value: number) => void
   readonly commit: () => void
+  /** The released value was not sent (a question answered no): the served one is shown at once. */
+  readonly reset: () => void
   readonly sliderProps: DragSliderProps
 }
 
@@ -104,6 +106,11 @@ export function useDragValue({
     commitRef.current(current.value)
   }, [])
 
+  const reset = useCallback((): void => {
+    localRef.current = null
+    setLocal(null)
+  }, [])
+
   // The hand may leave the input before letting go; the input then never sees
   // the pointerup. Listen on the window while moving so the release commits.
   const moving = local?.phase === 'moving'
@@ -122,6 +129,7 @@ export function useDragValue({
     shown,
     move,
     commit,
+    reset,
     sliderProps: {
       value: shown,
       onChange: (event) => move(Number(event.currentTarget.value)),

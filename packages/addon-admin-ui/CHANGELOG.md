@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The position and tilt sliders of a garage, a gate and a door ask before they move
+
 ## [0.1.178] - 2026-12-25
 
 ### Changed

@@ -41,6 +41,7 @@ import {
 } from '../device-controls/control-panel'
 import { useAlertIfAvailable, useConfirmIfAvailable } from '../confirm-dialog'
 import { callHeroAction } from '../hero-model/call-hero-action'
+import { confirmCopy } from '../hero-model/confirm-copy'
 import { type HeroLang, pickText } from '../hero-model/hero-model-view'
 import {
   type ReadingDisplaySubject,
@@ -106,6 +107,8 @@ interface RowWrite {
   readonly call: HeroCall
   readonly controlId: string
   readonly value: number | string
+  /** The question asked before it is sent; absent = none. */
+  readonly confirm?: HeroConfirm
 }
 
 /** The kinds of control a row edits inline. */
@@ -120,6 +123,8 @@ interface RowControlProps {
   readonly run: (action: HeroAction) => void
   /** Whether a confirmation can be asked here (a dialog provider is mounted). */
   readonly canConfirm: boolean
+  /** A question about a value is open: nothing else is sent. */
+  readonly asking: boolean
 }
 
 const controlKeyOf = (control: HeroControl): string =>
@@ -137,6 +142,7 @@ function RowControl({
   write,
   run,
   canConfirm,
+  asking,
 }: RowControlProps): ReactNode {
   const t = useUiText()
   const lang = useHeroLang()
@@ -180,10 +186,12 @@ function RowControl({
       })
       const unit = shown.unit ?? (control.unit === '' ? undefined : control.unit)
       const step = control.step === null ? undefined : shown.toShown(control.step)
+      const question = control.kind === 'slider' ? control.confirm : undefined
       return (
         <NumericControl
           value={shown.toShown(base)}
-          busy={false}
+          busy={question !== undefined && (asking || !canConfirm)}
+          commitWhenDone={question !== undefined}
           {...(step === undefined ? {} : { step })}
           {...(control.kind === 'slider'
             ? { min: shown.toShown(control.min), max: shown.toShown(control.max) }
@@ -196,6 +204,7 @@ function RowControl({
               call: withValue(control.call, control.valueArg, value),
               controlId: control.id,
               value,
+              ...(question === undefined ? {} : { confirm: question }),
             })
           }}
         />
@@ -244,61 +253,6 @@ function RowControl({
           }
         />
       )
-  }
-}
-
-/**
- * The words of the confirmation an action asks first (`HeroAction.confirm`): the keys the
- * device card's host uses (`deviceHero.model.confirm.*`), so row and card ask the same thing.
- */
-// i18n-ignore-start: English fallbacks of the deviceHero.model.confirm* catalog keys
-const CONFIRM_COPY: Readonly<
-  Record<
-    HeroConfirm,
-    {
-      readonly key: string
-      readonly title: string
-      readonly message: string
-      readonly confirm: string
-    }
-  >
-> = {
-  'off-while-running': {
-    key: 'deviceHero.model.confirmOff',
-    title: 'Turn off while running?',
-    message: 'The device is running. Cutting its power now interrupts what it is doing.',
-    confirm: 'Turn off',
-  },
-  unlock: {
-    key: 'deviceHero.model.confirm.unlock',
-    title: 'Unlock?',
-    message: 'The lock will open.',
-    confirm: 'Unlock',
-  },
-  install: {
-    key: 'deviceHero.model.confirm.install',
-    title: 'Install the update?',
-    message: 'The device may restart and be unavailable for a while.',
-    confirm: 'Install',
-  },
-  press: {
-    key: 'deviceHero.model.confirm.press',
-    title: 'Run it now?',
-    message: 'The device acts as soon as you confirm.',
-    confirm: 'Run',
-  },
-}
-// i18n-ignore-end
-
-function confirmCopy(
-  kind: HeroConfirm,
-  t: (key: string, fallback: string) => string,
-): { readonly title: string; readonly message: string; readonly confirm: string } {
-  const copy = CONFIRM_COPY[kind]
-  return {
-    title: t(`${copy.key}.title`, copy.title),
-    message: t(`${copy.key}.message`, copy.message),
-    confirm: t(`${copy.key}.confirm`, copy.confirm),
   }
 }
 
@@ -354,7 +308,24 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
     },
     [alert, client, device.id, refetch, t],
   )
-  const write = useCallback(
+  /** The model's question; no dialog to ask it in counts as a no. */
+  const ask = useCallback(
+    async (kind: HeroConfirm): Promise<boolean> => {
+      if (confirm === undefined) return false
+      const copy = confirmCopy(kind, t)
+      return confirm({
+        title: copy.title,
+        message: copy.message,
+        confirmLabel: copy.confirm,
+        variant: kind === 'press' ? 'default' : 'danger',
+      })
+    },
+    [confirm, t],
+  )
+  const [asking, setAsking] = useState(false)
+  /** Counts the refusals: a control drawn anew shows the real value again. */
+  const [refusals, setRefusals] = useState(0)
+  const put = useCallback(
     (w: RowWrite): void => {
       setPending({ controlId: w.controlId, value: w.value })
       void send(w.call).finally(() =>
@@ -363,24 +334,28 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
     },
     [send],
   )
+  const write = useCallback(
+    (w: RowWrite): void => {
+      const { confirm: question } = w
+      if (question === undefined) {
+        put(w)
+        return
+      }
+      setAsking(true)
+      void ask(question)
+        .then((ok) => (ok ? put(w) : setRefusals((n) => n + 1)))
+        .finally(() => setAsking(false))
+    },
+    [ask, put],
+  )
   const run = useCallback(
     (action: HeroAction): void => {
       void (async () => {
-        if (action.confirm !== null) {
-          if (confirm === undefined) return
-          const copy = confirmCopy(action.confirm, t)
-          const ok = await confirm({
-            title: copy.title,
-            message: copy.message,
-            confirmLabel: copy.confirm,
-            variant: action.confirm === 'press' ? 'default' : 'danger',
-          })
-          if (!ok) return
-        }
+        if (action.confirm !== null && !(await ask(action.confirm))) return
         await send(action.call)
       })()
     },
-    [confirm, send, t],
+    [ask, send],
   )
   if (stage.status !== 'ok') return null
   const { primary, extras, statusLine } = stage.row
@@ -398,13 +373,14 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
   }
   const rows = controls.map((control) => (
     <RowControl
-      key={controlKeyOf(control)}
+      key={`${controlKeyOf(control)}:${String(refusals)}`}
       control={control}
       device={device}
       pending={pending}
       write={write}
       run={run}
       canConfirm={confirm !== undefined}
+      asking={asking}
     />
   ))
   // A child row (`kinds`) sizes the control itself: a compact slot only when there is one.

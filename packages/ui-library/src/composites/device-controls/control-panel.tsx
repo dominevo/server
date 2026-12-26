@@ -1,7 +1,7 @@
 import { Select } from '../../primitives/select'
 import { useUiText } from '../../contexts/ui-text'
 import { useOptionalSystem } from '../../contexts/system-context.js'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
 import { cn } from '../../lib/cn.js'
@@ -77,6 +77,11 @@ export interface NumericControlProps {
    *  stepper output are formatted with `value.toFixed(precision)`. Does not
    *  constrain the stored value — display only. */
   readonly precision?: number
+  /**
+   * Send what is typed on Enter or on leaving the field, not at each digit: for a value that asks
+   * before it is sent. Default false.
+   */
+  readonly commitWhenDone?: boolean
 }
 
 /** A number typed in, with − / + steps; shared by the control panel and the hero row. */
@@ -89,6 +94,7 @@ export function NumericControl({
   max,
   step,
   precision,
+  commitWhenDone = false,
 }: NumericControlProps): ReactNode {
   const t = useUiText()
   const [draft, setDraft] = useState<string>(formatNumeric(value, precision))
@@ -104,8 +110,12 @@ export function NumericControl({
     return result
   }
 
+  // With `commitWhenDone`, only what was typed and not sent yet is sent: Enter, then the blur, is one.
+  const typed = useRef(false)
   const commit = (): void => {
-    if (!busy && valid) onCommit(clamp(draftNum))
+    if (busy || !valid || (commitWhenDone && !typed.current)) return
+    typed.current = false
+    onCommit(clamp(draftNum))
   }
 
   return (
@@ -136,6 +146,8 @@ export function NumericControl({
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value)
+          typed.current = true
+          if (commitWhenDone) return
           const parsed = Number(e.target.value)
           if (e.target.value !== '' && !Number.isNaN(parsed)) {
             if (!busy) onCommit(clamp(parsed))
