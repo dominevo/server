@@ -162,6 +162,20 @@ it('a list of numbers has no command, with or without the number', () => {
   expect(within(screen.getByRole('listitem')).queryByRole('button')).toBeNull()
 })
 
+it('a device that has a colour and is not lit is a ring in it, not a grey icon (planning#1639)', () => {
+  const waits = (id: number): DeviceTile => ({ ...lampOff(id), tone: 'heat', lit: false })
+  const { container, unmount } = draw({ read: ok(found([101])), tileOf: waits })
+  expect(container.querySelector('.ring-heat.text-heat')).not.toBeNull()
+  expect(container.querySelector('.bg-heat-fill')).toBeNull()
+  unmount()
+  const works = draw({
+    read: ok(found([101])),
+    tileOf: (id) => ({ ...waits(id), lit: true }),
+  }).container
+  expect(works.querySelector('.bg-heat-fill')).not.toBeNull()
+  expect(works.querySelector('.ring-heat')).toBeNull()
+})
+
 describe('a command', () => {
   const press = () => fireEvent.click(within(screen.getByRole('listitem')).getByRole('button'))
 

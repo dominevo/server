@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- On the dashboards a thermostat that waits keeps the colour of its mode as a ring instead of turning grey
+
 ## [0.1.185] - 2026-12-26
 
 ### Changed

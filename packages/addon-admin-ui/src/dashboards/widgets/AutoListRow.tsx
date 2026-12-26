@@ -9,7 +9,7 @@ import type { AutoRow } from '../data/pressed-rows'
 import { numberText } from './number-text'
 import { isNumeric, KIND_ICONS, type RuleKind } from './rule-texts'
 import { ControlsHidden, NotReadLink } from './TileCard'
-import { TONE_FILL, useIcon } from './TileFrame'
+import { TONE_FILL, toneClass, useIcon } from './TileFrame'
 import { mainAction } from './tile-controls'
 import { useTileCommands } from './use-tile-commands'
 
@@ -87,7 +87,10 @@ function DeviceRow({
   const Icon = offline ? CloudOff : row.value !== null ? KIND_ICONS[kind] : own
   const waiting = row.pressed && tile.state === stateBefore
   const lit = tile.lit === true && tile.tone !== 'muted' && !waiting
-  const tone = row.value !== null ? numberTone(kind, row.value) : lit ? tile.tone : 'muted'
+  const paint =
+    row.value !== null
+      ? TONE_FILL[numberTone(kind, row.value)]
+      : toneClass(waiting ? 'muted' : tile.tone, lit)
   const state = offline ? t('dashboards.tile.offline') : (tile.value?.text ?? tile.stateText.text)
   const said =
     row.value === null
@@ -97,7 +100,7 @@ function DeviceRow({
       : `${numberText(row.value, number.decimals, i18n.language)} ${number.unit}`.trim()
   return (
     <li className={cn(ROW, row.pressed && !lit && 'opacity-60')} data-pressed={row.pressed}>
-      <span className={cn('grid size-7 shrink-0 place-items-center rounded-md', TONE_FILL[tone])}>
+      <span className={cn('grid size-7 shrink-0 place-items-center rounded-md', paint)}>
         <Icon className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">

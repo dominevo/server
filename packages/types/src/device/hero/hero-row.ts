@@ -68,6 +68,8 @@ export const HeroRowModelSchema = z.object({
   state: HeroStateSchema,
   stateAssumed: z.boolean(),
   look: StateLookSchema,
+  /** As on the hero model: solid in the tone of `look`, or the colour alone. Absent = an older server. */
+  lit: z.boolean().optional(),
   scene: HeroSceneSchema,
   /** Joined by " · ": the state (or what is playing), then the facts. */
   statusLine: z.array(HeroTextSchema),
@@ -267,6 +269,7 @@ export function projectDeviceRow(model: Draft<HeroModel>): Draft<HeroRowModel> {
     state: model.state,
     stateAssumed: model.stateAssumed,
     look: model.look,
+    ...(model.lit === undefined ? {} : { lit: model.lit }),
     scene: model.scene,
     statusLine: statusLineOf(model, trailing),
     primary,

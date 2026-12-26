@@ -77,6 +77,26 @@ export const PLUG_SLICES: Record<string, unknown> = {
   'power-meter': { power: 38, energy: 2.1, lastFetchedAt: NOW },
 }
 
+/** A climate device that names its modes; `mode` and `action` are the test's. */
+export const CLIMATE_SLICE: Record<string, unknown> = {
+  mode: 'off',
+  action: 'off',
+  availableModes: ['off', 'heat', 'cool', 'auto', 'dry', 'fan_only'],
+  fanMode: '',
+  availableFanModes: [],
+  preset: '',
+  availablePresets: [],
+  target: 21,
+  targetHigh: null,
+  targetLow: null,
+  targetHumidity: null,
+  currentTemp: 20.9,
+  currentHumidity: null,
+  swingVertical: null,
+  swingHorizontal: null,
+  lastFetchedAt: 1,
+}
+
 export const MEDIA_SLICE: Record<string, unknown> = {
   state: 'playing',
   stateSource: 'reported',

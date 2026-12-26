@@ -254,6 +254,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -754,6 +755,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": null,
@@ -895,6 +897,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -1224,6 +1227,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "pet-fountain",
           "mode": null,
@@ -1372,6 +1376,7 @@
           "background": "heat-rise",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "heat-rise",
@@ -1853,6 +1858,7 @@
           "background": "heat-rise",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "plug",
           "mode": "auto",
@@ -2014,6 +2020,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -2386,6 +2393,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "heater",
           "mode": "fan",
@@ -2558,6 +2566,7 @@
           "background": "sky",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "sky",
@@ -2939,6 +2948,7 @@
           "background": "sky",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "weather",
           "mode": null,
@@ -3079,6 +3089,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -3419,6 +3430,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "pet-fountain",
           "mode": "closed",
@@ -3538,6 +3550,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -3919,6 +3932,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "siren",
           "mode": "fan",
@@ -4080,6 +4094,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -4361,6 +4376,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "control-dial",
           "mode": null,
@@ -4475,6 +4491,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -4789,6 +4806,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "fan",
           "mode": null,
@@ -4925,6 +4943,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -5278,6 +5297,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "sensor-sparkline",
           "mode": "fan",
@@ -5415,6 +5435,7 @@
           "background": "glow",
           "animation": "glow"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "glow",
@@ -5827,6 +5848,7 @@
           "background": "glow",
           "animation": "glow"
         },
+        "lit": true,
         "scene": {
           "id": "light",
           "mode": null,
@@ -5967,6 +5989,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -6288,6 +6311,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "lock",
           "mode": null,
@@ -6402,6 +6426,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -6745,6 +6770,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "siren",
           "mode": "open",
@@ -6861,6 +6887,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -7185,6 +7212,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "sensor-sparkline",
           "mode": null,
@@ -7285,6 +7313,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -7659,6 +7688,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "weather",
           "mode": "closed",
@@ -7821,6 +7851,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -8147,6 +8178,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "pet-fountain",
           "mode": null,
@@ -8378,6 +8410,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -8780,6 +8813,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "alarm",
           "mode": "closed",
@@ -8884,6 +8918,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -9179,6 +9214,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "event-stream",
           "mode": null,
@@ -9313,6 +9349,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -9670,6 +9707,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "generic",
           "mode": "closed",
@@ -10016,6 +10054,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -10368,6 +10407,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": null,
@@ -10514,6 +10554,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -10869,6 +10910,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "control-dial",
           "mode": "auto",
@@ -11017,6 +11059,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -11340,6 +11383,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "plug",
           "mode": null,
@@ -11455,6 +11499,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "artwork",
           "url": "idle",
@@ -11761,6 +11806,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "presence",
           "mode": null,
@@ -11880,6 +11926,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -12139,6 +12186,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "thermostat",
           "mode": null,
@@ -12276,6 +12324,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -12635,6 +12684,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "event-stream",
           "mode": null,
@@ -12773,6 +12823,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -13058,6 +13109,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "ac",
           "mode": null,
@@ -13231,6 +13283,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -13581,6 +13634,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "washer",
           "mode": "cool",
@@ -13732,6 +13786,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -14053,6 +14108,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "light",
           "mode": null,
@@ -14168,6 +14224,7 @@
           "background": "glow",
           "animation": "halo"
         },
+        "lit": false,
         "background": {
           "kind": "artwork",
           "url": "dhw",
@@ -14471,6 +14528,7 @@
           "background": "glow",
           "animation": "halo"
         },
+        "lit": false,
         "scene": {
           "id": "alarm",
           "mode": null,
@@ -14713,6 +14771,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -15026,6 +15085,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": null,
@@ -15130,6 +15190,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -15468,6 +15529,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "event-stream",
           "mode": "open",
@@ -15602,6 +15664,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -15975,6 +16038,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "sensor-sparkline",
           "mode": "paused",
@@ -16160,6 +16224,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -16496,6 +16561,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "plug",
           "mode": "closed",
@@ -16639,6 +16705,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "artwork",
           "url": "holiday",
@@ -17059,6 +17126,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "heater",
           "mode": "paused",
@@ -17218,6 +17286,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -17590,6 +17659,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "alarm",
           "mode": "heat",
@@ -17773,6 +17843,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -18138,6 +18209,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heater",
           "mode": "open",
@@ -18298,6 +18370,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -18637,6 +18710,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": false,
         "scene": {
           "id": "camera",
           "mode": "open",
@@ -18808,6 +18882,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -19175,6 +19250,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "plug",
           "mode": null,
@@ -19323,6 +19399,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -19691,6 +19768,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "scene": {
           "id": "generic",
           "mode": null,
@@ -19826,6 +19904,7 @@
           "background": "cool-fall",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "cool-fall",
@@ -20291,6 +20370,7 @@
           "background": "cool-fall",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "thermostat",
           "mode": "cool",
@@ -20455,6 +20535,7 @@
           "background": "glow",
           "animation": "glow"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "glow",
@@ -20812,6 +20893,7 @@
           "background": "glow",
           "animation": "glow"
         },
+        "lit": true,
         "scene": {
           "id": "plug",
           "mode": "heat",
@@ -20994,6 +21076,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -21351,6 +21434,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "scene": {
           "id": "event-stream",
           "mode": null,
@@ -21463,6 +21547,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -21804,6 +21889,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "plug",
           "mode": "closed",
@@ -21937,6 +22023,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -22201,6 +22288,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "camera",
           "mode": null,
@@ -22306,6 +22394,7 @@
           "background": "water",
           "animation": "wave"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "water",
@@ -22646,6 +22735,7 @@
           "background": "water",
           "animation": "wave"
         },
+        "lit": false,
         "scene": {
           "id": "control-dial",
           "mode": null,
@@ -22929,6 +23019,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "artwork",
           "url": "on",
@@ -23304,6 +23395,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": "closed",
@@ -23447,6 +23539,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -23785,6 +23878,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "siren",
           "mode": null,
@@ -23892,6 +23986,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -24204,6 +24299,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "scene": {
           "id": "weather",
           "mode": null,
@@ -24308,6 +24404,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -24565,6 +24662,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "button",
           "mode": null,
@@ -24715,6 +24813,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -25049,6 +25148,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": false,
         "scene": {
           "id": "vacuum",
           "mode": null,
@@ -25162,6 +25262,7 @@
           "background": "glow",
           "animation": "glow"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "glow",
@@ -25450,6 +25551,7 @@
           "background": "glow",
           "animation": "glow"
         },
+        "lit": true,
         "scene": {
           "id": "light",
           "mode": null,
@@ -25562,6 +25664,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -25933,6 +26036,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "light",
           "mode": null,
@@ -26119,6 +26223,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "artwork",
           "url": "holiday",
@@ -26518,6 +26623,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "weather",
           "mode": "playing",
@@ -26725,6 +26831,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -27032,6 +27139,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": false,
         "scene": {
           "id": "plug",
           "mode": null,
@@ -27138,6 +27246,7 @@
           "background": "water",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "water",
@@ -27514,6 +27623,7 @@
           "background": "water",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "weather",
           "mode": "open",
@@ -27651,6 +27761,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -27977,6 +28088,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "camera",
           "mode": "dry",
@@ -28133,6 +28245,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -28440,6 +28553,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "fan",
           "mode": "heat",
@@ -28585,6 +28699,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -28907,6 +29022,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "update",
           "mode": null,
@@ -29022,6 +29138,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -29340,6 +29457,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "event-stream",
           "mode": null,
@@ -29518,6 +29636,7 @@
           "background": "drum",
           "animation": "tumble"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "drum",
@@ -29833,6 +29952,7 @@
           "background": "drum",
           "animation": "tumble"
         },
+        "lit": true,
         "scene": {
           "id": "washer",
           "mode": null,
@@ -29953,6 +30073,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -30020,6 +30141,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "generic",
           "mode": "dry",
@@ -30105,6 +30227,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -30170,6 +30293,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "washer",
           "mode": null,
@@ -30249,6 +30373,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -30314,6 +30439,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "fan",
           "mode": null,
@@ -30486,6 +30612,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -30572,6 +30699,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "plug",
           "mode": null,
@@ -30669,6 +30797,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -30801,6 +30930,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "light",
           "mode": null,
@@ -30904,6 +31034,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -31007,6 +31138,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "presence",
           "mode": null,
@@ -31088,6 +31220,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -31168,6 +31301,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "alarm",
           "mode": null,
@@ -31250,6 +31384,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -31320,6 +31455,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": true,
         "scene": {
           "id": "fan",
           "mode": null,
@@ -31583,6 +31719,7 @@
           "background": "heat-rise",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "heat-rise",
@@ -32054,6 +32191,7 @@
           "background": "heat-rise",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": null,
@@ -32280,6 +32418,7 @@
           "background": "heat-rise",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "heat-rise",
@@ -32695,6 +32834,7 @@
           "background": "heat-rise",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": null,
@@ -32881,6 +33021,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "artwork",
           "url": "idle",
@@ -33350,6 +33491,7 @@
           "background": "plain",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "generic",
           "mode": "playing",
@@ -33640,6 +33782,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -34013,6 +34156,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "contact",
           "mode": null,
@@ -34245,6 +34389,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "background": {
           "kind": "state",
           "token": "plain",
@@ -34648,6 +34793,7 @@
           "background": "plain",
           "animation": "none"
         },
+        "lit": false,
         "scene": {
           "id": "heat-pump",
           "mode": null,
@@ -34849,6 +34995,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "alert-wash",
@@ -35299,6 +35446,7 @@
           "background": "alert-wash",
           "animation": "pulse"
         },
+        "lit": true,
         "scene": {
           "id": "heater",
           "mode": "fan",
@@ -35447,6 +35595,7 @@
           "background": "mist",
           "animation": "spin"
         },
+        "lit": true,
         "background": {
           "kind": "state",
           "token": "mist",
@@ -35683,6 +35832,7 @@
           "background": "mist",
           "animation": "spin"
         },
+        "lit": true,
         "scene": {
           "id": "fan",
           "mode": null,

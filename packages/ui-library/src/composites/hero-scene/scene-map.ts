@@ -23,43 +23,58 @@ const DIM: SceneVisual = visual('none', 'subtle')
 /** No backdrop: the scene's own illustration moves (or is held still) in the tone. */
 const still = (tone: SceneTone): SceneVisual => visual('none', tone, 'normal', { dim: false })
 
-function resolveAc(state: string): SceneVisual {
-  switch (state) {
-    case 'cool':
-      return visual('airflow', 'info', 'normal', { airflowMode: 'cool' })
-    case 'heat':
-      return visual('airflow', 'heat', 'normal', { airflowMode: 'heat' })
-    case 'dry':
-      return visual('airflow', 'info', 'slow', { airflowMode: 'dry' })
-    case 'fan':
-      return visual('airflow', 'muted', 'normal', { airflowMode: 'fan_only' })
-    case 'auto':
-      return visual('airflow', 'primary', 'normal', { airflowMode: 'auto' })
-    default:
-      return visual('airflow', 'subtle', 'slow', { airflowMode: 'off', dim: true })
+type AirflowMode = NonNullable<SceneVisual['airflowMode']>
+
+const AIRFLOW: Readonly<Record<string, AirflowMode>> = {
+  cool: 'cool',
+  heat: 'heat',
+  dry: 'dry',
+  fan: 'fan_only',
+  auto: 'auto',
+}
+
+const THERMOSTAT_MOVES: Readonly<Record<string, BackdropKind>> = { heat: 'rise', cool: 'fall' }
+
+/**
+ * A climate scene picks only the movement: its colour is the mode's and comes with the spec, from the
+ * hub (planning#1639, D1275). A device that waits keeps the colour and nothing moves.
+ */
+function resolveClimate(scene: 'ac' | 'thermostat', state: string, waits: boolean): SceneVisual {
+  const airflowMode = AIRFLOW[state]
+  if (airflowMode === undefined) {
+    return scene === 'ac'
+      ? visual('airflow', 'subtle', 'slow', { airflowMode: 'off', dim: true })
+      : DIM
   }
+  if (waits) return still('muted')
+  if (scene === 'ac') {
+    return visual('airflow', 'muted', state === 'dry' ? 'slow' : 'normal', { airflowMode })
+  }
+  return visual(THERMOSTAT_MOVES[state] ?? 'none', 'muted', 'normal', { dim: false })
 }
 
 /** Scene id + state → the one background animation for that state. */
 export function resolveSceneVisual(spec: HeroSceneSpec): SceneVisual {
   const state = spec.state ?? ''
   const on = !OFF_STATES.has(state)
-  const resolved = resolveByScene(spec.scene, state, on)
+  const resolved = resolveByScene(spec.scene, state, on, spec.lit === false)
   const speed = spec.speed ?? resolved.speed
   return { ...resolved, speed, tone: spec.tone ?? resolved.tone }
 }
 
-function resolveByScene(scene: HeroSceneId, state: string, on: boolean): SceneVisual {
+function resolveByScene(
+  scene: HeroSceneId,
+  state: string,
+  on: boolean,
+  waits: boolean,
+): SceneVisual {
   if (state === 'error' || state === 'fault' || state === 'jammed') {
     return visual('ripple', 'danger', 'fast')
   }
   switch (scene) {
     case 'ac':
-      return resolveAc(state)
     case 'thermostat':
-      if (state === 'heat') return visual('rise', 'heat')
-      if (state === 'cool') return visual('fall', 'info')
-      return DIM
+      return resolveClimate(scene, state, waits)
     case 'heat-pump':
       return on ? visual('rise', 'warning') : DIM
     case 'heater':

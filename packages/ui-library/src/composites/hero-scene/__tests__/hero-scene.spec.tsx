@@ -21,9 +21,6 @@ describe('scene selection', () => {
   })
 
   it.each([
-    ['ac', 'cool', 'airflow', 'info'],
-    ['ac', 'heat', 'airflow', 'heat'],
-    ['ac', 'fan', 'airflow', 'muted'],
     ['ac', 'off', 'airflow', 'subtle'],
     ['washer', 'run', 'drum', 'warning'],
     ['washer', 'off', 'none', 'subtle'],
@@ -41,7 +38,6 @@ describe('scene selection', () => {
     ['gateway', 'online', 'orbit', 'info'],
     ['gateway', 'offline', 'none', 'subtle'],
     ['heater', 'on', 'rise', 'heat'],
-    ['thermostat', 'heat', 'rise', 'heat'],
     ['heat-pump', 'on', 'rise', 'warning'],
     ['fan', 'on', 'fan', 'muted'],
     ['tv', 'on', 'breathe', 'info'],
@@ -49,6 +45,34 @@ describe('scene selection', () => {
     const v = resolveSceneVisual({ scene, state })
     expect(v.kind).toBe(kind)
     expect(v.tone).toBe(tone)
+  })
+
+  it.each([
+    ['ac', 'cool', 'airflow'],
+    ['ac', 'heat', 'airflow'],
+    ['ac', 'dry', 'airflow'],
+    ['ac', 'fan', 'airflow'],
+    ['ac', 'auto', 'airflow'],
+    ['thermostat', 'heat', 'rise'],
+    ['thermostat', 'cool', 'fall'],
+    ['thermostat', 'dry', 'none'],
+    ['thermostat', 'fan', 'none'],
+    ['thermostat', 'auto', 'none'],
+  ] as const)('%s / %s has no colour of its own: it is the one the hub sends (planning#1639)', (scene, state, kind) => {
+    expect(resolveSceneVisual({ scene, state })).toMatchObject({ kind, tone: 'muted' })
+    expect(resolveSceneVisual({ scene, state, tone: 'success', lit: true })).toMatchObject({
+      kind,
+      tone: 'success',
+      dim: false,
+    })
+  })
+
+  it.each([
+    'ac',
+    'thermostat',
+  ] as const)('%s keeps its colour and moves nothing while it waits', (scene) => {
+    const v = resolveSceneVisual({ scene, state: 'heat', tone: 'heat', lit: false })
+    expect(v).toMatchObject({ kind: 'none', tone: 'heat', dim: false })
   })
 
   it('an error state is a fast danger ripple on any scene', () => {
@@ -67,7 +91,7 @@ describe('scene selection', () => {
   })
 
   it('draws the backdrop kind on the node and the tone as a theme class', () => {
-    const { container } = render(<HeroScene scene="ac" state="heat" />)
+    const { container } = render(<HeroScene scene="ac" state="heat" tone="heat" />)
     expect(container.querySelector('[data-backdrop="airflow"]')).not.toBeNull()
     expect(container.querySelector('[data-scene="ac"]')?.className).toContain('text-heat')
   })

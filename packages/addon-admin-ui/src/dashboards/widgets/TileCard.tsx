@@ -7,7 +7,14 @@ import { createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import { TileControls } from './TileControls'
-import { IconTile, TileFrame, type TileFrameProps, TONE_FILL, useIcon } from './TileFrame'
+import {
+  IconTile,
+  TileFrame,
+  type TileFrameProps,
+  TONE_FILL,
+  toneClass,
+  useIcon,
+} from './TileFrame'
 import { shownControls } from './tile-controls'
 import { useElementSize } from './use-element-size'
 import { useTileCommands } from './use-tile-commands'
@@ -108,7 +115,6 @@ export function TileCard(props: TileCardProps): ReactNode {
     tile.state === 'unknown'
       ? (restingLine ?? t('dashboards.tile.unknown'))
       : knownLine(tile) || restingLine
-  const fill = TONE_FILL[lit ? tile.tone : 'muted']
   const accent = isResting(tile, lit) ? look?.accent : undefined
   const shown = shownControls(
     tile,
@@ -123,7 +129,9 @@ export function TileCard(props: TileCardProps): ReactNode {
         // The icon of a lock or a door shows a state: an unknown one is a question mark.
         <IconTile
           icon={unknown ? CircleHelp : icon}
-          className={unknown ? UNKNOWN_ICON : accent ? TONE_FILL[accent] : fill}
+          className={
+            unknown ? UNKNOWN_ICON : accent ? TONE_FILL[accent] : toneClass(tile.tone, lit)
+          }
         />
       }
       name={name}

@@ -4,7 +4,7 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tilesOf } from '../../__fixtures__/addon-widgets'
 import { widget } from '../../__fixtures__/documents'
 import { lampOff, lampOn, lockUnknown, offline } from '../../__fixtures__/tiles'
@@ -52,6 +52,28 @@ it('colours the icon at rest, never one that says something', () => {
   expect(isGreen(draw(offline(101), GREEN))).toBe(false)
   cleanup()
   expect(isGreen(draw({ ...lampOff(101), tone: 'danger' }, GREEN))).toBe(false)
+})
+
+describe('a device that has a colour and is not lit (planning#1639)', () => {
+  const waits: DeviceTile = { ...lampOff(101), state: 'idle', tone: 'heat', lit: false }
+
+  it('is a ring in its colour, not a grey icon', () => {
+    const drawn = draw(waits)
+    expect(drawn.querySelector('.ring-heat.text-heat')).not.toBeNull()
+    expect(drawn.querySelector('.bg-heat-fill')).toBeNull()
+  })
+
+  it('is filled in the same colour once it works', () => {
+    const drawn = draw({ ...waits, state: 'heat', lit: true })
+    expect(drawn.querySelector('.bg-heat-fill')).not.toBeNull()
+    expect(drawn.querySelector('.ring-heat')).toBeNull()
+  })
+
+  it('gives way to the colour chosen for the icon, as anything at rest does', () => {
+    const drawn = draw(waits, GREEN)
+    expect(isGreen(drawn)).toBe(true)
+    expect(drawn.querySelector('.ring-heat')).toBeNull()
+  })
 })
 
 it('hides the name but still reads it out', () => {
