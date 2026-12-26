@@ -59,6 +59,7 @@ import {
   toView,
   validateHeader,
 } from './records-rows.js'
+import { limitText } from '../sql-text.js'
 import { INDEX_KIND_AT, INDEX_KIND_DEVICE_AT, indexName, kindClause } from './records-sql.js'
 
 /** The row bounds of a kind whose retention is a ring, else null. */
@@ -833,7 +834,7 @@ export class RecordsEngine implements RecordsEngineOps {
     if (excess <= 0) return
     this.db
       .prepare(
-        `DELETE FROM records WHERE rid IN (SELECT rid FROM records INDEXED BY ${index} WHERE ${kindClause(k.kindId)}${where} ORDER BY at, rid LIMIT ${excess})`,
+        `DELETE FROM records WHERE rid IN (SELECT rid FROM records INDEXED BY ${index} WHERE ${kindClause(k.kindId)}${where} ORDER BY at, rid LIMIT ${limitText(excess)})`,
       )
       .run(...params)
   }
@@ -842,7 +843,7 @@ export class RecordsEngine implements RecordsEngineOps {
     if (!this.schemaReady) return { deleted: 0 }
     const batch = input.batch ?? RECORD_DELETE_BATCH
     const statement = this.db.prepare(
-      `DELETE FROM records WHERE rid IN (SELECT rid FROM records INDEXED BY records_expires WHERE expires_at IS NOT NULL AND expires_at < ? LIMIT ${batch})`,
+      `DELETE FROM records WHERE rid IN (SELECT rid FROM records INDEXED BY records_expires WHERE expires_at IS NOT NULL AND expires_at < ? LIMIT ${limitText(batch)})`,
     )
     let deleted = 0
     for (;;) {

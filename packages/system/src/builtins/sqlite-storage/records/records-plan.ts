@@ -20,6 +20,7 @@ import {
   type RecordWhereValue,
   UnindexedFilterError,
 } from '@dominevo/types'
+import { aggregateFunction, limitText } from '../sql-text.js'
 import {
   INDEX_KIND_AT,
   INDEX_KIND_DEVICE_AT,
@@ -255,7 +256,7 @@ export function planQuery(
     const select = [ROW_COLUMNS, ...keyExprs.map((e, i) => `${e} AS _k${i}`)].join(', ')
     const order = [...keyExprs, 'rid'].map((e) => `${e} ${dir}`).join(', ')
     return {
-      sql: `SELECT ${select} FROM records INDEXED BY "${indexName(kindId, where.index.name)}" WHERE ${clauses.join(' AND ')} ORDER BY ${order} LIMIT ${q.limit + 1}`,
+      sql: `SELECT ${select} FROM records INDEXED BY "${indexName(kindId, where.index.name)}" WHERE ${clauses.join(' AND ')} ORDER BY ${order} LIMIT ${limitText(q.limit + 1)}`,
       params,
       keyCount: keys.length,
       tag,
@@ -278,7 +279,7 @@ export function planQuery(
       params.push(...q.cursor.values)
     }
     return {
-      sql: `SELECT ${ROW_COLUMNS}, at AS _k0 FROM records INDEXED BY ${windowIndex(q)} WHERE ${clauses.join(' AND ')} ORDER BY at ${dir}, rid ${dir} LIMIT ${q.limit + 1}`,
+      sql: `SELECT ${ROW_COLUMNS}, at AS _k0 FROM records INDEXED BY ${windowIndex(q)} WHERE ${clauses.join(' AND ')} ORDER BY at ${dir}, rid ${dir} LIMIT ${limitText(q.limit + 1)}`,
       params,
       keyCount: 1,
       tag,
@@ -301,7 +302,7 @@ export function planQuery(
     params.push(q.cursor.values[0] ?? null)
   }
   return {
-    sql: `SELECT ${ROW_COLUMNS}, id AS _k0 FROM records WHERE ${clauses.join(' AND ')} ORDER BY id ${dir} LIMIT ${q.limit + 1}`,
+    sql: `SELECT ${ROW_COLUMNS}, id AS _k0 FROM records WHERE ${clauses.join(' AND ')} ORDER BY id ${dir} LIMIT ${limitText(q.limit + 1)}`,
     params,
     keyCount: 1,
     tag,
@@ -391,7 +392,7 @@ export function planAggregate(
     groupBy: q.groupBy,
   })
   if (where === null) throw new InvalidRecordError(`${kind}: aggregate has nothing to read`)
-  const fn = q.op.toUpperCase()
+  const fn = q.op === 'count' ? 'COUNT' : aggregateFunction(q.op)
   const value = q.field === undefined ? 'COUNT(*)' : `${fn}(${recordFieldExpr(q.field)})`
   // The group column is read as MIN(expr) over a GROUP BY expr: a bare `expr AS g` makes
   // SQLite load the table row to fill the "bare column" of the group, MIN() does not.
@@ -434,7 +435,7 @@ export function planDeleteWhere(
       ? `"${indexName(kindId, where.index.name)}"`
       : windowIndex({ deviceId: q.deviceId })
   return {
-    sql: `SELECT rid FROM records INDEXED BY ${index} WHERE ${clauses.join(' AND ')} LIMIT ${limit}`,
+    sql: `SELECT rid FROM records INDEXED BY ${index} WHERE ${clauses.join(' AND ')} LIMIT ${limitText(limit)}`,
     params,
   }
 }

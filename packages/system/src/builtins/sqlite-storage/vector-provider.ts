@@ -1,8 +1,13 @@
 import { createRequire } from 'node:module'
-import type { IScopedLogger, IVectorStoreProvider } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  type IVectorStoreProvider,
+  vectorStoreCapability,
+} from '@dominevo/types'
 import type { OwnedSqliteFile } from './owned-sqlite-file.js'
 import type { VectorInput, VectorOp, VectorOutput } from './file-host-protocol.js'
 import type { SqliteSettingsBackend } from './sqlite-settings-backend.js'
+import { StoreInputDoor } from './store-input.js'
 import { SqliteVecVectorIndex } from './vector-index-vec.js'
 
 /**
@@ -44,7 +49,10 @@ export function createVectorIndex(
  */
 export function vectorProviderOfOwnedFile(
   openEvents: () => Promise<OwnedSqliteFile>,
+  logger: IScopedLogger | null = null,
 ): IVectorStoreProvider {
+  const { methods } = vectorStoreCapability
+  const door = new StoreInputDoor('vector-store', logger)
   const call = async <K extends VectorOp>(
     op: K,
     input: VectorInput<K>,
@@ -53,15 +61,20 @@ export function vectorProviderOfOwnedFile(
     return file.vector(op, input)
   }
   return {
-    declareIndex: async (input) => call('declareIndex', input),
-    upsert: async (input) => call('upsert', input),
-    query: async (input) => call('query', input),
-    getByIds: async (input) => call('getByIds', input),
-    fetchByIds: async (input) => call('fetchByIds', input),
-    scan: async (input) => call('scan', input),
-    deleteByIds: async (input) => call('deleteByIds', input),
-    deleteByFilter: async (input) => call('deleteByFilter', input),
-    stats: async (input) => call('stats', input),
+    declareIndex: async (input) =>
+      call('declareIndex', door.parse('declareIndex', methods.declareIndex.input, input)),
+    upsert: async (input) => call('upsert', door.parse('upsert', methods.upsert.input, input)),
+    query: async (input) => call('query', door.parse('query', methods.query.input, input)),
+    getByIds: async (input) =>
+      call('getByIds', door.parse('getByIds', methods.getByIds.input, input)),
+    fetchByIds: async (input) =>
+      call('fetchByIds', door.parse('fetchByIds', methods.fetchByIds.input, input)),
+    scan: async (input) => call('scan', door.parse('scan', methods.scan.input, input)),
+    deleteByIds: async (input) =>
+      call('deleteByIds', door.parse('deleteByIds', methods.deleteByIds.input, input)),
+    deleteByFilter: async (input) =>
+      call('deleteByFilter', door.parse('deleteByFilter', methods.deleteByFilter.input, input)),
+    stats: async (input) => call('stats', door.parse('stats', methods.stats.input, input)),
   }
 }
 

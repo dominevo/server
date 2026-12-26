@@ -40,7 +40,9 @@ import {
   assertDeclarationIdentifiers,
   callerTableName,
   collectionRefusal,
+  isSafeIdentifier,
 } from './reserved-collections.js'
+import { aggregateFunction, defaultLiteral } from './sql-text.js'
 import { isImposedBound, resolveRowBound } from './query-bounds.js'
 import type { SqliteOpLabel } from './query-profiler.js'
 import { SqliteOpProfiler } from './query-profiler.js'
@@ -62,12 +64,6 @@ import {
   type TableSizeRow,
   toTableSizeRow,
 } from './table-sizes.js'
-
-/** A column default as a SQL literal; a quote in the text is doubled, so it stays text. */
-function sqlDefaultOf(value: string | number | boolean | null): string {
-  if (value === null) return 'NULL'
-  return typeof value === 'string' ? `'${value.replaceAll("'", "''")}'` : String(value)
-}
 
 /** What the backend remembers about a declared collection's shape. */
 interface DeclaredCollection {
@@ -1328,7 +1324,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
           `aggregate cannot read "${f.field}" on "${scoped}" — it is not a column of this collection, and answering without it would return a number that looks real`,
         )
       }
-      selects.push(`${f.op.toUpperCase()}(${col}) AS "a${i}"`)
+      selects.push(`${aggregateFunction(f.op)}(${col}) AS "a${i}"`)
     })
     const { whereSql, params } = compileFilter(filter, shape, 'measure', (v) =>
       this.serializeColumnValue(v),
@@ -2168,6 +2164,8 @@ export class SqliteSettingsBackend implements ISettingsBackend {
           keyColumns?: unknown
         }
         if (typeof d.primaryKey !== 'string' || !Array.isArray(d.columns)) continue
+        // These names are quoted into every later statement: a memo that holds an unsafe one is not used.
+        if (![d.primaryKey, ...d.columns].every(isSafeIdentifier)) continue
         this.declaredCollections.set(row.name, {
           primaryKey: d.primaryKey,
           columns: new Set(d.columns.filter((c): c is string => typeof c === 'string')),
@@ -2311,7 +2309,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
       if (col.notNull || compositeKey.has(col.name)) parts.push('NOT NULL')
       if (col.unique) parts.push('UNIQUE')
       if (col.defaultValue !== undefined) {
-        parts.push(`DEFAULT ${sqlDefaultOf(col.defaultValue)}`)
+        parts.push(`DEFAULT ${defaultLiteral(col.defaultValue)}`)
       }
       return parts.join(' ')
     })
@@ -2355,7 +2353,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
           const parts = [`"${col.name}" ${col.type}`]
           if (col.notNull) parts.push('NOT NULL')
           if (col.defaultValue !== undefined) {
-            parts.push(`DEFAULT ${sqlDefaultOf(col.defaultValue)}`)
+            parts.push(`DEFAULT ${defaultLiteral(col.defaultValue)}`)
           }
           this.getDb().exec(`ALTER TABLE "${table}" ADD COLUMN ${parts.join(' ')}`)
         }

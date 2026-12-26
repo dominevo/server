@@ -14,6 +14,8 @@ const QueryFilterSchema = z.object({
   /** NULL-safe exclusion of a SET — `whereNot` for more than one value. An
    *  empty list excludes nothing. See `QueryFilter.whereNotIn`. */
   whereNotIn: z.record(z.string(), z.array(z.unknown())).optional(),
+  /** A JSON-array column holds one of the values, or cannot answer. See `QueryFilter.whereJsonArrayAny`. */
+  whereJsonArrayAny: z.record(z.string(), z.array(z.unknown())).optional(),
   orderBy: z
     .object({
       field: z.string(),
@@ -31,9 +33,10 @@ const QueryFilterSchema = z.object({
  * meaning for a statement that rewrites a set, and accepting them would invite
  * a caller to believe `limit` bounds the damage. Every field is optional here
  * only so the shape stays composable — the implementation REJECTS a filter
- * that compiles to no predicate, because that is the whole collection.
+ * that compiles to no predicate, because that is the whole collection. An
+ * unknown key is REFUSED: dropping a predicate would widen the statement.
  */
-const MutationFilterSchema = z.object({
+const MutationFilterSchema = z.strictObject({
   where: z.record(z.string(), z.unknown()).optional(),
   whereIn: z.record(z.string(), z.array(z.unknown())).optional(),
   whereBetween: z.record(z.string(), z.tuple([z.unknown(), z.unknown()])).optional(),

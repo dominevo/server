@@ -215,7 +215,10 @@ export class SqliteSettingsAddon extends BaseAddon {
     })
     this.router = router
 
-    const vectorProvider = vectorProviderOfOwnedFile(() => router.recordsFileFor('events'))
+    const vectorProvider = vectorProviderOfOwnedFile(
+      () => router.recordsFileFor('events'),
+      this.ctx.logger.child('Vector'),
+    )
 
     const records = new RecordsProvider(router, this.ctx.logger.child('Records'))
     await records.init()

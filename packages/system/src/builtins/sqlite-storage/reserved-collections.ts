@@ -47,9 +47,14 @@ export function tableNameOf(namespace: string | undefined, collection: string): 
   return namespace ? `${namespace}:${collection}` : collection
 }
 
+/** Whether a name may be quoted into a statement. Anything but a string is not a name. */
+export function isSafeIdentifier(name: unknown): name is string {
+  return typeof name === 'string' && !UNSAFE_IDENTIFIER.test(name)
+}
+
 /** Why no caller may use this table name, or `null` when it may. */
 export function collectionRefusal(table: string): CollectionRefusalReason | null {
-  if (UNSAFE_IDENTIFIER.test(table)) return 'unsafe-identifier'
+  if (!isSafeIdentifier(table)) return 'unsafe-identifier'
   const folded = table.trim().toLowerCase()
   const reserved =
     RESERVED_NAMES.has(folded) || RESERVED_PREFIXES.some((prefix) => folded.startsWith(prefix))
@@ -66,15 +71,15 @@ export function callerTableName(namespace: string | undefined, collection: strin
 
 /** The column and index names of a declaration reach DDL as text: the same rule applies to them. */
 export function assertDeclarationIdentifiers(input: DeclareCollectionInput): void {
-  const names = [
+  const names: readonly unknown[] = [
     ...input.columns.map((column) => column.name),
     ...(input.primaryKey ?? []),
     ...(input.indexes ?? []).flatMap((index) => [index.name, ...index.columns]),
   ]
   const unsafe =
-    names.find((name) => UNSAFE_IDENTIFIER.test(name)) ??
+    names.find((name) => !isSafeIdentifier(name)) ??
     input.columns.find((column) => !COLUMN_TYPES.has(column.type))?.type
-  if (unsafe !== undefined) throw new ReservedCollectionError(unsafe, 'unsafe-identifier')
+  if (unsafe !== undefined) throw new ReservedCollectionError(String(unsafe), 'unsafe-identifier')
 }
 
 function stringField(value: unknown, key: string): string | undefined {

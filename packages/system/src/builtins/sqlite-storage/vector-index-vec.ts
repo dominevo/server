@@ -43,6 +43,7 @@ import {
   vectorIndexDimConflictError,
 } from '@dominevo/types'
 import type { SqliteOpLabel, SqliteOpProfiler } from './query-profiler.js'
+import { dimensionText } from './sql-text.js'
 import {
   PROMOTED_COLUMNS,
   type VectorFetchRow,
@@ -185,6 +186,10 @@ export class SqliteVecVectorIndex {
   }
 
   async declareIndex(index: string, dim: number, metric: VectorMetric): Promise<void> {
+    const dimension = dimensionText(dim)
+    if (tableFor(index) === registryTable) {
+      throw new Error(`vector-store: "${index}" is not an index name; its table is the registry`)
+    }
     const existing = this.specs.get(index)
     if (existing !== undefined && existing.dim !== dim) {
       throw vectorIndexDimConflictError(index, existing.dim, dim)
@@ -196,7 +201,7 @@ export class SqliteVecVectorIndex {
     this.db.exec(
       `CREATE VIRTUAL TABLE IF NOT EXISTS ${tableFor(index)} USING vec0(
          id TEXT PRIMARY KEY,
-         embedding float[${dim}] distance_metric=${metric === 'euclidean' ? 'L2' : 'cosine'},
+         embedding float[${dimension}] distance_metric=${metric === 'euclidean' ? 'L2' : 'cosine'},
          deviceId integer,
          timestamp integer,
          className text,

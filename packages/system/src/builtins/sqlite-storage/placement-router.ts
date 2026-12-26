@@ -33,7 +33,7 @@ import type {
   IDataStoreProvider,
   IScopedLogger,
 } from '@dominevo/types'
-import { DATA_STORE_DATABASES } from '@dominevo/types'
+import { DATA_STORE_DATABASES, dataStoreProviderCapability } from '@dominevo/types'
 import type { DataStoreInput, DataStoreOp, DataStoreOutput } from './file-host-protocol.js'
 import type { OwnedSqliteFile } from './owned-sqlite-file.js'
 import {
@@ -42,9 +42,18 @@ import {
   DuplicatePlacementError,
 } from './placement-errors.js'
 import { callerTableName, ReservedCollectionError } from './reserved-collections.js'
+import { StoreInputDoor } from './store-input.js'
 import { RefusalLog } from '../../kernel/refusal-log.js'
 
 /** Opens (creating it if needed) the file for a database id. Called at most once per id. */
+const METHODS = dataStoreProviderCapability.methods
+
+/** What every routed input names. */
+interface CollectionRef {
+  readonly namespace?: string | undefined
+  readonly collection: string
+}
+
 export type OpenDatabaseFile = (databaseId: DataStoreDatabase) => Promise<OwnedSqliteFile>
 
 export interface PlacementRouterOptions {
@@ -63,10 +72,12 @@ export class PlacementRouter implements IDataStoreProvider {
   private readonly open: OpenDatabaseFile
   private readonly logger: IScopedLogger
   private readonly refusals = new RefusalLog()
+  private readonly door: StoreInputDoor
 
   constructor(options: PlacementRouterOptions) {
     this.open = options.open
     this.logger = options.logger
+    this.door = new StoreInputDoor('settings-store', options.logger)
     for (const file of options.files) this.files.set(file.databaseId, file)
     this.rebuildPlacement()
   }
@@ -177,16 +188,15 @@ export class PlacementRouter implements IDataStoreProvider {
   }
 
   private async route<K extends DataStoreOp>(
-    namespace: string | undefined,
-    collection: string,
     op: K,
-    input: DataStoreInput<K>,
+    input: DataStoreInput<K> & CollectionRef,
   ): Promise<DataStoreOutput<K>> {
-    const table = this.tableFor(namespace, collection, op)
+    const table = this.tableFor(input.namespace, input.collection, op)
     return this.fileOf(this.databaseOf(table)).call(op, input)
   }
 
-  async declareCollection(input: DataStoreInput<'declareCollection'>): Promise<void> {
+  async declareCollection(sent: DataStoreInput<'declareCollection'>): Promise<void> {
+    const input = this.door.parse('declareCollection', METHODS.declareCollection.input, sent)
     const table = this.tableFor(input.namespace, input.collection, 'declareCollection')
     const target: DataStoreDatabase = input.database ?? 'settings'
     // A table that already lives in another file is refused — whether the
@@ -207,7 +217,8 @@ export class PlacementRouter implements IDataStoreProvider {
     if (target !== 'settings') this.placement.set(table, target)
   }
 
-  async transact(input: DataStoreInput<'transact'>): Promise<DataStoreOutput<'transact'>> {
+  async transact(sent: DataStoreInput<'transact'>): Promise<DataStoreOutput<'transact'>> {
+    const input = this.door.parse('transact', METHODS.transact.input, sent)
     const targets = new Set<DataStoreDatabase>()
     if (input.guard !== undefined) {
       targets.add(
@@ -226,49 +237,55 @@ export class PlacementRouter implements IDataStoreProvider {
     return { engineId: 'sqlite', kind: 'relational', displayName: 'SQLite (WAL)' }
   }
 
-  get(input: DataStoreInput<'get'>): Promise<DataStoreOutput<'get'>> {
-    return this.route(input.namespace, input.collection, 'get', input)
+  async get(input: DataStoreInput<'get'>): Promise<DataStoreOutput<'get'>> {
+    return this.route('get', this.door.parse('get', METHODS.get.input, input))
   }
-  set(input: DataStoreInput<'set'>): Promise<DataStoreOutput<'set'>> {
-    return this.route(input.namespace, input.collection, 'set', input)
+  async set(input: DataStoreInput<'set'>): Promise<DataStoreOutput<'set'>> {
+    return this.route('set', this.door.parse('set', METHODS.set.input, input))
   }
-  query(input: DataStoreInput<'query'>): Promise<DataStoreOutput<'query'>> {
-    return this.route(input.namespace, input.collection, 'query', input)
+  async query(input: DataStoreInput<'query'>): Promise<DataStoreOutput<'query'>> {
+    return this.route('query', this.door.parse('query', METHODS.query.input, input))
   }
-  insert(input: DataStoreInput<'insert'>): Promise<DataStoreOutput<'insert'>> {
-    return this.route(input.namespace, input.collection, 'insert', input)
+  async insert(input: DataStoreInput<'insert'>): Promise<DataStoreOutput<'insert'>> {
+    return this.route('insert', this.door.parse('insert', METHODS.insert.input, input))
   }
-  upsert(input: DataStoreInput<'upsert'>): Promise<DataStoreOutput<'upsert'>> {
-    return this.route(input.namespace, input.collection, 'upsert', input)
+  async upsert(input: DataStoreInput<'upsert'>): Promise<DataStoreOutput<'upsert'>> {
+    return this.route('upsert', this.door.parse('upsert', METHODS.upsert.input, input))
   }
-  insertMany(input: DataStoreInput<'insertMany'>): Promise<DataStoreOutput<'insertMany'>> {
-    return this.route(input.namespace, input.collection, 'insertMany', input)
+  async insertMany(input: DataStoreInput<'insertMany'>): Promise<DataStoreOutput<'insertMany'>> {
+    return this.route('insertMany', this.door.parse('insertMany', METHODS.insertMany.input, input))
   }
-  upsertMany(input: DataStoreInput<'upsertMany'>): Promise<DataStoreOutput<'upsertMany'>> {
-    return this.route(input.namespace, input.collection, 'upsertMany', input)
+  async upsertMany(input: DataStoreInput<'upsertMany'>): Promise<DataStoreOutput<'upsertMany'>> {
+    return this.route('upsertMany', this.door.parse('upsertMany', METHODS.upsertMany.input, input))
   }
-  update(input: DataStoreInput<'update'>): Promise<DataStoreOutput<'update'>> {
-    return this.route(input.namespace, input.collection, 'update', input)
+  async update(input: DataStoreInput<'update'>): Promise<DataStoreOutput<'update'>> {
+    return this.route('update', this.door.parse('update', METHODS.update.input, input))
   }
-  delete(input: DataStoreInput<'delete'>): Promise<DataStoreOutput<'delete'>> {
-    return this.route(input.namespace, input.collection, 'delete', input)
+  async delete(input: DataStoreInput<'delete'>): Promise<DataStoreOutput<'delete'>> {
+    return this.route('delete', this.door.parse('delete', METHODS.delete.input, input))
   }
-  deleteWhere(input: DataStoreInput<'deleteWhere'>): Promise<DataStoreOutput<'deleteWhere'>> {
-    return this.route(input.namespace, input.collection, 'deleteWhere', input)
+  async deleteWhere(input: DataStoreInput<'deleteWhere'>): Promise<DataStoreOutput<'deleteWhere'>> {
+    return this.route(
+      'deleteWhere',
+      this.door.parse('deleteWhere', METHODS.deleteWhere.input, input),
+    )
   }
-  updateWhere(input: DataStoreInput<'updateWhere'>): Promise<DataStoreOutput<'updateWhere'>> {
-    return this.route(input.namespace, input.collection, 'updateWhere', input)
+  async updateWhere(input: DataStoreInput<'updateWhere'>): Promise<DataStoreOutput<'updateWhere'>> {
+    return this.route(
+      'updateWhere',
+      this.door.parse('updateWhere', METHODS.updateWhere.input, input),
+    )
   }
-  count(input: DataStoreInput<'count'>): Promise<DataStoreOutput<'count'>> {
-    return this.route(input.namespace, input.collection, 'count', input)
+  async count(input: DataStoreInput<'count'>): Promise<DataStoreOutput<'count'>> {
+    return this.route('count', this.door.parse('count', METHODS.count.input, input))
   }
-  aggregate(input: DataStoreInput<'aggregate'>): Promise<DataStoreOutput<'aggregate'>> {
-    return this.route(input.namespace, input.collection, 'aggregate', input)
+  async aggregate(input: DataStoreInput<'aggregate'>): Promise<DataStoreOutput<'aggregate'>> {
+    return this.route('aggregate', this.door.parse('aggregate', METHODS.aggregate.input, input))
   }
-  histogram(input: DataStoreInput<'histogram'>): Promise<DataStoreOutput<'histogram'>> {
-    return this.route(input.namespace, input.collection, 'histogram', input)
+  async histogram(input: DataStoreInput<'histogram'>): Promise<DataStoreOutput<'histogram'>> {
+    return this.route('histogram', this.door.parse('histogram', METHODS.histogram.input, input))
   }
-  isEmpty(input: DataStoreInput<'isEmpty'>): Promise<DataStoreOutput<'isEmpty'>> {
-    return this.route(input.namespace, input.collection, 'isEmpty', input)
+  async isEmpty(input: DataStoreInput<'isEmpty'>): Promise<DataStoreOutput<'isEmpty'>> {
+    return this.route('isEmpty', this.door.parse('isEmpty', METHODS.isEmpty.input, input))
   }
 }

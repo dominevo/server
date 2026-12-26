@@ -35,6 +35,8 @@
  * Nothing could ever have MEANT `= NULL`; there is no caller to preserve.
  */
 
+import { SqlTextError } from './sql-text.js'
+
 /** The part of a declared collection this compiler needs. */
 export interface CollectionShape {
   readonly primaryKey: string
@@ -133,7 +135,10 @@ export class UnsafeFilterError extends Error {
  * anything else on a structured table → unresolvable. Exported because
  * `histogram` needs the same resolution for its bucketed column.
  */
-export function fieldExprFor(field: string, shape: CollectionShape): string | null {
+export function fieldExprFor(field: unknown, shape: CollectionShape): string | null {
+  // A list would pass the character checks below (its `includes` compares elements) and still
+  // interpolate as text.
+  if (typeof field !== 'string') throw new SqlTextError('a field name is a string')
   if (field === shape.primaryKey || shape.columns.has(field)) return `"${field}"`
   // The path is a SQL string literal: a field that could close it names nothing.
   if (field.includes("'") || field.includes('\u0000')) return null

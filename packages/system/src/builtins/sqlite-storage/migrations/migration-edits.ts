@@ -54,6 +54,7 @@ import {
 } from '@dominevo/types'
 import { DEVICE_ROWS_COLLECTION } from '../../device-manager/device-row-store.js'
 import { deviceManagerRecordKinds } from '../../device-manager/record-kinds.js'
+import { collectionRefusal } from '../reserved-collections.js'
 import { HUB_OWNER, type MigrationRecordWriter } from './migration-types.js'
 
 /** The addon that owns the device rows and the tombstones kind. */
@@ -385,7 +386,20 @@ function tombstoneDevice(
   }
 }
 
+/** An addon's plan edits its collections; the engine's own tables are the hub's migrations' alone. */
+function assertCallerTable(scope: MigrationEditScope, name: string, op: string): void {
+  if (scope.owner === HUB_OWNER) return
+  const reason = collectionRefusal(name)
+  if (reason !== null) {
+    throw new MigrationEditError(
+      `${op}: ${reason}: a migration of "${scope.owner}" may not edit it`,
+    )
+  }
+}
+
 function applyOne(db: Database.Database, edit: MigrationEdit, scope: MigrationEditScope): void {
+  if ('table' in edit) assertCallerTable(scope, edit.table, edit.op)
+  if ('scope' in edit) assertCallerTable(scope, edit.scope, edit.op)
   switch (edit.op) {
     case 'setKeys': {
       const keys = Object.keys(edit.values)
