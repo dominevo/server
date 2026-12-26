@@ -13,7 +13,7 @@ import {
 } from '../command-routes.js'
 import { capCommandEntities, capEntities, CAP_ENTITY_MAP } from '../entity-catalog.js'
 import { derivedEntityId, derivedExtraEntityId } from '../topics.js'
-import { SWITCH_DEFAULT_OPTIONS, type ClimateControlStatus } from '@dominevo/types'
+import { SWITCH_DEFAULT_OPTIONS, type ClimateControlStatus, userError } from '@dominevo/types'
 
 const CAMERA: CommandTarget = {
   deviceId: 101,
@@ -1156,6 +1156,31 @@ describe('resolveCommand — the derived half', () => {
       reason: 'refused',
       capName: 'cover',
       error: 'Cover is already opening',
+    })
+  })
+
+  it('an arm outside the schedule of its mode is a 422 with the sentence, never applied (planning#1622)', async () => {
+    const sentence = 'Nothing was armed: this mode is outside its schedule.'
+    const device: CapCommandDevice = {
+      alarmPanel: {
+        arm: async () => {
+          throw userError('alarm.outside-schedule', { mode: 'away' }, sentence)
+        },
+        disarm: async () => {},
+        trigger: async () => {},
+        getStatus: async () => null,
+      },
+    }
+    const outcome = await applyCapCommand(device, {
+      kind: 'cap-alarm',
+      deviceId: 900,
+      action: { kind: 'arm', mode: 'away' },
+    })
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'refused',
+      capName: 'alarm-panel',
+      error: sentence,
     })
   })
 

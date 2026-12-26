@@ -1,4 +1,4 @@
-import type { AddonApi, AddonContext, IScopedLogger } from '@dominevo/types'
+import { type AddonApi, type AddonContext, type IScopedLogger, userError } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import type { VerifiedDirectiveIdentity } from '../directive-router.js'
 import { handleArm, handleDisarm, type SecurityPanelContext } from '../handlers/security-panel.js'
@@ -38,6 +38,8 @@ interface HarnessOpts {
   readonly statusAfter?: PanelStatus | null
   readonly failStatus?: boolean
   readonly failCommand?: boolean
+  /** What the arm throws instead of the plain refusal of `failCommand`. */
+  readonly armError?: Error
 }
 
 function harness(opts: HarnessOpts = {}) {
@@ -75,6 +77,7 @@ function harness(opts: HarnessOpts = {}) {
       },
       arm: {
         mutate: async (input: { deviceId: number; mode: string; code?: string }) => {
+          if (opts.armError !== undefined) throw opts.armError
           if (opts.failCommand === true) throw new Error('panel refused')
           calls.arm.push(input)
         },
@@ -155,6 +158,29 @@ describe('Arm', () => {
     expect(errorNamespace(body)).toBe('Alexa.SecurityPanelController')
     const warn = h.logs.find((l) => l.level === 'warn')
     expect(warn?.tags.deviceId).toBe(102)
+  })
+
+  it('answers "not ready" for a mode outside its schedule, never a success (planning#1622)', async () => {
+    const sentence = 'Nothing was armed: this mode is outside its schedule.'
+    const h = harness({
+      armError: userError('alarm.outside-schedule', { mode: 'away' }, sentence),
+    })
+    const body = await handleArm(
+      header('Arm'),
+      endpoint(),
+      { armState: 'ARMED_AWAY' },
+      h.deps,
+      identity,
+    )
+    // The documented type of `SecurityPanelController.ErrorResponse` for a panel that cannot arm now.
+    expect(errorType(body)).toBe('NOT_READY')
+    expect(errorNamespace(body)).toBe('Alexa.SecurityPanelController')
+    expect(JSON.stringify(body)).toContain(sentence)
+    expect(h.logs.some((l) => l.message.endsWith(': armed'))).toBe(false)
+    expect(h.logs.find((l) => l.message.includes('outside its schedule'))).toMatchObject({
+      level: 'warn',
+      tags: { deviceId: 102 },
+    })
   })
 
   it('REFUSES to arm a panel that requires a PIN — Alexa’s Arm carries none', async () => {

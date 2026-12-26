@@ -125,6 +125,7 @@ export const ALARM_EN: Readonly<Record<string, string>> = {
   'v2.accessories.armMode.night': 'Night',
   'v2.accessories.armMode.vacation': 'Vacation',
   'v2.accessories.armMode.custom_bypass': 'Custom',
+  'v2.accessories.alarmOutsideSchedule': 'Nothing was armed: this mode is outside its schedule.',
   'v2.accessories.alarmRefused': 'Not armed — open: {{devices}}',
   'v2.accessories.armAnyway': 'Arm anyway',
   'v2.accessories.armAnywayRejected.unknown-refusal':
@@ -283,6 +284,8 @@ export const ALARM_IT: Readonly<Record<string, string>> = {
   'v2.accessories.armMode.night': 'Notte',
   'v2.accessories.armMode.vacation': 'Vacanza',
   'v2.accessories.armMode.custom_bypass': 'Personalizzato',
+  'v2.accessories.alarmOutsideSchedule':
+    'Non è stato attivato nulla: questa modalità è fuori dal suo orario.',
   'v2.accessories.alarmRefused': 'Non attivato — aperti: {{devices}}',
   'v2.accessories.armAnyway': 'Attiva comunque',
   'v2.accessories.armAnywayRejected.unknown-refusal':

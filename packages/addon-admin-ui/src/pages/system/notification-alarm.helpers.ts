@@ -422,19 +422,6 @@ export function parseArmOutcome(value: unknown): NcAlarmArmOutcomeView | null {
   return null
 }
 
-const REJECT_REASON_TEXT: Readonly<Record<NcAlarmRejectReason, string>> = {
-  'unknown-refusal': 'Arm anyway was not accepted: the hub no longer knows that refusal.',
-  // The one reason a plain arm can give too.
-  stale: 'Nothing was armed: the alarm changed in the meantime.',
-  expired: 'Arm anyway was not accepted: the refusal expired — arm again.',
-  used: 'Arm anyway was not accepted: that refusal was already used.',
-}
-
-/** The sentence for an arm, plain or Arm anyway, that did nothing. */
-export function rejectReasonText(reason: NcAlarmRejectReason): string {
-  return REJECT_REASON_TEXT[reason]
-}
-
 /**
  * Turn ONE of the mode's notification switches (D706) on or off. Off is the default, so
  * "off" CLEARS the stored value (`null`) rather than storing `false` — a mode that sets

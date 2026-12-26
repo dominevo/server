@@ -1,3 +1,4 @@
+import { HubRpcError } from '@dominevo/develop'
 import { describe, expect, it } from 'vitest'
 import { alarmSet, readAlarm, readZonesTool, zoneUpsert } from '../mcp/configure-zones-alarm.js'
 import { withWrites } from './configure-gate-ctx.js'
@@ -146,6 +147,19 @@ describe('configure_alarm_set', () => {
       deviceId: 30,
       mode: 'away',
     })
+  })
+
+  it('an arm that armed nothing is a failure with the reason, never {action: arm} (planning#1622)', async () => {
+    const sentence = 'Nothing was armed: this mode is outside its schedule.'
+    const { ctx } = fakeHub({
+      'alarmPanel.getStatus': OPEN_PANEL,
+      'alarmPanel.arm': new HubRpcError(sentence, 'CONFLICT', 'alarmPanel.arm', 409),
+    })
+    const w = withWrites(ctx)
+    const args = { deviceId: 30, action: 'arm' as const, mode: 'away' as const }
+    const preview = await alarmSet(w, args, undefined)
+    if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+    await expect(alarmSet(w, args, preview.confirm_token)).rejects.toThrow(sentence)
   })
 
   it('answers secret-required, never asking for the PIN, when the panel needs one', async () => {

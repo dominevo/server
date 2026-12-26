@@ -41,7 +41,11 @@
  * D393, or no status read yet): refused. Only a panel that said "no PIN"
  * (`false`) is driven from the Home app.
  */
-import { type AlarmArmMode, AlarmPanelStatusSchema } from '@dominevo/types'
+import {
+  type AlarmArmMode,
+  AlarmPanelStatusSchema,
+  isAlarmOutsideScheduleError,
+} from '@dominevo/types'
 import {
   Characteristic,
   type CharacteristicValue,
@@ -202,7 +206,7 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
     })
   }
 
-  service
+  const targetState: Characteristic = service
     .getCharacteristic(Characteristic.SecuritySystemTargetState)
     .onSet(async (value: CharacteristicValue, _context, connection) => {
       const target = typeof value === 'number' ? value : Number(value)
@@ -240,6 +244,7 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
         // SERVICE_COMMUNICATION_FAILURE made iOS mark the accessory
         // unreachable after a refusal or a slow second tap. The slice
         // subscribe below resyncs Current/Target when the panel publishes.
+        // The one exception is a mode outside its schedule, in the catch.
         if (mode === null) {
           await proxy.alarmPanel?.disarm({}, hapOrigin(connection))
         } else {
@@ -254,6 +259,15 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
             error: errMsg(err),
           },
         })
+        // Nothing was armed and the panel publishes nothing, so an accepted write would leave the
+        // tile "arming" for good (planning#1622). A failed one leaves its status on the target until
+        // the next update, so the value that still holds is written back once the write has answered.
+        if (isAlarmOutsideScheduleError(err)) {
+          setImmediate(() => {
+            if (targetState.value !== null) targetState.updateValue(targetState.value)
+          })
+          throw new HapStatusError(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+        }
       }
     })
 

@@ -1064,7 +1064,14 @@
       "eachOpenDeviceIsIgnored": "Each open device is ignored until it closes, then monitored again.",
       "excludedSensors": "Excluded sensors",
       "noSensorIsExcluded": "No sensor is excluded.",
-      "arm": "Arm {{mode}}"
+      "arm": "Arm {{mode}}",
+      "outsideSchedule": "Nothing was armed: this mode is outside its schedule.",
+      "rejected": {
+        "stale": "Nothing was armed: the alarm changed in the meantime.",
+        "unknown-refusal": "Arm anyway was not accepted: the hub no longer knows that refusal.",
+        "expired": "Arm anyway was not accepted: the refusal expired — arm again.",
+        "used": "Arm anyway was not accepted: that refusal was already used."
+      }
     },
     "alarmModeCard": {
       "armsNothingNoEnabledRule": "Arms nothing — no enabled rule is gated on this mode",

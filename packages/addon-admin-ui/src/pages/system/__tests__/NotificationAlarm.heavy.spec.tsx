@@ -25,6 +25,7 @@ import { NC_ALARM_SENSORS_MAX, type NcAlarmConfig, type NcAlarmSensors } from '@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from '../../../i18n'
 import {
   type FleetListInput,
   type FleetListOptions,
@@ -752,6 +753,36 @@ describe('NotificationAlarm — arm outcomes and save errors are visible', () =>
     fireEvent.click(await screen.findByTestId('alarm-arm-away'))
     expect(await screen.findByText(/nothing was armed: the alarm changed/i)).toBeTruthy()
     expect(screen.queryByText(/arm anyway/i)).toBeNull()
+  })
+
+  it('a mode outside its schedule says that nothing was armed (planning#1622)', async () => {
+    mockCustom.mockImplementationOnce(() => Promise.resolve({ outcome: 'outside-schedule' }))
+    renderPage()
+    fireEvent.click(await screen.findByTestId('alarm-arm-away'))
+    expect(
+      await screen.findByText('Nothing was armed: this mode is outside its schedule.'),
+    ).toBeTruthy()
+  })
+
+  it.each([
+    [
+      { outcome: 'outside-schedule' },
+      'Non è stato inserito nulla: questa modalità è fuori dal suo orario.',
+    ],
+    [
+      { outcome: 'rejected', reason: 'stale' },
+      'Non è stato inserito nulla: nel frattempo l’allarme è cambiato.',
+    ],
+  ])('says it in the language of the page: %o', async (outcome, sentence) => {
+    await act(() => i18n.changeLanguage('it'))
+    try {
+      mockCustom.mockImplementationOnce(() => Promise.resolve(outcome))
+      renderPage()
+      fireEvent.click(await screen.findByTestId('alarm-arm-away'))
+      expect(await screen.findByText(sentence)).toBeTruthy()
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+    }
   })
 
   it('refused, then refused again: the SECOND refusal replaces the first, and Arm anyway carries its id', async () => {

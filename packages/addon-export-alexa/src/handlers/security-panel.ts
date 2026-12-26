@@ -43,13 +43,18 @@
  * INFO names the exit delay so the operator knows why Alexa shows the panel
  * off for its duration.
  *
+ * ## An arm that armed nothing
+ *
+ * A mode outside its schedule is answered `NOT_READY`, never an `Arm.Response`:
+ * the customer is about to leave believing the alarm is on (planning#1622).
+ *
  * `exitDelayInSeconds` — the field Alexa provides for exactly this — is NOT
  * sent: `alarm-panel` exposes no delay length, and a number we invented would
  * be worse than the omission. A panel cap that grows one should fill it here.
  */
 
 import type { AddonApi, AddonContext, IScopedLogger } from '@dominevo/types'
-import { AlarmPanelStatusSchema } from '@dominevo/types'
+import { AlarmPanelStatusSchema, isAlarmOutsideScheduleError } from '@dominevo/types'
 import { z } from 'zod'
 
 import type { VerifiedDirectiveIdentity } from '../directive-router.js'
@@ -241,6 +246,14 @@ export async function handleArm(
   try {
     await api.alarmPanel.arm.mutate({ deviceId, mode }, alexaOrigin(callerIdentity))
   } catch (err: unknown) {
+    if (isAlarmOutsideScheduleError(err)) {
+      const message = err instanceof Error ? err.message : String(err)
+      deps.logger.warn(
+        'alexa security-panel: the mode is outside its schedule, nothing was armed — REFUSED',
+        { tags: { deviceId }, meta: { requested, mode, error: message } },
+      )
+      return securityPanelError(header, 'NOT_READY', message)
+    }
     deps.logger.warn('alexa security-panel: arm command failed', {
       tags: { deviceId },
       meta: { requested, mode, error: err instanceof Error ? err.message : String(err) },
