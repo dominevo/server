@@ -5,6 +5,7 @@
  *
  * The closing line belongs to the last ROW, not to an item of its own: the pager counts items.
  */
+import { cutIndex } from '../notification/character-cut.js'
 import type { NotificationContentField, NotificationContentNode } from './notification-content.js'
 
 /** How much of a block one drawing holds. */
@@ -91,12 +92,7 @@ export function tallestPage(points: readonly number[], limit: number): number {
 /** `text` within `max` characters, ending in "…" after a whole word (a lone long one is broken). */
 export function cutText(text: string, max: number): string {
   if (text.length <= max) return text
-  // By code point, so a cut never leaves half of a surrogate pair.
-  let kept = ''
-  for (const letter of text) {
-    if (kept.length + letter.length > max - 1) break
-    kept += letter
-  }
+  const kept = text.slice(0, cutIndex(text, max - 1))
   const word = /\s/.test(text.charAt(kept.length)) ? kept.length : kept.lastIndexOf(' ')
   return `${(word > max / 2 ? kept.slice(0, word) : kept).trimEnd()}…`
 }

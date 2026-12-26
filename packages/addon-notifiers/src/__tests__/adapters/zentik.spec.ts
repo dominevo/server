@@ -358,7 +358,12 @@ describe('zentik buildRequest — access-token auth', () => {
     const title = jsonBody(plan).title
     expect(typeof title).toBe('string')
     expect((title as string).length).toBe(100)
-    expect(title).toBe('x'.repeat(100))
+    expect(title).toBe(`${'x'.repeat(99)}…`)
+  })
+
+  it('never sends half an emoji in a title that was cut', () => {
+    const plan = planFor(TOKEN_CONFIG, notification({ title: `${'T'.repeat(98)}😀 end` }))
+    expect(jsonBody(plan).title).toBe(`${'T'.repeat(98)}…`)
   })
 
   it('clamps a provided over-length title to 100 chars', () => {

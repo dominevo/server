@@ -184,7 +184,7 @@ describe('the prompt box shows the default and the operator may replace it', () 
 describe('the word cap comes from the delivery target', () => {
   /** The table the hub's `ruleAiWordCap` docblock publishes, verbatim. */
   it.each([
-    ['zentik', 500, 12],
+    ['zentik', 4000, 48],
     ['pushover', 1024, 24],
     ['discord', 2000, 36],
     ['home-assistant', 3500, 46],
