@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-26
+
 ### Changed
 
 - Found devices name their Home Assistant integration, MAC address and serial number, so the hub adds them to the right integration. Needs server 0.1.227.

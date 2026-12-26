@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.116] - 2026-12-26
+
 ### Changed
 
 - New call to restore a dismissed device found on the network.

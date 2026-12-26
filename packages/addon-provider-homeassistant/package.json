@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-homeassistant",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "Home Assistant device provider addon for Dominevo",
   "keywords": [
     "dominevo",

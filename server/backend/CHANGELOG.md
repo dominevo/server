@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.227] - 2026-12-26
+
 ### Changed
 
 - A device found on the network that another integration already added is shown as already added and cannot be added twice; one whose integration is off cannot be added until it is turned on; dismissed devices can be restored.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-26
+
 ### Changed
 
 - Every live viewer: a lost video packet is sent again at most four times, and not more often than every 90 ms

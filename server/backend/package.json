@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.226",
+  "version": "0.1.227",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,10 +68,15 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.184",
-        "@dominevo/addon-ai": ">=0.1.8",
-        "@dominevo/addon-notifiers": ">=0.1.17",
-        "@dominevo/addon-post-analysis": ">=0.1.104"
+        "@dominevo/addon-admin-ui": ">=0.1.185",
+        "@dominevo/addon-agent-ui": ">=0.1.113",
+        "@dominevo/addon-pipeline": ">=0.1.37",
+        "@dominevo/addon-provider-amcrest": ">=0.1.6",
+        "@dominevo/addon-provider-esphome": ">=0.1.12",
+        "@dominevo/addon-provider-gree": ">=0.1.5",
+        "@dominevo/addon-provider-hikvision": ">=0.1.9",
+        "@dominevo/addon-provider-homeassistant": ">=0.1.19",
+        "@dominevo/addon-provider-onvif": ">=0.1.5"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

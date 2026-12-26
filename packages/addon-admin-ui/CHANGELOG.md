@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.185] - 2026-12-26
+
 ### Changed
 
 - The lists of devices found on the network say when a device is already added by another integration or its integration is off, and dismissed devices can be seen and restored.

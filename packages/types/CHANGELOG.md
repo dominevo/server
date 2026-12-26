@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.157] - 2026-12-26
+
 ### Changed
 
 - Found devices say which integration they belong to, where they would go and whether another integration already added them.

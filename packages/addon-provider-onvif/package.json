@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-onvif",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "ONVIF camera device provider addon for Dominevo",
   "keywords": [
     "dominevo",
@@ -62,7 +62,7 @@
       "onvif"
     ],
     "requires": {
-      "server": ">=0.1.132"
+      "server": ">=0.1.227"
     }
   },
   "files": [

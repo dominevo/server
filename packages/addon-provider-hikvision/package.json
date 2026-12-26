@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-hikvision",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Hikvision camera device provider addon for Dominevo — ISAPI over HTTP(S) with digest auth (snapshot, alarm stream, RTSP discovery)",
   "keywords": [
     "dominevo",
@@ -100,7 +100,7 @@
       "werift"
     ],
     "requires": {
-      "server": ">=0.1.205"
+      "server": ">=0.1.227"
     }
   },
   "files": [
