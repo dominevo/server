@@ -193,9 +193,12 @@ silently and writes no progress, so no ghost writes are left behind.
   not a device until adopted.
 - Reconnect backoff starts at 2 s and doubles up to 60 s. A receiver unreachable
   for 60 s is marked off.
-- The address is re-resolved from discovery hits when the receiver moves. An open connection is
-  kept: the new address is stored and dialled when that connection is lost, or at once when there is
-  none. A hit always carries an IP address: the passive listener joins an mDNS answer with an address
+- The address is re-resolved from discovery hits when the receiver moves. With no open connection
+  the new address is dialled at once. An open one stays while the new address is dialled beside it,
+  and is replaced when the receiver answers there, with no moment offline; a failed dial keeps it and
+  is tried again at the next sighting. The comparison is with the address the open connection was
+  dialled at, so one that reached another receiver at the old address is left.
+- A hit always carries an IP address: the passive listener joins an mDNS answer with an address
   record heard in the same 5 s batch and leaves out one without, so a `.local` name never becomes
   the host.
 - A stock receiver speaks only on a state change or when asked, so while a media

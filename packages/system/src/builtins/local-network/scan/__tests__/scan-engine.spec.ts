@@ -589,6 +589,7 @@ function ptrAnswer(type: string, instance: string, port: number, ip: string): Bu
     const head = Buffer.alloc(10)
     head.writeUInt16BE(rtype, 0)
     head.writeUInt16BE(1, 2)
+    head.writeUInt32BE(120, 4)
     head.writeUInt16BE(data.length, 8)
     return Buffer.concat([n, head, data])
   }

@@ -68,6 +68,8 @@ function readName(buf: Buffer, start: number): DnsName | null {
 interface DnsRecord {
   readonly name: string
   readonly type: number
+  /** Seconds; 0 is a goodbye (RFC 6762 §10.1). */
+  readonly ttl: number
   readonly dataOffset: number
   readonly dataLength: number
 }
@@ -83,10 +85,11 @@ function readRecords(
     const name = readName(buf, pos)
     if (name === null || name.end + 10 > buf.length) return null
     const type = buf.readUInt16BE(name.end)
+    const ttl = buf.readUInt32BE(name.end + 4)
     const dataLength = buf.readUInt16BE(name.end + 8)
     const dataOffset = name.end + 10
     if (dataOffset + dataLength > buf.length) return null
-    records.push({ name: name.name, type, dataOffset, dataLength })
+    records.push({ name: name.name, type, ttl, dataOffset, dataLength })
     pos = dataOffset + dataLength
   }
   return { records, next: pos }
@@ -227,7 +230,7 @@ export function parseMdnsRecords(buf: Buffer): MdnsRecords {
       }
     } else if (rec.type === TXT) {
       txt.set(key, parseTxt(buf, rec.dataOffset, rec.dataLength))
-    } else if (rec.type === A && rec.dataLength === 4) {
+    } else if (rec.type === A && rec.dataLength === 4 && rec.ttl > 0) {
       addresses.set(
         key,
         `${buf[rec.dataOffset]}.${buf[rec.dataOffset + 1]}.${buf[rec.dataOffset + 2]}.${buf[rec.dataOffset + 3]}`,

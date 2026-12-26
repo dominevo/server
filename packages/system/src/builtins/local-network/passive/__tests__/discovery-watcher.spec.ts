@@ -33,16 +33,19 @@ function notify(from: string, nt: string): PassivePacket {
 function castAnswer(records: {
   readonly service?: boolean
   readonly address?: string
+  readonly addressTtl?: number
+  readonly otherHosts?: number
 }): PassivePacket {
   const name = (n: string): Buffer =>
     Buffer.concat([
       ...n.split('.').map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l)])),
       Buffer.from([0]),
     ])
-  const rr = (owner: string, type: number, data: Buffer): Buffer => {
+  const rr = (owner: string, type: number, data: Buffer, ttl = 120): Buffer => {
     const head = Buffer.alloc(10)
     head.writeUInt16BE(type, 0)
     head.writeUInt16BE(1, 2)
+    head.writeUInt32BE(ttl, 4)
     head.writeUInt16BE(data.length, 8)
     return Buffer.concat([name(owner), head, data])
   }
@@ -55,8 +58,18 @@ function castAnswer(records: {
       ? [rr(type, 12, name(instance)), rr(instance, 33, Buffer.concat([srv, name('TV-1.local')]))]
       : []),
     ...(records.address !== undefined
-      ? [rr('tv-1.local', 1, Buffer.from(records.address.split('.').map(Number)))]
+      ? [
+          rr(
+            'tv-1.local',
+            1,
+            Buffer.from(records.address.split('.').map(Number)),
+            records.addressTtl,
+          ),
+        ]
       : []),
+    ...Array.from({ length: records.otherHosts ?? 0 }, (_, i) =>
+      rr(`h${i}.local`, 1, Buffer.from([192, 0, 2, 20])),
+    ),
   ]
   const header = Buffer.alloc(12)
   header.writeUInt16BE(body.length, 6)
@@ -72,12 +85,13 @@ function setup() {
   const io: PassiveListenIo = { open }
   const report = vi.fn(async (_o: readonly DiscoveryObservation[]) => {})
   const sweep = vi.fn(async () => {})
+  const logger = new QuietLogger()
   const watcher = new DiscoveryWatcher({
     io,
     sink: { report, sweep },
-    logger: new QuietLogger(),
+    logger,
   })
-  return { watcher, open, report, sweep, hear: (p: PassivePacket) => deliver(p) }
+  return { watcher, logger, open, report, sweep, hear: (p: PassivePacket) => deliver(p) }
 }
 
 describe('DiscoveryWatcher', () => {
@@ -208,6 +222,28 @@ describe('DiscoveryWatcher', () => {
       heard.forEach((records) => hear(castAnswer(records)))
       await vi.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS)
       expect(addresses(report)).toEqual(['192.0.2.10'])
+    })
+
+    it('takes no address from a goodbye (TTL 0)', async () => {
+      const { watcher, report, hear } = setup()
+      await watcher.start({ passive: true })
+      hear(castAnswer({ service: true, address: '192.0.2.10', addressTtl: 0 }))
+      await vi.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS)
+      expect(report).not.toHaveBeenCalled()
+    })
+
+    it('says once per batch that addresses were dropped', async () => {
+      const { watcher, logger, hear } = setup()
+      await watcher.start({ passive: true })
+      hear(castAnswer({ otherHosts: 4_099 }))
+      hear(castAnswer({ address: '192.0.2.10' }))
+      await vi.advanceTimersByTimeAsync(FLUSH_INTERVAL_MS * 2)
+      expect(logger.warn.mock.calls).toEqual([
+        [
+          'passive discovery: addresses dropped, too many hosts in one batch',
+          { meta: { dropped: 4 } },
+        ],
+      ])
     })
 
     it('takes no address from an earlier batch: the device may have moved since', async () => {

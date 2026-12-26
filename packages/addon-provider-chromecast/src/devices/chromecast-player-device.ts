@@ -3,6 +3,7 @@ import {
   BaseDevice,
   type DeviceContext,
   DeviceFeature,
+  errMsg,
   EventCategory,
   type IMediaPlayerProvider,
   MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
@@ -45,6 +46,23 @@ export type CastLink = Pick<
   | 'onGone'
   | 'close'
 >
+
+type CastAddress = Pick<ChromecastDeviceConfig, 'host' | 'port'>
+
+interface CastCandidate {
+  readonly token: symbol
+  readonly address: CastAddress
+  /** Null until the socket is open. */
+  readonly link: CastLink | null
+}
+
+function sameAddress(a: CastAddress | null, b: CastAddress): boolean {
+  return a !== null && a.host === b.host && a.port === b.port
+}
+
+function addressText(a: CastAddress | null): string {
+  return a === null ? 'unknown' : `${a.host}:${a.port}`
+}
 
 export type CastLinkFactory = (
   host: string,
@@ -109,6 +127,10 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   ]
 
   private link: CastLink | null = null
+  /** Where `link` was dialled; the stored address may already be a newer one. */
+  private linkAddress: CastAddress | null = null
+  /** A connection being opened beside `link`, at an address the receiver was seen at since. */
+  private candidate: CastCandidate | null = null
   /** The generation of the connect in flight, or null; a second connect while one is open or in flight is parked. */
   private connectingGeneration: number | null = null
   /** True once this link launched the stock app and no snapshot has said it left. */
@@ -173,27 +195,107 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   }
 
   /**
-   * A newer sighting of this receiver. A changed address is stored. A connection that is open stays:
-   * a receiver that really moved loses it within the heartbeat timeout, and the reconnect dials the
-   * stored address. With no open connection the new address is dialled at once.
+   * A newer sighting of this receiver; a changed address is stored. With no open connection it is
+   * dialled at once. An open connection stays while the new address is dialled beside it, and is
+   * replaced once the receiver answers there; a dial that fails changes nothing. The sighting is
+   * compared with the address the open connection was DIALLED at, not only with the stored one: a
+   * failed dial is tried again at the next sighting, and a connection to another receiver that took
+   * the old address does not last.
    */
-  async updateReceiverAddress(seen: Pick<ChromecastDeviceConfig, 'host' | 'port'>): Promise<void> {
-    const now = this.config.values
-    if (now.host === seen.host && now.port === seen.port) return
-    await this.config.setAll({ host: seen.host, port: seen.port })
-    const move = { from: `${now.host}:${now.port}`, to: `${seen.host}:${seen.port}` }
-    this.failures = 0
-    if (this.link !== null) {
-      this.log('info', 'cast receiver seen at another address, kept for the next connection', move)
+  async updateReceiverAddress(seen: CastAddress): Promise<void> {
+    const stored = this.config.values
+    const changed = !sameAddress(stored, seen)
+    if (changed) await this.config.setAll({ host: seen.host, port: seen.port })
+    if (this.removed || !this.enabled) return
+    if (this.candidate !== null) {
+      if (sameAddress(this.candidate.address, seen)) return
+      this.dropCandidate()
+    } else if (this.link === null && !changed) {
       return
     }
-    this.log('info', 'cast receiver moved, reconnecting at the new address', move)
-    if (this.removed) return
+    if (this.link !== null) {
+      if (sameAddress(this.linkAddress, seen)) return
+      this.log('info', 'cast receiver seen at another address, dialling it beside the connection', {
+        from: addressText(this.linkAddress),
+        to: addressText(seen),
+      })
+      void this.dialCandidate({ host: seen.host, port: seen.port })
+      return
+    }
+    this.log('info', 'cast receiver moved, reconnecting at the new address', {
+      from: addressText(stored),
+      to: addressText(seen),
+    })
     this.clearReconnect()
+    this.failures = 0
     this.generation += 1
     this.connectingGeneration = null
     this.appRunning = false
     await this.connectNow()
+  }
+
+  /** Dial `address` while the open connection stays; the receiver's first answer makes the swap. */
+  private async dialCandidate(address: CastAddress): Promise<void> {
+    const token = Symbol('cast candidate')
+    this.candidate = { token, address, link: null }
+    const isCurrent = (): boolean => this.candidate?.token === token
+    let link: CastLink
+    try {
+      link = await this.openLink(address.host, address.port, this.id, this.ctx.logger)
+    } catch (err) {
+      if (isCurrent()) this.candidateFailed(address, errMsg(err))
+      return
+    }
+    if (!isCurrent()) {
+      link.close()
+      return
+    }
+    this.candidate = { token, address, link }
+    let generation: number | null = null
+    link.onStatus((s) => {
+      if (generation === null) {
+        if (!isCurrent()) return
+        generation = this.swapTo(link, address)
+      }
+      if (generation === this.generation) this.applySnapshot(s)
+    })
+    link.onGone(() => {
+      if (isCurrent()) this.candidateFailed(address, 'closed before it answered')
+      else if (generation === this.generation) this.onGone()
+    })
+    link.connect()
+  }
+
+  /** The candidate becomes the connection. Its generation is returned. */
+  private swapTo(link: CastLink, address: CastAddress): number {
+    const replaced = this.link
+    this.candidate = null
+    this.clearTimers()
+    this.generation += 1
+    this.link = link
+    this.linkAddress = address
+    this.appRunning = false
+    this.failures = 0
+    this.markOnline(true)
+    replaced?.close()
+    this.log('info', 'cast receiver answered at its new address, connection moved', { ...address })
+    return this.generation
+  }
+
+  private candidateFailed(address: CastAddress, reason: string): void {
+    this.candidate = null
+    this.log('info', 'cast receiver not reached at the address it was seen at', {
+      ...address,
+      reason,
+      connectionKept: this.link !== null,
+    })
+    // The connection went away during the dial and left the reconnect to it.
+    if (this.link === null) this.scheduleReconnect()
+  }
+
+  private dropCandidate(): void {
+    this.candidate?.link?.close()
+    this.candidate = null
   }
 
   private log(level: 'debug' | 'info' | 'warn', msg: string, meta?: Record<string, unknown>): void {
@@ -203,6 +305,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   /** Close the connection and stop every timer; a later `connectNow` starts clean. */
   private dropLink(): void {
     this.clearTimers()
+    this.dropCandidate()
     this.generation += 1
     this.link?.close()
     this.link = null
@@ -214,7 +317,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   private async connectNow(): Promise<void> {
     if (this.removed || !this.enabled) return
     // A link that is open, or one being opened, is the connection: a second one would orphan it.
-    if (this.link !== null || this.connectingGeneration !== null) return
+    if (this.link !== null || this.connectingGeneration !== null || this.candidate !== null) return
     const { host, port } = this.config.values
     const generation = ++this.generation
     this.connectingGeneration = generation
@@ -257,6 +360,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     })
     link.connect()
     this.link = link
+    this.linkAddress = { host, port }
     this.log('info', 'cast receiver connected', { host, port })
   }
 
@@ -265,7 +369,8 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     this.appRunning = false
     this.log('warn', 'cast receiver connection lost')
     this.armOffTimer()
-    this.scheduleReconnect()
+    // A dial in flight is the reconnect; when it fails it schedules the next one.
+    if (this.candidate === null) this.scheduleReconnect()
   }
 
   private scheduleReconnect(): void {

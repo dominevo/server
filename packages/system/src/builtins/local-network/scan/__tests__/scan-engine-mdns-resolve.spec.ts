@@ -24,6 +24,7 @@ function rr(owner: string, type: number, data: Buffer): Buffer {
   const head = Buffer.alloc(10)
   head.writeUInt16BE(type, 0)
   head.writeUInt16BE(1, 2)
+  head.writeUInt32BE(120, 4)
   head.writeUInt16BE(data.length, 8)
   return Buffer.concat([name(owner), head, data])
 }

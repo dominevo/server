@@ -54,6 +54,7 @@ export class DiscoveryWatcher {
   private pending: DiscoveryObservation[] = []
   /** The A records heard since the last flush, by lower-cased host name. */
   private heardAddresses = new Map<string, string>()
+  private droppedAddresses = 0
   private dropped = 0
   private listener: { close(): void } | null = null
   private flushTimer: NodeJS.Timeout | null = null
@@ -116,7 +117,10 @@ export class DiscoveryWatcher {
   private readMdns(data: Buffer): readonly DiscoveryObservation[] {
     const { sightings, addresses } = parseMdnsPacket(data)
     for (const [host, address] of addresses) {
-      if (this.heardAddresses.size >= MAX_SEEN) break
+      if (this.heardAddresses.size >= MAX_SEEN && !this.heardAddresses.has(host)) {
+        this.droppedAddresses += 1
+        continue
+      }
       this.heardAddresses.set(host, address)
     }
     return sightings
@@ -172,6 +176,12 @@ export class DiscoveryWatcher {
         meta: { dropped: this.dropped },
       })
       this.dropped = 0
+    }
+    if (this.droppedAddresses > 0) {
+      this.deps.logger.warn('passive discovery: addresses dropped, too many hosts in one batch', {
+        meta: { dropped: this.droppedAddresses },
+      })
+      this.droppedAddresses = 0
     }
     const addresses = this.heardAddresses
     this.heardAddresses = new Map()

@@ -114,6 +114,8 @@ interface Rig {
   readonly logs: Array<{ msg: string; opts: unknown }>
   readonly persisted: unknown[]
   readonly failOpens: { value: boolean }
+  /** A dial of a host in here waits for its promise. */
+  readonly held: Map<string, Promise<void>>
   readonly onConnect: { value: CastReceiverSnapshot | null }
   /** The operator flips the switch: the kernel emits this event on the bus. */
   toggle(category: EventCategory.DeviceEnabled | EventCategory.DeviceDisabled, id?: number): void
@@ -150,6 +152,7 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
   const logs: Rig['logs'] = []
   const persisted: unknown[] = []
   const failOpens = { value: false }
+  const held: Rig['held'] = new Map()
   const onConnect: { value: CastReceiverSnapshot | null } = { value: snapshot({}) }
   const providers = new Map<string, unknown>()
   const handlers = new Map<string, Set<(e: SystemEvent) => void>>()
@@ -204,6 +207,7 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
   } as unknown as DeviceContext
   const openLink = async (host: string, port: number): Promise<FakeLink> => {
     opened.push({ host, port, at: Date.now() })
+    await held.get(host)
     if (failOpens.value) throw new Error('connect refused')
     const link = new FakeLink(host, onConnect.value)
     links.push(link)
@@ -217,6 +221,7 @@ function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
     logs,
     persisted,
     failOpens,
+    held,
     onConnect,
     subscriptions,
     toggle: (category, id = 41) => {
@@ -403,36 +408,179 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.device.online).toBe(true)
   })
 
-  it('a newer address is kept without touching a live connection, and used once that one is lost', async () => {
-    const r = rig()
-    await r.device.onActivate()
-    await flush()
-    await r.device.updateReceiverAddress({ host: '192.0.2.99', port: 8010 })
-    expect(r.persisted.at(-1)).toMatchObject({ castId: 'abc', host: '192.0.2.99', port: 8010 })
-    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 2)
-    expect(r.links[0]?.closed).toBe(false)
-    expect(r.opened).toHaveLength(1)
-    expect(r.device.online).toBe(true)
-    r.links[0]?.drop()
-    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
-    expect(r.opened.at(-1)).toMatchObject({ host: '192.0.2.99', port: 8010 })
-    expect(r.device.online).toBe(true)
-  })
+  describe('a sighting at another address while a connection is open', () => {
+    const NEXT = { host: '192.0.2.99', port: 8009 }
+    const playing = (contentId: string) => snapshot({ playerState: 'PLAYING', contentId })
 
-  it('a newer address kept while a connection has not answered yet starts a fresh backoff', async () => {
-    const r = rig()
-    r.failOpens.value = true
-    await r.device.onActivate()
-    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS * 3)
-    // The old address takes the connection but never answers, so the backoff is not reset.
-    r.failOpens.value = false
-    r.onConnect.value = null
-    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS * 4)
-    expect(r.links).toHaveLength(1)
-    await r.device.updateReceiverAddress({ host: '192.0.2.99', port: 8009 })
-    r.links[0]?.drop()
-    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
-    expect(r.opened.at(-1)?.host).toBe('192.0.2.99')
+    async function connected(): Promise<Rig> {
+      const r = rig()
+      r.onConnect.value = playing('first')
+      await r.device.onActivate()
+      await flush()
+      return r
+    }
+
+    /** Hold every dial of `host` until the returned function is called. */
+    function hold(r: Rig, host: string): () => void {
+      let release: () => void = () => {}
+      r.held.set(host, new Promise<void>((resolve) => (release = resolve)))
+      return () => release()
+    }
+
+    it('dials beside the open connection, then takes over without a moment offline', async () => {
+      const r = await connected()
+      const marked = vi.spyOn(r.device, 'markOnline')
+      const release = hold(r, NEXT.host)
+      r.onConnect.value = playing('second')
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      expect(r.persisted.at(-1)).toMatchObject({ castId: 'abc', ...NEXT })
+      expect(r.opened.at(-1)).toMatchObject(NEXT)
+      expect(r.links[0]?.closed).toBe(false)
+      expect(r.slice()?.contentId).toBe('first')
+      release()
+      await flush()
+      expect(r.links[0]?.closed).toBe(true)
+      expect(r.slice()).toMatchObject({ state: 'playing', contentId: 'second' })
+      // A late word from the replaced connection says nothing, and neither does its end.
+      r.links[0]?.emit(playing('late'))
+      r.links[0]?.drop()
+      await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 2)
+      expect(r.slice()?.contentId).toBe('second')
+      expect(r.opened).toHaveLength(2)
+      expect(marked.mock.calls.filter(([online]) => !online)).toEqual([])
+      expect(r.device.online).toBe(true)
+    })
+
+    it('leaves another receiver that took the old address', async () => {
+      const r = await connected()
+      r.links[0]?.drop()
+      r.onConnect.value = playing('on the other receiver')
+      await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
+      expect(r.opened.at(-1)?.host).toBe(CONFIG.host)
+      expect(r.slice()?.contentId).toBe('on the other receiver')
+      r.onConnect.value = playing('on this receiver')
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      expect(r.links[1]?.closed).toBe(true)
+      expect(r.slice()?.contentId).toBe('on this receiver')
+      await r.provider().pause({ deviceId: 41 })
+      expect(r.links[2]?.calls).toContain('pause')
+      expect(r.links[1]?.calls).not.toContain('pause')
+    })
+
+    it('keeps the open connection when the dial fails, and dials again at the next sighting', async () => {
+      const r = await connected()
+      r.failOpens.value = true
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      expect(r.opened).toHaveLength(2)
+      expect(r.links[0]?.closed).toBe(false)
+      expect(r.device.online).toBe(true)
+      r.failOpens.value = false
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      expect(r.opened).toHaveLength(3)
+      expect(r.links[0]?.closed).toBe(true)
+    })
+
+    it('keeps the open connection when the new address opens but never answers', async () => {
+      const r = await connected()
+      r.onConnect.value = null
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      expect(r.links).toHaveLength(2)
+      expect(r.links[0]?.closed).toBe(false)
+      r.links[1]?.drop()
+      await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 2)
+      expect(r.device.online).toBe(true)
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      expect(r.links).toHaveLength(3)
+    })
+
+    it.each<[string, (r: Rig) => Promise<void> | void]>([
+      ['removed', (r) => r.device.removeDevice()],
+      ['disabled', (r) => r.toggle(EventCategory.DeviceDisabled)],
+    ])('closes the new connection when the device is %s during the dial', async (_what, end) => {
+      const r = await connected()
+      const release = hold(r, NEXT.host)
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      await end(r)
+      release()
+      await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+      expect(r.links.map((l) => [l.host, l.closed])).toEqual([
+        [CONFIG.host, true],
+        [NEXT.host, true],
+      ])
+      expect(r.opened).toHaveLength(2)
+    })
+
+    it.each<[string, (r: Rig) => Promise<void> | void]>([
+      ['removed', (r) => r.device.removeDevice()],
+      ['disabled', (r) => r.toggle(EventCategory.DeviceDisabled)],
+    ])('closes a new connection still waiting for an answer when %s', async (_what, end) => {
+      const r = await connected()
+      r.onConnect.value = null
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      await end(r)
+      expect(r.links.map((l) => l.closed)).toEqual([true, true])
+    })
+
+    it('a newer address during the dial replaces the one being dialled', async () => {
+      const r = await connected()
+      const release = hold(r, NEXT.host)
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      await r.device.updateReceiverAddress({ host: '192.0.2.77', port: 8009 })
+      await flush()
+      release()
+      await flush()
+      const open = r.links.filter((l) => !l.closed).map((l) => l.host)
+      expect(r.opened.map((o) => o.host)).toEqual([CONFIG.host, NEXT.host, '192.0.2.77'])
+      expect(open).toEqual(['192.0.2.77'])
+    })
+
+    it('the same sighting during the dial starts no second one', async () => {
+      const r = await connected()
+      const release = hold(r, NEXT.host)
+      await r.device.updateReceiverAddress(NEXT)
+      await r.device.updateReceiverAddress(NEXT)
+      release()
+      await flush()
+      expect(r.opened).toHaveLength(2)
+      expect(r.links[1]?.closed).toBe(false)
+    })
+
+    it('a sighting back at the address in use stops the dial and keeps the connection', async () => {
+      const r = await connected()
+      const release = hold(r, NEXT.host)
+      await r.device.updateReceiverAddress(NEXT)
+      await r.device.updateReceiverAddress({ host: CONFIG.host, port: CONFIG.port })
+      release()
+      await flush()
+      expect(r.persisted.at(-1)).toMatchObject({ host: CONFIG.host })
+      expect(r.links.map((l) => l.closed)).toEqual([false, true])
+    })
+
+    it('a connection lost during the dial is not dialled twice, and a failed dial is retried', async () => {
+      const r = await connected()
+      const release = hold(r, NEXT.host)
+      await r.device.updateReceiverAddress(NEXT)
+      await flush()
+      r.links[0]?.drop()
+      await vi.advanceTimersByTimeAsync(RECONNECT_START_MS * 2)
+      expect(r.opened).toHaveLength(2)
+      r.failOpens.value = true
+      release()
+      await flush()
+      r.failOpens.value = false
+      await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
+      expect(r.opened.at(-1)?.host).toBe(NEXT.host)
+      expect(r.device.online).toBe(true)
+    })
   })
 
   it('a receiver with no connection is dialled at once at its newer address', async () => {

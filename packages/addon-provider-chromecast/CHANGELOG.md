@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A TV seen at another address keeps its working connection; the new address is used when that connection is lost
+- A TV seen at another address is connected there first and only then leaves the old connection, so it is not shown offline, and it is no longer mixed up with a TV that took its old address
 
 ## [0.1.7] - 2026-12-25
 
