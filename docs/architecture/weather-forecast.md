@@ -39,32 +39,69 @@ house has 20 of its own, counted apart. A removal is never refused. The list kee
 200 removed places, so a reader that still names one gets `place-removed` ("choose another") and not a
 failure. A place of somebody else answers `place-not-found`, exactly as one that never existed.
 
+A removed place takes its kept forecasts with it, from memory and from disk, unless the home, the house or
+another person has a place at the same rounded position. Deleting a person removes their whole row the
+same way (`weather-forecast-admin.removeUser`, called by `local-auth`).
+
+`listPlaces` answers also when the position of the home cannot be read: the home then has
+`hasPosition: null` and `timeZone: null`, which is not `false` ("nobody set it").
+
 ## One read
 
 `getForecast({ placeId })` finds the position (the home's from `system.getSiteLocation`, a saved
 place from the caller's row or the one of the house), rounds it to 2 decimals (about 1 km), and asks `ForecastCache`:
 
-1. The kept row is younger than the interval, or the service said it still holds: serve it.
+1. The kept row is younger than the interval, or the service said it still holds (believed for 6 hours
+   at most): serve it.
 2. Otherwise one request goes to the chosen source; readers of the same place wait for that one.
 3. A failure keeps the row and adds `refreshFailure` (reason and time). The source is asked again after
-   5 minutes, doubling up to an hour, or after the time it asked for. An answer that is no forecast
-   pauses only that place.
+   5 minutes, doubling at each failure in a row up to an hour, or after the time it asked for when that
+   is later. Requests that were out at the same time and fail together are one failure. A source whose
+   addon does not answer is paused the same way. An answer that is no forecast pauses only that place.
 
-A forecast that could not be refreshed for 6 hours is `expired`: a screen still shows it with its age,
-and whoever decides something on a value (an automation) takes it as unknown.
+A forecast that is 6 hours old or older is `expired`, whatever the cause: a screen still shows it with its
+age, and whoever decides something on a value (an automation) takes it as unknown. The answer says why it
+is old: `refreshFailure`, or `waitsForTurnUntilMs` when nothing failed and the place waits for its turn in
+the requests of the day.
+
+After another source is chosen the forecasts of the one before leave memory at once and are never served.
 
 Nothing runs on a timer: a place nobody reads costs nothing.
 
-**The interval** is `max(30 min, places read today x 24 h / requestsPerDay)`. The built-in source
-allows itself 600 requests a day: its service bills one of ours as about 5 of a free 10,000. A Pirate
-Weather account allows itself 160, half of the 322 a day that 10,000 a month gives: up to three places
-refresh every 30 minutes, four every 36.
+## Who may spend the requests
+
+`requestsPerDay` is divided in two (`request-share.ts`), and each part has its own interval,
+`max(30 min, places x 24 h / its requests)`:
+
+| Part | Requests | Places |
+| --- | --- | --- |
+| the house | enough for every half hour, up to 101 a day (5/8 of a small allowance), or all that 100 places of people leave | the home and every place of the house |
+| people | the rest | the places of people served in the last day |
+
+A place counts for people only once a forecast was served for it, and stops when it is removed or not read
+for a day. The home and the places of the house therefore stay under 6 hours on a hub with every place it
+may hold; the places of people may not on a small allowance, and then say so. One person reads at most 20
+places a day the hub holds no forecast for; past that the answer is `request-limit` for that person only.
+
+| Source | Requests a day | The home alone | Home + 20 | 100 places of people |
+| --- | --- | --- | --- | --- |
+| built-in (its service bills one of ours as about 5 of a free 10,000) | 600 | 30 min | 4.2 h | 5 h |
+| a Pirate Weather account (half of the 322 a day that 10,000 a month gives) | 160 | 30 min | 5 h | 40 h |
+
+**The search** has 500 requests a day, of which one person takes at most 60 an hour and 100 a day. The same
+search asked again while it runs is one request, and its answer is kept for a day. A phone widget or a watch
+reads the weather and does not search: `searchPlaces` needs `create`.
 
 ## What the numbers mean
 
 - Quantity bases: °C, m/s, hPa, mm, %, metres (`snowfall` and `visibility` too).
 - `null` is "the source does not say", never `0`. An empty `alerts` is "none now", `null` is "not
   offered".
+- An hour is told **from its start**: water, chance, gust and UV are those of the hour that begins at
+  `startMs`. A service that states them for the hour before is shifted by its source; the last hour then
+  has none and says `null`. Condition codes of rain and snow move with their water, those of the sky do
+  not.
+- The strongest wind and gust of a day are the highest of its hours, `null` when hours are missing.
 - An hour is an **instant**. A day is a **date** in the place's time zone and never an instant: a client
   must not turn it into a moment in its own zone. A day the source does not know is absent, so a month
   view asks `from` and `to` and gets the days there are, from today on.
@@ -80,7 +117,8 @@ refresh every 30 minutes, four every 36.
 
 Only a rounded position and a zone leave the hub, with a generic `User-Agent`, to fixed hosts, without
 following a redirect. A person's client never receives coordinates of a saved place. Log lines carry a
-source id, a reason and counts: no position, no place name, no search text, no key. The kept rows are
+source id, a reason and counts: no position, no place name, no search text, no key. The hub's HTTP server
+writes no access log. The kept rows are
 named by a digest.
 
 ## Adding a source

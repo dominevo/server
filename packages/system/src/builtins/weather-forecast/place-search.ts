@@ -1,7 +1,8 @@
 /**
  * Finding a place by name, for adding it. The chosen source is asked when it can search, otherwise
- * the built-in one: a name is not a forecast, so nothing is mixed. Searches are counted per person
- * and in total, an answer is remembered for a day, and no line logs what was typed.
+ * the built-in one: a name is not a forecast, so nothing is mixed. Searches are counted per person,
+ * by the hour and by the day, and in total; the same search asked again at the same time is one
+ * request, an answer is remembered for a day, and no line logs what was typed.
  */
 import {
   type IScopedLogger,
@@ -16,6 +17,7 @@ const HOUR_MS = 60 * 60 * 1_000
 const DAY_MS = 24 * HOUR_MS
 export const PLACE_SEARCHES_PER_DAY = 500
 export const PLACE_SEARCHES_PER_PERSON_HOUR = 60
+export const PLACE_SEARCHES_PER_PERSON_DAY = 100
 const REMEMBERED_LIMIT = 200
 /** After "slow down" with no time named. */
 const HOLD_MS = 60_000
@@ -31,9 +33,15 @@ interface Remembered {
   readonly answer: WeatherPlaceSearchAnswer
 }
 
+interface PersonWindows {
+  readonly hour: RequestWindow
+  readonly day: RequestWindow
+}
+
 export class PlaceSearch {
   private readonly total: RequestWindow
-  private readonly perPerson = new Map<string, RequestWindow>()
+  private readonly perPerson = new Map<string, PersonWindows>()
+  private readonly inFlight = new Map<string, Promise<WeatherPlaceSearchAnswer>>()
   private readonly remembered = new Map<string, Remembered>()
   private holdUntilMs = 0
 
@@ -47,11 +55,20 @@ export class PlaceSearch {
     const key = JSON.stringify([source.id, input.query.toLowerCase(), input.locale, input.limit])
     const known = this.remembered.get(key)
     if (known !== undefined && this.deps.now() - known.atMs < DAY_MS) return known.answer
+    const running = this.inFlight.get(key)
+    if (running !== undefined) return running
     if (this.deps.now() < this.holdUntilMs || !this.take(userId)) return { state: 'busy' }
 
-    const answer = await this.ask(source, input)
-    if (answer.state === 'ok') this.remember(key, answer)
-    return answer
+    const started = this.ask(source, input)
+      .then((answer) => {
+        if (answer.state === 'ok') this.remember(key, answer)
+        return answer
+      })
+      .finally(() => {
+        this.inFlight.delete(key)
+      })
+    this.inFlight.set(key, started)
+    return started
   }
 
   private async sourceOf(): Promise<DirectorySource | null> {
@@ -100,11 +117,23 @@ export class PlaceSearch {
   }
 
   private take(userId: string): boolean {
-    for (const [id, window] of this.perPerson) if (window.count() === 0) this.perPerson.delete(id)
-    const own = this.perPerson.get(userId) ?? new RequestWindow(HOUR_MS, this.deps.now)
+    for (const [id, windows] of this.perPerson) {
+      if (windows.day.count() === 0) this.perPerson.delete(id)
+    }
+    const { now } = this.deps
+    const own = this.perPerson.get(userId) ?? {
+      hour: new RequestWindow(HOUR_MS, now),
+      day: new RequestWindow(DAY_MS, now),
+    }
     this.perPerson.set(userId, own)
-    if (this.total.count() >= PLACE_SEARCHES_PER_DAY) return false
-    return own.take(PLACE_SEARCHES_PER_PERSON_HOUR) && this.total.take(PLACE_SEARCHES_PER_DAY)
+    const free =
+      this.total.count() < PLACE_SEARCHES_PER_DAY &&
+      own.day.count() < PLACE_SEARCHES_PER_PERSON_DAY &&
+      own.hour.take(PLACE_SEARCHES_PER_PERSON_HOUR)
+    if (!free) return false
+    own.day.take(PLACE_SEARCHES_PER_PERSON_DAY)
+    this.total.take(PLACE_SEARCHES_PER_DAY)
+    return true
   }
 
   private remember(key: string, answer: WeatherPlaceSearchAnswer): void {

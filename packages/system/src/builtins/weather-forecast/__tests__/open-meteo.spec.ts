@@ -61,10 +61,16 @@ describe('the days of the built-in source', () => {
 
 describe('unknown and zero', () => {
   it('a missing value is null and a zero stays zero', () => {
-    const parsed = parseOpenMeteoForecast(answerFrom('2026-01-10T00:00:00Z', 0, 3), ignore)
+    const answer = answerFrom('2026-01-10T00:00:00Z', 0, 3)
+    const hourly = {
+      ...answer.hourly,
+      // The first value of these two is the one of the hour before the answer starts.
+      precipitation: [7, 0, null],
+      precipitation_probability: [70, 0, null],
+    }
+    const parsed = parseOpenMeteoForecast({ ...answer, hourly }, ignore)
     const [dry, silent] = parsed?.hourly ?? []
     expect(dry).toMatchObject({
-      condition: 'light-rain',
       isDay: true,
       temperature: 0,
       precipitation: 0,
@@ -87,6 +93,76 @@ describe('unknown and zero', () => {
 
   it('an answer that is no forecast is refused', () => {
     expect(parseOpenMeteoForecast({ error: true, reason: 'x' }, ignore)).toBeNull()
+  })
+})
+
+describe('a value of the hour before belongs to that hour', () => {
+  /** `count` hours from an instant, each value its own index; codes as given. */
+  function hoursFrom(startIso: string, count: number, codes: readonly number[]) {
+    const answer = answerFrom(startIso, 7_200, 1)
+    const values = Array.from({ length: count }, (_, i) => i)
+    const hourly = {
+      time: values.map((i) => sec(startIso) + i * 3_600),
+      weather_code: codes,
+      temperature_2m: values,
+      wind_speed_10m: values,
+      precipitation: values,
+      precipitation_probability: values,
+      wind_gusts_10m: values,
+      uv_index: values,
+    }
+    return { ...answer, hourly }
+  }
+
+  it('water, chance, gusts and UV move one hour back, the readings of an instant stay', () => {
+    const parsed = parseOpenMeteoForecast(hoursFrom('2026-01-10T00:00:00Z', 3, []), ignore)
+    const rows = parsed?.hourly?.map((h) => [
+      h.temperature,
+      h.windSpeed,
+      h.precipitation,
+      h.precipitationProbability,
+      h.windGust,
+      h.uvIndex,
+    ])
+    // The last hour ends after the answer does: unknown, not zero.
+    expect(rows).toEqual([
+      [0, 0, 1, 1, 1, 1],
+      [1, 1, 2, 2, 2, 2],
+      [2, 2, null, null, null, null],
+    ])
+  })
+
+  it('a code of rain or snow moves with its water, a code of the sky stays', () => {
+    // Clear, rain fallen 0-1, fog at 2, snow fallen 2-3, cloudy at 4, rain fallen 4-5.
+    const codes = [0, 61, 45, 73, 3, 61]
+    const parsed = parseOpenMeteoForecast(hoursFrom('2026-01-10T00:00:00Z', 6, codes), ignore)
+    expect(parsed?.hourly?.map((h) => h.condition)).toEqual([
+      'light-rain',
+      'fog',
+      'snow',
+      'cloudy',
+      'light-rain',
+      'unknown',
+    ])
+  })
+
+  it('over both changes of the clocks in Rome', () => {
+    for (const change of ['2026-10-25T01:00:00Z', '2026-03-29T01:00:00Z']) {
+      const start = new Date(Date.parse(change) - 2 * 3_600_000).toISOString()
+      const parsed = parseOpenMeteoForecast(hoursFrom(start, 5, []), ignore)
+      const at = parsed?.hourly?.find((h) => h.startMs === Date.parse(change))
+      expect([at?.temperature, at?.precipitation], change).toEqual([2, 3])
+    }
+  })
+
+  it('a gap in the hours is not bridged', () => {
+    const answer = hoursFrom('2026-01-10T00:00:00Z', 3, [])
+    const [first = 0, , third = 0] = answer.hourly.time
+    const parsed = parseOpenMeteoForecast(
+      { ...answer, hourly: { ...answer.hourly, time: [first, third, third + 3_600] } },
+      ignore,
+    )
+    expect(parsed?.hourly?.map((h) => h.precipitation)).toEqual([null, 2, null])
   })
 })
 

@@ -40,9 +40,13 @@ person's one is handed to widgets.
 - A kept forecast belongs to its source and is never served in the name of another. A chosen source
   that is gone or blocked stays chosen: the answer says why there is no refresh, and nothing takes its
   place unasked.
-- A source states `requestsPerDay`, well under its service's allowance. The hub derives the interval
-  from it: `max(30 min, places read today x 24 h / requestsPerDay)`, never earlier than the expiry the
-  service named, and stops at the limit.
+- A source states `requestsPerDay`, well under its service's allowance. The hub divides it in two: a
+  part only the home and the places of the house may use, large enough to keep all of them under 6
+  hours, and the rest for the places of people. Each part has its own interval,
+  `max(30 min, places x 24 h / its requests)`, never earlier than the expiry the service named, and its
+  own limit. One person starts a bounded number of new places a day. One shared pool was the
+  alternative: it lets the lists of people decide how old the forecast of the home is.
+- A forecast is believed for 6 hours by its AGE alone, whatever made it old, and the answer says why.
 - Coordinates are rounded to 2 decimals when they are stored, in the key and in the request.
 
 ## Consequences
@@ -52,12 +56,16 @@ person's one is handed to widgets.
 - Request counts are in memory. A restart starts them again, and the kept forecasts keep it from
   asking again at once.
 - With many places the forecast is refreshed less often than every 30 minutes. The admin list shows
-  the interval in force.
+  both intervals in force. On a small allowance the places of people can pass 6 hours; they then say
+  they wait for their turn.
+- A kept forecast lives as long as a place is there: removing the last place at a position, or
+  deleting its person, deletes it.
 - The place search uses the chosen source when it can search and the built-in one otherwise. A name is
   not a forecast, so this mixes nothing; its credit names who answered.
 
 ## Enforcement
 
 `packages/system/src/builtins/weather-forecast/__tests__/forecast-cache.spec.ts` (one source, single
-flight, back-off, limits) and `weather-forecast-provider.spec.ts` beside it (places per person, no
+flight, back-off, limits), `forecast-fairness.spec.ts` (the two parts, the limit of a person, what a
+removal deletes) and `weather-forecast-provider.spec.ts` beside it (places per person, no
 position in a log line). That a source holds no cache of its own is review only.

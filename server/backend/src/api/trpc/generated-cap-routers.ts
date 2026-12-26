@@ -21716,6 +21716,15 @@ export function createCapRouter_weatherForecastAdmin(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.removeHousePlace(methodInput as any)
       }),
+    removeUser: adminProcedure
+      .input(weatherForecastAdminCapability.methods.removeUser.input.loose())
+      .output(weatherForecastAdminCapability.methods.removeUser.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('weather-forecast-admin', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeUser(methodInput as any)
+      }),
   })
 }
 

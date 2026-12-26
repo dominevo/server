@@ -1,7 +1,7 @@
 /**
  * The places people saved, and those of the house. One row per person, keyed by the person the
- * ROUTER named, so nothing a client sends can reach somebody else's list; one row for the house. A row that cannot be read throws: read as empty, the
- * next save would erase it (D49).
+ * ROUTER named, so nothing a client sends can reach somebody else's list; one row for the house. A
+ * row that cannot be read throws: read as empty, the next save would erase it (D49).
  */
 import {
   isUsableTimeZone,
@@ -110,16 +110,32 @@ export class WeatherPlacesStore {
     })
   }
 
-  /** False when the list has no such place. */
-  remove(owner: PlaceOwner, placeId: string): Promise<boolean> {
+  /** The place that was removed; `null` when the list has no such place. */
+  remove(owner: PlaceOwner, placeId: string): Promise<StoredWeatherPlace | null> {
     return this.exclusive(async () => {
       const body = await this.bodyOf(owner)
+      const place = body.places.find((p) => p.id === placeId)
+      if (place === undefined) return null
       const places = body.places.filter((p) => p.id !== placeId)
-      if (places.length === body.places.length) return false
       const removed = [...body.removed, placeId].slice(-REMOVED_REMEMBERED)
       await this.save(owner, { places, removed })
-      return true
+      return place
     })
+  }
+
+  /** The person is gone: their whole row goes. The places it held. */
+  removePerson(userId: string): Promise<readonly StoredWeatherPlace[]> {
+    return this.exclusive(async () => {
+      const { places } = await this.bodyOf({ userId })
+      await this.rows.people.delete(userId)
+      return places
+    })
+  }
+
+  /** Every place on the hub, whoever owns it. For the hub itself, never for an answer. */
+  async all(): Promise<readonly StoredWeatherPlace[]> {
+    const [house, people] = await Promise.all([this.bodyOf('house'), this.peoplePage()])
+    return [...house.places, ...people.flatMap((body) => body.places)]
   }
 
   private async bodyOf(owner: PlaceOwner): Promise<WeatherPlacesBody> {
@@ -142,9 +158,13 @@ export class WeatherPlacesStore {
   private async limitReached(owner: PlaceOwner, held: number): Promise<WeatherPlaceRefusal | null> {
     if (owner === 'house') return held >= WEATHER_HOUSE_PLACES_MAX ? 'house-limit' : null
     if (held >= WEATHER_PLACES_PER_PERSON) return 'person-limit'
-    const page = await this.rows.people.query({ limit: PEOPLE_PAGE })
-    const total = page.records.reduce((sum, row) => sum + row.data.places.length, 0)
+    const total = (await this.peoplePage()).reduce((sum, body) => sum + body.places.length, 0)
     return total >= WEATHER_PLACES_TOTAL ? 'hub-limit' : null
+  }
+
+  private async peoplePage(): Promise<readonly WeatherPlacesBody[]> {
+    const page = await this.rows.people.query({ limit: PEOPLE_PAGE })
+    return page.records.map((row) => row.data)
   }
 
   private exclusive<T>(run: () => Promise<T>): Promise<T> {

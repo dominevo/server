@@ -23,8 +23,13 @@ export const WeatherSourceEntrySchema = WeatherSourceInfoSchema.extend({
   lastFailure: WeatherRefreshFailureSchema.nullable(),
   /** Forecast requests in the last 24 hours, since the hub started at the earliest. */
   requestsLast24h: z.number().int().min(0),
-  /** How often one place is asked for now: longer when many places share the source's allowance. */
+  /**
+   * How often the home and each place of the house are asked for now. They have a part of the
+   * source's allowance of their own, so the places of people do not make it longer.
+   */
   refreshIntervalMs: z.number().int().min(0),
+  /** The same for each place of a person: longer when many of them share the rest. */
+  personalRefreshIntervalMs: z.number().int().min(0),
 })
 export type WeatherSourceEntry = z.infer<typeof WeatherSourceEntrySchema>
 
@@ -53,7 +58,7 @@ export type WeatherSetSourceResult = z.infer<typeof WeatherSetSourceResultSchema
  * several sources, one per account, and a provider choice could not tell them apart.
  *
  * Everybody who sees the weather sees the places of the house (`weather-forecast.listPlaces`). A
- * person's own places are not readable here: an administrator never learns them.
+ * person's own places are not readable here.
  */
 export const weatherForecastAdminCapability = {
   name: 'weather-forecast-admin',
@@ -86,6 +91,12 @@ export const weatherForecastAdminCapability = {
     removeHousePlace: method(
       z.object({ placeId: z.string().min(1).max(64) }),
       WeatherRemovePlaceResultSchema,
+      { auth: 'admin', kind: 'mutation' },
+    ),
+    /** A person was deleted: their places go, with the forecasts only those places needed. */
+    removeUser: method(
+      z.object({ userId: z.string().min(1) }),
+      z.object({ removed: z.number().int().min(0) }),
       { auth: 'admin', kind: 'mutation' },
     ),
   },

@@ -296,5 +296,5 @@ Singleton or collection providers, addressed without a device.
 | `vector-store` | 9 | — | — | — | ✓ | `sqlite-settings` |
 | `viewer-ui` | 2 | — | — | — | ✓ | `pipeline-orchestrator` |
 | `weather-forecast` | 6 | — | — | — | — | `weather-forecast` |
-| `weather-forecast-admin` | 5 | — | — | — | — | `weather-forecast` |
+| `weather-forecast-admin` | 6 | — | — | — | — | `weather-forecast` |
 | `weather-forecast-source` | 3 | — | — | — | ✓ | `pirate-weather` `weather-forecast` |

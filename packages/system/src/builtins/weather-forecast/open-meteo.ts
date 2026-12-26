@@ -5,6 +5,9 @@
  * answer starts at midnight under ONE offset, the one of the moment of the request
  * (`utc_offset_seconds`), also past a clock change: its date is read under that offset. Read in the
  * zone itself, every day after the end of summer time would land on the date before.
+ *
+ * Some hourly values describe the hour that ENDS at their time ("sum of the preceding hour"). An hour
+ * here is told from its start, so they are read one row further on; the last hour has none.
  */
 import {
   type BoundedJsonRequest,
@@ -34,7 +37,8 @@ const REQUEST_TIMEOUT_MS = 10_000
 const MAX_BYTES = 1024 * 1024
 const FORECAST_DAYS = 16
 const SEC = 1_000
-const HALF_DAY_SEC = 12 * 60 * 60
+const HOUR_SEC = 60 * 60
+const HALF_DAY_SEC = 12 * HOUR_SEC
 
 /**
  * The free allowance is 10,000 calls a day, and a request with many variables counts as several: the
@@ -142,9 +146,28 @@ const CONDITION_BY_CODE: Readonly<Record<number, WeatherCondition>> = {
   99: 'hail',
 }
 
+/** WMO codes from here on are something that falls, and are about the hour before their time. */
+const FIRST_FALLING_CODE = 51
+const isFalling = (code: number | null): boolean => code !== null && code >= FIRST_FALLING_CODE
+
+/** The hourly variables the service documents as "preceding hour"; the others are of the instant. */
+const PRECEDING_HOUR: ReadonlySet<string> = new Set([
+  'precipitation',
+  'precipitation_probability',
+  'wind_gusts_10m',
+  'uv_index',
+])
+
+/** The code of the hour from its start: what falls in it, else the sky as it opens. */
+function hourCode(own: number | null, next: number | null): number | null {
+  if (isFalling(next)) return next
+  return isFalling(own) ? next : own
+}
+
 export type UnknownCode = (code: number) => void
 
 type PointName = (typeof POINT_VARIABLES)[number]
+type HourName = PointName | (typeof HOUR_VARIABLES)[number]
 
 function pointOf(
   read: (name: PointName) => number | null,
@@ -187,12 +210,21 @@ export function parseOpenMeteoForecast(
       current === undefined
         ? null
         : { atMs: current.time * SEC, ...pointOf((name) => current[name] ?? null, conditionOf) },
-    hourly: hourly.time.map((time, i) => ({
-      startMs: time * SEC,
-      ...pointOf((name) => hourly[name]?.[i] ?? null, conditionOf),
-      precipitation: hourly.precipitation?.[i] ?? null,
-      precipitationProbability: hourly.precipitation_probability?.[i] ?? null,
-    })),
+    hourly: hourly.time.map((time, i) => {
+      const own = (name: HourName) => hourly[name]?.[i] ?? null
+      const hasNext = hourly.time[i + 1] === time + HOUR_SEC
+      const next = (name: HourName) => (hasNext ? (hourly[name]?.[i + 1] ?? null) : null)
+      const read = (name: HourName): number | null => {
+        if (name === 'weather_code') return hourCode(own(name), next(name))
+        return PRECEDING_HOUR.has(name) ? next(name) : own(name)
+      }
+      return {
+        startMs: time * SEC,
+        ...pointOf(read, conditionOf),
+        precipitation: read('precipitation'),
+        precipitationProbability: read('precipitation_probability'),
+      }
+    }),
     daily: daily.time.map((time, i) => {
       const snowfallCm = daily.snowfall_sum?.[i] ?? null
       const sunrise = daily.sunrise?.[i] ?? null

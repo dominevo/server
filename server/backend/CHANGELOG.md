@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Weather forecast for home, for places an administrator adds for the house and for those each person saves, from a built-in source that needs no key. Phone and watch widgets can read it.
+- Deleting a user also removes the weather places they saved.
 
 ## [0.1.228] - 2026-12-26
 

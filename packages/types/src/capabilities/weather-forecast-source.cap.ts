@@ -217,7 +217,8 @@ export type WeatherPosition = z.infer<typeof WeatherPositionSchema>
  * - `not-usable`: the source cannot be used now (switched off, no key).
  * - `bad-answer`: it answered with something that is not a forecast.
  * - `source-missing`: the chosen source is not there any more.
- * - `request-limit`: the hub's own daily limit for this source is reached.
+ * - `request-limit`: the hub's own daily limit is reached: of this source, or of the places one
+ *   person may start in a day.
  */
 export const WeatherFailureReasonSchema = z
   .enum([

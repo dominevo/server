@@ -13,6 +13,7 @@ import {
   weatherForecastSourceCapability,
 } from '@dominevo/types'
 import { ForecastCache } from './forecast-cache.js'
+import { createForgetPlaces } from './forget-places.js'
 import { createOpenMeteoSource, OPEN_METEO_SOURCE_ID } from './open-meteo.js'
 import { PlaceSearch } from './place-search.js'
 import { WeatherPlacesStore } from './places-store.js'
@@ -45,12 +46,6 @@ export class WeatherForecastAddon extends BaseAddon {
       choice: records.kind(weatherRecordKinds.choice),
       defaultSourceId: stampSourceId(ADDON_ID, OPEN_METEO_SOURCE_ID),
     })
-    const forecasts = new ForecastCache({
-      directory,
-      rows: records.kind(weatherRecordKinds.forecasts),
-      logger,
-      now,
-    })
     const places = new WeatherPlacesStore(
       {
         people: records.kind(weatherRecordKinds['person-places']),
@@ -58,6 +53,15 @@ export class WeatherForecastAddon extends BaseAddon {
       },
       () => randomUUID(),
     )
+    const forecasts = new ForecastCache({
+      directory,
+      rows: records.kind(weatherRecordKinds.forecasts),
+      logger,
+      now,
+      housePositions: async () => (await places.list('house')).length + 1,
+    })
+    const siteLocation = () => this.ctx.api.system.getSiteLocation.query()
+    const forget = createForgetPlaces({ places, forecasts, siteLocation, logger })
     logger.info('Initialized — weather forecast')
     return [
       {
@@ -70,14 +74,21 @@ export class WeatherForecastAddon extends BaseAddon {
           places,
           forecasts,
           search: new PlaceSearch({ directory, logger, now }),
-          siteLocation: () => this.ctx.api.system.getSiteLocation.query(),
+          forget,
+          siteLocation,
           logger,
           now,
         }),
       },
       {
         capability: weatherForecastAdminCapability,
-        provider: createWeatherForecastAdminProvider({ directory, forecasts, places, logger }),
+        provider: createWeatherForecastAdminProvider({
+          directory,
+          forecasts,
+          places,
+          forget,
+          logger,
+        }),
       },
     ]
   }

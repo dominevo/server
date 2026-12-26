@@ -55,6 +55,8 @@ const ChoiceBodySchema: z.ZodType<WeatherChoiceBody> = z.object({
 
 export interface WeatherForecastRowBody {
   readonly sourceId: string
+  /** A digest of the position, the same whatever the source: what a removed place deletes by. */
+  readonly spot: string
   readonly sourceName: string
   readonly credit: WeatherCredit
   readonly fetchedAtMs: number
@@ -64,6 +66,7 @@ export interface WeatherForecastRowBody {
 }
 export const ForecastRowBodySchema: z.ZodType<WeatherForecastRowBody> = z.object({
   sourceId: z.string().min(1),
+  spot: z.string().min(1),
   sourceName: z.string().min(1),
   credit: WeatherCreditSchema,
   fetchedAtMs: z.number(),
@@ -78,7 +81,9 @@ const _weatherRecordKinds = defineRecordKinds({
     writeTrigger: 'a person adds, renames or removes one of their places',
     device: 'none',
     at: 'none',
-    retention: { none: 'one small row per person who saved a place; the only copy of their list' },
+    retention: {
+      none: 'one small row per person who saved a place, the only copy of their list; it goes with the user (deleteUser removes it)',
+    },
   },
   'house-places': {
     schema: PlacesBodySchema,
@@ -103,6 +108,7 @@ const _weatherRecordKinds = defineRecordKinds({
       'a source answered a forecast somebody asked for; the row id is a digest, so no line that names a row names a position',
     device: 'none',
     at: 'none',
+    indexes: [{ name: 'spot', fields: ['spot'] }],
     retention: { ttlMs: FORECAST_ROW_TTL_MS, from: 'write' },
     maxDataBytes: FORECAST_ROW_MAX_BYTES,
   },

@@ -5258,6 +5258,9 @@ export const useWeatherForecastAdminRenameHousePlace: typeof trpc.weatherForecas
 /** Generated alias around `trpc.weatherForecastAdmin.removeHousePlace.useMutation`. */
 export const useWeatherForecastAdminRemoveHousePlace: typeof trpc.weatherForecastAdmin.removeHousePlace.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.removeHousePlace.useMutation)
 
+/** Generated alias around `trpc.weatherForecastAdmin.removeUser.useMutation`. */
+export const useWeatherForecastAdminRemoveUser: typeof trpc.weatherForecastAdmin.removeUser.useMutation = /*#__PURE__*/ alias(() => trpc.weatherForecastAdmin.removeUser.useMutation)
+
 /** Generated alias around `trpc.weatherStation.getStatus.useQuery`. */
 export const useWeatherStationGetStatus: typeof trpc.weatherStation.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.weatherStation.getStatus.useQuery)
 

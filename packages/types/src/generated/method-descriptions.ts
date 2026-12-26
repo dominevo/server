@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1996 of 2012 methods.
+ * Coverage: 1997 of 2013 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1965,10 +1965,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "weatherForecast.listPlaces": "The home, the places of the house, then the caller's own, each in the order they were added.",
   "weatherForecast.removePlace": "Remove a place of the caller; a later read of it answers place-removed.",
   "weatherForecast.renamePlace": "Give a place of the caller another name.",
-  "weatherForecast.searchPlaces": "Find a place by name, to add it.",
+  "weatherForecast.searchPlaces": "Find a place by name, to add it. create, as adding is: a credential that only reads the weather (a phone widget, a watch) does not search.",
   "weatherForecastAdmin.addHousePlace": "Add a place of the house. The position is kept rounded to about 1 km.",
   "weatherForecastAdmin.listSources": "Every source on the hub, the chosen one marked.",
   "weatherForecastAdmin.removeHousePlace": "Never refused because something names the place: a later read answers place-removed.",
+  "weatherForecastAdmin.removeUser": "A person was deleted: their places go, with the forecasts only those places needed.",
   "weatherForecastAdmin.renameHousePlace": "Give a place of the house another name.",
   "weatherForecastAdmin.setSource": "Choose the source; null goes back to the built-in one.",
   "weatherForecastSource.getForecast": "Ask one source for the forecast of a position. One outbound call; the caller caches.",

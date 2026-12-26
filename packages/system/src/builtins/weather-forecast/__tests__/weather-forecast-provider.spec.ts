@@ -224,6 +224,15 @@ describe('the answer', () => {
     expect(rig.first.asked).toHaveLength(0)
   })
 
+  it('a home that could not be read leaves the other places in the list', async () => {
+    const rig = await makeRig()
+    await rig.person.addPlace({ caller: ANNA, ...TOWER })
+    rig.site.status = () => Promise.reject(new Error('down'))
+    const [home, own] = await rig.person.listPlaces({ caller: ANNA })
+    expect(home).toMatchObject({ id: 'home', hasPosition: null, timeZone: null })
+    expect(own).toMatchObject({ id: 'place-1', owner: 'mine', hasPosition: true })
+  })
+
   it('a date range gives the days known in it and no empty row', async () => {
     const rig = await makeRig()
     const daily = ['2026-06-09', '2026-06-10', '2026-06-11', '2026-06-12'].map(dayOf)
@@ -319,7 +328,30 @@ describe('the search', () => {
     for (let i = 0; i < 60; i += 1) await search(ANNA, i)
     expect(await search(ANNA, 61)).toEqual({ state: 'busy' })
     expect((await search(BRUNO, 61)).state).toBe('failed')
+    // An hour later she searches again, up to her part of the day.
+    rig.clock.now += HOUR
+    for (let i = 60; i < 100; i += 1) expect((await search(ANNA, i)).state).toBe('failed')
+    expect(await search(ANNA, 100)).toEqual({ state: 'busy' })
+    rig.clock.now += HOUR
+    expect(await search(ANNA, 101)).toEqual({ state: 'busy' })
+    expect((await search(BRUNO, 101)).state).toBe('failed')
     expect(rig.lines.join('\n')).not.toContain('town ')
+  })
+
+  it('identical searches at the same time are one request', async () => {
+    const rig = await makeRig()
+    let searches = 0
+    rig.first.info = { ...rig.first.info, findsPlaces: true }
+    rig.first.search = () => {
+      searches += 1
+      return Promise.resolve({ ok: false, reason: 'bad-answer' })
+    }
+    const query = { query: 'Springfield', locale: 'en', limit: 10 }
+    const answers = await Promise.all(
+      [ANNA, BRUNO, ANNA].map((who) => rig.person.searchPlaces({ caller: who, ...query })),
+    )
+    expect(new Set(answers.map((answer) => answer.state))).toEqual(new Set(['failed']))
+    expect(searches).toBe(1)
   })
 })
 

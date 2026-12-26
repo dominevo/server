@@ -2,10 +2,10 @@
  * The one place a forecast is fetched and kept (planning#1660, D1285).
  *
  * A place is asked for only when somebody reads it and its last answer is due: 30 minutes old, past
- * the source's own expiry, and far enough apart that all the places read today fit in the requests
- * the source allows per day. Readers of one place share one request. A failed refresh keeps the last
- * forecast and says why and when; a failing source is asked again after a growing pause. A row belongs
- * to ONE source: after another one is chosen, the old rows are never served in its name.
+ * the source's own expiry, and at its turn in the requests of the day (`request-share.ts`). Readers
+ * of one place share one request. A failed refresh keeps the last forecast and says why and when; a
+ * source that fails or does not answer is asked again after a growing pause. A row belongs to ONE
+ * source: after another one is chosen, the old rows leave memory and are never served in its name.
  *
  * No log line names a position, a place or a key: a source, a reason and counts only.
  */
@@ -19,16 +19,15 @@ import {
   type WeatherSourceForecastResult,
   WeatherSourceForecastResultSchema,
 } from '@dominevo/types'
-import { roundCoordinate } from './places-store.js'
+import { type PlaceOwner, roundCoordinate } from './places-store.js'
 import type { WeatherForecastRowBody } from './record-kinds.js'
-import { RequestWindow } from './request-window.js'
+import { type RefreshIntervals, RequestShare, WEATHER_REFRESH_MS } from './request-share.js'
 import type { DirectorySource, SourceDirectory } from './source-directory.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 
-export const WEATHER_REFRESH_MS: number = 30 * MINUTE_MS
 /** A source that names an expiry further away than this is not believed. */
 export const WEATHER_MAX_EXPIRY_MS: number = 6 * HOUR_MS
 /** The first pause after a failure; it doubles up to the longest. */
@@ -36,6 +35,8 @@ export const WEATHER_BACKOFF_FIRST_MS: number = 5 * MINUTE_MS
 export const WEATHER_BACKOFF_MAX_MS: number = HOUR_MS
 /** The longest a source's own "wait" is honoured before the hub looks again. */
 const RETRY_AFTER_MAX_MS = DAY_MS
+/** At most one line in this time about people at their own limit. */
+const PERSON_LIMIT_LINE_MS = HOUR_MS
 /** Longer than a source's own request timeout, so its typed reason arrives first. */
 const SOURCE_CALL_TIMEOUT_MS = 20_000
 
@@ -43,6 +44,8 @@ export interface ForecastRead {
   readonly row: WeatherForecastRowBody | null
   /** Set when a refresh was due and did not produce a forecast. */
   readonly failure: WeatherRefreshFailure | null
+  /** Set when the row is due and nothing failed: until when the place waits for its turn. */
+  readonly waitsUntilMs: number | null
 }
 
 export interface SourceHealth {
@@ -62,20 +65,32 @@ export interface ForecastCacheDeps {
   readonly rows: RecordKindHandle<WeatherForecastRowBody>
   readonly logger: IScopedLogger
   readonly now: () => number
+  /** How many positions the home and the places of the house are. */
+  readonly housePositions: () => Promise<number>
 }
 
-/** A digest, so a row id quoted in an error text never spells a position. */
-function rowIdOf(sourceId: string, position: WeatherPosition): string {
-  const spot = `${sourceId}|${String(position.latitude)}|${String(position.longitude)}|${position.timeZone}`
-  return createHash('sha256').update(spot).digest('hex').slice(0, 40)
+/** The position as it is asked for and kept. */
+function roundedPosition(asked: WeatherPosition): WeatherPosition {
+  return {
+    latitude: roundCoordinate(asked.latitude),
+    longitude: roundCoordinate(asked.longitude),
+    timeZone: asked.timeZone,
+  }
 }
 
-/**
- * How far apart two requests for one place are, so that `places` places read all day spend no more
- * than `requestsPerDay`: `places x 24 h / requestsPerDay`, never under 30 minutes.
- */
-export function refreshIntervalMs(places: number, requestsPerDay: number): number {
-  return Math.max(WEATHER_REFRESH_MS, Math.ceil((places * DAY_MS) / requestsPerDay))
+/** Digests, so an id quoted in an error text never spells a position. */
+function digestOf(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 40)
+}
+
+/** The same for every place whose forecast is the same one. */
+export function spotOf(asked: WeatherPosition): string {
+  const { latitude, longitude, timeZone } = roundedPosition(asked)
+  return digestOf(`${String(latitude)}|${String(longitude)}|${timeZone}`)
+}
+
+function rowIdOf(sourceId: string, spot: string): string {
+  return digestOf(`${sourceId}|${spot}`)
 }
 
 async function callSource(
@@ -102,34 +117,56 @@ async function callSource(
   }
 }
 
+/** One place, as the steps of a read name it. */
+interface Asked {
+  readonly sourceId: string
+  readonly spot: string
+  readonly rowId: string
+  readonly position: WeatherPosition
+  /** On whose behalf: the home and the places of the house, or one person. */
+  readonly reader: PlaceOwner
+}
+
 export class ForecastCache {
   private readonly memory = new Map<string, WeatherForecastRowBody>()
   private readonly inFlight = new Map<string, Promise<ForecastRead>>()
   /** Paused scopes: a source id, or one row id when only that position fails. */
   private readonly pauses = new Map<string, Pause>()
-  private readonly windows = new Map<string, RequestWindow>()
-  /** Per source, when each place was last read: what shares the source's daily requests. */
-  private readonly readers = new Map<string, Map<string, number>>()
+  private readonly share: RequestShare
   private readonly lastFetched = new Map<string, number>()
   private readonly lastFailure = new Map<string, WeatherRefreshFailure>()
+  /** The source chosen since the hub started; `null` until somebody chooses one. */
+  private chosen: string | null = null
+  private personLimitToldMs = Number.NEGATIVE_INFINITY
 
-  constructor(private readonly deps: ForecastCacheDeps) {}
+  constructor(private readonly deps: ForecastCacheDeps) {
+    this.share = new RequestShare({ now: deps.now, housePositions: deps.housePositions })
+  }
 
   /** The forecast of a position from the chosen source, refreshed first when it is due. */
-  async read(asked: WeatherPosition): Promise<ForecastRead> {
-    const position: WeatherPosition = {
-      latitude: roundCoordinate(asked.latitude),
-      longitude: roundCoordinate(asked.longitude),
-      timeZone: asked.timeZone,
-    }
+  async read(where: WeatherPosition, reader: PlaceOwner): Promise<ForecastRead> {
+    const spot = spotOf(where)
     const sourceId = await this.deps.directory.selectedId()
-    const rowId = rowIdOf(sourceId, position)
-    this.noteReader(sourceId, rowId)
-    const joined = this.inFlight.get(rowId)
-    if (joined !== undefined) return joined
-    const started = this.readOrRefresh(sourceId, rowId, position).finally(() => {
-      this.inFlight.delete(rowId)
-    })
+    const rowId = rowIdOf(sourceId, spot)
+    let joined = this.inFlight.get(rowId)
+    while (joined !== undefined) {
+      const answer = await joined
+      // The limit that refused somebody else is not this reader's.
+      if (answer.failure?.reason !== 'request-limit') {
+        if (answer.row !== null) this.share.noteServed(sourceId, rowId, reader)
+        return answer
+      }
+      joined = this.inFlight.get(rowId)
+    }
+    const asked: Asked = { sourceId, spot, rowId, position: roundedPosition(where), reader }
+    const started = this.readOrRefresh(asked)
+      .then((answer) => {
+        if (answer.row !== null) this.share.noteServed(sourceId, rowId, reader)
+        return answer
+      })
+      .finally(() => {
+        this.inFlight.delete(rowId)
+      })
     this.inFlight.set(rowId, started)
     return started
   }
@@ -138,58 +175,113 @@ export class ForecastCache {
     return {
       lastFetchedAtMs: this.lastFetched.get(sourceId) ?? null,
       lastFailure: this.lastFailure.get(sourceId) ?? null,
-      requestsLast24h: this.windowOf(sourceId).count(),
+      requestsLast24h: this.share.requestsLast24h(sourceId),
     }
   }
 
-  intervalOf(sourceId: string, requestsPerDay: number): number {
-    return refreshIntervalMs(this.placesReadToday(sourceId), requestsPerDay)
+  /** How often a place is asked for now: one of the house, and one of a person. */
+  intervalsOf(sourceId: string, requestsPerDay: number): Promise<RefreshIntervals> {
+    this.dropUnread(sourceId)
+    return this.share.intervals(sourceId, requestsPerDay)
   }
 
-  /** An administrator chose this source: try it at once, whatever it did before. */
-  forgetPause(sourceId: string): void {
+  /** The forecasts in memory. */
+  held(): number {
+    return this.memory.size
+  }
+
+  /**
+   * An administrator chose this source: it is tried at once, whatever it did before, and the
+   * forecasts of the others leave memory.
+   */
+  sourceChosen(sourceId: string): void {
+    this.chosen = sourceId
     this.pauses.delete(sourceId)
+    for (const [rowId, row] of this.memory) {
+      if (row.sourceId === sourceId) continue
+      this.memory.delete(rowId)
+      this.pauses.delete(rowId)
+    }
+    for (const other of this.share.sourceIds()) {
+      if (other !== sourceId) this.share.forgetReaders(other)
+    }
   }
 
-  private async readOrRefresh(
-    sourceId: string,
-    rowId: string,
-    position: WeatherPosition,
-  ): Promise<ForecastRead> {
-    const row = await this.rowOf(rowId)
-    const now = this.deps.now()
-    if (row !== null && now < this.earliestRefresh(row, WEATHER_REFRESH_MS)) {
-      return { row, failure: null }
+  /** No place is here any more: its forecasts go, from memory and disk, whatever source gave them. */
+  async forget(where: WeatherPosition): Promise<void> {
+    const spot = spotOf(where)
+    const sourceIds = new Set([await this.deps.directory.selectedId(), ...this.share.sourceIds()])
+    const rowIds = [...sourceIds].map((sourceId) => rowIdOf(sourceId, spot))
+    // An answer on its way is kept when it arrives, so it is dropped after that.
+    const arriving = rowIds.flatMap((rowId) => {
+      const pending = this.inFlight.get(rowId)
+      return pending === undefined ? [] : [{ rowId, pending }]
+    })
+    await this.dropSpot(spot, rowIds)
+    for (const { rowId, pending } of arriving) {
+      const drop = (): Promise<void> => this.dropSpot(spot, [rowId])
+      pending.then(drop, drop).catch(() => {
+        this.deps.logger.warn('weather forecast: the forecast of a removed place was not deleted')
+      })
     }
-    const paused = this.activePause(sourceId, now) ?? this.activePause(rowId, now)
-    if (paused !== null) return { row, failure: paused.failure }
+  }
+
+  private async dropSpot(spot: string, rowIds: readonly string[]): Promise<void> {
+    for (const rowId of rowIds) {
+      this.memory.delete(rowId)
+      this.pauses.delete(rowId)
+      this.share.forgetRow(rowId)
+    }
+    await this.deps.rows.deleteWhere({ where: { spot } })
+  }
+
+  private async readOrRefresh(asked: Asked): Promise<ForecastRead> {
+    const { sourceId, rowId } = asked
+    const row = await this.rowOf(rowId)
+    const startedAtMs = this.deps.now()
+    const served = (waitsUntilMs: number | null): ForecastRead => ({
+      row,
+      failure: null,
+      waitsUntilMs,
+    })
+    const failed = (failure: WeatherRefreshFailure): ForecastRead => ({
+      row,
+      failure,
+      waitsUntilMs: null,
+    })
+    if (row !== null && startedAtMs < this.earliestRefresh(row, WEATHER_REFRESH_MS)) {
+      return served(null)
+    }
+    const paused = this.activePause(sourceId, startedAtMs) ?? this.activePause(rowId, startedAtMs)
+    if (paused !== null) return failed(paused.failure)
 
     const lookup = await this.deps.directory.find(sourceId)
-    if (lookup.state !== 'found') {
-      return {
-        row,
-        failure: this.noteFailure(
-          sourceId,
-          lookup.state === 'missing' ? 'source-missing' : 'unreachable',
-        ),
-      }
+    if (lookup.state === 'missing') return failed(this.noteFailure(sourceId, 'source-missing'))
+    if (lookup.state === 'unanswered') {
+      const failure = this.noteFailure(sourceId, 'unreachable')
+      this.pause(sourceId, failure, startedAtMs)
+      return failed(failure)
     }
     const { source } = lookup
-    const interval = this.intervalOf(sourceId, source.info.requestsPerDay)
-    if (row !== null && now < this.earliestRefresh(row, interval)) return { row, failure: null }
-    if (source.info.blocked !== null) {
-      return { row, failure: this.noteFailure(sourceId, 'not-usable') }
+    const { requestsPerDay } = source.info
+    if (row !== null) {
+      const intervals = await this.intervalsOf(sourceId, requestsPerDay)
+      const interval = asked.reader === 'house' ? intervals.house : intervals.people
+      const turn = this.earliestRefresh(row, interval)
+      if (this.deps.now() < turn) return served(turn)
     }
-    if (!this.windowOf(sourceId).take(source.info.requestsPerDay)) {
-      return { row, failure: this.noteFailure(sourceId, 'request-limit') }
-    }
+    if (source.info.blocked !== null) return failed(this.noteFailure(sourceId, 'not-usable'))
+    const refused = await this.share.take(sourceId, requestsPerDay, asked.reader, row === null)
+    if (refused === 'person') return failed(this.personLimit(sourceId))
+    if (refused === 'source') return failed(this.noteFailure(sourceId, 'request-limit'))
 
-    const answer = await callSource(source, position)
+    const answer = await callSource(source, asked.position)
     if (!answer.ok) {
       const failure = this.noteFailure(sourceId, answer.reason)
       // A bad answer may be about this position alone; everything else is the source.
-      this.pause(answer.reason === 'bad-answer' ? rowId : sourceId, failure, answer.retryAfterMs)
-      return { row, failure }
+      const scope = answer.reason === 'bad-answer' ? rowId : sourceId
+      this.pause(scope, failure, startedAtMs, answer.retryAfterMs)
+      return failed(failure)
     }
     this.pauses.delete(sourceId)
     this.pauses.delete(rowId)
@@ -198,6 +290,7 @@ export class ForecastCache {
     this.lastFetched.set(sourceId, fetchedAtMs)
     const fresh: WeatherForecastRowBody = {
       sourceId,
+      spot: asked.spot,
       sourceName: source.info.name,
       credit: source.info.credit,
       fetchedAtMs,
@@ -205,7 +298,7 @@ export class ForecastCache {
       forecast: answer.forecast,
     }
     await this.keep(rowId, fresh)
-    return { row: fresh, failure: null }
+    return { row: fresh, failure: null, waitsUntilMs: null }
   }
 
   private earliestRefresh(row: WeatherForecastRowBody, intervalMs: number): number {
@@ -219,7 +312,7 @@ export class ForecastCache {
     try {
       const stored = await this.deps.rows.get(rowId)
       if (stored === null) return null
-      this.memory.set(rowId, stored.data)
+      this.hold(rowId, stored.data)
       return stored.data
     } catch {
       // Costs one request, never a wrong answer.
@@ -229,7 +322,7 @@ export class ForecastCache {
   }
 
   private async keep(rowId: string, row: WeatherForecastRowBody): Promise<void> {
-    this.memory.set(rowId, row)
+    this.hold(rowId, row)
     try {
       await this.deps.rows.put({ id: rowId, data: row })
     } catch {
@@ -240,32 +333,17 @@ export class ForecastCache {
     }
   }
 
-  private windowOf(sourceId: string): RequestWindow {
-    const known = this.windows.get(sourceId)
-    if (known !== undefined) return known
-    const created = new RequestWindow(DAY_MS, this.deps.now)
-    this.windows.set(sourceId, created)
-    return created
+  /** Memory holds the source in use only: a read begun before another was chosen ends here too. */
+  private hold(rowId: string, row: WeatherForecastRowBody): void {
+    if (this.chosen === null || this.chosen === row.sourceId) this.memory.set(rowId, row)
   }
 
-  private noteReader(sourceId: string, rowId: string): void {
-    const readers = this.readers.get(sourceId) ?? new Map<string, number>()
-    readers.set(rowId, this.deps.now())
-    this.readers.set(sourceId, readers)
-  }
-
-  /** The places read in the last day; one nobody reads any more leaves memory here. */
-  private placesReadToday(sourceId: string): number {
-    const readers = this.readers.get(sourceId)
-    if (readers === undefined) return 0
-    const from = this.deps.now() - DAY_MS
-    for (const [rowId, at] of readers) {
-      if (at > from) continue
-      readers.delete(rowId)
+  /** A place nobody reads any more leaves memory here. */
+  private dropUnread(sourceId: string): void {
+    for (const rowId of this.share.takeUnread(sourceId)) {
       this.memory.delete(rowId)
       this.pauses.delete(rowId)
     }
-    return readers.size
   }
 
   private activePause(scope: string, now: number): Pause | null {
@@ -273,11 +351,35 @@ export class ForecastCache {
     return pause !== undefined && now < pause.untilMs ? pause : null
   }
 
-  private pause(scope: string, failure: WeatherRefreshFailure, retryAfterMs = 0): void {
-    const failures = (this.pauses.get(scope)?.failures ?? 0) + 1
+  private pause(
+    scope: string,
+    failure: WeatherRefreshFailure,
+    startedAtMs: number,
+    retryAfterMs = 0,
+  ): void {
+    const before = this.pauses.get(scope)
+    // A request that was already out when the last failure was noted is part of that failure.
+    const together = before !== undefined && startedAtMs <= before.failure.atMs
+    const failures = (before?.failures ?? 0) + (together ? 0 : 1)
     const own = Math.min(WEATHER_BACKOFF_MAX_MS, WEATHER_BACKOFF_FIRST_MS * 2 ** (failures - 1))
     const waitMs = Math.max(own, Math.min(retryAfterMs, RETRY_AFTER_MAX_MS))
-    this.pauses.set(scope, { failures, untilMs: failure.atMs + waitMs, failure })
+    const untilMs = Math.max(failure.atMs + waitMs, together ? before.untilMs : 0)
+    this.pauses.set(scope, { failures, untilMs, failure })
+  }
+
+  /** The person's own limit says nothing about the source, so its health is left alone. */
+  private personLimit(sourceId: string): WeatherRefreshFailure {
+    const atMs = this.deps.now()
+    if (atMs - this.personLimitToldMs >= PERSON_LIMIT_LINE_MS) {
+      this.personLimitToldMs = atMs
+      this.deps.logger.info(
+        'weather forecast: new places wait, one person read enough of them today',
+        {
+          meta: { sourceId },
+        },
+      )
+    }
+    return { reason: 'request-limit', atMs }
   }
 
   private noteFailure(sourceId: string, reason: WeatherFailureReason): WeatherRefreshFailure {
@@ -285,7 +387,7 @@ export class ForecastCache {
     // One line when the reason changes: every read of a broken source ends here.
     if (this.lastFailure.get(sourceId)?.reason !== reason) {
       this.deps.logger.warn('weather forecast: refresh failed, the last forecast is kept', {
-        meta: { sourceId, reason, requestsLast24h: this.windowOf(sourceId).count() },
+        meta: { sourceId, reason, requestsLast24h: this.share.requestsLast24h(sourceId) },
       })
     }
     this.lastFailure.set(sourceId, failure)

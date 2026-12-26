@@ -172,24 +172,27 @@ describe('rescopeDeviceCredentials', () => {
     expect((await w.run({ tokens: unbound })).complete).toBe(false)
   })
 
-  it('without a feature policy a phone row waits, and the watch rows do not', async () => {
+  it('without a feature policy the phone and watch rows wait: both carry a grant a feature decides', async () => {
     removePolicy()
     const w = await setup({ alice: PERSON })
     const phone = deviceCredentialScopes(ADMIN, 'phone')
     await w.mint('alice', 31, { label: 'push device 31', scopes: phone })
     await w.mint('alice', 77)
-    expect(await w.run()).toMatchObject({ complete: false, rewritten: 1, deferred: 1 })
-    // The row left alone is named with its device, never only counted.
-    expect(w.lines.filter((l) => l.level === 'debug')).toEqual([
-      expect.objectContaining({
-        message: expect.stringContaining('not in the policy yet'),
-        extra: expect.objectContaining({ tags: { deviceId: expect.any(Number) } }),
-      }),
-    ])
+    expect(await w.run()).toMatchObject({ complete: false, rewritten: 0, deferred: 2 })
+    // Each row left alone is named with its device, never only counted.
+    expect(w.lines.filter((l) => l.level === 'debug')).toEqual(
+      [31, 77].map(() =>
+        expect.objectContaining({
+          message: expect.stringContaining('not in the policy yet'),
+          extra: expect.objectContaining({ tags: { deviceId: expect.any(Number) } }),
+        }),
+      ),
+    )
     expect((await w.row(31))?.scopes).toEqual(phone)
     await installPolicy()
-    expect(await w.run()).toMatchObject({ complete: true, rewritten: 1, unchanged: 1 })
+    expect(await w.run()).toMatchObject({ complete: true, rewritten: 2, unchanged: 0 })
     expect((await w.row(31))?.scopes).toEqual(scopesNow(PERSON, 'phone'))
+    expect((await w.row(77))?.scopes).toEqual(scopesNow(PERSON, 'watch'))
   })
 
   it('a row that fails is logged with its device and the others are rewritten', async () => {

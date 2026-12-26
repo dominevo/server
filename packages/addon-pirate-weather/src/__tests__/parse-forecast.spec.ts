@@ -82,13 +82,25 @@ describe('units and missing values', () => {
   })
 })
 
-it('the strongest wind of a day comes from its hours, and only from all of them', () => {
-  const hours = Array.from({ length: 24 }, (_, i) => ({ time: MIDNIGHT + i * 3_600, windSpeed: i }))
-  const days = { data: [day(MIDNIGHT, { windSpeed: 5 }), day(MIDNIGHT + 86_400, { windSpeed: 5 })] }
+it('the strongest wind and gust of a day come from its hours, and only from all of them', () => {
+  const hours = Array.from({ length: 24 }, (_, i) => ({
+    time: MIDNIGHT + i * 3_600,
+    windSpeed: i,
+    windGust: i * 2,
+  }))
+  // The service's own daily figures are averages.
+  const mean = { windSpeed: 5, windGust: 9 }
+  const days = { data: [day(MIDNIGHT, mean), day(MIDNIGHT + 86_400, mean)] }
   const strongest = (data: unknown[]) =>
-    parse({ hourly: { data }, daily: days })?.daily?.map((d) => d.windSpeedMax)
-  expect(strongest(hours)).toEqual([23, null])
-  expect(strongest(hours.slice(3))).toEqual([null, null])
+    parse({ hourly: { data }, daily: days })?.daily?.map((d) => [d.windSpeedMax, d.windGustMax])
+  expect(strongest(hours)).toEqual([
+    [23, 46],
+    [null, null],
+  ])
+  expect(strongest(hours.slice(3))).toEqual([
+    [null, null],
+    [null, null],
+  ])
 })
 
 it('an icon without a half of the day follows the sun, an unknown one is reported', () => {

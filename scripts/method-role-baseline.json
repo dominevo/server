@@ -1910,6 +1910,7 @@
   "weatherForecastAdmin.addHousePlace": "admin",
   "weatherForecastAdmin.listSources": "admin",
   "weatherForecastAdmin.removeHousePlace": "admin",
+  "weatherForecastAdmin.removeUser": "admin",
   "weatherForecastAdmin.renameHousePlace": "admin",
   "weatherForecastAdmin.setSource": "admin",
   "weatherForecastSource.getForecast": "admin",

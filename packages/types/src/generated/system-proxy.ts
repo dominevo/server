@@ -222,7 +222,7 @@ export interface SystemProxy {
   readonly turnProvider: Pick<InferProvider<typeof turnProviderCapability>, 'getTurnServers'>
   readonly userManagement: Pick<InferProvider<typeof userManagementCapability>, 'listUsers' | 'getAdminBootstrapStatus' | 'createUser' | 'updateUser' | 'setUserDisabled' | 'setUserProfile' | 'renameUser' | 'transferBreakGlass' | 'deleteUser' | 'resetPassword' | 'setUserAccess' | 'disableTotp' | 'getTotpStatus' | 'migrateRawSecrets' | 'oauthVerifyAccessToken' | 'listExternalIdentities' | 'findUserByExternalIdentity' | 'unlinkExternalIdentity' | 'listOauthSessions' | 'revokeOauthSession'>
   readonly weatherForecast: Pick<InferProvider<typeof weatherForecastCapability>, 'getForecast' | 'listPlaces' | 'searchPlaces' | 'addPlace' | 'renamePlace' | 'removePlace'>
-  readonly weatherForecastAdmin: Pick<InferProvider<typeof weatherForecastAdminCapability>, 'listSources' | 'setSource' | 'addHousePlace' | 'renameHousePlace' | 'removeHousePlace'>
+  readonly weatherForecastAdmin: Pick<InferProvider<typeof weatherForecastAdminCapability>, 'listSources' | 'setSource' | 'addHousePlace' | 'renameHousePlace' | 'removeHousePlace' | 'removeUser'>
 }
 
 /**
@@ -1640,6 +1640,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     addHousePlace: (input?: unknown) => dispatch('weatherForecastAdmin', 'addHousePlace', 'mutation', input),
     renameHousePlace: (input?: unknown) => dispatch('weatherForecastAdmin', 'renameHousePlace', 'mutation', input),
     removeHousePlace: (input?: unknown) => dispatch('weatherForecastAdmin', 'removeHousePlace', 'mutation', input),
+    removeUser: (input?: unknown) => dispatch('weatherForecastAdmin', 'removeUser', 'mutation', input),
   }
 
   return {

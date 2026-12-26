@@ -154,14 +154,19 @@ function waterOf(day: Day): number | null {
 }
 
 /**
- * The daily block carries the day's average wind, so the strongest is read from its hours, and only
+ * The daily block carries the day's average wind and gust, so the strongest is read from its hours, and only
  * when they are all there: today's have partly gone by, and the last day is cut short.
  */
-function strongestWindOf(hours: readonly Point[], day: Day, next: Day | undefined): number | null {
+function strongestOf(
+  reading: 'windSpeed' | 'windGust',
+  hours: readonly Point[],
+  day: Day,
+  next: Day | undefined,
+): number | null {
   if (next === undefined) return null
   const speeds = hours
     .filter((hour) => hour.time >= day.time && hour.time < next.time)
-    .map((hour) => hour.windSpeed)
+    .map((hour) => hour[reading])
     .filter((speed) => speed !== null)
   return speeds.length > 0 && speeds.length * HOUR_SEC === next.time - day.time
     ? Math.max(...speeds)
@@ -218,8 +223,8 @@ export function parsePirateWeatherForecast(
       precipitation: waterOf(day),
       precipitationProbability: percent(day.precipProbability),
       snowfall: day.snowAccumulation === null ? null : day.snowAccumulation / 100,
-      windSpeedMax: strongestWindOf(hourly.data, day, daily.data[index + 1]),
-      windGustMax: day.windGust,
+      windSpeedMax: strongestOf('windSpeed', hourly.data, day, daily.data[index + 1]),
+      windGustMax: strongestOf('windGust', hourly.data, day, daily.data[index + 1]),
       windBearing: day.windBearing,
       uvIndexMax: day.uvIndex,
       sunriseMs: day.sunriseTime === null ? null : day.sunriseTime * SEC,

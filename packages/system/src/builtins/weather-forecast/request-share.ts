@@ -1,0 +1,169 @@
+/**
+ * Who may spend the requests a source allows per day (D1285). The home and the places of the house
+ * have a part nobody else can take; the places of people share the rest, and one person starts only
+ * so many places nobody read before. In memory: a restart starts the counts again.
+ */
+import { WEATHER_HOUSE_PLACES_MAX, WEATHER_PLACES_TOTAL } from '@dominevo/types'
+import type { PlaceOwner } from './places-store.js'
+import { RequestWindow } from './request-window.js'
+
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
+
+export const WEATHER_REFRESH_MS: number = 30 * MINUTE_MS
+/** The home and every place the house may have. */
+export const HOUSE_POSITIONS_MAX: number = WEATHER_HOUSE_PLACES_MAX + 1
+/** What one person may read in a day of places the hub holds no forecast for. */
+export const NEW_PLACES_PER_PERSON_DAY = 20
+
+/** On a full hub a place is asked for this often where the source allows it: under the 6 hours a
+ * forecast is believed. */
+const FULL_INTERVAL_MS = 5 * HOUR_MS
+const HOUSE_FULL_REQUESTS = Math.ceil((HOUSE_POSITIONS_MAX * DAY_MS) / FULL_INTERVAL_MS)
+const PEOPLE_FULL_REQUESTS = Math.ceil((WEATHER_PLACES_TOTAL * DAY_MS) / FULL_INTERVAL_MS)
+/** The most a source with a small allowance gives to the house: people keep a part too. */
+const HOUSE_LARGEST_PART = 5 / 8
+
+/**
+ * How far apart two requests for one place are, so that `places` places read all day spend no more
+ * than `requests`: `places x 24 h / requests`, never under 30 minutes.
+ */
+export function refreshIntervalMs(places: number, requests: number): number {
+  if (requests <= 0) return DAY_MS
+  return Math.max(WEATHER_REFRESH_MS, Math.ceil((places * DAY_MS) / requests))
+}
+
+/** The part of a day's requests that only the home and the places of the house may use. */
+export function houseRequests(housePositions: number, requestsPerDay: number): number {
+  const everyHalfHour = (housePositions * DAY_MS) / WEATHER_REFRESH_MS
+  const floor = Math.min(HOUSE_FULL_REQUESTS, Math.ceil(requestsPerDay * HOUSE_LARGEST_PART))
+  return Math.min(everyHalfHour, Math.max(floor, requestsPerDay - PEOPLE_FULL_REQUESTS))
+}
+
+export interface RefreshIntervals {
+  readonly house: number
+  readonly people: number
+}
+
+export type Refusal = 'person' | 'source'
+
+type Readers = Map<string, number>
+
+interface SourceUse {
+  readonly house: RequestWindow
+  readonly people: RequestWindow
+  /** When each place was last served, by whom it was asked for. */
+  readonly houseReaders: Readers
+  readonly peopleReaders: Readers
+}
+
+export class RequestShare {
+  private readonly uses = new Map<string, SourceUse>()
+  private readonly newPlaces = new Map<string, RequestWindow>()
+
+  constructor(
+    private readonly deps: {
+      readonly now: () => number
+      /** The home and the places of the house. */
+      readonly housePositions: () => Promise<number>
+    },
+  ) {}
+
+  requestsLast24h(sourceId: string): number {
+    const use = this.useOf(sourceId)
+    return use.house.count() + use.people.count()
+  }
+
+  async intervals(sourceId: string, requestsPerDay: number): Promise<RefreshIntervals> {
+    const positions = await this.housePositions()
+    const house = houseRequests(positions, requestsPerDay)
+    const places = this.useOf(sourceId).peopleReaders.size
+    return {
+      house: refreshIntervalMs(positions, house),
+      people: refreshIntervalMs(places, requestsPerDay - house),
+    }
+  }
+
+  /** Takes one request, or says whose limit refused it. `isNew`: the hub holds nothing for the place. */
+  async take(
+    sourceId: string,
+    requestsPerDay: number,
+    reader: PlaceOwner,
+    isNew: boolean,
+  ): Promise<Refusal | null> {
+    const house = houseRequests(await this.housePositions(), requestsPerDay)
+    const use = this.useOf(sourceId)
+    if (use.house.count() + use.people.count() >= requestsPerDay) return 'source'
+    if (reader === 'house') return use.house.take(house) ? null : 'source'
+    const own = isNew ? this.newPlacesOf(reader.userId) : null
+    if (own !== null && own.count() >= NEW_PLACES_PER_PERSON_DAY) return 'person'
+    if (!use.people.take(requestsPerDay - house)) return 'source'
+    own?.take(NEW_PLACES_PER_PERSON_DAY)
+    return null
+  }
+
+  noteServed(sourceId: string, rowId: string, reader: PlaceOwner): void {
+    const { houseReaders, peopleReaders } = this.useOf(sourceId)
+    const readers = reader === 'house' ? houseReaders : peopleReaders
+    readers.set(rowId, this.deps.now())
+  }
+
+  /** The rows nobody read for a day; they no longer count. */
+  takeUnread(sourceId: string): readonly string[] {
+    const { houseReaders, peopleReaders } = this.useOf(sourceId)
+    const from = this.deps.now() - DAY_MS
+    const gone = [houseReaders, peopleReaders].flatMap((readers) => {
+      const old = [...readers].filter(([, at]) => at <= from).map(([rowId]) => rowId)
+      for (const rowId of old) readers.delete(rowId)
+      return old
+    })
+    return gone.filter((rowId) => !houseReaders.has(rowId) && !peopleReaders.has(rowId))
+  }
+
+  forgetRow(rowId: string): void {
+    for (const use of this.uses.values()) {
+      use.houseReaders.delete(rowId)
+      use.peopleReaders.delete(rowId)
+    }
+  }
+
+  forgetReaders(sourceId: string): void {
+    const use = this.useOf(sourceId)
+    use.houseReaders.clear()
+    use.peopleReaders.clear()
+  }
+
+  sourceIds(): readonly string[] {
+    return [...this.uses.keys()]
+  }
+
+  private async housePositions(): Promise<number> {
+    try {
+      return Math.min(HOUSE_POSITIONS_MAX, await this.deps.housePositions())
+    } catch {
+      // Not known now: the part of a full house is kept for it.
+      return HOUSE_POSITIONS_MAX
+    }
+  }
+
+  private newPlacesOf(userId: string): RequestWindow {
+    for (const [id, window] of this.newPlaces) if (window.count() === 0) this.newPlaces.delete(id)
+    const own = this.newPlaces.get(userId) ?? new RequestWindow(DAY_MS, this.deps.now)
+    this.newPlaces.set(userId, own)
+    return own
+  }
+
+  private useOf(sourceId: string): SourceUse {
+    const known = this.uses.get(sourceId)
+    if (known !== undefined) return known
+    const created: SourceUse = {
+      house: new RequestWindow(DAY_MS, this.deps.now),
+      people: new RequestWindow(DAY_MS, this.deps.now),
+      houseReaders: new Map(),
+      peopleReaders: new Map(),
+    }
+    this.uses.set(sourceId, created)
+    return created
+  }
+}

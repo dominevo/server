@@ -1031,6 +1031,11 @@ export class LocalAuthAddon extends BaseAddon {
       ['dashboard access', async () => this.dashboards?.load()],
       // Every addon that offers rules drops this person's; the door logs one that did not answer.
       ['notification rules', async () => this.ctx.api.appRules.removeUser.mutate({ userId })],
+      // The weather places they saved, and the forecasts kept for them (planning#1660).
+      [
+        'weather places',
+        async () => this.ctx.api.weatherForecastAdmin.removeUser.mutate({ userId }),
+      ],
     ]
     for (const [what, step] of steps) {
       try {

@@ -11,6 +11,7 @@ import {
   type WeatherSourceSearchResult,
 } from '@dominevo/types'
 import { ForecastCache } from '../forecast-cache.js'
+import { createForgetPlaces } from '../forget-places.js'
 import { PlaceSearch } from '../place-search.js'
 import { WeatherPlacesStore } from '../places-store.js'
 import { weatherRecordKinds } from '../record-kinds.js'
@@ -77,6 +78,7 @@ export interface FakeSource {
   answer: () => Promise<WeatherSourceForecastResult>
   search: () => Promise<WeatherSourceSearchResult>
   info: WeatherSourceInfo
+  list: () => Promise<readonly WeatherSourceInfo[]>
 }
 
 export function fakeSource(id: string, answer: FakeSource['answer']): FakeSource {
@@ -95,8 +97,9 @@ export function fakeSource(id: string, answer: FakeSource['answer']): FakeSource
       requestsPerDay: 600,
       blocked: null,
     },
+    list: () => Promise.resolve([source.info]),
     provider: {
-      listSources: () => Promise.resolve([source.info]),
+      listSources: () => source.list(),
       getForecast: ({ position }) => {
         asked.push(position)
         return source.answer()
@@ -136,12 +139,6 @@ export async function makeRig(
     choice: mem.records.kind(weatherRecordKinds.choice),
     defaultSourceId: 'built-in:first',
   })
-  const forecasts = new ForecastCache({
-    directory,
-    rows: mem.records.kind(weatherRecordKinds.forecasts),
-    logger,
-    now,
-  })
   const site: { status: () => Promise<SiteLocationStatus> } = {
     status: () =>
       Promise.resolve({
@@ -164,14 +161,28 @@ export async function makeRig(
     },
     () => `place-${String((ids += 1))}`,
   )
+  const forecasts = new ForecastCache({
+    directory,
+    rows: mem.records.kind(weatherRecordKinds.forecasts),
+    logger,
+    now,
+    housePositions: async () => (await places.list('house')).length + 1,
+  })
+  const forget = createForgetPlaces({
+    places,
+    forecasts,
+    siteLocation: () => site.status(),
+    logger,
+  })
   const person = createWeatherForecastProvider({
     places,
     forecasts,
     search: new PlaceSearch({ directory, logger, now }),
+    forget,
     siteLocation: () => site.status(),
     logger,
     now,
   })
-  const admin = createWeatherForecastAdminProvider({ directory, forecasts, places, logger })
+  const admin = createWeatherForecastAdminProvider({ directory, forecasts, places, forget, logger })
   return { clock, lines, mem, ok, first, second, directory, forecasts, person, admin, site }
 }

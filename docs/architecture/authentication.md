@@ -211,7 +211,8 @@ verify of a session-grade token; an open WebSocket re-checks it on every call
 - `changeOwnPassword` keeps this session and ends the others
   (`UserManagementInternal.setPassword`); an admin password reset ends all;
   deleting a user ends sessions, OAuth links, the TOTP row and sign-in links in
-  one call; a token whose subject is gone is refused at its next verify.
+  one call, and removes what is personal to them (account preferences, dashboards,
+  notification rules, weather places); a token whose subject is gone is refused at its next verify.
 - **Revoking ends what the session holds.** Every revoke path of the table
   (`revoke`, `revokeAllForUser`, `revokeByCredential` — logout, sign out
   everywhere, admin revoke, password change or reset, user deletion,

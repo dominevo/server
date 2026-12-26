@@ -93,7 +93,7 @@ describe('a watch token reaches its owner devices', () => {
     }
   })
 
-  it('a credential holding the weather read asks for a forecast, and neither saves a place nor sees the sources (planning#1660)', () => {
+  it('a credential holding the weather read asks for a forecast, and neither searches or saves a place nor sees the sources (planning#1660)', () => {
     const user: AuthenticatedAgent = {
       ...watch(undefined),
       scopes: [
@@ -107,6 +107,7 @@ describe('a watch token reaches its owner devices', () => {
       true,
     ])
     for (const path of [
+      'weatherForecast.searchPlaces',
       'weatherForecast.addPlace',
       'weatherForecast.renamePlace',
       'weatherForecast.removePlace',

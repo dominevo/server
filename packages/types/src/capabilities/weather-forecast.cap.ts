@@ -23,7 +23,7 @@ export const WEATHER_PLACES_PER_PERSON = 10
 export const WEATHER_PLACES_TOTAL = 100
 /** The most places of the house, the home not counted. */
 export const WEATHER_HOUSE_PLACES_MAX = 20
-/** How long a forecast that could not be refreshed is still believed. */
+/** How old a forecast may be and still be believed. */
 export const WEATHER_BELIEVED_MS: number = 6 * 60 * 60 * 1_000
 export const WEATHER_PLACE_NAME_MAX_LENGTH = 80
 /** The most days and hours one answer carries. */
@@ -47,9 +47,13 @@ export const WeatherPlaceSchema = z.object({
   name: z.string().nullable(),
   region: z.string().nullable(),
   country: z.string().nullable(),
-  timeZone: z.string(),
-  /** False only for a home whose position nobody set and the hub could not find. */
-  hasPosition: z.boolean(),
+  /** `null` only for a home that could not be read this time. */
+  timeZone: z.string().nullable(),
+  /**
+   * False only for a home whose position nobody set and the hub could not find; `null` for a home
+   * that could not be read this time.
+   */
+  hasPosition: z.boolean().nullable(),
 })
 export type WeatherPlace = z.infer<typeof WeatherPlaceSchema>
 
@@ -135,8 +139,14 @@ export const WeatherForecastAnswerSchema = z.discriminatedUnion('state', [
     ageMs: z.number().int().min(0),
     refreshFailure: WeatherRefreshFailureSchema.nullable(),
     /**
-     * The refresh failed and the forecast is over 6 hours old. A screen still shows it with its age;
-     * whoever DECIDES something on a value takes it as unknown.
+     * Why it is not newer when nothing failed: the places on the hub share the requests the source
+     * allows, and this one is asked for again from this moment on. `null` when it is not due yet, was
+     * just refreshed, or `refreshFailure` says why.
+     */
+    waitsForTurnUntilMs: z.number().int().nullable(),
+    /**
+     * The forecast is 6 hours old or older, whatever the cause. A screen still shows it with its
+     * age; whoever DECIDES something on a value takes it as unknown.
      */
     expired: z.boolean(),
     forecast: WeatherForecastDataSchema,
@@ -238,9 +248,13 @@ export const weatherForecastCapability = {
       kind: 'query',
       caller: 'required',
     }),
-    /** Find a place by name, to add it. */
+    /**
+     * Find a place by name, to add it. `create`, as adding is: a credential that only reads the
+     * weather (a phone widget, a watch) does not search.
+     */
     searchPlaces: method(WeatherPlaceSearchInputSchema, WeatherPlaceSearchAnswerSchema, {
       kind: 'query',
+      access: 'create',
       caller: 'required',
       timeoutMs: 30_000,
     }),

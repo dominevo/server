@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**268 capabilities · 2012 methods.**
+**268 capabilities · 2013 methods.**
 
 ## Method index
 
@@ -1991,6 +1991,7 @@
 | `weatherForecastAdmin.addHousePlace` | mutation | admin | weather-forecast-admin |
 | `weatherForecastAdmin.renameHousePlace` | mutation | admin | weather-forecast-admin |
 | `weatherForecastAdmin.removeHousePlace` | mutation | admin | weather-forecast-admin |
+| `weatherForecastAdmin.removeUser` | mutation | admin | weather-forecast-admin |
 | `weatherForecastSource.listSources` | query | admin | weather-forecast-source |
 | `weatherForecastSource.getForecast` | query | admin | weather-forecast-source |
 | `weatherForecastSource.searchPlaces` | query | admin | weather-forecast-source |
@@ -6699,7 +6700,7 @@
 
 ### `weather-forecast` → `weatherForecast.*`
 
-- **Source:** `packages/types/src/capabilities/weather-forecast.cap.ts:212`
+- **Source:** `packages/types/src/capabilities/weather-forecast.cap.ts:222`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IWeatherForecastProvider`
@@ -6715,7 +6716,7 @@
 
 ### `weather-forecast-admin` → `weatherForecastAdmin.*`
 
-- **Source:** `packages/types/src/capabilities/weather-forecast-admin.cap.ts:58`
+- **Source:** `packages/types/src/capabilities/weather-forecast-admin.cap.ts:63`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IWeatherForecastAdminProvider`
@@ -6727,10 +6728,11 @@
 | addHousePlace | `weatherForecastAdmin.addHousePlace` | mutation | admin | `WeatherAddPlaceInputSchema` | `WeatherPlaceResultSchema` |
 | renameHousePlace | `weatherForecastAdmin.renameHousePlace` | mutation | admin | `{ placeId: string; name: string }` | `WeatherPlaceResultSchema` |
 | removeHousePlace | `weatherForecastAdmin.removeHousePlace` | mutation | admin | `{ placeId: string }` | `WeatherRemovePlaceResultSchema` |
+| removeUser | `weatherForecastAdmin.removeUser` | mutation | admin | `{ userId: string }` | `{ removed: number }` |
 
 ### `weather-forecast-source` → `weatherForecastSource.*`
 
-- **Source:** `packages/types/src/capabilities/weather-forecast-source.cap.ts:298`
+- **Source:** `packages/types/src/capabilities/weather-forecast-source.cap.ts:299`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `weather`
 - **Archetypes:** internal
 - **Provider interface:** `IWeatherForecastSourceProvider`

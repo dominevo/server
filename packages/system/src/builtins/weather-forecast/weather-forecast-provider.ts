@@ -16,9 +16,10 @@ import {
   type WeatherRefreshFailure,
 } from '@dominevo/types'
 import type { ForecastCache } from './forecast-cache.js'
+import type { ForgetPlaces } from './forget-places.js'
 import { nextPrecipitationOf } from './next-precipitation.js'
 import type { PlaceSearch } from './place-search.js'
-import type { WeatherPlacesStore } from './places-store.js'
+import type { PlaceOwner, WeatherPlacesStore } from './places-store.js'
 import type { StoredWeatherPlace } from './record-kinds.js'
 
 const HOUR_MS = 60 * 60 * 1_000
@@ -27,6 +28,7 @@ export interface WeatherForecastProviderDeps {
   readonly places: WeatherPlacesStore
   readonly forecasts: ForecastCache
   readonly search: PlaceSearch
+  readonly forget: ForgetPlaces
   readonly siteLocation: () => Promise<SiteLocationStatus>
   readonly logger: IScopedLogger
   readonly now: () => number
@@ -76,7 +78,8 @@ export function savedPlaceView(
   }
 }
 
-function homeView(status: SiteLocationStatus): WeatherPlace {
+/** `null`: its position could not be read, which is not the same as one nobody set. */
+function homeView(status: SiteLocationStatus | null): WeatherPlace {
   return {
     id: WEATHER_HOME_PLACE_ID,
     kind: 'home',
@@ -84,13 +87,18 @@ function homeView(status: SiteLocationStatus): WeatherPlace {
     name: null,
     region: null,
     country: null,
-    timeZone: status.timeZone,
-    hasPosition: status.location !== null,
+    timeZone: status?.timeZone ?? null,
+    hasPosition: status === null ? null : status.location !== null,
   }
 }
 
 type Located =
-  | { readonly ok: true; readonly place: WeatherPlace; readonly position: WeatherPosition }
+  | {
+      readonly ok: true
+      readonly place: WeatherPlace
+      readonly position: WeatherPosition
+      readonly reader: PlaceOwner
+    }
   | { readonly ok: false; readonly answer: WeatherForecastAnswer }
 
 function unavailable(
@@ -103,20 +111,25 @@ function unavailable(
 export function createWeatherForecastProvider(
   deps: WeatherForecastProviderDeps,
 ): IWeatherForecastProvider {
-  const locateHome = async (): Promise<Located> => {
-    let status: SiteLocationStatus
+  const siteStatus = async (): Promise<SiteLocationStatus | null> => {
     try {
-      status = await deps.siteLocation()
+      return await deps.siteLocation()
     } catch {
       deps.logger.warn('weather forecast: the position of the home could not be read')
-      return { ok: false, answer: unavailable('home-position-unread') }
+      return null
     }
+  }
+
+  const locateHome = async (): Promise<Located> => {
+    const status = await siteStatus()
+    if (status === null) return { ok: false, answer: unavailable('home-position-unread') }
     if (status.location === null) return { ok: false, answer: { state: 'home-not-set' } }
     const { latitude, longitude } = status.location
     return {
       ok: true,
       place: homeView(status),
       position: { latitude, longitude, timeZone: status.timeZone },
+      reader: 'house',
     }
   }
 
@@ -126,14 +139,22 @@ export function createWeatherForecastProvider(
     if (found.state === 'removed') return { ok: false, answer: { state: 'place-removed' } }
     if (found.state === 'unknown') return { ok: false, answer: unavailable('place-not-found') }
     const { place, owner } = found
-    return { ok: true, place: savedPlaceView(place, owner), position: place }
+    return {
+      ok: true,
+      place: savedPlaceView(place, owner),
+      position: place,
+      reader: owner === 'house' ? 'house' : { userId },
+    }
   }
 
   return {
     getForecast: async ({ caller, placeId, ...view }): Promise<WeatherForecastAnswer> => {
       const located = await locate(caller.userId, placeId)
       if (!located.ok) return located.answer
-      const { row, failure } = await deps.forecasts.read(located.position)
+      const { row, failure, waitsUntilMs } = await deps.forecasts.read(
+        located.position,
+        located.reader,
+      )
       if (row === null) return unavailable('no-forecast-yet', failure)
       const nowMs = deps.now()
       const ageMs = Math.max(0, nowMs - row.fetchedAtMs)
@@ -144,7 +165,8 @@ export function createWeatherForecastProvider(
         fetchedAtMs: row.fetchedAtMs,
         ageMs,
         refreshFailure: failure,
-        expired: failure !== null && ageMs >= WEATHER_BELIEVED_MS,
+        waitsForTurnUntilMs: waitsUntilMs,
+        expired: ageMs >= WEATHER_BELIEVED_MS,
         forecast: forecastFrom(row.forecast, {
           nowMs,
           timeZone: located.position.timeZone,
@@ -156,7 +178,7 @@ export function createWeatherForecastProvider(
 
     listPlaces: async ({ caller }) => {
       const [status, house, own] = await Promise.all([
-        deps.siteLocation(),
+        siteStatus(),
         deps.places.list('house'),
         deps.places.list(caller),
       ])
@@ -179,9 +201,11 @@ export function createWeatherForecastProvider(
       return renamed.ok ? { ok: true, place: savedPlaceView(renamed.place, 'mine') } : renamed
     },
 
-    removePlace: async ({ caller, placeId }) =>
-      (await deps.places.remove(caller, placeId))
-        ? { ok: true }
-        : { ok: false, reason: 'not-found' },
+    removePlace: async ({ caller, placeId }) => {
+      const gone = await deps.places.remove(caller, placeId)
+      if (gone === null) return { ok: false, reason: 'not-found' }
+      await deps.forget([gone])
+      return { ok: true }
+    },
   }
 }

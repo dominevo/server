@@ -35,11 +35,13 @@ describe('local-auth — credential lifecycle', () => {
   let store: ReturnType<typeof makeStore>
   let recordsFixture: LocalAuthRecordsFixture
   let removeRulesOf: ReturnType<typeof vi.fn>
+  let removeWeatherPlacesOf: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-auth-life-'))
     store = makeStore()
     removeRulesOf = vi.fn(async () => ({ unavailable: [] }))
+    removeWeatherPlacesOf = vi.fn(async () => ({ removed: 0 }))
     const logger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -60,7 +62,11 @@ describe('local-auth — credential lifecycle', () => {
         readAddonStore: vi.fn(async () => ({})),
         writeAddonStore: vi.fn(async () => undefined),
       },
-      api: { settingsStore: store, appRules: { removeUser: { mutate: removeRulesOf } } },
+      api: {
+        settingsStore: store,
+        appRules: { removeUser: { mutate: removeRulesOf } },
+        weatherForecastAdmin: { removeUser: { mutate: removeWeatherPlacesOf } },
+      },
       secrets: { ...fakeSecrets(), forOwner: () => fakeSecrets() },
     } as unknown as AddonContext
     addon = new LocalAuthAddon()
@@ -167,6 +173,14 @@ describe('local-auth — credential lifecycle', () => {
     await um.deleteUser({ id: alice.id })
     expect(removeRulesOf).toHaveBeenCalledWith({ userId: alice.id })
     expect(internal.sessions.check(a).state).toBe('revoked')
+  })
+
+  it('deleting a user drops their weather places, and one that cannot be removed does not stop the deletion', async () => {
+    const { alice } = await aliceWithSessions()
+    removeWeatherPlacesOf.mockRejectedValueOnce(new Error('down'))
+    await um.deleteUser({ id: alice.id })
+    expect(removeWeatherPlacesOf).toHaveBeenCalledWith({ userId: alice.id })
+    expect((await um.listUsers()).map((user) => user.id)).not.toContain(alice.id)
   })
 
   it("an admin's password reset ends every session of that user", async () => {

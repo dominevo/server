@@ -79,12 +79,14 @@ describe('weather-forecast: who asks', () => {
       addHousePlace: reached('addHousePlace'),
       renameHousePlace: reached('renameHousePlace'),
       removeHousePlace: reached('removeHousePlace'),
+      removeUser: reached('removeUser'),
     }))
     const inputs = {
       setSource: { sourceId: null },
       addHousePlace: { name: 'Tower', latitude: 48.86, longitude: 2.29, timeZone: 'Europe/Paris' },
       renameHousePlace: { placeId: 'p', name: 'Tower' },
       removeHousePlace: { placeId: 'p' },
+      removeUser: { userId: 'somebody-else' },
     }
     for (const [method, input] of Object.entries(inputs)) {
       expect((await invokeProcedure(admin, method, person(), input)).ok, method).toBe(false)
