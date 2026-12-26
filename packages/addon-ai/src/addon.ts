@@ -63,7 +63,7 @@ function appleHelperBinaryPath(): string {
   return path.join(packageRoot(), 'native', 'afm', 'dominevo-afm')
 }
 
-/** The Chat app of the viewer; declares nothing until `CHAT_APP_READY`. */
+/** The Chat app of the viewer; declares nothing while `CHAT_APP_READY` is off. */
 const chatAppSource = createChatAppSource({
   ready: CHAT_APP_READY,
   readVersion: () => readPluginVersion(packageRoot()),

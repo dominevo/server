@@ -40,10 +40,11 @@ async function appSourceOn(localNodeId: string): Promise<IAppSourceProvider | nu
 }
 
 describe('the Chat app of the hub', () => {
-  it('is declared to nobody while it is off, built or not, and its bundles are not read', async () => {
+  it('is declared with the version of its built bundles, to the people who may use the assistant', async () => {
     const source = await appSourceOn('hub')
-    expect(await source?.listApps()).toEqual([])
-    expect(readPluginVersion).not.toHaveBeenCalled()
+    expect(await source?.listApps()).toMatchObject([
+      { id: 'chat', requiresFeature: 'ai.assist', entry: { version: '1.0.0+built' } },
+    ])
   })
 
   it('an agent has none', async () => {

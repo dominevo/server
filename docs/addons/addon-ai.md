@@ -234,10 +234,10 @@ The gates, the reach rules, the bounds and the chat's wire are in
 The text-only Chat of the viewer: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
 `dist/rn-app/` and declares through `app-source`, on the hub only.
 
-- **Hidden by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `false`: `listApps` answers nothing. The hub's
-  half is live; what is missing is a viewer that lets an app use the assistant. While `ASSISTANT_PAGE_LISTED` is off
-  in the viewer (`src/screens/settings/settings-pages.ts` there) its shell has no engine at all, neither the phone's nor the
-  hub's, and every person would read "No assistant can answer here". The flag goes on after that viewer is out.
+- **Declared by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `true`; set to `false`, `listApps` answers
+  nothing. It needs a viewer that lets an app use the assistant: where `ASSISTANT_PAGE_LISTED` is off
+  (`src/screens/settings/settings-pages.ts` there) the shell has no engine at all, neither the phone's nor the hub's,
+  and every person reads "No assistant can answer here".
 - **Limits.** `chat-limit.ts` tells the limit of a minute from the one of the day by how long it lasts, because the
   viewer does not hand on the hub's `limit`. The day starts again at midnight UTC, shown in the person's own time.
   Whether a limit has passed is judged by the wait alone, never by that midnight: the clock of a phone may be wrong.

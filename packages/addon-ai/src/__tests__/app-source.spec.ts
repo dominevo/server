@@ -8,9 +8,9 @@ const read = (path: string): string =>
   readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 
 describe('the Chat app declaration', () => {
-  it('nobody sees the app while the hub cannot answer a chat', () => {
-    expect(CHAT_APP_READY).toBe(false)
-    expect(buildChatApps(CHAT_APP_READY, '1.0.0+abc')).toEqual([])
+  it('the app is on, and the switch still takes it away', () => {
+    expect(CHAT_APP_READY).toBe(true)
+    expect(buildChatApps(false, '1.0.0+abc')).toEqual([])
   })
 
   it('a ready app without its bundle is not declared', () => {

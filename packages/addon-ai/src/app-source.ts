@@ -2,14 +2,13 @@
  * The Chat app as a drawer entry (`app-source`, D1096; planning#1563): this addon's own React Native plugin, run inside
  * the viewer.
  *
- * {@link CHAT_APP_READY} is THE switch. While it is `false` the hub declares nothing, so nobody sees an app that
- * cannot answer. It needs a viewer whose shell lets apps use the assistant (`ASSISTANT_PAGE_LISTED` there): without it
- * the app says to everybody that no assistant can answer.
+ * {@link CHAT_APP_READY} is THE switch: `false` declares nothing. The app needs a viewer whose shell lets apps use the
+ * assistant (`ASSISTANT_PAGE_LISTED` there): on an older one it says to everybody that no assistant can answer.
  */
 import { AI_ASSIST_FEATURE, type AppDeclaration, type IAppSourceProvider } from '@dominevo/types'
 import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './plugin-version.js'
 
-export const CHAT_APP_READY: boolean = false
+export const CHAT_APP_READY: boolean = true
 
 /** Equal to the `hostApi` the bundle's entry file exports: the first host whose assistant always has `chat`. */
 export const CHAT_HOST_API = 29

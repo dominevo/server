@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- The text-only Chat app of the viewer is in the package and stays hidden for now; when a limit is reached it says which one and when it starts again
+- Chat: a new app in the viewer to write with the assistant, for the people who may use it; text only, and closing it forgets the conversation. When a limit is reached it says which one and when it starts again
 
 ## [0.1.8] - 2026-12-26
 
