@@ -577,7 +577,8 @@ export class AssistRunner {
         requestId: engineId,
       })
     } catch (err) {
-      spend(run, most)
+      // The call to a node throws when its agent is off: nobody worked, unless the person stopped it.
+      spend(run, !run.cancelled && !streamsFromHub(profile) ? NOTHING_SPENT : most)
       throw err
     } finally {
       run.engineId = null

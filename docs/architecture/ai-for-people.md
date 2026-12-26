@@ -239,12 +239,12 @@ nothing: nobody accepted the connection, or the service turned the call away
 late is charged: a gateway gave up on a model at work. Late is 5 seconds after
 the service took a chat, and 15 seconds after the sending of a `generate` or a
 `translate`, where the hub cannot tell when it connected (a dial gives up after
-10). A model on a node is
-never charged for an `unavailable`: the node does not say whether the model had
-been asked, and it passes on its own model server's failures with the same word.
-A prompt that crashes the model mid-run is therefore free. When a `generate` or a `translate` is cancelled the hub
-cannot tell whether it had connected either, and charges it. The bounds apply
-to administrators too on this capability.
+10). A model on a node is never charged for an `unavailable`, nor for a call that
+fails because its agent is off: the node does not say whether the model had been
+asked, and it passes on its own model server's failures with the same word. A
+prompt that crashes the model mid-run is therefore free. When a `generate` or a
+`translate` is cancelled the hub cannot tell whether it had connected either,
+and charges it. The bounds apply to administrators too on this capability.
 
 The day of tokens counts for every model, one on the hub's own network
 included: it protects the machine the model runs on, not only a bill. With the

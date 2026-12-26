@@ -550,6 +550,29 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
     expect((await usageRows(w))[0]).toMatchObject({ errorCode: 'unavailable', outputTokens: 0 })
   })
 
+  it('a node that is off, whose call throws, costs nothing', async () => {
+    const { runtime } = fakeRuntimeClient({
+      complete: async () => {
+        throw new Error('agent-1 is offline')
+      },
+    })
+    const w = await makeAssistWorld({
+      runtime,
+      profile: {
+        id: 'p',
+        kind: 'managed-local',
+        baseUrl: undefined,
+        runtime: {
+          nodeId: 'agent-1',
+          engine: 'llama-cpp',
+          model: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' },
+        },
+      },
+    })
+    await w.provider.generate(gen())
+    expect((await usageRows(w))[0]).toMatchObject({ ok: false, inputTokens: 0, outputTokens: 0 })
+  })
+
   it('a refusal before the model costs nothing', async () => {
     const w = await makeAssistWorld({
       profile: CLOUD_PROFILE,
