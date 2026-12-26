@@ -13,28 +13,29 @@
  * The operator's stored choice (planning#1420) leads: the unit of the chosen primary control first,
  * then the chosen secondary controls in the order given, then the rest as they were.
  */
-import { oscillationAxesOf } from './oscillation-view.js'
-import { oscillationControlId } from './tile-sources.js'
-import { heroPhrase, type Draft } from '../hero/hero-draft.js'
-import type { HeroAction, HeroControl, HeroModel } from '../hero/hero-model.js'
+
 import type { Phrase } from '../../i18n/phrase.js'
+import { type Draft, heroPhrase } from '../hero/hero-draft.js'
+import type { HeroAction, HeroControl, HeroModel } from '../hero/hero-model.js'
 import { LEVEL_ACTION_ICONS, levelIcon } from './level-icons.js'
+import { oscillationAxesOf } from './oscillation-view.js'
 import { TILE_TOGGLE_GROUPS, TILE_TOGGLE_HEADS, type TileChoice } from './tile-choice.js'
+import { controlAskOf } from './tile-confirm.js'
 import type { TileIdentity } from './tile-identity.js'
-import { tileLookRows, type TileStateLook } from './tile-look.js'
+import { type TileStateLook, tileLookRows } from './tile-look.js'
 import type { TileRowActionOf, TileRowPartDraft, TileRowUnitDraft } from './tile-schema.js'
 import {
+  oscillationControlId,
   TILE_ACTION_SOURCES,
   tileHeroAction,
   tileValueControl,
   usableControls,
 } from './tile-sources.js'
 import {
-  TileConfirmSchema,
-  tileSetpointUnit,
   type TileActionId,
   type TileConfirm,
   type TileValueActionId,
+  tileSetpointUnit,
 } from './tile-vocabulary.js'
 
 type RowAction = TileRowActionOf<Phrase>
@@ -94,13 +95,18 @@ function tileAction(input: TileRowInput, id: TileActionId): Lead | null {
   }
 }
 
-function rowActionOf(action: Draft<HeroAction>, command: RowAction['command']): RowAction {
+function rowActionOf(
+  identity: TileIdentity,
+  action: Draft<HeroAction>,
+  command: RowAction['command'],
+): RowAction {
+  const { confirm, opensDevice } = controlAskOf(identity, action.id, action.confirm)
   return {
     command,
     label: action.label,
     icon: levelIcon(action.icon),
-    confirm: TileConfirmSchema.safeParse(action.confirm).data ?? null,
-    needsInput: false,
+    confirm,
+    needsInput: opensDevice,
   }
 }
 
@@ -115,7 +121,12 @@ function controlOf(model: Draft<HeroModel>, id: string): Draft<HeroControl> | nu
 function controlAction(input: TileRowInput, id: string): readonly TileRowPartDraft[] {
   const found = controlOf(input.model, id)
   if (found?.kind !== 'action') return []
-  return [{ type: 'action', ...rowActionOf(found.action, { via: 'control', control: id }) }]
+  return [
+    {
+      type: 'action',
+      ...rowActionOf(input.identity, found.action, { via: 'control', control: id }),
+    },
+  ]
 }
 
 /** A control of the detail that is a toggle, or the momentary action standing in for it. */
@@ -127,8 +138,16 @@ function toggleControl(input: TileRowInput, id: string): readonly TileRowPartDra
     {
       type: 'toggle',
       on: found.on,
-      turnOn: rowActionOf(found.turnOn, { via: 'control', control: id, operand: 'on' }),
-      turnOff: rowActionOf(found.turnOff, { via: 'control', control: id, operand: 'off' }),
+      turnOn: rowActionOf(input.identity, found.turnOn, {
+        via: 'control',
+        control: id,
+        operand: 'on',
+      }),
+      turnOff: rowActionOf(input.identity, found.turnOff, {
+        via: 'control',
+        control: id,
+        operand: 'off',
+      }),
     },
   ]
 }

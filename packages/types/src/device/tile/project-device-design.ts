@@ -17,6 +17,8 @@
  *     confirmation, an input or runs locally; its label binds `tile.primary.label` and its icon
  *     `tile.primary.id` (the glyph is `LEVEL_ACTION_ICONS[id]`). A tile with no primary draws no
  *     button. A cover keeps its three fixed buttons (`commands.primary.cover.*`), which never flip.
+ *     Those of a garage or a gate open the device on their question, and its position is read only
+ *     (`tile-confirm.ts`).
  *   - `tile.secondary.<type>.value` / `.current`: the current value of a tile slider / chips
  *     (`getTiles`), named by the control's `valueBind` / `selectedBind`.
  *   - A control of a detail row (toggle, slider, picker) carries NO value bind: the widget extension
@@ -36,9 +38,6 @@
  * ({@link MEDIA_SMALL}, {@link MEDIA_ROW}): its volume and mute are the last controls to leave.
  */
 
-import { OSCILLATION_SINGLE_ID } from './oscillation-view.js'
-import { oscillationControlId } from './tile-sources.js'
-import type { DetailOscillationAxis } from './detail-schema.js'
 import { HISTORY_CATALOG } from '../../generated/history-catalog.js'
 import { phraseText } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
@@ -53,7 +52,7 @@ import {
   widgetNodeChildren,
 } from '../../schemas/widget-design.js'
 import type { IconKey } from '../icon-catalog.js'
-import type { DetailControl, DeviceDetail } from './detail-schema.js'
+import type { DetailControl, DetailOscillationAxis, DeviceDetail } from './detail-schema.js'
 import { levelIcon } from './level-icons.js'
 import {
   LEVEL_READINGS,
@@ -65,20 +64,23 @@ import {
 import {
   LEVEL_GROUP_LABELS,
   LEVEL_OPEN_LABEL,
-  LEVEL_READING_LABELS,
-  LEVEL_TOGGLE_OFF_LABEL,
   LEVEL_OSCILLATION_ANGLE_LABEL,
   LEVEL_OSCILLATION_FROM_LABEL,
   LEVEL_OSCILLATION_TO_LABEL,
+  LEVEL_READING_LABELS,
+  LEVEL_TOGGLE_OFF_LABEL,
   LEVEL_TOGGLE_ON_LABEL,
 } from './level-words.js'
+import { OSCILLATION_SINGLE_ID } from './oscillation-view.js'
+import { controlAskOf, widgetMovesByNumber } from './tile-confirm.js'
 import {
   DEVICE_DESIGN_LOOK,
   type DeviceDesignLook,
   type DeviceTile,
   type TileSecondary,
 } from './tile-schema.js'
-import { type TileConfirm, TileConfirmSchema } from './tile-vocabulary.js'
+import { oscillationControlId } from './tile-sources.js'
+import type { TileConfirm } from './tile-vocabulary.js'
 import {
   WIDGET_COMMAND_OPEN_ACTION,
   type WidgetCommand,
@@ -271,6 +273,12 @@ class Builder {
     return { ref: this.ref(), action, ...(this.tile.guarded ? { guarded: true } : {}) }
   }
 
+  /** The command of a detail action: it runs, or opens the device when the control asks first. */
+  private controlCommand(control: Extract<DetailControl, { kind: 'action' }>): WidgetCommand {
+    const { confirm, opensDevice } = controlAskOf(this.tile, control.id, control.confirm)
+    return this.actionCommand(`control:${control.id}`, confirm, opensDevice, false)
+  }
+
   /** A button over a command: the icon and the label of the action. */
   private button(id: string, command: WidgetCommand, icon: IconKey, label: string): WidgetNode {
     this.commands[id] = command
@@ -309,11 +317,10 @@ class Builder {
       for (const row of this.input.detail.rows) {
         for (const control of row.controls) {
           if (control.kind !== 'action' || !COVER_ACTIONS.includes(control.id)) continue
-          const confirm = TileConfirmSchema.safeParse(control.confirm).data ?? null
           nodes.push(
             this.button(
               `primary.${control.id}`,
-              this.actionCommand(`control:${control.id}`, confirm, false, false),
+              this.controlCommand(control),
               control.icon,
               control.label.text,
             ),
@@ -389,10 +396,14 @@ class Builder {
     }
   }
 
-  /** The control a slider secondary is, under `controls.extra.<type>` (the same at every level). */
+  /**
+   * The control a slider secondary is, under `controls.extra.<type>` (the same at every level); none
+   * for a device whose movement asks first ({@link widgetMovesByNumber}): {@link levelReading} shows
+   * its value.
+   */
   private sliderControl(secondary: TileSecondary, level: WidgetSizeClass): WidgetNode | null {
     const slider = this.sliderOf(secondary)
-    if (slider === null) return null
+    if (slider === null || !widgetMovesByNumber(this.tile)) return null
     const id = `extra.${secondary.type}`
     this.controls[id] = {
       kind: 'slider',
@@ -474,7 +485,8 @@ class Builder {
   }
 
   /**
-   * The level's reading beside the state words (S and Row): bound to the tile's own value of the
+   * The level's reading beside the state words (S and Row), and in place of a slider that is not
+   * offered (M and L): bound to the tile's own value of the
    * slider, with its unit. Only when the headline is the state (a value headline already says it).
    */
   levelReading(): WidgetNode | null {
@@ -503,7 +515,10 @@ class Builder {
       case 'speed':
       case 'position':
       case 'setpoint':
-        return this.sliderControl(secondary, level)
+        // A device that may not be moved by a number still says where it is.
+        return widgetMovesByNumber(this.tile)
+          ? this.sliderControl(secondary, level)
+          : this.levelReading()
       case 'modes': {
         if (secondary.options.length > CHIPS_OPTIONS_MAX)
           return level === 'l' ? this.openButton(id) : null
@@ -538,17 +553,7 @@ class Builder {
     }
     switch (control.kind) {
       case 'action':
-        return this.button(
-          id,
-          this.actionCommand(
-            `control:${control.id}`,
-            TileConfirmSchema.safeParse(control.confirm).data ?? null,
-            false,
-            false,
-          ),
-          control.icon,
-          control.label.text,
-        )
+        return this.button(id, this.controlCommand(control), control.icon, control.label.text)
       case 'toggle': {
         // A design is state-free, so it cannot know which way the toggle flips: it names both, with
         // the operands `resolveControlCall` takes. The control's own name stays beside its pair.
@@ -579,7 +584,7 @@ class Builder {
         }
       }
       case 'slider':
-        return level === 'l'
+        return level === 'l' && widgetMovesByNumber(this.tile)
           ? controls({
               kind: 'slider',
               min: control.min,

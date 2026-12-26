@@ -11,26 +11,26 @@
  */
 import { z } from 'zod'
 import type { Phrase } from '../../i18n/phrase.js'
-import { IconKeySchema, type IconKey } from '../icon-catalog.js'
-import { HeroToneSchema, type HeroTone } from '../hero/hero-state.js'
-import { TileChoiceSchema, type TileChoice } from './tile-choice-shape.js'
+import { type HeroTone, HeroToneSchema } from '../hero/hero-state.js'
+import { type IconKey, IconKeySchema } from '../icon-catalog.js'
+import { type TileChoice, TileChoiceSchema } from './tile-choice-shape.js'
 import {
-  TileActionIdSchema,
-  TileAnimationSchema,
-  TileConfirmSchema,
-  TileAccentSchema,
-  TileGlyphKeySchema,
-  TileKindSchema,
-  TileShapeSchema,
-  TileValueActionIdSchema,
   type TileAccent,
+  TileAccentSchema,
   type TileActionId,
+  TileActionIdSchema,
   type TileAnimation,
+  TileAnimationSchema,
   type TileConfirm,
+  TileConfirmSchema,
   type TileGlyphKey,
+  TileGlyphKeySchema,
   type TileKind,
+  TileKindSchema,
   type TileShape,
+  TileShapeSchema,
   type TileValueActionId,
+  TileValueActionIdSchema,
 } from './tile-vocabulary.js'
 
 /** The version a client checks before it draws a tile. */
@@ -224,7 +224,7 @@ export interface TileRowActionOf<T> {
   readonly label: T
   readonly icon: IconKey
   readonly confirm: TileConfirm | null
-  /** The device wants a code the row cannot carry: the client opens the device instead. */
+  /** The device wants a code, or asks a question no {@link TileConfirm} names: the client opens the device instead. */
   readonly needsInput: boolean
 }
 export type TileRowAction = TileRowActionOf<TileText>
