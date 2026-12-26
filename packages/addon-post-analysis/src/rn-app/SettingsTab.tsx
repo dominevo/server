@@ -6,7 +6,14 @@
  */
 import React, { useMemo, useRef, useState } from 'react'
 import { SegmentedTabs } from '@dominevo/viewer-kit'
-import { settingsPagesFor, type NcCamera, type NcMe, type NcSettingsPageId, type NcTargetInstance, roleOf } from './nc-model.js'
+import {
+  settingsPagesFor,
+  type NcCamera,
+  type NcMe,
+  type NcSettingsPageId,
+  type NcTargetInstance,
+  roleOf,
+} from './nc-model.js'
 import type { NcData } from './nc-api.js'
 import { NcBackContext, NcTabGuardContext, NcTabsContext } from './NcUi.js'
 import { changeTab, type TabGuardRef } from './nc-tab-guard.js'
@@ -73,7 +80,7 @@ function renderPage(
 ): React.ReactElement | null {
   switch (page) {
     case 'targets':
-      return <TargetsTab notifiers={ctx.notifiers} userId={ctx.me.id} />
+      return <TargetsTab notifiers={ctx.notifiers} />
     case 'snooze':
       return <SnoozeTab cameras={ctx.cameras} me={ctx.me} />
     default:

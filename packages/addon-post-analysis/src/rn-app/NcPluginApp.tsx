@@ -7,7 +7,7 @@
 import React, { useCallback, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection, KitScreenScroll } from '@dominevo/viewer-kit'
-import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
+import { kitSectionId, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, ReadWarning } from './NcUi.js'
 import { GroupsTab } from './GroupsTab.js'
@@ -34,7 +34,7 @@ export function NcPluginApp(): React.JSX.Element {
   const t = useNcT()
   const me = useNcMe()
   const cameras = useNcCameras()
-  const rows = useNcNotifiers()
+  const notifiers = useNcNotifiers()
 
   const opened = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
   // An in-app jump (a link inside a screen) replaces the place the app was opened at.
@@ -68,11 +68,6 @@ export function NcPluginApp(): React.JSX.Element {
     )
   }
   const meData = me.data
-  // The rows are re-checked against the person's id: a row counts as theirs only when it names them.
-  const notifiers = {
-    ...rows,
-    data: rows.data === undefined ? undefined : ownTargets(rows.data, meData.id),
-  }
   const render = (id: NcSectionId): React.ReactElement => {
     switch (id) {
       case 'history':

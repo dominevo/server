@@ -40,17 +40,15 @@ type Editing = { readonly target: NcTargetInstance | null } | null
 
 export function TargetsTab({
   notifiers,
-  userId,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
-  readonly userId: string
 }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
   const confirm = useConfirm()
   const notice = useNotice()
   const kinds = useNcTargetKinds()
-  const writes = useNcTargetWrites(userId)
+  const writes = useNcTargetWrites()
   const [editing, setEditing] = useState<Editing>(null)
   const busy = useMemo(() => createBusyGuard(), [])
   const [menuFor, setMenuFor] = useState<TargetRow | null>(null)
