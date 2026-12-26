@@ -116,8 +116,12 @@ describe('NcTextCatalogStore', () => {
       })
     }
 
-    it('names the one key it retires', () => {
-      expect(NC_RETIRED_TEXT_KEYS).toEqual(['detection.body.enhanced'])
+    it('names the keys it retires', () => {
+      expect(NC_RETIRED_TEXT_KEYS).toEqual([
+        'detection.body.enhanced',
+        'timelapse.body.denseRanges',
+        'timelapse.body.tooManyEvents',
+      ])
     })
 
     it('load DROPS an override of a retired key, in every language, and keeps the others', async () => {

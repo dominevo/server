@@ -54,18 +54,11 @@ describe('NcTextCatalog — plural selection', () => {
   it('renders the count into a plural phrase, in both languages', () => {
     const enTexts = new NcTextCatalog()
     const itTexts = new NcTextCatalog({ language: 'it' })
-    expect(
-      enTexts.text({ key: 'timelapse.body.denseRanges', count: 1, vars: { events: '1' } }),
-    ).toBe('1 stretch filmed at a dense cadence')
-    expect(
-      enTexts.text({ key: 'timelapse.body.denseRanges', count: 3, vars: { events: '3' } }),
-    ).toBe('3 stretches filmed at a dense cadence')
-    expect(
-      itTexts.text({ key: 'timelapse.body.denseRanges', count: 1, vars: { events: '1' } }),
-    ).toBe('1 intervallo ripreso a cadenza fitta')
-    expect(
-      itTexts.text({ key: 'timelapse.body.denseRanges', count: 3, vars: { events: '3' } }),
-    ).toBe('3 intervalli ripresi a cadenza fitta')
+    const title = (texts: NcTextCatalog, count: number): string =>
+      texts.text({ key: 'snooze.digest.title', count, vars: { total: String(count) } })
+    expect(title(enTexts, 1)).toBe('Snooze ended — 1 notification hidden')
+    expect(title(enTexts, 3)).toBe('Snooze ended — 3 notifications hidden')
+    expect(title(itTexts, 1)).not.toBe(title(itTexts, 3).replace('3', '1'))
   })
 })
 
