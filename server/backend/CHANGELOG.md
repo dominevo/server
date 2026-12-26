@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - POST /api/notify takes blocks, a list the app draws; the body may then be left out
 - Log lines about a refused request name the addon's plane only, never the token in the address
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
+- An alarm notification too large for a phone keeps Disarm as its last button (#1550)
+
+### Added
+
+- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
 
 ## [0.1.220] - 2026-12-25
 
@@ -23,13 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
 
 ## [0.1.219] - 2026-12-25
-### Added
-
-- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
-
-### Changed
-
-- An alarm notification too large for a phone keeps Disarm as its last button (#1550)
 
 ### Fixed
 
