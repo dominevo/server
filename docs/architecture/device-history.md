@@ -430,15 +430,27 @@ happened.
   window, and it does not fill a gap with zero.
 - **A widget's "today's minimum and maximum"** (planning#1617): an item of
   `deviceTiles.readValues` with `today: true` answers `today: { min, max, date,
-  timeZone }`, the day of the hub's zone from its midnight to now
-  (`server/backend/src/device-tiles/today-extremes.ts`). The phone and the Watch
-  hold no grant on `device-history`: the hub asks `query` for them, and only for
-  a field `readValues` has just answered to that same person, so an item outside
-  their reach answers like a device that does not exist and the history is not
-  asked. Positions are refused by name. Fewer than two readings today, or a
-  history that fails, is `null`, never 0. An answer serves everybody for five
-  minutes, at most four reads run at once, and nobody waits over three seconds.
-  The value read now is counted in, so it is never outside its own day.
+  timeZone }`, the day of the hub's zone from its midnight
+  (`server/backend/src/device-tiles/today-extremes.ts`). The hub asks the
+  provider of `device-history` itself, not its router, so the admin tier of
+  `query` does not apply: an ordinary person, a phone and a Watch get the two
+  numbers with no access to the history, but only for a field `readValues` has
+  just answered to that same person. An item outside their reach answers like a
+  device that does not exist, and the history is not asked. Positions are
+  refused by name.
+  - Only changes are stored, so the value in force at midnight counts: with it,
+    one change is a range and no change is `min` = `max`. Without it, fewer than
+    two readings are `null`.
+  - `null` also stands for a history that failed, did not answer in time, or has
+    more points than one answer holds: "not known now", never 0 and never
+    "nothing was recorded". The hub log says which, with the device.
+  - An answer serves everybody for five minutes. The value read now is always
+    counted in, but a peak that came and went since the answer was kept is
+    missing until the next one, and a value that is answered from the
+    five-minute rows can miss a peak of the last ten minutes or so.
+  - At most four reads are waited for at once, two seconds each from their
+    start, and nobody waits over four seconds in all. A value whose turn did not
+    come is asked again next time, with no back-off.
 
 ## Device runs (D992)
 

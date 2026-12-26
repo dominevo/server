@@ -26,12 +26,13 @@ import {
   DeviceType,
   type IScopedLogger,
   historyItemFieldPath,
+  isPositionCap,
 } from '@dominevo/types'
 import type { HistoryCounters } from '../status/counters.js'
 import type { SeriesRegistry } from '../store/series-registry.js'
 import { identityOf, subjectIdOf } from '../store/series-registry.js'
 import type { HistoryStore, MetricRecord } from '../store/history-store.js'
-import { isPositionCap, positionWrittenAt } from '../position-series.js'
+import { positionWrittenAt } from '../position-series.js'
 import { CAP_KEY_PREFIX, capSeriesKey } from './cap-series-key.js'
 import { type RecordedState, decideCapture, minIntervalOf } from './capture-filter.js'
 import { type DeviceDirectory, isRealDeviceType } from './device-directory.js'

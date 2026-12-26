@@ -309,8 +309,9 @@ export const ReadValueResultSchema = z.object({
   series: z.array(z.number()).max(WIDGET_SERIES_MAX_POINTS).optional(),
   /**
    * Only for a number that was read and asked with `today`. `null` = the hub has no minimum and
-   * maximum of today to tell (nothing recorded, too few readings), never 0. ABSENT when it was not
-   * asked, when there is no value (see `reason`), and on a hub that predates it.
+   * maximum of today to tell, never 0: too few readings, or a history that failed or did not answer
+   * in time. It does not say which, so `null` is "not known now", never "nothing was recorded".
+   * ABSENT when it was not asked, when there is no value (see `reason`), and on a hub that predates it.
    */
   today: ReadValueTodaySchema.nullable().optional(),
 })
