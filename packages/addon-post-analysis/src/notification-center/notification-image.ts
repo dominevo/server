@@ -65,6 +65,7 @@ import {
   subjectPathSvgPoints,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
+import { occupancyBoxesAt, occupancyDrawnBoxes } from './occupancy-debug.js'
 import type { NcOutboxEntry, NcOutboxPayload, NcRowImage } from './outbox.js'
 import { isLinkedStillId } from './linked-stills.js'
 import { isStillShelfId } from './still-shelf.js'
@@ -88,6 +89,8 @@ export interface NcTrackAtInstant {
   readonly label?: string
   /** Detection score of the box at that instant, else the track's. 0..1. */
   readonly confidence?: number
+  /** The detector that saw it, when the track kept it. */
+  readonly modelId?: string
   readonly bbox: NcNormBox
   /** Signed ms from the instant to the nearest trail position. */
   readonly dtMs?: number
@@ -810,7 +813,15 @@ export class NcNotificationImageStage {
       trailBox === null
         ? deliveredParcelBox(payload, input.withSubject, source.timestamp)
         : { box: null }
-    const subjectBox = trailBox ?? parcel.box
+    // The debug still of an occupancy change draws the boxes it counted, the changed one as the
+    // subject: the track that lends the picture may be neither.
+    const occupancy =
+      mode === 'scene-boxes' && payload.subject.occupancy?.debug !== undefined
+        ? occupancyBoxesAt(payload.subject.occupancy, await this.tracksAt(camera, source.timestamp))
+        : undefined
+    const changed = occupancy?.changed[0]
+    const subjectBox = occupancy === undefined ? (trailBox ?? parcel.box) : (changed?.bbox ?? null)
+    const subjectFacts = changed ?? payload.subject
     if (parcel.offsetMs !== undefined) {
       this.deps.logger.info('parcel box not drawn — the frame is too far from the delivery', {
         tags: { deviceId: camera },
@@ -824,7 +835,8 @@ export class NcNotificationImageStage {
         },
       })
     }
-    const path = withPath ? this.subjectPath(input, trail, trailBox) : []
+    const drawsPath = occupancy === undefined || changed?.trackId === subjectTrackId
+    const path = withPath && drawsPath ? this.subjectPath(input, trail, trailBox) : []
     const locale = input.locale ?? 'en'
     const subject =
       subjectBox !== null
@@ -832,29 +844,31 @@ export class NcNotificationImageStage {
             ...subjectBox,
             label: imageBoxCaption(
               {
-                className: payload.subject.className,
-                ...(payload.subject.label !== undefined ? { label: payload.subject.label } : {}),
+                className: subjectFacts.className,
+                ...(subjectFacts.label !== undefined ? { label: subjectFacts.label } : {}),
                 ...(payload.subject.labelKind !== undefined
                   ? { labelKind: payload.subject.labelKind }
                   : {}),
-                ...(payload.subject.confidence !== undefined
-                  ? { confidence: payload.subject.confidence }
+                ...(subjectFacts.confidence !== undefined
+                  ? { confidence: subjectFacts.confidence }
                   : {}),
               },
               locale,
             ),
-            className: payload.subject.className,
+            className: subjectFacts.className,
           }
         : null
     const othersDrawn =
-      mode === 'scene-boxes'
-        ? otherTracks(
-            await this.tracksAt(camera, source.timestamp),
-            subjectTrackId,
-            subjectBox,
-            payload.subject.className,
-          )
-        : []
+      occupancy !== undefined
+        ? occupancyDrawnBoxes(occupancy).filter(({ trackId }) => trackId !== changed?.trackId)
+        : mode === 'scene-boxes'
+          ? otherTracks(
+              await this.tracksAt(camera, source.timestamp),
+              subjectTrackId,
+              subjectBox,
+              payload.subject.className,
+            )
+          : []
     if (mode === 'scene-boxes') {
       this.deps.logger.info('scene-boxes: other boxes drawn', {
         tags: { deviceId: camera },

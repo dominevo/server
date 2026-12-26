@@ -154,7 +154,14 @@ export function satisfies(
  * from a label, a plate, a transcript or anything else the pipeline read out
  * of the frame.
  */
-function defaultPrompt(input: NcConfirmGateInput): string {
+export type ConfirmQuestionInput = Pick<NcConfirmGateInput, 'className' | 'confirm'>
+
+/** What the gate asks: the operator's own words, else the default. */
+export function confirmQuestion(input: ConfirmQuestionInput): string {
+  return input.confirm.prompt ?? defaultPrompt(input)
+}
+
+function defaultPrompt(input: ConfirmQuestionInput): string {
   const subject = plainVocabulary(input.className) || 'subject'
   const expect = input.confirm.expect
   if (expect !== undefined) {
@@ -202,7 +209,7 @@ export class NcConfirmGate {
         input.image === null ? [] : [{ bytes: input.image.bytes, mimeType: input.image.mime }],
       ...(input.confirm.profileId !== undefined ? { profileId: input.confirm.profileId } : {}),
       system: NC_CONFIRM_SYSTEM_PROMPT,
-      prompt: input.confirm.prompt ?? defaultPrompt(input),
+      prompt: confirmQuestion(input),
       jsonSchema: NC_CONFIRM_JSON_SCHEMA,
       answerSchema: NcAnswerSchema,
       maxImagePx: input.confirm.maxImagePx ?? NC_CONFIRM_FALLBACK_MAX_IMAGE_PX,

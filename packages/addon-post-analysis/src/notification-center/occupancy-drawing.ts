@@ -6,6 +6,7 @@ import { type IScopedLogger, notificationTextClosed } from '@dominevo/types'
 import { bodyOverContent } from './body-over-content.js'
 import { closedMoreWords, drawnContent, rowDrawing } from './drawn-content.js'
 import { occupancyBlocks, type OccupancyFacts, type OccupancyVerdict } from './occupancy-content.js'
+import { occupancyDebugBlock, type OccupancyDebugRow } from './occupancy-debug.js'
 import type { NcOutboxEntry, NcOutboxOccupancySubject } from './outbox.js'
 import { templatePlaceholders } from './render-template.js'
 import type { NcRuleAiOutcome } from './rule-ai-analyst.js'
@@ -36,6 +37,7 @@ export function occupancyFacts(
     ...(occupancy.previousSinceMs === undefined
       ? {}
       : { previousSinceMs: occupancy.previousSinceMs }),
+    ...(occupancy.recentChanges === undefined ? {} : { recentChanges: occupancy.recentChanges }),
     ...(timezone === undefined ? {} : { timezone }),
   }
 }
@@ -56,12 +58,14 @@ export interface OccupancyDrawingInput {
   readonly narration: NcRuleAiOutcome | null
   /** The body the row is sent with. */
   readonly body: string
+  /** What a target with `debugTools` is told besides; empty for any other. */
+  readonly debug?: readonly OccupancyDebugRow[]
 }
 
 /** The row with what it draws; any other row, or one that cannot be drawn, as it is. */
 export function withOccupancyDrawing(
   entry: NcOutboxEntry,
-  { logger, texts, narration, body }: OccupancyDrawingInput,
+  { logger, texts, narration, body, debug = [] }: OccupancyDrawingInput,
 ): NcOutboxEntry {
   const { subject, template } = entry.payload
   const { occupancy } = subject
@@ -77,12 +81,20 @@ export function withOccupancyDrawing(
     texts,
     deviceId: entry.deviceId,
     meta: { ruleId: entry.ruleId, message: 'occupancy' },
-    blocks: () =>
-      occupancyBlocks(texts, occupancyFacts(occupancy, subject), verdictOf(narration), {
-        count: said.includes('count') || said.includes('capacity'),
-        // What the model wrote is always in a body of theirs.
-        verdict: !ours,
-      }),
+    blocks: () => {
+      const drawing = occupancyBlocks(
+        texts,
+        occupancyFacts(occupancy, subject),
+        verdictOf(narration),
+        {
+          count: said.includes('count') || said.includes('capacity'),
+          // What the model wrote is always in a body of theirs.
+          verdict: !ours,
+        },
+      )
+      if (debug.length === 0) return drawing
+      return [...(drawing ?? []), occupancyDebugBlock(texts, debug)]
+    },
   })
   if (drawn === undefined) return entry
   const drawing =

@@ -412,8 +412,8 @@ async function timelapse(tracks = NIGHT, body?: string): Promise<Sent> {
   return sentBy(world)
 }
 
-/** A zone that filled, as its rule queues it. */
-async function occupancy(body?: string): Promise<Sent> {
+/** A zone that filled, as its rule queues it; `debugTools` is the switch of its target. */
+async function occupancy(body?: string, debugTools = false): Promise<Sent> {
   const world = makeAskWorld()
   await world.outbox.enqueue([
     {
@@ -428,6 +428,7 @@ async function occupancy(body?: string): Promise<Sent> {
         priority: 3,
         media: 'none',
         ...(body === undefined ? {} : { template: { body } }),
+        ...(debugTools ? { targetSettings: { debugTools } } : {}),
         subject: {
           deviceId: 7,
           className: 'vehicle',
@@ -441,6 +442,7 @@ async function occupancy(body?: string): Promise<Sent> {
             occupied: true,
             previousCount: 1,
             previousSinceMs: AT - 3 * HOUR,
+            ...(debugTools ? { debug: { confirmSeconds: 20, members: [], op: '>=' } } : {}),
           },
         },
       },
@@ -577,6 +579,7 @@ const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => P
   ['timelapse: a quiet night', 'undrawn', () => timelapse([])],
   ['timelapse: words of the rule', 'own', () => timelapse(NIGHT, 'Good morning')],
   ['occupancy: a zone that filled', 'facts', () => occupancy()],
+  ['occupancy: with the debug tools', 'facts', () => occupancy(undefined, true)],
   ['occupancy: words of the rule', 'own', () => occupancy('A car came in')],
   ['calendar: digest', 'list', () => digest()],
   ['calendar: reminder', 'facts', () => reminder()],
@@ -630,6 +633,7 @@ const SOURCES: readonly string[] = [
   `${NC}/drawn-content.ts`,
   `${NC}/group-window-summary.ts`,
   `${NC}/occupancy-content.ts`,
+  `${NC}/occupancy-debug.ts`,
   `${NC}/raise/keep-content.ts`,
   `${NC}/raise/provider.ts`,
   `${NC}/state-summary/state-summary-blocks.ts`,
