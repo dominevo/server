@@ -461,8 +461,10 @@ export {
 } from './schemas/widget-design.js'
 export * from './schemas/notification-content.js'
 export * from './schemas/notification-block.js'
+export * from './schemas/notification-block-figures.js'
 export * from './schemas/notification-block-list.js'
 export * from './schemas/notification-block-pages.js'
+export * from './schemas/notification-block-steps.js'
 export * from './schemas/notification-blocks.js'
 export {
   computedDevicesOf,

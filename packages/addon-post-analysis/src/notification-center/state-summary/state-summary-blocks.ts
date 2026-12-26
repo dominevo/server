@@ -4,7 +4,7 @@
  */
 import {
   fitNotificationList,
-  type NotificationBlocks,
+  type NotificationListBlock,
   type NotificationListRow,
   type NotificationListSection,
   type NotificationListTone,
@@ -126,7 +126,7 @@ export interface StateDrawingInput extends StateWording {
 }
 
 /** The sections as one list, or `undefined` when there is no row to draw. */
-export function stateSummaryBlocks(input: StateDrawingInput): NotificationBlocks | undefined {
+export function stateSummaryBlocks(input: StateDrawingInput): NotificationListBlock[] | undefined {
   // All updates are one section per node, whatever state sections they come from.
   const updates = updatesOf(
     input,

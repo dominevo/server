@@ -11,6 +11,7 @@ import {
   NOTIFICATION_BLOCKS_CARRIED_MAX,
   NOTIFICATION_LIST_MAX_SENT_TEXT,
   NOTIFICATION_MAX_BLOCKS,
+  type NotificationBlock,
   type NotificationContent,
   type NotificationContentNode,
   type NotificationListBlock,
@@ -493,6 +494,9 @@ describe('blocks as plain text', () => {
   })
 })
 
+const sectionsOf = (block: NotificationBlock): readonly NotificationListSection[] =>
+  block.kind === 'list' ? block.sections : []
+
 describe('the blocks a message carries', () => {
   const row = (at: number) => ({ title: `${at} ${'x'.repeat(990)}` })
   const many = Array.from({ length: 300 }, (_, at) => row(at))
@@ -506,7 +510,7 @@ describe('the blocks a message carries', () => {
       ],
       { more: PLAIN_MORE, body: 'said' },
     )
-    const kept = carried.blocks.map((block) => block.sections.flatMap((section) => section.rows))
+    const kept = carried.blocks.map((block) => sectionsOf(block).flatMap((section) => section.rows))
     expect(kept[1]?.at(-1)).toEqual(failed)
     expect(kept.flat().length + carried.left).toBe(601)
     expect(JSON.stringify(carried).length).toBeLessThan(NOTIFICATION_BLOCKS_CARRIED_MAX * 1.1)
@@ -523,7 +527,7 @@ describe('the blocks a message carries', () => {
         rows.map((own) => ({ kind: 'list', sections: [{ rows: own }] })),
         { more: PLAIN_MORE, body: 'said' },
       )
-      const kept = carried.blocks.flatMap((block) => block.sections.flatMap((own) => own.rows))
+      const kept = carried.blocks.flatMap((block) => sectionsOf(block).flatMap((own) => own.rows))
       expect(kept.filter(({ tone }) => tone === 'danger')).toHaveLength(80)
       expect(kept.length).toBeGreaterThan(80)
       expect(kept.length + carried.left).toBe(380)
@@ -542,7 +546,7 @@ describe('the blocks a message carries', () => {
         more: PLAIN_MORE,
         body: 'said',
       })
-      const kept = carried.blocks.flatMap((block) => block.sections.flatMap((own) => own.rows))
+      const kept = carried.blocks.flatMap((block) => sectionsOf(block).flatMap((own) => own.rows))
       expect(Buffer.byteLength(JSON.stringify(carried))).toBeLessThan(
         NOTIFICATION_BLOCKS_CARRIED_MAX + 200,
       )
@@ -557,7 +561,7 @@ describe('the blocks a message carries', () => {
       [many, urgent].map((own) => ({ kind: 'list', sections: [{ rows: own }] })),
       { more: PLAIN_MORE, body: 'said' },
     )
-    const kept = carried.blocks.flatMap((block) => block.sections.flatMap((own) => own.rows))
+    const kept = carried.blocks.flatMap((block) => sectionsOf(block).flatMap((own) => own.rows))
     expect(kept.length).toBeGreaterThan(90)
     expect(kept.every(({ tone }) => tone === 'warning')).toBe(true)
   })

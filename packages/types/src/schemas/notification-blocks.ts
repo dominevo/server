@@ -9,6 +9,7 @@
 import { z } from 'zod'
 import type {
   BlockWithin,
+  ClosedBlock,
   ClosedRow,
   DrawnBlock,
   NotificationBlockKind,
@@ -24,9 +25,17 @@ import {
   urgencyRankOf,
 } from './notification-block-pages.js'
 import {
+  NotificationFiguresBlockSchema,
+  notificationFiguresBlockKind,
+} from './notification-block-figures.js'
+import {
   NotificationListBlockSchema,
   notificationListBlockKind,
 } from './notification-block-list.js'
+import {
+  NotificationStepsBlockSchema,
+  notificationStepsBlockKind,
+} from './notification-block-steps.js'
 import {
   boundNotificationDraft,
   judgeNotificationContent,
@@ -43,9 +52,16 @@ export const NOTIFICATION_MAX_BLOCKS = 4
  * (`NOTIFICATION_CONTENT_MAX_BYTES`, and `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` a list) and is cut to
  * it, never refused for it.
  */
-export const NOTIFICATION_BLOCKS_SENT_LIMITS = { characters: 512 * 1024, values: 64 * 1024 }
+export const NOTIFICATION_BLOCKS_SENT_LIMITS = {
+  characters: 512 * 1024,
+  values: 64 * 1024,
+}
 
-export const NotificationBlockSchema = z.discriminatedUnion('kind', [NotificationListBlockSchema])
+export const NotificationBlockSchema = z.discriminatedUnion('kind', [
+  NotificationListBlockSchema,
+  NotificationFiguresBlockSchema,
+  NotificationStepsBlockSchema,
+])
 export type NotificationBlock = z.infer<typeof NotificationBlockSchema>
 export const NotificationBlocksSchema = z
   .array(NotificationBlockSchema)
@@ -63,14 +79,23 @@ export const NotificationBlocksFieldSchema = z.custom<NotificationBlocks>(
 )
 
 type BlockKindName = NotificationBlock['kind']
-type BlockKinds = {
-  readonly [Kind in BlockKindName]: NotificationBlockKind<
-    Extract<NotificationBlock, { kind: Kind }>
-  >
+type BlockByKind = {
+  [Kind in BlockKindName]: Extract<NotificationBlock, { kind: Kind }>
 }
+type BlockKinds = {
+  readonly [Kind in BlockKindName]: NotificationBlockKind<BlockByKind[Kind]>
+}
+/** A block whose kind the compiler follows into {@link BLOCK_KINDS}. */
+type BlockOf<Kind extends BlockKindName> = {
+  [Own in Kind]: { readonly kind: Own } & BlockByKind[Own]
+}[Kind]
 
 /** THE table: how each kind is drawn and said. */
-const BLOCK_KINDS: BlockKinds = { list: notificationListBlockKind }
+const BLOCK_KINDS: BlockKinds = {
+  list: notificationListBlockKind,
+  figures: notificationFiguresBlockKind,
+  steps: notificationStepsBlockKind,
+}
 
 /** Rows per page: as many as fit, from this one down. */
 export const NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE = 6
@@ -84,8 +109,23 @@ const MAX_PLAIN_POINTS = 360
 const CARD_POINTS = 24
 const BLOCK_GAP_POINTS = 16
 
-const drawBlock = (block: NotificationBlock, head: string, pages: BlockPages): DrawnBlock =>
-  BLOCK_KINDS[block.kind].draw(block, head, pages)
+const drawBlock = <Kind extends BlockKindName>(
+  block: BlockOf<Kind>,
+  head: string,
+  pages: BlockPages,
+): DrawnBlock => BLOCK_KINDS[block.kind].draw(block, head, pages)
+const rowsOf = <Kind extends BlockKindName>(block: BlockOf<Kind>): number =>
+  BLOCK_KINDS[block.kind].rows(block)
+const sayBlock = <Kind extends BlockKindName>(block: BlockOf<Kind>): readonly SaidSection[] =>
+  BLOCK_KINDS[block.kind].say(block)
+const closeBlock = <Kind extends BlockKindName>(
+  block: BlockOf<Kind>,
+  leads: boolean,
+): ClosedBlock => BLOCK_KINDS[block.kind].close(block, leads)
+const blockWithin = <Kind extends BlockKindName>(
+  block: BlockOf<Kind>,
+  max: number,
+): BlockWithin<NotificationBlock> => BLOCK_KINDS[block.kind].within(block, max)
 
 /** Whether the phone draws these blocks, one under the other, without cutting the area. */
 export function notificationDrawingFits(
@@ -143,7 +183,12 @@ function draftOf(
 function composed(drawn: readonly DrawnBlock[], fits: boolean): DrawnDraft {
   return {
     draft: {
-      tree: { kind: 'column', space: 'xl', pad: 'l', children: drawn.map((block) => block.node) },
+      tree: {
+        kind: 'column',
+        space: 'xl',
+        pad: 'l',
+        children: drawn.map((block) => block.node),
+      },
       data: {
         records: Object.assign({}, ...drawn.map((block) => block.records)),
         collections: Object.assign({}, ...drawn.map((block) => block.collections)),
@@ -179,7 +224,7 @@ function drawKeeping(
  * block, so a short one beside a long one stays whole.
  */
 function drawWhatFits(blocks: readonly NotificationBlock[], more: BlockMoreWords): DrawnVerdict {
-  const longest = Math.max(1, ...blocks.map((block) => BLOCK_KINDS[block.kind].rows(block)))
+  const longest = Math.max(1, ...blocks.map((block) => rowsOf(block)))
   const most = Math.min(longest, NOTIFICATION_CONTENT_PAGED_MAX_ROWS)
   let best = drawKeeping(blocks, most, more)
   if (best.ok || best.reason !== 'too-large') return best
@@ -230,11 +275,20 @@ export function judgeNotificationBlocks(
   const bounded = boundNotificationDraft(blocks, NOTIFICATION_BLOCKS_SENT_LIMITS)
   if (bounded !== null) return { ok: false, ...bounded }
   const unknown = Array.isArray(blocks) ? unknownBlockAt(blocks) : -1
-  if (unknown >= 0) return { ok: false, reason: 'unknown-block', detail: `blocks.${unknown}.kind` }
+  if (unknown >= 0)
+    return {
+      ok: false,
+      reason: 'unknown-block',
+      detail: `blocks.${unknown}.kind`,
+    }
   const parsed = NotificationBlocksSchema.safeParse(blocks)
   if (!parsed.success) {
     const path = parsed.error.issues[0]?.path.map(String) ?? []
-    return { ok: false, reason: 'bad-shape', detail: ['blocks', ...path].join('.') }
+    return {
+      ok: false,
+      reason: 'bad-shape',
+      detail: ['blocks', ...path].join('.'),
+    }
   }
   const judged = drawWhatFits(parsed.data, more)
   return judged.ok ? { ...judged, blocks: parsed.data } : judged
@@ -244,7 +298,7 @@ export function judgeNotificationBlocks(
 export function saidSections(
   blocks: readonly NotificationBlock[],
 ): readonly (readonly SaidSection[])[] {
-  return blocks.map((block) => BLOCK_KINDS[block.kind].say(block))
+  return blocks.map((block) => sayBlock(block))
 }
 
 /** What of the blocks travels with a message, in bytes of their JSON: it is stored for every target. */
@@ -272,9 +326,7 @@ export function carriedBlocks(
   blocks: readonly NotificationBlock[],
   { more, body }: Pick<CarriedBlocks, 'more' | 'body'>,
 ): CarriedBlocks {
-  const cut = (block: NotificationBlock, max: number): BlockWithin<NotificationBlock> =>
-    BLOCK_KINDS[block.kind].within(block, max)
-  const urgent = blocks.map((block) => cut(block, 0).urgent)
+  const urgent = blocks.map((block) => blockWithin(block, 0).urgent)
   const urgentFrom = (at: number): number => urgent.slice(at).reduce((sum, own) => sum + own, 0)
   const onlyUrgent = urgentFrom(0) > NOTIFICATION_BLOCKS_CARRIED_MAX
   let room = NOTIFICATION_BLOCKS_CARRIED_MAX
@@ -284,7 +336,10 @@ export function carriedBlocks(
   const kept = blocks.flatMap((block, at): NotificationBlock[] => {
     const own = urgent[at] ?? 0
     const share = onlyUrgent ? own : Math.max(own, Math.floor(room / (blocks.length - at)))
-    const within = cut(block, Math.min(share, onlyUrgent ? room : room - urgentFrom(at + 1)))
+    const within = blockWithin(
+      block,
+      Math.min(share, onlyUrgent ? room : room - urgentFrom(at + 1)),
+    )
     room -= within.used
     left += within.left
     return within.block === undefined ? [] : [within.block]
@@ -330,7 +385,7 @@ export function notificationBlocksClosed(
   blocks: readonly NotificationBlock[],
   more: ClosedMoreWords = plainMore,
 ): NotificationClosedLines {
-  const closed = blocks.map((block, at) => BLOCK_KINDS[block.kind].close(block, at === 0))
+  const closed = blocks.map((block, at) => closeBlock(block, at === 0))
   const total = closed.map((block) => block.total).reduce(addKnown, 0)
   const rows = closed.flatMap((block) => block.rows)
   // `toSorted` is stable: rows of the same urgency keep their order.
@@ -342,11 +397,17 @@ export function notificationBlocksClosed(
     const whole = saidLines(things, 0)
     if (whole.length === things.length) {
       const room = NOTIFICATION_CLOSED_LINES - linesOf(whole)
-      return { total, body: [...whole, ...saidLines(remarks, 0, room)].join('\n') }
+      return {
+        total,
+        body: [...whole, ...saidLines(remarks, 0, room)].join('\n'),
+      }
     }
   }
   const said = saidLines(things, 1)
-  return { total, body: [...said, more(total === null ? null : total - said.length)].join('\n') }
+  return {
+    total,
+    body: [...said, more(total === null ? null : total - said.length)].join('\n'),
+  }
 }
 
 const heightOf = (line: string): number => Math.ceil(line.length / NOTIFICATION_CLOSED_LINE_MAX)
