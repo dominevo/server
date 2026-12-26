@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1721 shared schemas.**
+**1722 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -9393,6 +9393,7 @@ Enum: `"SNOOZE" \| "POSTPONE" \| "DELETE" \| "MARK_AS_READ" \| "OPEN_NOTIFICATIO
 - `metric?`: `"cpu" \| "memory" \| "load" \| "disk" \| "temperature" \| "nodes-online" \| "fps" \| "queue" \| "latency" \| "active-cameras" \| "dropped" \| "status"`
 - `cap?`: `string`
 - `path?`: `string`
+- `today?`: `boolean`
 
 ### `ReadValueReasonSchema`
 
@@ -9405,6 +9406,14 @@ Enum: `"not-visible" \| "no-binding" \| "no-value" \| "read-failed"`
 - `display`: `{ unit: string; precision: number \| null } \| null`
 - `reason?`: `ReadValueReasonSchema`
 - `series?`: `number[]`
+- `today?`: `ReadValueTodaySchema \| null`
+
+### `ReadValueTodaySchema`
+
+- `min`: `number`
+- `max`: `number`
+- `date`: `string`
+- `timeZone`: `string`
 
 ### `ReadWindowBytesResultSchema`
 
