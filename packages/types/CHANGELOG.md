@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Found devices say which integration they belong to, where they would go and whether another integration already added them.
+### Added
+
+- New text variable for occupancy rules: the occupancy summary, the count with the count before and how long the zone had been free or occupied.
+
+### Changed
+
+- A notification can carry two new blocks: figures (a few big numbers side by side) and steps (what happened one after the other, with its times).
 
 ## [0.1.156] - 2026-12-26
 
@@ -23,13 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Every collection capability is listed for runners, so a call that names one provider can be recognised for all of them
-### Added
-
-- New text variable for occupancy rules: the occupancy summary, the count with the count before and how long the zone had been free or occupied.
-
-### Changed
-
-- A notification can carry two new blocks: figures (a few big numbers side by side) and steps (what happened one after the other, with its times).
 
 ## [0.1.155] - 2026-12-26
 
