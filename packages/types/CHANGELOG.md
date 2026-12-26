@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device page model and the device row say whether a device is drawn solid, so a thermostat that waits is not shown as one that heats
 - climateShadeOf gives the colour of a climate device from its own status, the same as its tile.
 
+### Fixed
+
+- A weather station opened on the Watch lists every reading it has, each with its name and unit, instead of three numbers without a name.
+- A value that rounds to zero is shown as 0, never as -0.
+
 ## [0.1.158] - 2026-12-26
 
 ### Added
@@ -34,10 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A capability method can declare callerReach, and a vector search can be limited to a list of devices.
 - The reads of the training review set declare callerReach.
 - The writes that move frames between training collections declare callerReach.
-### Fixed
-
-- A weather station opened on the Watch lists every reading it has, each with its name and unit, instead of three numbers without a name.
-- A value that rounds to zero is shown as 0, never as -0.
 
 ## [0.1.157] - 2026-12-26
 
