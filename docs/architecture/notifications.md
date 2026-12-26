@@ -5260,6 +5260,7 @@ carries only that id and re-checks on press:
 | the re-read failed | arms, excluding exactly the devices the refusal showed (`arm-anyway-unverified`), plus `alarm-check-failed` |
 | a confirmed device now reads unknown | stays excluded (`arm-anyway-unknown`) — never armed live after the operator saw it open |
 | the panel changed since (any arm, disarm or fire) | `stale` — "The alarm changed since this notification — nothing was armed" |
+| an arm lands while Arm anyway re-reads the openings, one asked before the press too | `stale` — Arm anyway gives way to any arm that landed meanwhile |
 | older than `ARM_ANYWAY_TTL_MS` (5 min) | `expired` |
 | already pressed | `used` (one-shot; marked spent BEFORE the re-read) |
 | a newer refusal replaced it, or a restart dropped it | `unknown-refusal` |

@@ -934,6 +934,23 @@ describe('an arm whose openings read was overtaken', () => {
       else expect(home).not.toEqual(dropped)
     })
 
+    it('a later arm that is refused does not hold back the one asked before it', async () => {
+      const h = buildPanel({ exitDelaySec: 0 })
+      const answer = readsHeld(h)
+      const home = settled(arm(h, 'home'))
+      vi.setSystemTime(new Date(1_000_500))
+      const away = settled(arm(h, 'away'))
+      h.open.push(PORCH_OPEN)
+      answer(1)
+      if (way === 'armWith') expect(await away).toMatchObject({ outcome: 'refused' })
+      else expect(await away).toEqual(expect.stringContaining(PORCH_OPEN.name))
+      expect(h.device.currentState()).toBe('disarmed')
+      h.open.length = 0
+      answer(0)
+      expect(await home).not.toEqual(dropped)
+      expect(h.device.currentState()).toBe('armed_home')
+    })
+
     it('a disarm during the read wins, over a disarmed alarm too, and nothing is secured', async () => {
       for (const from of ['away', null] as const) {
         const h = buildPanel({ exitDelaySec: 0 })

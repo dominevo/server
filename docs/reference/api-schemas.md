@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1720 shared schemas.**
+**1721 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -465,6 +465,11 @@ Enum: `"home" \| "away" \| "night" \| "vacation" \| "custom_bypass"`
 - `availableModes`: `AlarmArmModeSchema[]`
 - `codeRequired`: `boolean \| null`
 - `lastChangedAt`: `number`
+
+### `AlarmStandingSchema`
+
+- `"disarmed"`
+- `AlarmArmModeSchema`
 
 ### `AlarmStateSchema`
 
@@ -8123,6 +8128,7 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `mode?`: `AlarmArmModeSchema`
 - `device?`: `string`
 - `camera?`: `true`
+- `current?`: `AlarmStandingSchema`
 
 ### `NotificationAnswerDeliverInputSchema`
 
