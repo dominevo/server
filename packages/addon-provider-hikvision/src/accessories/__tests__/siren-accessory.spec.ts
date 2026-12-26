@@ -95,15 +95,62 @@ describe('Hikvision siren accessory — timed siren cap', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('getOptions says camera when the probe lists the port, fallback when it does not', async () => {
+  it('getOptions says camera once the probe listed the port, fallback when it does not', async () => {
     const confirmed = build({ inputIds: ['1'] })
     expect(await confirmed.providers.siren!.getOptions({ deviceId: 41 })).toMatchObject({
       unit: 'seconds',
-      source: 'camera',
+      source: 'fallback',
       defaultSeconds: 8,
     })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await confirmed.providers.siren!.getOptions({ deviceId: 41 })).toMatchObject({
+      source: 'camera',
+      defaultSeconds: 8,
+      fetchedAt: NOW,
+    })
     const absent = build({ inputIds: ['3'] })
+    await absent.providers.siren!.getOptions({ deviceId: 41 })
+    await vi.advanceTimersByTimeAsync(0)
     expect((await absent.providers.siren!.getOptions({ deviceId: 41 })).source).toBe('fallback')
+  })
+
+  it('getOptions never waits for the camera, and asks it once per five minutes', async () => {
+    const h = build()
+    // A camera that does not answer: the options are served all the same, and it is asked once.
+    let answer = (): void => undefined
+    h.client.getAlarmInputs.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve([{ id: '1', name: null, enabled: true }])
+        }),
+    )
+    const ask = () => h.providers.siren!.getOptions({ deviceId: 41 })
+    for (let i = 0; i < 5; i++) expect((await ask()).defaultSeconds).toBe(8)
+    expect(h.client.getAlarmInputs).toHaveBeenCalledTimes(1)
+
+    answer()
+    await vi.advanceTimersByTimeAsync(0)
+    const fetched = h.slice<{ lastFetchedAt: number }>('siren')?.lastFetchedAt
+    expect(fetched).toBe(NOW)
+    // A reader that reads again on each change of the slice ends here: no call, no write.
+    await vi.advanceTimersByTimeAsync(5 * 60_000 - 1)
+    for (let i = 0; i < 5; i++) await ask()
+    expect(h.client.getAlarmInputs).toHaveBeenCalledTimes(1)
+    expect(h.slice<{ lastFetchedAt: number }>('siren')?.lastFetchedAt).toBe(NOW)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await ask()
+    expect(h.client.getAlarmInputs).toHaveBeenCalledTimes(2)
+  })
+
+  it('a camera that failed is not asked again at every read', async () => {
+    const h = build()
+    h.client.getAlarmInputs.mockRejectedValue(new Error('away'))
+    for (let i = 0; i < 4; i++) {
+      expect((await h.providers.siren!.getOptions({ deviceId: 41 })).source).toBe('fallback')
+      await vi.advanceTimersByTimeAsync(1_000)
+    }
+    expect(h.client.getAlarmInputs).toHaveBeenCalledTimes(1)
   })
 
   it('trigger holds the input and publishes activeUntil = now + the real duration, then releases', async () => {

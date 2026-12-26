@@ -28,13 +28,14 @@ import {
   type Draft,
   type HeroPhrase,
   NOT_REPORTED_PHRASE,
+  heroNumber,
   heroPhrase,
   heroValue,
 } from './hero-draft.js'
 
 const CAP = 'heat-pump-control'
 
-const same = (text: string): HeroPhrase => heroValue(text)
+const same = (text: string | HeroPhrase): HeroPhrase => heroValue(text)
 
 /** The words of the values the gateway names; a value not listed is drawn as the gateway wrote it. */
 const VALUE_LABELS: Readonly<Record<string, HeroPhrase>> = {
@@ -131,7 +132,7 @@ function circuitRow(circuit: HeatPumpCircuit): Draft<HeroRow> {
   }
 }
 
-const kilowatts = (watts: number): string => `${Number((watts / 1000).toFixed(2))} kW`
+const kilowatts = (watts: number): HeroPhrase => heroNumber(watts / 1000, 2, ' kW')
 
 /** A COP that cannot be computed is still the pill: "—", never an absent reading (D393). */
 function copPill(cop: number | null): Draft<HeroPill> {
@@ -142,10 +143,11 @@ function copPill(cop: number | null): Draft<HeroPill> {
       tone: 'muted',
     }
   }
-  const text = String(Number(cop.toFixed(1)))
   return {
     icon: 'gauge',
-    text: heroPhrase('heatPump.copPill.text', 'Instantaneous COP {text}', { text: String(text) }),
+    text: heroPhrase('heatPump.copPill.text', 'Instantaneous COP {text}', {
+      text: heroNumber(cop, 1),
+    }),
     tone: 'success',
   }
 }
@@ -157,7 +159,7 @@ function powerPills(status: HeatPumpStatus): readonly Draft<HeroPill>[] {
     pills.push({
       icon: 'flame',
       text: heroPhrase('heatPump.powerPills.thermal', 'Thermal {kilowatts}', {
-        kilowatts: String(kilowatts(thermalW)),
+        kilowatts: kilowatts(thermalW),
       }),
       tone: 'muted',
     })
@@ -166,7 +168,7 @@ function powerPills(status: HeatPumpStatus): readonly Draft<HeroPill>[] {
     pills.push({
       icon: 'zap',
       text: heroPhrase('heatPump.powerPills.electrical', 'Electrical {kilowatts}', {
-        kilowatts: String(kilowatts(electricalW)),
+        kilowatts: kilowatts(electricalW),
       }),
       tone: 'muted',
     })
@@ -285,8 +287,8 @@ function systemRows(status: HeatPumpStatus): readonly Draft<HeroRow>[] {
   return rows
 }
 
-function tile(label: HeroPhrase, value: string): Draft<HeroSideTile> {
-  return { label: label, value: same(value) }
+function tile(id: string, label: HeroPhrase, value: string | HeroPhrase): Draft<HeroSideTile> {
+  return { id, label, value: same(value) }
 }
 
 function tilesOf(status: HeatPumpStatus): {
@@ -297,16 +299,19 @@ function tilesOf(status: HeatPumpStatus): {
   const left: Draft<HeroSideTile>[] = []
   const right: Draft<HeroSideTile>[] = []
   if (supply !== null)
-    left.push(tile(heroPhrase('heatPump.tiles.supply', 'Supply'), formatDegrees(supply)))
+    left.push(tile('supply', heroPhrase('heatPump.tiles.supply', 'Supply'), formatDegrees(supply)))
   if (back !== null)
-    left.push(tile(heroPhrase('heatPump.tiles.return', 'Return'), formatDegrees(back)))
+    left.push(tile('return', heroPhrase('heatPump.tiles.return', 'Return'), formatDegrees(back)))
   if (outdoor !== null)
-    right.push(tile(heroPhrase('heatPump.tiles.outdoor', 'Outdoor'), formatDegrees(outdoor)))
+    right.push(
+      tile('outdoor', heroPhrase('heatPump.tiles.outdoor', 'Outdoor'), formatDegrees(outdoor)),
+    )
   if (status.waterPressureBar !== null) {
     right.push(
       tile(
+        'pressure',
         heroPhrase('heatPump.tiles.pressure', 'Pressure'),
-        `${Number(status.waterPressureBar.toFixed(1))} bar`,
+        heroNumber(status.waterPressureBar, 1, ' bar'),
       ),
     )
   }
@@ -403,6 +408,7 @@ const heatPumpContribution = contribution(
                     ? []
                     : [
                         {
+                          id: 'thermal',
                           label: heroPhrase(
                             'heatPump.heatPump.consumption.slot.detail.label.else',
                             'Thermal',

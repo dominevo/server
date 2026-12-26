@@ -1,0 +1,199 @@
+/**
+ * What a device's own PAGE shows beyond its card (planning#1422): the parts the rows of the hero have no
+ * place for. Every part is optional and says one thing: absent = this hub could not tell, so a client that
+ * draws the page keeps its older look instead of dropping a control in silence; `null` inside a part = asked,
+ * and the device has none.
+ *
+ * Declared by interfaces, like `HeroPill`: the inferred copies push the `hero-layout` capability's type past
+ * what the compiler can print (TS7056).
+ */
+import { z } from 'zod'
+import { type HeroAction, HeroActionSchema, type HeroCall, HeroCallSchema } from './hero-action.js'
+import { type HeroText, HeroTextSchema } from './hero-text.js'
+
+export interface HeroRgb {
+  readonly r: number
+  readonly g: number
+  readonly b: number
+}
+export const HeroRgbSchema: z.ZodType<HeroRgb> = z.object({
+  r: z.number(),
+  g: z.number(),
+  b: z.number(),
+})
+
+/** The colour and the white of a light. */
+export interface HeroPageLight {
+  /** The colour it shines with, whatever way it reports it; `null` = not reported. */
+  readonly current: HeroRgb | null
+  /** The colours to offer, each with its call; empty = the light takes no colour. */
+  readonly colors: readonly { readonly rgb: HeroRgb; readonly call: HeroCall }[]
+  /** The white temperature in kelvin; `null` = the light takes none. */
+  readonly white: {
+    /** `null` = not reported, or the light shows a colour. */
+    readonly kelvin: number | null
+    readonly min: number
+    readonly max: number
+    readonly step: number
+    /** Takes the chosen white at `valueArg` in MIRED: `1 000 000 / kelvin`, rounded. */
+    readonly call: HeroCall
+    readonly valueArg: string
+  } | null
+}
+
+/** One way to read a number: shown = value * `scale` + `offset`; a difference (a step) takes `scale` alone. */
+export interface HeroPageReading {
+  /** `null` = it has none. */
+  readonly unit: string | null
+  readonly scale: number
+  readonly offset: number
+}
+const HeroPageReadingSchema = z.object({
+  unit: z.string().nullable(),
+  scale: z.number(),
+  offset: z.number(),
+})
+
+/** What the reading of a settable value (`control`) needs beside its control. */
+export interface HeroPageControl {
+  /** How a number reads, in each of the two ways a person may choose; `null` = not a number. */
+  readonly reads: {
+    /** Which of the person's choices picks the way: the temperature scale, or metric / imperial. */
+    readonly by: 'temperature' | 'system'
+    readonly metric: HeroPageReading
+    readonly imperial: HeroPageReading
+  } | null
+  /** Decimals to print; `null` = as reported. */
+  readonly precision: number | null
+  /** A date, a time or both; `null` for every other kind. */
+  readonly dateTime: {
+    readonly shape: 'date' | 'time' | 'datetime'
+    /** As the device spells it (ISO); `null` = empty. */
+    readonly value: string | null
+    readonly call: HeroCall
+    readonly valueArg: string
+  } | null
+}
+
+export interface HeroPageLock {
+  /**
+   * The contact the operator linked to this lock; `null` = none, or this person may not see that device.
+   * A client follows `deviceId` for its changes; `null` there = the linked device cannot be found.
+   */
+  readonly door: {
+    readonly deviceId: number | null
+    readonly name: string
+    readonly open: boolean | null
+  } | null
+  /** The lock, or a contact this person sees, says the door is open: it cannot be locked now. */
+  readonly doorOpen: boolean
+  /** Releases the latch; `null` = the lock cannot, or not in this state. */
+  readonly latch: HeroAction | null
+}
+
+export interface HeroPageFan {
+  /** The presets saved for this fan, each with the call that applies it. */
+  readonly saved: readonly { readonly id: string; readonly name: string; readonly call: HeroCall }[]
+}
+
+/** A siren sounds for seconds OR a number of plays; choosing neither leaves the siren its own default. */
+export interface HeroPageSirenAmount {
+  readonly arg: 'durationSeconds' | 'plays'
+  readonly values: readonly number[]
+}
+export interface HeroPageSiren {
+  /** `null` = not known, never silent. */
+  readonly sounding: boolean | null
+  readonly title: HeroText
+  /** Epoch ms it falls silent; `null` = silent, or the end is not known. */
+  readonly endsAt: number | null
+  /** `endsAt` is computed, not reported. */
+  readonly estimated: boolean
+  readonly sound: HeroAction | null
+  readonly stop: HeroAction | null
+  readonly amounts: readonly HeroPageSirenAmount[]
+}
+
+export interface HeroPageParts {
+  /** Epoch ms of the last change of the device's own power, or of a control's value. */
+  readonly since?: number
+  /** The restart of a switch that cuts and gives back its own power. */
+  readonly powerCycle?: HeroAction | null
+  readonly light?: HeroPageLight
+  readonly control?: HeroPageControl
+  readonly lock?: HeroPageLock
+  readonly fan?: HeroPageFan
+  readonly siren?: HeroPageSiren
+}
+
+export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
+  since: z.number().optional(),
+  powerCycle: HeroActionSchema.nullable().optional(),
+  light: z
+    .object({
+      current: HeroRgbSchema.nullable(),
+      colors: z.array(z.object({ rgb: HeroRgbSchema, call: HeroCallSchema })),
+      white: z
+        .object({
+          kelvin: z.number().nullable(),
+          min: z.number(),
+          max: z.number(),
+          step: z.number(),
+          call: HeroCallSchema,
+          valueArg: z.string(),
+        })
+        .nullable(),
+    })
+    .optional(),
+  control: z
+    .object({
+      reads: z
+        .object({
+          by: z.enum(['temperature', 'system']),
+          metric: HeroPageReadingSchema,
+          imperial: HeroPageReadingSchema,
+        })
+        .nullable(),
+      precision: z.number().nullable(),
+      dateTime: z
+        .object({
+          shape: z.enum(['date', 'time', 'datetime']),
+          value: z.string().nullable(),
+          call: HeroCallSchema,
+          valueArg: z.string(),
+        })
+        .nullable(),
+    })
+    .optional(),
+  lock: z
+    .object({
+      door: z
+        .object({
+          deviceId: z.number().nullable(),
+          name: z.string(),
+          open: z.boolean().nullable(),
+        })
+        .nullable(),
+      doorOpen: z.boolean(),
+      latch: HeroActionSchema.nullable(),
+    })
+    .optional(),
+  fan: z
+    .object({
+      saved: z.array(z.object({ id: z.string(), name: z.string(), call: HeroCallSchema })),
+    })
+    .optional(),
+  siren: z
+    .object({
+      sounding: z.boolean().nullable(),
+      title: HeroTextSchema,
+      endsAt: z.number().nullable(),
+      estimated: z.boolean(),
+      sound: HeroActionSchema.nullable(),
+      stop: HeroActionSchema.nullable(),
+      amounts: z.array(
+        z.object({ arg: z.enum(['durationSeconds', 'plays']), values: z.array(z.number()) }),
+      ),
+    })
+    .optional(),
+})

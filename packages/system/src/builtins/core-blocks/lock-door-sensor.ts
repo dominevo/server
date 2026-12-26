@@ -24,21 +24,35 @@ export interface DeviceNames {
   readonly find: (ref: CompositionSourceRef) => Promise<{ id: number; name: string } | null>
 }
 
+export interface LinkedDoorSensor {
+  /** `null` = the link names a device that cannot be found. */
+  readonly id: number | null
+  readonly name: string
+}
+
+/** The contact linked to the lock `deviceId`; `null` when none is linked or the lock cannot be found. */
+export async function linkedDoorOf(
+  blocks: readonly Pick<CoreBlock, 'source'>[],
+  deviceId: number,
+  names: DeviceNames,
+): Promise<LinkedDoorSensor | null> {
+  for (const block of blocks) {
+    const link = lockDoorLinkOf(block)
+    if (link === null) continue
+    const lock = await names.find(link.lock)
+    if (lock === null || lock.id !== deviceId) continue
+    return (await names.find(link.sensor)) ?? { id: null, name: `${link.sensor.stableId}` }
+  }
+  return null
+}
+
 /** The linked sensor's name for the lock `deviceId`, or null when none is linked or it cannot be read. */
 export async function doorSensorOf(
   blocks: readonly Pick<CoreBlock, 'source'>[],
   deviceId: number,
   names: DeviceNames,
 ): Promise<string | null> {
-  for (const block of blocks) {
-    const link = lockDoorLinkOf(block)
-    if (link === null) continue
-    const lock = await names.find(link.lock)
-    if (lock === null || lock.id !== deviceId) continue
-    const sensor = await names.find(link.sensor)
-    return sensor?.name ?? `${link.sensor.stableId}`
-  }
-  return null
+  return (await linkedDoorOf(blocks, deviceId, names))?.name ?? null
 }
 
 export interface SeedLockDoorsDeps {

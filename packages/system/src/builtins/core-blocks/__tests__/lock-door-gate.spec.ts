@@ -22,10 +22,11 @@ describe('LockDoorGate (D984)', () => {
     expect(redirect.covers('media-player', 'play')).toBe(false)
   })
 
-  it('refuses lock() while the door is open, naming the sensor', async () => {
+  it('refuses lock() while the door is open, without naming the sensor', async () => {
     const { feed, redirect } = world()
     feed('door-open')
-    await expect(redirect.attempt(lockCall)).rejects.toThrow(/Front door contact/)
+    // The words reach whoever pressed Lock, who may not see the contact: they do not name it.
+    await expect(redirect.attempt(lockCall)).rejects.toThrow(/^lock refused: the door is open$/)
   })
 
   it('logs the refusal with the device tag', async () => {

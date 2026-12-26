@@ -13,6 +13,8 @@ export interface UnknownPowerProps {
   readonly busy: boolean
   /** The cap call for the chosen direction; sent through the shared refusal alert, one at a time. */
   readonly onPower: (on: boolean) => PromiseLike<unknown> | undefined
+  /** False where turning it on has to be asked and nothing can ask. */
+  readonly canTurnOn?: boolean
   /** Test id stem: `<stem>-on`, `<stem>-off`. */
   readonly testId: string
   /** `hero`: the framed hero layout; `inline`: just the two buttons and the state word. */
@@ -28,6 +30,7 @@ export interface UnknownPowerProps {
 export function UnknownPower({
   icon,
   busy,
+  canTurnOn = true,
   onPower,
   testId,
   layout = 'hero',
@@ -44,7 +47,7 @@ export function UnknownPower({
         size={layout === 'inline' ? 'xs' : 'sm'}
         data-testid={`${testId}-on`}
         aria-label={t('uiLibrary.deviceCard.turnOn', 'Turn on')}
-        disabled={busy}
+        disabled={busy || !canTurnOn}
         onClick={(e) => {
           e.stopPropagation()
           send(true)

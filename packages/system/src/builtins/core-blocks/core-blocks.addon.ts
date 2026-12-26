@@ -111,10 +111,11 @@ import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wi
 import { reportDroppedTranslations } from './hero-catalog-report.js'
 import { HeroLayoutService, movementReader } from './hero-layout-service.js'
 import { heroSliceReader } from './hero-layout-slice.js'
+import { heroPageReader } from './hero-page-reader.js'
 import { IrLibraryService } from './ir-library/ir-library-service.js'
 import { LinkContributionReconciler } from './link-contributions.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
-import { type DeviceNames, doorSensorOf, seedLockDoors } from './lock-door-sensor.js'
+import { type DeviceNames, doorSensorOf, linkedDoorOf, seedLockDoors } from './lock-door-sensor.js'
 import { mediaKeysRedirect } from './media-keys-redirect.js'
 import type { OwnKeyAction } from './media-roles.js'
 import { powerSourceDevicesOver, switchOptionsOf } from './power-source-devices.js'
@@ -438,6 +439,8 @@ export class CoreBlocksAddon extends BaseAddon {
                 features: found.features,
                 integration: manufacturerOf(found.metadata),
                 quantity: found.sourceInfo?.quantity ?? null,
+                display: found.display,
+                dateTimeShape: found.sourceInfo?.dateTimeShape,
                 tileChoice: found.tileChoice ?? null,
               }
         },
@@ -452,6 +455,17 @@ export class CoreBlocksAddon extends BaseAddon {
         movement: movementReader((input) =>
           requireApi().personalDeviceApp.getMovement.query(input),
         ),
+        page: heroPageReader({
+          logger: heroLogger,
+          linkedDoor: (deviceId) =>
+            linkedDoorOf(this.requireStore().list(), deviceId, this.deviceNames(requireApi())),
+          usersWhoSee: async (deviceId, userIds) =>
+            (await requireApi().auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+              .userIds,
+          slice: heroSliceReader((input) => requireApi().deviceState.getCapSlice.query(input)),
+          fanPresets: (deviceId) => requireApi().fanPresets.getPresets.query({ deviceId }),
+          sirenOptions: (deviceId) => requireApi().siren.getOptions.query({ deviceId }),
+        }),
       },
     })
   }

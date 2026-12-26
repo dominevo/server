@@ -5534,15 +5534,6 @@
       "unknown": "Sconosciuto",
       "lastTrip": "Ultima attivazione {{value1}}",
       "awaitingState": "In attesa dello stato…"
-    },
-    "switchHero": {
-      "awaitingState": "In attesa dello stato…",
-      "turnOff": "Spegni {{deviceName}}",
-      "turnOn": "Accendi {{deviceName}}",
-      "on": "Acceso",
-      "off": "Spento",
-      "unknown": "Sconosciuto",
-      "changed": "Cambiato {{value1}}"
     }
   },
   "overviewAdapters": {

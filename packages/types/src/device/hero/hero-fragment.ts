@@ -19,6 +19,7 @@ import type {
   HeroSideTile,
   HeroTimedRunSlot,
 } from './hero-model.js'
+import type { VocabIcon } from './cap-vocabulary-icon.js'
 import type { HeroMeasurement } from './hero-measurement.js'
 import type { HeroSceneMode } from './hero-scene.js'
 import type { HeroState } from './hero-state.js'
@@ -118,6 +119,8 @@ export interface HeroFragment {
   readonly reading?: StateReading
   /** The tile state this cap knows and the eight hero states cannot say; the first fragment that names one wins. */
   readonly tileState?: TileStateReading
+  /** The icon of what the device is doing now, when its state alone does not tell (a bolt opening, a bolt closing). */
+  readonly icon?: VocabIcon
   /** A way to switch the device's OWN power. The resolver picks one. */
   readonly ownPower?: Draft<HeroOwnPowerSlot>
   readonly timedRun?: Draft<HeroTimedRunSlot>

@@ -45,7 +45,7 @@ import { emptyMeasurement, motionMeasurement } from './hero-measurement.js'
 import type { HeroFact, HeroRow, HeroSideTile } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
 import type { z } from 'zod'
-import { type Draft, type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
+import { type Draft, type HeroPhrase, heroNumber, heroPhrase, heroValue } from './hero-draft.js'
 
 /** The recency of a transition as the top line's "since" fact; absent when never observed. */
 function sinceFact(
@@ -274,7 +274,7 @@ const doorbellContribution = contribution('doorbell', DoorbellStatusSchema, (sli
 
 // ── meter ──────────────────────────────────────────────────────────────────
 
-const number = (n: number): string => `${Number(n.toFixed(2))}`
+const number = (n: number, unit = ''): HeroPhrase => heroNumber(n, 2, unit)
 
 const meterContribution = contribution('meter', MeterStatusSchema, (slice, ctx) => {
   // A gap (null) is "no reading", never zero.
@@ -309,27 +309,29 @@ const CONDITION_WORDS: Readonly<Record<string, HeroPhrase>> = {
 const weatherContribution = contribution('weather', WeatherStatusSchema, (slice, ctx) => {
   if (slice === undefined) return { reading: reading('weather', 'unknown') }
   const { condition, temperature, humidity, pressure, windSpeed } = slice
-  const celsius = temperature === null ? null : `${number(temperature)}°C`
+  const celsius = temperature === null ? null : number(temperature, '°C')
   const word = condition === null ? null : (CONDITION_WORDS[condition] ?? heroValue(condition))
-  const title: HeroPhrase | null = word ?? (celsius === null ? null : heroValue(celsius))
+  const title: HeroPhrase | null = word ?? (celsius === null ? null : celsius)
   if (title === null) return { reading: reading('weather', 'unknown') }
   const facts: Draft<HeroFact>[] = []
   if (celsius !== null && word !== null)
-    facts.push(fact('reading', 'thermometer', heroValue(celsius), 'primary'))
+    facts.push(fact('reading', 'thermometer', celsius, 'primary'))
   if (humidity !== null)
     facts.push(fact('reading', 'droplets', heroValue(`${Math.round(humidity)}%`)))
-  if (windSpeed !== null) facts.push(fact('reading', 'wind', heroValue(`${number(windSpeed)} m/s`)))
+  if (windSpeed !== null) facts.push(fact('reading', 'wind', number(windSpeed, ' m/s')))
   if (pressure !== null)
     facts.push(fact('reading', 'gauge', heroValue(`${Math.round(pressure)} hPa`)))
   facts.push(...sinceFact(slice.lastFetchedAt === 0 ? null : slice.lastFetchedAt, ctx.now))
   const left: Draft<HeroSideTile>[] = []
   if (humidity !== null)
     left.push({
+      id: 'humidity',
       label: heroPhrase('sensors.weather.left.humidity', 'Humidity'),
       value: heroValue(`${Math.round(humidity)}%`),
     })
   if (pressure !== null)
     left.push({
+      id: 'pressure',
       label: heroPhrase('sensors.weather.left.pressure', 'Pressure'),
       value: heroValue(`${Math.round(pressure)} hPa`),
     })
@@ -338,8 +340,9 @@ const weatherContribution = contribution('weather', WeatherStatusSchema, (slice,
       ? []
       : [
           {
+            id: 'wind',
             label: heroPhrase('sensors.weather.right.label.else', 'Wind'),
-            value: heroValue(`${number(windSpeed)} m/s`),
+            value: number(windSpeed, ' m/s'),
           },
         ]
   return {
@@ -531,8 +534,8 @@ function controlRows(slice: ControlStatus): Draft<HeroRow>[] {
 const STATION_CELSIUS_PRECISION = precisionOfField(WeatherStationReadingsSchema.shape.temperature)
 
 /** Never more decimals than the cap declares, like the row of the same reading in the detail. */
-const stationCelsius = (temperature: number): string =>
-  `${number(Number(temperature.toFixed(STATION_CELSIUS_PRECISION)))}°C`
+const stationCelsius = (temperature: number): HeroPhrase =>
+  number(Number(temperature.toFixed(STATION_CELSIUS_PRECISION)), '°C')
 
 /**
  * The three readings a station's card has room for. The detail of the device lists every reading by
@@ -541,13 +544,13 @@ const stationCelsius = (temperature: number): string =>
 export function weatherStationFacts(slice: WeatherStationStatus): Draft<HeroFact>[] {
   if (slice.temperature === null) return []
   const facts: Draft<HeroFact>[] = [
-    fact('reading', 'thermometer', heroValue(stationCelsius(slice.temperature)), 'primary'),
+    fact('reading', 'thermometer', stationCelsius(slice.temperature), 'primary'),
   ]
   if (slice.humidity !== null) {
     facts.push(fact('reading', 'droplets', heroValue(`${Math.round(slice.humidity)}%`)))
   }
   if (slice.windSpeed !== null) {
-    facts.push(fact('reading', 'wind', heroValue(`${number(slice.windSpeed)} m/s`)))
+    facts.push(fact('reading', 'wind', number(slice.windSpeed, ' m/s')))
   }
   return facts
 }
@@ -560,7 +563,7 @@ const weatherStationContribution = contribution(
       return { reading: reading('weather', 'unknown') }
     }
     return {
-      reading: reading('weather', 'on', false, heroValue(stationCelsius(slice.temperature))),
+      reading: reading('weather', 'on', false, stationCelsius(slice.temperature)),
       facts: weatherStationFacts(slice),
     }
   },

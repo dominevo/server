@@ -109,6 +109,9 @@ export const HERO_CAP_COVERAGE: Readonly<Record<string, HeroCapCoverage>> = {
   'running-state': 'contributes',
   'scene-monitor': { none: NOT_A_HERO_FACT },
   'script-runner': 'contributes',
+  siren: {
+    none: 'told as the `siren` part of the page (planning#1422): what sounds, until when and for how long it can be asked',
+  },
   smoke: 'contributes',
   snapshot: { none: NOT_A_HERO_FACT },
   'stream-catalog': { none: NOT_A_HERO_FACT },

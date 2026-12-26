@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The day view of the energy card shows 0 kWh, and the figures worked out from it, for a counter that stood still for days while its meter was heard that day
 - The camera player no longer leaves a background check running after it closes or changes camera while a recording jumps to a new moment.
+- The colours and the white range a light card offers now come from one shared list; nothing changes on screen.
+- Every control that makes a siren sound asks first: its card, its row, its switch and its timer; stopping it never asks.
+- The quick switch of a siren in the expanded rows of a device item asks before it sounds; no page shows those rows today.
+
+### Fixed
+
+- A number setting moves by its own step when it is read in another unit: half a degree Celsius is 0.9 degrees Fahrenheit.
 
 ## [0.1.118] - 2026-12-26
 

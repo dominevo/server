@@ -6,6 +6,8 @@ import type { TimedRunResult } from '@dominevo/types'
  * (`SwitchTimer`, the shared `TimedRunQuick`).
  */
 export interface SwitchTimerModel {
+  /** False where the run has to be asked and nothing can ask. */
+  readonly canRun?: boolean
   /** The device's saved one-tap run, in minutes: what the control holds until it is edited. */
   readonly defaultMinutes: number
   /** The longest run the switch declares. */
@@ -16,7 +18,8 @@ export interface SwitchTimerModel {
 
 /** Each call rejects with the reason it was refused; the control says it. */
 export interface SwitchTimerActions {
-  readonly onTimerStart: (minutes: number) => Promise<TimedRunResult>
+  /** `undefined`: the person was asked and said no. */
+  readonly onTimerStart: (minutes: number) => Promise<TimedRunResult | undefined>
   /** Saves the one-tap run for this device. */
   readonly onTimerSave: (minutes: number) => Promise<void>
   readonly onTimerStop: () => Promise<void>

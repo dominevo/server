@@ -5,7 +5,7 @@
  */
 import type { ClimateControlStatus, HvacMode } from '../../capabilities/climate-control.cap.js'
 import type { HeroSceneMode } from './hero-scene.js'
-import { type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
+import { type HeroPhrase, heroNumber, heroPhrase, heroValue } from './hero-draft.js'
 
 export interface ClimateSetpointRange {
   readonly min: number
@@ -98,8 +98,8 @@ export function modeLabelOf(mode: HvacMode): HeroPhrase {
 }
 
 /** 22 -> "22", 22.3 -> "22.3": a trailing zero is noise on a thermostat. */
-export function formatDegrees(value: number): string {
-  return `${Number(value.toFixed(1))}°`
+export function formatDegrees(value: number): HeroPhrase {
+  return heroNumber(value, 1, '°')
 }
 
 /** The mode every mode-powered device reads as off (`power.offValue` of its cap). */
@@ -183,13 +183,13 @@ export function climateTileStateOf(slice: ClimateControlStatus): string {
 
 /** "22° (22.3°)": the setpoint and, in brackets, what is measured. The mode is the headline, not repeated here. */
 export function thermalStatusText(
-  target: number | string | null,
+  target: number | HeroPhrase | null,
   measured: number | null,
 ): HeroPhrase | null {
-  const goal = target === null ? '' : typeof target === 'string' ? target : formatDegrees(target)
-  const now = measured === null ? '' : formatDegrees(measured)
-  const temps = goal !== '' && now !== '' ? `${goal} (${now})` : goal !== '' ? goal : now
-  return temps === '' ? null : heroValue(temps)
+  const goal = typeof target === 'number' ? formatDegrees(target) : target
+  const now = measured === null ? null : formatDegrees(measured)
+  if (goal === null || now === null) return goal ?? now
+  return heroPhrase('climateView.goalAndMeasured', '{goal} ({now})', { goal, now })
 }
 
 /** The one mode in which a device holds a band (two setpoints) and no single target. */
@@ -219,9 +219,13 @@ export function climateTargets(view: ClimateView): ThermalTargets {
 export function thermalGoal(
   target: number | null,
   range: { readonly low: number; readonly high: number } | null,
-): number | string | null {
+): number | HeroPhrase | null {
   if (target !== null) return target
-  return range === null ? null : `${Number(range.low.toFixed(1))}–${formatDegrees(range.high)}`
+  if (range === null) return null
+  return heroPhrase('climateView.range', '{low}–{high}', {
+    low: heroNumber(range.low, 1),
+    high: formatDegrees(range.high),
+  })
 }
 
 export function climateStatusText(view: ClimateView): HeroPhrase | null {

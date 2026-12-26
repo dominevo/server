@@ -193,7 +193,7 @@ function RowControl({
         unitPreferences,
       })
       const unit = shown.unit ?? (control.unit === '' ? undefined : control.unit)
-      const step = control.step === null ? undefined : shown.toShown(control.step)
+      const step = control.step === null ? undefined : shown.stepToShown(control.step)
       const question = control.kind === 'slider' ? control.confirm : undefined
       return (
         <NumericControl

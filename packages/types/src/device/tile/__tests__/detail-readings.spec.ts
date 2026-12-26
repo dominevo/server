@@ -141,7 +141,7 @@ describe('the detail of a weather station', () => {
   })
 
   it('is written in the caller language', () => {
-    expect(lines(station({ ...NOTHING, feelsLike: 17.9 }, 'it'))).toEqual(['Percepita: 17.9°C'])
+    expect(lines(station({ ...NOTHING, feelsLike: 17.9 }, 'it'))).toEqual(['Percepita: 17,9°C'])
   })
 
   it('says a reading once: the short facts of the card are the rows here, other facts stay', () => {

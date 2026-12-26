@@ -15,9 +15,8 @@ import { useTranslation } from 'react-i18next'
 /**
  * Light hero — on/off button + brightness slider.
  *
- * The on/off behaviour mirrors `SwitchHero` (every Light cap is paired
- * with `switch` on the same device — switch flips the relay, brightness
- * sets the level applied while on). Brightness is gated on `dev.brightness`
+ * Every Light cap is paired with `switch` on the same device: switch flips
+ * the relay, brightness sets the level applied while on. Brightness is gated on `dev.brightness`
  * being present at runtime; a Light without a dimmer (some Reolink
  * floodlights) just shows the button.
  *

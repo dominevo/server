@@ -10,6 +10,8 @@ export interface ControlPanelProps {
   readonly name?: string
   /** The device's role (`null`: it has none). Left out, a cover asks before it moves. */
   readonly role?: string | null
+  /** The device's type. With the role it says whether turning it on sounds a siren, which asks first. */
+  readonly type?: string
   readonly features: readonly string[] | undefined
   readonly layout: 'compact' | 'full'
 }

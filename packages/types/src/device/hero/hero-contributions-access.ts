@@ -145,6 +145,7 @@ const lockContribution = contribution('lock-control', LockControlStatusSchema, (
   return {
     reading: reading('lock-control', words?.state ?? 'unknown', false, words?.title),
     ...(state === null ? {} : { tileState: { kind: 'lock', state: LOCK_TILE_STATE[state] } }),
+    ...(state === 'unlocking' ? { icon: 'lock-open' as const } : {}),
     rows: [
       row(
         'lock',
@@ -161,10 +162,20 @@ const lockContribution = contribution('lock-control', LockControlStatusSchema, (
       : {
           tiles: {
             left: [
-              { label: heroPhrase('access.lock.tiles.left.door', 'Door'), value: title },
+              {
+                id: 'lock.state',
+                label: heroPhrase('access.lock.tiles.left.door', 'Door'),
+                value: title,
+              },
               ...(since === null
                 ? []
-                : [{ label: heroPhrase('access.lock.tiles.left.since', 'Since'), value: since }]),
+                : [
+                    {
+                      id: 'since',
+                      label: heroPhrase('access.lock.tiles.left.since', 'Since'),
+                      value: since,
+                    },
+                  ]),
             ],
           },
         }),
@@ -310,6 +321,7 @@ const alarmContribution = contribution('alarm-panel', AlarmPanelStatusSchema, (s
           tiles: {
             left: [
               {
+                id: 'mode',
                 label: heroPhrase('access.alarm.tiles.left.label.else', 'Mode'),
                 value: words.title,
               },
@@ -319,6 +331,7 @@ const alarmContribution = contribution('alarm-panel', AlarmPanelStatusSchema, (s
               : {
                   right: [
                     {
+                      id: 'since',
                       label: heroPhrase('access.alarm.tiles.right.label.else', 'Since'),
                       value: since,
                     },

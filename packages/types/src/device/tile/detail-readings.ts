@@ -16,7 +16,7 @@ import { formatReading } from '../../units/format-reading.js'
 import type { Phrase } from '../../i18n/phrase.js'
 import type { VocabIcon } from '../cap-vocabulary/types.js'
 import { CAP_VOCABULARY_BY_NAME } from '../cap-vocabulary/vocabulary.js'
-import { type Draft, heroValue } from '../hero/hero-draft.js'
+import { type Draft, heroDecimal } from '../hero/hero-draft.js'
 import { weatherStationFacts } from '../hero/hero-contributions-sensors.js'
 import type { HeroFact } from '../hero/hero-model.js'
 import { enumerateSchemaFields, precisionOfField } from '../schema-fields.js'
@@ -85,12 +85,11 @@ function valueText(
   quantity: ReadingQuantity,
   precision: number | undefined,
   declaredUnit: string,
-): string {
+): Phrase {
   const shown = formatReading({ value, quantity, precision })
   // A quantity with no base unit (the vapour-pressure deficit) reads in the unit its cap declares.
   const unit = shown.unit === '' ? declaredUnit : shown.unit
-  if (unit === '') return shown.text
-  return /^[°%]/.test(unit) ? `${shown.text}${unit}` : `${shown.text} ${unit}`
+  return heroDecimal(shown.text, unit === '' || /^[°%]/.test(unit) ? unit : ` ${unit}`)
 }
 
 /** The readings of the device's slices that the detail lists; none for a device with no station. */
@@ -109,9 +108,7 @@ export function detailReadingsOf(slices: Readonly<Record<string, unknown>>): Det
           id: `${STATION_CAP}.${entry.field}`,
           icon: entry.icon,
           label: entry.label,
-          value: heroValue(
-            valueText(value, quantity, STATION_PRECISIONS.get(entry.field), entry.unit ?? ''),
-          ),
+          value: valueText(value, quantity, STATION_PRECISIONS.get(entry.field), entry.unit ?? ''),
         },
       ]
     })

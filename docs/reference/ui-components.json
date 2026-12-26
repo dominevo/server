@@ -12618,13 +12618,6 @@
       ]
     },
     {
-      "name": "hsvRgb",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": "Hue 0..360, saturation and value 0..100, to 0..255 channels."
-    },
-    {
       "name": "HUB_SESSION_RUN_MS",
       "kind": "constant",
       "area": "composites",
@@ -13944,20 +13937,6 @@
       ]
     },
     {
-      "name": "kelvinRgb",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": "A white temperature drawn as a colour, warm to cold, as in the approved drawing."
-    },
-    {
-      "name": "kelvinToMired",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": ""
-    },
-    {
       "name": "KeyValue",
       "kind": "component",
       "area": "composites",
@@ -14251,34 +14230,6 @@
       ]
     },
     {
-      "name": "LIGHT_PALETTE",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": "The palette of the Colour popover: colours SENT to the device (data, not theme colours)."
-    },
-    {
-      "name": "LIGHT_WHITE_MAX_K",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": ""
-    },
-    {
-      "name": "LIGHT_WHITE_MIN_K",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": "The white range the Bianco popover offers, in kelvin."
-    },
-    {
-      "name": "LIGHT_WHITE_STEP_K",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": ""
-    },
-    {
       "name": "LightCard",
       "kind": "component",
       "area": "composites",
@@ -14310,13 +14261,6 @@
           "doc": ""
         }
       ]
-    },
-    {
-      "name": "lightColorOf",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/ConnectedLightCard.tsx",
-      "summary": "The colour a `color` slice shines with, whatever its mode; null when it reports none."
     },
     {
       "name": "lightColors",
@@ -15270,13 +15214,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/timeline-slider.tsx",
       "summary": "TimelineSlider — one 24 h day as a track with draggable markers."
-    },
-    {
-      "name": "miredToKelvin",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/light/model.ts",
-      "summary": "Mireds (the cap's unit) to kelvin, and back."
     },
     {
       "name": "MissingCommandError",

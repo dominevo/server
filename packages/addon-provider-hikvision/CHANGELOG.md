@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- What a siren can be asked for is answered at once from the last known options, and the camera is asked for them at most every five minutes.
+
 ## [0.1.10] - 2026-12-26
 
 ### Changed

@@ -19,6 +19,7 @@ import { cn } from '../../lib/cn'
 import { useUiText } from '../../contexts/ui-text'
 import type { DeviceItemDevice } from './helpers'
 import { useIconGlyphsVersion } from '../icon-glyphs'
+import { useSirenQuestion } from '../hero-model/use-siren-question'
 import { RunningBadge } from '../running-badge'
 import { useDeviceState } from '../../hooks/use-device-proxy'
 import { deviceLeadIcon, hasMotionTriggerFeature, maySupportSwitch } from './helpers'
@@ -171,7 +172,7 @@ function ChildRow({ trpc, child, onNavigate, parentName }: ChildRowProps): React
         {showMotionTrigger && (
           <ChildMotionTriggerToggle trpc={trpc} deviceId={child.id} features={child.features} />
         )}
-        {showSwitch && <ChildSwitchToggle trpc={trpc} deviceId={child.id} />}
+        {showSwitch && <ChildSwitchToggle trpc={trpc} child={child} />}
         {enabled && child.type === DeviceType.Control && (
           <ModelRowControl device={child} kinds={['picker']} />
         )}
@@ -195,32 +196,39 @@ function ChildRow({ trpc, child, onNavigate, parentName }: ChildRowProps): React
 
 interface ChildSwitchToggleProps {
   readonly trpc: UseDeviceProxyTrpc
-  readonly deviceId: number
+  readonly child: DeviceItemDevice
 }
 
-function ChildSwitchToggle({ trpc, deviceId }: ChildSwitchToggleProps): ReactNode {
+function ChildSwitchToggle({ trpc, child }: ChildSwitchToggleProps): ReactNode {
   const t = useUiText()
   const { dev, cap, slice, available } = useDeviceCapability({
     trpc,
-    deviceId,
+    deviceId: child.id,
     cap: (d) => d.switch,
     slice: (d) => d.state.switch,
   })
+  const question = useSirenQuestion({ type: child.type, role: child.role, name: child.name })
   const [pending, setPending] = useState(false)
 
   if (dev !== null && !cap) return null
 
   const on = slice?.on === true
+  const blocked = pending || !available || (!on && !question.canSound)
   const knobStyle: CSSProperties = {
     transform: on ? 'translateX(14px)' : 'translateX(2px)',
   }
 
   const handleClick = async (e: MouseEvent): Promise<void> => {
     e.stopPropagation()
-    if (pending || !available || !cap) return
+    if (blocked || !cap) return
     setPending(true)
     try {
-      await cap.setState({ on: !on })
+      if (on) await cap.setState({ on: false })
+      else {
+        await question.ask(t('uiLibrary.childrenAccordion.turnOn', 'Turn on'), () =>
+          cap.setState({ on: true }),
+        )
+      }
     } finally {
       setPending(false)
     }
@@ -232,12 +240,12 @@ function ChildSwitchToggle({ trpc, deviceId }: ChildSwitchToggleProps): ReactNod
       onClick={(e) => {
         void handleClick(e)
       }}
-      disabled={pending || !available}
+      disabled={blocked}
       className={cn(
         'relative inline-flex h-4 w-7 items-center rounded-full border transition-colors flex-shrink-0',
         on ? 'bg-success/30 border-success/50' : 'bg-surface-hover border-border',
         pending && 'opacity-60',
-        !available && 'opacity-40 cursor-not-allowed',
+        (!available || (!on && !question.canSound)) && 'opacity-40 cursor-not-allowed',
       )}
       title={
         !available

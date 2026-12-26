@@ -195,7 +195,7 @@
       "tone": "danger",
       "animation": "pulse",
       "glyph": "siren.siren",
-      "icon": "power",
+      "icon": "siren",
       "iconOverridden": false,
       "name": "Dev",
       "stateText": {

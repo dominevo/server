@@ -48,6 +48,7 @@ function fixture<M>(list: readonly WaveEFixture<M>[], id: string): WaveEFixture<
 
 const IDENTITY = {
   toShown: (v: number) => v,
+  stepToShown: (v: number) => v,
   toBase: (v: number) => v,
   unit: undefined,
   precision: undefined,
@@ -110,17 +111,25 @@ describe('the pure models', () => {
   it('a number is shown in the operator unit and sent back in the device unit', () => {
     const fahrenheit = {
       toShown: (c: number) => c * 1.8 + 32,
+      stepToShown: (c: number) => c * 1.8,
       toBase: (f: number) => (f - 32) / 1.8,
       unit: '°F',
       precision: 0,
     }
     const value = controlCardValueOf(
-      { kind: 'numeric', value: 20, options: [], lastChangedAt: 0, min: 10, max: 30 },
+      { kind: 'numeric', value: 20, options: [], lastChangedAt: 0, min: 10, max: 30, step: 0.5 },
       fahrenheit,
       'datetime',
       String,
     )
-    expect(value).toMatchObject({ kind: 'numeric', value: 68, unit: '°F', min: 50, max: 86 })
+    expect(value).toMatchObject({
+      kind: 'numeric',
+      value: 68,
+      unit: '°F',
+      min: 50,
+      max: 86,
+      step: 0.9,
+    })
     expect(controlSetInput('numeric', 86, fahrenheit)).toEqual({ kind: 'numeric', value: 30 })
     expect(controlSetInput('numeric', '86', fahrenheit)).toBeNull()
     expect(controlSetInput('select', '', IDENTITY)).toBeNull()

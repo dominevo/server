@@ -33,7 +33,8 @@ export interface TimedRunQuickView {
 /** What the control does: each call rejects with the reason it was refused. */
 export interface TimedRunQuickCalls {
   readonly save: (duration: number) => Promise<void>
-  readonly run: (duration: number) => Promise<TimedRunResult>
+  /** `undefined`: the person was asked and said no. */
+  readonly run: (duration: number) => Promise<TimedRunResult | undefined>
   readonly stop: () => Promise<void>
 }
 
@@ -63,10 +64,15 @@ export function timedRunQuickView(
   }
 }
 
-export function timedRunQuickCalls(cap: TimedRunQuickCap, unit: TimedRunUnit): TimedRunQuickCalls {
+/** `ask` is the siren's question: a run of any other device goes through it unasked. */
+export function timedRunQuickCalls(
+  cap: TimedRunQuickCap,
+  unit: TimedRunUnit,
+  ask: (run: () => Promise<TimedRunResult>) => Promise<TimedRunResult | undefined>,
+): TimedRunQuickCalls {
   return {
     save: (duration) => cap.setSettings({ settings: { quickRunDuration: duration } }),
-    run: (duration) => cap.runFor({ duration, unit }),
+    run: (duration) => ask(() => cap.runFor({ duration, unit })),
     stop: () => cap.cancel({}),
   }
 }

@@ -90,6 +90,16 @@ export interface HikvisionSirenHost extends HikvisionAccessoryHost {
 }
 
 const MOTION_TRIGGER_STALE_MS = 30_000
+/** How long the camera's answer about the alarm input stands. */
+const OPTIONS_STALE_MS = 5 * 60_000
+
+/** What the camera last said of the alarm input `port`; `answeredAt: null` = it never answered. */
+interface AlarmInputProbe {
+  readonly port: number
+  readonly askedAt: number
+  readonly confirmed: boolean
+  readonly answeredAt: number | null
+}
 
 export class HikvisionSirenAccessory extends BaseDevice<typeof sirenAccessorySchema> {
   /** Nothing reported: the kernel derives this device's features from its bound caps (#459). */
@@ -97,6 +107,9 @@ export class HikvisionSirenAccessory extends BaseDevice<typeof sirenAccessorySch
 
   /** Pending auto-release timer fired after `pulseDurationMs`. */
   private pulseTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** The last question to the camera about the alarm input, answered or not. */
+  private probe: AlarmInputProbe | null = null
 
   constructor(
     ctx: DeviceContext,
@@ -198,42 +211,63 @@ export class HikvisionSirenAccessory extends BaseDevice<typeof sirenAccessorySch
     this.pulseTimer.unref()
   }
 
-  /** Asks the camera whether the configured alarm input exists; failure means "not confirmed". */
-  private async sirenOptions(): Promise<SirenOptions> {
-    let confirmed = false
+  /**
+   * What the siren can be asked for: the configured pulse, and whether the camera confirmed the alarm input. Served at
+   * once from what is known (D224); a confirmation older than {@link OPTIONS_STALE_MS} is asked for again behind the
+   * answer, so a reader never waits on the camera and never makes it work by reading often.
+   */
+  private sirenOptions(): SirenOptions {
+    const now = Date.now()
+    if (
+      this.probe === null ||
+      this.probe.port !== this.port ||
+      now - this.probe.askedAt >= OPTIONS_STALE_MS
+    ) {
+      void this.probeAlarmInput(this.port, now)
+    }
+    const probe = this.probe
+    return buildHikvisionSirenOptions({
+      pulseDurationMs: this.config.get('pulseDurationMs') ?? 0,
+      portConfirmedByCamera: probe?.confirmed ?? false,
+      nowMs: probe?.answeredAt ?? now,
+    })
+  }
+
+  /** Asks the camera whether the alarm input exists; a failure means "not confirmed" and waits its turn like an answer. */
+  private async probeAlarmInput(port: number, askedAt: number): Promise<void> {
+    const known = this.probe?.port === port ? this.probe : null
+    this.probe = {
+      port,
+      askedAt,
+      confirmed: known?.confirmed ?? false,
+      answeredAt: known?.answeredAt ?? null,
+    }
     try {
       const inputs = await this.parent.ensureClient().getAlarmInputs()
-      confirmed = (inputs ?? []).some((input) => input.id === String(this.port))
+      // The port was changed meanwhile: this answer is about another input.
+      if (this.probe.port !== port) return
+      const confirmed = (inputs ?? []).some((input) => input.id === String(port))
+      const answeredAt = Date.now()
+      this.probe = { port, askedAt, confirmed, answeredAt }
+      if (confirmed)
+        this.setCapSlice(sirenCapability, { ...this.sirenView(), lastFetchedAt: answeredAt })
     } catch (err) {
       this.ctx.logger.debug('hikvision siren: alarm input probe failed', {
         tags: { deviceId: this.id },
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     }
-    const options = buildHikvisionSirenOptions({
-      pulseDurationMs: this.config.get('pulseDurationMs') ?? 0,
-      portConfirmedByCamera: confirmed,
-      nowMs: Date.now(),
-    })
-    if (confirmed) {
-      const previous = this.runtimeState.getCapState<SirenStatus>('siren')
-      this.setCapSlice(sirenCapability, {
-        ...(previous ?? sirenIdleStatus(undefined)),
-        lastFetchedAt: options.fetchedAt,
-      })
-    }
-    return options
   }
 
   private registerSirenCap(): void {
     const provider: InferNativeProvider<typeof sirenCapability> = {
       getStatus: async (): Promise<SirenStatus> => this.sirenView(),
       getOptions: async (): Promise<SirenOptions> => this.sirenOptions(),
-      getPlayChoices: async (): Promise<number[]> => sirenPlayChoices(await this.sirenOptions()),
+      getPlayChoices: async (): Promise<number[]> => sirenPlayChoices(this.sirenOptions()),
       trigger: async ({ deviceId, durationSeconds, plays }): Promise<SirenStatus> => {
         if (deviceId !== this.id) return this.sirenView()
         // The siren is an alarm input held for real seconds: a play count is refused, never guessed.
-        const plan = planSirenTrigger(await this.sirenOptions(), { durationSeconds, plays })
+        const plan = planSirenTrigger(this.sirenOptions(), { durationSeconds, plays })
         if (plan.asked !== 'seconds') {
           const reason = plan.asked === 'refused' ? plan.reason : 'unexpected plays plan'
           this.ctx.logger.warn('hikvision siren: trigger refused', {

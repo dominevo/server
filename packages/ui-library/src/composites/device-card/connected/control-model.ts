@@ -38,7 +38,7 @@ export function controlCardValueOf(
         unit: numeric.unit ?? null,
         min: shown(status.min),
         max: shown(status.max),
-        step: shown(status.step),
+        step: status.step === undefined ? null : numeric.stepToShown(status.step),
         precision: numeric.precision ?? null,
       }
     }

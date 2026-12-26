@@ -41,6 +41,7 @@ import {
 } from './hero-contribution-kit.js'
 import type { HeroContext } from './hero-fragment.js'
 import { oscillationControlsOf } from './fan-oscillation.js'
+import { humanizeId } from '../../i18n/humanize-id.js'
 import type { HeroArgs, HeroControl, HeroFact, HeroOscillationAxis, HeroRow } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
 import {
@@ -177,6 +178,11 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
       valueArg: 'direction',
     })
   }
+  // Every command of a fan is optional: no control for one its provider does not implement.
+  const offered = controls.filter((c) => {
+    const call = c.kind === 'action' ? c.action.call : c.kind === 'toggle' ? c.turnOn.call : c.call
+    return ctx.implementedMethods?.[call.cap]?.includes(call.method) ?? true
+  })
   const oscillation = oscillationAxesOf(slice?.oscillationAxes)
   const speedText = speed === null ? null : pct(speed)
   const preset = slice?.preset ?? ''
@@ -187,11 +193,11 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
           speed === 0
             ? heroPhrase('devices.fan.status.speed', 'Off')
             : heroPhrase('devices.fan.status.else', 'Speed {speed}%', { speed: String(speed) }),
-          preset === '' ? null : heroValue(preset),
+          preset === '' ? null : heroValue(humanizeId(preset)),
         ])
   return {
     reading: reading('fan-control', state),
-    rows: [{ id: 'fan', icon: 'fan', status, controls }],
+    rows: [{ id: 'fan', icon: 'fan', status, controls: offered }],
     ...(oscillation.length === 0 ? {} : { oscillation }),
     ...(speedText === null
       ? {}
@@ -203,6 +209,7 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
               : {
                   left: [
                     {
+                      id: 'fan.oscillation',
                       label: heroPhrase('devices.fan.tiles.left.label.else', 'Oscillation'),
                       value: slice.oscillating
                         ? heroPhrase('devices.fan.tiles.left.value.oscillating', 'Yes')
@@ -215,8 +222,9 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
               : {
                   right: [
                     {
+                      id: 'fan.preset',
                       label: heroPhrase('devices.fan.tiles.right.label.else', 'Mode'),
-                      value: heroValue(preset),
+                      value: heroValue(humanizeId(preset)),
                     },
                   ],
                 }),
@@ -364,6 +372,7 @@ const vacuumContribution = contribution(
         ? []
         : [
             {
+              id: 'vacuum.suction',
               label: heroPhrase('devices.vacuum.suction.label.else', 'Suction'),
               value: heroValue(slice.fanSpeed),
             },
@@ -400,6 +409,7 @@ const vacuumContribution = contribution(
                   ? []
                   : [
                       {
+                        id: 'progress',
                         label: heroPhrase('devices.vacuum.tiles.right.label.else', 'Progress'),
                         value: pct(progress),
                       },
@@ -495,6 +505,7 @@ const mowerContribution = contribution(
             tiles: {
               right: [
                 {
+                  id: 'progress',
                   label: heroPhrase('devices.mower.tiles.right.label.else', 'Progress'),
                   value: pct(progress),
                 },
@@ -638,6 +649,7 @@ const feederContribution = contribution('pet-feeder', PetFeederStatusSchema, (sl
           ? []
           : [
               {
+                id: 'tank',
                 label: heroPhrase('devices.feeder.tiles.left.tank', 'Tank'),
                 value: pct(slice.foodLevel),
               },
@@ -646,6 +658,7 @@ const feederContribution = contribution('pet-feeder', PetFeederStatusSchema, (sl
           ? []
           : [
               {
+                id: 'last-portion',
                 label: heroPhrase('devices.feeder.tiles.left.lastPortion', 'Last portion'),
                 value: heroValue(`${last} g`),
               },
@@ -733,6 +746,7 @@ const fountainContribution = contribution('pet-fountain', PetFountainStatusSchem
           tiles: {
             left: [
               {
+                id: 'water',
                 label: heroPhrase('devices.fountain.tiles.left.water', 'Water'),
                 value: pct(level),
               },
@@ -740,6 +754,7 @@ const fountainContribution = contribution('pet-fountain', PetFountainStatusSchem
                 ? []
                 : [
                     {
+                      id: 'water-volume',
                       label: heroPhrase('devices.fountain.tiles.left.volume', 'Volume'),
                       value: heroValue(`${Math.round(slice.waterVolume)} ml`),
                     },

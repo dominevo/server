@@ -6,6 +6,7 @@ import {
   FanControlStatusSchema,
   FanOscillationAxisSchema,
   type FanPresetApplyResult,
+  lightColorOf,
 } from '@dominevo/types'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +17,6 @@ import { fanFixtures, heroAxis } from '../__fixtures__/fan'
 import { heaterFixtures } from '../__fixtures__/heater'
 import { lightFixtures } from '../__fixtures__/light'
 import { fanAxesOf, fanPresetChoice, fanPresetFailure, fanSliceModel } from '../connected/fan-model'
-import { lightColorOf } from '../connected/ConnectedLightCard'
 import { ambientLayers } from '../illustrations/AmbientFx'
 import { CoverCard } from '../scenes/cover/CoverCard'
 import {

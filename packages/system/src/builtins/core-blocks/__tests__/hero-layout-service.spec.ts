@@ -95,8 +95,8 @@ describe('hero-layout provider', () => {
       slice: async () => ({ temperature: 18.4, dewPoint: 10.5, lastFetchedAt: 1 }),
     }).getDetail({ caller: SESSION, deviceId: 7, locale: 'it' })
     expect(detail?.rows.map((r) => `${r.label?.text} ${r.status?.text}`)).toEqual([
-      'Temperatura 18.4°C',
-      'Punto di rugiada 10.5°C',
+      'Temperatura 18,4°C',
+      'Punto di rugiada 10,5°C',
     ])
   })
 

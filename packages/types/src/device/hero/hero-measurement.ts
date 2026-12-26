@@ -16,6 +16,7 @@ import { HERO_TONES, type HeroTone } from './hero-state.js'
 import { HeroTextSchema, type HeroText } from './hero-text.js'
 import {
   NOT_REPORTED_PHRASE,
+  heroNumber,
   heroPhrase,
   heroValue,
   type Draft,
@@ -117,7 +118,6 @@ export const HUMID_ABOVE_PCT = 70
 
 const same = (text: string): HeroPhrase => heroValue(text)
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
-const trimmed = (n: number, digits: number): string => String(Number(n.toFixed(digits)))
 
 export function temperatureBand(celsius: number): HeroMeasurementBand {
   if (celsius < COLD_BELOW_C) return 'cold'
@@ -145,7 +145,7 @@ export function temperatureMeasurement(
     quantity: 'temperature',
     reading: { value: celsius, quantity: 'temperature' },
     icon: 'thermometer',
-    value: same(trimmed(celsius, 1)),
+    value: heroNumber(celsius, 1),
     unit: '°C',
     band,
     level: null,

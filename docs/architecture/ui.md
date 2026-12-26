@@ -37,8 +37,10 @@ applies-to:
   - packages/ui-library/src/composites/peer-connection-config.ts
   - packages/addon-admin-ui/src/pages/system/NetworkDiagnostics.tsx
   - packages/system/src/builtins/device-manager/device-aggregation-merge.ts
+  - packages/system/src/builtins/core-blocks/hero-page-reader.ts
   - packages/system/src/builtins/device-manager/device-aggregation.ts
   - packages/types/src/device/device-control-resolution.ts
+  - packages/types/src/device/hero/hero-page-schema.ts
   - packages/types/src/interfaces/config-ui.ts
   - packages/types/src/interfaces/recording-config.ts
   - packages/types/src/schemas/access-roles.ts
@@ -1988,7 +1990,44 @@ Rules that hold when you touch it:
   `scripts/check-cap-hero-contributions.ts`; a new type or role needs a look
   (`scripts/check-hero-look-exhaustive.ts`).
 
-The renderers (admin and viewer) are not built yet; nothing draws this model today.
+The admin UI draws the model with `ModelHero` / `HeroModelCard`, the viewer with its
+own device page and rows.
+
+#### The page of one device: `page`
+
+`getHeroModel` also carries `page` (`hero-page-schema.ts`, built by `hero-page-parts.ts`):
+what a device's own page shows and its rows have no place for. Rows and tiles never
+carry it.
+
+| Part | Says |
+| ---- | ---- |
+| `since` | when the device's own power, or a control's value, last changed |
+| `powerCycle` | the restart of a switch that cuts and gives back its own power |
+| `light` | the current colour, the colours to offer, the white range in kelvin |
+| `control` | how a number reads in each unit choice, its decimals, its date shape |
+| `lock` | the linked door, whether it is open, the latch |
+| `fan` | the presets saved for that fan |
+| `siren` | whether it sounds, until when, how to start and stop it, the seconds or plays it takes |
+
+Rules that hold when you touch it:
+
+- **An absent part means "this hub could not tell"; `null` inside a part means "asked, and
+  the device has none".** A client that lacks a part keeps the web card, so no control
+  disappears in silence. A page part for a new kind needs both answers.
+- A part a person may not use is listed in `gated` as `page.<part>`.
+- What the slices do not say (the linked door, saved presets, siren options) is read by
+  `packages/system/src/builtins/core-blocks/hero-page-reader.ts`, for one device at a time.
+  Each read has three seconds; a late or failed one is logged with the device id and left out.
+- The linked door is another device: its name and its reading go only to a person who may
+  see that device. Anyone else is answered as if none were linked.
+- The hub cannot know who will read a number, so `control.reads` states both ways to read it
+  (value * `scale` + `offset`) and the client picks by the person's unit preference. **A step
+  is a difference: it takes the scale and never the offset** (`numericControlDisplay().stepToShown`
+  on the web).
+- **Everything that makes a siren sound carries `confirm`**, whichever control starts it (its own
+  capability, its switch, its timer) and whether it is a siren by type or by role; only what
+  silences it runs at once (`hero-contributions.ts`). A surface that cannot ask opens the device instead
+  (`packages/types/src/device/tile/tile-confirm.ts`).
 
 ## Recordings (`/recordings?section=overview|cameras`)
 

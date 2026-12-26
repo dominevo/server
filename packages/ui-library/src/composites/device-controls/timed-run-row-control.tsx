@@ -8,6 +8,8 @@ import type { ReactNode } from 'react'
 import { timedRunLimitOf } from '@dominevo/types'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import type { UseDeviceProxyTrpc } from '../../hooks/use-device-proxy'
+import { useUiText } from '../../contexts/ui-text'
+import { useSirenQuestion } from '../hero-model/use-siren-question'
 import { TimedRunQuick } from './timed-run-quick'
 import { timedRunQuickCalls, timedRunQuickView } from './timed-run-quick-model'
 
@@ -17,6 +19,8 @@ export interface TimedRunRowControlProps {
   readonly deviceType: string
   /** With the type, which device this is: the role narrows the limit (a heater runs longer, a siren shorter). */
   readonly deviceRole: string | null
+  /** Said in the question a siren asks. */
+  readonly deviceName?: string
   readonly className?: string
 }
 
@@ -25,8 +29,11 @@ export function TimedRunRowControl({
   deviceId,
   deviceType,
   deviceRole,
+  deviceName,
   className,
 }: TimedRunRowControlProps): ReactNode {
+  const t = useUiText()
+  const question = useSirenQuestion({ type: deviceType, role: deviceRole, name: deviceName })
   const limit = timedRunLimitOf(deviceType, deviceRole)
   const { cap, slice, online } = useDeviceCapability({
     trpc,
@@ -38,7 +45,10 @@ export function TimedRunRowControl({
   return (
     <TimedRunQuick
       {...timedRunQuickView(limit, slice)}
-      {...timedRunQuickCalls(cap, limit.unit)}
+      {...timedRunQuickCalls(cap, limit.unit, (run) =>
+        question.ask(t('deviceHero.model.confirm.press.confirm', 'Run'), run),
+      )}
+      canRun={question.canSound}
       online={online}
       className={className}
     />

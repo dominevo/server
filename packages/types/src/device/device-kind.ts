@@ -112,6 +112,14 @@ export function isSwitchLight(type: string, role: string | null | undefined): bo
 }
 
 /**
+ * A siren: the device type, or the role of a relay that drives one. Whatever makes it sound asks
+ * first on every surface (planning#1422), so a consumer asks this and never one of the two alone.
+ */
+export function isSiren(type: string, role: string | null | undefined): boolean {
+  return type === DeviceType.Siren || role === DeviceRole.Siren
+}
+
+/**
  * A smart plug (a `switch` with role `outlet`, D875): exported as a plug /
  * outlet. Exports ask this, never the role string.
  */

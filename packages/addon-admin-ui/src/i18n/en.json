@@ -5458,15 +5458,6 @@
       "unknown": "Unknown",
       "lastTrip": "Last trip {{value1}}",
       "awaitingState": "Awaiting state…"
-    },
-    "switchHero": {
-      "awaitingState": "Awaiting state…",
-      "turnOff": "Turn off {{deviceName}}",
-      "turnOn": "Turn on {{deviceName}}",
-      "on": "On",
-      "off": "Off",
-      "unknown": "Unknown",
-      "changed": "Changed {{value1}}"
     }
   },
   "overviewAdapters": {

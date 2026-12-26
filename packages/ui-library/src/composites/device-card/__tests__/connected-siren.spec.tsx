@@ -5,9 +5,10 @@
  */
 import type { SirenOptions, SirenRuntimeState, SwitchStatus } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmDialogProvider } from '../../confirm-dialog'
 import { plugFixtures } from '../__fixtures__/plug'
 import { ConnectedSirenCard } from '../connected/ConnectedSirenCard'
 
@@ -34,6 +35,7 @@ const hub = vi.hoisted(() => ({
   stop: vi.fn(),
   getOptions: vi.fn(),
   setState: vi.fn(),
+  runFor: vi.fn(),
 }))
 
 vi.mock('../../../contexts/system-context', () => ({
@@ -42,6 +44,7 @@ vi.mock('../../../contexts/system-context', () => ({
 vi.mock('../../../hooks/use-device-proxy', () => ({
   useDeviceProxy: () => ({
     switch: { setState: hub.setState },
+    timedRun: { runFor: hub.runFor },
     ...(hub.withSiren
       ? {
           siren: {
@@ -54,6 +57,7 @@ vi.mock('../../../hooks/use-device-proxy', () => ({
     state: {
       switch: hub.switchSlice,
       siren: hub.sirenSlice,
+      timedRun: { activeUntil: null, requestedBy: null, quickRun: { duration: 5, unit: 'min' } },
     },
   }),
   useDeviceStateSlice: (slice: unknown) => slice,
@@ -81,7 +85,9 @@ function mount(): void {
   })
   const tree: ReactElement = (
     <QueryClientProvider client={client}>
-      <ConnectedSirenCard deviceId={591} />
+      <ConfirmDialogProvider>
+        <ConnectedSirenCard deviceId={591} />
+      </ConfirmDialogProvider>
     </QueryClientProvider>
   )
   render(tree)
@@ -201,5 +207,21 @@ describe('ConnectedSirenCard', () => {
     expect(hub.setState).toHaveBeenCalledWith({ on: true })
     expect(screen.queryByTestId('dc-siren-seconds')).toBeNull()
     expect(hub.getOptions).not.toHaveBeenCalled()
+  })
+
+  it('its timer asks before it sounds, and a no sounds nothing', async () => {
+    hub.runFor.mockResolvedValue({ ok: true, activeUntil: 1 })
+    mount()
+    const press = async (button: HTMLElement): Promise<void> => {
+      await act(async () => {
+        fireEvent.click(button)
+      })
+    }
+    await press(screen.getByTestId('dc-plug-timer-run'))
+    await press(within(screen.getByRole('dialog')).getByRole('button', { name: /cancel/i }))
+    expect(hub.runFor).not.toHaveBeenCalled()
+    await press(screen.getByTestId('dc-plug-timer-run'))
+    await press(within(screen.getByRole('dialog')).getByRole('button', { name: /^run$/i }))
+    expect(hub.runFor).toHaveBeenCalledWith({ duration: 5, unit: 'min' })
   })
 })

@@ -1,12 +1,6 @@
+import type { LightRgb } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
-
-/** A colour the DEVICE reports (data, not a theme colour), 0..255 per channel. */
-export interface LightRgb {
-  readonly r: number
-  readonly g: number
-  readonly b: number
-}
 
 export interface LightIllustrationProps {
   readonly on: boolean

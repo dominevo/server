@@ -144,6 +144,20 @@ describe('a Control row edits its primary control', () => {
     expect((sent as { control: { value: number } }).control.value).toBeCloseTo(21.11, 1)
   })
 
+  it('a step of the device is that step in °F too, without the offset of the scale', async () => {
+    answer([controlRow({ kind: 'numeric', value: 20, step: 0.5 })])
+    render(
+      inFahrenheit(
+        <ModelRowControl
+          device={device({ sourceInfo: { id: 'ctl', system: 'test', quantity: 'temperature' } })}
+        />,
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Increment' }))
+    await waitFor(() => expect(h.mutate).toHaveBeenCalled())
+    expect((lastSent() as { control: { value: number } }).control.value).toBeCloseTo(20.5, 1)
+  })
+
   it('a number with bounds is clamped to them', async () => {
     answer([controlRow({ kind: 'numeric', value: 2, min: 0, max: 10, step: 1 })])
     render(<ModelRowControl device={device()} />)

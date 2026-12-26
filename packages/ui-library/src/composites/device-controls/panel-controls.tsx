@@ -84,10 +84,27 @@ function useSwitchCapGuard(trpc: DeviceControlProps['trpc'], deviceId: number): 
   return cap !== undefined
 }
 
-export function SwitchInlineControl({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
+export function SwitchInlineControl({
+  trpc,
+  deviceId,
+  name,
+  role,
+  type,
+  features,
+}: DeviceControlProps): ReactNode {
   const hasSwitch = useSwitchCapGuard(trpc, deviceId)
   if (!hasSwitch) return null
-  return <SwitchPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
+  return (
+    <SwitchPanel
+      trpc={trpc}
+      deviceId={deviceId}
+      name={name}
+      role={role}
+      type={type}
+      features={features}
+      layout="compact"
+    />
+  )
 }
 
 // ── Lock ──────────────────────────────────────────────────────────────────────

@@ -3545,16 +3545,16 @@
           "state": "idle"
         },
         "look": {
-          "icon": "power",
-          "tone": "success",
-          "background": "plain",
-          "animation": "none"
+          "icon": "siren",
+          "tone": "danger",
+          "background": "alert-wash",
+          "animation": "pulse"
         },
         "lit": true,
         "background": {
           "kind": "state",
-          "token": "plain",
-          "animation": "none"
+          "token": "alert-wash",
+          "animation": "pulse"
         },
         "scene": {
           "id": "siren",
@@ -3927,10 +3927,10 @@
         "state": "on",
         "stateAssumed": false,
         "look": {
-          "icon": "power",
-          "tone": "success",
-          "background": "plain",
-          "animation": "none"
+          "icon": "siren",
+          "tone": "danger",
+          "background": "alert-wash",
+          "animation": "pulse"
         },
         "lit": true,
         "scene": {
@@ -6421,15 +6421,15 @@
           "state": "closed"
         },
         "look": {
-          "icon": "power",
-          "tone": "primary",
-          "background": "plain",
+          "icon": "siren",
+          "tone": "danger",
+          "background": "alert-wash",
           "animation": "pulse"
         },
         "lit": true,
         "background": {
           "kind": "state",
-          "token": "plain",
+          "token": "alert-wash",
           "animation": "pulse"
         },
         "scene": {
@@ -6765,9 +6765,9 @@
         "state": "running",
         "stateAssumed": false,
         "look": {
-          "icon": "power",
-          "tone": "primary",
-          "background": "plain",
+          "icon": "siren",
+          "tone": "danger",
+          "background": "alert-wash",
           "animation": "pulse"
         },
         "lit": true,
@@ -8588,7 +8588,7 @@
                 "icon": "flame",
                 "text": {
                   "en": "Thermal 0.01 kW",
-                  "it": "Termica 0.01 kW"
+                  "it": "Termica 0,01 kW"
                 },
                 "tone": "muted"
               },
@@ -8596,7 +8596,7 @@
                 "icon": "zap",
                 "text": {
                   "en": "Electrical 0.15 kW",
-                  "it": "Elettrica 0.15 kW"
+                  "it": "Elettrica 0,15 kW"
                 },
                 "tone": "muted"
               },
@@ -8604,7 +8604,7 @@
                 "icon": "gauge",
                 "text": {
                   "en": "Instantaneous COP 0.1",
-                  "it": "COP istantaneo 0.1"
+                  "it": "COP istantaneo 0,1"
                 },
                 "tone": "success"
               }
@@ -11211,6 +11211,14 @@
               },
               "value": 1000000,
               "unit": "A"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 0.43,
+              "unit": null
             }
           ]
         },
@@ -12485,6 +12493,14 @@
               },
               "value": 60,
               "unit": "A"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 0.34,
+              "unit": null
             }
           ]
         },
@@ -14824,7 +14840,7 @@
               },
               "value": {
                 "en": "-20.5 bar",
-                "it": "-20.5 bar"
+                "it": "-20,5 bar"
               }
             }
           ]
@@ -14918,7 +14934,7 @@
                 "icon": "flame",
                 "text": {
                   "en": "Thermal 0.1 kW",
-                  "it": "Termica 0.1 kW"
+                  "it": "Termica 0,1 kW"
                 },
                 "tone": "muted"
               },
@@ -14926,7 +14942,7 @@
                 "icon": "zap",
                 "text": {
                   "en": "Electrical 0.03 kW",
-                  "it": "Elettrica 0.03 kW"
+                  "it": "Elettrica 0,03 kW"
                 },
                 "tone": "muted"
               },
@@ -18522,6 +18538,14 @@
               },
               "value": 45,
               "unit": "A"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 0.63,
+              "unit": null
             }
           ]
         },
@@ -21246,6 +21270,14 @@
               },
               "value": 1699989200000,
               "unit": "A"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 1,
+              "unit": null
             }
           ]
         },
@@ -22544,6 +22576,14 @@
               },
               "value": 500,
               "unit": "V"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 0.68,
+              "unit": null
             }
           ]
         },
@@ -23235,7 +23275,7 @@
                 "icon": "zap",
                 "text": {
                   "en": "Electrical 0.01 kW",
-                  "it": "Elettrica 0.01 kW"
+                  "it": "Elettrica 0,01 kW"
                 },
                 "tone": "muted"
               },
@@ -23243,7 +23283,7 @@
                 "icon": "gauge",
                 "text": {
                   "en": "Instantaneous COP 0.1",
-                  "it": "COP istantaneo 0.1"
+                  "it": "COP istantaneo 0,1"
                 },
                 "tone": "success"
               }
@@ -24127,6 +24167,14 @@
               },
               "value": 10,
               "unit": "A"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 0.78,
+              "unit": null
             }
           ]
         },
@@ -33973,7 +34021,7 @@
                 "icon": "flame",
                 "text": {
                   "en": "Thermal 0.05 kW",
-                  "it": "Termica 0.05 kW"
+                  "it": "Termica 0,05 kW"
                 },
                 "tone": "muted"
               },
@@ -34550,7 +34598,7 @@
                 "icon": "flame",
                 "text": {
                   "en": "Thermal 0.02 kW",
-                  "it": "Termica 0.02 kW"
+                  "it": "Termica 0,02 kW"
                 },
                 "tone": "muted"
               },
@@ -34558,7 +34606,7 @@
                 "icon": "zap",
                 "text": {
                   "en": "Electrical 0.05 kW",
-                  "it": "Elettrica 0.05 kW"
+                  "it": "Elettrica 0,05 kW"
                 },
                 "tone": "muted"
               },
@@ -34566,7 +34614,7 @@
                 "icon": "gauge",
                 "text": {
                   "en": "Instantaneous COP 0.4",
-                  "it": "COP istantaneo 0.4"
+                  "it": "COP istantaneo 0,4"
                 },
                 "tone": "success"
               }
@@ -35160,6 +35208,14 @@
               },
               "value": 1,
               "unit": "A"
+            },
+            {
+              "label": {
+                "en": "Power factor",
+                "it": "Fattore di potenza"
+              },
+              "value": 0.48,
+              "unit": null
             }
           ]
         },

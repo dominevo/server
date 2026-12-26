@@ -45,7 +45,13 @@ const groupStatusContribution = contribution('group-status', GroupStatusSchema, 
   return {
     facts: [fact('members', 'users', text, slice.excluded === 0 ? 'muted' : 'warning')],
     tiles: {
-      left: [{ label: heroPhrase('groups.groupStatus.tiles.left.label', 'Members'), value: text }],
+      left: [
+        {
+          id: 'members',
+          label: heroPhrase('groups.groupStatus.tiles.left.label', 'Members'),
+          value: text,
+        },
+      ],
     },
   }
 })
@@ -104,6 +110,7 @@ const eventEmitterContribution = contribution(
       tiles: {
         right: [
           {
+            id: 'events',
             label: heroPhrase('groups.eventEmitter.tiles.right.label', 'Events'),
             value: heroValue(`${slice.eventCountSinceStart}`),
           },

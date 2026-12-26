@@ -44,6 +44,7 @@ const brightnessContribution = contribution('brightness', BrightnessStatusSchema
           tiles: {
             left: [
               {
+                id: 'brightness.level',
                 label: heroPhrase('actuators.brightness.tiles.left.label.else', 'Brightness'),
                 value: pct(level),
               },
@@ -360,6 +361,7 @@ function travelFragment(
           tiles: {
             left: [
               {
+                id: 'opening',
                 label: heroPhrase('actuators.travelFragment.tiles.left.label.else', 'Opening'),
                 value: pct(position),
               },
@@ -498,6 +500,7 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
           tiles: {
             right: [
               {
+                id: 'humidifier.target',
                 label: heroPhrase('actuators.humidifier.tiles.right.label.else', 'Target'),
                 value: pct(slice.targetHumidity),
               },

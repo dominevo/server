@@ -34,6 +34,12 @@
  * a "HEATING" caption (2), and a pump that runs for no known circuit no longer names `heat` as its
  * tile activity (1).
  *
+ * And once more for planning#1422: a power meter that reports a power factor carries it in its detail (7 cases,
+ * that one entry each, everything else proved equal).
+ *
+ * And once more for planning#1422: a siren has its own icon and is red while it sounds (its look and background), and a
+ * decimal number in an Italian text has a comma. Only those values were changed, one by one.
+ *
  * And once for planning#1639: the model and the row carry `lit`, the tile's own verdict. The refresh
  * added that one member to every case after proving everything else equal.
  */
@@ -41,7 +47,8 @@ import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
 import { buildHeroModel, type HeroModelInput } from '../build-hero-model.js'
-import { resolveHeroModel, resolveHeroRow, type HeroLookups } from '../hero-resolve.js'
+import type { HeroModel } from '../hero-model.js'
+import { type HeroLookups, resolveHeroModel, resolveHeroRow } from '../hero-resolve.js'
 import { projectDeviceRow } from '../hero-row.js'
 
 interface GoldenCase {
@@ -74,6 +81,21 @@ function texts(value: unknown, into: Set<string>): void {
   }
 }
 
+/** What a client matches a tile or a detail by, and a battery's volts, are newer than the record. */
+function withoutPartIds(model: HeroModel): HeroModel {
+  const bare = <T extends { readonly id?: string }>({ id: _id, ...rest }: T): Omit<T, 'id'> => rest
+  const { left, right } = model.sideTiles
+  return {
+    ...model,
+    sideTiles: { left: left.map(bare), right: right.map(bare) },
+    badges: model.badges.map(({ volts: _volts, ...badge }) => badge),
+    consumption:
+      model.consumption === null || model.consumption.detail === undefined
+        ? model.consumption
+        : { ...model.consumption, detail: model.consumption.detail.map(bare) },
+  }
+}
+
 describe('hero wire golden record', () => {
   it('holds at least 40 cases and covers every contribution file', () => {
     expect(cases.length).toBeGreaterThanOrEqual(40)
@@ -103,8 +125,10 @@ describe('hero wire golden record', () => {
   })
 
   it.each(cases.map((c) => [c.label, c] as const))('%s', (_label, c) => {
-    const draft = buildHeroModel(c.input)
-    expect(plain(resolveHeroModel(draft, lookups))).toEqual(c.expected.model)
+    // The record is of the parts every hub sends; the page parts are newer and have their own spec.
+    const { page: _page, ...built } = buildHeroModel(c.input)
+    const draft = { ...built, gated: built.gated.filter((id) => !id.startsWith('page.')) }
+    expect(plain(withoutPartIds(resolveHeroModel(draft, lookups)))).toEqual(c.expected.model)
     expect(plain(resolveHeroRow(projectDeviceRow(draft), lookups))).toEqual(c.expected.row)
   })
 })

@@ -332,14 +332,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Authentication page: the text of Trusted reverse proxies says when to add your own proxy and what happens until you do
 - A capability call that names a node gets what the server adds per request to that capability on the hub.
 - The picture of an energy summary is no longer sent to an app that draws the same figures itself
-
-### Removed
-
-- Device history no longer special-cases the retired Hub device type
-- Drop the legacy integration settings table once every owning addon's copy migration is applied
-- The settings addon-call no longer carries getIntegrationFormSchema
-- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
-- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
+- The full view of one device also carries the door linked to a lock, the presets saved for a fan and what a siren can be asked for.
+- On the page of a lock, the linked door is named only to a person who may see that device; a part of the page that does not answer within three seconds is left out.
 
 ### Fixed
 
@@ -386,6 +380,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A widget declaration that cannot be read is left out and logged, instead of making the list of every addon's widgets fail
 - A call that names one provider of a collection capability is answered by that provider, also when the capability returns no list
 - In a group, the app no longer repeats as text the debug data it already draws
+
+### Removed
+
+- Device history no longer special-cases the retired Hub device type
+- Drop the legacy integration settings table once every owning addon's copy migration is applied
+- The settings addon-call no longer carries getIntegrationFormSchema
+- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
+- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
 
 ## [1.2.537] - 2026-11-01
 

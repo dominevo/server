@@ -26,6 +26,7 @@ export function SwitchTimer({ timer, actions }: SwitchTimerProps): ReactElement 
       save={actions.onTimerSave}
       run={actions.onTimerStart}
       stop={actions.onTimerStop}
+      canRun={timer.canRun ?? true}
       disabled={gating.blocked}
       disabledReason={gating.reason ?? undefined}
       testIdPrefix="dc-plug-timer"

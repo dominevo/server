@@ -2,7 +2,7 @@
 import { selectOption, selectOptionLabels } from '../../../testing/select-option'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { ControlPanel } from '../control-panel'
+import { ControlPanel, numericControlDisplay } from '../control-panel'
 
 const setValue = vi.fn()
 
@@ -29,6 +29,28 @@ beforeEach(() => {
     slice: undefined,
     available: false,
   }
+})
+
+describe('numericControlDisplay', () => {
+  it('converts a step as a difference, a value as a reading', () => {
+    const shown = numericControlDisplay({
+      quantity: 'temperature',
+      display: undefined,
+      unitPreferences: { system: 'metric', temperature: 'fahrenheit' },
+    })
+    expect(shown.toShown(20)).toBeCloseTo(68, 6)
+    expect(shown.stepToShown(0.5)).toBe(0.9)
+    expect(shown.stepToShown(1)).toBe(1.8)
+  })
+
+  it('leaves a number without a quantity as it is', () => {
+    const plain = numericControlDisplay({
+      quantity: undefined,
+      display: undefined,
+      unitPreferences: { system: 'imperial', temperature: 'fahrenheit' },
+    })
+    expect(plain.stepToShown(5)).toBe(5)
+  })
 })
 
 describe('ControlPanel', () => {

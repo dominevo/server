@@ -27,9 +27,7 @@ export interface HeroProps {
 
 /**
  * Hero component contract — every entry in the registry takes
- * `HeroProps` and returns a JSX node. Wrappers below adapt heroes that
- * accept extra (optional) props (e.g. `SwitchHero` sets `useSiren` for
- * the siren variant) into this contract.
+ * `HeroProps` and returns a JSX node.
  */
 type HeroComponent = (props: HeroProps) => ReactElement
 
@@ -45,10 +43,8 @@ type HeroComponent = (props: HeroProps) => ReactElement
  * the registry DRY: adding a real HeroCard in `panel-controls.tsx` is
  * sufficient; no extra file or entry change here is needed.
  *
- * The existing dedicated SwitchHero and LightHero are retained as
- * ControlHero delegates to the registry-backed HeroCards from ui-library,
- * but the admin-ui registry routes Switch/Siren/Light to ControlHero so
- * all controllable types use one consistent code path.
+ * Switch, Siren and Light have no hero of their own: ControlHero draws the
+ * registry-backed HeroCards from ui-library, which ask before a siren sounds.
  */
 const HERO_REGISTRY: Readonly<Partial<Record<DeviceType, HeroComponent>>> = {
   [DeviceType.Switch]: ControlHero,

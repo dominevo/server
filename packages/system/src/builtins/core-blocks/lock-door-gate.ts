@@ -64,12 +64,12 @@ export class LockDoorGate {
       }
       return NOT_REDIRECTED
     }
-    const named = sensor ?? 'its door contact'
     this.deps.logger.warn('lock: lock() refused, the door is open', {
       tags: { deviceId: call.deviceId },
-      meta: { sensor: named },
+      meta: { sensor: sensor ?? 'its door contact' },
     })
-    throw new Error(`lock refused: the door is open (${named} reads open)`)
+    // Whoever may use the lock reads this, also a person who may not see the contact: it is not named.
+    throw new Error('lock refused: the door is open')
   }
 }
 

@@ -1,6 +1,12 @@
+import {
+  LIGHT_PALETTE,
+  LIGHT_WHITE_MAX_K,
+  LIGHT_WHITE_MIN_K,
+  LIGHT_WHITE_STEP_K,
+} from '@dominevo/types'
 import type { ReactElement } from 'react'
-import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
+import { cn } from '../../../../lib/cn'
 import { LightIllustration, rgbCss } from '../../illustrations/LightIllustration'
 import { CardButton } from '../../parts/CardButton'
 import { HorizontalSlider } from '../../parts/sliders'
@@ -10,14 +16,7 @@ import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
-import {
-  LIGHT_PALETTE,
-  LIGHT_WHITE_MAX_K,
-  LIGHT_WHITE_MIN_K,
-  LIGHT_WHITE_STEP_K,
-  type LightCardActions,
-  type LightCardModel,
-} from './model'
+import type { LightCardActions, LightCardModel } from './model'
 
 export interface LightCardProps {
   readonly model: LightCardModel

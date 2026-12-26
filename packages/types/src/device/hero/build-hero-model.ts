@@ -12,7 +12,8 @@ import type { PersonalDeviceMovement } from '../../capabilities/personal-device-
 import type { SwitchOptions } from '../../capabilities/switch.cap.js'
 import { RunningStateStatusSchema } from '../../capabilities/running-state.cap.js'
 import type { ReadingQuantity } from '../../units/quantity.js'
-import { DeviceType } from '../device-type.js'
+import { isSiren, isSwitchLight } from '../device-kind.js'
+import { DeviceRole, DeviceType } from '../device-type.js'
 import type { HeroContext, HeroFragment, StateReading, StateSource } from './hero-fragment.js'
 import { HERO_CAP_CONTRIBUTIONS } from './hero-contributions.js'
 import { resolveHeroLayout } from './hero-layout.js'
@@ -30,6 +31,12 @@ import type {
   HeroSideTiles,
 } from './hero-model.js'
 import { HERO_SCENE_ROW_IDS, HERO_SIDE_TILES_MAX } from './hero-model.js'
+import {
+  commandedPageParts,
+  type HeroPageAnswers,
+  type HeroPageKind,
+  heroPageParts,
+} from './hero-page-parts.js'
 import { ROW_READING_FACT_IDS } from './hero-row.js'
 import type { HeroState, StateLook } from './hero-state.js'
 import type { TileStateReading } from '../tile/tile-identity.js'
@@ -82,6 +89,8 @@ export interface HeroModelInput {
   readonly powerSupplySettable?: boolean | null
   /** Where a personal device is against its stays; absent = not asked or not answered. */
   readonly movement?: PersonalDeviceMovement
+  /** What the device's page needs beside the slices (planning#1422); each absent answer leaves its part out. */
+  readonly page?: HeroPageAnswers
 }
 
 /** The first source with a known answer wins. */
@@ -361,6 +370,16 @@ function withInactiveLevels(rows: readonly Draft<HeroRow>[], lightOff: boolean):
   }))
 }
 
+/** The kinds whose page has parts of its own; every other kind is told by its rows. */
+function pageKindOf(type: string, role: string | null): HeroPageKind {
+  if (isSiren(type, role)) return 'siren'
+  if (type === DeviceType.Light || isSwitchLight(type, role)) return 'light'
+  if (type === DeviceType.Fan || (type === DeviceType.Switch && role === DeviceRole.SwitchFan))
+    return 'fan'
+  if (type === DeviceType.Lock) return 'lock'
+  return type === DeviceType.Control ? 'control' : null
+}
+
 export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const { device } = input
   const ctx: HeroContext = {
@@ -407,13 +426,15 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     reading: tileState,
     mode: scene.mode,
   })
-  const look = adoptTileLook(
+  const doing = state === 'offline' ? undefined : fragments.find((f) => f.icon !== undefined)?.icon
+  const stateLook = adoptTileLook(
     resolveHeroLook(device.role, device.type, state, scene.mode),
     device.type,
     device.role,
     tileState,
     shade,
   )
+  const look: StateLook = doing === undefined ? stateLook : { ...stateLook, icon: doing }
 
   const artworkUrl = fragments.find((f) => f.artworkUrl !== undefined)?.artworkUrl
   const background: HeroBackground =
@@ -494,8 +515,22 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
       ? fragments.find((f) => f.offlineSince !== undefined)?.offlineSince
       : undefined
 
+  const page = heroPageParts(pageKindOf(device.type, device.role), {
+    deviceId: device.id,
+    caps: input.caps,
+    features: input.features,
+    slices: input.slices,
+    quantity: device.quantity ?? null,
+    answers: input.page ?? {},
+    ...(input.implementedMethods === undefined
+      ? {}
+      : { implementedMethods: input.implementedMethods }),
+    ...(input.switchOptions === undefined ? {} : { switchOptions: input.switchOptions }),
+  })
+
   const gated: string[] = []
   if (!input.access.canActuate) {
+    gated.push(...commandedPageParts(page))
     if (ownPower !== null) gated.push('own-power')
     if (timedRun !== null) gated.push('timed-run')
     if (powerSupply !== null) gated.push('power-supply')
@@ -534,6 +569,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     ...(oscillation.length === 0 || state === 'offline' ? {} : { oscillation }),
     ...(faults === undefined ? {} : { faults }),
     ...(offlineSince === undefined ? {} : { offlineSince }),
+    ...(Object.keys(page).length === 0 ? {} : { page }),
     gated,
     provenance: contributed.flatMap((c) => provenanceOf(c.cap, c.fragment)),
   }

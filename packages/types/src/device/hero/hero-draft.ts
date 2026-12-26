@@ -42,9 +42,26 @@ export function heroPhrase(
 /** The key of {@link heroValue}: a text that reads the same in every language. */
 export const HERO_VALUE_KEY = `${HERO_PHRASE_PREFIX}value`
 
-/** A text that is the same in every language (a number with its unit, a name): the catalog entry is just `{value}`. */
-export function heroValue(text: string): Phrase {
+/** A text that is the same in every language (a whole number with its unit, a name): the catalog entry is just `{value}`. */
+export function heroValue(text: string | Phrase): Phrase {
+  if (typeof text !== 'string') return text
   return { key: HERO_VALUE_KEY, en: '{value}', params: { value: text } }
+}
+
+/**
+ * A number rounded to at most `digits` decimals, no trailing zero, with its unit glued on ("23.4°", "0.9 kW").
+ * The catalog of each language writes its own decimal sign; a whole number is the same everywhere.
+ */
+export function heroNumber(value: number, digits: number, unit = ''): Phrase {
+  return heroDecimal(String(Number(value.toFixed(digits))), unit)
+}
+
+/** A number already written with a dot ("18.40"), its digits kept as they are, with its unit glued on. */
+export function heroDecimal(text: string, unit = ''): Phrase {
+  const [whole = '', fraction] = text.split('.')
+  return fraction === undefined
+    ? heroValue(`${whole}${unit}`)
+    : heroPhrase('decimal', '{whole}.{fraction}{unit}', { whole, fraction, unit })
 }
 
 /** What a device that has not reported says in place of its value ({@link NOT_REPORTED}, as a phrase). */

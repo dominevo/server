@@ -159,3 +159,15 @@ export {
   type HeatPumpActivity,
   type WaterHeaterActivity,
 } from './heating-activity.js'
+export { type HeroPageAnswers, type LinkedDoor } from './hero-page-parts.js'
+export type {
+  HeroPageControl,
+  HeroPageFan,
+  HeroPageLight,
+  HeroPageLock,
+  HeroPageParts,
+  HeroPageReading,
+  HeroPageSiren,
+  HeroPageSirenAmount,
+  HeroRgb,
+} from './hero-page-schema.js'

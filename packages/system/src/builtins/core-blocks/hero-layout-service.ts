@@ -24,6 +24,7 @@ import {
   DeviceType,
   type Draft,
   type HeroModel,
+  type HeroPageAnswers,
   type CapCaller,
   type PersonalDeviceMovement,
   readErrorI18n,
@@ -48,6 +49,7 @@ import {
   tileChoiceOptions,
   resolveTileText,
 } from '@dominevo/types'
+import type { HeroPageReader } from './hero-page-reader.js'
 
 /** What the registry says about the device. */
 export interface HeroDeviceFacts {
@@ -60,6 +62,10 @@ export interface HeroDeviceFacts {
   readonly integration?: string | null
   /** What a numeric-sensor measures, as stored at adopt. */
   readonly quantity?: ReadingQuantity | null
+  /** How the operator reads the device's values; absent = as reported. */
+  readonly display?: HeroPageAnswers['display']
+  /** The shape of a date the device takes, as stored at adopt. */
+  readonly dateTimeShape?: HeroPageAnswers['dateTimeShape']
   /** What the operator chose for the device's tile (planning#1420); absent = automatic. */
   readonly tileChoice?: TileChoice | null
 }
@@ -112,6 +118,8 @@ export interface HeroLayoutReader {
     locale: string,
     caller: CapCaller,
   ) => Promise<PersonalDeviceMovement>
+  /** What the page of one device needs beside its slices; asked only for a full hero. */
+  readonly page?: HeroPageReader
 }
 
 /** What `personal-device-app.getMovement` is called with. */
@@ -269,7 +277,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     canActuate: boolean | undefined,
     where: WhereAsk | null,
   ): Promise<Draft<HeroModel> | null> {
-    return (await this.read(deviceId, canActuate, where))?.draft ?? null
+    return (await this.read(deviceId, canActuate, where, deviceId, undefined, true))?.draft ?? null
   }
 
   /** The draft and the latest state change among the slices it was built from. */
@@ -282,6 +290,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     choiceFrom: number = deviceId,
     /** The caller's OWN choice (planning#1543): wins, field by field, over the stored one. */
     ownChoice?: TileChoice,
+    /** The full hero of one device: its page parts are read too. */
+    forPage = false,
   ): Promise<{
     readonly draft: Draft<HeroModel>
     /** The same model before any choice led it: what the automatic rules read. */
@@ -328,6 +338,14 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       where !== null && device.type === DeviceType.PersonalDevice && bound.includes(LOCATION_CAP)
         ? await this.movement(deviceId, where)
         : undefined
+    const page = forPage
+      ? await reader.page?.({
+          deviceId,
+          type: device.type,
+          caps: bound,
+          caller: where?.caller ?? null,
+        })
+      : undefined
     // A container's stored choice is about the child that stands in for it: its own model never reads it.
     const kept = device.type === DeviceType.Container ? null : (device.tileChoice ?? null)
     const stored = await this.choiceOf(deviceId, choiceFrom, kept)
@@ -353,6 +371,11 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       ...(switchOptions !== undefined ? { switchOptions } : {}),
       powerSupplySettable,
       ...(movement === undefined ? {} : { movement }),
+      page: {
+        ...page,
+        ...(device.display === undefined ? {} : { display: device.display }),
+        ...(device.dateTimeShape === undefined ? {} : { dateTimeShape: device.dateTimeShape }),
+      },
     })
     const stale = staleTileChoiceKeys(built, stored)
     if (stale.length > 0) this.logStale(choiceFrom, stale)

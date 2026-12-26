@@ -75,9 +75,7 @@ export function ControlHero({
       ) : null}
       {/* Motion-activation ("Trigger on motion"): self-gating — renders null
           unless the device exposes the `motion-trigger` cap (floodlights +
-          sirens). The dedicated SwitchHero/LightHero carried this control
-          before the registry consolidated Switch/Siren/Light onto ControlHero;
-          hosting it here restores it for every controllable type with no
+          sirens). Hosted here it serves every controllable type with no
           per-type branching (cap presence is the gate). */}
       <div className="flex justify-center">
         <MotionTriggerToggle dev={dev} busy={motionBusy} setBusy={setMotionBusy} />

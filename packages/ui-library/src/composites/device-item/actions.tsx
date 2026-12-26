@@ -167,6 +167,7 @@ export function DeviceItemActions({
         deviceId={device.id}
         deviceType={device.type}
         deviceRole={device.role ?? null}
+        deviceName={device.name}
       />
     ) : null
 
@@ -267,6 +268,7 @@ function TypeInlineControl({ trpc, device, InlineControl }: TypeInlineControlPro
       deviceId={device.id}
       name={device.name}
       role={device.role ?? null}
+      type={device.type}
       features={device.features}
     />
   )
@@ -308,6 +310,7 @@ function ContainerPrimaryInline({
         deviceId={child.id}
         deviceType={child.type}
         deviceRole={child.role ?? null}
+        deviceName={child.name}
       />
     ) : null
   if (part === 'lead') return timedRun

@@ -230,6 +230,8 @@ export interface NumericControlDisplayInput {
 /** How a numeric control is shown: the stored base value converted to the display unit and back. */
 export interface NumericControlDisplay {
   readonly toShown: (base: number) => number
+  /** A step is a difference between two values: it takes the scale of the shown unit, never its offset. */
+  readonly stepToShown: (step: number) => number
   readonly toBase: (shown: number) => number
   readonly unit: string | undefined
   readonly precision: number | undefined
@@ -250,8 +252,11 @@ export function numericControlDisplay(input: NumericControlDisplayInput): Numeri
           capName: 'control',
           unitPreferences: input.unitPreferences,
         })
+  const toShown = resolved?.toDisplayValue ?? ((raw: number): number => raw)
   return {
-    toShown: resolved?.toDisplayValue ?? ((raw: number): number => raw),
+    toShown,
+    // 12 digits: without them 0.5 °C is a step of 0.8999999999999986 °F.
+    stepToShown: (step) => Number((toShown(step) - toShown(0)).toPrecision(12)),
     toBase: resolved?.fromDisplayValue ?? ((shown: number): number => shown),
     unit: resolved !== undefined && resolved.unit.length > 0 ? resolved.unit : undefined,
     precision: resolved?.precision,
@@ -328,7 +333,7 @@ function ControlWidget({
           unit={shown.unit}
           min={slice.min === undefined ? undefined : shown.toShown(slice.min)}
           max={slice.max === undefined ? undefined : shown.toShown(slice.max)}
-          step={slice.step === undefined ? undefined : shown.toShown(slice.step)}
+          step={slice.step === undefined ? undefined : shown.stepToShown(slice.step)}
           precision={shown.precision}
         />
       )

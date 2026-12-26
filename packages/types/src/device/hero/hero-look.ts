@@ -89,6 +89,16 @@ const SWITCH_LOOK = lookOf({
   standby: WARN,
 })
 
+/** A siren alarms: quiet while silent, the alarm's red while it sounds, as its tile. */
+const SIREN_LOOK = lookOf({
+  icon: 'siren',
+  on: ['danger', 'alert-wash', 'pulse'],
+  off: MUTED,
+  running: ['danger', 'alert-wash', 'pulse'],
+  idle: MUTED,
+  standby: MUTED,
+})
+
 /** A heater heats: warm air rises while it draws, nothing moves when it is off. */
 const HEATER_LOOK = lookOf({
   icon: 'flame',
@@ -440,7 +450,7 @@ const MODE_LOOK_TYPES: readonly string[] = [DeviceType.Climate]
 export const HERO_LOOK_BY_TYPE: Readonly<Record<DeviceType, HeroLook>> = {
   [DeviceType.Camera]: CAMERA_LOOK,
   [DeviceType.Light]: LIGHT_LOOK,
-  [DeviceType.Siren]: HERO_LOOK_DEFAULT,
+  [DeviceType.Siren]: SIREN_LOOK,
   [DeviceType.Switch]: SWITCH_LOOK,
   [DeviceType.Sensor]: READING_SENSOR_LOOK,
   [DeviceType.Climate]: THERMOSTAT_LOOK,
@@ -482,7 +492,7 @@ export const HERO_LOOK_BY_TYPE: Readonly<Record<DeviceType, HeroLook>> = {
 
 /** `inherit` = take the type's look. A role only REFINES a type; it never replaces the type system. */
 export const HERO_LOOK_BY_ROLE = {
-  [DeviceRole.Siren]: 'inherit',
+  [DeviceRole.Siren]: SIREN_LOOK,
   [DeviceRole.Floodlight]: 'inherit',
   [DeviceRole.Spotlight]: 'inherit',
   [DeviceRole.PirSensor]: MOTION_LOOK,

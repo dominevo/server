@@ -112,11 +112,6 @@ function useSliderScale(): NumericControlDisplay {
   })
 }
 
-/** A step is a difference: °F's offset must not turn 1 °C into 33.8 °F. */
-function shownStep(scale: NumericControlDisplay, step: number): number {
-  return scale.toShown(step) - scale.toShown(0)
-}
-
 /**
  * The value the device stores, on the cap's own grid. A °F thumb can land
  * between two °C steps (70 °F is 21.11 °C); the release snaps to the nearest
@@ -160,7 +155,7 @@ function SliderControl({
         className="min-w-0 flex-1"
         min={scale.toShown(control.min)}
         max={scale.toShown(control.max)}
-        step={shownStep(scale, control.step)}
+        step={scale.stepToShown(control.step)}
         disabled={host.busy || base === null}
         muted={control.inactive === true}
         {...drag.sliderProps}
@@ -247,7 +242,7 @@ function NumberControl({ control, host }: NumberControlProps): ReactNode {
     <NumericControl
       value={shown.toShown(control.value)}
       busy={host.busy}
-      {...(control.step === null ? {} : { step: shown.toShown(control.step) })}
+      {...(control.step === null ? {} : { step: shown.stepToShown(control.step) })}
       {...(unit === undefined ? {} : { unit })}
       {...(shown.precision === undefined ? {} : { precision: shown.precision })}
       onCommit={(value) =>

@@ -27,6 +27,7 @@ import {
   timedRunRemaining,
   type TimedRunUnit,
 } from '../../capabilities/timed-run.cap.js'
+import { isSiren } from '../device-kind.js'
 import { DeviceFeature, DeviceType } from '../device-type.js'
 import type { VocabIcon } from './cap-vocabulary-icon.js'
 import {
@@ -41,6 +42,7 @@ import {
 } from './hero-contribution-kit.js'
 import { contactMeasurement, emptyMeasurement, powerMeasurement } from './hero-measurement.js'
 import type { HeroContext, StateReading } from './hero-fragment.js'
+import type { HeroConfirm } from './hero-action.js'
 import { REMOTE_OPEN_ACTION_ID } from './hero-model.js'
 import type {
   HeroArgs,
@@ -89,6 +91,10 @@ function durationText(seconds: number): HeroPhrase {
 
 // ── switch ─────────────────────────────────────────────────────────────────
 
+/** What makes a siren sound asks first, whichever cap drives it; every other device runs at once. */
+const soundsConfirm = (ctx: HeroContext): HeroConfirm | null =>
+  isSiren(ctx.type, ctx.role) ? 'press' : null
+
 const switchContribution = contribution('switch', SwitchStatusSchema, (slice, ctx) => {
   const on = slice?.on ?? null
   const state = reading('switch', on === null ? 'unknown' : on ? 'on' : 'off')
@@ -109,6 +115,8 @@ const switchContribution = contribution('switch', SwitchStatusSchema, (slice, ct
         {
           on: true,
         },
+        'normal',
+        soundsConfirm(ctx),
       ),
       turnOff: action(
         'own-power.off',
@@ -133,6 +141,7 @@ const runningStateContribution = contribution(
     const detail: Draft<HeroDetail>[] = []
     if (slice?.since != null) {
       detail.push({
+        id: 'since',
         label: heroPhrase('core.runningState.tiles.left.since', 'Since'),
         value: slice.since,
         unit: 'ms-epoch',
@@ -140,6 +149,7 @@ const runningStateContribution = contribution(
     }
     if (phase !== null)
       detail.push({
+        id: 'phase',
         label: heroPhrase('core.runningState.tiles.left.phase', 'Phase'),
         value: phase,
         unit: null,
@@ -172,6 +182,7 @@ const runningStateContribution = contribution(
                 : {
                     left: [
                       {
+                        id: 'phase',
                         label: heroPhrase('core.runningState.tiles.left.label.running', 'Phase'),
                         value: heroValue(phase),
                       },
@@ -182,6 +193,7 @@ const runningStateContribution = contribution(
                 : {
                     right: [
                       {
+                        id: 'since',
                         label: heroPhrase('core.runningState.tiles.right.label.running', 'Started'),
                         value: elapsedText(slice.since, ctx.now) ?? heroValue(''),
                       },
@@ -219,6 +231,7 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
         tiles: {
           right: [
             {
+              id: 'delivered',
               label: heroPhrase('core.powerMeter.tiles.right.delivered', 'Delivered'),
               value: deliveredText,
             },
@@ -231,6 +244,7 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
   const detail: Draft<HeroDetail>[] = []
   if (slice.energy !== undefined) {
     detail.push({
+      id: 'energy',
       label: heroPhrase('core.powerMeter.tiles.left.energy', 'Energy'),
       value: slice.energy,
       unit: 'kWh',
@@ -238,6 +252,7 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
   }
   if (slice.voltage !== undefined) {
     detail.push({
+      id: 'voltage',
       label: heroPhrase('core.powerMeter.tiles.left.voltage', 'Voltage'),
       value: slice.voltage,
       unit: 'V',
@@ -245,9 +260,18 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
   }
   if (slice.current !== undefined) {
     detail.push({
+      id: 'current',
       label: heroPhrase('core.powerMeter.tiles.left.current', 'Current'),
       value: slice.current,
       unit: 'A',
+    })
+  }
+  if (slice.powerFactor !== undefined) {
+    detail.push({
+      id: 'power-factor',
+      label: heroPhrase('core.powerMeter.tiles.left.powerFactor', 'Power factor'),
+      value: Math.round(slice.powerFactor * 100) / 100,
+      unit: null,
     })
   }
   const watts = Math.round(slice.power)
@@ -261,12 +285,19 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
       facts: [fact('power', 'zap', text, watts > 0 ? 'primary' : 'muted')],
       tilesFallback: true,
       tiles: {
-        right: [{ label: heroPhrase('core.powerMeter.tiles.right.label', 'Power'), value: text }],
+        right: [
+          {
+            id: 'power',
+            label: heroPhrase('core.powerMeter.tiles.right.label', 'Power'),
+            value: text,
+          },
+        ],
         ...(slice.energy === undefined
           ? {}
           : {
               left: [
                 {
+                  id: 'energy',
                   label: heroPhrase('core.powerMeter.tiles.left.label.else', 'Energy'),
                   value: heroValue(`${slice.energy} kWh`),
                 },
@@ -297,6 +328,7 @@ const batteryContribution = contribution('battery', BatteryStatusSchema, (slice,
       level === null
         ? heroPhrase('core.battery.badge.label.level', 'Battery')
         : heroPhrase('core.battery.badge.label.else', 'Battery {level}%', { level: String(level) }),
+    ...(slice?.voltage == null ? {} : { volts: slice.voltage }),
   }
   return {
     badges: [badge],
@@ -312,6 +344,7 @@ const batteryContribution = contribution('battery', BatteryStatusSchema, (slice,
                 tiles: {
                   left: [
                     {
+                      id: 'battery',
                       label: heroPhrase('core.battery.tiles.left.label.else', 'Battery'),
                       value: heroValue(`${level}%`),
                       tone: badge.tone,
@@ -421,7 +454,7 @@ function timerTile(quickRun: {
   readonly unit: string
 }): Draft<HeroSideTile> {
   const text = `${quickRun.duration} ${quickRun.unit}`
-  return { label: heroPhrase('core.timerTile.label', 'Timer'), value: heroValue(text) }
+  return { id: 'timer', label: heroPhrase('core.timerTile.label', 'Timer'), value: heroValue(text) }
 }
 
 function remainingWords(amount: number, unit: TimedRunUnit): HeroPhrase {
@@ -443,7 +476,16 @@ const timedRunContribution = contribution('timed-run', TimedRunStatusSchema, (sl
     duration: String(quickRun.duration),
     unit: String(quickRun.unit),
   })
-  const run = action('timed-run.run', label, 'timer', 'timed-run', 'runFor', runArgs, 'primary')
+  const run = action(
+    'timed-run.run',
+    label,
+    'timer',
+    'timed-run',
+    'runFor',
+    runArgs,
+    'primary',
+    soundsConfirm(ctx),
+  )
   const cancel = action(
     'timed-run.cancel',
     heroPhrase('core.timedRun.cancel', 'Stop'),
@@ -458,6 +500,8 @@ const timedRunContribution = contribution('timed-run', TimedRunStatusSchema, (sl
     'timed-run',
     'runFor',
     runArgs,
+    'normal',
+    soundsConfirm(ctx),
   )
   const remaining =
     activeUntil === null ? null : timedRunRemaining(activeUntil, ctx.now, quickRun.unit)
@@ -711,11 +755,18 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
   const left: Draft<HeroSideTile>[] = [
     ...(phase === null
       ? []
-      : [{ label: heroPhrase('core.dishwasher.tiles.left.phase', 'Phase'), value: phase }]),
+      : [
+          {
+            id: 'phase',
+            label: heroPhrase('core.dishwasher.tiles.left.phase', 'Phase'),
+            value: phase,
+          },
+        ]),
     ...(program === null
       ? []
       : [
           {
+            id: 'program',
             label: heroPhrase('core.dishwasher.tiles.left.program', 'Program'),
             value: heroValue(program),
           },
@@ -739,12 +790,14 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
         : {
             right: [
               {
+                id: 'ends',
                 label: heroPhrase('core.dishwasher.tiles.right.endsAt', 'Ends'),
                 value: minutesLeft(remaining),
                 tone: 'warning' as const,
                 at: ctx.now + remaining * 1000,
               },
               {
+                id: 'remaining',
                 label: heroPhrase('core.dishwasher.tiles.right.remaining', 'Left'),
                 value: durationText(remaining),
               },
@@ -1090,6 +1143,7 @@ const mediaPlayerContribution = contribution(
           ? []
           : [
               {
+                id: 'volume.level',
                 label: heroPhrase('core.mediaPlayer.mediaTiles.right.label.else', 'Volume'),
                 value: heroValue(`${volumeNow}%`),
               },

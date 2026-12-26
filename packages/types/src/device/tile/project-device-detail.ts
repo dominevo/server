@@ -15,7 +15,7 @@ import type { DeviceDetail, DetailControl, DetailRow } from './detail-schema.js'
 import { detailReadingsOf } from './detail-readings.js'
 import { detailOscillationOf } from './oscillation-view.js'
 import { formatDegrees, thermalGoal } from '../hero/climate-view.js'
-import { heroEnglish, heroValue } from '../hero/hero-draft.js'
+import { heroEnglish } from '../hero/hero-draft.js'
 import type { HeroFact } from '../hero/hero-model.js'
 import { resolveTileText, tileLeadsWithMeasured } from './project-device-tile.js'
 import type { DeviceTile } from './tile-schema.js'
@@ -89,7 +89,7 @@ function factsOf(model: Draft<HeroModel>, tile: DeviceTile): readonly Draft<Hero
   return model.facts.flatMap((f) => {
     if (f.id !== THERMAL_FACT_ID) return [f]
     if (goal === null) return []
-    return [{ ...f, text: heroValue(typeof goal === 'string' ? goal : formatDegrees(goal)) }]
+    return [{ ...f, text: typeof goal === 'number' ? formatDegrees(goal) : goal }]
   })
 }
 

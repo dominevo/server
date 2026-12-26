@@ -58,12 +58,12 @@ import {
   thermalStatusText,
   type ClimateSetpointRange,
 } from './climate-view.js'
-import { type Draft, type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
+import { type Draft, type HeroPhrase, heroNumber, heroPhrase, heroValue } from './hero-draft.js'
 
-const same = (text: string): HeroPhrase => heroValue(text)
+const same = (text: string | HeroPhrase): HeroPhrase => heroValue(text)
 
-function tile(label: HeroPhrase, value: string): Draft<HeroSideTile> {
-  return { label: label, value: same(value) }
+function tile(id: string, label: HeroPhrase, value: string | HeroPhrase): Draft<HeroSideTile> {
+  return { id, label, value: same(value) }
 }
 
 function setpointSlider(
@@ -119,6 +119,7 @@ const climateContribution = contribution(
     if (view.measured !== null)
       left.push(
         tile(
+          'temperature',
           heroPhrase('climate.climate.tiles.left.indoor', 'Indoor'),
           formatDegrees(view.measured),
         ),
@@ -126,6 +127,7 @@ const climateContribution = contribution(
     if (view.humidity !== null) {
       left.push(
         tile(
+          'humidity',
           heroPhrase('climate.climate.tiles.left.humidity', 'Humidity'),
           `${Math.round(view.humidity)}%`,
         ),
@@ -407,6 +409,7 @@ const waterHeaterContribution = contribution(
             tiles: {
               left: [
                 tile(
+                  'water',
                   heroPhrase('climate.waterHeater.tiles.left.water', 'Water'),
                   formatDegrees(slice.currentTemp),
                 ),
@@ -466,7 +469,9 @@ const heatingValveContribution = contribution(
           heroPhrase('climate.heatingValve.facts', 'Valve {text}', { text: text }),
         ),
       ],
-      tiles: { right: [tile(heroPhrase('climate.heatingValve.tiles.right', 'Valve'), shown)] },
+      tiles: {
+        right: [tile('valve', heroPhrase('climate.heatingValve.tiles.right', 'Valve'), shown)],
+      },
       ...(position > 0
         ? {
             caption: heroPhrase('climate.heatingValve.caption', 'Heating · valve {text}', {
@@ -488,14 +493,14 @@ function sensorFragment(
   id: Draft<HeroFact>['id'],
   icon: Draft<HeroFact>['icon'],
   label: HeroPhrase,
-  text: string,
+  text: string | HeroPhrase,
 ): HeroFragment {
   if (value === null) return { reading: reading('sensor', 'unknown') }
   return {
     reading: reading('sensor', 'on'),
     title: same(text),
     facts: [fact(id, icon, same(text))],
-    tiles: { right: [tile(label, text)] },
+    tiles: { right: [tile(id, label, text)] },
   }
 }
 
@@ -584,13 +589,12 @@ const numericContribution = contribution(
   NumericSensorStatusSchema,
   (slice, ctx) => {
     const unit = ctx.quantity == null ? undefined : baseUnitOf(ctx.quantity)
-    const text = String(Number((slice?.value ?? 0).toFixed(2)))
     return sensorFragment(
       slice?.value ?? null,
       'reading',
       'gauge',
       heroPhrase('climate.numeric', 'Value'),
-      unit === undefined ? text : `${text} ${unit}`,
+      heroNumber(slice?.value ?? 0, 2, unit === undefined ? '' : ` ${unit}`),
     )
   },
 )
@@ -614,6 +618,7 @@ const enumContribution = contribution('enum-sensor', EnumSensorStatusSchema, (sl
 })
 
 interface AirPart {
+  readonly id: string
   readonly label: string
   readonly value: string
 }
@@ -658,14 +663,17 @@ const airQualityContribution = contribution(
   (slice): HeroFragment => {
     if (slice === undefined) return { reading: reading('sensor', 'unknown') }
     const parts: AirPart[] = []
-    if (slice.aqi !== undefined) parts.push({ label: 'AQI', value: String(Math.round(slice.aqi)) })
-    if (slice.co2 !== undefined) parts.push({ label: 'CO₂', value: `${Math.round(slice.co2)} ppm` })
+    if (slice.aqi !== undefined)
+      parts.push({ id: 'aqi', label: 'AQI', value: String(Math.round(slice.aqi)) })
+    if (slice.co2 !== undefined)
+      parts.push({ id: 'co2', label: 'CO₂', value: `${Math.round(slice.co2)} ppm` })
     if (slice.pm25 !== undefined) {
-      parts.push({ label: 'PM2.5', value: `${Math.round(slice.pm25)} µg/m³` })
+      parts.push({ id: 'pm25', label: 'PM2.5', value: `${Math.round(slice.pm25)} µg/m³` })
     }
-    if (slice.voc !== undefined) parts.push({ label: 'VOC', value: `${Math.round(slice.voc)} ppb` })
+    if (slice.voc !== undefined)
+      parts.push({ id: 'voc', label: 'VOC', value: `${Math.round(slice.voc)} ppb` })
     if (slice.pm10 !== undefined) {
-      parts.push({ label: 'PM10', value: `${Math.round(slice.pm10)} µg/m³` })
+      parts.push({ id: 'pm10', label: 'PM10', value: `${Math.round(slice.pm10)} µg/m³` })
     }
     if (parts.length === 0) return { reading: reading('sensor', 'unknown') }
     return {
@@ -678,7 +686,7 @@ const airQualityContribution = contribution(
           }),
       facts: parts.map((p) => fact('air-quality', 'wind', same(`${p.label} ${p.value}`))),
       tiles: {
-        right: parts.slice(0, 2).map((p) => tile(heroValue(p.label), p.value)),
+        right: parts.slice(0, 2).map((p) => tile(p.id, heroValue(p.label), p.value)),
       },
       measurements: airQualityMeasurements(slice),
     }

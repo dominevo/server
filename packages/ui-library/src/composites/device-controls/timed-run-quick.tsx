@@ -32,6 +32,8 @@ const REFUSAL_FALLBACK: Readonly<Record<string, string>> = {
 export interface TimedRunQuickProps extends TimedRunQuickView, TimedRunQuickCalls {
   /** False while the device is offline: the control is drawn, not usable. */
   readonly online?: boolean
+  /** False where the run has to be asked and nothing can ask: it is drawn, not startable. */
+  readonly canRun?: boolean
   /** A surface that blocks actuation (a card without the grant). */
   readonly disabled?: boolean
   readonly disabledReason?: string
@@ -63,6 +65,7 @@ export function TimedRunQuick({
   run,
   stop,
   online = true,
+  canRun = true,
   disabled = false,
   disabledReason,
   className,
@@ -196,7 +199,7 @@ export function TimedRunQuick({
             size="xs"
             variant="outline"
             className="shrink-0"
-            disabled={blocked}
+            disabled={blocked || !canRun}
             title={disabled ? disabledReason : undefined}
             aria-label={t('uiLibrary.timedRun.runAria', 'Run for {{duration}} {{unit}}', {
               duration: shown,

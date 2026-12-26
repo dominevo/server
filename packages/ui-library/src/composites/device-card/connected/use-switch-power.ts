@@ -9,6 +9,7 @@ import { timedRunQuickCalls, timedRunQuickView } from '../../device-controls/tim
 import { useTrpcClient } from '../../../contexts/system-context'
 import { useUiText } from '../../../contexts/ui-text'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
+import { useSirenQuestion } from '../../hero-model/use-siren-question'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import type { SwitchTimerActions, SwitchTimerModel } from '../parts/switch-timer-model'
 import { sinceText } from './since-text'
@@ -28,7 +29,7 @@ export interface SwitchPower extends SwitchTimerActions {
 
 export interface SwitchPowerInput {
   readonly deviceId: number
-  readonly card: Pick<CardCommonResult, 'deviceType' | 'role' | 'fail' | 'succeed'>
+  readonly card: Pick<CardCommonResult, 'common' | 'deviceType' | 'role' | 'fail' | 'succeed'>
 }
 
 export function useSwitchPower({ deviceId, card }: SwitchPowerInput): SwitchPower {
@@ -47,11 +48,26 @@ export function useSwitchPower({ deviceId, card }: SwitchPowerInput): SwitchPowe
     timedRun === undefined || run === undefined || limit === null || limit.unit !== 'min'
       ? null
       : timedRunQuickView(limit, run)
+  const question = useSirenQuestion({
+    type: card.deviceType,
+    role: card.role,
+    name: card.common.name,
+  })
   const timer: SwitchTimerModel | null =
     quick === null
       ? null
-      : { defaultMinutes: quick.saved, maxMinutes: quick.max, endsAt: quick.activeUntil }
-  const calls = timedRun === undefined ? null : timedRunQuickCalls(timedRun, 'min')
+      : {
+          defaultMinutes: quick.saved,
+          maxMinutes: quick.max,
+          endsAt: quick.activeUntil,
+          canRun: question.canSound,
+        }
+  const calls =
+    timedRun === undefined
+      ? null
+      : timedRunQuickCalls(timedRun, 'min', (start) =>
+          question.ask(t('deviceHero.model.confirm.press.confirm', 'Run'), start),
+        )
   const unbound = (): Promise<never> => Promise.reject(new Error('timed-run is not bound'))
   const report = { fail: card.fail, succeed: card.succeed }
   return {
