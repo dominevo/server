@@ -18,10 +18,16 @@ import type {
   IScopedLogger,
   TokenScope,
 } from '@dominevo/types'
-import { capabilityScopesOf, liveMediaDeviceIdOfPath } from '@dominevo/types'
+import { capabilityScopesOf, isAnswerJudgedGate, liveMediaDeviceIdOfPath } from '@dominevo/types'
 import { LIVE_MEDIA_PROBE, liveMediaAccessOf, TALK_PROBE } from '../api/trpc/device-access.js'
 import type { RateLimiter } from './auth-rate-limit.js'
 import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
+import {
+  authorizeRecordedPath,
+  isRecordedMediaGate,
+  RECORDED_PATH_REFUSAL,
+  type RecordedPathVerdict,
+} from './recorded-media-gate.js'
 
 /**
  * One device credential may make this many requests per window on the routes that serve it: a
@@ -182,6 +188,7 @@ export function liveMediaDeviceIdOf(rest: string): number | null {
 
 export type LiveMediaVerdict =
   | { readonly ok: true; readonly deviceId: number }
+  | Extract<RecordedPathVerdict, { readonly ok: false }>
   | {
       readonly ok: false
       /** 404: not allowed OR no such camera, the same answer; 429: the credential's bucket. */
@@ -203,7 +210,7 @@ export function authorizeLiveMediaRequest(input: {
   readonly logger: AddonRouteAuthLogger
   readonly addonId: string
   /** Which question is asked: a WebRTC live view (default) or a talk session. */
-  readonly gate?: DataPlaneDeviceGate
+  readonly gate?: 'live-media' | 'talk'
 }): LiveMediaVerdict {
   const { principal, lookup, logger } = input
   const gate = input.gate ?? 'live-media'
@@ -253,6 +260,10 @@ export function authorizeLiveMediaRequest(input: {
  * The device gate of a data-plane endpoint, in the ONE place the HTTP path and the WebSocket
  * upgrade both ask it: `null` for a plane without a gate (nothing to decide), the verdict for a
  * `'live-media'` one. A gated plane that is refused here is never forwarded.
+ *
+ * An answer-judged gate has nothing to decide yet and answers `null` too: its judge travels with
+ * the request (`answerGateFor`), and a WebSocket, which has no answer to judge, is refused by the
+ * upgrade path.
  */
 export function gateLiveMediaPlane(input: {
   readonly deviceGate: DataPlaneDeviceGate | undefined
@@ -263,19 +274,24 @@ export function gateLiveMediaPlane(input: {
   readonly logger: AddonRouteAuthLogger
   readonly addonId: string
 }): LiveMediaVerdict | null {
-  if (input.deviceGate === undefined) return null
-  return authorizeLiveMediaRequest({ ...input, gate: input.deviceGate })
+  const gate = input.deviceGate
+  if (gate === undefined || isAnswerJudgedGate(gate)) return null
+  if (isRecordedMediaGate(gate)) return authorizeRecordedPath({ ...input, gate })
+  return authorizeLiveMediaRequest({ ...input, gate })
 }
 
 /**
  * A gated plane has its own bucket, so the device-credential limiter (120/min, one request per
- * frame would exhaust it) is left off it; every other plane keeps that limiter.
+ * frame would exhaust it) is left off it; every other plane keeps that limiter, recorded media
+ * included: a scrub is no poll, and has no bucket of its own.
  */
 export function deviceLimiterFor(
   deviceGate: DataPlaneDeviceGate | undefined,
   limiter: RateLimiter,
 ): { readonly deviceLimiter?: RateLimiter } {
-  return deviceGate === undefined ? { deviceLimiter: limiter } : {}
+  return deviceGate === undefined || isRecordedMediaGate(deviceGate)
+    ? { deviceLimiter: limiter }
+    : {}
 }
 
 /** The bucket a gated plane is counted in: the talk plane's own, or the live one. */
@@ -287,7 +303,7 @@ export function mediaLimiterFor(
 }
 
 export interface LiveMediaRefusalReply {
-  readonly status: 404 | 429
+  readonly status: 403 | 404 | 429
   readonly headers: Readonly<Record<string, string>>
   readonly body: { readonly error: string; readonly reason?: string }
 }
@@ -296,6 +312,7 @@ export interface LiveMediaRefusalReply {
 export function liveMediaRefusalReply(
   verdict: Extract<LiveMediaVerdict, { readonly ok: false }>,
 ): LiveMediaRefusalReply {
+  if (verdict.status === 403) return RECORDED_PATH_REFUSAL
   const limited = verdict.status === 429
   return {
     status: verdict.status,

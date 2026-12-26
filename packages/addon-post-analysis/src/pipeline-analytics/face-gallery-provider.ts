@@ -12,6 +12,8 @@
  */
 
 import {
+  callerMayView,
+  type CapCaller,
   type FaceCluster,
   type FaceInfo,
   type Identity,
@@ -21,6 +23,7 @@ import {
   type IScopedLogger,
   type ListRecentFacesInput,
   type PipelineAnalyticsFaceGalleryChangedPayload,
+  searchableDevices,
   type SuggestFaceClustersInput,
   userError,
 } from '@dominevo/types'
@@ -207,6 +210,12 @@ export interface FaceGalleryProviderDeps {
   readonly onSampleEnrolled?: (identityId: string) => void
 }
 
+/** A face named by id, by a caller the hub verified; no caller is the system. */
+interface FaceRef {
+  readonly faceId: string
+  readonly caller?: CapCaller
+}
+
 export class FaceGalleryProvider implements IFaceGalleryProvider {
   private readonly identityStore: IdentityStore
   private readonly faceStore: FaceStore
@@ -276,12 +285,15 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
         const media = await this.mediaStore.getById(coverMediaId)
         if (media) coverBase64 = media.base64
       }
+      const coverDeviceId =
+        coverMediaId !== undefined ? await this.mediaStore.cameraOf(coverMediaId) : null
       result.push({
         id: r.id,
         name: r.name,
         sampleCount: r.sampleCount,
         ...(coverMediaId !== undefined ? { coverMediaId } : {}),
         ...(coverBase64 !== undefined ? { coverBase64 } : {}),
+        ...(coverDeviceId !== null ? { coverDeviceId } : {}),
       })
     }
     return result
@@ -386,7 +398,11 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
     return {}
   }
 
-  async moveIdentitySample(input: { sampleId: string; toIdentityId: string }): Promise<void> {
+  async moveIdentitySample(input: {
+    sampleId: string
+    toIdentityId: string
+    caller?: CapCaller
+  }): Promise<void> {
     const target = (await this.identityStore.listIdentities()).find(
       (i) => i.id === input.toIdentityId,
     )
@@ -397,7 +413,8 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
         `Unknown identity: ${input.toIdentityId}`,
       )
     }
-    const sample = await this.identityStore.getSample(input.sampleId)
+    const stored = await this.identityStore.getSample(input.sampleId)
+    const sample = stored !== null && this.sampleReached(stored, input.caller) ? stored : null
     if (sample === null) {
       throw userError(
         'gallery.unknown-sample',
@@ -630,10 +647,13 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
   async removeSample(input: {
     readonly identityId: string
     readonly sampleId: string
+    readonly caller?: CapCaller
   }): Promise<void> {
     // Look up the sample's mediaId before deleting the row.
     const samples = await this.identityStore.listSamples(input.identityId)
     const sample = samples.find((s) => s.id === input.sampleId)
+    if (sample === undefined && input.caller !== undefined) return
+    if (sample !== undefined && !this.sampleReached(sample, input.caller)) return
 
     // A buffered face enrolled as this sample holds its id AND (after the
     // re-own in `assignFace`) the very crop blob deleted below. Detach first:
@@ -831,11 +851,44 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
     }
   }
 
+  /** Whether the caller views the camera of the face they name; the system reaches every face. */
+  private async faceReached({ faceId, caller }: FaceRef): Promise<boolean> {
+    if (caller === undefined || caller.isAdmin) return true
+    const face = await this.faceStore.get(faceId)
+    if (face === null) return false
+    if (callerMayView(caller, face.deviceId)) return true
+    this.logRefused(face.deviceId, caller, { faceId })
+    return false
+  }
+
+  /** The same question for an enrolled sample; an uploaded photograph belongs to no camera. */
+  private sampleReached(
+    sample: Pick<IdentitySampleSummary, 'id' | 'deviceId' | 'source'>,
+    caller: CapCaller | undefined,
+  ): boolean {
+    if (sample.deviceId === undefined && sample.source === 'photo') return true
+    if (callerMayView(caller, sample.deviceId)) return true
+    this.logRefused(sample.deviceId, caller, { sampleId: sample.id })
+    return false
+  }
+
+  private logRefused(
+    deviceId: number | undefined,
+    caller: CapCaller | undefined,
+    row: Readonly<Record<string, string>>,
+  ): void {
+    this.logger.warn('face gallery: row refused, its camera is not one the caller views', {
+      ...(deviceId !== undefined ? { tags: { deviceId } } : {}),
+      meta: { ...row, userId: caller?.userId },
+    })
+  }
+
   /**
    * Get all media files for a buffered face (the face's own crops, not
    * the enrolled identity copies — those live under identity owner).
    */
-  async getFaceMedia(input: { faceId: string }): Promise<readonly GalleryMediaRow[]> {
+  async getFaceMedia(input: FaceRef): Promise<readonly GalleryMediaRow[]> {
+    if (!(await this.faceReached(input))) return []
     const media = await this.mediaStore.listByOwner('face', input.faceId)
     return media.map((m) => toGalleryMediaRow(m, this.eventMediaPathPrefix()))
   }
@@ -848,10 +901,10 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
    * 4. Propagate the identity name as the track label.
    * 5. Refresh the recognizer gallery.
    */
-  async assignFace(input: { faceId: string; identityId: string }): Promise<void> {
+  async assignFace(input: FaceRef & { identityId: string }): Promise<void> {
     const { faceId, identityId } = input
 
-    const face = await this.faceStore.get(faceId)
+    const face = (await this.faceReached(input)) ? await this.faceStore.get(faceId) : null
     if (!face) {
       throw new Error(`FaceGalleryProvider.assignFace: face not found: ${faceId}`)
     }
@@ -1038,10 +1091,10 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
    * 3. Clear the label on the track and its emitted events.
    * 4. Refresh the recognizer gallery.
    */
-  async unassignFace(input: { faceId: string }): Promise<void> {
+  async unassignFace(input: FaceRef): Promise<void> {
     const { faceId } = input
 
-    const face = await this.faceStore.get(faceId)
+    const face = (await this.faceReached(input)) ? await this.faceStore.get(faceId) : null
     if (!face) {
       throw new Error(`FaceGalleryProvider.unassignFace: face not found: ${faceId}`)
     }
@@ -1231,7 +1284,8 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
    * currently assigned, it is unassigned first (re-owning the crop back to the
    * face) so no identity sample is orphaned. Idempotent: a missing face is a no-op.
    */
-  async deleteFace(input: { faceId: string }): Promise<void> {
+  async deleteFace(input: FaceRef): Promise<void> {
+    if (!(await this.faceReached(input))) return
     const face = await this.faceStore.get(input.faceId)
     if (!face) return
     if (face.assigned) await this.unassignFace({ faceId: input.faceId })
@@ -1253,12 +1307,13 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
   async assignFaces(input: {
     faceIds: readonly string[]
     identityId: string
+    caller?: CapCaller
   }): Promise<{ assigned: number; failed: readonly string[] }> {
     let assigned = 0
     const failed: string[] = []
     for (const faceId of input.faceIds) {
       try {
-        await this.assignFace({ faceId, identityId: input.identityId })
+        await this.assignFace({ faceId, identityId: input.identityId, caller: input.caller })
         assigned += 1
       } catch (err: unknown) {
         // Collecting a failure IS dropping work, so it is logged. The id used
@@ -1282,12 +1337,13 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
   /** Batch-detach many faces (mass unassign). Per-face failures collected. */
   async unassignFaces(input: {
     faceIds: readonly string[]
+    caller?: CapCaller
   }): Promise<{ unassigned: number; failed: readonly string[] }> {
     let unassigned = 0
     const failed: string[] = []
     for (const faceId of input.faceIds) {
       try {
-        await this.unassignFace({ faceId })
+        await this.unassignFace({ faceId, caller: input.caller })
         unassigned += 1
       } catch {
         failed.push(faceId)
@@ -1308,7 +1364,9 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
    *  - `maxClusters` (formerly the ambiguous `limit`) bounds the ANSWER.
    *    It has never made this method read one row less.
    */
-  async suggestFaceClusters(input?: SuggestFaceClustersInput): Promise<readonly FaceCluster[]> {
+  async suggestFaceClusters(
+    input?: SuggestFaceClustersInput & { readonly caller?: CapCaller },
+  ): Promise<readonly FaceCluster[]> {
     const threshold = input?.threshold ?? 0.5
     const minClusterSize = input?.minClusterSize ?? 2
     const maxFacesScanned = input?.maxFacesScanned ?? SUGGEST_CLUSTERS_DEFAULT_FACE_POOL
@@ -1316,9 +1374,13 @@ export class FaceGalleryProvider implements IFaceGalleryProvider {
     // exactly one place so the two can never disagree.
     const maxClusters = input?.maxClusters ?? input?.limit
 
+    // Only the caller's cameras, before the pool is cut to its bound.
+    const deviceIds = searchableDevices(input?.caller)
+    if (deviceIds?.length === 0) return []
     const faces = await this.faceStore.listAllRecentFaces({
       filter: 'unassigned',
       limit: maxFacesScanned,
+      ...(deviceIds !== null ? { deviceIds } : {}),
     })
 
     if (faces.length >= maxFacesScanned) {

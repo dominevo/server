@@ -13,7 +13,7 @@
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { type DataPlaneRegistry, proxyUpgradeToUpstream } from '@dominevo/server/system'
-import type { IScopedLogger } from '@dominevo/types'
+import { type IScopedLogger, isAnswerJudgedGate } from '@dominevo/types'
 import { authorizeAddonBearer, gateLiveMediaPlane } from '../../auth/addon-route-auth.js'
 import type { RateLimiter } from '../../auth/auth-rate-limit.js'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -204,7 +204,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
         // The same per-request device check as the HTTP path: 404 for a refusal and for an
         // unknown camera alike, a 429 when the credential's bucket is spent.
         const live =
-          deps.liveMedia === undefined
+          deps.liveMedia === undefined || isAnswerJudgedGate(endpoint.deviceGate)
             ? ({ ok: false, status: 404 } as const)
             : gateLiveMediaPlane({
                 deviceGate: endpoint.deviceGate,
@@ -219,7 +219,11 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
           refuse(
             logger,
             socket,
-            live.status === 429 ? '429 Too Many Requests' : '404 Not Found',
+            live.status === 429
+              ? '429 Too Many Requests'
+              : live.status === 403
+                ? '403 Forbidden'
+                : '404 Not Found',
             'live media gate refused the upgrade',
             addonId,
           )

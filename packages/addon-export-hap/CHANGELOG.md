@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Recorded clips and their previews ask for the camera's access. Update the server first.
+
 ## [0.1.19] - 2026-12-26
 
 ### Changed

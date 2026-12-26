@@ -29,6 +29,7 @@
   "preferences.too-many-namespaces": "Too many preference namespaces for this account",
   "preferences.widget-design-bounds": "A widget design is over the size limits",
   "preferences.invalid-widget-design": "A widget design is not valid",
+  "recording.export-camera-not-allowed": "No access to this camera",
   "recording.export-unknown": "Unknown export \"{id}\"",
   "recording.export-invalid-range": "Invalid time range {fromMs}..{toMs}",
   "recording.export-no-profiles": "The export needs at least one stream profile",

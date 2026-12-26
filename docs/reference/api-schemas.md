@@ -3747,6 +3747,7 @@ Enum: `"device" \| "action" \| "notifier"`
 - `downloadedAt`: `number \| null`
 - `createdAt`: `number`
 - `createdBy`: `string`
+- `requestedBy?`: `string`
 - `error`: `string \| null`
 
 ### `ExportSetupFieldSchema`
@@ -12235,6 +12236,7 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 
 - `equals?`: `Record<string, string \| number \| boolean>`
 - `between?`: `Record<string, [number, number]>`
+- `in?`: `Record<string, number[]>`
 
 ### `VectorGetInputSchema`
 

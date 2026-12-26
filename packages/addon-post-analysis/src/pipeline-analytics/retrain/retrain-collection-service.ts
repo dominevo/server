@@ -21,11 +21,13 @@
  * track copy is reachable from its track, so a collection never deletes one.
  */
 
-import type {
-  IScopedLogger,
-  PreparedTransactOp,
-  RetrainFrame as WireFrame,
-  RetrainVerdictSubject,
+import {
+  callerMayView,
+  type CapCaller,
+  type IScopedLogger,
+  type PreparedTransactOp,
+  type RetrainFrame as WireFrame,
+  type RetrainVerdictSubject,
 } from '@dominevo/types'
 import type { RecoveredStill } from '../recorded-still.js'
 import type { RetrainAnnotationStore } from './retrain-annotation-store.js'
@@ -297,10 +299,16 @@ export class RetrainCollectionService {
     return { removed: true, deletedFrame: deleted > 0 }
   }
 
-  /** The frames of a collection, as the canvas lists them. */
-  async listFrames(input: { collectionId: string }): Promise<readonly WireFrame[]> {
+  /** The frames of a collection the caller may view, as the canvas lists them. */
+  async listFrames(input: {
+    collectionId: string
+    caller?: CapCaller
+  }): Promise<readonly WireFrame[]> {
     const ids = await this.deps.collections.listFrameIds(input.collectionId)
-    return this.deps.retrain.toWireFrames(await this.deps.frames.getMany(ids))
+    const frames = await this.deps.frames.getMany(ids)
+    return this.deps.retrain.toWireFrames(
+      frames.filter((frame) => callerMayView(input.caller, frame.deviceId)),
+    )
   }
 
   private async storeStill(

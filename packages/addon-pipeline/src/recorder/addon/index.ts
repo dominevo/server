@@ -24,14 +24,12 @@
 
 import { spawn as childProcessSpawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { createReadStream, promises as fs } from 'node:fs'
+import { promises as fs } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 // eslint-disable-next-line no-restricted-imports -- createFileDataPlaneHandler / Range helpers are the battle-tested static file-serving primitives (Range/content-type/traversal) the stream-broker embed (this same bundle) also reuses; build-time serving utils, not a runtime addon coupling.
 import {
-  contentTypeFor,
   createFileDataPlaneHandler,
-  parseRangeHeader,
   startEventLoopStallMonitor,
 } from '@dominevo/server/system/addon-utils'
 import {
@@ -137,6 +135,7 @@ export const customActions = {
 }
 
 import { createRecordingConfigMirror, type RecordingConfigMirror } from './config-mirror.js'
+import { createExportDownloadHandler } from './export-download-handler.js'
 import { ExportEngine } from './export-engine.js'
 import { type ExportJanitorDeps, markDownloaded, sweepExpiredExports } from './export-janitor.js'
 import { reconcileInterruptedExports } from './export-reconcile.js'
@@ -438,8 +437,6 @@ const EMPTY_ARCHIVE_ACCOUNTING: Accounting = {
 }
 /** Grace after a completed download before a `deleteAfterDownload` file is removed. */
 const EXPORT_DELETE_GRACE_MS = 60_000
-/** Only `.mp4` export ids matching this shape are servable (traversal guard). */
-const EXPORT_FILENAME_RE = /^([A-Za-z0-9][A-Za-z0-9_-]*)\.mp4$/
 
 /** Floor on the span a measured byte RATE may be extrapolated from: a camera
  *  five minutes old would otherwise report an absurd daily rate. */
@@ -1689,8 +1686,6 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       },
       now: () => Date.now(),
       newId: () => randomUUID(),
-      // No per-call caller identity reaches a cap provider (methods receive only
-      // `input`), so the audit field records the addon principal.
       createdBy: () => 'operator',
       outPath: exportOutPath,
       removeFile: removeExportFile,
@@ -1726,7 +1721,8 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
     // onHubReachable misses the pull and the `/addon/recorder/playback/*` route
     // never registers. The handler's `getRoots` is lazy (locations resolve at
     // request time, in onHubReachable), so serving early is safe. The hub
-    // authenticates (admin) + reverse-proxies to our localhost listener.
+    // authenticates, asks for the camera's access, and reverse-proxies to our
+    // localhost listener.
     try {
       // The directory answers from memory on the SAME prefix as the segment
       // bytes — one plane, one credential path — and everything else falls
@@ -1739,13 +1735,14 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
         },
         createFileDataPlaneHandler({ getRoots: () => this.playbackRoots() }),
       )
-      // `viewer`, not `admin`: any logged-in viewer plays recordings (same
-      // reach as live), and a `<video src>`/scrub `fetch` can only carry a
-      // same-origin cookie (no Bearer header) — the embed sets `dominevo_session`
-      // from its injected token so these sub-resource requests authenticate.
+      // `viewer`, not `admin`: a viewer plays the recordings of the cameras they
+      // hold, which `deviceGate` asks per request. A `<video src>`/scrub `fetch`
+      // can only carry a same-origin cookie (no Bearer header) — the embed sets
+      // `dominevo_session` from its injected token so these requests authenticate.
       const served = await this.ctx.dataPlane?.serve({
         prefix: PLAYBACK_PREFIX,
         access: 'viewer',
+        deviceGate: 'recording',
         handler,
       })
       // CLIENT URL = the hub reverse-proxy path `/addon/<addonId>/<prefix>`, NOT
@@ -1792,6 +1789,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       const served = await this.ctx.dataPlane?.serve({
         prefix: STILL_PREFIX,
         access: 'viewer',
+        deviceGate: 'recording',
         handler: (req, res) => this.serveStill(stillService, req, res),
       })
       this.ctx.logger.info('recorder still data-plane served', {
@@ -1814,7 +1812,28 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       const served = await this.ctx.dataPlane?.serve({
         prefix: EXPORTS_PREFIX,
         access: 'viewer',
-        handler: (req, res) => this.serveExportDownload(exportsState, exportOutPath, req, res),
+        deviceGate: 'recording-export',
+        handler: createExportDownloadHandler({
+          record: (id) => getExportRecord(exportsState, id),
+          outPath: exportOutPath,
+          logger: this.ctx.logger.child('export'),
+          onDownloaded: (id) => {
+            void markDownloaded(
+              id,
+              Date.now(),
+              this.exportJanitorDeps(),
+              (fn, ms) => {
+                const t = setTimeout(fn, ms)
+                t.unref?.()
+              },
+              EXPORT_DELETE_GRACE_MS,
+            ).catch((err: unknown) => {
+              this.ctx.logger.warn('recorder: markDownloaded failed', {
+                meta: { exportId: id, error: errMsg(err) },
+              })
+            })
+          },
+        }),
       })
       this.ctx.logger.info('recorder exports data-plane served', {
         meta: {
@@ -3790,106 +3809,5 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
   private resolveSegmentAbsPath(row: LowSegmentRow): string {
     const loc = requireReadableLocation(this.resolvedLocations, row.locationId, 'recorder scrub')
     return path.join(loc.root, row.path)
-  }
-
-  /**
-   * Dedicated export MP4 download handler. Resolves `<exportId>.mp4` to a `ready`
-   * row's file (traversal-guarded by the id regex + the exact stored path),
-   * streams it with HTTP `Range`, and — when the FINAL byte of a full-file GET is
-   * flushed — records the download so `deleteAfterDownload` can reclaim the file.
-   */
-  private async serveExportDownload(
-    state: RecordingExportsState,
-    outPath: (rec: ExportRecord) => string,
-    req: IncomingMessage,
-    res: ServerResponse,
-  ): Promise<void> {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405).end()
-      return
-    }
-    const urlPath = (req.url ?? '/').split('?')[0] ?? '/'
-    const match = EXPORT_FILENAME_RE.exec(urlPath.replace(/^\/+/, ''))
-    if (!match) {
-      res.writeHead(404).end()
-      return
-    }
-    const exportId = match[1]!
-    const rec = await getExportRecord(state, exportId)
-    if (!rec || rec.state !== 'ready') {
-      res.writeHead(404).end()
-      return
-    }
-    let absPath: string
-    try {
-      absPath = outPath(rec)
-    } catch {
-      // The exports location is not resolved — refusal, not absence (D341).
-      res.writeHead(503).end()
-      return
-    }
-    let size: number
-    try {
-      const st = await fs.stat(absPath)
-      if (!st.isFile()) {
-        res.writeHead(404).end()
-        return
-      }
-      size = st.size
-    } catch {
-      res.writeHead(404).end()
-      return
-    }
-
-    const baseHeaders: Record<string, string> = {
-      'content-type': contentTypeFor(absPath),
-      'accept-ranges': 'bytes',
-      'cache-control': 'no-cache',
-    }
-    const range = parseRangeHeader(req.headers.range, size)
-    // The download counts as complete once the final byte is delivered: a full
-    // GET, or a range whose end reaches the last byte.
-    const servesFinalByte = range ? range.end === size - 1 : true
-    const recordDownloadOnFinish = (): void => {
-      if (req.method !== 'GET' || !servesFinalByte) return
-      res.once('finish', () => {
-        void markDownloaded(
-          exportId,
-          Date.now(),
-          this.exportJanitorDeps(),
-          (fn, ms) => {
-            const t = setTimeout(fn, ms)
-            t.unref?.()
-          },
-          EXPORT_DELETE_GRACE_MS,
-        ).catch((err: unknown) => {
-          this.ctx.logger.warn('recorder: markDownloaded failed', {
-            meta: { exportId, error: errMsg(err) },
-          })
-        })
-      })
-    }
-
-    if (range) {
-      res.writeHead(206, {
-        ...baseHeaders,
-        'content-range': `bytes ${range.start}-${range.end}/${size}`,
-        'content-length': String(range.end - range.start + 1),
-      })
-      if (req.method === 'HEAD') {
-        res.end()
-        return
-      }
-      recordDownloadOnFinish()
-      createReadStream(absPath, { start: range.start, end: range.end }).pipe(res)
-      return
-    }
-    res.writeHead(200, { ...baseHeaders, 'content-length': String(size) })
-    if (req.method === 'HEAD') {
-      res.end()
-      return
-    }
-    recordDownloadOnFinish()
-    createReadStream(absPath).pipe(res)
   }
 }

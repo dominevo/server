@@ -85,7 +85,20 @@ export interface CapCaller {
    * about a person reads it, one that is about a right does not. (`features` says it of anybody else.)
    */
   readonly interactive?: true
+  /**
+   * The devices whose media this very credential may view right now, stamped by the hub for a method
+   * that declares `callerReach`; absent for an administrator and on every other method. Read it
+   * through `callerMayView`, which refuses when the stamp is missing.
+   */
+  readonly viewableDevices?: readonly number[]
 }
+
+/**
+ * The media a `callerReach` method is about, and so the question the hub asks per device: detection
+ * pictures, recorded footage, detection events, or everything a playback session can play (footage and
+ * the camera's own clips).
+ */
+export type CallerReach = 'pictures' | 'recordings' | 'events' | 'playback'
 
 /**
  * Caller-identity requirement for a capability method.
@@ -242,6 +255,12 @@ export interface CapabilityMethodSchema<
    * Only declare it when the provider really handles the absence.
    */
   readonly systemCaller?: true
+  /**
+   * With `caller: 'required'`: the hub also stamps `caller.viewableDevices`, the devices whose
+   * media of this kind the credential may view. For a method whose rows belong to devices its input
+   * does not name.
+   */
+  readonly callerReach?: CallerReach
   /**
    * The operator-facing actions this method offers (D1050): what a step, a
    * remote button or the MCP can make a device do through it. Codegen
@@ -1748,6 +1767,8 @@ export interface CapabilityMethodOptions<
    * Only declare it when the provider really handles the absence.
    */
   readonly systemCaller?: true
+  /** See {@link CapabilityMethodSchema.callerReach}. */
+  readonly callerReach?: CallerReach
   /**
    * The operator-facing actions this method offers (D1050), typed against
    * its input: fixed `args` and `openArgs` keys are the input's own keys.
@@ -1820,6 +1841,7 @@ export function method<
     ...(options?.role !== undefined ? { role: options.role } : {}),
     ...(options?.caller !== undefined ? { caller: options.caller } : {}),
     ...(options?.systemCaller === true ? { systemCaller: true as const } : {}),
+    ...(options?.callerReach !== undefined ? { callerReach: options.callerReach } : {}),
     ...(options?.viaWrapper === true ? { viaWrapper: true as const } : {}),
     ...(options?.actions !== undefined ? { actions: options.actions } : {}),
     ...(options?.notOperatorFacing !== undefined

@@ -366,6 +366,11 @@ export class RetrainFrameStore {
     }
   }
 
+  /** The cameras that hold at least one copy, from the clock index: ids and counts, no rows. */
+  async devicesWithCopies(): Promise<readonly number[]> {
+    return [...(await this.ledger.histogramDevice()).keys()]
+  }
+
   /**
    * One corpus page in {@link compareCorpusNewestFirst} order. Reads the clock
    * prefix of the page (`offset + limit`), not every copy. `keep` drops rows

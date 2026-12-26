@@ -176,6 +176,22 @@ const callerCap = {
   },
 } as const satisfies CapabilityDefinition
 
+const reachCap = {
+  name: 'reach-fixture',
+  scope: 'system',
+  mode: 'singleton',
+  methods: {
+    getMedia: method(z.object({ rowId: z.string() }), z.array(z.unknown()), {
+      caller: 'required',
+      callerReach: 'pictures',
+    }),
+    suggest: method(z.object({ limit: z.number().optional() }), z.array(z.unknown()), {
+      caller: 'required',
+      callerReach: 'pictures',
+    }),
+  },
+} as const satisfies CapabilityDefinition
+
 type Router = Record<string, RecordedProcedure>
 
 function buildRouter(def: CapabilityDefinition, services: CapRouterServices): Router {
@@ -252,6 +268,54 @@ describe('caller: required — a person is stamped with the features the hub res
     router.listRules!.call({}, adminCtx)
     expect(calls[0]!.args[0]).toEqual({ caller: { userId: 'user-9', isAdmin: false } })
     expect(calls[1]!.args[0]).toEqual({ caller: { userId: 'user-7', isAdmin: true } })
+  })
+})
+
+// ── The devices a caller may view (planning#1644) ─────────────────────────
+
+describe('callerReach — the caller carries the devices the hub judged', () => {
+  const viewing = (devices: readonly number[]) => {
+    const { services, calls } = makeServices()
+    const asked: string[] = []
+    const viewableDevices: CapRouterServices['viewableDevices'] = (_ctx, reach) => {
+      asked.push(reach)
+      return devices
+    }
+    return { router: buildRouter(reachCap, { ...services, viewableDevices }), calls, asked }
+  }
+
+  it('stamps the list the hub judged, over one the client sent', () => {
+    const { router, calls, asked } = viewing([31])
+    router.getMedia!.call(
+      { rowId: 'r', caller: { userId: 'x', isAdmin: true, viewableDevices: [32] } },
+      viewerCtx,
+    )
+    expect(calls[0]!.args[0]).toEqual({
+      rowId: 'r',
+      caller: { userId: 'user-9', isAdmin: false, viewableDevices: [31] },
+    })
+    expect(asked).toEqual(['pictures'])
+  })
+
+  it('stamps no list on an administrator', () => {
+    const { router, calls, asked } = viewing([31])
+    router.getMedia!.call({ rowId: 'r' }, adminCtx)
+    expect(calls[0]!.args[0]).toEqual({ rowId: 'r', caller: { userId: 'user-7', isAdmin: true } })
+    expect(asked).toEqual([])
+  })
+
+  it('stamps an empty list when the server cannot judge', () => {
+    const { services, calls } = makeServices()
+    buildRouter(reachCap, services).getMedia!.call({ rowId: 'r' }, viewerCtx)
+    expect(calls[0]!.args[0]).toMatchObject({ caller: { viewableDevices: [] } })
+  })
+
+  it('still answers a call with no input at all', () => {
+    const { router, calls } = viewing([31])
+    router.suggest!.call(undefined, viewerCtx)
+    expect(calls[0]!.args[0]).toEqual({
+      caller: { userId: 'user-9', isAdmin: false, viewableDevices: [31] },
+    })
   })
 })
 

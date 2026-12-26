@@ -40,7 +40,6 @@ import {
   listHeldInstalls,
   loadOrCreateHubId,
   onSessionsRevoked,
-  proxyToUpstream,
   registerHttpsListener,
   registerLanHttpHandler,
   setNodeStreamDialHandler,
@@ -106,7 +105,7 @@ import { RunnerBootCheckService } from './core/runner-health/runner-boot-check'
 import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url'
 import { buildModelDistributorProvider } from './api/model-distributor.js'
 import { createNodeStreamsHub } from './api/node-streams/node-streams-hub.js'
-import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
+import { createDataPlaneServer } from './api/data-plane/serve-data-plane.js'
 import { registerRawBodyParsers } from './api/data-plane/raw-body-parsers.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
@@ -188,6 +187,8 @@ import {
   SESSION_ENDED_CLOSE_CODE,
   SESSION_ENDED_CLOSE_REASON,
 } from './auth/session-connections.js'
+import { createPersonReach } from './auth/open-media-reach.js'
+import { getOpenMediaReview, OPEN_MEDIA_REVIEW_MS } from './auth/open-media-review.js'
 import { buildAppRouter } from './api/trpc/trpc.router'
 import { trpcErrorDeviceTags } from './api/trpc/trpc-error-device-tags'
 import { loggedPathAndMessage } from './api/trpc/cut-text'
@@ -197,13 +198,8 @@ import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consu
 import {
   addonRouteCaller,
   authorizeAddonBearer,
-  deviceLimiterFor,
-  gateLiveMediaPlane,
-  mediaLimiterFor,
   TALK_MEDIA_RATE,
-  liveMediaRefusalReply,
   PUBLIC_PLANE_FAILURE_RATE,
-  guardPublicPlane,
   DEVICE_CREDENTIAL_RATE,
   LIVE_MEDIA_RATE,
 } from './auth/addon-route-auth.js'
@@ -1669,6 +1665,18 @@ async function bootstrap() {
       isDataPlanePath: (id, subPath) => dataPlaneRegistry.match(id, subPath) !== null,
       logger: addonGateLogger,
     })
+    const serveDataPlane = createDataPlaneServer({
+      verifier: addonVerifier,
+      lookup: () => makeDeviceScopeLookup(addonRegistry, null),
+      clientOf: (request) => clientKeyFromRequest(request, authNetwork),
+      limiters: {
+        publicPlane: publicPlaneLimiter,
+        deviceCredential: deviceCredentialLimiter,
+        live: liveMediaLimiter,
+        talk: talkMediaLimiter,
+      },
+      logger: addonGateLogger,
+    })
     fastify.all<{
       Params: { addonId: string; '*': string }
       Querystring: Record<string, string>
@@ -1701,123 +1709,7 @@ async function bootstrap() {
       // authenticates here, then pipes. Same origin/cert as the admin-ui.
       const dpMatch = dataPlaneRegistry.match(addonId, subPath)
       if (dpMatch) {
-        const access = dpMatch.endpoint.access
-        let principalHeaders = NO_CALLER_HEADERS
-        const publicRefusal = guardPublicPlane({
-          access,
-          limiter: publicPlaneLimiter,
-          plane: `${addonId}/${dpMatch.endpoint.prefix}`,
-          client: clientKeyFromRequest(request, authNetwork),
-          response: reply.raw,
-        })
-        if (publicRefusal !== null) {
-          return reply
-            .status(429)
-            .header('retry-after', String(publicRefusal.retryAfterSeconds))
-            .header('cache-control', 'no-store')
-            .header('x-live-refusal', 'rate-limited')
-            .send({ error: 'Too many requests' })
-        }
-        if (access !== 'public') {
-          const authHeader = request.headers.authorization
-          const cookieToken = request.cookies?.[SESSION_COOKIE]
-          if (!authHeader && !cookieToken) {
-            return reply.status(401).send({ error: 'Unauthorized' })
-          }
-          const token = authHeader ? authHeader.replace('Bearer ', '') : cookieToken!
-          // The ONE verifier and the ONE scope matcher, as on tRPC (D892). A
-          // share principal is admitted only by a plane that opted in to its
-          // kind, and its devices travel in headers the HUB sets — whatever
-          // the client sent under those names is dropped by the proxy.
-          const auth = await authorizeAddonBearer({
-            bearer: token,
-            verifier: addonVerifier,
-            target: {
-              addonId,
-              method,
-              access,
-              share: dpMatch.endpoint.share ?? [],
-              ...(dpMatch.endpoint.feature !== undefined
-                ? { feature: dpMatch.endpoint.feature }
-                : {}),
-              ...(dpMatch.endpoint.deviceExtension === true ? { deviceExtension: true } : {}),
-            },
-            facts: requestFacts(request),
-            logger: addonGateLogger,
-            // A live-media plane has its own bucket below; the 120/min of a device credential
-            // would cut a watch at one request per frame.
-            ...deviceLimiterFor(dpMatch.endpoint.deviceGate, deviceCredentialLimiter),
-          })
-          if (!auth.ok) {
-            if (auth.retryAfterSeconds !== undefined) {
-              reply.header('retry-after', String(auth.retryAfterSeconds))
-            }
-            if (dpMatch.endpoint.deviceGate !== undefined) {
-              // A live-media client acts on the reason: re-pair, refresh, or give up.
-              reply.header('cache-control', 'no-store')
-              reply.header(
-                'x-live-refusal',
-                auth.reason ??
-                  (auth.status === 429
-                    ? 'rate-limited'
-                    : auth.status === 403
-                      ? 'scope'
-                      : 'invalid'),
-              )
-            }
-            return reply.status(auth.status).send({
-              error: auth.error,
-              ...(auth.reason !== undefined ? { reason: auth.reason } : {}),
-            })
-          }
-          // The WebRTC check, per request, on the principal the verifier JUST returned.
-          const live = gateLiveMediaPlane({
-            deviceGate: dpMatch.endpoint.deviceGate,
-            principal: auth.principal,
-            rest: dpMatch.rest,
-            lookup: makeDeviceScopeLookup(addonRegistry, null),
-            limiter: mediaLimiterFor(dpMatch.endpoint.deviceGate, {
-              live: liveMediaLimiter,
-              talk: talkMediaLimiter,
-            }),
-            logger: addonGateLogger,
-            addonId,
-          })
-          if (live !== null && !live.ok) {
-            const refusal = liveMediaRefusalReply(live)
-            for (const [name, value] of Object.entries(refusal.headers)) reply.header(name, value)
-            return reply.status(refusal.status).send(refusal.body)
-          }
-          principalHeaders = callerHeadersOf(
-            auth.shareHeaders,
-            auth.principal,
-            dpMatch.endpoint.feature,
-          )
-        }
-        const qIdx = request.url.indexOf('?')
-        const queryString = qIdx >= 0 ? request.url.slice(qIdx) : ''
-        // Forward the FULL sub-path INCLUDING the prefix — the addon's facility
-        // multiplexes by prefix, so it strips the prefix itself. (`dpMatch.rest`
-        // is only used to pick the endpoint, not to rewrite the path.)
-        const upstreamPath = `/${forwardSubPath}${queryString}`
-        const replayBody = dataPlaneReplayBody(request.raw, request.body, addonGateLogger)
-        if (replayBody === null) {
-          return reply.status(500).send({ error: 'Request body could not be forwarded' })
-        }
-        // Take over the socket — `proxyToUpstream` drives the raw response.
-        reply.hijack()
-        proxyToUpstream({
-          baseUrl: dpMatch.endpoint.baseUrl,
-          secret: dpMatch.endpoint.secret,
-          principalHeaders,
-          upstreamPath,
-          clientReq: request.raw,
-          clientRes: reply.raw,
-          ...(replayBody !== undefined ? { replayBody } : {}),
-          ...(dpMatch.endpoint.frameable === true ? { frameable: true } : {}),
-          logger: addonGateLogger,
-        })
-        return
+        return serveDataPlane(request, reply, { addonId, match: dpMatch, forwardSubPath })
       }
 
       const match = addonRouteRegistry.matchRoute(method, fullPath)
@@ -1978,6 +1870,20 @@ async function bootstrap() {
         reason: event.reason,
       })
     })
+
+    // A change of grants reaches the media sessions that are already open.
+    const mediaReviewLogger = app.get(LoggingService).createLogger('open-media-review')
+    const personReach = createPersonReach({
+      users: () => addonRegistry.getCapabilityRegistry().getSingleton('user-management'),
+      fleet: () => addonRegistry.getPersistedDeviceList(),
+      lookup: makeDeviceScopeLookup(addonRegistry, null),
+    })
+    const openMedia = getOpenMediaReview()
+    openMedia.setLogger(mediaReviewLogger)
+    const mediaReviewTimer = setInterval(() => {
+      void openMedia.review(personReach, mediaReviewLogger).then(() => openMedia.prune())
+    }, OPEN_MEDIA_REVIEW_MS)
+    mediaReviewTimer.unref()
 
     applyWSSHandler({
       wss,

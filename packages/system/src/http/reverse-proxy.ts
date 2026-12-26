@@ -12,6 +12,7 @@
  */
 import {
   request as httpRequest,
+  type IncomingHttpHeaders,
   type IncomingMessage,
   type ServerResponse,
   type OutgoingHttpHeaders,
@@ -21,6 +22,7 @@ import {
   DATAPLANE_SECRET_HEADER,
   type IScopedLogger,
   isHubOwnedRequestHeader,
+  MEDIA_DEVICE_HEADER,
 } from '@dominevo/types'
 import {
   discardRequestBody,
@@ -28,6 +30,22 @@ import {
   type StartDiscardTimer,
 } from './discard-request-body.js'
 import { loggablePath } from './loggable-path.js'
+
+/** What the client is told in place of an answer the hub refused. */
+export interface AnswerRefusal {
+  readonly status: number
+  readonly headers: Readonly<Record<string, string>>
+  readonly body: string
+}
+
+/**
+ * Asked once per answer, with its status and headers and before any of it reaches the client:
+ * `null` relays it, a refusal replaces it. A judge that throws refuses the answer.
+ */
+export type AnswerJudge = (
+  status: number,
+  headers: Readonly<IncomingHttpHeaders>,
+) => AnswerRefusal | null
 
 export interface ReverseProxyOptions {
   /** Addon listener base, e.g. `http://127.0.0.1:54123`. */
@@ -54,6 +72,13 @@ export interface ReverseProxyOptions {
    * and CSP `frame-ancestors` are dropped and `frame-ancestors 'self'` set.
    */
   readonly frameable?: boolean
+  /** The plane's per-answer gate; absent for a plane that is judged on its address or not at all. */
+  readonly judgeAnswer?: AnswerJudge
+  /**
+   * The answer depends on who asked. It is never left storable by a shared cache, and a private
+   * one keys it on the credential.
+   */
+  readonly personal?: boolean
   /** Names a client that was cut because its request body outlived an early answer. */
   readonly logger?: IScopedLogger
   /** How far a request body is still taken after an early answer; {@link EARLY_ANSWER_DISCARD_LIMITS} when absent. */
@@ -78,6 +103,12 @@ export const EARLY_ANSWER_DISCARD_LIMITS: DiscardLimits = {
   // 256 MB carries a short clip sent where a picture was expected, at about 17 Mbit/s within
   // the two minutes. Past it the sender is cut: the bytes cost CPU only, but not without end.
   maxBytes: 256 * 1024 * 1024,
+}
+
+const UNJUDGED_ANSWER: AnswerRefusal = {
+  status: 500,
+  headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  body: JSON.stringify({ error: 'Internal server error' }),
 }
 
 const outliveKeepAlive = (): void => undefined
@@ -122,6 +153,8 @@ export function edgeOwnedResponseHeaders(
     if (value === undefined) continue
     const lower = name.toLowerCase()
     if (lower.startsWith('access-control-')) continue
+    // Between the addon and the hub only.
+    if (lower === MEDIA_DEVICE_HEADER) continue
     out[lower] = value
   }
   const edgeVary = clientRes.getHeader('vary')
@@ -138,6 +171,27 @@ export function edgeOwnedResponseHeaders(
     out['vary'] = merged.join(', ')
   }
   return out
+}
+
+/** What makes one request a person's and not another's: the bearer, or the session cookie. */
+const CREDENTIAL_HEADERS = ['Authorization', 'Cookie'] as const
+
+/** The headers of an answer that belongs to the person who asked, with the same lifetime. */
+export function personalResponseHeaders(headers: OutgoingHttpHeaders): OutgoingHttpHeaders {
+  const kept = String(headers['cache-control'] ?? '')
+    .split(',')
+    .map((d) => d.trim())
+    .filter((d) => d.length > 0 && !/^(public|private|s-maxage(=.*)?)$/i.test(d))
+  const vary = String(headers['vary'] ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0)
+  const known = new Set(vary.map((v) => v.toLowerCase()))
+  return {
+    ...headers,
+    'cache-control': ['private', ...kept].join(', '),
+    vary: [...vary, ...CREDENTIAL_HEADERS.filter((h) => !known.has(h.toLowerCase()))].join(', '),
+  }
 }
 
 /** Reverse-proxy one request to an addon data-plane listener. Fire-and-forget:
@@ -244,6 +298,21 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
     clientRes.end()
   }
 
+  const judged = (upRes: IncomingMessage): AnswerRefusal | null => {
+    if (opts.judgeAnswer === undefined) return null
+    try {
+      return opts.judgeAnswer(upRes.statusCode ?? 502, upRes.headers)
+    } catch (err: unknown) {
+      opts.logger?.warn('data-plane proxy: the answer could not be judged, refused', {
+        meta: {
+          error: err instanceof Error ? err.message : String(err),
+          path: loggablePath(clientReq.url),
+        },
+      })
+      return UNJUDGED_ANSWER
+    }
+  }
+
   const upstream = httpRequest(
     {
       protocol: base.protocol,
@@ -254,7 +323,21 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
       headers,
     },
     (upRes) => {
-      const upHeaders = edgeOwnedResponseHeaders(upRes, clientRes)
+      const refusal = judged(upRes)
+      if (refusal !== null) {
+        answered = true
+        upstream.destroy()
+        clientRes.writeHead(refusal.status, {
+          ...refusal.headers,
+          'content-length': Buffer.byteLength(refusal.body),
+          // The request body may still be arriving; this connection carries nothing else then.
+          ...(replayBody === undefined && !clientReq.complete ? { connection: 'close' } : {}),
+        })
+        clientRes.end(clientReq.method === 'HEAD' ? undefined : refusal.body)
+        return
+      }
+      const edgeHeaders = edgeOwnedResponseHeaders(upRes, clientRes)
+      const upHeaders = opts.personal === true ? personalResponseHeaders(edgeHeaders) : edgeHeaders
       clientRes.writeHead(
         upRes.statusCode ?? 502,
         opts.frameable === true ? frameableResponseHeaders(upHeaders) : upHeaders,

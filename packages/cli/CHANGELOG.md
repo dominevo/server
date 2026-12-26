@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue knows how to restore a dismissed device found on the network and how to list the found devices of one integration.
+- The API catalogue lists who asked for an export and which camera took a gallery cover.
 
 ## [0.1.94] - 2026-12-26
 

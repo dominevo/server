@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device found on the network that another integration already added is shown as already added and cannot be added twice; one whose integration is off cannot be added until it is turned on; dismissed devices can be restored.
+### Changed
+
+- Recorded footage, stills, clips, detection pictures and exports follow each person's camera access on every request; the People, Plates and export lists show the rows of the cameras a person may view.
+- Open media sessions follow a change of a person's cameras within 30 seconds.
+- A media session played from a named node follows a change of a person's cameras, and ends at sign-out, like one on the hub.
+- Who watches live, and which connections failed, are listed for the cameras a person may view.
 
 ## [0.1.226] - 2026-12-26
 

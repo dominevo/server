@@ -9,7 +9,12 @@
  */
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
 import { createAddonDataPlaneFacility, DataPlaneRegistry } from '@dominevo/server/system'
-import { type AddonDataPlaneEndpoint, dataPlaneCallerOf, type IScopedLogger } from '@dominevo/types'
+import {
+  type AddonDataPlaneEndpoint,
+  type DataPlaneDeviceGate,
+  dataPlaneCallerOf,
+  type IScopedLogger,
+} from '@dominevo/types'
 import WebSocket, { WebSocketServer } from 'ws'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -107,6 +112,8 @@ interface GateOptions {
   readonly gated: boolean
   /** Hand the handler the live-media deps (a gated endpoint without them is refused). */
   readonly deps: boolean
+  /** The gate the hub's registry holds for the endpoint, when not `live-media`. */
+  readonly registered?: DataPlaneDeviceGate
 }
 
 const CAM = 31
@@ -163,7 +170,13 @@ async function rig(options: {
       : base,
   )
   const registry = new DataPlaneRegistry()
-  registry.registerAddon('dash', endpoints)
+  const registered = options.gate?.registered
+  registry.registerAddon(
+    'dash',
+    registered === undefined
+      ? endpoints
+      : endpoints.map((endpoint) => ({ ...endpoint, deviceGate: registered })),
+  )
   const clock = { now: 1000 }
   const tickets = createSocketTicketStore(() => clock.now)
   const log = logger()
@@ -263,6 +276,26 @@ describe('addon websocket upgrade — a deviceGate plane (planning#1282)', () =>
 
   it('fails closed when the handler was built without the gate deps', async () => {
     const r = await rig({ websocket: true, gate: { gated: true, deps: false } })
+    const { status } = await connect(r.port, `/addon/dash/ui/${String(CAM)}/audio`, headers)
+    expect(status).toBe(404)
+    expect(r.seen).toHaveLength(0)
+  })
+
+  it('a recorded-media gate answers 403 to an address that names no camera (D1274)', async () => {
+    const r = await rig({
+      websocket: true,
+      gate: { gated: true, deps: true, registered: 'recording' },
+    })
+    const { status } = await connect(r.port, '/addon/dash/ui/audio', headers)
+    expect(status).toBe(403)
+    expect(r.seen).toHaveLength(0)
+  })
+
+  it('a gate judged on the answer never opens a socket, which has none (D1274)', async () => {
+    const r = await rig({
+      websocket: true,
+      gate: { gated: true, deps: true, registered: 'event-media' },
+    })
     const { status } = await connect(r.port, `/addon/dash/ui/${String(CAM)}/audio`, headers)
     expect(status).toBe(404)
     expect(r.seen).toHaveLength(0)

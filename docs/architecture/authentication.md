@@ -515,6 +515,22 @@ notification center) is declared `viewer`; there is no allowlist. The guard
 `authenticated` an explicit opt-in and checks the viewer app's calls when the
 `viewer/` checkout is present (it names itself in the report when it is not).
 
+### Recorded media and exports (D1274)
+
+`viewer` on a plane says that a person may sign in, not which cameras they see. Recorded media also
+declares a `deviceGate`: footage, stills, clips, detection pictures and exports follow the access to
+their camera on every request, with the question the API method asks
+([data planes](data-planes.md#recorded-media-asks-for-the-cameras-access-d1274)). An export belongs
+to the person who asked for it (`ExportRecord.requestedBy`): administrators reach every export,
+anybody else their own while they may view its camera, and an export with no requester is for
+administrators. The hub cuts the People, Plates and export lists to the caller's cameras
+(`gallery-row-projection.ts`).
+
+A method whose rows belong to cameras its input does not name declares `callerReach`. The hub stamps
+`caller.viewableDevices`, the devices this credential may view that media of, and the provider asks
+`callerMayView` (`packages/types/src/capabilities/caller-reach.ts`). A token is judged on its own
+reach, not on that of the person who minted it.
+
 ## Finding the hub for `dominevo login` (D838)
 
 **Naming a hub.** `dominevo login <host>` is `dominevo login --server <host>`

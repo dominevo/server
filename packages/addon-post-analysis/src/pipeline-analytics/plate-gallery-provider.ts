@@ -11,6 +11,8 @@
  */
 
 import {
+  callerMayView,
+  type CapCaller,
   type IPlateGalleryProvider,
   type IScopedLogger,
   type PipelineAnalyticsPlateGalleryChangedPayload,
@@ -75,6 +77,12 @@ interface VehicleSampleDrawing {
   readonly mediaId?: number
   readonly keyFrameMediaId?: number
   readonly plateBbox?: Plate['plateBbox']
+}
+
+/** A plate named by id, by a caller the hub verified; no caller is the system. */
+interface PlateRef {
+  readonly plateId: string
+  readonly caller?: CapCaller
 }
 
 export class PlateGalleryProvider implements IPlateGalleryProvider {
@@ -216,7 +224,8 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     return this.toPlateInfo(plate, nameMap, { includeCrops: false })
   }
 
-  async getPlateMedia(input: { plateId: string }): Promise<readonly GalleryMediaRow[]> {
+  async getPlateMedia(input: PlateRef): Promise<readonly GalleryMediaRow[]> {
+    if (!(await this.plateReached(input))) return []
     const media = await this.mediaStore.listByOwner('plate', input.plateId)
     return media.map((m) => toGalleryMediaRow(m, this.eventMediaPathPrefix()))
   }
@@ -239,10 +248,32 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     return Promise.all(limited.map((x) => this.toPlateInfo(x.p, nameMap, { includeCrops })))
   }
 
+  /** Whether the caller views the camera of the plate they name; the system reaches every plate. */
+  private async plateReached({ plateId, caller }: PlateRef): Promise<boolean> {
+    if (caller === undefined || caller.isAdmin) return true
+    const plate = await this.plateStore.get(plateId)
+    if (plate === null) return false
+    if (callerMayView(caller, plate.deviceId)) return true
+    this.logRefused(plate.deviceId, caller, { plateId })
+    return false
+  }
+
+  private logRefused(
+    deviceId: number | undefined,
+    caller: CapCaller | undefined,
+    row: Readonly<Record<string, string>>,
+  ): void {
+    this.logger.warn('plate gallery: row refused, its camera is not one the caller views', {
+      ...(deviceId !== undefined ? { tags: { deviceId } } : {}),
+      meta: { ...row, userId: caller?.userId },
+    })
+  }
+
   async suggestPlateClusters(input?: {
     maxDistance?: number
     minClusterSize?: number
     limit?: number
+    caller?: CapCaller
   }): Promise<
     readonly {
       plateIds: readonly string[]
@@ -254,7 +285,9 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
   > {
     const maxDistance = input?.maxDistance ?? 1
     const minClusterSize = input?.minClusterSize ?? 2
-    const all = await this.plateStore.listAllRecentPlates({})
+    const all = (await this.plateStore.listAllRecentPlates({})).filter((p) =>
+      callerMayView(input?.caller, p.deviceId),
+    )
     const clusters = clusterByText(
       all.map((p) => ({ id: p.id, text: p.text })),
       maxDistance,
@@ -262,7 +295,8 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     return input?.limit !== undefined ? clusters.slice(0, input.limit) : clusters
   }
 
-  async correctPlateText(input: { plateId: string; text: string }): Promise<void> {
+  async correctPlateText(input: PlateRef & { text: string }): Promise<void> {
+    if (!(await this.plateReached(input))) return
     const plate = await this.plateStore.get(input.plateId)
     await this.plateStore.update(input.plateId, {
       text: normalizePlate(input.text),
@@ -279,7 +313,8 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     }
   }
 
-  async deletePlate(input: { plateId: string }): Promise<void> {
+  async deletePlate(input: PlateRef): Promise<void> {
+    if (!(await this.plateReached(input))) return
     const plate = await this.plateStore.get(input.plateId)
     if (plate?.assigned) await this.unassignPlate({ plateId: input.plateId })
     await this.plateStore.delete(input.plateId)
@@ -315,12 +350,14 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
         const media = await this.mediaStore.getById(coverKey)
         if (media) coverBase64 = media.base64
       }
+      const coverDeviceId = coverKey != null ? await this.mediaStore.cameraOf(coverKey) : null
       result.push({
         id: r.id,
         name: r.name,
         sampleCount: r.sampleCount,
         ...(coverKey != null ? { coverMediaId: coverKey } : {}),
         ...(coverBase64 !== undefined ? { coverBase64 } : {}),
+        ...(coverDeviceId !== null ? { coverDeviceId } : {}),
       })
     }
     return result
@@ -393,7 +430,11 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     }
   }
 
-  async moveVehicleSample(input: { sampleId: string; toVehicleId: string }): Promise<void> {
+  async moveVehicleSample(input: {
+    sampleId: string
+    toVehicleId: string
+    caller?: CapCaller
+  }): Promise<void> {
     const target = (await this.vehicleStore.listVehicles()).find((v) => v.id === input.toVehicleId)
     if (target === undefined) {
       throw userError(
@@ -402,7 +443,8 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
         `Unknown vehicle: ${input.toVehicleId}`,
       )
     }
-    const sample = await this.vehicleStore.getSample(input.sampleId)
+    const stored = await this.vehicleStore.getSample(input.sampleId)
+    const sample = stored !== null && this.sampleReached(stored, input.caller) ? stored : null
     if (sample === null) {
       throw userError(
         'gallery.unknown-sample',
@@ -502,18 +544,33 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     })
   }
 
-  async removeVehicleSample(input: { vehicleId: string; sampleId: string }): Promise<void> {
+  private sampleReached(
+    sample: Pick<VehicleSampleListItem, 'id' | 'deviceId'>,
+    caller: CapCaller | undefined,
+  ): boolean {
+    if (callerMayView(caller, sample.deviceId)) return true
+    this.logRefused(sample.deviceId, caller, { sampleId: sample.id })
+    return false
+  }
+
+  async removeVehicleSample(input: {
+    vehicleId: string
+    sampleId: string
+    caller?: CapCaller
+  }): Promise<void> {
     const samples = await this.vehicleStore.listSamples(input.vehicleId)
     const sample = samples.find((s) => s.id === input.sampleId)
+    if (sample === undefined && input.caller !== undefined) return
+    if (sample !== undefined && !this.sampleReached(sample, input.caller)) return
     if (sample?.mediaId) await this.mediaStore.deleteById(sample.mediaId)
     await this.vehicleStore.removeSample(input.vehicleId, input.sampleId)
   }
 
   // ── Assign / unassign (transcription of assignFace/unassignFace) ──────
 
-  async assignPlate(input: { plateId: string; vehicleId: string }): Promise<void> {
+  async assignPlate(input: PlateRef & { vehicleId: string }): Promise<void> {
     const { plateId, vehicleId } = input
-    const plate = await this.plateStore.get(plateId)
+    const plate = (await this.plateReached(input)) ? await this.plateStore.get(plateId) : null
     if (!plate) throw new Error(`PlateGalleryProvider.assignPlate: plate not found: ${plateId}`)
 
     // 0. Reassign case — remove the prior sample + clear stale mediaId first.
@@ -605,9 +662,9 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
     this.safeEmitPlateGalleryChanged({ deviceId: current.deviceId, plateId, kind: 'assigned' })
   }
 
-  async unassignPlate(input: { plateId: string }): Promise<void> {
+  async unassignPlate(input: PlateRef): Promise<void> {
     const { plateId } = input
-    const plate = await this.plateStore.get(plateId)
+    const plate = (await this.plateReached(input)) ? await this.plateStore.get(plateId) : null
     if (!plate) throw new Error(`PlateGalleryProvider.unassignPlate: plate not found: ${plateId}`)
     const owningVehicleId = plate.recognizedVehicleId
 
@@ -638,12 +695,13 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
   async assignPlates(input: {
     plateIds: readonly string[]
     vehicleId: string
+    caller?: CapCaller
   }): Promise<{ assigned: number; failed: readonly string[] }> {
     let assigned = 0
     const failed: string[] = []
     for (const plateId of input.plateIds) {
       try {
-        await this.assignPlate({ plateId, vehicleId: input.vehicleId })
+        await this.assignPlate({ plateId, vehicleId: input.vehicleId, caller: input.caller })
         assigned += 1
       } catch {
         failed.push(plateId)
@@ -654,12 +712,13 @@ export class PlateGalleryProvider implements IPlateGalleryProvider {
 
   async unassignPlates(input: {
     plateIds: readonly string[]
+    caller?: CapCaller
   }): Promise<{ unassigned: number; failed: readonly string[] }> {
     let unassigned = 0
     const failed: string[] = []
     for (const plateId of input.plateIds) {
       try {
-        await this.unassignPlate({ plateId })
+        await this.unassignPlate({ plateId, caller: input.caller })
         unassigned += 1
       } catch {
         failed.push(plateId)

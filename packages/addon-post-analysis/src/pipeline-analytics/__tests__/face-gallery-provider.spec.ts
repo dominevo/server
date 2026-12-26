@@ -236,6 +236,8 @@ describe('FaceGalleryProvider — identity CRUD', () => {
     const grace = (await provider.listIdentities()).find((i) => i.id === id.id)
     expect(grace?.coverMediaId).toBe(mediaId)
     expect(grace?.coverBase64).toBeUndefined()
+    // The hub cuts the cover by this camera for a person who does not hold it (D1274).
+    expect(grace?.coverDeviceId).toBe(99)
 
     // OPT-IN: the bytes are still reachable by asking for them by name.
     const inlined = (await provider.listIdentities({ includeCrops: true })).find(
@@ -1559,5 +1561,116 @@ describe('FaceGalleryProvider — removing a sample a buffered face was enrolled
     const [after] = (await h.identityStore.listIdentities()).filter((i) => i.id === identity.id)
     expect(after?.sampleCount).toBe(1)
     expect(await h.identityStore.listSamples(identity.id)).toHaveLength(1)
+  })
+})
+
+describe('FaceGalleryProvider — rows by id ask for the camera of the row', () => {
+  const OWN = { userId: 'ann', isAdmin: false, viewableDevices: [7] } as const
+  const OTHER = { userId: 'bob', isAdmin: false, viewableDevices: [8] } as const
+  const ADMIN = { userId: 'root', isAdmin: true } as const
+
+  async function world() {
+    const h = await makeProviderWithSpies()
+    const add = async (id: string, deviceId: number) => {
+      const mediaId = await h.mediaStore.put({
+        deviceId,
+        ownerKind: 'face',
+        ownerId: id,
+        kind: 'crop',
+        timestamp: 1,
+        data: Buffer.from([1]),
+      })
+      await h.faceStore.insert({
+        id,
+        deviceId,
+        trackId: id,
+        timestamp: 1,
+        embedding: [1, 0],
+        assigned: false,
+        mediaId,
+      })
+    }
+    await add('face-1', 7)
+    return { ...h, add, person: await h.provider.createIdentity({ name: 'Person' }) }
+  }
+
+  it('getFaceMedia answers a face out of reach as an unknown one', async () => {
+    const { provider } = await world()
+    for (const caller of [OWN, ADMIN, undefined]) {
+      expect(await provider.getFaceMedia({ faceId: 'face-1', caller })).toHaveLength(1)
+    }
+    expect(await provider.getFaceMedia({ faceId: 'face-1', caller: OTHER })).toEqual(
+      await provider.getFaceMedia({ faceId: 'nope', caller: OTHER }),
+    )
+  })
+
+  it('suggestFaceClusters reads the faces of the caller’s cameras only, before its bound', async () => {
+    const { provider, add } = await world()
+    await add('face-2', 7)
+    await add('face-3', 8)
+    await add('face-4', 8)
+    const ids = async (caller?: typeof OWN | typeof OTHER | typeof ADMIN) =>
+      (await provider.suggestFaceClusters({ caller, maxFacesScanned: 4 })).flatMap((c) =>
+        [...c.faceIds].sort(),
+      )
+    expect(await ids(OWN)).toEqual(['face-1', 'face-2'])
+    expect(await ids(OTHER)).toEqual(['face-3', 'face-4'])
+    expect(await ids(ADMIN)).toHaveLength(4)
+    const bounded = async (caller: typeof OWN | typeof OTHER) =>
+      (await provider.suggestFaceClusters({ caller, maxFacesScanned: 2 })).flatMap((c) => c.faceIds)
+    expect([(await bounded(OWN)).length, (await bounded(OTHER)).length]).toEqual([2, 2])
+    const none = { userId: 'eve', isAdmin: false }
+    expect(await provider.suggestFaceClusters({ caller: none })).toEqual([])
+  })
+
+  it('a change by id leaves a face out of reach as it was, answered as an unknown one', async () => {
+    const { provider, faceStore, person } = await world()
+    const faceId = 'face-1'
+    const before = await faceStore.get(faceId)
+    const caller = OTHER
+    const outcome = async (call: Promise<unknown>) =>
+      call.then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error: String(error).replace(faceId, 'nope') }),
+      )
+    const same = async (run: (id: string) => Promise<unknown>) => {
+      const refused = await outcome(run(faceId))
+      expect(refused).toEqual(await outcome(run('nope')))
+    }
+    await same((id) => provider.deleteFace({ faceId: id, caller }))
+    await same((id) => provider.assignFace({ faceId: id, identityId: person.id, caller }))
+    await same((id) => provider.unassignFace({ faceId: id, caller }))
+    const batch = { faceIds: [faceId], caller }
+    expect(await provider.assignFaces({ ...batch, identityId: person.id })).toEqual({
+      assigned: 0,
+      failed: [faceId],
+    })
+    expect(await provider.unassignFaces(batch)).toEqual({ unassigned: 0, failed: [faceId] })
+    expect(await faceStore.get(faceId)).toEqual(before)
+  })
+
+  it('a sample moves or goes only for the holder of its camera; a photograph has none', async () => {
+    const { provider, identityStore, person } = await world()
+    const other = await provider.createIdentity({ name: 'Other' })
+    await provider.assignFace({ faceId: 'face-1', identityId: person.id, caller: OWN })
+    const sampleId = (await identityStore.listSamples(person.id))[0]!.id
+    const move = { sampleId, toIdentityId: other.id }
+    await expect(provider.moveIdentitySample({ ...move, caller: OTHER })).rejects.toMatchObject({
+      i18nCode: 'gallery.unknown-sample',
+    })
+    await provider.removeSample({ identityId: person.id, sampleId, caller: OTHER })
+    expect(await identityStore.listSamples(person.id)).toHaveLength(1)
+    await provider.moveIdentitySample({ ...move, caller: OWN })
+    await provider.removeSample({ identityId: other.id, sampleId, caller: OWN })
+    expect(await identityStore.listSamples(other.id)).toHaveLength(0)
+
+    const photo = await identityStore.addSample({
+      identityId: person.id,
+      embedding: [0.7, 0.8],
+      modelId: 'arcface-r100',
+      source: 'photo',
+    })
+    await provider.removeSample({ identityId: person.id, sampleId: photo.id, caller: OTHER })
+    expect(await identityStore.listSamples(person.id)).toHaveLength(0)
   })
 })

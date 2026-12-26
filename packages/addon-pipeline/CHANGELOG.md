@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An Echo live view that starts losing packets no longer freezes under its own re-sent video: re-sends are limited and keyframes are spread over time
 - A live view the hub re-encodes no longer receives the camera's original stream after a picture loss: it gets the re-encoded keyframe
+### Changed
+
+- An export belongs to the person who asked for it: administrators see every export, everybody else their own while they may view its camera.
+- Recorded footage and stills ask for the camera's access. Update the server first.
+- Exports and recorded playback on a live session follow the cameras the caller may view.
 
 ## [0.1.36] - 2026-12-25
 

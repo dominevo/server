@@ -17,7 +17,14 @@ const real: WebrtcClientNetwork = {
   via: 'proxy',
   host: 'hub.example.com',
 }
-const offer: HandleOfferInput = { deviceId: 5, sdpOffer: 'v=0', clientNetwork: forged }
+const CALLER = { userId: 'u-1', isAdmin: true } as const
+
+const offer: HandleOfferInput = {
+  caller: CALLER,
+  deviceId: 5,
+  sdpOffer: 'v=0',
+  clientNetwork: forged,
+}
 
 describe('enrichInputWithClientNetwork', () => {
   it("the server's reading always wins over a client-sent value", () => {

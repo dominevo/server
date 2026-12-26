@@ -1,4 +1,4 @@
-import { makeSourceBrokerId, rankStreams } from '@dominevo/types'
+import { type CapCaller, makeSourceBrokerId, rankStreams } from '@dominevo/types'
 import type {
   CameraStream,
   ProfileSlot,
@@ -590,6 +590,8 @@ export class WebrtcSessionProvider {
      * `label`, `userId`, and `sessionId` when known.
      */
     consumerAttribution?: BrokerConsumerAttribution
+    /** Stamped by the hub; absent on a call from inside the system. */
+    caller?: CapCaller
   }): Promise<{ sessionId: string; sdpOffer: string }> {
     const streamId = this.resolveTargetToStreamId(input.deviceId, input.target)
     const camStreamId = this.resolveCamStreamId(input.deviceId, input.target)
@@ -604,6 +606,7 @@ export class WebrtcSessionProvider {
         ...(input.consumerAttribution !== undefined
           ? { consumerAttribution: input.consumerAttribution }
           : {}),
+        ...(input.caller !== undefined ? { caller: input.caller } : {}),
       })
     } catch (err) {
       await this.disposeRemoteBrokerAdapterOnDelegateFailure(streamId)
@@ -657,6 +660,8 @@ export class WebrtcSessionProvider {
     talkback?: boolean
     /** SERVER-INJECTED request facts, for the connect diagnosis. */
     clientNetwork?: WebrtcClientNetwork
+    /** Stamped by the hub; absent on a call from inside the system. */
+    caller?: CapCaller
   }): Promise<{ sessionId: string; sdpAnswer: string }> {
     // Default to adaptive: client-offer callers (Alexa, WHEP) don't
     // know about our profile slot model; they just want "give me a
@@ -688,6 +693,7 @@ export class WebrtcSessionProvider {
         ...(input.consumerAttribution !== undefined
           ? { consumerAttribution: input.consumerAttribution }
           : {}),
+        ...(input.caller !== undefined ? { caller: input.caller } : {}),
       })
     } catch (err) {
       await this.disposeRemoteBrokerAdapterOnDelegateFailure(streamId)

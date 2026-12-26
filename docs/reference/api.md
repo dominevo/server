@@ -3629,15 +3629,15 @@
 
 ### `face-gallery` → `faceGallery.*`
 
-- **Source:** `packages/types/src/capabilities/face-gallery.cap.ts:217`
+- **Source:** `packages/types/src/capabilities/face-gallery.cap.ts:230`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IFaceGalleryProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| listIdentities | `faceGallery.listIdentities` | query | protected | `{ includeCrops?: boolean }?` | `({ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string })[]` |
-| createIdentity | `faceGallery.createIdentity` | mutation | admin | `{ name: string }` | `{ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string }` |
+| listIdentities | `faceGallery.listIdentities` | query | protected | `{ includeCrops?: boolean }?` | `({ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string; coverDeviceId?: number })[]` |
+| createIdentity | `faceGallery.createIdentity` | mutation | admin | `{ name: string }` | `{ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string; coverDeviceId?: number }` |
 | renameIdentity | `faceGallery.renameIdentity` | mutation | admin | `{ id: string; name: string }` | `void` |
 | deleteIdentity | `faceGallery.deleteIdentity` | mutation | admin | `{ id: string }` | `void` |
 | listIdentitySamples | `faceGallery.listIdentitySamples` | query | protected | `{ identityId: string }` | `({ id: string; source: "detected" \| "photo"; addedAt: number; deviceId?: number; base64?: string; mediaId?: number; keyFrameMediaId?: number; faceBbox?: BoundingBoxSchema })[]` |
@@ -3652,7 +3652,7 @@
 | deleteFace | `faceGallery.deleteFace` | mutation | admin | `{ faceId: string }` | `void` |
 | assignFaces | `faceGallery.assignFaces` | mutation | admin | `{ faceIds: string[]; identityId: string }` | `{ assigned: number; failed: string[] }` |
 | unassignFaces | `faceGallery.unassignFaces` | mutation | admin | `{ faceIds: string[] }` | `{ unassigned: number; failed: string[] }` |
-| suggestFaceClusters | `faceGallery.suggestFaceClusters` | query | protected | `{ threshold?: number; minClusterSize?: number; maxClusters?: number; limit?: number; maxFacesScanned?: number }?` | `({ faceIds: string[]; representativeFaceId: string; size: number; cohesion: number })[]` |
+| suggestFaceClusters | `faceGallery.suggestFaceClusters` | query | protected | `{ threshold?: number; minClusterSize?: number; maxClusters?: number; limit?: number; maxFacesScanned?: number }` | `({ faceIds: string[]; representativeFaceId: string; size: number; cohesion: number })[]` |
 
 ### `failure-contribution` → `failureContribution.*`
 
@@ -5488,7 +5488,7 @@
 
 ### `plate-gallery` → `plateGallery.*`
 
-- **Source:** `packages/types/src/capabilities/plate-gallery.cap.ts:122`
+- **Source:** `packages/types/src/capabilities/plate-gallery.cap.ts:135`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPlateGalleryProvider`
@@ -5499,11 +5499,11 @@
 | getPlateByTrack | `plateGallery.getPlateByTrack` | query | protected | `{ deviceId: number; trackId: string }` | `{ plateId: string; deviceId: number; trackId: string; timestamp: number; text: string; score: number; corrected: boolean; recognizedVehicleId?: string; vehicleName?: string; assigned: boolean; plateBbox?: BoundingBoxSchema; keyFrameMediaId?: number; base64?: string; cropUrl?: string; cropMissReason?: string } \| null` |
 | getPlateMedia | `plateGallery.getPlateMedia` | query | protected | `{ plateId: string }` | `({ mediaId: number; kind: string; url: string; sizeBytes: number; timestamp: number })[]` |
 | searchPlates | `plateGallery.searchPlates` | query | protected | `{ text: string; maxDistance?: number; limit?: number; includeCrops?: boolean }` | `({ plateId: string; deviceId: number; trackId: string; timestamp: number; text: string; score: number; corrected: boolean; recognizedVehicleId?: string; vehicleName?: string; assigned: boolean; plateBbox?: BoundingBoxSchema; keyFrameMediaId?: number; base64?: string; cropUrl?: string; cropMissReason?: string })[]` |
-| suggestPlateClusters | `plateGallery.suggestPlateClusters` | query | protected | `{ maxDistance?: number; minClusterSize?: number; limit?: number }?` | `({ plateIds: string[]; representativePlateId: string; representativeText: string; size: number; cohesion: number })[]` |
+| suggestPlateClusters | `plateGallery.suggestPlateClusters` | query | protected | `{ maxDistance?: number; minClusterSize?: number; limit?: number }` | `({ plateIds: string[]; representativePlateId: string; representativeText: string; size: number; cohesion: number })[]` |
 | correctPlateText | `plateGallery.correctPlateText` | mutation | admin | `{ plateId: string; text: string }` | `void` |
 | deletePlate | `plateGallery.deletePlate` | mutation | admin | `{ plateId: string }` | `void` |
-| listVehicles | `plateGallery.listVehicles` | query | protected | `{ includeCrops?: boolean }?` | `({ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string })[]` |
-| createVehicle | `plateGallery.createVehicle` | mutation | admin | `{ name: string }` | `{ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string }` |
+| listVehicles | `plateGallery.listVehicles` | query | protected | `{ includeCrops?: boolean }?` | `({ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string; coverDeviceId?: number })[]` |
+| createVehicle | `plateGallery.createVehicle` | mutation | admin | `{ name: string }` | `{ id: string; name: string; sampleCount: number; coverMediaId?: number; coverBase64?: string; coverDeviceId?: number }` |
 | renameVehicle | `plateGallery.renameVehicle` | mutation | admin | `{ id: string; name: string }` | `void` |
 | deleteVehicle | `plateGallery.deleteVehicle` | mutation | admin | `{ id: string }` | `void` |
 | listVehicleSamples | `plateGallery.listVehicleSamples` | query | protected | `{ vehicleId: string }` | `({ id: string; text: string; score: number; addedAt: number; deviceId?: number; base64?: string; mediaId?: number; keyFrameMediaId?: number; plateBbox?: BoundingBoxSchema })[]` |
@@ -5739,7 +5739,7 @@
 
 ### `recording-export` → `recordingExport.*`
 
-- **Source:** `packages/types/src/capabilities/recording-export.cap.ts:534`
+- **Source:** `packages/types/src/capabilities/recording-export.cap.ts:539`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IRecordingExportProvider`
@@ -6585,7 +6585,7 @@
 
 ### `vector-store` → `vectorStore.*`
 
-- **Source:** `packages/types/src/capabilities/vector-store.cap.ts:316`
+- **Source:** `packages/types/src/capabilities/vector-store.cap.ts:318`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `IVectorStoreProvider`

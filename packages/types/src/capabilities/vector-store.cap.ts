@@ -82,13 +82,15 @@ export type VectorMetadata = z.infer<typeof VectorMetadataSchema>
 /**
  * Prefilter applied BEFORE ranking.
  *
- * `equals` and `between` are ANDed. A backend that cannot push a clause down
+ * `equals`, `between` and `in` (one of a list; an empty list matches nothing) are ANDed.
+ * A backend that cannot push a clause down
  * must still apply it — a filter that is silently ignored returns results the
  * caller will treat as matches.
  */
 export const VectorFilterSchema = z.object({
   equals: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   between: z.record(z.string(), z.tuple([z.number(), z.number()])).optional(),
+  in: z.record(z.string(), z.array(z.number().int()).readonly()).optional(),
 })
 export type VectorFilter = z.infer<typeof VectorFilterSchema>
 

@@ -17,6 +17,8 @@
 
 import {
   classifyRetrainReview,
+  callerMayView,
+  type CapCaller,
   type IScopedLogger,
   type MediaFileKind,
   type MediaFileRef,
@@ -281,12 +283,14 @@ export class RetrainService {
   async listStaging(input: {
     deviceIds?: readonly number[]
     limit?: number
+    caller?: CapCaller
   }): Promise<readonly RetrainTrack[]> {
     const limit = input.limit ?? DEFAULT_STAGING_LIMIT
-    const devices =
+    const asked =
       input.deviceIds !== undefined && input.deviceIds.length > 0
         ? input.deviceIds
         : await this.deps.tracks.listDeviceIds()
+    const devices = asked.filter((deviceId) => callerMayView(input.caller, deviceId))
     const tracks: Track[] = []
     for (const deviceId of devices) {
       tracks.push(...(await this.deps.tracks.listStaging(deviceId, limit)))
@@ -318,12 +322,17 @@ export class RetrainService {
    * Index reads only. A candidate whose copy already exists is flagged, because
    * that is the one selection guaranteed to succeed regardless of what
    * retention did to the original.
+   *
+   * A track of a camera the caller may not view reads like one that does not exist. Its media rows
+   * name no camera, so the track does; the copies name their own.
    */
-  async listFrames(trackId: string): Promise<RetrainFrameList> {
-    const [media, copies] = await Promise.all([
-      this.deps.media.listTrackMedia(trackId),
+  async listFrames(trackId: string, caller?: CapCaller): Promise<RetrainFrameList> {
+    const reached = await this.trackReached(trackId, caller)
+    const [media, stored] = await Promise.all([
+      reached ? this.deps.media.listTrackMedia(trackId) : [],
       this.deps.frames.listByTrack(trackId),
     ])
+    const copies = stored.filter((copy) => callerMayView(caller, copy.deviceId))
     const copiedSources = new Set(copies.map((c) => c.sourceMediaId))
     const candidates = selectableRetrainFrames(media).map((c) => ({
       mediaId: c.mediaId,
@@ -333,12 +342,33 @@ export class RetrainService {
       copied: copiedSources.has(c.mediaId),
     }))
     const autoPick = autoPickRetrainFrame(media)
-    if (candidates.length === 0) await this.logNoAnnotatableFrame(trackId, media, copies.length)
+    if (reached && candidates.length === 0)
+      await this.logNoAnnotatableFrame(trackId, media, copies.length)
     return {
       candidates,
       copies: await this.toWireFrames(copies),
       ...(autoPick !== null ? { autoPickMediaId: autoPick.mediaId } : {}),
     }
+  }
+
+  /** Whether the caller may view the camera of a track; the system and administrators reach all. */
+  private async trackReached(trackId: string, caller: CapCaller | undefined): Promise<boolean> {
+    if (caller === undefined || caller.isAdmin) return true
+    const track = await this.deps.tracks.getPersistedByTrackId(trackId)
+    if (track !== null && callerMayView(caller, track.deviceId)) return true
+    if (track !== null) this.logRefused(track.deviceId, caller, { trackId })
+    return false
+  }
+
+  private logRefused(
+    deviceId: number,
+    caller: CapCaller | undefined,
+    row: Readonly<Record<string, string>>,
+  ): void {
+    this.deps.logger.warn('retrain: row refused, its camera is not one the caller views', {
+      tags: { deviceId },
+      meta: { ...row, userId: caller?.userId },
+    })
   }
 
   /**
@@ -630,12 +660,18 @@ export class RetrainService {
   }
 
   /** The copy's pixels plus its exact dimensions — the canvas needs both. */
-  async getFrameImage(frameId: string): Promise<{
+  async getFrameImage(
+    frameId: string,
+    caller?: CapCaller,
+  ): Promise<{
     base64: string
     width: number
     height: number
   }> {
-    const frame = await this.deps.frames.get(frameId)
+    const stored = await this.deps.frames.get(frameId)
+    const reached = stored !== null && callerMayView(caller, stored.deviceId)
+    if (stored !== null && !reached) this.logRefused(stored.deviceId, caller, { frameId })
+    const frame = reached ? stored : null
     if (frame === null) throw new Error(`retrain frame ${frameId} does not exist`)
     const bytes = await this.deps.frames.readFrame(frame)
     if (bytes === null) throw new Error(`retrain frame ${frameId} has no readable copy`)
@@ -765,12 +801,17 @@ export class RetrainService {
   async listAnnotations(input: {
     readonly trackId?: string
     readonly frameIds?: readonly string[]
+    readonly caller?: CapCaller
   }): Promise<readonly WireAnnotation[]> {
+    const reached = (row: { readonly deviceId: number }): boolean =>
+      callerMayView(input.caller, row.deviceId)
     if (input.trackId !== undefined && input.trackId !== '') {
-      return (await this.deps.annotations.listByTrack(input.trackId)).map(toWireAnnotation)
+      const rows = await this.deps.annotations.listByTrack(input.trackId)
+      return rows.filter(reached).map(toWireAnnotation)
     }
     if (input.frameIds !== undefined) {
-      return (await this.deps.annotations.listByFrames(input.frameIds)).map(toWireAnnotation)
+      const rows = await this.deps.annotations.listByFrames(input.frameIds)
+      return rows.filter(reached).map(toWireAnnotation)
     }
     throw new RetrainAnnotationError('listRetrainAnnotations needs a trackId or frameIds')
   }
@@ -956,8 +997,18 @@ export class RetrainService {
   /**
    * Paginated corpus list for the Frames grid. The page's copies only — see
    * `retrain-corpus-page-load.ts`. No JPEG.
+   *
+   * The caller's cameras go into the filter, so the total and the pages count what they may view.
    */
-  async listCorpusPage(filter: RetrainCorpusFilter): Promise<RetrainCorpusPage> {
+  async listCorpusPage(
+    filter: RetrainCorpusFilter,
+    caller?: CapCaller,
+  ): Promise<RetrainCorpusPage> {
+    const deviceIds = await this.corpusCameras(filter.deviceIds, caller)
+    // An empty list would read as "every camera" further down.
+    if (deviceIds !== undefined && deviceIds.length === 0) {
+      return { frames: [], total: 0, page: filter.page, pageSize: filter.pageSize }
+    }
     return loadRetrainCorpusPage(
       {
         frames: this.deps.frames,
@@ -965,9 +1016,20 @@ export class RetrainService {
         memberships: this.deps.memberships,
         logger: this.deps.logger,
       },
-      filter,
+      { ...filter, deviceIds: deviceIds === undefined ? undefined : [...deviceIds] },
       (copies) => this.toWireFrames(copies),
     )
+  }
+
+  /** The cameras a corpus page covers; `undefined` is every camera, an empty list is none. */
+  private async corpusCameras(
+    asked: readonly number[] | undefined,
+    caller: CapCaller | undefined,
+  ): Promise<readonly number[] | undefined> {
+    const named = asked !== undefined && asked.length > 0 ? asked : undefined
+    if (caller === undefined || caller.isAdmin) return named
+    const cameras = named ?? (await this.deps.frames.devicesWithCopies())
+    return cameras.filter((deviceId) => callerMayView(caller, deviceId))
   }
 
   /** Unfiltered corpus KPI — globals + per-camera rows via {@link workStateOf}. */

@@ -205,6 +205,7 @@ export interface IdentitySampleOwner {
   readonly identityId: string
   readonly mediaId?: number
   readonly sourceMediaId?: number
+  readonly source: 'detected' | 'photo'
   readonly deviceId?: number
 }
 
@@ -686,6 +687,7 @@ export class IdentityStore {
     return {
       id: sampleId,
       identityId,
+      source: row.data['source'] === 'photo' ? 'photo' : 'detected',
       ...(typeof mediaId === 'number' ? { mediaId } : {}),
       ...(typeof sourceMediaId === 'number' ? { sourceMediaId } : {}),
       ...(typeof deviceId === 'number' ? { deviceId } : {}),

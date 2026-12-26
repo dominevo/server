@@ -13,6 +13,7 @@ import {
   encodeVectorBase64,
   type IScopedLogger,
   isVectorIndexDimConflict,
+  type VectorFilter,
   VECTOR_INDEX_DIM_CONFLICT,
 } from '@dominevo/types'
 import Database from 'better-sqlite3'
@@ -118,6 +119,14 @@ describe('SqliteVecVectorIndex', () => {
     })
     expect(res.matches.map((m) => m.id)).toEqual(['track-b'])
     expect(res.scanned).toBe(1)
+  })
+
+  it('ranks only the devices of a list, before the limit', async () => {
+    const ids = async (filter: VectorFilter) =>
+      (await index.query({ index: 't', vector: axis(0), topK: 1, filter })).matches.map((m) => m.id)
+    expect(await ids({ in: { deviceId: [102] } })).toEqual(['track-b'])
+    expect(await ids({ in: { deviceId: [] } })).toEqual([])
+    expect(await ids({ in: { notAColumn: [1] } })).toEqual([])
   })
 
   it('pushes a between filter', async () => {

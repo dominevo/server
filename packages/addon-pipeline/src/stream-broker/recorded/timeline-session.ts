@@ -134,6 +134,11 @@ export interface TimelineSessionDeps {
   readonly deviceId: number
   /** Physical live tier selected for this adaptive session. */
   readonly initialLiveProfile?: 'high' | 'mid' | 'low'
+  /**
+   * Whether the client behind this session may be shown recorded media of this camera. Asked for
+   * the camera a message plays, not for the one the session was opened on: a clip names its own.
+   */
+  mayPlay(deviceId: number): boolean
   /** Builds a feeder bound to this session's push sink + emit seams for the given profile. */
   makeFeeder(profile: string): TimelineSessionFeeder
   /**
@@ -213,6 +218,8 @@ export class TimelineSession {
    * loop, and the cheapest way not to have one is not to add the mode).
    */
   private clip: ClipPlaybackHandle | null = null
+  /** Cameras already named in a refusal line of this session. */
+  private readonly refusedCameras = new Set<number>()
 
   constructor(private readonly deps: TimelineSessionDeps) {
     deps.session.setLiveFeedGate(false)
@@ -230,8 +237,46 @@ export class TimelineSession {
     return this.mode
   }
 
+  /** The camera whose recorded media `msg` would show; `null` when it shows none. */
+  private recordedCameraOf(msg: ControlMessage): number | null {
+    switch (msg.t) {
+      case 'playClip':
+        return msg.deviceId
+      case 'playRecorded':
+      case 'warm':
+        return this.deps.deviceId
+      case 'seek':
+      case 'scrubStart':
+      case 'scrubTo':
+      case 'scrubCommit':
+      case 'stepFrame':
+        return this.clip?.deviceId ?? this.deps.deviceId
+      default:
+        return null
+    }
+  }
+
+  /** Refuses, by name, a message that would show a camera the client may not view. */
+  private admits(msg: ControlMessage): boolean {
+    const camera = this.recordedCameraOf(msg)
+    if (camera === null || this.deps.mayPlay(camera)) return true
+    // A drag sends a message per tick: one line per camera says it.
+    if (!this.refusedCameras.has(camera)) {
+      this.refusedCameras.add(camera)
+      this.deps.onLog?.('recorded playback: refused, the client may not view this camera', {
+        deviceId: camera,
+        sessionDeviceId: this.deps.deviceId,
+        t: msg.t,
+      })
+    }
+    // A warm-up is not something the viewer asked to see: nothing to report.
+    if (msg.t !== 'warm') this._emitState('error')
+    return false
+  }
+
   async handleControl(msg: ControlMessage): Promise<void> {
     this.emitLiveProfile()
+    if (!this.admits(msg)) return
     switch (msg.t) {
       case 'playRecorded': {
         // Leaving a clip is not a special case: the recorded source simply

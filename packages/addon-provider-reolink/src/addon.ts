@@ -1287,11 +1287,13 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: service.thumbPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.thumbHandler,
       })
       const media = await this.ctx.dataPlane?.serve({
         prefix: service.mediaPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.playbackHandler,
       })
       // The streamed clip, beside the file (stage 1): a plain 200 stream,
@@ -1300,6 +1302,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       const stream = await this.ctx.dataPlane?.serve({
         prefix: service.streamPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.streamHandler,
       })
       this.ctx.logger.info('Reolink clip data planes served', {

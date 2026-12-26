@@ -60,6 +60,33 @@ describe('deviceGate on a data plane', () => {
     expect(published).toEqual([])
   })
 
+  it('is published by a proxied plane as well', async () => {
+    const published: AddonDataPlaneEndpoint[] = []
+    await facility(published).dataPlane.proxy({
+      prefix: 'live',
+      access: 'viewer',
+      deviceGate: 'live-media',
+      deviceExtension: true,
+      target: () => null,
+    })
+    expect(published[0]).toMatchObject({ deviceGate: 'live-media', deviceExtension: true })
+  })
+
+  it('judged on an answer, is refused together with a websocket, which has none', async () => {
+    const published: AddonDataPlaneEndpoint[] = []
+    await expect(
+      facility(published).dataPlane.serve({
+        prefix: 'media',
+        access: 'viewer',
+        deviceGate: 'event-media',
+        websocket: true,
+        upgrade: () => {},
+        handler: () => {},
+      }),
+    ).rejects.toThrow(/judged on an HTTP answer/)
+    expect(published).toEqual([])
+  })
+
   it('is refused by the hub registry as well, so a hand-built descriptor cannot slip through', () => {
     const registry = new DataPlaneRegistry()
     const endpoint: AddonDataPlaneEndpoint = {

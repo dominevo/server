@@ -61,7 +61,7 @@ describe("caller: 'required' — provider type surface", () => {
     type _NoCaller = PlainInput['caller']
   })
 
-  it('CapCaller is the { userId, isAdmin } pair plus the hub-stamped features, device binding, share-link, sign-in and token marks', () => {
+  it('CapCaller is the { userId, isAdmin } pair plus the hub-stamped features, device binding, share-link, sign-in, token and device-reach marks', () => {
     expectTypeOf<CapCaller>().toEqualTypeOf<{
       readonly userId: string
       readonly isAdmin: boolean
@@ -70,6 +70,7 @@ describe("caller: 'required' — provider type surface", () => {
       readonly deviceBinding?: number
       readonly shareView?: true
       readonly interactive?: true
+      readonly viewableDevices?: readonly number[]
     }>()
   })
 })

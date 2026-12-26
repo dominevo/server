@@ -21,116 +21,11 @@
  * resolves to the survivor internally but answers KEYED BY THE ASKED id — see
  * `resolveTrackOwnerIds` in `track-alias-resolution.ts`.
  */
-import type { AddonContext, IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import PipelineAnalyticsAddon from '../index.js'
+import type PipelineAnalyticsAddon from '../index.js'
 import { MediaStore } from '../store/media-store.js'
 import { TrackAliasStore } from '../store/track-alias-store.js'
-import {
-  makeFakeAddonApi,
-  makeFakeDeviceManager,
-  makeFakeEventBus,
-  makeFakeSettingsStore,
-  makeFakeStorageProvider,
-  makeFakeVectorStore,
-  makePipelineBootRecords,
-} from './test-helpers.js'
-
-function silentLogger(): IScopedLogger {
-  const noop = (): void => {}
-  const logger: IScopedLogger = {
-    debug: noop,
-    info: (_m: string, _e?: LogExtras) => {},
-    warn: noop,
-    error: noop,
-    child: () => logger,
-    withTags: (_t: LogTags) => logger,
-  }
-  return logger
-}
-
-async function boot(): Promise<PipelineAnalyticsAddon> {
-  const settings = makeFakeSettingsStore()
-  const storage = makeFakeStorageProvider()
-  const bus = makeFakeEventBus()
-  const deviceManager = makeFakeDeviceManager()
-  const vectors = makeFakeVectorStore()
-  const api = makeFakeAddonApi({
-    settingsStore: settings.client,
-    deviceManager: deviceManager.api.deviceManager,
-    vectorStore: vectors.client,
-  })
-  const addonStore: Record<string, unknown> = {}
-  const deviceStore = new Map<number, Record<string, unknown>>()
-  const records = await makePipelineBootRecords()
-  const ctx: AddonContext = {
-    id: 'pipeline-analytics',
-    logger: silentLogger(),
-    records,
-    eventBus: bus.bus,
-    addonConfig: {},
-    kernel: {
-      localNodeId: 'hub',
-      storage,
-      devices: {
-        allocateDeviceId: async () => {
-          throw new Error('no')
-        },
-        create: async () => {
-          throw new Error('no')
-        },
-        createContext: () => {
-          throw new Error('no')
-        },
-        register: async () => {
-          throw new Error('no')
-        },
-        remove: async () => {},
-        decommission: async () => {},
-        getAll: async () => [],
-        getChildren: async () => [],
-      },
-    } as unknown as AddonContext['kernel'],
-    api,
-    dataDir: '/tmp/fake',
-    nodeDataDir: '/tmp',
-    deps: {
-      ensureBinary: async () => '',
-      ensureFfmpeg: async () => '',
-      ensurePython: async () => null,
-      installPythonPackages: async () => {},
-      getDepsDir: () => '/tmp/fake/deps',
-    },
-    settings: {
-      async readAddonStore() {
-        return { ...addonStore }
-      },
-      async writeAddonStore(patch: Record<string, unknown>) {
-        Object.assign(addonStore, patch)
-      },
-      async readDeviceStore(deviceId: number) {
-        return { ...deviceStore.get(deviceId) }
-      },
-      async writeDeviceStore(deviceId: number, patch: Record<string, unknown>) {
-        deviceStore.set(deviceId, { ...deviceStore.get(deviceId), ...patch })
-      },
-      async getSection() {
-        return {}
-      },
-      async setSection() {},
-    },
-    getNativeProvider: () => {
-      throw new Error('no native providers')
-    },
-    fetchDevice: async () => {
-      throw new Error('no devices')
-    },
-  } as unknown as AddonContext
-
-  const addon = new PipelineAnalyticsAddon()
-  await addon.initialize(ctx)
-  return addon
-}
+import { bootPipelineAnalytics as boot } from './boot-pipeline-analytics.js'
 
 describe('pipelineAnalytics.ownersWithMedia', () => {
   let addon: PipelineAnalyticsAddon | undefined

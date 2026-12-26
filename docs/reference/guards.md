@@ -4,12 +4,12 @@
 
 # Guards
 
-297 repository guards: 292 in `scripts/`,
+298 repository guards: 293 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (282)
+## Enforced by CI checks (283)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -294,6 +294,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-viewer-kit-parity.ts` | `@dominevo/viewer-kit` declares what the viewer host exports (planning#909). |
 | `scripts/check-viewer-link-builder-is-the-only-source.ts` | Viewer-link guard — **`buildViewerLink` (`@dominevo/types` `viewer-link-url.ts`) is the only place a link to a VIEWER page, or to the Dominevo app link domain, is assembled.** (D709) ## The failure this catches The address a notification… |
 | `scripts/check-viewer-pin-resolves.ts` | Viewer ship-chain guard — refuses a `viewer` submodule pointer that is not a viewer commit. |
+| `scripts/check-viewer-planes-device-gated.ts` | Device-gate guard: what ordinary people can reach and what belongs to a camera asks for the access to that camera (D1274). |
 | `scripts/check-viewer-web-build.ts` | Viewer ship-chain guard — refuses a commit whose EMBEDDED WEB VIEWER lags the viewer version the repository pins. |
 | `scripts/check-vitest-max-workers.ts` | Every `vitest.config.ts` takes the ONE shared worker default. |
 | `scripts/lint-double-cast.sh` | — |

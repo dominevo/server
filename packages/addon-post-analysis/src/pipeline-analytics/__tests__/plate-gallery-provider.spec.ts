@@ -421,3 +421,116 @@ describe('PlateGalleryProvider — crop delivery', () => {
     expect(row?.cropUrl).toBe(mediaFileUrl(EVENT_MEDIA_BASE, mediaId))
   })
 })
+
+describe('PlateGalleryProvider — rows by id ask for the camera of the row', () => {
+  /** The seeded plate belongs to camera 9. */
+  const OWN = { userId: 'ann', isAdmin: false, viewableDevices: [9] } as const
+  const OTHER = { userId: 'bob', isAdmin: false, viewableDevices: [8] } as const
+  const ADMIN = { userId: 'root', isAdmin: true } as const
+
+  async function world() {
+    const h = await makeHarness()
+    await h.mediaStore.put({
+      deviceId: 9,
+      ownerKind: 'plate',
+      ownerId: 'plate-t1',
+      kind: 'crop',
+      timestamp: 1,
+      data: Buffer.from([1]),
+    })
+    return { ...h, van: await h.provider.createVehicle({ name: 'Van' }) }
+  }
+
+  it('getPlateMedia answers a plate out of reach as an unknown one', async () => {
+    const { provider } = await world()
+    for (const caller of [OWN, ADMIN, undefined]) {
+      expect(await provider.getPlateMedia({ plateId: 'plate-t1', caller })).toHaveLength(1)
+    }
+    expect(await provider.getPlateMedia({ plateId: 'plate-t1', caller: OTHER })).toEqual(
+      await provider.getPlateMedia({ plateId: 'nope', caller: OTHER }),
+    )
+    const unstamped = { userId: 'ann', isAdmin: false }
+    expect(await provider.getPlateMedia({ plateId: 'plate-t1', caller: unstamped })).toEqual([])
+  })
+
+  it('suggestPlateClusters groups the plates of the caller’s cameras only', async () => {
+    const { provider, plateStore } = await world()
+    for (const [id, deviceId] of [
+      ['plate-own', 9],
+      ['plate-other-1', 8],
+      ['plate-other-2', 8],
+    ] as const) {
+      await plateStore.insert({
+        id,
+        deviceId,
+        trackId: id,
+        timestamp: 2,
+        text: 'AB123CD',
+        score: 0.9,
+        corrected: false,
+        assigned: false,
+      })
+    }
+    const ids = async (caller?: typeof OWN | typeof OTHER | typeof ADMIN) =>
+      (await provider.suggestPlateClusters({ caller })).flatMap((c) => [...c.plateIds].sort())
+    expect(await ids(OWN)).toEqual(['plate-own', 'plate-t1'])
+    expect(await ids(OTHER)).toEqual(['plate-other-1', 'plate-other-2'])
+    expect(await ids(ADMIN)).toHaveLength(4)
+    expect(await ids()).toHaveLength(4)
+  })
+
+  it('a change by id leaves a plate out of reach as it was, answered as an unknown one', async () => {
+    const { provider, plateStore, van, emitFake } = await world()
+    const plateId = 'plate-t1'
+    const before = await plateStore.get(plateId)
+    const caller = OTHER
+    const outcome = async (call: Promise<unknown>) =>
+      call.then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error: String(error).replace(plateId, 'nope') }),
+      )
+    const same = async (run: (id: string) => Promise<unknown>) => {
+      const refused = await outcome(run(plateId))
+      expect(refused).toEqual(await outcome(run('nope')))
+    }
+    await same((id) => provider.correctPlateText({ plateId: id, text: 'X', caller }))
+    await same((id) => provider.deletePlate({ plateId: id, caller }))
+    await same((id) => provider.assignPlate({ plateId: id, vehicleId: van.id, caller }))
+    await same((id) => provider.unassignPlate({ plateId: id, caller }))
+    const batch = { plateIds: [plateId], caller }
+    expect(await provider.assignPlates({ ...batch, vehicleId: van.id })).toEqual({
+      assigned: 0,
+      failed: [plateId],
+    })
+    expect(await provider.unassignPlates(batch)).toEqual({ unassigned: 0, failed: [plateId] })
+    expect(await plateStore.get(plateId)).toEqual(before)
+    expect(emitFake.emitted).toEqual([])
+  })
+
+  it('a change by id serves the holder of the camera', async () => {
+    const { provider, plateStore, van } = await world()
+    const ref = { plateId: 'plate-t1', caller: OWN }
+    await provider.correctPlateText({ ...ref, text: 'ZZ999ZZ' })
+    await provider.assignPlate({ ...ref, vehicleId: van.id })
+    expect(await plateStore.get('plate-t1')).toMatchObject({ text: 'ZZ999ZZ', assigned: true })
+    await provider.unassignPlate(ref)
+    await provider.deletePlate(ref)
+    expect(await plateStore.get('plate-t1')).toBeNull()
+  })
+
+  it('a sample moves or goes only for the holder of its camera', async () => {
+    const { provider, vehicleStore, van } = await world()
+    const car = await provider.createVehicle({ name: 'Car' })
+    await provider.assignPlate({ plateId: 'plate-t1', vehicleId: van.id })
+    const sampleId = (await vehicleStore.listSamples(van.id))[0]!.id
+    const move = { sampleId, toVehicleId: car.id }
+    await expect(provider.moveVehicleSample({ ...move, caller: OTHER })).rejects.toMatchObject({
+      i18nCode: 'gallery.unknown-sample',
+    })
+    await provider.removeVehicleSample({ vehicleId: van.id, sampleId, caller: OTHER })
+    expect(await vehicleStore.listSamples(van.id)).toHaveLength(1)
+    await provider.moveVehicleSample({ ...move, caller: OWN })
+    await provider.removeVehicleSample({ vehicleId: car.id, sampleId, caller: OWN })
+    expect(await vehicleStore.listSamples(car.id)).toHaveLength(0)
+  })
+})

@@ -86,8 +86,8 @@ import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { createSignInApprovalProcedures } from './auth-signin-approval.procedures.js'
 import { SignInApprovals } from '../../auth/signin-approvals.js'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service.js'
-import type { AuthenticatedAgent, TrpcRequest } from '../trpc/trpc.context.js'
-import { deviceAccessOf } from '../trpc/device-access.js'
+import type { TrpcRequest } from '../trpc/trpc.context.js'
+import { agentOfUser, deviceAccessOf } from '../trpc/device-access.js'
 import {
   adminProcedure,
   protectedProcedure,
@@ -1342,18 +1342,7 @@ export function createAuthRouter(
         const seen: string[] = []
         for (const user of await userMgmt.listUsers()) {
           if (!asked.has(user.id) || user.disabled) continue
-          const principal: AuthenticatedAgent = {
-            id: user.id,
-            username: user.username,
-            isAdmin: user.isAdmin,
-            permissions: { isAdmin: user.isAdmin, allowedProviders: '*', allowedDevices: {} },
-            isApiKey: false,
-            interactive: true,
-            userDelegated: true,
-            // An admin keeps no stored rows; its session carries the wildcard.
-            scopes: user.isAdmin ? ['*'] : user.scopes,
-          }
-          if (deviceAccessOf(principal, input.deviceId, ctx.deviceScopeLookup).view) {
+          if (deviceAccessOf(agentOfUser(user), input.deviceId, ctx.deviceScopeLookup).view) {
             seen.push(user.id)
           }
         }

@@ -58,6 +58,20 @@ export const SHARE_DEVICES_HEADER = 'x-dominevo-share-devices'
  */
 export const CLIENT_KEY_HEADER = 'x-dominevo-client-key'
 
+/**
+ * RESPONSE header: the camera whose media an answer carries, written by the handler of a plane
+ * whose gate is judged on the answer ({@link isAnswerJudgedGate}) and read by the hub before the
+ * first byte is relayed. The hub removes it from every reply: it never reaches a client.
+ * {@link MEDIA_WITHOUT_CAMERA} says the picture was never taken by a camera.
+ */
+export const MEDIA_DEVICE_HEADER = 'x-dominevo-media-device'
+
+/** The {@link MEDIA_DEVICE_HEADER} value of a picture no camera took (an uploaded photograph). */
+export const MEDIA_WITHOUT_CAMERA = 0
+
+/** The coded reason of a refusal on a plane whose address names the camera. */
+export const CAMERA_NOT_ALLOWED_REASON = 'camera-not-allowed'
+
 const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CALLER_USERNAME_HEADER,
   CALLER_USER_ID_HEADER,
@@ -193,9 +207,33 @@ export type AddonDataPlaneWebSocketOptions =
  * `'talk'` is the same gate with a different question: `intercom.startTalkSession` (the
  * `create` access on that device), so a credential that may not talk through a camera is never
  * let near its speaker. A gated plane is never `public`: there is no principal to check.
+ *
+ * The recorded-media gates ask the question of the API method that serves the same media:
+ * - `'recording'` (footage and stills) and `'videoclips'` (a camera's own clips): the device is
+ *   the first path segment, as above. A refusal is a 403 with {@link CAMERA_NOT_ALLOWED_REASON},
+ *   the same for a camera that does not exist.
+ * - `'event-media'` (detection pictures) and `'recording-export'` (finished exports): the address
+ *   names a row and not a camera, so the handler names the row's camera in
+ *   {@link MEDIA_DEVICE_HEADER} and the hub decides before relaying the first byte. A refusal is
+ *   the 404 of an unknown row.
  */
-export const DATA_PLANE_DEVICE_GATES = ['live-media', 'talk'] as const
+export const DATA_PLANE_DEVICE_GATES = [
+  'live-media',
+  'talk',
+  'recording',
+  'videoclips',
+  'event-media',
+  'recording-export',
+] as const
 export type DataPlaneDeviceGate = (typeof DATA_PLANE_DEVICE_GATES)[number]
+
+/** The gates judged on the answer: the handler names the camera, the hub decides. */
+export type AnswerJudgedGate = Extract<DataPlaneDeviceGate, 'event-media' | 'recording-export'>
+
+/** Whether the hub learns the camera of this gate from the answer and not from the address. */
+export function isAnswerJudgedGate(gate: DataPlaneDeviceGate): gate is AnswerJudgedGate {
+  return gate === 'event-media' || gate === 'recording-export'
+}
 
 export interface AddonDataPlaneServeBase {
   /** URL namespace under `/addon/<addonId>/`, e.g. `'playback'`. A request's

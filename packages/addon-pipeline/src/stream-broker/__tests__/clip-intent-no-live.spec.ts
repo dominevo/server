@@ -265,10 +265,10 @@ function send(msg: unknown): void {
   handles.controlCb?.(JSON.stringify(ControlMessageSchema.parse(msg)))
 }
 
-function playClip(): void {
+function playClip(deviceId = 3628): void {
   send({
     t: 'playClip',
-    deviceId: 3628,
+    deviceId,
     clipId: 'clip-1',
     provider: 'recorder',
     offsetMs: 0,
@@ -329,6 +329,32 @@ describe('a clip-intent session on a sleeping camera (#566)', () => {
 
     expect(handles.pushed).toEqual([{ sessionId: SESSION, codec: 'H264' }])
     expect(demand).toEqual({ encoded: [], rtp: [] })
+  })
+
+  /**
+   * The camera of the clip is the one judged, with the caller of the session (planning#1644).
+   * Disarm: `mayPlay: () => true` in the broker's timeline wiring.
+   */
+  it('plays a clip of a camera its caller may view, and refuses one of another camera', async () => {
+    setUp()
+    const caller = { userId: 'ann', isAdmin: false, viewableDevices: [3628, 31] }
+    for (const [opts, camera, plays] of [
+      [{ caller }, 3628, true],
+      [{ caller }, 31, true],
+      [{ caller }, 32, false],
+      [{ caller: { userId: 'ann', isAdmin: false } }, 3628, false],
+      [{ caller: { userId: 'root', isAdmin: true } }, 32, true],
+      [{}, 3628, true],
+      [{}, 31, false],
+    ] as const) {
+      handles.pushed = []
+      handles.control = []
+      await server.handleOffer(STREAM, 'v=0', { intent: 'clip' }, { sessionId: SESSION, ...opts })
+      playClip(camera)
+      await vi.advanceTimersByTimeAsync(50)
+      expect(handles.pushed).toHaveLength(plays ? 1 : 0)
+      expect(handles.control.some((raw) => raw.includes('"error"'))).toBe(!plays)
+    }
   })
 
   it('an H.265 clip on a cold broker re-offers at the clip codec and replays the clip, never dialling', async () => {

@@ -12,6 +12,7 @@
  * without disk, an addon context, or a real engine.
  */
 import type {
+  CapCaller,
   ExportBytes,
   ExportClipSubject,
   ExportOptions,
@@ -20,10 +21,12 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import {
+  callerMayView,
   clipExportFailure,
   RECORDING_EXPORT_MAX_READ_BYTES,
   resolveCreateExportSubject,
 } from '@dominevo/types'
+import { mayReach } from './export-access.js'
 import {
   EXPORT_CLIP_CATALOG_LIMIT,
   type ExportClipCatalog,
@@ -91,7 +94,7 @@ export interface RecordingExportProviderDeps {
   readonly now: () => number
   /** Unique export id generator. */
   readonly newId: () => string
-  /** Resolves the requesting principal for the audit row. */
+  /** The audit label of the side that queued the export. */
   readonly createdBy: () => string
   /** Absolute output path for a record's MP4 (for delete). */
   readonly outPath: (rec: ExportRecord) => string
@@ -156,25 +159,53 @@ async function hasFootage(
   return segments.some((s) => s.startMs < toMs && s.startMs + s.durMs > fromMs)
 }
 
+/**
+ * The provider as it really is called: the methods declare `systemCaller`, so a call from inside
+ * the system arrives with no caller, and the type says so.
+ */
+export type SystemCallable<T> = {
+  readonly [K in keyof T]: T[K] extends (input: infer I) => infer R
+    ? (input: Omit<I, 'caller'> & { readonly caller?: CapCaller }) => R
+    : T[K]
+}
+
+/** The one error of an export that does not exist and of one that is not the caller's. */
+function unknownExport(exportId: string): Error {
+  return userError(
+    'recording.export-unknown',
+    { id: exportId },
+    `recording-export: unknown export "${exportId}"`,
+  )
+}
+
 /** Load a record or throw a clear NOT_FOUND-style error. */
 async function requireRecord(
   state: RecordingExportsState,
   exportId: string,
 ): Promise<ExportRecord> {
   const rec = await getExportRecord(state, exportId)
-  if (!rec)
-    throw userError(
-      'recording.export-unknown',
-      { id: exportId },
-      `recording-export: unknown export "${exportId}"`,
-    )
+  if (!rec) throw unknownExport(exportId)
   return rec
 }
 
 /** Build the `recordingExport` provider over the injected deps. */
 export function buildRecordingExportProvider(
   deps: RecordingExportProviderDeps,
-): IRecordingExportProvider {
+): SystemCallable<IRecordingExportProvider> {
+  /** {@link requireRecord} for a caller: an export out of their reach is an unknown one. */
+  const requireReachable = async (
+    exportId: string,
+    caller: CapCaller | undefined,
+  ): Promise<ExportRecord> => {
+    const rec = await requireRecord(deps.state, exportId)
+    if (mayReach(rec, caller)) return rec
+    deps.logger.warn('export refused: not within the reach of this person', {
+      tags: { deviceId: rec.deviceId },
+      meta: { exportId, userId: caller?.userId },
+    })
+    throw unknownExport(exportId)
+  }
+
   /**
    * Persist one `queued` row and hand it to the engine. The ONE place a record
    * is born, for both kinds — so the fields nothing about the subject decides
@@ -184,6 +215,7 @@ export function buildRecordingExportProvider(
     fields: Pick<ExportRecord, 'deviceId' | 'profile' | 'fromMs' | 'toMs' | 'subject'>,
     options: ExportOptions,
     now: number,
+    caller: CapCaller | undefined,
   ): Promise<ExportRecord> => {
     const saved = await upsertExport(deps.state, {
       ...fields,
@@ -197,6 +229,7 @@ export function buildRecordingExportProvider(
       downloadedAt: null,
       createdAt: now,
       createdBy: deps.createdBy(),
+      ...(caller !== undefined ? { requestedBy: caller.userId } : {}),
       error: null,
     })
     deps.engine.enqueue(saved.id)
@@ -213,6 +246,7 @@ export function buildRecordingExportProvider(
   const createClipExport = async (
     subject: ExportClipSubject,
     options: ExportOptions,
+    caller: CapCaller | undefined,
   ): Promise<ExportRecord> => {
     const tags = { deviceId: subject.deviceId }
     // Nothing on this path is re-timed: the file is fetched and remuxed, so a
@@ -273,6 +307,7 @@ export function buildRecordingExportProvider(
       },
       options,
       deps.now(),
+      caller,
     )
     deps.logger.info('clip export queued', {
       tags,
@@ -294,7 +329,20 @@ export function buildRecordingExportProvider(
   return {
     createExport: async (input): Promise<ExportRecord> => {
       const subject = resolveCreateExportSubject(input)
-      if (subject.kind === 'clip') return await createClipExport(subject, input.options)
+      if (!callerMayView(input.caller, subject.deviceId)) {
+        deps.logger.warn('export refused: the caller does not view this camera', {
+          tags: { deviceId: subject.deviceId },
+          meta: { kind: subject.kind, userId: input.caller?.userId },
+        })
+        throw userError(
+          'recording.export-camera-not-allowed',
+          undefined,
+          'recording-export: no access to this camera',
+        )
+      }
+      if (subject.kind === 'clip') {
+        return await createClipExport(subject, input.options, input.caller)
+      }
 
       const { deviceId, profiles, fromMs, toMs } = subject
       const { options } = input
@@ -327,27 +375,33 @@ export function buildRecordingExportProvider(
           'recording-export: profiles must contain at least one profile',
         )
       }
-      const first = await queueOne({ deviceId, profile: head, fromMs, toMs, subject }, options, now)
+      const first = await queueOne(
+        { deviceId, profile: head, fromMs, toMs, subject },
+        options,
+        now,
+        input.caller,
+      )
       for (const profile of rest) {
-        await queueOne({ deviceId, profile, fromMs, toMs, subject }, options, now)
+        await queueOne({ deviceId, profile, fromMs, toMs, subject }, options, now, input.caller)
       }
       return first
     },
 
-    listExports: ({ deviceId }): Promise<ExportRecord[]> => listExportsFor(deps.state, deviceId),
+    listExports: async ({ deviceId, caller }): Promise<ExportRecord[]> =>
+      (await listExportsFor(deps.state, deviceId)).filter((rec) => mayReach(rec, caller)),
 
-    getExport: ({ exportId }): Promise<ExportRecord> => requireRecord(deps.state, exportId),
+    getExport: ({ exportId, caller }): Promise<ExportRecord> => requireReachable(exportId, caller),
 
-    cancelExport: async ({ exportId }): Promise<ExportRecord> => {
-      const existing = await requireRecord(deps.state, exportId)
+    cancelExport: async ({ exportId, caller }): Promise<ExportRecord> => {
+      const existing = await requireReachable(exportId, caller)
       await deps.engine.cancel(exportId)
       // The engine's finalize flips state asynchronously; return the freshest row
       // we can read (falling back to the pre-cancel snapshot).
       return (await getExportRecord(deps.state, exportId)) ?? existing
     },
 
-    deleteExport: async ({ exportId }): Promise<ExportRecord> => {
-      const existing = await requireRecord(deps.state, exportId)
+    deleteExport: async ({ exportId, caller }): Promise<ExportRecord> => {
+      const existing = await requireReachable(exportId, caller)
       await deps.removeFile(deps.outPath(existing))
       const patched = await patchExport(deps.state, exportId, {
         state: 'deleted',
@@ -356,14 +410,14 @@ export function buildRecordingExportProvider(
       return patched ?? existing
     },
 
-    getDownloadUrl: async ({ exportId }): Promise<{ url: string; endpoints: string[] }> => {
-      await requireRecord(deps.state, exportId)
+    getDownloadUrl: async ({ exportId, caller }): Promise<{ url: string; endpoints: string[] }> => {
+      await requireReachable(exportId, caller)
       const url = deps.downloadUrlFor(exportId)
       return { url, endpoints: [url] }
     },
 
-    readExportBytes: async ({ exportId }): Promise<ExportBytes> => {
-      const rec = await requireRecord(deps.state, exportId)
+    readExportBytes: async ({ exportId, caller }): Promise<ExportBytes> => {
+      const rec = await requireReachable(exportId, caller)
       const tags = { deviceId: rec.deviceId }
       // The CHEAP questions first, in the order that costs least: the row, then
       // the clock, then one stat — and only then the bytes. Every refusal is

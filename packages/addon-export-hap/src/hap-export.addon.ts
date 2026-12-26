@@ -3691,11 +3691,13 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       const media = await this.ctx.dataPlane?.serve({
         prefix: planes.mediaPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: planes.mediaHandler,
       })
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: planes.thumbPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: planes.thumbHandler,
       })
       this.hksvClipPlanes = planes

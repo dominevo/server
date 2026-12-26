@@ -10,6 +10,12 @@ const IdentitySchema = z.object({
   /** Inline base64 of the cover sample's crop, resolved from `coverMediaId`.
    *  Lets the UI render the person's face avatar instead of a placeholder icon. */
   coverBase64: z.string().optional(),
+  /**
+   * The camera that took the cover, `0` for an uploaded photograph. The hub withholds the cover
+   * from a person who may not view that camera, and one that names none from everybody but an
+   * administrator.
+   */
+  coverDeviceId: z.number().int().optional(),
 })
 export type Identity = z.infer<typeof IdentitySchema>
 
@@ -214,6 +220,13 @@ const MediaFileLiteSchema = z.object({
   timestamp: z.number(),
 })
 
+/**
+ * A row addressed by id belongs to a camera: the caller reaches the rows of the cameras they may
+ * view, and any other row is answered as one that does not exist. An in-process call has no caller
+ * and acts for the system.
+ */
+const BY_CAMERA = { caller: 'required', systemCaller: true, callerReach: 'pictures' } as const
+
 export const faceGalleryCapability = {
   name: 'face-gallery',
   // Every method not labelled otherwise is the 'face-assignment' feature (D921).
@@ -304,6 +317,7 @@ export const faceGalleryCapability = {
     removeSample: method(z.object({ identityId: z.string(), sampleId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /**
      * Move an enrolled sample onto another person. The crop is re-owned, the
@@ -316,7 +330,7 @@ export const faceGalleryCapability = {
         toIdentityId: z.string().min(1),
       }),
       z.void(),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
     /** List recently detected faces, optionally for one or several cameras. */
     listRecentFaces: method(
@@ -402,21 +416,28 @@ export const faceGalleryCapability = {
       { role: 'baseline' },
     ),
     /** The media files (crops, frames) stored for one face. */
-    getFaceMedia: method(z.object({ faceId: z.string() }), z.array(MediaFileLiteSchema).readonly()),
+    getFaceMedia: method(
+      z.object({ faceId: z.string() }),
+      z.array(MediaFileLiteSchema).readonly(),
+      { kind: 'query', ...BY_CAMERA },
+    ),
     /** Assign a detected face to an identity. */
     assignFace: method(z.object({ faceId: z.string(), identityId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /** Detach a detected face from its identity. */
     unassignFace: method(z.object({ faceId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /** Delete an unassigned face from the buffer (row + its crop media). */
     deleteFace: method(z.object({ faceId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /** Batch-assign many buffered faces to one identity. Returns per-face results. */
     assignFaces: method(
@@ -425,7 +446,7 @@ export const faceGalleryCapability = {
         assigned: z.number().int(),
         failed: z.array(z.string()).readonly(),
       }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
     /** Batch-detach many faces (mass unassign). Returns per-face results. */
     unassignFaces: method(
@@ -434,50 +455,49 @@ export const faceGalleryCapability = {
         unassigned: z.number().int(),
         failed: z.array(z.string()).readonly(),
       }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
     /** Suggest clusters of look-alike UNASSIGNED faces (cosine on embeddings) for
      *  batch assignment. Embeddings never leave the server — only faceId groups. */
     suggestFaceClusters: method(
-      z
-        .object({
-          threshold: z.number().min(0).max(1).optional(),
-          minClusterSize: z.number().int().min(2).optional(),
-          /**
-           * Cap on the number of CLUSTERS returned. Renamed from `limit`,
-           * which read as though it bounded the work — it never did.
-           *
-           * Wins over {@link limit} when both are sent.
-           */
-          maxClusters: z.number().int().positive().optional(),
-          /**
-           * @deprecated Ambiguous name for {@link maxClusters} — it cuts the
-           * RESULT, not the scan. Kept so existing callers keep working; send
-           * `maxClusters` (and, if you care about cost, {@link maxFacesScanned}).
-           */
-          limit: z.number().int().positive().optional(),
-          /**
-           * Cap on the number of unassigned faces READ AND CLUSTERED — the
-           * POOL, not the result.
-           *
-           * This is the knob {@link maxClusters} was mistaken for. Clustering
-           * used to read every unassigned face on the hub no matter what the
-           * caller asked for, because the only bound cut the finished clusters
-           * afterwards; a UI showing a window of 100 paid for a scan of the
-           * whole corpus, on an addon whose disk is under contention.
-           *
-           * The pool is the NEWEST matching faces first — the same order the
-           * gallery shows — so a bound here shortens the horizon, it does not
-           * sample it randomly.
-           *
-           * Default: 1 000 (`FACE_SWEEP_PAGE`, exactly one store page). Chosen
-           * so the live corpus — 372 face rows — is unaffected while the
-           * unbounded scan can never come back as the table grows.
-           */
-          maxFacesScanned: z.number().int().positive().optional(),
-        })
-        .optional(),
+      z.object({
+        threshold: z.number().min(0).max(1).optional(),
+        minClusterSize: z.number().int().min(2).optional(),
+        /**
+         * Cap on the number of CLUSTERS returned. Renamed from `limit`,
+         * which read as though it bounded the work — it never did.
+         *
+         * Wins over {@link limit} when both are sent.
+         */
+        maxClusters: z.number().int().positive().optional(),
+        /**
+         * @deprecated Ambiguous name for {@link maxClusters} — it cuts the
+         * RESULT, not the scan. Kept so existing callers keep working; send
+         * `maxClusters` (and, if you care about cost, {@link maxFacesScanned}).
+         */
+        limit: z.number().int().positive().optional(),
+        /**
+         * Cap on the number of unassigned faces READ AND CLUSTERED — the
+         * POOL, not the result.
+         *
+         * This is the knob {@link maxClusters} was mistaken for. Clustering
+         * used to read every unassigned face on the hub no matter what the
+         * caller asked for, because the only bound cut the finished clusters
+         * afterwards; a UI showing a window of 100 paid for a scan of the
+         * whole corpus, on an addon whose disk is under contention.
+         *
+         * The pool is the NEWEST matching faces first — the same order the
+         * gallery shows — so a bound here shortens the horizon, it does not
+         * sample it randomly.
+         *
+         * Default: 1 000 (`FACE_SWEEP_PAGE`, exactly one store page). Chosen
+         * so the live corpus — 372 face rows — is unaffected while the
+         * unbounded scan can never come back as the table grows.
+         */
+        maxFacesScanned: z.number().int().positive().optional(),
+      }),
       z.array(FaceClusterSchema).readonly(),
+      { kind: 'query', ...BY_CAMERA },
     ),
   },
   vocabulary: {

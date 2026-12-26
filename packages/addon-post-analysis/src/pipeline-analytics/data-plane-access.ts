@@ -21,11 +21,11 @@
  * **A plane serving ONE item the caller already had to be told about is
  * `viewer` (any person session; planning#857). A plane that walks off with a CORPUS is `admin`.**
  *
- * An event-media URL is unguessable and per-item: to ask for it you must
- * already hold a `trackId` / `bestEventId`, which comes from a track query
- * that is itself `view`. An export plane is the opposite — one request, every
- * stored frame behind a selection — so it stays `admin` regardless of who can
- * read a single crop.
+ * The tier admits the person; the DEVICE GATE judges the item. `event-media` declares
+ * `deviceGate: 'event-media'`: the handler names the camera of the picture it answers with and
+ * the hub asks for that camera's access before relaying a byte, on every request. An export
+ * plane is the opposite of one item: one request, every stored frame behind a selection, so it
+ * stays `admin` regardless of who can read a single crop.
  *
  * `public` here does NOT mean unauthenticated: it means the hub proxies
  * without checking, because the plane authenticates the request ITSELF. Both
@@ -33,17 +33,11 @@
  * token (D47), and they must stay `public` — a notification button is opened
  * from a phone with no hub session at all.
  *
- * ## What this does NOT change
+ * ## The other `viewer` planes
  *
- * Per-DEVICE authorization. Neither this plane nor the `view` cap methods
- * filter by a user's device scope — that model is enforced only on the
- * live-event stream today. Making event-media `viewer` therefore
- * exposes nothing that `getTrackMedia` did not already expose to the same
- * caller; it does not close the per-device gap either. Closing it needs the
- * hub gate to carry a principal's device scope into the plane, which is a
- * backend change — see `docs/design/2026-08-08-events-embed.md`.
- *
- * Face and plate gallery media are NOT in this table and are unaffected.
+ * `live`, `controls`, `action`, `review` and `content` answer about ONE delivered notification,
+ * to the person it was delivered to: the delivery decides, not a camera. They are on the reviewed
+ * list of `scripts/check-viewer-planes-device-gated.ts`.
  */
 import type { RouteAccess } from '@dominevo/types'
 
@@ -65,7 +59,7 @@ export const TAPE_EXPORT_PREFIX_REF = 'tape-export'
  * `data-plane-access.spec.ts`.
  */
 export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
-  /** One stored crop/thumbnail by an unguessable id the caller already holds. */
+  /** One stored crop/thumbnail; the camera's access is asked by the device gate. */
   'event-media': 'viewer',
   /** Self-authenticating single-use action token (D47). */
   'nc-action': 'public',

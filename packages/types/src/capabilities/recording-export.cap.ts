@@ -271,8 +271,13 @@ export const ExportRecordSchema = z.object({
   /** Epoch of the first complete download; null until then. */
   downloadedAt: z.number().nullable(),
   createdAt: z.number(),
-  /** User id/name that requested the export. */
+  /** Which side of the system queued the export, for the audit. */
   createdBy: z.string(),
+  /**
+   * The user whose session or token asked for the export. Absent when the system made it (a
+   * scheduled timelapse) and on rows older than the field: those are for administrators only.
+   */
+  requestedBy: z.string().optional(),
   /** Failure reason when state is 'failed'; null otherwise. */
   error: z.string().nullable(),
 })
@@ -542,6 +547,12 @@ export const recordingExportCapability = {
   name: 'recording-export',
   scope: 'system',
   mode: 'singleton',
+  /**
+   * An export belongs to the person who asked for it. Every method below
+   * takes the verified caller: an administrator reaches every export, anybody else their own, and
+   * only while they may still view its camera. An export that is not theirs is answered as one that
+   * does not exist. An in-process caller (`ctx.api`) has no caller and acts for the system.
+   */
   methods: {
     /**
      * Queue an export of {@link ExportSubjectSchema}.
@@ -569,36 +580,58 @@ export const recordingExportCapability = {
       role: 'baseline',
       kind: 'mutation',
       auth: 'protected',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'recordings',
     }),
-    /** All export rows (history included), optionally scoped to one device. */
+    /** The caller's export rows (history included), optionally scoped to one device. */
     listExports: method(
       z.object({ deviceId: z.number().optional() }),
       z.array(ExportRecordSchema),
-      { role: 'baseline', kind: 'query', auth: 'protected' },
+      {
+        role: 'baseline',
+        kind: 'query',
+        auth: 'protected',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'recordings',
+      },
     ),
     /** Fetch one footage export and its state. */
     getExport: method(z.object({ exportId: z.string() }), ExportRecordSchema, {
       role: 'baseline',
       kind: 'query',
       auth: 'protected',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'recordings',
     }),
     /** Abort a queued/rendering export; the partial file is removed. */
     cancelExport: method(z.object({ exportId: z.string() }), ExportRecordSchema, {
       role: 'baseline',
       kind: 'mutation',
       auth: 'protected',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'recordings',
     }),
     /** Remove the file but keep the history row (state → 'deleted'). */
     deleteExport: method(z.object({ exportId: z.string() }), ExportRecordSchema, {
       role: 'baseline',
       kind: 'mutation',
       auth: 'protected',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'recordings',
     }),
     /** A download link for a finished export. */
     getDownloadUrl: method(z.object({ exportId: z.string() }), ExportDownloadSchema, {
       role: 'baseline',
       kind: 'query',
       auth: 'protected',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'recordings',
     }),
     /**
      * The finished file's BYTES, base64, for a caller that must republish them
@@ -620,6 +653,9 @@ export const recordingExportCapability = {
     readExportBytes: method(z.object({ exportId: z.string() }), ExportBytesSchema, {
       kind: 'query',
       auth: 'protected',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'recordings',
     }),
   },
   vocabulary: {

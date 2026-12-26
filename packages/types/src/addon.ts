@@ -232,6 +232,7 @@ export type {
 export {
   CALLER_USERNAME_HEADER,
   DATAPLANE_SECRET_HEADER,
+  isAnswerJudgedGate,
 } from './interfaces/addon-data-plane.js'
 export { createEvent, emitReadiness } from './interfaces/event-bus.js'
 export {

@@ -209,6 +209,34 @@ plane, skipping any frame the link has not drained.
 
 A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential. The same owner reach decides the tRPC calls that name devices (`deviceTiles.getTiles` of a paired watch, planning#1334): when the credential's own scopes refuse a call, the owner is asked it as their own session would be (an admin owner covers every device, a regular owner their shares), and a yes proves the devices only; the credential's capability grants still decide the method, so a watch stays refused outside `WATCH_EXTENSION_GRANTS`.
 
+## Recorded media asks for the camera's access (D1274)
+
+Every plane that serves recorded media declares a `deviceGate`, and the hub asks it the question of
+the API method that serves the same media ([D1274](../decisions/adr-1274-recorded-media-asks-for-the-cameras-access-on-every-request-and-a-picture-names-its-camera-to-the-hub.md)).
+
+| `deviceGate` | Planes | The camera comes from | A refusal |
+| --- | --- | --- | --- |
+| `recording` | recorder `playback`, `still` | the first path segment | 403 `{error, reason: 'camera-not-allowed'}` |
+| `videoclips` | the clip planes of the camera providers and of the HomeKit export | the first path segment | the same 403 |
+| `event-media` | pipeline-analytics `event-media` | the answer | 404 `{error: 'Not found'}` |
+| `recording-export` | recorder `exports` | the answer | the same 404 |
+
+For the last two the handler writes `x-dominevo-media-device` (`MEDIA_DEVICE_HEADER`) on every answer
+that carries media, 206 and 304 included. `0` (`MEDIA_WITHOUT_CAMERA`) is an uploaded photograph of a
+known person and asks for the right to list them. The proxy's `judgeAnswer` runs before the first
+byte is relayed and removes the header. An answer that names no camera is refused for everybody but
+an administrator; the hub logs `recorded media: refused, the answer names no camera`. A share link
+is judged on the cameras of the link. Gated answers are `private` and vary on the credential.
+
+A new plane open to people declares a gate, or is added to the reviewed list of
+`scripts/check-viewer-planes-device-gated.ts` with the reason. The hub serves every plane through
+`createDataPlaneServer` (`server/backend/src/api/data-plane/serve-data-plane.ts`).
+
+Recorded playback over a WebRTC session asks the same question. The hub stamps the cameras the
+caller may play on `createSession` and `handleOffer`, and `TimelineSession` judges each `playClip`,
+`playRecorded`, seek and scrub for the camera it shows; a refusal is the control state `error` and
+one log line per camera. The hub judges open sessions again every 30 seconds (`open-media-review.ts`).
+
 ## Live video as LL-HLS: `live-hls` and `live-hls-media` (planning#1359, D1225)
 
 A parallel to WebRTC for a notification's live view. ONE remux per camera and stream is shared by

@@ -379,6 +379,10 @@ export const webrtcSessionCapability = {
       z.object({ sessionId: z.string(), sdpOffer: z.string() }),
       {
         kind: 'mutation',
+        // Recorded playback on this session is limited to the cameras the caller may view.
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'playback',
         notOperatorFacing: 'live-stream session plumbing driven by a viewer, never a discrete step',
       },
     ),
@@ -503,6 +507,10 @@ export const webrtcSessionCapability = {
       z.object({ sessionId: z.string(), sdpAnswer: z.string() }),
       {
         kind: 'mutation',
+        // Recorded playback on this session is limited to the cameras the caller may view.
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'playback',
         notOperatorFacing: 'live-stream session plumbing driven by a viewer, never a discrete step',
       },
     ),

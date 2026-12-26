@@ -34,7 +34,14 @@ export interface SocketIdentity {
 export interface MediaHold {
   readonly deviceId: number
   readonly mediaSessionId: string
+  /** The node the session was opened on, when the call named one. */
+  readonly nodeId?: string
   readonly close: () => Promise<void>
+}
+
+/** What a media session is remembered under: an id means the session of the node that gave it. */
+export function mediaKeyOf(mediaSessionId: string, nodeId: string | undefined): string {
+  return JSON.stringify([nodeId ?? 'hub', mediaSessionId])
 }
 
 export interface SessionConnectionsLogger {
@@ -90,7 +97,8 @@ export class SessionConnections {
   /** Track a live media session opened under `sessionId`; returns the untrack. */
   trackMedia(sessionId: string, hold: MediaHold): () => void {
     const holds = this.media.get(sessionId) ?? new Map<string, MediaHold>()
-    holds.set(hold.mediaSessionId, hold)
+    const key = mediaKeyOf(hold.mediaSessionId, hold.nodeId)
+    holds.set(key, hold)
     if (holds.size > MAX_MEDIA_HOLDS_PER_SESSION) {
       const oldest = holds.keys().next()
       if (!oldest.done) holds.delete(oldest.value)
@@ -98,15 +106,15 @@ export class SessionConnections {
     this.media.set(sessionId, holds)
     return () => {
       const current = this.media.get(sessionId)
-      current?.delete(hold.mediaSessionId)
+      current?.delete(key)
       if (current?.size === 0) this.media.delete(sessionId)
     }
   }
 
   /** A media session the client closed itself: nothing left to end. */
-  forgetMedia(sessionId: string, mediaSessionId: string): void {
+  forgetMedia(sessionId: string, mediaSessionId: string, nodeId?: string): void {
     const current = this.media.get(sessionId)
-    current?.delete(mediaSessionId)
+    current?.delete(mediaKeyOf(mediaSessionId, nodeId))
     if (current?.size === 0) this.media.delete(sessionId)
   }
 

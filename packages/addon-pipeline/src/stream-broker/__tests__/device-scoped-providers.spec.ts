@@ -369,6 +369,7 @@ describe('WebrtcSessionProvider', () => {
   function makeMockWebrtcServer(
     overrides: {
       createSession?: ReturnType<typeof vi.fn>
+      handleOffer?: ReturnType<typeof vi.fn>
       handleAnswer?: ReturnType<typeof vi.fn>
       closeSession?: ReturnType<typeof vi.fn>
     } = {},
@@ -377,6 +378,7 @@ describe('WebrtcSessionProvider', () => {
       createSession:
         overrides.createSession ??
         vi.fn().mockResolvedValue({ sessionId: 's1', sdpOffer: 'offer' }),
+      ...(overrides.handleOffer !== undefined ? { handleOffer: overrides.handleOffer } : {}),
       handleAnswer: overrides.handleAnswer ?? vi.fn().mockResolvedValue(undefined),
       closeSession: overrides.closeSession ?? vi.fn().mockResolvedValue(undefined),
     } as unknown as import('../webrtc/broker-webrtc-server.js').BrokerWebrtcServer
@@ -410,6 +412,19 @@ describe('WebrtcSessionProvider', () => {
       undefined,
       expect.objectContaining({ streamingDebug: false, relayOnly: false }),
     )
+  })
+
+  it('hands the caller of a session to the broker, on both ways to open one', async () => {
+    const createSession = vi.fn().mockResolvedValue({ sessionId: 'a1', sdpOffer: 'offer' })
+    const handleOffer = vi.fn().mockResolvedValue({ sessionId: 'a2', sdpAnswer: 'answer' })
+    const server = makeMockWebrtcServer({ createSession, handleOffer })
+    const facade = new WebrtcSessionProvider(server, mockManager)
+    const caller = { userId: 'ann', isAdmin: false, viewableDevices: [5] }
+
+    await facade.createSession({ deviceId: 5, target: { kind: 'adaptive' }, caller })
+    await facade.handleOffer({ deviceId: 5, sdpOffer: 'v=0', caller })
+    expect(createSession.mock.calls[0]?.[2]).toMatchObject({ caller })
+    expect(handleOffer.mock.calls[0]?.[3]).toMatchObject({ caller })
   })
 
   it('createSession with kind="cam-stream" routes directly by camStreamId', async () => {

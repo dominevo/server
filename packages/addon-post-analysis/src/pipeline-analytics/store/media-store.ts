@@ -39,7 +39,7 @@ import type {
   MediaLocationCensus,
   SettingsStoreClient,
 } from '@dominevo/types'
-import { EVENT_OWNER_TYPES, MediaFileKindEnum } from '@dominevo/types'
+import { EVENT_OWNER_TYPES, MEDIA_WITHOUT_CAMERA, MediaFileKindEnum } from '@dominevo/types'
 import type { MediaBlobStorage } from '../location-aware-media-storage.js'
 import type { MediaWriteGate } from '../media-write-gate.js'
 import type { TrackCascadeLeafCount } from '../pipeline/delete-track-cascade.js'
@@ -191,6 +191,23 @@ export interface OwnedMediaBytes {
   readonly sizeBytes: number
   readonly timestamp: number
   readonly deviceId: number
+  /** Whose picture it is to a reader who is not an administrator: {@link mediaRowCamera}. */
+  readonly camera: number | null
+}
+
+/**
+ * The camera whose access a media row asks for: the row's own, `0` ({@link MEDIA_WITHOUT_CAMERA})
+ * for a photograph a person was enrolled with, `null` when no one camera answers for the row. A
+ * notification mosaic is one picture of several cameras filed under the first.
+ */
+export function mediaRowCamera(row: {
+  readonly ownerKind: unknown
+  readonly deviceId: unknown
+}): number | null {
+  const deviceId = Number(row.deviceId)
+  if (!Number.isInteger(deviceId) || row.ownerKind === SUMMARY_MOSAIC_OWNER_KIND) return null
+  if (deviceId > 0) return deviceId
+  return deviceId === MEDIA_WITHOUT_CAMERA && row.ownerKind === 'identity' ? deviceId : null
 }
 
 /**
@@ -1140,6 +1157,7 @@ export class MediaStore {
         sizeBytes,
         timestamp,
         deviceId: Number(data['deviceId']),
+        camera: mediaRowCamera({ ownerKind: data['ownerKind'], deviceId: data['deviceId'] }),
       }
     } catch (err) {
       // The 404 the event-media plane answers with. Silent until 2026-09-08,
@@ -1562,6 +1580,14 @@ export class MediaStore {
     const ownerId = String(data['ownerId'] ?? '')
     if (!isMediaOwnerKind(ownerKind) || ownerId === '') return null
     return { ownerKind, ownerId }
+  }
+
+  /** {@link mediaRowCamera} of a row, from the index alone; `null` for an unknown id too. */
+  async cameraOf(mediaId: number): Promise<number | null> {
+    const row = await this.store.get.query({ collection: MEDIA_COLLECTION, key: String(mediaId) })
+    if (!row) return null
+    const data = row as Record<string, unknown>
+    return mediaRowCamera({ ownerKind: data['ownerKind'], deviceId: data['deviceId'] })
   }
 
   private async deleteForOwnerUnchecked(

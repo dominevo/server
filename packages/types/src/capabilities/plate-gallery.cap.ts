@@ -9,6 +9,12 @@ const VehicleSchema = z.object({
   coverMediaId: z.number().int().optional(),
   /** Inline base64 of the cover sample's plate crop, resolved from `coverMediaId`. */
   coverBase64: z.string().optional(),
+  /**
+   * The camera that took the cover, `0` for an uploaded photograph. The hub withholds the cover
+   * from a person who may not view that camera, and one that names none from everybody but an
+   * administrator.
+   */
+  coverDeviceId: z.number().int().optional(),
 })
 export type Vehicle = z.infer<typeof VehicleSchema>
 
@@ -112,6 +118,13 @@ const PlateClusterSchema = z.object({
 })
 
 /**
+ * A row addressed by id belongs to a camera: the caller reaches the rows of the cameras they may
+ * view, and any other row is answered as one that does not exist. An in-process call has no caller
+ * and acts for the system.
+ */
+const BY_CAMERA = { caller: 'required', systemCaller: true, callerReach: 'pictures' } as const
+
+/**
  * plate-gallery — review + proximity search for recognized license plates.
  *
  * Unlike faces, a plate is self-labeling (the OCR text IS the identity), so there
@@ -177,6 +190,7 @@ export const plateGalleryCapability = {
     getPlateMedia: method(
       z.object({ plateId: z.string() }),
       z.array(MediaFileLiteSchema).readonly(),
+      { kind: 'query', ...BY_CAMERA },
     ),
     /** Proximity search: plates whose folded text is within `maxDistance` edits of `text`. */
     searchPlates: method(
@@ -191,24 +205,25 @@ export const plateGalleryCapability = {
     ),
     /** Suggest groups of near-identical reads (same physical plate) for review/merge. */
     suggestPlateClusters: method(
-      z
-        .object({
-          maxDistance: z.number().int().min(0).optional(),
-          minClusterSize: z.number().int().min(2).optional(),
-          limit: z.number().int().positive().optional(),
-        })
-        .optional(),
+      z.object({
+        maxDistance: z.number().int().min(0).optional(),
+        minClusterSize: z.number().int().min(2).optional(),
+        limit: z.number().int().positive().optional(),
+      }),
       z.array(PlateClusterSchema).readonly(),
+      { kind: 'query', ...BY_CAMERA },
     ),
     /** Manually correct a read's OCR text (marks it corrected). */
     correctPlateText: method(z.object({ plateId: z.string(), text: z.string().min(1) }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /** Delete one recognised plate and its media. */
     deletePlate: method(z.object({ plateId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     // ── Vehicle identities (text-vicinity analogue of face identities) ──────
     /** List the vehicles (named groups of plates) in the gallery. */
@@ -249,7 +264,7 @@ export const plateGalleryCapability = {
     removeVehicleSample: method(
       z.object({ vehicleId: z.string(), sampleId: z.string() }),
       z.void(),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
     /**
      * Move an enrolled sample onto another vehicle. The crop is re-owned, the
@@ -259,17 +274,19 @@ export const plateGalleryCapability = {
     moveVehicleSample: method(
       z.object({ sampleId: z.string().min(1), toVehicleId: z.string().min(1) }),
       z.void(),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
     /** Assign a recognised plate to a vehicle. */
     assignPlate: method(z.object({ plateId: z.string(), vehicleId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /** Detach a recognised plate from its vehicle. */
     unassignPlate: method(z.object({ plateId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      ...BY_CAMERA,
     }),
     /** Assign several plates to a vehicle; reports how many succeeded and which failed. */
     assignPlates: method(
@@ -278,7 +295,7 @@ export const plateGalleryCapability = {
         assigned: z.number().int(),
         failed: z.array(z.string()).readonly(),
       }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
     /** Detach several plates from their vehicles; reports how many succeeded and which failed. */
     unassignPlates: method(
@@ -287,7 +304,7 @@ export const plateGalleryCapability = {
         unassigned: z.number().int(),
         failed: z.array(z.string()).readonly(),
       }),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', ...BY_CAMERA },
     ),
   },
   vocabulary: {

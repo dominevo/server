@@ -131,6 +131,7 @@ import {
   armRemovalReconcile,
   audioMetricsCapability,
   BaseAddon,
+  searchableDevices,
   type CapCaller,
   type ClipSearchStrictness,
   DeviceType,
@@ -4722,6 +4723,7 @@ export default class PipelineAnalyticsAddon
           // handler refuses any blob whose camera is outside the scope the hub
           // puts in `x-dominevo-share-devices` (EVENTS-EMBED.md §7).
           share: ['events-view'],
+          deviceGate: 'event-media',
           handler,
         })) ?? null
       this.eventMediaBaseUrl =
@@ -4876,23 +4878,31 @@ export default class PipelineAnalyticsAddon
   async listRetrainStaging(input: {
     deviceIds?: number[]
     limit?: number
+    caller?: CapCaller
   }): Promise<readonly RetrainTrack[]> {
     return this.requireRetrain().listStaging({
+      ...(input.caller !== undefined ? { caller: input.caller } : {}),
       ...(input.deviceIds !== undefined ? { deviceIds: input.deviceIds } : {}),
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
     })
   }
 
-  async listRetrainCorpusPage(input: RetrainCorpusFilter): Promise<RetrainCorpusPage> {
-    return this.requireRetrain().listCorpusPage(input)
+  async listRetrainCorpusPage({
+    caller,
+    ...filter
+  }: RetrainCorpusFilter & { caller?: CapCaller }): Promise<RetrainCorpusPage> {
+    return this.requireRetrain().listCorpusPage(filter, caller)
   }
 
   async getRetrainCorpusKpi(_input: Record<string, never>): Promise<RetrainCorpusKpi> {
     return this.requireRetrain().getCorpusKpi()
   }
 
-  async listRetrainFrames(input: { trackId: string }): Promise<RetrainFrameList> {
-    return this.requireRetrain().listFrames(input.trackId)
+  async listRetrainFrames(input: {
+    trackId: string
+    caller?: CapCaller
+  }): Promise<RetrainFrameList> {
+    return this.requireRetrain().listFrames(input.trackId, input.caller)
   }
 
   async selectRetrainFrames(input: SelectRetrainFramesInput): Promise<RetrainFrameSelection> {
@@ -4909,8 +4919,9 @@ export default class PipelineAnalyticsAddon
 
   async getRetrainFrameImage(input: {
     frameId: string
+    caller?: CapCaller
   }): Promise<{ base64: string; width: number; height: number }> {
-    return this.requireRetrain().getFrameImage(input.frameId)
+    return this.requireRetrain().getFrameImage(input.frameId, input.caller)
   }
 
   async proposeRetrainAnnotations(input: {
@@ -4942,6 +4953,7 @@ export default class PipelineAnalyticsAddon
   async listRetrainAnnotations(input: {
     trackId?: string
     frameIds?: string[]
+    caller?: CapCaller
   }): Promise<readonly RetrainAnnotation[]> {
     return this.requireRetrain().listAnnotations(input)
   }
@@ -5143,6 +5155,7 @@ export default class PipelineAnalyticsAddon
 
   async listRetrainCollectionFrames(input: {
     collectionId: string
+    caller?: CapCaller
   }): Promise<readonly RetrainWireFrame[]> {
     return this.requireRetrainCollections().listFrames(input)
   }
@@ -15214,8 +15227,11 @@ export default class PipelineAnalyticsAddon
     // provider; this used to load the candidate pool into this process and
     // rank it in JS behind a 5,000-row cap, which is what made a default
     // search take 18s.
+    // Limited to the caller's cameras before the ranking is cut to `limit`.
+    const searchable = searchableDevices(input.caller)
     const search = await store.searchByVector({
       vector: queryVec,
+      ...(searchable !== null ? { deviceIds: searchable } : {}),
       limit: input.limit,
       minScore,
       modelId,
@@ -16404,7 +16420,7 @@ export default class PipelineAnalyticsAddon
       bytes: file.bytes,
       mediaId: file.mediaId,
       kind: file.kind,
-      deviceId: file.deviceId,
+      deviceId: file.camera,
     }
   }
 
@@ -16523,7 +16539,7 @@ export default class PipelineAnalyticsAddon
             bytes: file.bytes,
             mediaId: file.mediaId,
             kind: file.kind,
-            deviceId: file.deviceId,
+            deviceId: file.camera,
           }
     }
 

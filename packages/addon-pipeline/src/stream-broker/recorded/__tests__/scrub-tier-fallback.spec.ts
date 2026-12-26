@@ -35,6 +35,7 @@ function rig() {
   const logs: Array<{ msg: string; data: Record<string, unknown> }> = []
   const built: string[] = []
   const ts: TimelineSession = new TimelineSession({
+    mayPlay: () => true,
     session: {
       setLiveFeedGate: () => {},
       pushRecordedAccessUnit: () => {},
@@ -109,6 +110,7 @@ describe('scrub tier fallback (planning#852)', () => {
   it('a recording with no footage on ANY tier stays a gap: no rebuild', async () => {
     let built = 0
     const empty = new TimelineSession({
+      mayPlay: () => true,
       session: {
         setLiveFeedGate: () => {},
         pushRecordedAccessUnit: () => {},

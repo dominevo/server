@@ -1968,6 +1968,10 @@ export function makeFakeVectorStore(options: FakeVectorStoreOptions = {}) {
       const actual = metadata[key]
       if (typeof actual !== 'number' || actual < lo || actual > hi) return false
     }
+    for (const [key, list] of Object.entries(filter.in ?? {})) {
+      const actual = metadata[key]
+      if (typeof actual !== 'number' || !list.includes(actual)) return false
+    }
     return true
   }
 

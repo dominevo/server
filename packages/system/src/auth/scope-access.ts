@@ -221,6 +221,8 @@ export const DEVICE_ENUMERATION_METHODS: ReadonlySet<string> = new Set(['deviceM
  */
 export const DEVICES_MUST_BE_NAMED_METHODS: ReadonlySet<string> = new Set([
   'pipelineAnalytics.searchEvents',
+  'pipelineAnalytics.listBirthDecisions',
+  'pipelineAnalytics.listArchivedDebugNotes',
 ])
 
 function mustNameDevices(path: string): string {

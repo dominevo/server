@@ -24,6 +24,8 @@ type CreateSessionInput = Parameters<WebrtcSessionProvider['createSession']>[0]
 type EnrichableInput = Pick<CreateSessionInput, 'deviceId'> &
   Partial<Pick<CreateSessionInput, 'relayOnly' | 'consumerAttribution' | 'target' | 'hints'>>
 type HandleOfferInput = Parameters<WebrtcSessionProvider['handleOffer']>[0]
+const CALLER = { userId: 'u-1', isAdmin: true } as const
+
 const session = (): EnrichableInput => ({ deviceId: 1 })
 
 function reqWithUa(userAgent?: string): IncomingMessage {
@@ -67,7 +69,8 @@ describe('enrichInputWithUserAgent', () => {
 })
 
 const EDGE = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 Edg/120.0'
-const CHROME_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 CriOS/120.0 Mobile/15E148'
+const CHROME_IOS =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 CriOS/120.0 Mobile/15E148'
 
 describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
   function mockProvider(): WebrtcSessionProvider {
@@ -99,7 +102,7 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
     const provider = mockProvider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith(EDGE))
 
-    await wrapped.createSession({ deviceId: 1, target: { kind: 'adaptive' } })
+    await wrapped.createSession({ caller: CALLER, deviceId: 1, target: { kind: 'adaptive' } })
 
     expect(provider.createSession).toHaveBeenCalledTimes(1)
     const arg = vi.mocked(provider.createSession).mock.calls[0]![0]
@@ -114,7 +117,7 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
     const provider = mockProvider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith(CHROME_IOS))
 
-    await wrapped.handleOffer({ deviceId: 1, sdpOffer: 'x' })
+    await wrapped.handleOffer({ caller: CALLER, deviceId: 1, sdpOffer: 'x' })
 
     const arg = vi.mocked(provider.handleOffer).mock.calls[0]![0]
     expect(arg.consumerAttribution).toEqual({
@@ -127,14 +130,14 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
     const provider = mockProvider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith('Chrome/120'))
 
-    await wrapped.handleOffer({ deviceId: 1, sdpOffer: 'x', talkback: true })
+    await wrapped.handleOffer({ caller: CALLER, deviceId: 1, sdpOffer: 'x', talkback: true })
 
     const arg = vi.mocked(provider.handleOffer).mock.calls[0]![0]
     expect(arg.talkback).toBeUndefined()
   })
 
   it('keeps talkback on a mesh-originated handleOffer (the Alexa export)', () => {
-    const input = { deviceId: 1, sdpOffer: 'x', talkback: true }
+    const input = { caller: CALLER, deviceId: 1, sdpOffer: 'x', talkback: true }
     expect(stripTalkbackFromRequest(input, null)).toBe(input)
   })
 
@@ -143,6 +146,7 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
     const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith('TrustedUA/1'))
 
     await wrapped.createSession({
+      caller: CALLER,
       deviceId: 1,
       target: { kind: 'adaptive' },
       consumerAttribution: { kind: 'webrtc-browser', userAgent: 'spoofed', label: 'bob' },
@@ -160,7 +164,7 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
     const provider = mockProvider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith(undefined))
 
-    await wrapped.createSession({ deviceId: 1, target: { kind: 'adaptive' } })
+    await wrapped.createSession({ caller: CALLER, deviceId: 1, target: { kind: 'adaptive' } })
 
     const arg = vi.mocked(provider.createSession).mock.calls[0]![0]
     expect(arg.consumerAttribution).toEqual({ kind: 'webrtc-app' })
@@ -270,7 +274,7 @@ describe('enrichHintsWithClientClass — remote adaptive tier bias', () => {
   })
 
   it('remote + absent target does not inject prefersTier', () => {
-    const input: HandleOfferInput = { deviceId: 1, sdpOffer: 'x' }
+    const input: HandleOfferInput = { caller: CALLER, deviceId: 1, sdpOffer: 'x' }
     expect(enrichHintsWithClientClass(input, 'remote')).toBe(input)
   })
 

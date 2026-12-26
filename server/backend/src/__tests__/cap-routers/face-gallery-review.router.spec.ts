@@ -119,6 +119,7 @@ describe('faceGallery router — the review query survives the hub', () => {
     })
 
     expect(seen.suggestFaceClusters[0]).toEqual({
+      caller: { userId: 'user-admin', isAdmin: true },
       threshold: 0.6,
       minClusterSize: 3,
       maxFacesScanned: 250,
@@ -132,6 +133,9 @@ describe('faceGallery router — the review query survives the hub', () => {
 
     await invokeProcedure(router, 'suggestFaceClusters', makeCtx('admin'), { limit: 5 })
 
-    expect(seen.suggestFaceClusters[0]).toEqual({ limit: 5 })
+    expect(seen.suggestFaceClusters[0]).toEqual({
+      limit: 5,
+      caller: { userId: 'user-admin', isAdmin: true },
+    })
   })
 })

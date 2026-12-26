@@ -115,6 +115,25 @@ describe('reads stay inside ONE space', () => {
     expect(mc.hits.map((h) => h.row.trackId)).toEqual(['t1'])
   })
 
+  it('ranks the devices of the list only, before the limit', async () => {
+    const { store } = makeStore()
+    await store.upsertIfBetter(write('best', 'mobileclip-s1', unit(MC_DIM, 0)))
+    const near = unit(MC_DIM, 0).map((v, i) => (i === 1 ? 0.5 : v))
+    await store.upsertIfBetter({ ...write('own', 'mobileclip-s1', near), deviceId: 102 })
+    const tracks = async (deviceIds: readonly number[]) =>
+      (
+        await store.searchByVector({
+          vector: unit(MC_DIM, 0),
+          limit: 1,
+          modelId: 'mobileclip-s1',
+          deviceIds,
+        })
+      ).hits.map((h) => h.row.trackId)
+    expect(await tracks([101, 102])).toEqual(['best'])
+    expect(await tracks([102])).toEqual(['own'])
+    expect(await tracks([])).toEqual([])
+  })
+
   it('refuses a query vector in the wrong dimension instead of ranking noise', async () => {
     const { store } = makeStore()
     await seedBoth(store, 't1')

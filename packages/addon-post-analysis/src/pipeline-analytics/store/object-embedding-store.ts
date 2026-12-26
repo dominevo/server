@@ -536,6 +536,8 @@ export class ObjectEmbeddingStore {
     limit: number
     minScore?: number
     deviceId?: number
+    /** Rank only the rows of these devices; an empty list matches nothing. */
+    deviceIds?: readonly number[]
     since?: number
     until?: number
     className?: string
@@ -573,6 +575,7 @@ export class ObjectEmbeddingStore {
     const filter: VectorFilter = {
       ...(Object.keys(equals).length > 0 ? { equals } : {}),
       ...(Object.keys(between).length > 0 ? { between } : {}),
+      ...(input.deviceIds !== undefined ? { in: { deviceId: input.deviceIds } } : {}),
     }
 
     try {
@@ -588,6 +591,8 @@ export class ObjectEmbeddingStore {
       for (const match of result.matches) {
         const row = rowFromMetadata(match.id, match.metadata)
         if (row === null) continue
+        // A store older than the `in` clause ranks every device: the answer never does.
+        if (input.deviceIds !== undefined && !input.deviceIds.includes(row.deviceId)) continue
         hits.push({ row, score: match.score })
       }
 

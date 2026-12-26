@@ -382,16 +382,19 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
       const media = await this.ctx.dataPlane?.serve({
         prefix: service.mediaPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.mediaHandler,
       })
       const stream = await this.ctx.dataPlane?.serve({
         prefix: service.streamPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.streamHandler,
       })
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: service.thumbPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.thumbHandler,
       })
       this.ctx.logger.info('Hikvision clip data planes served', {

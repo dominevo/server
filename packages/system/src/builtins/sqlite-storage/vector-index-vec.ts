@@ -530,15 +530,23 @@ function metricOf(value: unknown): VectorMetric {
   return value === 'euclidean' || value === 'dot' ? value : 'cosine'
 }
 
+/** A clause on a key that is not a column: JS applies it to the row's metadata. */
+interface UnpushableClause {
+  readonly key: string
+  readonly equals?: unknown
+  readonly between?: readonly [number, number]
+  readonly in?: readonly number[]
+}
+
 /** Split a filter into SQL clauses and the remainder JS must apply. */
 function compileFilter(filter: VectorFilter | undefined): {
   clauses: string[]
   values: unknown[]
-  unpushable: Array<{ key: string; equals?: unknown; between?: [number, number] }>
+  unpushable: UnpushableClause[]
 } {
   const clauses: string[] = []
   const values: unknown[] = []
-  const unpushable: Array<{ key: string; equals?: unknown; between?: [number, number] }> = []
+  const unpushable: UnpushableClause[] = []
   if (filter === undefined) return { clauses, values, unpushable }
 
   for (const [key, value] of Object.entries(filter.equals ?? {})) {
@@ -557,12 +565,20 @@ function compileFilter(filter: VectorFilter | undefined): {
     clauses.push(`${key} BETWEEN ? AND ?`)
     values.push(BigInt(Math.trunc(lo)), BigInt(Math.trunc(hi)))
   }
+  for (const [key, list] of Object.entries(filter.in ?? {})) {
+    if (!isPromoted(key)) {
+      unpushable.push({ key, in: list })
+      continue
+    }
+    // The numbers are written out: the extension prepares an IN of literals and of nothing else.
+    clauses.push(`${key} IN (${list.map((v) => String(Math.trunc(v))).join(', ')})`)
+  }
   return { clauses, values, unpushable }
 }
 
 function passesUnpushable(
   metadata: VectorMetadata,
-  unpushable: ReadonlyArray<{ key: string; equals?: unknown; between?: [number, number] }>,
+  unpushable: readonly UnpushableClause[],
 ): boolean {
   for (const clause of unpushable) {
     const actual = metadata[clause.key]
@@ -570,6 +586,9 @@ function passesUnpushable(
     if (clause.between !== undefined) {
       const [lo, hi] = clause.between
       if (typeof actual !== 'number' || actual < lo || actual > hi) return false
+    }
+    if (clause.in !== undefined && (typeof actual !== 'number' || !clause.in.includes(actual))) {
+      return false
     }
   }
   return true

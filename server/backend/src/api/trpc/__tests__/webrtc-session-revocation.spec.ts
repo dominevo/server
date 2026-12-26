@@ -16,6 +16,8 @@ import { wrapWebrtcSessionProviderWithRelay } from '../trpc.router.js'
 
 type WebrtcSessionProvider = InferProvider<typeof webrtcSessionCapability>
 
+const CALLER = { userId: 'u-1', isAdmin: true } as const
+
 function provider(): WebrtcSessionProvider {
   const mock = vi.fn()
   return {
@@ -59,8 +61,8 @@ describe('webrtc-session media is tied to the login session', () => {
   it('revoking the session closes the sessions it created and offered, by deviceId', async () => {
     const p = provider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(p, ctxFor('s-1'))
-    await wrapped.createSession({ deviceId: 102, target: { kind: 'adaptive' } })
-    await wrapped.handleOffer({ deviceId: 101, sdpOffer: 'x' })
+    await wrapped.createSession({ caller: CALLER, deviceId: 102, target: { kind: 'adaptive' } })
+    await wrapped.handleOffer({ caller: CALLER, deviceId: 101, sdpOffer: 'x' })
 
     expect(revoke(['s-1']).mediaSessions).toBe(2)
     await vi.waitFor(() => expect(p.closeSession).toHaveBeenCalledTimes(2))
@@ -71,7 +73,7 @@ describe('webrtc-session media is tied to the login session', () => {
   it('another login session revoked leaves this one playing', async () => {
     const p = provider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(p, ctxFor('s-1'))
-    await wrapped.createSession({ deviceId: 102, target: { kind: 'adaptive' } })
+    await wrapped.createSession({ caller: CALLER, deviceId: 102, target: { kind: 'adaptive' } })
 
     expect(revoke(['s-2']).mediaSessions).toBe(0)
     expect(p.closeSession).not.toHaveBeenCalled()
@@ -80,7 +82,7 @@ describe('webrtc-session media is tied to the login session', () => {
   it('a session the client closed itself is not closed again by the revoke', async () => {
     const p = provider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(p, ctxFor('s-1'))
-    await wrapped.createSession({ deviceId: 102, target: { kind: 'adaptive' } })
+    await wrapped.createSession({ caller: CALLER, deviceId: 102, target: { kind: 'adaptive' } })
     await wrapped.closeSession({ deviceId: 102, sessionId: 'media-1' })
 
     expect(revoke(['s-1']).mediaSessions).toBe(0)
@@ -90,7 +92,7 @@ describe('webrtc-session media is tied to the login session', () => {
   it('a principal with no login session ties nothing', async () => {
     const p = provider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(p, ctxFor(undefined))
-    await wrapped.createSession({ deviceId: 102, target: { kind: 'adaptive' } })
+    await wrapped.createSession({ caller: CALLER, deviceId: 102, target: { kind: 'adaptive' } })
     expect(revoke(['s-1']).mediaSessions).toBe(0)
   })
 })

@@ -49,7 +49,9 @@ import { passkeyAuditedAdminProcedure } from '../../auth/passkey-enrolled-audit.
 import { createSignInAudit } from '../../auth/sign-in-audit.js'
 import { addonNotRunningError } from '../../core/addon/instance-lifecycle.js'
 import { requireDeviceScoped } from './cap-mount-helpers.js'
+import { viewableDevicesOf } from './device-access.js'
 import { requireDeviceCollection } from './device-collection-dispatch.js'
+import type { TrpcContext } from './trpc.context.js'
 import {
   adminProcedure,
   iterableSubscription,
@@ -69,6 +71,13 @@ type ResolvedProvider = Readonly<Record<string, (input?: unknown) => unknown>>
  * caps like `toast` / `addons` can read the request context.
  */
 export type ServerProviderFactory = (ctx: unknown) => ResolvedProvider | null
+
+/** The per-request half of a cap whose provider lives on the node a call names. */
+export type RemoteProviderFactory = (
+  provider: ResolvedProvider,
+  nodeId: string,
+  ctx: TrpcContext,
+) => ResolvedProvider
 
 /**
  * Pre-computed set of capName → array-output method names for collection
@@ -478,6 +487,8 @@ export interface CapRouterRuntimeDeps {
   readonly moleculer: CapProxyProvider
   /** capName → per-request provider factory for `server-provided` caps. */
   readonly serverProviders: Readonly<Record<string, ServerProviderFactory>>
+  /** capName → what the server adds per request to that cap on a node the call names. */
+  readonly remoteProviders?: Readonly<Record<string, RemoteProviderFactory>>
   /** Used to log a refused `{ addonId }` pin — a dropped call is never silent. */
   readonly logger?: IScopedLogger
   /** Where a caller's address is read from, for the audit row of a passkey registration. */
@@ -760,6 +771,12 @@ export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterSe
   return {
     getLocalProvider,
     remoteProxy,
+    requestScopedRemote: (capName, nodeId, provider, ctx) => {
+      const factory = deps.remoteProviders?.[capName]
+      return factory !== undefined && isRequestContext(ctx)
+        ? factory(provider, nodeId, ctx)
+        : provider
+    },
     rejectUnresolvedAddonPin,
     inferCollectionAddonPin,
     noProvider: (capName, nodeId): never => {
@@ -786,6 +803,7 @@ export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterSe
     // `caller: 'scoped'` default-deny (epic #440): a non-admin session reaches an
     // `integration-instances` provider only when that provider says its rows belong to users.
     admitsUserCaller: userScopedAdmission,
+    viewableDevices: (ctx, reach) => (isRequestContext(ctx) ? viewableDevicesOf(ctx, reach) : []),
     // Task 7.5d: a resolved provider that does not implement `method` must
     // fail, not answer `undefined` (200). NOT_IMPLEMENTED mirrors what
     // `child-cap-dispatch.ts` does on the identical condition on the UDS
@@ -802,6 +820,11 @@ export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterSe
     commandObserver: (obs) => getCommandObserverRegistry().observe(obs),
     commandFollowUp: (target, outcome) => getCommandFollowUpRegistry().run(target, outcome),
   }
+}
+
+/** The builder hands the context back untyped; every tRPC context factory of the hub sets `user`. */
+function isRequestContext(ctx: unknown): ctx is TrpcContext {
+  return ctx !== null && typeof ctx === 'object' && 'user' in ctx
 }
 
 /**

@@ -29,6 +29,7 @@ import type {
   WebrtcLadderDecision,
   WebrtcSessionDebug,
   WebrtcStreamTarget,
+  CapCaller,
 } from '@dominevo/types'
 import {
   CAM_PROFILE_ORDER,
@@ -36,6 +37,7 @@ import {
   makeSourceBrokerId,
   TRANSCODE_DOWN_MAX_BITRATE_KBPS,
   TRANSCODE_DOWN_MAX_HEIGHT,
+  callerMayView,
 } from '@dominevo/types'
 import { isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
 import type { ClipDialArgs, ClipReadArgs } from '../recorded/clip-cap-input.js'
@@ -1326,6 +1328,8 @@ export class BrokerWebrtcServer {
       relayOnly?: boolean
       transcodeProfile?: EncodeProfile
       consumerAttribution?: BrokerConsumerAttribution
+      /** Who opened the session; absent for one the system opened itself. */
+      caller?: CapCaller
     } = {},
   ): Promise<{ sessionId: string; sdpOffer: string }> {
     const setup = await this.setupSessionForBroker(streamId, hints, opts)
@@ -1387,6 +1391,8 @@ export class BrokerWebrtcServer {
       talkback?: boolean
       transcodeProfile?: EncodeProfile
       consumerAttribution?: BrokerConsumerAttribution
+      /** Who opened the session; absent for one the system opened itself. */
+      caller?: CapCaller
       /** The hub's request facts for this client, for the connect diagnosis. */
       clientNetwork?: WebrtcClientNetwork
     } = {},
@@ -1469,6 +1475,8 @@ export class BrokerWebrtcServer {
       clientOfferSdp?: string
       transcodeProfile?: EncodeProfile
       consumerAttribution?: BrokerConsumerAttribution
+      /** Who opened the session; absent for one the system opened itself. */
+      caller?: CapCaller
     },
   ): Promise<{
     sessionId: string
@@ -2856,6 +2864,9 @@ export class BrokerWebrtcServer {
       timeline = new TimelineSession({
         session,
         deviceId,
+        // Judged again on every play and seek; a session of the system plays its own camera.
+        mayPlay: (camera) =>
+          opts.caller === undefined ? camera === deviceId : callerMayView(opts.caller, camera),
         locate: locateRecorded,
         ...(initialLiveProfile !== null ? { initialLiveProfile } : {}),
         warm: readGop

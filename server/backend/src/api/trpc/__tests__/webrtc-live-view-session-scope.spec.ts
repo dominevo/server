@@ -41,11 +41,13 @@ const ctxFor = (liveViewTokenId: string): TrpcContext => ({
   },
 })
 
+const CALLER = { userId: 'u-1', isAdmin: true } as const
+
 describe('live-view token session scope', () => {
   it('probes the session it opened', async () => {
     const p = provider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(p, ctxFor('lv-token-1'))
-    await wrapped.createSession({ deviceId: 12, target: { kind: 'adaptive' } })
+    await wrapped.createSession({ caller: CALLER, deviceId: 12, target: { kind: 'adaptive' } })
     await wrapped.applyDownlinkProbe({ deviceId: 12, sessionId: 'media-own', downlinkMbps: 5 })
     expect(p.applyDownlinkProbe).toHaveBeenCalledTimes(1)
   })
@@ -62,6 +64,7 @@ describe('live-view token session scope', () => {
   it('another token does not inherit the session', async () => {
     const p = provider()
     await wrapWebrtcSessionProviderWithRelay(p, ctxFor('lv-token-3')).createSession({
+      caller: CALLER,
       deviceId: 12,
       target: { kind: 'adaptive' },
     })

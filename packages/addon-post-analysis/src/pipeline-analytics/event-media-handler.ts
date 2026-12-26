@@ -23,13 +23,17 @@
  * Cache strategy:
  *   - ETag = {@link eventMediaEtag} — the row's id plus the variant, if one
  *     was rendered. See that function for why the variant is in it.
- *   - Cache-Control: public, max-age=31536000, immutable — thumbnails are
- *     write-once; they never change after creation.
+ *   - Cache-Control: private, max-age=31536000, immutable — thumbnails are
+ *     write-once; they never change after creation. `private`: what is served depends
+ *     on who asks, so no shared cache may keep one.
+ *
+ * Every answer that carries a picture names its camera in `MEDIA_DEVICE_HEADER`. The hub
+ * reads it before it relays a byte and asks for that camera's access (D1274).
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DataPlaneHandler, MediaFileKind, MediaOwnerType } from '@dominevo/types'
-import { isEventOwnerType, isMediaOwnerType } from '@dominevo/types'
+import { isEventOwnerType, isMediaOwnerType, MEDIA_DEVICE_HEADER } from '@dominevo/types'
 import {
   MEDIA_GENERATION_SEGMENT,
   MEDIA_ID_SEGMENT,
@@ -39,7 +43,7 @@ import {
 
 // ── Internal constants ────────────────────────────────────────────────
 
-const CACHE_CONTROL = 'public, max-age=31536000, immutable'
+const CACHE_CONTROL = 'private, max-age=31536000, immutable'
 
 /** Default / clamp bounds for the `thumb` variant edge (px). Mirrors
  *  `shared/frame/square-thumb.ts`; kept here so query parsing stays pure. */
@@ -84,7 +88,7 @@ export interface EventMedia {
    * asked for the full frame.
    */
   readonly variant?: EventMediaVariant | null
-  /** The owning camera, when the media row names one; `null` when it cannot. */
+  /** The camera whose access the picture asks for (`mediaRowCamera`); `null` when none answers. */
   readonly deviceId?: number | null
 }
 
@@ -327,11 +331,14 @@ export function createEventMediaHandler(deps: EventMediaHandlerDeps): DataPlaneH
     }
 
     const etag = eventMediaEtag(media)
+    const camera = media.deviceId ?? null
+    const cameraHeader = camera === null ? {} : { [MEDIA_DEVICE_HEADER]: String(camera) }
     const serverTiming = `resolve;dur=${(performance.now() - resolveStartedAt).toFixed(1)}`
 
     if (req.headers['if-none-match'] === etag) {
       res
         .writeHead(304, {
+          ...cameraHeader,
           etag,
           'cache-control': CACHE_CONTROL,
           'server-timing': serverTiming,
@@ -341,6 +348,7 @@ export function createEventMediaHandler(deps: EventMediaHandlerDeps): DataPlaneH
     }
 
     res.writeHead(200, {
+      ...cameraHeader,
       'content-type': 'image/jpeg',
       'cache-control': CACHE_CONTROL,
       etag,

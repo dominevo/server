@@ -349,11 +349,13 @@ export class AmcrestProviderAddon extends BaseDeviceProvider {
       const media = await this.ctx.dataPlane?.serve({
         prefix: service.mediaPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.mediaHandler,
       })
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: service.thumbPrefix,
         access: 'viewer',
+        deviceGate: 'videoclips',
         handler: service.thumbHandler,
       })
       this.ctx.logger.info('Amcrest clip data planes served', {

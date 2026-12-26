@@ -48,6 +48,7 @@ import {
   type CapabilityDefinition,
   type CapabilityMethodSchema,
   type CapabilityMountKind,
+  type CallerReach,
   type CapCaller,
   type GrantItem,
   expandCapMethods,
@@ -152,6 +153,18 @@ export interface CapRouterServices {
   ) => ResolvedProvider | null
   /** Cross-node Moleculer-bridged proxy. */
   readonly remoteProxy: RemoteProxyFactory
+  /**
+   * What the server adds, per request, to a cap it reached through {@link remoteProxy}: the pinned
+   * twin of a `server-provided` factory, so naming a node changes where a call runs and nothing
+   * else. Answers `provider` itself for a cap it adds nothing to. OPTIONAL for
+   * framework-live-update version skew.
+   */
+  readonly requestScopedRemote?: (
+    capName: string,
+    nodeId: string,
+    provider: ResolvedProvider,
+    ctx: unknown,
+  ) => ResolvedProvider
   /** Raise the canonical "no provider" tRPC error (server owns TRPCError). */
   readonly noProvider: (capName: string, nodeId?: string) => never
   /** Raise the canonical "node routing unavailable" tRPC error. */
@@ -168,6 +181,12 @@ export interface CapRouterServices {
   readonly unauthorized?: (message: string) => never
   /** Raise the canonical FORBIDDEN error; falls back to `unauthorized`, then `badRequest`. */
   readonly forbidden?: (message: string) => never
+  /**
+   * The devices whose media of this kind the credential behind `ctx` may view, for a method that
+   * declares `callerReach`. Absent on an older server: the caller then carries no list, which a
+   * provider reads as "views nothing".
+   */
+  readonly viewableDevices?: (ctx: unknown, reach: CallerReach) => readonly number[]
   /**
    * `caller: 'scoped'` default-deny: may a NON-admin session call a scoped method on this
    * resolved provider? Absent (or a provider that does not say so) means no — the provider keeps
@@ -488,13 +507,16 @@ function injectCaller(
   capName: string,
   methodName: string,
   services: CapRouterServices,
+  reach?: CallerReach,
 ): Record<string, unknown> {
   const caller = extractCallerIdentity(ctx)
   if (caller === null) {
     const raise = services.unauthorized ?? services.badRequest
     return raise(`Capability "${capName}.${methodName}" requires an authenticated caller`)
   }
-  return { ...rest, caller }
+  if (reach === undefined || caller.isAdmin) return { ...rest, caller }
+  const viewableDevices = services.viewableDevices?.(ctx, reach) ?? []
+  return { ...rest, caller: { ...caller, viewableDevices } }
 }
 
 /**
@@ -571,8 +593,11 @@ function resolveProviderForCall(
   nodeId: string | undefined,
   getLocal: () => ResolvedProvider | null,
   services: CapRouterServices,
-  pinnedAddonId?: string,
+  pinnedAddonId: string | undefined,
+  ctx: unknown,
 ): ResolvedProvider {
+  const scoped = (node: string, remote: ResolvedProvider): ResolvedProvider =>
+    services.requestScopedRemote?.(capName, node, remote, ctx) ?? remote
   if (!nodeId || nodeId === 'hub') {
     const local = getLocal()
     if (local !== null && local !== undefined) return local
@@ -580,12 +605,12 @@ function resolveProviderForCall(
       services.rejectUnresolvedAddonPin?.(capName, pinnedAddonId)
     }
     const proxy = services.remoteProxy(capName, 'hub')
-    if (proxy) return proxy
+    if (proxy) return scoped('hub', proxy)
     return services.noProvider(capName)
   }
   const proxy = services.remoteProxy(capName, nodeId)
   if (!proxy) return services.noProvider(capName, nodeId)
-  return proxy
+  return scoped(nodeId, proxy)
 }
 
 /** Require a local provider (singleton-style, no node routing) or raise. */
@@ -686,6 +711,7 @@ export function buildOneCapRouter(
               () => getLocal(ctx, isCollection ? sel.addonId : undefined),
               services,
               isCollection ? sel.addonId : undefined,
+              ctx,
             )
         return invokeCapMethod(provider, method, undefined, capName, isCollection, services)
       })
@@ -695,10 +721,12 @@ export function buildOneCapRouter(
     if (method.isObject) {
       const stampedCap = CALLER_STAMPED_CAPABILITIES.includes(capName)
       const routed = nodeIdData ? inputSchema : looseSchema(inputSchema)
-      // A scoped method whose input takes `{}` is also callable with no input at all (it was
-      // `void` before the caller was stamped on it): the parse must not turn that into a 400.
+      // A method with a caller whose input takes `{}` is also callable with no input at all (it was
+      // `void` or optional before the caller was stamped on it): the parse must not turn that into a 400.
       const schema =
-        method.callerScoped && routed instanceof z.ZodType && routed.safeParse({}).success
+        (method.callerScoped || method.callerRequired) &&
+        routed instanceof z.ZodType &&
+        routed.safeParse({}).success
           ? routed.optional()
           : routed
       procedures[method.name] = base.input(schema)[procKind](({ input: wireInput, ctx }) => {
@@ -715,7 +743,14 @@ export function buildOneCapRouter(
           // caller injection never mutates the parsed input.)
           const provider = requireLocal(capName, () => getLocal(ctx), services)
           const payload = method.callerRequired
-            ? injectCaller(stripKeys(input, []).rest, ctx, capName, method.name, services)
+            ? injectCaller(
+                stripKeys(input, []).rest,
+                ctx,
+                capName,
+                method.name,
+                services,
+                method.schema.callerReach,
+              )
             : input
           return invokeCapMethod(provider, method, payload, capName, isCollection, services)
         }
@@ -764,6 +799,7 @@ export function buildOneCapRouter(
               () => getLocal(ctx, addonId),
               services,
               refusePin,
+              ctx,
             )
             if (method.callerScoped) {
               return injectScopedCaller(
@@ -779,7 +815,7 @@ export function buildOneCapRouter(
               )
             }
             const payload = method.callerRequired
-              ? injectCaller(rest, ctx, capName, method.name, services)
+              ? injectCaller(rest, ctx, capName, method.name, services, method.schema.callerReach)
               : rest
             return invokeObserved(def, ctx, provider, method, payload, isCollection, services)
           }
@@ -787,9 +823,16 @@ export function buildOneCapRouter(
         }
         const { rest, picked } = stripKeys(input, ['nodeId'])
         const nodeId = typeof picked.nodeId === 'string' ? picked.nodeId : undefined
-        const provider = resolveProviderForCall(capName, nodeId, () => getLocal(ctx), services)
+        const provider = resolveProviderForCall(
+          capName,
+          nodeId,
+          () => getLocal(ctx),
+          services,
+          undefined,
+          ctx,
+        )
         const payload = method.callerRequired
-          ? injectCaller(rest, ctx, capName, method.name, services)
+          ? injectCaller(rest, ctx, capName, method.name, services, method.schema.callerReach)
           : rest
         return invokeObserved(def, ctx, provider, method, payload, isCollection, services)
       })

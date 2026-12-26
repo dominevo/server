@@ -4,8 +4,10 @@ import {
   DEFAULT_CATALOG_LANG,
   localizeConfigTree,
   grantItemsOf,
+  MEDIA_WITHOUT_CAMERA,
 } from '@dominevo/types'
 import { authPrincipalOf, authorizeProcedureFor } from './device-access.js'
+import { CAMERA_CUT_METHODS, cutToViewableCameras } from './gallery-row-projection.js'
 import { logPersonWithoutViewer } from './person-without-viewer.js'
 import { initTRPC, TRPCError } from '@trpc/server'
 import { formatTrpcError } from './cap-route-error-formatter.js'
@@ -228,6 +230,21 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
   // A person lists the pages of the addons whose app item it holds (D1130).
   if (path === ADDON_PAGES_LIST_PATH && verdict.projection === 'grants') {
     return { ...out, data: projectAddonPagesResponse(out.data, verdict.scopes) }
+  }
+  if (CAMERA_CUT_METHODS.has(path)) {
+    const data = cutToViewableCameras(
+      path,
+      out.data,
+      // `0` is a photograph and no camera: the question then names none.
+      (probe, deviceId) =>
+        authorizeProcedureFor(
+          user,
+          deviceId === MEDIA_WITHOUT_CAMERA ? 'faceGallery.listIdentitySamples' : probe,
+          deviceId === MEDIA_WITHOUT_CAMERA ? {} : { deviceId },
+          ctx.deviceScopeLookup,
+        ).ok,
+    )
+    return { ...out, data }
   }
   // Batch device methods need no response projection: the matcher already
   // required EVERY device the request names to be covered.

@@ -3846,6 +3846,9 @@ export const pipelineAnalyticsCapability = {
      * the track and how many subjects were annotated on them, so
      * `frameCount: 0` reads as "still to work" without a second call per track.
      *
+     * Every retrain read that returns frames, boxes or tracks declares `callerReach`: the review set
+     * holds every camera, and a caller works on the cameras they may view.
+     *
      * `auth: 'admin'`, unlike the viewer-level mark itself: marking a track is
      * curation you do while looking at it, but building the training set the
      * fleet's models are fine-tuned on is not.
@@ -3860,7 +3863,14 @@ export const pipelineAnalyticsCapability = {
         limit: z.number().int().min(1).max(500).optional(),
       }),
       z.array(RetrainTrackSchema).readonly(),
-      { role: { feature: 'analytics.retrain' }, kind: 'query', auth: 'admin' },
+      {
+        role: { feature: 'analytics.retrain' },
+        kind: 'query',
+        auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'pictures',
+      },
     ),
 
     /**
@@ -3875,6 +3885,9 @@ export const pipelineAnalyticsCapability = {
       role: { feature: 'analytics.retrain' },
       kind: 'query',
       auth: 'admin',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'pictures',
     }),
 
     /**
@@ -3903,6 +3916,9 @@ export const pipelineAnalyticsCapability = {
       role: { feature: 'analytics.retrain' },
       kind: 'query',
       auth: 'admin',
+      caller: 'required',
+      systemCaller: true,
+      callerReach: 'pictures',
     }),
 
     /**
@@ -3972,7 +3988,14 @@ export const pipelineAnalyticsCapability = {
         width: z.number().int(),
         height: z.number().int(),
       }),
-      { role: { feature: 'analytics.retrain' }, kind: 'query', auth: 'admin' },
+      {
+        role: { feature: 'analytics.retrain' },
+        kind: 'query',
+        auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'pictures',
+      },
     ),
 
     /**
@@ -4015,7 +4038,14 @@ export const pipelineAnalyticsCapability = {
         frameIds: z.array(z.string()).max(2000).optional(),
       }),
       z.array(RetrainAnnotationSchema).readonly(),
-      { role: { feature: 'analytics.retrain' }, kind: 'query', auth: 'admin' },
+      {
+        role: { feature: 'analytics.retrain' },
+        kind: 'query',
+        auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'pictures',
+      },
     ),
 
     /**
@@ -4364,7 +4394,14 @@ export const pipelineAnalyticsCapability = {
     listRetrainCollectionFrames: method(
       z.object({ collectionId: z.string() }),
       z.array(RetrainFrameSchema).readonly(),
-      { role: { feature: 'analytics.retrain' }, kind: 'query', auth: 'admin' },
+      {
+        role: { feature: 'analytics.retrain' },
+        kind: 'query',
+        auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'pictures',
+      },
     ),
 
     // ── Media ─────────────────────────────────────────────────
@@ -4633,7 +4670,7 @@ export const pipelineAnalyticsCapability = {
     searchObjectEvents: method(
       SearchObjectEventsInput,
       z.array(ScoredObjectEventSchema).readonly(),
-      { caller: 'required', systemCaller: true },
+      { caller: 'required', systemCaller: true, callerReach: 'events' },
     ),
     // `z.object({})`, not `z.void()`: these two are also reachable through the
     // `addons.custom` bridge, whose envelope always carries an `input` field.

@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import type { OutgoingHttpHeader } from 'node:http'
 import { Socket } from 'node:net'
+import { MEDIA_DEVICE_HEADER } from '@dominevo/types'
 import {
   createEventMediaHandler,
   parseEventMediaVariant,
@@ -193,6 +194,35 @@ describe('createEventMediaHandler', () => {
 
       const cc = String(recorded.headers['cache-control'] ?? '')
       expect(cc).toContain('immutable')
+    })
+
+    it('is private to who asked, on the 200 and on the 304 (D1274)', async () => {
+      const handler = createEventMediaHandler({
+        getMedia: async () => makeMedia(1, Uint8Array.from([0xff]), { deviceId: 7 }),
+      })
+      const requests: Record<string, string>[] = [{}, { 'if-none-match': '"1"' }]
+      for (const headers of requests) {
+        const { res, recorded } = makeRes()
+        await handler(makeReq('GET', '/m/1', headers), res)
+        expect(recorded.headers['cache-control']).toBe('private, max-age=31536000, immutable')
+      }
+    })
+
+    it('names the camera of the picture to the hub, on every answer that carries one (D1274)', async () => {
+      const named = async (deviceId: number | null, method: string, headers = {}) => {
+        const handler = createEventMediaHandler({
+          getMedia: async () => ({ ...makeMedia(1, Uint8Array.from([0xff])), deviceId }),
+        })
+        const { res, recorded } = makeRes()
+        await handler(makeReq(method, '/m/1', headers), res)
+        return recorded.headers[MEDIA_DEVICE_HEADER]
+      }
+      expect(await named(7, 'GET')).toBe('7')
+      expect(await named(7, 'HEAD')).toBe('7')
+      expect(await named(7, 'GET', { 'if-none-match': '"1"' })).toBe('7')
+      expect(await named(0, 'GET')).toBe('0')
+      // The hub refuses media that names none: the handler never invents one.
+      expect(await named(null, 'GET')).toBeUndefined()
     })
 
     it('returns an etag header built from the row id (D482)', async () => {

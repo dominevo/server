@@ -16,7 +16,7 @@ import { createServer, type Server, type IncomingMessage, type ServerResponse } 
 import type { Duplex } from 'node:stream'
 import { randomBytes } from 'node:crypto'
 import { createUpstreamProxyHandler } from '../../http/upstream-proxy.js'
-import { DATAPLANE_SECRET_HEADER } from '@dominevo/types/addon'
+import { DATAPLANE_SECRET_HEADER, isAnswerJudgedGate } from '@dominevo/types/addon'
 import type {
   AddonDataPlane,
   AddonDataPlaneHandle,
@@ -188,6 +188,8 @@ export function createAddonDataPlaneFacility(args: {
         prefix: options.prefix,
         access: options.access,
         ...(options.feature !== undefined ? { feature: options.feature } : {}),
+        ...(options.deviceExtension === true ? { deviceExtension: true } : {}),
+        ...(options.deviceGate !== undefined ? { deviceGate: options.deviceGate } : {}),
         handler: createUpstreamProxyHandler({
           addonId: args.addonId,
           logger: args.logger,
@@ -207,6 +209,16 @@ export function createAddonDataPlaneFacility(args: {
       if (options.deviceGate !== undefined && options.access === 'public') {
         throw new Error(
           `dataPlane.serve: '${prefix}' declares deviceGate '${options.deviceGate}' and access 'public' — a gated plane needs a caller`,
+        )
+      }
+      // An upgrade has no answer whose camera could be read, so such a gate would decide nothing.
+      if (
+        options.deviceGate !== undefined &&
+        options.websocket === true &&
+        isAnswerJudgedGate(options.deviceGate)
+      ) {
+        throw new Error(
+          `dataPlane.serve: '${prefix}' declares deviceGate '${options.deviceGate}' and websocket: this gate is judged on an HTTP answer`,
         )
       }
       await ensureServer()

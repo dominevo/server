@@ -11,7 +11,12 @@
  * Pure module — no tRPC machinery — so the spec exercises it directly.
  */
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
-import { ADMIN_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
+import {
+  ADMIN_SCOPE,
+  type CallerReach,
+  type CredentialScope,
+  type UserScope,
+} from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
 import {
   type AuthPrincipal,
@@ -147,6 +152,20 @@ assertProbe(LIVE_MEDIA_PROBE, 'create')
 export const TALK_PROBE = 'intercom.startTalkSession'
 assertProbe(TALK_PROBE, 'create')
 
+/**
+ * The methods a recorded-media plane stands for (planning#1644): the plane asks the question the
+ * API asks before it serves the same media.
+ */
+export const RECORDED_MEDIA_PROBES = [
+  'recording.getPlayback',
+  'videoclips.getClipPlayback',
+  'pipelineAnalytics.getEventMedia',
+] as const
+for (const path of RECORDED_MEDIA_PROBES) assertProbe(path, 'view')
+export type RecordedMediaProbe =
+  | (typeof RECORDED_MEDIA_PROBES)[number]
+  | 'faceGallery.listIdentitySamples'
+
 /** The slice of a verified principal the live-media check reads (a data-plane `Principal`). */
 export interface LiveMediaCaller {
   readonly subjectId: string
@@ -173,11 +192,24 @@ export function liveMediaAccessOf(
   lookup: DeviceScopeLookup | undefined,
   probe: typeof LIVE_MEDIA_PROBE | typeof TALK_PROBE = LIVE_MEDIA_PROBE,
 ): boolean {
+  return mediaAccessOf(caller, { deviceId }, lookup, probe)
+}
+
+/**
+ * {@link liveMediaAccessOf} for any method: may `caller` make this call right now, with the reach
+ * of the owner behind a device credential.
+ */
+export function mediaAccessOf(
+  caller: LiveMediaCaller,
+  input: { readonly deviceId?: number },
+  lookup: DeviceScopeLookup | undefined,
+  probe: typeof LIVE_MEDIA_PROBE | typeof TALK_PROBE | RecordedMediaProbe,
+): boolean {
   const asked = (principal: AuthPrincipal): boolean =>
     authorize(principal, {
       kind: 'procedure',
       path: probe,
-      input: { deviceId },
+      input,
       lookup,
     }).ok
   const scopes =
@@ -202,4 +234,60 @@ export function liveMediaAccessOf(
     isAdmin: owner.isAdmin,
     interactive: true,
   })
+}
+
+/**
+ * The methods each `callerReach` stands for (planning#1644): the devices stamped on a caller are the
+ * ones every one of them would answer for.
+ */
+const REACH_PROBES: Readonly<Record<CallerReach, readonly string[]>> = {
+  pictures: ['pipelineAnalytics.getEventMedia'],
+  recordings: ['recording.getPlayback'],
+  events: ['pipelineAnalytics.searchObjectEvents'],
+  playback: ['recording.getPlayback', 'videoclips.getClipPlayback'],
+}
+for (const path of Object.values(REACH_PROBES).flat()) assertProbe(path, 'view')
+
+/** The part of a request context the reach of its caller is read from. */
+export interface ReachContext {
+  readonly user: AuthenticatedAgent | null
+  readonly deviceFleet?: () => readonly { readonly id: number }[]
+  readonly deviceScopeLookup?: DeviceScopeLookup
+}
+
+/**
+ * The devices of the fleet whose media of this kind the credential behind `ctx` may view: a token's
+ * own reach, a share link's own devices, a person's grants. Nobody, or no fleet to judge: none.
+ */
+export function viewableDevicesOf(ctx: ReachContext, reach: CallerReach): readonly number[] {
+  const { user } = ctx
+  if (user === null) return []
+  const probes = REACH_PROBES[reach]
+  return (ctx.deviceFleet?.() ?? [])
+    .map((device) => device.id)
+    .filter((deviceId) =>
+      probes.every(
+        (path) => authorizeProcedureFor(user, path, { deviceId }, ctx.deviceScopeLookup).ok,
+      ),
+    )
+}
+
+/** A stored user as their own login session would be judged now. */
+export function agentOfUser(user: {
+  readonly id: string
+  readonly username: string
+  readonly isAdmin: boolean
+  readonly scopes: readonly UserScope[]
+}): AuthenticatedAgent {
+  return {
+    id: user.id,
+    username: user.username,
+    isAdmin: user.isAdmin,
+    permissions: { isAdmin: user.isAdmin, allowedProviders: '*', allowedDevices: {} },
+    isApiKey: false,
+    interactive: true,
+    userDelegated: true,
+    // An administrator keeps no stored rows; its session carries the wildcard.
+    scopes: user.isAdmin ? [ADMIN_SCOPE] : user.scopes,
+  }
 }

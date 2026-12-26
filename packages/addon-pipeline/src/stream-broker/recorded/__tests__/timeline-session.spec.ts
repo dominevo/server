@@ -34,7 +34,12 @@ function fakeFeeder() {
 describe('TimelineSession', () => {
   it('starts in live mode (feed not gated)', () => {
     const s = makeSession()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => fakeFeeder() })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => fakeFeeder(),
+    })
     expect(s.gated).toBe(false)
     ts.dispose()
   })
@@ -43,7 +48,12 @@ describe('TimelineSession', () => {
     const s = { ...makeSession(), setRecordedFeederProbe: vi.fn() }
     const snapshot = { pointer: 'paced', state: 'playing', parked: false, pendingAcks: 0 } as const
     const feeder = { ...fakeFeeder(), probe: vi.fn(() => snapshot) }
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     const probe = s.setRecordedFeederProbe.mock.calls[0]?.[0]
     if (probe === null || probe === undefined) throw new Error('no probe handed over')
     expect(probe()).toBeNull() // no feeder yet: still live
@@ -56,7 +66,12 @@ describe('TimelineSession', () => {
   it('playRecorded gates the live feed and seeks the feeder', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
     expect(s.gated).toBe(true)
     expect(feeder.seek).toHaveBeenCalledWith(6000, { travelFromMs: null })
@@ -67,6 +82,7 @@ describe('TimelineSession', () => {
     const s = makeSession()
     const feeder = fakeFeeder()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       initialLiveProfile: 'high',
@@ -82,6 +98,7 @@ describe('TimelineSession', () => {
     const s = makeSession()
     const feeders: Array<ReturnType<typeof fakeFeeder>> = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       makeFeeder: () => {
@@ -107,6 +124,7 @@ describe('TimelineSession', () => {
     const s = makeSession()
     const feeders: Array<ReturnType<typeof fakeFeeder>> = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       makeFeeder: () => {
@@ -132,7 +150,12 @@ describe('TimelineSession', () => {
   it('seek while live enters recorded mode and seeks', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'seek', epoch: 6000 })
     expect(s.gated).toBe(true)
     expect(feeder.seek).toHaveBeenCalledWith(6000, { travelFromMs: null })
@@ -142,7 +165,12 @@ describe('TimelineSession', () => {
   it('goLive disposes the feeder, ungates the feed, requests a keyframe, and reports state live', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
     await ts.handleControl({ t: 'goLive' })
     expect(s.gated).toBe(false)
@@ -155,7 +183,12 @@ describe('TimelineSession', () => {
   it('setRate forwards to the feeder', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
     await ts.handleControl({ t: 'setRate', rate: 0 })
     expect(feeder.setRate).toHaveBeenCalledWith(0)
@@ -165,7 +198,12 @@ describe('TimelineSession', () => {
   it('setRate forwards float rates to the feeder unchanged', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
     await ts.handleControl({ t: 'setRate', rate: 2 })
     expect(feeder.setRate).toHaveBeenCalledWith(2)
@@ -177,7 +215,12 @@ describe('TimelineSession', () => {
   it('stepFrame routes to the feeder in recorded mode and is ignored in live', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'stepFrame', dir: 1 }) // live mode → ignored
     expect(feeder.stepFrame).not.toHaveBeenCalled()
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
@@ -191,7 +234,12 @@ describe('TimelineSession', () => {
   it('playRecorded hands the feeder the last emitted position as travel-from', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     ts._emitPosition(5_000) // the playhead the viewer last saw
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 500_000, profile: 'mid' })
     expect(feeder.seek).toHaveBeenCalledWith(500_000, { travelFromMs: 5_000 })
@@ -201,7 +249,12 @@ describe('TimelineSession', () => {
   it('scrubCommit passes NO travel-from — the drag already showed the travel', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart' })
     ts._emitPosition(5_000)
     await ts.handleControl({ t: 'scrubCommit', epoch: 500_000 })
@@ -212,7 +265,12 @@ describe('TimelineSession', () => {
   it('goLive clears the travel-from — a later recorded entry does not animate from a stale point', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     ts._emitPosition(5_000)
     await ts.handleControl({ t: 'goLive' })
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 500_000, profile: 'mid' })
@@ -225,6 +283,7 @@ describe('TimelineSession', () => {
     const warm = vi.fn()
     let feeders = 0
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       makeFeeder: () => {
@@ -243,7 +302,12 @@ describe('TimelineSession', () => {
 
   it('warm without a wired dep is a harmless no-op', async () => {
     const s = makeSession()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => fakeFeeder() })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => fakeFeeder(),
+    })
     await ts.handleControl({ t: 'warm', epoch: 6000, profile: 'low' })
     expect(s.gated).toBe(false)
     ts.dispose()
@@ -252,7 +316,12 @@ describe('TimelineSession', () => {
   it('scrubStart enters recorded mode and calls beginScrub', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart' })
     expect(s.gated).toBe(true)
     expect(feeder.beginScrub).toHaveBeenCalled()
@@ -262,7 +331,12 @@ describe('TimelineSession', () => {
   it('scrubTo forwards to the feeder in recorded mode and is ignored in live', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubTo', epoch: 6000 }) // live → ignored
     expect(feeder.scrubTo).not.toHaveBeenCalled()
     await ts.handleControl({ t: 'scrubStart' })
@@ -274,7 +348,12 @@ describe('TimelineSession', () => {
   it('scrubTo forwards the client MAPPING HINT to the feeder when present', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart' })
     await ts.handleControl({ t: 'scrubTo', epoch: 6000, m: 'fine', v: 42 })
     expect(feeder.scrubTo).toHaveBeenCalledWith(6000, { mode: 'fine', velocityPxPerS: 42 })
@@ -288,7 +367,12 @@ describe('TimelineSession', () => {
   it('scrubCommit still enters recorded + seeks (commit path unchanged)', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart' })
     await ts.handleControl({ t: 'scrubCommit', epoch: 7000 })
     expect(feeder.seek).toHaveBeenCalledWith(7000)
@@ -298,7 +382,12 @@ describe('TimelineSession', () => {
   it('scrubStart with a dragId passes it straight to beginScrub (C1)', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart', dragId: 'drag-xyz' })
     expect(feeder.beginScrub).toHaveBeenCalledWith('drag-xyz')
     ts.dispose()
@@ -307,7 +396,12 @@ describe('TimelineSession', () => {
   it('scrubCommit with a dragId passes { dragId } to the commit seek, still with no travel-from (C1)', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart', dragId: 'drag-xyz' })
     await ts.handleControl({ t: 'scrubCommit', epoch: 7000, dragId: 'drag-xyz' })
     expect(feeder.seek).toHaveBeenCalledWith(7000, { dragId: 'drag-xyz' })
@@ -317,7 +411,12 @@ describe('TimelineSession', () => {
   it('goLive during scrub disposes the feeder and returns to live', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubStart' })
     await ts.handleControl({ t: 'goLive' })
     expect(feeder.dispose).toHaveBeenCalled()
@@ -329,7 +428,12 @@ describe('TimelineSession', () => {
   it('forwards feeder state + position onto the control channel via emit seams', () => {
     const s = makeSession()
     const feeder = fakeFeeder()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     ts._emitState('playing')
     ts._emitPosition(6000)
     const msgs = s.sent.map((m) => JSON.parse(m))
@@ -346,7 +450,12 @@ describe('TimelineSession', () => {
 describe('TimelineSession — position carries the wire RTP timestamp (planning#728)', () => {
   it('adds rtpTs, rtpHz and rate when a frame was pushed, omits them otherwise', () => {
     const s = makeSession()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => fakeFeeder() })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => fakeFeeder(),
+    })
     s.takeVideoWireRtpTs.mockReturnValueOnce(0xfffffff0)
     ts._emitPosition(6000)
     ts._emitPosition(6040)
@@ -364,7 +473,12 @@ describe('TimelineSession — position carries the wire RTP timestamp (planning#
 
   it('reports the current rate and keeps the push seq', async () => {
     const s = makeSession()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => fakeFeeder() })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => fakeFeeder(),
+    })
     await ts.handleControl({ t: 'setRate', rate: 2 })
     s.takeVideoWireRtpTs.mockReturnValueOnce(123)
     ts._emitPosition(7000, 4)
@@ -381,7 +495,12 @@ describe('TimelineSession — position carries the wire RTP timestamp (planning#
 
   it('drops the pending anchor on a seek and on a rate change', async () => {
     const s = makeSession()
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => fakeFeeder() })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => fakeFeeder(),
+    })
     await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
     const afterSeek = s.takeVideoWireRtpTs.mock.calls.length
     expect(afterSeek).toBeGreaterThan(0)
@@ -395,7 +514,12 @@ describe('TimelineSession — scrubAck (receiver-credit pacing)', () => {
   it('routes scrubAck to the feeder in recorded mode and ignores it in live', async () => {
     const s = makeSession()
     const feeder = { ...fakeFeeder(), scrubAck: vi.fn() }
-    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const ts = new TimelineSession({
+      mayPlay: () => true,
+      session: s,
+      deviceId: 99,
+      makeFeeder: () => feeder,
+    })
     await ts.handleControl({ t: 'scrubAck' }) // live mode → ignored
     expect(feeder.scrubAck).not.toHaveBeenCalled()
     await ts.handleControl({ t: 'scrubStart' })
@@ -417,6 +541,7 @@ describe('TimelineSession — setProfile idempotence (the mid-drag teardown stor
     let built = 0
     const feeders: Array<ReturnType<typeof fakeFeeder>> = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       makeFeeder: () => {
@@ -444,6 +569,7 @@ describe('TimelineSession — recorded profile fallback', () => {
     const s = makeSession()
     const built: string[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       locate: async ({ profile }) =>
@@ -474,6 +600,7 @@ describe('TimelineSession — recorded profile fallback', () => {
         : { kind: 'gap' as const, nearestEdgeMs: 1_000 },
     )
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 1438,
       locate,
@@ -495,6 +622,7 @@ describe('TimelineSession — recorded profile fallback', () => {
     const s = makeSession()
     const built: string[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       locate: async ({ profile }) =>
@@ -523,6 +651,7 @@ describe('TimelineSession — recorded profile fallback', () => {
     const s = makeSession()
     const built: string[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       locate: async ({ profile }) =>
@@ -546,6 +675,7 @@ describe('TimelineSession — recorded profile fallback', () => {
   it('the first report is sent when served === requested, a repeat of the pair is not, and a tier outside the ladder is never sent', async () => {
     const s = makeSession()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       makeFeeder: () => fakeFeeder(),
@@ -564,6 +694,7 @@ describe('TimelineSession — recorded profile fallback', () => {
     const s = makeSession()
     let highCovers = false
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 99,
       locate: async ({ profile }) =>
@@ -598,6 +729,7 @@ describe('TimelineSession — recorded profile fallback', () => {
       throw new Error('recorder cap deadline')
     })
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 1438,
       locate,
@@ -617,6 +749,7 @@ describe('TimelineSession — recorded profile fallback', () => {
     const built: string[] = []
     const locate = vi.fn(async () => ({ kind: 'gap' as const, nearestEdgeMs: null }))
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 1438,
       locate,
@@ -650,6 +783,7 @@ describe('TimelineSession — recorded profile fallback', () => {
         : { kind: 'segment' as const, startMs: 6_000, durMs: 4_000, bytes: 3 },
     )
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 102,
       locate,
@@ -676,6 +810,7 @@ describe('TimelineSession — recorded profile fallback', () => {
       bytes: 3,
     }))
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 102,
       locate,

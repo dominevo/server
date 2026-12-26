@@ -72,6 +72,7 @@ describe('TimelineSession — clip playback', () => {
     const feeder = fakeFeeder()
     const handles: ClipPlaybackHandle[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -107,6 +108,7 @@ describe('TimelineSession — clip playback', () => {
     const s = makeSession()
     const locate = vi.fn()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       locate,
@@ -124,6 +126,7 @@ describe('TimelineSession — clip playback', () => {
     const clipFeeder = fakeFeeder()
     const recorded = vi.fn(() => fakeFeeder())
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: recorded,
@@ -149,6 +152,7 @@ describe('TimelineSession — clip playback', () => {
     const clipFeeder = fakeFeeder()
     const recorded = vi.fn(() => fakeFeeder())
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: recorded,
@@ -168,6 +172,7 @@ describe('TimelineSession — clip playback', () => {
     const clipFeeder = fakeFeeder()
     const recordedFeeder = fakeFeeder()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => recordedFeeder,
@@ -193,6 +198,7 @@ describe('TimelineSession — clip playback', () => {
     const s = makeSession()
     const recordedFeeder = fakeFeeder()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => recordedFeeder,
@@ -211,6 +217,7 @@ describe('TimelineSession — clip playback', () => {
     const s = makeSession()
     const onLog = vi.fn()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -230,6 +237,7 @@ describe('TimelineSession — clip playback', () => {
     const clipFeeder = fakeFeeder()
     const recordedFeeder = fakeFeeder()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => recordedFeeder,
@@ -248,6 +256,7 @@ describe('TimelineSession — clip playback', () => {
     const clipFeeder = fakeFeeder()
     const recorded = vi.fn(() => fakeFeeder())
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: recorded,
@@ -270,6 +279,7 @@ describe('TimelineSession — clip playback', () => {
     const onLog = vi.fn()
     const recorded = vi.fn(() => fakeFeeder())
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: recorded,
@@ -292,6 +302,7 @@ describe('TimelineSession — clip playback', () => {
     const s = makeSession()
     const clipFeeder = fakeFeeder()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -307,6 +318,7 @@ describe('TimelineSession — clip playback', () => {
     const s = makeSession()
     const handles: ClipPlaybackHandle[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -345,6 +357,7 @@ describe('the clip duration on the wire', () => {
   it('reports the measured duration after the clip is open, named by clip', async () => {
     const s = makeSession()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -361,6 +374,7 @@ describe('the clip duration on the wire', () => {
     const s = makeSession()
     const logs: string[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -379,6 +393,7 @@ describe('the clip duration on the wire', () => {
     const s = makeSession()
     const logs: string[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -396,6 +411,7 @@ describe('the clip duration on the wire', () => {
     const s = makeSession()
     const logs: string[] = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -416,6 +432,7 @@ describe('the clip duration on the wire', () => {
     const s = makeSession()
     let release: (ms: number) => void = () => {}
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -447,6 +464,7 @@ describe('what the viewer is told ABOUT the clip it is playing', () => {
   ): Promise<{ readonly sent: readonly string[] }> {
     const s = makeSession()
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -544,6 +562,7 @@ describe('what the viewer is told ABOUT the clip it is playing', () => {
       },
     }
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -576,6 +595,7 @@ describe('what the viewer is told ABOUT the clip it is playing', () => {
     const s = makeSession()
     const audioListeners: Array<(r: Record<string, unknown>) => void> = []
     const ts = new TimelineSession({
+      mayPlay: () => true,
       session: s,
       deviceId: 107,
       makeFeeder: () => fakeFeeder(),
@@ -612,5 +632,78 @@ describe('what the viewer is told ABOUT the clip it is playing', () => {
     for (const raw of sent) {
       expect(ServerMessageSchema.safeParse(JSON.parse(raw)).success, raw).toBe(true)
     }
+  })
+})
+
+/**
+ * Every message that shows recorded media asks for the camera it shows (planning#1644).
+ * Disarm: `admits` returning true.
+ */
+describe('TimelineSession — the camera a message plays is judged', () => {
+  const world = (allowed: Set<number>) => {
+    const session = makeSession()
+    const recorded = fakeFeeder()
+    const clip = fakeFeeder()
+    const warm = vi.fn()
+    const onLog = vi.fn()
+    const timeline = new TimelineSession({
+      session,
+      deviceId: 107,
+      mayPlay: (camera) => allowed.has(camera),
+      warm,
+      onLog,
+      makeFeeder: () => recorded,
+      makeClipFeeder: () => clip,
+    })
+    const states = () =>
+      session.sent
+        .map((raw): unknown => JSON.parse(raw))
+        .filter((m) => JSON.stringify(m).includes('"error"'))
+    return { timeline, session, recorded, clip, warm, onLog, states }
+  }
+  const PLAY = { t: 'playRecorded', deviceId: 107, epoch: 6_000, profile: 'low' } as const
+
+  it('refuses a clip of a camera out of reach, whatever camera the session is on', async () => {
+    const w = world(new Set([107]))
+    await w.timeline.handleControl({ ...PLAY_CLIP, deviceId: 108 })
+    expect(w.clip.seek).not.toHaveBeenCalled()
+    expect(w.session.gated).toBe(false)
+    expect(w.states()).toHaveLength(1)
+    expect(w.onLog).toHaveBeenCalledWith(
+      expect.stringContaining('refused'),
+      expect.objectContaining({ deviceId: 108, sessionDeviceId: 107 }),
+    )
+    w.timeline.dispose()
+  })
+
+  it('plays a clip of another camera within reach', async () => {
+    const w = world(new Set([108]))
+    await w.timeline.handleControl({ ...PLAY_CLIP, deviceId: 108 })
+    expect(w.clip.seek).toHaveBeenCalled()
+    w.timeline.dispose()
+  })
+
+  it('refuses the footage of the session camera, and warms nothing', async () => {
+    const w = world(new Set())
+    await w.timeline.handleControl(PLAY)
+    await w.timeline.handleControl({ t: 'warm', epoch: 6_000, profile: 'low' })
+    expect(w.recorded.seek).not.toHaveBeenCalled()
+    expect(w.warm).not.toHaveBeenCalled()
+    // The refusal of a warm-up is not told: the viewer never asked for it.
+    expect(w.states()).toHaveLength(1)
+    w.timeline.dispose()
+  })
+
+  it('judges again on a seek, for the camera on screen', async () => {
+    const allowed = new Set([107, 108])
+    const w = world(allowed)
+    await w.timeline.handleControl({ ...PLAY_CLIP, deviceId: 108 })
+    w.clip.seek.mockClear()
+    allowed.delete(108)
+    await w.timeline.handleControl({ t: 'seek', epoch: 900 })
+    expect(w.clip.seek).not.toHaveBeenCalled()
+    await w.timeline.handleControl(PLAY)
+    expect(w.recorded.seek).toHaveBeenCalledTimes(1)
+    w.timeline.dispose()
   })
 })

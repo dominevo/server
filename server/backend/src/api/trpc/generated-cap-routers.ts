@@ -7659,11 +7659,13 @@ export function createCapRouter_faceGallery(
         return p.unassignFaces(methodInput as any)
       }),
     suggestFaceClusters: protectedProcedure
-      .input(faceGalleryCapability.methods.suggestFaceClusters.input)
+      .input(faceGalleryCapability.methods.suggestFaceClusters.input.loose())
       .output(faceGalleryCapability.methods.suggestFaceClusters.output)
       .query(async ({ input, ctx }) => {
-        const p = requireCapProvider('face-gallery', () => getProvider(ctx))
-        return p.suggestFaceClusters(input)
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('face-gallery', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.suggestFaceClusters(methodInput as any)
       }),
   })
 }
@@ -16493,11 +16495,13 @@ export function createCapRouter_plateGallery(
         return p.searchPlates(methodInput as any)
       }),
     suggestPlateClusters: protectedProcedure
-      .input(plateGalleryCapability.methods.suggestPlateClusters.input)
+      .input(plateGalleryCapability.methods.suggestPlateClusters.input.loose())
       .output(plateGalleryCapability.methods.suggestPlateClusters.output)
       .query(async ({ input, ctx }) => {
-        const p = requireCapProvider('plate-gallery', () => getProvider(ctx))
-        return p.suggestPlateClusters(input)
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('plate-gallery', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.suggestPlateClusters(methodInput as any)
       }),
     correctPlateText: adminProcedure
       .input(plateGalleryCapability.methods.correctPlateText.input.loose())

@@ -1592,7 +1592,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "recordingExport.deleteExport": "Remove the file but keep the history row (state → 'deleted').",
   "recordingExport.getDownloadUrl": "A download link for a finished export.",
   "recordingExport.getExport": "Fetch one footage export and its state.",
-  "recordingExport.listExports": "All export rows (history included), optionally scoped to one device.",
+  "recordingExport.listExports": "The caller's export rows (history included), optionally scoped to one device.",
   "recordingExport.readExportBytes": "The finished file's BYTES, base64, for a caller that must republish them somewhere a session-less fetcher can reach.",
   "recordingOnboard.getOptions": "The camera's onboard recording options and current settings.",
   "recordingOnboard.getStatus": "The device's current status as reported by this capability; null when unknown.",

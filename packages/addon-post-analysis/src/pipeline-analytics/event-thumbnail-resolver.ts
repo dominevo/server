@@ -40,8 +40,8 @@ export interface ResolvedMediaBytes {
   /** The row's stored kind — the plane needs it to skip re-encoding a
    *  `thumbnailSmall` that is already a square (D482). */
   readonly kind: MediaFileKind
-  /** The camera the media row names; the share-scope check reads it. */
-  readonly deviceId?: number
+  /** The camera whose access the picture asks for (`mediaRowCamera`). */
+  readonly deviceId?: number | null
 }
 
 /**

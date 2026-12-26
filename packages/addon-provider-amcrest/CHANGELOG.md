@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Cameras found on the network carry the identity they announce, so the hub recognises one that another integration already added.
+### Changed
+
+- Recorded clips and their previews ask for the camera's access. Update the server first.
 
 ## [0.1.5] - 2026-12-14
 

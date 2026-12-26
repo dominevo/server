@@ -35,8 +35,9 @@ import type {
   InferProvider,
   WebrtcClientHints,
   WebrtcStreamTarget,
+  CapCaller,
 } from '@dominevo/types'
-import { webrtcSessionCapability } from '@dominevo/types'
+import { expandCapMethods, webrtcSessionCapability } from '@dominevo/types'
 import type { AddonPackageService } from '../../core/addon/addon-package.service'
 import type { AddonRegistryService } from '../../core/addon/addon-registry.service'
 import type { AddonBridgeService } from '../../core/addon-bridge/addon-bridge.service'
@@ -59,6 +60,7 @@ import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
 import type { ClientClass } from '../../auth/ip-class.js'
 import type { SessionBacking } from '../../auth/session-mint.js'
 import { getSessionConnections } from '../../auth/session-connections.js'
+import { getOpenMediaReview } from '../../auth/open-media-review.js'
 import { getLiveViewSessions } from '../../auth/live-view-sessions.js'
 import { TRPCError } from '@trpc/server'
 import type { ExternalLinkIntents } from '../../auth/external-link-intents.js'
@@ -95,7 +97,11 @@ import { buildClusterUpdateProvider } from '../core/cluster-update.provider.js'
 import { buildServerManagementProvider } from '../core/server-management.provider.js'
 import { createStreamProbeRouter } from '../core/stream-probe.router.js'
 import { createSystemEventsRouter } from '../core/system-events.router.js'
-import { buildRuntimeCapRouters, type ServerProviderFactory } from './cap-router-runtime.js'
+import {
+  buildRuntimeCapRouters,
+  type RemoteProviderFactory,
+  type ServerProviderFactory,
+} from './cap-router-runtime.js'
 import {
   classifyClientRequest,
   type ClientNetworkFacts,
@@ -312,12 +318,17 @@ export function enrichHintsWithClientClass<
  *  2. `consumerAttribution.userAgent` — the browser UA for the broker's
  *     client list.
  *
- * All OTHER methods delegate straight through — auth, the remote-proxy
- * factory and every signaling behaviour are untouched.
+ * All OTHER methods delegate straight through — auth and every signaling
+ * behaviour are untouched.
+ *
+ * `nodeId` is the node the call named, when `provider` is that node's: what is
+ * remembered about a session keeps it, so the session is asked about and
+ * closed where it was opened.
  */
 export function wrapWebrtcSessionProviderWithRelay(
   provider: WebrtcSessionProvider,
   ctx: TrpcContext,
+  nodeId?: string,
 ): WebrtcSessionProvider {
   const userAgent = extractUserAgent(ctx.req)
   const clientClass = classifyClientRequest(ctx.req)
@@ -332,13 +343,28 @@ export function wrapWebrtcSessionProviderWithRelay(
   // A stateless live-view token has no login session: the media it opens is remembered under the
   // token, so its ladder may probe those sessions and no other (planning#1439).
   const liveViewTokenId = ctx.user?.liveViewTokenId
-  const hold = (deviceId: number, mediaSessionId: string): void => {
+  // Judged again while open: a login session and a token, both bounded by their person's grants.
+  // An account link answers to the grant it was given, and the system to nobody.
+  const boundedByPerson = ctx.user?.interactive === true || ctx.user?.userDelegated === false
+  const hold = (deviceId: number, mediaSessionId: string, caller: CapCaller | undefined): void => {
+    const ref = { deviceId, sessionId: mediaSessionId }
+    if (caller !== undefined && boundedByPerson) {
+      getOpenMediaReview().track({
+        deviceId,
+        mediaSessionId,
+        ...(nodeId !== undefined ? { nodeId } : {}),
+        caller,
+        close: () => provider.closeSession(ref),
+        ended: async () => (await provider.getSessionState(ref)).alive === false,
+      })
+    }
     if (liveViewTokenId !== undefined) getLiveViewSessions().record(liveViewTokenId, mediaSessionId)
     if (authSessionId === undefined) return
     getSessionConnections().trackMedia(authSessionId, {
       deviceId,
       mediaSessionId,
-      close: () => provider.closeSession({ deviceId, sessionId: mediaSessionId }),
+      ...(nodeId !== undefined ? { nodeId } : {}),
+      close: () => provider.closeSession(ref),
     })
   }
   return {
@@ -353,7 +379,7 @@ export function wrapWebrtcSessionProviderWithRelay(
           clientClass,
         ),
       )
-      hold(input.deviceId, created.sessionId)
+      hold(input.deviceId, created.sessionId, input.caller)
       return created
     },
     handleOffer: async (input: HandleOfferInput) => {
@@ -375,7 +401,7 @@ export function wrapWebrtcSessionProviderWithRelay(
           clientClass,
         ),
       )
-      hold(input.deviceId, answered.sessionId)
+      hold(input.deviceId, answered.sessionId, input.caller)
       return answered
     },
     applyDownlinkProbe: async (input) => {
@@ -390,13 +416,46 @@ export function wrapWebrtcSessionProviderWithRelay(
       }
       return provider.applyDownlinkProbe(input)
     },
-    closeSession: (input: { readonly deviceId: number; readonly sessionId: string }) => {
+    closeSession: async (input: { readonly deviceId: number; readonly sessionId: string }) => {
+      // Forgotten once the node that was asked has closed it, and only as that node's session.
+      await provider.closeSession(input)
+      getOpenMediaReview().forget(input.sessionId, nodeId)
       if (authSessionId !== undefined) {
-        getSessionConnections().forgetMedia(authSessionId, input.sessionId)
+        getSessionConnections().forgetMedia(authSessionId, input.sessionId, nodeId)
       }
-      return provider.closeSession(input)
     },
   }
+}
+
+const WEBRTC_SESSION_METHODS = Object.keys(expandCapMethods(webrtcSessionCapability))
+
+function servesWebrtcSession(methods: object): methods is WebrtcSessionProvider {
+  return Object.keys(webrtcSessionCapability.methods).every(
+    (name) => typeof Reflect.get(methods, name) === 'function',
+  )
+}
+
+/**
+ * {@link wrapWebrtcSessionProviderWithRelay} for the broker of the node a call names: an agent, or
+ * a runner of the hub. The provider of a node answers any method name and lists none, so its
+ * methods are bound one by one before the wrapper is laid over them.
+ */
+export const remoteWebrtcSessionProvider: RemoteProviderFactory = (remote, nodeId, ctx) => {
+  const methods = Object.fromEntries(
+    WEBRTC_SESSION_METHODS.map((name) => [name, (input?: unknown) => remote[name]?.(input)]),
+  )
+  if (!servesWebrtcSession(methods)) return remote
+  const wrapped = wrapWebrtcSessionProviderWithRelay(methods, ctx, nodeId)
+  return Object.fromEntries(
+    WEBRTC_SESSION_METHODS.map((name) => {
+      const own: unknown = Reflect.get(wrapped, name)
+      return [
+        name,
+        (input?: unknown): unknown =>
+          typeof own === 'function' ? Reflect.apply(own, wrapped, [input]) : undefined,
+      ]
+    }),
+  )
 }
 
 /**
@@ -471,9 +530,9 @@ function buildServerProviders(
     ),
     // webrtc-session — the resolved broker singleton, wrapped per request to
     // inject the server-read User-Agent into signaling attribution (the broker
-    // is a forked addon that can't see the HTTP request). Cross-node (agent-
-    // hosted broker) calls route through the generic remote-proxy leg and skip
-    // this local factory, exactly as the retired custom mount did.
+    // is a forked addon that can't see the HTTP request). A call that names a
+    // node gets the same wrapper over that node's broker
+    // (`remoteWebrtcSessionProvider`).
     'webrtc-session': wrap((ctx) => {
       const provider =
         services.capabilityRegistry?.getSingleton<WebrtcSessionProvider>('webrtc-session') ?? null
@@ -517,6 +576,7 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
     capabilityRegistry: services.capabilityRegistry,
     moleculer: services.moleculer,
     serverProviders: buildServerProviders(services),
+    remoteProviders: { 'webrtc-session': remoteWebrtcSessionProvider },
     logger: services.loggingService.createLogger('cap-router'),
     ...(services.authNetworkPolicy !== undefined ? { network: services.authNetworkPolicy } : {}),
     resolveIntegrationAddonId: createIntegrationAddonResolver(services.addonRegistry),

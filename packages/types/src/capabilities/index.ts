@@ -358,6 +358,7 @@ export type {
   FieldEnumSource,
   CapabilityStatusKind,
   CapabilityStatusSchema,
+  CallerReach,
   CapCaller,
   DeviceConfigDerivedFormUi,
   DeviceConfigSpec,
@@ -5971,3 +5972,5 @@ export {
   TestConnectionResultSchema,
   TestConnectionStatusEnum,
 } from './schemas/test-connection-result.js'
+
+export { callerMayView, searchableDevices } from './caller-reach.js'
