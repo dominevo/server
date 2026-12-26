@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device history says when the words of a series are kept for administrators (wordsWithheld)
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
 - An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
+- A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
 
 ## [0.1.150] - 2026-12-25
 

@@ -16325,7 +16325,10 @@
         "phoneLocked": "Unlock the phone first",
         "stale": "The state has changed, try again",
         "invalidValue": "Value not accepted",
-        "unavailable": "Not possible now"
+        "unavailable": "Not possible now",
+        "outsideSchedule": "Not armed: outside its schedule",
+        "changedMeanwhile": "Not armed: the alarm changed",
+        "openDevices": "Not armed: something is open"
       },
       "notConnected": "Not sent: the hub is not connected",
       "outcomeUnknown": "No answer: it may have run",

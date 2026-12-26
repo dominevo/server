@@ -13,7 +13,13 @@ import type {
   UserScope,
 } from '@dominevo/types'
 import type { HeroTileChoiceOptions, TileChoice, TileChoicePatch } from '@dominevo/types'
-import { WidgetDesignSchema, englishLookup, widgetDesignBoundsViolation } from '@dominevo/types'
+import {
+  TileRunResultSchema,
+  WidgetDesignSchema,
+  englishLookup,
+  userError,
+  widgetDesignBoundsViolation,
+} from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -154,7 +160,7 @@ interface Opts {
   /** What the fan provider answers to `setOscillationAxis` (planning#1407). */
   readonly axisAnswer?: unknown
   readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
-  readonly commandThrows?: boolean
+  readonly commandThrows?: boolean | Error
   /** The device accepts a command and still shows its old state (a read in the same ms). */
   readonly commandIgnored?: boolean
   /** The lock starts unlocked, the switch starts on. */
@@ -885,6 +891,7 @@ function world(opts: Opts = {}) {
         if (opts.commandIgnored !== true) state.locked = false
       },
       toggle: async (input: unknown) => {
+        if (opts.commandThrows instanceof Error) throw opts.commandThrows
         if (opts.commandThrows === true) throw new Error('offline')
         ran.push({ cap, method: 'toggle', input })
         if (opts.commandIgnored !== true) state.on = true
@@ -2134,6 +2141,23 @@ describe('run a device tile', () => {
     expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: CAMERA }))).toBe(
       true,
     )
+  })
+
+  it.each([
+    ['alarm.outside-schedule', 'outside-schedule'],
+    ['alarm.changed-meanwhile', 'changed-meanwhile'],
+    ['alarm.open-devices', 'open-devices'],
+    ['alarm.a-later-one', 'unavailable'],
+  ])('a command that failed with %s is refused as %s (planning#1622)', async (code, reason) => {
+    const { provider } = world({ commandThrows: userError(code, undefined, 'said for a log') })
+    const r = await provider.run({
+      deviceId: SWITCH,
+      ref: { kind: 'device', deviceId: SWITCH },
+      action: 'turnOn',
+      caller: CALLER,
+    })
+    expect(r).toEqual({ status: 'refused', reason })
+    expect(TileRunResultSchema.parse(r)).toEqual(r)
   })
 
   it('runs a device directly when the tile is its own authority', async () => {

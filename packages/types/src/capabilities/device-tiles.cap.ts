@@ -69,6 +69,12 @@ export const TileRunRefusalSchema = z.enum([
   'invalid-value',
   /** The device or the action could not be read or run now. */
   'unavailable',
+  /** An alarm mode with an activation schedule, outside it: nothing was armed (planning#1622). */
+  'outside-schedule',
+  /** The alarm changed while the arm was being prepared: nothing was armed. */
+  'changed-meanwhile',
+  /** The alarm was not armed: a device it watches is open. */
+  'open-devices',
 ])
 export type TileRunRefusal = z.infer<typeof TileRunRefusalSchema>
 

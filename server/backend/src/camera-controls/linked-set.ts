@@ -12,6 +12,7 @@
 import {
   ActionError,
   normalizeTokenScopes,
+  readErrorI18n,
   type CameraControlNotification,
   type CapCaller,
   type DeviceDisplayOverride,
@@ -453,7 +454,8 @@ export function createLinkedSet(
   }): Promise<
     | { readonly status: 'ok'; readonly result: unknown }
     | { readonly status: 'no-provider' }
-    | { readonly status: 'failed'; readonly error: string }
+    /** `code`: the coded reason the provider threw with; null when it gave none. */
+    | { readonly status: 'failed'; readonly error: string; readonly code: string | null }
   > => {
     const { targetId, cap, method } = input
     const provider = deps.deviceProvider(cap, targetId)
@@ -480,7 +482,7 @@ export function createLinkedSet(
       )
     } catch (err) {
       await deps.commandFollowUp?.(target, 'failed')
-      return { status: 'failed', error: errorText(err) }
+      return { status: 'failed', error: errorText(err), code: readErrorI18n(err)?.code ?? null }
     }
     await deps.commandFollowUp?.(target, 'ok')
     // The provider's own answer travels back: a method that REFUSES by value (not by throwing) must

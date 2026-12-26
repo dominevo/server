@@ -18,7 +18,7 @@
  *    been closed and opened again — across a restart too.
  */
 
-import type { AlarmArmMode } from '@dominevo/types'
+import { type AlarmArmMode, readErrorI18n } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NcRuleFireRef } from '../../rule-engine.js'
 import { NcAlarmArmRefusedError, type NcAlarmOpenDevice } from '../alarm-arm-guard.js'
@@ -212,6 +212,11 @@ describe('a plain arm with a device open', () => {
     await expect(h.cap.arm({ deviceId: PANEL_ID, mode: 'home' })).rejects.toThrow(
       /open: Finestra porch, Porta retro\. Use "Arm anyway"/,
     )
+    // The code is what survives a process hop: a device tile reads it (planning#1622).
+    const refusal: unknown = await h.cap
+      .arm({ deviceId: PANEL_ID, mode: 'home' })
+      .catch((e: unknown) => e)
+    expect(readErrorI18n(refusal)).toMatchObject({ code: 'alarm.open-devices' })
   })
 
   it("arms around a device on the mode's NON-BLOCKING list, and says why", async () => {

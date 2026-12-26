@@ -40,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A history chart with too many points for its period no longer starts with a line drawn from an older value, and the hub logs which device was cut
 - The first bar of an energy chart with too many points shows the growth since the bar before it, not 0
 - An alarm notification too large for a phone keeps Disarm as its last button (#1550)
-- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done
+- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done: the remaining steps of an action that does it do not run
+- A device tile, the watch included, says why an alarm was not armed instead of a plain not possible
 
 ## [0.1.220] - 2026-12-25
 
