@@ -27,7 +27,7 @@ export const NACK_RESEND_MAX_PER_PACKET = 4
 export const NACK_BUDGET_PER_LIVE_PACKET = 0.25
 /** Re-sends available at once: one whole keyframe (110 to 136 packets) and a little more. */
 export const NACK_BUDGET_BURST = 150
-/** werift's history depth (`RTP_HISTORY_SIZE`): older packets cannot be sent again. */
+/** werift's history depth (`RTP_HISTORY_SIZE`, patched): slot = sequence number modulo this. */
 const HISTORY_PACKETS = 4096
 
 export interface NackSuppressed {
@@ -67,6 +67,8 @@ export interface NackResendGovernorOptions {
    * allows, so only the consumer that showed the storm has one.
    */
   readonly budgeted: boolean
+  /** Whether the library can still send this packet again (`senderHistoryHolds`). */
+  readonly holds: (seq: number) => boolean
 }
 
 interface Attempts {
@@ -78,8 +80,8 @@ export class NackResendGovernor {
   private readonly now: () => number
   private readonly budgeted: boolean
   private readonly attempts = new Map<number, Attempts>()
+  private readonly holds: (seq: number) => boolean
   private latestSeq: number | null = null
-  private sentPackets = 0
   private tokens = NACK_BUDGET_BURST
   private openKeyframe: { readonly rtpTs: number; readonly firstSeq: number } | null = null
   /** First packet of the newest keyframe whose last packet has gone out. */
@@ -88,13 +90,13 @@ export class NackResendGovernor {
   constructor(options: NackResendGovernorOptions) {
     this.now = options.now
     this.budgeted = options.budgeted
+    this.holds = options.holds
   }
 
   /** One packet put on the wire for the first time. */
   onPacketSent(packet: SentVideoPacket): void {
     const { seq } = packet
     this.latestSeq = seq
-    this.sentPackets += 1
     // The number is new again, and the one that just left the history is forgotten.
     this.attempts.delete(seq)
     this.attempts.delete((seq - HISTORY_PACKETS) & 0xffff)
@@ -118,7 +120,7 @@ export class NackResendGovernor {
     // The library's NACK parser lets a number run past 65535 at the wrap.
     for (const seq of new Set(lost.map((s) => s & 0xffff))) {
       const before = this.attempts.get(seq)
-      if (!this.inHistory(seq)) unavailable += 1
+      if (!this.holds(seq)) unavailable += 1
       else if (before === undefined) eligible.push(seq)
       else if (before.count >= NACK_RESEND_MAX_PER_PACKET) count += 1
       else if (now - before.lastAt < NACK_RESEND_MIN_INTERVAL_MS) interval += 1
@@ -161,20 +163,31 @@ export class NackResendGovernor {
     }
   }
 
-  /** Packets sent since `seq`; a number not sent yet reads as very old. */
+  /**
+   * How far `seq` lies behind the last packet sent. Negative when it is ahead: a
+   * source-RTP replay goes back to the keyframe's own numbers.
+   */
   private age(seq: number): number {
-    return this.latestSeq === null ? 0 : (this.latestSeq - seq) & 0xffff
-  }
-
-  private inHistory(seq: number): boolean {
-    // Nothing observed yet: leave the verdict to the library's own lookup.
-    if (this.latestSeq === null) return true
-    return this.age(seq) < Math.min(HISTORY_PACKETS, this.sentPackets)
+    if (this.latestSeq === null) return 0
+    const behind = (this.latestSeq - seq) & 0xffff
+    return behind < 0x8000 ? behind : behind - 0x10000
   }
 
   private beforeKeyframe(seq: number): boolean {
     return this.keyframeSeq !== null && this.age(seq) > this.age(this.keyframeSeq)
   }
+}
+
+/**
+ * What the library's history holds right now. Read from the history itself: a rebase
+ * (`replaceRTP`) empties it, and a packet granted after that would be counted and
+ * charged while nothing goes out.
+ */
+export function senderHistoryHolds(sender: WeriftRtpSender, seq: number): boolean {
+  const history = sender.rtpCache
+  // Not exposed by this werift: leave the verdict to the library's own lookup.
+  if (history === undefined) return true
+  return history[seq % HISTORY_PACKETS]?.header.sequenceNumber === seq
 }
 
 const RTCP_TRANSPORT_FEEDBACK = 205

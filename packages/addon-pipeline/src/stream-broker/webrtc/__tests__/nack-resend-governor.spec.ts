@@ -3,7 +3,13 @@ import { NACK_BUDGET_BURST, NackResendGovernor } from '../nack-resend-governor'
 
 function make(budgeted: boolean) {
   let now = 1_000
-  const governor = new NackResendGovernor({ now: () => now, budgeted })
+  /** What the library's 4096-slot history holds. */
+  const slots = new Map<number, number>()
+  const governor = new NackResendGovernor({
+    now: () => now,
+    budgeted,
+    holds: (seq) => slots.get(seq % 4_096) === seq,
+  })
   let seq = 0
   let rtpTs = 0
   return {
@@ -19,6 +25,7 @@ function make(budgeted: boolean) {
       rtpTs += 3_000
       return Array.from({ length: count }, (_, i) => {
         const current = seq
+        slots.set(current % 4_096, current)
         governor.onPacketSent({ seq: current, rtpTs, marker: i === count - 1, keyframe, live })
         seq = (seq + 1) & 0xffff
         return current
@@ -74,6 +81,15 @@ describe('NackResendGovernor (planning#1346)', () => {
     expect(g.governor.decide([65_534, 65_535, 65_536, 65_537]).granted).toEqual([
       65_534, 65_535, 0, 1,
     ])
+  })
+
+  it('a replay that goes back to older numbers does not hide the newer ones', () => {
+    const g = make(true)
+    const sent = g.send(300)
+    g.startAt(100)
+    g.send(10)
+    // Short of budget: newest first still means the highest numbers.
+    expect(g.governor.decide(sent).granted).toEqual(sent.slice(-NACK_BUDGET_BURST))
   })
 
   it('refuses what was never sent or has left the 4096-packet history', () => {

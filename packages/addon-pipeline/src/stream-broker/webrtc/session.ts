@@ -90,6 +90,7 @@ type KeyframePaceEnd =
   | 'queue-full'
   | 'queue-stale'
   | 'superseded'
+  | 'recorded-gate'
   | 'source-restarted'
   | 'source-switched'
   | 'repacketizer-reset'
@@ -128,8 +129,17 @@ import {
   videoRtcpFbLines,
 } from './egress-diagnostics.js'
 
-import { NackResendGovernor, governNackResends, type NackDecision } from './nack-resend-governor.js'
-import { PliResendPolicy, type PliSuppression } from './pli-resend-policy.js'
+import {
+  NackResendGovernor,
+  governNackResends,
+  senderHistoryHolds,
+  type NackDecision,
+} from './nack-resend-governor.js'
+import {
+  PLI_KEYFRAME_JUST_SENT_MS,
+  PliResendPolicy,
+  type PliSuppression,
+} from './pli-resend-policy.js'
 
 /** At most one "NACK re-sends limited" line per session in this window. */
 const NACK_LIMIT_LOG_INTERVAL_MS = 10_000
@@ -974,6 +984,8 @@ export class AdaptiveSession {
   private lastNackLimitLogAt: number | null = null
   /** Alexa-consumer sessions only: which PLIs deserve a cached keyframe. */
   private pliPolicy: PliResendPolicy | null = null
+  /** The one PLI held back until its keyframe window is over; a keyframe cancels it. */
+  private pendingPli: ReturnType<typeof setTimeout> | null = null
   private audioSender: WeriftRtpSender | null = null
   private feedAbort: AbortController | null = null
   private closed = false
@@ -2570,6 +2582,7 @@ export class AdaptiveSession {
     this.closed = true
     this.recordedPliFollowUp.dispose()
     this.egressDiag?.close()
+    this.cancelPendingPli()
     if (this.nackTotals.requested > 0) this.logNackTotals('webrtc NACK re-sends at close')
     this.state = 'closed'
     this.logger.info('Closing', {
@@ -2925,6 +2938,7 @@ export class AdaptiveSession {
     codec: 'H264' | 'H265',
     logMessage: string,
   ): void {
+    this.cancelPendingPli()
     this.activeRtpReplay?.abort()
     const pair = this.readNominatedPair()
     const tuning = pair
@@ -3056,6 +3070,7 @@ export class AdaptiveSession {
     const governor = new NackResendGovernor({
       now: () => Date.now(),
       budgeted: this.consumerKind === 'alexa',
+      holds: (seq) => senderHistoryHolds(sender, seq),
     })
     if (governNackResends(sender, governor, (decision) => this.onNackDecision(decision))) {
       this.nackGovernor = governor
@@ -3215,16 +3230,66 @@ export class AdaptiveSession {
     this.pliReceivedTotal += 1
     if (this.pliPolicy && !this.liveFeedGated) {
       // Alexa: the policy owns the cooldown as well.
-      const inFlight = this.activeRtpReplay?.active || this.activeKeyframePace?.active
-      const reason = inFlight ? 'in-flight' : this.pliPolicy.suppression()
-      if (reason !== null) {
-        this.suppressPli(reason)
+      if (this.activeRtpReplay?.active) {
+        this.suppressPli('in-flight')
+        return
+      }
+      if (this.activeKeyframePace?.active) {
+        this.suppressPli('in-flight')
+        this.holdPli(now, PLI_KEYFRAME_JUST_SENT_MS)
+        return
+      }
+      const refusal = this.pliPolicy.refusal()
+      if (refusal !== null) {
+        this.suppressPli(refusal.reason)
+        if (refusal.reason === 'keyframe-just-sent' || refusal.reason === 'keyframe-due') {
+          this.holdPli(now, refusal.retryInMs)
+        }
         return
       }
     } else if (now - this.lastPliResendAt < AdaptiveSession.PLI_RESEND_COOLDOWN_MS) {
       this.pliSuppressedTotal += 1
       return
     }
+    this.answerPli(now)
+  }
+
+  /**
+   * Keep an Alexa PLI that a keyframe on its way, or just gone, was expected to
+   * answer. If no fresh keyframe starts before the window is over, it is answered
+   * then; later requests in the window are the same request.
+   */
+  private holdPli(requestedAt: number, delayMs: number): void {
+    if (this.pendingPli) return
+    const timer = setTimeout(() => this.onPendingPli(requestedAt), delayMs)
+    timer.unref?.()
+    this.pendingPli = timer
+  }
+
+  private onPendingPli(requestedAt: number): void {
+    this.pendingPli = null
+    const policy = this.pliPolicy
+    if (!policy) return
+    // The window counts from the keyframe's LAST packet, not from the request.
+    const waitMs = this.activeKeyframePace?.active
+      ? PLI_KEYFRAME_JUST_SENT_MS
+      : Math.max(policy.settlingMs(), policy.refusal()?.retryInMs ?? 0)
+    if (waitMs > 0) {
+      this.holdPli(requestedAt, waitMs)
+      return
+    }
+    this.egressDiag?.onPliAnsweredLate()
+    this.answerPli(Date.now(), requestedAt)
+  }
+
+  private cancelPendingPli(): void {
+    if (!this.pendingPli) return
+    clearTimeout(this.pendingPli)
+    this.pendingPli = null
+  }
+
+  /** Recover the picture; `requestedAt` is earlier than `now` when the PLI had to wait. */
+  private answerPli(now: number, requestedAt = now): void {
     this.lastPliResendAt = now
 
     // Recorded playback owns the track (D42). Both recoveries below replay
@@ -3321,6 +3386,7 @@ export class AdaptiveSession {
         mode: 'paced',
         sinceLastResendMs: this.lastKeyframeResendAt === 0 ? -1 : now - this.lastKeyframeResendAt,
         resendsTotal: this.keyframeResendsTotal + 1,
+        deferredMs: now - requestedAt,
       },
     })
     this.keyframeResendsTotal += 1
@@ -4165,6 +4231,8 @@ export class AdaptiveSession {
     if (gated) {
       this.activeRtpReplay?.abort()
       this.activeRtpReplay = null
+      this.abortKeyframePace('recorded-gate', false)
+      this.cancelPendingPli()
     }
     // The track's source is switching — rebase the next outgoing packet's seq/ts
     // onto the live stream so the client doesn't see a discontinuity and drop it.
@@ -4454,6 +4522,7 @@ export class AdaptiveSession {
     codec: VideoCodec,
   ): void {
     if (packets.length === 0) return
+    this.cancelPendingPli()
     this.keyframePaceQueue = []
     this.keyframePacePackets = packets.length
     this.keyframePaceKind = kind

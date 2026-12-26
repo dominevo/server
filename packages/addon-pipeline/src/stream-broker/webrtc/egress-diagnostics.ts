@@ -86,6 +86,7 @@ export class EgressDiagnostics {
   private readonly nackResends = new NackResendTotals()
   private readonly pli = newCounter()
   private readonly pliSuppressed = new Map<PliSuppression, number>()
+  private pliAnsweredLate = 0
   private readonly fir = newCounter()
   private readonly rr = newCounter()
   private maxFractionLost = 0
@@ -141,6 +142,11 @@ export class EgressDiagnostics {
   /** A PLI that was not answered with a cached keyframe, and why. */
   onPliSuppressed(reason: PliSuppression): void {
     this.pliSuppressed.set(reason, (this.pliSuppressed.get(reason) ?? 0) + 1)
+  }
+
+  /** A PLI held back earlier, answered now because no fresh keyframe came. */
+  onPliAnsweredLate(): void {
+    this.pliAnsweredLate += 1
   }
 
   onFir(): void {
@@ -213,7 +219,11 @@ export class EgressDiagnostics {
         resent: this.nackResends.resent,
         suppressed: this.nackResends.suppressed,
       },
-      pli: { ...this.pli, suppressed: Object.fromEntries(this.pliSuppressed) },
+      pli: {
+        ...this.pli,
+        suppressed: Object.fromEntries(this.pliSuppressed),
+        answeredLate: this.pliAnsweredLate,
+      },
       fir: { ...this.fir },
       rr: {
         ...this.rr,

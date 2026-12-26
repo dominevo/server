@@ -26,6 +26,12 @@ export type PliSuppression =
   | 'keyframe-due'
   | 'loss-backoff'
 
+export interface PliRefusal {
+  readonly reason: PliSuppression
+  /** When the reason will have passed. */
+  readonly retryInMs: number
+}
+
 export class PliResendPolicy {
   private readonly now: () => number
   private lastResendAt: number | null = null
@@ -57,22 +63,33 @@ export class PliResendPolicy {
   }
 
   /** Why a PLI is not answered with a cached keyframe, or null to answer it. */
-  suppression(): PliSuppression | null {
+  refusal(): PliRefusal | null {
     const now = this.now()
     const lossy = this.highLoss()
     // The first PLI of a healthy session is a decoder with no picture yet.
     if (this.lastResendAt === null && !lossy) return null
     if (this.lastResendAt !== null) {
       const since = now - this.lastResendAt
-      if (since < PLI_COOLDOWN_MS) return 'cooldown'
-      if (lossy && since < this.lossBackoffMs()) return 'loss-backoff'
+      if (since < PLI_COOLDOWN_MS) {
+        return { reason: 'cooldown', retryInMs: PLI_COOLDOWN_MS - since }
+      }
+      const backoff = this.lossBackoffMs()
+      if (lossy && since < backoff) return { reason: 'loss-backoff', retryInMs: backoff - since }
     }
     if (this.lastKeyframeAt === null) return null
     const sinceKeyframe = now - this.lastKeyframeAt
-    if (sinceKeyframe < PLI_KEYFRAME_JUST_SENT_MS) return 'keyframe-just-sent'
+    const settling = this.settlingMs()
+    if (settling > 0) return { reason: 'keyframe-just-sent', retryInMs: settling }
     if (this.keyframeIntervalMs === null) return null
     const dueIn = this.keyframeIntervalMs - sinceKeyframe
-    return dueIn <= PLI_KEYFRAME_DUE_MS && dueIn >= -KEYFRAME_LATE_MS ? 'keyframe-due' : null
+    if (dueIn > PLI_KEYFRAME_DUE_MS || dueIn < -KEYFRAME_LATE_MS) return null
+    return { reason: 'keyframe-due', retryInMs: dueIn + KEYFRAME_LATE_MS + 1 }
+  }
+
+  /** What is left of the window in which the last live keyframe may still be arriving. */
+  settlingMs(): number {
+    if (this.lastKeyframeAt === null) return 0
+    return Math.max(0, PLI_KEYFRAME_JUST_SENT_MS - (this.now() - this.lastKeyframeAt))
   }
 
   private highLoss(): boolean {

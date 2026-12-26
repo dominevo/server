@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every live viewer: a lost video packet is sent again at most four times, and not more often than every 90 ms
+
 ### Fixed
 
 - An Echo live view that starts losing packets no longer freezes under its own re-sent video: re-sends are limited and keyframes are spread over time

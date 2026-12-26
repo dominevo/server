@@ -1,3 +1,4 @@
+import { RtpHeader, RtpPacket } from 'werift'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makeRealSenderSession,
@@ -135,6 +136,66 @@ describe('NACK re-sends on the real sender (planning#1346)', () => {
   })
 })
 
+describe('what the governor is told (planning#1346)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  function forward(s: RealSenderSession, from: number, count: number): number[] {
+    const before = s.wire.length
+    for (let i = 0; i < count; i++) {
+      const header = new RtpHeader({ payloadType: 96, sequenceNumber: from + i, timestamp: i * 90 })
+      const payload = Buffer.concat([Buffer.from([0x41]), Buffer.alloc(200, 7)])
+      s.session.forwardSourceRtpVideo(new RtpPacket(header, payload).serialize())
+    }
+    return s.wire.slice(before).map((p) => p.seq)
+  }
+
+  it('source RTP refills the budget like any other live packet', () => {
+    const s = makeRealSenderSession('alexa')
+    const first = forward(s, 1_000, 400)
+    expect(first).toHaveLength(400)
+    s.nack(first)
+    expect(resends(s.wire)).toHaveLength(150)
+    const more = forward(s, 1_400, 40)
+    s.nack(more)
+    expect(resends(s.wire)).toHaveLength(160)
+  })
+
+  it('a rebase empties the history: nothing is granted, counted or charged', () => {
+    const s = makeRealSenderSession('alexa')
+    for (let i = 0; i < 25; i++) s.frame(false)
+    const old = live(s.wire)
+      .slice(-150)
+      .map((p) => p.seq)
+    s.session.setLiveFeedGate(true)
+    s.session.setLiveFeedGate(false)
+    s.frame(false) // the rebase happens on the next packet
+    s.nack(old)
+    expect(resends(s.wire)).toHaveLength(0)
+    expect(Reflect.get(s.session, 'nackTotals')).toMatchObject({
+      resent: 0,
+      suppressed: { unavailable: 150 },
+    })
+    // The budget is whole: packets of the new stretch are served in full.
+    for (let i = 0; i < 12; i++) s.frame(false)
+    const fresh = live(s.wire)
+      .slice(-150)
+      .map((p) => p.seq)
+    s.nack(fresh)
+    expect(resends(s.wire).map((p) => p.seq)).toEqual(fresh)
+  })
+
+  it('says so when the library has no handler to limit', () => {
+    const s = makeRealSenderSession('webrtc-browser', {
+      prepareSender: (sender) => Reflect.set(sender, 'handleRtcpPacket', undefined),
+    })
+    const line = s.logs.find((l) => l.message.startsWith('NACK re-sends are NOT limited'))
+    expect(line?.tags).toEqual({ deviceId: 615 })
+    const ok = makeRealSenderSession('webrtc-browser')
+    expect(ok.logs.some((l) => l.message.startsWith('NACK re-sends are NOT limited'))).toBe(false)
+  })
+})
+
 describe('live keyframe pacing (planning#1346)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
@@ -213,6 +274,34 @@ describe('live keyframe pacing (planning#1346)', () => {
     expect(s.wire.filter((p) => p.rtpTs === s.wire[0]!.rtpTs)).toHaveLength(cached)
   })
 
+  it.each([
+    ['close', 'close', (s: RealSenderSession) => void s.session.close()],
+    [
+      'a source switch',
+      'source-switched',
+      (s: RealSenderSession) =>
+        s.session.switchLiveSource({ rtpBootstrap: () => [], parameterSets: null, reason: 'test' }),
+    ],
+    [
+      'recorded playback taking the track',
+      'recorded-gate',
+      (s: RealSenderSession) => s.session.setLiveFeedGate(true),
+    ],
+  ])('%s stops a live keyframe still draining, and what waited behind it', (_n, reason, act) => {
+    const s = makeRealSenderSession('alexa')
+    s.frame(true)
+    vi.advanceTimersByTime(20)
+    s.frame(false)
+    const before = s.wire.length
+    act(s)
+    vi.advanceTimersByTime(1_000)
+    expect(s.wire).toHaveLength(before)
+    const line = s.logs.find((l) => l.message === 'Live keyframe pacing aborted')
+    expect(line?.tags).toEqual({ deviceId: 615 })
+    expect(line?.meta).toMatchObject({ reason, flushedLive: 0 })
+    expect(Number(line?.meta['droppedLive'])).toBeGreaterThan(0)
+  })
+
   it('other consumers still get a keyframe in one go', () => {
     const s = makeRealSenderSession('webrtc-browser')
     s.frame(true)
@@ -258,20 +347,85 @@ describe('PLI answers on an Alexa session (planning#1346)', () => {
     vi.advanceTimersByTime(200) // drained ~100 ms ago
     s.pli()
     expect(answers(s)).toBe(1)
-    vi.advanceTimersByTime(300) // mid GOP: worth answering
-    s.pli()
+    vi.advanceTimersByTime(300) // its window is over and no fresh keyframe came
     expect(answers(s)).toBe(2)
     vi.advanceTimersByTime(500)
     s.frame(true)
-    vi.advanceTimersByTime(900) // next one due in 100 ms
+    vi.advanceTimersByTime(900) // next one due in 200 ms
     s.pli()
     expect(answers(s)).toBe(2)
     Reflect.get(s.session, 'egressDiag').close()
     const summary = s.logs.find((l) => l.message === 'egress summary (final)')
     expect(summary?.meta['pli']).toMatchObject({
-      count: 4,
+      count: 3,
       suppressed: { 'keyframe-just-sent': 1, 'keyframe-due': 1 },
+      answeredLate: 1,
     })
+  })
+
+  it('a PLI during a draining keyframe is answered once its window is over', () => {
+    const s = makeRealSenderSession('alexa')
+    s.frame(true)
+    vi.advanceTimersByTime(20)
+    for (let i = 0; i < 5; i++) s.pli() // one pending request at most
+    vi.advanceTimersByTime(300)
+    expect(answers(s)).toBe(0) // the drain ends at ~100 ms, the window 250 ms later
+    vi.advanceTimersByTime(80)
+    expect(answers(s)).toBe(1)
+    const line = s.logs.find((l) => l.message === 'PLI received — re-sending cached keyframe')
+    expect(Number(line?.meta['deferredMs'])).toBeGreaterThanOrEqual(300)
+    vi.advanceTimersByTime(5_000)
+    expect(answers(s)).toBe(1)
+  })
+
+  it('a fresh keyframe answers the pending request', () => {
+    const s = makeRealSenderSession('alexa')
+    s.frame(true)
+    vi.advanceTimersByTime(20)
+    s.pli()
+    vi.advanceTimersByTime(200)
+    s.frame(true)
+    vi.advanceTimersByTime(5_000)
+    expect(answers(s)).toBe(0)
+  })
+
+  it('a due keyframe that never comes does not leave the request unanswered', () => {
+    const s = makeRealSenderSession('alexa')
+    run(s, 2, 400)
+    s.pli()
+    vi.advanceTimersByTime(500) // 900 ms after the last keyframe: next one due
+    s.pli()
+    expect(answers(s)).toBe(1)
+    vi.advanceTimersByTime(400)
+    expect(answers(s)).toBe(2)
+  })
+
+  it.each([
+    ['close', (s: RealSenderSession) => void s.session.close()],
+    ['recorded playback', (s: RealSenderSession) => s.session.setLiveFeedGate(true)],
+    [
+      // The closed gate refuses the answer by itself; only the cancel stops a
+      // request from before the recording once live is back.
+      'recorded playback that is over within the window',
+      (s: RealSenderSession) => {
+        s.session.setLiveFeedGate(true)
+        s.session.setLiveFeedGate(false)
+      },
+    ],
+  ])('%s cancels the pending request', (_name, act) => {
+    const s = makeRealSenderSession('alexa')
+    s.frame(true)
+    vi.advanceTimersByTime(150)
+    Reflect.get(s.session, 'pliPolicy').onResend()
+    vi.advanceTimersByTime(500)
+    s.frame(true)
+    vi.advanceTimersByTime(150)
+    s.pli()
+    act(s)
+    const before = s.wire.length
+    vi.advanceTimersByTime(5_000)
+    expect(answers(s)).toBe(0)
+    expect(s.wire).toHaveLength(before)
   })
 
   it('backs off while the reports show high loss, and recovers when they do not', () => {
