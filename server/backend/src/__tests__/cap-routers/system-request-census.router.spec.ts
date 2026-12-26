@@ -54,6 +54,7 @@ const STATUS: RequestCensusStatus = {
       planes: { http: 5, ws: 3, mesh: 0, unknown: 0 },
       subscriptions: 0,
       perMin: 40,
+      largestWsMessageBytes: 2_048,
     },
   ],
   groups: [

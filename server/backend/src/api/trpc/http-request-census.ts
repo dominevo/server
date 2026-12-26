@@ -213,6 +213,8 @@ export type TransportOperationKind = 'call' | 'subscription'
 export interface TransportObservation extends RequestCensusObservation {
   readonly plane: TransportPlane
   readonly kind: TransportOperationKind
+  /** Size of the WebSocket message that carried it. Absent on the other planes. */
+  readonly messageBytes?: number
 }
 
 /**
@@ -265,6 +267,7 @@ interface MutableGroup {
 interface MutableCount {
   calls: number
   subscriptions: number
+  largestWsMessageBytes: number | null
   readonly planes: Record<TransportPlane, number>
 }
 
@@ -501,7 +504,7 @@ export class HttpRequestCensus {
         this.procedureCalls += 1
         this.planeCalls[plane] += 1
       }
-      this.countProcedure(procedure, plane, kind)
+      this.countProcedure(procedure, observation)
 
       const key = [plane, procedure, userAgent, ip, principal].join(KEY_SEPARATOR)
       const group = this.byGroup.get(key)
@@ -569,6 +572,7 @@ export class HttpRequestCensus {
           planes: freezePlaneCounts(count.planes),
           subscriptions: count.subscriptions,
           perMin: perMin(count.calls),
+          largestWsMessageBytes: count.largestWsMessageBytes,
         }),
       )
       .toSorted((a, b) => b.calls - a.calls)
@@ -644,6 +648,8 @@ export class HttpRequestCensus {
         distinctGroups: snap.distinctGroups,
         unattributedCalls: snap.unattributedCalls,
         procedures: snap.procedures.slice(0, REPORTED_PROCEDURES),
+        // By size, not by calls: the largest message is often a procedure called once.
+        largestWsMessages: largestWsMessages(snap.procedures),
         top: snap.groups.slice(0, REPORTED_GROUPS).map((group) => ({
           plane: group.plane,
           procedure: group.procedure,
@@ -658,25 +664,12 @@ export class HttpRequestCensus {
     })
   }
 
-  private countProcedure(
-    procedure: string,
-    plane: TransportPlane,
-    kind: TransportOperationKind,
-  ): void {
-    const existing = this.byProcedure.get(procedure)
-    if (existing !== undefined) {
-      bumpCount(existing, plane, kind)
-      return
-    }
-    if (this.byProcedure.size >= MAX_PROCEDURES) {
-      const overflow = this.byProcedure.get(PROCEDURE_OVERFLOW) ?? newCount()
-      bumpCount(overflow, plane, kind)
-      this.byProcedure.set(PROCEDURE_OVERFLOW, overflow)
-      return
-    }
-    const fresh = newCount()
-    bumpCount(fresh, plane, kind)
-    this.byProcedure.set(procedure, fresh)
+  private countProcedure(procedure: string, observation: TransportObservation): void {
+    const known = this.byProcedure.has(procedure) || this.byProcedure.size < MAX_PROCEDURES
+    const name = known ? procedure : PROCEDURE_OVERFLOW
+    const count = this.byProcedure.get(name) ?? newCount()
+    bumpCount(count, observation)
+    this.byProcedure.set(name, count)
   }
 
   private elapsedMs(): number {
@@ -720,11 +713,31 @@ const REPORTED_PROCEDURES = 40
  *  bounded so one line stays a line. */
 const REPORTED_GROUPS = 25
 
-function newCount(): MutableCount {
-  return { calls: 0, subscriptions: 0, planes: zeroPlaneCounts() }
+/** Largest messages carried on one report line. */
+const REPORTED_MESSAGES = 10
+
+function largestWsMessages(
+  procedures: readonly RequestCensusProcedure[],
+): readonly { readonly procedure: string; readonly bytes: number }[] {
+  return procedures
+    .flatMap(({ procedure, largestWsMessageBytes: bytes }) =>
+      bytes === null ? [] : [{ procedure, bytes }],
+    )
+    .toSorted((a, b) => b.bytes - a.bytes)
+    .slice(0, REPORTED_MESSAGES)
 }
 
-function bumpCount(count: MutableCount, plane: TransportPlane, kind: TransportOperationKind): void {
+function newCount(): MutableCount {
+  return { calls: 0, subscriptions: 0, largestWsMessageBytes: null, planes: zeroPlaneCounts() }
+}
+
+function bumpCount(
+  count: MutableCount,
+  { plane, kind, messageBytes }: Pick<TransportObservation, 'plane' | 'kind' | 'messageBytes'>,
+): void {
+  if (messageBytes !== undefined) {
+    count.largestWsMessageBytes = Math.max(count.largestWsMessageBytes ?? 0, messageBytes)
+  }
   if (kind === 'subscription') {
     count.subscriptions += 1
     return

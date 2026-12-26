@@ -13,7 +13,9 @@
  *    it is rejected with {@link CommandOutcomeUnknownError}. A network that
  *    drops silently leaves the socket looking open for up to ~16 s: what is
  *    written then may still reach the hub when the path heals (D1248, open gap).
- *
+ *  - in a message the hub refused for its size (close code 1009) did not run, and
+ *    is rejected with {@link MessageTooLargeError} when it is certain that it was
+ *    in that message. Otherwise it stays unknown, see {@link SocketMessages}.
  *
  * The abort signal of the call follows the same line: before the write it takes
  * the command back, after it the caller only stops waiting.
@@ -37,6 +39,12 @@ export const DEFAULT_COMMAND_SEND_LIMIT_MS = 5_000
 export const HUB_NOT_CONNECTED = 'HUB_NOT_CONNECTED'
 /** `code` of {@link CommandOutcomeUnknownError}. */
 export const COMMAND_OUTCOME_UNKNOWN = 'COMMAND_OUTCOME_UNKNOWN'
+
+/** `code` of {@link MessageTooLargeError}. */
+export const MESSAGE_TOO_LARGE = 'MESSAGE_TOO_LARGE'
+
+/** WebSocket close code: a message was larger than the receiver takes (RFC 6455, 7.4.1). */
+const TOO_LARGE_CLOSE = 1009
 
 type SocketEncoder = NonNullable<WebSocketClientOptions['experimental_encoder']>
 /** What a tRPC link returns for one request. */
@@ -70,6 +78,20 @@ export class CommandOutcomeUnknownError extends TRPCClientError<BackendAppRouter
   }
 }
 
+/**
+ * The command was in a message larger than the hub, or something on the way to
+ * it, takes. It did not run, and the same command will be refused again.
+ */
+export class MessageTooLargeError extends TRPCClientError<BackendAppRouter> {
+  readonly code: typeof MESSAGE_TOO_LARGE = MESSAGE_TOO_LARGE
+
+  constructor(cause?: Error) {
+    super('The message is too large for the hub: the command did not run.', { cause })
+    Object.setPrototypeOf(this, MessageTooLargeError.prototype)
+    this.name = 'MessageTooLargeError'
+  }
+}
+
 /** An error carrying one of this module's codes. */
 export interface CodedError<TCode extends string> extends Error {
   readonly code: TCode
@@ -94,6 +116,13 @@ export function isCommandOutcomeUnknownError(
   return hasCode(error, COMMAND_OUTCOME_UNKNOWN)
 }
 
+/** True when the command was refused for its size, so it did not run. */
+export function isMessageTooLargeError(
+  error: unknown,
+): error is CodedError<typeof MESSAGE_TOO_LARGE> {
+  return hasCode(error, MESSAGE_TOO_LARGE)
+}
+
 /** One command between the caller and the hub's answer. */
 interface Command {
   readonly askedAt: number
@@ -109,6 +138,61 @@ function field(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
 }
 
+/** One message written to a socket, not known to have been received. */
+interface SocketMessage {
+  /** UTF-16 units. In UTF-8 it is between this and three times this. */
+  readonly length: number
+  readonly ids: ReadonlySet<string>
+}
+
+const MAX_UTF8_BYTES_PER_UNIT = 3
+
+/**
+ * A message under this is never named as the one refused. A client that finds the hub's ANSWER too
+ * large can close with the same code, and there the command did run.
+ */
+const SMALLEST_TOO_LARGE = 1024 * 1024
+
+/**
+ * The messages of the current socket the hub has not been heard to receive, oldest first.
+ *
+ * A socket carries messages in order and is closed at the first one that is too large. So the
+ * LARGEST message without an answer did not run: it is the one refused, or it is larger still and
+ * came after it. Of the others nothing is known: one written before may have run.
+ */
+class SocketMessages {
+  private socket: unknown = null
+  private messages: readonly SocketMessage[] = []
+
+  written(socket: unknown, message: SocketMessage): void {
+    this.messages = [...(socket === this.socket ? this.messages : []), message]
+    this.socket = socket
+  }
+
+  /** An answer to `id`: that message was received, and all before it. */
+  answered(id: string): void {
+    const at = this.messages.findIndex((message) => message.ids.has(id))
+    if (at !== -1) this.messages = this.messages.slice(at + 1)
+  }
+
+  /** Whether the close `cause` proves that the command `id` was in a message refused for its size. */
+  refusedForSize(id: string, cause: unknown): boolean {
+    if (field(cause, 'code') !== TOO_LARGE_CLOSE) return false
+    // A replaced socket can report its close after the new one has written.
+    if (this.socket === null || field(cause, 'target') !== this.socket) return false
+    const own = this.messages.find((message) => message.ids.has(id))
+    if (own === undefined || own.length < SMALLEST_TOO_LARGE) return false
+    return this.messages.every(
+      (other) => other === own || own.length >= other.length * MAX_UTF8_BYTES_PER_UNIT,
+    )
+  }
+}
+
+/** The ids in what the socket client writes: one message, or a list of them. */
+function idsOf(messages: readonly unknown[]): ReadonlySet<string> {
+  return new Set(messages.map((message) => String(field(message, 'id'))))
+}
+
 /**
  * Follows the commands of ONE socket client. The socket client offers no "is it
  * written yet?", but it encodes a message exactly when it writes it, so the
@@ -117,8 +201,13 @@ function field(value: unknown, key: string): unknown {
  */
 export class CommandDelivery {
   private readonly commands = new Map<string, Command>()
+  private readonly messages = new SocketMessages()
 
-  constructor(private readonly sendLimitMs: number) {}
+  /** `currentSocket` is the socket the client writes to while it encodes. */
+  constructor(
+    private readonly sendLimitMs: number,
+    private readonly currentSocket: () => unknown,
+  ) {}
 
   /** Give this to `createWSClient` as its encoder. */
   readonly encoder: SocketEncoder = {
@@ -185,7 +274,8 @@ export class CommandDelivery {
         error: (error) => {
           if (settled) return
           finish()
-          observer.error(connectionErrorOf(command, error))
+          const tooLarge = this.messages.refusedForSize(id, error.cause)
+          observer.error(connectionErrorOf(command, error, tooLarge))
         },
         complete: () => {
           if (settled) return
@@ -208,6 +298,8 @@ export class CommandDelivery {
     // An empty batch is a frame the hub reads as "no messages".
     const encoded = jsonEncoder.encode(allowed.length === batch.length ? data : allowed)
     for (const message of allowed) this.markWritten(message)
+    const length = typeof encoded === 'string' ? encoded.length : 0
+    this.messages.written(this.currentSocket(), { length, ids: idsOf(allowed) })
     return encoded
   }
 
@@ -242,7 +334,9 @@ export class CommandDelivery {
 
   private noteAnswer(message: unknown): void {
     if (field(message, 'result') === undefined && field(message, 'error') === undefined) return
-    const command = this.commands.get(String(field(message, 'id')))
+    const id = String(field(message, 'id'))
+    this.messages.answered(id)
+    const command = this.commands.get(id)
     if (command !== undefined) command.stage = 'answered'
   }
 }
@@ -257,12 +351,15 @@ function abortCause(signal: AbortSignal): Error | undefined {
 function connectionErrorOf(
   command: Command,
   error: TRPCClientError<BackendAppRouter>,
+  tooLarge: boolean,
 ): TRPCClientError<BackendAppRouter> {
   switch (command.stage) {
     case 'answered':
       return error
     case 'written':
-      return new CommandOutcomeUnknownError(error.cause)
+      return tooLarge
+        ? new MessageTooLargeError(error.cause)
+        : new CommandOutcomeUnknownError(error.cause)
     case 'queued':
       return new HubNotConnectedError(error.cause)
   }

@@ -804,5 +804,7 @@
   "system.integration-devices-unknown": "\"{integration}\" was not deleted: its devices could not be checked. Try again in a moment.",
   "zigbee.device-list-pending": "The device list has not arrived yet from the Zigbee2MQTT server. Try again in a moment.",
   "alarm.outside-schedule": "Nothing was armed: this mode is outside its schedule.",
-  "alarm.changed-meanwhile": "Nothing was armed: the alarm changed in the meantime."
+  "alarm.changed-meanwhile": "Nothing was armed: the alarm changed in the meantime.",
+  "request.copy-left-out": "The request refers to a value it does not write in full. Send every copy.",
+  "request.unreadable": "The request could not be read"
 }

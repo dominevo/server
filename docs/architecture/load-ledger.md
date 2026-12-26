@@ -534,6 +534,8 @@ Every line here is a hypothesis that consumed time before falling to a measureme
   **persisted** and restarts at boot for the remaining time, so it covers startup.
   The `planesExplainTotal` field says whether the sum of the planes explains the total: if
   it is false, **a plane is missing**, and that is the result.
+  `largestWsMessageBytes` on each procedure (and `largestWsMessages` on the log line) is
+  the largest WebSocket message that carried it: the number to lower the socket's limit by.
 - ⚠ **NEVER** `du` on `/mnt/user` (39 TB). `/mnt/disks/recordings-2` is a disk of
   its own and is measurable.
 - ⚠ **NEVER** open the production SQLite DB with `sqlite3`, not even read-only,

@@ -53,6 +53,7 @@
 
 import type { IncomingMessage } from 'node:http'
 import { type ClientRequest, extractClientIp, extractUserAgent } from './client-ip.js'
+import { cutText, MAX_PATH_CHARS } from './cut-text.js'
 import {
   BATCH_OVERFLOW_PROCEDURE,
   type HttpRequestCensus,
@@ -76,8 +77,9 @@ export const WS_PATHLESS_PROCEDURE = '(ws-no-path)'
  *
  * A client cannot get thousands of queries in before its own connection params
  * are processed; this bound exists so a hostile socket cannot grow the buffer
- * without limit. Past it, operations are counted immediately under
- * {@link UNKNOWN} rather than dropped.
+ * without limit. Operations, not frames: one frame can name {@link MAX_BATCH_PROCEDURES}. Once it
+ * is reached, the frames that follow are counted immediately under {@link UNKNOWN} rather than
+ * dropped.
  */
 export const MAX_PENDING_WS_OPERATIONS = 128
 
@@ -89,6 +91,11 @@ export interface WsFrameOperations {
   readonly subscriptions: readonly string[]
   /** `subscription.stop` frames. They carry `{ id }` and no path. */
   readonly stops: number
+}
+
+/** What is held for a frame: names and its size, never its content. */
+interface CountedFrame extends WsFrameOperations {
+  readonly bytes: number
 }
 
 const NO_OPERATIONS: WsFrameOperations = { calls: [], subscriptions: [], stops: 0 }
@@ -149,7 +156,9 @@ function parseJsonSafely(text: string): unknown {
 function readPath(params: unknown): string {
   if (typeof params !== 'object' || params === null) return WS_PATHLESS_PROCEDURE
   const path: unknown = Reflect.get(params, 'path')
-  return typeof path === 'string' && path.length > 0 ? path : WS_PATHLESS_PROCEDURE
+  return typeof path === 'string' && path.length > 0
+    ? cutText(path, MAX_PATH_CHARS)
+    : WS_PATHLESS_PROCEDURE
 }
 
 /** The minimum of `ws.WebSocket` this module needs. Structural on purpose: the
@@ -167,7 +176,8 @@ export class WsCensusSession {
 
   /** `null` until `createWsTrpcContext` resolved the bearer. */
   private principal: string | null = null
-  private pending: WsFrameOperations[] = []
+  private pending: CountedFrame[] = []
+  private pendingOperations = 0
   private closed = false
 
   constructor(census: HttpRequestCensus, req: ClientRequest | undefined) {
@@ -188,7 +198,7 @@ export class WsCensusSession {
     this.census.observeWsMessage()
     const text = frameText(data)
     if (text === null) return
-    const operations = parseTrpcWsFrame(text)
+    const operations = { ...parseTrpcWsFrame(text), bytes: Buffer.byteLength(text, 'utf8') }
     if (operations.stops > 0) this.census.observeSubscriptionStop(operations.stops)
     if (operations.calls.length === 0 && operations.subscriptions.length === 0) return
 
@@ -196,12 +206,13 @@ export class WsCensusSession {
       this.flushFrame(operations, this.principal)
       return
     }
-    if (this.pending.length >= MAX_PENDING_WS_OPERATIONS) {
+    if (this.pendingOperations >= MAX_PENDING_WS_OPERATIONS) {
       // Never dropped — attributed to the named bucket instead.
       this.flushFrame(operations, UNKNOWN)
       return
     }
     this.pending.push(operations)
+    this.pendingOperations += operations.calls.length + operations.subscriptions.length
   }
 
   /** Name the connection, once, and release everything held for it. */
@@ -222,10 +233,11 @@ export class WsCensusSession {
     if (this.pending.length === 0) return
     const held = this.pending
     this.pending = []
+    this.pendingOperations = 0
     for (const frame of held) this.flushFrame(frame, principal)
   }
 
-  private flushFrame(operations: WsFrameOperations, principal: string): void {
+  private flushFrame(operations: CountedFrame, principal: string): void {
     if (operations.calls.length > 0) {
       this.census.observe({
         plane: 'ws',
@@ -234,6 +246,7 @@ export class WsCensusSession {
         userAgent: this.userAgent,
         ip: this.ip,
         principal,
+        messageBytes: operations.bytes,
       })
     }
     if (operations.subscriptions.length > 0) {
@@ -244,6 +257,7 @@ export class WsCensusSession {
         userAgent: this.userAgent,
         ip: this.ip,
         principal,
+        messageBytes: operations.bytes,
       })
     }
   }

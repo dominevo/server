@@ -18,6 +18,7 @@ import {
   FilterRequiredError,
   InvalidRecordError,
   type IScopedLogger,
+  jsonOverBytes,
   BatchTooLargeError,
   RECORD_BATCH_MAX,
   RECORD_BATCH_MAX_BYTES,
@@ -499,8 +500,13 @@ export class RecordsEngine implements RecordsEngineOps {
     if (input.records.length > RECORD_BATCH_MAX) {
       throw new BatchTooLargeError(`${input.records.length} records exceed ${RECORD_BATCH_MAX}`)
     }
-    const bytes = input.records.reduce(
-      (sum, r) => sum + Buffer.byteLength(JSON.stringify(r.data), 'utf8'),
+    const bodies = input.records.map((r) => r.data)
+    // Weighed before any is written, as one list: its brackets and commas come on top.
+    if (jsonOverBytes(bodies, RECORD_BATCH_MAX_BYTES + bodies.length + 1)) {
+      throw new BatchTooLargeError(`the records exceed ${RECORD_BATCH_MAX_BYTES} bytes`)
+    }
+    const bytes = bodies.reduce(
+      (sum, data) => sum + Buffer.byteLength(JSON.stringify(data), 'utf8'),
       0,
     )
     if (bytes > RECORD_BATCH_MAX_BYTES) {
@@ -564,6 +570,13 @@ export class RecordsEngine implements RecordsEngineOps {
         'patch',
       )
       const sets = ['data = jsonb_patch(data, ?)', 'rev = rev + 1', 'updated_at = ?']
+      // The merged row is measured below. A patch can be larger than the row it leaves, since it
+      // also names what it removes, so what is written here has the bound of a whole batch.
+      if (jsonOverBytes(checked.body, RECORD_BATCH_MAX_BYTES)) {
+        throw new RecordTooLargeError(
+          `${input.kind}/${input.id.slice(0, 64)}: the patch exceeds ${RECORD_BATCH_MAX_BYTES} bytes`,
+        )
+      }
       const params: unknown[] = [JSON.stringify(checked.body), nowMs]
       if (input.at !== undefined) {
         sets.push('at = ?')

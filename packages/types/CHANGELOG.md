@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Every collection capability is listed for runners, so a call that names one provider can be recognised for all of them
+### Added
+
+- The request census reports the size of the largest WebSocket message per method.
 
 ## [0.1.155] - 2026-12-26
 

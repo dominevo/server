@@ -8,6 +8,7 @@ import {
   ForeignSecretMarkerError,
   InvalidRecordError,
   isSecretMarker,
+  jsonOverBytes,
   mapSecretLeaves,
   PlaintextSecretError,
   type RecordInput,
@@ -91,19 +92,20 @@ export function serializeBody(
   decl: RecordKindDeclaration,
   id: string,
   body: Record<string, unknown>,
-  onTooLarge: (kind: string, bytes: number) => void,
+  onTooLarge: (kind: string, bytes: number | null) => void,
   nowMs: number,
 ): string {
-  const json = JSON.stringify(body)
-  const bytes = Buffer.byteLength(json, 'utf8')
-  if (bytes > decl.maxDataBytes) {
+  // Weighed before it is written: `null` when it is over, and by how much is not known.
+  const json = jsonOverBytes(body, decl.maxDataBytes) ? null : JSON.stringify(body)
+  const bytes = json === null ? null : Buffer.byteLength(json, 'utf8')
+  if (json === null || bytes === null || bytes > decl.maxDataBytes) {
     const last = sizeWarnedAt.get(kind) ?? 0
     if (nowMs - last >= 60_000) {
       sizeWarnedAt.set(kind, nowMs)
       onTooLarge(kind, bytes)
     }
     throw new RecordTooLargeError(
-      `${kind}/${id.slice(0, 64)}: ${bytes} bytes exceeds maxDataBytes ${decl.maxDataBytes}. Bytes are never record fields - use files and ctx.peerBytes`,
+      `${kind}/${id.slice(0, 64)}: ${bytes === null ? 'the body' : `${bytes} bytes`} exceeds maxDataBytes ${decl.maxDataBytes}. Bytes are never record fields - use files and ctx.peerBytes`,
     )
   }
   return json

@@ -43,6 +43,7 @@ import { IncomingMessage } from 'node:http'
 import { Socket } from 'node:net'
 import type { IScopedLogger } from '@dominevo/types'
 import type { ClientRequest } from '../client-ip.js'
+import { MAX_PATH_CHARS } from '../cut-text.js'
 import {
   BATCH_OVERFLOW_PROCEDURE,
   HttpRequestCensus,
@@ -446,6 +447,37 @@ describe('the WebSocket plane', () => {
     expect(snap.procedures[0]?.planes.ws).toBe(4)
   })
 
+  it('keeps the size of the largest message per procedure, and nothing it said', () => {
+    const { census } = makeCensus()
+    const client = fakeWsClient()
+    census.arm(60_000)
+    attachWsCensusSession(census, client, upgradeRequest())
+    const large = JSON.stringify({
+      id: 1,
+      method: 'mutation',
+      params: { path: 'photo.analyze', input: { json: '\u00e8'.repeat(500) } },
+    })
+    // Before the connection is named, and after it.
+    client.send(large)
+    identifyWsCensusSession(client, 'apocaliss92 (admin)')
+    client.send(wsFrame(2, 'mutation', 'photo.analyze'))
+    client.send(wsFrame(3, 'subscription', 'live.events'))
+    census.observeHttpRequest(observation({ procedures: ['camera.list'] }))
+
+    const sizes = new Map(
+      census.snapshot().procedures.map((p) => [p.procedure, p.largestWsMessageBytes]),
+    )
+    expect(sizes.get('photo.analyze')).toBe(Buffer.byteLength(large, 'utf8'))
+    expect(sizes.get('live.events')).toBe(wsFrame(3, 'subscription', 'live.events').length)
+    expect(sizes.get('camera.list')).toBeNull()
+    expect(JSON.stringify(census.snapshot())).not.toContain('\u00e8')
+  })
+
+  it('keeps only the start of a path that is no path', () => {
+    const [path] = parseTrpcWsFrame(wsFrame(1, 'query', 'x'.repeat(MAX_PATH_CHARS + 1))).calls
+    expect(path).toHaveLength(MAX_PATH_CHARS)
+  })
+
   it('counts a SUBSCRIPTION apart, so a long-lived stream is not a storm', () => {
     const { census } = makeCensus()
     census.arm(60_000)
@@ -530,6 +562,26 @@ describe('the WebSocket plane', () => {
     expect(census.snapshot().procedureCalls).toBe(7)
     identifyWsCensusSession(client, 'apocaliss92 (admin)')
     expect(census.snapshot().procedureCalls).toBe(total)
+  })
+
+  it('holds a number of operations, however few the frames that carry them', () => {
+    const { census } = makeCensus()
+    census.arm(600_000)
+    const client = fakeWsClient()
+    attachWsCensusSession(census, client, upgradeRequest())
+    const batch = JSON.stringify(
+      Array.from({ length: MAX_PENDING_WS_OPERATIONS }, (_, id) => ({
+        id,
+        method: 'query',
+        params: { path: 'camera.list' },
+      })),
+    )
+    client.send(batch)
+    expect(census.snapshot().procedureCalls).toBe(0)
+    client.send(batch)
+    expect(census.snapshot().procedureCalls).toBe(MAX_PENDING_WS_OPERATIONS)
+    identifyWsCensusSession(client, 'apocaliss92 (admin)')
+    expect(census.snapshot().procedureCalls).toBe(2 * MAX_PENDING_WS_OPERATIONS)
   })
 
   it('counts every frame it looked at, operations or not', () => {

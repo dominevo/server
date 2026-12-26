@@ -169,6 +169,7 @@ import {
   resolveDesktopViewerFile,
   VIEWER_DESKTOP_MOUNT,
 } from './api/static/viewer-desktop-static'
+import { API_SOCKET_OPTIONS } from './api/trpc/api-socket-options'
 import { buildCoreCapService, setRemotePrivilegeLogSink } from './api/trpc/core-cap-bridge'
 import type { RemoteUpdateGrantDeps } from './api/trpc/remote-addon-update-grant'
 import { getHttpRequestCensus } from './api/trpc/http-request-census.singleton'
@@ -189,6 +190,7 @@ import {
 } from './auth/session-connections.js'
 import { buildAppRouter } from './api/trpc/trpc.router'
 import { trpcErrorDeviceTags } from './api/trpc/trpc-error-device-tags'
+import { loggedPathAndMessage } from './api/trpc/cut-text'
 import { describeTrpcPrincipal } from './api/trpc/trpc-error-principal'
 import { attachWsCensusSession, identifyWsCensusSession } from './api/trpc/ws-request-census'
 import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consumer-guard.js'
@@ -1327,13 +1329,12 @@ async function bootstrap() {
             tags: trpcErrorDeviceTags(trpcPath, input),
             meta: {
               code: error.code,
-              path: trpcPath ?? '?',
+              ...loggedPathAndMessage(trpcPath, error.message),
               // WHO was refused. A FORBIDDEN with no principal cannot be tied
               // to the integration that hit it, and an operator grepping for
               // the integration finds nothing — which reads as "the hub logged
               // nothing" (2026-08-09).
               principal: describeTrpcPrincipal(ctx?.user),
-              message: error.message,
             },
           })
           if (error.cause)
@@ -1926,33 +1927,8 @@ async function bootstrap() {
 
     // Attach tRPC WebSocket handler using noServer mode to avoid
     // Fastify intercepting the upgrade request with a 400 response.
-    //
-    // `perMessageDeflate` is NOT the default — `ws` ships it off — and the
-    // viewer talks to us over `wsLink` EXCLUSIVELY, so without this every
-    // boot response travelled uncompressed while the HTTP routes were getting
-    // brotli. Measured on the live hub: `deviceManager.listAll` is 271 KB raw
-    // and 22 KB brotli, and the whole viewer boot is ~1.8 MB of tRPC JSON.
-    //
-    // The zlib settings are deliberately conservative rather than maximal.
-    // `serverNoContextTakeover` + a 1024-byte window mean each connection
-    // keeps NO persistent deflate context between messages: it costs a few
-    // points of ratio and it bounds per-socket memory, which is the trade this
-    // hub wants — it has hit a heap ceiling before, and a compression context
-    // per viewer is exactly the kind of growth that is invisible until it is
-    // not. `threshold` leaves small frames (subscription ticks) alone, where
-    // framing overhead would exceed the saving.
-    const wss = new WebSocketServer({
-      noServer: true,
-      perMessageDeflate: {
-        threshold: 1024,
-        zlibDeflateOptions: { level: 3, memLevel: 7, chunkSize: 16 * 1024 },
-        zlibInflateOptions: { chunkSize: 16 * 1024 },
-        serverNoContextTakeover: true,
-        clientNoContextTakeover: true,
-        serverMaxWindowBits: 10,
-        concurrencyLimit: 10,
-      },
-    })
+    // What it takes and how it compresses: `api-socket-options.ts`.
+    const wss = new WebSocketServer(API_SOCKET_OPTIONS)
     // The WS plane of the transport census, hooked PER OPERATION.
     //
     // It cannot hang off `createContext` below: that factory runs once per
@@ -2055,9 +2031,8 @@ async function bootstrap() {
           tags: trpcErrorDeviceTags(trpcPath, input),
           meta: {
             code: error.code,
-            path: trpcPath ?? '?',
+            ...loggedPathAndMessage(trpcPath, error.message),
             principal: describeTrpcPrincipal(ctx?.user),
-            message: error.message,
           },
         })
         if (error.cause)

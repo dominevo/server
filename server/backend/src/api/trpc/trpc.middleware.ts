@@ -8,8 +8,8 @@ import {
 import { authPrincipalOf, authorizeProcedureFor } from './device-access.js'
 import { logPersonWithoutViewer } from './person-without-viewer.js'
 import { initTRPC, TRPCError } from '@trpc/server'
-import superjson from 'superjson'
 import { formatTrpcError } from './cap-route-error-formatter.js'
+import { inputTransformer, readableInputOf } from './input-transformer.js'
 import {
   ALL_PRINCIPALS_REDACTED_METHODS,
   NON_ADMIN_CONFIG_REDACTED_METHODS,
@@ -27,7 +27,7 @@ import type { TrpcContext } from './trpc.context'
 import { trpcUserError } from './user-error.js'
 
 const t = initTRPC.context<TrpcContext>().create({
-  transformer: superjson,
+  transformer: inputTransformer,
   errorFormatter: formatTrpcError,
 })
 
@@ -100,11 +100,20 @@ const localizeSchemaOutput = t.middleware(async ({ ctx, path, next }) => {
   }
 })
 
-/** Every authenticated procedure starts from here, so the localizing middleware is the outermost. */
-const localized = t.procedure.use(localizeSchemaOutput)
+/**
+ * Every procedure starts from here. An input the transformer refused is a BAD_REQUEST for whatever
+ * reads it first, the access check included. Read on demand: a call nobody may make is refused
+ * without decoding its body.
+ */
+const procedure = t.procedure.use(({ next, getRawInput }) =>
+  next({ getRawInput: async () => readableInputOf(await getRawInput()) }),
+)
+
+/** Every authenticated procedure starts from here, so the localizing middleware wraps the answer. */
+const localized = procedure.use(localizeSchemaOutput)
 
 export const trpcRouter = t.router
-export const publicProcedure = t.procedure
+export const publicProcedure = procedure
 
 /**
  * Server-side caller factory — turns the hub appRouter into a directly

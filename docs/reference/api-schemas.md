@@ -9956,6 +9956,7 @@ Enum: `"no-remote" \| "unbound-role" \| "action-failed" \| "unknown-source" \| "
 - `planes`: `TransportPlaneCountsSchema`
 - `subscriptions`: `number`
 - `perMin`: `number`
+- `largestWsMessageBytes`: `number \| null`
 
 ### `RequestCensusStatusSchema`
 

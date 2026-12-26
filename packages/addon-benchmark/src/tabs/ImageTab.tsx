@@ -24,6 +24,11 @@ import { useT } from '../i18n/index.js'
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** `MESSAGE_TOO_LARGE` of the SDK: the run did not start. By code, since this page does not ship the SDK. */
+function isTooLarge(err: unknown): boolean {
+  return err instanceof Error && 'code' in err && err.code === 'MESSAGE_TOO_LARGE'
+}
+
 function buildDefaultSteps(schema: PipelineSchema): PipelineStepDisplayConfig[] {
   const detectors = [...(schema.slots.find((s) => s.id === 'detector')?.addons ?? [])]
   const croppers = [...(schema.slots.find((s) => s.id === 'cropper')?.addons ?? [])]
@@ -335,7 +340,8 @@ export function ImageTab({ trpc, nodeId, onNodeChange }: ImageTabProps) {
       setResult(res)
     } catch (err: unknown) {
       console.error('[benchmark] runPipelineTest ERROR:', err)
-      setError(err instanceof Error ? err.message : String(err))
+      if (isTooLarge(err)) setError(t('image.tooLarge'))
+      else setError(err instanceof Error ? err.message : String(err))
     } finally {
       sessionIdRef.current = null
       setProcessing(false)

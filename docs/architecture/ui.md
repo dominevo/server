@@ -478,10 +478,23 @@ mutation to the socket within 5 s or rejects it for good
 | --- | --- | --- | --- |
 | `HubNotConnectedError` | `isHubNotConnectedError` | never sent, will not run | try again |
 | `CommandOutcomeUnknownError` | `isCommandOutcomeUnknownError` | sent, the connection dropped before the answer: it may have run, or may still run | check the state first |
+| `MessageTooLargeError` | `isMessageTooLargeError` | refused for its size, did not run | send something smaller |
 
 The second case is not only a formality. When the network drops silently the socket looks open for up
 to about 16 s, and a command written in that time can reach the hub when the path heals. D1248 records
 this as an open gap.
+
+The API socket takes messages of up to 64 MiB (`API_SOCKET_MAX_MESSAGE_BYTES`,
+`server/backend/src/api/trpc/api-socket-options.ts`) and closes with 1009 at the first larger one. The
+close does not say which message it was. The SDK names the largest one still without an answer, when
+its size leaves no doubt; the other commands in flight stay `CommandOutcomeUnknownError`.
+
+The hub never restores the object identity a client notes beside an input
+(`server/backend/src/api/trpc/input-transformer.ts`): each copy arrives as its own value. An input that
+leaves a copy out, or that cannot be decoded, is a `BAD_REQUEST` for that call alone. So is one whose
+type notes do not fit what it holds or are over their bounds
+(`server/backend/src/api/trpc/input-type-notes.ts`): at most 100 000 dates and `undefined` fields in one
+input (D1271).
 
 A bounded retry loop around a mutation must not count a `HubNotConnectedError`: an outage would use up
 its attempts in minutes. `CameraStreamPlayer` leaves its budget alone and reconnects on the SDK's

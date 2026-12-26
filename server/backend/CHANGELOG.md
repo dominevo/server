@@ -19,6 +19,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An addon's own web page or stream is told whether the signed-in person holds the permission it asks for, and a token never counts as that person there; apps of people need this version for the chat with the hub's model
 - The audit log shows each source's own rows: a source was answered with the rows of another one
+### Added
+
+- The request census also shows the largest message received for each method, never its content.
+
+### Changed
+
+- The API socket takes messages of up to 64 MiB. A larger one ends that connection only, and nothing in it runs.
+- The size of preferences, stored records and the arguments kept in a device's command history is checked before they are written out, not after.
+- The types a client notes beside a request are checked against its content before they are applied; one that does not fit is refused.
+- The log of an unknown request keeps only the start of its name.
+
+### Fixed
+
+- A request the hub cannot read gets its own answer over the socket; the other calls sent with it are no longer left waiting.
 
 ## [0.1.225] - 2026-12-26
 

@@ -11,6 +11,7 @@ import {
   createSystem,
   isCommandOutcomeUnknownError,
   isHubNotConnectedError,
+  isMessageTooLargeError,
   type System,
   type SystemConfig,
 } from '../index.js'
@@ -311,6 +312,81 @@ describe('a command the hub received', () => {
     expect(relay.accepted).toBe(2)
     expect(hub.unlocked).toEqual([FRONT_DOOR])
     expect(isCommandOutcomeUnknownError(await outcome)).toBe(true)
+  })
+})
+
+describe('a message larger than the hub takes', () => {
+  const MIB = 1024 * 1024
+  const LIMIT = 3 * MIB
+  const BACK_DOOR = 8
+
+  /** An `unlock` whose message is about `size` long. The hub does not look at the code. */
+  const unlockOf = (system: System, deviceId: number, size: number): Promise<unknown> =>
+    outcomeOf(system.trpcClient.lockControl.unlock.mutate({ deviceId, code: 'x'.repeat(size) }))
+
+  async function limitedHub(): Promise<{ hub: LocalHub; system: System }> {
+    const hub = await newHub({ started: false })
+    hub.maxMessageBytes = LIMIT
+    await hub.start()
+    const system = newClient(hub.url, { commandSendLimitMs: UNREACHED_LIMIT_MS })
+    await system.getMe()
+    return { hub, system }
+  }
+
+  it('rejects its command as too large, which never runs and is not sent again', async () => {
+    const { hub, system } = await limitedHub()
+    expect(await unlockOf(system, FRONT_DOOR, 2 * MIB)).toBe('delivered')
+
+    const error = await unlockOf(system, BACK_DOOR, 2 * LIMIT)
+    expect(isMessageTooLargeError(error)).toBe(true)
+    expect(isCommandOutcomeUnknownError(error)).toBe(false)
+
+    await flushed(system)
+    expect(hub.unlocked).toEqual([FRONT_DOOR])
+  })
+
+  it('says it for every command in that message', async () => {
+    const { hub, system } = await limitedHub()
+    const outcomes = await Promise.all([
+      unlock(system, FRONT_DOOR),
+      unlockOf(system, BACK_DOOR, 2 * LIMIT),
+    ])
+    expect(outcomes.map(isMessageTooLargeError)).toEqual([true, true])
+    expect(hub.unlocked).toEqual([])
+  })
+
+  it('leaves a command sent before it unknown: that one did run', async () => {
+    const { hub, system } = await limitedHub()
+    hub.answerGate = gate()
+    const before = unlock(system, FRONT_DOOR)
+    await vi.waitFor(() => expect(hub.unlocked).toEqual([FRONT_DOOR]), WAIT)
+
+    expect(isMessageTooLargeError(await unlockOf(system, BACK_DOOR, 2 * LIMIT))).toBe(true)
+    expect(isCommandOutcomeUnknownError(await before)).toBe(true)
+    hub.answerGate.open()
+  })
+
+  it('leaves both unknown when their sizes do not tell which it was', async () => {
+    const { hub, system } = await limitedHub()
+    hub.answerGate = gate()
+    const before = unlockOf(system, FRONT_DOOR, 2 * MIB)
+    await vi.waitFor(() => expect(hub.unlocked).toEqual([FRONT_DOOR]), WAIT)
+
+    expect(isCommandOutcomeUnknownError(await unlockOf(system, BACK_DOOR, 4 * MIB))).toBe(true)
+    expect(isCommandOutcomeUnknownError(await before)).toBe(true)
+    hub.answerGate.open()
+  })
+
+  it('leaves a small command unknown, whatever the close says', async () => {
+    const hub = await newHub({ started: true })
+    hub.answerGate = gate()
+    const system = newClient(hub.url, { commandSendLimitMs: UNREACHED_LIMIT_MS })
+    await system.getMe()
+    const outcome = unlock(system)
+    await vi.waitFor(() => expect(hub.unlocked).toEqual([FRONT_DOOR]), WAIT)
+    await dropHub(hub, system, 1009)
+    expect(isCommandOutcomeUnknownError(await outcome)).toBe(true)
+    hub.answerGate.open()
   })
 })
 

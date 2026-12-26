@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The image test says when the chosen image is too large to send.
+
 ## [0.1.7] - 2026-12-14
 
 ### Fixed

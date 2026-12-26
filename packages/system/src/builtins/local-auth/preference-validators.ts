@@ -17,6 +17,24 @@ export interface PreferenceViolation {
   readonly message: string
 }
 
+/**
+ * How deep a `viewer.widgets` value may nest before it is parsed. A design at the tree's own bound (`WIDGET_MAX_DEPTH`) stays far under it, and one a little
+ * over is still parsed and judged by that bound.
+ */
+export const WIDGETS_MAX_RAW_DEPTH = 64
+
+/** Whether `value` nests deeper than `max`. Level by level, so its depth costs no stack. */
+function nestsDeeperThan(value: unknown, max: number): boolean {
+  let level: readonly unknown[] = [value]
+  for (let depth = 0; depth <= max; depth += 1) {
+    level = level.flatMap((entry) =>
+      typeof entry === 'object' && entry !== null ? Object.values(entry) : [],
+    )
+    if (level.length === 0) return false
+  }
+  return true
+}
+
 export type PreferenceValidator = (value: PreferenceValue) => PreferenceViolation | null
 
 /**
@@ -26,6 +44,12 @@ export type PreferenceValidator = (value: PreferenceValue) => PreferenceViolatio
  */
 export const validateWidgetsPreference: PreferenceValidator = (value) => {
   if (!('designs' in value)) return null
+  if (nestsDeeperThan(value, WIDGETS_MAX_RAW_DEPTH)) {
+    return {
+      reason: 'widget-design-bounds',
+      message: 'viewer.widgets: a design is over a bound (too-deep)',
+    }
+  }
   const list = WidgetDesignListSchema.safeParse(value)
   if (!list.success) {
     const issue = list.error.issues[0]

@@ -1203,8 +1203,11 @@ export class System {
       const pace = new ReconnectPace(this.baseRetryMs, this.maxRetryMs)
       const epoch = this._wsEpoch
       // One per socket client: a rebuilt client starts with no command to replay.
-      const commands = new CommandDelivery(this.commandSendLimitMs)
-      this._wsClient = createWSClient({
+      const commands = new CommandDelivery(
+        this.commandSendLimitMs,
+        () => wsClient.connection?.ws ?? null,
+      )
+      const wsClient = createWSClient({
         url: wsUrl,
         experimental_encoder: commands.encoder,
         connectionParams: async () => {
@@ -1239,6 +1242,7 @@ export class System {
           this.emitConnectionEvent('disconnected')
         },
       })
+      this._wsClient = wsClient
 
       const anonymousHeaders = (): Record<string, string> => {
         const lang = this.getLanguage()
@@ -1253,7 +1257,7 @@ export class System {
               headers: anonymousHeaders,
               transformer: superjson,
             }),
-            false: [commands.link, wsLink({ client: this._wsClient, transformer: superjson })],
+            false: [commands.link, wsLink({ client: wsClient, transformer: superjson })],
           }),
         ],
       })

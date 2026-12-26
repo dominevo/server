@@ -64,13 +64,19 @@ Over the WebSocket, a query waits for the hub to come back. A mutation does not:
 socket within `commandSendLimitMs` (default 5000), or it is rejected and never runs.
 
 ```ts
-import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
+import {
+  isCommandOutcomeUnknownError,
+  isHubNotConnectedError,
+  isMessageTooLargeError,
+} from '@dominevo/sdk'
 
 try {
   await system.trpcClient.lockControl.unlock.mutate({ deviceId: 42 })
 } catch (error) {
   if (isHubNotConnectedError(error)) {
     // Never sent. Safe to ask again.
+  } else if (isMessageTooLargeError(error)) {
+    // Refused for its size: it did not run, and will be refused again as it is.
   } else if (isCommandOutcomeUnknownError(error)) {
     // Sent, but the connection dropped before the answer. It may have run, or may
     // still run when a network that dropped silently is back: read the state first.
@@ -81,6 +87,10 @@ try {
 A mutation honours the `signal` of its call: `mutate(input, { signal })`. Aborted before it was sent, it
 is rejected as not connected and never runs. Aborted after, it is rejected at once as outcome unknown and
 never sent again. An abort after the answer does nothing.
+
+One message carries at most 64 MiB. When a larger one ends the connection, the commands in it are
+rejected as too large only if it is certain which message it was; every other command waiting for an
+answer is rejected as outcome unknown.
 
 ## What's exported
 

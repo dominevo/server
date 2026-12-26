@@ -15,11 +15,13 @@ import {
   createRecordsAccess,
   PREFERENCES_MAX_NAMESPACES,
   PREFERENCES_MAX_VALUE_BYTES,
+  WIDGET_MAX_DEPTH,
+  WidgetDesignListSchema,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { localAuthPreferencesRecordKinds } from '../preferences-record-kinds.js'
-import { validateWidgetsPreference } from '../preference-validators.js'
+import { validateWidgetsPreference, WIDGETS_MAX_RAW_DEPTH } from '../preference-validators.js'
 import { preferencesLimitReasonOf, UserPreferencesStore } from '../user-preferences-store.js'
 
 async function storeWorld(): Promise<UserPreferencesStore> {
@@ -140,6 +142,20 @@ describe('UserPreferencesStore — limits', () => {
     expect(await store.get('u')).toEqual([])
   })
 
+  it('refuses a value over the limit before writing any of it', async () => {
+    const store = await storeWorld()
+    const value = { text: 'a'.repeat(PREFERENCES_MAX_VALUE_BYTES) }
+    const written = vi.spyOn(JSON, 'stringify')
+    try {
+      expect(await limitOf(store.put('u', { namespace: 'viewer.app', value }))).toBe(
+        'value-too-large',
+      )
+      expect(written.mock.calls.some(([of]) => of === value)).toBe(false)
+    } finally {
+      written.mockRestore()
+    }
+  })
+
   it('refuses the 33rd namespace but still updates an existing one', async () => {
     const store = await storeWorld()
     for (let i = 0; i < PREFERENCES_MAX_NAMESPACES; i++) {
@@ -247,6 +263,21 @@ describe('UserPreferencesStore — viewer.widgets is validated, every other name
       ),
     ).toBe('widget-design-bounds')
     expect(await store.get('u')).toEqual([])
+  })
+
+  it('refuses a design over the raw depth before it is parsed', async () => {
+    const parse = vi.spyOn(WidgetDesignListSchema, 'safeParse')
+    try {
+      const value = { designs: [design('deep', deep(WIDGETS_MAX_RAW_DEPTH + 1))] }
+      expect(validateWidgetsPreference(value)?.reason).toBe('widget-design-bounds')
+      expect(parse).not.toHaveBeenCalled()
+      // At the tree's own bound it is parsed, and stored.
+      const most = { designs: [design('most', deep(WIDGET_MAX_DEPTH - 1))] }
+      expect(validateWidgetsPreference(most)).toBeNull()
+      expect(parse).toHaveBeenCalledOnce()
+    } finally {
+      parse.mockRestore()
+    }
   })
 
   it('refuses a design that is not v2', async () => {

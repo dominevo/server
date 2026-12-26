@@ -804,5 +804,7 @@
   "system.integration-devices-unknown": "\"{integration}\" non è stata eliminata: i suoi dispositivi non si sono potuti controllare. Riprova tra poco.",
   "zigbee.device-list-pending": "L'elenco dei dispositivi non è ancora arrivato dal server Zigbee2MQTT. Riprova tra poco.",
   "alarm.outside-schedule": "Non è stato inserito nulla: questa modalità è fuori dal suo orario.",
-  "alarm.changed-meanwhile": "Non è stato inserito nulla: nel frattempo l’allarme è cambiato."
+  "alarm.changed-meanwhile": "Non è stato inserito nulla: nel frattempo l’allarme è cambiato.",
+  "request.copy-left-out": "La richiesta rimanda a un valore che non scrive per intero. Invia ogni copia.",
+  "request.unreadable": "Impossibile leggere la richiesta"
 }

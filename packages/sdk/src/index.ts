@@ -8,6 +8,9 @@ export {
   HubNotConnectedError,
   isCommandOutcomeUnknownError,
   isHubNotConnectedError,
+  isMessageTooLargeError,
+  MESSAGE_TOO_LARGE,
+  MessageTooLargeError,
 } from './command-delivery.js'
 export type { CodedError } from './command-delivery.js'
 export type { LoginOptions, LoginOutcome, RefreshedSession } from './system.js'

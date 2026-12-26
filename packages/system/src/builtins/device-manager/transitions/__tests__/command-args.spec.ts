@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { COMMAND_ARGS_MAX_BYTES, createCommandArgsPreparer } from '../command-args.js'
 
 const secret = z.string().meta({ secret: true })
@@ -48,6 +48,32 @@ describe('command args preparer (D1022)', () => {
       blob: 'x'.repeat(COMMAND_ARGS_MAX_BYTES * 2),
     })
     expect(out).toEqual({ _truncated: true })
+  })
+
+  it('looks into a bounded number of values, whatever the bag holds', () => {
+    const read = vi.fn(() => 1)
+    const entry = Object.defineProperty({}, 'x', { enumerable: true, get: read })
+    expect(prepare('switch', 'x', { rows: Array(5_000).fill(entry) })).toEqual({ _truncated: true })
+    const rows = Array(5_000).fill({ token: 'abc' })
+    expect(prepare('hub', 'configure', { rows })).toEqual({ _truncated: true })
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('writes nothing of what lies under the depth the nets reach when it is too large', () => {
+    let deep: unknown = Array(5_000).fill('text')
+    for (let i = 0; i < 10; i += 1) deep = { in: deep }
+    const written = vi.spyOn(JSON, 'stringify')
+    try {
+      expect(prepare('switch', 'x', { deep })).toEqual({ _truncated: true })
+      expect(written).not.toHaveBeenCalled()
+    } finally {
+      written.mockRestore()
+    }
+  })
+
+  it('keeps a bag whose size is all in a secret', () => {
+    const out = prepare('lock', 'unlockWith', { code: 'x'.repeat(100_000), note: 'ok' })
+    expect(out).toEqual({ code: '***', note: 'ok' })
   })
 
   it('redacts a nested value under a credential-named key', () => {
@@ -99,5 +125,18 @@ describe('command args preparer (D1022)', () => {
   it('masks a URL credential inside a free-text argument', () => {
     const out = prepare('switch', 'x', { url: 'rtsp://admin:hunter22@10.0.0.5/live' })
     expect(JSON.stringify(out)).not.toContain('hunter22')
+  })
+
+  it.each([0, 9])('leaves out bytes over the limit, %i levels down', (depth) => {
+    const bytes = new Uint8Array(20_000)
+    let value: unknown = bytes
+    for (let i = 0; i < depth; i += 1) value = { a: value }
+    const listed = vi.spyOn(Object, 'keys')
+    try {
+      expect(prepare('camera', 'x', { value })).toEqual({ _truncated: true })
+      expect(listed.mock.calls.some(([of]) => of === bytes)).toBe(false)
+    } finally {
+      listed.mockRestore()
+    }
   })
 })

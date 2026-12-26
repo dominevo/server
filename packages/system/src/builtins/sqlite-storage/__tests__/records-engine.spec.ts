@@ -5,9 +5,11 @@
  * the statements the engine REALLY prepares (spy on `prepare`, D447).
  */
 import {
+  BatchTooLargeError,
   FilterRequiredError,
   InvalidRecordError,
   PlaintextSecretError,
+  RECORD_BATCH_MAX_BYTES,
   RecordNotFoundError,
   RecordTooLargeError,
   RecordUniqueViolationError,
@@ -20,7 +22,7 @@ import {
   recordSecretRef,
   REDACTED_SECRET,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   declaration,
   type Harness,
@@ -149,6 +151,48 @@ describe('records engine: operations', () => {
     await expect(put()).rejects.toBeInstanceOf(RecordTooLargeError)
     expect(h.logLines.filter((l) => l.includes('exceeded maxDataBytes'))).toHaveLength(2)
     expect(await h.engine.get({ owner: OWNER, kind: 'ev', id: 'a' })).toBeNull()
+  })
+
+  it('refuses a body over a limit before writing any of it, on put, putMany and patch', async () => {
+    const h = makeHarness()
+    await declare(h, { ev: declaration() })
+    const stored = { id: 'a', deviceId: 1, at: 1, data: { ok: true } }
+    await h.engine.put({ owner: OWNER, kind: 'ev', record: stored })
+    const data = { text: 'a'.repeat(RECORD_BATCH_MAX_BYTES) }
+    const written = vi.spyOn(JSON, 'stringify')
+    try {
+      const at = { owner: OWNER, kind: 'ev' }
+      const big = { ...stored, data }
+      await expect(h.engine.put({ ...at, record: big })).rejects.toBeInstanceOf(RecordTooLargeError)
+      await expect(h.engine.putMany({ ...at, records: [stored, big] })).rejects.toBeInstanceOf(
+        BatchTooLargeError,
+      )
+      await expect(h.engine.patch({ ...at, id: 'a', data })).rejects.toBeInstanceOf(
+        RecordTooLargeError,
+      )
+      const longest = Math.max(0, ...written.mock.results.map(({ value }) => String(value).length))
+      expect(longest).toBeLessThan(RECORD_BATCH_MAX_BYTES)
+    } finally {
+      written.mockRestore()
+    }
+    expect((await h.engine.get({ owner: OWNER, kind: 'ev', id: 'a' }))?.data).toEqual({ ok: true })
+  })
+
+  it('takes a body of exactly maxDataBytes', async () => {
+    const h = makeHarness()
+    const data = { text: 'è'.repeat(20) }
+    const maxDataBytes = Buffer.byteLength(JSON.stringify(data), 'utf8')
+    await declare(h, { ev: declaration({ maxDataBytes }) })
+    const put = (body: Record<string, unknown>) =>
+      h.engine.put({
+        owner: OWNER,
+        kind: 'ev',
+        record: { id: 'a', deviceId: 1, at: 1, data: body },
+      })
+    expect((await put(data)).rev).toBe(1)
+    await expect(put({ text: `${data.text}x` })).rejects.toThrow(
+      `${maxDataBytes + 1} bytes exceeds maxDataBytes ${maxDataBytes}`,
+    )
   })
 
   it('enforces the declared device / at requirements', async () => {

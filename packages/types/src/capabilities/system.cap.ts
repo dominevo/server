@@ -216,6 +216,11 @@ const RequestCensusProcedureSchema = z.object({
   /** Subscription STARTS on this procedure. Never folded into `calls`. */
   subscriptions: z.number(),
   perMin: z.number(),
+  /**
+   * Bytes of the largest WebSocket message that carried this procedure; `null` when none did. A
+   * message can carry several calls and is counted whole for each: the socket's limit is on it.
+   */
+  largestWsMessageBytes: z.number().nullable(),
 })
 
 /** What one armed window measured. Mirrors `TransportCensus.snapshot()`. */

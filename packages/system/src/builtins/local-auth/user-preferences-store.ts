@@ -12,6 +12,7 @@
  * Writes of one user are serialized, so a read-modify-write never interleaves.
  */
 import {
+  jsonOverBytes,
   PREFERENCES_MAX_NAMESPACES,
   PREFERENCES_MAX_VALUE_BYTES,
   type PreferenceRow,
@@ -109,6 +110,13 @@ export class UserPreferencesStore {
   }
 
   async put(userId: string, input: PreferencesPutInput): Promise<PreferencesPutOutput> {
+    // Weighed before it is written.
+    if (jsonOverBytes(input.value, PREFERENCES_MAX_VALUE_BYTES)) {
+      throw new PreferencesLimitError(
+        'value-too-large',
+        `preferences: ${input.namespace} is over the limit of ${PREFERENCES_MAX_VALUE_BYTES} bytes`,
+      )
+    }
     const bytes = Buffer.byteLength(JSON.stringify(input.value), 'utf8')
     if (bytes > PREFERENCES_MAX_VALUE_BYTES) {
       throw new PreferencesLimitError(

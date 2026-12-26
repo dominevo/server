@@ -34,6 +34,7 @@
   },
   "image": {
     "noImage": "Nessuna immagine caricata",
+    "tooLarge": "L'immagine è troppo grande da inviare. Non è stato eseguito nulla. Scegline una più piccola.",
     "processing": "Elaborazione…",
     "run": "Esegui la pipeline",
     "target": "destinazione",

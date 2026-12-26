@@ -3,13 +3,21 @@
  * Redacted by what the method's own schema declares secret, with a key-name net
  * for a method the schema lookup cannot find; routing keys are dropped; a bag
  * over {@link COMMAND_ARGS_MAX_BYTES} is replaced by a marker, never cut — a
- * half-stored value reads as the whole one.
+ * half-stored value reads as the whole one. The bag is a caller's: it is measured before it is
+ * copied or written as text, never after.
  */
-import { collectZodSecretPaths } from '@dominevo/types'
+import { collectZodSecretPaths, jsonWeightUpTo } from '@dominevo/types'
 import type { z } from 'zod'
 import { isSecretArgumentKey, redactLogMeta } from '../../../logging/log-redactor.js'
 
 export const COMMAND_ARGS_MAX_BYTES = 1024
+/**
+ * Values looked at in one bag. More of them cannot fit in {@link COMMAND_ARGS_MAX_BYTES}, whatever
+ * they are, and what a secret replaces whole is not looked into.
+ */
+const MAX_NODES = 2_000
+/** What the text nets may still shorten to {@link COMMAND_ARGS_MAX_BYTES}. */
+const MAX_BYTES_BEFORE_TEXT_NETS = 16 * COMMAND_ARGS_MAX_BYTES
 const REDACTED = '***'
 const ROUTING_KEYS: ReadonlySet<string> = new Set(['deviceId', 'caller', 'nodeId'])
 
@@ -40,34 +48,54 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Bytes are counted by their size, without listing them. */
+function fieldCount(value: object): number {
+  return ArrayBuffer.isView(value) ? value.byteLength : Object.keys(value).length
+}
+
+/** Counts the values a walk looks at. */
+interface NodeBudget {
+  left: number
+}
+
+/** Takes `count` nodes; `false` when there are not that many left, and then nothing is copied. */
+function take(budget: NodeBudget, count: number): boolean {
+  budget.left -= count
+  return budget.left >= 0
+}
+
 /** Replace what `tokens` reaches inside `value`; an object or array declared secret goes whole. */
-function redactAt(value: unknown, tokens: readonly PathToken[]): unknown {
+function redactAt(value: unknown, tokens: readonly PathToken[], budget: NodeBudget): unknown {
   const [head, ...rest] = tokens
   if (head === undefined) return REDACTED
   if (head.kind === 'each') {
-    return Array.isArray(value) ? value.map((item: unknown) => redactAt(item, rest)) : value
+    if (!Array.isArray(value) || !take(budget, value.length)) return value
+    return value.map((item: unknown) => redactAt(item, rest, budget))
   }
-  if (!isPlainObject(value)) return value
+  if (!isPlainObject(value) || !take(budget, fieldCount(value))) return value
   if (head.kind === 'values') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactAt(v, rest)]))
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactAt(v, rest, budget)]))
   }
   if (!Object.hasOwn(value, head.name)) return value
-  return { ...value, [head.name]: redactAt(value[head.name], rest) }
+  return { ...value, [head.name]: redactAt(value[head.name], rest, budget) }
 }
 
 const WORD_NET_MAX_DEPTH = 8
 
 /** The key-name net for values of ANY type, to a bounded depth. */
-function redactSecretKeys(value: unknown, depth: number): unknown {
+function redactSecretKeys(value: unknown, depth: number, budget: NodeBudget): unknown {
   if (depth >= WORD_NET_MAX_DEPTH) return value
-  if (Array.isArray(value)) return value.map((item: unknown) => redactSecretKeys(item, depth + 1))
-  if (!isPlainObject(value)) return value
+  if (Array.isArray(value)) {
+    if (!take(budget, value.length)) return value
+    return value.map((item: unknown) => redactSecretKeys(item, depth + 1, budget))
+  }
+  if (!isPlainObject(value) || !take(budget, fieldCount(value))) return value
   return Object.fromEntries(
     Object.entries(value).map(([k, v]) => [
       k,
       v !== null && v !== undefined && isSecretArgumentKey(k)
         ? REDACTED
-        : redactSecretKeys(v, depth + 1),
+        : redactSecretKeys(v, depth + 1, budget),
     ]),
   )
 }
@@ -93,8 +121,18 @@ export function createCommandArgsPreparer(
     // What the schema declares secret first (nested, an object or array whole), then the key-name net
     // for values of any type, then the log redactor's text nets (URL credentials).
     let bag: unknown = kept
-    for (const path of secretPathsOf(capName, method)) bag = redactAt(bag, path)
-    const named = redactSecretKeys(bag, 0)
+    for (const path of secretPathsOf(capName, method)) {
+      const budget: NodeBudget = { left: MAX_NODES }
+      bag = redactAt(bag, path, budget)
+      if (budget.left < 0) return { _truncated: true }
+    }
+    const budget: NodeBudget = { left: MAX_NODES }
+    const named = redactSecretKeys(bag, 0, budget)
+    // A walk that ran out left values unredacted: nothing of them is kept.
+    if (budget.left < 0) return { _truncated: true }
+    // The nets stop at a depth; what is under it is weighed here, before anything writes it.
+    const { over } = jsonWeightUpTo(named, { bytes: MAX_BYTES_BEFORE_TEXT_NETS, keys: MAX_NODES })
+    if (over === 'bytes' || over === 'keys') return { _truncated: true }
     const out = isPlainObject(named) ? redactLogMeta(named) : {}
     if (JSON.stringify(out).length > COMMAND_ARGS_MAX_BYTES) return { _truncated: true }
     return isPlainObject(out) ? out : {}

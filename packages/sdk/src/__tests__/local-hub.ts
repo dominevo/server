@@ -59,6 +59,8 @@ export class LocalHub {
   answerGate: Gate | null = null
   /** When set, `unlock` runs and then fails with this message. */
   refusal: string | null = null
+  /** The largest message the hub takes; a larger one closes the socket with 1009. */
+  maxMessageBytes: number | undefined = undefined
 
   private running: {
     readonly wss: WebSocketServer
@@ -103,7 +105,11 @@ export class LocalHub {
   }
 
   async start(): Promise<void> {
-    const wss = new WebSocketServer({ host: HOST, port: this.port })
+    const wss = new WebSocketServer({
+      host: HOST,
+      port: this.port,
+      maxPayload: this.maxMessageBytes,
+    })
     wss.on('connection', (socket) => {
       this.connections += 1
       if (this.closesOnArrival) socket.close()

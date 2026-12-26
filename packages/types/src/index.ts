@@ -873,6 +873,12 @@ export {
   SectionPosSchema,
 } from './schemas/dashboard.js'
 export {
+  jsonOverBytes,
+  type JsonWeight,
+  type JsonWeightLimit,
+  jsonWeightUpTo,
+} from './schemas/json-carried.js'
+export {
   AUTO_LIST_BOUNDS,
   type AutoListSort,
   autoListSorts,
