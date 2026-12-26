@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device history says when the words of a series are kept for administrators (wordsWithheld)
 - An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
 - A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
+- The user-management methods that check a password or a two-factor code, or issue an account link, are internal to the hub and answer no API call any more
 
 ## [0.1.152] - 2026-12-26
 
@@ -26,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
 - readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
-- The user-management methods that check a password or a two-factor code, or issue an account link, are internal to the hub and answer no API call any more
 
 ## [0.1.151] - 2026-12-26
 

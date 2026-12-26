@@ -9,7 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- An alarm notification too large for a phone gives up the other alarm modes before a picture (#1550)
 - The sign-in audit now records a sign-in code created or used for another app or browser, and a passkey being added
 
 ### Changed
@@ -23,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first bar of an energy chart with too many points shows the growth since the bar before it, not 0
 - Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done: the remaining steps of an action that does it do not run
 - A device tile, the watch included, says why an alarm was not armed instead of a plain not possible
+
+### Fixed
+
+- The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
+- The API no longer returns a password hash to anybody
 
 ## [0.1.222] - 2026-12-26
 
@@ -39,8 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An account link gives only what was consented to: signing in, passkeys, two-factor sign-in and the password need a real sign-in
-- The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
-- The API no longer returns a password hash to anybody
 
 ## [0.1.221] - 2026-12-26
 
