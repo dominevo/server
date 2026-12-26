@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - POST /api/notify takes blocks, a list the app draws; the body may then be left out
 - Log lines about a refused request name the addon's plane only, never the token in the address
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
+### Changed
+
+- People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
+- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
+- The device page is told the device's faults and since when it is offline; a time that is not known is left out
+- Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
 
 ## [0.1.220] - 2026-12-25
 
@@ -39,12 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The names, descriptions and settings of addon widgets are answered in the reader's language
 - The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 - People who are not administrators no longer receive the login inside relative or broken addresses of a device
-### Changed
-
-- People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
-- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
-- The device page is told the device's faults and since when it is offline; a time that is not known is left out
-- Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
 
 ## [0.1.219] - 2026-12-25
 

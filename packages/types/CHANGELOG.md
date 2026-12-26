@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
+### Changed
+
+- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
+- The device hero states the device's faults and since when it is offline; a time that is not known is left out
+- The device hero says which movements of a garage, a gate and a door need a confirmation, its position and tilt included
 
 ## [0.1.150] - 2026-12-25
 
@@ -40,11 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon can name its widgets and their settings in every language it ships, beside the English text
 - Rules over devices and values worked out of several of them, for the new dashboard widgets
 - Addresses lose their login also when they are relative, broken or inside a text; a status field declared secret is never offered for a condition or a value
-### Changed
-
-- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
-- The device hero states the device's faults and since when it is offline; a time that is not known is left out
-- The device hero says which movements of a garage, a gate and a door need a confirmation, its position and tilt included
 
 ## [0.1.149] - 2026-12-25
 
