@@ -130,6 +130,8 @@ import {
   type NcMediaAnchor,
   selfDatingKindOf,
 } from './media-anchor.js'
+import { occupancyHeadline, occupancyText } from './occupancy-content.js'
+import { OCCUPANCY_BODY_KEY, occupancyFacts, withOccupancyDrawing } from './occupancy-drawing.js'
 import {
   type NcImageFallbackReason,
   type NcImageSource,
@@ -1544,8 +1546,15 @@ export class NcDispatcher {
     // will see. Its only possible output is a sentence: it never suppresses.
     const narration = await this.runRuleAi(buildRow, built, target)
     // #483: only the fields this target's kind delivers leave the hub.
+    const worded = narration === null ? built.notification : built.withAiText(narration.text ?? '')
+    const drawnRow = withOccupancyDrawing(entry, {
+      logger: this.deps.logger,
+      texts: this.texts,
+      narration,
+      body: worded.body,
+    })
     const deliverable = deliverableNotification(
-      narration === null ? built.notification : built.withAiText(narration.text ?? ''),
+      drawnRow === entry ? worded : { ...worded, ...closedField(drawnRow, worded.title) },
       target.fields,
       buildRow.payload.targetSettings,
       target.kind,
@@ -1564,11 +1573,11 @@ export class NcDispatcher {
       // The content is judged and frozen at most once per send, by the first app recipient too.
       let frozenContent: Promise<string | undefined> | undefined
       const named = await this.byDeliveryId(
-        entry,
+        drawnRow,
         target,
         notification,
         () => (frozen ??= this.reviewSetOf(entry, built)),
-        () => (frozenContent ??= this.contentOf(entry)),
+        () => (frozenContent ??= this.contentOf(drawnRow)),
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // Only a delivery that froze a set names the bar; a frozen set is awaited, never re-built.
@@ -5550,20 +5559,29 @@ export function buildTemplateVars(
     headline:
       systemEvent !== undefined
         ? ''
-        : ncEventHeadline(
-            ncTitleNoun(texts, {
-              className: subject.className,
-              ...(subject.label !== undefined ? { label: subject.label } : {}),
-              ...(group !== undefined && group.members.length > 1
-                ? { groupSubject: ncGroupSubjectText(texts, { members: group.members }) }
-                : {}),
-              systemEvent: false,
-            }),
-            ncTitlePlace(
-              deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName,
-              occupancy?.zone ?? zoneLabels[0],
+        : occupancy !== undefined
+          ? occupancyHeadline(
+              texts,
+              ncTitlePlace(
+                deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName,
+                occupancy.zone ?? zoneLabels[0],
+              ),
+              occupancy.occupied,
+            )
+          : ncEventHeadline(
+              ncTitleNoun(texts, {
+                className: subject.className,
+                ...(subject.label !== undefined ? { label: subject.label } : {}),
+                ...(group !== undefined && group.members.length > 1
+                  ? { groupSubject: ncGroupSubjectText(texts, { members: group.members }) }
+                  : {}),
+                systemEvent: false,
+              }),
+              ncTitlePlace(
+                deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName,
+                zoneLabels[0],
+              ),
             ),
-          ),
     // The CONFIRMED observed count at the edge vs the rule's configured
     // capacity — two different numbers. Empty on every non-occupancy row.
     // Occupancy's confirmed count, or — on a grouped row — how many subjects
@@ -5577,6 +5595,10 @@ export function buildTemplateVars(
           : '',
     capacity: occupancy !== undefined ? `${occupancy.capacity}` : '',
     op: occupancy !== undefined ? ncOccupancyOp(texts, occupancy.occupied) : '',
+    occupancySummary:
+      occupancy !== undefined
+        ? occupancyText(texts, occupancyFacts(occupancy, subject, timeZone))
+        : '',
     // A STATE SUMMARY (D647) is about every kind of its rule at once — no one
     // kind is its event, so the variable is empty on it.
     eventKind:
@@ -5731,7 +5753,7 @@ function bodyKeyFor(texts: NcTextCatalog, entry: NcOutboxEntry): string {
   // sentence frozen on the row — a system row must never borrow the detection
   // default, which would deliver the rule's name in place of the event.
   if (subject.systemEvent !== undefined) return systemBodyKey(texts, subject.systemEvent) ?? ''
-  if (subject.occupancy !== undefined) return 'occupancy.body'
+  if (subject.occupancy !== undefined) return OCCUPANCY_BODY_KEY
   if (subject.applianceCycle !== undefined) return 'appliance.finished.body'
   // A parcel has two halves and they are not the same news. Without this the
   // pick-up rendered word-for-word as the delivery, so the operator read one

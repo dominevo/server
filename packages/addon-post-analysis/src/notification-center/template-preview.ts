@@ -18,6 +18,7 @@ import {
 import { ncClockText } from './clock-text.js'
 import { renderTemplate, templatePlaceholders } from './render-template.js'
 import type { NcTextCatalog } from './text-catalog.js'
+import { occupancyText } from './occupancy-content.js'
 import { ncDetectionSummary, ncInZonesText, ncOccupancyOp, ncSubjectText } from './text-compose.js'
 
 /**
@@ -46,6 +47,15 @@ function exampleVars(
     subject: ncSubjectText(texts, { className: 'person', label: 'Mario', labelKind: 'identity' }),
     inZones: ncInZonesText(texts, ['Cancello']),
     op: ncOccupancyOp(texts, true),
+    occupancySummary: occupancyText(texts, {
+      count: 2,
+      capacity: 2,
+      previousCount: 1,
+      occupied: true,
+      className: 'vehicle',
+      atMs: PREVIEW_INSTANT_MS,
+      previousSinceMs: PREVIEW_INSTANT_MS - 200 * 60_000,
+    }),
     // Through the SAME formatter every producer uses, so the preview shows the
     // shape a delivered `{{time}}` will have in this language.
     time: ncClockText(texts.language, PREVIEW_INSTANT_MS, PREVIEW_TIME_ZONE),

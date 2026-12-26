@@ -94,7 +94,7 @@ const en = (): NcTextCatalog => new NcTextCatalog()
 const italian = (): NcTextCatalog => new NcTextCatalog({ language: 'it' })
 
 describe('detection defaults', () => {
-  it('reproduces the hard-coded English body exactly', async () => {
+  it('says the count against the threshold and the state', async () => {
     const sent = await deliver(en(), makeEntry())
     expect(sent.notification.body).toBe('Person on front door')
     expect(sent.notification.title).toBe('Person — Front door')
@@ -215,27 +215,27 @@ describe('occupancy defaults', () => {
       },
     })
 
-  it('reproduces the hard-coded English body exactly', async () => {
+  it('says the count against the threshold and the state', async () => {
     expect((await deliver(en(), occupancyEntry(true, 'Yard'))).notification.body).toBe(
-      'Yard occupied (3/2)',
+      '3 people of 2\nNow occupied',
     )
     expect((await deliver(en(), occupancyEntry(false, 'Yard'))).notification.body).toBe(
-      'Yard free (0/2)',
+      '0 people of 2\nNow free',
     )
   })
 
-  it('a frame-scoped edge falls back to the camera name for the scope', async () => {
-    expect((await deliver(en(), occupancyEntry(true))).notification.body).toBe(
-      'Front door occupied (3/2)',
+  it('a frame-scoped edge falls back to the camera name for the place', async () => {
+    expect((await deliver(en(), occupancyEntry(true))).notification.title).toBe(
+      'Front door occupied',
     )
   })
 
   it('says the same thing in Italian', async () => {
     expect((await deliver(italian(), occupancyEntry(true, 'Cortile'))).notification.body).toBe(
-      'Cortile occupata (3/2)',
+      '3 persone su 2\nOra occupato',
     )
     expect((await deliver(italian(), occupancyEntry(false, 'Cortile'))).notification.body).toBe(
-      'Cortile libera (0/2)',
+      '0 persone su 2\nOra libero',
     )
   })
 })
