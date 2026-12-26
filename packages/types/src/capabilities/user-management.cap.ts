@@ -119,8 +119,12 @@ const TotpStatusSchema = z.object({
 /**
  * user-management — singleton capability for user accounts.
  *
- * v2 model: every method gated by `auth: 'admin'`. Admin-only delegation
- * — the subset check on `setUserAccess` is moot
+ * Every method on the router is `auth: 'admin'`. The methods that check or issue a credential
+ * are `internal: true` (planning#1625): they are one step of a login or of an account link the
+ * hub runs itself, which owns the rate limit, the lockout and the consent around them, so they
+ * are on no route and no token reaches them. No method, internal or not, answers a password hash.
+ *
+ * Admin-only delegation — the subset check on `setUserAccess` is moot
  * because non-admins never reach these. If/when we open non-admin
  * delegation, structural caller-scope subset check goes inside the
  * provider.
@@ -240,11 +244,12 @@ export const userManagementCapability = {
       z.object({ success: z.literal(true) }),
       { kind: 'mutation', auth: 'admin', access: 'create' },
     ),
+    // Internal: the sign-in legs call it in process, behind the login limits and the lockout.
     /** Check a username and password; returns the user when valid, otherwise null. */
     validateCredentials: method(
       z.object({ username: z.string(), password: z.string() }),
-      UserSummarySchema.extend({ passwordHash: z.string() }).nullable(),
-      { kind: 'mutation', access: 'view' },
+      UserSummarySchema.nullable(),
+      { kind: 'mutation', auth: 'admin', access: 'view', internal: true },
     ),
 
     // Scoped tokens are tokens (`auth.mintToken`, D892); the pre-D892
@@ -255,22 +260,22 @@ export const userManagementCapability = {
     //
     // Setup → Confirm → (Verify on login) → Disable.
     //
-    // Admin-only for now: operator enrolls TOTP on a user's behalf by
-    // pairing their authenticator with the returned QR. Self-service
-    // enrollment is a follow-up (needs the cap framework to expose the
-    // caller's identity to the provider so the provider can enforce
-    // self-or-admin).
+    // A person enrolls their own factor through `auth.setupOwnTotp` /
+    // `auth.confirmOwnTotp`, which need a login session and call these in
+    // process. They are internal: `setupTotp` answers the secret, and on a
+    // route it would hand an administrator (or a token) somebody else's.
     /** Start two-factor setup for a user and return the secret and QR data to enrol. */
     setupTotp: method(z.object({ userId: z.string() }), TotpSetupResultSchema, {
       kind: 'mutation',
       auth: 'admin',
       access: 'create',
+      internal: true,
     }),
     /** Confirm two-factor setup by checking the first code from the authenticator. */
     confirmTotp: method(
       z.object({ userId: z.string(), code: z.string() }),
       z.object({ success: z.literal(true) }),
-      { kind: 'mutation', auth: 'admin', access: 'create' },
+      { kind: 'mutation', auth: 'admin', access: 'create', internal: true },
     ),
     /** Turn off two-factor authentication for a user. */
     disableTotp: method(z.object({ userId: z.string() }), z.object({ success: z.literal(true) }), {
@@ -293,19 +298,20 @@ export const userManagementCapability = {
       auth: 'admin',
       access: 'create',
     }),
-    // Public (no `auth`) — used by the login flow's second-step
-    // challenge endpoint. The userId comes from the password-validation
-    // step (signed bridge token), so this method is not a free oracle.
+    // Internal: the second step of a login calls it in process, for the user its signed
+    // challenge names and behind the lockout. On a route it is an unlimited code oracle.
     /** Check a two-factor code for a user. */
     verifyTotp: method(
       z.object({ userId: z.string(), code: z.string() }),
       z.object({ valid: z.boolean() }),
-      { kind: 'mutation', access: 'view' },
+      { kind: 'mutation', auth: 'admin', access: 'view', internal: true },
     ),
 
     // ── OAuth account-linking grant ────────────────────────────────
     //
-    // Core's /oauth2/* endpoints delegate here. Tokens are sso-bridge
+    // Core's /oauth2/* endpoints delegate here, in process: issue, exchange and
+    // refresh are internal, because the consent screen and the client checks are
+    // in those endpoints and not in these methods. Tokens are sso-bridge
     // JWTs (kinds oauth-code / oauth-access / oauth-refresh) and ALWAYS
     // carry isAdmin:false — the operator login proves hub control; the
     // issued token is minimal (device scope only).
@@ -331,7 +337,7 @@ export const userManagementCapability = {
         refreshTtlSec: z.union([z.number().int().positive(), z.literal('never')]).optional(),
       }),
       z.object({ code: z.string() }),
-      { kind: 'mutation', access: 'create' },
+      { kind: 'mutation', auth: 'admin', access: 'create', internal: true },
     ),
     /** Exchange an OAuth authorization code (with PKCE verifier when required) for access and refresh tokens. */
     oauthExchangeCode: method(
@@ -348,7 +354,7 @@ export const userManagementCapability = {
           expiresIn: z.number(),
         })
         .nullable(),
-      { kind: 'mutation', access: 'view' },
+      { kind: 'mutation', auth: 'admin', access: 'view', internal: true },
     ),
     /** Exchange a refresh token for a new access and refresh token pair; null when invalid. */
     oauthRefresh: method(
@@ -360,8 +366,10 @@ export const userManagementCapability = {
           expiresIn: z.number(),
         })
         .nullable(),
-      { kind: 'mutation', access: 'view' },
+      { kind: 'mutation', auth: 'admin', access: 'view', internal: true },
     ),
+    // On the router because the addons that authenticate their own link traffic
+    // call it through `ctx.api`, which carries no session and passes no gate.
     /** Validate an OAuth access token and return its user, scopes and linked instance; null when invalid. */
     oauthVerifyAccessToken: method(
       z.object({ token: z.string() }),
@@ -378,7 +386,7 @@ export const userManagementCapability = {
           instanceId: z.string().optional(),
         })
         .nullable(),
-      { access: 'view' },
+      { auth: 'admin', access: 'view' },
     ),
 
     // ── OAuth linked-session management (Phase D) ──────────────────

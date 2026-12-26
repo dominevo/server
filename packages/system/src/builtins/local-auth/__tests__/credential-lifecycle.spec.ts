@@ -115,6 +115,14 @@ describe('local-auth — credential lifecycle', () => {
     expect(repeat.refreshToken).toBe(first.refreshToken)
   })
 
+  it('SECURITY: a password check answers the user and never the hash (planning#1625)', async () => {
+    const { alice } = await aliceWithSessions()
+    const answer = await um.validateCredentials({ username: 'alice', password: 'alice-pass-1' })
+    expect(answer).toMatchObject({ id: alice.id, username: 'alice', hasPassword: true })
+    expect(answer).not.toHaveProperty('passwordHash')
+    expect(await um.validateCredentials({ username: 'alice', password: 'wrong' })).toBeNull()
+  })
+
   it('SECURITY: deleting a user revokes its sessions and its 2FA immediately', async () => {
     const { alice, a, b } = await aliceWithSessions()
     await um.setupTotp({ userId: alice.id })

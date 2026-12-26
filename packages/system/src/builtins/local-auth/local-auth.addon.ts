@@ -500,6 +500,8 @@ export class LocalAuthAddon extends BaseAddon {
         const user = await this.userManager.validateCredentials(input.username, input.password)
         // `validateCredentials` throws for a null hash, so a valid user always has one.
         if (!user || user.passwordHash === null) return null
+        // The hash stays here: no caller compares it, and an answer can be logged or relayed.
+        const { passwordHash: _passwordHash, ...summary } = user
         // `UserSummary` now includes `totpEnabled` — populate from the
         // TOTP manager so the login flow can branch on 2FA without an
         // extra round-trip.
@@ -507,8 +509,7 @@ export class LocalAuthAddon extends BaseAddon {
           ? (await this.totpManager.getStatus(user.id).catch(() => ({ enabled: false }))).enabled
           : false
         return {
-          ...user,
-          passwordHash: user.passwordHash,
+          ...summary,
           hasPassword: true,
           totpEnabled,
         }

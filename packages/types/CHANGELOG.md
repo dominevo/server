@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
 - readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
+- The user-management methods that check a password or a two-factor code, or issue an account link, are internal to the hub and answer no API call any more
 
 ## [0.1.151] - 2026-12-26
 

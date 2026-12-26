@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**265 capabilities · 1995 methods.**
+**265 capabilities · 1988 methods.**
 
 ## Method index
 
@@ -1912,17 +1912,10 @@
 | `userManagement.deleteUser` | mutation | admin | user-management |
 | `userManagement.resetPassword` | mutation | admin | user-management |
 | `userManagement.setUserAccess` | mutation | admin | user-management |
-| `userManagement.validateCredentials` | mutation | protected | user-management |
-| `userManagement.setupTotp` | mutation | admin | user-management |
-| `userManagement.confirmTotp` | mutation | admin | user-management |
 | `userManagement.disableTotp` | mutation | admin | user-management |
 | `userManagement.getTotpStatus` | query | admin | user-management |
 | `userManagement.migrateRawSecrets` | mutation | admin | user-management |
-| `userManagement.verifyTotp` | mutation | protected | user-management |
-| `userManagement.oauthIssueCode` | mutation | protected | user-management |
-| `userManagement.oauthExchangeCode` | mutation | protected | user-management |
-| `userManagement.oauthRefresh` | mutation | protected | user-management |
-| `userManagement.oauthVerifyAccessToken` | query | protected | user-management |
+| `userManagement.oauthVerifyAccessToken` | query | admin | user-management |
 | `userManagement.listExternalIdentities` | query | admin | user-management |
 | `userManagement.findUserByExternalIdentity` | query | admin | user-management |
 | `userManagement.unlinkExternalIdentity` | mutation | admin | user-management |
@@ -6487,7 +6480,7 @@
 
 ### `user-management` → `userManagement.*`
 
-- **Source:** `packages/types/src/capabilities/user-management.cap.ts:154`
+- **Source:** `packages/types/src/capabilities/user-management.cap.ts:158`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IUserManagementProvider`
@@ -6505,17 +6498,10 @@
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
 | setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |
-| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| { type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[] = []; totpEnabled?: boolean = false; hasPassword?: boolean = true; email?: string \| null = null; displayName?: string \| null = null; disabled?: boolean = false; breakGlass?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
-| setupTotp | `userManagement.setupTotp` | mutation | admin | `{ userId: string }` | `{ secret: string; otpauthUrl: string }` |
-| confirmTotp | `userManagement.confirmTotp` | mutation | admin | `{ userId: string; code: string }` | `{ success: true }` |
 | disableTotp | `userManagement.disableTotp` | mutation | admin | `{ userId: string }` | `{ success: true }` |
 | getTotpStatus | `userManagement.getTotpStatus` | query | admin | `{ userId: string }` | `{ enabled: boolean; confirmedAt: number \| null }` |
 | migrateRawSecrets | `userManagement.migrateRawSecrets` | mutation | admin | `RawSecretMigrationInputSchema` | `RawSecretMigrationReportSchema` |
-| verifyTotp | `userManagement.verifyTotp` | mutation | protected | `{ userId: string; code: string }` | `{ valid: boolean }` |
-| oauthIssueCode | `userManagement.oauthIssueCode` | mutation | protected | `{ integrationId: string; instanceId?: string; userId: string; username: string; scopes: ({ type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]; redirectUri: string; hubUrl: string; codeChallenge?: string; refreshTtlSec?: number \| "never" }` | `{ code: string }` |
-| oauthExchangeCode | `userManagement.oauthExchangeCode` | mutation | protected | `{ code: string; redirectUri: string; codeVerifier?: string }` | `{ accessToken: string; refreshToken: string; expiresIn: number } \| null` |
-| oauthRefresh | `userManagement.oauthRefresh` | mutation | protected | `{ refreshToken: string }` | `{ accessToken: string; refreshToken: string; expiresIn: number } \| null` |
-| oauthVerifyAccessToken | `userManagement.oauthVerifyAccessToken` | query | protected | `{ token: string }` | `{ userId: string; username: string; scopes: ({ type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]; instanceId?: string } \| null` |
+| oauthVerifyAccessToken | `userManagement.oauthVerifyAccessToken` | query | admin | `{ token: string }` | `{ userId: string; username: string; scopes: ({ type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]; instanceId?: string } \| null` |
 | listExternalIdentities | `userManagement.listExternalIdentities` | query | admin | `{ userId: string }` | `ExternalIdentitySchema[]` |
 | findUserByExternalIdentity | `userManagement.findUserByExternalIdentity` | query | admin | `ExternalIdentityKeySchema` | `{ userId: string; issuer: string } \| null` |
 | unlinkExternalIdentity | `userManagement.unlinkExternalIdentity` | mutation | admin | `{ provider: string; subject: string; userId: string }` | `{ success: boolean }` |

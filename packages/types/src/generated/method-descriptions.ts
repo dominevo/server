@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1979 of 1995 methods.
+ * Coverage: 1972 of 1988 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1881,7 +1881,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "turnProvider.getTurnServers": "Return the current list of TURN/STUN servers with credentials. Implementations may fetch fresh short-lived credentials on each call (e.g. Cloudflare API) — consumers SHOULD call this per-session.",
   "update.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "update.installUpdate": "Install the available update.",
-  "userManagement.confirmTotp": "Confirm two-factor setup by checking the first code from the authenticator.",
   "userManagement.createUser": "Create a user account.",
   "userManagement.deleteUser": "Delete a user account.",
   "userManagement.disableTotp": "Turn off two-factor authentication for a user.",
@@ -1892,22 +1891,16 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "userManagement.listOauthSessions": "List the active OAuth sessions of all users.",
   "userManagement.listUsers": "List every user account.",
   "userManagement.migrateRawSecrets": "Move every TOTP seed stored in plaintext into the keychain (owner system), leaving a marker in the row. Dry run unless apply; idempotent; counts only.",
-  "userManagement.oauthExchangeCode": "Exchange an OAuth authorization code (with PKCE verifier when required) for access and refresh tokens.",
-  "userManagement.oauthIssueCode": "Issue a one-time OAuth authorization code that links a user to an integration instance.",
-  "userManagement.oauthRefresh": "Exchange a refresh token for a new access and refresh token pair; null when invalid.",
   "userManagement.oauthVerifyAccessToken": "Validate an OAuth access token and return its user, scopes and linked instance; null when invalid.",
   "userManagement.renameUser": "Change an account's username. Sessions, tokens and links are keyed by the user id and keep working; the name is unique (same exact-match rule as sign-in).",
   "userManagement.resetPassword": "Set a new password for a user.",
   "userManagement.revokeOauthSession": "Revoke one OAuth session so its tokens stop working.",
-  "userManagement.setupTotp": "Start two-factor setup for a user and return the secret and QR data to enrol.",
   "userManagement.setUserAccess": "Replace what a person may do: admin, or a list of grant items (a device, an app, \"all devices\"). An admin keeps no grants; a person with an empty list reaches nothing but the baseline.",
   "userManagement.setUserDisabled": "Disable or re-enable a user. Disabling ends every session of the user and the verifier refuses the user from the next request. Refused for yourself and for the last break-glass admin.",
   "userManagement.setUserProfile": "Set the display-only email and name of a user (null clears one).",
   "userManagement.transferBreakGlass": "Move the break-glass role to another administrator: the target must be enabled, an admin and hold a password. It ends with exactly ONE holder; the previous holder can then be demoted, disabled or deleted under the usual last-admin rules. Any enabled administrator with a password may call it, re-authenticated with their OWN current password (never logged).",
   "userManagement.unlinkExternalIdentity": "Remove one link of userId. success: false when it was not linked to that user.",
   "userManagement.updateUser": "Update a user's admin flag, allowed providers and devices, or scopes.",
-  "userManagement.validateCredentials": "Check a username and password; returns the user when valid, otherwise null.",
-  "userManagement.verifyTotp": "Check a two-factor code for a user.",
   "userPasskeys.beginAuthentication": "Start a passkey sign-in and return the options the browser needs. With userId only that user's passkeys are accepted; without it the browser offers every passkey it has for this hub.",
   "userPasskeys.beginDiscoverableAuthentication": "Start a passkey sign-in without naming the user and return the WebAuthn request options.",
   "userPasskeys.beginRegistration": "Start enrolling a passkey for a user and return the WebAuthn creation options for the browser.",

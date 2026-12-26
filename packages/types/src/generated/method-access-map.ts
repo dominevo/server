@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1995 method paths across 265 capabilities.
+ * Coverage: 1988 method paths across 265 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1918,7 +1918,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'turnProvider.getTurnServers': { capName: "turn-provider", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'update.getStatus': { capName: "update", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'update.installUpdate': { capName: "update", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
-  'userManagement.confirmTotp': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.createUser': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.deleteUser': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.disableTotp': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
@@ -1929,22 +1928,16 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'userManagement.listOauthSessions': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.listUsers': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.migrateRawSecrets': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
-  'userManagement.oauthExchangeCode': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'userManagement.oauthIssueCode': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
-  'userManagement.oauthRefresh': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'userManagement.oauthVerifyAccessToken': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
+  'userManagement.oauthVerifyAccessToken': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.renameUser': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.resetPassword': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.revokeOauthSession': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
-  'userManagement.setupTotp': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.setUserAccess': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.setUserDisabled': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.setUserProfile': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.transferBreakGlass': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.unlinkExternalIdentity': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'userManagement.updateUser': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
-  'userManagement.validateCredentials': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'userManagement.verifyTotp': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'userPasskeys.beginAuthentication': { capName: "user-passkeys", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'userPasskeys.beginDiscoverableAuthentication': { capName: "user-passkeys", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'userPasskeys.beginRegistration': { capName: "user-passkeys", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,

@@ -20807,33 +20807,6 @@ export function createCapRouter_userManagement(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setUserAccess(methodInput as any)
       }),
-    validateCredentials: protectedProcedure
-      .input(userManagementCapability.methods.validateCredentials.input.loose())
-      .output(userManagementCapability.methods.validateCredentials.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.validateCredentials(methodInput as any)
-      }),
-    setupTotp: adminProcedure
-      .input(userManagementCapability.methods.setupTotp.input.loose())
-      .output(userManagementCapability.methods.setupTotp.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.setupTotp(methodInput as any)
-      }),
-    confirmTotp: adminProcedure
-      .input(userManagementCapability.methods.confirmTotp.input.loose())
-      .output(userManagementCapability.methods.confirmTotp.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.confirmTotp(methodInput as any)
-      }),
     disableTotp: adminProcedure
       .input(userManagementCapability.methods.disableTotp.input.loose())
       .output(userManagementCapability.methods.disableTotp.output)
@@ -20861,43 +20834,7 @@ export function createCapRouter_userManagement(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.migrateRawSecrets(methodInput as any)
       }),
-    verifyTotp: protectedProcedure
-      .input(userManagementCapability.methods.verifyTotp.input.loose())
-      .output(userManagementCapability.methods.verifyTotp.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.verifyTotp(methodInput as any)
-      }),
-    oauthIssueCode: protectedProcedure
-      .input(userManagementCapability.methods.oauthIssueCode.input.loose())
-      .output(userManagementCapability.methods.oauthIssueCode.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.oauthIssueCode(methodInput as any)
-      }),
-    oauthExchangeCode: protectedProcedure
-      .input(userManagementCapability.methods.oauthExchangeCode.input.loose())
-      .output(userManagementCapability.methods.oauthExchangeCode.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.oauthExchangeCode(methodInput as any)
-      }),
-    oauthRefresh: protectedProcedure
-      .input(userManagementCapability.methods.oauthRefresh.input.loose())
-      .output(userManagementCapability.methods.oauthRefresh.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.oauthRefresh(methodInput as any)
-      }),
-    oauthVerifyAccessToken: protectedProcedure
+    oauthVerifyAccessToken: adminProcedure
       .input(userManagementCapability.methods.oauthVerifyAccessToken.input.loose())
       .output(userManagementCapability.methods.oauthVerifyAccessToken.output)
       .query(async ({ input, ctx }) => {

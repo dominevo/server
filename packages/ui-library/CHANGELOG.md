@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A confirmation names the device and what it is about to do, for example Open Garage door?
 - A history chart with too many points for its period says that only the most recent part is drawn
 - A history chart whose values only an administrator can read says so
+### Removed
+
+- The generated hooks for the internal sign-in methods of user-management are gone
 
 ## [0.1.113] - 2026-12-26
 

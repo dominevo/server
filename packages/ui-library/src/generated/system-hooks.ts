@@ -5087,15 +5087,6 @@ export const useUserManagementResetPassword: typeof trpc.userManagement.resetPas
 /** Generated alias around `trpc.userManagement.setUserAccess.useMutation`. */
 export const useUserManagementSetUserAccess: typeof trpc.userManagement.setUserAccess.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.setUserAccess.useMutation)
 
-/** Generated alias around `trpc.userManagement.validateCredentials.useMutation`. */
-export const useUserManagementValidateCredentials: typeof trpc.userManagement.validateCredentials.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.validateCredentials.useMutation)
-
-/** Generated alias around `trpc.userManagement.setupTotp.useMutation`. */
-export const useUserManagementSetupTotp: typeof trpc.userManagement.setupTotp.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.setupTotp.useMutation)
-
-/** Generated alias around `trpc.userManagement.confirmTotp.useMutation`. */
-export const useUserManagementConfirmTotp: typeof trpc.userManagement.confirmTotp.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.confirmTotp.useMutation)
-
 /** Generated alias around `trpc.userManagement.disableTotp.useMutation`. */
 export const useUserManagementDisableTotp: typeof trpc.userManagement.disableTotp.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.disableTotp.useMutation)
 
@@ -5104,18 +5095,6 @@ export const useUserManagementGetTotpStatus: typeof trpc.userManagement.getTotpS
 
 /** Generated alias around `trpc.userManagement.migrateRawSecrets.useMutation`. */
 export const useUserManagementMigrateRawSecrets: typeof trpc.userManagement.migrateRawSecrets.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.migrateRawSecrets.useMutation)
-
-/** Generated alias around `trpc.userManagement.verifyTotp.useMutation`. */
-export const useUserManagementVerifyTotp: typeof trpc.userManagement.verifyTotp.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.verifyTotp.useMutation)
-
-/** Generated alias around `trpc.userManagement.oauthIssueCode.useMutation`. */
-export const useUserManagementOauthIssueCode: typeof trpc.userManagement.oauthIssueCode.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.oauthIssueCode.useMutation)
-
-/** Generated alias around `trpc.userManagement.oauthExchangeCode.useMutation`. */
-export const useUserManagementOauthExchangeCode: typeof trpc.userManagement.oauthExchangeCode.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.oauthExchangeCode.useMutation)
-
-/** Generated alias around `trpc.userManagement.oauthRefresh.useMutation`. */
-export const useUserManagementOauthRefresh: typeof trpc.userManagement.oauthRefresh.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.oauthRefresh.useMutation)
 
 /** Generated alias around `trpc.userManagement.oauthVerifyAccessToken.useQuery`. */
 export const useUserManagementOauthVerifyAccessToken: typeof trpc.userManagement.oauthVerifyAccessToken.useQuery = /*#__PURE__*/ alias(() => trpc.userManagement.oauthVerifyAccessToken.useQuery)
