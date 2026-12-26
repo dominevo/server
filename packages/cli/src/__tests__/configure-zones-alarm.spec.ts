@@ -149,7 +149,7 @@ describe('configure_alarm_set', () => {
     })
   })
 
-  it('an arm that armed nothing is a failure with the reason, never {action: arm} (planning#1622)', async () => {
+  it('an arm the hub answers with an error rejects with its sentence, never {action: arm}', async () => {
     const sentence = 'Nothing was armed: this mode is outside its schedule.'
     const { ctx } = fakeHub({
       'alarmPanel.getStatus': OPEN_PANEL,

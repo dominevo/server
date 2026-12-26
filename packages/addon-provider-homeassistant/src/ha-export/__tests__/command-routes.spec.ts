@@ -1159,7 +1159,7 @@ describe('resolveCommand — the derived half', () => {
     })
   })
 
-  it('an arm outside the schedule of its mode is a 422 with the sentence, never applied (planning#1622)', async () => {
+  it('an arm the cap throws on is refused with its sentence, never applied: what the 422 is built from', async () => {
     const sentence = 'Nothing was armed: this mode is outside its schedule.'
     const device: CapCommandDevice = {
       alarmPanel: {

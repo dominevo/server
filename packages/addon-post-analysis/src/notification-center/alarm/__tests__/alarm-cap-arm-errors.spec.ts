@@ -15,12 +15,14 @@ import { makePanelContext, type NcTestLogLine, TEST_PANEL_ID } from './panel-tes
 const ALL_WEEK = [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 1439 }]
 
 /** `away` may be armed only on a holiday; `home` has no schedule. */
-function panelWithSchedule() {
+function panelWithSchedule(postTriggeredAction: 'rearmAfter' | 'disableAfter' = 'rearmAfter') {
   const logs: NcTestLogLine[] = []
   const { ctx, cap } = makePanelContext(
     {
       exitDelaySec: 0,
       entryDelaySec: 0,
+      triggeredDurationSec: 60,
+      postTriggeredAction,
       modeDelays: [{ mode: 'away', schedule: { windows: ALL_WEEK, modes: { holiday: true } } }],
     },
     logs,
@@ -82,6 +84,17 @@ describe('alarm-panel.arm outside the schedule of the mode (planning#1622)', () 
     h.setHoliday(false)
     await expect(h.cap.arm({ deviceId: TEST_PANEL_ID, mode: 'away' })).resolves.toBeUndefined()
     expect(h.panel.currentState()).toBe('armed_away')
+  })
+
+  it('throws when the siren is due to end in disarm: the alarm will not stay in that mode', async () => {
+    const h = panelWithSchedule('disableAfter')
+    h.setHoliday(true)
+    await h.cap.arm({ deviceId: TEST_PANEL_ID, mode: 'away' })
+    await h.cap.trigger({ deviceId: TEST_PANEL_ID })
+    expect(h.panel.currentState()).toBe('triggered')
+    h.setHoliday(false)
+    const err = await errorOf(h.cap.arm({ deviceId: TEST_PANEL_ID, mode: 'away' }))
+    expect(readErrorI18n(err)?.code).toBe('alarm.outside-schedule')
   })
 
   it('an arm overtaken during the openings check has a code of its own', async () => {

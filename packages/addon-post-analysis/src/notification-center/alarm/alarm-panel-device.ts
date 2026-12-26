@@ -1983,8 +1983,10 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
           throw new NcAlarmArmRefusedError({ mode, blocking: outcome.blocking })
         }
         // Nothing was armed by this call. An alarm already in the mode that was asked for is on, so
-        // there is nothing to say; anything else must not read as armed (planning#1622).
-        if (this.machine.target === armedStateFor(mode)) return
+        // there is nothing to say, unless its siren is due to end in disarm; anything else must not
+        // read as armed (planning#1622).
+        const staysOn = this.machine.clearToDisarmed !== true
+        if (this.machine.target === armedStateFor(mode) && staysOn) return
         if (outcome.outcome === 'outside-schedule') throw alarmOutsideScheduleError(mode)
         if (outcome.outcome === 'rejected') throw alarmChangedMeanwhileError(mode)
       },

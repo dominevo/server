@@ -150,6 +150,8 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
   let availableModes: readonly AlarmArmMode[] = []
   /** Unknown until the panel answers: refused like a PIN (see the module doc). */
   let codeRequired: boolean | null = null
+  /** The target of the last status the panel pushed that named one; null until then. */
+  let panelTarget: CharacteristicValue | null = null
   /** Only log the `validValues` narrowing when it actually changes. */
   let lastValidValues = ''
 
@@ -194,6 +196,10 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
       codeRequired = next.panel.codeRequired
       applyValidValues()
     }
+    const pushed = next.updates.find(
+      (u) => u.characteristic === Characteristic.SecuritySystemTargetState,
+    )
+    if (pushed !== undefined) panelTarget = pushed.value
     applyUpdates(service, next.updates)
   }
 
@@ -242,9 +248,8 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
         // Do NOT rethrow HapStatusError on failure (lock builder precedent).
         // Arm awaits openings — night coverage can take seconds — and
         // SERVICE_COMMUNICATION_FAILURE made iOS mark the accessory
-        // unreachable after a refusal or a slow second tap. The slice
-        // subscribe below resyncs Current/Target when the panel publishes.
-        // The one exception is a mode outside its schedule, in the catch.
+        // unreachable after a refusal or a slow second tap. The one
+        // exception is a mode outside its schedule, in the catch.
         if (mode === null) {
           await proxy.alarmPanel?.disarm({}, hapOrigin(connection))
         } else {
@@ -259,13 +264,15 @@ export async function buildSecuritySystem(bctx: BuilderContext): Promise<Builder
             error: errMsg(err),
           },
         })
-        // Nothing was armed and the panel publishes nothing, so an accepted write would leave the
-        // tile "arming" for good (planning#1622). A failed one leaves its status on the target until
-        // the next update, so the value that still holds is written back once the write has answered.
+        // The panel publishes nothing when nothing moved, so an accepted write would leave the tile
+        // "arming" for good, and a refused one its error status on the target (planning#1622). Once
+        // the write has answered, the target the PANEL last pushed is written back; the
+        // characteristic's own value is by then the one HomeKit asked for.
+        setImmediate(() => {
+          const holds = panelTarget ?? targetState.value
+          if (holds !== null) targetState.updateValue(holds)
+        })
         if (isAlarmOutsideScheduleError(err)) {
-          setImmediate(() => {
-            if (targetState.value !== null) targetState.updateValue(targetState.value)
-          })
           throw new HapStatusError(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
         }
       }
