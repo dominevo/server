@@ -662,7 +662,15 @@ export function projectDeviceTile(
     primary: primary.action,
     primaryGated: primary.gated,
     accent: tileAccentOf(identity.kind, state),
-    lit: live && tileLitOf(identity.kind, tone, look?.primary ?? null),
+    lit:
+      live &&
+      tileLitOf({
+        kind: identity.kind,
+        state,
+        tone,
+        primary: look?.primary ?? null,
+        mode: model.scene.mode,
+      }),
     ...(primary.action !== null && TILE_TOGGLE_ACTIONS.includes(primary.action.id)
       ? { primaryToggle: true as const }
       : {}),

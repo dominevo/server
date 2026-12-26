@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Drying and fan-only are blue in the climate controls instead of grey.
+
 ## [0.1.116] - 2026-12-26
 
 ### Changed
