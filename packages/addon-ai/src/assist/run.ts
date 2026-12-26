@@ -585,7 +585,8 @@ export class AssistRunner {
     if (!result.ok) {
       // Of a call the person stopped, the code does not say how far it had got.
       const progress: CallProgress = {
-        // A node says `unavailable` for itself, before it asks its model.
+        // A node does not say whether it had asked its model: `unavailable` is also its model server's own
+        // failure or a crash mid-run, which stays free until the node reports it.
         connected: streamsFromHub(profile) ? null : false,
         waitedMs: this.now() - sentAt,
       }
