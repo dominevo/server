@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import { MEDIA_CLOSE_CODES, mediaByeReasonOf } from '../close.js'
+import { type HubMessage, decodeHubMessage } from '../hub-messages.js'
+import { MEDIA_TEXT_MAX_CHARS } from '../limits.js'
+import { encodeMediaText } from '../message-text.js'
+import { type PageMessage, decodePageMessage } from '../page-messages.js'
+
+const PAGE: readonly PageMessage[] = [
+  { t: 'hello', caps: ['media-source'] },
+  { t: 'ping', id: 7 },
+  { t: 'bye', reason: 'normal' },
+  {
+    t: 'open',
+    stream: 1,
+    camera: 12,
+    start: { kind: 'live', intent: 'play' },
+    profile: 'low',
+    accept: { yes: ['avc1.4d001e'], no: ['hvc1.1.6.L120.90'] },
+    audio: true,
+    talk: false,
+  },
+  {
+    t: 'open',
+    stream: 2,
+    camera: 12,
+    start: { kind: 'recorded', atMs: 1_800_000_000_000 },
+    profile: 'auto',
+    accept: { yes: [], no: [] },
+    audio: false,
+    talk: false,
+  },
+  {
+    t: 'open',
+    stream: 3,
+    camera: 12,
+    start: { kind: 'clip', clipId: 'c-1', provider: 'example', offsetMs: 0 },
+    profile: 'high',
+    accept: { yes: [], no: [] },
+    audio: false,
+    talk: false,
+  },
+  { t: 'close', stream: 1 },
+  { t: 'ack', stream: 1, seq: 0xffffffff, bufferMs: 240 },
+  { t: 'setProfile', stream: 1, profile: 'high' },
+  { t: 'setAudio', stream: 1, on: true },
+  { t: 'keyframe', stream: 1 },
+  { t: 'warm', stream: 1, atMs: 5 },
+  { t: 'scrubStart', stream: 1, dragId: 'd1' },
+  { t: 'scrubTo', stream: 1, atMs: 5, mode: 'coarse', velocity: -120.5 },
+  { t: 'scrubCommit', stream: 1, atMs: 5, dragId: 'd1' },
+  { t: 'seek', stream: 1, atMs: 5 },
+  { t: 'setRate', stream: 1, rate: -8 },
+  { t: 'pause', stream: 1 },
+  { t: 'resume', stream: 1 },
+  { t: 'step', stream: 1, dir: -1, stepId: 's1' },
+  { t: 'goLive', stream: 1 },
+  { t: 'talk.start', stream: 1, talkSid: 'sid' },
+  { t: 'talk.stop', stream: 1 },
+]
+const HUB: readonly HubMessage[] = [
+  { t: 'welcome', limits: { streams: 4 } },
+  { t: 'pong', id: 7 },
+  { t: 'bye', reason: 'access-changed' },
+  {
+    t: 'opened',
+    stream: 1,
+    profiles: ['high', 'low'],
+    served: 'low',
+    codecPath: 'as-is',
+    reduced: null,
+    audio: true,
+    talk: false,
+    recorded: true,
+  },
+  { t: 'refused', stream: 1, command: 'open', reason: 'busy', fallback: true },
+  {
+    t: 'refused',
+    stream: 1,
+    command: 'open',
+    reason: 'codec-unasked',
+    fallback: false,
+    codec: 'hvc1.1.6.L120.90',
+  },
+  {
+    t: 'refused',
+    stream: 1,
+    command: 'open',
+    reason: 'battery-asleep',
+    fallback: false,
+    wakeable: true,
+    retryAfterS: 30,
+  },
+  { t: 'state', stream: 1, state: 'waking' },
+  { t: 'state', stream: 1, state: 'converting' },
+  { t: 'attach', stream: 1, burstMs: 800, burstBytes: 45_000, drainMs: 12, source: 'current-gop' },
+  {
+    t: 'run',
+    stream: 1,
+    run: 2,
+    source: 'recorded',
+    atMs: 1_800_000_000_000,
+    rate: -8,
+    ptsBase: 4000,
+  },
+  { t: 'profile', stream: 1, served: 'mid', codecPath: 'converted', reduced: 'detection-busy' },
+  { t: 'drop', stream: 1, pictures: 12, durationMs: 480 },
+  { t: 'gap', stream: 1, atMs: 5, nextAtMs: null },
+  { t: 'ended', stream: 1, reason: 'source-lost', fallback: true },
+  {
+    t: 'clipInfo',
+    stream: 1,
+    durationMs: 45_000,
+    audio: false,
+    audioReason: 'no-track',
+    incomplete: 'stream-short',
+  },
+  { t: 'audio', stream: 1, on: false, reason: 'rate' },
+  { t: 'talk.started', stream: 1 },
+  { t: 'talk.refused', stream: 1, reason: 'busy' },
+  { t: 'talk.ack', stream: 1, seq: 9 },
+  { t: 'talk.ended', stream: 1, reason: 'silence' },
+]
+
+describe('text messages', () => {
+  it.each(
+    PAGE.map((message) => [message.t, message] as const),
+  )('page: %s goes there and back', (_, message) => {
+    expect(decodePageMessage(encodeMediaText(message))).toEqual({ ok: true, value: message })
+  })
+  it.each(
+    HUB.map((message) => [message.t, message] as const),
+  )('hub: %s goes there and back', (_, message) => {
+    expect(decodeHubMessage(encodeMediaText(message))).toEqual({ ok: true, value: message })
+  })
+
+  it('writes the golden text of an open', () => {
+    expect(encodeMediaText(PAGE[7] ?? { t: 'ping', id: 0 })).toBe(
+      '{"t":"ack","stream":1,"seq":4294967295,"bufferMs":240}',
+    )
+  })
+
+  it('takes the largest open a page can write', () => {
+    const codecs = Array.from({ length: 32 }, () => '"'.repeat(64))
+    const text = encodeMediaText({
+      t: 'open',
+      stream: 65535,
+      camera: Number.MAX_SAFE_INTEGER,
+      start: { kind: 'clip', clipId: 'c'.repeat(1024), provider: 'p'.repeat(256), offsetMs: 0 },
+      profile: 'auto',
+      accept: { yes: codecs, no: codecs },
+      audio: true,
+      talk: true,
+    })
+    expect(text.length).toBeLessThan(MEDIA_TEXT_MAX_CHARS)
+    expect(decodePageMessage(text).ok).toBe(true)
+  })
+
+  it('names a message it does not know, so the caller can skip it, and ignores later fields', () => {
+    expect(decodePageMessage('{"t":"zoom","stream":1}')).toEqual({
+      ok: false,
+      reason: 'unknown-message',
+    })
+    expect(decodeHubMessage('{"t":"open"}')).toEqual({ ok: false, reason: 'unknown-message' })
+    expect(decodeHubMessage('{"t":"pong","id":1,"later":true}')).toEqual({
+      ok: true,
+      value: { t: 'pong', id: 1 },
+    })
+  })
+
+  it('keeps a refusal whose reason is newer than the reader', () => {
+    expect(
+      decodeHubMessage(
+        '{"t":"refused","stream":1,"command":"open","reason":"moon-phase","fallback":true}',
+      ),
+    ).toEqual({
+      ok: true,
+      value: { t: 'refused', stream: 1, command: 'open', reason: 'other', fallback: true },
+    })
+    expect(decodeHubMessage('{"t":"bye","reason":"moon-phase"}')).toEqual({
+      ok: true,
+      value: { t: 'bye', reason: 'other' },
+    })
+    expect(decodeHubMessage('{"t":"bye","reason":7}').ok).toBe(false)
+  })
+
+  it.each([
+    ['not json', '{', 'not-json'],
+    ['a list', '[]', 'invalid'],
+    ['null', 'null', 'invalid'],
+    ['no name', '{}', 'invalid'],
+    ['stream 0', '{"t":"close","stream":0}', 'invalid'],
+    ['stream over 16 bits', '{"t":"close","stream":65536}', 'invalid'],
+    ['a stream as text', '{"t":"close","stream":"1"}', 'invalid'],
+    ['a rate of 0', '{"t":"setRate","stream":1,"rate":0}', 'invalid'],
+    ['a rate below a quarter', '{"t":"setRate","stream":1,"rate":0.1}', 'invalid'],
+    ['a step of 2', '{"t":"step","stream":1,"dir":2}', 'invalid'],
+    [
+      'a clip without its offset',
+      '{"t":"open","stream":1,"camera":1,"start":{"kind":"clip","clipId":"c","provider":"p"},"profile":"low","accept":{"yes":[],"no":[]},"audio":false,"talk":false}',
+      'invalid',
+    ],
+    [
+      'a codec with a line break',
+      '{"t":"open","stream":1,"camera":1,"start":{"kind":"live","intent":"play"},"profile":"low","accept":{"yes":["a\\nb"],"no":[]},"audio":false,"talk":false}',
+      'invalid',
+    ],
+    ['a message over the limit', `"${' '.repeat(MEDIA_TEXT_MAX_CHARS)}"`, 'too-large'],
+  ])('refuses %s', (_, text, reason) => {
+    expect(decodePageMessage(text)).toMatchObject({ ok: false, reason })
+  })
+
+  it('names the field that is wrong and never repeats its value', () => {
+    expect(decodePageMessage('{"t":"talk.start","stream":1,"talkSid":7}')).toEqual({
+      ok: false,
+      reason: 'invalid',
+      field: 'talkSid',
+    })
+  })
+})
+
+describe('close codes', () => {
+  it('carry the same reason as the message, one code each', () => {
+    const codes = Object.values(MEDIA_CLOSE_CODES)
+    expect(new Set(codes).size).toBe(codes.length)
+    expect(MEDIA_CLOSE_CODES['access-changed']).toBe(4001)
+    for (const code of codes) expect(code === 1000 || (code >= 4000 && code <= 4999)).toBe(true)
+    for (const [reason, code] of Object.entries(MEDIA_CLOSE_CODES)) {
+      expect(mediaByeReasonOf(code)).toBe(reason)
+    }
+    expect(mediaByeReasonOf(4001)).toBe('access-changed')
+    expect(mediaByeReasonOf(1006)).toBeNull()
+  })
+})

@@ -1,0 +1,116 @@
+/** Page to hub, as JSON text. `t` names the message; `stream` is there when it concerns one. */
+import { z } from 'zod'
+import { WatchLiveIntentSchema } from '../watch-live/watch-live-protocol.js'
+import { MediaByeSchema } from './close.js'
+import {
+  MediaCodecStringSchema,
+  MediaCounter32Schema,
+  MediaDurationSchema,
+  MediaPositionSchema,
+  MediaQualitySchema,
+  MediaRateSchema,
+  MediaStreamIdSchema,
+} from './message-fields.js'
+import { type MediaTextResult, decodeMediaText } from './message-text.js'
+
+/** Where a stream starts. One that starts in a recording or a clip never touches the live camera. */
+export const MediaStartSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('live'),
+    /** `play`: a person asked, a sleeping camera may be woken. `glance`: anything else, a reopen too. */
+    intent: WatchLiveIntentSchema,
+  }),
+  z.object({ kind: z.literal('recorded'), atMs: MediaPositionSchema }),
+  z.object({
+    kind: z.literal('clip'),
+    clipId: z.string().min(1).max(1024),
+    /** Which provider holds the file. */
+    provider: z.string().min(1).max(256),
+    /** From the first picture of the clip. Required: a missing position is not zero. */
+    offsetMs: MediaDurationSchema,
+  }),
+])
+export type MediaStart = z.infer<typeof MediaStartSchema>
+
+/**
+ * The device's own answers for exact codec strings. A string in neither list was never asked: the hub
+ * refuses with `codec-unasked` and names it, the page asks its decoder and opens again.
+ */
+export const MediaAcceptSchema = z.object({
+  yes: z.array(MediaCodecStringSchema).max(32),
+  no: z.array(MediaCodecStringSchema).max(32),
+})
+export type MediaAccept = z.infer<typeof MediaAcceptSchema>
+
+/** The id the page gives a gesture, so that its lines and the hub's can be joined. */
+const GestureIdSchema = z.string().min(1).max(128)
+const onStream = { stream: MediaStreamIdSchema }
+
+export const PageMessageSchema = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('hello'), caps: z.array(z.string().min(1).max(64)).max(32) }),
+  z.object({ t: z.literal('ping'), id: MediaCounter32Schema }),
+  MediaByeSchema,
+  z.object({
+    t: z.literal('open'),
+    ...onStream,
+    /** The numeric device id. */
+    camera: z.number().int().positive(),
+    start: MediaStartSchema,
+    profile: MediaQualitySchema,
+    accept: MediaAcceptSchema,
+    /** Send sound from the start. */
+    audio: z.boolean(),
+    /** The page can talk: answer whether the camera can be talked to. */
+    talk: z.boolean(),
+  }),
+  z.object({ t: z.literal('close'), ...onStream }),
+  z.object({
+    t: z.literal('ack'),
+    ...onStream,
+    /** The newest message of the stream taken, of any kind. */
+    seq: MediaCounter32Schema,
+    /** Picture time waiting in the page. */
+    bufferMs: MediaDurationSchema,
+  }),
+  z.object({ t: z.literal('setProfile'), ...onStream, profile: MediaQualitySchema }),
+  z.object({ t: z.literal('setAudio'), ...onStream, on: z.boolean() }),
+  z.object({ t: z.literal('keyframe'), ...onStream }),
+  z.object({ t: z.literal('warm'), ...onStream, atMs: MediaPositionSchema }),
+  z.object({ t: z.literal('scrubStart'), ...onStream, dragId: GestureIdSchema.optional() }),
+  z.object({
+    t: z.literal('scrubTo'),
+    ...onStream,
+    atMs: MediaPositionSchema,
+    /** How the finger was read (jog dial or absolute) and its speed in CSS px/s: for the log. */
+    mode: z.enum(['fine', 'coarse']).optional(),
+    velocity: z.number().optional(),
+  }),
+  z.object({
+    t: z.literal('scrubCommit'),
+    ...onStream,
+    atMs: MediaPositionSchema,
+    dragId: GestureIdSchema.optional(),
+  }),
+  z.object({ t: z.literal('seek'), ...onStream, atMs: MediaPositionSchema }),
+  z.object({ t: z.literal('setRate'), ...onStream, rate: MediaRateSchema }),
+  z.object({ t: z.literal('pause'), ...onStream }),
+  z.object({ t: z.literal('resume'), ...onStream }),
+  z.object({
+    t: z.literal('step'),
+    ...onStream,
+    dir: z.union([z.literal(1), z.literal(-1)]),
+    stepId: GestureIdSchema.optional(),
+  }),
+  z.object({ t: z.literal('goLive'), ...onStream }),
+  /** `talkSid`: the session the gated talk request opened. */
+  z.object({ t: z.literal('talk.start'), ...onStream, talkSid: z.string().min(1).max(128) }),
+  z.object({ t: z.literal('talk.stop'), ...onStream }),
+])
+export type PageMessage = z.infer<typeof PageMessageSchema>
+
+const NAMES: ReadonlySet<string> = new Set(
+  PageMessageSchema.options.map((option) => option.shape.t.value),
+)
+
+export const decodePageMessage = (text: string): MediaTextResult<PageMessage> =>
+  decodeMediaText(text, PageMessageSchema, NAMES)

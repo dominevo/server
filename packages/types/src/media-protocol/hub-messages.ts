@@ -1,0 +1,174 @@
+/** Hub to page, as JSON text. `t` names the message; `stream` is there when it concerns one. */
+import { z } from 'zod'
+import { CamProfileSchema } from '../capabilities/schemas/streaming-shared.js'
+import { WATCH_TALK_REFUSAL_REASONS } from '../watch-live/watch-talk-protocol.js'
+import { MediaByeSchema } from './close.js'
+import {
+  MediaCodecStringSchema,
+  MediaCounter16Schema,
+  MediaCounter32Schema,
+  MediaDurationSchema,
+  MediaPositionSchema,
+  MediaRateSchema,
+  MediaStreamIdSchema,
+  openReasonSchema,
+} from './message-fields.js'
+import { type MediaTextResult, decodeMediaText } from './message-text.js'
+
+/** The limits in force for THIS connection. The page obeys them and has no number of its own. */
+export const MediaLimitsSchema = z.object({ streams: z.number().int().positive() })
+export type MediaLimits = z.infer<typeof MediaLimitsSchema>
+
+/** The words of the live and talk planes, and what only this protocol can refuse. */
+export const MediaRefusalWordSchema = openReasonSchema([
+  ...WATCH_TALK_REFUSAL_REASONS,
+  /** The device said no, and there is no stream or conversion for it. */
+  'codec-unsupported',
+  /** The device was never asked about `codec`: ask it and open again. */
+  'codec-unasked',
+  /** This hub does not serve that command, or that quality, here. */
+  'command-unsupported',
+])
+export type MediaRefusalWord = z.infer<typeof MediaRefusalWordSchema>
+
+const onStream = { stream: MediaStreamIdSchema }
+
+/** What is on the wire now. Quality menu and notices are drawn from it. */
+const servedPicture = {
+  /** `null` for a file that has no quality of its own. */
+  served: CamProfileSchema.nullable(),
+  codecPath: z.enum(['as-is', 'lower-stream', 'converted']),
+  /** Smaller than asked for a while: the full quality comes back by itself. */
+  reduced: openReasonSchema(['detection-busy', 'conversion-starting']).nullable(),
+}
+
+const SilenceReasonSchema = openReasonSchema([
+  'not-asked',
+  'no-track',
+  'unsupported-codec',
+  /** Sound plays at normal speed only. */
+  'rate',
+  'failed',
+])
+
+export const HubMessageSchema = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('welcome'), limits: MediaLimitsSchema }),
+  z.object({ t: z.literal('pong'), id: MediaCounter32Schema }),
+  MediaByeSchema,
+  z.object({
+    t: z.literal('opened'),
+    ...onStream,
+    /** The qualities this camera has. */
+    profiles: z.array(CamProfileSchema),
+    ...servedPicture,
+    /** Is there sound to ask for, can the camera be talked to, are there recordings. */
+    audio: z.boolean(),
+    talk: z.boolean(),
+    recorded: z.boolean(),
+  }),
+  z.object({
+    t: z.literal('refused'),
+    ...onStream,
+    /** The `t` of the message that was refused. */
+    command: z.string().min(1).max(64),
+    reason: MediaRefusalWordSchema,
+    /** Take the whole view to the other transport. `false`: show the reason, or ask again. */
+    fallback: z.boolean(),
+    /** `codec-unasked` and `codec-unsupported`: which one. */
+    codec: MediaCodecStringSchema.optional(),
+    /** `battery-asleep`: an `open` with `intent: 'play'` would wake it. */
+    wakeable: z.boolean().optional(),
+    retryAfterS: z.number().int().positive().optional(),
+  }),
+  z.object({
+    t: z.literal('state'),
+    ...onStream,
+    state: openReasonSchema(['waking', 'loading', 'converting', 'live', 'playing', 'paused']),
+  }),
+  /** What the attach cost and gave, once per attach. */
+  z.object({
+    t: z.literal('attach'),
+    ...onStream,
+    burstMs: MediaDurationSchema,
+    burstBytes: MediaDurationSchema,
+    drainMs: MediaDurationSchema,
+    source: openReasonSchema(['current-gop', 'next-keyframe', 'recorded', 'clip']),
+  }),
+  /**
+   * A new source, position or speed. The moment of a picture of this run is
+   * `atMs + (time - ptsBase) * rate`; pictures of an older run are thrown away.
+   */
+  z.object({
+    t: z.literal('run'),
+    ...onStream,
+    run: MediaCounter16Schema,
+    source: z.enum(['live', 'recorded', 'clip']),
+    atMs: MediaPositionSchema,
+    rate: MediaRateSchema,
+    ptsBase: MediaCounter32Schema,
+  }),
+  /** The picture served changed after `opened`. */
+  z.object({ t: z.literal('profile'), ...onStream, ...servedPicture }),
+  /** Pictures the hub left out because the page fell behind. */
+  z.object({
+    t: z.literal('drop'),
+    ...onStream,
+    pictures: z.number().int().positive(),
+    durationMs: MediaDurationSchema,
+  }),
+  /** No footage at `atMs`. `nextAtMs`: where it goes on, `null` when it does not. */
+  z.object({
+    t: z.literal('gap'),
+    ...onStream,
+    atMs: MediaPositionSchema,
+    nextAtMs: MediaPositionSchema.nullable(),
+  }),
+  z.object({
+    t: z.literal('ended'),
+    ...onStream,
+    reason: openReasonSchema(['closed', 'clip-end', 'recording-end', 'source-lost', 'failed']),
+    fallback: z.boolean(),
+  }),
+  z.object({
+    t: z.literal('clipInfo'),
+    ...onStream,
+    /** Measured on the file; `null` when it could not be, never 0. */
+    durationMs: z.number().int().positive().nullable(),
+    audio: z.boolean(),
+    audioReason: SilenceReasonSchema.nullable(),
+    /** The provider says the file did not arrive whole; `null` when it does not say so. */
+    incomplete: openReasonSchema(['stream-short', 'stream-empty']).nullable(),
+  }),
+  /** Whether sound is being sent, each time that changes. */
+  z.object({
+    t: z.literal('audio'),
+    ...onStream,
+    on: z.boolean(),
+    reason: SilenceReasonSchema.nullable(),
+  }),
+  z.object({ t: z.literal('talk.started'), ...onStream }),
+  /** Never says who is talking. */
+  z.object({ t: z.literal('talk.refused'), ...onStream, reason: MediaRefusalWordSchema }),
+  /** The newest voice frame taken: the page stops sending when too much is unconfirmed. */
+  z.object({ t: z.literal('talk.ack'), ...onStream, seq: MediaCounter32Schema }),
+  z.object({
+    t: z.literal('talk.ended'),
+    ...onStream,
+    reason: openReasonSchema([
+      'stopped',
+      'silence',
+      'time-limit',
+      'session-gone',
+      'access-changed',
+      'failed',
+    ]),
+  }),
+])
+export type HubMessage = z.infer<typeof HubMessageSchema>
+
+const NAMES: ReadonlySet<string> = new Set(
+  HubMessageSchema.options.map((option) => option.shape.t.value),
+)
+
+export const decodeHubMessage = (text: string): MediaTextResult<HubMessage> =>
+  decodeMediaText(text, HubMessageSchema, NAMES)

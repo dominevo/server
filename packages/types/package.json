@@ -67,6 +67,12 @@
       "import": "./dist/units-lean.mjs",
       "require": "./dist/units-lean.js"
     },
+    "./media-protocol": {
+      "types": "./dist/media-protocol/index.d.ts",
+      "module": "./dist/esm/media-protocol.mjs",
+      "import": "./dist/media-protocol.mjs",
+      "require": "./dist/media-protocol.js"
+    },
     "./device-template-catalogue": {
       "types": "./dist/device-template-catalogue.d.ts",
       "module": "./dist/esm/device-template-catalogue.mjs",

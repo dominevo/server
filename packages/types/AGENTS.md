@@ -25,6 +25,7 @@ Follow the skill; do not reconstruct the procedure (any agent can open the file)
 | `src/capabilities/capability-definition.ts` | the contract every cap file implements |
 | `src/device/` | `BaseDevice`, `DeviceConfig`, runtime-state slices + bridge helper |
 | `src/interfaces/addon.ts` | `AddonContext`, manifest types, `resolveRunnerId` |
+| `src/media-protocol/` | wire format of the live and playback protocol: pure code for a browser and Node. A page imports `@dominevo/types/media-protocol`, hub code the root entry |
 | `src/generated/` | **never edit** — `npm run codegen` writes these |
 
 ## Non-negotiable

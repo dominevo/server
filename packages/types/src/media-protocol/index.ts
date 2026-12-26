@@ -1,0 +1,96 @@
+/**
+ * The live and playback protocol between a player page and the hub (planning#1368): binary messages
+ * for pictures and sound, JSON text for everything else, the same on both carriers.
+ *
+ * Pure code for a browser and for Node: no API that only one of them has. A page imports
+ * `@dominevo/types/media-protocol`; hub code imports the same names from `@dominevo/types`.
+ */
+export {
+  HUB_TO_PAGE_KINDS,
+  MEDIA_HEADER_BYTES,
+  MEDIA_KIND_CODES,
+  MEDIA_KIND_MAX_BYTES,
+  MEDIA_MAX_PIECES,
+  MEDIA_MAX_WAITING_BYTES,
+  MEDIA_MAX_WAITING_MESSAGES,
+  MEDIA_PIECE_MAX_BYTES,
+  MEDIA_SUBPROTOCOL,
+  MEDIA_TEXT_MAX_CHARS,
+  MEDIA_UNIT_MAX_BYTES,
+  type MediaKind,
+  PAGE_TO_HUB_KINDS,
+} from './limits.js'
+export type { MediaRefusalReason, MediaRefused, MediaResult, MediaTaken } from './result.js'
+export {
+  type MediaFlags,
+  type MediaHeader,
+  type MediaHeaderInput,
+  type MediaMessage,
+  decodeMediaMessage,
+  encodeMediaMessage,
+} from './header.js'
+export {
+  EMPTY_REASSEMBLY,
+  type ReassemblyOptions,
+  type ReassemblyOutcome,
+  type ReassemblyState,
+  type ReassemblyStep,
+  encodeMediaPieces,
+  forgetStream,
+  reassemble,
+} from './pieces.js'
+export {
+  type AudioConfig,
+  type MediaVideoCodec,
+  type VideoConfig,
+  decodeAudioConfig,
+  decodeVideoConfig,
+  encodeAudioConfig,
+  encodeVideoConfig,
+  joinNalUnits,
+  splitNalUnits,
+} from './payloads.js'
+export {
+  type ReorderingAction,
+  type RewrittenSet,
+  type RewrittenSets,
+  withoutReordering,
+  withoutReorderingInSets,
+} from './no-reordering.js'
+export {
+  MEDIA_MAX_RATE,
+  MEDIA_MIN_RATE,
+  type MediaQuality,
+  MediaQualitySchema,
+} from './message-fields.js'
+export {
+  MEDIA_CLOSE_CODES,
+  type MediaByeReason,
+  MediaByeReasonSchema,
+  mediaByeReasonOf,
+} from './close.js'
+export {
+  type MediaTextRefusalReason,
+  type MediaTextRefused,
+  type MediaTextResult,
+  type MediaTextTaken,
+  encodeMediaText,
+} from './message-text.js'
+export {
+  type MediaAccept,
+  MediaAcceptSchema,
+  type MediaStart,
+  MediaStartSchema,
+  type PageMessage,
+  PageMessageSchema,
+  decodePageMessage,
+} from './page-messages.js'
+export {
+  type HubMessage,
+  HubMessageSchema,
+  type MediaLimits,
+  MediaLimitsSchema,
+  type MediaRefusalWord,
+  MediaRefusalWordSchema,
+  decodeHubMessage,
+} from './hub-messages.js'

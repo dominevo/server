@@ -5,6 +5,8 @@
 export * from './audio/audio-chunk-format.js'
 export * from './brokers/smtp-inbound.js'
 export * from './brokers/unraid.js'
+// planning#1368: the live and playback protocol, for hub code. A page takes the lean subpath.
+export * from './media-protocol/index.js'
 export type {
   EventOwnerType,
   MediaOwnerKey,

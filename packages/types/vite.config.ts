@@ -30,6 +30,8 @@ const preset = buildLibPreset({
     // The capability of the addons that offer notification rules: its schemas stay out of `addon`,
     // which every forked runner loads (D28).
     'notification-source': 'src/notification-source.ts',
+    // The live and playback protocol, for the player page: zod and its own code, not the barrel.
+    'media-protocol': 'src/media-protocol/index.ts',
     // Test doubles for addon authors (fakeAddonContext) — bundles the tRPC
     // client, so it stays off the root entry.
     testing: 'src/testing.ts',
