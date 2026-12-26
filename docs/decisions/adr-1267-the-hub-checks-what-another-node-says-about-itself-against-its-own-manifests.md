@@ -8,6 +8,8 @@ applies-to:
   - server/backend/src/core/moleculer/agent-caller-stamp.ts
   - server/backend/src/core/moleculer/agent-provider-refusal.ts
   - packages/system/src/builtins/sqlite-storage/reserved-collections.ts
+  - packages/system/src/builtins/sqlite-storage/sql-text.ts
+  - packages/system/src/builtins/sqlite-storage/store-input.ts
   - packages/system/src/kernel/refusal-log.ts
   - packages/system/src/kernel/transport/acting-addon.ts
 ---
@@ -16,9 +18,10 @@ applies-to:
 
 `records` and the keychain decide who owns a row or a secret by the caller stamp. The hub believed an
 agent's stamp when the addon was in the list the same agent had registered, so an agent could register
-any addon id and then speak for it. The registration was also taken whole: an agent that declared
-`user-passkeys` or `login-method` became a provider the hub asks about a sign-in. And the settings
-store let a caller name the tables of the engine itself, records included, where no owner is checked.
+any addon id and then speak for it. The registration was also taken whole: an agent became a provider
+of whatever it declared, a sign-in capability or one the hub owns included, and the first provider of
+a singleton is the one that answers. And the settings store served the tables of the engine itself to
+any caller, records included, and trusted the shape of its input when it wrote SQL text.
 
 ## Decision
 
@@ -28,13 +31,30 @@ knowledge agrees with it.
 1. A stamp is believed only when the hub's manifests let an agent run that addon and the node
    registered it. A group id is believed only when that holds for every addon of the group. `system`,
    the `addon:` spelling and an id the hub has no manifest for are refused.
-2. The sign-in capabilities of D1266 and `login-method` are left out of what such a node registers.
-3. The settings store refuses the names of the engine's tables (`records`, `_record_*`,
-   `_collection_declarations`, `_migrations`, `vec_*`, `sqlite_*`, in any case or quoting) for every caller and operation.
-4. A secret belongs to an addon, never to the runner it shares with others. The keychain is one of
+2. A capability is registered for such a node only when a manifest the hub allows on agents gives it
+   to that addon (`screenAgentProviders`). The capabilities of a device are in no manifest: those are
+   accepted from any addon placed on agents. The sign-in capabilities of D1266, `login-method`, the
+   capabilities the hub owns (`HUB_OWNED_CAP_NAMES`), `device-manager` and `sharing` are never
+   registered. The one exception is the agent's own `server-management`, which answers only a call
+   that names that node.
+3. Between a provider of the hub and one of another node, the hub's answers for the cluster, whichever
+   registered first. An operator's choice still wins.
+4. The settings store refuses the names of the engine's tables (`records`, `_record_*`,
+   `_collection_declarations`, `_migrations`, `vec_*`, `sqlite_*`, in any case or quoting) for every
+   caller and operation. An addon's migration plan may not edit them either.
+5. The settings store and the vector store parse every input with the capability's schema. Below that
+   door, a value that becomes SQL text and not a bound parameter is accepted only as a scalar of the
+   expected type (`sql-text.ts`), in the records engine too.
+6. A secret belongs to an addon, never to the runner it shares with others. The keychain is one of
    `ADDON_KEYED_CAPS`: a grouped addon calls it as itself, and a group id owns nothing.
-5. `$hub.getAddonConfig` answers another node only for an addon it may speak for, and
+7. `$hub.getAddonConfig` answers another node only for an addon it may speak for, and
    `$hub.getSettings` not at all.
+8. Where a provider reads a missing stamp as the operator (`device-manager.persistConfig`,
+   `integrations.adoptInstanceRows`), a call from another node without a believed stamp is refused.
+
+What the hub knows is every manifest it has read, also of an addon whose code did not load on the hub.
+Until it has read them, a stamped call waits and a registration is kept; when they change, what each
+node declared is judged again.
 
 A refusal has a typed reason and a bounded warning, and never makes the node try again: the stamp is
 dropped, the registration is acknowledged.
@@ -52,12 +72,19 @@ dropped, the registration is acknowledged.
   together with the hub, so this is accepted.
 - An agent can still speak for any addon that may run on agents, installed there or not, once it
   registers it. The hub does not yet compare with what it deployed.
-- `$hub-cap-fwd` still carries every capability not refused by name.
+- A capability that only a newer version of the addon on the agent has is not registered until the hub
+  has that version's manifest.
+- A node can still say that an addon it may run drives a device that is on another node.
+- `$hub-cap-fwd` still carries every capability not refused by name. The operator's methods of a
+  capability it carries are among them.
+- The `records` provider does not parse its input with the schema: the bounds there are tighter than
+  what callers send today. Its planner makes the same checks where it writes SQL text.
 
 ## Enforcement
 
 `server/backend/src/__tests__/agent-trust.spec.ts` forges each claim from a certified node over the
 real `MoleculerService`, and checks that every addon the repository places on agents still speaks for
-itself. It fails when a sign-in capability appears in a manifest an agent can run, and when another
+itself and that every capability their manifests give them there still registers. It fails when a sign-in capability appears in a manifest an agent can run, and when another
 group mixes hub-only addons with the rest. `reserved-collections.spec.ts` runs the settings store,
+`sql-text-inputs.spec.ts` gives each door and each engine the values it must refuse,
 and `grouped-addon-secrets.spec.ts` reads back a value stored under the old stamp.

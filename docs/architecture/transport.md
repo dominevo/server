@@ -183,15 +183,27 @@ one of its runners, `MoleculerService` checks it against what the hub knows itse
   Refused: `reserved-identity`, `unknown-to-hub`, `hub-only-addon`, `not-registered-by-node`. A
   refused stamp is dropped and the call goes on without one, so an owner-checked capability refuses
   it. A stamped call that arrives before the hub has read its manifests waits for them.
-- **The providers.** `withoutSignInProviders` takes the sign-in capabilities and `login-method` out
-  of a registration, device-native ones included. The rest is registered and the node gets its ack,
-  so it does not register again and again.
+- **The providers.** `screenAgentProviders` (`agent-provider-refusal.ts`) registers a capability only
+  when a manifest the hub allows on agents gives it to that addon; a device-native one, which no
+  manifest lists, from any addon placed on agents. Refused: `sign-in-provider-is-hub-only`,
+  `hub-owned-capability` (`HUB_OWNED_CAP_NAMES`, `device-manager`, `sharing`),
+  `addon-not-placed-on-agents`, `not-in-its-manifest`. The rest is registered and the node gets its
+  ack, so it does not register again and again. The agent's own `server-management` is reached by
+  node id and never enters the `CapabilityRegistry`. A registration that arrives before the hub has
+  read its manifests is kept and applied then; `rescreenRemoteNodes` judges the last one of every
+  node again after an install, an update or a removal.
+- **The singleton.** Of a provider here and one on another node, the registry makes the one here
+  active, whichever registered first, unless the operator chose.
+- **A missing stamp.** `remoteUnstampedRefusal` refuses the methods whose provider would read it as
+  the operator (`caller-not-stated`).
 - **The config reads.** `$hub.getAddonConfig` follows the rule of the stamp, `$hub.getSettings` is
   refused (`hub-settings-are-hub-only`).
 - **The settings store.** `remoteForwardRefusal` refuses a call that names a table of the storage
   engine. The engine refuses the same names for every caller (`reserved-collections.ts`).
 
-Each refusal is one warning per node and name every ten minutes, with the count of those held back.
+A refusal is one warning per node and name, for the stamps, the providers, the config reads and the
+tables every ten minutes with the count of those held back. A shared runner whose stamp is refused
+on a capability that is not addon-keyed is logged at debug: it is expected.
 
 `stampCallerAddonId` (`cap-route-resolver.ts`) is the one rule: a stamp
 OVERWRITES whatever the args say, and a call with NO stamp has a claimed
