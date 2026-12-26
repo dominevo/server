@@ -14,12 +14,12 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**300 units · 11795 source files · 293 units claimed by at least one document (11775 files).**
+**300 units · 11798 source files · 293 units claimed by at least one document (11778 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
-| `scripts` | 828 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +176 more, 15 ADRs | 2026-12-23 |
+| `scripts` | 830 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +176 more, 15 ADRs | 2026-12-23 |
 | `packages/system/src/builtins` | 814 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +280 more, 25 ADRs | 2026-12-25 |
 | `packages/addon-admin-ui/src/components` | 813 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +96 more, 3 ADRs | 2026-12-23 |
 | `packages/ui-library/src/composites` | 787 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +71 more, 4 ADRs | 2026-12-23 |
@@ -120,12 +120,12 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-post-analysis/src/shared` | 19 | `post-analysis`, `recognition` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0867-the-capture-paths-materialise-no-media-copies-in-the-js-process.md`, `architecture/notifications.md`, +4 more, 1 ADR | 2026-11-12 |
 | `packages/addon-provider-dlna` | 19 | `device-providers` | `architecture/device-model.md` _(covers)_, `architecture/media-cast.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-12-25 |
 | `packages/node-root` | 19 | `kernel` | `architecture/update-and-release.md`, `design/2026-09-10-wrapper-identity-and-update.md` _(covers)_, `decisions/adr-0187-an-update-notification-names-one-node-and-both-versions.md`, +9 more, 4 ADRs | 2026-12-07 |
+| `packages/addon-ai/src/assist` | 18 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +3 more | 2026-12-26 |
 | `packages/addon-export-hap` | 18 | `ecosystem-exports` | `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-05-homekit-export-diagnosis-and-matter-plan.md`, +11 more, 1 ADR | 2026-09-29 |
 | `packages/addon-media-library/src/notifications` | 18 | — | `architecture/notifications.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md` | 2026-11-12 |
 | `packages/addon-provider-gree` | 18 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/addon-provider-petkit` | 18 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0959-a-petkit-re-login-is-gated-because-the-account-has-one-session.md`, `decisions/adr-1013-one-instance-model.md`, +1 more, 1 ADR | 2026-11-26 |
 | `packages/addon-provider-rademacher` | 18 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
-| `packages/addon-ai/src/assist` | 17 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +3 more | 2026-12-26 |
 | `packages/addon-google-services` | 17 | — | `addons/addon-google-services.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0885-a-critical-alert-is-a-severity-on-the-alert-centre.md`, +1 more | — |
 | `packages/ui-library/src/selector` | 17 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1146-a-selectors-presentation-is-decided-by-window-size-in-one-function.md`, +3 more | 2026-12-23 |
 | `server/backend/src/device-tiles` | 17 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md`, `decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md`, `decisions/adr-1260-the-hub-works-out-an-automatic-widget-once-for-everybody-and-answers-each-person-with-what-they-may-see.md`, 4 ADRs | — |
