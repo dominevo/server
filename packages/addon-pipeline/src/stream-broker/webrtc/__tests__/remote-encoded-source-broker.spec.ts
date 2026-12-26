@@ -50,7 +50,7 @@ interface FakeApi {
 function makeFakeApi(): FakeApi {
   const listAllProfileSlots = vi.fn().mockResolvedValue(SLOTS)
   const getStreamWithCodec = vi.fn().mockResolvedValue({
-    url: 'rtsp://192.168.10.9:8554/tok-abc',
+    url: 'rtsp://192.168.10.9:8554/tok-abc/muted',
     videoCodec: 'H264',
     audioCodec: 'none',
     resolution: { width: 640, height: 360 },
@@ -195,7 +195,7 @@ describe('RemoteEncodedSourceBroker', () => {
     expect(fake.releaseStreamWithCodec).toHaveBeenCalledTimes(1)
   })
 
-  it("the inner broker's sourceProvider returns the acquired {type:'rtsp', url}", async () => {
+  it("the inner broker's sourceProvider returns the acquired {type:'rtsp', url}, dialed as a relay", async () => {
     const source = makeSourceBroker(fake, factory)
     await source.getBroker()
     const fakeBroker = factory.brokers[0]
@@ -203,11 +203,17 @@ describe('RemoteEncodedSourceBroker', () => {
 
     expect(fakeBroker?.setSourceProvider).toHaveBeenCalledTimes(1)
     expect(fakeBroker?.start).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'rtsp', url: 'rtsp://192.168.10.9:8554/tok-abc' }),
+      expect.objectContaining({
+        type: 'rtsp',
+        url: 'rtsp://192.168.10.9:8554/tok-abc/muted-relay',
+      }),
     )
     const provider = fakeBroker?.getSourceProvider()
     expect(provider?.()).toEqual(
-      expect.objectContaining({ type: 'rtsp', url: 'rtsp://192.168.10.9:8554/tok-abc' }),
+      expect.objectContaining({
+        type: 'rtsp',
+        url: 'rtsp://192.168.10.9:8554/tok-abc/muted-relay',
+      }),
     )
     await source.dispose()
   })

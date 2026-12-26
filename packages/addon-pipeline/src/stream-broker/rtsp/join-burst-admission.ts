@@ -48,6 +48,14 @@
  * keyframe costs nothing. It declares itself on its dial path and is exempt from the SPAN bound
  * only (`liveHlsIntent`), asks for zero history (D382), and keeps the packet ceiling below.
  *
+ * ## Why another node's relay is the fourth
+ *
+ * The `/muted-relay` dial (planning#1368) is a broker on another node that re-serves this stream.
+ * It passes packets on as they arrive and re-clocks nothing; the bound belongs to the consumers
+ * BEHIND it, and its own restreamer applies it there. Withheld here, the burst never reaches that
+ * node's ring, and no consumer of a relayed camera can start before the next keyframe. Exempt from
+ * the live-edge rule (`isLiveEdgeOnlyDial`) and from the SPAN bound; it keeps the packet ceiling.
+ *
  * ## What the exemption does NOT remove
  *
  * `maxPackets`. That ceiling is not a tuning knob, it is a defensive backstop
@@ -87,6 +95,8 @@ export interface JoinBurstAdmissionInput {
   readonly detectionIntent: boolean
   /** `isLiveHlsIntent()` — the LL-HLS copy remux drains the burst like a decoder does. */
   readonly liveHlsIntent: boolean
+  /** `isRelayIntent()` — another node's broker, which re-serves the burst and re-clocks nothing. */
+  readonly relayIntent: boolean
   /** Whether the prime came from the current-GOP ring (vs the lone cached keyframe AU). */
   readonly fromRing: boolean
   /** Media span of the burst, from its first and last RTP timestamps. */
@@ -125,7 +135,8 @@ export function admitJoinBurst(input: JoinBurstAdmissionInput): JoinBurstWithhol
   // Span before packets, preserving the original precedence: a burst that
   // breaches both was counted as a SPAN withhold, and that counter is read per
   // camera to decide whether a stream's bound needs raising.
-  if (!input.detectionIntent && !input.liveHlsIntent && input.spanMs > input.bound.maxSpanMs) {
+  const drainsBurst = input.detectionIntent || input.liveHlsIntent || input.relayIntent
+  if (!drainsBurst && input.spanMs > input.bound.maxSpanMs) {
     return 'span'
   }
 

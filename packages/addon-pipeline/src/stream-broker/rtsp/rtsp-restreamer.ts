@@ -1241,6 +1241,7 @@ export class RtspRestreamer {
         liveEdgeOnly: session.isLiveEdgeOnly(),
         detectionIntent,
         liveHlsIntent: session.isLiveHlsIntent(),
+        relayIntent: session.isRelayIntent(),
         fromRing,
         spanMs,
         packets: primePackets.length,

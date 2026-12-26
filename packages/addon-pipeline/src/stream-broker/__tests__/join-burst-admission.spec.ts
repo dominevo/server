@@ -29,6 +29,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: false,
         detectionIntent: true,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -47,6 +48,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: true,
         detectionIntent: false,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -67,6 +69,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: true,
         detectionIntent: false,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -82,6 +85,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: false,
         detectionIntent: false,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -101,6 +105,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: false,
         detectionIntent: true,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: 10,
         packets: BOUND.maxPackets + 1,
@@ -117,6 +122,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       spanMs: 0,
       packets: 12,
       liveHlsIntent: false,
+      relayIntent: false,
       bound: BOUND,
       liveEdgeMaxSpanMs: LIVE_EDGE_MS,
     }
@@ -132,6 +138,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: true,
         detectionIntent: false,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: LIVE_EDGE_MS - 1,
         packets: 20,
@@ -151,6 +158,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: false,
         detectionIntent: false,
         liveHlsIntent: false,
+        relayIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: BOUND.maxPackets + 1,
@@ -165,6 +173,7 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeOnly: false,
         detectionIntent: false,
         liveHlsIntent: true,
+        relayIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -183,7 +192,23 @@ describe('admitJoinBurst — who may take the burst', () => {
       bound: BOUND,
       liveEdgeMaxSpanMs: LIVE_EDGE_MS,
     }
-    expect(admitJoinBurst({ ...base, liveHlsIntent: false, packets: 400 })).toBe('span')
-    expect(admitJoinBurst({ ...base, liveHlsIntent: true, packets: 2001 })).toBe('packets')
+    const plain = { ...base, liveHlsIntent: false, relayIntent: false }
+    expect(admitJoinBurst({ ...plain, packets: 400 })).toBe('span')
+    expect(admitJoinBurst({ ...plain, liveHlsIntent: true, packets: 2001 })).toBe('packets')
+  })
+
+  it('SERVES another node’s relay a burst wider than the span bound, up to the packet ceiling (planning#1368)', () => {
+    const relay = {
+      liveEdgeOnly: false,
+      detectionIntent: false,
+      liveHlsIntent: false,
+      relayIntent: true,
+      fromRing: true,
+      spanMs: OVER_SPAN_MS,
+      bound: BOUND,
+      liveEdgeMaxSpanMs: LIVE_EDGE_MS,
+    }
+    expect(admitJoinBurst({ ...relay, packets: 400 })).toBe('none')
+    expect(admitJoinBurst({ ...relay, packets: BOUND.maxPackets + 1 })).toBe('packets')
   })
 })

@@ -72,6 +72,18 @@ export const RECORDING_PATH_SUFFIX = '/recording'
 export const LIVE_HLS_PATH_SUFFIX = '/live-hls'
 
 /**
+ * Path suffix for the relay dial of ANOTHER NODE (planning#1368): its broker re-serves this
+ * stream to consumers there, and fills its own ring from the join burst.
+ *
+ * Muted like the dial it replaces, and it asks for no history: a relay holds the current GOP,
+ * as this broker does. What the intent buys is the burst itself. On the bare `/muted` path it
+ * was withheld as soon as the GOP was 500 ms old, so a camera on another node had nothing to
+ * start a viewer from until its next keyframe. The relay re-clocks nothing: it passes packets on
+ * as they come, and each consumer behind it is paced or bounded there.
+ */
+export const RELAY_MUTED_PATH_SUFFIX = '/muted-relay'
+
+/**
  * The SENTRY counterpart of a profile's restream.
  *
  * Every profile gets one, exactly as every profile gets a `/muted`: a consumer
@@ -108,7 +120,7 @@ export const PRE_ROLL_REQUEST_PREFIX = '/preroll-'
  * ASK for the pre-roll window. They differ in mute: detection is a video-only
  * decoder loopback, recording carries audio.
  */
-export type RestreamIntent = 'detection' | 'recording' | 'sentry' | 'live-hls'
+export type RestreamIntent = 'detection' | 'recording' | 'sentry' | 'live-hls' | 'relay'
 
 /**
  * What a dial DECLARED about itself: what it is, and how much history it wants.
@@ -280,6 +292,14 @@ export function parseRestreamPath(streamPath: string): ParsedRestreamPath {
       declaration: declare('detection'),
     }
   }
+  if (rest.endsWith(RELAY_MUTED_PATH_SUFFIX)) {
+    return {
+      lookupPath: rest.slice(0, -RELAY_MUTED_PATH_SUFFIX.length),
+      muted: true,
+      // The amount is dropped on purpose: a relay asks for the current GOP and nothing more.
+      declaration: { intent: 'relay', preRollRequestMs: 0 },
+    }
+  }
   if (rest.endsWith(MUTED_PATH_SUFFIX)) {
     return {
       lookupPath: rest.slice(0, -MUTED_PATH_SUFFIX.length),
@@ -330,10 +350,11 @@ export function sdpVariantFor(parsed: RestreamDialShape): RestreamSdpVariant {
  * the `/muted` legs — it is the same ffmpeg-copy shape — and it now carries
  * audio. So the join rule asks THIS, not the mute, and every population keeps
  * its measured behaviour byte-for-byte: `/muted` yes, `/sentry` yes, detection
- * no (it drains the burst by construction — D193), recording and plain no.
+ * no (it drains the burst by construction — D193), relay no (it re-serves the
+ * packets, it does not re-clock them), recording and plain no.
  */
 export function isLiveEdgeOnlyDial(dial: RestreamDialShape): boolean {
-  if (dial.declaration.intent === 'detection') return false
+  if (dial.declaration.intent === 'detection' || dial.declaration.intent === 'relay') return false
   if (dial.declaration.intent === 'sentry') return true
   return dial.muted
 }
@@ -410,6 +431,15 @@ export function withLiveHlsIntent(restreamUrl: string): string {
 }
 
 /**
+ * Rewrite an acquired restream URL to declare the relay dial of another node. Only a MUTED url
+ * is rewritten, for the reason {@link withDetectionIntent} has. Idempotent.
+ */
+export function withRelayIntent(restreamUrl: string): string {
+  if (!restreamUrl.endsWith(MUTED_PATH_SUFFIX)) return restreamUrl
+  return `${restreamUrl.slice(0, -MUTED_PATH_SUFFIX.length)}${RELAY_MUTED_PATH_SUFFIX}`
+}
+
+/**
  * Rewrite an acquired restream URL into the SENTRY dial — the counterpart of
  * {@link withDetectionIntent} and {@link withRecordingIntent}, and the one the
  * sentry path shipped without.
@@ -436,6 +466,7 @@ export function withSentryIntent(restreamUrl: string): string {
     SENTRY_PATH_SUFFIX,
     RECORDING_PATH_SUFFIX,
     DETECTION_MUTED_PATH_SUFFIX,
+    RELAY_MUTED_PATH_SUFFIX,
     MUTED_PATH_SUFFIX,
   ]) {
     if (rest.endsWith(suffix)) return `${rest.slice(0, -suffix.length)}${SENTRY_PATH_SUFFIX}`

@@ -264,6 +264,14 @@ export class RtspSession {
   }
 
   /**
+   * Whether this dial is another node's relay. It re-serves the join burst instead of re-clocking
+   * it: exempt from the live-edge rule and the span bound, not from the packet ceiling.
+   */
+  isRelayIntent(): boolean {
+    return this.declaration.intent === 'relay'
+  }
+
+  /**
    * Whether this dial asked for the STREAM without asking for the CAMERA.
    *
    * The one question the demand split turns on: a sentry session is FED but

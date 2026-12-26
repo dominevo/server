@@ -31,6 +31,7 @@
  */
 import type {
   AddonApi,
+  BrokerConsumerAttribution,
   CamProfile,
   IScopedLogger,
   IStreamBroker,
@@ -39,6 +40,11 @@ import type {
 import { errMsg, nodePin } from '@dominevo/types'
 
 import { profileForStreamId } from '../../pipeline-runner/remote-restream.js'
+import { parseRestreamPath, withRelayIntent } from '../rtsp/restream-intent.js'
+import type {
+  GopAttachHandle,
+  GopAttachHandlers,
+} from '../stream-broker/gop-attach/gop-attachment.js'
 
 /** Deps handed to the injected `StreamBroker` factory — mirrors the ctor args this leg actually needs. */
 export interface RemoteEncodedBrokerDeps {
@@ -66,6 +72,11 @@ export interface IStreamBrokerWithSourceProvider extends IStreamBroker {
    * copied verbatim from the concrete `StreamBroker.onDemandChange`.
    */
   onDemandChange(observer: (active: boolean) => void): () => void
+  /** Attach at the keyframe of the GOP the broker holds. See `StreamBroker.attachFromCurrentGop`. */
+  attachFromCurrentGop(
+    handlers: GopAttachHandlers,
+    attribution: BrokerConsumerAttribution,
+  ): GopAttachHandle
 }
 
 /**
@@ -220,9 +231,20 @@ export class RemoteEncodedSourceBroker {
 
     // Cache the resolved source BEFORE constructing the inner broker —
     // `setSourceProvider` is synchronous, so the closure must never await.
+    // The dial says that it is a relay, so the owner gives it the GOP it holds: that burst is
+    // what fills the inner broker's ring, and what a consumer here starts from (planning#1368).
+    const url = withRelayIntent(rtpSource.url)
+    if (parseRestreamPath(url).declaration.intent !== 'relay') {
+      this.logger.warn(
+        'remote-encoded source broker: not a muted restream, dialed without the burst',
+        {
+          meta: { streamId, profile, pipelineKey: rtpSource.pipelineKey },
+        },
+      )
+    }
     const source: StreamSource = {
       type: 'rtsp',
-      url: rtpSource.url,
+      url,
       // `null` = the owner never measured the codec: left undefined, the broker detects it.
       videoCodec: rtpSource.videoCodec ?? undefined,
     }

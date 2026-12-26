@@ -31,6 +31,7 @@ const INTENT_KIND: Readonly<Record<RestreamIntent, BrokerConsumerKind>> = {
   recording: 'recording',
   sentry: 'rtsp-listen',
   'live-hls': 'egress',
+  relay: 'derived-broker',
 }
 
 const AGENT_PREFIX_KINDS: readonly (readonly [string, BrokerConsumerKind])[] = [

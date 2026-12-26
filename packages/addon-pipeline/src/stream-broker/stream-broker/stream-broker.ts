@@ -75,6 +75,12 @@ import type { AudioCodecCapApi } from './audio-codec-proxy.js'
 import { AudioCodecSession } from './audio-codec-session.js'
 import { type AudioClipFormat, audioRingMaxBytes } from './event-audio-clip.js'
 import { EncodedRingBuffer } from './encoded-ring-buffer'
+import {
+  GopAttachment,
+  type GopAttachHandle,
+  type GopAttachHandlers,
+  type HeldGop,
+} from './gop-attach/gop-attachment.js'
 import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
 import { PacketSlabPool, holdPacket, releasePackets } from './slab-pool'
 import { type BrokerMemSample, reportConsumerEvent } from './broker-mem-probe'
@@ -538,6 +544,12 @@ export class StreamBroker implements IStreamBroker {
    * feed a packet-level repacketizer. See `onVideoRtp`.
    */
   private readonly rtpVideoCallbacks = new Map<(rtpData: Buffer) => void, EncodedSubscriberEntry>()
+  /**
+   * Consumers attached from the current GOP ({@link attachFromCurrentGop}). Each is ALSO an
+   * `rtpVideoCallbacks` entry, which carries its demand, its identity and the RTP it is fed;
+   * this set only reaches the sources that deliver whole pictures and no RTP.
+   */
+  private readonly gopAttachments = new Set<GopAttachment>()
   private subscriberIdCounter = 0
   /**
    * Codec parameter sets harvested from the camera's SDP (a=fmtp
@@ -2448,6 +2460,9 @@ export class StreamBroker implements IStreamBroker {
     if (packet.type === 'video' && !this.isRtpSource()) {
       this.preBuffer.push(packet)
     }
+    if (packet.type === 'video' && this.gopAttachments.size > 0 && this.deliversPicturesOnly()) {
+      for (const attachment of this.gopAttachments) attachment.pushAccessUnit(packet)
+    }
 
     // Clip retention is a SEPARATE ring, not a wider `preBuffer`. The AnnexB
     // pre-buffer is empty for RTP sources by design and the WebRTC join path
@@ -2677,6 +2692,65 @@ export class StreamBroker implements IStreamBroker {
       this.debugRtpSubscribers('rtp video subscriber detached', entry.id, attribution.kind)
       this.checkDemand()
     }
+  }
+
+  /**
+   * Attach an in-process consumer at the keyframe of the GOP this broker already holds
+   * (planning#1368, D1281): that picture, every later one once and in order, then live. With
+   * nothing held it starts at the next keyframe, and its report says so.
+   *
+   * It asks for no history beyond the current GOP (D382), counts as demand like any other
+   * subscriber, and takes the burst whatever its span: it terminates the media itself, as the
+   * WebRTC bootstrap does. The burst is handed over before this returns.
+   */
+  attachFromCurrentGop(
+    handlers: GopAttachHandlers,
+    attribution: BrokerConsumerAttribution,
+  ): GopAttachHandle {
+    let release = (): void => {}
+    const attachment = new GopAttachment(
+      {
+        deviceId: this.numericDeviceId,
+        brokerId: this.deviceId,
+        consumerKind: attribution.kind,
+        logger: this.logger,
+        codec: () => this.detectedCodec,
+        sdpParameterSets: () => this.sdpParameterSets,
+        now: () => performance.now(),
+        onClose: () => release(),
+      },
+      handlers,
+    )
+    // One tick from the snapshot to the subscription: no packet can fall in between.
+    attachment.replay(this.heldGop())
+    this.gopAttachments.add(attachment)
+    const offRestart = this.onSourceRestart((reason) => attachment.sourceRestarted(reason))
+    const offRtp = this.onVideoRtp((rtpData) => attachment.pushRtp(rtpData), attribution)
+    release = () => {
+      this.gopAttachments.delete(attachment)
+      offRestart()
+      offRtp()
+    }
+    attachment.joinLive()
+    return attachment
+  }
+
+  /** The current GOP in whichever form this source is held. */
+  private heldGop(): HeldGop {
+    if (this.isRtpSource()) return { rtp: this.getRtpPreBuffer(), accessUnits: [] }
+    const held = this.preBuffer.getPackets()
+    // A placeholder means the camera went away: what lies before it is not the current GOP.
+    const live = held.slice(held.findLastIndex((packet) => packet.isPlaceholder === true) + 1)
+    const keyframe = live.findLastIndex((packet) => packet.keyframe)
+    return { rtp: [], accessUnits: keyframe < 0 ? [] : live.slice(keyframe) }
+  }
+
+  /**
+   * This source hands over whole pictures and no RTP. Not simply `!isRtpSource()`: an RTSP
+   * source read THROUGH ffmpeg says it is one and never delivers a source packet.
+   */
+  private deliversPicturesOnly(): boolean {
+    return this.ffmpegSourceReader !== null || !this.isRtpSource()
   }
 
   /**

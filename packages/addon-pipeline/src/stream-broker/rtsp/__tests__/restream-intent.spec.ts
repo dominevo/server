@@ -31,6 +31,7 @@ import {
   RECORDING_PRE_ROLL_REQUEST_MS,
   withDetectionIntent,
   withLiveHlsIntent,
+  withRelayIntent,
   withRecordingIntent,
 } from '../restream-intent.js'
 
@@ -217,5 +218,30 @@ describe('the LL-HLS dial (planning#1359)', () => {
 
   it('is not a live-edge-only dial', () => {
     expect(isLiveEdgeOnlyDial(parseRestreamPath('tok-abc/live-hls'))).toBe(false)
+  })
+})
+
+describe('the relay dial of another node (planning#1368)', () => {
+  it('writes and parses back to the same token, muted, asking for no history', () => {
+    const url = withRelayIntent('tok-abc/muted')
+    expect(url).toBe('tok-abc/muted-relay')
+    expect(withRelayIntent(url)).toBe(url)
+    expect(parseRestreamPath(url)).toEqual({
+      lookupPath: 'tok-abc',
+      muted: true,
+      declaration: { intent: 'relay', preRollRequestMs: 0 },
+    })
+    expect(parseRestreamPath(`${url}/preroll-4000`).declaration.preRollRequestMs).toBe(0)
+  })
+
+  it('is not a live-edge-only dial, and the plain muted dial still is', () => {
+    expect(isLiveEdgeOnlyDial(parseRestreamPath('tok-abc/muted-relay'))).toBe(false)
+    expect(isLiveEdgeOnlyDial(parseRestreamPath('tok-abc/muted'))).toBe(true)
+  })
+
+  it('rewrites no url that carries audio or another purpose', () => {
+    for (const url of ['tok-abc', 'tok-abc/recording', 'tok-abc/muted-detection']) {
+      expect(withRelayIntent(url)).toBe(url)
+    }
   })
 })

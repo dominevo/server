@@ -465,6 +465,31 @@ Four things follow, and each cost real time to learn:
   movable role) and a camera stream may override it. See
   `stream-broker/rtsp/join-burst-bound.ts`.
 
+**An in-process consumer of whole pictures attaches from the current GOP too**
+([D1281](../decisions/adr-1281-a-consumer-of-pictures-attaches-from-the-gop-the-broker-holds-through-its-own-depacketizer.md)).
+`StreamBroker.attachFromCurrentGop(handlers, attribution)` hands over the keyframe
+of the current GOP, every picture after it once and in order, then live, with no
+hole or duplicate at the join (`stream-broker/stream-broker/gop-attach/`). It
+builds the pictures with a depacketizer of its own, seeded from
+`getRtpPreBuffer()`, so no other consumer sees it and the shared Annex-B plane
+stays unarmed. What a consumer can rely on:
+
+- `onStart` comes before the first picture and names the codec, where the first
+  picture came from (`current-gop` or `next-keyframe`) and whether the stream
+  reorders its pictures. When the parameter sets do not say, the first two
+  pictures are held until they answer (a third when they are not one frame apart);
+  a later correction arrives on `onReordering`.
+- With nothing to start from (a cold ring, or a source read through ffmpeg, which
+  fills no packet ring) it waits for the next keyframe, and the report and the log
+  line `gop attach waits for the next keyframe` say so.
+- A source that restarts begins a new `run`: a new `onStart`, a new clock.
+- The burst is NOT paced and has no span bound: the consumer re-times it.
+
+**A relay to another node is dialled `/muted-relay`.** The broker that relays a
+camera from the node that owns it re-encodes nothing and re-times nothing, so the
+live-edge rule and the span bound do not apply to that dial; the packet ceiling
+does. It asks for no history. The dial of every other consumer is unchanged.
+
 **A long-lived ring owns the backing store of every entry, and its budget
 charges what an entry pins.** Node serves `Buffer.from` / `allocUnsafe` /
 `concat` under 4 KiB as views of shared 8 KiB pool slabs — right for the
@@ -1092,7 +1117,7 @@ most consumers of a broker are the system itself:
   restream clients that reached PLAY and are not ours.
 - **Not counted:** every other consumer kind (`recording`, `pipeline`,
   `snapshot`, `warmup`, `derived-broker`, `unknown`); a recorded-playback
-  WebRTC session; an RTSP dial that declared a purpose (`/muted-detection`,
+  WebRTC session; an RTSP dial that declared a purpose (`/muted-detection`, `/muted-relay`,
   `/recording`, `/sentry`), the muted decoder loopback, a `User-Agent` of ours
   (`recorder…`, `decode…`, `dominevo-…`, `prebuffer`), or any peer on the
   loopback (snapshot, grid compositor, the HomeKit ffmpeg leg).
