@@ -381,7 +381,11 @@ export function createNotificationOutputRuntime(
             readPublicEndpoint: deps.readPublicEndpoint,
             ...(logger !== undefined ? { logger } : {}),
           })
-    const preparedBase = prepareNotification(caps, notification)
+    const preparedBase = prepareNotification(
+      caps,
+      notification,
+      adapter.blocksLimit === undefined ? {} : { blocksLimit: adapter.blocksLimit },
+    )
     if (preparedBase.renderedAs.dropped.includes('attachment:live')) {
       // A skip, not a failure: only the personal-device push carries a live page.
       logger?.debug('live attachment skipped: channel does not carry a live page', {

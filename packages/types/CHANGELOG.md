@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
+
 ## [0.1.151] - 2026-12-26
 
 ### Added

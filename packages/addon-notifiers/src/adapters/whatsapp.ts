@@ -20,6 +20,8 @@
  *   getChats:        GET {apiUrl}/waInstance{id}/getChats/{token}
  */
 import type {
+  BesideBody,
+  BlocksTextLimit,
   ConfigUISchema,
   DiscoveredTarget,
   PreparedAttachment,
@@ -143,16 +145,32 @@ function chatIdFor(config: TargetConfig): string {
  * then the click-through URL on its own line so WhatsApp renders a preview.
  */
 function composeText(prepared: PreparedNotification): string {
+  return composeAround(prepared.body, prepared)
+}
+
+/** "The maximum field length is 1024 characters": https://green-api.com/en/docs/api/sending/SendFileByUrl/ */
+const CAPTION_MAX_LEN = 1024
+
+/** The title and the link stand in the text, and the text is a caption when a file goes with it. */
+function blocksLimit(beside: BesideBody): BlocksTextLimit {
+  const most = firstUrlMedia(beside) === null ? MESSAGE_MAX_LEN : CAPTION_MAX_LEN
+  return { max: most - composeAround('', beside).length }
+}
+
+function composeAround(body: string, prepared: BesideBody): string {
   const lines: string[] = []
   if (prepared.title !== undefined && prepared.title.length > 0) {
     lines.push(`*${prepared.title}*`)
   }
-  lines.push(prepared.body)
+  lines.push(body)
   if (prepared.clickUrl !== null && prepared.clickUrl.length > 0) {
     lines.push(prepared.clickUrl)
   }
   return lines.join('\n')
 }
+
+/** Under the 20000 characters of https://green-api.com/en/docs/api/sending/SendMessage/. */
+const MESSAGE_MAX_LEN = 4096
 
 interface UrlMedia {
   readonly att: PreparedAttachment
@@ -160,7 +178,7 @@ interface UrlMedia {
 }
 
 /** First attachment that carries a URL (caps: mode 'url', max 1). */
-function firstUrlMedia(prepared: PreparedNotification): UrlMedia | null {
+function firstUrlMedia(prepared: BesideBody): UrlMedia | null {
   for (const att of prepared.attachments) {
     if (typeof att.url === 'string' && att.url.length > 0) return { att, url: att.url }
   }
@@ -516,12 +534,15 @@ export const whatsappAdapter: HttpNotifierAdapter = {
       actions: 0,
       levels: [{ id: 'normal', label: 'Normal', ordinal: 3 }],
       format: ['text', 'markdown'],
+      // WhatsApp's own marks (`*bold*`), which are not markdown's.
+      listStyle: 'whatsapp',
       clickUrl: true,
       sound: false,
       ttl: false,
-      bodyMaxLen: 4096,
+      bodyMaxLen: MESSAGE_MAX_LEN,
     },
   },
+  blocksLimit,
   destinationKeys: ['apiHostMode', 'apiUrl', 'mediaUrl', 'idInstance', 'chatId'],
 
   buildRequest(config: TargetConfig, prepared: PreparedNotification): HttpRequestPlan {

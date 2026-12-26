@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A list sent to the Home Assistant app puts failed and urgent rows first and ends with the number of rows left out
+
 ## [0.1.16] - 2026-12-24
 
 ### Changed

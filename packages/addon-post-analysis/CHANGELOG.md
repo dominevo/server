@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A list an addon sends without a text of its own reaches email, chat and push notifiers row by row in their own format, not as one text cut for all of them
+
 ## [0.1.99] - 2026-12-26
 
 ### Added

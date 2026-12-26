@@ -147,7 +147,7 @@ export class CoreNotifierAddon extends BaseAddon {
           })
         const locale = language === null ? 'en' : uiLocaleFor(language)
         return {
-          text: (left) => serverText(locale, 'notifications.blocks.more', { count: left }),
+          text: serverText(locale, 'notifications.blocks.more', { count: '{{count}}' }),
           closed: (left) =>
             left === null
               ? serverText(locale, 'notifications.blocks.closedMore.unknown')

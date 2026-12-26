@@ -215,7 +215,7 @@ export function makeAskWorld(
       now: () => clock.now,
       catalogue: async () => ({ targets: world.targets, unreadable: [] }),
       language: () => 'en',
-      more: (left) => `and ${left} more`,
+      more: () => 'and {{count}} more',
       closedMore: (left) => `plus ${left}`,
       describeArtifact: async () => null,
       content: { index, contents: store },

@@ -27,6 +27,8 @@
  */
 import type {
   AttachmentMediaType,
+  BesideBody,
+  BlocksTextLimit,
   DiscoveredTarget,
   PreparedNotification,
   TargetKind,
@@ -44,7 +46,10 @@ const TELEGRAM_API_BASE = 'https://api.telegram.org'
 /** Bot-API hard limits we honour when shaping the request. */
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024 // sendPhoto ceiling; larger images degrade to sendDocument
 const DOCUMENT_MAX_BYTES = 50 * 1024 * 1024 // sendDocument / sendVideo ceiling
-const MESSAGE_MAX_LEN = 4096 // sendMessage text ceiling
+// "1-4096 characters after entities parsing" for a text, "0-1024" for a caption:
+// https://core.telegram.org/bots/api#sendmessage and #sendphoto.
+const MESSAGE_MAX_LEN = 4096
+const CAPTION_MAX_LEN = 1024
 
 /** The adapter's declared capability descriptor (`addonId` re-stamped by the provider). */
 const descriptor: TargetKind = {
@@ -146,6 +151,7 @@ const descriptor: TargetKind = {
       },
     ],
     format: ['text', 'markdown', 'html'],
+    listStyle: 'html',
     clickUrl: true,
     sound: true, // "sound" here means the silent flag toggle, not a sound-file selector
     ttl: false,
@@ -169,12 +175,18 @@ function requireString(config: TargetConfig, key: string): string {
 function renderText(prepared: PreparedNotification): string {
   const bodyText = prepared.bodyParts[0] ?? prepared.body
   const renderedBody = prepared.format === 'html' ? bodyText : escapeHtml(bodyText)
-  const titleLine = prepared.title ? `<b>${escapeHtml(prepared.title)}</b>\n` : ''
-  const clickLine =
-    prepared.clickUrl !== null
-      ? `\n<a href="${escapeHtml(prepared.clickUrl)}">${escapeHtml(prepared.clickUrl)}</a>`
-      : ''
-  return `${titleLine}${renderedBody}${clickLine}`
+  return `${titleLineOf(prepared)}${renderedBody}${clickLineOf(prepared)}`
+}
+
+const titleLineOf = ({ title }: BesideBody): string =>
+  title ? `<b>${escapeHtml(title)}</b>\n` : ''
+const clickLineOf = ({ clickUrl }: BesideBody): string =>
+  clickUrl !== null ? `\n<a href="${escapeHtml(clickUrl)}">${escapeHtml(clickUrl)}</a>` : ''
+
+/** The title and the link stand in the text, and the text is a caption when a file goes with it. */
+function blocksLimit(beside: BesideBody): BlocksTextLimit {
+  const most = beside.attachments.length > 0 ? CAPTION_MAX_LEN : MESSAGE_MAX_LEN
+  return { max: most - titleLineOf(beside).length - clickLineOf(beside).length }
 }
 
 /** Inline keyboard rows built from url-bearing actions (already capped by the engine). */
@@ -332,6 +344,7 @@ export const telegramAdapter: HttpNotifierAdapter = {
   // The token only ever reaches api.telegram.org, but the chat decides who
   // reads what the bot sends.
   destinationKeys: ['chatId'],
+  blocksLimit,
   buildRequest,
   discover,
 }

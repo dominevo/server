@@ -304,6 +304,51 @@ describe('createHaNotificationOutputProvider', () => {
     expect(publish).not.toHaveBeenCalled()
   })
 
+  it('says a list as plain text, the failed row first, cut at a whole row (planning#1614)', async () => {
+    const { store, publish, provider } = await harness()
+    await store.upsert({
+      id: 't9',
+      name: 'Phone',
+      kind: HA_NOTIFICATION_KIND,
+      addonId: ADDON_ID,
+      enabled: true,
+      config: { service: 'mobile_app_x' },
+    })
+    const rows = Array.from({ length: 500 }, (_, i) => ({
+      title: `Copy <${i + 1}>`,
+      value: 'done',
+    }))
+    const result = await provider.send({
+      targetId: 't9',
+      notification: {
+        body: 'what it got before',
+        format: 'text',
+        priority: 3,
+        blocks: {
+          blocks: [
+            {
+              kind: 'list',
+              sections: [
+                { rows },
+                { title: 'Failed', rows: [{ title: 'Archive', tone: 'danger' }] },
+              ],
+            },
+          ],
+          left: 0,
+          more: '…and {{count}} more',
+          body: 'said',
+        },
+      },
+    })
+    expect(result.renderedAs).toMatchObject({ format: 'text', truncated: true })
+    const said = publish.mock.calls[0]?.[2].message ?? ''
+    const lines = said.split('\n')
+    expect(lines.slice(0, 4)).toEqual(['Failed', '• Archive', '', '• Copy <1> · done'])
+    expect(said.length).toBeLessThanOrEqual(3500)
+    // Not rows: the heading, the empty line and the closing one.
+    expect(lines.at(-1)).toBe(`…and ${501 - (lines.length - 3)} more`)
+  })
+
   it('a publish failure is captured into SendResult.error (never thrown)', async () => {
     const store = HaTargetStore.of((await makeHaRecords()).records)
     const provider = createHaNotificationOutputProvider({

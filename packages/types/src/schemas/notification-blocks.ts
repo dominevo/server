@@ -11,7 +11,7 @@ import type {
   ClosedRow,
   DrawnBlock,
   NotificationBlockKind,
-  SpokenLine,
+  SaidSection,
 } from './notification-block.js'
 import {
   addKnown,
@@ -20,6 +20,7 @@ import {
   type ClosedMoreWords,
   cutText,
   plainMore,
+  urgencyRankOf,
 } from './notification-block-pages.js'
 import {
   NotificationListBlockSchema,
@@ -238,50 +239,48 @@ export function judgeNotificationBlocks(
   return judged.ok ? { ...judged, blocks: parsed.data } : judged
 }
 
-/** The longest text {@link notificationBlocksText} answers when asked for no other. */
-export const NOTIFICATION_BLOCKS_TEXT_MAX = 2000
+/** The words of the blocks, in their order, for whoever writes them as text. */
+export function saidSections(
+  blocks: readonly NotificationBlock[],
+): readonly (readonly SaidSection[])[] {
+  return blocks.map((block) => BLOCK_KINDS[block.kind].say(block))
+}
+
+/** What of the blocks travels with a message, in characters of their rows: over any limit a text has. */
+export const NOTIFICATION_BLOCKS_CARRIED_MAX = 100_000
 
 /**
- * The blocks as plain text, for a destination that draws nothing. Cut at a whole line, and closed
- * like the drawing with `more` of the rows left out.
+ * The blocks a message carries to its destinations, each of which says them in its own format and
+ * within its own limit (`notification-blocks-text.ts`).
  */
-export function notificationBlocksText(
+export const CarriedBlocksSchema = z.object({
+  blocks: NotificationBlocksSchema,
+  /** The rows already left out of `blocks`. */
+  left: z.number().int().nonnegative(),
+  /** The closing line of a cut text in the hub's language, `{{count}}` for the number. */
+  more: z.string(),
+  /**
+   * `said`: nobody wrote a body, so `body` is these blocks as text and a destination says them its
+   * own way. `own`: the sender wrote the body, and it is sent unchanged.
+   */
+  body: z.enum(['said', 'own']),
+})
+export type CarriedBlocks = z.infer<typeof CarriedBlocksSchema>
+
+export function carriedBlocks(
   blocks: readonly NotificationBlock[],
-  max: number = NOTIFICATION_BLOCKS_TEXT_MAX,
-  more: BlockMoreWords = plainMore,
-): string {
-  const lines = blocks.flatMap((block, at): readonly SpokenLine[] =>
-    BLOCK_KINDS[block.kind]
-      .say(block)
-      .map((line, first) => (at > 0 && first === 0 ? { ...line, apart: true } : line)),
-  )
-  const join = (said: string, line: SpokenLine): string =>
-    said === '' ? line.text : `${said}${line.apart === true ? '\n\n' : '\n'}${line.text}`
-  let left = lines.filter((line) => line.row === true).length
-  // The words are the longest at the largest number, so this room is enough for every other.
-  const room = max - more(left).length - 1
-  let whole = ''
-  let kept = ''
-  let rowSaid = false
-  for (const line of lines) {
-    whole = join(whole, line)
-    if (whole.length > room) {
-      if (whole.length > max) {
-        // The first row is past the bound alone: it is said as far as it goes.
-        if (!rowSaid && line.row === true) {
-          return left === 1 ? cutText(whole, max) : `${cutText(whole, room)}\n${more(left - 1)}`
-        }
-        return `${kept}\n${more(left)}`.trim()
-      }
-      continue
-    }
-    kept = whole
-    if (line.row === true) {
-      left -= 1
-      rowSaid = true
-    }
-  }
-  return whole
+  { more, body }: Pick<CarriedBlocks, 'more' | 'body'>,
+): CarriedBlocks {
+  let room = NOTIFICATION_BLOCKS_CARRIED_MAX
+  let left = 0
+  // Every block has its share of what the ones before it left, so a long one hides no other.
+  const kept = blocks.flatMap((block, at): NotificationBlock[] => {
+    const within = BLOCK_KINDS[block.kind].within(block, Math.floor(room / (blocks.length - at)))
+    room -= within.used
+    left += within.left
+    return within.block === undefined ? [] : [within.block]
+  })
+  return { blocks: kept, left, more, body }
 }
 
 /** The lines a phone shows of a closed notification, and what surely fits on one of them. */
@@ -299,8 +298,7 @@ export const NotificationClosedLinesSchema = z.object({
 })
 export type NotificationClosedLines = z.infer<typeof NotificationClosedLinesSchema>
 
-const URGENCY = { danger: 0, warning: 1 } as const
-const urgencyOf = ({ urgency }: ClosedRow): number => (urgency === undefined ? 2 : URGENCY[urgency])
+const urgencyOf = ({ urgency }: ClosedRow): number => urgencyRankOf(urgency)
 
 /** `max`: the characters of the lines of the screen this row may fill. */
 function closedLine(row: ClosedRow, max: number): string {
@@ -317,7 +315,7 @@ function closedLine(row: ClosedRow, max: number): string {
 /**
  * The blocks as the few lines a phone shows of a notification nobody opened: the urgent rows first,
  * then the others in their order, and how many are not said. For a destination that DRAWS the
- * blocks; one that does not gets {@link notificationBlocksText}, whole.
+ * blocks; one that does not gets `notificationBlocksText`.
  */
 export function notificationBlocksClosed(
   blocks: readonly NotificationBlock[],

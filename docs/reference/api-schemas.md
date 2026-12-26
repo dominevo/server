@@ -8314,6 +8314,7 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `review?`: `string`
 - `content?`: `string`
 - `closed?`: `{ title?: string; body: string }`
+- `blocks?`: `{ blocks: ({ kind: "list"; sections: ({ title?: string; count?: number \| string; rows: {…}[] })[] })[]; left: number; more: string; body: "said" \| "own" }`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 
@@ -11289,6 +11290,7 @@ Enum: `"jwt-signing-key"`
 - `senderFace?`: `boolean`
 - `levels`: `TargetKindLevelSchema[]`
 - `format`: `NotificationFormatSchema[]`
+- `listStyle?`: `"html-table" \| "html" \| "markdown" \| "whatsapp"`
 - `clickUrl`: `boolean`
 - `sound`: `boolean`
 - `ttl`: `boolean`

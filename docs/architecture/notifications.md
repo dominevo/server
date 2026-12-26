@@ -128,6 +128,7 @@ covers:
   - packages/types/src/notification/group-posts.ts
   - packages/types/src/schemas/notification-block-list.ts
   - packages/types/src/schemas/notification-blocks.ts
+  - packages/types/src/schemas/notification-blocks-text.ts
   - packages/system/src/builtins/personal-devices/push/closed-notification.ts
   - server/backend/src/api/notify-route.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-zone-gate.ts
@@ -6460,14 +6461,46 @@ Turning a page calls nothing.
 | iPhone, iPad, Apple Watch: closed | the closed text below, from the app version that draws it all |
 | the same, opened | the blocks, drawn, with pages |
 | the app on another platform | title and whole text: it draws no content yet |
-| any other notifier | title and whole text |
+| any other notifier | title and the blocks as text of its own, see "The blocks as text" |
 | a group | each member as above; a member gets the drawing only when its push has a delivery of its own |
 | the notification history | title and whole text |
 
-The whole text is the sender's `body`, or, when that is empty, the blocks said line by line: the
+The whole text is the sender's `body`, or, when that is empty, the blocks said line by line, in their order: the
 heading, then a row a line, "• title · detail · value". It is cut at a whole line and closed with "…and N more" at
-`NOTIFICATION_BLOCKS_TEXT_MAX` characters (`POST_BODY_MAX` for a post to a group). When the drawing cannot be
+`NOTIFICATION_BLOCKS_TEXT_MAX` characters (`POST_BODY_MAX` for a post to a group; a member of a group has
+its own limit). When the drawing cannot be
 kept, the push goes with title and whole text.
+
+**The blocks as text** (planning#1614). A message without a body of the sender carries its blocks to the
+notifier (`Notification.blocks`), and `prepareNotification` writes them for that destination: one
+renderer (`schemas/notification-blocks-text.ts`), the style its descriptor names
+(`TargetKindCaps.listStyle`), its limit. No adapter writes a list. A kind whose `format` holds neither
+`html` nor `markdown` gets plain text whatever style it names.
+
+| Destination | Style | Limit |
+| --- | --- | --- |
+| email | the html part a table with inline styles, the text part plain | 100 000 characters a part, ours |
+| Telegram | HTML, section titles bold | 4 096 characters, 1 024 as the caption of a file |
+| Discord | Markdown, section titles bold | 2 000 characters |
+| WhatsApp | its own bold | 4 096 characters, ours, 1 024 as a caption |
+| Pushover | plain | 1 024 characters |
+| ntfy | plain | 4 096 bytes |
+| Gotify | plain | 4 096 characters, ours |
+| Home Assistant app | plain | 3 500 characters, ours |
+| Zentik | plain | none |
+| webhook | plain, and the blocks as data (`blocks`, `blocksRowsLeftOut`) | none |
+
+- **Plain text says what matters first**: the section with the most urgent row, and in it `danger`, then
+  `warning`. The other styles keep the sender's order.
+- **A cut falls between two rows**, and the last line is "…and N more", N being every row left out. The
+  line is inside the limit, no tag or marker stays open, and what escaping adds counts. When not even
+  one row fits, the first one is said as far as it goes.
+- **Every text of a row is escaped, and is one line.** WhatsApp has no escape: `*`, `_`, `~` and the
+  backtick become characters that look like them.
+- **A title and a link sent inside the text** (Telegram, WhatsApp) are taken off the limit (`blocksLimit`).
+- **The sender's own body wins** and is sent as it is; the webhook still gets the data.
+- `NOTIFICATION_BLOCKS_CARRIED_MAX` bounds the blocks a message carries: past it rows are dropped, the
+  urgent ones last of all, and still counted in N.
 
 **The icon.** A post to a group carries the group's face. A raise carries the raising app's icon and
 name (`apps.faceOf`, `raise/raised-face.ts`), except inside a group, whose own face wins. A face that is
@@ -6534,7 +6567,7 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | Constant | Value | What it bounds |
 | --- | --- | --- |
 | `POST_TITLE_MAX` | 120 | characters of a post's title |
-| `POST_BODY_MAX` | 1 000 | characters of a post's body, and of blocks said as text for a group |
+| `POST_BODY_MAX` | 1 000 | characters of a post's body, and of its blocks said as text in the history of posts |
 | `GROUP_SEND_BURST` | 5 | posts one group takes in a row |
 | `GROUP_SEND_REFILL_MS` | 6 000 | ms until the group takes one more |
 | `SENDER_SEND_BURST` | 20 | posts one sender makes in a row, over every group |
@@ -6545,7 +6578,7 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | `RAISE_TARGET_WINDOW_MAX` | 10 | the same, to one target |
 | `RAISE_TARGET_DAY_MAX` | 60 | notifications of one addon due at one target in 24 h |
 | `RAISE_PENDING_MAX` | 200 | notifications of one addon waiting at once |
-| `RAISE_PENDING_CONTENT_MAX_BYTES` | 4 194 304 | bytes of drawing in them |
+| `RAISE_PENDING_CONTENT_MAX_BYTES` | 4 194 304 | bytes of drawing and of blocks in them |
 | `NOTIFICATION_RAISE_MAX_CHOICES` | 3 | buttons |
 | `NOTIFICATION_RAISE_MAX_SUBJECT_IDS` | 50 | ids of a `subject` |
 | `NOTIFICATION_MAX_BLOCKS` | 4 | blocks in one notification |
@@ -6559,7 +6592,8 @@ Read from the constants by the spec. The two allowances of the addon door count 
 | `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` | 200 | rows drawn of one list |
 | `NOTIFICATION_CONTENT_MAX_BYTES` | 65 536 | bytes of the whole drawing |
 | `NOTIFICATION_BLOCK_MAX_ROWS_PER_PAGE` | 6 | rows of one page |
-| `NOTIFICATION_BLOCKS_TEXT_MAX` | 2 000 | characters of blocks said as text |
+| `NOTIFICATION_BLOCKS_TEXT_MAX` | 2 000 | characters of blocks said as text in the history and in the app |
+| `NOTIFICATION_BLOCKS_CARRIED_MAX` | 100 000 | characters of the blocks a message carries to a notifier |
 | `NOTIFICATION_CLOSED_LINES` | 4 | lines of the closed text |
 | `NOTIFICATION_CLOSED_LINE_MAX` | 36 | characters of one of them; few rows run on into the free lines, and the only `danger` row, when it has a `brief`, takes a second line in place of a row after it |
 | `CONTENT_SET_POSTS_MAX` | 100 | drawings of group posts kept, apart from the centre's 500 |
