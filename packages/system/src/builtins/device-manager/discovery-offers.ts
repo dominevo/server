@@ -7,7 +7,8 @@
  *  - what ANOTHER addon already added is shown as added and refused at the door;
  *  - where it would go is the owner rule's own answer (D1256), asked without any effect.
  *
- * A read that fails hides nothing and refuses nothing: the door still has the owner rule behind it.
+ * A read that fails hides nothing and refuses nothing, unless the identity index proves by itself that
+ * the device is another addon's: the door still has the owner rule behind it.
  * Two addons adding one device at the same time wait for each other ({@link DiscoveryOffers.adding}).
  */
 import {
@@ -22,7 +23,11 @@ import {
   userError,
 } from '@dominevo/types'
 import type { DeviceOwners, OwnerIntegration } from './device-owner.js'
-import { type DiscoveryProposalStore, untypedIntegrationOf } from './discovery-proposal-store.js'
+import {
+  type DiscoveryProposalStore,
+  proposalId,
+  untypedIntegrationOf,
+} from './discovery-proposal-store.js'
 import { type Find, type RunningAdd, RunningAdds } from './running-adds.js'
 import { type DeclaredDevice, isOf, provesSame, SameDevices } from './same-device.js'
 
@@ -62,7 +67,7 @@ const UNDECIDED: DiscoveryTarget = { kind: 'undecided' }
 /** How long an add waits for another addon that is adding the same device. */
 const WAIT_FOR_OTHER_ADD_MS = 30_000
 
-/** Reads of the devices before one the index knows is taken as not readable. */
+/** Reads of the devices before one the index knows is taken as not there, or not readable. */
 const MOST_READS = 3
 
 /**
@@ -77,7 +82,8 @@ function isOutdated(candidate: Candidate): boolean {
 /** What the hub had to be asked for. */
 interface HubState {
   readonly stored: readonly DiscoveryProposal[]
-  readonly devices: readonly HubDevice[]
+  /** Null: not read. */
+  readonly devices: readonly HubDevice[] | null
   readonly origins: ReadonlySet<string>
   readonly integrations: readonly OwnerIntegration[]
 }
@@ -123,7 +129,7 @@ export class OfferJudge {
   }
 
   private ownDevice(find: Find): HubDevice | null {
-    return this.hub.devices.find((device) => isOf(find, device)) ?? null
+    return this.hub.devices?.find((device) => isOf(find, device)) ?? null
   }
 
   /** Null: the integration named does not exist, or is not one of the addon. */
@@ -154,7 +160,7 @@ export class OfferJudge {
 
   addedAs(find: Find): DiscoveryAddedAs | null {
     const deviceId = this.deviceOf(find)
-    const device = this.hub.devices.find((d) => d.deviceId === deviceId)
+    const device = this.hub.devices?.find((d) => d.deviceId === deviceId)
     if (device === undefined) return null
     const integration = this.hub.integrations.find((i) => i.id === device.integrationId)
     return { deviceId: device.deviceId, name: device.name, integration: integration?.name ?? null }
@@ -163,7 +169,13 @@ export class OfferJudge {
   /** The index knows it as a device of another addon that was not among the devices when they were read. */
   isNewer(find: Find): boolean {
     const deviceId = this.deviceOf(find)
-    return deviceId !== null && !this.hub.devices.some((d) => d.deviceId === deviceId)
+    return deviceId !== null && !this.hub.devices?.some((d) => d.deviceId === deviceId)
+  }
+
+  /** The index proves that another addon has it, and the devices, which would name it, were not read. */
+  isUnreadDevice(find: Find): boolean {
+    const { devices, same } = this.hub
+    return devices === null && same.viewOf(find).deviceId === null && this.deviceOf(find) !== null
   }
 
   /**
@@ -184,8 +196,17 @@ export class OfferJudge {
   }
 }
 
+/** What became of a find. */
+interface NewDevice {
+  readonly find: Find
+  readonly deviceId: number
+}
+
 export class DiscoveryOffers {
   private readonly adds = new RunningAdds()
+
+  /** The links to a new device that could not be written, by proposal id. */
+  private readonly unlinked = new Map<string, NewDevice>()
 
   constructor(private readonly deps: DiscoveryOffersDeps) {}
 
@@ -333,6 +354,7 @@ export class DiscoveryOffers {
       }
       // Added while the devices were being read: read them again, to name it.
       if (judge.isNewer(find) && reads < MOST_READS) continue
+      if (judge.isUnreadDevice(find)) this.refuseUnread(find)
       const addedAs = judge.addedAs(find)
       if (addedAs !== null) this.refuseAdded(find, addedAs)
       return this.adds.open(find)
@@ -349,6 +371,16 @@ export class DiscoveryOffers {
     )
   }
 
+  private refuseUnread({ addonId, candidate }: Find): never {
+    const { stableId, suggestedName: device } = candidate
+    this.refused(addonId, stableId, 'another addon has it, and the devices could not be read')
+    throw userError(
+      'system.discovery-devices-unread',
+      { device },
+      `"${device}" seems to be added already, but the list of devices could not be read. Try again in a moment.`,
+    )
+  }
+
   private refuseAdded({ addonId, candidate }: Find, addedAs: DiscoveryAddedAs): never {
     this.refused(addonId, candidate.stableId, `it is device ${addedAs.deviceId} already`)
     const { name, integration } = addedAs
@@ -360,12 +392,17 @@ export class DiscoveryOffers {
     )
   }
 
-  /** The device is there whatever happens here: a link that is not written is made by the next sweep. */
-  private async link({ addonId, candidate }: Find, deviceId: number): Promise<void> {
+  /** The device is there whatever happens here: a link that is not written is tried again. */
+  private async link(find: Find, deviceId: number): Promise<void> {
+    const { addonId, candidate } = find
+    const id = proposalId(addonId, candidate.stableId)
     try {
       await this.deps.store.linkTo(addonId, candidate.stableId, deviceId)
+      this.unlinked.delete(id)
     } catch (err) {
-      this.deps.logger.warn('discovery: the proposal of a new device was not linked to it', {
+      const level = this.unlinked.has(id) ? 'debug' : 'warn'
+      this.unlinked.set(id, { find, deviceId })
+      this.deps.logger[level]('discovery: the proposal of a new device was not linked to it', {
         tags: { deviceId, addonId },
         meta: { stableId: candidate.stableId, error: errMsg(err) },
       })
@@ -374,7 +411,7 @@ export class DiscoveryOffers {
 
   private async ask(stored: readonly DiscoveryProposal[]): Promise<HubState> {
     const [devices, origins, integrations] = await Promise.all([
-      this.read('devices', this.deps.devices, []),
+      this.read<readonly HubDevice[] | null>('devices', this.deps.devices, null),
       this.read('integration origins', this.deps.originStableIds, new Set<string>()),
       this.read('integrations', this.deps.integrations, []),
     ])
@@ -391,7 +428,8 @@ export class DiscoveryOffers {
     })
   }
 
-  private stored(): Promise<readonly DiscoveryProposal[]> {
+  private async stored(): Promise<readonly DiscoveryProposal[]> {
+    for (const { find, deviceId } of [...this.unlinked.values()]) await this.link(find, deviceId)
     return this.read('proposals', () => this.deps.store.listReadable(), [])
   }
 

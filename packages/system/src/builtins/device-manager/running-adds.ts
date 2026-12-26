@@ -3,8 +3,8 @@
  *
  * Two addons can find one camera. Whether another addon already has it is read from what the devices
  * declared, and a new device declares nothing until it connects: so an add is known here from before
- * its addon is asked, and what discovery read of it stands in for the device until it speaks for
- * itself. In memory only: it bridges that gap, it is not a second record of what a device is.
+ * its addon is asked, and what discovery read of it stands in for the device until it declares its
+ * MAC. In memory only: it bridges that gap, it is not a second record of what a device is.
  */
 import type { DeviceIdentifiers, DiscoveryProposal } from '@dominevo/types'
 import type { DeclaredDevice } from './same-device.js'
@@ -55,17 +55,24 @@ export class RunningAdds {
     return [...this.adds].filter(([, since]) => since > oldest).map(([add]) => add)
   }
 
-  /** The devices, each with what it declared; what discovery read of it until it declares anything. */
+  /**
+   * The devices, each with what it declared. Until that has a MAC, what discovery read of it fills in
+   * the kinds it lacks: a camera whose network settings were not read says only its serial number.
+   */
   complete(devices: readonly DeclaredDevice[]): readonly DeclaredDevice[] {
     if (this.readAtAdd.size === 0) return devices
-    const silent = new Set(devices.filter((d) => d.identifiers === null).map((d) => d.deviceId))
+    const partial = new Set(
+      devices.filter((d) => d.identifiers?.mac === undefined).map((d) => d.deviceId),
+    )
     for (const deviceId of [...this.readAtAdd.keys()]) {
       // It speaks for itself now, or it is gone.
-      if (!silent.has(deviceId)) this.readAtAdd.delete(deviceId)
+      if (!partial.has(deviceId)) this.readAtAdd.delete(deviceId)
     }
-    return devices.map((device) => ({
-      ...device,
-      identifiers: device.identifiers ?? this.readAtAdd.get(device.deviceId) ?? null,
-    }))
+    return devices.map((device) => {
+      const read = this.readAtAdd.get(device.deviceId)
+      return read === undefined
+        ? device
+        : { ...device, identifiers: { ...read, ...device.identifiers } }
+    })
   }
 }

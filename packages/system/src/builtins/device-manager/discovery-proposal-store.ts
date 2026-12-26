@@ -72,6 +72,19 @@ export function proposalId(addonId: string, stableId: string): string {
   return `${addonId}::${stableId}`
 }
 
+/** `now`, with the device `before` was linked to, unless another device answers at its address now. */
+function linkedAs(now: CandidateOf, before: CandidateOf): CandidateOf {
+  const { onboardedDeviceId } = before
+  if (now.onboardedDeviceId !== undefined || onboardedDeviceId === undefined) return now
+  return hasAnotherMac(now, before) ? now : { ...now, onboardedDeviceId }
+}
+
+function hasAnotherMac(x: CandidateOf, y: CandidateOf): boolean {
+  const [one, other] = [x.identifiers?.mac, y.identifiers?.mac]
+  if (one === undefined || other === undefined) return false
+  return !one.some((mac) => other.some(({ value }) => value === mac.value))
+}
+
 export class DiscoveryProposalStore {
   /** Proposals already reported unofferable: the UI polls the list, so each is named once. */
   private readonly reportedUnofferable = new Set<string>()
@@ -90,7 +103,8 @@ export class DiscoveryProposalStore {
 
   /**
    * Record what a provider classified. Returns how many proposals are NEW. One the provider already
-   * has as a device makes none; a proposal there was is told which device it is.
+   * has as a device makes none; a proposal there was is told which device it is, and keeps that when
+   * what was found now does not say: it may have been looked at before the device was added.
    */
   async observe(addonId: string, candidates: readonly CandidateOf[]): Promise<number> {
     const at = this.now()
@@ -110,7 +124,7 @@ export class DiscoveryProposalStore {
         at,
         data: {
           addonId,
-          candidate,
+          candidate: existing === null ? candidate : linkedAs(candidate, existing.data.candidate),
           firstSeenAt: existing?.data.firstSeenAt ?? at,
           lastSeenAt: at,
           dismissed: existing?.data.dismissed ?? false,

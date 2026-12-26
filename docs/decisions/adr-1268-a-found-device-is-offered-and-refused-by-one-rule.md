@@ -35,12 +35,14 @@ out of the lists.
 
 Two addons adding one device take turns. An add is known before its addon is asked; another add that may be of the
 same device waits for it, up to 30 seconds, and is then judged again or refused as "being added". Adds of other
-devices do not wait. What discovery read of the new device stands in for it until it declares its own identifiers,
-and is dropped when the add fails or the device is removed.
+devices do not wait. Until the new device declares a MAC, what discovery read of it fills in the identifiers it has
+not declared; that is dropped when the add fails or the device is removed.
 
 An addon may store a device under another id than it finds it by (`host-<ip>`, then `mac-<mac>`). The stored find is
 linked to its device by `onboardedDeviceId`, at the add or by the next sweep that names it. Without the link one
-addon would seem to have two devices that fit, and that proves nothing.
+addon would seem to have two devices that fit, and that proves nothing. A link that cannot be written is tried again
+before the next scan or add is judged. A sweep that does not name the device keeps the link, unless it found another
+MAC at that address.
 
 A find that names no integration is offered in the tab of every integration of its addon that is on, and is added to
 the one it is added from; outside a tab it goes to the default one.
@@ -61,11 +63,13 @@ offered. Dismissed devices are not in a scan's answer for any caller until they 
 adoption provider are not compared with other addons. A manual add (`createDevice`) into a named integration that
 is off is still obeyed (D1256).
 
-A read that fails hides nothing and refuses nothing: the owner rule still stands behind the door. Inside a tab the
-find stays, with an undecided target. An addon that does not answer delays a list by at most two seconds, once: it
-is not asked again until it has answered.
+A read that fails hides nothing and refuses nothing: the owner rule still stands behind the door. The one exception
+is a device the identity index already proves to be another addon's while the devices cannot be read: the door
+answers "try again". Inside a tab the find stays, with an undecided target. An addon that does not answer delays a
+list by at most two seconds, and is not asked again until it has answered. One that always answers a little later
+than that delays every list that asks after its last answer.
 
-The stand-in for a device that has not declared anything is in memory. A provider that never declares identifiers
+The stand-in for a device that has not declared its MAC is in memory. A provider that never declares identifiers
 (Home Assistant) loses it when the hub restarts, and its device can then be added again through another addon.
 
 ## Enforcement

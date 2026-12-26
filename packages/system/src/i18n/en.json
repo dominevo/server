@@ -224,6 +224,7 @@
   "system.device-already-owned": "\"{device}\" already belongs to the integration \"{integration}\".",
   "system.device-already-added": "This device is already added as {device}.",
   "system.device-being-added": "\"{device}\" is being added through another integration right now. Try again in a moment.",
+  "system.discovery-devices-unread": "\"{device}\" seems to be added already, but the list of devices could not be read. Try again in a moment.",
   "system.discovery-outdated": "\"{device}\" was found by an addon that is too old for this hub. Update the addon and scan again.",
   "system.discovery-other-integration": "\"{device}\" was found through another integration and can be added to that one only.",
   "system.device-owner-follows-parent": "\"{device}\" is part of \"{parent}\" and always has the same integration. Move \"{parent}\" instead.",

@@ -372,7 +372,7 @@ describe('an addon with several integrations', () => {
 })
 
 describe('an addon that does not answer', () => {
-  it('delays the list once, and never again while that answer is missing', async () => {
+  it('delays one list, and no other while that answer is missing', async () => {
     const w = await world()
     w.cast.tvs = [found('tv')]
     await sweep(w)
@@ -434,6 +434,18 @@ describe('two addons adding one device', () => {
     const stamped = { deviceId: id, identifiers: other, callerAddonId: CAST }
     await w.h.provider.setIdentifiers(stamped)
     expect(await refusalOf(add(w, HOUSE, 'lamp'))).toBeNull()
+  })
+
+  it.each([
+    ['its address only', { ip: HOST }],
+    ['a serial number only', { serial: { manufacturer: 'acme', serial: 'SN1' } }],
+  ])('what was read of it stays beside %s, until it says its MAC', async (_what, declared) => {
+    const w = await both()
+    const { id } = await add(w, CAST, 'tv')
+    const { identifiers } = normaliseIdentifiers(declared)
+    const stamped = { deviceId: id, identifiers, callerAddonId: CAST }
+    await w.h.provider.setIdentifiers(stamped)
+    expect(await refusalOf(add(w, HOUSE, 'lamp'))).toBe('system.device-already-added')
   })
 
   it('one that could not be added is in nobody’s way', async () => {
@@ -555,6 +567,21 @@ describe('an addon that stores its device under another id than it found it', ()
     expect(await listed(w)).toEqual([])
     const run = w.h.provider.adoptDevice({ addonId: HOUSE, candidate: lamp })
     expect(await refusalOf(run)).toBe('system.device-already-added')
+  })
+
+  it('a sweep that looked before the add and writes after it does not undo the link', async () => {
+    const w = await added()
+    await sweep(w)
+    expect(await listed(w)).toEqual([])
+    const run = w.h.provider.adoptDevice({ addonId: HOUSE, candidate: lamp })
+    expect(await refusalOf(run)).toBe('system.device-already-added')
+  })
+
+  it('a sweep that finds another device at its old address offers that one', async () => {
+    const w = await added()
+    w.cast.tvs = [found('host-1', { identifiers: identity('02:00:5e:10:00:09') })]
+    await sweep(w)
+    expect(await listed(w)).toMatchObject([{ candidate: { stableId: 'host-1' }, addedAs: null }])
   })
 
   it('its own addon may add it again, whoever else has it', async () => {
