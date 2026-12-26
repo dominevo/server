@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
+- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
+- The device page is told the device's faults and since when it is offline; a time that is not known is left out
+- Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
+- A person who is not an administrator no longer sees, in a device's history, words learned from other devices; places and presence are shown to their owner and administrators only, and free text to administrators only.
+- A history chart with too many points for its period no longer starts with a line drawn from an older value, and the hub logs which device was cut
+- The first bar of an energy chart with too many points shows the growth since the bar before it, not 0
+- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done: the remaining steps of an action that does it do not run
+- A device tile, the watch included, says why an alarm was not armed instead of a plain not possible
+
 ## [0.1.222] - 2026-12-26
 
 ### Added
@@ -30,18 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - POST /api/notify takes blocks, a list the app draws; the body may then be left out
 - Log lines about a refused request name the addon's plane only, never the token in the address
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
-### Changed
-
-- People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
-- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
-- The device page is told the device's faults and since when it is offline; a time that is not known is left out
-- Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
-- A person who is not an administrator no longer sees, in a device's history, words learned from other devices; places and presence are shown to their owner and administrators only, and free text to administrators only.
-- A history chart with too many points for its period no longer starts with a line drawn from an older value, and the hub logs which device was cut
-- The first bar of an energy chart with too many points shows the growth since the bar before it, not 0
-- An alarm notification too large for a phone keeps Disarm as its last button (#1550)
-- Arming the alarm in a mode outside its schedule now fails and says that nothing was armed, instead of answering done: the remaining steps of an action that does it do not run
-- A device tile, the watch included, says why an alarm was not armed instead of a plain not possible
 
 ## [0.1.220] - 2026-12-25
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
+- The device hero states the device's faults and since when it is offline; a time that is not known is left out
+- The device hero says which movements of a garage, a gate and a door need a confirmation, its position and tilt included
+- Device history says when the words of a series are kept for administrators (wordsWithheld)
+- An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
+- A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
+
 ## [0.1.152] - 2026-12-26
 
 ### Added
@@ -22,9 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-### Added
-
-- An alarm button says which mode the alarm was in when its notification was sent (#1550)
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
 
 ### Changed
@@ -32,15 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
-### Changed
-
-- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
-- The device hero states the device's faults and since when it is offline; a time that is not known is left out
-- The device hero says which movements of a garage, a gate and a door need a confirmation, its position and tilt included
-- Device history says when the words of a series are kept for administrators (wordsWithheld)
-- An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
-- An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
-- A device tile says why an alarm was not armed: outside its schedule, changed in the meantime, or something open
 
 ## [0.1.150] - 2026-12-25
 

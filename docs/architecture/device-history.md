@@ -472,10 +472,12 @@ happened.
   `deviceTiles.readValues` with `today: true` answers `today: { min, max, date,
   timeZone }`, the day of the hub's zone from its midnight
   (`server/backend/src/device-tiles/today-extremes.ts`). The hub asks the
-  provider of `device-history` itself, not its router, so the admin tier of
-  `query` does not apply: an ordinary person, a phone and a Watch get the two
-  numbers with no access to the history, but only for a field `readValues` has
-  just answered to that same person. An item outside their reach answers like a
+  provider of `device-history` itself, not its router, and passes on who asks:
+  the router's check that the device was granted is not on this path, because
+  `readValues` has already made its own, while the limits of "What a person is
+  answered" still apply. An ordinary person, a phone and a Watch get the two
+  numbers of a field `readValues` has just answered to that same person, and
+  nothing else of the history. An item outside their reach answers like a
   device that does not exist, and the history is not asked. Positions are
   refused by name.
   - Only changes are stored, so the value in force at midnight counts: with it,

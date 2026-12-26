@@ -7,18 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.113] - 2026-12-26
-
-### Changed
-
-- Generated hooks for the icon and name of an app, and for keeping the content of a notification
-- Hooks for a film's stream: open, keep and close
 ### Changed
 
 - On device pages and in lists every movement of a garage, a gate and a door asks first, sliders included; a no sends nothing, and Stop is immediate. On a dashboard tile a garage and a gate ask, a door does not
 - A confirmation names the device and what it is about to do, for example Open Garage door?
 - A history chart with too many points for its period says that only the most recent part is drawn
 - A history chart whose values only an administrator can read says so
+
+## [0.1.113] - 2026-12-26
+
+### Changed
+
+- Generated hooks for the icon and name of an app, and for keeping the content of a notification
+- Hooks for a film's stream: open, keep and close
 
 ## [0.1.112] - 2026-12-25
 

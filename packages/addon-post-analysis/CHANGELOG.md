@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, the remaining steps of that action or automation do not run, and the Alarm page of the app says that nothing was armed
+- Arming outside a mode's schedule while its siren is due to end disarmed says that nothing was armed
+
 ## [0.1.100] - 2026-12-26
 
 ### Added
@@ -24,21 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A camera can keep part of its picture out of the alarm: a detection in an excluded alarm zone triggers nothing, and it triggers as soon as the subject walks out.
-### Added
-
-- A camera can keep part of its picture out of the alarm: a detection in an excluded alarm zone triggers nothing, and it triggers as soon as the subject walks out.
-- Every alarm notification offers the other alarm modes; changing the mode of an alarm that is not disarmed asks for the unlocked phone, and a tap on the mode it is already in changes nothing and says so (#1550)
 
 ### Changed
 
 - Summaries, grouped notifications and updates are drawn as lists, updates with a section per node; a notification an app raises carries the app's icon
 - A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
 - A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
-- A notification button that asks for an alarm mode outside its schedule says that nothing was armed instead of answering done (#1622)
-- Of two arms asked close together the last one asked wins, and a disarm or a trigger that lands while the openings are being read is no longer undone by the arm (#1550)
-- An arm dropped because the alarm changed while the openings were read closes no cover and locks no door (#1550)
-- Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, the remaining steps of that action or automation do not run, and the Alarm page of the app says that nothing was armed
-- Arming outside a mode's schedule while its siren is due to end disarmed says that nothing was armed
 
 ## [0.1.98] - 2026-12-25
 
