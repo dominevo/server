@@ -7,12 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.102] - 2026-12-26
-
 ### Changed
 
-- A list an addon sends without a text of its own reaches email, chat and push notifiers row by row in their own format, not as one text cut for all of them
-- The default length of an AI description for a Zentik target is 12 words, for the 500 characters that service takes
 - In the Notifications app, people who are not administrators see, add, change, test and delete their own notifiers instead of getting an error
 - The Notifications app offers a person only the device types they may add, and shows what an administrator set as such
 - The Notifications app asks for a device's saved passwords again when its account or recipient changes
@@ -29,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: everybody can create, change and delete their own notification groups, not administrators alone
 - Notifications app: an image address you are typing, or a file you are choosing, is kept while the group is being created
 - Notifications app: a notification you delete no longer comes back when the list refreshes at the same moment
+
+## [0.1.102] - 2026-12-26
+
+### Changed
+
+- A list an addon sends without a text of its own reaches email, chat and push notifiers row by row in their own format, not as one text cut for all of them
+- The default length of an AI description for a Zentik target is 12 words, for the 500 characters that service takes
 
 ## [0.1.101] - 2026-12-26
 

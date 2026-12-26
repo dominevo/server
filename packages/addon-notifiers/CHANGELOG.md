@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Each notifier type says whether a person may add it themselves; types with a free address are for administrators
+
 ## [0.1.15] - 2026-12-26
 
 ### Changed
@@ -17,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A text longer than 500 characters reaches Zentik cut at 500: the service refused the whole message before
 - A notification with an uploaded picture reaches ntfy when its text has line breaks or letters outside ASCII
-- Each notifier type says whether a person may add it themselves; types with a free address are for administrators
 
 ## [0.1.14] - 2026-12-26
 

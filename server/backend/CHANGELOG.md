@@ -7,15 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.224] - 2026-12-26
-
-### Added
-
-- The sign-in audit names the session a one-time code opened, and records a passkey an administrator adds for a user.
-
 ### Changed
 
-- A paired agent can no longer use the hub's functions for users, passkeys, sign-in tokens and device certificates; it can still read the user list.
 - A person who deletes something still in use is told so without the names of what uses it; only an administrator sees them
 - A stored password or key belongs to one addon, also when addons share a process. Update the agents together with the hub: until an agent is updated, addons that share a process there cannot read their stored keys; nothing has to be entered again.
 
@@ -26,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An agent can no longer change the settings of a device through an addon that runs inside the hub.
 - A function provided both by the hub and by an agent is answered by the hub, unless you chose the agent's.
 - The settings store no longer accepts the names of the storage engine's own tables, from any addon, and it refuses an input that does not match its definition.
+
+## [0.1.224] - 2026-12-26
+
+### Added
+
+- The sign-in audit names the session a one-time code opened, and records a passkey an administrator adds for a user.
+
+### Changed
+
+- A paired agent can no longer use the hub's functions for users, passkeys, sign-in tokens and device certificates; it can still read the user list.
 
 ## [0.1.223] - 2026-12-26
 

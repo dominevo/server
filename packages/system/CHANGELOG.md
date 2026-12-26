@@ -317,6 +317,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One shared list says which capabilities tell where a device was
 - The hub words an alarm arm that armed nothing in the reader's language
 - A failed step of an action that is marked to continue is logged with its device
+- A list posted to a notification group reaches each notifier of the group in that notifier's own format
 - A notification group says to its owner and to administrators whether it has a code for outside senders, without revealing the code
 - People who are not administrators can create, change and delete their own notification groups: only with their own notifiers, up to 50, and never somebody else's
 - An administrator's own personal group stays personal when it is saved on the integrations page
@@ -325,7 +326,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People who are not administrators can list, add, change, test and delete their own notifiers
 - A person who is not an administrator cannot aim a notifier at an address of their choice; a failed test gives them a fixed reason
 - A person who changes where a notifier sends types its saved passwords and tokens again; what the notifiers addon says when it fails no longer reaches a person
-- A list posted to a notification group reaches each notifier of the group in that notifier's own format
 
 ### Removed
 

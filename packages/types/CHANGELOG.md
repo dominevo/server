@@ -7,23 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.154] - 2026-12-26
-
 ### Changed
 
-- A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
 - CapCaller says when an administrator signed in themselves (interactive)
 - notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
 - A notifier kind declares what a person who is not an administrator may do with it
 - The settings store refuses a filter with a condition it does not know, instead of ignoring it
 
-### Fixed
-
-- In widgets that use the design the hub sends for a device, Open and Close of a garage door or a gate open the app and ask first instead of moving at one tap; Stop still runs at once, and the position is shown but no longer moved from there.
-
 ### Added
 
 - New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
+
+## [0.1.154] - 2026-12-26
+
+### Changed
+
+- A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
+
+### Fixed
+
+- In widgets that use the design the hub sends for a device, Open and Close of a garage door or a gate open the app and ask first instead of moving at one tap; Stop still runs at once, and the position is shown but no longer moved from there.
 
 ## [0.1.153] - 2026-12-26
 
