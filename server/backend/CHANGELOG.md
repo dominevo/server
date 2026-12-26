@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
 - A person who is not an administrator no longer sees, in a device's history, words learned from other devices; places and presence are shown to their owner and administrators only, and free text to administrators only.
 - A history chart with too many points for its period no longer starts with a line drawn from an older value, and the hub logs which device was cut
+- The first bar of an energy chart with too many points shows the growth since the bar before it, not 0
 
 ## [0.1.220] - 2026-12-25
 

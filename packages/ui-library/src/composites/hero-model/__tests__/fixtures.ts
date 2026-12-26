@@ -32,20 +32,6 @@ export const TEST_LABELS: HeroLabels = {
     tooltipReadOnly:
       'Whether the power source feeding this device is on. Your session cannot change it.',
   },
-  confirm: {
-    'off-while-running': {
-      title: 'Turn off while running?',
-      message: 'm',
-      confirm: 'Turn off',
-    },
-    unlock: {
-      title: 'Unlock?',
-      message: 'The lock will open.',
-      confirm: 'Unlock',
-    },
-    install: { title: 'Install the update?', message: 'm', confirm: 'Install' },
-    press: { title: 'Run it now?', message: 'm', confirm: 'Run' },
-  },
 }
 
 export function buildModel(

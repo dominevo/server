@@ -49,13 +49,14 @@ import {
   useMeasurementText,
 } from '../hero-model/measurement-display'
 import { TONE_CLASS } from '../hero-scene/scene-map'
+import { formatNumeric } from '../../lib/format-numeric'
 import type { DeviceItemDevice } from './helpers'
 import { useRowModel } from './row-models-context'
 
 /** What of a row's device the row value reads. */
 export type RowValueDevice = Pick<
   DeviceItemDevice,
-  'id' | 'role' | 'display' | 'sourceInfo' | 'type'
+  'id' | 'name' | 'role' | 'display' | 'sourceInfo' | 'type'
 >
 
 export interface RowMeasurementProps {
@@ -102,13 +103,20 @@ interface PendingValue {
   readonly value: number | string
 }
 
+/** What a row asks before it sends: which confirmation, and the action or value it names. */
+interface RowQuestion {
+  readonly confirm: HeroConfirm
+  readonly label: string
+  readonly value?: string
+}
+
 /** One write a row control asks for: the call, and the value to show meanwhile. */
 interface RowWrite {
   readonly call: HeroCall
   readonly controlId: string
   readonly value: number | string
   /** The question asked before it is sent; absent = none. */
-  readonly confirm?: HeroConfirm
+  readonly question?: RowQuestion
 }
 
 /** The kinds of control a row edits inline. */
@@ -204,7 +212,15 @@ function RowControl({
               call: withValue(control.call, control.valueArg, value),
               controlId: control.id,
               value,
-              ...(question === undefined ? {} : { confirm: question }),
+              ...(question === undefined
+                ? {}
+                : {
+                    question: {
+                      confirm: question,
+                      label: pickText(control.label, lang),
+                      value: `${formatNumeric(v, shown.precision)}${unit ?? ''}`,
+                    },
+                  }),
             })
           }}
         />
@@ -310,9 +326,9 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
   )
   /** The model's question; no dialog to ask it in counts as a no. */
   const ask = useCallback(
-    async (kind: HeroConfirm): Promise<boolean> => {
+    async ({ confirm: kind, ...what }: RowQuestion): Promise<boolean> => {
       if (confirm === undefined) return false
-      const copy = confirmCopy(kind, t)
+      const copy = confirmCopy(kind, t, { device: device.name, ...what })
       return confirm({
         title: copy.title,
         message: copy.message,
@@ -320,7 +336,7 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
         variant: kind === 'press' ? 'default' : 'danger',
       })
     },
-    [confirm, t],
+    [confirm, device.name, t],
   )
   const [asking, setAsking] = useState(false)
   /** Counts the refusals: a control drawn anew shows the real value again. */
@@ -336,7 +352,7 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
   )
   const write = useCallback(
     (w: RowWrite): void => {
-      const { confirm: question } = w
+      const { question } = w
       if (question === undefined) {
         put(w)
         return
@@ -351,11 +367,14 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
   const run = useCallback(
     (action: HeroAction): void => {
       void (async () => {
-        if (action.confirm !== null && !(await ask(action.confirm))) return
+        const { confirm: kind } = action
+        if (kind !== null && !(await ask({ confirm: kind, label: pickText(action.label, lang) }))) {
+          return
+        }
         await send(action.call)
       })()
     },
-    [ask, send],
+    [ask, lang, send],
   )
   if (stage.status !== 'ok') return null
   const { primary, extras, statusLine } = stage.row

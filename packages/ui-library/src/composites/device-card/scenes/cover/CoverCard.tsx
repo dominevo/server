@@ -322,8 +322,14 @@ export function CoverCard({
   const commit = (value: number): void => {
     draft.hold(value, actions.onPosition(positionOf(spec.kind, value)))
   }
-  const { canMove, refusals, ask } = useCoverQuestion(spec.secure)
-  const onTilt = canMove ? (tilt: number): void => ask(() => actions.onTilt(tilt)) : null
+  const { canMove, refusals, ask } = useCoverQuestion(spec.secure, model.common.name)
+  const onTilt = canMove
+    ? (tilt: number): void =>
+        ask(() => actions.onTilt(tilt), {
+          label: t('uiLibrary.deviceCard.cover.slats', 'Slats'),
+          value: `${String(tilt)}%`,
+        })
+    : null
   const tiltSlider =
     model.tilt === null || onTilt === null ? null : (
       <HorizontalSlider

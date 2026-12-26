@@ -13,6 +13,7 @@ import type { ControlPanelProps } from './types'
 export function CoverPanel({
   trpc,
   deviceId,
+  name,
   role,
   features,
   layout,
@@ -30,7 +31,7 @@ export function CoverPanel({
     slice: (d) => d.state.cover,
   })
   const runCommand = useDeviceCommand()
-  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role))
+  const question = useCoverQuestion(role === undefined || coverAsksBeforeMoving(role), name)
   // Gate on the slice/availability, NOT just `cap` (the proxy facade is always
   // present). A device without the cover cap bound has no slice → render nothing.
   // A bound cover with no state yet keeps its three commands (planning#1465).
@@ -57,7 +58,9 @@ export function CoverPanel({
         <CoverButton
           label={t('uiLibrary.coverPanel.open', 'Open')}
           busy={busy || !question.canMove}
-          onClick={() => question.ask(() => press(cap?.open))}
+          onClick={() =>
+            question.ask(() => press(cap?.open), { label: t('uiLibrary.coverPanel.open', 'Open') })
+          }
         >
           <ChevronUp className="h-3.5 w-3.5" />
         </CoverButton>
@@ -71,7 +74,11 @@ export function CoverPanel({
         <CoverButton
           label={t('uiLibrary.coverPanel.close', 'Close')}
           busy={busy || !question.canMove}
-          onClick={() => question.ask(() => press(cap?.close))}
+          onClick={() =>
+            question.ask(() => press(cap?.close), {
+              label: t('uiLibrary.coverPanel.close', 'Close'),
+            })
+          }
         >
           <ChevronDown className="h-3.5 w-3.5" />
         </CoverButton>
@@ -88,7 +95,11 @@ export function CoverPanel({
             value={position ?? 0}
             disabled={busy || !question.canMove}
             onCommit={(next) => {
-              if (!busy) question.ask(() => runCommand(() => cap?.setPosition({ position: next })))
+              if (busy) return
+              question.ask(() => runCommand(() => cap?.setPosition({ position: next })), {
+                label: t('uiLibrary.coverPanel.position', 'Position'),
+                value: `${String(next)}%`,
+              })
             }}
             valueLabel={(shown) => (
               <span className="tabular-nums w-8 text-right">

@@ -265,6 +265,7 @@ function TypeInlineControl({ trpc, device, InlineControl }: TypeInlineControlPro
     <InlineControl
       trpc={trpc}
       deviceId={device.id}
+      name={device.name}
       role={device.role ?? null}
       features={device.features}
     />

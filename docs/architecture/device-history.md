@@ -325,9 +325,13 @@ An administrator, and an addon's own call (no caller), read everything. Anyone e
   the key, so `auto` picks a coarser tier sooner, and `truncated` says when it was cut.
 
 A cut read is never drawn as the whole period: the addon logs it (`a read was cut to its
-newest points`, tagged with the device), the series carry no `before` (the value held
-before the window is not the one held into the first point given), and every chart says
-that only the most recent part is drawn.
+newest points`, tagged with the device, or with `forNodeId` for a node's series), and the
+series carry no `before` (the value held before the window is not the one held into the
+first point given). A counter's first bucket grows from the bucket the cut left out; when
+that one holds no reading its `delta` is `null`, never 0. The charts of a device's History
+page and its lanes (`HistoryChart`, `HistoryLanes`) and the app's chart cards say that only
+the most recent part is drawn. The smaller readers do not look at `truncated`: the
+day series, the reading history, the energy of the day and the sensor trend.
 
 `query` with `resolution: 'auto'` picks the finest tier whose retention covers
 `from` and whose point count fits `maxPoints` (a rollup tier by

@@ -1,4 +1,4 @@
-import { DeviceType } from '@dominevo/types'
+import { DEVICE_HISTORY_ENERGY_KEY, DeviceType } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Harness, T0, makeHarness } from '../../__tests__/support/harness.js'
 import type { RollupRow } from '../../rollup/rollup-math.js'
@@ -152,6 +152,41 @@ describe('auto resolution', () => {
     const whole = await query({ from: T0 - 1100 * DAY_MS, maxPoints: 1200 })
     expect(whole.truncated).toBe(false)
     expect(whole.series[0]?.before).toMatchObject({ value: 50 })
+  })
+})
+
+describe('the first bucket of a cut read', () => {
+  const METER = 'cap:power-meter.energy'
+  const day = (seriesId: number, back: number, last: number | null): RollupRow => ({
+    ...row(seriesId, T0 - back * DAY_MS, last ?? 0),
+    samples: last === null ? 0 : 1,
+    last,
+  })
+  /** One reading a day; the window starts after the 1000, the cut leaves 5010, 5020, 5030. */
+  const deltas = async (key: string, dropped: number | null) => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const s = await h.runtime.registry.ensure(METER, SUBJECT, '', T0 - 400 * DAY_MS)
+    await h.runtime.store.upsertRollups('1d', [
+      day(s.id, 9, 1000),
+      day(s.id, 4, dropped),
+      day(s.id, 3, 5010),
+      day(s.id, 2, 5020),
+      day(s.id, 1, 5030),
+    ])
+    const out = await query({ key, from: T0 - 5 * DAY_MS, resolution: '1d', maxPoints: 3 })
+    expect(out.truncated).toBe(true)
+    return out.series[0]?.points.map((p) => p.delta)
+  }
+
+  it.each([
+    DEVICE_HISTORY_ENERGY_KEY,
+    METER,
+  ])('%s grows from the bucket the cut left out', async (key) => {
+    expect(await deltas(key, 5000)).toEqual([10, 10, 10])
+  })
+
+  it('is not known when that bucket holds no reading, never 0', async () => {
+    expect(await deltas(DEVICE_HISTORY_ENERGY_KEY, null)).toEqual([null, 10, 10])
   })
 })
 

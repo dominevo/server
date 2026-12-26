@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API page lists the film conversion methods under Media
 ### Changed
 
-- Every movement of a garage, a gate and a door asks first, also from a list row; Stop is immediate
+- On device pages and in lists every movement of a garage, a gate and a door asks first; Stop is immediate. On a dashboard tile a garage and a gate ask, a door does not
+- A confirmation names the device and what it is about to do, for example Open Garage door?
 - A history chart with too many points for its period says that only the most recent part is drawn
 
 ## [0.1.178] - 2026-12-25

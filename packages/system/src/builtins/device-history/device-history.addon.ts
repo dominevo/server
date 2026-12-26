@@ -80,6 +80,9 @@ export interface DeviceHistoryConfig extends Record<string, unknown> {
   transitionDays: number
 }
 
+/** Whose series a read was about: a device, or a node by its id. */
+type ReadSubject = { readonly deviceId: number } | { readonly forNodeId: string }
+
 const DEFAULT_CONFIG: DeviceHistoryConfig = {
   rawDays: DEFAULT_RETENTION.rawDays,
   rawDiscreteDays: DEFAULT_RETENTION.rawDiscreteDays,
@@ -237,14 +240,15 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
 
   /** A read too long for its points answers its newest part only (`truncated`): said once per read. */
   private logCutRead(
-    deviceId: number,
+    read: ReadSubject,
     asked: { readonly key: string; readonly maxPoints: number },
     result: DeviceHistoryQueryResult,
   ): void {
     if (!result.truncated) return
     this.ctx.logger.info('device-history: a read was cut to its newest points', {
-      tags: { deviceId },
+      ...('deviceId' in read ? { tags: { deviceId: read.deviceId } } : {}),
       meta: {
+        ...('deviceId' in read ? {} : { forNodeId: read.forNodeId }),
         key: asked.key,
         resolution: result.resolution,
         maxPoints: asked.maxPoints,
@@ -280,21 +284,24 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
           forPerson: isPerson(caller),
           ...(cut === null ? {} : { notBefore: cut }),
         })
-        this.logCutRead(deviceId, window, result)
+        this.logCutRead({ deviceId }, window, result)
         return result
       },
-      queryNode: async ({ forNodeId, ...window }) =>
-        this.requireRuntime().query.query({
+      queryNode: async ({ forNodeId, ...window }) => {
+        const result = await this.requireRuntime().query.query({
           ...window,
           subject: { kind: 'node', nodeId: forNodeId },
-        }),
+        })
+        this.logCutRead({ forNodeId }, window, result)
+        return result
+      },
       queryMany: async (input) => {
         const results = await this.requireRuntime().query.queryMany(input)
         input.items.forEach((item, i) => {
           const entry = results[i]
-          if (!('deviceId' in item) || entry?.ok !== true) return
+          if (entry?.ok !== true) return
           this.logCutRead(
-            item.deviceId,
+            'deviceId' in item ? { deviceId: item.deviceId } : { forNodeId: item.forNodeId },
             { key: item.key, maxPoints: input.maxPoints },
             entry.result,
           )

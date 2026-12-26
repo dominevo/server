@@ -1,4 +1,5 @@
 import type { HeroConfirm } from '@dominevo/types'
+import type { UiTextFn } from '../../contexts/ui-text'
 
 /**
  * The words of the confirmation an action asks first (`HeroAction.confirm`): the keys the
@@ -43,14 +44,46 @@ const CONFIRM_COPY: Readonly<
 }
 // i18n-ignore-end
 
-export function confirmCopy(
-  kind: HeroConfirm,
-  t: (key: string, fallback: string) => string,
-): { readonly title: string; readonly message: string; readonly confirm: string } {
+/** What is asked about: the action's own word, and the device when the caller knows its name. */
+export interface ConfirmSubject {
+  readonly device?: string
+  readonly label: string
+  /** The value a slider sets, with its unit; absent = an action that takes none. */
+  readonly value?: string
+}
+
+export interface ConfirmCopy {
+  readonly title: string
+  readonly message: string
+  readonly confirm: string
+}
+
+/** Names the device and the action ("Open Garage door?"); the plain words when no device is known. */
+export function confirmCopy(kind: HeroConfirm, t: UiTextFn, subject: ConfirmSubject): ConfirmCopy {
   const copy = CONFIRM_COPY[kind]
-  return {
-    title: t(`${copy.key}.title`, copy.title),
-    message: t(`${copy.key}.message`, copy.message),
-    confirm: t(`${copy.key}.confirm`, copy.confirm),
+  const { device, label, value } = subject
+  const message = t(`${copy.key}.message`, copy.message)
+  if (device === undefined || device === '') {
+    return {
+      title: t(`${copy.key}.title`, copy.title),
+      message,
+      confirm: t(`${copy.key}.confirm`, copy.confirm),
+    }
   }
+  if (value !== undefined) {
+    return {
+      title: t('deviceHero.model.confirm.set.title', '{{device}}: {{label}} {{value}}?', {
+        device,
+        label,
+        value,
+      }),
+      message,
+      confirm: t('deviceHero.model.confirm.set.confirm', 'Set'),
+    }
+  }
+  const title =
+    kind === 'press'
+      ? t('deviceHero.model.confirm.press.named', '{{label}} {{device}}?', { device, label })
+      : t('deviceHero.model.confirm.named', '{{device}}: {{label}}?', { device, label })
+  return { title, message, confirm: label }
 }

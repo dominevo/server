@@ -78,6 +78,8 @@ export { coverHighlight } from './cover-inline'
 export interface DeviceControlProps {
   readonly trpc: UseDeviceProxyTrpc
   readonly deviceId: number
+  /** The device's name, said in the question a cover asks. Left out, the question names nothing. */
+  readonly name?: string
   /** The device's role (`null`: it has none). Left out, a cover asks before it moves. */
   readonly role?: string | null
   readonly features: readonly string[] | undefined
