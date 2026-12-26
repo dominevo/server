@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The review picture is sent at the width the Watch asks for instead of the full camera frame, so it opens on a slow link
+
 ## [0.1.104] - 2026-12-26
 
 ### Added

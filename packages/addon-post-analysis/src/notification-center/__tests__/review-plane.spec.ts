@@ -3,18 +3,25 @@
  * `GET review/<dlv>/frame` serves the clean frame, `POST review/<dlv>` answers boxes.
  *
  * Disarm: skip the camera-access check -> the 403 cases fail; put the track id in the JSON -> the
- * "no track id" case fails; answer a box without the set lock -> review-answers.spec fails.
+ * "no track id" case fails; answer a box without the set lock -> review-answers.spec fails; send the frame whatever
+ * `?w=` says -> "a picture no wider than asked" fails; end the body without waiting for the socket ->
+ * "a reader that takes nothing is cut" fails (planning#1634).
  */
 import { readFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
+import { connect } from 'node:net'
 import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_USER_ID_HEADER,
   type DataPlaneHandler,
   type InMemoryRecords,
 } from '@dominevo/types'
+import sharp from 'sharp'
 import { afterEach, describe, expect, it } from 'vitest'
-import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import {
+  makeLogRecorder,
+  makeSilentLogger,
+} from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import { answerBox, type NcReviewAnswerDeps } from '../review-answers.js'
 import {
@@ -107,8 +114,11 @@ async function setup(
     unloaded?: boolean
     /** [ms from the frame, box x, box y] of the subject. */
     trail?: ReadonlyArray<readonly [number, number, number]>
+    frame?: { readonly jpeg: Buffer; readonly width: number; readonly height: number }
+    frameStallMs?: number
   } = {},
 ) {
+  const log = makeLogRecorder()
   world = makeNcRecords()
   blobs = new Map()
   const sets = new NcReviewSetStore({
@@ -122,8 +132,8 @@ async function setup(
     deviceId: 12,
     subjectTrackId: 'secret-track-1',
     at: T0 - 5_000,
-    width: 2560,
-    height: 1440,
+    width: over.frame?.width ?? 2560,
+    height: over.frame?.height ?? 1440,
     tracks: [
       {
         trackId: 'secret-track-1',
@@ -150,7 +160,7 @@ async function setup(
     })),
     now: T0,
   }).row
-  await sets.ensure(built, FRAME)
+  await sets.ensure(built, over.frame?.jpeg ?? FRAME)
   const texts = new NcTextCatalog()
   const marked: string[] = []
   const answerDeps: NcReviewAnswerDeps = {
@@ -197,9 +207,20 @@ async function setup(
           return true
         }),
     },
-    logger: makeSilentLogger(),
+    logger: log.logger,
+    ...(over.frameStallMs === undefined ? {} : { frameStallMs: over.frameStallMs }),
   })
-  return { handler, index, ref, sets, setId: built.id, accessed, marked, path: reviewPathOf(ref) }
+  return {
+    log,
+    handler,
+    index,
+    ref,
+    sets,
+    setId: built.id,
+    accessed,
+    marked,
+    path: reviewPathOf(ref),
+  }
 }
 
 describe('GET review/<dlv>', () => {
@@ -300,6 +321,148 @@ describe('GET review/<dlv>', () => {
     expect(reply.type).toBe('image/jpeg')
     expect(reply.cache).toBe('private, no-store')
     expect(reply.raw.equals(FRAME)).toBe(true)
+  })
+})
+
+describe('GET review/<dlv>/frame?w= (planning#1634)', () => {
+  /** A camera-sized picture with detail in it: a flat one would weigh nothing at any size. */
+  async function photo(width: number, height: number): Promise<Buffer> {
+    const cell = 6
+    const grain = await sharp({
+      create: {
+        width: Math.ceil(width / cell),
+        height: Math.ceil(height / cell),
+        channels: 3,
+        background: { r: 110, g: 120, b: 105 },
+        noise: { type: 'gaussian', mean: 120, sigma: 45 },
+      },
+    })
+      .png()
+      .toBuffer()
+    return sharp(grain).resize(width, height, { fit: 'fill' }).jpeg({ quality: 95 }).toBuffer()
+  }
+
+  const sends = (h: Awaited<ReturnType<typeof setup>>) =>
+    h.log.entries.filter((e) => e.message.startsWith('review frame'))
+
+  it('answers a picture no wider than asked, same shape, a fraction of the bytes, and logs it', async () => {
+    const jpeg = await photo(3840, 2160)
+    const h = await setup({ frame: { jpeg, width: 3840, height: 2160 } })
+    const reply = await call(h.handler, `/${h.ref}/frame?w=1280`, 'ann')
+    expect(reply.status).toBe(200)
+    expect(reply.type).toBe('image/jpeg')
+    expect(reply.cache).toBe('private, no-store')
+    const meta = await sharp(reply.raw).metadata()
+    expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1280, 720])
+    expect(reply.raw.length).toBeLessThan(jpeg.length / 4)
+    expect(sends(h)).toEqual([
+      {
+        level: 'info',
+        message: 'review frame sent',
+        extras: {
+          tags: { deviceId: 12 },
+          meta: {
+            userId: 'ann',
+            bytes: reply.raw.length,
+            width: 1280,
+            sourceBytes: jpeg.length,
+            sourceWidth: 3840,
+            durationMs: expect.any(Number),
+          },
+        },
+      },
+    ])
+  })
+
+  it('without w sends the stored bytes, untouched', async () => {
+    const jpeg = await photo(1920, 1080)
+    const h = await setup({ frame: { jpeg, width: 1920, height: 1080 } })
+    const reply = await call(h.handler, `/${h.ref}/frame`, 'ann')
+    expect(reply.raw.equals(jpeg)).toBe(true)
+    expect(sends(h)[0]?.extras?.meta).toMatchObject({ width: 1920, bytes: jpeg.length })
+  })
+
+  it('never enlarges: a frame no wider than the ask goes out untouched', async () => {
+    const jpeg = await photo(640, 360)
+    const h = await setup({ frame: { jpeg, width: 640, height: 360 } })
+    const reply = await call(h.handler, `/${h.ref}/frame?w=1280`, 'ann')
+    expect(reply.raw.equals(jpeg)).toBe(true)
+  })
+
+  it('snaps an ask up to a fixed width, and caps it: 300 is 320, 5000 is 1280', async () => {
+    const jpeg = await photo(1920, 1080)
+    const h = await setup({ frame: { jpeg, width: 1920, height: 1080 } })
+    const widthOf = async (w: string) =>
+      (await sharp((await call(h.handler, `/${h.ref}/frame?w=${w}`, 'ann')).raw).metadata()).width
+    expect(await widthOf('300')).toBe(320)
+    expect(await widthOf('5000')).toBe(1280)
+  })
+
+  it('a tall picture keeps its shape', async () => {
+    const jpeg = await photo(1080, 1920)
+    const h = await setup({ frame: { jpeg, width: 1080, height: 1920 } })
+    const reply = await call(h.handler, `/${h.ref}/frame?w=480`, 'ann')
+    const meta = await sharp(reply.raw).metadata()
+    expect([meta.width, meta.height]).toEqual([480, 853])
+  })
+
+  it.each([
+    'w=0',
+    'w=-5',
+    'w=12.5',
+    'w=wide',
+    'w=',
+    'w=320&w=640',
+  ])('refuses %s with 400 invalid-width', async (query) => {
+    const h = await setup()
+    const reply = await call(h.handler, `/${h.ref}/frame?${query}`, 'ann')
+    expect(reply.status).toBe(400)
+    expect(reply.body['reason']).toBe('invalid-width')
+  })
+
+  it('judges the caller before the width: a stranger is told unknown, whatever w says', async () => {
+    const h = await setup()
+    expect((await call(h.handler, `/${h.ref}/frame?w=wide`, 'bob')).status).toBe(404)
+    expect((await call(h.handler, `/${h.ref}/frame?w=wide`, null)).status).toBe(401)
+  })
+
+  it('the boxes are the same fractions whatever size the picture was fetched at', async () => {
+    const jpeg = await photo(3840, 2160)
+    const h = await setup({ frame: { jpeg, width: 3840, height: 2160 } })
+    const before = await call(h.handler, `/${h.ref}`, 'ann')
+    await call(h.handler, `/${h.ref}/frame?w=320`, 'ann')
+    const after = await call(h.handler, `/${h.ref}`, 'ann')
+    expect(after.body).toEqual(before.body)
+    expect(after.body['boxes']).toMatchObject([{ bbox: { x: 0.41, y: 0.22, w: 0.1, h: 0.35 } }, {}])
+  })
+
+  it('a picture that cannot be resized goes out as it is, and says so', async () => {
+    const h = await setup()
+    const reply = await call(h.handler, `/${h.ref}/frame?w=640`, 'ann')
+    expect(reply.status).toBe(200)
+    expect(reply.raw.equals(FRAME)).toBe(true)
+    expect(sends(h).map((e) => [e.level, e.message])).toEqual([
+      ['warn', 'review frame resize failed, the original is served'],
+      ['info', 'review frame sent'],
+    ])
+  })
+
+  it('a reader that takes nothing is cut, and the log says how much it took (D447)', async () => {
+    const jpeg = Buffer.alloc(48 * 1024 * 1024, 7)
+    const h = await setup({ frame: { jpeg, width: 3840, height: 2160 }, frameStallMs: 150 })
+    server = createServer((req, res) => void h.handler(req, res))
+    await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok))
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no port')
+    const socket = connect(address.port, '127.0.0.1')
+    socket.on('error', () => undefined)
+    socket.pause()
+    socket.write(`GET /${h.ref}/frame HTTP/1.1\r\nhost: x\r\n${CALLER_USER_ID_HEADER}: ann\r\n\r\n`)
+    await expect.poll(() => sends(h).length, { timeout: 5_000 }).toBe(1)
+    socket.destroy()
+    const line = sends(h)[0]
+    expect(line?.message).toBe('review frame not delivered')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 12 }, meta: { reason: 'stalled' } })
   })
 })
 
