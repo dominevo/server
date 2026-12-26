@@ -5,22 +5,9 @@
  *
  * Pure: it returns a NEW incoming event, the intake's object is never touched.
  */
+import { elapsedText } from './elapsed-text.js'
 import type { NcIncomingEvent } from './event-intake.js'
 import type { LivenessTiming } from './liveness-holdoff.js'
-
-/** "45 s", "12 min", "2 h 5 min", "3 d 4 h" — unit symbols read the same in en and it. */
-export function formatOutageDuration(ms: number): string {
-  const totalSec = Math.max(0, Math.round(ms / 1000))
-  if (totalSec < 60) return `${totalSec} s`
-  const totalMin = Math.floor(totalSec / 60)
-  if (totalMin < 60) return `${totalMin} min`
-  const totalHours = Math.floor(totalMin / 60)
-  const minutes = totalMin % 60
-  if (totalHours < 24) return minutes > 0 ? `${totalHours} h ${minutes} min` : `${totalHours} h`
-  const days = Math.floor(totalHours / 24)
-  const hours = totalHours % 24
-  return hours > 0 ? `${days} d ${hours} h` : `${days} d`
-}
 
 export interface NodeLivenessFacts {
   readonly timing: LivenessTiming
@@ -50,7 +37,7 @@ export function withNodeLivenessFacts(
   const textParams: Readonly<Record<string, string>> = {
     ...system.textParams,
     ...(name !== undefined ? { nodeName: name } : {}),
-    ...(recovered ? { offlineFor: formatOutageDuration(since - previousSince) } : {}),
+    ...(recovered ? { offlineFor: elapsedText(since - previousSince) } : {}),
   }
   return {
     ...incoming,

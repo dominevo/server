@@ -278,13 +278,17 @@
   "system.camera-enabled.body": "Il dispositivo {{deviceLabel}} è stato riacceso",
   "test.prefix": "[PROVA] {{body}}",
   "timelapse.title": "Sequenza — {{device}}",
-  "timelapse.body.window": "Sequenza {{from}}→{{to}}",
-  "timelapse.body.tooManyEvents": "troppi eventi per il campionamento denso: video a cadenza uniforme",
-  "timelapse.body.denseRanges": {
-    "one": "{{events}} intervallo ripreso a cadenza fitta",
-    "other": "{{events}} intervalli ripresi a cadenza fitta"
-  },
+  "timelapse.body.window": "{{from}}–{{to}}",
   "timelapse.body.detections": "{{detectionSummary}}",
+  "timelapse.body.lastPerson": "Ultima persona alle {{time}}",
+  "timelapse.body.quiet": "Nessun movimento da segnalare",
+  "timelapse.body.quietPartial": "Nessun rilevamento, le registrazioni coprono il {{coverage}}%",
+  "timelapse.body.unread": "Non è stato possibile leggere i rilevamenti",
+  "timelapse.figures.title": "{{from}}–{{to}}",
+  "timelapse.figures.titlePartial": "{{from}}–{{to}} · registrato il {{coverage}}%",
+  "timelapse.figures.previous": "ieri {{count}}",
+  "timelapse.figures.other": "altro",
+  "timelapse.moments": "Momenti principali",
   "snooze.digest.title": {
     "one": "Pausa terminata — {{total}} notifica nascosta",
     "other": "Pausa terminata — {{total}} notifiche nascoste"

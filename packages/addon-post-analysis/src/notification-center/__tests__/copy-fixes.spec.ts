@@ -63,11 +63,9 @@ function words(
 describe('shipped copy names the event', () => {
   it('a timelapse window names the hours, not the rule', () => {
     const vars = { rule: 'Notte retro', from: '07:00', to: '09:00' }
-    expect(new NcTextCatalog().text({ key: 'timelapse.body.window', vars })).toBe(
-      'Sequence 07:00→09:00',
-    )
+    expect(new NcTextCatalog().text({ key: 'timelapse.body.window', vars })).toBe('07:00–09:00')
     expect(new NcTextCatalog({ language: 'it' }).text({ key: 'timelapse.body.window', vars })).toBe(
-      'Sequenza 07:00→09:00',
+      '07:00–09:00',
     )
   })
 

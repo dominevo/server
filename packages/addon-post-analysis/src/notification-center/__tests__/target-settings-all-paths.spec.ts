@@ -11,6 +11,7 @@
  * A rule with no override freezes exactly what it did before.
  */
 import type { IScopedLogger, NcTargetOverrides } from '@dominevo/types'
+import { makeRecordingLogger } from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { buildCalendarEventsOutboxInputs } from '../calendar-events/calendar-events-delivery.js'
@@ -97,6 +98,7 @@ const PATHS: readonly Path[] = [
         ),
         exportId: 'e',
         denseRanges: 1,
+        logger: makeRecordingLogger([]),
         generatedAt: AT,
         ...extra,
       }),

@@ -28,7 +28,8 @@ import type {
   IScopedLogger,
   TimelapsePreviewMode,
 } from '@dominevo/types'
-import { CamProfileSchema } from '@dominevo/types'
+import { CamProfileSchema, errMsg } from '@dominevo/types'
+import { hourText } from '../hour-text.js'
 import type { TimelapseArtifactSet } from './artifact-publish.js'
 import { resolveDenseCadence } from './dense-cadence.js'
 import {
@@ -37,6 +38,7 @@ import {
   type TimelapseTrackInterval,
 } from './dense-ranges.js'
 import { countDetections, type DetectionCounts } from './detection-counts.js'
+import { type DetectionMoment, detectionMoments } from './detection-moments.js'
 import { mergeDetectionIntervals, type TimelapseDetectionEvent } from './detection-intervals.js'
 import {
   COVERAGE_COMPLETE_SLACK_MS,
@@ -45,6 +47,7 @@ import {
 } from './footage-coverage.js'
 import { readMp4DurationMs } from './mp4-duration.js'
 import { checkTimelapsePacing, type PacingVerdict } from './pacing-check.js'
+import { MOSTLY_RECORDED_PERCENT } from './timelapse-content.js'
 import type { TimelapseArtifactRef } from './timelapse-delivery.js'
 import type { ClosedWindow } from './window-bounds.js'
 
@@ -54,6 +57,8 @@ function ratio(part: number, whole: number): number {
   if (whole <= 0) return 0
   return Math.round((part / whole) * 100) / 100
 }
+
+const DAY_MS = 86_400_000
 
 /** Context seconds either side of a track inside a dense range. */
 export const DENSE_PAD_SEC = 5
@@ -291,6 +296,12 @@ export interface TimelapseRenderOutcome {
    * zero, never `undefined`, so a template can never render literal braces.
    */
   readonly detections: DetectionCounts
+  /** False when one of the two reads failed: the counts are then less than the window held. */
+  readonly detectionsRead: boolean
+  /** The same subjects by when they came. */
+  readonly moments: readonly DetectionMoment[]
+  /** The counts of the same hours of the day before; absent when they are not known. */
+  readonly previous?: DetectionCounts
   /** Null when no reachable link could be minted — never a failure. */
   readonly artifact: TimelapseArtifactRef | null
   /** The captioned still for the notification card, or null. Independent of
@@ -457,38 +468,6 @@ function isAdoptable(record: ExportRecord, nowMs: number): boolean {
   return record.state === 'queued' || record.state === 'rendering'
 }
 
-/**
- * `HH:MM` in the RULE's timezone, for the export title an operator reads.
- *
- * The zone is not decoration. The hub container runs on UTC while the operator
- * and every one of his schedules run on Europe/Rome, so the host-local
- * derivation this used to do titled a 21:00→07:00 window `19:00→05:00` — two
- * hours off, on the one string whose whole job is to say which night the file
- * is. The window boundaries themselves were always correct: `isScheduleActive`
- * has resolved minutes through `schedule.timezone` from the start, and only the
- * label lied.
- *
- * An absent or unknown IANA name falls back to the host zone, which is exactly
- * what `localDayMinute` does for the same input — one behaviour for a bad
- * zone, not two.
- */
-function clockOf(atMs: number, timeZone: string | undefined): string {
-  if (timeZone !== undefined) {
-    try {
-      return new Intl.DateTimeFormat('en-GB', {
-        timeZone,
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).format(new Date(atMs))
-    } catch {
-      // fall through to the host zone
-    }
-  }
-  const d = new Date(atMs)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
 export class TimelapseRenderer {
   private readonly pollMs: number
   private readonly timeoutMs: number
@@ -553,10 +532,12 @@ export class TimelapseRenderer {
     //    what it holds but systematically missing suppressed births, promoted
     //    parked objects and media-less tracks; the object-event rows survive all
     //    three. `detection-intervals.ts` carries the evidence and the merge.
+    let detectionsRead = true
     const [tracks, events] = await Promise.all([
       this.ports
         .listTracks({ deviceId, since: window.startMs, until: window.endMs })
         .catch((err: unknown): readonly TimelapseTrackInterval[] => {
+          detectionsRead = false
           // A branch that drops work logs it — a half-read dense plan reads
           // exactly like a quiet night from the outside.
           this.ports.logger.warn('timelapse track read failed — dense plan degraded', {
@@ -572,6 +553,7 @@ export class TimelapseRenderer {
           until: window.endMs,
         })
         .catch((err: unknown): readonly TimelapseDetectionEvent[] => {
+          detectionsRead = false
           this.ports.logger.warn('timelapse detection-event read failed — dense plan degraded', {
             tags,
             meta: { ruleId: request.ruleId, error: String(err) },
@@ -583,10 +565,12 @@ export class TimelapseRenderer {
     // The SAME array, counted per class — never a second query (see
     // `detection-counts.ts`): a count from its own read could disagree with the
     // ranges the video was cut from, and nothing outside could tell.
-    const detections = countDetections({
+    const reported = {
       tracks: subjects,
       ...(request.reportClasses !== undefined ? { reportClasses: request.reportClasses } : {}),
-    })
+    }
+    const detections = countDetections(reported)
+    const previous = await this.countDayBefore(request, chosen.profile)
     const plan = planDenseRanges({
       tracks: subjects,
       windowStartMs: window.startMs,
@@ -659,7 +643,7 @@ export class TimelapseRenderer {
           includeAudio: false,
           maxLifeMs: await this.ports.exportLifeMs(),
           deleteAfterDownload: false,
-          title: `${request.ruleName} ${clockOf(window.startMs, request.timezone)}→${clockOf(window.endMs, request.timezone)}`,
+          title: `${request.ruleName} ${hourText(window.startMs, request.timezone)}→${hourText(window.endMs, request.timezone)}`,
           timelapse: {
             everyMs,
             outputFps: request.framerate,
@@ -733,10 +717,58 @@ export class TimelapseRenderer {
       coverage: archive?.coverage ?? chosen.coverage,
       plan,
       detections,
+      detectionsRead,
+      moments: detectionMoments(reported),
+      ...(previous === undefined ? {} : { previous }),
       artifact: published.video,
       preview: published.preview,
       downloadUrl: downloadUrl ?? null,
       fileBytes: finished.fileBytes,
+    }
+  }
+
+  /**
+   * What the same hours of the day before held, to compare with. `undefined` when it cannot be
+   * told: a read failed, or too little was recorded for "none" to mean none. Never fails the window.
+   */
+  private async countDayBefore(
+    { ruleId, deviceId, window, reportClasses }: TimelapseRenderRequest,
+    profile: string,
+  ): Promise<DetectionCounts | undefined> {
+    const leftOut = (meta: Readonly<Record<string, unknown>>): undefined => {
+      this.ports.logger.info('timelapse sent without the counts of the day before', {
+        tags: { deviceId },
+        meta: { ruleId, ...meta },
+      })
+      return undefined
+    }
+    if (window.endMs - window.startMs > DAY_MS) return leftOut({ reason: 'window-over-a-day' })
+    const [since, until] = [window.startMs - DAY_MS, window.endMs - DAY_MS]
+    try {
+      const { ranges } = await this.ports.getAvailability({
+        deviceId,
+        fromMs: since,
+        toMs: until,
+        profile,
+      })
+      const { percent } = footageCoverage(
+        ranges.filter((range) => range.profile === profile),
+        since,
+        until,
+      )
+      if (percent < MOSTLY_RECORDED_PERCENT) {
+        return leftOut({ reason: 'not-recorded', coveragePct: percent })
+      }
+      const [tracks, events] = await Promise.all([
+        this.ports.listTracks({ deviceId, since, until }),
+        this.ports.listDetectionEvents({ deviceId, since, until }),
+      ])
+      return countDetections({
+        tracks: mergeDetectionIntervals({ tracks, events }),
+        ...(reportClasses === undefined ? {} : { reportClasses }),
+      })
+    } catch (err) {
+      return leftOut({ reason: 'read-failed', error: errMsg(err) })
     }
   }
 
@@ -1077,7 +1109,7 @@ export class TimelapseRenderer {
           ...meta,
           unservedWindowCount: verdict.unservedWindows.length,
           unservedWindows: verdict.unservedWindows.slice(0, 12).map((w) => ({
-            at: clockOf(request.window.startMs + w.fromSec * 1000, request.timezone),
+            at: hourText(request.window.startMs + w.fromSec * 1000, request.timezone),
             fromSec: Math.round(w.fromSec),
             toSec: Math.round(w.toSec),
             expectedDenseFrames: w.expectedDenseFrames,
