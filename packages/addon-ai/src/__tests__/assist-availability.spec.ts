@@ -16,6 +16,8 @@ describe('ai-assist getAvailability', () => {
       limits: LIMITS,
       capabilities: CAPABILITIES,
       languages: null,
+      // What it says is `chat-route.spec.ts`.
+      chat: expect.objectContaining({ maxTurns: 40, images: null, tools: [] }),
     })
     expect(w.calls).toHaveLength(0)
   })

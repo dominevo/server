@@ -6,6 +6,7 @@
  * the last call, and the reach is a property of the address.
  */
 import {
+  type AiAssistChatDestination,
   type AiAssistDestination,
   type AiAssistLimits,
   AiAssistLanguageSchema,
@@ -19,6 +20,7 @@ import {
 import type { AppleNodeView } from '../apple-profile.js'
 import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
 import { appleNodeIdOf } from '../kinds/provider-config.js'
+import { chatDestinationOf } from './chat-offer.js'
 import {
   cloudAllowedFor,
   fingerprintSaltOf,
@@ -46,6 +48,8 @@ export type Served =
       readonly profile: LlmProfile
       readonly reach: AiAssistReach
       readonly destination: AiAssistDestination | null
+      /** The same destination as a person is told it; `null` = the hub cannot name it. */
+      readonly chatDestination: AiAssistChatDestination | null
       readonly limits: AiAssistLimits
       /** `null` = the model declares none. */
       readonly languages: readonly string[] | null
@@ -148,6 +152,7 @@ async function servedFrom(
     profile,
     reach,
     destination,
+    chatDestination: chatDestinationOf(destination, reach, salt),
     languages: facts.languages,
     limits: {
       contextTokens: facts.contextTokens,

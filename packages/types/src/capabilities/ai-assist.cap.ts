@@ -43,6 +43,47 @@ export const AiAssistCapabilitiesSchema = z.object({
 export type AiAssistCapabilities = z.infer<typeof AiAssistCapabilitiesSchema>
 
 /**
+ * Where a chat would go, as a person is told it. `destinationId` is opaque: it changes when the
+ * model's server changes, a person's consent is bound to it, and it is not the administrator's
+ * fingerprint. `provider` is the label of the provider TYPE, never the name an administrator typed.
+ * The address is not in it: only administrators read that.
+ */
+export const AiAssistChatDestinationSchema = z.object({
+  reach: AiAssistReachSchema,
+  destinationId: z.string().min(1),
+  provider: z.string(),
+})
+export type AiAssistChatDestination = z.infer<typeof AiAssistChatDestinationSchema>
+
+/** What a chat with pictures may carry, and where a run WITH pictures would go. */
+export const AiAssistChatImagesSchema = AiAssistChatDestinationSchema.extend({
+  maxPerRun: z.number().int().positive(),
+  maxBytes: z.number().int().positive(),
+  maxTotalBytes: z.number().int().positive(),
+  mimeTypes: z.array(z.string()),
+})
+export type AiAssistChatImages = z.infer<typeof AiAssistChatImagesSchema>
+
+/**
+ * What a conversation may be (planning#1563). It is sent to `POST /addon/ai/chat`, not to a method
+ * here: a capability call has one answer and a time limit, a conversation has neither.
+ */
+export const AiAssistChatSchema = z.object({
+  maxTurns: z.number().int().positive(),
+  /** The instructions and every turn together, in UTF-16 units (a JavaScript string's `length`). */
+  maxTotalChars: z.number().int().positive(),
+  maxOutputChars: z.number().int().positive(),
+  text: AiAssistChatDestinationSchema,
+  /** `null` = a run with a picture is refused (`images-not-supported`). */
+  images: AiAssistChatImagesSchema.nullable(),
+  /** Why, when a model is the reason. Absent with `images: null` = this hub does not take pictures yet. */
+  imagesUnavailable: z.enum(['no-vision-model', 'cloud-not-allowed']).optional(),
+  /** Always empty: a request cannot name a tool. */
+  tools: z.array(z.string()).max(0),
+})
+export type AiAssistChat = z.infer<typeof AiAssistChatSchema>
+
+/**
  * What a person may expect BEFORE any text is sent. `unknown` means a read failed: it is never
  * reported as "not configured" (D315).
  */
@@ -54,6 +95,8 @@ export const AiAssistAvailabilitySchema = z.discriminatedUnion('state', [
     capabilities: AiAssistCapabilitiesSchema,
     /** The languages the model declares; `null` = it declares none, every language is tried. */
     languages: z.array(AiAssistLanguageSchema).nullable(),
+    /** Absent = no conversations: an older hub, or a model that runs on a node and cannot stream. */
+    chat: AiAssistChatSchema.optional(),
   }),
   z.object({
     state: z.literal('unavailable'),

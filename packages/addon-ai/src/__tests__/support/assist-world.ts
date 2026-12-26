@@ -10,6 +10,7 @@ import {
   type AiAssistPolicy,
   type CapCaller,
   type IAiAssistProvider,
+  type IScopedLogger,
   type ILlmProvider,
   type LlmGenerateResult,
   type LlmProfile,
@@ -25,10 +26,11 @@ import {
 import { AssistBounds } from '../../assist/bounds.js'
 import { type AssistPolicyChange, AssistPolicyStore } from '../../assist/policy-store.js'
 import { AssistRunner } from '../../assist/run.js'
-import type { LlmCallRequest, LlmClient } from '../../client/llm-client.js'
+import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
 import { ProfileStore } from '../../profile-store.js'
 import { buildLlmProvider } from '../../provider.js'
+import type { OpenStreamOutcome } from '../../stream/model-stream.js'
 import type { PeopleUsageReader, UsageRecorder } from '../../usage/usage-port.js'
 import { UsageStore } from '../../usage/usage-store.js'
 import { type FakeRecords, makeAiRecords } from './fake-records.js'
@@ -60,6 +62,12 @@ export type ClientScript = (
   index: number,
 ) => LlmGenerateResult | Promise<LlmGenerateResult>
 
+/** What the model's stream does for a chat. */
+export type StreamScript = (
+  request: LlmCallRequest,
+  opts: OpenStreamOptions,
+) => OpenStreamOutcome | Promise<OpenStreamOutcome>
+
 /** Answers when its request is aborted, the way the transport does. */
 export function untilAborted(request: LlmCallRequest): Promise<LlmGenerateResult> {
   return new Promise((resolve) => {
@@ -81,6 +89,11 @@ export interface AssistWorldOptions {
   readonly profile?: Record<string, unknown> | null
   readonly policy?: Partial<AiAssistPolicy>
   readonly script?: ClientScript
+  readonly stream?: StreamScript
+  /** In place of the scripted transport: the real one, against a provider of the spec's own. */
+  readonly client?: LlmClient
+  /** The key of the hub's fingerprints, for a spec that needs the same ids every time. */
+  readonly salt?: string
   readonly appleNodes?: Pick<AppleNodeView, 'get'>
   /** Wraps the usage reader, to make a read fail. */
   readonly usageReader?: (real: PeopleUsageReader) => PeopleUsageReader
@@ -98,7 +111,10 @@ export interface AssistWorld {
   readonly llm: ILlmProvider
   readonly runner: AssistRunner
   readonly calls: LlmCallRequest[]
+  /** The chats that reached the model. */
+  readonly streams: LlmCallRequest[]
   readonly logs: readonly RecordedLogEntry[]
+  readonly logger: IScopedLogger
   readonly world: FakeRecords
   readonly store: ProfileStore
   readonly policy: AssistPolicyStore
@@ -119,14 +135,18 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   const usage = UsageStore.of(world.records, logger)
   const policy = AssistPolicyStore.of(world.records, logger)
   const calls: LlmCallRequest[] = []
+  const streams: LlmCallRequest[] = []
   const script: ClientScript = options.script ?? (() => okAnswer('answer'))
-  const client: LlmClient = {
+  const client: LlmClient = options.client ?? {
     supports: (kind) => kind === 'openai' || kind === 'openai-compatible',
     generate: async (request) => {
       calls.push(request)
       return script(request, calls.length - 1)
     },
-    openStream: async () => ({ kind: 'unsupported' }),
+    openStream: async (request, opts) => {
+      streams.push(request)
+      return options.stream?.(request, opts) ?? { kind: 'unsupported' }
+    },
   }
   let nowMs = T0
   const now = (): number => nowMs
@@ -144,6 +164,10 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     ...options.policy,
   }
   const shown = initial.profileId === null ? null : await store.getById(initial.profileId)
+  if (options.salt !== undefined) {
+    const fixed = options.salt
+    await policy.update(async (current) => ({ ...current, fingerprintSalt: fixed }))
+  }
   const salt = await fingerprintSaltOf(policy)
   const bound = await bindCloudConsent(
     initial,
@@ -209,13 +233,16 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       ...served,
       runner,
       usage: reader,
+      seesPictures: async () => (await store.list()).some((p) => p.enabled && p.supportsVision),
     })
     return {
       provider,
       llm,
       runner,
       calls,
+      streams,
       logs: entries,
+      logger,
       world,
       store,
       policy,

@@ -6,6 +6,7 @@
  */
 import { type AiAssistAvailability, type CapCaller, type IAiAssistProvider } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
+import { chatOfferOf, streamsFromHub } from './chat-offer.js'
 import { bindCloudConsent, fingerprintSaltOf } from './cloud-consent.js'
 import { mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
@@ -14,6 +15,8 @@ import { resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
 export interface AssistProviderDeps extends ServedDeps {
   readonly runner: AssistRunner
   readonly usage: PeopleUsageReader
+  /** Whether any profile in use on this hub sees pictures. Throws when that cannot be read. */
+  readonly seesPictures: () => Promise<boolean>
 }
 
 export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvider {
@@ -22,6 +25,15 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     try {
       const served = await resolveServed(deps)
       if (!served.ok) return { state: 'unavailable', reason: 'hub-not-configured' }
+      const chat =
+        served.chatDestination !== null && streamsFromHub(served.profile)
+          ? chatOfferOf({
+              destination: served.chatDestination,
+              maxInputChars: served.limits.maxInputChars,
+              maxOutputChars: served.limits.maxOutputChars,
+              seesPictures: await deps.seesPictures(),
+            })
+          : null
       return {
         state: 'available',
         reach: served.reach,
@@ -29,6 +41,7 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
         // The hub checks the answer and asks once more; it cannot prove an endpoint constrains it.
         capabilities: { structured: 'validated', incremental: false, offline: false },
         languages: served.languages === null ? null : [...served.languages],
+        ...(chat !== null ? { chat } : {}),
       }
     } catch (err) {
       // A read that failed is not "not configured" (D315): the app keeps what it knew and asks again.

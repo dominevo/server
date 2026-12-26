@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
+- An app can see whether the hub's model holds a conversation, with its limits and where the text goes; the default AI models carry the reason one of them does not work
 
 ### Fixed
 

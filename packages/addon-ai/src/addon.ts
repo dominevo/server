@@ -20,6 +20,9 @@ import {
 } from '@dominevo/types'
 import { resolveModelsDir } from '@dominevo/types/node'
 import { assembleAi } from './assembly.js'
+import { CHAT_PREFIX } from './assist/chat-contract.js'
+import { chatPlaneOptions } from './assist/chat-plane.js'
+import type { AssistRunner } from './assist/run.js'
 import { createLlmClient } from './client/llm-client.js'
 import { managedRuntimeOf } from './kinds/provider-config.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
@@ -85,6 +88,8 @@ export class AiAddon extends BaseAddon<AiConfig> {
   private readonly timers: Array<ReturnType<typeof setTimeout>> = []
   /** Hub only — see `serveTestChatPlane`. */
   private testChatPlane: AddonDataPlaneHandle | null = null
+  /** Hub only — see `serveChatPlane`. */
+  private chatPlane: AddonDataPlaneHandle | null = null
 
   constructor() {
     super({
@@ -210,6 +215,7 @@ export class AiAddon extends BaseAddon<AiConfig> {
     if (isHub) {
       this.schedulePostBoot(assembly)
       await this.serveTestChatPlane(assembly, api)
+      await this.serveChatPlane(assembly.assist)
     }
     return assembly.registrations
   }
@@ -219,6 +225,8 @@ export class AiAddon extends BaseAddon<AiConfig> {
     this.timers.length = 0
     await this.testChatPlane?.dispose()
     this.testChatPlane = null
+    await this.chatPlane?.dispose()
+    this.chatPlane = null
     await this.supervisor?.stop()
     this.appleMirror?.dispose()
     this.appleHelper?.dispose()
@@ -355,6 +363,21 @@ export class AiAddon extends BaseAddon<AiConfig> {
         served: this.testChatPlane !== null,
         path: `/addon/${this.ctx.id}/${TEST_CHAT_PREFIX}`,
       },
+    })
+  }
+
+  /**
+   * `POST /addon/ai/chat` — a person's conversation with the model the administrator chose
+   * (planning#1563).
+   */
+  private async serveChatPlane(runner: AssistRunner | undefined): Promise<void> {
+    if (runner === undefined) return
+    this.chatPlane =
+      (await this.ctx.dataPlane?.serve(
+        chatPlaneOptions({ runner, logger: this.ctx.logger.child('ai-assist') }),
+      )) ?? null
+    this.ctx.logger.info('ai chat data-plane served', {
+      meta: { served: this.chatPlane !== null, path: `/addon/${this.ctx.id}/${CHAT_PREFIX}` },
     })
   }
 

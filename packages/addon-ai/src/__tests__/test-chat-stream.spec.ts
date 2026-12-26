@@ -433,16 +433,20 @@ describe('runTestChatStream — abort propagates', () => {
   /** No orphan generation may keep the GPU warm after the tab is closed. */
   it('hands the signal to the provider call so the socket is torn down', async () => {
     const controller = new AbortController()
-    let seen: AbortSignal | null = null
+    let seen: AbortSignal | undefined
     const h = harness({
       openStream: async (_request, opts) => {
         seen = opts.signal
         return { kind: 'open', chunks: manualStream().iterable }
       },
     })
-    void runTestChatStream(h.deps, request(), h.emit, controller.signal)
+    const run = runTestChatStream(h.deps, request(), h.emit, controller.signal)
     await flush()
-    expect(seen).toBe(controller.signal)
+    expect(seen?.aborted).toBe(false)
+    controller.abort()
+    // The provider's stream never ends here: leaving must not wait for it.
+    await run
+    expect(seen?.aborted).toBe(true)
   })
 
   it('refuses to start at all when the client already left', async () => {

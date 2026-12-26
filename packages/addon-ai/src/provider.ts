@@ -38,7 +38,7 @@ import { modelInfoOfSpec, providerCatalog, withModelDefaults } from './catalog/p
 import { type ProviderTypeSpec, providerTypeOf } from './catalog/provider-types.js'
 import { listHttpModels } from './client/list-models.js'
 import { composeProfile } from './compose-profile.js'
-import type { LlmClient } from './client/llm-client.js'
+import type { LlmClient, LlmTurn } from './client/llm-client.js'
 import { resolveRetryPolicy } from './client/retry-policy.js'
 import type { DefaultGuard } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
@@ -71,6 +71,7 @@ import {
   redactKey,
   type SecretHolder,
 } from './secrets.js'
+import type { OpenStreamOpts, OpenStreamOutcome } from './stream/model-stream.js'
 import { allowAllBudgetGate, type BudgetGate, type UsageRecorder } from './usage/usage-port.js'
 
 export const AI_ADDON_ID = 'ai'
@@ -241,6 +242,16 @@ export interface PeopleRunRequest {
   readonly requestId: string
 }
 
+/** One conversation of a PERSON, answered as a stream. The same rules as {@link PeopleRunRequest}. */
+export interface PeopleStreamRequest {
+  readonly profile: LlmProfile
+  readonly system: string
+  /** The turns before `prompt`, each sent as a message of its own. */
+  readonly history: readonly LlmTurn[]
+  readonly prompt: string
+  readonly maxTokens: number
+}
+
 /**
  * The path a person's text takes to a model. Apart from `generate` on purpose: one profile and
  * one attempt (no default chain, no guardrail fallback to another profile, no retry), no HTTP
@@ -250,6 +261,11 @@ export interface PeopleRunRequest {
 export interface PeopleOps {
   readonly run: (request: PeopleRunRequest) => Promise<LlmGenerateResult>
   readonly cancel: (requestId: string) => Promise<void>
+  /** Stopped by `opts.signal`. `unsupported`: the model runs on a node, which has no stream. */
+  readonly stream: (
+    request: PeopleStreamRequest,
+    opts: OpenStreamOpts,
+  ) => Promise<OpenStreamOutcome>
 }
 
 export const AI_ASSIST_CONSUMER = 'ai-assist'
@@ -310,6 +326,12 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
   }
 
   /** One profile, one attempt. Never writes usage — `dispatch` owns that. */
+  /** Why a stored key or header value of `profile` cannot be used now; `null` = nothing is missing. */
+  const secretLockOf = (profile: LlmProfile): string | null =>
+    deps.store.lockedReason(profile.id) ??
+    missingHeaderOf(httpConnectionOf(profile))?.message ??
+    null
+
   async function runOn(
     profile: LlmProfile,
     input: LlmGenerateBaseInput,
@@ -368,10 +390,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       )
     }
 
-    const lock =
-      deps.store.lockedReason(profile.id) ??
-      missingHeaderOf(httpConnectionOf(profile))?.message ??
-      null
+    const lock = secretLockOf(profile)
     if (lock !== null) {
       // A key or a header value is stored in the keychain and the keychain
       // cannot serve it: say so, never send the call out without it.
@@ -926,6 +945,32 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         true,
       ),
     cancel: (requestId) => provider.cancel({ requestId }),
+    stream: async (request, opts) => {
+      const { profile } = request
+      if (profile.kind === 'managed-local' || profile.kind === 'apple-foundation') {
+        return { kind: 'unsupported' }
+      }
+      const lock = secretLockOf(profile)
+      if (lock !== null) {
+        deps.logger?.warn('llm profile secret unavailable; stream not opened', {
+          meta: { profileId: profile.id, consumer: AI_ASSIST_CONSUMER, reason: lock },
+        })
+        return { kind: 'provider-error', code: 'unavailable', message: SECRET_LOCKED_MESSAGE }
+      }
+      return deps.client.openStream(
+        {
+          profile,
+          system: request.system,
+          history: request.history,
+          prompt: request.prompt,
+          maxTokens: request.maxTokens,
+          retry: { enabled: false, maxAttempts: 1 },
+          noRedirect: true,
+          signal: opts.signal,
+        },
+        opts,
+      )
+    },
   }
 
   return { provider, profiles: profileOps, people }
