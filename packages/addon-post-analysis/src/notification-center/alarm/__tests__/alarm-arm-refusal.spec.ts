@@ -872,7 +872,7 @@ describe('an arm whose openings read was overtaken', () => {
     const h = buildPanel({ exitDelaySec: 0 })
     overtakenBy(h, async () => void (await h.device.armWith('away')))
     await expect(h.cap.arm({ deviceId: PANEL_ID, mode: 'home' })).rejects.toThrow(
-      'nothing was armed',
+      'Nothing was armed: the alarm changed in the meantime.',
     )
     const twice = buildPanel({ exitDelaySec: 0 })
     overtakenBy(twice, async () => void (await twice.device.armWith('home')))
@@ -912,7 +912,7 @@ describe('an arm whose openings read was overtaken', () => {
     const dropped =
       way === 'armWith'
         ? { outcome: 'rejected', reason: 'stale' }
-        : expect.stringContaining('nothing was armed')
+        : expect.stringContaining('Nothing was armed: the alarm changed')
 
     it.each([
       { order: 'in order', first: 0, second: 1 },

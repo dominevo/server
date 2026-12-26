@@ -7,17 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An alarm button says which mode the alarm was in when its notification was sent (#1550)
+- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+
 ### Changed
 
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
 - An alarm mode change that asks for the unlock is dropped for a notifier that cannot ask for it (#1550)
-
-### Added
-
-- An alarm button says which mode the alarm was in when its notification was sent (#1550)
-- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+- An alarm arm that armed nothing has its own error codes: the mode is outside its schedule, or the alarm changed in the meantime
 
 ## [0.1.150] - 2026-12-25
 

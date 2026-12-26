@@ -26,7 +26,9 @@ import {
   applyModeDelaysEdits,
   applyNonBlockingEdit,
   applySecureOnArmEdit,
+  alarmChangedMeanwhileError,
   alarmDeviceSecureOnArm,
+  alarmOutsideScheduleError,
   BaseDevice,
   type DeviceContext,
   type DeviceFeature,
@@ -1980,10 +1982,11 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         if (outcome.outcome === 'refused') {
           throw new NcAlarmArmRefusedError({ mode, blocking: outcome.blocking })
         }
-        // Somebody else's arm or disarm won. In the mode that was asked for, there is nothing to say.
-        if (outcome.outcome === 'rejected' && this.machine.target !== armedStateFor(mode)) {
-          throw new Error('the alarm changed during the openings check — nothing was armed')
-        }
+        // Nothing was armed by this call. An alarm already in the mode that was asked for is on, so
+        // there is nothing to say; anything else must not read as armed (planning#1622).
+        if (this.machine.target === armedStateFor(mode)) return
+        if (outcome.outcome === 'outside-schedule') throw alarmOutsideScheduleError(mode)
+        if (outcome.outcome === 'rejected') throw alarmChangedMeanwhileError(mode)
       },
       disarm: async () => this.disarm(),
       // A person's press carries no command origin. An Action run does: the rule fire

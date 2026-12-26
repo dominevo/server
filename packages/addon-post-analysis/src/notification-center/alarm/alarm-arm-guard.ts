@@ -80,7 +80,9 @@ export type NcAlarmArmAnywayRejection = z.infer<typeof NcAlarmArmAnywayRejection
  * against the addon's own copy, so a refusal can travel as a result (its id and
  * the names of what is open) and the viewer can offer the Arm anyway bound to
  * it. The cap cannot: `alarm-panel.arm` answers `z.void()` on the HOST's router,
- * which is why the cap throws {@link NcAlarmArmRefusedError} instead.
+ * which is why the cap throws instead: {@link NcAlarmArmRefusedError} for open
+ * devices, a coded error (`alarm-arm-errors.ts` in `@dominevo/types`) for a mode
+ * outside its schedule or an alarm that changed meanwhile.
  */
 export const NcAlarmArmOutcomeSchema = z.discriminatedUnion('outcome', [
   z

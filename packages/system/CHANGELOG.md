@@ -314,6 +314,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A post to a notifier group can carry a list; the calendar agenda is drawn as a list; a closed notification on iPhone says the first rows and the total, on an app new enough to draw the whole list, and every other phone keeps the whole text
 - A notification to a group keeps its whole text when the drawn list would cut a word or leave out a row
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
+- The hub words an alarm arm that armed nothing in the reader's language
 
 ### Removed
 

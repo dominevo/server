@@ -198,8 +198,8 @@ function refuseIdleOrStaleArm(
   throw new NcActionRefusedError(ARM_REFUSAL_COPY[why], why)
 }
 /**
- * Arm from a button — IN-PROCESS, `panel.armWith`, never the cap: `alarm-panel.arm` answers nothing,
- * so a mode outside its schedule would read as armed. It also leaves no gap between the check above
+ * Arm from a button — IN-PROCESS, `panel.armWith`, never the cap: the outcome is a
+ * result here, and the cap can only throw it. It also leaves no gap between the check above
  * and the panel's own: `onlyIfUnchanged` compares with the alarm as it is before `armWith` first waits.
  */
 async function armFromButton(

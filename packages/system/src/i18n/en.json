@@ -787,5 +787,7 @@
   "calendars.rules.cannotTest": "Calendar rules cannot be tested.",
   "system.integration-devices-remain": "\"{integration}\" was not deleted, because these devices could not be removed: {devices}. Try again.",
   "system.integration-devices-unknown": "\"{integration}\" was not deleted: its devices could not be checked. Try again in a moment.",
-  "zigbee.device-list-pending": "The device list has not arrived yet from the Zigbee2MQTT server. Try again in a moment."
+  "zigbee.device-list-pending": "The device list has not arrived yet from the Zigbee2MQTT server. Try again in a moment.",
+  "alarm.outside-schedule": "Nothing was armed: this mode is outside its schedule.",
+  "alarm.changed-meanwhile": "Nothing was armed: the alarm changed in the meantime."
 }
