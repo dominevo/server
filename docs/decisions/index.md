@@ -1242,6 +1242,7 @@ that rots.
 | D1263 | [The alarm has its own zone stage, and a refused subject is judged again where it is now](adr-1263-the-alarm-has-its-own-zone-stage-and-a-refused-subject-is-judged-again-where-it-is-now.md) | ✅ accepted | 2026-12-25 |
 | D1264 | [A destination that draws nothing gets the blocks as text written for it, and a cut says the urgent rows first](adr-1264-a-destination-that-draws-nothing-gets-the-blocks-as-text-written-for-it-and-a-cut-says-the-urgent-rows-first.md) | ✅ accepted | 2026-12-26 |
 | D1266 | [Another node is refused the sign-in capabilities unless a method is granted to it](adr-1266-another-node-is-refused-the-sign-in-capabilities-unless-a-method-is-granted.md) | ✅ accepted | 2026-12-26 |
+| D1267 | [The hub checks what another node says about itself against its own manifests](adr-1267-the-hub-checks-what-another-node-says-about-itself-against-its-own-manifests.md) | ✅ accepted | 2026-12-26 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

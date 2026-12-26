@@ -170,6 +170,13 @@ system builtins (device-manager, the integration provider) act for the owner
 through `forOwner`. This is identity against bugs and misrouting, not against
 a malicious addon.
 
+Another node is not taken at its word (D1267): the hub keeps an agent's stamp only when its own
+manifests let an agent run that addon and the agent registered it. So an agent cannot read the
+secrets of a hub-only addon or of `system`. It can still read those of the addons that may run on
+agents and that it registers. A group with a hub-only member (today `ml`, because of `benchmark`) is
+not believed as a group: its addons get `forbidden` for their secrets on an agent, and the setting
+stays "stored, unavailable" there.
+
 `keychain-admin` (System → Secrets) is admin-only: status, the list (with
 usage: `in-use` / `orphan` / `unknown` — an unreadable owner blob is never
 called an orphan), the audit, an audited reveal, orphan deletion, rotation,

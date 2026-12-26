@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An account link gives only what was consented to: signing in, passkeys, two-factor sign-in and the password need a real sign-in
+- The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
+- The API no longer returns a password hash to anybody
+- An agent can speak only for the addons that may run on agents, and cannot provide a way to sign in. What it is refused is named in the hub log.
+- The settings store no longer accepts the names of the storage engine's own tables, from any addon.
 
 ## [0.1.221] - 2026-12-26
 

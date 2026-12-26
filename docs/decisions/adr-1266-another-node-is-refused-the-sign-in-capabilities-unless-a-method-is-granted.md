@@ -41,6 +41,10 @@ It does not cover the generic doors an agent needs, `records` and `settings-stor
 sign-in data is stored. The owner of a record is the caller stamp, and the hub believes a stamp when
 the addon is in the list the node itself registered.
 
+Older routes to the same data remained when this was decided: that stamp, a node providing a sign-in
+capability itself, and the settings store naming the tables of the engine. D1267 closes them. What
+stays open is the forward itself, `$hub-cap-fwd`, which still carries every other capability.
+
 ## Enforcement
 
 `server/backend/src/__tests__/agent-sign-in-grant.spec.ts` calls every method of the six capabilities
