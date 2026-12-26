@@ -48,6 +48,7 @@ describe('AdaptiveSession.close with a parked push source', () => {
       onClosed,
       feedAbort: new AbortController(),
       recordedPliFollowUp: { dispose: vi.fn() },
+      nackTotals: { requested: 0 },
       inboundStun: null,
       statsTimer: null,
       sourceSilenceTimer: null,

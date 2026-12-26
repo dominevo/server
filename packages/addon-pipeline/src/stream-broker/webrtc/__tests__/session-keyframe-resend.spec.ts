@@ -166,7 +166,7 @@ describe('AnnexB keyframe re-send on PLI (planning#1322)', () => {
     live(session, 101)
     const before = sent.length
     if (method === 'close')
-      Reflect.apply(Reflect.get(session, 'abortKeyframeResend'), session, ['close', false])
+      Reflect.apply(Reflect.get(session, 'abortKeyframePace'), session, ['close', false])
     else Reflect.apply(Reflect.get(session, method), session, ['test'])
     const aborted = logs.find((l) => l.message === 'PLI keyframe re-send aborted')
     expect(aborted?.tags).toEqual({ deviceId: 615 })

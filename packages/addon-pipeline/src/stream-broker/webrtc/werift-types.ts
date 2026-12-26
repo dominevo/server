@@ -84,6 +84,15 @@ export interface WeriftIceTransport {
   connection?: WeriftIceConnection
 }
 
+/** An incoming RTCP packet, reduced to the fields read here. */
+export interface WeriftRtcpPacket {
+  readonly reports?: ReadonlyArray<WeriftReceiverReport>
+  /** 205 = transport feedback, 206 = payload-specific feedback. */
+  readonly type?: number
+  /** `lost`: the sequence numbers a generic NACK (205, count 1) asks for. */
+  readonly feedback?: { readonly count?: number; readonly lost?: readonly number[] }
+}
+
 export interface WeriftRtpSender {
   sendRtp(pkt: WeriftRtpPacket | Buffer): void
   /**
@@ -134,16 +143,13 @@ export interface WeriftRtpSender {
    *  jitter. werift parses but does NOT persist these (lastReceiverReport is
    *  never populated upstream), so we subscribe here and stash the latest RR
    *  for the media diagnostics. Optional — null-check. */
-  onRtcp?: {
-    subscribe(
-      cb: (rtcp: {
-        reports?: ReadonlyArray<WeriftReceiverReport>
-        /** RTCP packet type (206 = payload-specific feedback). */
-        type?: number
-        feedback?: { count?: number }
-      }) => void,
-    ): void
-  }
+  onRtcp?: { subscribe(cb: (rtcp: WeriftRtcpPacket) => void): void }
+  /**
+   * Where werift's router hands every RTCP packet for this sender: it updates the
+   * RTT, fires the events above and re-sends what a generic NACK lists.
+   * `governNackResends` replaces it on the instance to shorten that list.
+   */
+  handleRtcpPacket?: (rtcp: WeriftRtcpPacket) => void
   /**
    * The peer's own estimate of how much we may send it, in bits per second —
    * REMB (`goog-remb`), which werift parses and STORES on the sender.

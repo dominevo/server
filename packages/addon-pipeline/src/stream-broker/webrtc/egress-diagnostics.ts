@@ -4,6 +4,9 @@
  * RTCP feedback and writes log lines; it never changes what is sent.
  */
 
+import type { NackDecision, NackSuppressed } from './nack-resend-governor.js'
+import type { PliSuppression } from './pli-resend-policy.js'
+
 export const EGRESS_SUMMARY_INTERVAL_MS = 1_000
 export const EGRESS_SUMMARY_WINDOW_MS = 15_000
 
@@ -50,6 +53,25 @@ export const defaultEgressTimers: EgressTimers = {
   },
 }
 
+/** Running totals of a session's NACK decisions. */
+export class NackResendTotals {
+  requested = 0
+  resent = 0
+  suppressed: NackSuppressed = { interval: 0, count: 0, budget: 0, stale: 0, unavailable: 0 }
+
+  add({ requested, granted, suppressed }: NackDecision): void {
+    this.requested += requested
+    this.resent += granted.length
+    this.suppressed = {
+      interval: this.suppressed.interval + suppressed.interval,
+      count: this.suppressed.count + suppressed.count,
+      budget: this.suppressed.budget + suppressed.budget,
+      stale: this.suppressed.stale + suppressed.stale,
+      unavailable: this.suppressed.unavailable + suppressed.unavailable,
+    }
+  }
+}
+
 export class EgressDiagnostics {
   private readonly log: EgressLogLine
   private readonly timers: EgressTimers
@@ -61,7 +83,9 @@ export class EgressDiagnostics {
   private videoBytes = 0
   private readonly nack = newCounter()
   private nackPackets = 0
+  private readonly nackResends = new NackResendTotals()
   private readonly pli = newCounter()
+  private readonly pliSuppressed = new Map<PliSuppression, number>()
   private readonly fir = newCounter()
   private readonly rr = newCounter()
   private maxFractionLost = 0
@@ -105,8 +129,18 @@ export class EgressDiagnostics {
     this.nackPackets += lostPackets
   }
 
+  /** What the governor did with that NACK. */
+  onNackDecision(decision: NackDecision): void {
+    this.nackResends.add(decision)
+  }
+
   onPli(): void {
     this.bump(this.pli)
+  }
+
+  /** A PLI that was not answered with a cached keyframe, and why. */
+  onPliSuppressed(reason: PliSuppression): void {
+    this.pliSuppressed.set(reason, (this.pliSuppressed.get(reason) ?? 0) + 1)
   }
 
   onFir(): void {
@@ -173,8 +207,13 @@ export class EgressDiagnostics {
       videoPackets: this.videoPackets,
       videoBytes: this.videoBytes,
       keyframesSent: this.keyframesSent,
-      nack: { ...this.nack, lostPackets: this.nackPackets },
-      pli: { ...this.pli },
+      nack: {
+        ...this.nack,
+        lostPackets: this.nackPackets,
+        resent: this.nackResends.resent,
+        suppressed: this.nackResends.suppressed,
+      },
+      pli: { ...this.pli, suppressed: Object.fromEntries(this.pliSuppressed) },
       fir: { ...this.fir },
       rr: {
         ...this.rr,

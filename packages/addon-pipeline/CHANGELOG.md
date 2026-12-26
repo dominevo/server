@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An Echo live view that starts losing packets no longer freezes under its own re-sent video: re-sends are limited and keyframes are spread over time
+
 ## [0.1.36] - 2026-12-25
 
 ### Changed
