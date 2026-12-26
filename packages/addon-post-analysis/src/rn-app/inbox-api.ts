@@ -193,6 +193,7 @@ export function useInboxWrites(
   order: InboxFilters['order'],
   queryKey: string,
   marks: InboxMarks,
+  reload: () => void,
 ): InboxWrites {
   const client = useCapClient()
   const notice = useNotice()
@@ -216,7 +217,7 @@ export function useInboxWrites(
       const ids = changed.map((e) => e.id)
       setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, read).entries }))
       setUnread((prev) => unreadAfter(prev, changed, read ? -1 : 1))
-      const answered = marks.begin({ ids, read })
+      const answered = marks.begin({ kind: 'mark', ids, read })
       try {
         InboxMarkResultSchema.parse(await client.mutate(CAP, 'markOwnRead', { ids, read }))
         answered(true)
@@ -249,23 +250,24 @@ export function useInboxWrites(
       setPaging((prev) => ({ ...prev, entries: removeEntries(prev.entries, ids).entries }))
       const wasUnread = entries.map(latest).filter((e) => e.read !== true)
       setUnread((prev) => unreadAfter(prev, wasUnread, -1))
-      const answered = marks.begin(null)
+      const answered = marks.begin({ kind: 'delete', ids })
       try {
         InboxDeleteResultSchema.parse(await client.mutate(CAP, 'deleteOwn', { ids }))
         answered(true)
         return true
       } catch (err) {
-        answered(false)
+        const { short } = answered(false)
         setPaging((prev) => ({
           ...prev,
           entries: restoreIfCurrent(prev.entries, removed, order, issuedKey, keyRef.current),
         }))
         setUnread((prev) => unreadAfter(prev, wasUnread, 1))
+        if (short) reload()
         notice({ title: t('app.inbox.deleteFailed'), message: errorText(err) })
         return false
       }
     },
-    [client, latest, marks, notice, order, setPaging, setUnread, t],
+    [client, latest, marks, notice, order, reload, setPaging, setUnread, t],
   )
 
   return useMemo(() => ({ mark, markSeen, remove }), [mark, markSeen, remove])
