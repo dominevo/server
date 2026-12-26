@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hours of a timelapse notification, and of its preview caption, are told in the time zone of the rule.
 - The AI check of a notification always looks at the clean picture, never at the one with the debug drawings
+- The count before in an occupancy notification is the last one seen, not the one of the previous change; after a restart it is left out until the zone is seen again, and so is a duration that may include time the hub was off
+- An occupancy notification with a title of your own says the zone or the camera in its text, and its times are those of the site's time zone
+- A timelapse of a camera whose detection is off no longer says there was nothing to report
 
 ## [0.1.104] - 2026-12-26
 

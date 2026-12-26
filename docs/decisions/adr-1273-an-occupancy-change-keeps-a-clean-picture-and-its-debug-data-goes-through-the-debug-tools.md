@@ -1,5 +1,5 @@
 ---
-id: D1271
+id: D1273
 title: "An occupancy change keeps a clean picture, and what its count was made of goes through the debug tools"
 status: accepted
 date: 2026-12-26

@@ -346,8 +346,8 @@ export interface NcOccupancySubject {
   readonly className?: string
   /** Raw confirmed count at the edge. */
   readonly count: number
-  /** Confirmed count before the edge. */
-  readonly previousCount: number
+  /** The last count that agreed with the state before the edge; absent = not known. */
+  readonly previousCount?: number
   /** When the state the edge ends had begun; absent = not known. */
   readonly previousSinceMs?: number
   /** The edge and the changes seen before it, newest first. */
@@ -1031,7 +1031,7 @@ export function occupancySubjectFromEdge(edge: OccupancyEdge): NcOccupancySubjec
     ...(edge.zoneName !== undefined ? { zoneName: edge.zoneName } : {}),
     ...(edge.className !== undefined ? { className: edge.className } : {}),
     count: edge.count,
-    previousCount: edge.previousCount,
+    ...(edge.previousCount !== undefined ? { previousCount: edge.previousCount } : {}),
     ...(edge.previousSinceMs !== undefined ? { previousSinceMs: edge.previousSinceMs } : {}),
     ...(edge.recentChanges !== undefined ? { recentChanges: edge.recentChanges } : {}),
     ...(edge.witness !== undefined ? { witness: edge.witness } : {}),

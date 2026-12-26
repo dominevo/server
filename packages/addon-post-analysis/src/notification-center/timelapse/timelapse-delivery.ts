@@ -138,6 +138,8 @@ export interface TimelapseDeliveryInput {
   readonly detections?: DetectionCounts
   /** False when a read of the detections failed: `detections` is then less than the window held. */
   readonly detectionsRead?: boolean
+  /** Nothing was detected and nobody knows that detection was on: no count is claimed. */
+  readonly unwatched?: boolean
   /** When things happened, from the same subjects as `detections`. */
   readonly moments?: readonly DetectionMoment[]
   /** The counts of the same hours of the day before; absent = not known. */
@@ -184,6 +186,7 @@ export function timelapseTemplateVars(
     // built from the class fragments and the language's own conjunction, then
     // injected here as a plain string.
     ...detectionTemplateVars(input.texts, input.detections ?? NO_DETECTIONS),
+    ...(input.unwatched === true ? { detections: '' } : {}),
   }
 }
 
@@ -198,6 +201,7 @@ const factsOf = (input: TimelapseDeliveryInput): TimelapseFacts => ({
   ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
   coveragePercent: input.coverage.percent,
   counts: input.detectionsRead === false ? null : (input.detections ?? null),
+  ...(input.unwatched === undefined ? {} : { unwatched: input.unwatched }),
   moments: input.moments ?? [],
   ...(input.previous === undefined ? {} : { previous: input.previous }),
 })

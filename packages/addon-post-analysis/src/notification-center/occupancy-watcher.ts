@@ -293,8 +293,11 @@ export interface OccupancyEdge {
   readonly className?: string
   /** Raw confirmed count at commit. */
   readonly count: number
-  /** The confirmed count before this edge. */
-  readonly previousCount: number
+  /** The count of the last look that still agreed with the state this edge ends. Absent = no look
+   *  agreed since the hub started. */
+  readonly previousCount?: number
+  /** When the state this edge begins began. Absent = it may have begun while the hub was off. */
+  readonly sinceMs?: number
   /** When the state this edge ends had begun. Absent = nobody saw it begin (a level that was there
    *  when the watch started). */
   readonly previousSinceMs?: number
@@ -389,6 +392,9 @@ interface WatcherState {
    *  ({@link chooseOccupancyMediaOwner}). Never persisted: a cold key has an
    *  empty baseline, which simply makes every member an arrival. */
   baselineMembers: readonly string[]
+  /** How many that same sample counted: it moves with every agreeing look, `confirmedCount` only
+   *  with a flip. Absent after a restart until a look agrees. Never persisted. */
+  baselineCount?: number
   /** `lastConfirmedAt` of the PARKED members of that same agreeing sample. The
    *  departure of a parked object is never witnessed — the registry only stops
    *  listing it — so its last confirmation is the only instant the departure
@@ -681,7 +687,9 @@ export class OccupancyWatcher {
         recentChanges: row.recentChanges ?? [],
         // Membership is not persisted (it is a per-frame fact, not a level):
         // the first post-boot sample that agrees with the confirmed level
-        // refills it, and until then every member reads as an arrival.
+        // refills it, and until then every member reads as an arrival. The
+        // count beside it (`baselineCount`) is absent until then too: the
+        // persisted one is that of the last flip.
         baselineMembers: [],
         // Likewise the parked members' last confirmations: after a restart the
         // date of a departure that spans the downtime is genuinely unknown,
@@ -769,6 +777,7 @@ function seedState(
     // next arrival is measured against who was already here — otherwise the
     // parked car would be named as the arrival on the first real edge.
     baselineMembers: resolved.trackIds,
+    baselineCount: resolved.count,
     baselineStationaryConfirmedAt: resolved.stationaryConfirmedAt,
     baselineParked: resolved.parked,
   }
@@ -869,8 +878,10 @@ function witnessOf(
     [...new Set(ids)].slice(0, WITNESS_MEMBERS_MAX).map((id) => parked.get(id) ?? { trackId: id })
   const before = new Set(state.baselineMembers)
   const now = new Set(resolved.trackIds)
-  // An empty baseline under a count is one a restart lost, not a zone that was empty.
-  const baselineLost = before.size === 0 && state.confirmedCount > 0
+  // No look agreed since a restart, or one counted objects it could not name: who changed is not
+  // known.
+  const baselineLost =
+    state.baselineCount === undefined || (before.size === 0 && state.baselineCount > 0)
   return {
     confirmSeconds: spec.sustainSeconds,
     members: named(resolved.trackIds, resolved.parked),
@@ -943,6 +954,7 @@ function step(
     // This sample IS the "before the edge" picture for the next flip: whoever
     // shows up after it is the arrival that caused it.
     state.baselineMembers = resolved.trackIds
+    state.baselineCount = resolved.count
     state.baselineStationaryConfirmedAt = resolved.stationaryConfirmedAt
     state.baselineParked = resolved.parked
     return null
@@ -963,8 +975,11 @@ function step(
   if (now - pendingSince < sustainMs) return null // still confirming
 
   // Sustained — commit the edge.
-  const previousCount = state.confirmedCount
-  const previousSinceMs = state.sinceMs
+  const previousCount = state.baselineCount
+  // No look agreed since the hub started: the change may have come while it was off, so neither how
+  // long the state before lasted nor when this one began is known.
+  const blind = previousCount === undefined
+  const previousSinceMs = blind ? undefined : state.sinceMs
   // A departure is pictured on who LEFT (D691); an arrival on who came.
   const mediaTrackId =
     (rawOccupied
@@ -976,7 +991,7 @@ function step(
   state.confirmedCount = resolved.count
   state.occupied = rawOccupied
   state.lastChangeAt = now
-  state.sinceMs = observedAt ?? now
+  state.sinceMs = blind ? undefined : (observedAt ?? now)
   state.recentChanges = [
     { atMs: observedAt ?? now, occupied: rawOccupied, count: resolved.count },
     ...state.recentChanges,
@@ -987,6 +1002,7 @@ function step(
   // The committed level is the new baseline: the next edge's arrival is
   // measured against who is here NOW.
   state.baselineMembers = resolved.trackIds
+  state.baselineCount = resolved.count
   state.baselineStationaryConfirmedAt = resolved.stationaryConfirmedAt
   state.baselineParked = resolved.parked
   return {
@@ -995,8 +1011,9 @@ function step(
     ...(resolved.zoneName !== undefined ? { zoneName: resolved.zoneName } : {}),
     ...(spec.className !== undefined ? { className: spec.className } : {}),
     count: resolved.count,
-    previousCount,
+    ...(previousCount !== undefined ? { previousCount } : {}),
     ...(previousSinceMs !== undefined ? { previousSinceMs } : {}),
+    ...(state.sinceMs !== undefined ? { sinceMs: state.sinceMs } : {}),
     recentChanges: state.recentChanges,
     occupied: rawOccupied,
     threshold: spec.threshold,

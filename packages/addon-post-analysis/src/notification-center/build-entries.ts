@@ -121,7 +121,7 @@ export function frozenOccupancy(
     capacity: rule.conditions.occupancy?.count ?? occ.threshold,
     occupied: occ.occupied,
     ...(occ.className !== undefined ? { className: occ.className } : {}),
-    previousCount: occ.previousCount,
+    ...(occ.previousCount !== undefined ? { previousCount: occ.previousCount } : {}),
     ...(occ.previousSinceMs !== undefined ? { previousSinceMs: occ.previousSinceMs } : {}),
     ...(occ.recentChanges !== undefined ? { recentChanges: occ.recentChanges } : {}),
     ...(debugTools && occ.witness !== undefined

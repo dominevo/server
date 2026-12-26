@@ -71,7 +71,8 @@ async function send(
   {
     texts = shippedNcTextCatalog('it'),
     ai,
-  }: { texts?: NcTextCatalog; ai?: Partial<NcRuleAiOutcome> } = {},
+    timeZone,
+  }: { texts?: NcTextCatalog; ai?: Partial<NcRuleAiOutcome>; timeZone?: string } = {},
 ) {
   const sends: NcSendInput[] = []
   const kept: string[] = []
@@ -95,6 +96,7 @@ async function send(
     },
     getMediaForOwner: media,
     getDeviceName: async () => 'Garden',
+    ...(timeZone === undefined ? {} : { getTimeZone: () => timeZone }),
     deliveryIndex: new NcDeliveryIndex(() => AT),
     contents: {
       ensureContent: async (r, bytes) => {
@@ -167,6 +169,42 @@ describe('an occupancy change nobody worded', () => {
     const sent = await send(row({ ai: AI }), { ai: { failure: 'timeout' } })
     expect(sent.drawn).toContain('2 su 3')
     expect(sent.drawn).not.toContain('verifica AI')
+  })
+})
+
+describe('where it is', () => {
+  const titled = (title: string, zone: string | undefined = 'Posto auto'): NcOutboxEntry => {
+    const { subject } = row().payload
+    const { zone: _zone, ...rest } = TAKEN
+    return row({
+      template: { title },
+      subject: { ...subject, occupancy: { ...rest, ...(zone === '' ? {} : { zone }) } },
+    })
+  }
+
+  it('leads the text when the title of the rule does not say it, and only then', async () => {
+    const sent = await send(titled('Attenzione'))
+    expect(sent.title).toBe('Attenzione')
+    expect(sent.body).toBe('Posto auto \u00B7 2 veicoli su 3, prima 1\nEra libero da 3 h 20 min')
+    expect(sent.closed?.body).toBe(sent.body)
+    for (const title of ['Stato: {{scope}}', 'Il posto auto cambia', '{{headline}}!']) {
+      expect((await send(titled(title))).body).toMatch(/^2 veicoli su 3/)
+    }
+  })
+
+  it('is the camera for a rule that watches no zone', async () => {
+    expect((await send(titled('Attenzione', ''))).body).toMatch(/^Garden \u00B7 2 veicoli/)
+    expect((await send(titled('Da {{device}}', ''))).body).toMatch(/^2 veicoli/)
+  })
+})
+
+describe('the hours drawn', () => {
+  it('are those of the site, whatever zone the hub runs in', async () => {
+    const tokyo = await send(row(), { timeZone: 'Asia/Tokyo' })
+    expect(tokyo.drawn).toContain('Alle 03:42')
+    expect(tokyo.drawn).toContain('dalle 00:22')
+    const nome = await send(row(), { timeZone: 'America/Nome' })
+    expect(nome.drawn).toContain('Alle 09:42')
   })
 })
 

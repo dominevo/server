@@ -237,3 +237,32 @@ describe('group face and member live view', () => {
     expect(urls('chat')).toEqual(['/a.jpg'])
   })
 })
+
+describe('the text of a member that draws no content (planning#1627)', () => {
+  const notification: Notification = {
+    ...NOTIFICATION,
+    body: 'The door opened',
+    content: 'content/dlv_1',
+    undrawnBody: 'The door opened\n\nDebug data',
+    memberAttachments: { 'phone-a': [{ mediaType: 'image', url: 'n/dlv_1/still' }] },
+  }
+
+  it('is the longer one, and the app that draws the content gets the plain one', async () => {
+    const sent = await run(famiglia.config, { notification })
+    expect(sent.map((s) => [s.targetId, s.notification.body])).toEqual([
+      ['phone-a', 'The door opened'],
+      // No delivery registered for this one: it opens no content.
+      ['phone-b', 'The door opened\n\nDebug data'],
+      ['chat', 'The door opened\n\nDebug data'],
+    ])
+    for (const s of sent) expect(s.notification).not.toHaveProperty('undrawnBody')
+  })
+
+  it('is for the app too when there is no content to draw', async () => {
+    const { content: _none, ...plain } = notification
+    const sent = await run(famiglia.config, { notification: plain })
+    expect(new Set(sent.map((s) => s.notification.body))).toEqual(
+      new Set(['The door opened\n\nDebug data']),
+    )
+  })
+})

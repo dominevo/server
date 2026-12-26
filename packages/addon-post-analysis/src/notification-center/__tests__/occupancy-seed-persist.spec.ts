@@ -162,7 +162,7 @@ describe('the cold seed is persisted', () => {
       edges.push(...after.observe(DEVICE, parking(0), 60 * SEC + t * SEC))
     }
     expect(edges).toHaveLength(1)
-    expect(edges[0]).toMatchObject({ occupied: false, count: 0, previousCount: 1 })
+    expect(edges[0]).toMatchObject({ occupied: false, count: 0 })
   })
 
   it('without the carried row the same reboot goes silent (the bug, pinned)', () => {

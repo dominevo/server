@@ -147,7 +147,8 @@ export function observeOccupancy(
         className: edge.className ?? '@all',
         threshold: edge.threshold,
         count: edge.count,
-        previousCount: edge.previousCount,
+        // `-1`: no look agreed since the hub started, so nobody knows how many there were.
+        previousCount: edge.previousCount ?? -1,
         occupied: edge.occupied,
         // WHEN it happened vs when we concluded it. `-1` is not a lag: it is
         // "the edge could not date itself", and the notification's footage
@@ -503,7 +504,7 @@ export function persistOccupancyEdge(
       confirmedCount: edge.count,
       occupied: edge.occupied,
       lastChangeAt: edge.timestamp,
-      sinceMs: edge.observedAt ?? edge.timestamp,
+      ...(edge.sinceMs !== undefined ? { sinceMs: edge.sinceMs } : {}),
       ...(edge.recentChanges !== undefined ? { recentChanges: edge.recentChanges } : {}),
       updatedAt: now,
     },

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - New text variable for occupancy rules: the occupancy summary, the count with the count before and how long the zone had been free or occupied.
+- notification-output: `undrawnBody`, the body for the members of a group that draw no content
 
 ### Changed
 

@@ -72,8 +72,7 @@ const PROBE_ID_PREFIX = 'dryrun:'
  * The subject is built by {@link subjectFromOccupancyEvent} — the SAME builder
  * the live path uses — off a synthesized edge, so every field the engine reads
  * (scope, threshold, the occupied predicate) is derived exactly once.
- * `previousCount` is the honest exception: a single snapshot holds no previous
- * level, so it carries the current count and nothing matches on it.
+ * It has no `previousCount`: a single snapshot holds no level before it.
  */
 export function probeOccupancyNow(input: NcOccupancyProbeInput): NcOccupancyProbe {
   const { occupancy, deviceId, snapshot } = input
@@ -90,7 +89,6 @@ export function probeOccupancyNow(input: NcOccupancyProbeInput): NcOccupancyProb
     ...scope,
     ...(resolved.zoneName !== undefined ? { zoneName: resolved.zoneName } : {}),
     count: resolved.count,
-    previousCount: resolved.count,
     occupied: resolved.count >= threshold,
     threshold,
     timestamp: snapshot.ts,
