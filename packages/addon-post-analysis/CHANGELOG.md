@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: a new group can start from a template, a group can have its own picture (from a file or a web address, framed by dragging and zooming), and its page has Send from outside: the group's code, examples to copy and a test
 - Notifications app: only what stayed in view is marked read, not what a fast scroll passed; Cancel stops a group picture on its way; a group's outside code is read only when you ask to see or copy it
 - Notifications app: a group deleted or created after you left its page no longer closes the group you opened since, and a picture you are choosing while the group is created is kept
+- Notifications app: a notification you delete no longer comes back when the list refreshes at the same moment
 
 ## [0.1.98] - 2026-12-25
 

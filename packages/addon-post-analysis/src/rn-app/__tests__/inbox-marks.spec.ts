@@ -30,7 +30,7 @@ vi.mock('@dominevo/viewer-kit', () => ({
 }))
 
 import { useInboxList, useInboxMarks, useInboxUnread, useInboxWrites } from '../inbox-api.js'
-import { DEFAULT_INBOX_FILTERS, type InboxFilters } from '../inbox-model.js'
+import { DEFAULT_INBOX_FILTERS, inboxQueryKey, type InboxFilters } from '../inbox-model.js'
 import { READ_DWELL_MS } from '../inbox-read-on-view.js'
 import type { InboxEntry } from '../inbox-schemas.js'
 import { useReadOnView } from '../use-read-on-view.js'
@@ -66,7 +66,15 @@ function Tab({ filters }: { readonly filters: InboxFilters }): null {
   const list = useInboxList(filters, marks)
   const unread = useInboxUnread(marks)
   const { paging, setPaging, listKey } = list
-  const writes = useInboxWrites(paging, setPaging, unread.set, filters.order, listKey, marks)
+  const writes = useInboxWrites(
+    paging,
+    setPaging,
+    unread.set,
+    filters.order,
+    inboxQueryKey(filters),
+    marks,
+    list.reload,
+  )
   const seen = useReadOnView<InboxEntry>({
     entries: paging.entries,
     idsOf: (e) => [e.id],
@@ -208,5 +216,56 @@ describe('an older page asked while a mark is on its way', () => {
     await last('markOwnRead').answer(MARKED)
     await last('getOwnHistory').answer(page('z'))
     expect(flags().at(-1)).toEqual(['z', true])
+  })
+})
+
+describe('a delete on its way', () => {
+  const DELETED = { deleted: 1, notFound: [] }
+  const ids = (): string[] => now.list.paging.entries.map((e) => e.id)
+  const deleteA = (): Promise<void> => act(async () => void now.writes.remove([row('a')]))
+  const refresh = (): void => act(() => now.list.reload())
+
+  it.each([
+    ['the delete lands first', ['delete', 'page']],
+    ['the list answers first', ['page', 'delete']],
+  ])('a list read across it does not bring the entry back when %s', async (_name, order) => {
+    await deleteA()
+    refresh()
+    const [gone, list] = [last('deleteOwn'), last('getOwnHistory')]
+    for (const which of order) {
+      if (which === 'delete') await gone.answer(DELETED)
+      else await list.answer(page('a', 'b'))
+    }
+    expect(ids()).toEqual(['b'])
+    expect(count('getOwnHistory')).toBe(2)
+  })
+
+  it('an older page read across it does not bring the entry back', async () => {
+    act(() => now.list.setPaging((prev) => ({ ...prev, nextCursor: 'c' })))
+    act(() => now.list.loadMore())
+    await deleteA()
+    await last('deleteOwn').answer(DELETED)
+    await last('getOwnHistory').answer(page('a', 'z'))
+    expect(ids()).toEqual(['b', 'z'])
+  })
+
+  it('a refused one gives the entry back also to a list asked with other filters since', async () => {
+    await deleteA()
+    draw({ withMedia: true })
+    await last('getOwnHistory').answer(page('a', 'b'))
+    expect(ids()).toEqual(['b'])
+    await last('deleteOwn').fail()
+    expect(count('getOwnHistory')).toBe(3)
+    await last('getOwnHistory').answer(page('a', 'b'))
+    expect(ids()).toEqual(['a', 'b'])
+  })
+
+  it('a list asked after a refusal is taken as it is, and not asked again', async () => {
+    await deleteA()
+    await last('deleteOwn').fail()
+    refresh()
+    await last('getOwnHistory').answer(page('a', 'b'))
+    expect(ids()).toEqual(['a', 'b'])
+    expect(count('getOwnHistory')).toBe(2)
   })
 })
