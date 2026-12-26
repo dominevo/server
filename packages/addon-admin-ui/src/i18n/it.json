@@ -2359,8 +2359,6 @@
     "colTokens": "Token in / out",
     "colVision": "Vision",
     "createProfile": "Crea profilo",
-    "defaultDisabled": "Questo profilo predefinito è disabilitato — i chiamanti non risolvono alcun profilo.",
-    "defaultMissing": "Questo predefinito indica un profilo che non esiste più.",
     "defaultText": "Profilo testo predefinito",
     "defaultVision": "Profilo vision predefinito",
     "editProfile": "Modifica {{name}}",
@@ -2549,7 +2547,20 @@
     "appsAddressChanged": "L'indirizzo del modello è cambiato, quindi non è stato salvato nulla: controlla dove va il testo e salva di nuovo.",
     "appsDestinationUnknown": "Non è possibile stabilire dove questo modello invia il testo, quindi un servizio online non può essere consentito: controlla le impostazioni del modello.",
     "appsSecretUnavailable": "Un segreto salvato del provider di questo modello non può essere letto, quindi le app non sono servite e nulla può essere consentito: sblocca il portachiavi in Sistema → Segreti.",
-    "headerNeedsValue": "Inserisci un valore per l'intestazione \"{{header}}\": un valore salvato viene mantenuto solo con il nome con cui è stato salvato."
+    "headerNeedsValue": "Inserisci un valore per l'intestazione \"{{header}}\": un valore salvato viene mantenuto solo con il nome con cui è stato salvato.",
+    "problemMissing": "Questo profilo non esiste più.",
+    "problemDisabled": "Questo profilo è spento.",
+    "problemNotServed": "Questo profilo non ha un fornitore valido: modificalo e scegline uno.",
+    "problemNoModel": "Questo profilo non indica un modello.",
+    "problemNoVision": "Questo profilo non legge le immagini.",
+    "stopsText": "Le funzioni e le app che chiedono un testo senza indicare un profilo non ricevono risposta.",
+    "stopsVision": "I controlli dei pacchi, i controlli di scena e le regole di notifica che inviano un'immagine senza indicare un profilo non ricevono risposta.",
+    "stopsConsumer": "{{consumer}} usa il predefinito generale, e non riceve risposta se manca anche quello.",
+    "defaultConsumer": "Predefinito per {{consumer}}",
+    "defaultForText": "Testo",
+    "defaultForVision": "Immagini",
+    "deleteUsedBy": "È il predefinito per: {{names}}. Ciò che lo usa non riceve risposta finché non scegli un altro profilo.",
+    "usedAsDefault": "Predefinito per: {{names}}"
   },
   "logging": {
     "levels": {
