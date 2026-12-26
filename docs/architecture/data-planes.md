@@ -488,7 +488,8 @@ stays unarmed. What a consumer can rely on:
   new clock, a new keyframe. What was held before is nobody's current GOP. The bound
   is on the silence, not on the age of the keyframe, so a long keyframe interval is
   fine. The rings themselves and their other readers are not touched.
-- A broker that stops ends its attaches and calls `onClosed` with the reason.
+- A broker that stops ends its attaches and calls `onClosed` with the reason. An attach
+  on a stopped broker comes back closed in the same way.
 - The burst is NOT paced and has no span bound: the consumer re-times it.
 
 **A relay to another node is dialled `/muted-relay`.** The broker that relays a

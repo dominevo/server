@@ -4,7 +4,10 @@
  */
 import type { BrokerConsumerAttribution, EncodedPacket, StreamSource } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HELD_GOP_MAX_SILENCE_MS } from '../stream-broker/gop-attach/gop-attachment.js'
+import {
+  type GopAttachHandle,
+  HELD_GOP_MAX_SILENCE_MS,
+} from '../stream-broker/gop-attach/gop-attachment.js'
 import { StreamBroker } from '../stream-broker/stream-broker.js'
 import {
   cameraPictures,
@@ -145,6 +148,21 @@ describe.each(SOURCES)('a source of %s dialed again', (_name, source, send) => {
     expect(consumer.units[1]?.mediaMs).toBe(40)
   })
 
+  it('does not weld new pictures onto the old keyframe', async () => {
+    await broker.start(source)
+    sendAll(send, 0, 5)
+    await redial(source)
+    // The ring now holds the old keyframe followed by pictures of the new connection. Its clock is
+    // close to the old one: a far jump alone would evict the old pictures.
+    sendAll(send, UNSTATED_GOP - 4, UNSTATED_GOP - 2, 3_000)
+    const consumer = new RecordingConsumer()
+    broker.attachFromCurrentGop(consumer, VIEWER)
+    expect(consumer.calls).toEqual([])
+    sendAll(send, UNSTATED_GOP - 2, LAST, 3_000)
+    expect(consumer.starts.map((start) => start.source)).toEqual(['next-keyframe'])
+    expect(indicesOf(consumer.units, pictures)).toEqual(range(UNSTATED_GOP, LAST))
+  })
+
   it('has a current GOP again from its first keyframe on', async () => {
     await broker.start(source)
     sendAll(send, 0, 5)
@@ -236,6 +254,47 @@ describe('a broker that stops', () => {
     await broker.stop()
     expect(live.phase).toBe('closed')
     expect(reasons).toEqual(['the broker stopped'])
+    expect(broker.hasLiveDemand()).toBe(false)
+  })
+
+  it('refuses a consumer that comes after the stop', async () => {
+    await broker.start(PUSH_RTP)
+    await broker.stop()
+    const onClosed = vi.fn()
+    const handle = broker.attachFromCurrentGop(
+      { onStart: () => {}, onUnit: () => {}, onClosed },
+      VIEWER,
+    )
+    expect(handle.phase).toBe('closed')
+    expect(onClosed.mock.calls).toEqual([['the broker stopped']])
+    expect(broker.hasLiveDemand()).toBe(false)
+  })
+
+  it.each([
+    'before',
+    'after',
+  ] as const)('tells a consumer that attaches again from onClosed only once (attached %s the stop)', async (when) => {
+    await broker.start(PUSH_RTP)
+    const reasons: string[] = []
+    const phases: string[] = []
+    const attach = (): GopAttachHandle =>
+      broker.attachFromCurrentGop(
+        {
+          onStart: () => {},
+          onUnit: () => {},
+          onClosed: (reason) => {
+            reasons.push(reason)
+            // Bounded, so that a recursion fails the test and not the process.
+            if (reasons.length < 5) phases.push(attach().phase)
+          },
+        },
+        VIEWER,
+      )
+    if (when === 'before') attach()
+    await broker.stop()
+    if (when === 'after') attach()
+    expect(reasons).toEqual(['the broker stopped'])
+    expect(phases).toEqual(['closed'])
     expect(broker.hasLiveDemand()).toBe(false)
   })
 

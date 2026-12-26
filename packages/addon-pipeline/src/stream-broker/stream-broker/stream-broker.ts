@@ -549,14 +549,17 @@ export class StreamBroker implements IStreamBroker {
    */
   private readonly rtpVideoCallbacks = new Map<(rtpData: Buffer) => void, EncodedSubscriberEntry>()
   /**
-   * Consumers attached from the current GOP ({@link attachFromCurrentGop}). Each is ALSO an
-   * `rtpVideoCallbacks` entry, which carries its demand, its identity and the RTP it is fed;
-   * this set only reaches the sources that deliver whole pictures and no RTP.
+   * Consumers attached from the current GOP ({@link attachFromCurrentGop}). All they receive,
+   * packets or whole pictures, comes through {@link feedAttachments}. Each also has an entry in
+   * `rtpVideoCallbacks` with a callback that does nothing: its demand and its identity.
+   * Replaced, never changed in place: a delivery under way keeps the list it was owed to.
    */
   private gopAttachments: readonly GopAttachment[] = []
   /** What the attachments are still owed, oldest first, each with the ones it is owed to. */
   private readonly attachFeed: AttachDelivery[] = []
   private feedingAttachments = false
+  /** Inside {@link endAttachments}: the consumers are being told that the broker stopped. */
+  private endingAttachments = false
   /**
    * The rings still hold pictures of a source that was dialed again or went silent. Until its next
    * keyframe they are nobody's current GOP. The other readers of the rings are not affected.
@@ -1573,7 +1576,7 @@ export class StreamBroker implements IStreamBroker {
     this.logger?.info('Broker stopping')
     this.kickedDial = false
     this.stopping = true
-    for (const attachment of this.gopAttachments) attachment.end('the broker stopped')
+    this.endAttachments(this.gopAttachments)
     this.dialGaveUp = null
     this.clearSleepWaitBound()
     this.clearSessionLimit()
@@ -2724,6 +2727,10 @@ export class StreamBroker implements IStreamBroker {
    * It asks for no history beyond the current GOP (D382), counts as demand like any other
    * subscriber, and takes the burst whatever its span: it terminates the media itself, as the
    * WebRTC bootstrap does. The burst is handed over before this returns.
+   *
+   * On a stopped broker the handle comes back closed, and `onClosed` was told before this
+   * returned. Called from inside an `onClosed`, only the handle says so: telling again would let
+   * a consumer that always attaches again do it for ever.
    */
   attachFromCurrentGop(
     handlers: GopAttachHandlers,
@@ -2743,6 +2750,11 @@ export class StreamBroker implements IStreamBroker {
       },
       handlers,
     )
+    if (this.stopping) {
+      if (this.endingAttachments) attachment.close()
+      else this.endAttachments([attachment])
+      return attachment
+    }
     // One tick from the snapshot to the feed: no packet can fall in between.
     attachment.replay(this.heldGop())
     this.gopAttachments = [...this.gopAttachments, attachment]
@@ -2754,6 +2766,12 @@ export class StreamBroker implements IStreamBroker {
     }
     attachment.joinLive()
     return attachment
+  }
+
+  private endAttachments(attachments: readonly GopAttachment[]): void {
+    this.endingAttachments = true
+    for (const attachment of attachments) attachment.end('the broker stopped')
+    this.endingAttachments = false
   }
 
   /**
