@@ -72,7 +72,11 @@ export function pagedNode(options: {
     item:
       only !== undefined && others.length === 0 && !closed
         ? only
-        : { kind: 'column', space: 'm', children: closed ? [...item, closing] : [...item] },
+        : {
+            kind: 'column',
+            space: 'm',
+            children: closed ? [...item, closing] : [...item],
+          },
     // What a renderer without the pager draws in the last slot of the first page.
     overflow: { kind: 'text', bind: '$.moreText', size: 's', ink: 'muted' },
   }
@@ -111,4 +115,49 @@ export const urgencyRankOf = (urgency: 'danger' | 'warning' | undefined): number
 export function rowsLeftOut(rows: readonly { readonly remark?: true }[]): number {
   const things = rows.filter((row) => row.remark !== true).length
   return things === 0 ? rows.length : things
+}
+
+const encoder = new TextEncoder()
+/** The bytes a part adds to the JSON of its block, with the comma after it. */
+export const storedBytes = (part: unknown): number =>
+  encoder.encode(JSON.stringify(part)).length + 1
+
+/** A row to be kept or left out, with what it weighs and what its section adds before its first row. */
+export interface WeighedRow<Row, Section> {
+  readonly row: Row
+  readonly section: Section
+  readonly head: number
+  readonly bytes: number
+  readonly urgency: 'danger' | 'warning' | undefined
+}
+export interface KeptRows<Row> {
+  readonly kept: ReadonlySet<Row>
+  readonly used: number
+  /** The bytes of every urgent row, and of their sections. */
+  readonly urgent: number
+}
+
+/** The rows that fit `max` bytes: they go from the end, those of danger and warning last. */
+export function keepUrgentRows<Row, Section>(
+  rows: readonly WeighedRow<Row, Section>[],
+  max: number,
+): KeptRows<Row> {
+  const urgentRows = rows.filter(({ urgency }) => urgency !== undefined)
+  const heads = new Map(urgentRows.map(({ section, head }) => [section, head]))
+  const urgent =
+    urgentRows.reduce((sum, { bytes }) => sum + bytes, 0) +
+    [...heads.values()].reduce((sum, head) => sum + head, 0)
+  const kept = new Set<Row>()
+  const opened = new Set<Section>()
+  let used = 0
+  for (const { row, section, head, bytes } of rows.toSorted(
+    (a, b) => urgencyRankOf(a.urgency) - urgencyRankOf(b.urgency),
+  )) {
+    const cost = bytes + (opened.has(section) ? 0 : head)
+    if (used + cost > max) break
+    kept.add(row)
+    opened.add(section)
+    used += cost
+  }
+  return { kept, used, urgent }
 }
