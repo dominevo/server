@@ -702,6 +702,7 @@
   "device-report.heatPump.share": "{{value}} of the house",
   "device-report.peak.solar": "Solar peak",
   "device-report.peak.house": "House peak",
+  "device-report.peak.houseWithoutPump": "House peak, without the heat pump",
   "device-report.chart.window": "{{from}} to {{to}}",
   "device-report.chart.heading.energy": "Energy",
   "device-report.chart.heading.sources": "House supplied by",

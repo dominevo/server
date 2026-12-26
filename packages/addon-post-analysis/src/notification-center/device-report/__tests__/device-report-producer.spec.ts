@@ -13,7 +13,13 @@ import {
   type NcDeviceReportProducerDeps,
 } from '../device-report-producer.js'
 import type { NcDeviceReportRule } from '../device-report-rule.js'
-import { counterResult, type FakeHistory, fakeHistory, gaugeOver } from './history-fake.js'
+import {
+  counterOver,
+  counterResult,
+  type FakeHistory,
+  fakeHistory,
+  gaugeOver,
+} from './history-fake.js'
 
 /** A logger whose four levels are spies; `child` / `withTags` answer itself. */
 function recordingLogger(): IScopedLogger & {
@@ -196,44 +202,79 @@ describe('NcDeviceReportProducer', () => {
 describe('the comparison with the window before (planning#1629)', () => {
   const DAY = 86_400_000
   const from = WINDOW_END - DAY
-  /** 3 kWh in the window, 5 in the one before it, whose own start is known or not. */
-  const solar = (startKnown = true) =>
-    fakeHistory({
-      'solar.energyKwh': (input) =>
-        counterResult([input.from >= from ? 3 : 5], startKnown ? { before: 100 } : {}),
-    })
+  /** 288 buckets of a day: 3 kWh in the window, 6 in the one before it. */
+  const produced = (t: number): number => (t >= from ? 3 : 6) / 288
+  const solar = (before: { t: number; value: number } | null = null) =>
+    fakeHistory({ 'solar.energyKwh': counterOver(produced, before) })
   const bodyOf = async (h: ReturnType<typeof harness>): Promise<string> => {
     await h.producer.tick()
     return h.enqueue.mock.calls[0]?.[0]?.[0]?.payload.template?.body ?? ''
   }
 
+  const reasonOf = (h: ReturnType<typeof harness>): unknown =>
+    h.logger.info.mock.calls.find(([line]) => line.includes('no comparison'))?.[1]?.meta?.['reason']
+
   it('reads the equally long window that ends where this one begins', async () => {
     const h = harness({ history: solar() })
-    expect(await bodyOf(h)).toContain('Produced 3 kWh, 2 kWh less than in the 24 h before')
+    expect(await bodyOf(h)).toContain('Produced 3 kWh, 3 kWh less than in the 24 h before')
     expect(h.history.queries.map((q) => [q.from, q.to])).toEqual([
       [from, WINDOW_END - 1],
       [from - DAY, from - 1],
     ])
   })
 
-  it('compares with nothing, and says why, when the history began inside the window before', async () => {
-    const h = harness({ history: solar(false) })
-    const body = await bodyOf(h)
-    expect(body).toContain('Produced 3 kWh')
-    expect(body).not.toContain('before')
-    expect(JSON.stringify(h.logger.info.mock.calls)).toContain('no comparison')
-  })
-
-  it('compares with nothing when hours of the window were not recorded', async () => {
-    const h = harness({
+  it('names the real cause: a history that begins inside the window, or a read that failed', async () => {
+    const young = harness({
       history: fakeHistory({
-        'solar.energyKwh': counterResult([3], { before: 100 }),
-        'house.powerW': gaugeOver((t) => (t >= from && t < from + DAY / 2 ? null : 300)),
+        'solar.energyKwh': (input) => {
+          const read = counterOver(produced)(input)
+          return { ...read, series: read.series.map((own) => ({ ...own, before: null })) }
+        },
       }),
     })
-    const body = await bodyOf(h)
-    expect(body).toContain('Produced 3 kWh')
-    expect(body).not.toContain('24 h before')
+    expect(await bodyOf(young)).not.toContain('before')
+    expect(reasonOf(young)).toContain('solar.energyKwh has no value from before the window')
+    const failed = harness({
+      history: fakeHistory({
+        'solar.energyKwh': counterOver(produced),
+        'grid.importKwh': 'throw',
+      }),
+    })
+    expect(await bodyOf(failed)).not.toContain('24 h before')
+    expect(reasonOf(failed)).toContain('grid.importKwh could not be read')
+  })
+
+  it('a counter alone that was silent for hours compares with nothing', async () => {
+    const gap = (t: number) =>
+      t >= from + DAY / 2 && t < from + DAY / 2 + 3 * 3_600_000 ? null : produced(t)
+    const h = harness({ history: fakeHistory({ 'solar.energyKwh': counterOver(gap) }) })
+    expect(await bodyOf(h)).not.toContain('24 h before')
+    expect(reasonOf(h)).toContain('solar')
+  })
+
+  it('an hour and a half without the sun, inside a part that is still drawn, is a gap', async () => {
+    const missing = (t: number) => t >= from + DAY / 2 && t < from + DAY / 2 + 1.5 * 3_600_000
+    const h = harness({
+      history: fakeHistory({
+        'solar.energyKwh': counterOver((t) => (missing(t) ? null : produced(t))),
+        'solar.powerW': gaugeOver((t) => (missing(t) ? null : 900)),
+      }),
+    })
+    expect(await bodyOf(h)).not.toContain('24 h before')
+    expect(reasonOf(h)).toContain('solar')
+  })
+
+  it('a sun that set before the end of the window is no gap', async () => {
+    const isSet = (t: number) => (t - from + 2 * DAY) % DAY >= DAY - 4 * 3_600_000
+    const h = harness({
+      history: fakeHistory({
+        'solar.energyKwh': counterOver((t) => (isSet(t) ? null : produced(t))),
+        'solar.powerW': gaugeOver((t) =>
+          isSet(t) ? null : isSet(t + 300_000) || isSet(t - 300_000) ? 0 : 900,
+        ),
+      }),
+    })
+    expect(await bodyOf(h)).toContain('24 h before')
   })
 
   it('a window before that cannot be read costs the comparison, not the report', async () => {
@@ -241,7 +282,7 @@ describe('the comparison with the window before (planning#1629)', () => {
       history: fakeHistory({
         'solar.energyKwh': (input) => {
           if (input.from < from) throw new Error('read down')
-          return counterResult([3], { before: 100 })
+          return counterOver(produced)(input)
         },
       }),
     })

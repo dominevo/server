@@ -107,7 +107,7 @@ export const AttachmentSchema = z
      */
     sizeBytes: z.number().int().nonnegative().optional(),
     /**
-     * A picture of the figures `content` draws, for a destination that draws no content (D1277).
+     * A picture that stands in for `content` at a destination that draws none (D1277).
      * The personal-device push leaves it out for an app that draws the whole content; everyone
      * else sends it as any attachment.
      */

@@ -6045,14 +6045,25 @@ pump, battery charged/discharged and the current state of charge.
   is what a destination that draws nothing shows; a body the author wrote stays, and what it already
   says is not drawn. Both files take plain facts: no rule, no store.
 - The window before is the equally long one that ends where this one begins. There is no comparison
-  when a counter has no value older than it, when hours of either window were not recorded, or when
-  its read fails; the reason is logged. Windows are elapsed hours, so a day with a clock change
+  when a counter has no value older than it, was cut or could not be read, or when any hour of either
+  window is not known; the log names the series. The power of the same meter says which hours are known.
+  Without a power series the counters of the part judge: they may not stand still for more than 2 h,
+  so a sun metered by its counter alone, still all night, is never compared. Windows are elapsed hours, so a day with a clock change
   compares equal lengths, and hours are told in the site's zone, else the rule's, else the host's.
 - The curve (`device-report-curve.ts`): the history stores a gauge only when it changes, so a silent
-  series holds its value while another power series of the system is being read. When all are silent
-  the hours are unknown; a part read for less than half of it is "n/d", never 0.
+  series is a value that held or a dead sensor (`device-report-coverage.ts`). Only the part itself can
+  prove it is alive: a row of its gauge, or its own counter moving; another part proves nothing. A
+  value holds for 1 h past the last proof. Under 50 W (the recorder's deadband) a heat pump, a battery
+  or the grid may be at rest for 24 h; the sun only when its next reading is near rest too, so the
+  dark hours at the end of an evening report are "n/d" in the curve (the comparison accepts them). A
+  part of the window known for less than half of it is "n/d", never 0. The curve of the house
+  includes the heat pump, and is unknown where the pump is.
 - The house is the balance when production, import and export are all recorded, else its own
-  `house.energyKwh` counter, else it is left out.
+  `house.energyKwh` counter plus `heatPump.energyKwh` (the cap's `house` leaves the pump out; a pump
+  that was not read makes the house unknown), else it is left out. The peak of the house is of its
+  own meter, and with a heat pump its label says so.
+- An operator who edits `device-report.energy.line.<total>` for the total the sentence begins with
+  gets that line printed, and the sentence goes on without it.
 - Outbox rows are filed under the real device id. A deleted device (tombstone)
   disables its rules and logs it.
 - Template variables: `{rule} {device} {from} {to} {windowHours} {produced}
@@ -6070,14 +6081,16 @@ pump, battery charged/discharged and the current state of charge.
   and the denominator is positive, else null with a reason (`missing-input`,
   `no-denominator`, `inconsistent-inputs`), logged per window and written "n/d". House
   sources are solar direct (`produced - exported - charged`), battery (`discharged`) and
-  grid (`imported`); they add up to the house balance.
+  grid (`imported`); they add up to the house balance. When they do not (the grid filled the battery)
+  all three are `inconsistent-inputs` and no source is listed. Self-sufficiency is `absent` for a
+  system that neither produces nor stores.
 - The infographic (`attachChart`, default on): `device-report-chart-svg.ts` draws a 900x600
   card from pre-formatted figures, `device-report-chart.ts` rasterises it with `sharp`, the
   producer publishes the PNG through `NcArtifactPlane.publishIndexed` (the timelapse and
   digest path) and the rows carry it as `payload.artifacts`. A render or publish that fails,
   or an install with no reachable public endpoint, is logged with the device and the text
-  goes out alone (D391). The attachment is `undrawn`: the Dominevo app that draws the content does
-  not get it, everyone else does ([D1277](../decisions/adr-1277-a-picture-of-what-the-content-draws-goes-only-where-nothing-is-drawn.md)).
+  goes out alone (D391). The attachment is `undrawn`: it stands in for the drawing, with a few more peaks
+  and shares than it. The Dominevo app that draws the content does not get it, everyone else does ([D1277](../decisions/adr-1277-a-picture-that-stands-in-for-the-content-goes-only-where-nothing-is-drawn.md)).
   The chart is deliberately filed as an `event-still` poster, so the default artefact gallery
   hides it; it is reached from the notification that carries it. A device with no heat pump
   has an `absent` heat-pump share (not computed, not drawn, not logged), unlike a heat pump

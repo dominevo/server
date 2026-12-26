@@ -5,6 +5,7 @@ import {
   fakeHistory,
   gaugeResult,
   powerResult,
+  type SeriesScript,
   type StoredCounter,
 } from './history-fake.js'
 
@@ -255,6 +256,35 @@ describe('a system that has only a part (planning#1629)', () => {
     const r = await readEnergyReport(load, 7, window24)
     expect(r.houseKwh).toEqual({ kind: 'value', value: 9 })
     expect(r.producedKwh).toEqual({ kind: 'absent' })
+  })
+
+  it('the own meter of the house leaves the heat pump out: it is added', async () => {
+    const load = {
+      'house.energyKwh': counterResult([8]),
+      'heatPump.energyKwh': counterResult([12]),
+      'grid.importKwh': counterResult([20]),
+    }
+    const r = await readEnergyReport(fakeHistory(load), 7, window24)
+    expect(r.houseKwh).toEqual({ kind: 'value', value: 20 })
+    expect(r.shares.heatPumpOfHousePct.value).toBeCloseTo(60)
+    const unread: readonly SeriesScript[] = [
+      { 'heatPump.energyKwh': 'throw' },
+      { 'heatPump.powerW': powerResult([]) },
+    ]
+    for (const pump of unread) {
+      const { 'heatPump.energyKwh': _pump, ...rest } = load
+      const own = await readEnergyReport(fakeHistory({ ...rest, ...pump }), 7, window24)
+      expect(own.houseKwh).toEqual({ kind: 'unknown' })
+    }
+  })
+
+  it('has no self-sufficiency without a source of its own', async () => {
+    const load = await readEnergyReport(
+      fakeHistory({ 'house.energyKwh': counterResult([9]), 'grid.importKwh': counterResult([9]) }),
+      7,
+      window24,
+    )
+    expect(load.shares.selfSufficiencyPct).toEqual({ value: null, reason: 'absent' })
   })
 })
 

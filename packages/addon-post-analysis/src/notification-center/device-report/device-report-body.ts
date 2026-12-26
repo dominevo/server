@@ -113,6 +113,11 @@ function comparedText(
   ]
 }
 
+/** The operator worded the line of this total and not the sentence: his words say it, alone. */
+const isInHisWords = (texts: NcTextCatalog, name: LeadName): boolean =>
+  texts.isEdited(`device-report.energy.line.${name}`) &&
+  !texts.isEdited(`device-report.energy.say.${name}`)
+
 /** The result in one sentence, or "" when no total was read. */
 export function energySentence(texts: NcTextCatalog, facts: EnergyFacts): string {
   const { report, previous, windowHours } = facts
@@ -123,11 +128,15 @@ export function energySentence(texts: NcTextCatalog, facts: EnergyFacts): string
   const say = (key: string, own: string): string =>
     texts.text({ key: `device-report.energy.say.${key}`, vars: { value: own } })
   const clauses = [
-    ...(report.producedKwh.kind === 'unknown'
+    ...(report.producedKwh.kind === 'unknown' && !isInHisWords(texts, 'produced')
       ? [say('productionUnread', texts.text({ key: 'device-report.na' }))]
       : []),
-    say(lead.name, lineText(texts, { kind: 'value', value }, 'kWh')),
-    ...comparedText(texts, value, previous?.[lead.field], windowHours),
+    ...(isInHisWords(texts, lead.name)
+      ? []
+      : [
+          say(lead.name, lineText(texts, { kind: 'value', value }, 'kWh')),
+          ...comparedText(texts, value, previous?.[lead.field], windowHours),
+        ]),
     ...(selfSufficiencyPct.value === null
       ? []
       : [say('selfSufficiency', shareText(texts, selfSufficiencyPct))]),
@@ -148,20 +157,19 @@ export interface HouseSource {
   readonly share?: string
 }
 
-/** The most the shares may miss 100 by: they are worked out from rounded counters. */
-const SHARES_TOLERANCE = 1
-
 /**
- * The sources of the house, only those the system has. A battery filled from the grid makes them
- * contradict each other: then no share is given, only the energy that was metered.
+ * The sources of the house, only those the system has. None when they contradict each other, as
+ * when the grid filled the battery: what came in was not all for the house.
  */
 export function houseSources(texts: NcTextCatalog, report: EnergyReport): readonly HouseSource[] {
   const { houseKwh, producedKwh, importedKwh, dischargedKwh, shares } = report
   if (houseKwh.kind !== 'value') return []
+  if (shares.houseFromGridPct.reason === 'inconsistent-inputs') return []
+  const house = houseKwh.value
   const label = (name: string): string => texts.text({ key: `device-report.chart.source.${name}` })
   const solar = shares.houseFromSolarPct.value
   const solarLine: ReportLine =
-    solar === null ? { kind: 'unknown' } : { kind: 'value', value: (solar * houseKwh.value) / 100 }
+    solar === null ? { kind: 'unknown' } : { kind: 'value', value: (solar * house) / 100 }
   const parts: readonly {
     readonly name: HouseSource['name']
     readonly line: ReportLine
@@ -177,14 +185,16 @@ export function houseSources(texts: NcTextCatalog, report: EnergyReport): readon
       ? []
       : [{ name: 'grid' as const, line: importedKwh, share: shares.houseFromGridPct }]),
   ]
-  const total = parts.reduce((sum, { share }) => sum + (share.value ?? Number.NaN), 0)
-  const addsUp = Math.abs(total - 100) <= SHARES_TOLERANCE
+  const isAll = parts.every(({ share }) => share.value !== null)
   if (!parts.some(({ line }) => line.kind === 'value')) return []
   return parts.map(({ name, line, share }) => ({
     name,
     label: label(name),
-    ...(line.kind === 'value' ? { energy: lineText(texts, line, 'kWh') } : {}),
-    ...(addsUp ? { share: shareText(texts, share) } : {}),
+    // With a share missing nobody knows how much of it the house took, but never more than it used.
+    ...(line.kind === 'value' && (isAll || line.value <= house)
+      ? { energy: lineText(texts, line, 'kWh') }
+      : {}),
+    ...(isAll ? { share: shareText(texts, share) } : {}),
   }))
 }
 
@@ -208,6 +218,7 @@ export interface PeakText {
 /** The peaks of the sun and of the house, those the system meters. */
 export function peakTexts(texts: NcTextCatalog, facts: EnergyFacts): readonly PeakText[] {
   const peaks = directionalPeaks(texts, facts.report.peaks, facts.windowHours, facts.timezone)
+  const hasPump = facts.report.heatPumpKwh.kind !== 'absent' || peaks.heatPump.text !== ''
   const valueOf = ({ text, at }: PeakFigure): string =>
     at === ''
       ? text
@@ -216,7 +227,10 @@ export function peakTexts(texts: NcTextCatalog, facts: EnergyFacts): readonly Pe
     .filter((name) => peaks[name].text !== '')
     .map((name) => ({
       name,
-      label: texts.text({ key: `device-report.peak.${name}` }),
+      // The meter of the house leaves the heat pump out, and no reading says when both peaked.
+      label: texts.text({
+        key: `device-report.peak.${name === 'house' && hasPump ? 'houseWithoutPump' : name}`,
+      }),
       value: valueOf(peaks[name]),
     }))
 }
@@ -279,9 +293,11 @@ export function energyText(texts: NcTextCatalog, facts: EnergyFacts): string {
   const na = texts.text({ key: 'device-report.na' })
   const sentence = energySentence(texts, facts)
   const lead = leadOf(report)?.lead.name
-  const said = new Set<LeadName>(
-    lead === undefined ? [] : report.producedKwh.kind === 'unknown' ? [lead, 'produced'] : [lead],
-  )
+  const led: readonly LeadName[] = [
+    ...(lead === undefined ? [] : [lead]),
+    ...(lead !== undefined && report.producedKwh.kind === 'unknown' ? ['produced' as const] : []),
+  ]
+  const said = new Set(led.filter((name) => !texts.isEdited(`device-report.energy.line.${name}`)))
   const sources = houseSources(texts, report)
   const share = heatPumpShareText(texts, report)
   const lines = [

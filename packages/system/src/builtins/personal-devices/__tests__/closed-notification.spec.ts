@@ -81,7 +81,7 @@ describe('a push of a notification that draws a list', () => {
   })
 })
 
-describe('a picture of what the content draws (planning#1629)', () => {
+describe('a picture that stands in for the content (planning#1629)', () => {
   const picture = {
     mediaType: 'image' as const,
     artifactId: `art_${'A'.repeat(22)}`,

@@ -3,7 +3,7 @@
  * content gets the few closed lines the hub made of it. Any other keeps the whole text: one that
  * draws nothing, one that draws only the first page, and one whose version is not known.
  *
- * A picture of what the content draws (`undrawn`, planning#1629) goes only to those others.
+ * A picture that stands in for the content (`undrawn`, planning#1629) goes only to those others.
  */
 import { compareVersions } from '@dominevo/types'
 import type { CanonicalNotification } from './push-payload.js'

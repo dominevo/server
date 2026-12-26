@@ -132,7 +132,11 @@ export function buildEnergyChartInput(
       share: s.exportOfProductionPct,
       show: report.exportedKwh.kind !== 'absent',
     },
-    { key: 'selfSufficiency', share: s.selfSufficiencyPct, show: true },
+    {
+      key: 'selfSufficiency',
+      share: s.selfSufficiencyPct,
+      show: s.selfSufficiencyPct.reason !== 'absent',
+    },
   ]
     .filter((r) => r.show)
     .map((r) => ({ label: t(`share.${r.key}`), valueText: shareText(texts, r.share) }))

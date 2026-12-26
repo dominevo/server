@@ -511,7 +511,7 @@ export interface NcNotificationAttachment {
   readonly name?: string
   /** The media's size, set on an app delivery's attachment when it was known; absent is unknown. */
   readonly sizeBytes?: number
-  /** A picture of what `content` draws: see `AttachmentSchema.undrawn`. */
+  /** Stands in for `content` where nothing is drawn: see `AttachmentSchema.undrawn`. */
   readonly undrawn?: true
 }
 

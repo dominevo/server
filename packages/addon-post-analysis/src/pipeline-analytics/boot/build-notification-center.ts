@@ -24,7 +24,7 @@ import { readAlarmOpenings } from '../../notification-center/alarm/alarm-opening
 import { batteryCapCensusOver } from '../../notification-center/alerts/battery-cap-census.js'
 import { pickArtifactBaseUrl } from '../../notification-center/link-endpoints.js'
 import { NO_PUBLICATION } from './boot-types.js'
-import { toWireAttachment } from '../../notification-center/wire-attachment.js'
+import { toWireNotification } from '../../notification-center/wire-attachment.js'
 import { readDeviceAccess } from '../../notification-center/device-access.js'
 import {
   deviceLocationLabel,
@@ -839,33 +839,12 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         // `addonId` is threaded top-level so the collection router routes
         // the send to the ONE provider owning the target (same convention
         // as the admin-ui test panel).
-        send: async (input: NcSendInput) => {
-          // `attachments` and `actions` are copied out of their readonly types:
-          // the cap's Zod-inferred input wants mutable arrays, and spreading is
-          // the whole conversion.
-          const { attachments, actions, memberAttachments, ...notification } = input.notification
-          return api.notificationOutput.send.mutate({
+        send: async (input: NcSendInput) =>
+          api.notificationOutput.send.mutate({
             addonId: input.addonId,
             targetId: input.targetId,
-            notification: {
-              ...notification,
-              ...(attachments !== undefined
-                ? { attachments: attachments.map(toWireAttachment) }
-                : {}),
-              ...(actions !== undefined ? { actions: [...actions] } : {}),
-              ...(memberAttachments !== undefined
-                ? {
-                    memberAttachments: Object.fromEntries(
-                      Object.entries(memberAttachments).map(([id, list]) => [
-                        id,
-                        list.map(toWireAttachment),
-                      ]),
-                    ),
-                  }
-                : {}),
-            },
-          })
-        },
+            notification: toWireNotification(input.notification),
+          }),
         // D683 Task 18 review M4: this is an IN-PROCESS read (never crosses a
         // cap boundary, so `resolvingTrackIds` does not cover it) — a
         // delivery that resolves after a fusion re-point (recognition wait,
