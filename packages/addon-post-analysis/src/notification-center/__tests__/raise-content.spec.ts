@@ -332,6 +332,18 @@ describe('blocks on raise (planning#1607)', () => {
     })
   })
 
+  it('are figures and steps too, drawn by the same field', async () => {
+    const world = makeAskWorld()
+    const blocks = [
+      { kind: 'figures', figures: [{ value: '5', label: 'people' }] },
+      { kind: 'steps', steps: [{ time: '06:42', text: 'Person' }], more: 3 },
+    ]
+    await raise(world, { body: '', blocks })
+    const sent = await sendOf(world)
+    expect(sent?.body).toMatch(/^\u2022 people: 5\n\n\u2022 06:42 Person\n.*3/)
+    expect(sent).toHaveProperty('content')
+  })
+
   it('are said as text when the raise wrote no body, in the entry of the hub language too', async () => {
     const plain = makeAskWorld()
     await raise(plain, { body: '', blocks: BLOCKS })

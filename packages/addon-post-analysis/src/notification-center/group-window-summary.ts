@@ -12,7 +12,7 @@
  */
 
 import {
-  type NotificationBlocks,
+  type NotificationListBlock,
   type NotificationListRow,
   type NotificationListTone,
   NC_SYSTEM_EVENT_CLASS_SPECS,
@@ -114,7 +114,9 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
 }
 
 /** The same burst drawn: its state sections, then what is in none of them under the rule's name. */
-export function groupWindowBlocks(input: GroupWindowSummaryInput): NotificationBlocks | undefined {
+export function groupWindowBlocks(
+  input: GroupWindowSummaryInput,
+): NotificationListBlock[] | undefined {
   const { items, orphans } = itemsOf(input)
   const rows = orphans.map(({ row }) => row)
   return stateSummaryBlocks({
