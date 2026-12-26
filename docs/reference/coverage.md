@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**300 units · 11849 source files · 293 units claimed by at least one document (11829 files).**
+**300 units · 11851 source files · 293 units claimed by at least one document (11831 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/capabilities` | 314 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +308 more, 43 ADRs | 2026-12-26 |
 | `packages/addon-admin-ui/src/pages` | 252 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +56 more, 8 ADRs | 2026-12-26 |
 | `packages/addon-post-analysis/src/rn-app` | 252 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
-| `packages/addon-pipeline/src/stream-broker` | 241 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +68 more, 21 ADRs | 2026-11-26 |
+| `packages/addon-pipeline/src/stream-broker` | 243 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +69 more, 21 ADRs | 2026-11-26 |
 | `packages/system/src/kernel` | 211 | `alerts-and-health`, `capabilities`, `detection-execution`, `device-model`, `kernel`, `storage`, `transport`, `update-and-release` | `architecture/overview.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +123 more, 21 ADRs | 2026-12-07 |
 | `packages/addon-media-library/src/rn-app` | 188 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `architecture/media-cast.md` _(covers)_, +1 more | 2026-12-25 |
 | `packages/addon-admin-ui/src/dashboards` | 140 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +4 more | 2026-12-23 |
