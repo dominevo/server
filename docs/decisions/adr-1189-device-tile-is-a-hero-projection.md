@@ -27,8 +27,8 @@ decided by one table (`TILE_LOOK`: tone, animation, primary action and confirmat
 kind, role and state). Where the hero's eight states cannot say a fact (a jammed lock, a
 cover half open) the model carries `tileState`; the projection never guesses it. The admin
 hero takes its tone and animation from the same table whenever `tileState` is present.
-One tone is not in the table (planning#1422): a climate device in an automatic mode (auto,
-heat/cool) is amber (`primary`) and lit whether it heats, cools or rests. `tileToneOf` applies it
+One tone is not in the table: a climate device that is on has the colour of its mode, and `lit` says
+whether it works or waits (D1275, which amends the rule of planning#1422). `tileToneOf` applies it
 to the tile, the hero and the row; only the tone changes, never the `state` word on the wire.
 Heating has its own tone, `heat`, apart from the amber of a device that is on: a thermostat in heat
 and a heater that is on. The tile state of a water heater or a heat pump says only that it is on, so

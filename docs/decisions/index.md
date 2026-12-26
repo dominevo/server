@@ -4,7 +4,7 @@
 
 # Decisions
 
-1232 architecture decision records. One file per decision, never
+1233 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1247,6 +1247,7 @@ that rots.
 | D1268 | [A found device is offered and refused by one rule, and the identity index says that it already exists](adr-1268-a-found-device-is-offered-and-refused-by-one-rule.md) | ✅ accepted | 2026-12-26 |
 | D1269 | [A chat with the hub's model is a data plane behind the ai.assist feature, and only for models the hub itself streams](adr-1269-a-chat-with-the-hubs-model-is-a-data-plane-behind-the-ai-feature-and-only-for-models-the-hub-itself-streams.md) | ✅ accepted | 2026-12-26 |
 | D1270 | [A NACK is answered under a limit, and the limit lives in the addon, in front of the library's own handler](adr-1270-a-nack-is-answered-under-a-limit-and-the-limit-lives-in-the-addon.md) | ✅ accepted | 2026-12-26 |
+| D1275 | [The colour of a climate device is its mode, and lit says whether it works or waits](adr-1275-the-colour-of-a-climate-device-is-its-mode-and-lit-says-whether-it-works-or-waits.md) | ✅ accepted | 2026-12-26 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
