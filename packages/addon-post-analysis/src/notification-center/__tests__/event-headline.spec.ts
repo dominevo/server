@@ -87,7 +87,7 @@ describe('detection default title', () => {
     expect(title(itTexts, entry, 'system')).toBe('Persona')
   })
 
-  it('a track-end and an occupancy row share that summary, not the rule name', () => {
+  it('a track-end shares that summary, and an occupancy row says the state of its zone; never the rule name', () => {
     const ended = row(
       { deviceId: 4, className: 'person', zones: [], timestamp: AT },
       { recordKind: 'track-end' },
@@ -100,7 +100,7 @@ describe('detection default title', () => {
       timestamp: AT,
       occupancy: { zone: 'Aiuola', count: 1, capacity: 2, occupied: true },
     })
-    expect(title(itTexts, occupied, 'Giardino')).toBe('Persona — Aiuola')
+    expect(title(itTexts, occupied, 'Giardino')).toBe('Aiuola occupato')
     expect(title(itTexts, occupied, 'Giardino')).not.toContain('Persona su Uscio')
   })
 

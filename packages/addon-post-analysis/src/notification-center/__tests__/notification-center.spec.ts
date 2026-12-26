@@ -617,6 +617,7 @@ describe('NotificationCenter', () => {
         count: 5,
         capacity: 2,
         occupied: true,
+        previousCount: 0,
       })
     })
 
@@ -636,7 +637,12 @@ describe('NotificationCenter', () => {
       )
       await waitForOutbox(h.world, 1)
       const payload = outboxPayload(h.world, outboxIds(h.world)[0]!)
-      expect(payload.subject.occupancy).toEqual({ count: 1, capacity: 1, occupied: false })
+      expect(payload.subject.occupancy).toEqual({
+        count: 1,
+        capacity: 1,
+        occupied: false,
+        previousCount: 2,
+      })
     })
 
     it('a plain device-event (sensor) rule never fires on an occupancy edge (safety gate)', async () => {

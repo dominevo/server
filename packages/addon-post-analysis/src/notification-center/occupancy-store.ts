@@ -161,6 +161,7 @@ function rowToValue(row: OccupancyStateRow): Record<string, unknown> {
     confirmedCount: row.confirmedCount,
     occupied: row.occupied,
     lastChangeAt: row.lastChangeAt,
+    ...(row.sinceMs !== undefined ? { sinceMs: row.sinceMs } : {}),
     updatedAt: row.updatedAt,
   }
 }
@@ -200,6 +201,8 @@ function recordToRow(key: string, data: Record<string, unknown>): OccupancyState
     confirmedCount,
     occupied,
     lastChangeAt,
+    // A row kept before this field, or a seeded one, has none: unknown, never 0 (D393).
+    ...(typeof data['sinceMs'] === 'number' ? { sinceMs: data['sinceMs'] } : {}),
     updatedAt,
   }
 }
