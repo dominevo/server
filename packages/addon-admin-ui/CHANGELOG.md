@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.181] - 2026-12-26
+
 ### Changed
 
 - On device pages and in lists every movement of a garage, a gate and a door asks first; Stop is immediate. On a dashboard tile a garage and a gate ask, a door does not

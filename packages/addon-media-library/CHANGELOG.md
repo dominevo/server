@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.56] - 2026-12-26
+
 ### Fixed
 
 - Followed and searched titles are matched to the items of the library in batches, instead of one database lookup per title

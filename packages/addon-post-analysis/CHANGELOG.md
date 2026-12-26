@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.101] - 2026-12-26
+
 ### Changed
 
 - Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, the remaining steps of that action or automation do not run, and the Alarm page of the app says that nothing was armed
