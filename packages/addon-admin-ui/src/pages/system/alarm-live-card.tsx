@@ -28,7 +28,6 @@ import {
   type NcAlarmLiveView,
   type NcAlarmOpenDeviceView,
   parseArmOutcome,
-  rejectReasonText,
 } from './notification-alarm.helpers'
 import { useTranslation } from 'react-i18next'
 
@@ -78,11 +77,11 @@ export function AlarmLiveCard({ live, onChanged }: AlarmLiveCardProps) {
     }
     setRefusal(null)
     if (outcome.outcome === 'rejected') {
-      setProblem(rejectReasonText(outcome.reason))
+      setProblem(t(`system.alarmLiveCard.rejected.${outcome.reason}`))
       return
     }
     if (outcome.outcome === 'outside-schedule') {
-      setProblem("Outside this mode's activation schedule — arm during an allowed window.")
+      setProblem(t('system.alarmLiveCard.outsideSchedule'))
       return
     }
     const verb = outcome.outcome === 'armed' ? 'Armed' : 'Arming'

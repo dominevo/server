@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On device pages and in lists every movement of a garage, a gate and a door asks first; Stop is immediate. On a dashboard tile a garage and a gate ask, a door does not
 - A confirmation names the device and what it is about to do, for example Open Garage door?
 - A history chart with too many points for its period says that only the most recent part is drawn
+- An arm dropped because the alarm changed meanwhile no longer reads as a refused Arm anyway (#1550)
+- The Alarm page says in your language why an arm armed nothing
 
 ## [0.1.178] - 2026-12-25
 

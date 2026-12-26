@@ -159,6 +159,11 @@ export function AlarmPanelControl({ live, liveAt, onSettled }: AlarmPanelControl
           {t(`v2.accessories.armAnywayRejected.${model.rejected}`)}
         </Text>
       )}
+      {model.outsideSchedule ? (
+        <Text style={[note, { color: colors.danger }]}>
+          {t('v2.accessories.alarmOutsideSchedule')}
+        </Text>
+      ) : null}
       {actions.error === null ? null : (
         <Text style={[note, { color: colors.danger }]} accessibilityRole="alert">
           {actions.error}

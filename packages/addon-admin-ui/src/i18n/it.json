@@ -1064,7 +1064,14 @@
       "eachOpenDeviceIsIgnored": "Ogni dispositivo aperto viene ignorato finché non si chiude, poi torna monitorato.",
       "excludedSensors": "Sensori esclusi",
       "noSensorIsExcluded": "Nessun sensore escluso.",
-      "arm": "Inserisci {{mode}}"
+      "arm": "Inserisci {{mode}}",
+      "outsideSchedule": "Non è stato inserito nulla: questa modalità è fuori dal suo orario.",
+      "rejected": {
+        "stale": "Non è stato inserito nulla: nel frattempo l’allarme è cambiato.",
+        "unknown-refusal": "Arma comunque non accettato: l’hub non conosce più quel rifiuto.",
+        "expired": "Arma comunque non accettato: il rifiuto è scaduto — inserisci di nuovo.",
+        "used": "Arma comunque non accettato: quel rifiuto è già stato usato."
+      }
     },
     "alarmModeCard": {
       "armsNothingNoEnabledRule": "Non arma nulla — nessuna regola abilitata dipende da questa modalità",

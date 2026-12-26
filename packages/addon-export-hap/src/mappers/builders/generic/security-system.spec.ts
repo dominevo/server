@@ -1,6 +1,14 @@
-import { Characteristic } from '@homebridge/hap-nodejs'
-import { describe, expect, it } from 'vitest'
-import { homeKitRefusesForCode, securityUpdatesFor } from './security-system.js'
+import type { IScopedLogger } from '@dominevo/types'
+import { userError } from '@dominevo/types'
+import { Accessory, Characteristic, HAPStatus, Service } from '@homebridge/hap-nodejs'
+import { describe, expect, it, vi } from 'vitest'
+import { boundaryFake } from '../../../__tests__/boundary-fake.js'
+import type { BuilderContext } from '../../types.js'
+import {
+  buildSecuritySystem,
+  homeKitRefusesForCode,
+  securityUpdatesFor,
+} from './security-system.js'
 
 const C = Characteristic.SecuritySystemCurrentState
 const T = Characteristic.SecuritySystemTargetState
@@ -109,5 +117,73 @@ describe('homeKitRefusesForCode — HomeKit carries no PIN', () => {
   })
   it('lets a panel that said "no PIN" through', () => {
     expect(homeKitRefusesForCode(false)).toBe(false)
+  })
+})
+
+describe('an arm that armed nothing', () => {
+  const SENTENCE = 'Nothing was armed: this mode is outside its schedule.'
+
+  /** The real service on a real accessory; the panel is disarmed and its `arm` answers with `error`. */
+  async function built(error: Error | null) {
+    const warns: { msg: string; meta: unknown }[] = []
+    const noop = (): void => {}
+    const logger: IScopedLogger = {
+      debug: noop,
+      info: noop,
+      warn: (msg, extras) => {
+        warns.push({ msg, meta: extras?.meta })
+      },
+      error: noop,
+      child: () => logger,
+      withTags: () => logger,
+    }
+    const arm = vi.fn(async () => {
+      if (error !== null) throw error
+    })
+    const accessory = new Accessory('Alarm', 'a3c9c3c0-0000-4000-8000-000000000102')
+    await buildSecuritySystem(
+      boundaryFake<BuilderContext>({
+        accessory,
+        numericDeviceId: 102,
+        displayName: 'Alarm',
+        ctx: { logger },
+        proxy: { alarmPanel: { getStatus: async () => status('disarmed'), arm }, state: {} },
+      }),
+    )
+    const target = accessory
+      .getServiceById(Service.SecuritySystem, 'alarm-panel')
+      ?.getCharacteristic(Characteristic.SecuritySystemTargetState)
+    if (target === undefined) throw new Error('no target characteristic')
+    return { target, warns, arm }
+  }
+
+  it('refuses the write for a mode outside its schedule, and says why in the log (planning#1622)', async () => {
+    const h = await built(userError('alarm.outside-schedule', { mode: 'away' }, SENTENCE))
+    await expect(h.target.handleSetRequest(T.AWAY_ARM)).rejects.toBe(
+      HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE,
+    )
+    expect(h.warns).toEqual([
+      {
+        msg: 'export-hap: alarm panel command failed',
+        meta: { subtype: 'alarm-panel', command: 'arm', mode: 'away', error: SENTENCE },
+      },
+    ])
+  })
+
+  it('reads disarmed again right after: the refused write does not leave the target in error', async () => {
+    // The panel publishes nothing when nothing moved, so no slice push would ever clear it.
+    const h = await built(userError('alarm.outside-schedule', { mode: 'away' }, SENTENCE))
+    await expect(h.target.handleSetRequest(T.AWAY_ARM)).rejects.toBeDefined()
+    await new Promise((resolve) => setImmediate(resolve))
+    await expect(h.target.handleGetRequest()).resolves.toBe(T.DISARM)
+  })
+
+  it('an arm that went through is accepted, and a refusal for an open device still is', async () => {
+    const armed = await built(null)
+    await expect(armed.target.handleSetRequest(T.AWAY_ARM)).resolves.toBeUndefined()
+    expect(armed.arm).toHaveBeenCalledTimes(1)
+    const refused = await built(new Error('arm refused — open: Porch.'))
+    await expect(refused.target.handleSetRequest(T.AWAY_ARM)).resolves.toBeUndefined()
+    expect(refused.warns).toHaveLength(1)
   })
 })

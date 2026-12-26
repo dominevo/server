@@ -4200,7 +4200,7 @@ wrote the row. What a tap may do is decided on the live alarm (`refuseIdleOrStal
   button on this hub's own panel say it too.
 
 A granted arm is `panel.armWith` in-process (`armFromButton`), never the cap, which
-returns nothing. `armWith` reads the openings, which takes time, so two arms can finish
+can only throw what the outcome says. `armWith` reads the openings, which takes time, so two arms can finish
 in the other order. Requests are numbered as they arrive and the one asked last wins: an
 arm is dropped as `stale` when a disarm, an accepted trigger or a later-asked arm landed
 during its read, and an earlier one that landed first is replaced. A button passes
@@ -5279,6 +5279,26 @@ handler, `getAlarmStatus` included: `addons.custom` is system-scoped and knows
 nothing of the per-device grants the cap checks. A non-admin arms and disarms
 through the cap and gets past a refusal with the notification's Arm anyway
 button (an HMAC grant — it needs no role).
+
+**An arm that armed nothing is an error, never a success** (planning#1622). The cap
+returns nothing, so it throws a coded error (`alarm-arm-errors.ts` in `@dominevo/types`);
+a caller reads the code (`readErrorI18n`, or `data.i18n.code` of the 409 on the API),
+which survives every process hop, not the sentence:
+
+- `alarm.outside-schedule`: the mode has an activation schedule and now is outside it;
+- `alarm.changed-meanwhile`: somebody else's arm or disarm landed while this one read the
+  openings, and theirs stands.
+
+An alarm already in the mode that was asked for is on, so that arm still succeeds.
+
+| Caller | What it answers |
+| --- | --- |
+| an Action or automation step | the step fails with the sentence and the later ones do not run; what ran before stays done, and a step marked to continue on error lets the rest run |
+| the voice assistant export | `NOT_READY` with the sentence, and a WARN |
+| the home app export | the write fails with `NOT_ALLOWED_IN_CURRENT_STATE` (a refusal for open devices is still accepted: the tile resyncs), the target goes back to the value that holds, and a WARN |
+| the smart-home export | 422 `refused` with the sentence |
+| a device tile, the watch included | `refused`, reason `unavailable`: `TileRunRefusal` has no word for the schedule |
+| `nc.armAlarm` / `nc.armAlarmAnyway` | the outcome `outside-schedule`, a result and not an error |
 
 **Exclusions lift in two phases, for every opening kind.** An excluded device is
 monitored again only after it is read secure AND then open again — a cover

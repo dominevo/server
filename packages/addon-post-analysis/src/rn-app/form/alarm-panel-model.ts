@@ -50,8 +50,10 @@ export interface AlarmPanelModel {
   readonly canArm: boolean
   readonly canDisarm: boolean
   readonly refusal: AlarmRefusalView | null
-  /** Why the last Arm anyway was not honoured, if it was not (and the panel is not armed since). */
+  /** Why the last arm was not honoured, if it was not (and the panel is not armed since). */
   readonly rejected: NcAlarmArmAnywayRejection | null
+  /** The last arm named a mode outside its schedule: nothing was armed (and the panel is not armed since). */
+  readonly outsideSchedule: boolean
   readonly excluded: readonly AlarmExcludedView[]
   readonly bypassed: readonly AlarmBypassedView[]
 }
@@ -110,6 +112,7 @@ export function alarmPanelModel(input: AlarmPanelInput): AlarmPanelModel {
         ? { refusalId: outcome.refusalId, blocking: outcome.blocking }
         : null,
     rejected: outcome?.outcome === 'rejected' && !armed ? outcome.reason : null,
+    outsideSchedule: outcome?.outcome === 'outside-schedule' && !armed,
     excluded: excludedOf(input, armed),
     bypassed:
       !armed || live === null

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An arm outside the mode's schedule is answered as not possible instead of armed
+
 ## [0.1.20] - 2026-12-24
 
 ### Changed

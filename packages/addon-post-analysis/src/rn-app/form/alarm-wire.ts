@@ -47,7 +47,7 @@ export const NcAlarmOpenDeviceSchema = z
 export type NcAlarmOpenDevice = z.infer<typeof NcAlarmOpenDeviceSchema>
 
 /**
- * Why an Arm anyway was not honoured. A refusal id is held in the hub's RAM
+ * Why an Arm anyway was not honoured; `stale` answers a plain arm too, overtaken by somebody else's. A refusal id is held in the hub's RAM
  * only, one at a time, for `ARM_ANYWAY_TTL_MS`: a second press is `used`, a
  * panel that moved since is `stale`, an old one `expired`, and a restarted hub
  * no longer knows it (`unknown-refusal`).
@@ -71,6 +71,8 @@ export const NcAlarmArmOutcomeSchema = z.discriminatedUnion('outcome', [
     })
     .readonly(),
   z.object({ outcome: z.literal('rejected'), reason: NcAlarmArmAnywayRejectionSchema }).readonly(),
+  /** The mode has an activation schedule and now is outside it: nothing was armed. */
+  z.object({ outcome: z.literal('outside-schedule') }).readonly(),
 ])
 export type NcAlarmArmOutcome = z.infer<typeof NcAlarmArmOutcomeSchema>
 
