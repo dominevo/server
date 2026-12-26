@@ -20,7 +20,7 @@ import { ABSENT_EPISODES_MAX } from '@dominevo/types'
 import { posterPathOf } from './library-store.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
-import { parseRows, queryAll, type LibraryDb } from './db.js'
+import { parseRows, queryAll, queryAllIn, type DbData, type LibraryDb } from './db.js'
 import type { MetadataProvider, ProviderMatch } from './metadata.js'
 import type { AppearedFile } from './scanner.js'
 import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
@@ -166,6 +166,14 @@ function folderNameOf(
 function seasonFolderName(season: number, like: string | null): string {
   if (like === null) return `Season ${String(season).padStart(2, '0')}`
   return like.replace(/\d+/, (digits) => String(season).padStart(digits.length, '0'))
+}
+
+/** The library items a set of titles may be, read once for a whole list. */
+interface LibraryTitles {
+  /** The series items some follows are kept under. */
+  readonly seriesById: ReadonlyMap<string, ItemRow>
+  /** The top-level items of each TMDB id, of any kind, by item id. */
+  readonly byTmdb: ReadonlyMap<number, readonly ItemRow[]>
 }
 
 interface LibraryEpisode {
@@ -446,7 +454,8 @@ export class FollowService {
         await this.deps.db.upsertMany(FOLLOWED, ['id'], [row])
         await this.refreshNow(id)
       }
-      const [entry] = await this.movieEntries((await this.movieRows()).filter((r) => r.id === id))
+      const kept = (await this.movieRows()).filter((row) => row.id === id)
+      const [entry] = movieEntries(kept, await this.titlesOf(kept))
       if (entry === undefined)
         throw new Error('a followed movie vanished while it was being followed')
       return entry
@@ -475,9 +484,8 @@ export class FollowService {
       if (held !== undefined && held.id !== row.id) await this.removeNow(held.id)
       await this.deps.db.upsertMany(FOLLOWED, ['id'], [row])
       await this.refreshNow(row.id)
-      const [entry] = await this.entriesOf(
-        (await this.seriesRows()).filter((kept) => kept.id === row.id),
-      )
+      const kept = (await this.seriesRows()).filter((stored) => stored.id === row.id)
+      const [entry] = await this.entriesOf(kept, await this.titlesOf(kept))
       if (entry === undefined)
         throw new Error('a followed series vanished while it was being followed')
       return entry
@@ -617,13 +625,14 @@ export class FollowService {
   // ── reads ────────────────────────────────────────────────────────────
 
   async listFollowed(sees?: SeesTitle): Promise<Followed[]> {
-    const rows = (await this.shownRows(await this.followRows(), sees)).toSorted((a, b) =>
+    const follows = await this.followRows()
+    const titles = await this.titlesOf(follows)
+    const rows = shownRows(follows, titles, sees).toSorted((a, b) =>
       foldTitle(a.title).localeCompare(foldTitle(b.title)),
     )
-    const series = new Map(
-      (await this.entriesOf(rows.filter((r) => !isMovie(r)))).map((e) => [e.id, e]),
-    )
-    const movies = new Map((await this.movieEntries(rows.filter(isMovie))).map((e) => [e.id, e]))
+    const seriesRows = rows.filter((row) => !isMovie(row))
+    const series = new Map((await this.entriesOf(seriesRows, titles)).map((e) => [e.id, e]))
+    const movies = new Map(movieEntries(rows.filter(isMovie), titles).map((e) => [e.id, e]))
     return rows.flatMap((row) => {
       const entry = series.get(row.id) ?? movies.get(row.id)
       return entry === undefined ? [] : [entry]
@@ -638,8 +647,10 @@ export class FollowService {
   async wanted(input: { readonly limit?: number }, sees?: SeesTitle): Promise<Wanted[]> {
     const today = dayOf(this.deps.now())
     const out: Wanted[] = []
-    const movies = await this.shownRows(await this.movieRows(), sees)
-    for (const movie of await this.movieEntries(movies)) {
+    const follows = await this.followRows()
+    const titles = await this.titlesOf(follows)
+    const shown = shownRows(follows, titles, sees)
+    for (const movie of movieEntries(shown.filter(isMovie), titles)) {
       if (movie.releaseDate === null || movie.releaseDate > today || movie.hasFile) continue
       out.push({
         kind: 'movie',
@@ -650,8 +661,8 @@ export class FollowService {
         releaseDate: movie.releaseDate,
       })
     }
-    for (const follow of await this.shownRows(await this.seriesRows(), sees)) {
-      const library = await this.libraryOf(follow)
+    for (const follow of shown.filter((row) => !isMovie(row))) {
+      const library = libraryIn(titles, follow)
       const catalog = await this.catalogRows(follow.id)
       const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
       const absolutes = absoluteNumbers(catalog)
@@ -784,8 +795,10 @@ export class FollowService {
     const within = (date: string | null): date is string =>
       date !== null && date <= last && (input.includeToday === true ? date >= today : date > today)
     const out: FollowCalendarItem[] = []
-    const movies = await this.shownRows(await this.movieRows(), sees)
-    for (const movie of await this.movieEntries(movies))
+    const follows = await this.followRows()
+    const titles = await this.titlesOf(follows)
+    const shown = shownRows(follows, titles, sees)
+    for (const movie of movieEntries(shown.filter(isMovie), titles))
       if (within(movie.releaseDate))
         out.push({
           kind: 'movie',
@@ -795,12 +808,12 @@ export class FollowService {
           releaseDate: movie.releaseDate,
           hasFile: movie.hasFile,
         })
-    for (const follow of await this.shownRows(await this.seriesRows(), sees)) {
+    for (const follow of shown.filter((row) => !isMovie(row))) {
       const catalog = await this.catalogRows(follow.id)
       const due = catalog.filter((row) => isWantedSeason(row, follow) && within(row.airDate))
       if (due.length === 0) continue
       const onDisk = this.filedEpisodes(
-        await this.libraryEpisodes(await this.libraryOf(follow)),
+        await this.libraryEpisodes(libraryIn(titles, follow)),
         catalog,
       )
       for (const row of due) {
@@ -961,30 +974,41 @@ export class FollowService {
     sees: SeesTitle | undefined,
   ): Promise<T[]> {
     if (sees === undefined) return [...hits]
-    const out: T[] = []
-    for (const hit of hits) if (sees(await this.copiesOf(kind, hit.id))) out.push(hit)
-    return out
+    const byTmdb = await this.itemsByTmdb(hits.map((hit) => hit.id))
+    return hits.filter((hit) => sees(copiesIn(byTmdb, kind, hit.id)))
   }
 
-  /** The follows the person who asks may see. */
-  private async shownRows(
-    rows: readonly FollowedRow[],
-    sees: SeesTitle | undefined,
-  ): Promise<FollowedRow[]> {
-    if (sees === undefined) return [...rows]
-    const out: FollowedRow[] = []
+  /** The library items of `follows`: one read by TMDB id and one by item id, however many there are. */
+  private async titlesOf(follows: readonly FollowedRow[]): Promise<LibraryTitles> {
+    const byTmdb = await this.itemsByTmdb(follows.map((row) => row.tmdbId))
+    const own = this.parseItems(
+      await queryAllIn(
+        this.deps.db,
+        ITEMS,
+        'id',
+        'id',
+        follows.filter((row) => !isMovie(row)).map((row) => row.id),
+      ),
+    )
+    return {
+      byTmdb,
+      seriesById: new Map(own.filter((row) => row.kind === 'series').map((row) => [row.id, row])),
+    }
+  }
+
+  /** The top-level items of each of `tmdbIds`. */
+  private async itemsByTmdb(
+    tmdbIds: readonly number[],
+  ): Promise<ReadonlyMap<number, readonly ItemRow[]>> {
+    const rows = this.parseItems(await queryAllIn(this.deps.db, ITEMS, 'id', 'tmdbId', tmdbIds))
+    const out = new Map<number, ItemRow[]>()
     for (const row of rows) {
-      // The item a series is followed by may carry another TMDB id by now: it counts all the same.
-      const own = isMovie(row) ? undefined : await this.seriesItem(row.id)
-      const copies = await this.copiesOf(isMovie(row) ? 'movie' : 'series', row.tmdbId)
-      if (sees(own === undefined ? copies : [own, ...copies])) out.push(row)
+      if (row.tmdbId === null || !row.topLevel) continue
+      const held = out.get(row.tmdbId)
+      if (held === undefined) out.set(row.tmdbId, [row])
+      else held.push(row)
     }
     return out
-  }
-
-  /** Every item of the library that is this title. */
-  private async copiesOf(kind: 'movie' | 'series', tmdbId: number): Promise<readonly ItemRow[]> {
-    return (await this.itemRows({ tmdbId })).filter((row) => row.kind === kind && row.topLevel)
   }
 
   /**
@@ -1005,11 +1029,14 @@ export class FollowService {
 
   // ── plumbing ─────────────────────────────────────────────────────────
 
-  private async entriesOf(rows: readonly FollowedRow[]): Promise<FollowedSeries[]> {
+  private async entriesOf(
+    rows: readonly FollowedRow[],
+    titles: LibraryTitles,
+  ): Promise<FollowedSeries[]> {
     const today = dayOf(this.deps.now())
     const out: FollowedSeries[] = []
     for (const follow of rows) {
-      const library = await this.libraryOf(follow)
+      const library = libraryIn(titles, follow)
       const catalog = await this.catalogRows(follow.id)
       const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
       const wanted = catalog.filter((row) => isWantedSeason(row, follow))
@@ -1043,36 +1070,9 @@ export class FollowService {
     return out
   }
 
-  /** What a followed movie reads of the library: its file, by TMDB id (an arr row without one is no file). */
-  private async movieEntries(rows: readonly FollowedRow[]): Promise<FollowedMovie[]> {
-    const out: FollowedMovie[] = []
-    for (const follow of rows) {
-      const inLibrary = (await this.itemRows({ tmdbId: follow.tmdbId })).filter(
-        (row) => row.kind === 'movie' && row.topLevel,
-      )
-      const filed = inLibrary.find((row) => row.filePath !== null)
-      const linked = filed ?? inLibrary[0]
-      out.push({
-        kind: 'movie',
-        id: follow.id,
-        tmdbId: follow.tmdbId,
-        title: follow.title,
-        year: follow.year,
-        createdAt: follow.createdAt,
-        libraryItemId: (filed ?? inLibrary[0])?.id ?? null,
-        posterPath: linked === undefined ? null : posterPathOf(linked, linked.filePath !== null),
-        onlinePosterUrl: follow.posterUrl ?? null,
-        releaseDate: follow.releaseDate ?? null,
-        hasFile: filed !== undefined,
-        catalogRefreshedAt: follow.releaseCheckedAt ?? null,
-      })
-    }
-    return out
-  }
-
   private async seriesFollow(followId: string, sees?: SeesTitle): Promise<FollowedRow> {
     const held = (await this.followRows()).filter((row) => row.id === followId)
-    const [follow] = await this.shownRows(held, sees)
+    const [follow] = sees === undefined ? held : shownRows(held, await this.titlesOf(held), sees)
     if (follow === undefined) throw new FollowError('unknown-follow', `${followId} is not followed`)
     if (isMovie(follow)) throw new FollowError('not-a-series', `${followId} is a followed movie`)
     return follow
@@ -1107,10 +1107,12 @@ export class FollowService {
   }
 
   private async itemRows(where: Record<string, string | number | boolean>): Promise<ItemRow[]> {
-    return parseRows(
-      ItemRowSchema,
-      await queryAll(this.deps.db, ITEMS, 'id', { where }),
-      (message) => this.deps.logger.warn(`dropped an unreadable ${ITEMS} row: ${message}`),
+    return this.parseItems(await queryAll(this.deps.db, ITEMS, 'id', { where }))
+  }
+
+  private parseItems(rows: readonly DbData[]): ItemRow[] {
+    return parseRows(ItemRowSchema, rows, (message) =>
+      this.deps.logger.warn(`dropped an unreadable ${ITEMS} row: ${message}`),
     )
   }
 
@@ -1239,6 +1241,61 @@ function realOrResolved(path: string): string {
 
 function isMovie(row: FollowedRow): boolean {
   return row.kind === 'movie'
+}
+
+/** Every item that is this title: a movie and a series may carry the same TMDB id. */
+function copiesIn(
+  byTmdb: LibraryTitles['byTmdb'],
+  kind: 'movie' | 'series',
+  tmdbId: number,
+): readonly ItemRow[] {
+  return (byTmdb.get(tmdbId) ?? []).filter((row) => row.kind === kind)
+}
+
+/** The library series a follow is NOW: by its own id, else by TMDB id (it may have landed after the follow). */
+function libraryIn(titles: LibraryTitles, follow: FollowedRow): ItemRow | undefined {
+  return titles.seriesById.get(follow.id) ?? copiesIn(titles.byTmdb, 'series', follow.tmdbId)[0]
+}
+
+/** The follows the person who asks may see. */
+function shownRows(
+  rows: readonly FollowedRow[],
+  titles: LibraryTitles,
+  sees: SeesTitle | undefined,
+): readonly FollowedRow[] {
+  if (sees === undefined) return rows
+  return rows.filter((row) => {
+    if (isMovie(row)) return sees(copiesIn(titles.byTmdb, 'movie', row.tmdbId))
+    // The item a series is followed by may carry another TMDB id by now: it counts all the same.
+    const own = titles.seriesById.get(row.id)
+    const copies = copiesIn(titles.byTmdb, 'series', row.tmdbId)
+    return sees(own === undefined ? copies : [own, ...copies])
+  })
+}
+
+/** What a followed movie reads of the library: its file, by TMDB id (an arr row without one is no file). */
+function movieEntries(rows: readonly FollowedRow[], titles: LibraryTitles): FollowedMovie[] {
+  const out: FollowedMovie[] = []
+  for (const follow of rows) {
+    const inLibrary = copiesIn(titles.byTmdb, 'movie', follow.tmdbId)
+    const filed = inLibrary.find((row) => row.filePath !== null)
+    const linked = filed ?? inLibrary[0]
+    out.push({
+      kind: 'movie',
+      id: follow.id,
+      tmdbId: follow.tmdbId,
+      title: follow.title,
+      year: follow.year,
+      createdAt: follow.createdAt,
+      libraryItemId: (filed ?? inLibrary[0])?.id ?? null,
+      posterPath: linked === undefined ? null : posterPathOf(linked, linked.filePath !== null),
+      onlinePosterUrl: follow.posterUrl ?? null,
+      releaseDate: follow.releaseDate ?? null,
+      hasFile: filed !== undefined,
+      catalogRefreshedAt: follow.releaseCheckedAt ?? null,
+    })
+  }
+  return out
 }
 
 /** The day and the title an entry sorts by: a movie's release date, an episode's air date. */

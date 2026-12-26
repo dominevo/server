@@ -106,6 +106,32 @@ export async function queryAll(
     if (page.length < READ_ALL_PAGE) return out
   }
 }
+
+/** Values per `IN` list of {@link queryAllIn}. */
+const IN_LIST_MAX = 500
+
+/**
+ * Every row of `collection` whose `column` is one of `values`, in one read per {@link IN_LIST_MAX}
+ * values instead of one per value. Rows that share a value come in `orderField` order.
+ */
+export async function queryAllIn(
+  db: LibraryDb,
+  collection: string,
+  orderField: string,
+  column: string,
+  values: Iterable<DbScalar>,
+): Promise<DbData[]> {
+  const wanted = [...new Set(values)]
+  const out: DbData[] = []
+  for (let i = 0; i < wanted.length; i += IN_LIST_MAX)
+    out.push(
+      ...(await queryAll(db, collection, orderField, {
+        whereIn: { [column]: wanted.slice(i, i + IN_LIST_MAX) },
+      })),
+    )
+  return out
+}
+
 /** The largest string a TEXT key compares below: the upper bound of an open keyset range. */
 const KEY_CEILING = '\u{10FFFF}'
 

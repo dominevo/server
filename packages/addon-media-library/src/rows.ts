@@ -333,6 +333,8 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       },
       { name: 'idx_media_items_list', columns: ['kind', 'sortTitle'] },
       { name: 'idx_media_items_path', columns: ['filePath'] },
+      // The copies of a title: tmdbId = ? ORDER BY id, and tmdbId IN (…) for a list of titles.
+      { name: 'idx_media_items_tmdb', columns: ['tmdbId', 'id'] },
     ],
   },
   {
