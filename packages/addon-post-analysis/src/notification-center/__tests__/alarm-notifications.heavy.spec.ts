@@ -1429,7 +1429,7 @@ describe('what an alarm row DRAWS (planning#1550)', () => {
     expect(payload?.subject.systemEvent?.textParams?.['devices']).toBe(String(count))
   })
 
-  it('a content the judge refuses costs the drawing, never the message or its text', async () => {
+  it('a name too long to draw is cut in the drawing, never in the text of the message', async () => {
     const h = await makeHarness()
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
     const name = 'W'.repeat(70_000)
@@ -1449,7 +1449,9 @@ describe('what an alarm row DRAWS (planning#1550)', () => {
     })
     await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
     const payload = h.rows()[0]?.payload
-    expect(payload?.content).toBeUndefined()
+    const drawn = JSON.stringify(payload?.content)
+    expect(drawn).toContain('WWW')
+    expect(drawn.length).toBeLessThan(4_000)
     expect(payload?.subject.systemEvent?.textParams?.['names']).toBe(`• ${name}`)
   })
 })
