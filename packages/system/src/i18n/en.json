@@ -704,6 +704,8 @@
   "notification-group.limit-reached": "You already have {max} groups, the most one person can have",
   "notification-group.setting-refused": "{setting} cannot be set on a group of your own, or is over its limit: nothing was saved",
   "own-notifier.not-allowed": "This is not one of your notifiers",
+  "own-notifier.admin-kind": "Only an administrator can add a notifier of this kind",
+  "own-notifier.not-saved": "The notifier could not be saved. Check its settings, or ask an administrator",
   "own-notifier.setting-refused": "{setting} cannot be set on a notifier of your own, or is over its limit: nothing was saved",
   "own-notifier.limit-reached": "You already have {max} notifiers, the most one person can have",
   "own-notifier.rate-limited": "Too many requests: try again in {retryAfter} s",

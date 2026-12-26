@@ -466,6 +466,12 @@ const zentikDescriptor: TargetKind = {
   // descriptor a complete `TargetKind` at rest.
   addonId: 'notifiers',
   configSchema: zentikConfigSchema(),
+  // The messages go to the vendor's host; `baseUrl` is an administrator's.
+  person: {
+    create: true,
+    account: ['authMode', 'accessToken', 'bucketId', 'magicCode', 'userIds'],
+    preferences: ['defaultDeliveryType'],
+  },
   supportsDiscovery: true,
   // The alert sound: a rule may set it per target (#487).
   deliveryParams: [

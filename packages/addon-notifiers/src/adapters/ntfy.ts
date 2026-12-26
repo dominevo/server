@@ -305,6 +305,12 @@ const ntfyDescriptor: TargetKind = {
   icon: 'megaphone',
   addonId: 'notifiers',
   configSchema: ntfyConfigSchema(),
+  // The messages go to ntfy.sh; `serverUrl` is an administrator's.
+  person: {
+    create: true,
+    account: ['topic', 'token', 'user', 'pass'],
+    preferences: ['tags'],
+  },
   supportsDiscovery: false,
   caps: {
     attachments: { mediaTypes: ['image', 'icon'], mode: 'both', max: 1 },

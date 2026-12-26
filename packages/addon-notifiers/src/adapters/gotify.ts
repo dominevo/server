@@ -190,6 +190,8 @@ export function gotifyDescriptor(): TargetKind {
     icon: 'gotify',
     addonId: 'notifiers',
     configSchema: configSchema(),
+    // Always a server somebody runs: an administrator's to add.
+    person: { preferences: ['defaultPriority', 'contentType'] },
     supportsDiscovery: true,
     caps: {
       attachments: { mediaTypes: ['image'], mode: 'url', max: 1 },

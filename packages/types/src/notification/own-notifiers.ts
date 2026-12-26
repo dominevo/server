@@ -49,19 +49,29 @@ export type UpdateOwnNotifierInput = z.infer<typeof UpdateOwnNotifierInputSchema
 export const OwnNotifierRefSchema = z.strictObject({ notifierId: NotifierIdSchema })
 export type OwnNotifierRef = z.infer<typeof OwnNotifierRefSchema>
 
-/** One of the person's own notifiers. A secret in `settings` is shown as set or not, never its value. */
+/**
+ * One of the person's own notifiers. A secret in `settings` is shown as set or not, never its value.
+ * What an administrator set and the person may not change, an address above all, is named in `hidden`
+ * and not shown.
+ */
 export const OwnNotifierSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.string(),
   enabled: z.boolean(),
   settings: z.record(z.string(), z.unknown()),
+  hidden: z.array(z.string()),
+  /** The form keys the caller may change on this one. */
+  editable: z.array(z.string()),
 })
 export type OwnNotifier = z.infer<typeof OwnNotifierSchema>
 
 /** `untestable`: the kind has no test. */
 export const OwnNotifierTestResultSchema = z.object({
   outcome: z.enum(['delivered', 'failed', 'untestable']),
+  /** Why it failed, in one of a few fixed words. */
+  reason: z.enum(['refused', 'timed-out', 'not-delivered']).optional(),
+  /** What the remote side said: for an administrator only. */
   error: z.string().optional(),
 })
 export type OwnNotifierTestResult = z.infer<typeof OwnNotifierTestResultSchema>

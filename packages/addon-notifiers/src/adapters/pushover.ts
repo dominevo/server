@@ -84,6 +84,12 @@ function descriptor(): TargetKind {
     // Stamped by the provider on `listTargetKinds`; a placeholder keeps the
     // descriptor a complete `TargetKind` at rest.
     addonId: 'notifiers',
+    // One fixed host.
+    person: {
+      create: true,
+      account: ['appToken', 'userOrGroupKey', 'device'],
+      preferences: ['defaultSound', 'defaultPriority', 'retry', 'expire'],
+    },
     supportsDiscovery: true,
     // The alert sound: a rule may set it per target (#487).
     deliveryParams: [

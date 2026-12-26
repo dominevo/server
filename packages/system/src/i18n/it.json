@@ -704,6 +704,8 @@
   "notification-group.limit-reached": "Hai già {max} gruppi, il massimo per una persona",
   "notification-group.setting-refused": "{setting} non si può impostare su un tuo gruppo, o supera il limite: non è stato salvato nulla",
   "own-notifier.not-allowed": "Questo non è uno dei tuoi notificatori",
+  "own-notifier.admin-kind": "Solo un amministratore può aggiungere un notificatore di questo tipo",
+  "own-notifier.not-saved": "Non è stato possibile salvare il notificatore. Controlla le impostazioni o chiedi a un amministratore",
   "own-notifier.setting-refused": "{setting} non si può impostare su un tuo notificatore, o supera il limite: non è stato salvato nulla",
   "own-notifier.limit-reached": "Hai già {max} notificatori, il massimo per una persona",
   "own-notifier.rate-limited": "Troppe richieste: riprova tra {retryAfter} s",

@@ -57,6 +57,12 @@ const descriptor: TargetKind = {
   label: 'Telegram',
   icon: 'telegram',
   addonId: 'notifiers',
+  // One fixed host.
+  person: {
+    create: true,
+    account: ['botToken', 'chatId'],
+    preferences: ['defaultParseMode', 'defaultSilent'],
+  },
   supportsDiscovery: true,
   configSchema: {
     sections: [

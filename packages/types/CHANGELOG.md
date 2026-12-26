@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
 - CapCaller says when an administrator signed in themselves (interactive)
 - notification-groups has the methods of a person's own notifiers (listOwnNotifiers, createOwnNotifier, updateOwnNotifier, deleteOwnNotifier, testOwnNotifier)
+- A notifier kind declares what a person who is not an administrator may do with it
 
 ## [0.1.150] - 2026-12-25
 

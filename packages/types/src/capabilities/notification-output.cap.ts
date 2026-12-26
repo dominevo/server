@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PersonNotifierPolicySchema } from '../notification/person-notifier-policy.js'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
@@ -572,6 +573,8 @@ export const TargetKindSchema = z.object({
    * it absent must assume ANY edit may need the secret.
    */
   destinationKeys: z.array(z.string()).optional(),
+  /** What a person who is not an administrator may do with this kind. Absent: name and switch only. */
+  person: PersonNotifierPolicySchema.optional(),
   supportsDiscovery: z.boolean(),
   /**
    * Extra delivery parameters a rule may set for a target of this kind (D938).

@@ -324,6 +324,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saving a group's picture no longer undoes a change, a hand-over or a delete of the group made at the same moment
 - A person's calls for their own groups are limited in number, never made with a token, and a group in use is refused without naming what uses it
 - People who are not administrators can list, add, change, test and delete their own notifiers
+- A person who is not an administrator cannot aim a notifier at an address of their choice; a failed test gives them a fixed reason
 
 ### Removed
 
