@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A list too long for the Home Assistant app says its failed and urgent rows first and ends with the number of rows left out
-- Found devices name their Home Assistant integration, MAC address and serial number, so the hub adds them to the right integration. Needs server 0.1.226.
+- Found devices name their Home Assistant integration, MAC address and serial number, so the hub adds them to the right integration. Needs server 0.1.227.
 
 ## [0.1.17] - 2026-12-26
 
