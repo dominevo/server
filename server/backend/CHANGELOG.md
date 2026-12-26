@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A widget can use the least and the most a value was today, on the hub's day, only for values the person can already read
+- Grids of devices can have a title of their own; an app that does not know titles does not remove it
+
 ## [0.1.220] - 2026-12-25
 
 ### Changed

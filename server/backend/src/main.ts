@@ -58,6 +58,7 @@ import {
   type IPersonalDeviceAppProvider,
   type INodesProvider,
   type IPipelineOrchestratorProvider,
+  type IDeviceHistoryProvider,
   type IDeviceManagerProvider,
   type deviceStateCapability,
   type InferProvider,
@@ -129,6 +130,8 @@ import {
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
+import { hubTimeZone } from './api/core/site-location.js'
+import { createTodayExtremes } from './device-tiles/today-extremes.js'
 import {
   createGridPresets,
   gridPresetRemovalHook,
@@ -955,6 +958,12 @@ async function bootstrap() {
         orchestrator: () =>
           capabilityRegistry.getSingleton<IPipelineOrchestratorProvider>('pipeline-orchestrator') ??
           null,
+        logger: loggingService.createLogger('device-tiles'),
+      }),
+      todayExtremes: createTodayExtremes({
+        history: () =>
+          capabilityRegistry.getSingleton<IDeviceHistoryProvider>('device-history') ?? null,
+        timeZone: () => hubTimeZone(),
         logger: loggingService.createLogger('device-tiles'),
       }),
       deviceList: () =>

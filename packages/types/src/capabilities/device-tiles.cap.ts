@@ -268,6 +268,8 @@ export const ReadValueItemSchema = z.object({
   metric: z.union([WidgetNodeMetricSchema, WidgetPipelineMetricSchema]).optional(),
   cap: DeviceValueOptionSchema.shape.cap.optional(),
   path: DeviceValueOptionSchema.shape.path.optional(),
+  /** A device value: also answer the minimum and maximum it had today (`today` of the result). */
+  today: z.boolean().optional(),
 })
 export type ReadValueItem = z.infer<typeof ReadValueItemSchema>
 
@@ -284,6 +286,18 @@ export const ReadValueReasonSchema = z.enum([
 ])
 export type ReadValueReason = z.infer<typeof ReadValueReasonSchema>
 
+/** The least and the most a value was today, the value answered beside them included. */
+export const ReadValueTodaySchema = z.object({
+  /** In the base unit, like `value`. */
+  min: z.number(),
+  max: z.number(),
+  /** The day they are of, `YYYY-MM-DD`, in `timeZone`. */
+  date: z.string(),
+  /** The hub's time zone (IANA): today starts at its midnight, wherever the person is. */
+  timeZone: z.string(),
+})
+export type ReadValueToday = z.infer<typeof ReadValueTodaySchema>
+
 export const ReadValueResultSchema = z.object({
   /** In the quantity's BASE unit; `null` = no value (see `reason`). */
   value: z.union([z.number(), z.string(), z.boolean()]).nullable(),
@@ -293,6 +307,12 @@ export const ReadValueResultSchema = z.object({
   reason: ReadValueReasonSchema.optional(),
   /** Oldest first, base unit; ABSENT when unknown, never zero-filled. */
   series: z.array(z.number()).max(WIDGET_SERIES_MAX_POINTS).optional(),
+  /**
+   * Only for a number that was read and asked with `today`. `null` = the hub has no minimum and
+   * maximum of today to tell (nothing recorded, too few readings), never 0. ABSENT when it was not
+   * asked, when there is no value (see `reason`), and on a hub that predates it.
+   */
+  today: ReadValueTodaySchema.nullable().optional(),
 })
 export type ReadValueResult = z.infer<typeof ReadValueResultSchema>
 

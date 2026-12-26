@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- readValues answers today's minimum and maximum of a value, a gauge end can be one of them, and a grid preset has an optional title
+
 ## [0.1.150] - 2026-12-25
 
 ### Changed

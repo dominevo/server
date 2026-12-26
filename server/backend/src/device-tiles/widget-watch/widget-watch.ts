@@ -262,7 +262,8 @@ export class WidgetWatch implements WidgetWatchTap {
         baseline: fp,
         readAt: now,
         locale: undefined,
-        item,
+        // A push is about the value alone, so a re-read never asks the history.
+        item: { ...item, today: undefined },
         deviceId: item.deviceId,
       })
     })

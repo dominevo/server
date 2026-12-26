@@ -607,10 +607,14 @@ export type WidgetFormat = z.infer<typeof WidgetFormatSchema>
 /** The most zone boundaries a range carries. */
 export const WIDGET_RANGE_ZONES_MAX = 8
 
-/** One end of a gauge: a number, or the number of another source of the design. */
+/**
+ * One end of a gauge: a number, the number of another source of the design, or the least / the most
+ * the gauge's own value was today (`today` of a `readValues` answer).
+ */
 export const WidgetRangeEndSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('fixed'), value: z.number() }),
   z.object({ kind: z.literal('source'), key: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal('today'), of: z.enum(['min', 'max']) }),
 ])
 export type WidgetRangeEnd = z.infer<typeof WidgetRangeEndSchema>
 

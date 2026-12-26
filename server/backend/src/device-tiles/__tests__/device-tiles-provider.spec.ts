@@ -835,6 +835,7 @@ function world(opts: Opts = {}) {
     withTags: () => logger,
   }
   const clusterCalls: string[] = []
+  const todayCalls: string[] = []
   const provider = createDeviceTilesProvider({
     widgetLibrary: createWidgetLibrary({ kind: () => null, logger }),
     gridPresets: createGridPresets({ kind: () => null, logger }),
@@ -851,6 +852,12 @@ function world(opts: Opts = {}) {
     addonNames: () => {
       if (opts.addons?.names === null) throw new Error('the registry is not ready')
       return new Map(Object.entries(opts.addons?.names ?? {}))
+    },
+    todayExtremes: {
+      read: async (caller, deviceId, cap, path, current) => {
+        todayCalls.push(`${caller.userId}:${String(deviceId)}:${cap}.${path}`)
+        return { min: current - 1, max: current + 1, date: '2026-12-26', timeZone: 'Europe/Rome' }
+      },
     },
     clusterMetrics: {
       nodeMetric: async (nodeId, metric) => {
@@ -910,6 +917,7 @@ function world(opts: Opts = {}) {
     debugLogs,
     state,
     clusterCalls,
+    todayCalls,
   }
 }
 
@@ -2425,6 +2433,45 @@ describe('readValues', () => {
     const r = await read(provider, [{ deviceId: SENSOR, cap: 'numeric-sensor', path: 'label' }])
     expect(r.items[0]?.value).toEqual(expect.any(String))
     expect(JSON.stringify(r.items[0])).not.toContain('hunter2')
+  })
+
+  // Disarm: ask the history before the visibility and offered-field checks, and this fails.
+  it("today's extremes come only with a number this caller was just answered", async () => {
+    const { provider, state, todayCalls } = world()
+    state.status[SENSOR] = {
+      battery: { level: 57 },
+      'numeric-sensor': { value: 21.5, label: 'Hall', setup: { token: 'hunter2', pin: 4 } },
+    }
+    state.status[OWNED_BY_OTHER] = { switch: { on: true }, battery: { level: 3 } }
+    const today = true
+    const asked = [
+      { deviceId: SENSOR, cap: 'battery', path: 'level', today },
+      { deviceId: SENSOR, cap: 'battery', path: 'level' },
+      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'label', today },
+      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'setup.pin', today },
+      { deviceId: OWNED_BY_OTHER, cap: 'battery', path: 'level', today },
+      { deviceId: 9999, cap: 'battery', path: 'level', today },
+      { source: 'pipeline' as const, metric: 'fps' as const, today },
+    ]
+    const { items } = await read(provider, asked)
+    expect(items[0]?.today).toEqual({
+      min: 56,
+      max: 58,
+      date: '2026-12-26',
+      timeZone: 'Europe/Rome',
+    })
+    expect(items.slice(1).map((i) => 'today' in i)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ])
+    // A field outside the grant answers like a device that is not there, byte for byte.
+    expect(items[4]).toEqual(items[5])
+    expect(items[3]?.reason).toBe('no-binding')
+    expect(todayCalls).toEqual([`${CALLER.userId}:${String(SENSOR)}:battery.level`])
   })
 
   it('a subject that is not an enabled user is refused, never an empty list', async () => {

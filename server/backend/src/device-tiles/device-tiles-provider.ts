@@ -77,6 +77,7 @@ import {
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { choiceMark, chosenOf, ownChoice, ownChoicesOf, type ChoiceMark } from './own-choice.js'
 import { readValues as readWidgetValues } from './read-values.js'
+import type { TodayExtremesReader } from './today-extremes.js'
 import { type DeviceStatesPort, fleetReader } from './fleet-snapshot.js'
 import { type ResolvedPage, resolveWidgets as resolvePage } from './resolve-widgets.js'
 import { readInTime, type SharedReadClock, sharedRead } from './shared-read.js'
@@ -180,6 +181,8 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly clock?: SharedReadClock
   /** The readers behind the `node-metric` and `pipeline` value kinds (administrators only). */
   readonly clusterMetrics: ClusterMetricsReader
+  /** Today's minimum and maximum of a device value, for `readValues`. */
+  readonly todayExtremes: TodayExtremesReader
   /** The words of the framework catalogs in a language (the group and reading labels of a design). */
   readonly catalogLookup: (locale: Locale) => CatalogLookup
   /**
@@ -717,6 +720,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         logger: deps.logger,
         isAdmin: subject.isAdmin,
         cluster: deps.clusterMetrics,
+        today: deps.todayExtremes,
+        caller: input.caller,
       },
       input.items,
     )

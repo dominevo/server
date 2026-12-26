@@ -7,12 +7,16 @@
  * `removeDevice` a no-op and the removal spec fails.
  */
 import {
+  GRID_PRESET_NAME_MAX,
   GRID_PRESET_SLOTS,
   GRID_PRESETS_MAX,
+  GridPresetInputSchema,
+  GridPresetSchema,
   makeInMemoryRecords,
   reconcileRemovedDevices,
   type CapCaller,
   type GridCell,
+  type GridPreset,
   type GridPresetInput,
   type IScopedLogger,
 } from '@dominevo/types'
@@ -59,6 +63,7 @@ async function setup(opts: { readonly bound?: boolean } = {}) {
     actions: () => null,
     heroLayout: () => null,
     addonNames: () => new Map(),
+    todayExtremes: { read: async () => null },
     clusterMetrics: {
       nodeMetric: async () => ({ status: 'failed', reason: 'no-value' }),
       pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
@@ -94,6 +99,31 @@ const body = (cells: GridCell[], over: Partial<GridPresetInput> = {}): GridPrese
 })
 
 describe('grid presets', () => {
+  // Disarm: drop `title` from the schema or from the stored body and this fails.
+  it('a title is kept trimmed, stays when a save does not name it, and goes with an empty one', async () => {
+    const { provider } = await setup()
+    const save = async (preset: GridPresetInput): Promise<GridPreset> => {
+      const r = await provider.saveGridPreset({
+        preset: GridPresetInputSchema.parse(preset),
+        caller: ALICE,
+      })
+      if (r.status !== 'ok') throw new Error(r.reason)
+      return GridPresetSchema.parse(r.preset)
+    }
+    expect('title' in (await save(body([cell(0, 11)])))).toBe(false)
+    const first = await save(body([cell(0, 11)], { title: '  Ground floor ' }))
+    expect(first.title).toBe('Ground floor')
+    // An app that does not know titles replaces the whole record without one.
+    const second = await save(body([cell(0, 12)], { id: first.id, version: 1 }))
+    expect(second.title).toBe('Ground floor')
+    const listed = await provider.listGridPresets({ caller: ALICE })
+    expect(listed.presets.find((p) => p.id === first.id)?.title).toBe('Ground floor')
+    const third = await save(body([cell(0, 12)], { id: first.id, version: 2, title: ' ' }))
+    expect('title' in third).toBe(false)
+    const long = body([], { title: 'x'.repeat(GRID_PRESET_NAME_MAX + 1) })
+    expect(GridPresetInputSchema.safeParse(long).success).toBe(false)
+  })
+
   it('create mints grp_ + 22 base64url, version 1, and keeps cells and labels whole', async () => {
     const { provider } = await setup()
     const r = await provider.saveGridPreset({

@@ -428,6 +428,17 @@ happened.
 - A statistic or integral helper (D944) reads one series through `query` on a
   schedule. It uses the tier whose retention is strictly longer than the
   window, and it does not fill a gap with zero.
+- **A widget's "today's minimum and maximum"** (planning#1617): an item of
+  `deviceTiles.readValues` with `today: true` answers `today: { min, max, date,
+  timeZone }`, the day of the hub's zone from its midnight to now
+  (`server/backend/src/device-tiles/today-extremes.ts`). The phone and the Watch
+  hold no grant on `device-history`: the hub asks `query` for them, and only for
+  a field `readValues` has just answered to that same person, so an item outside
+  their reach answers like a device that does not exist and the history is not
+  asked. Positions are refused by name. Fewer than two readings today, or a
+  history that fails, is `null`, never 0. An answer serves everybody for five
+  minutes, at most four reads run at once, and nobody waits over three seconds.
+  The value read now is counted in, so it is never outside its own day.
 
 ## Device runs (D992)
 
