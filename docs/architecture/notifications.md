@@ -11,6 +11,9 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/default-tap-url.ts
   - packages/addon-post-analysis/src/notification-center/elapsed-text.ts
   - packages/addon-post-analysis/src/notification-center/hour-text.ts
+  - packages/addon-post-analysis/src/notification-center/device-report/device-report-body.ts
+  - packages/addon-post-analysis/src/notification-center/device-report/device-report-content.ts
+  - packages/addon-post-analysis/src/notification-center/device-report/device-report-curve.ts
   - packages/addon-post-analysis/src/notification-center/occupancy-content.ts
   - packages/addon-post-analysis/src/notification-center/occupancy-drawing.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/timelapse-content.ts
@@ -6034,6 +6037,22 @@ pump, battery charged/discharged and the current state of charge.
 - A series the device does not record is left out; one that failed, was
   truncated or lies beyond retention is "n/d" (D393). A failed listing keeps the
   window owed. No number at all means nothing is sent and the reason is logged.
+- What it says and draws (planning#1629). Closed: one sentence with what was produced, the
+  difference from the window before and the self-sufficiency. Opened (`device-report-content.ts`):
+  a `figures` block of four totals with the value before, a `steps` block with the mean power of the
+  sun and the house in at most six parts of the window, and a `list` with the sources of the house,
+  battery, heat pump and the two peaks. The whole text (`device-report-body.ts`) says the same and
+  is what a destination that draws nothing shows; a body the author wrote stays, and what it already
+  says is not drawn. Both files take plain facts: no rule, no store.
+- The window before is the equally long one that ends where this one begins. There is no comparison
+  when a counter has no value older than it, when hours of either window were not recorded, or when
+  its read fails; the reason is logged. Windows are elapsed hours, so a day with a clock change
+  compares equal lengths, and hours are told in the site's zone, else the rule's, else the host's.
+- The curve (`device-report-curve.ts`): the history stores a gauge only when it changes, so a silent
+  series holds its value while another power series of the system is being read. When all are silent
+  the hours are unknown; a part read for less than half of it is "n/d", never 0.
+- The house is the balance when production, import and export are all recorded, else its own
+  `house.energyKwh` counter, else it is left out.
 - Outbox rows are filed under the real device id. A deleted device (tombstone)
   disables its rules and logs it.
 - Template variables: `{rule} {device} {from} {to} {windowHours} {produced}
@@ -6057,7 +6076,8 @@ pump, battery charged/discharged and the current state of charge.
   producer publishes the PNG through `NcArtifactPlane.publishIndexed` (the timelapse and
   digest path) and the rows carry it as `payload.artifacts`. A render or publish that fails,
   or an install with no reachable public endpoint, is logged with the device and the text
-  goes out alone (D391).
+  goes out alone (D391). The attachment is `undrawn`: the Dominevo app that draws the content does
+  not get it, everyone else does ([D1277](../decisions/adr-1277-a-picture-of-what-the-content-draws-goes-only-where-nothing-is-drawn.md)).
   The chart is deliberately filed as an `event-still` poster, so the default artefact gallery
   hides it; it is reached from the notification that carries it. A device with no heat pump
   has an `absent` heat-pump share (not computed, not drawn, not logged), unlike a heat pump
@@ -6901,7 +6921,7 @@ Read from the constants by the spec. The two allowances of the addon door count 
 ### Who uses blocks
 
 Each producer builds blocks from its own facts; none draws. The calendar agenda
-(`calendars/digest`), the timelapse and the occupancy changes ("What an occupancy change says and draws"), the state summaries and grouped notifications of the centre, and the update
+(`calendars/digest`), the timelapse, the energy summary ("Device-report rules") and the occupancy changes ("What an occupancy change says and draws"), the state summaries and grouped notifications of the centre, and the update
 notifications of addons and servers, one section per node (`update-list.ts`). The
 alarm keeps its own `content` ("What an alarm message draws"), which has more than lists in it, and
 draws its sections with the same list code. Arming, armed and a refused arm say in their text what

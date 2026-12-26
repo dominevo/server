@@ -71,7 +71,7 @@ const INK = '#1f2933'
 const MUTED = '#52606d'
 const RULE = '#d9dee3'
 const TRACK = '#eceff2'
-const TONES: Readonly<Record<ChartTone, string>> = {
+export const CHART_TONES: Readonly<Record<ChartTone, string>> = {
   solar: '#d98200',
   house: '#2b6cb0',
   grid: '#6b46c1',
@@ -130,7 +130,7 @@ function energyBars(rows: readonly ChartBarRow[], top: number): string {
         svgText(LEFT_X, y + 13, row.label, { size: 15 }),
         `<rect x="${trackX}" y="${y}" width="${trackW}" height="${BAR_H}" rx="4" fill="${TRACK}"/>`,
         len > 0
-          ? `<rect x="${trackX}" y="${y}" width="${len.toFixed(1)}" height="${BAR_H}" rx="4" fill="${TONES[row.tone]}"/>`
+          ? `<rect x="${trackX}" y="${y}" width="${len.toFixed(1)}" height="${BAR_H}" rx="4" fill="${CHART_TONES[row.tone]}"/>`
           : '',
         svgText(LEFT_X + LEFT_W, y + 13, row.valueText, { size: 15, weight: '700', anchor: 'end' }),
       ].join('')
@@ -147,7 +147,7 @@ function stackedSources(segments: readonly ChartSegment[], top: number): string 
     .filter((s) => s.pct > 0 && total > 0)
     .map((s) => {
       const w = (s.pct / total) * trackW
-      const rect = `<rect x="${x.toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="26" fill="${TONES[s.tone]}"/>`
+      const rect = `<rect x="${x.toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="26" fill="${CHART_TONES[s.tone]}"/>`
       x += w
       return rect
     })
@@ -157,7 +157,7 @@ function stackedSources(segments: readonly ChartSegment[], top: number): string 
     .map((s, i) => {
       const lx = LEFT_X + i * legendW
       return [
-        `<rect x="${lx}" y="${top + 40}" width="12" height="12" rx="2" fill="${TONES[s.tone]}"/>`,
+        `<rect x="${lx}" y="${top + 40}" width="12" height="12" rx="2" fill="${CHART_TONES[s.tone]}"/>`,
         svgText(lx + 18, top + 51, `${s.label} ${s.valueText}`, { size: 14 }),
       ].join('')
     })
@@ -170,7 +170,7 @@ function batteryBlock(battery: ChartBattery, top: number): string {
   return [
     `<rect x="${RIGHT_X}" y="${top}" width="${RIGHT_W}" height="22" rx="5" fill="${TRACK}"/>`,
     fill > 0
-      ? `<rect x="${RIGHT_X}" y="${top}" width="${((fill / 100) * RIGHT_W).toFixed(1)}" height="22" rx="5" fill="${TONES.battery}"/>`
+      ? `<rect x="${RIGHT_X}" y="${top}" width="${((fill / 100) * RIGHT_W).toFixed(1)}" height="22" rx="5" fill="${CHART_TONES.battery}"/>`
       : '',
     svgText(RIGHT_X, top + 44, battery.text, { size: 15, weight: '700' }),
   ].join('')

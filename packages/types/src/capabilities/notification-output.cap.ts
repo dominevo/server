@@ -106,6 +106,12 @@ export const AttachmentSchema = z
      * a clip too big to fetch from it without fetching it (planning#1282 P4).
      */
     sizeBytes: z.number().int().nonnegative().optional(),
+    /**
+     * A picture of the figures `content` draws, for a destination that draws no content (D1277).
+     * The personal-device push leaves it out for an app that draws the whole content; everyone
+     * else sends it as any attachment.
+     */
+    undrawn: z.literal(true).optional(),
   })
   .refine((a) => a.url !== undefined || a.bytes !== undefined || a.artifactId !== undefined, {
     message: 'Attachment requires `url`, `bytes` or `artifactId`',

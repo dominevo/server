@@ -22,6 +22,7 @@ import {
   selfConsumptionPct,
   settleKwh,
 } from '@dominevo/types'
+import { type CurvePart, type PowerTrace, powerCurve } from './device-report-curve.js'
 import { computeEnergyShares, type EnergyShares } from './device-report-shares.js'
 
 const FIVE_MINUTES_MS = 5 * 60_000
@@ -128,7 +129,10 @@ export interface EnergyReport {
   readonly producedKwh: ReportLine
   readonly exportedKwh: ReportLine
   readonly importedKwh: ReportLine
-  /** The card's balance: produced + imported − exported + discharged − charged. */
+  /**
+   * The card's balance: produced + imported − exported + discharged − charged. A system that does
+   * not meter all of production, import and export has the house's own counter, or no line.
+   */
   readonly houseKwh: ReportLine
   readonly heatPumpKwh: ReportLine
   readonly chargedKwh: ReportLine
@@ -139,6 +143,13 @@ export interface EnergyReport {
   readonly capacityKwh: ReportLine
   /** Power extremes of the window, from the history points' `max` / `min`. */
   readonly peaks: EnergyPeaks
+  /** The power of the sun and the house over the window, part by part; empty without either. */
+  readonly curve: readonly CurvePart[]
+  /**
+   * Every counter was already recorded when the window began. False = its totals may cover only a
+   * part of it: nothing is compared with them.
+   */
+  readonly startKnown: boolean
   /** Percentages derived from the totals above; each null carries its reason. */
   readonly shares: EnergyShares
   /** Series that exist but whose read THREW — the cause is the history, not the device. */
@@ -171,6 +182,7 @@ const COUNTERS = {
   heatPump: 'heatPump.energyKwh',
   charged: 'storage.chargedKwh',
   discharged: 'storage.dischargedKwh',
+  house: 'house.energyKwh',
 } as const
 const GAUGES = {
   soc: 'storage.stateOfChargePct',
@@ -212,7 +224,17 @@ export function peaksOf(result: DeviceHistoryQueryResult): PowerPeaks {
 interface ReadOutcome {
   readonly line: ReportLine
   readonly threw: boolean
+  /** The series had a value before the window began. */
+  readonly startKnown: boolean
 }
+
+interface PowerOutcome {
+  readonly peaks: PowerPeaks
+  readonly trace: PowerTrace
+  readonly threw: boolean
+}
+
+const NOT_THERE: ReadOutcome = { line: ABSENT, threw: false, startKnown: true }
 
 /**
  * Reads the whole energy summary of a device. A failed `listSeries` THROWS: the
@@ -232,7 +254,7 @@ export async function readEnergyReport(
     field: string,
     interpret: (result: DeviceHistoryQueryResult) => number | null,
   ): Promise<ReadOutcome> => {
-    if (!has(field)) return { line: ABSENT, threw: false }
+    if (!has(field)) return NOT_THERE
     try {
       const result = await port.query({
         deviceId,
@@ -244,22 +266,27 @@ export async function readEnergyReport(
       })
       // A truncated answer sums part of the window; a different tier is not the one asked for.
       if (result.truncated || result.resolution !== window.resolution) {
-        return { line: UNKNOWN, threw: false }
+        return { line: UNKNOWN, threw: false, startKnown: false }
       }
       const value = interpret(result)
-      return { line: value === null ? UNKNOWN : valueOf(value), threw: false }
+      return {
+        line: value === null ? UNKNOWN : valueOf(value),
+        threw: false,
+        startKnown: (result.series[0]?.before ?? null) !== null,
+      }
     } catch {
-      return { line: UNKNOWN, threw: true }
+      return { line: UNKNOWN, threw: true, startKnown: false }
     }
   }
   const counter = (field: string): Promise<ReadOutcome> =>
     read(field, (result) => settleKwh(counterDayTotal(result, window.fromMs)))
 
-  const readPeaks = async (field: string): Promise<{ peaks: PowerPeaks; threw: boolean }> => {
-    if (!has(field)) return { peaks: ABSENT_PEAKS, threw: false }
-    const unknown = (reason: PeakUnknownReason): PowerPeaks => ({
-      max: { kind: 'unknown', reason },
-      min: { kind: 'unknown', reason },
+  const readPower = async (field: string): Promise<PowerOutcome> => {
+    if (!has(field)) return { peaks: ABSENT_PEAKS, trace: { kind: 'absent' }, threw: false }
+    const unread = (reason: PeakUnknownReason, threw: boolean): PowerOutcome => ({
+      peaks: { max: { kind: 'unknown', reason }, min: { kind: 'unknown', reason } },
+      trace: { kind: 'unknown' },
+      threw,
     })
     try {
       const result = await port.query({
@@ -270,11 +297,16 @@ export async function readEnergyReport(
         resolution: window.resolution,
       })
       if (result.truncated || result.resolution !== window.resolution) {
-        return { peaks: unknown('truncated'), threw: false }
+        return unread('truncated', false)
       }
-      return { peaks: peaksOf(result), threw: false }
+      const series = result.series[0]
+      return {
+        peaks: peaksOf(result),
+        trace: { kind: 'read', points: series?.points ?? [], held: series?.before?.value ?? null },
+        threw: false,
+      }
     } catch {
-      return { peaks: unknown('read-failed'), threw: true }
+      return unread('read-failed', true)
     }
   }
 
@@ -291,11 +323,11 @@ export async function readEnergyReport(
       read(GAUGES.capacity, gaugeValue),
     ])
   const [solarPk, housePk, gridPk, heatPumpPk, storagePk] = await Promise.all([
-    readPeaks(POWER_SERIES.solar),
-    readPeaks(POWER_SERIES.house),
-    readPeaks(POWER_SERIES.grid),
-    readPeaks(POWER_SERIES.heatPump),
-    readPeaks(POWER_SERIES.storage),
+    readPower(POWER_SERIES.solar),
+    readPower(POWER_SERIES.house),
+    readPower(POWER_SERIES.grid),
+    readPower(POWER_SERIES.heatPump),
+    readPower(POWER_SERIES.storage),
   ])
 
   // The card's rule: any recorded `storage.*` series means the system has a battery.
@@ -313,9 +345,10 @@ export async function readEnergyReport(
     },
     hasHeatPump,
   )
-  const hasBalanceInputs = [produced, imported, exported].some((o) => o.line.kind !== 'absent')
-  const houseKwh: ReportLine = !hasBalanceInputs
-    ? ABSENT
+  const isBalanced = [produced, imported, exported].every((o) => o.line.kind !== 'absent')
+  const houseCounter = isBalanced ? NOT_THERE : await counter(COUNTERS.house)
+  const houseKwh: ReportLine = !isBalanced
+    ? houseCounter.line
     : balance.consumptionKwh === null
       ? UNKNOWN
       : valueOf(balance.consumptionKwh)
@@ -344,7 +377,9 @@ export async function readEnergyReport(
     soc,
     stored,
     capacity,
+    houseCounter,
   ]
+  const counters = [produced, imported, exported, heatPump, charged, discharged, houseCounter]
   const peakThrows = [solarPk, housePk, gridPk, heatPumpPk, storagePk].filter((o) => o.threw).length
   return {
     window,
@@ -371,6 +406,15 @@ export async function readEnergyReport(
       heatPump: heatPumpPk.peaks,
       storage: storagePk.peaks,
     },
+    curve: powerCurve(
+      { fromMs: window.fromMs, toMs: window.toMs, bucketMs: TIER_WIDTH_MS[window.resolution] },
+      {
+        solar: solarPk.trace,
+        house: housePk.trace,
+        others: [gridPk.trace, heatPumpPk.trace, storagePk.trace],
+      },
+    ),
+    startKnown: counters.every((o) => o.startKnown),
     shares,
     failedReads: outcomes.filter((o) => o.threw).length + peakThrows,
   }

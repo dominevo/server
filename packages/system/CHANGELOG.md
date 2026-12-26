@@ -331,6 +331,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A node builds its registration anew at every attempt, so the hub gets what the node offers now and not what it offered when the attempts began
 - Authentication page: the text of Trusted reverse proxies says when to add your own proxy and what happens until you do
 - A capability call that names a node gets what the server adds per request to that capability on the hub.
+- The picture of an energy summary is no longer sent to an app that draws the same figures itself
 
 ### Removed
 

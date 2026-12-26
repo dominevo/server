@@ -90,8 +90,11 @@ export interface StoredCounter {
 
 const TIER_MS = { '5m': 300_000, '1h': 3_600_000 } as const
 
+/** An answer that depends on the window asked for. */
+export type ScriptedRead = (input: FakeQueryInput) => DeviceHistoryQueryResult
+
 export type SeriesScript = Readonly<
-  Record<string, DeviceHistoryQueryResult | StoredCounter | 'throw'>
+  Record<string, DeviceHistoryQueryResult | StoredCounter | ScriptedRead | 'throw'>
 >
 
 function isStored(hit: DeviceHistoryQueryResult | StoredCounter): hit is StoredCounter {
@@ -130,6 +133,7 @@ export function fakeHistory(script: SeriesScript): FakeHistory {
       queries.push(input)
       const hit = script[input.key.replace('cap:energy-system.', '')]
       if (hit === undefined || hit === 'throw') throw new Error('read down')
+      if (typeof hit === 'function') return hit(input)
       return isStored(hit) ? storedRead(hit, input) : hit
     },
   }
@@ -152,6 +156,24 @@ export function powerResult(
         points: rows.map(([t, min, max]) => point(t, { min, max, mean: (min + max) / 2 })),
       },
     ],
+  }
+}
+
+/** A gauge of the 5-minute tier: `at` answers a bucket's mean, or null for a bucket with no row. */
+export function gaugeOver(at: (t: number) => number | null, held?: number): ScriptedRead {
+  return ({ from, to, resolution }) => {
+    const width = TIER_MS[resolution]
+    const points: Point[] = []
+    for (let t = Math.floor(from / width) * width; t <= to; t += width) {
+      const w = at(t)
+      if (w !== null) points.push(point(t, { min: w, max: w, mean: w, twMean: w, last: w }))
+    }
+    const before = held === undefined ? null : { t: from - width, value: held, state: null }
+    return {
+      resolution,
+      truncated: false,
+      series: [{ scope: '', before, derivedFrom: null, points }],
+    }
   }
 }
 
@@ -208,6 +230,12 @@ export function reportFixture(over: Partial<EnergyReport> = {}): EnergyReport {
       dischargedKwh: 3,
     }),
     failedReads: 0,
+    startKnown: true,
+    curve: [100, 0, 900, 3200, 1100, 0].map((solar, at) => ({
+      fromMs: Date.UTC(2026, 11, 9, 8) + at * 4 * 3_600_000,
+      solarW: line(solar),
+      houseW: line(400 + at * 100),
+    })),
     ...over,
   }
 }

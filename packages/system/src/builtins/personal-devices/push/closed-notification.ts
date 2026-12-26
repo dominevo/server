@@ -2,6 +2,8 @@
  * What a phone shows while a notification is closed (planning#1607). An app that draws the whole
  * content gets the few closed lines the hub made of it. Any other keeps the whole text: one that
  * draws nothing, one that draws only the first page, and one whose version is not known.
+ *
+ * A picture of what the content draws (`undrawn`, planning#1629) goes only to those others.
  */
 import { compareVersions } from '@dominevo/types'
 import type { CanonicalNotification } from './push-payload.js'
@@ -25,15 +27,23 @@ function drawsWholeContent({ platform, appVersion }: NotifiedApp): boolean {
   return compareVersions(appVersion, since) >= 0
 }
 
+function withoutUndrawn(notification: CanonicalNotification): CanonicalNotification {
+  const { attachments, ...rest } = notification
+  const left = attachments?.filter(({ undrawn }) => undrawn !== true)
+  if (left === undefined || left.length === attachments?.length) return notification
+  return left.length === 0 ? rest : { ...rest, attachments: left }
+}
+
 export function closedNotificationOf(
   notification: CanonicalNotification,
   app: NotifiedApp,
 ): CanonicalNotification {
   const { closed, ...whole } = notification
+  if (whole.content === undefined || !drawsWholeContent(app)) return whole
   // Without `closed` the push does not say either that its text may be left out.
-  if (closed === undefined || whole.content === undefined || !drawsWholeContent(app)) return whole
+  if (closed === undefined) return withoutUndrawn(whole)
   return {
-    ...notification,
+    ...withoutUndrawn(notification),
     ...(closed.title === undefined ? {} : { title: closed.title }),
     body: closed.body,
   }

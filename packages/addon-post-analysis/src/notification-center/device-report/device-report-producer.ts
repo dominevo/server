@@ -8,7 +8,7 @@
  * number (D391: a report of nothing is not sent, and the reason is logged).
  */
 
-import type { IScopedLogger } from '@dominevo/types'
+import { errMsg, type IScopedLogger } from '@dominevo/types'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
@@ -47,6 +47,8 @@ export interface NcDeviceReportProducerDeps {
   readonly deviceName: (deviceId: number) => string | null
   readonly logger: IScopedLogger
   readonly now?: () => number
+  /** The zone of the site: the hours of a report are told in it. Absent = the rule's own. */
+  readonly timeZone?: () => string | undefined
   /**
    * `NcArtifactPlane.publishIndexed` — files the PNG on the retained shelf and mints
    * the signed link a notifier backend fetches. Absent (a node with no artifact
@@ -213,8 +215,10 @@ export class NcDeviceReportProducer {
   ): Promise<readonly NcOutboxEnqueueInput[]> {
     const deviceName = this.deps.deviceName(rule.deviceId) ?? `#${String(rule.deviceId)}`
     this.logNullShares(rule, report)
+    const timezone = this.deps.timeZone?.() ?? rule.schedule.timezone
+    const previous = await this.previousFor(rule, report)
     const chart = rule.attachChart
-      ? await this.chartFor(rule, scheduleWindow, report, deviceName)
+      ? await this.chartFor(rule, scheduleWindow, report, deviceName, timezone)
       : null
     return buildDeviceReportOutboxInputs({
       texts: this.deps.texts,
@@ -225,6 +229,8 @@ export class NcDeviceReportProducer {
       scheduleWindow,
       windowHours: rule.windowHours,
       report,
+      previous,
+      timezone,
       targets: rule.targets,
       priority: rule.priority,
       ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
@@ -232,6 +238,40 @@ export class NcDeviceReportProducer {
       ...(chart !== null ? { chart } : {}),
       ...(rule.template !== undefined ? { template: rule.template } : {}),
     })
+  }
+
+  /**
+   * The equally long window that ended where this one begins, or null when the two cannot be
+   * compared: a total over hours that were not recorded is smaller for that reason alone. It costs
+   * the comparison and nothing else, and the reason is logged.
+   */
+  private async previousFor(
+    rule: NcDeviceReportRule,
+    report: EnergyReport,
+  ): Promise<EnergyReport | null> {
+    const without = (reason: string): null => {
+      this.deps.logger.info('device-report: no comparison with the window before', {
+        tags: { deviceId: rule.deviceId },
+        meta: { ruleId: rule.id, reason },
+      })
+      return null
+    }
+    const isWhole = ({ curve }: EnergyReport): boolean =>
+      !curve.some(({ solarW, houseW }) => solarW.kind === 'unknown' || houseW.kind === 'unknown')
+    if (!isWhole(report)) return without('hours of the window were not recorded')
+    const { fromMs, toMs, resolution } = report.window
+    try {
+      const previous = await readEnergyReport(this.deps.history, rule.deviceId, {
+        fromMs: fromMs - (toMs - fromMs),
+        toMs: fromMs,
+        resolution,
+      })
+      if (!previous.startKnown) return without('the history begins inside the window before')
+      if (!isWhole(previous)) return without('hours of the window before were not recorded')
+      return previous
+    } catch (err) {
+      return without(`the window before could not be read: ${errMsg(err)}`)
+    }
   }
 
   /** Every share that came out null says why: "n/d" in the text must have a cause on record. */
@@ -256,6 +296,7 @@ export class NcDeviceReportProducer {
     scheduleWindow: ClosedWindow,
     report: EnergyReport,
     deviceName: string,
+    timezone: string | undefined,
   ): Promise<DeviceReportChartRef | null> {
     const publish = this.deps.publishChart
     const tags = { deviceId: rule.deviceId }
@@ -273,6 +314,7 @@ export class NcDeviceReportProducer {
           texts: this.deps.texts,
           deviceName,
           windowHours: rule.windowHours,
+          timezone,
         }),
       )
       const { artifactId } = await publish(png, CHART_MIME, {

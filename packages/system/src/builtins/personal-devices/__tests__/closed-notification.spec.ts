@@ -81,6 +81,36 @@ describe('a push of a notification that draws a list', () => {
   })
 })
 
+describe('a picture of what the content draws (planning#1629)', () => {
+  const picture = {
+    mediaType: 'image' as const,
+    artifactId: `art_${'A'.repeat(22)}`,
+    undrawn: true as const,
+  }
+  const photo = { mediaType: 'image' as const, artifactId: `art_${'B'.repeat(22)}` }
+  const pictured: Notification = { ...LISTED, attachments: [picture, photo] }
+
+  it('goes to no phone that draws the content, whoever worded the body', () => {
+    expect(closedNotificationOf(pictured, DRAWS).attachments).toEqual([photo])
+    const { closed: _closed, ...own } = pictured
+    expect(closedNotificationOf(own, DRAWS).attachments).toEqual([photo])
+    const alone = closedNotificationOf({ ...LISTED, attachments: [picture] }, DRAWS)
+    expect(alone).not.toHaveProperty('attachments')
+  })
+
+  it.each([
+    ['an older iPhone app', { platform: 'ios', appVersion: '0.1.221' }],
+    ['a platform that draws nothing', { platform: 'android', appVersion: '9.9.9' }],
+  ])('goes to %s', (_name, app) => {
+    expect(closedNotificationOf(pictured, app).attachments).toEqual([picture, photo])
+  })
+
+  it('goes when the content could not be kept', () => {
+    const { content: _content, ...undrawn } = pictured
+    expect(closedNotificationOf(undrawn, DRAWS).attachments).toEqual([picture, photo])
+  })
+})
+
 describe('a member of a group with words of its own', () => {
   const shown = (member: Parameters<typeof shapeForMember>[0]) =>
     closedNotificationOf(shapeForMember(member, LISTED), DRAWS)

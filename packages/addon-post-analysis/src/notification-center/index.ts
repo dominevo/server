@@ -1947,6 +1947,7 @@ export class NotificationCenter implements NcEventConsumer {
     const deviceHistoryPort = deps.deviceReports
     if (deviceHistoryPort !== undefined) {
       this.deviceReportProducer = new NcDeviceReportProducer({
+        timeZone: () => this.scheduleSiteCache.timeZone(),
         store: this.deviceReportRules,
         outbox: this.outbox,
         history: deviceHistoryPort,

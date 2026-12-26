@@ -31,6 +31,7 @@ interface NamedAttachment {
   readonly url?: string
   readonly artifactId?: string
   readonly bytes?: Uint8Array
+  readonly undrawn?: true
 }
 
 /** What a media attachment carries to the app: its artifact id, and its size when the bytes were in hand. */
@@ -38,6 +39,8 @@ interface NamedMedia {
   readonly mediaType: NamedAttachment['mediaType']
   readonly artifactId: string
   readonly sizeBytes?: number
+  /** The app that draws the content does without it: see `AttachmentSchema.undrawn`. */
+  readonly undrawn?: true
 }
 
 export function nameMediaByDelivery<
@@ -82,6 +85,7 @@ export function nameMediaByDelivery<
       mediaType: attachment.mediaType,
       artifactId,
       ...(sizeBytes === undefined ? {} : { sizeBytes }),
+      ...(attachment.undrawn === true ? { undrawn: true } : {}),
     })
   }
   input.index.register({

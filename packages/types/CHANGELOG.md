@@ -14,9 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New text variable for occupancy rules: the occupancy summary, the count with the count before and how long the zone had been free or occupied.
 - notification-output: `undrawnBody`, the body for the members of a group that draw no content
 - The request census reports the size of the largest WebSocket message per method.
+- A notification attachment can say that it pictures what the content draws (`undrawn`)
 
 ### Changed
 
+- Found devices say which integration they belong to, where they would go and whether another integration already added them.
 - A notification can carry two new blocks: figures (a few big numbers side by side) and steps (what happened one after the other, with its times).
 - New header name CLIENT_KEY_HEADER: what the hub counts a client's attempts against, handed to addon routes
 - A data plane can declare a device gate for recorded media: footage, clips, detection pictures, exports.

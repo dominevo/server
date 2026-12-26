@@ -7,6 +7,7 @@
  * but could not read is "n/d" (D393), never a 0.
  */
 
+import { dayText, hourText } from '../hour-text.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { EnergyPeaks, EnergyReport, PeakLine, PowerPeaks } from './device-report-read.js'
 import type { Share } from './device-report-shares.js'
@@ -21,12 +22,17 @@ export function powerText(texts: NcTextCatalog, watts: number): string {
   return abs >= KILO ? `${nf(1, watts / KILO)} kW` : `${nf(0, watts)} W`
 }
 
-/** `HH:MM` inside a day-long window, `MM-DD HH:MM` over several days (host timezone). */
-export function peakTimeText(atMs: number, windowHours: number): string {
-  const d = new Date(atMs)
-  const two = (n: number): string => String(n).padStart(2, '0')
-  const clock = `${two(d.getHours())}:${two(d.getMinutes())}`
-  return windowHours <= 24 ? clock : `${two(d.getMonth() + 1)}-${two(d.getDate())} ${clock}`
+const DAY_HOURS = 24
+
+/** `13:05` inside a day-long window, `8 dic 13:05` over several days, in the zone of the site. */
+export function reportTimeText(
+  texts: NcTextCatalog,
+  atMs: number,
+  windowHours: number,
+  timezone?: string,
+): string {
+  const clock = hourText(atMs, timezone)
+  return windowHours <= DAY_HOURS ? clock : `${dayText(texts.language, atMs, timezone)} ${clock}`
 }
 
 /** One transform of a peak's value: the card's sign conventions are folded here, once. */
@@ -49,6 +55,7 @@ export function peakFigure(
   texts: NcTextCatalog,
   line: PeakLine,
   windowHours: number,
+  timezone?: string,
   transform: PeakValue = asIs,
 ): PeakFigure {
   if (line.kind === 'absent') return { text: '', at: '', valueW: null }
@@ -59,7 +66,10 @@ export function peakFigure(
   return {
     text: powerText(texts, watts),
     // A clamped 0 is "never happened"; it has no time to state.
-    at: watts === 0 && line.valueW !== 0 ? '' : peakTimeText(line.atMs, windowHours),
+    at:
+      watts === 0 && line.valueW !== 0
+        ? ''
+        : reportTimeText(texts, line.atMs, windowHours, timezone),
     valueW: watts,
   }
 }
@@ -71,12 +81,13 @@ export function peakVars(
   texts: NcTextCatalog,
   peaks: EnergyPeaks,
   windowHours: number,
+  timezone?: string,
 ): Record<string, string> {
   const out: Record<string, string> = {}
   for (const series of SERIES) {
     const pair: PowerPeaks = peaks[series]
-    const max = peakFigure(texts, pair.max, windowHours)
-    const min = peakFigure(texts, pair.min, windowHours)
+    const max = peakFigure(texts, pair.max, windowHours, timezone)
+    const min = peakFigure(texts, pair.min, windowHours, timezone)
     out[`${series}Max`] = max.text
     out[`${series}MaxAt`] = max.at
     out[`${series}Min`] = min.text
@@ -100,8 +111,10 @@ export function directionalPeaks(
   texts: NcTextCatalog,
   peaks: EnergyPeaks,
   windowHours: number,
+  timezone?: string,
 ): DirectionalPeaks {
-  const f = (line: PeakLine, t: PeakValue): PeakFigure => peakFigure(texts, line, windowHours, t)
+  const f = (line: PeakLine, t: PeakValue): PeakFigure =>
+    peakFigure(texts, line, windowHours, timezone, t)
   return {
     solar: f(peaks.solar.max, asIs),
     house: f(peaks.house.max, asIs),
@@ -119,8 +132,9 @@ export function directionalPeakVars(
   texts: NcTextCatalog,
   peaks: EnergyPeaks,
   windowHours: number,
+  timezone?: string,
 ): Record<string, string> {
-  const d = directionalPeaks(texts, peaks, windowHours)
+  const d = directionalPeaks(texts, peaks, windowHours, timezone)
   return {
     peakSolar: d.solar.text,
     peakSolarAt: d.solar.at,

@@ -6,13 +6,27 @@
  * find it). Text is frozen at enqueue, in the hub language.
  */
 
-import type { IScopedLogger, NcRuleTarget, NcTargetOverrides } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  type NcRuleTarget,
+  type NcTargetOverrides,
+  notificationTextClosed,
+} from '@dominevo/types'
 import type { NcOutboxEnqueueInput, NcOutboxPayload } from '../outbox.js'
-import { renderTemplate } from '../render-template.js'
+import { closedMoreWords, drawnContent, type NcRowDrawing, rowDrawing } from '../drawn-content.js'
+import { hourText, isoDayText } from '../hour-text.js'
+import { renderTemplate, templatePlaceholders } from '../render-template.js'
 import { targetDelivery, targetsInSchedule } from '../target-settings.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
-import { formatEnergyReportBody, lineText } from './device-report-body.js'
+import {
+  ENERGY_TEXT_KEYS,
+  type EnergyFacts,
+  energySentence,
+  energyText,
+  lineText,
+} from './device-report-body.js'
+import { energyBlocks } from './device-report-content.js'
 import { directionalPeakVars, peakVars, shareVars } from './device-report-figures.js'
 import type { EnergyReport } from './device-report-read.js'
 import type { NcDeviceReportTemplate } from './device-report-rule.js'
@@ -26,13 +40,18 @@ export interface DeviceReportDeliveryInput {
   readonly scheduleWindow: ClosedWindow
   readonly windowHours: number
   readonly report: EnergyReport
+  /** The window before, when it can be compared with. */
+  readonly previous?: EnergyReport | null
+  /** The zone the hours are told in. Absent = the host's. */
+  readonly timezone?: string | undefined
   readonly targets: readonly NcRuleTarget[]
   readonly disabledTargetIds?: readonly string[]
   readonly priority: number
   readonly template?: NcDeviceReportTemplate
-  /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
+  /** Per-target settings (D1032). */
   readonly targetOverrides?: NcTargetOverrides
-  readonly logger?: IScopedLogger
+  /** Names a target skipped by its own schedule, and a drawing that was refused. */
+  readonly logger: IScopedLogger
   /** The already-public link to the infographic PNG; absent = text only. */
   readonly chart?: DeviceReportChartRef
 }
@@ -48,16 +67,46 @@ function deviceReportRecordId(ruleId: string, windowEndMs: number): string {
   return `device-report:${ruleId}:${windowEndMs}`
 }
 
-/** `YYYY-MM-DD HH:MM` in the host timezone. */
-function clockOf(atMs: number): string {
-  const d = new Date(atMs)
-  const date = `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  return `${date} ${time}`
+/** `YYYY-MM-DD HH:MM` in the zone of the report. */
+function clockOf(atMs: number, timezone: string | undefined): string {
+  return `${isoDayText(atMs, timezone)} ${hourText(atMs, timezone)}`
 }
 
-function derivedBody(input: DeviceReportDeliveryInput): string {
-  return formatEnergyReportBody(input.texts, input.report, input.windowHours)
+function factsOf(input: DeviceReportDeliveryInput): EnergyFacts {
+  const { report, previous = null, windowHours, timezone } = input
+  return { report, previous, windowHours, timezone }
+}
+
+/** A body that is the summary and nothing else is ours. */
+const SUMMARY_ALONE = /^\s*\{\{\s*summary\s*\}\}\s*$/
+
+/**
+ * The drawing beside a body. Ours holds what the drawing holds: closed, the row says the sentence
+ * alone. Words of the author stay, and what they already say is not drawn again.
+ */
+function drawingFor(
+  input: DeviceReportDeliveryInput,
+  body: string,
+  template: string | undefined,
+): NcRowDrawing {
+  const { texts } = input
+  const facts = factsOf(input)
+  const isOurs = template === undefined || template.trim() === '' || SUMMARY_ALONE.test(template)
+  const drawn = drawnContent({
+    logger: input.logger,
+    texts,
+    deviceId: input.deviceId,
+    meta: { ruleId: input.ruleId, delivery: 'device-report' },
+    blocks: () => energyBlocks(texts, facts, new Set(isOurs ? [] : templatePlaceholders(template))),
+  })
+  if (drawn === undefined) return {}
+  if (!isOurs || ENERGY_TEXT_KEYS.some((key) => texts.isEdited(key)) || drawn.closed === undefined)
+    return rowDrawing({ content: drawn.content, besideBody: true })
+  const sentence = energySentence(texts, facts)
+  return rowDrawing({
+    content: drawn.content,
+    closed: notificationTextClosed(sentence === '' ? body : sentence, closedMoreWords(texts)),
+  })
 }
 
 /** Every variable a template may use; an absent series reads "n/d", never a blank. */
@@ -69,8 +118,8 @@ function templateVars(input: DeviceReportDeliveryInput): Record<string, string> 
   return {
     rule: input.ruleName,
     device: input.deviceName,
-    from: clockOf(report.window.fromMs),
-    to: clockOf(report.window.toMs),
+    from: clockOf(report.window.fromMs, input.timezone),
+    to: clockOf(report.window.toMs, input.timezone),
     windowHours: String(input.windowHours),
     produced: kwh(report.producedKwh),
     exported: kwh(report.exportedKwh),
@@ -83,10 +132,10 @@ function templateVars(input: DeviceReportDeliveryInput): Record<string, string> 
     stored: kwh(report.storedKwh),
     capacity: kwh(capacity),
     selfConsumption: lineText(texts, report.selfConsumptionPct, '%', na),
-    ...peakVars(texts, report.peaks, input.windowHours),
-    ...directionalPeakVars(texts, report.peaks, input.windowHours),
+    ...peakVars(texts, report.peaks, input.windowHours, input.timezone),
+    ...directionalPeakVars(texts, report.peaks, input.windowHours, input.timezone),
     ...shareVars(texts, report),
-    summary: derivedBody(input),
+    summary: energyText(texts, factsOf(input)),
   }
 }
 
@@ -112,7 +161,7 @@ export function buildDeviceReportOutboxInputs(
     template: NcDeviceReportTemplate | undefined,
   ): { title: string; body: string } => ({
     title: input.texts.text({ key: 'device-report.energy.title', template: template?.title, vars }),
-    body: renderTemplate(template?.body, vars) ?? derivedBody(input),
+    body: renderTemplate(template?.body, vars) ?? energyText(input.texts, factsOf(input)),
   })
   const rule = {
     id: input.ruleId,
@@ -123,15 +172,17 @@ export function buildDeviceReportOutboxInputs(
   const recordId = deviceReportRecordId(input.ruleId, input.scheduleWindow.endMs)
 
   const enabled = input.targets.filter((t) => !optedOut.has(t.targetId))
-  const scheduled =
-    input.logger === undefined
-      ? enabled
-      : targetsInSchedule(input.logger, rule, enabled, input.scheduleWindow.endMs, input.deviceId)
+  const scheduled = targetsInSchedule(
+    input.logger,
+    rule,
+    enabled,
+    input.scheduleWindow.endMs,
+    input.deviceId,
+  )
   return scheduled.map((target) => {
     const own = targetDelivery(rule, target)
-    const { title, body } = textsFor(
-      own.texts === undefined ? input.template : { ...input.template, ...own.texts },
-    )
+    const template = own.texts === undefined ? input.template : { ...input.template, ...own.texts }
+    const { title, body } = textsFor(template)
     const params = stringParams(own.params)
     const payload: NcOutboxPayload = {
       ruleName: input.ruleName,
@@ -139,9 +190,10 @@ export function buildDeviceReportOutboxInputs(
       priority: own.priority,
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       template: { title, body },
+      ...drawingFor(input, body, template?.body),
       media: 'none',
       ...(input.chart !== undefined
-        ? { artifacts: [{ mediaType: 'image' as const, ...input.chart }] }
+        ? { artifacts: [{ mediaType: 'image' as const, ...input.chart, undrawn: true as const }] }
         : {}),
       ...(params !== undefined ? { params } : {}),
       subject: {

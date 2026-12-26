@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
 - The review picture is sent at the width the Watch asks for instead of the full camera frame, so it opens on a slow link
 - The face detail draws the box on the picture the face was found on; when that picture was not kept, the track's picture is shown without a box
+- The energy summary says its result in one sentence, compares it with the window before, and draws figures, power over the day, sources of the house and peaks when opened
 
 ### Fixed
 
