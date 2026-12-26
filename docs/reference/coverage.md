@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**300 units · 11851 source files · 293 units claimed by at least one document (11831 files).**
+**300 units · 11861 source files · 293 units claimed by at least one document (11841 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-admin-ui/src/components` | 816 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +96 more, 3 ADRs | 2026-12-23 |
 | `packages/ui-library/src/composites` | 787 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +71 more, 4 ADRs | 2026-12-23 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 511 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +177 more, 27 ADRs | 2026-12-02 |
-| `packages/addon-post-analysis/src/notification-center` | 345 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +122 more, 27 ADRs | 2026-11-12 |
+| `packages/addon-post-analysis/src/notification-center` | 353 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +123 more, 27 ADRs | 2026-11-12 |
 | `packages/types/src/capabilities` | 314 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +308 more, 43 ADRs | 2026-12-26 |
 | `packages/addon-admin-ui/src/pages` | 252 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +56 more, 8 ADRs | 2026-12-26 |
 | `packages/addon-post-analysis/src/rn-app` | 252 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
@@ -98,13 +98,13 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-export-onvif` | 25 | — | `decisions/adr-1013-one-instance-model.md` | — |
 | `packages/addon-osd-manager` | 25 | `device-surfaces` | `addons/addon-osd-manager.md` _(covers)_, `architecture/osd-manager.md`, `decisions/adr-1013-one-instance-model.md`, +2 more, 1 ADR | 2026-11-10 |
 | `packages/addon-provider-ecowitt` | 25 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
+| `packages/types/src/schemas` | 25 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/notifications.md` _(covers)_, `decisions/adr-1262-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md`, +11 more | 2026-12-23 |
 | `server/backend` | 25 | `api-surface` | `decisions/adr-0693-a-live-database-is-backed-up-by-its-owner-never-copied-as-files.md`, `design/2026-08-13-single-copy-addons-first-boot-install.md`, `architecture/overview.md`, +23 more, 6 ADRs | 2026-12-07 |
 | `packages/addon-export-google` | 24 | `ecosystem-exports` | `addons/addon-export-google.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-google-home-camera-streaming.md` _(covers)_, +6 more | 2026-08-28 |
 | `packages/addon-net-tools/src/reach` | 24 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, `decisions/adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md`, +3 more | — |
 | `packages/addon-provider-homematic/src/ccu` | 24 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/types/src/types` | 24 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0496-occupancy-history-is-durable-and-the-census-is-a-layer.md`, `decisions/adr-0649-a-clip-model-carries-its-feature-space-contract-and-gets-its-own-index.md`, +8 more, 1 ADR | 2026-10-01 |
 | `packages/types/src/utils` | 24 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0177-a-python-pool-is-bounded-by-its-own-watchdog-not-the-kernel.md`, `decisions/adr-0646-a-benchmark-names-a-pool-and-never-swaps-an-engine-a-replay-runs-the-cameras-root-step-pinned.md`, +3 more, 2 ADRs | 2026-08-26 |
-| `packages/types/src/schemas` | 23 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/notifications.md` _(covers)_, `decisions/adr-1262-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md`, +11 more | 2026-12-23 |
 | `packages/ui-library/src/headless` | 23 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +3 more | 2026-12-23 |
 | `packages/types/src/generated` | 22 | `capabilities` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0648-a-device-extension-is-a-slot-declared-by-the-cap-that-owns-the-function-and-served-over-its-existing-store.md`, `decisions/adr-0936-a-customize-declaration-is-the-override-contract.md`, +4 more, 2 ADRs | — |
 | `packages/addon-benchmark` | 21 | `tooling` | `architecture/benchmark.md`, `decisions/adr-0646-a-benchmark-names-a-pool-and-never-swaps-an-engine-a-replay-runs-the-cameras-root-step-pinned.md`, `decisions/adr-0792-the-benchmark-page-is-node-benchmark-image-and-audio-and-the-session-replay-is-deleted.md`, +3 more | 2026-11-21 |
