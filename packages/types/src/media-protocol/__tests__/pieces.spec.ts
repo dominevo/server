@@ -34,6 +34,8 @@ interface RawPiece {
   readonly size: number
   readonly more: boolean
   readonly headerLength?: number
+  readonly run?: number
+  readonly epoch?: number
 }
 /** Bytes written here, not by the encoder: it refuses to write most of what these specs need. */
 function raw({
@@ -43,6 +45,8 @@ function raw({
   size,
   more,
   headerLength = 20,
+  run = 1,
+  epoch = 1,
 }: RawPiece): Uint8Array {
   const bytes = new Uint8Array(MEDIA_HEADER_BYTES + size).fill(7)
   const view = new DataView(bytes.buffer)
@@ -50,6 +54,8 @@ function raw({
   view.setUint8(1, more ? 16 : 0)
   view.setUint16(2, headerLength)
   view.setUint32(4, seq)
+  view.setUint16(14, epoch)
+  view.setUint16(16, run)
   view.setUint16(18, stream)
   return bytes
 }
@@ -201,6 +207,63 @@ describe('a refused piece refuses the rest of its message', () => {
     expect(words(outcomes)).toEqual(['empty', 'complete', 'complete'])
   })
 
+  it.each([
+    ['run', { run: 2 }],
+    ['epoch', { epoch: 2 }],
+  ])('a piece of another %s', (_, other) => {
+    const first = takeAll([raw(good), raw({ ...good, ...other }), raw(tail), raw(next)])
+    expect(words(first)).toEqual(['pending', 'malformed', 'malformed', 'complete'])
+    expect(words(takeAll([raw(good), raw({ ...tail, ...other }), raw(next)]))).toEqual([
+      'pending',
+      'malformed',
+      'complete',
+    ])
+  })
+
+  it('a newer message ends an unfinished one: its late pieces are out of order', () => {
+    const outcomes = takeAll([
+      raw(good),
+      raw(next),
+      raw(tail),
+      raw(good),
+      raw({ ...good, seq: 7 }),
+      raw(tail),
+      raw({ ...tail, seq: 7 }),
+      raw(tail),
+      raw({ ...next, seq: 8 }),
+    ])
+    expect(words(outcomes)).toEqual([
+      'pending',
+      'complete',
+      'out-of-order',
+      'out-of-order',
+      'pending',
+      'out-of-order',
+      'complete',
+      'out-of-order',
+      'complete',
+    ])
+    expect(outcomes[6]).toMatchObject({ message: { payload: new Uint8Array(20).fill(7) } })
+  })
+
+  it('a newer message ends a refused one too, and numbers go round', () => {
+    const last = 0xffff_ffff
+    const outcomes = takeAll([
+      raw({ ...good, seq: last, size: 0 }),
+      raw({ ...next, seq: 0 }),
+      raw({ ...tail, seq: last }),
+    ])
+    expect(words(outcomes)).toEqual(['empty', 'complete', 'out-of-order'])
+  })
+
+  it('names a message that names no stream, kind and number', () => {
+    const noStream = raw({ ...good, stream: 0 })
+    expect(words(takeAll([raw(good).subarray(0, 19), noStream]))).toEqual([
+      'unreadable',
+      'unreadable',
+    ])
+  })
+
   it('a unit whose pieces pass its limit', () => {
     const size = MEDIA_PIECE_MAX_BYTES - MEDIA_HEADER_BYTES
     const fitting = Math.floor(MEDIA_UNIT_MAX_BYTES / size)
@@ -242,20 +305,50 @@ describe('what may wait', () => {
 
   it('gives the room back when a message completes, is replaced, refused or forgotten', () => {
     const reader = page(40 + MEDIA_WAITING_PIECE_COST)
-    const free = (): void => {
-      expect(reader.take(start(9)).status).toBe('pending')
-      reader.forget(9)
+    const free = (stream: number): void => {
+      expect(reader.take(start(stream)).status).toBe('pending')
+      reader.forget(stream)
     }
     expect(words(takeAll([start(1), end(1)], reader))).toEqual(['pending', 'complete'])
-    free()
-    takeAll([start(1), raw({ stream: 1, seq: 2, size: 5, more: false })], reader)
-    free()
-    takeAll([start(1), start(1, 0)], reader)
-    free()
-    expect(words(takeAll([end(1)], reader))).toEqual(['empty'])
-    reader.take(start(1))
-    reader.forget(1)
-    free()
+    free(11)
+    takeAll([start(2), raw({ stream: 2, seq: 2, size: 5, more: false })], reader)
+    free(12)
+    takeAll([start(3), start(3, 0)], reader)
+    free(13)
+    expect(words(takeAll([end(3)], reader))).toEqual(['empty'])
+    free(14)
+  })
+
+  it('has room again after `too-much-waiting`: only that message is lost', () => {
+    const reader = page(40 + MEDIA_WAITING_PIECE_COST)
+    const outcomes = takeAll([start(1), start(2), end(1), end(2), start(3)], reader)
+    expect(words(outcomes)).toEqual([
+      'pending',
+      'too-much-waiting',
+      'complete',
+      'too-much-waiting',
+      'pending',
+    ])
+  })
+
+  it('skips what is still on the way of a forgotten stream, and only of that one', () => {
+    const reader = page(40 + MEDIA_WAITING_PIECE_COST)
+    reader.take(start(9))
+    reader.forget(9)
+    const whole = raw({ stream: 9, seq: 2, size: 5, more: false })
+    expect(words(takeAll([start(9), end(9), whole, start(9, 0)], reader))).toEqual([
+      'skipped',
+      'skipped',
+      'skipped',
+      'skipped',
+    ])
+    reader.forget(0xffff)
+    expect(words(takeAll([start(0xffff), start(8), end(8), start(10)], reader))).toEqual([
+      'skipped',
+      'pending',
+      'complete',
+      'pending',
+    ])
   })
 
   it(`follows ${MEDIA_MAX_WAITING_MESSAGES} unfinished messages; one more ends the connection's use`, () => {
@@ -274,9 +367,9 @@ describe('what may wait', () => {
     expect(words(takeAll([end(7), start(7)], reader))).toEqual(['complete', 'pending'])
     const over = MEDIA_MAX_WAITING_MESSAGES + 1
     expect(words(takeAll([start(over), end(over), end(8)], reader))).toEqual([
-      'too-much-waiting',
-      'too-much-waiting',
-      'too-much-waiting',
+      'overrun',
+      'overrun',
+      'overrun',
     ])
   })
 
@@ -285,9 +378,6 @@ describe('what may wait', () => {
     const all = Array.from({ length: MEDIA_MAX_WAITING_MESSAGES }, (_, at) => start(at + 1, 0))
     expect(new Set(words(takeAll(all, reader)))).toEqual(new Set(['empty']))
     const over = MEDIA_MAX_WAITING_MESSAGES + 1
-    expect(words(takeAll([start(over, 0), end(over)], reader))).toEqual([
-      'too-much-waiting',
-      'too-much-waiting',
-    ])
+    expect(words(takeAll([start(over, 0), end(over)], reader))).toEqual(['overrun', 'overrun'])
   })
 })

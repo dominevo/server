@@ -62,7 +62,10 @@ export const MEDIA_MAX_NALS = 4096
  */
 export const MEDIA_MAX_WAITING_BYTES = 16 * 1024 * 1024
 
-/** Unfinished messages a reader follows at once: far over any stream limit, one per stream and kind. */
+/**
+ * Messages a reader follows at once, one per stream and kind, and only for a stream and kind that has
+ * an unfinished one or left one unfinished: far over any stream limit.
+ */
 export const MEDIA_MAX_WAITING_MESSAGES = 256
 
 /** One JSON message, in characters. The largest valid one stays below it. */

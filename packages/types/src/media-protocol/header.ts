@@ -6,7 +6,7 @@
  * | 0 | u8 | kind (`MEDIA_KIND_CODES`) |
  * | 1 | u8 | flags: 1 keyframe, 2 discontinuity, 4 burst, 8 still, 16 more pieces follow |
  * | 2 | u16 | header length: where the payload starts |
- * | 4 | u32 | sequence number of the stream |
+ * | 4 | u32 | sequence number of the stream: grows with every message, over all kinds |
  * | 8 | u32 | time in ms on the stream's own timeline; voice: since `talk.start` |
  * | 12 | u16 | presentation minus decode time, 0 in v1 |
  * | 14 | u16 | epoch: which config |

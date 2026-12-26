@@ -42,6 +42,8 @@ interface PlannedRewrite {
 
 const H264_SEQUENCE_SET = 7
 const H265_SEQUENCE_SET = 33
+/** `sps_max_sub_layers_minus1`: 7 is not a value of the standard. */
+const H265_MAX_SUB_LAYERS = 6
 /** Profiles whose set carries the chroma format, the bit depths and the scaling lists. */
 const H264_HIGH_PROFILES: ReadonlySet<number> = new Set([
   100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135,
@@ -171,6 +173,7 @@ function skipProfileTierLevel(reader: BitReader, subLayers: number): void {
 function planH265(reader: BitReader): PlannedRewrite | null {
   reader.skip(16 + 4)
   const subLayers = reader.bits(3)
+  if (subLayers > H265_MAX_SUB_LAYERS) return null
   reader.skip(1)
   skipProfileTierLevel(reader, subLayers)
   reader.skipUe(1)

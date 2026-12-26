@@ -7,7 +7,14 @@ export type MediaRefusalReason =
   | 'empty'
   | 'too-large'
   | 'too-many-pieces'
+  /** For now: the byte limit is reached, and there is room again once something completes. */
   | 'too-much-waiting'
+  /** For good: more unfinished messages than a reader follows. Close with `protocol-error`. */
+  | 'overrun'
+  /** No stream, kind and number to be read, so it may be a piece of anything. Close with `protocol-error`. */
+  | 'unreadable'
+  /** Of a message that a newer one of its stream and kind has already ended. */
+  | 'out-of-order'
   | 'too-many-nals'
   | 'unknown-codec'
   | 'malformed'

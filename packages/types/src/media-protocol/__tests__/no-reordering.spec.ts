@@ -337,7 +337,10 @@ describe('H.265: "no reordering"', () => {
     const at = (buffering: number, reorder: number, chroma = 1): Uint8Array =>
       hevc(0, true, [{ buffering, reorder, latency: 0 }], chroma)
     expect(withoutReordering('h265', at(2, 2)).ok).toBe(true)
-    for (const nal of [at(2, 3), at(16, 1), at(2, 1, 4)]) {
+    const layers = (count: number): Uint8Array =>
+      hevc(count, false, [{ buffering: 2, reorder: 1, latency: 0 }])
+    expect(withoutReordering('h265', layers(6)).ok).toBe(true)
+    for (const nal of [at(2, 3), at(16, 1), at(2, 1, 4), layers(7)]) {
       expect(withoutReordering('h265', nal)).toEqual({ ok: false, reason: 'malformed' })
     }
   })

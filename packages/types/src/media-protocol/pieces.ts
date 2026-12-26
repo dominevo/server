@@ -8,7 +8,6 @@
  * kind. A sender may give a message up half way; the next one of that stream and kind replaces it.
  */
 import {
-  type MediaHeader,
   type MediaHeaderInput,
   type MediaMessage,
   type ReadMessage,
@@ -48,11 +47,17 @@ export function encodeMediaPieces(
   )
 }
 
-/** A message of which some pieces came. Refused: `refusedFor` is set and it holds no bytes. */
-interface WaitingMessage {
+/** The last word on one stream and kind. Only an unfinished, unrefused message holds pieces. */
+interface FollowedMessage {
   readonly stream: number
   readonly seq: number
+  readonly run: number
+  readonly epoch: number
   readonly refusedFor: MediaRefusalReason | null
+  /** Its last piece came. Kept only behind a message left unfinished, whose late pieces it refuses. */
+  readonly ended: boolean
+  /** An earlier message of this stream and kind was left unfinished. */
+  readonly followsUnfinished: boolean
   /** Copies: the carrier may reuse the buffer it handed over. */
   readonly pieces: Uint8Array[]
   bytes: number
@@ -72,7 +77,7 @@ export type ReassemblyOutcome =
       readonly abandonedSeq: number | null
     }
   | { readonly status: 'pending'; readonly abandonedSeq: number | null }
-  /** From a later version of the protocol: not a fault. */
+  /** From a later version of the protocol, or of a forgotten stream: not a fault. */
   | { readonly status: 'skipped' }
   /** This piece, and every later piece of the same message, up to its last. */
   | { readonly status: 'refused'; readonly reason: MediaRefusalReason }
@@ -88,16 +93,29 @@ function joined(pieces: readonly Uint8Array[], length: number): Uint8Array {
 
 const refusal = (reason: MediaRefusalReason): ReassemblyOutcome => ({ status: 'refused', reason })
 
+/** Sequence numbers go round at 32 bits: the shorter way round tells which is newer. */
+const isNewer = (seq: number, than: number): boolean => {
+  const ahead = (seq - than) >>> 0
+  return ahead !== 0 && ahead < 0x8000_0000
+}
+
 /**
- * Puts the pieces of ONE connection back together. A message is `complete` only when every piece of
- * it was taken: a refused piece refuses the rest of its message.
+ * Puts the pieces of ONE connection back together. A message is `complete` only when each piece of
+ * it that could be read was taken: a refused piece refuses the rest of its message, and so does a
+ * piece of another run or epoch. A newer message ends an unfinished one of its stream and kind, whose
+ * late pieces are refused as `out-of-order`.
+ *
+ * An `unreadable` message names no stream, so the message it belonged to cannot be refused: the
+ * connection is to be closed with `MEDIA_CLOSE_CODES['protocol-error']`.
  *
  * The one mutable object of this folder, on purpose: a picture comes in up to 69 pieces and many
  * streams share the table, so a new table per piece would cost more than the pictures. Nothing it
  * holds is handed out before the message is complete.
  */
 export class MediaReassembler {
-  private readonly waiting = new Map<string, WaitingMessage>()
+  private readonly followed = new Map<string, FollowedMessage>()
+  /** One bit per stream id, 8 KB whatever a peer does: an id is never reused on a connection. */
+  private readonly forgotten = new Uint8Array(0x1_0000 / 8)
   private waitingBytes = 0
   private overrun = false
 
@@ -106,47 +124,69 @@ export class MediaReassembler {
   /**
    * Takes one message from the carrier. Never throws, and never reserves memory a peer only claimed.
    *
-   * More than `MEDIA_MAX_WAITING_MESSAGES` unfinished messages is beyond any stream limit: from then
-   * on every message is refused with `too-much-waiting`, and the connection is to be closed.
+   * More than `MEDIA_MAX_WAITING_MESSAGES` messages to follow is beyond any stream limit: from then
+   * on every message is refused with `overrun`, and the connection is to be closed with
+   * `MEDIA_CLOSE_CODES['protocol-error']`. `too-much-waiting` is only about this one message.
    */
   take(bytes: Uint8Array): ReassemblyOutcome {
-    if (this.overrun) return refusal('too-much-waiting')
+    if (this.overrun) return refusal('overrun')
     const read = readMediaMessage(bytes)
     if (!read.ok) {
-      return read.reason === 'unknown-kind' ? { status: 'skipped' } : refusal(read.reason)
+      return read.reason === 'unknown-kind' ? { status: 'skipped' } : refusal('unreadable')
     }
     const { header, payload } = read.value
+    if (this.isForgotten(header.stream)) return { status: 'skipped' }
     if (!this.options.accept.includes(header.kind)) return refusal('unexpected-kind')
     const key = `${header.stream}/${header.kind}`
-    const previous = this.waiting.get(key) ?? null
-    const held = previous?.seq === header.seq ? previous : null
-    if (previous !== null && held === null) this.drop(key, previous)
-    const abandonedSeq = held === null && previous?.refusedFor === null ? previous.seq : null
+    const previous = this.followed.get(key) ?? null
+    const held = previous?.seq === header.seq && !previous.ended ? previous : null
+    if (previous !== null && held === null) {
+      if (!isNewer(header.seq, previous.seq)) return refusal('out-of-order')
+      this.drop(key, previous)
+    }
+    const abandoned = held === null && previous?.ended === false && previous.refusedFor === null
+    const abandonedSeq = abandoned ? previous.seq : null
+    const followsUnfinished = held?.followsUnfinished ?? previous !== null
+    const { stream, seq, run, epoch, flags } = header
+    const entry = { stream, seq, run, epoch, followsUnfinished, pieces: [], bytes: 0 }
 
-    const reason = held?.refusedFor ?? this.reasonAgainst(read.value, held)
-    if (reason !== null) return this.refuse(key, header, held, reason)
-    if (header.flags.more) {
-      if (!this.keep(key, header, held, payload)) return refusal('too-much-waiting')
+    const refusedFor = held?.refusedFor ?? this.reasonAgainst(read.value, held)
+    if (refusedFor === null && flags.more) {
+      const target = held ?? { ...entry, refusedFor, ended: false }
+      if (held === null && !this.store(key, target)) return refusal('overrun')
+      this.append(target, payload)
       return { status: 'pending', abandonedSeq }
     }
-    if (held === null) return { status: 'complete', message: { header, payload }, abandonedSeq }
-    this.drop(key, held)
-    const whole = joined([...held.pieces, payload], held.bytes + payload.byteLength)
+    // The message is over, or refused: what came of it is freed, what must be remembered stays.
+    if (held !== null) this.drop(key, held)
+    const remember = flags.more || followsUnfinished
+    if (remember && !this.store(key, { ...entry, refusedFor, ended: !flags.more })) {
+      return refusal('overrun')
+    }
+    if (refusedFor !== null) return refusal(refusedFor)
+    const whole =
+      held === null ? payload : joined([...held.pieces, payload], held.bytes + payload.byteLength)
     return { status: 'complete', message: { header, payload: whole }, abandonedSeq }
   }
 
-  /**
-   * A closed stream leaves nothing waiting. Its id is never used again on this connection, so a
-   * message of it still on the way is to be dropped BEFORE `take`.
-   */
+  /** A closed stream leaves nothing waiting, and its messages still on the way are `skipped`. */
   forget(stream: number): void {
-    for (const [key, entry] of this.waiting) if (entry.stream === stream) this.drop(key, entry)
+    this.forgotten[stream >> 3] = (this.forgotten[stream >> 3] ?? 0) | (1 << (stream & 7))
+    for (const [key, entry] of this.followed) if (entry.stream === stream) this.drop(key, entry)
   }
 
-  private reasonAgainst(read: ReadMessage, held: WaitingMessage | null): MediaRefusalReason | null {
+  private isForgotten(stream: number): boolean {
+    return (((this.forgotten[stream >> 3] ?? 0) >> (stream & 7)) & 1) === 1
+  }
+
+  private reasonAgainst(
+    read: ReadMessage,
+    held: FollowedMessage | null,
+  ): MediaRefusalReason | null {
     if (read.refusal !== null) return read.refusal
+    const { kind, flags, run, epoch } = read.header
+    if (held !== null && (held.run !== run || held.epoch !== epoch)) return 'malformed'
     const size = read.payload.byteLength
-    const { kind, flags } = read.header
     if ((held?.bytes ?? 0) + size > MEDIA_KIND_MAX_BYTES[kind]) return 'too-large'
     if ((held?.pieces.length ?? 0) + 1 > MEDIA_MAX_PIECES) return 'too-many-pieces'
     const limit = this.options.maxWaitingBytes ?? MEDIA_MAX_WAITING_BYTES
@@ -154,48 +194,25 @@ export class MediaReassembler {
     return flags.more && after > limit ? 'too-much-waiting' : null
   }
 
-  /** Frees what came and remembers the refusal until the last piece, or the next message. */
-  private refuse(
-    key: string,
-    header: MediaHeader,
-    held: WaitingMessage | null,
-    reason: MediaRefusalReason,
-  ): ReassemblyOutcome {
-    if (held !== null) this.drop(key, held)
-    if (!header.flags.more) return refusal(reason)
-    const { stream, seq } = header
-    const kept = this.store(key, { stream, seq, refusedFor: reason, pieces: [], bytes: 0 })
-    return refusal(kept ? reason : 'too-much-waiting')
-  }
-
-  private keep(
-    key: string,
-    header: MediaHeader,
-    held: WaitingMessage | null,
-    payload: Uint8Array,
-  ): boolean {
-    const { stream, seq } = header
-    const entry = held ?? { stream, seq, refusedFor: null, pieces: [], bytes: 0 }
-    if (held === null && !this.store(key, entry)) return false
+  private append(entry: FollowedMessage, payload: Uint8Array): void {
     entry.pieces.push(new Uint8Array(payload))
     entry.bytes += payload.byteLength
     this.waitingBytes += payload.byteLength + MEDIA_WAITING_PIECE_COST
-    return true
   }
 
-  private store(key: string, entry: WaitingMessage): boolean {
-    if (this.waiting.size >= MEDIA_MAX_WAITING_MESSAGES) {
+  private store(key: string, entry: FollowedMessage): boolean {
+    if (this.followed.size >= MEDIA_MAX_WAITING_MESSAGES) {
       this.overrun = true
-      this.waiting.clear()
+      this.followed.clear()
       this.waitingBytes = 0
       return false
     }
-    this.waiting.set(key, entry)
+    this.followed.set(key, entry)
     return true
   }
 
-  private drop(key: string, entry: WaitingMessage): void {
-    this.waiting.delete(key)
+  private drop(key: string, entry: FollowedMessage): void {
+    this.followed.delete(key)
     this.waitingBytes -= entry.bytes + entry.pieces.length * MEDIA_WAITING_PIECE_COST
   }
 }
