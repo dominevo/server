@@ -1734,6 +1734,12 @@ full frame it was detected on ([D644](../decisions/adr-0644-a-buffered-face-keep
 - the face row carries `sourceFrameMediaId`, `sourceFrameBbox` and
   `sourceFrameLandmarks` in the STORED frame's pixels (landmarks arrive on
   `DetailResult.landmarks` once the framework closure carries the field);
+- a face is SHOWN on that frame with that box (`face-picture.ts`, the one rule
+  for the lists, the detail and the identity samples, in the cap's
+  `keyFrameMediaId` + `faceBbox`). A row without the pair is shown on the
+  track's key frame with NO box: the row's `faceBbox` belongs to another
+  instant. A plate keeps no source frame, so its box is still drawn over the
+  track's key frame;
 - enrolment re-owns the face's frame into the sample's `sourceMediaId` (a
   referenced track keyFrame is copied, the face then names the copy),
   `removeSample` deletes it and detaches the face, unassign gives it back — or

@@ -189,8 +189,8 @@ export const FACE_COLUMNS = [
   { name: 'recognizedIdentityId', type: 'TEXT' as const },
   { name: 'assigned', type: 'BOOLEAN' as const, notNull: true },
   { name: 'assignedSampleId', type: 'TEXT' as const },
-  // Design B: the track's native key frame + the face bbox on it, so a detail
-  // view can draw the box over the native frame (see FaceInfo).
+  // The track's native key frame, and the face bbox on the frame of the best
+  // face. Two instants: never drawn together (`facePictureOf`, planning#1631).
   { name: 'keyFrameMediaId', type: 'INTEGER' as const },
   { name: 'faceBbox', type: 'JSON' as const },
   // Face-quality auditability (2026-07-23): the winning identity-match cosine
@@ -285,7 +285,8 @@ export interface Face {
   readonly assignedSampleId?: string
   /** Design B: MediaStore row id of the track's native key frame. */
   readonly keyFrameMediaId?: number
-  /** Design B: the face bbox (pixel space) on the key frame. */
+  /** The face bbox on the frame of the best face, in detection-frame pixels. Another instant than
+   *  {@link keyFrameMediaId}: never drawn over it (`facePictureOf`, planning#1631). */
   readonly faceBbox?: {
     readonly x: number
     readonly y: number
@@ -495,6 +496,9 @@ function rowToFace(id: string, raw: unknown): Face {
     sourceFrameLandmarks: data.sourceFrameLandmarks ?? undefined,
   }
 }
+
+/** The columns of a face row that name a stored frame. */
+type FaceFrameField = 'keyFrameMediaId' | 'sourceFrameMediaId'
 
 /** What {@link FaceStore.repointSample} writes. */
 export interface FaceSampleRepoint {
@@ -1101,29 +1105,13 @@ export class FaceStore {
       (rank(survivor) > rank(absorbed) ||
         (rank(survivor) === rank(absorbed) && survivor.timestamp >= absorbed.timestamp))
     if (survivorWins || survivor?.assigned === true) {
-      // N2: the SURVIVOR's OWN row may itself name a keyFrameMediaId the
-      // media leg just dropped — independent of which row the ranking above
+      // N2: the SURVIVOR's OWN row may itself name a frame the media leg
+      // just dropped — independent of which row the ranking above
       // keeps, and never checked by the `stillPresent` guard below, which
       // only ever looks at the CARRIED (absorbed) row.
-      if (
-        survivor !== null &&
-        survivor.keyFrameMediaId !== undefined &&
-        !(await req.media.stillPresent(survivor.keyFrameMediaId))
-      ) {
-        this.logger.warn(
-          "face fusion: dropped the survivor's own keyFrameMediaId the media leg no longer has",
-          {
-            tags: { deviceId: req.deviceId },
-            meta: { faceId: toId, droppedMediaId: survivor.keyFrameMediaId },
-          },
-        )
-        await this.update(toId, { keyFrameMediaId: null })
-        // Review P3: verify the clear landed, like every other write in this leaf.
-        if ((await this.get(toId))?.keyFrameMediaId !== undefined) {
-          throw new Error(
-            `face fusion: could not clear the survivor's own stale keyFrameMediaId on ${toId}`,
-          )
-        }
+      if (survivor !== null) {
+        await this.clearStaleFrame(req, survivor, 'keyFrameMediaId')
+        await this.clearStaleFrame(req, survivor, 'sourceFrameMediaId')
       }
       if (absorbed.assigned) return [{ family: 'faces', moved: 0, dropped: 0, kept: 1 }]
       // N3: media before row — a crash between the two must never leave
@@ -1148,20 +1136,18 @@ export class FaceStore {
       }
       await req.media.deleteOwner('face', toId)
     }
-    // M2: a dangling `keyFrameMediaId` (Design B's face box) is dropped and
-    // logged rather than carried over unverified.
-    const keyFrameMediaId =
-      carried.keyFrameMediaId !== undefined &&
-      (await req.media.stillPresent(carried.keyFrameMediaId))
-        ? carried.keyFrameMediaId
-        : undefined
-    if (carried.keyFrameMediaId !== undefined && keyFrameMediaId === undefined) {
-      this.logger.warn('face fusion: dropped a keyFrameMediaId the media leg no longer has', {
-        tags: { deviceId: req.deviceId },
-        meta: { faceId: toId, droppedMediaId: carried.keyFrameMediaId },
-      })
-    }
-    await this.insert({ ...carried, id: toId, trackId: req.survivorId, keyFrameMediaId })
+    // M2: a dangling frame reference is dropped and logged rather than carried
+    // over unverified. A source frame can be the absorbed TRACK's own keyFrame,
+    // and a face with one is shown on it instead of its key frame (planning#1631).
+    const keyFrameMediaId = await this.presentFrame(req, carried, 'keyFrameMediaId')
+    const sourceFrameMediaId = await this.presentFrame(req, carried, 'sourceFrameMediaId')
+    await this.insert({
+      ...carried,
+      id: toId,
+      trackId: req.survivorId,
+      keyFrameMediaId,
+      sourceFrameMediaId,
+    })
     if ((await this.get(toId)) === null) {
       throw new Error(`face fusion: insert of ${toId} did not land`)
     }
@@ -1171,6 +1157,38 @@ export class FaceStore {
       throw new Error(`face fusion: could not delete carried-over absorbed row ${fromId}`)
     }
     return [{ family: 'faces', moved: 1, dropped: survivor !== null ? 1 : 0 }]
+  }
+
+  /** The frame `row` names in `field`, or undefined (logged) when the media leg dropped it. */
+  private async presentFrame(
+    req: TrackFusionRequest,
+    row: Face,
+    field: FaceFrameField,
+  ): Promise<number | undefined> {
+    const mediaId = row[field]
+    if (mediaId === undefined || (await req.media.stillPresent(mediaId))) return mediaId
+    this.logger.warn(`face fusion: dropped a ${field} the media leg no longer has`, {
+      tags: { deviceId: req.deviceId },
+      meta: { faceId: row.id, droppedMediaId: mediaId },
+    })
+    return undefined
+  }
+
+  /** Clear `field` on a surviving row when the media leg dropped what it names. */
+  private async clearStaleFrame(
+    req: TrackFusionRequest,
+    survivor: Face,
+    field: FaceFrameField,
+  ): Promise<void> {
+    if (survivor[field] === undefined) return
+    if ((await this.presentFrame(req, survivor, field)) !== undefined) return
+    await this.update(survivor.id, { [field]: null })
+    // Review P3: verify the clear landed, like every other write in this leaf.
+    if ((await this.get(survivor.id))?.[field] !== undefined) {
+      throw new Error(
+        `face fusion: could not clear the survivor's own stale ${field} on ${survivor.id}`,
+      )
+    }
   }
 
   /** Delete a single buffered face row by id (its crop media is removed by the

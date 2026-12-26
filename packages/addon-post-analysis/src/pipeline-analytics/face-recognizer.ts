@@ -1438,8 +1438,9 @@ export class FaceRecognizer {
             faceId,
             source: held.source,
           })
-    // Design B: link the face to the track's shared native key frame + its face
-    // bbox on that frame, so a detail view draws the box over the native frame.
+    // The track's shared key frame: what a face with no source frame is shown on.
+    // It is another instant than `held.bbox`, so the two are never drawn
+    // together (`facePictureOf`, planning#1631).
     const keyFrameMediaId = this.deps.getKeyFrameMediaId?.(trackId)
     try {
       await this.deps.faceStore.insert({
