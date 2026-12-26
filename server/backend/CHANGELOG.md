@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sign-in steps for passwords, two-factor codes and account links can no longer be called over the API with a token; signing in and linking an account work as before
 - The API no longer returns a password hash to anybody
 - An agent can speak only for the addons that may run on agents, and provides only what those addons declare: never a way to sign in, the device list or the shares. What it is refused is named in the hub log.
+- A registration the hub cannot read is refused and named in the hub log; it no longer stops the hub from starting, and the other agents are not affected.
+- An agent can no longer change the settings of a device through an addon that runs inside the hub.
 - A function provided both by the hub and by an agent is answered by the hub, unless you chose the agent's.
 - The settings store no longer accepts the names of the storage engine's own tables, from any addon, and it refuses an input that does not match its definition.
 

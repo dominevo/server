@@ -109,6 +109,11 @@ import { readHubServerVersion } from './hub-server-version.js'
 import { buildCapCallFn } from './cap-call-fn.js'
 import { isRunnerHostedByNode } from './runner-hosted-on-node.js'
 import { agentStampRefusal, isMixedRunner, type HubAddonPlacement } from './agent-caller-stamp.js'
+import {
+  MALFORMED_DECLARATION_REASON,
+  malformedDeclarationError,
+  parseAgentDeclaration,
+} from './agent-declaration.js'
 import { isNodeOwnCapability, screenAgentProviders } from './agent-provider-refusal.js'
 import {
   createHubResidentProviderLookup,
@@ -291,13 +296,52 @@ export class MoleculerService {
   /** Late-wire where the hub's addons may run. Read live, so an install takes effect at once. */
   setHubAddonPlacements(source: () => readonly HubAddonPlacement[]): void {
     this.hubAddonPlacements = source
-    this.rescreenRemoteNodes()
-    this.announceHubManifests()
+    try {
+      this.rescreenRemoteNodes()
+    } finally {
+      // Whoever waits to have a stamp judged waits for the manifests, not for the other nodes.
+      this.announceHubManifests()
+    }
   }
 
-  /** Applies what the other nodes declared again: the hub's manifests are read, or changed. */
+  /**
+   * Applies what the other nodes declared again: the hub's manifests are read, or changed. This runs
+   * during boot, so one node that fails is logged and stops neither the others nor the hub.
+   */
   rescreenRemoteNodes(): void {
-    for (const declared of [...this.declaredByNode.values()]) this.onRegisterNode(declared)
+    for (const declared of [...this.declaredByNode.values()]) {
+      try {
+        this.onRegisterNode(declared)
+      } catch (err) {
+        this.logger.warn('the declaration of another node could not be applied again', {
+          tags: { nodeId: declared.nodeId },
+          meta: { nodeId: declared.nodeId, error: errMsg(err).slice(0, 200) },
+        })
+      }
+    }
+  }
+
+  /**
+   * What another node sent, once its shape is checked. A malformed one is refused and not kept: what
+   * the node declared before it, if anything, stays in force until the node declares again or goes.
+   */
+  private readDeclaration(sent: RegisterNodeParams): RegisterNodeParams {
+    const parsed = parseAgentDeclaration(sent)
+    if (parsed.ok) return parsed.declared
+    const { nodeId } = sent
+    const held = this.refusalLog.take(`declaration ${nodeId}`, MALFORMED_DECLARATION_REASON)
+    if (held !== null) {
+      this.logger.warn('another node sent a malformed registration: refused', {
+        tags: { nodeId },
+        meta: {
+          nodeId,
+          reason: MALFORMED_DECLARATION_REASON,
+          where: parsed.where,
+          heldBack: held,
+        },
+      })
+    }
+    throw malformedDeclarationError(nodeId, parsed.where)
   }
 
   /** True for the hub's own process and its forked runners. Pairing refuses these ids to a node. */
@@ -358,9 +402,11 @@ export class MoleculerService {
   /**
    * A registration as the hub may apply it: another node's without the capabilities that node may
    * not provide, each one said. `null` while the hub has not read its manifests and cannot judge.
+   * Throws for a malformed one.
    */
-  private screenRegistration(params: RegisterNodeParams): RegisterNodeParams | null {
-    if (this.isOwnNode(params.nodeId)) return params
+  private screenRegistration(sent: RegisterNodeParams): RegisterNodeParams | null {
+    if (this.isOwnNode(sent.nodeId)) return sent
+    const params = this.readDeclaration(sent)
     this.declaredByNode.set(params.nodeId, params)
     if (this.hubAddonPlacements === null) return null
     const registry = this.capabilityService.getRegistry()

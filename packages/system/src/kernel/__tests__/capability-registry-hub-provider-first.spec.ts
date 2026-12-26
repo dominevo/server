@@ -68,6 +68,13 @@ describe('a singleton provided here and on another node', () => {
     expect(registry.getSingletonAddonId(CAP)).toBe('another-ui')
   })
 
+  it('a choice that names no provider falls back to the one registered here', () => {
+    registry.registerProvider(CAP, AGENT, {})
+    registry.registerProvider(CAP, 'admin-ui', {})
+    registry.setSingletonActiveAddon(CAP, 'not-there')
+    expect(registry.getSingletonAddonId(CAP)).toBe('admin-ui')
+  })
+
   it("the operator's choice of another node's provider stands", () => {
     choice = AGENT
     registry.registerProvider(CAP, AGENT, {})

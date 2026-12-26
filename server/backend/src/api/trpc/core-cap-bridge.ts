@@ -379,6 +379,37 @@ export function remoteUnstampedRefusal(
   )
 }
 
+/** `data.reason` of the refusal of an addon's `settings.*` / `custom.*` action. */
+export const ADDON_DOOR_REASON = 'addon-door-is-hub-only'
+
+/**
+ * The refusal of another node's call to `settings.*` or `custom.*` of an addon in the hub process,
+ * or `null`. Those actions reach the addon itself, past the capability and every rule asked on it
+ * (`settings.updateDeviceSettings` writes a device's store). The hub calls them on the agents; no
+ * agent calls them on the hub.
+ */
+export function remoteAddonDoorRefusal(
+  serviceName: string,
+  action: string,
+  senderNodeId: string | null,
+): Error | null {
+  if (!action.startsWith('settings.') && !action.startsWith('custom.')) return null
+  const sender = senderNodeId ?? 'unknown'
+  const path = `${serviceName}.${action}`
+  warnRemotePrivilegeOnce(
+    sender,
+    path,
+    (shown) => `mesh privilege: node:${sender} called ${shown} (refused; the hub's own addon)`,
+    { reason: ADDON_DOOR_REASON },
+  )
+  return new Errors.MoleculerClientError(
+    `"${path}" is not callable from another node (caller "${sender}")`,
+    403,
+    CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+    { reason: ADDON_DOOR_REASON, nodeId: sender },
+  )
+}
+
 /** A tRPC procedure node — distinguished from a router by `_def.procedure`. */
 interface ProcedureNode {
   readonly _def: { readonly procedure?: unknown; readonly type?: unknown }

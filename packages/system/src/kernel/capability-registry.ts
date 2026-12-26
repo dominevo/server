@@ -668,8 +668,7 @@ export class CapabilityRegistry {
         state.activeAddonId = preferred
       } else {
         const remaining = [...state.providers.keys()]
-        state.activeAddonId =
-          remaining.find((key) => !this.isOfAnotherNode(key)) ?? remaining[0] ?? null
+        state.activeAddonId = this.firstProviderHere(remaining)
       }
       if (state.activeAddonId !== null) {
         this.logger.info('Singleton active provider promoted after removal', {
@@ -1279,13 +1278,13 @@ export class CapabilityRegistry {
    * lookups return the addon the operator explicitly selected. If
    * `addonId` is `null` or no provider is registered under that id,
    * falls back to the cap-declared `preferredProvider` (when registered),
-   * otherwise the first-registered provider (legacy behaviour).
+   * otherwise the first provider registered here, then another node's.
    *
    * This helper is an internal hook for the UDS-preference race (it does
    * NOT read `configReader` — the operator's persisted choice is applied
    * by `registerProvider`/`unregisterProvider`). For consistency with those
-   * paths the fallback still honours `preferredProvider` ahead of
-   * insertion-order first-remaining.
+   * paths the fallback honours `preferredProvider` first, then asks
+   * `firstProviderHere`.
    *
    * No-op when the capability isn't declared, isn't a singleton, or the
    * requested addon hasn't registered a provider for it yet.
@@ -1301,13 +1300,12 @@ export class CapabilityRegistry {
       })
       return
     }
-    // Fallback: cap-declared preferred (if still registered) → first-registered.
+    // Fallback: cap-declared preferred (if still registered) → the first one here.
     const preferred = state.definition.preferredProvider
     if (preferred !== undefined && state.providers.has(preferred)) {
       state.activeAddonId = preferred
     } else {
-      const first = state.providers.keys().next()
-      state.activeAddonId = first.done ? null : first.value
+      state.activeAddonId = this.firstProviderHere([...state.providers.keys()])
     }
     if (addonId && !state.providers.has(addonId)) {
       this.logger.warn(
@@ -1417,6 +1415,11 @@ export class CapabilityRegistry {
   private bareAddonId(key: string): string {
     const at = key.indexOf('@')
     return at === -1 ? key : key.slice(0, at)
+  }
+
+  /** The first of `keys` registered in this process, else the first of another node. */
+  private firstProviderHere(keys: readonly string[]): string | null {
+    return keys.find((key) => !this.isOfAnotherNode(key)) ?? keys[0] ?? null
   }
 
   private isOfAnotherNode(key: string): boolean {

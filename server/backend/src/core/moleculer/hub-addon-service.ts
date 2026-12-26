@@ -9,12 +9,16 @@
 import { type CapabilityRegistry, createAddonService } from '@dominevo/server/system'
 import type { AddonDeclaration, IDominevoAddon } from '@dominevo/types'
 import type { Context, ServiceSchema } from 'moleculer'
-import { remoteForwardRefusal, remoteUnstampedRefusal } from '../../api/trpc/core-cap-bridge.js'
+import {
+  remoteAddonDoorRefusal,
+  remoteForwardRefusal,
+  remoteUnstampedRefusal,
+} from '../../api/trpc/core-cap-bridge.js'
 
 /** Throws for another node's call that this hub refuses. The action is `<service>.<cap>.<method>`. */
 function refuseOtherNodes(ctx: Context, serviceName: string): void {
   if (ctx.nodeID === ctx.broker.nodeID) return
-  // `<cap>.<method>`; a `settings.*` or `custom.*` action names no capability.
+  // `<cap>.<method>`, or `settings.<method>` / `custom.<action>`, which name no capability.
   const action = (ctx.action?.name ?? '').slice(serviceName.length + 1)
   const dot = action.indexOf('.')
   const sender = typeof ctx.nodeID === 'string' ? ctx.nodeID : null
@@ -23,6 +27,7 @@ function refuseOtherNodes(ctx: Context, serviceName: string): void {
   const args: unknown = ctx.params
   // The mesh gate has taken any stamp out of these params: a call this way is never stamped.
   const refusal =
+    remoteAddonDoorRefusal(serviceName, action, sender) ??
     remoteForwardRefusal(capName, method, sender, { capName, method, args }) ??
     remoteUnstampedRefusal(capName, method, sender)
   if (refusal !== null) throw refusal

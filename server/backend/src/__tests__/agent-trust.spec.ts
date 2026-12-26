@@ -126,7 +126,8 @@ function hubService(registry: CapabilityRegistry): MoleculerService {
 
 /** The two private parts the `$hub.registerNode` action drives: the entry, and what it stored. */
 interface RegistrationInside {
-  readonly nodeRegistry: Pick<HubNodeRegistry, 'getNodeManifest'>
+  readonly nodeRegistry: Pick<HubNodeRegistry, 'getNodeManifest' | 'registerNode'>
+  readonly hubManifestsRead: Promise<void>
   onRegisterNode(params: RegisterNodeParams): void
 }
 
@@ -290,6 +291,86 @@ describe('what a certified agent can claim', () => {
       declaredBy('terminal'),
     )
     inside(late).onRegisterNode({ nodeId, addons: [] })
+  })
+
+  const MALFORMED: ReadonlyArray<readonly [string, object]> = [
+    ['no list of addons', { addons: null }],
+    ['an addon without capabilities', { addons: [{ addonId: 'terminal' }] }],
+    ['addons that are text', { addons: 'terminal' }],
+    ['capabilities that are text', { addons: [{ addonId: 'terminal', capabilities: 'ptz' }] }],
+    ['an addon that is a number', { addons: [5] }],
+    ['a capability that is a number', { addons: [{ addonId: 'terminal', capabilities: [5] }] }],
+    ['native capabilities that are not a list', { addons: [], nativeCaps: {} }],
+    [
+      'devices that are not a list',
+      { addons: [], nativeCaps: [{ capName: 'ptz', addonId: 'terminal', deviceIds: 7 }] },
+    ],
+  ]
+  const GOOD = [{ addonId: 'terminal', capabilities: declaredBy('terminal') }]
+
+  it('SECURITY: before the hub has read its manifests, a malformed declaration is refused and stops nobody', async () => {
+    const late = hubService(registry)
+    for (const [index, [label, params]] of MALFORMED.entries()) {
+      const declared = { nodeId: `agent-bad-${index}`, ...params } as unknown as RegisterNodeParams
+      expect(() => inside(late).onRegisterNode(declared), label).toThrow(/malformed-declaration/)
+    }
+    inside(late).onRegisterNode({ nodeId: 'agent-good', addons: GOOD })
+    late.setHubAddonPlacements(() => hubAddonPlacements(manifestsOnTheHub()))
+    expect(inside(late).nodeRegistry.getNodeManifest('agent-good')).toEqual(GOOD)
+    late.rescreenRemoteNodes()
+    inside(late).onRegisterNode({ nodeId: 'agent-good', addons: [] })
+  })
+
+  it('SECURITY: a malformed declaration changes nothing of what the node declared before', async () => {
+    await register({ addons: GOOD })
+    for (const [label, params] of MALFORMED) {
+      const sent = agent.call('$hub.registerNode', { nodeId: agentId, ...params })
+      await expect(sent, label).rejects.toMatchObject({
+        code: 422,
+        data: { reason: 'malformed-declaration', nodeId: agentId },
+      })
+    }
+    // One line for the node, though it sent many.
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.lastCall?.[1]).toMatchObject({
+      meta: { nodeId: agentId, reason: 'malformed-declaration' },
+    })
+    expect(listed('terminal')).toEqual(declaredBy('terminal'))
+    hub.rescreenRemoteNodes()
+    expect(listed('terminal')).toEqual(declaredBy('terminal'))
+    await register({ addons: [] })
+  })
+
+  it('a node whose registration fails keeps neither the other nodes nor the stamps waiting', async () => {
+    const late = hubService(registry)
+    inside(late).onRegisterNode({ nodeId: 'agent-first', addons: GOOD })
+    inside(late).onRegisterNode({ nodeId: 'agent-second', addons: GOOD })
+    const known = inside(late).nodeRegistry
+    const registerNode = known.registerNode.bind(known)
+    known.registerNode = (params) => {
+      if (params.nodeId === 'agent-first') throw new Error('one node')
+      registerNode(params)
+    }
+    late.setHubAddonPlacements(() => hubAddonPlacements(manifestsOnTheHub()))
+    expect(known.getNodeManifest('agent-second')).toEqual(GOOD)
+    expect(warn.mock.lastCall?.[1]).toMatchObject({ meta: { nodeId: 'agent-first' } })
+    await expect(inside(late).hubManifestsRead).resolves.toBeUndefined()
+    inside(late).onRegisterNode({ nodeId: 'agent-second', addons: [] })
+  })
+
+  it('fields this hub does not know are no reason to refuse a declaration', async () => {
+    const addons = [{ addonId: 'terminal', capabilities: declaredBy('terminal'), since: 3 }]
+    await agent.call('$hub.registerNode', {
+      nodeId: agentId,
+      addons,
+      nativeCaps: [{ capName: 'ptz', deviceIds: [1], addonId: 'terminal', extra: true }],
+      rootPackage: { name: '@dominevo/server', version: '0.1.223', channel: 'x' },
+      clusterSecretHash: 'from-an-older-agent',
+      somethingNew: { a: 1 },
+    })
+    expect(listed('terminal')).toEqual(declaredBy('terminal'))
+    expect(hub.getNodeRootPackage(agentId)?.version).toBe('0.1.223')
+    await register({ addons: [] })
   })
 
   it('every capability an agent provides today still registers', async () => {
@@ -653,6 +734,43 @@ describe('what a certified agent can claim', () => {
     } finally {
       await hub.broker.destroyService(published)
       registry.unregisterProvider('device-manager', 'device-manager')
+    }
+  })
+
+  it("SECURITY: another node cannot reach the settings door of the hub's own addons", async () => {
+    const written: unknown[] = []
+    const published = hub.broker.createService(
+      hubAddonService(
+        {
+          initialize: async () => undefined,
+          shutdown: async () => undefined,
+          getDeviceSettings: async () => ({ read: true }),
+          updateDeviceSettings: async (...args: readonly unknown[]) => void written.push(args),
+        } as never,
+        { id: 'with-settings', name: 'Settings', version: '0.0.0', capabilities: [] } as never,
+        registry,
+        new Map(),
+      ),
+    )
+    try {
+      await agent.waitForServices(['with-settings'], 10_000)
+      const params = { deviceId: 1, patch: { a: 1 } }
+      for (const method of ['getDeviceSettings', 'updateDeviceSettings']) {
+        await expect(
+          agent.call(`with-settings.settings.${method}`, params),
+          method,
+        ).rejects.toMatchObject({
+          code: 403,
+          type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+          data: { reason: 'addon-door-is-hub-only', nodeId: agentId },
+        })
+      }
+      expect(written).toEqual([])
+      expect(warn).toHaveBeenCalledTimes(2)
+      await hub.broker.call('with-settings.settings.updateDeviceSettings', params)
+      expect(written).toHaveLength(1)
+    } finally {
+      await hub.broker.destroyService(published)
     }
   })
 

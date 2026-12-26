@@ -45,7 +45,6 @@ import { callerTableName, ReservedCollectionError } from './reserved-collections
 import { StoreInputDoor } from './store-input.js'
 import { RefusalLog } from '../../kernel/refusal-log.js'
 
-/** Opens (creating it if needed) the file for a database id. Called at most once per id. */
 const METHODS = dataStoreProviderCapability.methods
 
 /** What every routed input names. */
@@ -54,6 +53,7 @@ interface CollectionRef {
   readonly collection: string
 }
 
+/** Opens (creating it if needed) the file for a database id. Called at most once per id. */
 export type OpenDatabaseFile = (databaseId: DataStoreDatabase) => Promise<OwnedSqliteFile>
 
 export interface PlacementRouterOptions {

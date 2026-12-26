@@ -12,8 +12,8 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   'keychain',
   'device-history',
   'records',
-  // `getSettings` hands the integration's own addon its secrets RESOLVED; `setSettings` reads the
-  // stamp as "the driver, not the operator" and skips the operator-write handling.
+  // `adoptInstanceRows` lets a stamped addon state rows of its own instances only. A call without
+  // a stamp is the operator, or the hub itself.
   'integrations',
   // `persistConfig` reads it as `operatorWrite` (a driver's write vs the operator's), and
   // `listAll` attributes the fleet read to it.
