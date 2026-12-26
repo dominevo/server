@@ -4,7 +4,7 @@
 
 # Decisions
 
-1229 architecture decision records. One file per decision, never
+1230 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1244,6 +1244,7 @@ that rots.
 | D1265 | [A notifier kind says what a person may do with it, and the rest is an administrator's](adr-1265-a-notifier-kind-says-what-a-person-may-do-and-the-rest-is-an-administrators.md) | ✅ accepted | 2026-12-26 |
 | D1266 | [Another node is refused the sign-in capabilities unless a method is granted to it](adr-1266-another-node-is-refused-the-sign-in-capabilities-unless-a-method-is-granted.md) | ✅ accepted | 2026-12-26 |
 | D1267 | [The hub checks what another node says about itself against its own manifests](adr-1267-the-hub-checks-what-another-node-says-about-itself-against-its-own-manifests.md) | ✅ accepted | 2026-12-26 |
+| D1269 | [A chat with the hub's model is a data plane behind the ai.assist feature, and only for models the hub itself streams](adr-1269-a-chat-with-the-hubs-model-is-a-data-plane-behind-the-ai-feature-and-only-for-models-the-hub-itself-streams.md) | ✅ accepted | 2026-12-26 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
