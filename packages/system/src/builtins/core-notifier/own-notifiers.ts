@@ -29,9 +29,12 @@ import {
   type OwnNotifierSettings,
   type OwnNotifierTestResult,
   OWN_NOTIFIERS_MAX,
+  type NotifierAccountChange,
   personKeysOfNotifier,
   personMayCreateNotifier,
   type PersonNotifierPolicy,
+  readErrorI18n,
+  secretsToRetype,
   TARGET_MAX_CONCURRENT_KEY,
   TARGET_OWNER_KEY,
   targetOwnerOf,
@@ -59,6 +62,8 @@ export type OwnNotifierErrorCode =
   | 'not-allowed'
   | 'admin-kind'
   | 'not-saved'
+  | 'unavailable'
+  | 'retype-secrets'
   | 'setting-refused'
   | 'limit-reached'
   | 'rate-limited'
@@ -78,6 +83,18 @@ function notifierError(code: OwnNotifierErrorCode, retryAfterSec = 0, setting = 
         'own-notifier.not-saved',
         undefined,
         'The notifier could not be saved. Check its settings, or ask an administrator',
+      )
+    case 'unavailable':
+      return userError(
+        'own-notifier.unavailable',
+        undefined,
+        'This could not be done now. Try again later, or ask an administrator',
+      )
+    case 'retype-secrets':
+      return userError(
+        'own-notifier.retype-secrets',
+        undefined,
+        'To change the account or the recipient of this notifier, type its passwords and tokens again: nothing was saved',
       )
     case 'setting-refused':
       return userError(
@@ -132,6 +149,10 @@ export type OwnNotifiersProvider = Pick<
 interface KindForm {
   readonly plain: ReadonlySet<string>
   readonly links: ReadonlySet<string>
+  /** The password fields. */
+  readonly secrets: ReadonlySet<string>
+  /** The lists whose rows hold a password. */
+  readonly secretLists: ReadonlySet<string>
   readonly defaults: ReadonlyMap<string, unknown>
   readonly policy: PersonNotifierPolicy | undefined
 }
@@ -144,6 +165,12 @@ function secretRefsIn(value: unknown): readonly string[] {
   if (typeof value !== 'object' || value === null) return []
   const ref: unknown = Reflect.get(value, '$secret')
   return [...(typeof ref === 'string' ? [ref] : []), ...Object.values(value).flatMap(secretRefsIn)]
+}
+
+/** Whether `value` holds a keychain reference or a view of one, whatever its depth or its shape. */
+function namesSecret(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  return '$secret' in value || Object.values(value).some(namesSecret)
 }
 
 function isEmpty(value: unknown): boolean {
@@ -183,13 +210,58 @@ function editableKeys(
 
 /** A secret as it is shown to a person: set or not, without the name it is stored under. */
 function shownValue(value: unknown): unknown {
-  return isSecretFieldView(value) ? { ...value, $secret: null } : value
+  if (Array.isArray(value)) return value.map(shownValue)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key,
+      key === '$secret' ? null : shownValue(inner),
+    ]),
+  )
 }
 
 /** A secret sent back exactly as `shownValue` shows it: nothing was typed. */
 function isUntouchedSecret(value: unknown): boolean {
   return isSecretFieldView(value) && value.$secret === null
 }
+
+/** The value a form shows for a setting nobody made: its default, or nothing. */
+function effective(form: KindForm, key: string, value: unknown): unknown {
+  const own = isEmpty(value) ? form.defaults.get(key) : value
+  return isEmpty(own) || own === false ? null : own
+}
+
+/** Forms send text for what was stored as a number, so scalars are compared as text. */
+function sameSetting(form: KindForm, key: string, sent: unknown, stored: unknown): boolean {
+  const [a, b] = [effective(form, key, sent), effective(form, key, stored)]
+  if (a === null || b === null || typeof a === 'object' || typeof b === 'object') {
+    return isDeepStrictEqual(a, b)
+  }
+  return String(a) === String(b)
+}
+
+/** What a change does to the account, for `secretsToRetype`. */
+function accountChangeOf(
+  form: KindForm,
+  settings: OwnNotifierSettings,
+  stored: StoredSettings,
+): NotifierAccountChange {
+  const typedSecrets = Object.entries(settings).flatMap(([key, value]) =>
+    form.secrets.has(key) && typeof value === 'string' && value.trim() !== '' ? [key] : [],
+  )
+  const changed = Object.entries(settings).flatMap(([key, value]) => {
+    // A password is kept by an empty value and by what was shown; anything else replaces or clears it.
+    const kept = form.secrets.has(key)
+      ? isEmpty(value) || isUntouchedSecret(value) || isDeepStrictEqual(value, stored[key])
+      : sameSetting(form, key, value, stored[key])
+    return kept ? [] : [key]
+  })
+  const storedSecrets = [...form.secrets].filter((key) => !isEmpty(stored[key]))
+  return { changed, storedSecrets, typedSecrets }
+}
+
+/** Refusals written for the person: they pass as they are. */
+const OWN_WORDS = /^(own-notifier\.|system\.instance-in-use$)/
 
 /** What the remote side said, for a log line or an administrator: no credential, no path of a URL. */
 function scrubbed(text: string): string {
@@ -203,10 +275,25 @@ function reasonOf(error: string): NonNullable<OwnNotifierTestResult['reason']> {
   return /\bHTTP 4\d\d\b/.test(error) ? 'refused' : 'not-delivered'
 }
 
+/** A secret is named only where the form has a password, and only the one stored in that place. */
+function holdsOwnSecretsOnly(
+  form: KindForm,
+  key: string,
+  value: unknown,
+  stored: unknown,
+): boolean {
+  if (!namesSecret(value)) return true
+  if (!form.secrets.has(key) && !form.secretLists.has(key)) return false
+  const refs = new Set(secretRefsIn(stored))
+  return secretRefsIn(value).every((ref) => refs.has(ref))
+}
+
 export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider {
   const { logger } = deps
   /** The count and the create are one step per person. */
   const perOwner = createGroupQueue()
+  /** A change is read, judged and written in one step per notifier. */
+  const perNotifier = createGroupQueue()
 
   const admitted = (
     caller: CapCaller | undefined,
@@ -241,6 +328,15 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
     return {
       plain: keysOf(false),
       links: keysOf(true),
+      secrets: new Set(fields.flatMap((field) => (field.type === 'password' ? [field.key] : []))),
+      secretLists: new Set(
+        fields.flatMap((field) =>
+          field.type === 'editable-array' &&
+          field.itemFields.some((item) => item.type === 'password')
+            ? [field.key]
+            : [],
+        ),
+      ),
       defaults: new Map(
         fields.flatMap((field) =>
           'default' in field && field.default !== undefined ? [[field.key, field.default]] : [],
@@ -260,15 +356,23 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
   ): OwnNotifierSettings {
     if (form === null) return refuseSetting('kind', action, person)
     const editable = editableKeys(form, stored, person)
-    const refs = new Set(secretRefsIn(stored))
     for (const [key, value] of Object.entries(settings)) {
       if (
         key === TARGET_OWNER_KEY ||
         !editable.has(key) ||
-        secretRefsIn(value).some((ref) => !refs.has(ref))
+        !holdsOwnSecretsOnly(form, key, value, stored[key])
       ) {
         refuseSetting(key, action, person)
       }
+    }
+    if (
+      !person.isAdministrator &&
+      secretsToRetype(form.policy, accountChangeOf(form, settings, stored)).length > 0
+    ) {
+      logger.warn(`own notifier ${action} refused: the account changes and its secrets do not`, {
+        meta: { by: person.caller.userId },
+      })
+      throw notifierError('retype-secrets')
     }
     return Object.fromEntries(
       Object.entries(settings).filter(([, value]) => !isUntouchedSecret(value)),
@@ -276,18 +380,23 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
   }
 
   /** The door's own words may name an address the person is not shown: they go to the log. */
-  async function saved<T>(action: string, person: Person, write: () => Promise<T>): Promise<T> {
+  async function shielded<T>(
+    action: string,
+    person: Person,
+    code: 'not-saved' | 'unavailable',
+    work: () => Promise<T>,
+  ): Promise<T> {
     try {
-      return await write()
+      return await work()
     } catch (error: unknown) {
-      if (person.isAdministrator) throw error
+      if (person.isAdministrator || OWN_WORDS.test(readErrorI18n(error)?.code ?? '')) throw error
       logger.warn(`own notifier ${action} failed`, {
         meta: {
           by: person.caller.userId,
           error: scrubbed(error instanceof Error ? error.message : String(error)),
         },
       })
-      throw notifierError('not-saved')
+      throw notifierError(code)
     }
   }
 
@@ -348,22 +457,24 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
   return {
     listOwnNotifiers: async (input) => {
       const person = admitted(input.caller, 'list', 'read')
-      const rows = await ownRows(person)
-      const kinds = [...new Set(rows.flatMap((row) => row.kind ?? []))]
-      const forms = new Map(
-        await Promise.all(kinds.map(async (kind) => [kind, await formOf(kind)] as const)),
-      )
-      return {
-        notifiers: rows.flatMap((row) =>
-          ownNotifierOf(row, forms.get(row.kind ?? '') ?? null, person),
-        ),
-      }
+      return shielded('list', person, 'unavailable', async () => {
+        const rows = await ownRows(person)
+        const kinds = [...new Set(rows.flatMap((row) => row.kind ?? []))]
+        const forms = new Map(
+          await Promise.all(kinds.map(async (kind) => [kind, await formOf(kind)] as const)),
+        )
+        return {
+          notifiers: rows.flatMap((row) =>
+            ownNotifierOf(row, forms.get(row.kind ?? '') ?? null, person),
+          ),
+        }
+      })
     },
     createOwnNotifier: async (input) => {
       const person = admitted(input.caller, 'create', 'write')
       const { caller } = person
       const wanted = parsed(CreateOwnNotifierInputSchema, input, 'create', person)
-      const form = await formOf(wanted.kind)
+      const form = await shielded('create', person, 'not-saved', () => formOf(wanted.kind))
       if (form !== null && !person.isAdministrator && !personMayCreateNotifier(form.policy)) {
         logger.warn('own notifier create refused: a kind only an administrator adds', {
           meta: { by: caller.userId, kind: wanted.kind },
@@ -371,20 +482,22 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
         throw notifierError('admin-kind')
       }
       const values = requireSettings(wanted.settings, form, {}, 'create', person)
-      return perOwner(caller.userId, async () => {
-        if ((await ownRows(person)).length >= OWN_NOTIFIERS_MAX) {
-          logger.warn('own notifier create refused: limit reached', { meta: { by: caller.userId } })
-          throw notifierError('limit-reached')
-        }
-        const { name, kind } = wanted
-        return saved('create', person, async () => {
+      return perOwner(caller.userId, () =>
+        shielded('create', person, 'not-saved', async () => {
+          if ((await ownRows(person)).length >= OWN_NOTIFIERS_MAX) {
+            logger.warn('own notifier create refused: limit reached', {
+              meta: { by: caller.userId },
+            })
+            throw notifierError('limit-reached')
+          }
+          const { name, kind } = wanted
           const { id } = await deps.door().createInstance({ name, kind, values, caller })
           if (wanted.enabled === false) {
             await deps.door().setInstanceEnabled({ id, enabled: false, caller })
           }
           return { id }
-        })
-      })
+        }),
+      )
     },
     updateOwnNotifier: async (input) => {
       const person = admitted(input.caller, 'update', 'write')
@@ -395,38 +508,41 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
         'update',
         person,
       )
-      const stored = await requireOwn(notifierId, person, 'update')
-      const values =
-        settings === undefined
-          ? undefined
-          : requireSettings(
-              settings,
-              await formOf(stored.kind ?? ''),
-              stored.formValues,
-              'update',
-              person,
-            )
-      await saved('update', person, async () => {
-        if (name !== undefined || values !== undefined) {
-          await deps.door().updateInstance({
-            id: notifierId,
-            ...(name === undefined ? {} : { name }),
-            values: values ?? {},
-            caller,
-          })
-        }
-        if (enabled !== undefined && enabled !== (stored.enabled !== false)) {
-          await deps.door().setInstanceEnabled({ id: notifierId, enabled, caller })
-        }
-      })
-      return { ok: true }
+      return perNotifier(notifierId, () =>
+        shielded('update', person, 'not-saved', async () => {
+          const { kind = '' } = await requireOwn(notifierId, person, 'update')
+          const form = settings === undefined ? null : await formOf(kind)
+          // Read again after the form: an administrator writes through their own door, not this queue.
+          const stored = await requireOwn(notifierId, person, 'update')
+          const values =
+            settings === undefined
+              ? {}
+              : requireSettings(settings, form, stored.formValues, 'update', person)
+          if (name !== undefined || settings !== undefined) {
+            await deps.door().updateInstance({
+              id: notifierId,
+              ...(name === undefined ? {} : { name }),
+              values,
+              caller,
+            })
+          }
+          if (enabled !== undefined && enabled !== (stored.enabled !== false)) {
+            await deps.door().setInstanceEnabled({ id: notifierId, enabled, caller })
+          }
+          return { ok: true }
+        }),
+      )
     },
     deleteOwnNotifier: async (input) => {
       const person = admitted(input.caller, 'delete', 'write')
       const { notifierId } = parsed(OwnNotifierRefSchema, input, 'delete', person)
-      await requireOwn(notifierId, person, 'delete')
-      await deps.door().deleteInstance({ id: notifierId, caller: person.caller })
-      return { ok: true }
+      return perNotifier(notifierId, () =>
+        shielded('delete', person, 'unavailable', async () => {
+          await requireOwn(notifierId, person, 'delete')
+          await deps.door().deleteInstance({ id: notifierId, caller: person.caller })
+          return { ok: true }
+        }),
+      )
     },
     testOwnNotifier: async (input) => {
       const person = admitPerson(
@@ -437,7 +553,9 @@ export function createOwnNotifiers(deps: OwnNotifiersDeps): OwnNotifiersProvider
         'write',
       )
       const { notifierId } = parsed(OwnNotifierRefSchema, input, 'test', person)
-      const { kind } = await requireOwn(notifierId, person, 'test')
+      const { kind } = await shielded('test', person, 'unavailable', () =>
+        requireOwn(notifierId, person, 'test'),
+      )
       const door = deps.door()
       if (door.testInstance === undefined) return { outcome: 'untestable' }
       // Only what is stored: values in the call would make the hub try any address the caller types.

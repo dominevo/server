@@ -101,6 +101,12 @@ interface World {
   readonly sent: DraftTestInput[]
   readonly links: string[]
   readonly failWrites: (message: string) => void
+  /** Every read, or every delete, of the door fails with this. */
+  readonly fail: (what: 'read' | 'delete', message: string) => void
+  /** Runs once, while the provider reads what the kind is. */
+  readonly meanwhile: (work: () => Promise<unknown>) => void
+  /** What the door was asked, in order. */
+  readonly asked: string[]
   readonly logged: () => unknown
 }
 
@@ -110,6 +116,8 @@ async function makeWorld(
     readonly sends?: SendResult
     /** The kinds do not say what a person may do, as those of an older addon. */
     readonly silent?: boolean
+    /** The door answers a row to whoever asks. */
+    readonly careless?: boolean
   } = {},
 ): Promise<World> {
   const { records } = makeInMemoryRecords(NOTIFIERS_ADDON_ID)
@@ -156,18 +164,33 @@ async function makeWorld(
         formValues: { to },
       })),
   }
-  let failure: string | null = null
+  const failures = new Map<string, string>()
+  const asked: string[] = []
+  let meanwhile: (() => Promise<unknown>) | null = null
   const failing =
-    <I, O>(write: (input: I) => Promise<O>) =>
+    <I, O>(what: string, name: string, work: (input: I) => Promise<O>) =>
     async (input: I): Promise<O> => {
-      if (failure !== null) throw new Error(failure)
-      return write(input)
+      asked.push(name)
+      const failure = failures.get(what)
+      if (failure !== undefined) throw new Error(failure)
+      return work(input)
     }
   const door = guardInstanceDeletes(
     {
       ...own,
-      createInstance: failing(own.createInstance),
-      updateInstance: failing(own.updateInstance),
+      createInstance: failing('write', 'create', own.createInstance),
+      updateInstance: failing('write', 'update', own.updateInstance),
+      deleteInstance: failing('delete', 'delete', own.deleteInstance),
+      listInstances: failing('read', 'list', own.listInstances),
+      getInstance: failing('read', 'get', (input) =>
+        own.getInstance(options.careless === true ? { id: input.id } : input),
+      ),
+      describe: async () => {
+        const work = meanwhile
+        meanwhile = null
+        await work?.()
+        return own.describe()
+      },
     },
     new InstanceLinksIndex(() => [{ addonId: 'linker', provider: linker }]),
   )
@@ -187,8 +210,15 @@ async function makeWorld(
     sent,
     links,
     failWrites: (message) => {
-      failure = message
+      failures.set('write', message)
     },
+    fail: (what, message) => {
+      failures.set(what, message)
+    },
+    meanwhile: (work) => {
+      meanwhile = work
+    },
+    asked,
     logged: () => vi.mocked(log.warn).mock.calls,
   }
 }
@@ -269,6 +299,14 @@ describe('own notifiers through the router', () => {
     [
       'an account link',
       { ...credential('ann'), user: { ...credential('ann').user!, userDelegated: true } },
+    ],
+    [
+      'an account link with everything the person was given',
+      { ...ANN, user: { ...ANN.user!, interactive: false, userDelegated: true } },
+    ],
+    [
+      "an administrator's account link",
+      { ...ROOT, user: { ...ROOT.user!, isAdmin: false, interactive: false, userDelegated: true } },
     ],
     ['a token of an administrator', makeCtx('admin', { id: 'ann', interactive: false })],
     ['nobody', makeCtx('anonymous')],
@@ -438,6 +476,147 @@ describe('own notifiers through the router', () => {
       enabled: false,
       formValues: { ...before?.formValues, ...preferences, name: 'Mine' },
     })
+  })
+
+  it.each<
+    readonly [string, Record<string, unknown>, Record<string, unknown>, Record<string, unknown>]
+  >([
+    [
+      'telegram',
+      { botToken: 's3cret', chatId: '1' },
+      { chatId: '999' },
+      { botToken: 'mine', chatId: '999' },
+    ],
+    [
+      'pushover',
+      { appToken: 's3cret', userOrGroupKey: 'u' },
+      { userOrGroupKey: 'x' },
+      { appToken: 'mine', userOrGroupKey: 'x' },
+    ],
+    [
+      'whatsapp',
+      { idInstance: '1101', apiTokenInstance: 's3cret', chatId: '1@c.us', acknowledgeToS: true },
+      { chatId: '9@c.us' },
+      { chatId: '9@c.us', apiTokenInstance: 'mine' },
+    ],
+    [
+      'zentik',
+      { authMode: 'accessToken', accessToken: 's3cret', bucketId: 'b' },
+      { bucketId: 'x' },
+      { bucketId: 'x', accessToken: 'mine' },
+    ],
+    ['ntfy', { topic: 't', token: 's3cret' }, { topic: 'x' }, { topic: 'x', token: 'mine' }],
+  ])('a %s notifier made with an administrator’s secret is not sent elsewhere with that secret', async (kind, values, elsewhere, retyped) => {
+    const world = await makeWorld()
+    const id = await given(world, kind, values)
+    const before = await world.door.getInstance({ id })
+    const [secret = ''] = Object.keys(retyped).filter((key) => retyped[key] === 'mine')
+    const shown = { set: true, $secret: null, v: 1 }
+    for (const settings of [
+      elsewhere,
+      { ...elsewhere, [secret]: '' },
+      { ...elsewhere, [secret]: shown },
+      { ...elsewhere, [secret]: before?.formValues[secret] },
+    ]) {
+      expect(await change(world, id, { settings })).toMatchObject({
+        ok: false,
+        message: expect.stringContaining('again'),
+      })
+    }
+    expect(await world.door.getInstance({ id })).toEqual(before)
+    // What the app sends for a renamed notifier: the settings as they were shown.
+    const listed = await invokeProcedure(world.router, 'listOwnNotifiers', ANN, {})
+    const rows: unknown = Reflect.get(Object(Reflect.get(listed, 'value')), 'notifiers')
+    const same: unknown = Array.isArray(rows) ? Reflect.get(Object(rows[0]), 'settings') : null
+    expect(await change(world, id, { name: 'Mine', enabled: false, settings: same })).toMatchObject(
+      { ok: true },
+    )
+    expect(await change(world, id, { settings: retyped })).toMatchObject({ ok: true })
+  })
+
+  it('a person’s change is judged on the notifier as it is when it is written', async () => {
+    const world = await makeWorld()
+    const id = await given(world, 'ntfy', { topic: 't' })
+    world.meanwhile(() =>
+      world.door.updateInstance({
+        id,
+        values: { serverUrl: 'http://10.0.0.9' },
+        caller: ADMIN,
+      }),
+    )
+    expect(await change(world, id, { settings: { topic: 'x' } })).toMatchObject({ ok: false })
+  })
+
+  it('two changes of one notifier are read, judged and written one after the other', async () => {
+    const world = await makeWorld()
+    const id = await create(world, ANN)
+    world.asked.length = 0
+    await Promise.all(['a', 'b'].map((tag) => change(world, id, { settings: { tags: [tag] } })))
+    const writes = world.asked.flatMap((name, at) => (name === 'update' ? [at] : []))
+    expect(writes).toHaveLength(2)
+    expect(world.asked.slice(writes[0], writes[1])).toContain('get')
+  })
+
+  it.each([
+    ['a stored one', (ref: unknown) => ref],
+    ['none', () => ({ $secret: null, v: 1, set: true })],
+    ['a nested one', (ref: unknown) => [{ deep: ref }]],
+  ])('no secret reference (%s) goes in a field that is not a password', async (_what, of) => {
+    const world = await makeWorld()
+    const id = await create(world, ANN)
+    const ref = (await stateOf(world))[0]?.formValues['topic']
+    expect(JSON.stringify(ref)).toContain('$secret')
+    for (const [ctx, settings] of [
+      [ANN, { tags: of(ref) }],
+      [ANN, { tags: [of(ref)] }],
+      // Nor another password's: a token is not a topic.
+      [ANN, { token: ref }],
+    ] as const) {
+      expect(
+        await invokeProcedure(world.router, 'updateOwnNotifier', ctx, { notifierId: id, settings }),
+      ).toMatchObject({ ok: false })
+    }
+    // One that is there already is not shown by its name.
+    await world.door.updateInstance({
+      id,
+      values: { tags: [{ $secret: 'secret://a/b', v: 1 }] },
+      caller: ADMIN,
+    })
+    const listed = await invokeProcedure(world.router, 'listOwnNotifiers', ANN, {})
+    expect(listed).toMatchObject({ ok: true })
+    expect(JSON.stringify(listed)).not.toContain('secret://')
+  })
+
+  it('the owner is checked here too, not only by the door', async () => {
+    const world = await makeWorld({ careless: true })
+    const id = await create(world, ANN)
+    const before = await stateOf(world)
+    for (const method of ['updateOwnNotifier', 'deleteOwnNotifier', 'testOwnNotifier'] as const) {
+      expect(await invokeProcedure(world.router, method, BOB, inputFor(method, id))).toMatchObject({
+        ok: false,
+        message: 'This is not one of your notifiers',
+      })
+    }
+    expect(await stateOf(world)).toEqual(before)
+    expect(world.sent).toEqual([])
+  })
+
+  it('a door that cannot read or delete tells a person nothing of what it says', async () => {
+    const words = 'no answer from http://10.0.0.9 for secret://a/b'
+    for (const [what, methods] of [
+      ['delete', ['deleteOwnNotifier']],
+      ['read', METHODS],
+    ] as const) {
+      const world = await makeWorld()
+      const id = await create(world, ANN)
+      world.fail(what, words)
+      for (const method of methods) {
+        const answer = await invokeProcedure(world.router, method, ANN, inputFor(method, id))
+        expect(answer, method).toMatchObject({ ok: false })
+        expect(JSON.stringify(answer), method).not.toMatch(/10\.0|secret:/)
+      }
+      expect(JSON.stringify(world.logged())).toContain('no answer from')
+    }
   })
 
   it('an administrator is shown and changes everything of their own', async () => {

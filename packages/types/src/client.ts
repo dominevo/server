@@ -157,6 +157,7 @@ export {
   deviceIconKey,
   personKeysOfKind,
   personMayCreateNotifier,
+  secretsToRetype,
   resolveDeviceIconKey,
   deviceTypeIconKey,
   buildDeviceEnrollmentLink,

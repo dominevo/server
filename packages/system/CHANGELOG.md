@@ -322,6 +322,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person's calls for their own groups are limited in number, never made with a token, and a group in use is refused without naming what uses it
 - People who are not administrators can list, add, change, test and delete their own notifiers
 - A person who is not an administrator cannot aim a notifier at an address of their choice; a failed test gives them a fixed reason
+- A person who changes where a notifier sends types its saved passwords and tokens again; what the notifiers addon says when it fails no longer reaches a person
 
 ### Removed
 
