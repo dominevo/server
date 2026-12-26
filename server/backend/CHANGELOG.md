@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The sign-in audit now records a sign-in code created or used for another app or browser, and a passkey being added
+- The sign-in audit names the session a one-time code opened, and records a passkey an administrator adds for a user.
 
 ### Changed
 
@@ -41,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An alarm notification too large for a phone keeps Disarm as its last button (#1550)
 - A widget can use the least and the most a value was today, on the hub's day, only for values the person can already read
 - Grids of devices can have a title of their own; an app that does not know titles does not remove it
+- A paired agent can no longer call the hub's password, TOTP and account-link code checks.
 
 ### Fixed
 

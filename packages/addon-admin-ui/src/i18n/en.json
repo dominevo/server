@@ -13470,7 +13470,17 @@
       "credentialUsed": "{{name}} used",
       "credentialUsedAnon": "Credential used",
       "requests": "{{count}} requests",
-      "client": "client: {{client}}"
+      "client": "client: {{client}}",
+      "handoffMinted": "One-time sign-in code created",
+      "handoffRedeemed": "One-time sign-in code used",
+      "handoffPurpose": {
+        "newSession": "Opens a new session",
+        "renew": "Continues the same session",
+        "stepUp": "Confirms a sensitive action"
+      },
+      "openedSession": "Opened session {{id}}",
+      "passkeyEnrolled": "Passkey added",
+      "enrolledBy": "Added by administrator {{by}}"
     },
     "sessionClient": {
       "unknownDevice": "Unknown device",

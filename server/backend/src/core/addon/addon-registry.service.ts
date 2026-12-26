@@ -31,7 +31,6 @@ import {
   canServeDataPlane,
   createAddonDataPlaneFacility,
   createAddonPeerBytesFacility,
-  createAddonService,
   createBrokerDeviceManagerApi,
   createKernelHwAccel,
   DataPlaneRegistry,
@@ -106,6 +105,7 @@ import { CapabilityService } from '../capability/capability.service'
 import { ConfigService } from '../config/config.service'
 import { EventBusService } from '../events/event-bus.service'
 import { LoggingService } from '../logging/logging.service'
+import { hubAddonService } from '../moleculer/hub-only-methods.js'
 import { MoleculerService } from '../moleculer/moleculer.service'
 import { StorageService } from '../storage/storage.service'
 import { StreamProbeService } from '../streaming/stream-probe.service'
@@ -2330,18 +2330,14 @@ export class AddonRegistryService {
     // Register as Moleculer service for remote discoverability
     if (entry.declaration) {
       try {
-        // Resolve method names from CapabilityDefinitions registered in the registry
-        const methodResolver = (capName: string): readonly string[] => {
-          const def = this.capabilityRegistry.getDefinition(capName)
-          if (!def?.methods) return []
-          return Object.keys(def.methods)
-        }
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- createAddonService return type unresolvable due to upstream eventemitter2/moleculer type chain
-        const schema = createAddonService(entry.addon, entry.declaration!, {
-          methodResolver,
-          providers: capturedProviders,
-        })
-        this.broker.createService(schema)
+        this.broker.createService(
+          hubAddonService(
+            entry.addon,
+            entry.declaration,
+            this.capabilityRegistry,
+            capturedProviders,
+          ),
+        )
       } catch (err) {
         this.logger.warn('Failed to register Moleculer service', {
           tags: { addonId: id },

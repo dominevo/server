@@ -13492,7 +13492,17 @@
       "credentialUsed": "{{name}} usato",
       "credentialUsedAnon": "Credenziale usata",
       "requests": "{{count}} richieste",
-      "client": "client: {{client}}"
+      "client": "client: {{client}}",
+      "handoffMinted": "Codice di accesso monouso creato",
+      "handoffRedeemed": "Codice di accesso monouso usato",
+      "handoffPurpose": {
+        "newSession": "Apre una nuova sessione",
+        "renew": "Continua la stessa sessione",
+        "stepUp": "Conferma un'azione delicata"
+      },
+      "openedSession": "Sessione aperta {{id}}",
+      "passkeyEnrolled": "Passkey aggiunta",
+      "enrolledBy": "Aggiunta dall'amministratore {{by}}"
     },
     "sessionClient": {
       "unknownDevice": "Dispositivo sconosciuto",

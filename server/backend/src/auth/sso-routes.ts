@@ -186,6 +186,7 @@ export function registerSsoRoutes(fastify: FastifyInstance, deps: SsoRoutesDeps)
           deps.browserHandoffCodes.noteRedeemed(
             grant,
             signInOriginOf(request, request.headers, deps.network),
+            session.sessionId,
           )
           // The session this handoff opened ends with the one that asked for it.
           if (grant.sessionId !== undefined && session.sessionId !== undefined) {

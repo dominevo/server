@@ -41,6 +41,12 @@ import {
   resolveCapMount,
 } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
+import {
+  type AuthNetworkPolicy,
+  DEFAULT_AUTH_NETWORK_POLICY,
+} from '../../auth/auth-network-policy.js'
+import { passkeyAuditedAdminProcedure } from '../../auth/passkey-enrolled-audit.js'
+import { createSignInAudit } from '../../auth/sign-in-audit.js'
 import { addonNotRunningError } from '../../core/addon/instance-lifecycle.js'
 import { requireDeviceScoped } from './cap-mount-helpers.js'
 import { requireDeviceCollection } from './device-collection-dispatch.js'
@@ -433,11 +439,13 @@ function concatArrayMethod(
 }
 
 /** Build the `primitives` half of `buildCapRouters(primitives, services)`. */
-export function createCapRouterPrimitives(): CapRouterPrimitives {
+export function createCapRouterPrimitives(
+  admin: typeof adminProcedure = adminProcedure,
+): CapRouterPrimitives {
   const procedures: Readonly<Record<'public' | 'protected' | 'admin', ProcedureBuilder>> = {
     public: publicProcedure as ProcedureBuilder,
     protected: protectedProcedure as ProcedureBuilder,
-    admin: adminProcedure as ProcedureBuilder,
+    admin: admin as ProcedureBuilder,
   }
   return {
     // Documented type boundary: the builder hands a record of REAL tRPC
@@ -472,6 +480,8 @@ export interface CapRouterRuntimeDeps {
   readonly serverProviders: Readonly<Record<string, ServerProviderFactory>>
   /** Used to log a refused `{ addonId }` pin — a dropped call is never silent. */
   readonly logger?: IScopedLogger
+  /** Where a caller's address is read from, for the audit row of a passkey registration. */
+  readonly network?: AuthNetworkPolicy
   /** Map an integrations row id → owning addon id (hub integrations store). */
   readonly resolveIntegrationAddonId?: (
     integrationId: string,
@@ -802,7 +812,11 @@ export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterSe
  * built at runtime from `ALL_CAPABILITY_DEFINITIONS`.
  */
 export function buildRuntimeCapRouters(deps: CapRouterRuntimeDeps): Record<string, unknown> {
-  return buildCapRouters(createCapRouterPrimitives(), createCapRouterServices(deps))
+  const admin = passkeyAuditedAdminProcedure(
+    createSignInAudit(deps.capabilityRegistry, deps.logger),
+    deps.network ?? DEFAULT_AUTH_NETWORK_POLICY,
+  )
+  return buildCapRouters(createCapRouterPrimitives(admin), createCapRouterServices(deps))
 }
 
 /** Re-exported for the unused-import guard / future drift checks. */

@@ -518,6 +518,7 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
     moleculer: services.moleculer,
     serverProviders: buildServerProviders(services),
     logger: services.loggingService.createLogger('cap-router'),
+    ...(services.authNetworkPolicy !== undefined ? { network: services.authNetworkPolicy } : {}),
     resolveIntegrationAddonId: createIntegrationAddonResolver(services.addonRegistry),
     resolveDeviceAddonId: (camDeviceId) => deviceRegistry.getAddonId(camDeviceId),
   }) as ReturnType<typeof mountAllCaps>

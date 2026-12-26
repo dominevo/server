@@ -120,6 +120,7 @@ export class HandoffCodeService {
     action: 'handoff-code-minted' | 'handoff-code-redeemed',
     grant: Pick<HandoffCodeGrant, 'userId' | 'sessionId' | 'purpose' | 'authMethod'>,
     origin: SignInOrigin,
+    openedSessionId?: string,
   ): void {
     void this.audit?.({
       action,
@@ -129,6 +130,7 @@ export class HandoffCodeService {
       detail: {
         purpose: grant.purpose,
         ...(grant.authMethod !== undefined ? { method: grant.authMethod } : {}),
+        ...(openedSessionId !== undefined ? { openedSessionId } : {}),
       },
     })
   }
@@ -136,9 +138,13 @@ export class HandoffCodeService {
   /**
    * Audit a redeem that SUCCEEDED. The redeemer calls it, once the code gave what it was for:
    * a consumed code can still be refused (a step-up code at the sign-in, a session revoked).
+   *
+   * `openedSessionId` is the login session the code OPENED, when it opened one. The row's own
+   * `credentialId` stays the session that asked for the code. A renew continues that same
+   * session and a step-up opens none, so both leave it out.
    */
-  noteRedeemed(grant: HandoffCodeGrant, origin: SignInOrigin): void {
-    this.note('handoff-code-redeemed', grant, origin)
+  noteRedeemed(grant: HandoffCodeGrant, origin: SignInOrigin, openedSessionId?: string): void {
+    this.note('handoff-code-redeemed', grant, origin, openedSessionId)
   }
 
   /** Mint a single-use code bound to `userId`. Throws when the pending

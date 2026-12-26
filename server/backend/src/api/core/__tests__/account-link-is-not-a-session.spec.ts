@@ -472,7 +472,11 @@ describe('what leads to a session leaves an audit row (planning#1625)', () => {
     })
     const client = { headers: { 'user-agent': 'viewer/1.0' }, socket: {} }
     const redeemer = h.router.createCaller({ user: null, req: client as never })
-    await redeemer.redeemHandoffCode({ code, codeVerifier: VERIFIER, state: STATE })
+    const opened = await redeemer.redeemHandoffCode({
+      code,
+      codeVerifier: VERIFIER,
+      state: STATE,
+    })
     await session.finishOwnPasskeyRegistration({ response: {}, label: 'mine' })
 
     const rows = await h.auditLog.list({ userId: 'u-root' })
@@ -481,13 +485,35 @@ describe('what leads to a session leaves an audit row (planning#1625)', () => {
     expect(minted?.detail).toEqual({ purpose: 'new-session' })
     expect(byAction.get('handoff-code-redeemed')).toMatchObject({
       credentialId: minted?.credentialId,
-      detail: { purpose: 'new-session', client: 'viewer/1.0' },
+      detail: {
+        purpose: 'new-session',
+        client: 'viewer/1.0',
+        openedSessionId: opened.sessionId,
+      },
     })
     expect(minted?.credentialId).toBeDefined()
+    expect(opened.sessionId).toBeDefined()
+    expect(opened.sessionId).not.toBe(minted?.credentialId)
     expect(byAction.get('passkey-enrolled')).toMatchObject({ credentialId: 'pk-1' })
     for (const secret of [code, VERIFIER, STATE, token]) {
       expect(JSON.stringify(rows)).not.toContain(secret)
     }
+  })
+
+  it('a renew code opens no session: its row names only the one it continued', async () => {
+    const h = await setup()
+    const session = await h.callerFor(await h.signIn('root', 'pw-root-1'))
+    const { code } = await session.createHandoffCode({
+      purpose: 'renew',
+      codeChallenge: pkceChallenge(VERIFIER),
+      state: STATE,
+    })
+    await h.anonymous.redeemHandoffCode({ code, codeVerifier: VERIFIER, state: STATE })
+    const row = (await h.auditLog.list({ userId: 'u-root' })).find(
+      (entry) => entry.action === 'handoff-code-redeemed',
+    )
+    expect(row?.credentialId).toBeDefined()
+    expect(row?.detail).toEqual({ purpose: 'renew' })
   })
 
   it('a code opened in a browser is audited when it is minted', async () => {

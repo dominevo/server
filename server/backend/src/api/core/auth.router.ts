@@ -1244,7 +1244,7 @@ export function createAuthRouter(
           // Minted FROM a credential session: the child dies with the credential.
           ...(grant.credentialId !== undefined ? { credentialId: grant.credentialId } : {}),
         })
-        handoffCodes.noteRedeemed(grant, originOf(ctx.req))
+        handoffCodes.noteRedeemed(grant, originOf(ctx.req), opened.sessionId)
         return opened
       }),
 

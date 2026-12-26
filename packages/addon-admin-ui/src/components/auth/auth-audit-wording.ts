@@ -50,6 +50,37 @@ function prefixLine(detail: Detail): string | null {
   return prefix === null ? null : i18n.t('helpers.authAuditWording.prefix', { prefix })
 }
 
+/** What a hand-off code is for (`HandoffPurpose` on the hub). */
+const HANDOFF_PURPOSE_KEY: Readonly<Record<string, string>> = {
+  'new-session': 'helpers.authAuditWording.handoffPurpose.newSession',
+  renew: 'helpers.authAuditWording.handoffPurpose.renew',
+  'step-up': 'helpers.authAuditWording.handoffPurpose.stepUp',
+}
+
+function clientLine(detail: Detail): string | null {
+  const client = str(detail, 'client')
+  return client === null ? null : i18n.t('helpers.authAuditWording.client', { client })
+}
+
+function signedInWithLine(detail: Detail): string | null {
+  const method = str(detail, 'method')
+  return method === null
+    ? null
+    : i18n.t('helpers.authAuditWording.signedInWith', { method: describeMethod(method) })
+}
+
+function handoffDetails(detail: Detail): string[] {
+  const purpose = str(detail, 'purpose')
+  const purposeKey = purpose === null ? undefined : HANDOFF_PURPOSE_KEY[purpose]
+  const opened = str(detail, 'openedSessionId')
+  return present([
+    purposeKey === undefined ? purpose : i18n.t(purposeKey),
+    signedInWithLine(detail),
+    opened === null ? null : i18n.t('helpers.authAuditWording.openedSession', { id: opened }),
+    clientLine(detail),
+  ])
+}
+
 export function describeAuditEvent(
   record: AuthAuditRecord,
   tokenNameById: ReadonlyMap<string, string>,
@@ -84,7 +115,6 @@ export function describeAuditEvent(
     }
     case 'credential-used': {
       const requests = detail['requests']
-      const client = str(detail, 'client')
       const id = record.credentialId ?? str(detail, 'credentialId')
       const name = id === null || id === undefined ? undefined : tokenNameById.get(id)
       return {
@@ -93,7 +123,7 @@ export function describeAuditEvent(
             ? i18n.t('helpers.authAuditWording.credentialUsedAnon')
             : i18n.t('helpers.authAuditWording.credentialUsed', { name }),
         details: present([
-          client === null ? null : i18n.t('helpers.authAuditWording.client', { client }),
+          clientLine(detail),
           typeof requests === 'number' && requests > 0
             ? i18n.t('helpers.authAuditWording.requests', { count: requests })
             : null,
@@ -149,19 +179,36 @@ export function describeAuditEvent(
       }
     }
     case 'second-factor-skipped': {
-      const method = str(detail, 'method')
       const factors = str(detail, 'factors')
       return {
         title: i18n.t('helpers.authAuditWording.secondFactorSkipped'),
         details: present([
-          method === null
-            ? null
-            : i18n.t('helpers.authAuditWording.signedInWith', { method: describeMethod(method) }),
+          signedInWithLine(detail),
           factors === null
             ? null
             : i18n.t('helpers.authAuditWording.skippedFactors', {
                 factors: factors.split(',').join(', '),
               }),
+        ]),
+      }
+    }
+    case 'handoff-code-minted':
+      return {
+        title: i18n.t('helpers.authAuditWording.handoffMinted'),
+        details: handoffDetails(detail),
+      }
+    case 'handoff-code-redeemed':
+      return {
+        title: i18n.t('helpers.authAuditWording.handoffRedeemed'),
+        details: handoffDetails(detail),
+      }
+    case 'passkey-enrolled': {
+      const by = str(detail, 'by')
+      return {
+        title: i18n.t('helpers.authAuditWording.passkeyEnrolled'),
+        details: present([
+          by === null ? null : i18n.t('helpers.authAuditWording.enrolledBy', { by }),
+          clientLine(detail),
         ]),
       }
     }

@@ -334,12 +334,19 @@ the consent and the client checks. Every other method of the capability is for a
 administrator. `oauthVerifyAccessToken` stays on the router because addons that serve an
 account link call it through `ctx.api`, a path that carries no session and passes no
 router gate. For the same reason `internal: true` keeps a method off the router and not away
-from addon code, which is trusted. No method of the capability answers a password hash.
+from the addon code of the hub, which is trusted. **Another node is not**: a paired agent is
+refused the seven, on the forward (`$hub-cap-fwd`) and by not publishing them on the mesh
+(`server/backend/src/core/moleculer/hub-only-methods.ts`, which reads the `internal` flag).
+No method of the capability answers a password hash.
 
 **What the audit says about a sign-in handed over.** `handoff-code-minted`,
 `handoff-code-redeemed` and `passkey-enrolled` are `auth_audit` rows with the user, the
 address, the client and the id of the session or passkey, never a code
-(`server/backend/src/auth/sign-in-audit.ts`). A row that cannot be written is logged and
+(`server/backend/src/auth/sign-in-audit.ts`). A redeemed code's row is about the session that
+asked for it and names the one it opened in `detail.openedSessionId`; a renew and a step-up open
+none. A passkey an administrator registers through `userPasskeys.finishRegistration` writes the
+same row, about the user, with the administrator in `detail.by`
+(`server/backend/src/auth/passkey-enrolled-audit.ts`). A row that cannot be written is logged and
 does not stop the sign-in.
 
 A share view minted by an account link is NOT revoked with that link, and its row does

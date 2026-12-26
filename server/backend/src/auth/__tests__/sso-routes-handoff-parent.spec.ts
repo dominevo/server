@@ -90,6 +90,16 @@ describe('/api/auth/browser-handoff — the child session follows its parent (D1
     })
     expect(res.statusCode).toBe(302)
     expect(h.sessions.listActive()).toHaveLength(2)
+    // The audit row names both: the session that asked, and the one the code opened.
+    const child = h.sessions.listActive().find((session) => session.id !== parent.sessionId)
+    const redeemed = (await h.auditLog.list({ userId: 'u-alice' })).find(
+      (row) => row.action === 'handoff-code-redeemed',
+    )
+    expect(child).toBeDefined()
+    expect(redeemed).toMatchObject({
+      credentialId: parent.sessionId,
+      detail: { purpose: 'new-session', openedSessionId: child?.id },
+    })
 
     await as(parent.token).logout()
 

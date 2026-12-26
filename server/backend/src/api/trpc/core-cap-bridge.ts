@@ -25,6 +25,7 @@ import {
 } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { Errors, type ServiceSchema } from 'moleculer'
+import { isHubOnlyMethod } from '../../core/moleculer/hub-only-methods.js'
 import {
   authorizeRemoteUpdatePackage,
   type RemoteUpdateGrantDeps,
@@ -236,8 +237,9 @@ export function coreCallRefusal(capName: string, method: string): string | null 
 }
 
 /**
- * The refusal of a {@link BRIDGED_CORE_PATHS} call another node sent through `$hub-cap-fwd`, or
- * `null`. The forward re-issues the call from the hub's own broker, so by the time it reaches
+ * The refusal of a call another node sent through `$hub-cap-fwd`, or `null`: a
+ * {@link BRIDGED_CORE_PATHS} read, or a `user-management` method only the hub may call
+ * ({@link isHubOnlyMethod}). The forward re-issues the call from the hub's own broker, so by the time it reaches
  * `$core-caps` its origin reads as the hub and the per-node check there cannot see the agent.
  */
 export function remoteForwardRefusal(
@@ -246,7 +248,7 @@ export function remoteForwardRefusal(
   senderNodeId: string | null,
 ): Error | null {
   const path = corePathOf(capName, method)
-  if (!BRIDGED_CORE_PATHS.has(path)) return null
+  if (!BRIDGED_CORE_PATHS.has(path) && !isHubOnlyMethod(capName, method)) return null
   const sender = senderNodeId ?? 'unknown'
   observeRemotePrivilegeRefused(sender, path)
   return new Errors.MoleculerClientError(
