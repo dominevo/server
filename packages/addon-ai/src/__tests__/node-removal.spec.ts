@@ -11,11 +11,15 @@ import { makeAiRecords } from './support/fake-records.js'
 import { makeTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile } from './support/put-profile.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 async function setup() {
   const world = await makeAiRecords()
   const store = ProfileStore.of(world.records)
-  return { store, hook: createNodeRemovalHook({ store, logger: makeTestLogger() }) }
+  return {
+    store,
+    hook: createNodeRemovalHook({ store, watch: QUIET_WATCH, logger: makeTestLogger() }),
+  }
 }
 
 describe('addon-ai node-removal-hook', () => {

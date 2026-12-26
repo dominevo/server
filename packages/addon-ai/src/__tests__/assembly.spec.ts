@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fsp from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -73,6 +73,33 @@ describe('assembleAi', () => {
     expect(stored).toContain('X-Gateway')
     expect(stored).not.toContain('fake-gateway-token')
     expect([...world.keychain.values.values()]).toEqual(['fake-gateway-token'])
+  })
+
+  it('the hub links a profile without a provider at the start, and tells the alert centre of a broken default', async () => {
+    const world = await makeAiRecords()
+    const connection = { baseUrl: 'http://llm.lan:1234/v1' }
+    world.seed('llm-providers', {
+      id: 'prov',
+      data: { providerType: 'lmstudio', name: 'Desk', providerConfig: connection },
+    })
+    const legacy = { name: 'Old', addonId: 'ai', model: 'm', supportsVision: false }
+    world.seed('llm-profiles', {
+      id: 'old',
+      data: { ...legacy, kind: 'openai-compatible', providerConfig: connection },
+    })
+    world.seed('llm-defaults', {
+      id: 'purpose:text',
+      data: { selector: { purpose: 'text' }, profileId: 'gone' },
+    })
+    const alerts: string[] = []
+    const assembly = await assembleAi({
+      ...baseDeps(true),
+      records: world.records,
+      alerts: { emit: async (alert) => void alerts.push(alert.id), complete: async () => {} },
+    })
+    expect(await assembly.store?.getById('old')).toMatchObject({ providerId: 'prov' })
+    await assembly.llmProvider?.generate({ consumer: 'a-feature', prompt: 'q' })
+    await vi.waitFor(() => expect(alerts).toEqual(['ai-default-broken:purpose:text']))
   })
 
   it('the hub refuses to assemble without ctx.records', async () => {

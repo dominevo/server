@@ -11,6 +11,7 @@ import {
   type ILlmRuntimeProvider,
   type IScopedLogger,
   integrationInstancesCapability,
+  isHydrationPending,
   llmCapability,
   llmRuntimeCapability,
   type ManagedModelRef,
@@ -24,6 +25,7 @@ import { AssistBounds } from './assist/bounds.js'
 import { AssistPolicyStore } from './assist/policy-store.js'
 import { AssistRunner } from './assist/run.js'
 import { createLlmClient, type LlmClient } from './client/llm-client.js'
+import { type AlertsPort, DefaultWatch } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
 import { createLlmInstances } from './instances.js'
 import { createNodeRemovalHook } from './node-removal.js'
@@ -52,6 +54,8 @@ export interface AiAssemblyDeps {
   /** Present on the hub — the runtime client + distributor relay ride it. */
   readonly runtimeApi?: RuntimeApi
   readonly distributeModel?: (nodeId: string, model: ManagedModelRef) => Promise<void>
+  /** The hub's alert centre, where administrators are told that a default does not work. */
+  readonly alerts?: AlertsPort
   /** Every node: Apple Foundation Models (answers unsupported-platform off darwin). */
   readonly apple?: AppleFmBackend
 }
@@ -101,6 +105,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   await store.ensureSeeded()
   // Before anything serves a provider: a header value an older version stored in plain text.
   await store.providers.sealPlainHeaders()
+  await store.relinkOrphans()
 
   const runtimeClient =
     deps.runtimeApi !== undefined ? createRuntimeClient(deps.runtimeApi) : undefined
@@ -113,6 +118,16 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
           logger: deps.logger.child('apple-nodes'),
         })
       : undefined
+  const watch = DefaultWatch.of(records, {
+    store,
+    defaults,
+    logger: deps.logger.child('llm-defaults'),
+    now: Date.now,
+    // Until the registry answered, every switch reads as off: that breaks no default.
+    hydrating: () => isHydrationPending(records.owner),
+    ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
+    ...(appleNodes !== undefined ? { appleNodes } : {}),
+  })
   const {
     provider: llmProvider,
     profiles: profileOps,
@@ -120,6 +135,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   } = buildLlmProvider({
     store,
     defaults,
+    watch,
     usage,
     client,
     ...(runtimeClient !== undefined ? { runtime: runtimeClient } : {}),
@@ -157,6 +173,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     provider: createLlmInstances({
       store,
       profiles: profileOps,
+      watch,
       ...(appleNodes !== undefined ? { appleNodes } : {}),
       records,
     }),
@@ -165,6 +182,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     capability: nodeRemovalHookCapability,
     provider: createNodeRemovalHook({
       store,
+      watch,
       logger: deps.logger.child('node-removal'),
     }),
   })

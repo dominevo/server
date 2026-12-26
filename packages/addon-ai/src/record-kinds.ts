@@ -75,7 +75,7 @@ export const LlmProfileBodySchema = LlmProfileSchema.omit({
 })
 export type LlmProfileBody = z.infer<typeof LlmProfileBodySchema>
 
-/** The first-boot seed marker: its PRESENCE is the fact. */
+/** A marker: its PRESENCE is the fact (the first-boot seed, a broken default already told). */
 export const LlmMetaBodySchema = z.object({ at: z.number() })
 export type LlmMetaBody = z.infer<typeof LlmMetaBodySchema>
 
@@ -103,11 +103,11 @@ export const aiRecordKinds = defineRecordKinds({
     schema: LlmMetaBodySchema,
     class: 'config',
     writeTrigger:
-      'once, ever — the seededDefaults marker written after the first-boot profile seed',
+      'the seededDefaults marker, once, after the first-boot profile seed; a default-broken:<selector> marker when administrators were told that a default does not work',
     device: 'none',
     at: 'none',
     retention: {
-      none: 'nothing deletes or rewrites it; its PRESENCE stops the seed running again, so losing it re-seeds a profile the operator may have deleted on purpose',
+      none: 'nothing deletes the seed marker: its PRESENCE stops the seed running again, so losing it re-seeds a profile the operator may have deleted on purpose; a default-broken marker goes when that default works again or is cleared, so there is at most one per default',
     },
   },
   'llm-defaults': {

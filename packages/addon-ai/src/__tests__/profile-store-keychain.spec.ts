@@ -22,6 +22,7 @@ import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-p
 import { makeAiRecords, type FakeRecords } from './support/fake-records.js'
 import { makeProfile } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const KEY = 'fake-key-0001'
 
@@ -183,6 +184,7 @@ function providerOver(store: ProfileStore, world: FakeRecords) {
     openStream: async () => ({ kind: 'unsupported' }),
   }
   const { provider, profiles } = buildLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),
     client,

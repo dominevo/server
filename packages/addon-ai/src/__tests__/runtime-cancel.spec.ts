@@ -29,6 +29,7 @@ import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile } from './support/put-profile.js'
+import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const CATALOG_ID = 'llm-qwen2.5-1.5b-instruct-q4'
 
@@ -163,6 +164,7 @@ async function hubWith(
   await putProfile(store, makeProfile({ id: 'm', kind: 'managed-local', runtime: runtimeCfg }))
   await defaults.set({ purpose: 'text' }, 'm')
   return createLlmProvider({
+    watch: QUIET_WATCH,
     store,
     defaults,
     client: hangingClient().client,
