@@ -6,7 +6,7 @@
  */
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
 import type { NcTargetInstance } from './nc-model.js'
-import type { NcTestOutcome } from './nc-target-writes.js'
+import type { NcTestOutcome, NcTestReason } from './nc-target-writes.js'
 
 export interface TargetRow {
   readonly key: string
@@ -115,11 +115,11 @@ export function buildTargetTable(labels: TargetTableLabels): TableDefinition<Tar
 export interface TargetTestTexts {
   readonly ok: string
   readonly unavailable: string
-  readonly failed: string
+  readonly failed: Readonly<Record<NcTestReason, string>>
 }
 
 export function testOutcomeText(outcome: NcTestOutcome, texts: TargetTestTexts): string {
   if (outcome.kind === 'ok') return texts.ok
   if (outcome.kind === 'untestable') return texts.unavailable
-  return outcome.error ?? texts.failed
+  return outcome.error ?? texts.failed[outcome.reason]
 }

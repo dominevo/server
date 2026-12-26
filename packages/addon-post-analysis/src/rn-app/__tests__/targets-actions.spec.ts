@@ -42,7 +42,11 @@ function deps(over: Partial<TargetActionDeps> = {}) {
     notice: calls.notice,
     failedTitle: 'Failed',
     missingText: 'Gone',
-    testTexts: { ok: 'OK', unavailable: 'N/A', failed: 'Bad' },
+    testTexts: {
+      ok: 'OK',
+      unavailable: 'N/A',
+      failed: { refused: 'Bad', 'timed-out': 'Bad', 'not-delivered': 'Bad' },
+    },
     errorText: String,
     labels: { edit: 'Edit', test: 'Test', remove: 'Delete' },
     ...over,

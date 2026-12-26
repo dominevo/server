@@ -10,11 +10,14 @@ import { SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import {
   buildInitialConfig,
   configFromStored,
+  fieldsOf,
+  formKeys,
+  hiddenLabels,
   missingFields,
-  parseConfigSchema,
   serializeConfig,
   type NcConfigValues,
   type NcFormField,
+  type NcSchemaSource,
   type NcTargetKind,
 } from './nc-target-form.js'
 import { errorText, type NcTargetInstance } from './nc-model.js'
@@ -25,14 +28,29 @@ import { DiscoveredSelectField, InstanceSelectField } from './TargetLinkFields.j
 import { SheetFrame } from './SheetFrame.js'
 import { useNcT } from './use-nc-t.js'
 
+/** The kind's form as this person fills it. */
+function formOf(
+  kind: NcTargetKind,
+  target: NcTargetInstance | null,
+  isAdmin: boolean,
+): NcSchemaSource {
+  const keys = formKeys(kind, target, isAdmin)
+  return { configSchema: kind.configSchema, ...(keys === undefined ? {} : { keys }) }
+}
+
 export function TargetEditor({
   kinds,
+  othersByAdmin,
+  isAdmin,
   target,
   writes,
   onClose,
   onSaved,
 }: {
   readonly kinds: readonly NcTargetKind[]
+  /** There are kinds this person may not add. */
+  readonly othersByAdmin: boolean
+  readonly isAdmin: boolean
   /** `null` = a new notifier. */
   readonly target: NcTargetInstance | null
   readonly writes: NcTargetWrites
@@ -43,11 +61,16 @@ export function TargetEditor({
   const { colors } = useKitTheme()
   const [kindKey, setKindKey] = useState<string>(target?.kind ?? kinds[0]?.kind ?? '')
   const kind = kinds.find((k) => k.kind === kindKey) ?? null
-  const fields = useMemo(() => (kind === null ? [] : parseConfigSchema(kind.configSchema)), [kind])
+  const form = useMemo(
+    () => (kind === null ? null : formOf(kind, target, isAdmin)),
+    [kind, target, isAdmin],
+  )
+  const fields = useMemo(() => (form === null ? [] : fieldsOf(form)), [form])
+  const setByAdmin = form === null || target === null ? [] : hiddenLabels(form, target)
   const saved = useMemo<NcConfigValues>(() => {
-    if (kind === null) return {}
-    return target === null ? buildInitialConfig(kind) : configFromStored(kind, target.formValues)
-  }, [kind, target])
+    if (form === null) return {}
+    return target === null ? buildInitialConfig(form) : configFromStored(form, target.formValues)
+  }, [form, target])
   const savedName = target?.name ?? kind?.label ?? ''
   const [name, setName] = useState(savedName)
   const [values, setValues] = useState<NcConfigValues>(saved)
@@ -62,16 +85,16 @@ export function TargetEditor({
     const nextKind = kinds.find((k) => k.kind === next)
     setKindKey(next)
     setName(nextKind?.label ?? '')
-    setValues(nextKind === undefined ? {} : buildInitialConfig(nextKind))
+    setValues(nextKind === undefined ? {} : buildInitialConfig(formOf(nextKind, target, isAdmin)))
     setInvalid([])
   }
   const setValue = (key: string, next: unknown): void => setValues({ ...values, [key]: next })
 
   const save = async (): Promise<void> => {
-    if (kind === null) return
+    if (kind === null || form === null) return
     const trimmed = name.trim()
     const missing = [
-      ...missingFields(kind, values, target !== null),
+      ...missingFields(form, values, target !== null),
       ...(trimmed === '' ? ['__name__'] : []),
     ]
     setInvalid(missing)
@@ -84,7 +107,7 @@ export function TargetEditor({
         name: trimmed,
         kind: kind.kind,
         enabled: target?.enabled !== false,
-        config: serializeConfig(kind, values),
+        config: serializeConfig(form, values),
       })
       onSaved()
     } catch (err) {
@@ -186,6 +209,7 @@ export function TargetEditor({
           last
         />
       ) : null}
+      {target === null && othersByAdmin ? <Muted text={t('app.targets.adminKinds')} /> : null}
       <Block title={t('app.targets.name')}>
         <CardRow first>
           <TextInput
@@ -208,6 +232,13 @@ export function TargetEditor({
       {fields.map((f) => (
         <Block key={f.key} title={f.required ? `${f.label} *` : f.label}>
           {input(f)}
+        </Block>
+      ))}
+      {setByAdmin.map((label) => (
+        <Block key={label} title={label}>
+          <CardRow first>
+            <Muted text={t('app.targets.setByAdmin')} />
+          </CardRow>
         </Block>
       ))}
       {invalid.length > 0 ? <Muted text={t('app.targets.required')} /> : null}

@@ -80,7 +80,7 @@ function renderPage(
 ): React.ReactElement | null {
   switch (page) {
     case 'targets':
-      return <TargetsTab notifiers={ctx.notifiers} />
+      return <TargetsTab notifiers={ctx.notifiers} isAdmin={roleOf(ctx.me) === 'admin'} />
     case 'snooze':
       return <SnoozeTab cameras={ctx.cameras} me={ctx.me} />
     default:

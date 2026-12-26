@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
 - A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
 - In the Notifications app, people who are not administrators see, add, change, test and delete their own notifiers instead of getting an error
+- The Notifications app offers a person only the device types they may add, and shows what an administrator set as such
 
 ## [0.1.98] - 2026-12-25
 
