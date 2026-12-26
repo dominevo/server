@@ -485,8 +485,8 @@ describe('the colour of a mode (planning#1422)', () => {
     cool: 'text-info',
     auto: 'text-primary-text',
     heat_cool: 'text-primary-text',
-    dry: 'text-foreground-muted',
-    fan_only: 'text-foreground-muted',
+    dry: 'text-info',
+    fan_only: 'text-info',
     off: 'text-foreground-muted',
   } as const
   const FILL = {
@@ -494,8 +494,8 @@ describe('the colour of a mode (planning#1422)', () => {
     cool: 'bg-info-fill',
     auto: 'bg-primary-fill',
     heat_cool: 'bg-primary-fill',
-    dry: 'bg-neutral-fill',
-    fan_only: 'bg-neutral-fill',
+    dry: 'bg-info-fill',
+    fan_only: 'bg-info-fill',
     off: 'bg-neutral-fill',
   } as const
 

@@ -12,8 +12,8 @@
  * `heat` is only for a state that says the device is heating: a thermostat in heat and a heater that
  * is on. The state word of a water heater or a heat pump says only that it is on, which is amber.
  *
- * Two tones are not in the table (`tileToneOf`, planning#1422): a climate device in an automatic
- * mode is amber whatever it is doing, and a water heater or a heat pump that is on takes the tone
+ * Two tones are not in the table (`tileToneOf`): a climate device that is on takes the colour of its
+ * MODE whatever it is doing (planning#1639, D1275), and a water heater or a heat pump that is on takes the tone
  * of what it is known to be doing (`heating-activity.ts`): `heat` while it heats, `info` while it
  * cools.
  *
@@ -21,6 +21,7 @@
  * holds this one to it row for row, and the viewer's glyph generator imports the
  * same vectors.
  */
+import { climateSceneModeOf } from '../hero/climate-view.js'
 import type { HeroSceneMode } from '../hero/hero-scene.js'
 import type { HeroTone } from '../hero/hero-state.js'
 import type {
@@ -560,8 +561,20 @@ const COMMANDABLE_KINDS: ReadonlySet<TileKind> = new Set(
     .map((row) => row.kind),
 )
 
-/** The states of a thermostat that runs: each one is amber while the device is in an automatic mode. */
-const CLIMATE_RUNNING_STATES: ReadonlySet<string> = new Set(['heat', 'cool', 'idle'])
+/** The states of a thermostat that is on: each one is drawn in the colour of the device's mode. */
+const CLIMATE_ON_STATES: ReadonlySet<string> = new Set(['heat', 'cool', 'idle'])
+
+/** The colour of a climate device's mode (planning#1639, D1275); the other scene modes are not a thermostat's. */
+const CLIMATE_MODE_TONE: Readonly<Partial<Record<HeroSceneMode, HeroTone>>> = {
+  heat: 'heat',
+  cool: 'info',
+  dry: 'info',
+  fan: 'info',
+  auto: 'primary',
+}
+
+/** The modes in which a climate device that neither heats nor cools is waiting, and so is not lit. */
+const CLIMATE_WAITING_MODES: ReadonlySet<HeroSceneMode> = new Set<HeroSceneMode>(['heat', 'cool'])
 
 /** The states in which a water heater or a heat pump is on, and so takes the tone of what it does. */
 const ACTIVITY_STATES: Readonly<Partial<Record<TileKind, string>>> = {
@@ -577,8 +590,8 @@ const ACTIVITY_TONE: Readonly<Record<TileHeatActivity, HeroTone>> = {
 
 /**
  * The tone a tile, its hero card and its row are drawn in (planning#1422): the table's tone, except
- * for a climate device in an automatic mode (auto, heat/cool), which is amber whether it heats,
- * cools or rests, and for a water heater or a heat pump whose activity is known. The state word
+ * for a climate device that is on, which has the colour of its mode whether it heats, cools or waits
+ * (heat; cool, dry and fan-only in `info`; auto and heat/cool in amber), and for a water heater or a heat pump whose activity is known. The state word
  * does not change. Off, unknown and offline keep the table's tone.
  */
 export function tileToneOf(
@@ -589,8 +602,8 @@ export function tileToneOf(
   activity?: TileHeatActivity,
 ): HeroTone {
   if (activity !== undefined && ACTIVITY_STATES[kind] === state) return ACTIVITY_TONE[activity]
-  const automatic = kind === 'climate' && mode === 'auto' && CLIMATE_RUNNING_STATES.has(state)
-  return automatic ? 'primary' : tableTone
+  if (kind !== 'climate' || mode === null || !CLIMATE_ON_STATES.has(state)) return tableTone
+  return CLIMATE_MODE_TONE[mode] ?? tableTone
 }
 
 const LIT_TONES: ReadonlySet<HeroTone> = new Set([
@@ -601,26 +614,33 @@ const LIT_TONES: ReadonlySet<HeroTone> = new Set([
   'danger',
 ])
 
+/** What decides whether a tile is lit: its look and, for a climate device, its mode. */
+export interface TileLitInput {
+  readonly kind: TileKind
+  readonly state: string
+  readonly tone: HeroTone
+  readonly primary: TileActionId | null
+  readonly mode: HeroSceneMode | null
+}
+
 /**
  * Whether a tile is drawn LIT (planning#1422): a solid icon tile and a solid primary button in the
  * state's own tone, on a neutral cell. A muted state is never lit, and `info` is lit only while the
  * device is running (its primary turns it off). A reading or a scene is never lit: the colour
  * is reserved for a device a person can drive (a jammed lock or a triggered alarm is lit in danger).
+ *
+ * A thermostat in heat or cool that REPORTS it is not heating or cooling keeps its colour and is not
+ * lit (planning#1639, D1275). One that does not say what it is doing has the state of its mode, never
+ * `idle`, so it stays lit: not known is not waiting (D393).
  */
-export function tileLitOf(kind: TileKind, tone: HeroTone, primary: TileActionId | null): boolean {
+export function tileLitOf(input: TileLitInput): boolean {
+  const { kind, state, tone, primary, mode } = input
   if (!COMMANDABLE_KINDS.has(kind)) return false
+  const waiting =
+    kind === 'climate' && state === 'idle' && mode !== null && CLIMATE_WAITING_MODES.has(mode)
+  if (waiting) return false
   if (tone === 'info') return primary === 'turnOff'
   return LIT_TONES.has(tone)
-}
-
-/** The mode words of a thermostat that chooses by itself between heating and cooling. */
-const CLIMATE_AUTOMATIC_MODES: ReadonlySet<string> = new Set(['auto', 'heat_cool'])
-
-/** The tile state a thermostat's mode word reads the table by; any other running mode is `idle`. */
-const CLIMATE_MODE_TILE_STATE: Readonly<Record<string, string>> = {
-  off: 'off',
-  heat: 'heat',
-  cool: 'cool',
 }
 
 /** What a camera's quick control reads of a device: the family and the state word it was listed with. */
@@ -641,9 +661,6 @@ export function cameraControlToneOf(input: CameraControlToneInput): HeroTone {
   const { family, state } = input
   if (family === 'button') return tileLookOf('action', 'button', 'ready')?.tone ?? 'muted'
   if (state === null) return 'muted'
-  if (family === 'climate' && CLIMATE_AUTOMATIC_MODES.has(state)) {
-    return tileToneOf('climate', 'idle', 'muted', 'auto')
-  }
   const row = ((): readonly [string, string, string] | null => {
     switch (family) {
       case 'switch':
@@ -654,16 +671,18 @@ export function cameraControlToneOf(input: CameraControlToneInput): HeroTone {
         return ['cover', 'shutter', state]
       case 'siren':
         return ['siren', 'siren', state === 'active' ? 'sounding' : 'silent']
-      // The entry's word is the device's MODE (planning#1524). The tile table speaks of what the
-      // device does: a mode with no colour of its own (dry, fan) is running, the idle row.
+      // The entry's word is the device's MODE (planning#1524), which is what gives the colour.
       case 'climate':
-        return ['climate', 'climate', CLIMATE_MODE_TILE_STATE[state] ?? 'idle']
+        return ['climate', 'climate', state === 'off' ? 'off' : 'idle']
       case 'water-heater':
         return ['water-heater', 'water-heater', state === 'off' ? 'off' : 'heating']
     }
   })()
   if (row === null) return 'muted'
   const tableTone = tileLookOf(row[0], row[1], row[2])?.tone ?? 'muted'
+  if (family === 'climate') {
+    return tileToneOf('climate', row[2], tableTone, climateSceneModeOf(state))
+  }
   return family === 'water-heater'
     ? tileToneOf('water-heater', row[2], tableTone, null, input.activity)
     : tableTone

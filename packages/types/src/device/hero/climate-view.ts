@@ -53,6 +53,12 @@ const SCENE_MODE: Readonly<Record<HvacMode, HeroSceneMode | null>> = {
   dry: 'dry',
 }
 
+/** The scene mode of a thermostat's mode word; `null` for off and for a word that is no mode. */
+export function climateSceneModeOf(word: string): HeroSceneMode | null {
+  const modes: Readonly<Record<string, HeroSceneMode | null>> = SCENE_MODE
+  return modes[word] ?? null
+}
+
 /** Without a remembered mode, "turn on" picks the first of these the device accepts. */
 const ON_MODE_PREFERENCE: readonly HvacMode[] = ['auto', 'heat_cool', 'heat', 'cool']
 

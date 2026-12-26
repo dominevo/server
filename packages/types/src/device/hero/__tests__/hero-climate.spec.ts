@@ -347,8 +347,8 @@ describe('climate looks by mode', () => {
   const modes: [HvacMode, string, string, string][] = [
     ['heat', 'flame', 'heat', 'Heating'],
     ['cool', 'snowflake', 'info', 'Cooling'],
-    ['dry', 'droplets', 'muted', 'Drying'],
-    ['fan_only', 'fan', 'muted', 'Fan only'],
+    ['dry', 'droplets', 'info', 'Drying'],
+    ['fan_only', 'fan', 'info', 'Fan only'],
     ['auto', 'thermometer', 'primary', 'Auto'],
   ]
   for (const [mode, icon, tone, title] of modes) {

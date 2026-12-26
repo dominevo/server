@@ -14,6 +14,7 @@ import {
   resolveDeviceTile,
   tileLeadsWithMeasured,
 } from '../project-device-tile.js'
+import { cameraControlToneOf } from '../tile-look.js'
 import { sideValueKey } from '../tile-choice.js'
 import { DeviceTileSchema, type DeviceTile } from '../tile-schema.js'
 import { buildFixture, type TileFixture } from './tile-fixtures.js'
@@ -204,19 +205,6 @@ describe('a climate device in auto is amber whatever it is doing (planning#1422)
     }
   })
 
-  it('every other mode keeps its tone', () => {
-    expect(look({ mode: 'heat' })).toEqual({ state: 'heat', tone: 'heat', lit: true })
-    expect(look({ mode: 'heat', action: 'idle' })).toEqual({
-      state: 'idle',
-      tone: 'muted',
-      lit: false,
-    })
-    expect(look({ mode: 'cool' })).toEqual({ state: 'cool', tone: 'info', lit: true })
-    expect(look({ mode: 'off' })).toEqual({ state: 'off', tone: 'muted', lit: false })
-    for (const mode of ['dry', 'fan_only'])
-      expect(look({ mode }), mode).toEqual({ state: 'idle', tone: 'muted', lit: false })
-  })
-
   it('offline and a mode nobody reported stay muted', () => {
     expect(look({ mode: 'auto' }, { online: false })).toMatchObject({ tone: 'muted', lit: false })
     const unread = tileOf(fixture(DeviceType.Climate, ['climate-control'], {}))
@@ -229,6 +217,8 @@ describe('a climate device in auto is amber whatever it is doing (planning#1422)
       { mode: 'auto', action: 'cooling' },
       { mode: 'heat_cool' },
       { mode: 'cool' },
+      { mode: 'heat', action: 'idle' },
+      { mode: 'cool', action: 'idle' },
       { mode: 'dry' },
       { mode: 'off' },
     ]) {
@@ -243,6 +233,89 @@ describe('a climate device in auto is amber whatever it is doing (planning#1422)
     const tone = (mode: string) =>
       tileOf(fixture(DeviceType.HeatPump, ['climate-control'], climate({ mode }))).tone
     expect(tone('auto')).toBe(tone('heat'))
+  })
+})
+
+describe('the colour of a climate device is its mode (planning#1639, D1275)', () => {
+  const ACTIONS = [undefined, null, 'heating', 'cooling', 'drying', 'fan', 'idle', 'off'] as const
+  const drawn = (over: Record<string, unknown>, o: Partial<TileFixture> = {}) => {
+    const { tone, lit } = climateTile(over, o)
+    return { tone, lit }
+  }
+
+  it('heat and cool: solid while it heats or cools, coloured and not lit while it waits', () => {
+    for (const [mode, tone] of [
+      ['heat', 'heat'],
+      ['cool', 'info'],
+    ] as const) {
+      for (const action of ['heating', 'cooling'])
+        expect(drawn({ mode, action }), `${mode} ${action}`).toEqual({ tone, lit: true })
+      for (const action of ['idle', 'off', 'fan', 'drying'])
+        expect(drawn({ mode, action }), `${mode} ${action}`).toEqual({ tone, lit: false })
+    }
+  })
+
+  it('a device that does not say what it does is not claimed to wait', () => {
+    for (const action of [undefined, null]) {
+      expect(drawn({ mode: 'heat', action })).toEqual({ tone: 'heat', lit: true })
+      expect(drawn({ mode: 'cool', action })).toEqual({ tone: 'info', lit: true })
+    }
+  })
+
+  it('dry and fan-only are blue and solid, an automatic mode amber and solid, whatever it does', () => {
+    for (const action of ACTIONS) {
+      for (const mode of ['dry', 'fan_only'])
+        expect(drawn({ mode, action }), `${mode} ${action}`).toEqual({ tone: 'info', lit: true })
+      for (const mode of ['auto', 'heat_cool'])
+        expect(drawn({ mode, action }), `${mode} ${action}`).toEqual({ tone: 'primary', lit: true })
+    }
+  })
+
+  it('off and offline are grey and not lit, whatever it does', () => {
+    for (const action of ACTIONS)
+      expect(drawn({ mode: 'off', action }), `off ${action}`).toEqual({ tone: 'muted', lit: false })
+    for (const mode of ['heat', 'cool', 'dry', 'fan_only'])
+      expect(drawn({ mode, action: 'idle' }, { online: false }), mode).toEqual({
+        tone: 'muted',
+        lit: false,
+      })
+  })
+
+  it('the state word on the wire still says what the device is doing', () => {
+    expect(climateTile({ mode: 'heat', action: 'idle' }).state).toBe('idle')
+    expect(climateTile({ mode: 'dry' }).state).toBe('idle')
+  })
+
+  it('a mode the device is in but does not list has its colour all the same', () => {
+    const availableModes = ['off', 'auto']
+    expect(drawn({ mode: 'dry', availableModes })).toEqual({ tone: 'info', lit: true })
+    expect(drawn({ mode: 'heat', action: 'idle', availableModes })).toEqual({
+      tone: 'heat',
+      lit: false,
+    })
+  })
+
+  it("the mode is the thermostat's own, never the side of a contact on the same device", () => {
+    for (const entryOpen of [true, false]) {
+      const t = tileOf(
+        fixture(DeviceType.Climate, ['contact', 'climate-control'], {
+          ...climate({ mode: 'heat', action: 'idle' }),
+          contact: { entryOpen, lastChangedAt: 1 },
+        }),
+      )
+      expect({ tone: t.tone, lit: t.lit }, `open ${entryOpen}`).toEqual({
+        tone: 'heat',
+        lit: false,
+      })
+    }
+  })
+
+  it('a quick control of a camera has the tone of the tile in every mode', () => {
+    for (const mode of ['off', 'heat', 'cool', 'auto', 'heat_cool', 'fan_only', 'dry'])
+      for (const action of ACTIONS)
+        expect(cameraControlToneOf({ family: 'climate', state: mode }), `${mode} ${action}`).toBe(
+          climateTile({ mode, action }).tone,
+        )
   })
 })
 

@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A capability method can declare callerReach, and a vector search can be limited to a list of devices.
 - The reads of the training review set declare callerReach.
 - The writes that move frames between training collections declare callerReach.
+### Changed
+
+- The icon of a thermostat or air conditioner has the colour of its mode: solid while it heats or cools, coloured but not filled while it waits; drying and fan-only are blue.
 
 ## [0.1.157] - 2026-12-26
 

@@ -94,8 +94,7 @@ export function nextClimateTarget(
 
 /**
  * The tone of a mode, from the table the tiles and the quick controls read (planning#1422): heat in
- * the heat tone, cool in info, an automatic mode amber, off and the modes with no colour of their
- * own (dry, fan) muted.
+ * the heat tone, cool, dry and fan-only in info, an automatic mode amber, off muted.
  */
 const modeToneOf = (mode: HvacMode): HeroTone =>
   cameraControlToneOf({ family: 'climate', state: mode })

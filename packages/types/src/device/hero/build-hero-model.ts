@@ -276,11 +276,27 @@ function measurementsOf(
   return input.device.online ? ordered : ordered.map((m) => emptyMeasurement(m.quantity))
 }
 
+/**
+ * The mode a climate device's own cap reports, ahead of any other cap's: a window contact on the same
+ * device says open or closed, which is not what the thermostat is set to (planning#1639).
+ */
+function ownClimateModeOf(
+  role: string | null,
+  type: string,
+  fragments: readonly HeroFragment[],
+): HeroScene['mode'] {
+  if (tileIdentityOf(type, role).kind !== 'climate') return null
+  return fragments.find((f) => f.tileState?.kind === 'climate')?.scene?.mode ?? null
+}
+
 function sceneOf(role: string | null, type: string, fragments: readonly HeroFragment[]): HeroScene {
   const parts = fragments.flatMap((f) => (f.scene === undefined ? [] : [f.scene]))
   return {
     id: resolveHeroSceneId(role, type),
-    mode: parts.find((p) => p.mode !== undefined)?.mode ?? null,
+    mode:
+      ownClimateModeOf(role, type, fragments) ??
+      parts.find((p) => p.mode !== undefined)?.mode ??
+      null,
     level: parts.find((p) => p.level !== undefined)?.level ?? null,
   }
 }
