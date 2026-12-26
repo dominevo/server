@@ -4,9 +4,10 @@
  *
  * The history keeps a gauge only when it changes, and a sensor that answers nothing leaves no row
  * either: a silence is a value that held, or a dead sensor. Another part of the system being read
- * proves nothing about this one. The only proof a part has is its own: a reading of its gauge, or
- * its own energy counter moving. Past that proof a value stands for a short time, longer when the
- * last thing the part said is that it was at rest. Anything else is unknown, never 0 (D393).
+ * proves nothing about this one. The proof a part has is its own: a reading of its gauge, its own
+ * energy counter moving, or what it says right now (`device-report-proof.ts`). Past that proof a
+ * value stands for a short time, longer when the last thing the part said is that it was at rest.
+ * Anything else is unknown, never 0 (D393).
  */
 import type { DeviceHistoryQueryResult } from '@dominevo/types'
 
@@ -19,10 +20,25 @@ const HOLDS_MS = HOUR_MS
 const RESTS_MS = 24 * HOUR_MS
 /** A counter with no gauge beside it: a small load moves its last digit this often at least. */
 const COUNTER_SILENCE_MS = 2 * HOUR_MS
+/**
+ * An inverter falls asleep without a last word: its last row may be up to a deadband above rest.
+ * Waking up, its first row is then up to a deadband higher, and a little more within the bucket:
+ * {@link RISES_UNDER_W} leaves room for both.
+ */
+const DOZES_UNDER_W = 100
 /** Under the recorder's deadband (50 W) a last value may stand for 0: the drop was not written. */
 const REST_UNDER_W = 50
-/** The sun leaves rest slowly: a first reading above this was not preceded by a night. */
-const RISES_UNDER_W = 150
+/**
+ * The sun leaves rest slowly: a first row that got higher than this was not preceded by a night.
+ * Read off `max`: the value held at the start of a bucket counts in its `min`, so after a rest the
+ * `min` is the rest itself.
+ */
+const RISES_UNDER_W = 200
+/**
+ * The same for a row of an hour: in its first hour a clear sun reaches about 15 % of what it gives
+ * at its highest. Coming back at noon it is well above.
+ */
+const RISES_UNDER_SHARE = 0.2
 
 /** How a part of the system behaves when it is silent. */
 export type PartKind =
@@ -49,7 +65,19 @@ export interface ReadWindow {
   readonly fromMs: number
   readonly toMs: number
   readonly bucketMs: number
+  /** Whether the sun is down at the site at a moment; absent = the hub does not know where it is. */
+  readonly isDark?: (t: number) => boolean
 }
+
+/** What is known of a part's power from after the window. */
+export interface PowerProof {
+  /** The value recorded at this moment is the one the part still reports now; null = not proven. */
+  readonly sinceMs: number | null
+  /** The first row after the window, when a later window was read. */
+  readonly next: HistoryPoint | null
+}
+
+export const NO_PROOF: PowerProof = { sinceMs: null, next: null }
 
 /** One energy counter of a part. */
 export interface CounterRead {
@@ -59,6 +87,8 @@ export interface CounterRead {
   readonly beforeMs: number | null
   /** The buckets in which it moved. */
   readonly moves: readonly number[]
+  /** Its last value up to the end of the window, and the row that wrote it. */
+  readonly last: { readonly value: number; readonly t: number } | null
 }
 
 /** A part of the system: its gauge, and the counters of the same meter. */
@@ -67,43 +97,66 @@ export interface PartReads {
   readonly kind: PartKind
   readonly power: PowerTrace
   readonly counters: readonly CounterRead[]
+  readonly proof: PowerProof
+}
+
+/** Whether a first row after a rest is a sun that rose, and not one that came back. */
+function hasRisen(row: HistoryPoint, points: readonly HistoryPoint[], bucketMs: number): boolean {
+  const highest = Math.max(row.max, ...points.map((point) => point.max))
+  const limit =
+    bucketMs < HOUR_MS ? RISES_UNDER_W : Math.max(RISES_UNDER_W, highest * RISES_UNDER_SHARE)
+  return row.max <= limit
 }
 
 /**
- * The mean watts of every bucket that is known. A sun at rest is known once its next reading shows
- * that it rose from rest; `untilSunrise` is for a window that ends before that reading: the last
- * thing the sun said was 0.
+ * The mean watts of every bucket that is known. A sun at rest is known once its next row shows that
+ * it rose from rest. At the end of the window, where no row follows, it is 0 once the sun is down
+ * at the site: an inverter that sleeps says nothing at all.
  */
 export function knownPower(
-  { kind, power, counters }: PartReads,
-  { fromMs, toMs, bucketMs }: ReadWindow,
-  untilSunrise = false,
+  { kind, power, counters, proof }: PartReads,
+  { fromMs, toMs, bucketMs, isDark }: ReadWindow,
 ): ReadonlyMap<number, number> {
   const known = new Map<number, number>()
   if (power.kind !== 'read') return known
-  const readings = new Map(power.points.map((point) => [point.t, point] as const))
+  const { points } = power
+  const readings = new Map(points.map((point) => [point.t, point] as const))
   const moves = new Set(counters.flatMap((counter) => counter.moves))
   let held = power.held
   let provenMs = held?.t ?? Number.NEGATIVE_INFINITY
-  /** Buckets of a sun at rest that wait for its next reading. */
+  /** Buckets of a sun at rest that wait for its next row. */
   let resting = new Map<number, number>()
+  const settleRest = (row: HistoryPoint): void => {
+    if (hasRisen(row, points, bucketMs)) for (const [at, own] of resting) known.set(at, own)
+    resting = new Map()
+  }
   for (let t = fromMs; t < toMs; t += bucketMs) {
     const reading = readings.get(t)
-    const value = reading === undefined ? held?.value : (reading.twMean ?? reading.mean)
     if (moves.has(t) || reading !== undefined) provenMs = t + bucketMs
     if (reading !== undefined) {
-      if (reading.min <= RISES_UNDER_W) for (const [at, own] of resting) known.set(at, own)
-      resting = new Map()
-      if (value !== undefined && value !== null) known.set(t, value)
+      const mean = reading.twMean ?? reading.mean
+      settleRest(reading)
+      if (mean !== null) known.set(t, mean)
       if (reading.last !== null) held = { value: reading.last, t: t + bucketMs }
       continue
     }
-    if (held === null || value === undefined || value === null || t >= held.t + RESTS_MS) continue
+    if (held === null) continue
+    if (proof.sinceMs !== null && t >= proof.sinceMs) {
+      known.set(t, held.value)
+      continue
+    }
+    if (t >= held.t + RESTS_MS) continue
     const isAtRest = Math.abs(held.value) < REST_UNDER_W
-    if (t < provenMs + HOLDS_MS || (kind === 'machine' && isAtRest)) known.set(t, value)
-    else if (kind === 'sun' && isAtRest) resting.set(t, value)
+    if (t < provenMs + HOLDS_MS || (kind === 'machine' && isAtRest)) known.set(t, held.value)
+    else if (kind === 'sun' && isAtRest) resting.set(t, held.value)
+    else if (kind === 'sun' && isDark !== undefined && held.value < DOZES_UNDER_W)
+      resting.set(t, isDark(t) ? 0 : held.value)
   }
-  if (untilSunrise) for (const [at, own] of resting) known.set(at, own)
+  if (proof.next !== null) settleRest(proof.next)
+  if (kind !== 'sun' || isDark === undefined || held === null) return known
+  const silentMs = Math.max(fromMs, (points.at(-1)?.t ?? fromMs - bucketMs) + bucketMs)
+  for (let t = silentMs; t < Math.min(toMs, held.t + RESTS_MS); t += bucketMs)
+    if (!known.has(t) && isDark(t)) known.set(t, 0)
   return known
 }
 
@@ -141,7 +194,7 @@ export function uncoveredReason(parts: readonly PartReads[], window: ReadWindow)
       continue
     }
     const buckets = (window.toMs - window.fromMs) / window.bucketMs
-    const missing = buckets - knownPower(part, window, true).size
+    const missing = buckets - knownPower(part, window).size
     if (missing > 0)
       return `the power of ${part.name} is not known for ${hoursText(missing * window.bucketMs)}`
   }

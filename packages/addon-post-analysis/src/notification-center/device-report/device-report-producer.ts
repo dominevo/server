@@ -8,7 +8,14 @@
  * number (D391: a report of nothing is not sent, and the reason is logged).
  */
 
-import { errMsg, type IScopedLogger } from '@dominevo/types'
+import {
+  EnergySystemStatusSchema,
+  type EnergySystemStatus,
+  errMsg,
+  type IScopedLogger,
+  sunTimes,
+  type TimeSite,
+} from '@dominevo/types'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
@@ -16,6 +23,7 @@ import type { NcOutbox, NcOutboxEnqueueInput } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import { findLastClosedWindow } from '../timelapse/window-bounds.js'
+import { withinMs } from '../within-ms.js'
 import { buildEnergyChartInput, renderEnergyChartPng } from './device-report-chart.js'
 import type { EnergyChartInput } from './device-report-chart-svg.js'
 import {
@@ -27,8 +35,10 @@ import {
   deviceReportWindow,
   type EnergyReport,
   readEnergyReport,
+  readEnergyWindow,
   reportHasValue,
 } from './device-report-read.js'
+import type { ReportEvidence } from './device-report-proof.js'
 import type { NcDeviceReportRule } from './device-report-rule.js'
 import type { NcDeviceReportStore } from './device-report-store.js'
 
@@ -47,6 +57,10 @@ export interface NcDeviceReportProducerDeps {
   readonly deviceName: (deviceId: number) => string | null
   readonly logger: IScopedLogger
   readonly now?: () => number
+  /** The system as it answers now (`energy-system`), read once per report; null = it never answered. */
+  readonly liveReading?: (deviceId: number) => Promise<unknown>
+  /** Where the hub is: after its own sunset a silent sun gives 0. */
+  readonly site?: () => TimeSite | undefined
   /** The zone of the site: the hours of a report are told in it. Absent = the rule's own. */
   readonly timeZone?: () => string | undefined
   /**
@@ -77,12 +91,26 @@ export interface NcDeviceReportTickReport {
 
 type RunOutcome = 'sent' | 'empty' | 'skipped' | 'failed'
 
+/** The live reading comes from the hub's memory: past this the report goes on without it. */
+const LIVE_WAIT_MS = 2_000
+const DAY_MS = 24 * 3_600_000
+
+/** Whether the sun is down at the site. The day is the one of the site's own noon, not of UTC's. */
+function darkAt({ lat, lon }: TimeSite): (t: number) => boolean {
+  return (t) => {
+    const day = sunTimes(lat, lon, new Date(t + (lon / 360) * DAY_MS))
+    return day !== null && (t < day.rise || t >= day.set)
+  }
+}
+
 export class NcDeviceReportProducer {
   private inFlight = false
   private readonly retry = new EnqueueRetry(() => this.deps.now?.() ?? Date.now())
   private readonly now: () => number
   /** Windows whose failed read was already logged — a retry per tick must not log per tick. */
   private readonly warnedFailures = new Set<string>()
+  /** Devices whose live reading failed last time: warned once, until it answers again. */
+  private readonly failedLive = new Set<number>()
 
   constructor(private readonly deps: NcDeviceReportProducerDeps) {
     this.now = deps.now ?? ((): number => Date.now())
@@ -130,17 +158,55 @@ export class NcDeviceReportProducer {
     if ((rule.generatedAt ?? 0) >= scheduleWindow.endMs) return 'skipped'
 
     // A failed listing throws out of here: no stamp, the next tick tries again.
-    const report = await readEnergyReport(
+    const evidence = await this.evidenceFor(rule)
+    const own = await readEnergyWindow(
       this.deps.history,
       rule.deviceId,
       deviceReportWindow(scheduleWindow.endMs, rule.windowHours),
+      evidence,
     )
+    const { report } = own
     if (!reportHasValue(report)) return this.nothingToSay(rule, scheduleWindow, report)
 
-    const settled = await this.enqueue(rule, scheduleWindow, report)
+    const settled = await this.enqueue(
+      rule,
+      scheduleWindow,
+      { ...evidence, after: own.proofs },
+      report,
+    )
     if (!settled.done) return 'failed'
     await this.deps.store.markGenerated(rule.id, scheduleWindow.endMs)
     return settled.gaveUp ? 'failed' : 'sent'
+  }
+
+  /** What the report may know beside the history. The live reading is an extra: it is never waited for. */
+  private async evidenceFor(rule: NcDeviceReportRule): Promise<ReportEvidence> {
+    const site = this.deps.site?.()
+    const nowMs = this.now()
+    return {
+      nowMs,
+      live: await this.readLive(rule),
+      ...(site === undefined || site.zoneOnly === true ? {} : { isDark: darkAt(site) }),
+    }
+  }
+
+  private async readLive(rule: NcDeviceReportRule): Promise<EnergySystemStatus | null> {
+    const { liveReading, logger } = this.deps
+    if (liveReading === undefined) return null
+    try {
+      const slice = await withinMs(liveReading(rule.deviceId), LIVE_WAIT_MS, 'the live reading')
+      const live = slice === null ? null : EnergySystemStatusSchema.parse(slice)
+      this.failedLive.delete(rule.deviceId)
+      return live
+    } catch (err) {
+      if (this.failedLive.has(rule.deviceId)) return null
+      this.failedLive.add(rule.deviceId)
+      logger.warn('device-report: no live reading, hours with no row stay unknown', {
+        tags: { deviceId: rule.deviceId },
+        meta: { ruleId: rule.id, error: errMsg(err) },
+      })
+      return null
+    }
   }
 
   /**
@@ -184,11 +250,13 @@ export class NcDeviceReportProducer {
   private async enqueue(
     rule: NcDeviceReportRule,
     scheduleWindow: ClosedWindow,
+    evidence: ReportEvidence,
     report: EnergyReport,
   ): Promise<EnqueueSettle> {
     const retryKey = enqueueRetryKey(rule, scheduleWindow.endMs)
     // A window whose enqueue failed keeps its built rows: the retry is the enqueue alone.
-    const inputs = this.retry.held(retryKey) ?? (await this.build(rule, scheduleWindow, report))
+    const inputs =
+      this.retry.held(retryKey) ?? (await this.build(rule, scheduleWindow, evidence, report))
     const result = await this.deps.outbox.enqueue(inputs)
     const settled = this.retry.settle(retryKey, inputs, result, this.deps.logger, rule.deviceId, {
       ruleId: rule.id,
@@ -211,12 +279,13 @@ export class NcDeviceReportProducer {
   private async build(
     rule: NcDeviceReportRule,
     scheduleWindow: ClosedWindow,
+    evidence: ReportEvidence,
     report: EnergyReport,
   ): Promise<readonly NcOutboxEnqueueInput[]> {
     const deviceName = this.deps.deviceName(rule.deviceId) ?? `#${String(rule.deviceId)}`
     this.logNullShares(rule, report)
     const timezone = this.deps.timeZone?.() ?? rule.schedule.timezone
-    const previous = await this.previousFor(rule, report)
+    const previous = await this.previousFor(rule, evidence, report)
     const chart = rule.attachChart
       ? await this.chartFor(rule, scheduleWindow, report, deviceName, timezone)
       : null
@@ -247,6 +316,7 @@ export class NcDeviceReportProducer {
    */
   private async previousFor(
     rule: NcDeviceReportRule,
+    evidence: ReportEvidence,
     report: EnergyReport,
   ): Promise<EnergyReport | null> {
     const without = (reason: string): null => {
@@ -259,11 +329,12 @@ export class NcDeviceReportProducer {
     if (report.uncovered !== null) return without(`this window: ${report.uncovered}`)
     const { fromMs, toMs, resolution } = report.window
     try {
-      const previous = await readEnergyReport(this.deps.history, rule.deviceId, {
-        fromMs: fromMs - (toMs - fromMs),
-        toMs: fromMs,
-        resolution,
-      })
+      const previous = await readEnergyReport(
+        this.deps.history,
+        rule.deviceId,
+        { fromMs: fromMs - (toMs - fromMs), toMs: fromMs, resolution },
+        evidence,
+      )
       if (previous.uncovered !== null) return without(`the window before: ${previous.uncovered}`)
       return previous
     } catch (err) {

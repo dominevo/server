@@ -692,6 +692,8 @@
   "device-report.curve.title.both": "Average power, sun and house",
   "device-report.curve.title.solar": "Average power, sun",
   "device-report.curve.title.house": "Average power, house",
+  "device-report.curve.title.bothWithoutPump": "Average power, sun and house without the heat pump",
+  "device-report.curve.title.houseWithoutPump": "Average power, house without the heat pump",
   "device-report.curve.at.solar": "Sun {{value}}",
   "device-report.curve.at.house": "House {{value}}",
   "device-report.details": "Details",

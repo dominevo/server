@@ -692,6 +692,8 @@
   "device-report.curve.title.both": "Potenza media, sole e casa",
   "device-report.curve.title.solar": "Potenza media, sole",
   "device-report.curve.title.house": "Potenza media, casa",
+  "device-report.curve.title.bothWithoutPump": "Potenza media, sole e casa senza pompa di calore",
+  "device-report.curve.title.houseWithoutPump": "Potenza media, casa senza pompa di calore",
   "device-report.curve.at.solar": "Sole {{value}}",
   "device-report.curve.at.house": "Casa {{value}}",
   "device-report.details": "Dettagli",

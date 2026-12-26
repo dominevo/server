@@ -99,11 +99,15 @@ describe('energy chart SVG', () => {
           storedKwh: { kind: 'absent' },
           capacityKwh: { kind: 'absent' },
           peaks: { ...reportFixture().peaks, heatPump: noPeaks },
+          shares: {
+            ...reportFixture().shares,
+            heatPumpOfHousePct: { value: null, reason: 'absent' },
+          },
         }),
         ctx(en),
       ),
     )
-    expect(bare).not.toContain('Heat pump')
+    expect(bare).not.toMatch(/heat pump/i)
     expect(bare).not.toContain('Battery now')
   })
 })
@@ -117,6 +121,26 @@ describe('energy chart PNG', () => {
     expect(view.getUint32(20)).toBeGreaterThanOrEqual(600)
   })
 
+  it('puts a value under a label that leaves it no room', () => {
+    const drawn = renderEnergyChartSvg(buildEnergyChartInput(reportFixture(), ctx(it_)))
+    const lineOf = (text: string): number =>
+      Number(new RegExp(`y="(\\d+)"[^>]*>${text}`).exec(drawn)?.[1])
+    expect(lineOf('2,9 kW')).toBe(lineOf('Picco casa, senza pompa di calore') + 20)
+    expect(lineOf('4,2 kW')).toBe(lineOf('Solare<'))
+  })
+
+  it('names the peak of the house as the notification does', () => {
+    const labels = (report: EnergyReport): readonly string[] =>
+      buildEnergyChartInput(report, ctx(en)).peaks.map(({ label }) => label)
+    expect(labels(reportFixture())).toContain('House peak, without the heat pump')
+    const { shares } = reportFixture()
+    const without = reportFixture({
+      heatPumpKwh: { kind: 'absent' },
+      shares: { ...shares, heatPumpOfHousePct: { value: null, reason: 'absent' } },
+    })
+    expect(labels(without)).toContain('House')
+  })
+
   it('renders a sample to the scratchpad when asked', async () => {
     const dir = process.env.DEVICE_REPORT_SAMPLE_DIR
     if (dir === undefined) return
@@ -124,6 +148,7 @@ describe('energy chart PNG', () => {
     for (const [name, report, texts] of [
       ['full-en', reportFixture(), en],
       ['nulls-it', nullReport, it_],
+      ['full-it', reportFixture(), it_],
     ] as const) {
       writeFileSync(
         `${dir}/energy-summary-${name}.png`,

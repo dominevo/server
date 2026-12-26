@@ -21,16 +21,6 @@ async function curveOf(script: SeriesScript, hours = 24): Promise<readonly Curve
 }
 
 describe('the power of the window, part by part', () => {
-  it('is the mean of each of six parts of a day', async () => {
-    const curve = await curveOf({
-      'solar.powerW': gaugeOver((t) => (hoursIn(t) >= 12 && hoursIn(t) < 14 ? 2000 : 0)),
-      'house.powerW': gaugeOver(() => 400),
-    })
-    expect(curve.map(({ fromMs }) => hoursIn(fromMs))).toEqual([0, 4, 8, 12, 16, 20])
-    expect(curve.map(({ solarW }) => solarW)).toEqual([v(0), v(0), v(0), v(1000), v(0), v(0)])
-    expect(curve.map(({ houseW }) => houseW)).toEqual(Array(6).fill(v(400)))
-  })
-
   const night = (t: number): boolean => hoursIn(t) < 6 || hoursIn(t) >= 14
   /** A day of sun that rises and sets as a real one: it leaves rest, and returns to it, slowly. */
   const sunny = (t: number): number | null => {
@@ -38,6 +28,20 @@ describe('the power of the window, part by part', () => {
     const edge = Math.min(hoursIn(t) - 6, 14 - hoursIn(t))
     return edge < 0.1 ? 60 : edge > 7.8 ? 0 : 1500
   }
+
+  it('is the mean of each of six parts of a day', async () => {
+    const curve = await curveOf({
+      'solar.powerW': gaugeOver(sunny, 0),
+      'house.powerW': gaugeOver(() => 400),
+    })
+    expect(curve.map(({ fromMs }) => hoursIn(fromMs))).toEqual([0, 4, 8, 12, 16, 20])
+    expect(curve.slice(0, 3).map(({ solarW }) => solarW)).toEqual([
+      v(0),
+      { kind: 'value', value: expect.closeTo(720, -2) },
+      { kind: 'value', value: expect.closeTo(1500, -1) },
+    ])
+    expect(curve.map(({ houseW }) => houseW)).toEqual(Array(6).fill(v(400)))
+  })
 
   it('the sun at rest is 0 until it rises, when it rises slowly', async () => {
     const curve = await curveOf({ 'solar.powerW': gaugeOver(sunny, 0) })
@@ -77,33 +81,51 @@ describe('the power of the window, part by part', () => {
     expect(curve.map(({ houseW }) => houseW)).toEqual([v(300), v(300), v(300), NA, NA, NA])
   })
 
-  it('the house has its heat pump in it, and is unknown when the pump is', async () => {
+  it('the house has its heat pump in it', async () => {
     const curve = await curveOf({
       'house.powerW': gaugeOver(() => 400),
-      'heatPump.powerW': gaugeOver((t) => (hoursIn(t) < 12 ? 1000 : null)),
+      'heatPump.powerW': gaugeOver(() => 1000),
     })
-    expect(curve.map(({ houseW }) => houseW)).toEqual([v(1400), v(1400), v(1400), NA, NA, NA])
+    expect(curve.map(({ houseW }) => houseW)).toEqual(Array(6).fill(v(1400)))
+  })
+
+  it('the house is drawn alone, all along, when its heat pump is not known', async () => {
+    const pumps: readonly SeriesScript[] = [
+      { 'heatPump.powerW': gaugeOver((t) => (hoursIn(t) < 12 ? 1000 : null)) },
+      { 'heatPump.powerW': 'throw' },
+      { 'heatPump.energyKwh': counterOver(() => 0.1) },
+    ]
+    for (const pump of pumps) {
+      const script = { 'house.powerW': gaugeOver(() => 400), ...pump }
+      const report = await readEnergyReport(fakeHistory(script), 7, window)
+      expect(report.curve.map(({ houseW }) => houseW)).toEqual(Array(6).fill(v(400)))
+      expect(report.curveOmitsHeatPump).toBe(true)
+    }
   })
 
   it('a heat pump that is off is 0 for a day at most', async () => {
     const off = (heldAt: number) =>
-      curveOf({
-        'house.powerW': gaugeOver(() => 400),
-        'heatPump.powerW': ({ resolution }) => ({
-          resolution,
-          truncated: false,
-          series: [
-            {
-              scope: '',
-              before: { t: heldAt, value: 0, state: null },
-              derivedFrom: null,
-              points: [],
-            },
-          ],
+      readEnergyReport(
+        fakeHistory({
+          'house.powerW': gaugeOver(() => 400),
+          'heatPump.powerW': ({ resolution }) => ({
+            resolution,
+            truncated: false,
+            series: [
+              {
+                scope: '',
+                before: { t: heldAt, value: 0, state: null },
+                derivedFrom: null,
+                points: [],
+              },
+            ],
+          }),
         }),
-      })
-    expect((await off(window.fromMs - HOUR))[0]?.houseW).toEqual(v(400))
-    expect((await off(window.fromMs - 30 * HOUR))[0]?.houseW).toEqual(NA)
+        7,
+        window,
+      )
+    expect((await off(window.fromMs - HOUR)).curveOmitsHeatPump).toBe(false)
+    expect((await off(window.fromMs - 30 * HOUR)).curveOmitsHeatPump).toBe(true)
   })
 
   it('a failed or cut read is unknown in every part; no power series is no curve', async () => {

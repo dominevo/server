@@ -24,11 +24,22 @@ import {
 } from '@dominevo/types'
 import {
   type CounterRead,
+  NO_PROOF,
   type PartReads,
   type PowerTrace,
+  type ReadWindow,
   uncoveredReason,
 } from './device-report-coverage.js'
 import { type CurvePart, powerCurve } from './device-report-curve.js'
+import {
+  PART_NAMES,
+  type PartName,
+  type PartProof,
+  provePart,
+  type ReportEvidence,
+  usableLive,
+  type WindowProofs,
+} from './device-report-proof.js'
 import { computeEnergyShares, type EnergyShares } from './device-report-shares.js'
 
 const FIVE_MINUTES_MS = 5 * 60_000
@@ -88,7 +99,8 @@ export interface DeviceReportQueryInput {
   readonly key: string
   readonly from: number
   readonly to: number
-  readonly resolution: DeviceReportResolution
+  /** `raw` only for the few minutes between the window and now. */
+  readonly resolution: DeviceReportResolution | 'raw'
 }
 
 export type ReportLine =
@@ -152,6 +164,8 @@ export interface EnergyReport {
   readonly peaks: EnergyPeaks
   /** The power of the sun and the house over the window, part by part; empty without either. */
   readonly curve: readonly CurvePart[]
+  /** The house of the curve is without its heat pump, which could not be read. */
+  readonly curveOmitsHeatPump?: boolean
   /** Why the totals do not cover the whole window, for the log; null when they do. */
   readonly uncovered: string | null
   /** Percentages derived from the totals above; each null carries its reason. */
@@ -243,14 +257,23 @@ const unreadCounter = (key: string, kind: 'failed' | 'cut'): CounterRead => ({
   kind,
   beforeMs: null,
   moves: [],
+  last: null,
 })
+
+type HeldBefore = DeviceHistoryQueryResult['series'][number]['before']
+
+const heldBefore = (before: HeldBefore): { value: number; t: number } | null =>
+  before === null || before.value === null ? null : { value: before.value, t: before.t }
 
 function counterOf(key: string, { series }: DeviceHistoryQueryResult): CounterRead {
   const [own] = series
+  const before = heldBefore(own?.before ?? null)
+  const row = own?.points.findLast((point) => point.last !== null)
   return {
     key,
     kind: 'read',
-    beforeMs: own?.before == null || own.before.value === null ? null : own.before.t,
+    beforeMs: before?.t ?? null,
+    last: row === undefined || row.last === null ? before : { value: row.last, t: row.t },
     moves: (own?.points ?? []).filter(({ delta }) => delta !== null).map(({ t }) => t),
   }
 }
@@ -265,19 +288,58 @@ function meteredHouse(house: ReportLine, hasHeatPump: boolean, heatPump: ReportL
 
 const NOT_THERE: ReadOutcome = { line: ABSENT, threw: false, counter: null }
 
+/** A window that was read, and what it proves about the one before it. */
+export interface EnergyWindow {
+  readonly report: EnergyReport
+  readonly proofs: WindowProofs
+}
+
+/** {@link readEnergyWindow} without what it proves. */
+export async function readEnergyReport(
+  port: DeviceReportHistoryPort,
+  deviceId: number,
+  window: DeviceReportWindow,
+  evidence?: ReportEvidence,
+): Promise<EnergyReport> {
+  return (await readEnergyWindow(port, deviceId, window, evidence)).report
+}
+
 /**
  * Reads the whole energy summary of a device. A failed `listSeries` THROWS: the
  * caller keeps the window owed and retries; every later failure is one line's
  * `unknown`.
  */
-export async function readEnergyReport(
+export async function readEnergyWindow(
   port: DeviceReportHistoryPort,
   deviceId: number,
   window: DeviceReportWindow,
-): Promise<EnergyReport> {
+  evidence: ReportEvidence = { nowMs: window.toMs, live: null },
+): Promise<EnergyWindow> {
   const listed = await port.listSeries(deviceId)
   const has = (field: string): boolean =>
     listed.some((info) => info.key === keyOf(field) && info.scope === '')
+
+  /**
+   * The 5-minute rows are kept for 30 days and the hours for a year: the value a pump holds since
+   * spring is only in the hours.
+   */
+  const ask = async (field: string): Promise<DeviceHistoryQueryResult> => {
+    const input = {
+      deviceId,
+      key: keyOf(field),
+      from: window.fromMs,
+      // Inclusive in the store: the bucket starting at `toMs` is after the window.
+      to: window.toMs - 1,
+      resolution: window.resolution,
+    }
+    const result = await port.query(input)
+    const [series] = result.series
+    const isEmpty = series === undefined || (series.points.length === 0 && series.before === null)
+    if (window.resolution !== '5m' || result.truncated || !isEmpty) return result
+    const [older] = (await port.query({ ...input, resolution: '1h' })).series
+    if (older === undefined || older.before === null) return result
+    return { ...result, series: [{ ...older, points: [] }] }
+  }
 
   const read = async (
     field: string,
@@ -285,14 +347,7 @@ export async function readEnergyReport(
   ): Promise<ReadOutcome> => {
     if (!has(field)) return NOT_THERE
     try {
-      const result = await port.query({
-        deviceId,
-        key: keyOf(field),
-        from: window.fromMs,
-        // Inclusive in the store: the bucket starting at `toMs` is after the window.
-        to: window.toMs - 1,
-        resolution: window.resolution,
-      })
+      const result = await ask(field)
       // A truncated answer sums part of the window; a different tier is not the one asked for.
       if (result.truncated || result.resolution !== window.resolution) {
         return { line: UNKNOWN, threw: false, counter: unreadCounter(field, 'cut') }
@@ -318,13 +373,7 @@ export async function readEnergyReport(
       threw,
     })
     try {
-      const result = await port.query({
-        deviceId,
-        key: keyOf(field),
-        from: window.fromMs,
-        to: window.toMs - 1,
-        resolution: window.resolution,
-      })
+      const result = await ask(field)
       if (result.truncated || result.resolution !== window.resolution) {
         return unread('truncated', false)
       }
@@ -334,10 +383,7 @@ export async function readEnergyReport(
         trace: {
           kind: 'read',
           points: series?.points ?? [],
-          held:
-            series?.before == null || series.before.value === null
-              ? null
-              : { value: series.before.value, t: series.before.t },
+          held: heldBefore(series?.before ?? null),
         },
         threw: false,
       }
@@ -346,7 +392,7 @@ export async function readEnergyReport(
     }
   }
 
-  const [produced, imported, exported, heatPump, charged, discharged, soc, stored, capacity] =
+  const [producedRead, importedRead, exportedRead, heatPumpRead, chargedRead, dischargedRead] =
     await Promise.all([
       counter(COUNTERS.produced),
       counter(COUNTERS.imported),
@@ -354,10 +400,12 @@ export async function readEnergyReport(
       counter(COUNTERS.heatPump),
       counter(COUNTERS.charged),
       counter(COUNTERS.discharged),
-      read(GAUGES.soc, gaugeValue),
-      read(GAUGES.stored, gaugeValue),
-      read(GAUGES.capacity, gaugeValue),
     ])
+  const [soc, stored, capacity] = await Promise.all([
+    read(GAUGES.soc, gaugeValue),
+    read(GAUGES.stored, gaugeValue),
+    read(GAUGES.capacity, gaugeValue),
+  ])
   const [solarPk, housePk, gridPk, heatPumpPk, storagePk] = await Promise.all([
     readPower(POWER_SERIES.solar),
     readPower(POWER_SERIES.house),
@@ -365,6 +413,89 @@ export async function readEnergyReport(
     readPower(POWER_SERIES.heatPump),
     readPower(POWER_SERIES.storage),
   ])
+  const houseRead = await counter(COUNTERS.house)
+
+  const readWindow: ReadWindow = {
+    fromMs: window.fromMs,
+    toMs: window.toMs,
+    bucketMs: TIER_WIDTH_MS[window.resolution],
+    ...(evidence.isDark === undefined ? {} : { isDark: evidence.isDark }),
+  }
+  const live = usableLive(evidence, readWindow)
+  const wrotePowerSince = (name: PartName) => async (): Promise<boolean> => {
+    try {
+      const { series } = await port.query({
+        deviceId,
+        key: keyOf(POWER_SERIES[name]),
+        from: window.toMs,
+        to: evidence.nowMs,
+        resolution: 'raw',
+      })
+      return (series[0]?.points.length ?? 0) > 0
+    } catch {
+      return true
+    }
+  }
+  const partOf = async (
+    name: PartName,
+    kind: PartReads['kind'],
+    { trace }: PowerOutcome,
+    ...outcomes: readonly ReadOutcome[]
+  ): Promise<{ readonly reads: PartReads; readonly own: PartProof }> => {
+    const counters = outcomes.flatMap((own) => (own.counter === null ? [] : [own.counter]))
+    const reads = { name, kind, power: trace, counters, proof: NO_PROOF }
+    const own = await provePart(name, reads, live, readWindow, wrotePowerSince(name))
+    const proof = evidence.after?.power[name] ?? { sinceMs: own.sinceMs, next: null }
+    return { reads: { ...reads, proof }, own }
+  }
+  const [solarPart, gridPart, storagePart, housePart, heatPumpPart] = await Promise.all([
+    partOf('solar', 'sun', solarPk, producedRead),
+    partOf('grid', 'machine', gridPk, importedRead, exportedRead),
+    partOf('storage', 'machine', storagePk, chargedRead, dischargedRead),
+    partOf('house', 'load', housePk, houseRead),
+    partOf('heatPump', 'machine', heatPumpPk, heatPumpRead),
+  ])
+  const proven = {
+    solar: solarPart,
+    grid: gridPart,
+    storage: storagePart,
+    house: housePart,
+    heatPump: heatPumpPart,
+  }
+  const parts = {
+    solar: solarPart.reads,
+    grid: gridPart.reads,
+    storage: storagePart.reads,
+    house: housePart.reads,
+    heatPump: heatPumpPart.reads,
+  }
+  const still =
+    evidence.after?.still ?? new Map(PART_NAMES.flatMap((name) => [...proven[name].own.still]))
+  /** A counter that has not moved for days grew by 0 when it still stands at its last value now. */
+  const settled = (outcome: ReadOutcome): ReadOutcome => {
+    const { counter: own, line } = outcome
+    if (line.kind !== 'unknown' || own?.kind !== 'read' || own.beforeMs === null) return outcome
+    const sinceMs = still.get(own.key)
+    const isStill = own.moves.length === 0 && sinceMs !== undefined && sinceMs < window.fromMs
+    return isStill ? { ...outcome, line: valueOf(0) } : outcome
+  }
+  const produced = settled(producedRead)
+  const imported = settled(importedRead)
+  const exported = settled(exportedRead)
+  const heatPump = settled(heatPumpRead)
+  const charged = settled(chargedRead)
+  const discharged = settled(dischargedRead)
+  const houseCounter = settled(houseRead)
+  /** A part proven at rest all along had no peak: that is not one nobody could read. */
+  const peaksFor = (name: PartName, { peaks, trace }: PowerOutcome): PowerPeaks => {
+    const { sinceMs } = parts[name].proof
+    const isAtRest =
+      trace.kind === 'read' &&
+      trace.points.length === 0 &&
+      sinceMs !== null &&
+      sinceMs < window.fromMs
+    return isAtRest ? ABSENT_PEAKS : peaks
+  }
 
   // The card's rule: any recorded `storage.*` series means the system has a battery.
   const hasStorage = listed.some((info) => info.key.startsWith(keyOf('storage.')))
@@ -382,7 +513,6 @@ export async function readEnergyReport(
     hasHeatPump,
   )
   const isBalanced = [produced, imported, exported].every((o) => o.line.kind !== 'absent')
-  const houseCounter = await counter(COUNTERS.house)
   const houseKwh: ReportLine = !isBalanced
     ? meteredHouse(houseCounter.line, hasHeatPump, heatPump.line)
     : balance.consumptionKwh === null
@@ -416,31 +546,12 @@ export async function readEnergyReport(
     capacity,
     houseCounter,
   ]
-  const partOf = (
-    name: string,
-    kind: PartReads['kind'],
-    { trace }: PowerOutcome,
-    ...counters: readonly ReadOutcome[]
-  ): PartReads => ({
-    name,
-    kind,
-    power: trace,
-    counters: counters.flatMap((own) => (own.counter === null ? [] : [own.counter])),
+  const curve = powerCurve(readWindow, {
+    ...parts,
+    heatPump: hasHeatPump ? parts.heatPump : null,
   })
-  const parts = {
-    solar: partOf('solar', 'sun', solarPk, produced),
-    grid: partOf('grid', 'machine', gridPk, imported, exported),
-    storage: partOf('storage', 'machine', storagePk, charged, discharged),
-    house: partOf('house', 'load', housePk, houseCounter),
-    heatPump: partOf('heatPump', 'machine', heatPumpPk, heatPump),
-  }
-  const readWindow = {
-    fromMs: window.fromMs,
-    toMs: window.toMs,
-    bucketMs: TIER_WIDTH_MS[window.resolution],
-  }
   const peakThrows = [solarPk, housePk, gridPk, heatPumpPk, storagePk].filter((o) => o.threw).length
-  return {
+  const report: EnergyReport = {
     window,
     producedKwh: produced.line,
     exportedKwh: exported.line,
@@ -459,13 +570,14 @@ export async function readEnergyReport(
     storedKwh: stored.line,
     capacityKwh: capacity.line,
     peaks: {
-      solar: solarPk.peaks,
-      house: housePk.peaks,
-      grid: gridPk.peaks,
-      heatPump: heatPumpPk.peaks,
-      storage: storagePk.peaks,
+      solar: peaksFor('solar', solarPk),
+      house: peaksFor('house', housePk),
+      grid: peaksFor('grid', gridPk),
+      heatPump: peaksFor('heatPump', heatPumpPk),
+      storage: peaksFor('storage', storagePk),
     },
-    curve: powerCurve(readWindow, { ...parts, heatPump: hasHeatPump ? parts.heatPump : null }),
+    curve: curve.parts,
+    curveOmitsHeatPump: curve.omitsHeatPump,
     // The totals the report compares: a house that is worked out needs neither of its own meters.
     uncovered: uncoveredReason(
       [
@@ -478,5 +590,23 @@ export async function readEnergyReport(
     ),
     shares,
     failedReads: outcomes.filter((o) => o.threw).length + peakThrows,
+  }
+  const proofOf = (name: PartName) => {
+    const { reads, own } = proven[name]
+    const next = reads.power.kind === 'read' ? (reads.power.points[0] ?? null) : null
+    return { sinceMs: own.sinceMs, next }
+  }
+  return {
+    report,
+    proofs: {
+      power: {
+        solar: proofOf('solar'),
+        grid: proofOf('grid'),
+        house: proofOf('house'),
+        heatPump: proofOf('heatPump'),
+        storage: proofOf('storage'),
+      },
+      still,
+    },
   }
 }
