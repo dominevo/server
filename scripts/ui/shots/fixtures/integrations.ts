@@ -28,10 +28,10 @@ function proposal(
   }
 }
 
-const REOLINK_ON = {
+const HIKVISION_ON = {
   kind: 'integration',
-  integrationId: 'int_reolink',
-  name: 'Reolink',
+  integrationId: 'int_hikvision',
+  name: 'Hikvision',
   enabled: true,
 }
 const GREE_OFF = { kind: 'integration', integrationId: 'int_gree', name: 'Gree', enabled: false }
@@ -57,7 +57,7 @@ const PROPOSALS = [
     },
     {
       target: { kind: 'create', name: 'ONVIF' },
-      addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Reolink' },
+      addedAs: { deviceId: 12, name: 'Hall camera', integration: 'Hikvision' },
     },
   ),
   proposal(
@@ -91,9 +91,9 @@ export default defineFixtures({
   handlers: {
     'integrations.list': [
       {
-        id: 'int_reolink',
-        addonId: 'provider-reolink',
-        name: 'Reolink',
+        id: 'int_hikvision',
+        addonId: 'provider-hikvision',
+        name: 'Hikvision',
         enabled: true,
         processState: 'running',
       },
@@ -178,12 +178,12 @@ export default defineFixtures({
           ],
         },
         {
-          addonId: 'provider-reolink',
-          label: 'Reolink',
+          addonId: 'provider-hikvision',
+          label: 'Hikvision',
           error: null,
           candidates: [
             {
-              stableId: 'host-192.0.2.62',
+              stableId: 'host-192-0-2-62',
               type: 'camera',
               suggestedName: 'Yard camera',
               prefilledConfig: { host: '192.0.2.62' },
@@ -191,7 +191,7 @@ export default defineFixtures({
               onboardedDeviceId: 14,
               onboardedName: 'Yard',
               addedAs: { deviceId: 14, name: 'Yard', integration: 'ONVIF' },
-              target: REOLINK_ON,
+              target: HIKVISION_ON,
             },
           ],
         },

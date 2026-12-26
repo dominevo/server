@@ -331,7 +331,7 @@ function CandidateRow({
     candidate.alreadyOnboarded === true ||
     candidate.onboardedDeviceId !== undefined
   const isAdopted = row.adopted.has(candidate.stableId) || alreadyExists
-  const verdict = offerBlockOf(candidate)
+  const verdict = offerBlockOf(candidate, isAdopted)
   // A pick that fills the form of a NEW integration goes to none that exists: one that is off is no
   // obstacle to it.
   const block = row.fill && verdict?.kind === 'off' ? null : verdict

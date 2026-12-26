@@ -37,7 +37,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OfferBlockNote } from './OfferBlockNote'
 import type { OfferBlock } from './offer-block'
-import { AdoptedMark } from './AdoptedMark'
+import { AdoptedMark, NameWithMark } from './AdoptedMark'
 import { AdoptJobProgress } from './AdoptJobProgress'
 import { candidateDistinguisher, orderCandidatesAsTree } from './adopt-candidate-rows'
 import { ADOPT_FETCH_ALL_PAGE_SIZE, candidateSearchText } from './adopt-candidate-search'
@@ -817,7 +817,8 @@ export function AdoptDevicesPanel({
                     ) : null
             }
             rowClassName={(item) =>
-              adoptedStateOf(item, scan.added).adopted
+              // A row that says why it cannot be added is there to be read.
+              adoptedStateOf(item, scan.added).adopted && blockOf(item) === null
                 ? 'opacity-60'
                 : item.kind === 'candidate' && selected.has(item.candidate.childNativeId)
                   ? 'bg-primary/5'
@@ -985,7 +986,14 @@ export function CandidateNameCell({
         // Keeps names aligned with the rows that carry a chevron.
         <span className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
       ) : null}
-      <div className="min-w-0 flex-1">
+      <NameWithMark
+        // A blocked row says what it is on its own line, link included.
+        mark={
+          adopted && block === null ? (
+            <AdoptedMark deviceId={deviceId} onNavigate={onNavigate} />
+          ) : null
+        }
+      >
         <div className="truncate text-xs font-medium text-foreground" data-testid="candidate-name">
           {candidate.name}
         </div>
@@ -1045,9 +1053,7 @@ export function CandidateNameCell({
         )}
         {/* The Type column is hidden on a phone: its label rides under the name. */}
         <div className="truncate text-caption text-foreground-subtle sm:hidden">{typeLabel}</div>
-      </div>
-      {/* A blocked row says what it is on its own line, link included. */}
-      {adopted && block === null && <AdoptedMark deviceId={deviceId} onNavigate={onNavigate} />}
+      </NameWithMark>
     </div>
   )
 }
@@ -1074,7 +1080,13 @@ function FoundNameCell({
   return (
     <div className="flex items-center gap-2.5 min-w-0" data-testid={`network-row-${row.key}`}>
       {alignWithChevron && <span className="h-5 w-5 flex-shrink-0" aria-hidden="true" />}
-      <div className="min-w-0 flex-1">
+      <NameWithMark
+        mark={
+          adopted && row.block === null ? (
+            <AdoptedMark deviceId={deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
+          ) : null
+        }
+      >
         <div className="truncate text-xs font-medium text-foreground" data-testid="candidate-name">
           {row.name}
         </div>
@@ -1085,10 +1097,7 @@ function FoundNameCell({
         )}
         {row.block !== null && <OfferBlockNote block={row.block} onNavigate={onNavigate} />}
         <div className="truncate text-caption text-foreground-subtle sm:hidden">{typeLabel}</div>
-      </div>
-      {adopted && row.block === null && (
-        <AdoptedMark deviceId={deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
-      )}
+      </NameWithMark>
     </div>
   )
 }

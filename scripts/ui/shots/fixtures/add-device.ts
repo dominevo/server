@@ -45,6 +45,13 @@ const PROPOSALS = [
       onboardedDeviceId: 9,
       onboardedName: 'Garage door',
     }),
+    // Its integration is off: it is still shown as the device it is.
+    target: {
+      kind: 'integration',
+      integrationId: 'int_esp',
+      name: 'ESPHome boards',
+      enabled: false,
+    },
   },
   // A console on the LAN: an integration to set up. Never offered inside an existing integration.
   {

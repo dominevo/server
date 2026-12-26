@@ -5,7 +5,7 @@
 import { Badge } from '@dominevo/ui-library'
 import { devicePath } from '@dominevo/types'
 import { Check } from 'lucide-react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -16,6 +16,22 @@ interface AdoptedMarkProps {
   readonly deviceName?: string | null
   /** Leaves the modal before the link navigates. */
   readonly onNavigate: () => void
+}
+
+/** A device's name lines with its mark: beside them, and under them on a phone, where both do not fit. */
+export function NameWithMark({
+  children,
+  mark,
+}: {
+  readonly children: ReactNode
+  readonly mark: ReactNode
+}): ReactElement {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2.5">
+      <div className="min-w-0 sm:flex-1">{children}</div>
+      {mark}
+    </div>
+  )
 }
 
 export function AdoptedMark({ deviceId, deviceName, onNavigate }: AdoptedMarkProps): ReactElement {

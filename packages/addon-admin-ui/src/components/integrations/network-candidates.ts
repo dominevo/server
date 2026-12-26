@@ -237,7 +237,8 @@ export function mergeNetworkCandidates<H extends ScanHit>(
       addedName: d.addedName,
       deviceId: d.deviceId,
       needsParams: d.needsParams,
-      block: d.block,
+      // Known only now: any of the sources may say it is an own device.
+      block: d.alreadyAdded && d.block?.kind === 'off' ? null : d.block,
       multiLens: d.hit?.multiLens === true,
       parentKey: parent !== undefined && parent !== d ? parent.key : null,
     }

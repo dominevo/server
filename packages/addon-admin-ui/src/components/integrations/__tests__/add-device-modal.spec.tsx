@@ -766,6 +766,23 @@ describe('AddDeviceModal', () => {
       expect(screen.queryByRole('button', { name: /^add$/i })).toBeNull()
     })
 
+    it('an own device keeps its mark and its link when its integration is off', () => {
+      state.scan = [
+        hit('esp-own', '192.0.2.18', {
+          alreadyOnboarded: true,
+          onboardedDeviceId: 21,
+          onboardedName: 'Attic board',
+          target: off,
+          addedAs: null,
+        }),
+      ]
+      renderModal({ kind, canScan: true })
+      const mark = screen.getByTestId('adopted-mark')
+      const link = within(mark).getByRole('link', { name: 'Attic board' })
+      expect(link.getAttribute('href')).toBe('/devices/21')
+      expect(screen.queryByText(/The integration Boards is off/)).toBeNull()
+    })
+
     it('lists what was dismissed here and restores it', async () => {
       state.dismissed = [
         {
@@ -792,6 +809,8 @@ describe('AddDeviceModal', () => {
     ]
     renderModal({ kind: 'device-adoption', canScan: true })
     expect(screen.queryByRole('button', { name: /^select$/i })).toBeNull()
+    // It is there to be read: not dimmed as a device of this integration is.
+    expect(screen.getByTestId('offer-block').closest('.opacity-60')).toBeNull()
     expect(
       screen.getByRole('link', { name: 'Already added as Hall camera (Cameras)' }),
     ).toBeTruthy()

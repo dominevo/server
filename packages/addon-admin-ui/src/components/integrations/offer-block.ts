@@ -29,8 +29,13 @@ export interface OffBlock {
 
 export type OfferBlock = AddedBlock | OffBlock
 
-export function offerBlockOf({ addedAs, target }: OfferVerdict): OfferBlock | null {
+/**
+ * `own`: the addon already has this device. It is shown as that device, with its mark and its link:
+ * that its integration is off matters only for one that could still be added.
+ */
+export function offerBlockOf({ addedAs, target }: OfferVerdict, own = false): OfferBlock | null {
   if (addedAs != null) return { kind: 'added', ...addedAs }
+  if (own) return null
   if (target?.kind === 'integration' && !target.enabled) return { kind: 'off', name: target.name }
   return null
 }

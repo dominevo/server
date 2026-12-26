@@ -54,6 +54,17 @@ const found = vi.hoisted(() => ({
           target: { kind: 'integration', integrationId: 'i', name: 'Reolink', enabled: false },
         },
         {
+          stableId: 'host-192.0.2.65',
+          type: 'camera',
+          suggestedName: 'Gate',
+          prefilledConfig: { host: '192.0.2.65' },
+          alreadyOnboarded: true,
+          onboardedDeviceId: 15,
+          onboardedName: 'Gate camera',
+          addedAs: null,
+          target: { kind: 'integration', integrationId: 'i', name: 'Reolink', enabled: false },
+        },
+        {
           stableId: 'host-192.0.2.62',
           type: 'camera',
           suggestedName: 'New one',
@@ -138,6 +149,14 @@ describe('Scan network modal — already onboarded candidates', () => {
     expect(row.textContent).toContain('The integration Reolink is off')
     expect(within(row).queryByRole('button')).toBeNull()
     expect(within(row).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('an own device is already added, also when its integration is off', () => {
+    renderScan('adopt')
+    const row = screen.getByTestId('scan-row-host-192.0.2.65')
+    expect(within(row).getByText('Already added')).toBeTruthy()
+    expect(within(row).getByText('Gate camera')).toBeTruthy()
+    expect(row.textContent).not.toContain('is off')
   })
 
   it('a pick that fills a new integration form does not care that another one is off', () => {

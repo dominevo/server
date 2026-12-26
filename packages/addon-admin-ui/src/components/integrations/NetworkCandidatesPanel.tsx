@@ -27,7 +27,7 @@ import { useNavigate } from 'react-router-dom'
 import { setupIntegrationUrl } from '../../lib/add-device-targets'
 import type { ConfigUISchema } from '../../types/config-ui'
 import { ADMIN_FORM_PROPS } from '../form-builder/admin-form-props'
-import { AdoptedMark } from './AdoptedMark'
+import { AdoptedMark, NameWithMark } from './AdoptedMark'
 import { DismissedProposals } from './DismissedProposals'
 import { OfferBlockNote } from './OfferBlockNote'
 import { ScanSubnetEditor } from './ScanSubnetEditor'
@@ -334,21 +334,29 @@ function CandidateRow({
       }`}
       data-testid={`network-row-${row.key}`}
     >
-      <div className="min-w-0 flex-1">
+      <NameWithMark
+        mark={
+          already && row.block === null ? (
+            <AdoptedMark
+              deviceId={row.deviceId}
+              deviceName={row.addedName}
+              onNavigate={onNavigate}
+            />
+          ) : null
+        }
+      >
         <p className="truncate text-xs font-medium text-foreground">{row.name}</p>
         {row.address !== null && (
           <p className="truncate font-mono text-caption text-foreground-subtle">{row.address}</p>
         )}
         {row.block !== null && <OfferBlockNote block={row.block} onNavigate={onNavigate} />}
-      </div>
+      </NameWithMark>
       {row.multiLens && !already && row.block === null && (
         <Badge variant="info" size="sm" data-testid="multi-lens-hint">
           {t('integrations.addDeviceModal.mayBeMultiLens', 'May be multi-lens')}
         </Badge>
       )}
-      {row.block !== null ? null : already ? (
-        <AdoptedMark deviceId={row.deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
-      ) : (
+      {row.block === null && !already && (
         <RowAddButton row={row} busy={busy} devicesKnown={devicesKnown} onPick={onPick} />
       )}
     </div>

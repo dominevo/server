@@ -205,6 +205,38 @@ describe('mergeNetworkCandidates', () => {
     })
   })
 
+  it('an own device is added, not blocked, also when its integration is off', () => {
+    const target = {
+      kind: 'integration' as const,
+      integrationId: 'i',
+      name: 'Boards',
+      enabled: false,
+    }
+    const rows = mergeNetworkCandidates({
+      adoption: [{ childNativeId: 'c', name: 'c', alreadyAdopted: true, adoptedDeviceId: 9 }],
+      scan: [
+        hit('a', '192.0.2.10', { target, alreadyOnboarded: true, onboardedDeviceId: 7 }),
+        hit('b', '192.0.2.11', { target }),
+        hit('c', '192.0.2.12', { target }),
+      ],
+      proposals: [],
+      existingStableIds: new Set(['b']),
+      existingDeviceIds: new Map([['b', 8]]),
+    })
+    expect(
+      rows.map(({ key, alreadyAdded, deviceId, block }) => ({
+        key,
+        alreadyAdded,
+        deviceId,
+        block,
+      })),
+    ).toEqual([
+      { key: 'c', alreadyAdded: true, deviceId: 9, block: null },
+      { key: 'a', alreadyAdded: true, deviceId: 7, block: null },
+      { key: 'b', alreadyAdded: true, deviceId: 8, block: null },
+    ])
+  })
+
   it('a device whose integration is off is blocked, not added', () => {
     const target = {
       kind: 'integration',
