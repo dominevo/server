@@ -44,6 +44,7 @@ import {
   isInfraCapability,
   LocalChildRegistry,
   localEndpointPath,
+  RefusalLog,
   registerEventBusService,
   serializeTypedArrays,
   setNodeEventInterest,
@@ -105,6 +106,11 @@ import { HubMeshGuard } from './hub-mesh-guard.js'
 import { readHubServerVersion } from './hub-server-version.js'
 import { buildCapCallFn } from './cap-call-fn.js'
 import { isRunnerHostedByNode } from './runner-hosted-on-node.js'
+import { agentStampRefusal, type HubAddonPlacement } from './agent-caller-stamp.js'
+import {
+  SIGN_IN_PROVIDER_REFUSAL_REASON,
+  withoutSignInProviders,
+} from './agent-provider-refusal.js'
 import {
   createHubResidentProviderLookup,
   createInProcessProviderLookup,
@@ -264,19 +270,68 @@ export class MoleculerService {
     this.runnerIdResolver = resolver
   }
 
+  /** The hub's own manifests, injected late by `AddonRegistryService` once it has read them. */
+  private hubAddonPlacements: (() => readonly HubAddonPlacement[]) | null = null
+  private announceHubManifests: () => void = () => undefined
+  /** Settles when the hub has read its manifests: before that it cannot judge a stamp. */
+  private readonly hubManifestsRead = new Promise<void>((resolve) => {
+    this.announceHubManifests = resolve
+  })
+  /** One budget per node AND kind of refusal, so a flood of one kind cannot hide the other. */
+  private readonly refusalLog = new RefusalLog()
+
+  /** Late-wire where the hub's addons may run. Read live, so an install takes effect at once. */
+  setHubAddonPlacements(source: () => readonly HubAddonPlacement[]): void {
+    this.hubAddonPlacements = source
+    this.announceHubManifests()
+  }
+
+  /** True for the hub's own process and its forked runners. Pairing refuses these ids to a node. */
+  private isOwnNode(nodeId: string): boolean {
+    return nodeId === this.broker.nodeID || nodeId.startsWith(`${this.broker.nodeID}/`)
+  }
+
   /**
-   * Does `nodeId` (an agent) host the runner `runnerId`? Read from what the
-   * node itself registered: its manifest names the addons it runs, and an
-   * addon's runner is its `execution.group` or itself. A node that never
-   * registered hosts nothing.
+   * May `nodeId` speak for `runnerId`? For the hub's own processes the registration is enough. For
+   * another node it is only what that node says, so the hub's manifests decide too (D1267).
    */
-  private isRunnerOnNode(nodeId: string, runnerId: string): boolean {
-    return isRunnerHostedByNode(
-      this.nodeRegistry,
-      (addonId) => this.runnerIdResolver?.(addonId) ?? addonId,
-      nodeId,
-      runnerId,
-    )
+  private async isRunnerOnNode(nodeId: string, runnerId: string): Promise<boolean> {
+    if (this.isOwnNode(nodeId)) {
+      return isRunnerHostedByNode(
+        this.nodeRegistry,
+        (addonId) => this.runnerIdResolver?.(addonId) ?? addonId,
+        nodeId,
+        runnerId,
+      )
+    }
+    await this.hubManifestsRead
+    return this.stampRefusalOf(nodeId, runnerId) === null
+  }
+
+  private stampRefusalOf(nodeId: string, runnerId: string): string | null {
+    const placements = this.hubAddonPlacements?.() ?? []
+    return agentStampRefusal(this.nodeRegistry, placements, nodeId, runnerId)
+  }
+
+  /** A remote registration without the capabilities only the hub may provide; each one is said. */
+  private screenRegistration(params: RegisterNodeParams): RegisterNodeParams {
+    if (this.isOwnNode(params.nodeId)) return params
+    const screened = withoutSignInProviders(params)
+    for (const { addonId, capName } of screened.refused) {
+      const held = this.refusalLog.take(`provider ${params.nodeId}`, `${addonId} ${capName}`)
+      if (held === null) continue
+      this.logger.warn('another node declared a sign-in capability: not registered', {
+        tags: { nodeId: params.nodeId },
+        meta: {
+          nodeId: params.nodeId,
+          addonId: addonId.slice(0, 80),
+          capability: capName,
+          reason: SIGN_IN_PROVIDER_REFUSAL_REASON,
+          heldBack: held,
+        },
+      })
+    }
+    return screened.params
   }
 
   /**
@@ -641,15 +696,25 @@ export class MoleculerService {
           // the hub as its origin, so this is the last place that can refuse the agent (D1247).
           refuseCall: remoteForwardRefusal,
           // The agent stamps WHO is calling (its child's runner id) into the
-          // envelope (D787). Believe it only when that runner is on the agent
-          // the request came from — a node's registered manifest lists the
-          // addons it hosts, and a grouped runner answers to its group id.
+          // envelope (D787). Believe it only when the hub's own manifests place
+          // that addon on agents and the sender registered it (D1267).
           isCallerOnNode: (senderNodeId, callerRunnerId) =>
             this.isRunnerOnNode(senderNodeId, callerRunnerId),
-          onRejectedCaller: (senderNodeId, callerRunnerId) =>
-            logger.warn('dropped an agent caller stamp the sender does not host', {
-              meta: { senderNodeId, callerRunnerId },
-            }),
+          onRejectedCaller: (senderNodeId, callerRunnerId, { capName, method }) => {
+            const reason = this.stampRefusalOf(senderNodeId, callerRunnerId)
+            const asked = `${capName}.${method}`
+            const held = this.refusalLog.take(`stamp ${senderNodeId}`, callerRunnerId)
+            if (held === null) return
+            logger.warn('dropped an agent caller stamp: that node does not speak for that addon', {
+              meta: {
+                senderNodeId,
+                callerRunnerId: callerRunnerId.slice(0, 80),
+                asked: asked.slice(0, 120),
+                reason,
+                heldBack: held,
+              },
+            })
+          },
         }),
       )
       const registry = new LocalChildRegistry({
@@ -1336,7 +1401,8 @@ export class MoleculerService {
    * CapabilityRegistry update is a diff (atomic replace) rather than an
    * unconditional re-register — see `applyNodeManifest` for the rationale.
    */
-  private onRegisterNode(params: RegisterNodeParams, owner?: ProviderOwnerToken): void {
+  private onRegisterNode(declared: RegisterNodeParams, owner?: ProviderOwnerToken): void {
+    const params = this.screenRegistration(declared)
     const previousManifest = this.nodeRegistry.getNodeManifest(params.nodeId)
     const previousOwner = this.nodeOwners.get(params.nodeId)
     this.nodeRegistry.registerNode(params)

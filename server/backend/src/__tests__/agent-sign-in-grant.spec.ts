@@ -40,6 +40,7 @@ import { CapabilityService } from '../core/capability/capability.service.js'
 import type { ConfigService } from '../core/config/config.service.js'
 import type { EventBusService } from '../core/events/event-bus.service.js'
 import type { LoggingService } from '../core/logging/logging.service.js'
+import { hubAddonPlacements } from '../core/moleculer/agent-caller-stamp.js'
 import {
   AGENT_SIGN_IN_GRANT,
   SIGN_IN_REFUSAL_REASON,
@@ -47,6 +48,7 @@ import {
 import { hubAddonService } from '../core/moleculer/hub-addon-service.js'
 import { MoleculerService } from '../core/moleculer/moleculer.service.js'
 import type { StreamProbeService } from '../core/streaming/stream-probe.service.js'
+import { manifestsOnTheHub } from './support/shipped-manifests.js'
 
 const mesh = vi.hoisted(() => {
   const id = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
@@ -226,6 +228,7 @@ describe('sign-in capabilities across the mesh', () => {
 
   beforeAll(async () => {
     await hub.onModuleInit()
+    hub.setHubAddonPlacements(() => hubAddonPlacements(manifestsOnTheHub()))
     setProcessMeshPeerTransportLookup({
       transportOf: () => 'tls',
       isVerifiedPeer: (nodeId) => nodeId === agentId,

@@ -150,6 +150,7 @@ export {
   stripForwardedCaller,
 } from './hub-cap-forward.js'
 export type {
+  ForwardedCall,
   HubCapForwardOptions,
   HubCapForwardParams,
   HubUnownedCallHandler,

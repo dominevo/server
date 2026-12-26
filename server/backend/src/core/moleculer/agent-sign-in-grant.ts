@@ -14,6 +14,7 @@ import {
   authProviderCapability,
   deviceCredentialsCapability,
   liveViewLinkCapability,
+  loginMethodCapability,
   ssoBridgeCapability,
   userManagementCapability,
   userPasskeysCapability,
@@ -64,4 +65,22 @@ const GRANT_BY_KEY: ReadonlyMap<string, ReadonlySet<string>> = new Map(
 export function isRefusedToAgents(capName: string, method: string): boolean {
   const granted = GRANT_BY_KEY.get(capKey(capName))
   return granted !== undefined && !granted.has(method)
+}
+
+/**
+ * The capabilities whose PROVIDER takes part in signing somebody in: the ones above, and the login
+ * page's entries. No addon that can run on an agent provides one, and no other node may.
+ */
+export const SIGN_IN_PROVIDER_CAPABILITIES: readonly string[] = [
+  ...AGENT_SIGN_IN_GRANT.keys(),
+  loginMethodCapability.name,
+]
+
+const SIGN_IN_PROVIDER_KEYS: ReadonlySet<string> = new Set(
+  SIGN_IN_PROVIDER_CAPABILITIES.map(capKey),
+)
+
+/** True for a capability only the hub's own addons may provide, in any spelling. */
+export function isSignInCapability(capName: string): boolean {
+  return SIGN_IN_PROVIDER_KEYS.has(capKey(capName))
 }

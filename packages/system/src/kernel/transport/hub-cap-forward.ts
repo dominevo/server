@@ -62,15 +62,25 @@ export interface HubCapForwardParams {
   readonly callerAddonId?: string
 }
 
+/** What a forwarded call asked, for whoever refuses it or reports a dropped stamp. */
+export interface ForwardedCall {
+  readonly capName: string
+  readonly method: string
+  readonly args: unknown
+  /** The stamp the agent sent, not checked yet. */
+  readonly claimedCaller?: string
+}
+
 /** How the hub decides whether an agent's caller stamp is believable. */
 export interface HubCapForwardOptions {
   /**
    * Is `callerAddonId` (a runner id) actually running on `nodeId`, the agent
    * this request came from? A stamp that fails the check is DROPPED — the call
-   * proceeds anonymous, it is not refused here. Omitted → stamps are trusted
-   * as the cluster secret already authenticates the node.
+   * proceeds anonymous, it is not refused here. Omitted → stamps are trusted.
+   * It may answer later: a hub that has not read its manifests yet cannot say no,
+   * and a legitimate call that lost its stamp is refused for good by its owner check.
    */
-  readonly isCallerOnNode?: (nodeId: string, callerAddonId: string) => boolean
+  readonly isCallerOnNode?: (nodeId: string, callerAddonId: string) => boolean | Promise<boolean>
   /**
    * A call the hub serves to its own runners but not to another node: the error to answer with, or
    * `null`. It has to be asked HERE. `onUnownedCall` re-issues the call from the hub's broker, so
@@ -80,9 +90,10 @@ export interface HubCapForwardOptions {
     capName: string,
     method: string,
     senderNodeId: string | null,
+    call: ForwardedCall,
   ) => Error | null
   /** Told about a dropped stamp — a misrouted or lying runner deserves a line. */
-  readonly onRejectedCaller?: (nodeId: string, callerAddonId: string) => void
+  readonly onRejectedCaller?: (nodeId: string, callerAddonId: string, call: ForwardedCall) => void
 }
 
 /**
@@ -189,15 +200,21 @@ export function createHubCapForwardService(
             ctx.params,
           )
           const sender = typeof ctx.nodeID === 'string' ? ctx.nodeID : null
-          const refusal = options.refuseCall?.(capName, method, sender) ?? null
+          const call: ForwardedCall = {
+            capName,
+            method,
+            args,
+            ...(callerAddonId !== undefined ? { claimedCaller: callerAddonId } : {}),
+          }
+          const refusal = options.refuseCall?.(capName, method, sender, call) ?? null
           if (refusal !== null) throw refusal
           let caller = callerAddonId
           if (
             caller !== undefined &&
             options.isCallerOnNode !== undefined &&
-            (sender === null || !options.isCallerOnNode(sender, caller))
+            (sender === null || !(await options.isCallerOnNode(sender, caller)))
           ) {
-            options.onRejectedCaller?.(sender ?? '(unknown node)', caller)
+            options.onRejectedCaller?.(sender ?? '(unknown node)', caller, call)
             caller = undefined
           }
           const input: CapCallInput = {

@@ -18,7 +18,10 @@ function refuseOtherNodes(ctx: Context, serviceName: string): void {
   const action = (ctx.action?.name ?? '').slice(serviceName.length + 1)
   const dot = action.indexOf('.')
   const sender = typeof ctx.nodeID === 'string' ? ctx.nodeID : null
-  const refusal = remoteForwardRefusal(action.slice(0, dot), action.slice(dot + 1), sender)
+  const capName = action.slice(0, dot)
+  const method = action.slice(dot + 1)
+  const args: unknown = ctx.params
+  const refusal = remoteForwardRefusal(capName, method, sender, { capName, method, args })
   if (refusal !== null) throw refusal
 }
 

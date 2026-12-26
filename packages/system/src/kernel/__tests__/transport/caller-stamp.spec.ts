@@ -133,8 +133,10 @@ describe('$hub-cap-fwd carries the agent-stamped caller', () => {
         return null
       },
       {
-        isCallerOnNode: () => false,
-        onRejectedCaller: (node, runner) => rejected.push(`${node}:${runner}`),
+        // The hub may first have to read its own manifests, so the answer can come later.
+        isCallerOnNode: async () => false,
+        onRejectedCaller: (node, runner, call) =>
+          rejected.push(`${node}:${runner}:${call.capName}.${call.method}`),
       },
     )
     await handler({
@@ -142,7 +144,7 @@ describe('$hub-cap-fwd carries the agent-stamped caller', () => {
       nodeID: 'unraid-agent',
     })
     expect(seen[0]?.callerAddonId).toBeUndefined()
-    expect(rejected).toEqual(['unraid-agent:auth'])
+    expect(rejected).toEqual(['unraid-agent:auth:keychain.resolve'])
   })
 
   it('the agent forwards its child stamp to the hub', async () => {

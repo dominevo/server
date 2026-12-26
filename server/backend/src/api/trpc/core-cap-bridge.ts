@@ -18,10 +18,14 @@
  */
 
 import {
+  collectionRefusal,
   type CoreCapAction,
   type CoreCapCallOrigin,
   createCoreCapService,
   type DeviceScopeLookup,
+  type ForwardedCall,
+  RefusalLog,
+  tablesNamedBy,
 } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { Errors, type ServiceSchema } from 'moleculer'
@@ -145,10 +149,12 @@ export function setRemotePrivilegeLogSink(sink: RemotePrivilegeLogSink | null): 
 }
 
 const remotePrivilegeObserved = new Set<string>()
+let remoteRefusals = new RefusalLog()
 
 /** Clears dedupe state and the sink — tests only. */
 export function __resetRemotePrivilegeObservationForTests(): void {
   remotePrivilegeObserved.clear()
+  remoteRefusals = new RefusalLog()
   remotePrivilegeLogSink = null
 }
 
@@ -244,6 +250,47 @@ export function coreCallRefusal(capName: string, method: string): string | null 
     : `"${path}" is not callable from an addon (the hub bridges only ${[...BRIDGED_CORE_PATHS].join(', ')})`
 }
 
+/** The two doors to the settings store: the public one, and the engine behind it. */
+const SETTINGS_STORE_NAMESPACES: ReadonlySet<string> = new Set([
+  capNameToNamespace('settings-store'),
+  capNameToNamespace('data-store-provider'),
+])
+
+/**
+ * The refusal of a settings-store call that names a table of the engine, or `null`. The engine
+ * refuses the name for everybody (`reserved-collections.ts`); it is asked here too because here the
+ * sending node is known, for the log and for the typed answer.
+ */
+function reservedCollectionRefusal(
+  sender: string,
+  path: string,
+  call: ForwardedCall,
+): Error | null {
+  if (!SETTINGS_STORE_NAMESPACES.has(capNameToNamespace(call.capName))) return null
+  const table = tablesNamedBy(call.args).find((name) => collectionRefusal(name) !== null)
+  if (table === undefined) return null
+  const reason = collectionRefusal(table)
+  const held = remoteRefusals.take(sender, `${path} ${table}`)
+  if (held !== null) {
+    remotePrivilegeLogSink?.warn('another node named a table of the storage engine: refused', {
+      meta: {
+        nodeId: sender,
+        path,
+        addonId: (call.claimedCaller ?? 'not stated').slice(0, 80),
+        collection: table.slice(0, 80),
+        reason,
+        heldBack: held,
+      },
+    })
+  }
+  return new Errors.MoleculerClientError(
+    `"${path}" does not serve this collection (caller "${sender}")`,
+    403,
+    CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+    { reason, nodeId: sender },
+  )
+}
+
 /**
  * The refusal of a call another node made to a hub capability, or `null`: a
  * {@link BRIDGED_CORE_PATHS} read, or a method of a sign-in capability that node was not granted
@@ -257,11 +304,14 @@ export function remoteForwardRefusal(
   capName: string,
   method: string,
   senderNodeId: string | null,
+  call: ForwardedCall,
 ): Error | null {
   const path = corePathOf(capName, method)
-  const signIn = isRefusedToAgents(capName, method)
-  if (!signIn && !BRIDGED_CORE_PATHS.has(path)) return null
   const sender = senderNodeId ?? 'unknown'
+  const signIn = isRefusedToAgents(capName, method)
+  if (!signIn && !BRIDGED_CORE_PATHS.has(path)) {
+    return reservedCollectionRefusal(sender, path, call)
+  }
   if (signIn) {
     warnRemotePrivilegeOnce(
       sender,

@@ -105,6 +105,7 @@ import { CapabilityService } from '../capability/capability.service'
 import { ConfigService } from '../config/config.service'
 import { EventBusService } from '../events/event-bus.service'
 import { LoggingService } from '../logging/logging.service'
+import { hubAddonPlacements } from '../moleculer/agent-caller-stamp.js'
 import { hubAddonService } from '../moleculer/hub-addon-service.js'
 import { MoleculerService } from '../moleculer/moleculer.service'
 import { StorageService } from '../storage/storage.service'
@@ -998,6 +999,8 @@ export class AddonRegistryService {
     }
 
     const loadedAddons = this.addonLoader.listAddons()
+    // Every manifest is read: the hub can now say which addons an agent may speak for (D1267).
+    this.moleculer.setHubAddonPlacements(() => hubAddonPlacements(this.knownDeclarations()))
 
     // Self-heal a leftover from before the installer honoured placement:
     // `@dominevo/addon-agent-ui` sat in /data/addons on the live hub dated
@@ -1738,6 +1741,20 @@ export class AddonRegistryService {
   private childIdForAddon(addonId: string): string {
     const decl = this.addonEntries.get(addonId)?.declaration
     return decl ? resolveRunnerId(decl, addonId) : addonId
+  }
+
+  /**
+   * Every manifest the hub holds, in load order: the scan's, which keeps the agent-only addons
+   * the hub never starts, overridden by the entries an install or an update refreshed since.
+   */
+  private knownDeclarations(): readonly AddonDeclaration[] {
+    const known = new Map(
+      this.addonLoader.listAddons().map(({ declaration }) => [declaration.id, declaration]),
+    )
+    for (const [addonId, { declaration }] of this.addonEntries) {
+      if (declaration !== undefined) known.set(addonId, declaration)
+    }
+    return [...known.values()]
   }
 
   /**

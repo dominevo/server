@@ -6,6 +6,10 @@
  */
 import { HubNodeRegistry, RunnerOfAddon } from '@dominevo/server/system'
 import { describe, expect, it, vi } from 'vitest'
+import {
+  agentStampRefusal,
+  type HubAddonPlacement,
+} from '../../core/moleculer/agent-caller-stamp.js'
 import { isRunnerHostedByNode } from '../../core/moleculer/runner-hosted-on-node.js'
 import { buildAgentChildUdsManifest } from '../agent-child-manifest.js'
 import { createForwardToHub } from '../forward-to-hub.js'
@@ -49,6 +53,39 @@ describe('grouped child on an agent: caller stamp verification', () => {
     const hub = hubAfterPreInitRegister()
     expect(isRunnerHostedByNode(hub, hubResolver, 'little-unraid', 'keychain')).toBe(false)
     expect(isRunnerHostedByNode(hub, hubResolver, 'amd-proxmox', 'pipeline-runner')).toBe(false)
+  })
+})
+
+describe('what the hub believes of it, by its own manifests (planning#1626)', () => {
+  const placed = (addonId: string, runsOnAgents: boolean): HubAddonPlacement => ({
+    addonId,
+    runnerId: hubResolver(addonId),
+    runsOnAgents,
+  })
+  const placements = [placed('pipeline-runner', true), placed('detection-pipeline', true)]
+
+  it('the member and the group, before the child has declared any cap', () => {
+    const hub = hubAfterPreInitRegister()
+    for (const id of ['pipeline-runner', 'detection']) {
+      expect(agentStampRefusal(hub, placements, 'little-unraid', id), id).toBeNull()
+    }
+  })
+
+  it('an agent that registers its children as nodes of their own is believed too', () => {
+    const hub = new HubNodeRegistry()
+    hub.registerNode({ nodeId: 'little-unraid/detection', addons: [] })
+    expect(agentStampRefusal(hub, placements, 'little-unraid', 'detection')).toBeNull()
+    expect(agentStampRefusal(hub, placements, 'little', 'detection')).toBe('not-registered-by-node')
+  })
+
+  it('SECURITY: one hub-only member is enough to refuse the group, not the other members', () => {
+    const hub = hubAfterPreInitRegister()
+    const mixed = [placed('pipeline-runner', true), placed('detection-pipeline', false)]
+    const refusalOf = (id: string): string | null =>
+      agentStampRefusal(hub, mixed, 'little-unraid', id)
+    expect(refusalOf('detection')).toBe('hub-only-addon')
+    expect(refusalOf('detection-pipeline')).toBe('hub-only-addon')
+    expect(refusalOf('pipeline-runner')).toBeNull()
   })
 })
 
