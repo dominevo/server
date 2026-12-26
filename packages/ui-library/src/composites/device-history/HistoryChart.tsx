@@ -7,6 +7,7 @@
  * A read that failed says so in place of the chart; a read that answered no
  * point is the empty state — never a flat zero.
  */
+
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { convertUnit } from '@dominevo/types'
 import type {
@@ -31,6 +32,7 @@ import {
   occupancyLines,
   parseCapKey,
   shiftPoints,
+  isWithheld,
   stateRow,
   type HistoryChartSpec,
   type OccupancyFilter,
@@ -105,6 +107,15 @@ export function HistoryChart({
 }: HistoryChartProps): JSX.Element {
   const t = useUiText()
   const pending = reads === null
+  if (isWithheld(spec)) {
+    return (
+      <ChartNote
+        title={spec.title}
+        message={t('uiLibrary.history.withheld', 'Only an administrator can read these values.')}
+        actions={actions}
+      />
+    )
+  }
   if (spec.type === 'states') {
     const entry = entryFor(spec.series.key, false)
     const err = failure(entry)
@@ -549,6 +560,27 @@ function ReadFailed({
 }): JSX.Element {
   const t = useUiText()
   return (
+    <ChartNote
+      title={title}
+      message={t('uiLibrary.history.readFailed', 'This history could not be read: {{error}}', {
+        error,
+      })}
+      actions={actions}
+    />
+  )
+}
+
+/** A chart's title over a sentence in place of the drawing. */
+function ChartNote({
+  title,
+  message,
+  actions,
+}: {
+  readonly title: string
+  readonly message: string
+  readonly actions?: ReactNode
+}): JSX.Element {
+  return (
     <figure className="min-w-0 m-0">
       <div className="flex items-baseline justify-between gap-2 mb-1">
         <figcaption className="text-caption uppercase tracking-wider text-foreground-subtle truncate">
@@ -556,12 +588,7 @@ function ReadFailed({
         </figcaption>
         {actions}
       </div>
-      <ChartPlaceholder
-        height="md"
-        message={t('uiLibrary.history.readFailed', 'This history could not be read: {{error}}', {
-          error,
-        })}
-      />
+      <ChartPlaceholder height="md" message={message} />
     </figure>
   )
 }

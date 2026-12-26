@@ -6,6 +6,8 @@
  */
 import {
   buildHeroModel,
+  DeviceFeature,
+  DeviceRole,
   DeviceType,
   powerMeasurement,
   projectDeviceRow,
@@ -44,6 +46,7 @@ vi.mock('../../../contexts/system-context', async (importOriginal) => ({
     deviceManager: { getBindings: { query: h.getBindings } },
     control: { setValue: { mutate: h.mutate } },
     button: { press: { mutate: h.mutate } },
+    cover: { setPosition: { mutate: h.mutate } },
     scriptRunner: { run: { mutate: h.mutate } },
     automationControl: {
       trigger: { mutate: h.mutate },
@@ -318,6 +321,67 @@ describe('the wave E rows draw the projected model, the same one the card reads'
     answer([null])
     const { container } = render(<ModelRowControl device={device({ type: DeviceType.Button })} />)
     expect(container.textContent).toBe('')
+  })
+})
+
+describe('a garage row asks before it moves (planning#1422)', () => {
+  // The position slider alone, as a row whose operator chose it shows it.
+  const garage = (role: string | null): unknown => {
+    const model = buildHeroModel({
+      device: { id: 1, type: DeviceType.Cover, role, name: 'Door', online: true },
+      caps: ['cover'],
+      features: [DeviceFeature.CoverPositionable],
+      slices: { cover: { state: 'open', position: 40, tiltPosition: null, lastChangedAt: 0 } },
+      now: 1_700_000_000_000,
+      remoteCommands: null,
+      access: { canActuate: true },
+    })
+    const slider = model.rows.flatMap((r) => r.controls).find((c) => c.kind === 'slider')
+    return { ...projectDeviceRow(model), primary: slider, extras: [] }
+  }
+  const field = (): HTMLElement => screen.getByRole('spinbutton')
+  const show = (role: string | null) => {
+    answer([garage(role)])
+    render(<ModelRowControl device={device({ type: DeviceType.Cover })} />)
+  }
+
+  it('one question for a typed number, not one for each digit; a refusal sends nothing and the value is back', async () => {
+    h.confirm.mockResolvedValueOnce(false)
+    show(DeviceRole.CoverGarage)
+    fireEvent.change(field(), { target: { value: '8' } })
+    fireEvent.change(field(), { target: { value: '80' } })
+    expect(h.confirm).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.keyDown(field(), { key: 'Enter' })
+      fireEvent.blur(field())
+    })
+    expect(h.confirm).toHaveBeenCalledOnce()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(field()).toHaveProperty('value', '40')
+  })
+
+  it('a yes sends the number once', async () => {
+    show(DeviceRole.CoverGarage)
+    fireEvent.change(field(), { target: { value: '80' } })
+    await act(async () => fireEvent.keyDown(field(), { key: 'Enter' }))
+    await waitFor(() => expect(h.mutate).toHaveBeenCalledOnce())
+    expect(lastSent()).toMatchObject({ position: 80 })
+  })
+
+  it('a step asks too', async () => {
+    h.confirm.mockResolvedValueOnce(false)
+    show(DeviceRole.CoverGate)
+    await act(async () => fireEvent.click(screen.getByLabelText('Increment')))
+    expect(h.confirm).toHaveBeenCalledOnce()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(field()).toHaveProperty('value', '40')
+  })
+
+  it('a blind moves without a question', async () => {
+    show(null)
+    fireEvent.change(field(), { target: { value: '80' } })
+    await waitFor(() => expect(h.mutate).toHaveBeenCalledOnce())
+    expect(h.confirm).not.toHaveBeenCalled()
   })
 })
 

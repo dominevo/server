@@ -4,7 +4,9 @@
  * method's role lets a person in, and the person's grants must cover the `deviceId` the call names.
  *
  * The input is where this could leak, so each shape that names a second device is tried: another
- * id, a list, the nested ids of a batch, a series key, a text id. The provider must never see them.
+ * id, a list, the nested ids of a batch, a text id. The provider must never see them. A series key
+ * made up for another device passes this check, and is the provider's to answer with nothing:
+ * `person-reads-one-device.spec.ts` in the device-history builtin.
  */
 import type { GrantItem } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'

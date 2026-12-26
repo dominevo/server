@@ -11144,7 +11144,8 @@
         "title": "All points on one time axis",
         "bands": "On / off"
       },
-      "points": "Points"
+      "points": "Points",
+      "withheld": "Only an administrator can read these values."
     },
     "consumableLevel": {
       "ok": "OK",

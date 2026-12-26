@@ -52,8 +52,12 @@ export interface HeroCardHost {
   /** The words the model does not carry, in the host's language. */
   readonly labels: HeroLabels
   readonly busy: boolean
-  /** Runs the call; `confirm` asks first. Resolves when the call settled. */
-  readonly run: (call: HeroCall, action: HeroAction | null) => void
+  /** Runs the call; `confirm` asks first, and `onCancel` is told when the answer was no. */
+  readonly run: (
+    call: HeroCall,
+    action: Pick<HeroAction, 'confirm'> | null,
+    onCancel?: () => void,
+  ) => void
   /** Opens the device's history (cycles, meals, access ...). Absent: the history utility is not drawn. */
   readonly openHistory?: () => void
 }
@@ -135,13 +139,12 @@ function SliderControl({
     served: scale.toShown(base ?? control.min),
     onCommit: (value) => {
       const snapped = snapToGrid(scale.toBase(value), control.min, control.max, control.step)
-      host.run(
-        {
-          ...control.call,
-          args: heroArgsWithValue(control.call.args, control.valueArg, snapped),
-        },
-        null,
-      )
+      const call = {
+        ...control.call,
+        args: heroArgsWithValue(control.call.args, control.valueArg, snapped),
+      }
+      if (control.confirm === undefined) host.run(call, null)
+      else host.run(call, { confirm: control.confirm }, () => drag.reset())
     },
   })
   return (

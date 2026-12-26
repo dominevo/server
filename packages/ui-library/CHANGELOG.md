@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated hooks for the icon and name of an app, and for keeping the content of a notification
 - Hooks for a film's stream: open, keep and close
+### Changed
+
+- The position and tilt sliders of a garage, a gate and a door ask before they move, on the device card and in a list row; a no sends nothing
+- A history chart whose values only an administrator can read says so
 
 ## [0.1.112] - 2026-12-25
 

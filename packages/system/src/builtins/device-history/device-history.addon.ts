@@ -43,7 +43,9 @@ import {
   type ProviderRegistration,
   type CapCaller,
   type DeviceHistorySeriesInfo,
-  ownerSinceInChain,
+  ownerInChain,
+  forbiddenError,
+  mayReadPositions,
   positionPastCut,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
@@ -95,6 +97,11 @@ function seriesFrom(series: DeviceHistorySeriesInfo, cut: number): DeviceHistory
   if (!isPositionKey(series.key)) return [series]
   if (series.lastTs < cut) return []
   return [{ ...series, firstTs: Math.max(series.firstTs, cut) }]
+}
+
+/** Not an administrator, nor an addon's own call (which has no caller). */
+function isPerson(caller: CapCaller | undefined): boolean {
+  return caller !== undefined && !caller.isAdmin
 }
 
 /** The caller the transport stamped (never in an input schema); `null` when unstamped. */
@@ -190,19 +197,20 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
   }
 
   /**
-   * From when `caller` may read the positions of a device ({@link positionPastCut}); `null` = all.
+   * What `caller` may read of the positions of a device: `false` = nothing ({@link mayReadPositions},
+   * the rule of the stays), else from when on ({@link positionPastCut}; `null` = all of them).
    * Read from the hub every time, never kept: an owner read that fails fails the query.
    */
   private async positionCut(
     deviceId: number,
     caller: CapCaller | undefined,
-  ): Promise<number | null> {
+  ): Promise<number | null | false> {
     if (caller === undefined || caller.isAdmin) return null
-    const since = await ownerSinceInChain(
+    const { ownerUserId, since } = await ownerInChain(
       (id) => this.ctx.api.deviceManager.getDevice.query({ deviceId: id }),
       deviceId,
     )
-    return positionPastCut(caller, since)
+    return mayReadPositions(caller, ownerUserId) && positionPastCut(caller, since)
   }
 
   private requireRuntime(): HistoryRuntime {
@@ -229,9 +237,13 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IDeviceHistoryProvider = {
       listSeries: async ({ deviceId, caller }) => {
-        const series = await this.requireRuntime().query.listSeries({ kind: 'device', deviceId })
+        const series = await this.requireRuntime().query.listSeries(
+          { kind: 'device', deviceId },
+          isPerson(caller),
+        )
         if (!series.some((s) => isPositionKey(s.key))) return series
         const cut = await this.positionCut(deviceId, caller)
+        if (cut === false) return series.filter((s) => !isPositionKey(s.key))
         return cut === null ? series : series.flatMap((s) => seriesFrom(s, cut))
       },
       listNodeSeries: async (input) =>
@@ -241,9 +253,11 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         }),
       query: async ({ deviceId, caller, ...window }) => {
         const cut = isPositionKey(window.key) ? await this.positionCut(deviceId, caller) : null
+        if (cut === false) throw forbiddenError('the positions of a device are read by its owner')
         return this.requireRuntime().query.query({
           ...window,
           subject: { kind: 'device', deviceId },
+          forPerson: isPerson(caller),
           ...(cut === null ? {} : { notBefore: cut }),
         })
       },

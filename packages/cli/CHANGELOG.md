@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue describes the blocks a notification can carry
 - The method catalogue has the methods that open, keep and close a film's stream
 - The API catalogue knows the `alarm` zone rule stage.
+### Changed
+
+- The API catalogue marks deviceHistory.listSeries and query as readable by a person for the devices they were granted
 
 ## [0.1.88] - 2026-12-25
 

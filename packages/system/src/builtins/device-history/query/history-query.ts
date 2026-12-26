@@ -30,6 +30,7 @@ import {
   type DeviceHistorySeriesInfo,
   type DeviceHistorySubject,
   type ReadingQuantity,
+  forbiddenError,
   historyUnitFor,
 } from '@dominevo/types'
 import type { RawPoint, RollupRow } from '../rollup/rollup-math.js'
@@ -45,6 +46,8 @@ import {
   capSeriesKey,
 } from '../capture/capture-engine.js'
 import { readPath, readUnit } from '../capture/field-path.js'
+import { isPositionKey } from '../position-series.js'
+import { declaredWords, personMaxPoints, withoutOrdinals } from './person-view.js'
 import {
   type SeriesMeaning,
   integratedEnergyPoints,
@@ -93,6 +96,8 @@ export interface QueryInput {
    * first bucket after it when an older value was held into that one.
    */
   readonly notBefore?: number
+  /** Asked by a non-administrator: see `person-view.ts`. */
+  readonly forPerson?: boolean
 }
 
 export interface QueryBefore {
@@ -194,7 +199,10 @@ export class HistoryQuery {
   }
 
   async query(asked: QueryInput): Promise<QueryOutput> {
-    const { notBefore } = asked
+    const { notBefore, forPerson = false } = asked
+    if (forPerson && this.isFreeText(asked.key)) {
+      throw forbiddenError('the words of this series are for administrators')
+    }
     if (notBefore !== undefined && asked.to < notBefore) {
       const resolution = asked.resolution === 'auto' ? 'raw' : asked.resolution
       return { resolution, series: [], truncated: false }
@@ -202,15 +210,15 @@ export class HistoryQuery {
     const input: QueryInput =
       notBefore === undefined ? asked : { ...asked, from: Math.max(asked.from, notBefore) }
     if (input.key === DEVICE_HISTORY_ENERGY_KEY) return this.queryEnergy(input)
-    const { registry } = this.deps
     const wanted = this.seriesOf(input)
-    const metric = registry.metric(input.key)
+    const metric = this.deps.registry.metric(input.key)
+    const hidesOrdinals = forPerson && metric?.kind === 'enum' && this.declared(input.key) === null
     const meaning: SeriesMeaning = {
       kind: metric?.kind ?? 'gauge',
       values: metric?.values ?? null,
     }
     const { chosen, reads } = await this.choose(
-      input,
+      forPerson ? { ...input, maxPoints: personMaxPoints(input.maxPoints, wanted.length) } : input,
       wanted,
       metric?.ingest === 'buckets',
       metric?.rollup === 'none',
@@ -229,7 +237,12 @@ export class HistoryQuery {
               meaning,
               before?.value ?? null,
             )
-      series.push({ scope: s.scope, before, points, derivedFrom: null })
+      series.push({
+        scope: s.scope,
+        before: before !== null && hidesOrdinals ? { ...before, value: null } : before,
+        points: hidesOrdinals ? withoutOrdinals(points) : points,
+        derivedFrom: null,
+      })
     }
     return {
       resolution: chosen,
@@ -399,7 +412,10 @@ export class HistoryQuery {
 
   // ── listSeries ─────────────────────────────────────────────────────
 
-  async listSeries(subject: DeviceHistorySubject): Promise<readonly DeviceHistorySeriesInfo[]> {
+  async listSeries(
+    subject: DeviceHistorySubject,
+    forPerson = false,
+  ): Promise<readonly DeviceHistorySeriesInfo[]> {
     const { registry } = this.deps
     const slices: SliceCache = new Map()
     const infos: DeviceHistorySeriesInfo[] = []
@@ -418,7 +434,8 @@ export class HistoryQuery {
         unit: named !== null ? named.unit : await this.unitOf(subject, s, metric.unit, slices),
         displayName: named !== null ? `${named.label} · ${metric.displayName}` : metric.displayName,
         source: metric.source,
-        values: metric.kind === 'enum' ? (metric.values ?? []) : null,
+        values: metric.kind === 'enum' ? this.wordsOf(s.key, metric.values ?? [], forPerson) : null,
+        ...(forPerson && this.isFreeText(s.key) ? { wordsWithheld: true } : {}),
         firstTs: s.firstTs,
         lastTs: s.lastTs,
       })
@@ -509,6 +526,28 @@ export class HistoryQuery {
     const run = read === undefined ? Promise.resolve(null) : read(deviceId).catch(() => null)
     this.quantities.set(deviceId, run)
     return run
+  }
+
+  private wordsOf(
+    key: string,
+    learned: readonly string[],
+    forPerson: boolean,
+  ): readonly string[] | null {
+    return forPerson ? declaredWords(learned, this.declared(key)) : learned
+  }
+
+  /** The values the capability declares for an `enum` key; `null` when it declares none. */
+  private declared(key: string): readonly string[] | null {
+    return (this.itemFields.get(key)?.spec ?? this.specOf(key))?.values ?? null
+  }
+
+  /**
+   * An `enum` key with no declared list holds whatever a device wrote. The words of a position are
+   * the names of places, read by the owner of the device alone, who may have them.
+   */
+  private isFreeText(key: string): boolean {
+    const isEnum = this.deps.registry.metric(key)?.kind === 'enum'
+    return isEnum && this.declared(key) === null && !isPositionKey(key)
   }
 
   private readonly quantities = new Map<number, Promise<ReadingQuantity | null>>()

@@ -6,7 +6,7 @@
  * the single charts.
  */
 import type { DeviceHistorySeriesInfo } from '@dominevo/types'
-import type { HistoryChartSpec } from './history-model'
+import { type HistoryChartSpec, isWithheld } from './history-model'
 
 type LinesSpec = Extract<HistoryChartSpec, { type: 'lines' }>
 type StatesSpec = Extract<HistoryChartSpec, { type: 'states' }>
@@ -42,6 +42,8 @@ export function historyLanes(
   const bands: StatesSpec[] = []
   const seen = new Set<string>()
   for (const chart of charts) {
+    // Its own card says why it is not drawn.
+    if (isWithheld(chart)) continue
     if (chart.type === 'states') {
       if (!seen.has(`${chart.series.key}|${chart.series.scope}`)) {
         seen.add(`${chart.series.key}|${chart.series.scope}`)

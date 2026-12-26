@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
 - The device page is told the device's faults and since when it is offline; a time that is not known is left out
 - Opening or closing a garage, a gate or a door from its device page asks for a confirmation first
+- A person who is not an administrator no longer sees, in a device's history, words learned from other devices; places and presence are shown to their owner and administrators only, and free text to administrators only.
 
 ## [0.1.220] - 2026-12-25
 

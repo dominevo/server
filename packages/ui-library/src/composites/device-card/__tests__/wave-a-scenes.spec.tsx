@@ -6,8 +6,9 @@ import {
   FanOscillationAxisSchema,
   type FanPresetApplyResult,
 } from '@dominevo/types'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmDialogProvider } from '../../confirm-dialog'
 import { offline } from '../__fixtures__/common'
 import { coverFixtures } from '../__fixtures__/cover'
 import { fanFixtures, heroAxis } from '../__fixtures__/fan'
@@ -116,6 +117,43 @@ describe('cover card', () => {
     expect(actions.onOpen).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(actions.onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the slat button', () => fireEvent.click(screen.getByTestId('dc-cover-slats-open')), 45],
+    [
+      'the slat slider',
+      () => {
+        fireEvent.change(screen.getByTestId('dc-cover-tilt'), { target: { value: '80' } })
+        fireEvent.pointerUp(screen.getByTestId('dc-cover-tilt'))
+      },
+      80,
+    ],
+  ] as const)('%s of a garage asks: a no sends nothing and the real tilt is back', async (_name, move, asked) => {
+    const actions = coverActions()
+    const show = () =>
+      render(
+        <ConfirmDialogProvider>
+          <CoverCard model={{ ...cover('garage'), tilt: 30 }} actions={actions} />
+        </ConfirmDialogProvider>,
+      )
+    const answer = async (name: string) =>
+      act(async () => fireEvent.click(await screen.findByRole('button', { name })))
+    show()
+    move()
+    await answer('Cancel')
+    expect(actions.onTilt).not.toHaveBeenCalled()
+    expect(screen.getByTestId('dc-cover-tilt')).toHaveProperty('value', '30')
+    move()
+    await answer('Run')
+    expect(actions.onTilt).toHaveBeenCalledOnce()
+    expect(actions.onTilt).toHaveBeenCalledWith(asked)
+  })
+
+  it('offers no tilt of a garage where nothing can ask', () => {
+    render(<CoverCard model={{ ...cover('garage'), tilt: 30 }} actions={coverActions()} />)
+    expect(screen.queryByTestId('dc-cover-tilt')).toBeNull()
+    expect(screen.queryByTestId('dc-cover-slats-open')).toBeNull()
   })
 
   it('opens a cover that needs no confirmation with one press on its main button', () => {

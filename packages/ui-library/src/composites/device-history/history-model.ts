@@ -276,12 +276,17 @@ export function groupDeviceSeries(
 
 // ── Reads → chart data ──────────────────────────────────────────────────
 
+/** A series whose words the hub keeps for administrators: it is named, never read. */
+export function isWithheld(chart: HistoryChartSpec): boolean {
+  return chart.type === 'states' && chart.series.wordsWithheld === true
+}
+
 /** The unique keys a set of charts reads (one `queryMany` item each: every scope comes back). */
 export function chartKeys(charts: readonly HistoryChartSpec[]): readonly string[] {
   const keys = new Set<string>()
   for (const c of charts) {
     if (c.type === 'lines' || c.type === 'occupancy') for (const s of c.series) keys.add(s.key)
-    else keys.add(c.series.key)
+    else if (!isWithheld(c)) keys.add(c.series.key)
   }
   return [...keys]
 }
@@ -367,11 +372,14 @@ export function stateRow(
   readonly totals: ReadonlyMap<string, number>
   readonly states: readonly string[]
 } {
-  const states = info.kind === 'boolean' ? BOOLEAN_STATES : (info.values ?? [])
+  const listed =
+    info.kind === 'boolean' ? BOOLEAN_STATES : (info.values?.filter((v) => v !== '') ?? null)
   const s = seriesOf(result, info.scope)
   const nameOf = (p: DeviceHistoryQueryPoint): string | null =>
     info.kind === 'boolean' ? (p.last === null ? null : p.last >= 0.5 ? 'true' : 'false') : p.state
-  if (result === undefined || s === undefined) return { segments: [], totals: new Map(), states }
+  if (result === undefined || s === undefined) {
+    return { segments: [], totals: new Map(), states: listed ?? [] }
+  }
   const beforeState =
     s.before === null
       ? null
@@ -390,7 +398,7 @@ export function stateRow(
       if (seg.state !== null)
         totals.set(seg.state, (totals.get(seg.state) ?? 0) + (seg.to - seg.from))
     }
-    return { segments, totals, states }
+    return { segments, totals, states: listed ?? [...totals.keys()] }
   }
   const bucketMs = RESOLUTION_BUCKET_MS[result.resolution]
   const totals = new Map<string, number>()
@@ -416,7 +424,11 @@ export function stateRow(
       segments.push({ from: start, to: end, state: dominant })
     }
   }
-  return { segments: segments.filter((x) => x.state !== null), totals, states }
+  return {
+    segments: segments.filter((x) => x.state !== null),
+    totals,
+    states: listed ?? [...totals.keys()],
+  }
 }
 
 function bucketStates(

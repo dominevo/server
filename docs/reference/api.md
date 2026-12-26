@@ -3120,15 +3120,15 @@
 
 ### `device-history` → `deviceHistory.*`
 
-- **Source:** `packages/types/src/capabilities/device-history.cap.ts:336`
+- **Source:** `packages/types/src/capabilities/device-history.cap.ts:350`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceHistoryProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| listSeries | `deviceHistory.listSeries` | query | protected | `{ deviceId: number }` | `({ key: string; scope: string; kind: DeviceHistoryKindSchema; unit: string \| null; displayName: string; source: "cap" \| "addon" \| "derived"; values: string[] \| null; firstTs: number; lastTs: number })[]` |
-| listNodeSeries | `deviceHistory.listNodeSeries` | query | admin | `{ forNodeId: string }` | `({ key: string; scope: string; kind: DeviceHistoryKindSchema; unit: string \| null; displayName: string; source: "cap" \| "addon" \| "derived"; values: string[] \| null; firstTs: number; lastTs: number })[]` |
+| listSeries | `deviceHistory.listSeries` | query | protected | `{ deviceId: number }` | `({ key: string; scope: string; kind: DeviceHistoryKindSchema; unit: string \| null; displayName: string; source: "cap" \| "addon" \| "derived"; values: string[] \| null; wordsWithheld?: true; firstTs: number; lastTs: number })[]` |
+| listNodeSeries | `deviceHistory.listNodeSeries` | query | admin | `{ forNodeId: string }` | `({ key: string; scope: string; kind: DeviceHistoryKindSchema; unit: string \| null; displayName: string; source: "cap" \| "addon" \| "derived"; values: string[] \| null; wordsWithheld?: true; firstTs: number; lastTs: number })[]` |
 | query | `deviceHistory.query` | query | protected | `{ deviceId: number; key: string; scope?: string; from: number; to: number; resolution?: DeviceHistoryResolutionSchema \| "auto" = "auto"; maxPoints?: number = 1000 }` | `{ resolution: DeviceHistoryResolutionSchema; series: ({ scope: string; before: { t: number; value: number \| null; state: string \| null } \| null; points: ({ t: number; samples: number; mean: number \| null; twMean: number \| null; min: number; max: number; last: number \| null; delta: number \| null; state: string \| null; states: Record<string, number> \| null })[]; derivedFrom: string \| null })[]; truncated: boolean }` |
 | queryNode | `deviceHistory.queryNode` | query | admin | `{ forNodeId: string; key: string; scope?: string; from: number; to: number; resolution?: DeviceHistoryResolutionSchema \| "auto" = "auto"; maxPoints?: number = 1000 }` | `{ resolution: DeviceHistoryResolutionSchema; series: ({ scope: string; before: { t: number; value: number \| null; state: string \| null } \| null; points: ({ t: number; samples: number; mean: number \| null; twMean: number \| null; min: number; max: number; last: number \| null; delta: number \| null; state: string \| null; states: Record<string, number> \| null })[]; derivedFrom: string \| null })[]; truncated: boolean }` |
 | queryMany | `deviceHistory.queryMany` | query | admin | `{ items: ({ deviceId: number; key: string; scope?: string } \| { forNodeId: string; key: string; scope?: string })[]; from: number; to: number; resolution?: DeviceHistoryResolutionSchema \| "auto" = "auto"; maxPoints?: number = 1000 }` | `{ results: ({ ok: true; result: { resolution: DeviceHistoryResolutionSchema; series: ({ scope: string; before: {…} \| null; points: {…}[]; derivedFrom: string \| null })[]; truncated: boolean } } \| { ok: false; error: string })[] }` |
