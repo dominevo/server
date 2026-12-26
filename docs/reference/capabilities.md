@@ -244,7 +244,7 @@ Singleton or collection providers, addressed without a device.
 | `nodes` | 15 | — | — | — | — | — |
 | `notification-answers` | 1 | — | — | — | — | `media-library` |
 | `notification-audience` | 1 | — | — | — | — | `media-library` |
-| `notification-groups` | 11 | — | — | — | — | `core-notifier` |
+| `notification-groups` | 15 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
 | `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |

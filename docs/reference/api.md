@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**265 capabilities · 1995 methods.**
+**265 capabilities · 1999 methods.**
 
 ## Method index
 
@@ -1141,6 +1141,10 @@
 | `notificationGroups.setImage` | mutation | protected | notification-groups |
 | `notificationGroups.setImageCrop` | mutation | protected | notification-groups |
 | `notificationGroups.clearImage` | mutation | protected | notification-groups |
+| `notificationGroups.listOwn` | query | protected | notification-groups |
+| `notificationGroups.createOwn` | mutation | protected | notification-groups |
+| `notificationGroups.updateOwn` | mutation | protected | notification-groups |
+| `notificationGroups.deleteOwn` | mutation | protected | notification-groups |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
@@ -4885,7 +4889,7 @@
 
 ### `notification-groups` → `notificationGroups.*`
 
-- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:60`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationGroupsProvider`
@@ -4903,6 +4907,10 @@
 | setImage | `notificationGroups.setImage` | mutation | protected | `{ groupId: string; artifactId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
 | setImageCrop | `notificationGroups.setImageCrop` | mutation | protected | `{ groupId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
 | clearImage | `notificationGroups.clearImage` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupImageSetResultSchema` |
+| listOwn | `notificationGroups.listOwn` | query | protected | `{}` | `{ groups: OwnGroupSchema[] }` |
+| createOwn | `notificationGroups.createOwn` | mutation | protected | `CreateOwnGroupInputSchema` | `{ id: string }` |
+| updateOwn | `notificationGroups.updateOwn` | mutation | protected | `UpdateOwnGroupInputSchema` | `{ ok: true }` |
+| deleteOwn | `notificationGroups.deleteOwn` | mutation | protected | `OwnGroupRefSchema` | `{ ok: true }` |
 
 ### `notification-output` → `notificationOutput.*`
 

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1720 shared schemas.**
+**1727 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2266,6 +2266,11 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `kind`: `string`
 - `name`: `string`
 - `enabled`: `boolean`
+
+### `CreateOwnGroupInputSchema`
+
+- `name`: `string`
+- `settings`: `OwnGroupSettingsSchema`
 
 ### `CreateUserInputSchema`
 
@@ -8174,6 +8179,10 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 - `image?`: `ArtifactImageRefSchema`
 - `color`: `string`
 
+### `NotificationFieldSchema`
+
+Enum: `"title" \| "body" \| "attachments" \| "actions" \| "priority" \| "sound" \| "clickUrl"`
+
 ### `NotificationFormatSchema`
 
 Enum: `"text" \| "markdown" \| "html"`
@@ -8563,6 +8572,39 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `id`: `string`
 - `text`: `string`
 - `position`: `OsdVirtualAnchorEnum`
+
+### `OwnGroupMemberInputSchema`
+
+- `targetId`: `string`
+- `enabled?`: `boolean`
+- `when?`: `{ kind: "always" } \| { kind: "schedule"; schedule: { windows: ({ days: number[]; startMinute: number; endMinute: number; between?: {…} })[]; timezone?: string; invert?: boolean; modes?: { season?: "summer" \| "winter"; holiday?: boolean } } } \| { kind: "alarm"; deviceId: number; states: AlarmStateSchema[] }`
+- `fields?`: `NotificationFieldSchema[]`
+- `templates?`: `{ title?: string; body?: string }`
+- `minPriority?`: `number`
+- `throttleSec?`: `number`
+- `onlyIfUndelivered?`: `string[]`
+
+### `OwnGroupRefSchema`
+
+- `groupId`: `string`
+
+### `OwnGroupSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `glyph`: `NotificationGlyphSchema \| null`
+- `color`: `string \| null`
+- `image`: `{ artifactId: string; original: { artifactId: string; crop: { x: number; y: number; size: number } } } \| null`
+- `members`: `({ targetId: string; enabled?: boolean; when?: { kind: "always" } \| { kind: "schedule"; schedule: NcScheduleSchema } \| { kind: "alarm"; deviceId: number; states: AlarmStateSchema[] }; fields?: NotificationFieldSchema[]; templates?: { title?: string; body?: string }; minPriority?: number; throttleSec?: number; onlyIfUndelivered?: string[] })[]`
+- `hasAppMember?`: `boolean`
+- `hasMagicCode?`: `boolean`
+
+### `OwnGroupSettingsSchema`
+
+- `glyph?`: `NotificationGlyphSchema \| null`
+- `color?`: `string \| null`
+- `members?`: `OwnGroupMemberInputSchema[]`
 
 ### `OwnTileChoiceEntrySchema`
 
@@ -11970,6 +12012,12 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `name?`: `string`
 - `enabled?`: `boolean`
 - `info?`: `Record<string, unknown>`
+
+### `UpdateOwnGroupInputSchema`
+
+- `groupId`: `string`
+- `name?`: `string`
+- `settings`: `OwnGroupSettingsSchema`
 
 ### `UpdateStatusSchema`
 

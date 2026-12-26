@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+- New methods for a person's own notification groups (listOwn, createOwn, updateOwn, deleteOwn)
 
 ## [0.1.150] - 2026-12-25
 

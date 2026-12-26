@@ -22,6 +22,7 @@ import { createGroupNotificationOutputProvider } from '../group-notification-out
 import { groupPostRecordKinds } from '../group-post-records.js'
 import { GroupPostStore } from '../group-post-store.js'
 import { createNotificationGroupsProvider } from '../group-posts-provider.js'
+import { NO_OWN_GROUPS } from './support/no-own-groups.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
 import type { GroupImageService } from '../group-image.js'
 
@@ -130,6 +131,7 @@ async function setup(
       text: (left: number) => `and ${left} more`,
       closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
+    own: NO_OWN_GROUPS,
     ownerActive: async () => true,
     groups: store,
     deliver:

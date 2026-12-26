@@ -32,6 +32,7 @@ import { createGroupNotificationOutputProvider } from '../group-notification-out
 import { groupPostRecordKinds } from '../group-post-records.js'
 import { GroupPostStore } from '../group-post-store.js'
 import { createNotificationGroupsProvider } from '../group-posts-provider.js'
+import { NO_OWN_GROUPS } from './support/no-own-groups.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
 import { MemberLedger } from '../member-ledger.js'
 import type { GroupImageService } from '../group-image.js'
@@ -154,6 +155,7 @@ async function world(options: WorldOptions = {}) {
       text: (left: number) => `and ${left} more`,
       closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
+    own: NO_OWN_GROUPS,
     groups: store,
     deliver: output.deliver,
     posts: GroupPostStore.of(memory.records),

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1995 method paths across 265 capabilities.
+ * Coverage: 1999 method paths across 265 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1148,8 +1148,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationAnswers.deliver': { capName: "notification-answers", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationAudience.whoMaySee': { capName: "notification-audience", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationGroups.clearImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
+  'notificationGroups.createOwn': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'notificationGroups.deleteOwn': { capName: "notification-groups", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.history': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.importImageUrl': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'notificationGroups.listOwn': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.post': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.presets': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.requestImageUpload': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
@@ -1158,6 +1161,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationGroups.rotateMagicCode': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.setImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationGroups.setImageCrop': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'notificationGroups.updateOwn': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationOutput.discoverTargets': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationOutput.listTargetKinds': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'notificationOutput.probeTargetConfig': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,

@@ -315,6 +315,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification to a group keeps its whole text when the drawn list would cut a word or leave out a row
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
 - A notification group says to its owner and to administrators whether it has a code for outside senders, without revealing the code
+- People who are not administrators can create, change and delete their own notification groups: only with their own notifiers, up to 50, and never somebody else's
 
 ### Removed
 

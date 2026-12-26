@@ -46,6 +46,7 @@ import {
 import { readMemberKinds } from './member-kinds.js'
 import { memberKindsSource } from './member-kinds-source.js'
 import { MemberLedger } from './member-ledger.js'
+import { createOwnGroups, registeredGroupDoor } from './own-groups.js'
 
 export class CoreNotifierAddon extends BaseAddon {
   readonly id: string = NOTIFIER_GROUP_ADDON_ID
@@ -130,6 +131,11 @@ export class CoreNotifierAddon extends BaseAddon {
       groups: store,
       images,
       codes,
+      own: createOwnGroups({
+        groups: store,
+        door: () => registeredGroupDoor(this.ctx.kernel.capabilityRegistry),
+        logger,
+      }),
       artifacts: {
         importUrl: (input) => api.artifacts.importUrl.mutate(input),
         setOwned: (input) => api.artifacts.setOwned.mutate(input),

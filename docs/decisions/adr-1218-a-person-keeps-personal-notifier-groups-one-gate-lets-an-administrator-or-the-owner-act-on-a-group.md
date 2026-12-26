@@ -68,3 +68,26 @@ user. An administrator's token narrower than the whole scope no longer posts to 
 - **A disabled owner is a deleted owner for posting.** The check is "in the directory and not disabled" (`group-owner-standing.ts`): a token or magic-code post to their group is refused `not-found`, and the group stays listed for administrators. **A post is allowed when the user directory cannot be read** (D49: a failed read never disables a group).
 - **Notification rules are not covered by that check.** A notification rule that targets a group of a deleted or disabled owner still delivers; only posts through the group's own post path (token, magic code) stop. This is unchanged and deliberate here.
 - **A hand-over counts the NEW owner's slots.** An administrator naming another owner on an update runs the 50-group check for that owner inside that owner's chain, the one creates use, so a hand-over and a create cannot both take the last slot (`limit-reached`).
+
+## Amendment: a person's own methods (2026-12-26)
+
+`integration-instances` became administrators only as a whole, so a person could no longer reach their
+own groups through it. Opening it again for one holder was rejected: its input is a free form (`values`
+of any key) and its reads span every addon's instances, so each new holder would have to be proved safe
+for everybody who can sign in. Instead `notification-groups` has `listOwn`, `createOwn`, `updateOwn` and
+`deleteOwn`, at the baseline tier, with a closed input.
+
+- **They act for a person only.** The person is the caller the router stamped. A token, a device
+  credential, a share link and a call with nobody behind it are refused, also when the token reaches the
+  capability by its own scope. A token of an administrator that holds the whole scope looks like that
+  administrator's session to an addon, and passes.
+- **An administrator is served as a person.** The call goes on without their administrator standing: a
+  group made here is personal, and their own unmarked groups are refused like somebody else's.
+- **The member rule is the one above**, unchanged and in the same place (`guardGroupWrites`): only the
+  person's own targets. So are the limit of 50 and the owner stamp.
+- **A member that follows the alarm is not a person's to add.** Whether it was sent tells the state of a
+  panel nobody checked they may see. A stored one stays while its row comes back unchanged.
+- **The write goes through the registered door**, asked of the hub's registry, so the registry row, the
+  link guard and the events of a create and a delete happen as for an administrator.
+
+Enforced by `own-groups.spec.ts` and `own-notification-groups.router.spec.ts` (the live router).

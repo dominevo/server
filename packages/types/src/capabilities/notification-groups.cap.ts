@@ -11,6 +11,12 @@ import {
 } from '../notification/group-posts.js'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import { GroupImageCropSchema } from '../notification/notifier-group.js'
+import {
+  CreateOwnGroupInputSchema,
+  OwnGroupRefSchema,
+  OwnGroupSchema,
+  UpdateOwnGroupInputSchema,
+} from '../notification/own-groups.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
@@ -166,6 +172,49 @@ export const notificationGroupsCapability = {
       role: 'baseline',
       auth: 'protected',
       kind: 'mutation',
+      caller: 'required',
+    }),
+    /**
+     * The caller's OWN personal groups, with their members and look.
+     *
+     * planning#1600: the four `*Own` methods are for a PERSON who
+     * signed in, administrator or not: a token, a device credential and a share link are refused,
+     * and so is a call that carries nobody. The person is the call's own, never a field of the input.
+     */
+    listOwn: method(z.object({}), z.object({ groups: z.array(OwnGroupSchema) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /**
+     * Create a personal group of the caller. Refused `setting-refused` when the input carries
+     * anything but a name, a glyph, a colour and members, `member-not-owned` for a member that is
+     * not the caller's own notifier, `limit-reached` at the most groups one person may have.
+     */
+    createOwn: method(CreateOwnGroupInputSchema, z.object({ id: z.string().min(1) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /**
+     * Change a personal group of the caller: its name, glyph, colour and members, never its owner,
+     * scope or kind. `not-allowed` for a group that is not theirs and for one that does not exist.
+     */
+    updateOwn: method(UpdateOwnGroupInputSchema, z.object({ ok: z.literal(true) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /** Delete a personal group of the caller, its image and its code with it. Refused like `updateOwn`. */
+    deleteOwn: method(OwnGroupRefSchema, z.object({ ok: z.literal(true) }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'delete',
       caller: 'required',
     }),
   },

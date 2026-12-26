@@ -5145,6 +5145,7 @@ export {
 } from './notification-own-history.cap.js'
 export * from '../notification/face.js'
 export * from '../notification/group-posts.js'
+export * from '../notification/own-groups.js'
 export * from '../notification/mute.js'
 export * from '../notification/category.js'
 // ── Dashboards ──────────────────────────────────────────────────────
