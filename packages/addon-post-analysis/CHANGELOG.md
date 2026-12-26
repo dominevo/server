@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A camera can keep part of its picture out of the alarm: a detection in an excluded alarm zone triggers nothing, and it triggers as soon as the subject walks out.
+- Notifications app: a group shows its own picture, notifications you scroll past are marked read, the list remembers compact or expanded, and a notification whose text was removed says so
+- The History of the Notifications app has two named views, compact (one block per day) and expanded (every photo, GIF, clip and sound of a notification on its card, full width), chosen in the header; the filters open from a button in the search field
+- Notifications app: pull the History down to refresh it; it also refreshes when you come back after a while. The app's own Refresh entry is gone, the viewer's menu already has Reload.
+- The History of the Notifications app has a third view, a timeline: the time and a dot on the day's line beside each notification, with its picture when it has one
+- Notifications app: a new group can start from a template, a group can have its own picture (from a file or a web address, framed by dragging and zooming), and its page has Send from outside: the group's code, examples to copy and a test
+- Notifications app: only what stayed in view is marked read, not what a fast scroll passed; Cancel stops a group picture on its way; a group's outside code is read only when you ask to see or copy it
+- Notifications app: a group deleted or created after you left its page no longer closes the group you opened since, and a picture you are choosing while the group is created is kept
 
 ## [0.1.98] - 2026-12-25
 
@@ -42,15 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications of addons are no longer held or lost when the list of installed addons does not answer.
 - The logs no longer write the name an addon gave to a notification about something not everybody may see
 - An addon that a node received with its server update is no longer announced as available, and an available addon in a grouped notification names its node (#1580)
-### Changed
-
-- Notifications app: a group shows its own picture, notifications you scroll past are marked read, the list remembers compact or expanded, and a notification whose text was removed says so
-- The History of the Notifications app has two named views, compact (one block per day) and expanded (every photo, GIF, clip and sound of a notification on its card, full width), chosen in the header; the filters open from a button in the search field
-- Notifications app: pull the History down to refresh it; it also refreshes when you come back after a while. The app's own Refresh entry is gone, the viewer's menu already has Reload.
-- The History of the Notifications app has a third view, a timeline: the time and a dot on the day's line beside each notification, with its picture when it has one
-- Notifications app: a new group can start from a template, a group can have its own picture (from a file or a web address, framed by dragging and zooming), and its page has Send from outside: the group's code, examples to copy and a test
-- Notifications app: only what stayed in view is marked read, not what a fast scroll passed; Cancel stops a group picture on its way; a group's outside code is read only when you ask to see or copy it
-- Notifications app: a group deleted or created after you left its page no longer closes the group you opened since, and a picture you are choosing while the group is created is kept
 
 ## [0.1.95] - 2026-12-25
 
