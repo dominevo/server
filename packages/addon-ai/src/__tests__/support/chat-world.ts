@@ -6,7 +6,9 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
+  AI_ASSIST_FEATURE,
   CALLER_DEVICE_BINDING_HEADER,
+  CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
 } from '@dominevo/types'
@@ -50,6 +52,12 @@ export interface ChatWorld {
 }
 
 export const personHeaders = (userId: string): Record<string, string> => ({
+  [CALLER_USER_ID_HEADER]: userId,
+  [CALLER_IS_ADMIN_HEADER]: '0',
+  [CALLER_FEATURE_HEADER]: AI_ASSIST_FEATURE,
+})
+/** A token made by this user: the hub names the user and no feature. */
+export const tokenHeaders = (userId: string): Record<string, string> => ({
   [CALLER_USER_ID_HEADER]: userId,
   [CALLER_IS_ADMIN_HEADER]: '0',
 })

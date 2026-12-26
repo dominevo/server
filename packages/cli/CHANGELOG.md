@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The built-in list of hub methods knows the state of the default AI models
+
 ## [0.1.92] - 2026-12-26
 
 ### Changed
 
 - The API catalogue knows the list a notification carries to a notifier
-- The built-in list of hub methods knows the state of the default AI models
 
 ## [0.1.91] - 2026-12-26
 

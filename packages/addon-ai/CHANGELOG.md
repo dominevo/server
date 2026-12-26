@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An AI profile left without a provider by an old version is linked again at the start when exactly one saved provider is the same connection and no key is involved
 - People can hold a conversation with the hub's model from an app: the answer arrives as it is written, stops when the person stops it or leaves, follows the same permission, consent and limits as the other requests, and nothing of it is stored or logged; text only, and not for models that run on a node
 - Test chat: a provider that fails in the middle of an answer is shown as an error, not as a short answer, and a stalled answer is told to stop
+- Apps for people: a request that is stopped, cut or fails without a reported token count now counts the most it could have written against the person's day, and one that never reached the model counts nothing
 
 ## [0.1.7] - 2026-12-24
 

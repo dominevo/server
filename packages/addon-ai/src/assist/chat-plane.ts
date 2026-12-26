@@ -2,9 +2,10 @@
  * `POST /addon/ai/chat` — a conversation with the hub's model, one line of the answer at a time
  * (planning#1563).
  *
- * The hub admits only people who hold the `ai.assist` feature (the plane declares it) and says who
- * is asking in headers it alone writes. The handler decides nothing about the model: it reads the
- * request, hands it to the runner every other `ai-assist` run goes through, and writes what comes.
+ * The hub refuses a person without the `ai.assist` feature (the plane declares it), in its own words,
+ * and says who is asking and whether a person holds it in headers it alone writes. The handler refuses
+ * a token by them. It decides nothing about the model: it reads the request, hands it to the runner
+ * every other `ai-assist` run goes through, and writes what comes.
  *
  * A refusal that comes before the answer is one JSON object: on 401, 403, 413 and 429 as the body,
  * otherwise as the one line of a 200. Nothing a person wrote is logged, not even in part.
@@ -77,21 +78,23 @@ function startLines(res: ServerResponse): void {
 }
 
 /**
- * The person as the runner's gate reads one. The feature is not asked again: the hub admitted this
- * request by it. What the hub cannot refuse here is a credential that is not a person's own.
+ * The person as the runner's gate reads one: the feature is what the HUB says this session holds.
+ * The hub's own gate is not enough, because it also admits a token scoped to an addon's routes, and
+ * `ai-assist` serves no token.
  */
 function capCallerOf(caller: Extract<DataPlaneCaller, { kind: 'person' }>): CapCaller {
   return {
     userId: caller.userId,
     isAdmin: caller.isAdmin,
-    features: [AI_ASSIST_FEATURE],
+    features: caller.feature === null ? [] : [caller.feature],
     ...(caller.deviceBinding !== null ? { deviceBinding: caller.deviceBinding } : {}),
   }
 }
 
 /**
  * How the plane is served. `feature`: the hub lets in administrators and people who hold
- * `ai.assist`, the same people `ai-assist` serves (`access: 'viewer'` would let in everybody who can
+ * `ai.assist`, the people `ai-assist` serves, and a token on the addon's routes, which the handler
+ * refuses (`access: 'viewer'` would let in everybody who can
  * sign in, and tell the handler nothing about features). No opt-in for a share link or a device.
  */
 export function chatPlaneOptions(deps: ChatPlaneDeps): AddonDataPlaneServeOptions {
@@ -190,7 +193,7 @@ export function createChatPlaneHandler(deps: ChatPlaneDeps): DataPlaneHandler {
     }
     const caller = capCallerOf(asking)
     if (!mayUse(caller)) {
-      logger.warn('ai chat refused: a device credential', {
+      logger.warn('ai chat refused: a token, or a device credential', {
         ...(caller.deviceBinding !== undefined ? { tags: { deviceId: caller.deviceBinding } } : {}),
         meta: { userId: caller.userId },
       })

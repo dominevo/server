@@ -41,7 +41,7 @@ commits. A generated page may not.
 | Storage, retention and backup | 145 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md`, +65 more, 11 ADRs | 2026-11-02 | ⚠️ |
 | Secrets and the keychain | 30 | `architecture/secrets-keychain.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md`, +28 more, 5 ADRs | 2026-12-23 | ✅ |
 | Auth, scopes and method tiers | 152 | `architecture/authentication.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +56 more, 3 ADRs | 2026-10-21 | ⚠️ |
-| The hub API surface | 217 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +142 more, 18 ADRs | 2026-12-23 | ⚠️ |
+| The hub API surface | 217 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +143 more, 18 ADRs | 2026-12-23 | ⚠️ |
 | Shared types, schemas and enums | 139 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/windows-agent.md`, +52 more, 5 ADRs | 2026-12-23 | ⚠️ |
 | Update, release, OTA and agent delivery | 79 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +40 more, 10 ADRs | 2026-12-07 | ✅ |
 | Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 423 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +65 more, 20 ADRs | 2026-11-26 | ⚠️ |
@@ -225,8 +225,8 @@ The Fastify + tRPC server itself: routers, HTTP routes, the event bus wiring and
 
 - **Owner doc**: — none
 - **Code**: `server/backend/src/api/**`, `server/backend/src/core/app-links/**`, `server/backend/src/core/addon/**`, `server/backend/src/core/addon-bridge/**`, `server/backend/src/core/addon-pages/**`, `server/backend/src/core/addon-widgets/**`, `server/backend/src/core/config/**`, `server/backend/src/core/events/**`, `server/backend/src/core/feature/**`, `server/backend/src/core/lifecycle/**`, `server/backend/src/core/repl/**`, `server/backend/src/core/*.ts`, `server/backend/src/*.ts`, `server/backend/src/server-root/**`, `packages/system/src/http/**`, `packages/system/src/events/**`, `packages/system/src/repl/**`, `packages/system/src/download/**`
-- **Files**: 217 (128 claimed by some document)
-- **Uncovered**: `server/backend/src/core/addon` (22), `server/backend/src/api/core` (17), `server/backend/src` (12), `server/backend/src/api/trpc` (9), `server/backend/src/api` (8), `server/backend/src/api/data-plane` (4), +13 more directories
+- **Files**: 217 (129 claimed by some document)
+- **Uncovered**: `server/backend/src/core/addon` (22), `server/backend/src/api/core` (17), `server/backend/src` (12), `server/backend/src/api/trpc` (9), `server/backend/src/api` (8), `server/backend/src/api/data-plane` (3), +13 more directories
 
 ### ⚠️ Shared types, schemas and enums
 

@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An addon's own route that asks for a feature is told whether the caller is a person who holds it, so it can refuse an access token
+- An app can see whether the hub's model holds a conversation, with its limits and where the text goes; the default AI models carry the reason one of them does not work
+
 ## [0.1.154] - 2026-12-26
 
 ### Changed
 
 - A notification that carries a list keeps its rows on the way to a notifier, which now says them in its own format, cut at a whole row by its own limit
-- An app can see whether the hub's model holds a conversation, with its limits and where the text goes; the default AI models carry the reason one of them does not work
 
 ### Fixed
 

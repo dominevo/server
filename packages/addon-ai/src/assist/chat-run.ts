@@ -6,13 +6,12 @@
 import type { LlmErrorCode, LlmProfile } from '@dominevo/types'
 import type { PeopleOps } from '../provider.js'
 import { type ModelStreamEnd, runModelStream } from '../stream/model-stream.js'
-import { estimateTokens } from './bounds.js'
+import { estimateTokens, mostSpent, NOTHING_SPENT, type SpentTokens, turnedAway } from './bounds.js'
 import {
   CHAT_TOTAL_MS,
   type ChatDone,
   type ChatFailure,
   type ChatRequest,
-  type ChatUsage,
 } from './chat-contract.js'
 import { buildChatSystem } from './prompts.js'
 
@@ -35,15 +34,12 @@ export interface ChatCall {
   /** The person left, or stopped it. */
   readonly signal: AbortSignal
   readonly now: () => number
+  /** What the call cost and why it failed. Told once, also when the call throws. */
+  readonly spent: (tokens: SpentTokens, errorCode: LlmErrorCode | null) => void
 }
 
-export interface ChatCallEnd {
-  /** `reach` is the runner's to add. */
-  readonly outcome: Omit<ChatDone, 'reach'> | ChatFailure
-  /** What the call cost, reported by the service or weighed when it reported nothing. */
-  readonly tokens: ChatUsage
-  readonly errorCode: LlmErrorCode | null
-}
+/** `reach` is the runner's to add. */
+export type ChatCallOutcome = Omit<ChatDone, 'reach'> | ChatFailure
 
 const isHighSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
 
@@ -101,7 +97,7 @@ function failureOf(end: Exclude<ModelStreamEnd, { kind: 'done' | 'stopped' | 'ab
   }
 }
 
-export async function runChatCall(call: ChatCall): Promise<ChatCallEnd> {
+export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
   const { profile, request, sink } = call
   const system = buildChatSystem({
     ...(request.instructions !== undefined ? { instructions: request.instructions } : {}),
@@ -114,11 +110,14 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallEnd> {
     .map((t) => ({ role: t.role === 'person' ? ('user' as const) : t.role, text: t.text }))
   const prompt = request.turns.at(-1)?.text ?? ''
   const sent = history.reduce((sum, t) => sum + t.text.length, system.length + prompt.length)
+  const most = mostSpent(sent, call.maxOutputChars)
   const answer = new AnswerText(call.maxOutputChars)
+  let connected = false
+  let answering = false
 
   // A stream that keeps producing meets none of the other bounds.
   const overdue = AbortSignal.timeout(CHAT_TOTAL_MS)
-  const end = await runModelStream(
+  const run = runModelStream(
     {
       open: (opts) =>
         call.people.stream(
@@ -133,6 +132,12 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallEnd> {
       idleTimeoutMs: profile.idleTimeoutMs,
     },
     {
+      onConnected: () => {
+        connected = true
+      },
+      onOpen: () => {
+        answering = true
+      },
       onFirstToken: () => sink.writing(),
       onText: async (piece) => {
         const { delta, full } = answer.take(piece)
@@ -143,31 +148,49 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallEnd> {
     AbortSignal.any([call.signal, overdue]),
   )
 
-  // What a dispatched call weighs when nobody reports its tokens: a failure, a stop, a cut answer.
-  const weighed: ChatUsage = {
-    inputTokens: estimateTokens(sent),
-    outputTokens: answer.received === 0 ? 0 : estimateTokens(answer.received),
+  let end: ModelStreamEnd
+  try {
+    end = await run
+  } catch (err) {
+    call.spent(connected || answering ? most : NOTHING_SPENT, 'adapter-error')
+    throw err
   }
+
   if (end.kind === 'aborted') {
-    return call.signal.aborted
-      ? { outcome: { status: 'cancelled' }, tokens: weighed, errorCode: null }
-      : { outcome: { status: 'error' }, tokens: weighed, errorCode: 'timeout' }
+    const stopped = call.signal.aborted
+    call.spent(connected || answering ? most : NOTHING_SPENT, stopped ? null : 'timeout')
+    return { status: stopped ? 'cancelled' : 'error' }
   }
-  if (end.kind !== 'done' && end.kind !== 'stopped') return { ...failureOf(end), tokens: weighed }
-  if (answer.blank) {
-    return { outcome: { status: 'error' }, tokens: weighed, errorCode: 'adapter-error' }
+  if (end.kind === 'stopped') {
+    if (answer.blank) {
+      call.spent(most, 'adapter-error')
+      return { status: 'error' }
+    }
+    call.spent(most, null)
+    return { status: 'done', truncated: true }
+  }
+  if (end.kind !== 'done') {
+    const { outcome, errorCode } = failureOf(end)
+    const began =
+      answering ||
+      end.kind === 'first-token-timeout' ||
+      (end.kind === 'provider-error' && !turnedAway(end.code))
+    call.spent(began ? most : NOTHING_SPENT, errorCode)
+    return outcome
   }
   const reported =
-    end.kind === 'done' && end.inputTokens + end.outputTokens > 0
+    end.inputTokens + end.outputTokens > 0
       ? { inputTokens: end.inputTokens, outputTokens: end.outputTokens }
       : null
+  if (answer.blank) {
+    call.spent(reported ?? most, 'adapter-error')
+    return { status: 'error' }
+  }
+  // A whole answer of a service that reports nothing: the text is what there is to weigh.
+  call.spent(reported ?? { ...most, outputTokens: estimateTokens(answer.received) }, null)
   return {
-    outcome: {
-      status: 'done',
-      truncated: end.kind === 'stopped' || end.truncated,
-      ...(reported !== null ? { usage: reported } : {}),
-    },
-    tokens: reported ?? weighed,
-    errorCode: null,
+    status: 'done',
+    truncated: end.truncated,
+    ...(reported !== null ? { usage: reported } : {}),
   }
 }

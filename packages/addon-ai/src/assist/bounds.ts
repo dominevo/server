@@ -8,6 +8,7 @@
  * The daily count survives a restart by being SEEDED from the day's usage rows. A seed that
  * fails is not zero: `seedDay` throws, the run answers `error`, and the next call tries again.
  */
+import type { LlmErrorCode } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
 
 const MINUTE_MS = 60_000
@@ -16,9 +17,41 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** People's runs in flight together, whoever they are. */
 export const PEOPLE_MAX_IN_FLIGHT = 2
 
-/** Tokens charged for a run whose service reported none: about four characters a token. */
+/** Tokens charged for a whole answer whose service reported none: about four characters a token. */
 export function estimateTokens(chars: number): number {
   return Math.max(1, Math.ceil(chars / 4))
+}
+
+export interface SpentTokens {
+  readonly inputTokens: number
+  readonly outputTokens: number
+}
+
+/** A call that never became an answer: nobody accepted it, or the service turned it away. */
+export const NOTHING_SPENT: SpentTokens = { inputTokens: 0, outputTokens: 0 }
+
+/**
+ * What a call costs that reached the model and ended with nobody reporting its tokens: stopped, cut
+ * or failed. A model that thinks spends tokens nobody here sees, so what was seen says nothing: it
+ * costs the most the call allowed. Otherwise stopping each run in time would make the day endless.
+ */
+export function mostSpent(sentChars: number, maxTokens: number): SpentTokens {
+  return { inputTokens: estimateTokens(sentChars), outputTokens: maxTokens }
+}
+
+/** Failures that say no answer was begun: a stated refusal of the call, or nobody there. */
+const TURNED_AWAY: ReadonlySet<LlmErrorCode> = new Set<LlmErrorCode>([
+  'auth',
+  'bad-request',
+  'budget-exceeded',
+  'no-profile',
+  'rate-limited',
+  'unavailable',
+])
+
+/** Of a call that produced nothing. One that broke off after its first word did reach the model. */
+export function turnedAway(code: LlmErrorCode): boolean {
+  return TURNED_AWAY.has(code)
 }
 
 export type BoundRefusal =

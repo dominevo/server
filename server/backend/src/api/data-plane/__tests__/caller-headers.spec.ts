@@ -1,12 +1,40 @@
 import { dataPlaneCallerOf } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
-import { callerHeadersOf, NO_CALLER_HEADERS } from '../caller-headers.js'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
+import { callerHeadersOf, NO_CALLER_HEADERS, type VerifiedCaller } from '../caller-headers.js'
 
-const ALICE = { username: 'al ice', subjectId: 'u/alice', isAdmin: false }
+const ALICE: VerifiedCaller = {
+  username: 'al ice',
+  subjectId: 'u/alice',
+  isAdmin: false,
+  interactive: true,
+  scopes: [
+    { type: 'grants', items: [{ kind: 'feature', featureId: 'ai.assist', effect: 'grant' }] },
+  ],
+}
 
 describe('callerHeadersOf', () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  it('names the feature of the plane only for a person’s own session that holds it', () => {
+    const featureOf = (caller: Partial<VerifiedCaller>, declared: string | undefined) => {
+      const read = dataPlaneCallerOf({
+        headers: callerHeadersOf(null, { ...ALICE, ...caller }, declared),
+      })
+      return read.kind === 'person' ? read.feature : 'nobody'
+    }
+    expect(featureOf({}, 'ai.assist')).toBe('ai.assist')
+    expect(featureOf({}, undefined)).toBeNull()
+    expect(featureOf({ interactive: false }, 'ai.assist')).toBeNull()
+    expect(featureOf({ scopes: [] }, 'ai.assist')).toBeNull()
+    expect(featureOf({ isAdmin: true }, 'ai.assist')).toBeNull()
+  })
+
   it('writes the verified caller, and the addon reads the same person back', () => {
-    const headers = callerHeadersOf(null, ALICE)
+    const headers = callerHeadersOf(null, ALICE, undefined)
     expect(headers).toEqual({
       'x-dominevo-user': 'al%20ice',
       'x-dominevo-user-id': 'u%2Falice',
@@ -18,11 +46,12 @@ describe('callerHeadersOf', () => {
       username: 'al ice',
       isAdmin: false,
       deviceBinding: null,
+      feature: null,
     })
   })
 
   it('writes the device binding of a device credential (planning#1285)', () => {
-    const headers = callerHeadersOf(null, { ...ALICE, deviceBinding: 31 })
+    const headers = callerHeadersOf(null, { ...ALICE, deviceBinding: 31 }, undefined)
     expect(dataPlaneCallerOf({ headers })).toMatchObject({ kind: 'person', deviceBinding: 31 })
   })
 
@@ -30,6 +59,7 @@ describe('callerHeadersOf', () => {
     const headers = callerHeadersOf(
       { 'x-dominevo-share-kind': 'grid-view', 'x-dominevo-share-devices': '7' },
       { ...ALICE, isAdmin: true },
+      undefined,
     )
     expect(dataPlaneCallerOf({ headers })).toEqual({
       kind: 'link',
@@ -39,7 +69,11 @@ describe('callerHeadersOf', () => {
   })
 
   it('a caller with no subject id is written as nobody, whatever else it holds', () => {
-    const headers = callerHeadersOf(null, { username: '', subjectId: '', isAdmin: true })
+    const headers = callerHeadersOf(
+      null,
+      { ...ALICE, username: '', subjectId: '', isAdmin: true },
+      'ai.assist',
+    )
     expect(headers).toEqual({})
     expect(dataPlaneCallerOf({ headers })).toEqual({ kind: 'unknown' })
     expect(dataPlaneCallerOf({ headers: { ...NO_CALLER_HEADERS } })).toEqual({ kind: 'unknown' })

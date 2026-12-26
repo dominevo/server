@@ -35,6 +35,14 @@ export const CALLER_IS_ADMIN_HEADER = 'x-dominevo-user-admin'
 export const CALLER_DEVICE_BINDING_HEADER = 'x-dominevo-device-binding'
 
 /**
+ * The feature the plane declares, written by the hub gate under the same rules, and only when the
+ * caller is a PERSON's own session that holds it. Absent for an administrator, who needs none, and
+ * for a token: a token scoped to an addon's routes passes the gate of a plane with a feature, and
+ * this is how the plane tells it from a person.
+ */
+export const CALLER_FEATURE_HEADER = 'x-dominevo-user-feature'
+
+/**
  * The scope of a share link (its kind, its device ids comma-separated), written by the hub gate
  * under the same rules, and only for a link: their presence is what makes a request a link's and
  * not a person's.
@@ -47,6 +55,7 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CALLER_USER_ID_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_DEVICE_BINDING_HEADER,
+  CALLER_FEATURE_HEADER,
   SHARE_KIND_HEADER,
   SHARE_DEVICES_HEADER,
 ])

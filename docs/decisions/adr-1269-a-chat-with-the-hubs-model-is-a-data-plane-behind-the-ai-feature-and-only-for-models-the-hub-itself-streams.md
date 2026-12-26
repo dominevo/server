@@ -9,6 +9,7 @@ applies-to:
   - packages/addon-ai/src/assist/chat-offer.ts
   - packages/addon-ai/src/assist/chat-run.ts
   - packages/addon-ai/src/stream/model-stream.ts
+  - server/backend/src/api/data-plane/caller-headers.ts
 ---
 
 ## Context
@@ -19,9 +20,11 @@ The wire was agreed with the app first (planning#1563). Three points were left
 to the code.
 
 - **Who gets in.** The natural choice was `access: 'viewer'`, whose handler is
-  told who asks. It admits everybody who can sign in, and the hub does not tell
+  told who asks. It admits everybody who can sign in, and the hub did not tell
   a data plane which features a person holds, so the handler could not have
-  refused anyone without the `ai.assist` feature.
+  refused anyone without the `ai.assist` feature. Declaring the feature was not
+  enough either: the hub also admits a token scoped to an addon's routes, and
+  the first version of the handler took every caller for a person who holds it.
 - **Models on a node.** They are asked through one capability call that takes one
   prompt and answers whole. Turns could only travel flattened into that prompt,
   where a person can write a line that looks like the assistant's, and the
@@ -32,7 +35,9 @@ to the code.
 ## Decision
 
 The chat is served at `/addon/ai/chat` with `access: 'authenticated'` and
-`feature: 'ai.assist'`, and every run goes through the runner of `ai-assist`:
+`feature: 'ai.assist'`. The hub names the declared feature in a header of its own
+when a person's own session holds it, and the handler refuses a caller without it
+who is not an administrator. Every run goes through the runner of `ai-assist`:
 same policy, consent, bounds and usage row. A model the hub does not stream
 itself offers no `chat` in `getAvailability`, and a chat sent anyway is
 `hub-not-configured`; it is never answered by a single call dressed as a stream.
@@ -48,15 +53,19 @@ return, whatever the reason.
   `llm-runtime`.
 - `language-not-supported` cannot come from a chat today: only a model on a node
   declares its languages.
-- A token an administrator scoped to this addon's routes passes the hub's gate,
-  and the handler cannot tell it from a person. It spends the bounds of the user
-  who made it.
+- A token scoped to this addon's routes is refused, as `ai-assist` refuses one.
+  A hub older than the header names no feature, so there only administrators
+  can chat: the server is published before the addon.
+- A run stopped, cut or failed without a reported count is charged the most it
+  could have written. With the default bounds about twelve such runs use up a
+  person's day.
 - A usage row of a chat names the app `chat`: the request carries no app id.
 - Whoever adds pictures sends `images` and drops the reason in the same change.
 
 ## Enforcement
 
-`chat-route.spec.ts` (gates, offer, stop), `model-stream.spec.ts` (the provider
+`ai-chat-gate.spec.ts` (the hub's gate and the handler together, forged headers
+included), `chat-route.spec.ts` (gates, offer, stop, what a run costs), `model-stream.spec.ts` (the provider
 is told to stop on every return), `chat-wire.spec.ts` (real client and sockets)
 and `chat-fixture.spec.ts`, which fails when the wire differs from the recorded
 one. That a new reason stays honest is review only.

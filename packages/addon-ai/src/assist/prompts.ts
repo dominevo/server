@@ -1,8 +1,8 @@
 /**
- * The frames a person's run is sent in (planning#1520).
+ * The frames a person's run is sent in (planning#1520), and a conversation's (planning#1563).
  *
- * The SYSTEM text is written here and nowhere else: it replaces the profile's system prompt. Two
- * things a caller sends do reach it: the language tags (a tag shape, 35 characters at most) and,
+ * The SYSTEM text is written here and nowhere else: it replaces the profile's system prompt. For
+ * one request (`generate`, `translate`), two things a caller sends do reach it: the language tags (a tag shape, 35 characters at most) and,
  * for a structured answer, the app's schema as JSON, property names and enum values included.
  * Both are the app's words, both are counted against the input bound by the runner, and an enum
  * value can read like an instruction: the schema is no safer than the instructions block. The
@@ -11,6 +11,11 @@
  * lowers the odds of an injected instruction being followed; what BOUNDS the damage is elsewhere:
  * no tools, one profile, an answer that is text cut to a length or a value checked against a
  * closed schema.
+ *
+ * A CHAT differs in two ways. Its turns are messages of their own, sent as written and under no
+ * marker, so the app's instructions have no user turn to travel in: they stand in the system text,
+ * quoted in a block closed by the call's marker. And its language tags are not counted against the
+ * input bound, because the app counts the instructions and the turns and nothing else.
  */
 import { type AiSchema, type AiSchemaViolation, toJsonSchema } from '@dominevo/types'
 

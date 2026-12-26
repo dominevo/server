@@ -285,6 +285,7 @@ describe('proxyToUpstream', () => {
       'x-dominevo-user-id': 'admin-1',
       'x-dominevo-user-admin': '1',
       'x-dominevo-device-binding': '99',
+      'x-dominevo-user-feature': 'ai.assist',
       'x-dominevo-share-kind': 'grid-view',
       'x-dominevo-share-devices': '1,2',
       'x-dominevo-lang': 'it',
@@ -298,6 +299,7 @@ describe('proxyToUpstream', () => {
       username: null,
       isAdmin: false,
       deviceBinding: null,
+      feature: null,
     })
     expect(dataPlaneCallerOf({ headers: seen[1] ?? {} })).toEqual({ kind: 'unknown' })
     // What is the client's to say still travels.

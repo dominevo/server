@@ -188,6 +188,7 @@ export {
 export type * from './interfaces/addon-data-plane.js'
 export {
   CALLER_DEVICE_BINDING_HEADER,
+  CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
