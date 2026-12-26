@@ -143,6 +143,7 @@ import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
 import { markSseRequestNoCompression } from './api/sse-no-compression.js'
+import { registerWebResponseReply } from './api/web-response-reply.js'
 import { readAddonAssetResponse, resolveAddonAssetFile } from './api/static/addon-asset-response'
 import { registerFramePolicy } from './api/static/frame-policy'
 import {
@@ -590,6 +591,8 @@ async function bootstrap() {
   fastify.addHook('onRequest', async (request) => {
     markSseRequestNoCompression(request)
   })
+  // Before the compressor, which drops the status and headers of a web Response.
+  registerWebResponseReply(fastify)
   await fastify.register(fastifyCompress, { global: true, threshold: 1024 })
 
   // Data-plane bodies stay unread so the addon reverse-proxy can pipe them.
