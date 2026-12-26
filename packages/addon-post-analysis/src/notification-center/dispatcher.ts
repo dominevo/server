@@ -64,7 +64,7 @@ import { deliverableNotification } from './deliverable-fields.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
 import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
-import type { ReviewZoneInput } from './review-set.js'
+import { REVIEW_SET_BOX_TOLERANCE_MS, type ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewPathOf } from './review-plane.js'
 import { bodyOverContent, systemBodyKey } from './body-over-content.js'
@@ -93,7 +93,11 @@ import {
 } from './appliance-cycle.js'
 import { artifactKindForMediaType, type NcArtifactPublishMeta } from './artifact-index.js'
 import { ncClockText } from './clock-text.js'
-import { NC_CONFIRM_FALLBACK_TIMEOUT_MS, type NcConfirmGateInput } from './confirm-gate.js'
+import {
+  confirmQuestion,
+  NC_CONFIRM_FALLBACK_TIMEOUT_MS,
+  type NcConfirmGateInput,
+} from './confirm-gate.js'
 import { contentMetadataOf } from './content-metadata.js'
 import { defaultTapUrl } from './default-tap-url.js'
 import {
@@ -131,6 +135,13 @@ import {
   selfDatingKindOf,
 } from './media-anchor.js'
 import { occupancyHeadline, occupancyText } from './occupancy-content.js'
+import {
+  type OccupancyBoxes,
+  occupancyBoxesAt,
+  type OccupancyDebugRow,
+  occupancyDebugRows,
+  occupancyDebugText,
+} from './occupancy-debug.js'
 import { OCCUPANCY_BODY_KEY, occupancyFacts, withOccupancyDrawing } from './occupancy-drawing.js'
 import {
   type NcImageFallbackReason,
@@ -160,6 +171,7 @@ import type {
   NcOutboxConfirmPolicy,
   NcOutboxConfirmVerdict,
   NcOutboxEntry,
+  NcOutboxOccupancySubject,
   NcOutboxPayload,
 } from './outbox.js'
 import { eventMediaScopeOf, type NcEventMediaScope } from './outbox-key.js'
@@ -1517,7 +1529,9 @@ export class NcDispatcher {
     const artifactIds = built.artifactIds
     // AI CONFIRM — the last gate, and the only one that runs on the finished
     // notification: it judges the image this send is about to carry.
-    const verdict = await this.runConfirmGate(buildRow, built)
+    // A still drawn in place of the picture is for the reader: a model is always shown the clean one.
+    const judged = instead ? withCleanPicture(built) : built
+    const verdict = await this.runConfirmGate(buildRow, judged)
     if (verdict !== null && verdict.decision === 'suppressed') {
       // Named, at INFO, with the model's own words. "Why did I not get a
       // notification" is asked per camera, and a gate that silences without a
@@ -1544,17 +1558,24 @@ export class NcDispatcher {
     // AI NARRATION — after the gate, so a suppressed notification costs no
     // vision call, and on the SAME picture the gate judged and the recipient
     // will see. Its only possible output is a sentence: it never suppresses.
-    const narration = await this.runRuleAi(buildRow, built, target)
+    const narration = await this.runRuleAi(buildRow, judged, target)
     // #483: only the fields this target's kind delivers leave the hub.
     const worded = narration === null ? built.notification : built.withAiText(narration.text ?? '')
+    const debugRows = await this.occupancyDebugOf(entry, built, narration, verdict)
     const drawnRow = withOccupancyDrawing(entry, {
       logger: this.deps.logger,
       texts: this.texts,
       narration,
       body: worded.body,
+      debug: debugRows,
     })
+    // A notifier that is not the app draws no content: it is told in words, under its own.
+    const told =
+      debug === null || debugRows.length === 0
+        ? worded
+        : { ...worded, body: `${worded.body}\n\n${occupancyDebugText(this.texts, debugRows)}` }
     const deliverable = deliverableNotification(
-      drawnRow === entry ? worded : { ...worded, ...closedField(drawnRow, worded.title) },
+      drawnRow === entry ? told : { ...told, ...closedField(drawnRow, worded.title) },
       target.fields,
       buildRow.payload.targetSettings,
       target.kind,
@@ -2760,9 +2781,12 @@ export class NcDispatcher {
    * and the subject's path, and no gif, clip or attachment choice of the target.
    */
   private async debugStillRow(entry: NcOutboxEntry, target: NcTargetRef): Promise<NcOutboxEntry> {
-    let zoneIds: readonly string[] = []
+    // An occupancy change is about the one zone its rule counts.
+    const watched = entry.payload.subject.occupancy?.debug?.zoneId
+    let zoneIds: readonly string[] = watched === undefined ? [] : [watched]
     try {
-      zoneIds = (await this.deps.getZones?.(entry.deviceId))?.map((z) => z.id) ?? []
+      if (watched === undefined)
+        zoneIds = (await this.deps.getZones?.(entry.deviceId))?.map((z) => z.id) ?? []
     } catch (err) {
       this.deps.logger.warn('review zones read failed — the picture draws no zones', {
         tags: { deviceId: entry.deviceId },
@@ -2854,6 +2878,71 @@ export class NcDispatcher {
     // A rule with a picture already spent the wait; one without never looked.
     if (resolved.stillWaited) return this.resolveAttachment(row, 'any')
     return (await this.waitForStill(row, startedAt)).still
+  }
+
+  /** What a target with `debugTools` is told of an occupancy change (planning#1627), else nothing. */
+  private async occupancyDebugOf(
+    entry: NcOutboxEntry,
+    built: NcBuiltNotification,
+    narration: NcRuleAiOutcome | null,
+    verdict: NcOutboxConfirmVerdict | null,
+  ): Promise<readonly OccupancyDebugRow[]> {
+    const { occupancy, className } = entry.payload.subject
+    if (occupancy?.debug === undefined || entry.payload.targetSettings?.debugTools !== true)
+      return []
+    const { confirm } = entry.payload
+    const boxes = await this.occupancyBoxesOf(entry, occupancy, built.reviewSource?.timestamp)
+    return occupancyDebugRows(this.texts, {
+      occupancy,
+      ...(boxes === undefined ? {} : { boxes }),
+      checks: [
+        ...(narration === null
+          ? []
+          : [
+              {
+                question: narration.question,
+                model: narration.model,
+                agreed: narration.agreed,
+                seen: narration.observedCount,
+                reason: narration.explanation ?? narration.reason,
+              },
+            ]),
+        ...(verdict === null || confirm === undefined
+          ? []
+          : [
+              {
+                question: confirmQuestion({ className, confirm }),
+                model: verdict.model,
+                ...(verdict.failOpen === undefined ? { agreed: true } : {}),
+                seen: verdict.count,
+                reason: verdict.reason,
+              },
+            ]),
+      ],
+    })
+  }
+
+  /** The boxes counted, at the instant of the picture; `undefined` when they cannot be read. */
+  private async occupancyBoxesOf(
+    entry: NcOutboxEntry,
+    occupancy: NcOutboxOccupancySubject,
+    pictureAt: number | undefined,
+  ): Promise<OccupancyBoxes | undefined> {
+    if (pictureAt === undefined || this.deps.getTracksAt === undefined) return undefined
+    try {
+      const tracks = await this.deps.getTracksAt(
+        entry.deviceId,
+        pictureAt,
+        REVIEW_SET_BOX_TOLERANCE_MS,
+      )
+      return occupancyBoxesAt(occupancy, tracks)
+    } catch (err) {
+      this.deps.logger.warn('occupancy debug: the boxes counted could not be read', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, eventId: entry.recordId, error: String(err) },
+      })
+      return undefined
+    }
   }
 
   /**
@@ -5914,6 +6003,18 @@ function titleKeyFor(entry: NcOutboxEntry): string {
 /** The suppressed mark of a raised row a gate silenced; nothing for any other row. */
 function raiseSuppressed(entry: NcOutboxEntry, why: NcRaiseSuppressed): NcRaiseSuppressedMark {
   return isRaiseRow(entry) ? { suppressed: why } : {}
+}
+
+/** The notification with the frame its drawn picture was made from, where that is known. */
+function withCleanPicture(built: NcBuiltNotification): NcBuiltNotification {
+  const clean = built.reviewSource
+  if (clean === undefined || clean.annotated) return built
+  const attachments = built.notification.attachments?.map((attachment) =>
+    attachment.mediaType === 'image'
+      ? { ...attachment, bytes: new Uint8Array(clean.bytes) }
+      : attachment,
+  )
+  return { ...built, notification: { ...built.notification, attachments } }
 }
 
 function shippedFrames(notification: NcNotificationInput): readonly NcRuleAiFrame[] {

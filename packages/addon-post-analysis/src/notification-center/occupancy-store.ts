@@ -37,10 +37,12 @@
  */
 
 import type { IScopedLogger } from '@dominevo/types'
+import { z } from 'zod'
 import { DurableLedger, type DurableLedgerSpec } from '../durable/durable-ledger.js'
 import { type DurableKindDeps } from '../durable/durable-wiring.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 import {
+  OCCUPANCY_CHANGES_MAX,
   parseOccupancyKey,
   type OccupancyKey,
   type OccupancyStateRow,
@@ -154,6 +156,11 @@ export class OccupancyStore {
   }
 }
 
+const RecentChangesSchema = z
+  .array(z.object({ atMs: z.number(), occupied: z.boolean(), count: z.number() }))
+  .min(1)
+  .max(OCCUPANCY_CHANGES_MAX)
+
 /** The persisted column map for a row (the `key` PK is passed separately). */
 function rowToValue(row: OccupancyStateRow): Record<string, unknown> {
   return {
@@ -162,6 +169,7 @@ function rowToValue(row: OccupancyStateRow): Record<string, unknown> {
     occupied: row.occupied,
     lastChangeAt: row.lastChangeAt,
     ...(row.sinceMs !== undefined ? { sinceMs: row.sinceMs } : {}),
+    ...(row.recentChanges !== undefined ? { recentChanges: row.recentChanges } : {}),
     updatedAt: row.updatedAt,
   }
 }
@@ -192,6 +200,8 @@ function recordToRow(key: string, data: Record<string, unknown>): OccupancyState
   // BOOLEAN round-trips as a real boolean (real backend) or a 0/1 int (defensive).
   const rawOccupied = data['occupied']
   const occupied = rawOccupied === true || rawOccupied === 1
+  // Unreadable changes cost the list, never the level they stand beside.
+  const recentChanges = RecentChangesSchema.safeParse(data['recentChanges'])
   return {
     key,
     deviceId,
@@ -203,6 +213,7 @@ function recordToRow(key: string, data: Record<string, unknown>): OccupancyState
     lastChangeAt,
     // A row kept before this field, or a seeded one, has none: unknown, never 0 (D393).
     ...(typeof data['sinceMs'] === 'number' ? { sinceMs: data['sinceMs'] } : {}),
+    ...(recentChanges.success ? { recentChanges: recentChanges.data } : {}),
     updatedAt,
   }
 }

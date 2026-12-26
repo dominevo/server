@@ -19,3 +19,18 @@ export function hourText(atMs: number, timeZone?: string): string {
     return format()
   }
 }
+
+/** The day and the month in the language of the text: "9 gen", "Jan 9". */
+export function dayText(language: string, atMs: number, timeZone?: string): string {
+  const format = (zone?: string): string =>
+    new Intl.DateTimeFormat(language, {
+      ...(zone === undefined ? {} : { timeZone: zone }),
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date(atMs))
+  try {
+    return format(timeZone)
+  } catch {
+    return format()
+  }
+}

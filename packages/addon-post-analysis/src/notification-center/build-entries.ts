@@ -110,7 +110,11 @@ export const NO_MATCH_REPORT_INTERVAL_MS = 60_000
  * threshold fallback keeps the freeze total without a cast, and is exact for
  * every op but `<=`.
  */
-export function frozenOccupancy(rule: NcRule, occ: NcOccupancySubject): NcOutboxOccupancySubject {
+export function frozenOccupancy(
+  rule: NcRule,
+  occ: NcOccupancySubject,
+  debugTools: boolean,
+): NcOutboxOccupancySubject {
   return {
     ...(occ.zoneName !== undefined ? { zone: occ.zoneName } : {}),
     count: occ.count,
@@ -119,6 +123,18 @@ export function frozenOccupancy(rule: NcRule, occ: NcOccupancySubject): NcOutbox
     ...(occ.className !== undefined ? { className: occ.className } : {}),
     previousCount: occ.previousCount,
     ...(occ.previousSinceMs !== undefined ? { previousSinceMs: occ.previousSinceMs } : {}),
+    ...(occ.recentChanges !== undefined ? { recentChanges: occ.recentChanges } : {}),
+    ...(debugTools && occ.witness !== undefined
+      ? {
+          debug: {
+            ...occ.witness,
+            ...(occ.zoneId !== undefined ? { zoneId: occ.zoneId } : {}),
+            ...(rule.conditions.occupancy !== undefined
+              ? { op: rule.conditions.occupancy.op }
+              : {}),
+          },
+        }
+      : {}),
   }
 }
 export function notificationZones(rule: NcRule, subject: NcRuleSubject): readonly string[] {
@@ -342,7 +358,13 @@ export function buildEntries(
         // drain minutes later.
         ...(subject.observedAt !== undefined ? { observedAt: subject.observedAt } : {}),
         ...(subject.occupancy !== undefined
-          ? { occupancy: frozenOccupancy(rule, subject.occupancy) }
+          ? {
+              occupancy: frozenOccupancy(
+                rule,
+                subject.occupancy,
+                own.settings?.debugTools === true,
+              ),
+            }
           : {}),
         // Which half of the parcel's life — frozen here because it picks
         // the sentence at delivery time, and the row may drain days later.

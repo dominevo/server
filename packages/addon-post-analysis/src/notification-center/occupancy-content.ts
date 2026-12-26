@@ -4,9 +4,9 @@
  * Plain facts in, words and blocks out: it knows no rule, no store and no target. What nobody could
  * measure is left out, never written as 0 (D393).
  */
-import type { NotificationBlock, NotificationFigure } from '@dominevo/types'
+import type { NotificationBlock, NotificationFigure, NotificationStepsBlock } from '@dominevo/types'
 import { elapsedFigure, elapsedText } from './elapsed-text.js'
-import { hourText } from './hour-text.js'
+import { dayText, hourText } from './hour-text.js'
 import type { NcTextCatalog } from './text-catalog.js'
 import { ncClassNoun } from './text-compose.js'
 
@@ -22,6 +22,12 @@ export interface OccupancyVerdict {
   readonly reason?: string
 }
 
+export interface OccupancyFactsChange {
+  readonly atMs: number
+  readonly occupied: boolean
+  readonly count: number
+}
+
 export interface OccupancyFacts {
   readonly count: number
   /** The count the rule waits for. */
@@ -35,6 +41,8 @@ export interface OccupancyFacts {
   readonly atMs: number
   /** When the state that ended had begun. Absent = nobody saw it begin. */
   readonly previousSinceMs?: number
+  /** The changes seen, newest first, this one with them. Absent = none kept. */
+  readonly recentChanges?: readonly OccupancyFactsChange[]
   /** The zone the times are told in. Absent = the host's. */
   readonly timezone?: string
 }
@@ -45,7 +53,12 @@ export interface OccupancySaid {
   readonly verdict?: boolean
 }
 
-const nounOf = (texts: NcTextCatalog, { className, count }: OccupancyFacts): string =>
+const capitalised = (word: string): string => word.charAt(0).toLocaleUpperCase() + word.slice(1)
+
+const nounOf = (
+  texts: NcTextCatalog,
+  { className, count }: Pick<OccupancyFacts, 'className' | 'count'>,
+): string =>
   className === undefined
     ? texts.text({ key: 'occupancy.objects', count })
     : ncClassNoun(texts, className, count)
@@ -147,6 +160,29 @@ function verdictFigure(
   }
 }
 
+/** The changes one under the other. None when only the present one is known: the figures tell it. */
+function changesBlock(texts: NcTextCatalog, facts: OccupancyFacts): NotificationStepsBlock[] {
+  const { recentChanges = [], className, atMs, timezone } = facts
+  if (recentChanges.length < 2) return []
+  const today = dayText(texts.language, atMs, timezone)
+  return [
+    {
+      kind: 'steps',
+      title: texts.text({ key: 'occupancy.changes' }),
+      steps: recentChanges.map((change) => {
+        const day = dayText(texts.language, change.atMs, timezone)
+        return {
+          time: hourText(change.atMs, timezone),
+          text: capitalised(stateWord(texts, change.occupied)),
+          // The day under the state, not beside the hour: that column would take half a watch.
+          ...(day === today ? {} : { detail: day }),
+          value: `${change.count} ${nounOf(texts, { className, count: change.count })}`,
+        }
+      }),
+    },
+  ]
+}
+
 /** What the opened notification draws, or `undefined` when the words beside it say it all. */
 export function occupancyBlocks(
   texts: NcTextCatalog,
@@ -163,7 +199,8 @@ export function occupancyBlocks(
     ...heldFigures(texts, facts),
     ...(shown === undefined ? [] : [verdictFigure(texts, shown, quotes ? reason : undefined)]),
   ]
-  if (figures.length === 0) return undefined
+  const changes = changesBlock(texts, facts)
+  if (figures.length === 0) return changes.length === 0 ? undefined : changes
   return [
     {
       kind: 'figures',
@@ -186,5 +223,6 @@ export function occupancyBlocks(
             ],
           },
         ]),
+    ...changes,
   ]
 }
