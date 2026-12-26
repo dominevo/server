@@ -25,11 +25,18 @@ export const CameraMetricsSchema = z.object({
   /**
    * What the inference engine did with this camera's frames, cumulative since attach: two readings give
    * the exact rate and mean time between them, which `avgInferenceTimeMs` (its last hundred frames,
-   * sheds included) cannot. `unanswered`: timed out, failed or without a result. A shed frame is in
-   * `droppedFrames` only. Absent on a runner that predates it: unknown, never zero.
+   * sheds included) cannot. `unanswered`: it was asked, and timed out or failed. `shed`: refused because
+   * it was full. `superseded`: a newer frame took its place before it was asked; motion frames are not in
+   * it, though `droppedFrames` counts them. Absent on a runner that predates it: unknown, never zero.
    */
   inference: z
-    .object({ answered: z.number(), answeredMs: z.number(), unanswered: z.number() })
+    .object({
+      answered: z.number(),
+      answeredMs: z.number(),
+      unanswered: z.number(),
+      shed: z.number(),
+      superseded: z.number(),
+    })
     .optional(),
   phase: z.enum(['idle', 'watching', 'active']),
 })

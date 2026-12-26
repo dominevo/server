@@ -105,11 +105,13 @@ export interface CameraMetrics {
   readonly queueDepth: number
   readonly avgInferenceTimeMs: number
   readonly droppedFrames: number
-  /** Cumulative since attach; a shed frame is in `droppedFrames` only. Absent on an older runner. */
+  /** Cumulative since attach, detection frames only. Absent on an older runner. */
   readonly inference?: {
     readonly answered: number
     readonly answeredMs: number
     readonly unanswered: number
+    readonly shed: number
+    readonly superseded: number
   }
   readonly phase: CameraPhase
   /** Native crops the runner could not serve (a miss, an expired handle or no registry), since the runner started. */

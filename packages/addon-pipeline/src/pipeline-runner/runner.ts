@@ -97,7 +97,7 @@ export interface RunnerConfig {
     deviceId: number,
     frame: FrameInput,
     handle: FrameHandle | undefined,
-  ) => Promise<FrameResult | null>
+  ) => Promise<InferenceOutcome>
   /**
    * Analyze a motion frame for activity (lightweight, no semaphore). `handle`
    * mirrors {@link processFrame} — the shm `FrameHandle` when the passthrough
@@ -266,6 +266,12 @@ const INFERENCE_STALL_REWARN_MS = 60_000
  */
 const TIMED_OUT: unique symbol = Symbol('inference-timed-out')
 
+/** The engine was asked for this frame and failed, or refused the camera's device. */
+export const ENGINE_FAILED: unique symbol = Symbol('inference-engine-failed')
+
+/** `null`: no result, and no fault of the engine (no steps, a step not due, the frame gone). */
+export type InferenceOutcome = FrameResult | null | typeof ENGINE_FAILED
+
 /**
  * Per-camera registration. Mirrors the public RunnerCameraConfig but
  * narrowed to the fields the scheduler core actually needs (mode, fps,
@@ -420,7 +426,7 @@ interface CameraState {
   /** Frames of this camera currently inside `processWithSemaphore`. */
   inflight: number
   processedCount: number
-  /** Reported as `CameraMetrics.inference`: a shed is neither answered nor unanswered. */
+  /** Reported as `CameraMetrics.inference`, with `shedFrames` beside them. */
   answered: number
   answeredMs: number
   unanswered: number
@@ -1258,6 +1264,8 @@ export class PipelineRunner {
         answered: state.answered,
         answeredMs: state.answeredMs,
         unanswered: state.unanswered,
+        shed: state.shedFrames,
+        superseded: state.detectionQueue.droppedFrames,
       },
       phase: state.phase,
     }
@@ -1477,17 +1485,22 @@ export class PipelineRunner {
         ? handle
         : undefined
     let frameReleaseReason: 'success' | 'error' | 'drop' = 'error'
-    // Until the engine gives a result: a timeout and a failure both leave it so.
-    let unanswered = true
     try {
-      const result = await this.awaitInferenceBounded(deviceId, frameInput, executorHandle, release)
+      const outcome = await this.awaitInferenceBounded(
+        deviceId,
+        frameInput,
+        executorHandle,
+        release,
+      )
+      if (outcome === TIMED_OUT || outcome === ENGINE_FAILED) state.unanswered++
       // Timed out: the permit is already back, and this frame's result — if the
       // orphan call ever produces one — is stale by the width of the timeout.
       // Emitting it would put a minutes-old frame on the live bus.
-      if (result === TIMED_OUT) {
+      if (outcome === TIMED_OUT) {
         frameReleaseReason = 'drop'
         return
       }
+      const result = outcome === ENGINE_FAILED ? null : outcome
       const inferDoneAt = Date.now()
       const inferenceMs = inferDoneAt - semAcquiredAt
 
@@ -1498,7 +1511,6 @@ export class PipelineRunner {
       state.processedCount++
 
       if (result) {
-        unanswered = false
         if (result.shed !== true) {
           state.answered++
           state.answeredMs += inferenceMs
@@ -1551,7 +1563,6 @@ export class PipelineRunner {
     } catch {
       frameReleaseReason = 'error'
     } finally {
-      if (unanswered) state.unanswered++
       state.inflight -= 1
       release()
       try {
@@ -1733,7 +1744,7 @@ export class PipelineRunner {
     frameInput: FrameInput,
     executorHandle: FrameHandle | undefined,
     release: () => void,
-  ): Promise<FrameResult | null | typeof TIMED_OUT> {
+  ): Promise<InferenceOutcome | typeof TIMED_OUT> {
     const timeoutMs = this.config.inferenceTimeoutMs ?? DEFAULT_INFERENCE_TIMEOUT_MS
     let timer: ReturnType<typeof setTimeout> | null = null
     const expiry = new Promise<typeof TIMED_OUT>((resolve) => {

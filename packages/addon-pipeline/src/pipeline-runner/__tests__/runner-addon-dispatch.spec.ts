@@ -9,6 +9,7 @@
  * skips the call entirely and returns null.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { InferenceDeviceUnusableError } from '../../detection-pipeline/engine/inference-device-liveness.js'
 import PipelineRunnerAddon from '../index.js'
 import type {
   FrameRef,
@@ -17,6 +18,7 @@ import type {
   FrameResult,
   PipelineStepInput,
 } from '@dominevo/types'
+import { ENGINE_FAILED } from '../runner.js'
 
 /**
  * Typed accessor for the two private entry points the dispatch tests
@@ -26,7 +28,10 @@ import type {
  */
 interface AddonInternals {
   onInitialize(): Promise<unknown>
-  runInference(deviceId: number, frame: FrameInput): Promise<FrameResult | null>
+  runInference(
+    deviceId: number,
+    frame: FrameInput,
+  ): Promise<FrameResult | null | typeof ENGINE_FAILED>
 }
 
 const LOCAL_REF: FrameRef = {
@@ -254,6 +259,25 @@ describe('PipelineRunnerAddon — stateless dispatch (Phase 3)', () => {
 
     expect(result).toBeNull()
     expect(runPipeline).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a fault', 'PoolWorker[w0]: not initialized', ENGINE_FAILED],
+    [
+      'a refused device',
+      new InferenceDeviceUnusableError({
+        ...{ deviceKey: 'openvino:gpu', state: 'failed', since: 1, deaths: 3, lastError: 'gone' },
+      }).message,
+      ENGINE_FAILED,
+    ],
+    ['a frame whose session ended', 'local frameRef miss: stale-ref', null],
+  ])('tells an engine that failed from one that was not asked: %s', async (_what, message, expected) => {
+    const { ctx, runPipeline } = makeFakeCtx()
+    runPipeline.mockRejectedValue(new Error(message))
+    Object.defineProperty(addon, 'ctx', { value: ctx, configurable: true })
+    await asInternals(addon).onInitialize()
+    await addon.attachCamera(makeConfig({ deviceId: 48, steps: STEPS }))
+    expect(await asInternals(addon).runInference(48, makeFrameInput())).toBe(expected)
   })
 
   it('runInference omits engine from the runPipeline payload when attach carries none', async () => {

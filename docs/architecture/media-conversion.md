@@ -50,8 +50,9 @@ Every ten seconds the converter reads the counters of the cameras of its own nod
 runner, and judges what happened since the reading before. With no conversion for a minute, that is
 the normal, for each camera and each number of active cameras: they share the engine, so more of them
 are slower with no film to blame. While films are converted, three readings in a row over 1.5 times the
-normal, or with 20 % more frames lost than normal, refuse new conversions as `detection-busy`;
-three more end the newest stream with that reason, and so on. Three calm readings (1.2 times, 10 %) let
+normal, or with 20 % more frames lost than those cameras normally lose, refuse new conversions as
+`detection-busy`; three more end the newest stream with that reason, and so on. An engine that answers
+nothing, with no normal known, only refuses new ones: after a restart it may still be loading. Three calm readings (1.2 times, 10 %) let
 conversions start again. A sleeping stream that is asked for meanwhile stays asleep, and
 `renewStream` says `waitingFor`. A reading that failed, had no new frames or other cameras than the one
 before changes nothing; five minutes of them end a hold. Nothing is read while conversion is switched

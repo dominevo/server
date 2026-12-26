@@ -41,6 +41,8 @@ The obvious signals mislead, and the first version of this guard used them:
   the frames an overloaded engine refuses pull it down, and the ones it never answers are not in it.
 - The runner's queues keep only the newest frame. Their length is 2 at most for a camera, however
   overloaded the node is.
+- The part of the frames that get no detection differs from camera to camera. Some always lose many. One that
+  detects by itself skips frames and never asks the engine, and `droppedFrames` also counts frames skipped for motion.
 
 ## Decision
 
@@ -52,14 +54,18 @@ The obvious signals mislead, and the first version of this guard used them:
 - **While films are converted, each camera is compared with itself, with as many cameras active.** Its
   normal is learned when no film has been converted for a minute, for each number of active cameras,
   and is kept in memory only. Slow is a mean time over 1.5 times the normal, over the active cameras
-  together, or 20 % more of the frames without a detection than normal, or an engine that is asked and answers nothing.
+  together, or 20 % more of their frames without a detection than each of them normally has. A camera with no normal,
+  or that did not ask the engine, is left out.
+- **An engine that is asked and answers nothing, with no normal to compare with, refuses new conversions and
+  never stops one.** After a restart it may still be loading.
 - **What is judged is the difference between two readings**, ten seconds apart, of counters the runner keeps
-  (`pipelineRunner.getAllCameraMetrics`: `inference` and `droppedFrames`), on the same node. A reading
+  (`pipelineRunner.getAllCameraMetrics`: `inference`), on the same node. Unanswered is a timeout or a failure of the
+  engine, not a frame it was never asked about. A reading
   counts only with new frames, the same cameras active at both ends, and something to compare with.
 - **Three slow readings in a row refuse new conversions (`detection-busy`); three more stop the one
   that took its slot last, and so on, one at a time.**
 - **It ends by itself** after three readings at 1.2 times the normal or less, with at most 10 % more frames
-  lost. Between the two limits nothing changes.
+  lost. Between the two limits nothing changes. With no inference time to compare, nobody can say that it is over.
 - **A reading that failed, or could not be judged, counts for neither side.** Five minutes of them end a
   hold. A node that runs no detection has no guard.
 - **It reads also while nothing is converted**, or there would be no normal; not while conversion is
@@ -74,7 +80,9 @@ a film that stutters without a reason is worse than one that says why it stopped
 - Detection can be slow for about half a minute before new conversions wait, and about a minute
   before one is stopped.
 - With a number of active cameras never seen without a film, only an engine that answers nothing is
-  noticed. This is most likely just after a restart.
+  noticed. This is most likely just after a restart: a film opened at once is not judged until a minute without
+  one has passed.
+- A hold that began with a silent engine and no normal lasts up to five minutes after the engine answers again.
 - The guard cannot tell why detection is slow. Something else that slows it while a film is converted
   stops the film too.
 - The slot limit and the 1.5 were measured with an encode of the picture, which this addon does not do yet. A
@@ -84,7 +92,7 @@ a film that stutters without a reason is worse than one that says why it stopped
 
 ## Enforcement
 
-`detection-guard.spec.ts` (more cameras, lost frames, a silent engine, one hiccup, streaks, failed readings,
+`detection-guard.spec.ts` (more cameras, lost frames per camera, a silent engine, one hiccup, streaks, failed readings,
 release), `faults-and-limits.spec.ts` (slots freed when the player closes, disappears, or the child
 crashes; two starts for the last slot), `runner-shed-accounting.spec.ts` and
 `runner-inference-stall.spec.ts` (what the runner counts), `media-transcode.addon.spec.ts` (the addon asks its own

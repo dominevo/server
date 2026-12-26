@@ -136,8 +136,24 @@ describe('PipelineRunner — a pool shed counts as a dropped frame', () => {
     runner.start()
     await feed(103, 6)
     const inference = runner.getCameraMetrics(103)?.inference
-    expect(inference).toMatchObject({ answered: Math.ceil(calls / 2), unanswered: 0 })
+    expect(inference).toMatchObject({
+      answered: Math.ceil(calls / 2),
+      unanswered: 0,
+      shed: Math.floor(calls / 2),
+      superseded: 0,
+    })
     expect((inference?.answeredMs ?? 0) / (inference?.answered ?? 1)).toBeGreaterThanOrEqual(4)
+  })
+
+  it('a skipped motion frame is no lost detection; a skipped detection frame is', () => {
+    runner = createRunner(vi.fn(async (deviceId: number) => makeResult(deviceId, false)))
+    runner.registerCamera(104, { detectionMode: 'always-on', fps: 10 })
+    for (let i = 0; i < 5; i++) runner.enqueueMotionFrame(104, makeFrame(i), undefined)
+    const motionOnly = runner.getCameraMetrics(104)
+    expect(motionOnly?.droppedFrames).toBeGreaterThan(0)
+    expect(motionOnly?.inference?.superseded).toBe(0)
+    for (let i = 0; i < 5; i++) runner.enqueueDetectionFrame(104, makeFrame(i), undefined)
+    expect(runner.getCameraMetrics(104)?.inference?.superseded).toBeGreaterThan(0)
   })
 
   it('sheds are attributed PER CAMERA — the pool is shared, the blame is not', async () => {

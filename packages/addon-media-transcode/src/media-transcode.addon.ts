@@ -165,14 +165,10 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       undefined,
       nodePin(this.ctx.kernel.localNodeId ?? 'hub'),
     )
-    return cameras.map(({ deviceId, phase, droppedFrames, inference }) => {
+    return cameras.map(({ deviceId, phase, inference }) => {
       if (inference === undefined)
         throw new Error('the pipeline on this node is too old to report its inferences')
-      const { answered, answeredMs, unanswered } = inference
-      return {
-        ...{ deviceId, active: phase === 'active', answered, answeredMs, unanswered },
-        dropped: droppedFrames,
-      }
+      return { deviceId, active: phase === 'active', ...inference }
     })
   }
 

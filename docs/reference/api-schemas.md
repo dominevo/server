@@ -1603,7 +1603,7 @@ Enum: `"pipeline" \| "onboard" \| "none"`
 - `avgInferenceTimeMs`: `number`
 - `droppedFrames`: `number`
 - `nativeCropMisses?`: `number`
-- `inference?`: `{ answered: number; answeredMs: number; unanswered: number }`
+- `inference?`: `{ answered: number; answeredMs: number; unanswered: number; shed: number; superseded: number }`
 - `phase`: `"idle" \| "watching" \| "active"`
 
 ### `CameraMetricsWithDeviceIdSchema`
@@ -1615,7 +1615,7 @@ Enum: `"pipeline" \| "onboard" \| "none"`
 - `avgInferenceTimeMs`: `number`
 - `droppedFrames`: `number`
 - `nativeCropMisses?`: `number`
-- `inference?`: `{ answered: number; answeredMs: number; unanswered: number }`
+- `inference?`: `{ answered: number; answeredMs: number; unanswered: number; shed: number; superseded: number }`
 - `phase`: `"idle" \| "watching" \| "active"`
 - `deviceId`: `number`
 

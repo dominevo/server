@@ -244,7 +244,7 @@ describe('the addon', () => {
     childThatStays()
     const asked: unknown[] = []
     let inferenceMs = 50
-    const inference = { answered: 0, answeredMs: 0, unanswered: 0 }
+    const inference = { answered: 0, answeredMs: 0, unanswered: 0, shed: 0, superseded: 0 }
     world.detection = async (options) => {
       asked.push(options)
       inference.answered += 50
@@ -277,6 +277,34 @@ describe('the addon', () => {
       expect(vi.getTimerCount()).toBeGreaterThan(0)
       await addon?.shutdown()
       expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('frames the runner skipped for motion are not lost detection', async () => {
+    childThatStays()
+    let droppedFrames = 0
+    let more = 0
+    const inference = { answered: 0, answeredMs: 0, unanswered: 0, shed: 0, superseded: 0 }
+    world.detection = async () => {
+      inference.answered += 50
+      inference.answeredMs += 2_500
+      droppedFrames += more
+      return [{ deviceId: 7, phase: 'active', droppedFrames, inference: { ...inference } }]
+    }
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      const { provider } = await boot()
+      await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
+      const first = await provider.start(START)
+      if (!first.ok) throw new Error('refused')
+      more = 200
+      for (let i = 0; i < IN_A_ROW + 2; i += 1) {
+        await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
+        await provider.renew({ streamId: first.streamId, userId: 'ann' })
+      }
+      expect(await provider.start({ ...START, userId: 'bob' })).toMatchObject({ ok: true })
     } finally {
       vi.useRealTimers()
     }

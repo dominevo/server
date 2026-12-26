@@ -308,7 +308,12 @@ import {
   packageZoneUnion,
 } from './package-zone-proximity.js'
 import { isRemoteRestream, profileForStreamId } from './remote-restream.js'
-import { type PhaseTransitionMeta, PipelineRunner } from './runner.js'
+import {
+  ENGINE_FAILED,
+  type InferenceOutcome,
+  type PhaseTransitionMeta,
+  PipelineRunner,
+} from './runner.js'
 import { Semaphore } from './semaphore.js'
 import {
   countRecoverySkips,
@@ -5905,7 +5910,7 @@ export default class PipelineRunnerAddon
     // runner's `onResult` callback), not this per-frame dispatch — the CB5 shm
     // passthrough that used it here is gone (shm-ring removal 2026-07-16).
     _handle: FrameHandle | undefined,
-  ): Promise<FrameResult | null> {
+  ): Promise<InferenceOutcome> {
     const ctx = this.ctx
     if (!ctx) return null
 
@@ -6132,7 +6137,7 @@ export default class PipelineRunnerAddon
             },
           )
         }
-        return null
+        return ENGINE_FAILED
       }
       log.error('runInference failed', {
         meta: {
@@ -6150,7 +6155,7 @@ export default class PipelineRunnerAddon
           deviceKey: camConfig?.deviceKey ?? null,
         },
       })
-      return null
+      return ENGINE_FAILED
     }
     if (result === null) return null
     if (this.inferenceRefusals.served(deviceId)) {

@@ -21,7 +21,7 @@
 import type { DecodedFrame, FrameResult, IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunnerConfig } from '../runner.js'
-import { PipelineRunner } from '../runner.js'
+import { ENGINE_FAILED, PipelineRunner } from '../runner.js'
 
 function makeFrame(timestamp: number): DecodedFrame {
   return { data: Buffer.alloc(4), width: 640, height: 480, format: 'jpeg', timestamp }
@@ -131,7 +131,7 @@ describe('PipelineRunner — a hung inference must not wedge the runner', () => 
     const processFrame = vi.fn(() => {
       calls += 1
       return calls === 1
-        ? Promise.reject(new Error('engine gone'))
+        ? Promise.resolve(ENGINE_FAILED)
         : new Promise<FrameResult | null>(() => {})
     })
     runner = createRunner(processFrame)
@@ -145,6 +145,41 @@ describe('PipelineRunner — a hung inference must not wedge the runner', () => 
     const inference = runner.getCameraMetrics(101)?.inference
     expect(inference).toMatchObject({ answered: 0, answeredMs: 0 })
     expect(inference?.unanswered).toBeGreaterThan(1)
+  })
+
+  it('counts each failure of the engine once', async () => {
+    const processFrame = vi.fn(() => Promise.resolve(ENGINE_FAILED))
+    runner = createRunner(processFrame)
+    runner.registerCamera(101, { detectionMode: 'always-on', fps: 10 })
+    runner.start()
+    for (let i = 0; i < 4; i++) {
+      runner.enqueueDetectionFrame(101, makeFrame(i), undefined)
+      await delay(20)
+    }
+    await delay(60)
+    const calls = processFrame.mock.calls.length
+    expect(calls).toBeGreaterThan(0)
+    expect(runner.getCameraMetrics(101)?.inference).toMatchObject({
+      answered: 0,
+      unanswered: calls,
+    })
+  })
+
+  it.each([
+    ['no result', () => Promise.resolve(null)],
+    ['an error that is not the engine’s', () => Promise.reject(new Error('no such camera'))],
+  ])('%s is not a frame the engine left unanswered: it was never asked', async (_what, outcome) => {
+    const processFrame = vi.fn(outcome)
+    runner = createRunner(processFrame)
+    runner.registerCamera(101, { detectionMode: 'always-on', fps: 10 })
+    runner.start()
+    for (let i = 0; i < 4; i++) {
+      runner.enqueueDetectionFrame(101, makeFrame(i), undefined)
+      await delay(20)
+    }
+    await delay(60)
+    expect(processFrame).toHaveBeenCalled()
+    expect(runner.getCameraMetrics(101)?.inference).toMatchObject({ answered: 0, unanswered: 0 })
   })
 
   it('logs the timeout with the deviceId tag rather than dropping work silently', async () => {

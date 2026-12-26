@@ -5,7 +5,7 @@
  *
  * A camera is compared with ITSELF, with as many cameras active: they run different models, and they
  * wait for each other in the engine, so another camera that wakes up makes all of them slower with no
- * film to blame.
+ * film to blame. The same goes for the frames it loses: some cameras always lose many.
  *
  * The runner counts from the start of each camera. What is judged is the difference between two
  * readings, so an inference counts once and an old one never.
@@ -19,12 +19,12 @@ export const IN_A_ROW = 3
 export const ROW_GAP_MS = 60_000
 /** Slow: this many times the normal inference time. */
 export const SLOW_FACTOR = 1.5
-/** Slow: this much more of the frames got no detection than normally does. */
+/** Slow: this much more of the frames got no detection than normal. */
 export const SLOW_LOST = 0.2
 /** Normal again: well under what counts as slow, or it would swing between the two. */
 export const CALM_FACTOR = 1.2
 export const CALM_LOST = 0.1
-/** Fewer inferences of a camera, or fewer frames of the node, between two readings say nothing. */
+/** Fewer inferences, or fewer frames, of a camera between two readings say nothing about it. */
 export const FEWEST_ANSWERS = 3
 export const FEWEST_FRAMES = 5
 /** Without a conversion for this long, what the cameras report is their normal. */
@@ -42,10 +42,12 @@ export interface CameraLoad {
   readonly active: boolean
   readonly answered: number
   readonly answeredMs: number
-  /** Asked of the engine, and never answered. */
+  /** The engine was asked, and timed out or failed. */
   readonly unanswered: number
-  /** Never asked, or refused by the engine because it was full. */
-  readonly dropped: number
+  /** Refused by the engine because it was full. */
+  readonly shed: number
+  /** Never asked: a newer frame came first. */
+  readonly superseded: number
 }
 
 export interface DetectionGuardDeps {
@@ -67,20 +69,22 @@ interface Stretch {
   readonly cameras: number
   /** The mean inference time of each camera that had enough of them. */
   readonly ms: ReadonlyMap<number, number>
-  /** The part of the frames that got no detection; `null`: too few frames to say. */
-  readonly lost: number | null
+  /** The frames of each camera that had enough of them, and how many got no detection. */
+  readonly frames: ReadonlyMap<number, { readonly all: number; readonly lost: number }>
   /** The engine was asked, and answered nothing at all. */
   readonly silent: boolean
 }
 
-/** What is normal with a given number of active cameras. */
+/** What is normal for each camera, with a given number of them active. */
 interface Normal {
   readonly ms: ReadonlyMap<number, number>
-  readonly lost: number | null
+  /** The part of its frames that gets no detection. */
+  readonly lost: ReadonlyMap<number, number>
 }
 
 interface Judgement {
-  readonly verdict: 'slow' | 'calm' | 'between'
+  /** `silent`: slow, with no normal to say that it is not always so; no film is ended for it. */
+  readonly verdict: 'slow' | 'silent' | 'calm' | 'between'
   readonly detail: Readonly<Record<string, unknown>>
 }
 
@@ -92,8 +96,8 @@ interface Conversions {
 
 const hundredths = (value: number | null): number | null =>
   value === null ? null : Math.round(value * 100) / 100
-const learnt = (before: number | null | undefined, value: number): number =>
-  before === undefined || before === null ? value : before + (value - before) * LEARN
+const learnt = (before: number | undefined, value: number): number =>
+  before === undefined ? value : before + (value - before) * LEARN
 
 /** `null`: other cameras were active, or a counter began again; the two cannot be compared. */
 function stretchOf(from: readonly CameraLoad[], to: readonly CameraLoad[]): Stretch | null {
@@ -101,9 +105,9 @@ function stretchOf(from: readonly CameraLoad[], to: readonly CameraLoad[]): Stre
   const active = to.filter((camera) => camera.active)
   if (active.length !== before.size) return null
   const ms = new Map<number, number>()
+  const frames = new Map<number, { all: number; lost: number }>()
   let answered = 0
   let unanswered = 0
-  let dropped = 0
   for (const camera of active) {
     const old = before.get(camera.deviceId)
     if (old === undefined) return null
@@ -111,21 +115,20 @@ function stretchOf(from: readonly CameraLoad[], to: readonly CameraLoad[]): Stre
       answered: camera.answered - old.answered,
       answeredMs: camera.answeredMs - old.answeredMs,
       unanswered: camera.unanswered - old.unanswered,
-      dropped: camera.dropped - old.dropped,
+      shed: camera.shed - old.shed,
+      superseded: camera.superseded - old.superseded,
     }
     if (Object.values(more).some((value) => value < 0)) return null
     if (more.answered >= FEWEST_ANSWERS) ms.set(camera.deviceId, more.answeredMs / more.answered)
     answered += more.answered
     unanswered += more.unanswered
-    dropped += more.dropped
+    // A camera that detects by itself skips frames too, and never asks the engine.
+    const asked = more.answered + more.unanswered + more.shed
+    const all = asked + more.superseded
+    if (asked > 0 && all >= FEWEST_FRAMES)
+      frames.set(camera.deviceId, { all, lost: all - more.answered })
   }
-  const frames = answered + unanswered + dropped
-  return {
-    cameras: active.length,
-    ms,
-    lost: frames >= FEWEST_FRAMES ? (unanswered + dropped) / frames : null,
-    silent: answered === 0 && unanswered > 0,
-  }
+  return { cameras: active.length, ms, frames, silent: answered === 0 && unanswered > 0 }
 }
 
 export class DetectionGuard {
@@ -182,7 +185,7 @@ export class DetectionGuard {
       this.ranAtLast = running > 0
       const stretch = cameras === null || this.last === null ? null : stretchOf(this.last, cameras)
       if (cameras !== null) this.last = cameras
-      const judgement = stretch === null ? null : this.judge(stretch, now)
+      const judgement = stretch === null ? null : this.judge(stretch, running, now)
       if (judgement !== null) this.follow(judgement, { running, ranThroughout }, now)
       else if (this.held && now - (this.lastJudgedAt ?? now) >= BLIND_MS)
         this.release({ why: 'nothing about the detection could be judged for minutes' })
@@ -223,8 +226,8 @@ export class DetectionGuard {
   }
 
   /** `null`: nothing to compare with, so it says neither slow nor calm. */
-  private judge(stretch: Stretch, now: number): Judgement | null {
-    const { cameras, ms, lost, silent } = stretch
+  private judge(stretch: Stretch, running: number, now: number): Judgement | null {
+    const { cameras, ms, frames, silent } = stretch
     if (this.lastRunningAt === null || now - this.lastRunningAt >= QUIET_MS) this.learn(stretch)
     const normal = this.normal.get(cameras)
 
@@ -237,32 +240,40 @@ export class DetectionGuard {
       normalMs += usual
     }
     const factor = normalMs > 0 ? nowMs / normalMs : null
-    const usualLost = normal?.lost ?? null
-    const moreLost = lost === null || usualLost === null ? null : lost - usualLost
+    let all = 0
+    let lost = 0
+    let normallyLost = 0
+    for (const [deviceId, camera] of frames) {
+      const usual = normal?.lost.get(deviceId)
+      if (usual === undefined) continue
+      all += camera.all
+      lost += camera.lost
+      normallyLost += usual * camera.all
+    }
+    const moreLost = all > 0 ? (lost - normallyLost) / all : null
     const detail = {
       ...{ cameras, timesNormal: hundredths(factor) },
-      ...{ lost: hundredths(lost), normallyLost: hundredths(usualLost) },
+      lost: hundredths(all > 0 ? lost / all : null),
+      normallyLost: hundredths(all > 0 ? normallyLost / all : null),
     }
-    if (
-      (factor !== null && factor > SLOW_FACTOR) ||
-      (moreLost !== null && moreLost > SLOW_LOST) ||
-      (silent && usualLost === null)
-    )
+    if ((factor !== null && factor > SLOW_FACTOR) || (moreLost !== null && moreLost > SLOW_LOST))
       return { verdict: 'slow', detail }
+    if (silent && moreLost === null && running > 0) return { verdict: 'silent', detail }
     if (cameras === 0) return { verdict: 'calm', detail }
-    if (factor === null && moreLost === null) return null
-    const calm = (factor ?? 0) <= CALM_FACTOR && (moreLost ?? 0) <= CALM_LOST
+    // Frames that are not lost can still be slow: without a time, nobody can say that it is over.
+    if (factor === null) return null
+    const calm = factor <= CALM_FACTOR && (moreLost ?? 0) <= CALM_LOST
     return { verdict: calm ? 'calm' : 'between', detail }
   }
 
-  private learn({ cameras, ms, lost }: Stretch): void {
+  private learn({ cameras, ms, frames }: Stretch): void {
     const before = this.normal.get(cameras)
     const times = new Map(before?.ms)
     for (const [deviceId, time] of ms) times.set(deviceId, learnt(times.get(deviceId), time))
-    this.normal.set(cameras, {
-      ms: times,
-      lost: lost === null ? (before?.lost ?? null) : learnt(before?.lost, lost),
-    })
+    const losses = new Map(before?.lost)
+    for (const [deviceId, { all, lost }] of frames)
+      losses.set(deviceId, learnt(losses.get(deviceId), lost / all))
+    this.normal.set(cameras, { ms: times, lost: losses })
   }
 
   private follow(
@@ -275,8 +286,11 @@ export class DetectionGuard {
       this.calm = 0
     }
     this.lastJudgedAt = now
-    this.slow = verdict === 'slow' && ranThroughout ? this.slow + 1 : 0
     this.calm = verdict === 'calm' ? this.calm + 1 : 0
+    // New films wait already, and it is no reason to end one.
+    if (this.held && verdict === 'silent') return
+    const slow = verdict === 'slow' || verdict === 'silent'
+    this.slow = slow && ranThroughout ? this.slow + 1 : 0
     if (this.slow >= IN_A_ROW) {
       this.slow = 0
       if (this.held) this.deps.stopNewest(detail)

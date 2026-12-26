@@ -14,7 +14,8 @@ interface Work {
   readonly ms?: number
   readonly answered?: number
   readonly unanswered?: number
-  readonly dropped?: number
+  readonly shed?: number
+  readonly superseded?: number
 }
 
 describe('conversions give way to detection', () => {
@@ -55,20 +56,21 @@ describe('conversions give way to detection', () => {
     })
   })
 
-  const zero = { answered: 0, answeredMs: 0, unanswered: 0, dropped: 0 }
+  const zero = { answered: 0, answeredMs: 0, unanswered: 0, shed: 0, superseded: 0 }
   /** Ten seconds of work by the cameras named, then a reading; as many times as asked. */
   const look = async (work: Readonly<Record<number, Work>>, times = 1): Promise<void> => {
     for (let i = 0; i < times; i += 1) {
       for (const [id, old] of counters) counters.set(id, { ...old, active: false })
       for (const [key, camera] of Object.entries(work)) {
         const deviceId = Number(key)
-        const { ms = 50, answered = 50, unanswered = 0, dropped = 0 } = camera
+        const { ms = 50, answered = 50, unanswered = 0, shed = 0, superseded = 0 } = camera
         const old = counters.get(deviceId) ?? { deviceId, active: true, ...zero }
         counters.set(deviceId, {
           ...{ deviceId, active: true, answered: old.answered + answered },
           answeredMs: old.answeredMs + answered * ms,
           unanswered: old.unanswered + unanswered,
-          dropped: old.dropped + dropped,
+          shed: old.shed + shed,
+          superseded: old.superseded + superseded,
         })
       }
       clock += READ_EVERY_MS
@@ -146,12 +148,12 @@ describe('conversions give way to detection', () => {
     expect(guard.holding).toBe(false)
   })
 
-  it('frames that get no detection are slow, against what is normal for the node', async () => {
-    // A node that always skips a third of its frames.
-    await converting({ 1: { answered: 50, dropped: 25 } })
-    await look({ 1: { answered: 48, dropped: 30 } }, 5)
+  it('frames that get no detection are slow, against what is normal for the camera', async () => {
+    // A camera that always skips a third of its frames.
+    await converting({ 1: { answered: 50, superseded: 25 } })
+    await look({ 1: { answered: 48, superseded: 30 } }, 5)
     expect(guard.holding).toBe(false)
-    await look({ 1: { answered: 30, dropped: 45 } }, 3)
+    await look({ 1: { answered: 30, shed: 20, superseded: 25 } }, 3)
     expect(guard.holding).toBe(true)
   })
 
@@ -163,6 +165,82 @@ describe('conversions give way to detection', () => {
     else running = 1
     await look({ 1: { answered: 0, unanswered: 6 } }, 4)
     expect(guard.holding).toBe(true)
+  })
+
+  it('each camera is compared with what it loses itself: the lossy one may have more to do', async () => {
+    const lossy = { answered: 20, shed: 10, superseded: 30 }
+    await converting({ 1: {}, 2: { answered: 2, superseded: 6 } })
+    // Two thirds of its frames instead of three quarters, but many more of them.
+    await look({ 1: {}, 2: lossy }, 6)
+    expect(guard.holding).toBe(false)
+    // And the camera that loses nothing is slow when it does.
+    await look({ 1: { answered: 20, superseded: 30 }, 2: { answered: 2, superseded: 6 } }, 3)
+    expect(guard.holding).toBe(true)
+  })
+
+  it('A: another camera, that always loses frames, wakes up in the place of one', async () => {
+    await converting({ 1: {} })
+    await look({ 2: { answered: 20, superseded: 30 } }, 8)
+    expect(guard.holding).toBe(false)
+    expect(stopped).toEqual([])
+  })
+
+  it('B: a camera that detects by itself never asks the engine, so it loses nothing', async () => {
+    await converting({ 1: {}, 5: { answered: 0 } })
+    await look({ 1: {}, 5: { answered: 0, superseded: 80 } }, 8)
+    expect(guard.holding).toBe(false)
+    expect(stopped).toEqual([])
+  })
+
+  it('B: neither does one that asked it before', async () => {
+    await converting({ 1: {}, 5: {} })
+    await look({ 1: {}, 5: { answered: 0, superseded: 80 } }, 8)
+    expect(guard.holding).toBe(false)
+  })
+
+  it('C: an engine that answers nothing just after a restart refuses films, and ends none', async () => {
+    running = 1
+    await look({ 1: { answered: 0, unanswered: 6 } }, 12)
+    expect(guard.holding).toBe(true)
+    expect(stopped).toEqual([])
+    // It has loaded; nobody knows its normal, so the hold ends for want of a judgement.
+    await look({ 1: {} }, BLIND_MS / READ_EVERY_MS)
+    expect(guard.holding).toBe(false)
+    expect(stopped).toEqual([])
+  })
+
+  it('C: it does not hold for ever once the films are closed', async () => {
+    running = 1
+    await look({ 1: { answered: 0, unanswered: 2 } }, 5)
+    expect(guard.holding).toBe(true)
+    running = 0
+    await look({ 1: { answered: 0, unanswered: 2 } }, BLIND_MS / READ_EVERY_MS + 1)
+    expect(guard.holding).toBe(false)
+  })
+
+  it('C: with a known normal it ends one', async () => {
+    await converting({ 1: {} })
+    await look({ 1: { answered: 0, unanswered: 6 } }, 6)
+    expect(stopped).toHaveLength(1)
+  })
+
+  it('D: a camera that was never timed says nothing about a hold', async () => {
+    // Seen without a film, with too few inferences for a time: only what it loses is known.
+    await look({ 9: { answered: 2, superseded: 4 } }, 3)
+    await held()
+    await look({ 9: { ms: 400, superseded: 100 } }, 6)
+    expect(guard.holding).toBe(true)
+    await look({ 8: { ms: 400 } }, 6)
+    expect(guard.holding).toBe(true)
+    await look({ 1: {} }, 4)
+    expect(guard.holding).toBe(false)
+  })
+
+  it('E: a film opened at once after a restart has no normal to be judged by', async () => {
+    running = 1
+    await look({ 1: { ms: 400 } }, 20)
+    expect(guard.holding).toBe(false)
+    expect(stopped).toEqual([])
   })
 
   it('one hiccup counts once, however long it stays in the runner’s own mean', async () => {
@@ -216,7 +294,7 @@ describe('conversions give way to detection', () => {
     await held()
     await look({ 1: { ms: 70 } }, 5)
     expect(guard.holding).toBe(true)
-    await look({ 1: { ms: 60, answered: 50, dropped: 9 } }, 5)
+    await look({ 1: { ms: 60, answered: 50, superseded: 9 } }, 5)
     expect(guard.holding).toBe(true)
     await look({ 1: { ms: 60 } }, 2)
     expect(guard.holding).toBe(true)
@@ -262,7 +340,7 @@ describe('conversions give way to detection', () => {
     await look({ 1: { ms: 80 }, 2: { ms: 80 } }, 2)
     counters.set(1, { deviceId: 1, active: true, ...zero })
     // Its answers went back, its lost frames did not: together they would look like many lost.
-    await look({ 1: { answered: 10, dropped: 60 }, 2: { answered: 400 } })
+    await look({ 1: { answered: 10, superseded: 60 }, 2: { answered: 400 } })
     expect(guard.holding).toBe(false)
   })
 
