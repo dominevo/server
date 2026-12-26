@@ -13,6 +13,8 @@ import {
 import * as werift from 'werift'
 import { AdaptiveSession, bindWerift } from '../session'
 import type { BrokerConsumerKind } from '@dominevo/types'
+import type { AdaptiveSessionOptions } from '../session'
+import type { MediaFrame } from '../types'
 import type { WeriftModule } from '../werift-types'
 
 /**
@@ -25,6 +27,7 @@ export interface WirePacket {
   readonly seq: number
   readonly rtpTs: number
   readonly marker: boolean
+  readonly payload: Buffer
   /** The same sequence number had already been on the wire. */
   readonly resend: boolean
 }
@@ -67,7 +70,22 @@ function keyframeNals(): Buffer[] {
   return [Buffer.from([0x67, 1, 2, 3]), Buffer.from([0x68, 4]), access(0x65, KEYFRAME_BYTES)]
 }
 
-export function makeRealSenderSession(consumerKind: BrokerConsumerKind): RealSenderSession {
+/** A source with nothing to say. One that ENDED would close the session. */
+async function* parkedSource(): AsyncGenerator<MediaFrame, void, unknown> {
+  await new Promise<never>(() => {})
+}
+
+export interface RealSenderSetup {
+  /** Session options on top of the defaults. */
+  readonly options?: Partial<AdaptiveSessionOptions>
+  /** Touch the real sender before the session wires its listeners. */
+  readonly prepareSender?: (sender: RTCRtpSender) => void
+}
+
+export function makeRealSenderSession(
+  consumerKind: BrokerConsumerKind,
+  setup: RealSenderSetup = {},
+): RealSenderSession {
   const module: unknown = werift
   if (!isWerift(module)) throw new Error('werift does not expose RtpHeader / RtpPacket')
   bindWerift(module)
@@ -81,9 +99,10 @@ export function makeRealSenderSession(consumerKind: BrokerConsumerKind): RealSen
     {
       sessionId: 'sess-1',
       deviceId: 615,
-      source: (async function* () {})(),
+      source: parkedSource(),
       logger,
       consumerKind,
+      ...setup.options,
     },
   ])
 
@@ -107,6 +126,7 @@ export function makeRealSenderSession(consumerKind: BrokerConsumerKind): RealSen
         seq,
         rtpTs: header.timestamp,
         marker: header.marker,
+        payload,
         resend: seen.has(seq),
       })
       seen.add(seq)
@@ -118,6 +138,7 @@ export function makeRealSenderSession(consumerKind: BrokerConsumerKind): RealSen
   Reflect.set(session, 'audioSender', {
     sendRtp: (_packet: RtpPacket) => audio.push({ at: Date.now() }),
   })
+  setup.prepareSender?.(sender)
   Reflect.apply(Reflect.get(session, 'setupPliListener'), session, [])
 
   const media = { senderSsrc: 1, mediaSourceSsrc: sender.ssrc }

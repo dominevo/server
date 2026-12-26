@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An Echo live view that starts losing packets no longer freezes under its own re-sent video: re-sends are limited and keyframes are spread over time
+- A live view the hub re-encodes no longer receives the camera's original stream after a picture loss: it gets the re-encoded keyframe
 
 ## [0.1.36] - 2026-12-25
 

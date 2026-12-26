@@ -3266,7 +3266,11 @@ export class AdaptiveSession {
     // the browser sends PLI, our cached-keyframe path bails because
     // `lastKeyframeNals` is only populated by `writeVideoNals` (the
     // AnnexB path), not by `forwardSourceRtpVideo` (the source-RTP path).
-    if (this.rtpBootstrap) {
+    //
+    // Never on a transcoding session: its wire carries the encoder's stream, and
+    // the pre-buffer is the camera's (planning#1633). The encoder's own keyframe,
+    // below, is the answer there.
+    if (this.rtpBootstrap && !this.needsTranscode) {
       const codec = this.negotiatedCodec
       if (codec === 'H264' || codec === 'H265') {
         const bootstrap = this.rtpBootstrap()
@@ -3288,13 +3292,20 @@ export class AdaptiveSession {
       // a keyframe yet) AND the AnnexB feed has populated lastKeyframeNals.
     }
 
-    // AnnexB push-mode path (Reolink Baichuan, push-rtp): re-send
-    // the last cached keyframe via writeVideoNals. Same packetization the
+    // AnnexB push-mode path (Reolink Baichuan, push-rtp) and the transcode leg:
+    // re-send the last cached keyframe via writeVideoNals. Same packetization the
     // feed loop uses for keyframes (single-NAL packets for VPS/SPS/PPS,
     // FU fragmentation for IDR slice).
+    // A transcoding session has none only before the encoder's first frame, which
+    // is a keyframe (`H264EgressFramer` holds everything back until it).
     if (!this.lastKeyframeNals || this.lastKeyframeNals.length === 0) {
       this.logger.debug('PLI received but no cached keyframe yet', {
-        meta: { phase: 'session', sessionId: this.sessionId },
+        tags: { deviceId: this.deviceId },
+        meta: {
+          phase: 'session',
+          sessionId: this.sessionId,
+          needsTranscode: this.needsTranscode,
+        },
       })
       return
     }
