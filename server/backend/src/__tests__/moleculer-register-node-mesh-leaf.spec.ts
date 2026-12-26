@@ -32,6 +32,7 @@ const NODE = 'agent-a'
 interface RegisterNodeDriver {
   onRegisterNode: (params: RegisterNodeParams) => void
   getNodeAddonIds: (nodeId: string) => readonly string[]
+  setHubAddonPlacements: MoleculerService['setHubAddonPlacements']
 }
 
 function makeLogger(): IScopedLogger {
@@ -118,6 +119,7 @@ describe('MoleculerService.onRegisterNode - the registration is the observation 
     })
 
     const driver = createDriver()
+    driver.setHubAddonPlacements(() => [])
     driver.onRegisterNode({
       nodeId: NODE,
       addons: [

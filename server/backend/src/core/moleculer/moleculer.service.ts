@@ -41,6 +41,7 @@ import {
   HubNodeRegistry,
   getProcessMeshCertificateRegistry,
   getProcessPeerLeaf,
+  ADDON_KEYED_CAPS,
   isInfraCapability,
   LocalChildRegistry,
   localEndpointPath,
@@ -89,6 +90,7 @@ import {
   coreCallRefusal,
   isCoreServiceCall,
   remoteForwardRefusal,
+  remoteUnstampedRefusal,
 } from '../../api/trpc/core-cap-bridge.js'
 import { CapabilityService } from '../capability/capability.service'
 import { ConfigService } from '../config/config.service'
@@ -106,11 +108,8 @@ import { HubMeshGuard } from './hub-mesh-guard.js'
 import { readHubServerVersion } from './hub-server-version.js'
 import { buildCapCallFn } from './cap-call-fn.js'
 import { isRunnerHostedByNode } from './runner-hosted-on-node.js'
-import { agentStampRefusal, type HubAddonPlacement } from './agent-caller-stamp.js'
-import {
-  SIGN_IN_PROVIDER_REFUSAL_REASON,
-  withoutSignInProviders,
-} from './agent-provider-refusal.js'
+import { agentStampRefusal, isMixedRunner, type HubAddonPlacement } from './agent-caller-stamp.js'
+import { isNodeOwnCapability, screenAgentProviders } from './agent-provider-refusal.js'
 import {
   createHubResidentProviderLookup,
   createInProcessProviderLookup,
@@ -283,10 +282,22 @@ export class MoleculerService {
   /** One budget per node AND kind of refusal, so a flood of one kind cannot hide the other. */
   private readonly refusalLog = new RefusalLog()
 
+  /**
+   * What each other node declared last, as it declared it. Judged again when the hub's manifests
+   * change; before the hub has read them, nothing of it is applied. Gone when the node goes.
+   */
+  private readonly declaredByNode = new Map<string, RegisterNodeParams>()
+
   /** Late-wire where the hub's addons may run. Read live, so an install takes effect at once. */
   setHubAddonPlacements(source: () => readonly HubAddonPlacement[]): void {
     this.hubAddonPlacements = source
+    this.rescreenRemoteNodes()
     this.announceHubManifests()
+  }
+
+  /** Applies what the other nodes declared again: the hub's manifests are read, or changed. */
+  rescreenRemoteNodes(): void {
+    for (const declared of [...this.declaredByNode.values()]) this.onRegisterNode(declared)
   }
 
   /** True for the hub's own process and its forked runners. Pairing refuses these ids to a node. */
@@ -344,20 +355,30 @@ export class MoleculerService {
     )
   }
 
-  /** A remote registration without the capabilities only the hub may provide; each one is said. */
-  private screenRegistration(params: RegisterNodeParams): RegisterNodeParams {
+  /**
+   * A registration as the hub may apply it: another node's without the capabilities that node may
+   * not provide, each one said. `null` while the hub has not read its manifests and cannot judge.
+   */
+  private screenRegistration(params: RegisterNodeParams): RegisterNodeParams | null {
     if (this.isOwnNode(params.nodeId)) return params
-    const screened = withoutSignInProviders(params)
-    for (const { addonId, capName } of screened.refused) {
+    this.declaredByNode.set(params.nodeId, params)
+    if (this.hubAddonPlacements === null) return null
+    const registry = this.capabilityService.getRegistry()
+    const screened = screenAgentProviders(
+      params,
+      this.hubAddonPlacements(),
+      (capName) => registry?.getDefinition(capName)?.scope,
+    )
+    for (const { addonId, capName, reason } of screened.refused) {
       const held = this.refusalLog.take(`provider ${params.nodeId}`, `${addonId} ${capName}`)
       if (held === null) continue
-      this.logger.warn('another node declared a sign-in capability: not registered', {
+      this.logger.warn('another node declared a capability it may not provide: not registered', {
         tags: { nodeId: params.nodeId },
         meta: {
           nodeId: params.nodeId,
           addonId: addonId.slice(0, 80),
-          capability: capName,
-          reason: SIGN_IN_PROVIDER_REFUSAL_REASON,
+          capability: capName.slice(0, 80),
+          reason,
           heldBack: held,
         },
       })
@@ -727,6 +748,10 @@ export class MoleculerService {
           // A path bridged for the hub's own runners only: past this point the call would carry
           // the hub as its origin, so this is the last place that can refuse the agent (D1247).
           refuseCall: remoteForwardRefusal,
+          refuseUnstamped: (capName, method, senderNodeId) =>
+            senderNodeId !== null && this.isOwnNode(senderNodeId)
+              ? null
+              : remoteUnstampedRefusal(capName, method, senderNodeId),
           // The agent stamps WHO is calling (its child's runner id) into the
           // envelope (D787). Believe it only when the hub's own manifests place
           // that addon on agents and the sender registered it (D1267).
@@ -734,14 +759,25 @@ export class MoleculerService {
             this.isRunnerOnNode(senderNodeId, callerRunnerId),
           onRejectedCaller: (senderNodeId, callerRunnerId, { capName, method }) => {
             const reason = this.stampRefusalOf(senderNodeId, callerRunnerId)
-            const asked = `${capName}.${method}`
+            const asked = `${capName}.${method}`.slice(0, 120)
+            // A runner shared with a hub-only addon states the group on every call to a capability
+            // that is not keyed by addon: expected from it, so it is no warning.
+            if (
+              !ADDON_KEYED_CAPS.includes(capName) &&
+              isMixedRunner(this.hubAddonPlacements?.() ?? [], callerRunnerId)
+            ) {
+              logger.debug('left out the caller stamp of a shared runner', {
+                meta: { senderNodeId, callerRunnerId, asked, reason },
+              })
+              return
+            }
             const held = this.refusalLog.take(`stamp ${senderNodeId}`, callerRunnerId)
             if (held === null) return
             logger.warn('dropped an agent caller stamp: that node does not speak for that addon', {
               meta: {
                 senderNodeId,
                 callerRunnerId: callerRunnerId.slice(0, 80),
-                asked: asked.slice(0, 120),
+                asked,
                 reason,
                 heldBack: held,
               },
@@ -1435,6 +1471,7 @@ export class MoleculerService {
    */
   private onRegisterNode(declared: RegisterNodeParams, owner?: ProviderOwnerToken): void {
     const params = this.screenRegistration(declared)
+    if (params === null) return
     const previousManifest = this.nodeRegistry.getNodeManifest(params.nodeId)
     const previousOwner = this.nodeOwners.get(params.nodeId)
     this.nodeRegistry.registerNode(params)
@@ -1641,16 +1678,20 @@ export class MoleculerService {
       for (const methodName of Object.keys(expandCapMethods(capDef))) {
         proxy[methodName] = (methodParams: unknown) => callFn(methodName, methodParams)
       }
-      // A forked holder of `integration-instances` is guarded like an in-process one (D1013).
-      registry.registerProvider(
-        capName,
-        registryKey,
-        registeredProviderFor(capName, proxy, registry, {
-          addonId,
-          wrap: deferInstanceLifecycle(() => this.instanceLifecycleWrap, this.logger),
-        }),
-        owner,
-      )
+      // An agent's own `server-management` is reached by node id: in the registry it could become
+      // the one that answers for the cluster (D1267).
+      if (isLocalChild || !isNodeOwnCapability(capName)) {
+        // A forked holder of `integration-instances` is guarded like an in-process one (D1013).
+        registry.registerProvider(
+          capName,
+          registryKey,
+          registeredProviderFor(capName, proxy, registry, {
+            addonId,
+            wrap: deferInstanceLifecycle(() => this.instanceLifecycleWrap, this.logger),
+          }),
+          owner,
+        )
+      }
 
       // Local-first singleton preference (UDS regression fix). A
       // `placement: 'any-node'` singleton (e.g. `pipeline-executor`) can
@@ -1768,6 +1809,7 @@ export class MoleculerService {
    * synthetic readiness-down events for each.
    */
   private removeNodeFromRegistry(nodeId: string, owner?: ProviderOwnerToken): void {
+    this.declaredByNode.delete(nodeId)
     const currentOwner = this.nodeOwners.get(nodeId)
     if (currentOwner !== undefined && currentOwner !== owner) {
       // The node id has been reclaimed by a newer incarnation since this

@@ -92,6 +92,16 @@ export interface HubCapForwardOptions {
     senderNodeId: string | null,
     call: ForwardedCall,
   ) => Error | null
+  /**
+   * Asked about a call that goes on WITHOUT a stamp, sent without one or dropped here: the error to
+   * answer with, or `null`. A provider that reads a missing stamp as the operator would otherwise
+   * give the dropped stamp more rights than the believed one.
+   */
+  readonly refuseUnstamped?: (
+    capName: string,
+    method: string,
+    senderNodeId: string | null,
+  ) => Error | null
   /** Told about a dropped stamp — a misrouted or lying runner deserves a line. */
   readonly onRejectedCaller?: (nodeId: string, callerAddonId: string, call: ForwardedCall) => void
 }
@@ -216,6 +226,10 @@ export function createHubCapForwardService(
           ) {
             options.onRejectedCaller?.(sender ?? '(unknown node)', caller, call)
             caller = undefined
+          }
+          if (caller === undefined) {
+            const unstamped = options.refuseUnstamped?.(capName, method, sender) ?? null
+            if (unstamped !== null) throw unstamped
           }
           const input: CapCallInput = {
             capName,

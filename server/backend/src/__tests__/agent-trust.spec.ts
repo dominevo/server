@@ -7,37 +7,44 @@
  * manifests this repository ships.
  *
  * Disarm: let `agentStampRefusal` answer `null` for what a node registered and the forged stamps
- * reach the provider; let `withoutSignInProviders` return its input and the provider cases fail;
+ * reach the provider; let `screenAgentProviders` return its input and the provider cases fail;
  * let `reservedCollectionRefusal` answer `null` and the settings-store cases fail.
  */
 import {
   CapabilityRegistry,
   createLocalTransport,
   HUB_CAP_FWD_ACTION,
+  isInfraCapability,
   LocalChildClient,
   LocalChildRegistry,
+  RefusalLog,
   RunnerOfAddon,
   setProcessMeshPeerTransportLookup,
 } from '@dominevo/server/system'
-import type { RegisterNodeParams } from '@dominevo/server/system'
+import type { HubNodeRegistry, RegisterNodeParams } from '@dominevo/server/system'
 import {
+  type AddonDeclaration,
   type CapabilityDefinition,
   type IScopedLogger,
+  ALL_CAPABILITY_DEFINITIONS,
+  deviceHistoryCapability,
+  deviceManagerCapability,
   keychainCapability,
-  loginMethodCapability,
   recordsCapability,
   resolveAddonPlacement,
   resolveRunnerId,
   settingsStoreCapability,
-  userPasskeysCapability,
 } from '@dominevo/types'
 import { ServiceBroker } from 'moleculer'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   __resetRemotePrivilegeObservationForTests,
   CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+  observeRemotePrivilegeRefused,
   setRemotePrivilegeLogSink,
 } from '../api/trpc/core-cap-bridge.js'
+import { AGENT_DECLARED_CAPABILITIES } from '../agent/agent-declared-capabilities.js'
+import { AGENT_RUNTIME_ADDON_ID, agentRuntimeManifestEntry } from '../agent/agent-update-service.js'
 import { createForwardToHub } from '../agent/forward-to-hub.js'
 import { CapabilityService } from '../core/capability/capability.service.js'
 import type { ConfigService } from '../core/config/config.service.js'
@@ -74,12 +81,6 @@ vi.mock('@dominevo/server/system', async (importOriginal) => {
 })
 
 const STAMPED: readonly CapabilityDefinition[] = [recordsCapability, keychainCapability]
-const CAPS: readonly CapabilityDefinition[] = [
-  ...STAMPED,
-  settingsStoreCapability,
-  userPasskeysCapability,
-  loginMethodCapability,
-]
 
 const warn = vi.fn()
 const logger: IScopedLogger = {
@@ -123,6 +124,16 @@ function hubService(registry: CapabilityRegistry): MoleculerService {
   )
 }
 
+/** The two private parts the `$hub.registerNode` action drives: the entry, and what it stored. */
+interface RegistrationInside {
+  readonly nodeRegistry: Pick<HubNodeRegistry, 'getNodeManifest'>
+  onRegisterNode(params: RegisterNodeParams): void
+}
+
+function inside(service: MoleculerService): RegistrationInside {
+  return service as unknown as RegistrationInside
+}
+
 /** What an agent runs in its own process besides the addons placed on it. */
 const AGENT_INFRA = [
   'filesystem-storage',
@@ -145,6 +156,24 @@ const LEGITIMATE = [
   ]),
 ]
 
+/** The capabilities a manifest declares, by name. */
+function declaredBy(id: string): readonly string[] {
+  const manifest = shippedManifests().find((declaration) => declaration.id === id)
+  return (manifest?.capabilities ?? []).map((cap) => (typeof cap === 'string' ? cap : cap.name))
+}
+
+const REPORTED_BY_AGENT_PROCESS: ReadonlySet<string> = new Set(
+  AGENT_DECLARED_CAPABILITIES.map(({ name }) => name),
+)
+/** What a home agent hosting every placeable addon declares today. */
+const EVERYTHING_AN_AGENT_DECLARES: RegisterNodeParams['addons'] = [
+  ...PLACED.map(({ id }) => ({ addonId: id, capabilities: declaredBy(id) })),
+  ...AGENT_INFRA.map((id) => ({
+    addonId: id,
+    capabilities: declaredBy(id).filter((name) => REPORTED_BY_AGENT_PROCESS.has(name)),
+  })),
+]
+
 const FORGED: Readonly<Record<string, string>> = {
   'local-auth': 'hub-only-addon',
   'device-manager': 'hub-only-addon',
@@ -164,7 +193,7 @@ const FORGED: Readonly<Record<string, string>> = {
 describe('what a certified agent can claim', () => {
   const registry = new CapabilityRegistry(logger)
   registry.ready()
-  for (const cap of CAPS) registry.declareCapability(cap)
+  for (const cap of ALL_CAPABILITY_DEFINITIONS) registry.declareCapability(cap)
   for (const cap of [...STAMPED, settingsStoreCapability]) {
     registry.registerProvider(cap.name, 'the-hub', providerOf(cap))
   }
@@ -185,6 +214,13 @@ describe('what a certified agent can claim', () => {
 
   const register = (params: Omit<RegisterNodeParams, 'nodeId'>): Promise<unknown> =>
     agent.call('$hub.registerNode', { nodeId: agentId, ...params }, { nodeID: mesh.hubNodeId })
+  const agentRow = (addonId: string): string => `${addonId}@${agentId}`
+  /** What the hub lists for the agent now, whatever the agent declared. */
+  const listed = (addonId: string): readonly string[] =>
+    inside(hub)
+      .nodeRegistry.getNodeManifest(agentId)
+      ?.filter((entry) => entry.addonId === addonId)
+      .flatMap(({ capabilities }) => capabilities) ?? []
   const registerAddons = (ids: readonly string[]): Promise<unknown> =>
     register({ addons: ids.map((addonId) => ({ addonId, capabilities: [] })) })
   const stamped = (capName: string, method: string, callerAddonId: string): Promise<unknown> =>
@@ -226,6 +262,8 @@ describe('what a certified agent can claim', () => {
     callers.length = 0
     warn.mockClear()
     __resetRemotePrivilegeObservationForTests()
+    // The budget of refusal lines is per node and per window: each case starts a new one.
+    Reflect.set(hub, 'refusalLog', new RefusalLog())
     setRemotePrivilegeLogSink({ warn })
   })
 
@@ -237,6 +275,135 @@ describe('what a certified agent can claim', () => {
     hub.setHubAddonPlacements(() => hubAddonPlacements(manifestsOnTheHub()))
     await early
     expect(callers).toEqual(['pipeline-analytics'])
+  })
+
+  it('a registration that arrives before the hub has read its manifests is applied once it has', async () => {
+    const late = hubService(registry)
+    const nodeId = 'agent-early'
+    inside(late).onRegisterNode({
+      nodeId,
+      addons: [{ addonId: 'terminal', capabilities: ['sharing', ...declaredBy('terminal')] }],
+    })
+    expect(inside(late).nodeRegistry.getNodeManifest(nodeId)).toBeUndefined()
+    late.setHubAddonPlacements(() => hubAddonPlacements(manifestsOnTheHub()))
+    expect(inside(late).nodeRegistry.getNodeManifest(nodeId)?.[0]?.capabilities).toEqual(
+      declaredBy('terminal'),
+    )
+    inside(late).onRegisterNode({ nodeId, addons: [] })
+  })
+
+  it('every capability an agent provides today still registers', async () => {
+    const infraDeclared = EVERYTHING_AN_AGENT_DECLARES.filter(({ addonId }) =>
+      AGENT_INFRA.includes(addonId),
+    ).flatMap(({ capabilities }) => capabilities)
+    expect(infraDeclared.length).toBeGreaterThan(3)
+    const nativeCaps = [
+      { capName: 'stream-catalog', addonId: 'terminal', deviceIds: [7] },
+      { capName: 'snapshot', addonId: 'terminal', deviceIds: [7] },
+      { capName: 'device-state-refresh', addonId: 'terminal', deviceIds: [7] },
+      { capName: 'ptz', addonId: 'provider-rtsp', deviceIds: [8] },
+    ].filter(({ addonId }) => PLACED.some(({ id }) => id === addonId))
+    await register({
+      addons: [...EVERYTHING_AN_AGENT_DECLARES, agentRuntimeManifestEntry()],
+      nativeCaps,
+    })
+    for (const { addonId, capabilities } of [
+      ...EVERYTHING_AN_AGENT_DECLARES,
+      agentRuntimeManifestEntry(),
+    ]) {
+      expect(listed(addonId), addonId).toEqual(capabilities)
+      for (const capName of capabilities) {
+        if (isInfraCapability(capName)) continue
+        expect(hub.createCapabilityProxy(capName, agentId), `${addonId} ${capName}`).not.toBeNull()
+        if (capName === 'server-management') continue
+        expect(
+          registry.getProviderByAddon(capName, agentRow(addonId)),
+          `${addonId} ${capName}`,
+        ).not.toBeNull()
+      }
+    }
+    expect(listed('agent-ui')).toEqual(['admin-ui'])
+    expect(listed('hub-forwarder')).toEqual(['log-destination'])
+    expect(hub.listClusterNativeCapsForDevice(7).map(({ capName }) => capName)).toEqual([
+      'stream-catalog',
+      'snapshot',
+      'device-state-refresh',
+    ])
+    expect(warn).not.toHaveBeenCalled()
+    await register({ addons: [] })
+  })
+
+  it('a runner that names itself provides what its addons declare', async () => {
+    const declared = declaredBy('pipeline-runner')
+    expect(declared).not.toEqual([])
+    await register({ addons: [{ addonId: 'detection', capabilities: declared }] })
+    expect(listed('detection')).toEqual(declared)
+    expect(warn).not.toHaveBeenCalled()
+    await register({ addons: [] })
+  })
+
+  it('SECURITY: a capability no manifest gives that addon on an agent is not registered', async () => {
+    const refused: ReadonlyArray<readonly [string, string, string]> = [
+      ['terminal', 'records', 'hub-owned-capability'],
+      ['terminal', 'node-streams', 'hub-owned-capability'],
+      ['terminal', 'server-management', 'hub-owned-capability'],
+      ['device-manager', 'device-manager', 'hub-owned-capability'],
+      ['terminal', 'deviceManager', 'hub-owned-capability'],
+      ['terminal', 'sharing', 'hub-owned-capability'],
+      ['terminal', 'keychain', 'not-in-its-manifest'],
+      ['keychain', 'keychain', 'addon-not-placed-on-agents'],
+      ['made-up', 'ptz', 'addon-not-placed-on-agents'],
+      [AGENT_RUNTIME_ADDON_ID, 'sharing', 'hub-owned-capability'],
+    ]
+    for (const [addonId, capName, reason] of refused) {
+      warn.mockClear()
+      await register({ addons: [{ addonId, capabilities: [capName] }] })
+      expect(listed(addonId), `${addonId} ${capName}`).toEqual([])
+      expect(registry.getProviderByAddon(capName, agentRow(addonId))).toBeNull()
+      expect(hub.createCapabilityProxy(capName, agentId), `${addonId} ${capName}`).toBeNull()
+      expect(warn.mock.lastCall?.[1], `${addonId} ${capName}`).toMatchObject({
+        meta: { nodeId: agentId, addonId, capability: capName, reason },
+      })
+    }
+    expect(registry.getSingleton('device-manager')).toBeNull()
+    expect(registry.getSingleton('sharing')).toBeNull()
+    await register({ addons: [] })
+  })
+
+  it('SECURITY: a native capability is per device, and of an addon the hub places on agents', async () => {
+    await register({
+      addons: [],
+      nativeCaps: [
+        { capName: 'device-manager', addonId: 'terminal', deviceIds: [9] },
+        { capName: 'keychain', addonId: 'terminal', deviceIds: [9] },
+        { capName: 'ptz', addonId: 'device-manager', deviceIds: [9] },
+        { capName: 'ptz', addonId: 'terminal', deviceIds: [9] },
+      ],
+    })
+    expect(hub.listClusterNativeCapsForDevice(9)).toMatchObject([
+      { capName: 'ptz', addonId: 'terminal' },
+    ])
+    await register({ addons: [] })
+  })
+
+  it("SECURITY: another node's server-management answers for that node only, never for the cluster", async () => {
+    await register({ addons: [agentRuntimeManifestEntry()] })
+    expect(hub.createCapabilityProxy('server-management', agentId)).not.toBeNull()
+    expect(registry.getSingleton('server-management')).toBeNull()
+    await register({ addons: [] })
+  })
+
+  it('a changed manifest is applied to what the node already declared', async () => {
+    let manifests: readonly AddonDeclaration[] = manifestsOnTheHub().filter(
+      ({ id }) => id !== 'terminal',
+    )
+    hub.setHubAddonPlacements(() => hubAddonPlacements(manifests))
+    await register({ addons: [{ addonId: 'terminal', capabilities: declaredBy('terminal') }] })
+    expect(listed('terminal')).toEqual([])
+    manifests = manifestsOnTheHub()
+    hub.rescreenRemoteNodes()
+    expect(listed('terminal')).toEqual(declaredBy('terminal'))
+    await register({ addons: [] })
   })
 
   it('every addon and runner that may be on an agent still speaks for itself', async () => {
@@ -298,6 +465,35 @@ describe('what a certified agent can claim', () => {
     expect([...new Set(groups)]).toEqual(['ml'])
   })
 
+  it('a mixed group calling a capability that does not ask for the addon is no warning', async () => {
+    registry.registerProvider('device-history', 'the-hub', providerOf(deviceHistoryCapability))
+    await registerAddons(['ai', 'model-studio'])
+    await stamped('device-history', 'query', 'ml')
+    expect(callers).toEqual([undefined])
+    expect(warn).not.toHaveBeenCalled()
+    // A hub-only addon is never expected from an agent, whatever it calls.
+    await stamped('device-history', 'query', 'local-auth')
+    expect(warn).toHaveBeenCalledTimes(1)
+    registry.unregisterProvider('device-history', 'the-hub')
+  })
+
+  it('a refusal line carries no more of the name an agent sent than a name needs', async () => {
+    const long = 'x'.repeat(5_000)
+    await expect(
+      agent.call(HUB_CAP_FWD_ACTION, { capName: 'user-management', method: long, args: {} }),
+    ).rejects.toMatchObject({ code: 403 })
+    await expect(
+      agent.call(HUB_CAP_FWD_ACTION, {
+        capName: 'settings-store',
+        method: long,
+        args: { collection: 'records' },
+      }),
+    ).rejects.toMatchObject({ code: 403 })
+    observeRemotePrivilegeRefused(agentId, `nodes.${long}`)
+    expect(warn).toHaveBeenCalledTimes(3)
+    for (const line of warn.mock.calls) expect(JSON.stringify(line).length).toBeLessThan(1_000)
+  })
+
   it('an addon of a mixed group on an agent asks the keychain as itself, end to end', async () => {
     await registerAddons(['ai', 'model-studio'])
     const map = new RunnerOfAddon()
@@ -350,11 +546,12 @@ describe('what a certified agent can claim', () => {
   })
 
   it('SECURITY: a sign-in capability an agent declares is not registered, and the agent is acked', async () => {
+    const allowed = declaredBy('pipeline-analytics')
     const params = {
       addons: [
         {
           addonId: 'pipeline-analytics',
-          capabilities: ['userPasskeys', ...SIGN_IN_PROVIDER_CAPABILITIES, 'records'],
+          capabilities: ['userPasskeys', ...SIGN_IN_PROVIDER_CAPABILITIES, ...allowed],
         },
       ],
       nativeCaps: [
@@ -371,7 +568,8 @@ describe('what a certified agent can claim', () => {
     expect(hub.createCapabilityProxy('user-passkeys', agentId)).toBeNull()
     expect(hub.listClusterNativeCapsForDevice(1).map((entry) => entry.capName)).toEqual(['ptz'])
     // What it may provide is still there.
-    expect(registry.getProviderByAddon('records', key)).not.toBeNull()
+    expect(allowed.length).toBeGreaterThan(0)
+    expect(listed('pipeline-analytics')).toEqual(allowed)
     // One line per declaration, not per round.
     expect(warn).toHaveBeenCalledTimes(SIGN_IN_PROVIDER_CAPABILITIES.length + 1)
     expect(warn.mock.calls[1]?.[1]).toMatchObject({
@@ -399,6 +597,63 @@ describe('what a certified agent can claim', () => {
     expect([...onAgents].toSorted()).toEqual(
       [...PLACED.map(({ id }) => id), ...AGENT_INFRA].toSorted(),
     )
+  })
+
+  it('SECURITY: a call that would read as the operator without its stamp is refused from another node', async () => {
+    const provider = providerOf(deviceManagerCapability)
+    registry.registerProvider('device-manager', 'device-manager', provider)
+    const published = hub.broker.createService(
+      hubAddonService(
+        { initialize: async () => undefined, shutdown: async () => undefined } as never,
+        { id: 'device-manager', name: 'Devices', version: '0.0.0', capabilities: [] } as never,
+        registry,
+        new Map([['device-manager', provider]]),
+      ),
+    )
+    try {
+      await agent.waitForServices(['device-manager'], 10_000)
+      await registerAddons(['terminal'])
+      const args = { deviceId: 1, data: {} }
+      const forward = (capName: string, method: string, callerAddonId?: string): Promise<unknown> =>
+        agent.call(HUB_CAP_FWD_ACTION, {
+          capName,
+          method,
+          args,
+          ...(callerAddonId !== undefined ? { callerAddonId } : {}),
+        })
+      const refused: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
+        ['no stamp', () => forward('device-manager', 'persistConfig')],
+        ['a dropped stamp', () => forward('device-manager', 'persistConfig', 'made-up')],
+        ['the other spelling', () => forward('deviceManager', 'persistConfig')],
+        [
+          'the published service',
+          () => agent.call('device-manager.device-manager.persistConfig', args),
+        ],
+        ['the instance rows', () => forward('integrations', 'adoptInstanceRows', 'made-up')],
+      ]
+      for (const [label, call] of refused) {
+        await expect(call(), label).rejects.toMatchObject({
+          code: 403,
+          type: CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+          data: { reason: 'caller-not-stated', nodeId: agentId },
+        })
+      }
+      expect(callers).toEqual([])
+      expect(warn.mock.calls.map(([, extras]) => extras)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            meta: expect.objectContaining({ path: 'deviceManager.persistConfig', nodeId: agentId }),
+          }),
+        ]),
+      )
+      // With its stamp the driver writes as itself, and a read asks for no stamp.
+      await forward('device-manager', 'persistConfig', 'terminal')
+      await forward('device-manager', 'listAll')
+      expect(callers).toEqual(['terminal', undefined])
+    } finally {
+      await hub.broker.destroyService(published)
+      registry.unregisterProvider('device-manager', 'device-manager')
+    }
   })
 
   it('SECURITY: an agent reads the stored config of the addons it may host, and no other', async () => {

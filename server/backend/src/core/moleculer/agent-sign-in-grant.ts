@@ -26,7 +26,7 @@ const NOTHING: ReadonlySet<string> = new Set()
 export const SIGN_IN_REFUSAL_REASON = 'sign-in-capability-is-hub-only'
 
 /** One spelling for `user-management`, `userManagement` and any other casing or separator. */
-function capKey(capName: string): string {
+export function capKey(capName: string): string {
   return capName.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 

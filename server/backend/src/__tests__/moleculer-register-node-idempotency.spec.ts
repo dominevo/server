@@ -45,6 +45,7 @@ import type { StreamProbeService } from '../core/streaming/stream-probe.service.
  *    `nodeCallFns` after a reduced re-handshake.
  */
 interface RegisterNodeDriver {
+  setHubAddonPlacements: MoleculerService['setHubAddonPlacements']
   onRegisterNode: (params: RegisterNodeParams) => void
   createCapabilityProxy: (
     capabilityName: string,
@@ -293,6 +294,15 @@ describe('MoleculerService.applyNodeManifest — isolated infra engine (D233)', 
 
   it('does not plant a remote agent sqlite into the hub data-store-provider collection', () => {
     const { driver, registry } = createHarness([...sqliteCaps])
+    // A hub that places the engine on agents: what is left out below is left out as infra.
+    driver.setHubAddonPlacements(() => [
+      {
+        addonId: 'sqlite-settings',
+        runnerId: 'sqlite-settings',
+        runsOnAgents: true,
+        capabilities: [...sqliteCaps],
+      },
+    ])
     driver.onRegisterNode({
       nodeId: 'agent-a',
       addons: [{ addonId: 'sqlite-settings', capabilities: [...sqliteCaps] }],

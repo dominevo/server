@@ -139,6 +139,7 @@ export type {
   DeviceCallRedirectResult,
   DeviceCallRedirectHook,
 } from './device-call-redirect.js'
+export { ADDON_KEYED_CAPS } from './acting-addon.js'
 export type { ParentUnownedCallDeps, ParentUnownedCallLogger } from './parent-unowned-call.js'
 export {
   createHubCapForwardService,

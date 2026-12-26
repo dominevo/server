@@ -491,13 +491,13 @@ export class CapabilityRegistry {
                 addonId,
               })
             }
-          } else if (state.activeAddonId === null) {
+          } else if (this.givesWay(state.activeAddonId, addonId)) {
             // Non-preferred provider: serve until the preferred one registers,
             // then yield to it (the branch above overrides on its arrival).
             state.activeAddonId = addonId
           }
-        } else if (state.activeAddonId === null) {
-          // No declared default — legacy first-registered-wins.
+        } else if (this.givesWay(state.activeAddonId, addonId)) {
+          // No declared default: the first registered, one of this process before another node's.
           state.activeAddonId = addonId
         }
       }
@@ -667,8 +667,9 @@ export class CapabilityRegistry {
         // preferred-if-registered → first-remaining → null.
         state.activeAddonId = preferred
       } else {
-        const next = state.providers.keys().next()
-        state.activeAddonId = next.done ? null : next.value
+        const remaining = [...state.providers.keys()]
+        state.activeAddonId =
+          remaining.find((key) => !this.isOfAnotherNode(key)) ?? remaining[0] ?? null
       }
       if (state.activeAddonId !== null) {
         this.logger.info('Singleton active provider promoted after removal', {
@@ -1416,6 +1417,20 @@ export class CapabilityRegistry {
   private bareAddonId(key: string): string {
     const at = key.indexOf('@')
     return at === -1 ? key : key.slice(0, at)
+  }
+
+  private isOfAnotherNode(key: string): boolean {
+    return key.includes('@')
+  }
+
+  /**
+   * True when `candidate` takes the active slot of a singleton nobody chose a provider for: the
+   * slot is empty, or another node holds it and `candidate` is of this process (D1267). The order
+   * of registration never lets another node answer for the cluster in place of the hub.
+   */
+  private givesWay(active: string | null, candidate: string): boolean {
+    if (active === null) return true
+    return this.isOfAnotherNode(active) && !this.isOfAnotherNode(candidate)
   }
 
   /** nodeId a provider key belongs to (bare → 'hub', `@node` → node). */

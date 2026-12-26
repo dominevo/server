@@ -67,6 +67,7 @@ function harness(): {
     },
     childRegistry: {},
     setRunnerIdResolver: () => undefined,
+    rescreenRemoteNodes: () => undefined,
   })
   const registry = new AddonRegistryService(
     stubOf(LoggingService, { createLogger: () => sink }),

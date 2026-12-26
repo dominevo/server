@@ -97,17 +97,17 @@ describe('CapabilityRegistry — per-node singleton override', () => {
    * election. A caller that reads the provider's files from local disk
    * must resolve node-scoped.
    */
-  it('getSingletonForNode(hub) never resolves a remote registration, even when it won the cluster election', () => {
+  it('getSingletonForNode(hub) never resolves a remote registration, even when it was chosen for the cluster', async () => {
     const fresh = new CapabilityRegistry(createMockLogger())
     fresh.declareCapability(singletonDef('admin-ui'))
-    // Remote node registers FIRST → becomes the cluster-elected active.
     fresh.registerProvider('admin-ui', 'agent-ui@agent-a', {
       id: 'agent-ui',
       nodeId: 'agent-a',
     })
     fresh.registerProvider('admin-ui', 'admin-ui', { id: 'admin-ui' })
     fresh.ready()
-    // The cluster-global election is the remote one (the hazard)…
+    await fresh.setActiveSingleton('admin-ui', 'agent-ui@agent-a')
+    // The one that answers for the cluster is the remote one (the hazard)…
     expect(fresh.getSingletonAddonId('admin-ui')).toBe('agent-ui@agent-a')
     // …but the hub-scoped resolution must stay on this node.
     expect(fresh.resolveSingletonAddonIdForNode('admin-ui', 'hub')).toBe('admin-ui')

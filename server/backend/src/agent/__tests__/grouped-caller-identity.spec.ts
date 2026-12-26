@@ -61,6 +61,7 @@ describe('what the hub believes of it, by its own manifests (planning#1626)', ()
     addonId,
     runnerId: hubResolver(addonId),
     runsOnAgents,
+    capabilities: [],
   })
   const placements = [placed('pipeline-runner', true), placed('detection-pipeline', true)]
 

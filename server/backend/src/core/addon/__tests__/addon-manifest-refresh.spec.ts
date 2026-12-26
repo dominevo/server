@@ -60,6 +60,8 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
+const rescreenRemoteNodes = vi.fn()
+
 function makeRegistry(oldDeclaration: AddonDeclaration): AddonRegistryService {
   const loggingService = { createLogger: () => logger() }
   const noop = { emit: () => undefined, subscribe: () => () => undefined }
@@ -73,6 +75,7 @@ function makeRegistry(oldDeclaration: AddonDeclaration): AddonRegistryService {
       broker: {},
       childRegistry: {},
       setRunnerIdResolver: () => undefined,
+      rescreenRemoteNodes,
     } as never,
     {} as never,
   )
@@ -106,5 +109,7 @@ describe('listAddons after a package swap', () => {
     const row = registry.listAddons()[0]
     expect(row?.manifest.icon).toBe('assets/icon.png')
     expect(row?.manifest.packageVersion).toBe('0.2.150')
+    // What agents declared is judged again by the new manifest (D1267).
+    expect(rescreenRemoteNodes).toHaveBeenCalledTimes(1)
   })
 })

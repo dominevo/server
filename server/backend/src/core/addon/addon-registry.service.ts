@@ -1745,12 +1745,17 @@ export class AddonRegistryService {
 
   /**
    * Every manifest the hub holds, in load order: the scan's, which keeps the agent-only addons
-   * the hub never starts, overridden by the entries an install or an update refreshed since.
+   * the hub never starts, overridden by the entries an install or an update refreshed since. An
+   * addon whose code did not load here is known by its manifest: an agent may be running it.
    */
   private knownDeclarations(): readonly AddonDeclaration[] {
-    const known = new Map(
-      this.addonLoader.listAddons().map(({ declaration }) => [declaration.id, declaration]),
-    )
+    const known = new Map<string, AddonDeclaration>()
+    for (const { declaration } of [
+      ...this.addonLoader.listLoadFailures(),
+      ...this.addonLoader.listAddons(),
+    ]) {
+      if (declaration !== undefined) known.set(declaration.id, declaration)
+    }
     for (const [addonId, { declaration }] of this.addonEntries) {
       if (declaration !== undefined) known.set(addonId, declaration)
     }
@@ -2488,6 +2493,8 @@ export class AddonRegistryService {
         meta: { packageName, version: registered.packageVersion },
       })
     }
+    // What the new manifest gives the addon on an agent is applied to the agents that run it.
+    this.moleculer.rescreenRemoteNodes()
   }
 
   /**
@@ -3399,6 +3406,7 @@ export class AddonRegistryService {
       }
     }
 
+    this.moleculer.rescreenRemoteNodes()
     return { loaded, failed }
   }
 

@@ -158,21 +158,23 @@ export function __resetRemotePrivilegeObservationForTests(): void {
   remotePrivilegeLogSink = null
 }
 
-function remotePrivilegeKey(nodeId: string, path: string): string {
-  return `${nodeId}\0${path}`
+/** A path as a log line may carry it: another node wrote it, and it may be any length. */
+function shownPath(path: string): string {
+  return path.slice(0, 120)
 }
 
 function warnRemotePrivilegeOnce(
   nodeId: string,
   path: string,
-  message: string,
+  describe: (shown: string) => string,
   named: Readonly<Record<string, string>> = {},
 ): void {
-  const key = remotePrivilegeKey(nodeId, path)
+  const shown = shownPath(path)
+  const key = `${nodeId}\0${shown}`
   if (remotePrivilegeObserved.has(key)) return
   remotePrivilegeObserved.add(key)
-  remotePrivilegeLogSink?.warn(message, {
-    meta: { nodeId, path, principal: `node:${nodeId}`, ...named },
+  remotePrivilegeLogSink?.warn(describe(shown), {
+    meta: { nodeId, path: shown, principal: `node:${nodeId}`, ...named },
   })
 }
 
@@ -185,7 +187,7 @@ export function observeRemotePrivilege(nodeId: string, path: string): void {
   warnRemotePrivilegeOnce(
     nodeId,
     path,
-    `mesh privilege: node:${nodeId} called ${path} (log-only; still allowed)`,
+    (shown) => `mesh privilege: node:${nodeId} called ${shown} (log-only; still allowed)`,
   )
 }
 
@@ -197,7 +199,7 @@ export function observeRemotePrivilegeRefused(nodeId: string, path: string): voi
   warnRemotePrivilegeOnce(
     nodeId,
     path,
-    `mesh privilege: node:${nodeId} called ${path} (refused; not on grant)`,
+    (shown) => `mesh privilege: node:${nodeId} called ${shown} (refused; not on grant)`,
   )
 }
 
@@ -270,12 +272,12 @@ function reservedCollectionRefusal(
   const table = tablesNamedBy(call.args).find((name) => collectionRefusal(name) !== null)
   if (table === undefined) return null
   const reason = collectionRefusal(table)
-  const held = remoteRefusals.take(sender, `${path} ${table}`)
+  const held = remoteRefusals.take(sender, `${shownPath(path)} ${table.slice(0, 80)}`)
   if (held !== null) {
     remotePrivilegeLogSink?.warn('another node named a table of the storage engine: refused', {
       meta: {
         nodeId: sender,
-        path,
+        path: shownPath(path),
         addonId: (call.claimedCaller ?? 'not stated').slice(0, 80),
         collection: table.slice(0, 80),
         reason,
@@ -316,8 +318,12 @@ export function remoteForwardRefusal(
     warnRemotePrivilegeOnce(
       sender,
       path,
-      `mesh privilege: node:${sender} called ${path} (refused; sign-in capability)`,
-      { capability: capName, method, reason: SIGN_IN_REFUSAL_REASON },
+      (shown) => `mesh privilege: node:${sender} called ${shown} (refused; sign-in capability)`,
+      {
+        capability: capName.slice(0, 80),
+        method: method.slice(0, 80),
+        reason: SIGN_IN_REFUSAL_REASON,
+      },
     )
   } else {
     observeRemotePrivilegeRefused(sender, path)
@@ -329,6 +335,47 @@ export function remoteForwardRefusal(
     signIn
       ? { reason: SIGN_IN_REFUSAL_REASON, nodeId: sender, capability: capName, method }
       : undefined,
+  )
+}
+
+/** `reason` of a call that needs its caller stated. */
+const CALLER_NOT_STATED_REASON = 'caller-not-stated'
+
+/**
+ * The methods whose provider reads a missing addon stamp as the OPERATOR. In the hub's own process
+ * that is who calls without one; from another node it is nobody. A method that starts to read the
+ * stamp this way belongs here.
+ *  - `integrations.adoptInstanceRows`: an addon states rows of its own instances only.
+ *  - `device-manager.persistConfig`: an operator's write is stored as sent, secrets included.
+ */
+const UNSTAMPED_IS_THE_OPERATOR: ReadonlySet<string> = new Set([
+  'integrations.adoptInstanceRows',
+  'deviceManager.persistConfig',
+])
+
+/**
+ * The refusal of a call another node made with no stamp the hub believes, or `null`. Asked at the
+ * same two ways in as {@link remoteForwardRefusal}, once the stamp has been judged.
+ */
+export function remoteUnstampedRefusal(
+  capName: string,
+  method: string,
+  senderNodeId: string | null,
+): Error | null {
+  const path = corePathOf(capName, method)
+  if (!UNSTAMPED_IS_THE_OPERATOR.has(path)) return null
+  const sender = senderNodeId ?? 'unknown'
+  warnRemotePrivilegeOnce(
+    sender,
+    path,
+    (shown) => `mesh privilege: node:${sender} called ${shown} (refused; no addon stated)`,
+    { reason: CALLER_NOT_STATED_REASON },
+  )
+  return new Errors.MoleculerClientError(
+    `"${path}" from another node needs the addon that calls it (caller "${sender}")`,
+    403,
+    CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+    { reason: CALLER_NOT_STATED_REASON, nodeId: sender },
   )
 }
 
