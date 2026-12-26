@@ -319,6 +319,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An administrator's own personal group stays personal when it is saved on the integrations page
 - Saving a group's picture no longer undoes a change, a hand-over or a delete of the group made at the same moment
 - A person's calls for their own groups are limited in number, never made with a token, and a group in use is refused without naming what uses it
+- People who are not administrators can list, add, change, test and delete their own notifiers
 
 ### Removed
 

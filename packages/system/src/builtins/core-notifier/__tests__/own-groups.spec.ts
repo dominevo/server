@@ -10,7 +10,8 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { createOwnGroups, ownGroupLimits, registeredGroupDoor } from '../own-groups.js'
+import { createOwnGroups } from '../own-groups.js'
+import { ownCallLimits, registeredInstancesDoor } from '../own-person.js'
 
 const logger: IScopedLogger = {
   debug: vi.fn(),
@@ -60,7 +61,7 @@ function make(rows: IntegrationInstance[] = []) {
   const provider = createOwnGroups({
     groups: { getById: async () => null },
     door: () => door,
-    limits: ownGroupLimits(),
+    limits: ownCallLimits(),
     now: () => clock.now,
     logger,
   })
@@ -162,7 +163,9 @@ describe('how often a person may ask', () => {
 
 describe('the registered door', () => {
   it('is asked of the hub by name, and its absence is said', () => {
-    expect(() => registeredGroupDoor(undefined)).toThrow('not ready')
-    expect(() => registeredGroupDoor({ getProviderByAddon: () => null })).toThrow('not ready')
+    expect(() => registeredInstancesDoor(undefined, 'core-notifier')).toThrow('not ready')
+    expect(() =>
+      registeredInstancesDoor({ getProviderByAddon: () => null }, 'core-notifier'),
+    ).toThrow('not ready')
   })
 })

@@ -28,6 +28,7 @@ import {
 } from '@dominevo/types'
 import { mayActOnGroup, requireGroupAccess } from './group-access.js'
 import type { OwnGroupsProvider } from './own-groups.js'
+import type { OwnNotifiersProvider } from './own-notifiers.js'
 import { groupError } from './group-errors.js'
 import type { GroupMagicCodeService } from './group-magic-code.js'
 import { groupPostNotification } from './group-post.js'
@@ -62,8 +63,8 @@ export interface GroupPostsDeps {
   readonly images: GroupImageService
   /** The group magic codes (S2.5). */
   readonly codes: GroupMagicCodeService
-  /** The four methods of a person's own groups (planning#1600). */
-  readonly own: OwnGroupsProvider
+  /** The methods of a person's own groups and own notifiers (planning#1600). */
+  readonly own: OwnGroupsProvider & OwnNotifiersProvider
   /**
    * Whether a user is still in the directory: `null` when that could not be read. A personal
    * group of a user who is gone stops posting (its magic code would otherwise outlive its owner);

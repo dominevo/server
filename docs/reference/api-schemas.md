@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1727 shared schemas.**
+**1733 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2271,6 +2271,13 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 
 - `name`: `string`
 - `settings`: `OwnGroupSettingsSchema`
+
+### `CreateOwnNotifierInputSchema`
+
+- `name`: `string`
+- `kind`: `string`
+- `settings`: `OwnNotifierSettingsSchema`
+- `enabled?`: `boolean`
 
 ### `CreateUserInputSchema`
 
@@ -8606,6 +8613,27 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `color?`: `string \| null`
 - `members?`: `OwnGroupMemberInputSchema[]`
 
+### `OwnNotifierRefSchema`
+
+- `notifierId`: `string`
+
+### `OwnNotifierSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `kind`: `string`
+- `enabled`: `boolean`
+- `settings`: `Record<string, unknown>`
+
+### `OwnNotifierSettingsSchema`
+
+`Record<string, unknown>`
+
+### `OwnNotifierTestResultSchema`
+
+- `outcome`: `"delivered" \| "failed" \| "untestable"`
+- `error?`: `string`
+
 ### `OwnTileChoiceEntrySchema`
 
 - `deviceId`: `number`
@@ -12018,6 +12046,13 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `groupId`: `string`
 - `name?`: `string`
 - `settings`: `OwnGroupSettingsSchema`
+
+### `UpdateOwnNotifierInputSchema`
+
+- `notifierId`: `string`
+- `name?`: `string`
+- `settings?`: `OwnNotifierSettingsSchema`
+- `enabled?`: `boolean`
 
 ### `UpdateStatusSchema`
 

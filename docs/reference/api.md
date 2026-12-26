@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**265 capabilities · 1999 methods.**
+**265 capabilities · 2004 methods.**
 
 ## Method index
 
@@ -1145,6 +1145,11 @@
 | `notificationGroups.createOwn` | mutation | protected | notification-groups |
 | `notificationGroups.updateOwn` | mutation | protected | notification-groups |
 | `notificationGroups.deleteOwn` | mutation | protected | notification-groups |
+| `notificationGroups.listOwnNotifiers` | query | protected | notification-groups |
+| `notificationGroups.createOwnNotifier` | mutation | protected | notification-groups |
+| `notificationGroups.updateOwnNotifier` | mutation | protected | notification-groups |
+| `notificationGroups.deleteOwnNotifier` | mutation | protected | notification-groups |
+| `notificationGroups.testOwnNotifier` | mutation | protected | notification-groups |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
@@ -4889,7 +4894,7 @@
 
 ### `notification-groups` → `notificationGroups.*`
 
-- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:60`
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:67`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationGroupsProvider`
@@ -4911,6 +4916,11 @@
 | createOwn | `notificationGroups.createOwn` | mutation | protected | `CreateOwnGroupInputSchema` | `{ id: string }` |
 | updateOwn | `notificationGroups.updateOwn` | mutation | protected | `UpdateOwnGroupInputSchema` | `{ ok: true }` |
 | deleteOwn | `notificationGroups.deleteOwn` | mutation | protected | `OwnGroupRefSchema` | `{ ok: true }` |
+| listOwnNotifiers | `notificationGroups.listOwnNotifiers` | query | protected | `{}` | `{ notifiers: OwnNotifierSchema[] }` |
+| createOwnNotifier | `notificationGroups.createOwnNotifier` | mutation | protected | `CreateOwnNotifierInputSchema` | `{ id: string }` |
+| updateOwnNotifier | `notificationGroups.updateOwnNotifier` | mutation | protected | `UpdateOwnNotifierInputSchema` | `{ ok: true }` |
+| deleteOwnNotifier | `notificationGroups.deleteOwnNotifier` | mutation | protected | `OwnNotifierRefSchema` | `{ ok: true }` |
+| testOwnNotifier | `notificationGroups.testOwnNotifier` | mutation | protected | `OwnNotifierRefSchema` | `OwnNotifierTestResultSchema` |
 
 ### `notification-output` → `notificationOutput.*`
 
