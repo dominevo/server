@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.106] - 2026-12-26
+
 ### Changed
 
 - The energy summary says its result in one sentence, compares it with the window before, and draws figures, power over the day, sources of the house and peaks when opened

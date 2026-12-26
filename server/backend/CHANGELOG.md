@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.229] - 2026-12-26
+
 ### Fixed
 
 - A weather station opened on the Watch lists every reading it has (temperature, humidity, pressure, wind, rain, sun), each with its name and unit, instead of three numbers without a name.

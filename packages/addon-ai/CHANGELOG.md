@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-26
+
 ### Added
 
 - Chat: a new app in the viewer to write with the assistant, for the people who may use it; text only, and closing it forgets the conversation. When a limit is reached it says which one and when it starts again
