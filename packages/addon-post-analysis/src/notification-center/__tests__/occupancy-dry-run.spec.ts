@@ -97,6 +97,8 @@ describe('probeOccupancyNow', () => {
       threshold: 1,
       occupied: true,
     })
+    // One snapshot holds no level before it, so none is claimed.
+    expect(probe.subject.occupancy).not.toHaveProperty('previousCount')
     // A probe is never mistakable for a committed edge.
     expect(probe.subject.recordId.startsWith('dryrun:')).toBe(true)
   })

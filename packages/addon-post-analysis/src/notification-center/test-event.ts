@@ -127,7 +127,8 @@ export const NcTestEventInputSchema = z.object({
       zoneName: z.string().optional(),
       className: z.string().optional(),
       count: z.number().int().min(0),
-      previousCount: z.number().int().min(0).default(0),
+      /** Absent = not known, and the notification does not say how many there were. */
+      previousCount: z.number().int().min(0).optional(),
       occupied: z.boolean(),
       threshold: z.number().int().min(1),
     })
@@ -429,7 +430,9 @@ export function buildSyntheticEvent(
               ? { className: input.occupancy.className }
               : {}),
             count: input.occupancy.count,
-            previousCount: input.occupancy.previousCount,
+            ...(input.occupancy.previousCount !== undefined
+              ? { previousCount: input.occupancy.previousCount }
+              : {}),
             occupied: input.occupancy.occupied,
             threshold: input.occupancy.threshold,
           },

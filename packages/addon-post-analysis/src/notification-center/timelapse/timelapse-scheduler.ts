@@ -479,6 +479,7 @@ export class TimelapseScheduler {
         denseRanges: outcome.plan.ranges.length,
         detections: outcome.detections,
         detectionsRead: outcome.detectionsRead,
+        unwatched: outcome.unwatched,
         moments: outcome.moments,
         ...(outcome.previous === undefined ? {} : { previous: outcome.previous }),
         ...(rule.schedule.timezone !== undefined ? { timezone: rule.schedule.timezone } : {}),

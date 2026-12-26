@@ -146,7 +146,73 @@ describe('since when the state that ended had lasted', () => {
       taken!,
       T0 + 5 * MIN,
     )
-    const freed = look(await reload(), 0, T0 + 52 * MIN)
+    const after = await reload()
+    look(after, 1, T0 + 10 * MIN)
+    const freed = look(after, 0, T0 + 52 * MIN)
     expect(freed?.previousSinceMs).toBe(T0 + 5 * MIN - 1_000)
+  })
+
+  it('is not known for a change that may have come while the hub was off, nor for the one after it', async () => {
+    const { records } = makeNcRecords()
+    const store = new OccupancyStore({ records, logger: makeSilentLogger() })
+    const persist = (edge: OccupancyEdge, atMs: number): Promise<void> =>
+      persistOccupancyEdge({ persistOccupancyRow: (row) => store.persist(row) }, edge, atMs)
+    const reload = async (): Promise<OccupancyWatcher> => {
+      const after = watching()
+      after.hydrate(await new OccupancyStore({ records, logger: makeSilentLogger() }).load())
+      return after
+    }
+    const before = watching()
+    look(before, 0, T0)
+    await persist(look(before, 1, T0 + 5 * MIN)!, T0 + 5 * MIN)
+
+    const after = await reload()
+    const freed = look(after, 0, T0 + 52 * MIN)
+    expect(freed).toMatchObject({ occupied: false })
+    expect(freed).not.toHaveProperty('previousSinceMs')
+    await persist(freed!, T0 + 52 * MIN)
+
+    expect(look(after, 1, T0 + 60 * MIN)).not.toHaveProperty('previousSinceMs')
+    const later = await reload()
+    look(later, 0, T0 + 55 * MIN)
+    expect(look(later, 1, T0 + 60 * MIN)).not.toHaveProperty('previousSinceMs')
+  })
+})
+
+describe('how many there were before', () => {
+  it('is what was there last, not what was there at the change before', () => {
+    const watcher = watching()
+    let last: OccupancyEdge | undefined
+    for (const [n, count] of [0, 1, 2, 3, 0].entries()) last = look(watcher, count, T0 + n * MIN)
+    expect(last).toMatchObject({ occupied: false, count: 0, previousCount: 3 })
+    expect(occupancySubjectFromEdge(last!).previousCount).toBe(3)
+  })
+
+  it('is not what a change still being confirmed counted', () => {
+    const watcher = new OccupancyWatcher()
+    watcher.setWatchedKeys([{ threshold: 3, sustainSeconds: 60 }])
+    look(watcher, 1, T0)
+    look(watcher, 2, T0 + MIN)
+    look(watcher, 4, T0 + 2 * MIN)
+    expect(look(watcher, 5, T0 + 4 * MIN)).toMatchObject({ count: 5, previousCount: 2 })
+  })
+
+  it('is absent after a restart, until a look agrees with the level kept', () => {
+    const restarted = (): OccupancyWatcher => {
+      const before = watching()
+      look(before, 2, T0)
+      const after = watching()
+      after.hydrate(before.snapshotState())
+      return after
+    }
+    const unseen = look(restarted(), 0, T0 + MIN)
+    expect(unseen).toMatchObject({ occupied: false, count: 0 })
+    expect(unseen).not.toHaveProperty('previousCount')
+    expect(unseen?.witness).not.toHaveProperty('changed')
+    expect(occupancySubjectFromEdge(unseen!)).not.toHaveProperty('previousCount')
+
+    const watcher = restarted()
+    look(watcher, 3, T0 + MIN)
+    expect(look(watcher, 0, T0 + 2 * MIN)?.previousCount).toBe(3)
   })
 })

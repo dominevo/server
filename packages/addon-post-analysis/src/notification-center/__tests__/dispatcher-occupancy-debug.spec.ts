@@ -113,7 +113,7 @@ const zone = (id: string) => ({
   ],
 })
 
-async function sent(target: NcTargetRef, entry = row()) {
+async function sent(target: NcTargetRef, entry = row(), members: readonly NcTargetRef[] = []) {
   const base64 = (await frame).toString('base64')
   const sends: NcSendInput[] = []
   const sets: ReviewSetRow[] = []
@@ -124,7 +124,7 @@ async function sent(target: NcTargetRef, entry = row()) {
   const dispatcher = new NcDispatcher({
     logger: makeSilentLogger(),
     texts: shippedNcTextCatalog('it'),
-    listTargets: async () => [target],
+    listTargets: async () => [target, ...members],
     send: async (input) => {
       sends.push(input)
       return { success: true }
@@ -222,6 +222,42 @@ describe('an occupancy change to a notifier that is not the app', () => {
     const { sends, body } = await sent(other, withoutFlag())
     expect(sends[0]?.notification.attachments?.map((a) => a.name)).toEqual(['clean.jpg'])
     expect(body).not.toContain('debug')
+  })
+})
+
+describe('an occupancy change to a group of the app and another notifier', () => {
+  it('keeps the facts out of the text the app shows, and hands them for whoever draws nothing', async () => {
+    const phone = { ...app, id: 'phone' }
+    const chat = { ...other, id: 'chat' }
+    const group: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'groups',
+      name: 'home',
+      kind: 'group',
+      enabled: true,
+      memberIds: [phone.id, chat.id],
+    }
+    const { sends, body, drawn } = await sent(group, row(), [phone, chat])
+    expect(body).not.toBe('')
+    expect(body).not.toContain('Dati di debug')
+    expect(sends[0]?.notification.undrawnBody).toContain(
+      `${body}\n\nDati di debug\nZona: Posto auto`,
+    )
+    expect(JSON.stringify(drawn)).toContain('Attesa di conferma')
+  })
+
+  it('hands nothing besides without the flag', async () => {
+    const phone = { ...app, id: 'phone' }
+    const group: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'groups',
+      name: 'home',
+      kind: 'group',
+      enabled: true,
+      memberIds: [phone.id, 'chat'],
+    }
+    const { sends } = await sent(group, withoutFlag(), [phone, { ...other, id: 'chat' }])
+    expect(sends[0]?.notification).not.toHaveProperty('undrawnBody')
   })
 })
 

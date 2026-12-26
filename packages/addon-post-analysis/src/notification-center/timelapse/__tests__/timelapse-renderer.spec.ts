@@ -66,6 +66,7 @@ function makeHarness(over: Partial<TimelapseRenderPorts> = {}): Harness {
       }),
       listTracks: async () => [],
       listDetectionEvents: async () => [],
+      isDetectionOff: async () => false,
       listExports: async () => [],
       exportLifeMs: async () => TIMELAPSE_EXPORT_LIFE_MS,
       createExport: async (input) => {
@@ -835,6 +836,23 @@ describe('TimelapseRenderer', () => {
       expect(out.previous?.byClass).toEqual({ vehicle: 2 })
     })
 
+    it('are absent, never 0, when that day held nothing at all: detection may have been off', async () => {
+      const getAvailability = availableOn(WINDOW.endMs - WINDOW.startMs)
+      const only =
+        (at: number) =>
+        async ({ since }: { readonly since: number }) =>
+          since === at ? [vehicle(since)] : []
+      const empty = await render(makeHarness({ getAvailability, listTracks: only(WINDOW.startMs) }))
+      expect(empty.detections.total).toBe(1)
+      expect(empty).not.toHaveProperty('previous')
+      // Something else was seen that day, so none of the class is none.
+      const others = await render(
+        makeHarness({ getAvailability, listTracks: only(WINDOW.startMs - DAY) }),
+        { reportClasses: ['person'] },
+      )
+      expect(others.previous?.total).toBe(0)
+    })
+
     it('are absent, never 0, when that day was not recorded or could not be read', async () => {
       const unrecorded = await render(makeHarness({ getAvailability: availableOn(1000) }))
       expect(unrecorded).not.toHaveProperty('previous')
@@ -849,6 +867,31 @@ describe('TimelapseRenderer', () => {
       )
       expect(unread).not.toHaveProperty('previous')
       expect(unread.detectionsRead).toBe(true)
+    })
+  })
+
+  describe('a window that held nothing', () => {
+    it.each([
+      ['was quiet when detection is on', async () => false, false],
+      ['was not watched when detection is off', async () => true, true],
+      ['is not known to be quiet when the switches cannot be read', async () => null, true],
+      [
+        'is not known to be quiet when the camera does not answer',
+        async () => {
+          throw new Error('no answer')
+        },
+        true,
+      ],
+    ])('%s', async (_name, isDetectionOff, unwatched) => {
+      expect((await render(makeHarness({ isDetectionOff }))).unwatched).toBe(unwatched)
+    })
+
+    it('of the classes reported was watched all the same when it held another', async () => {
+      const listTracks: TimelapseRenderPorts['listTracks'] = async () => [
+        { firstSeen: WINDOW.startMs, lastSeen: WINDOW.startMs + 1000, className: 'vehicle' },
+      ]
+      const h = makeHarness({ listTracks, isDetectionOff: async () => true })
+      expect((await render(h, { reportClasses: ['person'] })).unwatched).toBe(false)
     })
   })
 

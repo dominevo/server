@@ -54,6 +54,14 @@ describe('closed, a window', () => {
     )
   })
 
+  it('nobody watched says its hours and nothing else, recorded whole or not', () => {
+    for (const coveragePercent of [100, 40]) {
+      const facts = factsOf([], { ...QUIET, unwatched: true, coveragePercent })
+      expect(timelapseText(EN, facts)).toBe('22:00\u201307:00')
+      expect(timelapseBlocks(EN, facts)).toBeUndefined()
+    }
+  })
+
   it('whose detections could not be read claims no count and no last person', () => {
     expect(timelapseText(EN, factsOf(NIGHT, { counts: null }))).toBe(
       '22:00\u201307:00 \u00B7 The detections could not be read',
@@ -211,6 +219,14 @@ describe('the row of a finished window', () => {
     expect(payload?.template?.body).toContain('Garden, 22:00 to 07:00')
     expect(payload).not.toHaveProperty('closed')
     expect(kindsOf(payload)).toEqual(['figures', 'steps'])
+  })
+
+  it('claims no count for a window nobody watched, in the words of an author either', () => {
+    const unwatched = { detections: countDetections({ tracks: [] }), moments: [], unwatched: true }
+    expect(payloadOf(unwatched)?.template?.body).toBe('22:00\u201307:00')
+    const template = { body: 'Seen: {{detections}}{{detectionSummary}}' }
+    expect(payloadOf({ ...unwatched, template })?.template?.body).toBe('Seen: ')
+    expect(payloadOf({ ...unwatched, unwatched: false, template })?.template?.body).toBe('Seen: 0')
   })
 
   it('has no drawing for a quiet window', () => {

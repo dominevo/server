@@ -33,6 +33,8 @@ export interface TimelapseFacts {
   readonly coveragePercent: number
   /** Null when what the window held could not be read whole. */
   readonly counts: DetectionCounts | null
+  /** Nothing was detected and nobody knows that detection was on: not a quiet window. */
+  readonly unwatched?: boolean
   readonly moments: readonly DetectionMoment[]
   /** The counts of the same hours of the day before. Absent = not known. */
   readonly previous?: DetectionCounts
@@ -64,6 +66,7 @@ function heldText(
       vars: { ...vars, detectionSummary: detectionSummary(texts, inOrder(facts.counts)) },
     })
   }
+  if (facts.unwatched === true) return ''
   return isPartial(facts)
     ? texts.text({
         key: 'timelapse.body.quietPartial',

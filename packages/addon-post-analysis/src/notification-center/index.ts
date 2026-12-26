@@ -1632,6 +1632,7 @@ export class NotificationCenter implements NcEventConsumer {
       texts: this.texts,
       deviceIdentity: (deviceId) => this.deviceDirectory.get(deviceId),
       ensureDeviceNames: () => this.warmDeviceNames(),
+      getTimeZone: () => this.scheduleSiteCache.timeZone(),
       // The ONE place a synthetic event differs from a real one downstream —
       // and it is a LOOKUP, not a branch in the dispatcher. A synthetic record
       // has no row in the media store, so its live snapshot is served from RAM

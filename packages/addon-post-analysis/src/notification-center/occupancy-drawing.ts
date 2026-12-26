@@ -60,12 +60,14 @@ export interface OccupancyDrawingInput {
   readonly body: string
   /** What a target with `debugTools` is told besides; empty for any other. */
   readonly debug?: readonly OccupancyDebugRow[]
+  /** The zone the hours are told in. Absent = the host's. */
+  readonly timezone?: string
 }
 
 /** The row with what it draws; any other row, or one that cannot be drawn, as it is. */
 export function withOccupancyDrawing(
   entry: NcOutboxEntry,
-  { logger, texts, narration, body, debug = [] }: OccupancyDrawingInput,
+  { logger, texts, narration, body, debug = [], timezone }: OccupancyDrawingInput,
 ): NcOutboxEntry {
   const { subject, template } = entry.payload
   const { occupancy } = subject
@@ -84,7 +86,7 @@ export function withOccupancyDrawing(
     blocks: () => {
       const drawing = occupancyBlocks(
         texts,
-        occupancyFacts(occupancy, subject),
+        occupancyFacts(occupancy, subject, timezone),
         verdictOf(narration),
         {
           count: said.includes('count') || said.includes('capacity'),

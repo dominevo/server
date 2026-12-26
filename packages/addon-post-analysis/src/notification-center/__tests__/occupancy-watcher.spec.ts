@@ -90,6 +90,7 @@ describe('OccupancyWatcher — debounce / sustain (became-occupied)', () => {
         deviceId: DEVICE,
         count: 5,
         previousCount: 0,
+        sinceMs: 15 * SEC,
         occupied: true,
         threshold: 1,
         timestamp: 15 * SEC,
@@ -164,6 +165,7 @@ describe('OccupancyWatcher — became-free (symmetric)', () => {
         previousCount: 4,
         // Occupied since the change before this one was concluded: the read had no date of its own.
         previousSinceMs: 10 * SEC,
+        sinceMs: 22 * SEC,
         occupied: false,
         threshold: 1,
         timestamp: 22 * SEC,
@@ -231,7 +233,8 @@ describe('OccupancyWatcher — hydrate / restart reseed (constraint 4)', () => {
     const freed = w.observe(DEVICE, snapshot({ frameTotal: 0 }), 120 * SEC)
     expect(freed).toHaveLength(1)
     expect(freed[0]?.occupied).toBe(false)
-    expect(freed[0]?.previousCount).toBe(4)
+    // The four are those of the last flip: how many were there when it emptied, nobody saw.
+    expect(freed[0]).not.toHaveProperty('previousCount')
   })
 
   it('snapshotState round-trips through hydrate', () => {
@@ -400,10 +403,10 @@ describe('OccupancyWatcher — per-threshold keying + multi-device', () => {
     expect(at1).toHaveLength(1)
     expect(at1[0]).toMatchObject({ threshold: 1, count: 1, previousCount: 0, occupied: true })
     // 1 → 3: the ≥1 key is already occupied (edge-only, no re-fire); the ≥3 key
-    // now crosses from its OWN cold baseline.
+    // now crosses from its OWN cold baseline, with one there before.
     const at3 = w.observe(DEVICE, snapshot({ frameTotal: 3 }), SEC)
     expect(at3).toHaveLength(1)
-    expect(at3[0]).toMatchObject({ threshold: 3, count: 3, previousCount: 0, occupied: true })
+    expect(at3[0]).toMatchObject({ threshold: 3, count: 3, previousCount: 1, occupied: true })
   })
 
   it('merges specs that share the SAME (zone, class, threshold) to the max sustain', () => {
