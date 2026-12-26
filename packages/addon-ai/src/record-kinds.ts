@@ -94,7 +94,7 @@ export const UsageBodySchema = z.object({
   /** A run a PERSON asked for (`ai-assist`): who, through which app, and which verb. Never text. */
   userId: z.string().optional(),
   appId: z.string().optional(),
-  verb: z.enum(['generate', 'translate']).optional(),
+  verb: z.enum(['generate', 'translate', 'chat']).optional(),
 })
 export type UsageBody = z.infer<typeof UsageBodySchema>
 

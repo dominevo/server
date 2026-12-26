@@ -36,6 +36,13 @@ import type {
   MediaFileKind,
 } from '@dominevo/types'
 import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
+import {
+  type OpenStreamOpts,
+  type OpenStreamOutcome,
+  runModelStream,
+  type StreamChunk,
+  withDeadline,
+} from '../stream/model-stream.js'
 import type { UsageRowInput } from '../usage/usage-port.js'
 import {
   TEST_CHAT_CONNECT_TIMEOUT_MS,
@@ -55,16 +62,6 @@ import {
   type VisionImage,
 } from './media.js'
 
-/** One frame off the provider's own stream, already normalised. */
-export type StreamChunk =
-  | { readonly kind: 'token'; readonly text: string }
-  | {
-      readonly kind: 'end'
-      readonly inputTokens: number
-      readonly outputTokens: number
-      readonly truncated: boolean
-    }
-
 export interface StreamRequest {
   readonly profile: LlmProfile
   readonly system?: string
@@ -72,41 +69,6 @@ export interface StreamRequest {
   readonly images?: readonly VisionImage[]
   readonly maxTokens?: number
   readonly temperature?: number
-}
-
-export type OpenStreamOutcome =
-  | { readonly kind: 'open'; readonly chunks: AsyncIterable<StreamChunk> }
-  /** The TCP handshake never completed — a black hole, a dead route, a box off. */
-  | { readonly kind: 'connect-timeout'; readonly timeoutMs: number }
-  /**
-   * The endpoint ACCEPTED and then wrote no response headers inside the
-   * first-token budget. Its own kind, because the remedy is the opposite one:
-   * this is a model that has not finished loading, not an endpoint that is
-   * down, and telling the operator to go check the base URL is what made the
-   * live failure take two sessions to understand.
-   */
-  | { readonly kind: 'first-token-timeout'; readonly timeoutMs: number }
-  /**
-   * The provider answered and REFUSED — a 401, a 404, a 500. It carries its own
-   * `LlmErrorCode` because a wrong api key and an endpoint that is down have
-   * nothing in common except that neither produced tokens, and this surface
-   * exists to tell an operator which one they have.
-   */
-  | { readonly kind: 'provider-error'; readonly code: LlmErrorCode; readonly message: string }
-  /** The socket itself failed — refused, unreachable, unresolvable. */
-  | { readonly kind: 'network'; readonly message: string }
-  /** This profile's wire has no token stream here — fall back to one call. */
-  | { readonly kind: 'unsupported' }
-
-export interface OpenStreamOpts {
-  readonly signal: AbortSignal
-  /** The socket only. */
-  readonly connectTimeoutMs: number
-  /** Response headers AND the first token — one budget, see the header. */
-  readonly firstTokenTimeoutMs: number
-  /** Fired once the endpoint has accepted, i.e. when the wait stops being
-   *  about the network and starts being about the model. */
-  readonly onConnected: () => void
 }
 
 export interface TestChatStreamDeps extends MediaDeps {
@@ -126,46 +88,6 @@ export type EmitEvent = (event: TestChatEvent) => void
 interface Ending {
   readonly code: LlmErrorCode
   readonly message: string
-}
-
-/** Race `promise` against a timer; `null` means the timer won. */
-async function withDeadline<T>(
-  promise: Promise<T>,
-  ms: number,
-): Promise<{ readonly timedOut: true } | { readonly timedOut: false; readonly value: T }> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const expiry = new Promise<{ readonly timedOut: true }>((resolve) => {
-    timer = setTimeout(() => resolve({ timedOut: true }), ms)
-    timer.unref?.()
-  })
-  try {
-    return await Promise.race([
-      promise.then((value) => ({ timedOut: false as const, value })),
-      expiry,
-    ])
-  } finally {
-    if (timer !== undefined) clearTimeout(timer)
-  }
-}
-
-/**
- * Pull the next chunk under a deadline.
- *
- * The iterator is NOT abandoned on a timeout — the caller stops reading and the
- * signal tears the socket down, which is what actually frees the provider. A
- * dangling `next()` promise here would keep the generator alive.
- */
-async function nextChunk(
-  iterator: AsyncIterator<StreamChunk>,
-  ms: number,
-): Promise<
-  | { readonly kind: 'chunk'; readonly value: StreamChunk }
-  | { readonly kind: 'end' }
-  | { readonly kind: 'timeout' }
-> {
-  const raced = await withDeadline(iterator.next(), ms)
-  if (raced.timedOut) return { kind: 'timeout' }
-  return raced.value.done === true ? { kind: 'end' } : { kind: 'chunk', value: raced.value.value }
 }
 
 export async function runTestChatStream(
@@ -310,75 +232,15 @@ export async function runTestChatStream(
   // — and the page has to be told the moment that boundary is crossed, because
   // an unlabelled wait is the silence that made this look like a hang.
   emit({ kind: 'status', phase: 'connecting' })
-  let modelWaitStartedAt: number | null = null
-  const opened = await deps.openStream(streamRequest, {
-    signal,
-    connectTimeoutMs: TEST_CHAT_CONNECT_TIMEOUT_MS,
-    firstTokenTimeoutMs: request.firstTokenTimeoutMs,
-    onConnected: () => {
-      modelWaitStartedAt = deps.now()
-      emit({ kind: 'status', phase: 'first-token-wait' })
-    },
-  })
-
-  /**
-   * What is LEFT of the first-token budget.
-   *
-   * The response headers and the first token are one wait spent two ways, so
-   * they draw on one budget: the page says "up to Ns" and that has to be the
-   * whole truth, not N per stage.
-   */
-  const remainingFirstTokenMs = (): number =>
-    modelWaitStartedAt === null
-      ? request.firstTokenTimeoutMs
-      : Math.max(1, request.firstTokenTimeoutMs - (deps.now() - modelWaitStartedAt))
-
-  if (opened.kind === 'connect-timeout') {
-    await fail(
-      {
-        code: 'unavailable',
-        message: `the endpoint did not accept the connection within ${String(
-          Math.round(opened.timeoutMs / 1000),
-        )}s — check that the provider is running and the base URL is right`,
-      },
-      'ai test chat: provider endpoint unreachable (connect timeout) — turn dropped',
-      { baseUrl: httpConnectionOf(profile).baseUrl ?? '', connectTimeoutMs: opened.timeoutMs },
-    )
-    return
-  }
-  if (opened.kind === 'network') {
-    await fail(
-      { code: 'unavailable', message: `the endpoint could not be reached: ${opened.message}` },
-      'ai test chat: provider endpoint unreachable (network error) — turn dropped',
-      { baseUrl: httpConnectionOf(profile).baseUrl ?? '', error: opened.message },
-    )
-    return
-  }
-  if (opened.kind === 'provider-error') {
-    await fail(
-      { code: opened.code, message: opened.message },
-      'ai test chat: provider refused the request — turn dropped',
-      { code: opened.code, error: opened.message },
-    )
-    return
-  }
-  if (opened.kind === 'first-token-timeout') {
-    // The socket was accepted and the server then wrote nothing. Same sentence
-    // as a stream that opens and stays mute, because it is the same fault and
-    // the same remedy — and emphatically NOT `unavailable`.
-    await failFirstToken()
-    return
-  }
-
-  const streamed = opened.kind === 'open'
-  emit({
-    kind: 'meta',
-    profileName: profile.name,
-    model: profile.model,
-    mediaSent: attachment,
-    streamed,
-    firstTokenTimeoutMs: request.firstTokenTimeoutMs,
-  })
+  const announce = (streamed: boolean): void =>
+    emit({
+      kind: 'meta',
+      profileName: profile.name,
+      model: profile.model,
+      mediaSent: attachment,
+      streamed,
+      firstTokenTimeoutMs: request.firstTokenTimeoutMs,
+    })
 
   const warnIfPictureLikelyMissing = (inputTokens: number): void => {
     if (attachment === null || inputTokens <= 0) return
@@ -395,45 +257,8 @@ export async function runTestChatStream(
     )
   }
 
-  // ── 4a. the non-streaming fallback ────────────────────────────────
-  if (!streamed) {
-    emit({ kind: 'status', phase: 'first-token-wait' })
-    const raced = await withDeadline(deps.generateOnce(streamRequest), remainingFirstTokenMs())
-    if (signal.aborted) {
-      deps.logger.info('ai test chat: client aborted mid-generation', withTags({}))
-      return
-    }
-    if (raced.timedOut) {
-      await failFirstToken()
-      return
-    }
-    const result = raced.value
-    if (!result.ok) {
-      await fail(
-        { code: result.code, message: result.message },
-        'ai test chat: provider returned an error — turn dropped',
-        { code: result.code, error: result.message },
-      )
-      return
-    }
-    warnIfPictureLikelyMissing(result.usage.inputTokens)
-    emit({ kind: 'token', text: result.text })
-    emit({
-      kind: 'done',
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
-      latencyMs: deps.now() - startedAt,
-      truncated: result.truncated,
-    })
-    await finish(null, {
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
-    })
-    return
-  }
-
-  async function failFirstToken(): Promise<void> {
-    await fail(
+  const failFirstToken = (): Promise<void> =>
+    fail(
       {
         code: 'timeout',
         message: `the model produced no output within ${String(
@@ -443,94 +268,128 @@ export async function runTestChatStream(
       'ai test chat: no first token before the bound — model probably still loading',
       { firstTokenTimeoutMs: request.firstTokenTimeoutMs },
     )
+
+  const succeed = async (counts: {
+    readonly inputTokens: number
+    readonly outputTokens: number
+    readonly truncated: boolean
+  }): Promise<void> => {
+    warnIfPictureLikelyMissing(counts.inputTokens)
+    emit({
+      kind: 'done',
+      inputTokens: counts.inputTokens,
+      outputTokens: counts.outputTokens,
+      latencyMs: deps.now() - startedAt,
+      truncated: counts.truncated,
+    })
+    await finish(null, counts)
   }
 
-  // ── 4b. forward the tokens ────────────────────────────────────────
-  // The phase was already announced by `onConnected`, before the headers; this
-  // repeats it only for the paths that never got there (a profile whose URL
-  // could not be probed), and a repeated status line costs nothing.
-  emit({ kind: 'status', phase: 'first-token-wait' })
-  const iterator = opened.chunks[Symbol.asyncIterator]()
-  let sawFirstToken = false
-  let inputTokens = 0
-  let outputTokens = 0
-  let truncated = false
+  const ended = await runModelStream(
+    { open: (opts) => deps.openStream(streamRequest, opts), now: deps.now },
+    {
+      connectTimeoutMs: TEST_CHAT_CONNECT_TIMEOUT_MS,
+      firstTokenTimeoutMs: request.firstTokenTimeoutMs,
+      idleTimeoutMs: TEST_CHAT_IDLE_TIMEOUT_MS,
+    },
+    {
+      onConnected: () => emit({ kind: 'status', phase: 'first-token-wait' }),
+      onOpen: () => {
+        announce(true)
+        // Announced by `onConnected` already, before the headers; repeated only for the paths that
+        // never got there (a profile whose URL could not be probed). A repeated line costs nothing.
+        emit({ kind: 'status', phase: 'first-token-wait' })
+      },
+      // A first token IS the "model loaded" signal — say so, once.
+      onFirstToken: () => emit({ kind: 'status', phase: 'streaming' }),
+      onText: (text) => emit({ kind: 'token', text }),
+    },
+    signal,
+  )
 
-  for (;;) {
-    if (signal.aborted) {
+  switch (ended.kind) {
+    case 'done':
+      return succeed(ended)
+    case 'stopped':
+      // This caller's `onText` never asks to stop.
+      return
+    case 'aborted':
       deps.logger.info('ai test chat: client aborted mid-stream — provider call torn down', {
-        ...withTags({ sawFirstToken }),
+        ...withTags({ sawFirstToken: ended.sawFirstToken }),
       })
       return
-    }
-    // THE BOUND SWITCHES AT THE FIRST TOKEN. Before it, we may be waiting on a
-    // model loading into GPU; after it, the model is demonstrably up and a gap
-    // is a stall.
-    const budget = sawFirstToken ? TEST_CHAT_IDLE_TIMEOUT_MS : remainingFirstTokenMs()
-    const next = await nextChunk(iterator, budget)
-
-    if (next.kind === 'timeout') {
-      if (!sawFirstToken) {
-        await failFirstToken()
-        return
-      }
-      await fail(
+    case 'connect-timeout':
+      return fail(
+        {
+          code: 'unavailable',
+          message: `the endpoint did not accept the connection within ${String(
+            Math.round(ended.timeoutMs / 1000),
+          )}s — check that the provider is running and the base URL is right`,
+        },
+        'ai test chat: provider endpoint unreachable (connect timeout) — turn dropped',
+        { baseUrl: httpConnectionOf(profile).baseUrl ?? '', connectTimeoutMs: ended.timeoutMs },
+      )
+    case 'network':
+      return fail(
+        { code: 'unavailable', message: `the endpoint could not be reached: ${ended.message}` },
+        'ai test chat: provider endpoint unreachable (network error) — turn dropped',
+        { baseUrl: httpConnectionOf(profile).baseUrl ?? '', error: ended.message },
+      )
+    case 'provider-error':
+      return fail(
+        { code: ended.code, message: ended.message },
+        'ai test chat: provider refused the request — turn dropped',
+        { code: ended.code, error: ended.message },
+      )
+    case 'first-token-timeout':
+      // Accepted, then nothing: a model still loading, and emphatically NOT `unavailable`.
+      return failFirstToken()
+    case 'idle-timeout':
+      return fail(
         {
           code: 'timeout',
           message: `the answer stopped mid-stream — no further output for ${String(
-            Math.round(TEST_CHAT_IDLE_TIMEOUT_MS / 1000),
+            Math.round(ended.timeoutMs / 1000),
           )}s`,
         },
         'ai test chat: stream stalled after the first token — turn cut short',
-        { idleTimeoutMs: TEST_CHAT_IDLE_TIMEOUT_MS, outputTokens },
+        { idleTimeoutMs: ended.timeoutMs },
       )
-      return
-    }
-
-    if (next.kind === 'end') break
-
-    if (next.value.kind === 'token') {
-      if (!sawFirstToken) {
-        sawFirstToken = true
-        // A first token IS the "model loaded" signal — say so, once.
-        emit({ kind: 'status', phase: 'streaming' })
-      }
-      emit({ kind: 'token', text: next.value.text })
-      continue
-    }
-
-    inputTokens = next.value.inputTokens
-    outputTokens = next.value.outputTokens
-    truncated = next.value.truncated
+    case 'empty':
+      // The stream closed cleanly having said nothing. Not a timeout — a refusal
+      // or an empty completion, and it must not read as an empty bubble.
+      return fail(
+        {
+          code: 'adapter-error',
+          message: 'the provider closed the stream without producing any output',
+        },
+        'ai test chat: provider closed an empty stream — turn dropped',
+        {},
+      )
+    case 'unsupported':
+      break
   }
 
+  // ── 4. the non-streaming fallback ─────────────────────────────────
+  announce(false)
+  emit({ kind: 'status', phase: 'first-token-wait' })
+  const raced = await withDeadline(deps.generateOnce(streamRequest), ended.remainingFirstTokenMs)
   if (signal.aborted) {
-    deps.logger.info('ai test chat: client aborted before the stream finished', withTags({}))
+    deps.logger.info('ai test chat: client aborted mid-generation', withTags({}))
     return
   }
-  if (!sawFirstToken) {
-    // The stream closed cleanly having said nothing. Not a timeout — a refusal
-    // or an empty completion, and it must not read as an empty bubble.
-    await fail(
-      {
-        code: 'adapter-error',
-        message: 'the provider closed the stream without producing any output',
-      },
-      'ai test chat: provider closed an empty stream — turn dropped',
-      {},
+  if (raced.timedOut) return failFirstToken()
+  const result = raced.value
+  if (!result.ok) {
+    return fail(
+      { code: result.code, message: result.message },
+      'ai test chat: provider returned an error — turn dropped',
+      { code: result.code, error: result.message },
     )
-    return
   }
-
-  warnIfPictureLikelyMissing(inputTokens)
-  emit({
-    kind: 'done',
-    inputTokens,
-    outputTokens,
-    latencyMs: deps.now() - startedAt,
-    truncated,
-  })
-  await finish(null, { inputTokens, outputTokens })
+  emit({ kind: 'token', text: result.text })
+  await succeed({ ...result.usage, truncated: result.truncated })
 }
 
+export type { OpenStreamOpts, OpenStreamOutcome, StreamChunk }
 export type { MediaFileKind, SnapshotImage, TrackMediaRow }

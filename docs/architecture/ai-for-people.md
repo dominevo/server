@@ -1,6 +1,6 @@
 ---
 title: AI for people — a person asks the hub's model
-last-verified: 2026-12-23
+last-verified: 2026-12-26
 applies-to:
   - packages/types/src/capabilities/ai-assist.cap.ts
   - packages/types/src/capabilities/ai-assist-schema.ts
@@ -8,9 +8,16 @@ applies-to:
   - packages/addon-ai/src/assist/reach.ts
   - packages/addon-ai/src/assist/served.ts
   - packages/addon-ai/src/assist/cloud-consent.ts
+  - packages/addon-ai/src/assist/chat-contract.ts
+  - packages/addon-ai/src/assist/chat-plane.ts
+  - packages/addon-ai/src/assist/chat-offer.ts
+  - packages/addon-ai/src/assist/chat-run.ts
   - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
   - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
 covers:
+  - packages/addon-ai/src/assist/chat-body.ts
+  - packages/addon-ai/src/assist/line-writer.ts
+  - packages/addon-ai/src/stream/model-stream.ts
   - packages/addon-ai/src/assist/assist-provider.ts
   - packages/addon-ai/src/assist/bounds.ts
   - packages/addon-ai/src/assist/languages.ts
@@ -236,6 +243,53 @@ more naming the violation, and answers `invalid-output` if it still does not
 fit. Both are exported from `@dominevo/types/client` so an app can check with
 the same code.
 
+## Conversations
+
+`POST /addon/ai/chat` answers a conversation one line at a time. It is a data
+plane, not a method, because a method answers whole. The decision record is
+[D1269](../decisions/adr-1269-a-chat-with-the-hubs-model-is-a-data-plane-behind-the-ai-feature-and-only-for-models-the-hub-itself-streams.md).
+
+**What is offered.** `getAvailability` carries `chat` when the profile for people
+can hold one: the most turns, the characters in and out, where the text goes
+(`reach`, `destinationId`, `provider`) and `images`. It is absent for a model
+that runs on a node: that path is one call with one prompt and a whole answer.
+`images` is `null` for now; `imagesUnavailable` is `no-vision-model` only when
+no enabled profile sees pictures, and absent otherwise.
+
+**The request** is `multipart/form-data` with a part `request` (JSON, strict)
+and one part per picture. The hub keeps no conversation: the app sends every
+turn each time, the last one the person's. Each turn reaches the model as a
+message of its own; the app's `instructions` travel as untrusted data inside the
+hub's frame. `maxTotalChars` counts the instructions plus all turns, in
+JavaScript string length, and nothing else.
+
+**The answer** is newline-delimited JSON, uncompressed, each line flushed:
+
+| Line | Meaning |
+| --- | --- |
+| `phase` | `thinking` until the first token, then `writing` |
+| `text` | the next piece, never cut inside a character |
+| `ping` | nothing else was written for 10 seconds |
+| `done` | the end: `truncated`, `reach`, `usage` when the service reported it |
+| `error` | the end: `failure` and its fields, the statuses of the table above plus `images-not-supported` |
+
+A refusal before the first line is the same `error` object: with 401 or 403
+(who asks), 413 (a body over 10 MiB, unread) and 429 (`limit-reached`) as the body, otherwise as
+the only line of a 200. A request that is not of the contract is `error`; the
+log names the field, never its content.
+
+**The gates** are the ones above, in the same runner, with two differences. The
+hub itself admits only administrators and people with the `ai.assist` feature.
+And a chat with an online model also needs `acceptedDestinationId` to be the id
+offered now: it is derived from the destination's fingerprint, so another
+address, type or header asks the person again. The refusal names the new one.
+
+**Stopping.** Closing the request stops the model, as does `cancel` with the
+request's id. So does everything else that ends a run: the length asked for, a
+stalled stream, ten minutes in all, and a reader whose connection takes nothing
+for 30 seconds. The next piece is pulled from the model only when the reader has
+taken the last one.
+
 ## Languages
 
 Only a model that reports its languages has a list; for the others the list is
@@ -272,3 +326,8 @@ person cannot push out another's.
 over in-memory records with a scripted transport. Each gate has a test that
 also asserts the transport was not called; `assist-no-text.spec.ts` puts a
 sentinel in every text field and searches every log entry and stored row.
+
+`support/chat-world.ts` puts the chat's real handler on a loopback socket;
+`chat-wire.spec.ts` adds the real model client and a provider on a socket of its
+own. `fixtures/ai-chat-wire.json` is what the route wrote for every line and
+every refusal; the app's reader is tested against the same file.

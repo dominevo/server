@@ -70,6 +70,8 @@ export interface AiAssembly {
    *  and the usage row is the one durable trace a test call leaves. */
   readonly usage?: UsageRecorder
   readonly chats?: ChatStore
+  /** Hub only: what people ask of the model. The `chat` data-plane runs its conversations on it. */
+  readonly assist?: AssistRunner
 }
 
 export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
@@ -155,17 +157,20 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     logger: assistLogger,
     ...(appleNodes !== undefined ? { appleNodes } : {}),
   }
+  const assist = new AssistRunner({
+    ...served,
+    people,
+    usage,
+    bounds: new AssistBounds({ usage }),
+  })
   registrations.push({
     capability: aiAssistCapability,
     provider: createAiAssistProvider({
       ...served,
       usage,
-      runner: new AssistRunner({
-        ...served,
-        people,
-        usage,
-        bounds: new AssistBounds({ usage }),
-      }),
+      runner: assist,
+      seesPictures: async () =>
+        (await store.list()).some((profile) => profile.enabled && profile.supportsVision),
     }),
   })
   registrations.push({
@@ -194,5 +199,6 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     store,
     usage,
     chats,
+    assist,
   }
 }

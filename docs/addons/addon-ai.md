@@ -63,6 +63,14 @@ Consequences to keep in mind:
   faked.
 - **The streamed path writes its own usage row**, because it never passes
   through `llmProvider.generate`. Exactly one row per run, ok or not.
+- **The run itself is shared.** `src/stream/model-stream.ts` holds the dial, the
+  bounds, the switch at the first token and the stop; the test chat and the
+  people's chat below both call it and only word its ends. It gives the provider
+  a signal of its own and aborts it on EVERY return, so a stalled stream is told
+  to stop and not only given up on.
+- **A provider that fails half way ends in `failed`, never in `end`.** The client
+  library closes the stream the same silent way in both cases; `resumeFrom`
+  believes an end only when no failure was reported.
 
 ## A default that does not work is said, once
 
@@ -210,7 +218,13 @@ no retry, under a request id the hub mints.
   vendor message. `assist-no-text.spec.ts` is the check; extend it when you add a
   way for a run to end.
 
-The gates, the reach rules and the bounds are in
+- `POST /addon/ai/chat` (`src/assist/chat-*.ts`) is the conversation: the same
+  runner and gates, streamed. `src/__tests__/fixtures/ai-chat-wire.json` holds
+  one recorded run of every line and every refusal, written by the real route in
+  `chat-fixture.spec.ts`; the app reads the same file. A change to it is a change
+  of the contract: regenerate it with `-u` only when that is what you mean.
+
+The gates, the reach rules, the bounds and the chat's wire are in
 `docs/architecture/ai-for-people.md`.
 
 ## Testing

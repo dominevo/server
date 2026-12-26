@@ -28,6 +28,16 @@ import {
 import { AI_ASSIST_CONSUMER, type PeopleOps } from '../provider.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import { type AssistBounds, estimateTokens, isBoundRefusal } from './bounds.js'
+import {
+  CHAT_APP_ID,
+  CHAT_MAX_INSTRUCTIONS_CHARS,
+  CHAT_MAX_TURNS,
+  type ChatFailure,
+  type ChatRequest,
+  type ChatResult,
+} from './chat-contract.js'
+import { streamsFromHub } from './chat-offer.js'
+import { type ChatSink, runChatCall } from './chat-run.js'
 import { EarlyCancels } from './early-cancels.js'
 import { firstUnsupportedLanguage } from './languages.js'
 import { mayUse } from './may-use.js'
@@ -41,7 +51,7 @@ import {
 import { reachWithin } from './reach.js'
 import { resolveServed, type Served, type ServedDeps } from './served.js'
 
-export type AssistVerb = 'generate' | 'translate'
+export type AssistVerb = 'generate' | 'translate' | 'chat'
 
 export interface AssistRunDeps extends ServedDeps {
   readonly people: PeopleOps
@@ -59,6 +69,8 @@ interface LiveRun {
   cancelled: boolean
   /** The engine call running now; a run that repairs makes two, one after the other. */
   engineId: string | null
+  /** Stops a run that holds its own stream (a chat); `null` = `engineId` is how it is stopped. */
+  stop: (() => void) | null
   calls: number
   inputTokens: number
   outputTokens: number
@@ -77,6 +89,15 @@ interface RunFrame {
   readonly batch: number | null
   /** An output cap the caller asked for. */
   readonly requestedOutputChars: number | null
+}
+
+/** One chat (planning#1563). The request was read from its own route and checked there. */
+export interface ChatRunInput {
+  readonly caller: CapCaller
+  readonly request: ChatRequest
+  readonly sink: ChatSink
+  /** Aborted when the person's connection is gone. */
+  readonly signal: AbortSignal
 }
 
 type CallOutcome =
@@ -254,6 +275,78 @@ export class AssistRunner {
     })
   }
 
+  /**
+   * A conversation, answered piece by piece into `sink`. The same gates, bounds and accounting as
+   * the two runs above; what differs is that consent is for ONE destination, and that the run is
+   * stopped by its own signal, so neither a person who left nor a cancel leaves a model running.
+   */
+  async chat(input: ChatRunInput): Promise<ChatResult> {
+    const { request } = input
+    const frame: RunFrame = {
+      verb: 'chat',
+      caller: input.caller,
+      requestId: request.requestId,
+      acceptedReach: request.acceptedReach,
+      appId: CHAT_APP_ID,
+      languages: request.languages,
+      // Exactly what the app counts, or it would send what is refused here: no frame, no tags.
+      inputChars: (request.instructions?.length ?? 0) + charsOf(request.turns.map((t) => t.text)),
+      batch: null,
+      requestedOutputChars: request.maxOutputChars ?? null,
+    }
+    const result = await this.gated<ChatResult>(
+      frame,
+      async (served, run) => {
+        const stopping = new AbortController()
+        run.stop = () => stopping.abort()
+        const signal = AbortSignal.any([input.signal, stopping.signal])
+        if (signal.aborted) return { status: 'cancelled' }
+        input.sink.started()
+        run.calls += 1
+        const ended = await runChatCall({
+          people: this.deps.people,
+          profile: served.profile,
+          request,
+          maxOutputChars: request.maxOutputChars ?? served.policy.maxOutputChars,
+          nonce: this.mintId(),
+          sink: input.sink,
+          signal,
+          now: this.now,
+        })
+        run.inputTokens += ended.tokens.inputTokens
+        run.outputTokens += ended.tokens.outputTokens
+        run.lastErrorCode = ended.errorCode
+        return ended.outcome.status === 'done'
+          ? { ...ended.outcome, reach: served.reach }
+          : ended.outcome
+      },
+      (served) => this.chatRefusal(request, served),
+    )
+    if (result.status !== 'consent-needed' || 'destinationId' in result) return result
+    // `chatRefusal` answers a missing consent first, by name. Without one there is nothing to agree to.
+    return { status: 'error' }
+  }
+
+  /** What only a chat is refused for, before the gates it shares; `null` = nothing. */
+  private chatRefusal(request: ChatRequest, served: ServedOk): ChatFailure | null {
+    const { chatDestination } = served
+    if (chatDestination === null || !streamsFromHub(served.profile)) {
+      return { status: 'unavailable', reason: 'hub-not-configured' }
+    }
+    if (request.turns.some((turn) => (turn.images ?? []).length > 0)) {
+      return { status: 'images-not-supported' }
+    }
+    const agreed =
+      reachWithin(served.reach, request.acceptedReach) &&
+      (served.reach === 'hub-local' ||
+        request.acceptedDestinationId === chatDestination.destinationId)
+    if (!agreed) return { status: 'consent-needed', ...chatDestination }
+    const tooLong =
+      request.turns.length > CHAT_MAX_TURNS ||
+      (request.instructions?.length ?? 0) > CHAT_MAX_INSTRUCTIONS_CHARS
+    return tooLong ? { status: 'too-long', limits: served.limits } : null
+  }
+
   /** Stop the caller's OWN run. Never throws; an id that names nothing of theirs does nothing. */
   async cancel(input: { readonly requestId: string; readonly caller: CapCaller }): Promise<void> {
     // A token holds its user's id: it must not stop, or pre-empt, that person's run.
@@ -265,6 +358,7 @@ export class AssistRunner {
       return
     }
     run.cancelled = true
+    run.stop?.()
     if (run.engineId === null) return
     try {
       await this.deps.people.cancel(run.engineId)
@@ -279,6 +373,8 @@ export class AssistRunner {
   private async gated<TResult extends { readonly status: string }>(
     frame: RunFrame,
     execute: (served: ServedOk, run: LiveRun) => Promise<TResult | AiAssistFailure>,
+    /** A verb's own refusals, asked before the shared ones. */
+    refusal: (served: ServedOk) => TResult | null = () => null,
   ): Promise<TResult | AiAssistFailure> {
     const userId = frame.caller.userId
     // The router also admits a token scoped to this capability; the feature is a person's.
@@ -297,6 +393,11 @@ export class AssistRunner {
         { status: 'unavailable', reason: 'hub-not-configured' },
         { blockedBy: served.blockedBy },
       )
+    }
+    const own = refusal(served)
+    if (own !== null) {
+      this.logRefused(frame, own, {})
+      return own
     }
     if (!reachWithin(served.reach, frame.acceptedReach)) {
       return this.refused(frame, { status: 'consent-needed', reach: served.reach }, {})
@@ -333,6 +434,7 @@ export class AssistRunner {
     const run: LiveRun = {
       cancelled: this.early.take(userId, frame.requestId),
       engineId: null,
+      stop: null,
       calls: 0,
       inputTokens: 0,
       outputTokens: 0,
@@ -410,6 +512,15 @@ export class AssistRunner {
     failure: AiAssistFailure,
     detail: Readonly<Record<string, string>>,
   ): AiAssistFailure {
+    this.logRefused(frame, failure, detail)
+    return failure
+  }
+
+  private logRefused(
+    frame: RunFrame,
+    failure: { readonly status: string },
+    detail: Readonly<Record<string, string>>,
+  ): void {
     this.deps.logger.info('ai-assist run not started', {
       meta: {
         verb: frame.verb,
@@ -420,7 +531,6 @@ export class AssistRunner {
         ...detail,
       },
     })
-    return failure
   }
 
   /** One model call, under an engine id of the hub's own. */
