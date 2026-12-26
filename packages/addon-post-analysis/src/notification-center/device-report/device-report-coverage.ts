@@ -7,9 +7,11 @@
  * proves nothing about this one. The proof a part has is its own: a reading of its gauge, its own
  * energy counter moving, or what it says right now (`device-report-proof.ts`). Past that proof a
  * value stands for a short time, longer when the last thing the part said is that it was at rest.
+ * A counter that grew by more than rest explains takes all of that back (`device-report-rest.ts`).
  * Anything else is unknown, never 0 (D393).
  */
 import type { DeviceHistoryQueryResult } from '@dominevo/types'
+import { movesPastRest } from './device-report-rest.js'
 
 type HistoryPoint = DeviceHistoryQueryResult['series'][number]['points'][number]
 
@@ -79,14 +81,21 @@ export interface PowerProof {
 
 export const NO_PROOF: PowerProof = { sinceMs: null, next: null }
 
+export interface CounterMove {
+  readonly t: number
+  readonly delta: number
+}
+
 /** One energy counter of a part. */
 export interface CounterRead {
   readonly key: string
   readonly kind: 'read' | 'failed' | 'cut'
   /** When it was last read before the window; null = never. */
   readonly beforeMs: number | null
-  /** The buckets in which it moved. */
-  readonly moves: readonly number[]
+  /** The buckets in which it moved, and by how much. */
+  readonly moves: readonly CounterMove[]
+  /** The last digit it shows. */
+  readonly stepKwh: number
   /** Its last value up to the end of the window, and the row that wrote it. */
   readonly last: { readonly value: number; readonly t: number } | null
 }
@@ -115,32 +124,44 @@ function hasRisen(row: HistoryPoint, points: readonly HistoryPoint[], bucketMs: 
  */
 export function knownPower(
   { kind, power, counters, proof }: PartReads,
-  { fromMs, toMs, bucketMs, isDark }: ReadWindow,
+  window: ReadWindow,
 ): ReadonlyMap<number, number> {
+  const { fromMs, toMs, bucketMs, isDark } = window
   const known = new Map<number, number>()
   if (power.kind !== 'read') return known
   const { points } = power
   const readings = new Map(points.map((point) => [point.t, point] as const))
-  const moves = new Set(counters.flatMap((counter) => counter.moves))
+  const moves = new Set(counters.flatMap((counter) => counter.moves.map(({ t }) => t)))
+  const pastRest = movesPastRest({ power, counters }, window)
   let held = power.held
   let provenMs = held?.t ?? Number.NEGATIVE_INFINITY
   /** Buckets of a sun at rest that wait for its next row. */
   let resting = new Map<number, number>()
+  /** Where the silence began, and where its last move past rest ended, when it had one. */
+  let silentSinceMs = fromMs
+  let refutedMs: number | null = null
   const settleRest = (row: HistoryPoint): void => {
     if (hasRisen(row, points, bucketMs)) for (const [at, own] of resting) known.set(at, own)
     resting = new Map()
   }
   for (let t = fromMs; t < toMs; t += bucketMs) {
     const reading = readings.get(t)
+    if (pastRest.has(t)) {
+      for (let at = silentSinceMs; at < t; at += bucketMs) known.delete(at)
+      resting = new Map()
+      refutedMs = t + bucketMs
+    }
     if (moves.has(t) || reading !== undefined) provenMs = t + bucketMs
     if (reading !== undefined) {
       const mean = reading.twMean ?? reading.mean
       settleRest(reading)
       if (mean !== null) known.set(t, mean)
       if (reading.last !== null) held = { value: reading.last, t: t + bucketMs }
+      silentSinceMs = t + bucketMs
+      refutedMs = null
       continue
     }
-    if (held === null) continue
+    if (held === null || refutedMs !== null) continue
     if (proof.sinceMs !== null && t >= proof.sinceMs) {
       known.set(t, held.value)
       continue
@@ -154,7 +175,7 @@ export function knownPower(
   }
   if (proof.next !== null) settleRest(proof.next)
   if (kind !== 'sun' || isDark === undefined || held === null) return known
-  const silentMs = Math.max(fromMs, (points.at(-1)?.t ?? fromMs - bucketMs) + bucketMs)
+  const silentMs = refutedMs ?? silentSinceMs
   for (let t = silentMs; t < Math.min(toMs, held.t + RESTS_MS); t += bucketMs)
     if (!known.has(t) && isDark(t)) known.set(t, 0)
   return known
@@ -164,7 +185,7 @@ const hoursText = (ms: number): string => `${String(Math.round((ms / HOUR_MS) * 
 
 /** The longest time none of these counters moved, from the last reading before the window. */
 function longestSilence(counters: readonly CounterRead[], window: ReadWindow): number {
-  const moves = counters.flatMap((own) => own.moves).toSorted((a, b) => a - b)
+  const moves = counters.flatMap((own) => own.moves.map(({ t }) => t)).toSorted((a, b) => a - b)
   let since = Math.max(...counters.map((own) => own.beforeMs ?? window.fromMs))
   let longest = 0
   for (const at of [...moves, window.toMs]) {

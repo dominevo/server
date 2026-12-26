@@ -257,6 +257,7 @@ const unreadCounter = (key: string, kind: 'failed' | 'cut'): CounterRead => ({
   kind,
   beforeMs: null,
   moves: [],
+  stepKwh: 0,
   last: null,
 })
 
@@ -265,16 +266,32 @@ type HeldBefore = DeviceHistoryQueryResult['series'][number]['before']
 const heldBefore = (before: HeldBefore): { value: number; t: number } | null =>
   before === null || before.value === null ? null : { value: before.value, t: before.t }
 
+/** Meters show up to a few decimals. */
+const MAX_DECIMALS = 3
+const FLOAT_ERROR = 1e-6
+
+/** The last digit that these readings of one counter show. */
+function stepOf(values: readonly number[]): number {
+  for (let decimals = 0; decimals < MAX_DECIMALS; decimals += 1) {
+    const step = 10 ** -decimals
+    if (values.every((value) => Math.abs(value - Math.round(value / step) * step) < FLOAT_ERROR))
+      return step
+  }
+  return 10 ** -MAX_DECIMALS
+}
+
 function counterOf(key: string, { series }: DeviceHistoryQueryResult): CounterRead {
   const [own] = series
   const before = heldBefore(own?.before ?? null)
   const row = own?.points.findLast((point) => point.last !== null)
+  const values = (own?.points ?? []).flatMap(({ last }) => (last === null ? [] : [last]))
   return {
     key,
     kind: 'read',
     beforeMs: before?.t ?? null,
     last: row === undefined || row.last === null ? before : { value: row.last, t: row.t },
-    moves: (own?.points ?? []).filter(({ delta }) => delta !== null).map(({ t }) => t),
+    moves: (own?.points ?? []).flatMap(({ t, delta }) => (delta === null ? [] : [{ t, delta }])),
+    stepKwh: stepOf(before === null ? values : [before.value, ...values]),
   }
 }
 

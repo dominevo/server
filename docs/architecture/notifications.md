@@ -6064,6 +6064,11 @@ pump, battery charged/discharged and the current state of charge.
     live counters stand at their last recorded values, and the report is built within 30 min of the
     window. The same proof reaches back into the window before, and makes a counter that was flat for
     days grow by 0. A failed read is null, warned once per device until it answers again.
+  - A counter that grew by more than rest explains (`device-report-rest.ts`) takes back every silent hour
+    since the last power row, the live proof with them: the part worked and nobody recorded it. Rest
+    explains 50 W above the last value for the time since the previous move (2 h at most), one step of
+    the counter, and what was drawn just before the silence. Moves are summed, so a coarse counter is
+    caught too. A last value of 100 W or more is no rest and is not judged.
   - A silent sun after the hub's own sunset is 0 at the end of a window (an inverter that sleeps says
     nothing). With neither a live reading nor a site those hours stay "n/d".
 - The curve (`device-report-curve.ts`): a part of the window known for less than half of it is "n/d",
