@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Summaries, grouped notifications and updates are drawn as lists, updates with a section per node; a notification an app raises carries the app's icon
 - A closed notification says first what failed, and why; an opened one no longer shows its list twice, as text and drawn (with an up-to-date phone app)
 - A notification keeps its whole text whenever its drawn list would cut a word or leave out a row; an edited alarm text keeps the list with why each device is skipped; the texts you edited for update messages before they became lists are used again
+
 ### Added
 
 - A camera can keep part of its picture out of the alarm: a detection in an excluded alarm zone triggers nothing, and it triggers as soon as the subject walks out.
