@@ -62,6 +62,70 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
 }
 
 /**
+ * Every COLLECTION-mode capability, whether or not it has an array method. This, not the
+ * keys of `COLLECTION_ARRAY_METHODS`, says whether `{ addonId }` names a provider.
+ *
+ * Coverage: 50 caps.
+ */
+export const COLLECTION_CAP_NAMES: readonly string[] = Object.freeze([
+  "action-source",
+  "addon-pages-source",
+  "addon-routes",
+  "addon-widgets-source",
+  "address-role-source",
+  "ai-actions",
+  "app-source",
+  "audit-source",
+  "auth-provider",
+  "board-key-source",
+  "broker",
+  "calendar-source",
+  "custom-model-registry",
+  "data-store-provider",
+  "device-adoption",
+  "device-export",
+  "device-extension",
+  "device-provider",
+  "device-removal-hook",
+  "embedding-encoder",
+  "failure-contribution",
+  "integration-instances",
+  "ir-library",
+  "job-source",
+  "llm",
+  "load-contribution",
+  "log-channels",
+  "log-destination",
+  "login-method",
+  "mesh-network",
+  "mqtt-broker",
+  "network-access",
+  "node-removal-hook",
+  "notification-answers",
+  "notification-audience",
+  "notification-output",
+  "notification-source",
+  "oauth-integration",
+  "recording",
+  "remote-layout-components",
+  "retention-source",
+  "smtp-provider",
+  "storage-evictable",
+  "storage-occupancy",
+  "storage-provider",
+  "template",
+  "training-provider",
+  "turn-provider",
+  "user-passkeys",
+  "videoclips",
+])
+
+/** True when `capName` is a COLLECTION-mode capability. */
+export function isCollectionCapName(capName: string): boolean {
+  return COLLECTION_CAP_NAMES.includes(capName)
+}
+
+/**
  * Per capability, the methods declared `optionalMethod` — the ones whose
  * ABSENCE on a provider is a fact about that provider, not a bug.
  *

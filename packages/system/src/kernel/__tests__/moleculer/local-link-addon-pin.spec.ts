@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTRPCClient, type TRPCLink } from '@trpc/client'
+import { createTRPCClient, createTRPCUntypedClient, type TRPCLink } from '@trpc/client'
 import { observable } from '@trpc/server/observable'
 import { localProviderLink, type LocalProviderResolver } from '../../moleculer/trpc-links.js'
 
@@ -81,5 +81,43 @@ describe('localProviderLink — the addon pin of a collection cap', () => {
     const api = client().integrationInstances[method]
     expect(await api.mutate({ ...input, addonId: OWN_ADDON })).toEqual(['routed'])
     expect(await api.mutate(input)).toEqual(['routed'])
+  })
+})
+
+/**
+ * planning#1630: `audit-source` is a collection cap whose only method answers a page object, so it
+ * has no array method. The pin was read only for caps that have one, and the first provider
+ * answered in every other provider's name.
+ */
+describe('localProviderLink — the addon pin of a collection cap without array methods', () => {
+  const page = (owner: string) => ({ listAudit: async () => ({ owner }) })
+  const providers = new Map([
+    ['owner-a', page('owner-a')],
+    ['owner-b', page('owner-b')],
+  ])
+  const twoOwners: LocalProviderResolver = {
+    getByName: (name) => (name === 'audit-source' ? (providers.get('owner-a') ?? null) : null),
+    getByAddonId: (name, addonId) =>
+      name === 'audit-source' ? (providers.get(addonId) ?? null) : null,
+  }
+
+  function ask(input: { addonId?: string }): Promise<unknown> {
+    const client = createTRPCUntypedClient<never>({
+      links: [localProviderLink(twoOwners), routed],
+    })
+    return client.query('auditSource.listAudit', input)
+  }
+
+  it('answers with the pinned provider, not with the first one', async () => {
+    expect(await ask({ addonId: 'owner-b' })).toEqual({ owner: 'owner-b' })
+    expect(await ask({ addonId: 'owner-a' })).toEqual({ owner: 'owner-a' })
+  })
+
+  it('goes on to the next link when the pinned addon has no local provider', async () => {
+    expect(await ask({ addonId: 'owner-missing' })).toEqual(['routed'])
+  })
+
+  it('keeps the first provider for an unpinned call', async () => {
+    expect(await ask({})).toEqual({ owner: 'owner-a' })
   })
 })

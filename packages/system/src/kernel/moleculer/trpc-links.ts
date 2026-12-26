@@ -25,7 +25,7 @@
 
 import {
   CALLER_STAMPED_CAPABILITIES,
-  COLLECTION_ARRAY_METHODS,
+  isCollectionCapName,
   readCommandOrigin,
   readNodePin,
   withCapInputDefaults,
@@ -259,16 +259,17 @@ export function localProviderLink<TRouter extends AnyRouter>(
         }
       }
 
-      // Honor the `{ addonId }` pin of a global collection cap the same way:
-      // a co-hosted provider of ANOTHER addon must not answer it. Only collection
-      // caps — on any other cap `addonId` is provider data (`addons.getLogs`).
+      // Honor the `{ addonId }` pin of a collection cap the same way: a co-hosted
+      // provider of ANOTHER addon must not answer it. Every collection cap, not only
+      // those with an array method (`audit-source` has none, planning#1630) — on any
+      // other cap `addonId` is provider data (`addons.getLogs`).
       // A pinned addon that IS local is answered by its own provider.
       let provider: unknown
       const pinnedAddonId = liftRoutingHints(op.input).addonId
       if (
         pinnedAddonId !== undefined &&
         resolver.getByAddonId !== undefined &&
-        Object.hasOwn(COLLECTION_ARRAY_METHODS, parsed.capName)
+        isCollectionCapName(parsed.capName)
       ) {
         provider = resolver.getByAddonId(parsed.capName, pinnedAddonId)
         if (!provider) return next(opWithDefaults)

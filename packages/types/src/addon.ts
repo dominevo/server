@@ -193,9 +193,11 @@ export {
 } from './generated/cap-input-defaults.js'
 export {
   COLLECTION_ARRAY_METHODS,
+  COLLECTION_CAP_NAMES,
   PROVIDER_OPTIONAL_METHODS,
   isCallerRequiredMethodName,
   isCollectionArrayMethodName,
+  isCollectionCapName,
   isProviderOptionalMethodName,
 } from './generated/collection-array-methods.js'
 // Schema-free capability facts for addon SERVER code (codegen'd): an addon that

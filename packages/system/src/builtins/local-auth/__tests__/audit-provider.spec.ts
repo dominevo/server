@@ -1,6 +1,9 @@
 import type { AuditRow, AuditSourceQuery, IScopedLogger } from '@dominevo/types'
-import { pageAuditRows } from '@dominevo/types'
+import { addonsCapability, auditSourceCapability, pageAuditRows } from '@dominevo/types'
+import { createTRPCClient } from '@trpc/client'
 import { describe, expect, it } from 'vitest'
+import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
+import { localProviderLink } from '../../../kernel/moleculer/trpc-links.js'
 import { type AuditFanOutApi, buildAuditProvider } from '../audit-provider.js'
 
 const row = (source: string, id: string, at: number): AuditRow => ({
@@ -105,5 +108,54 @@ describe('buildAuditProvider', () => {
     await expect(
       buildAuditProvider(() => undefined, warnings().logger).list({ limit: 10 }),
     ).rejects.toThrow('no api')
+  })
+})
+
+/** The tRPC client is a proxy that answers every path, so there is no shape to check beyond it. */
+function isFanOutApi(value: unknown): value is AuditFanOutApi {
+  return (typeof value === 'object' && value !== null) || typeof value === 'function'
+}
+
+/**
+ * The hub's own route: a real registry behind the real `localProviderLink`. {@link fakeApi} honours
+ * the `{ addonId }` pin by construction, so it could not see the link ignore it (planning#1630).
+ */
+function linkedApi(owners: Readonly<Record<string, readonly AuditRow[]>>): AuditFanOutApi {
+  const registry = new CapabilityRegistry(warnings().logger)
+  registry.ready()
+  registry.declareCapability(auditSourceCapability)
+  registry.declareCapability(addonsCapability)
+  registry.registerProvider('addons', 'addons-owner', {
+    listCapabilityProviders: async () => Object.keys(owners).map((addonId) => ({ addonId })),
+  })
+  for (const [addonId, rows] of Object.entries(owners)) {
+    registry.registerProvider('audit-source', addonId, {
+      listAudit: async (query: AuditSourceQuery) => pageAuditRows(rows, query),
+    })
+  }
+  const client: unknown = createTRPCClient<never>({
+    links: [
+      localProviderLink({
+        getByName: (name) => registry.getSingleton(name) ?? registry.getCollection(name)[0] ?? null,
+        getByAddonId: (name, addonId) => registry.getProviderByAddonId(name, addonId),
+      }),
+    ],
+  })
+  if (!isFanOutApi(client)) throw new Error('no client')
+  return client
+}
+
+describe('buildAuditProvider over the real provider link', () => {
+  it('each source answers its own rows, once', async () => {
+    const api = linkedApi({
+      keychain: [row('keychain', 'k1', 100)],
+      'media-library': [row('media-library', 'm1', 200)],
+    })
+    const result = await buildAuditProvider(() => api, warnings().logger).list({ limit: 10 })
+    expect(result.rows.map((r) => [r.source, r.id])).toEqual([
+      ['media-library', 'm1'],
+      ['keychain', 'k1'],
+    ])
+    expect(result.unanswered).toEqual([])
   })
 })

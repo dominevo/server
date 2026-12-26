@@ -15,6 +15,11 @@
  * imports plain data (zero Zod, a few KB) via the lightweight `@dominevo/types/addon`
  * entry instead of the schema barrel.
  *
+ * It also emits `COLLECTION_CAP_NAMES`: EVERY collection-mode cap, array methods or
+ * not. "Is this a collection?" is a different question from "does it have an array
+ * method?", and `localProviderLink` once asked the second to answer the first: the
+ * `{ addonId }` pin of `audit-source` was ignored (planning#1630).
+ *
  * Authoritative: the map is derived by executing the real
  * `isCollectionArrayMethod` over `ALL_CAPABILITY_DEFINITIONS` — never
  * hand-maintained — so it cannot drift from the cap definitions.
@@ -50,6 +55,11 @@ async function main(): Promise<void> {
     if (methodNames.length > 0) rows.push({ cap: def.name, methods: methodNames })
   }
   rows.sort((a, b) => a.cap.localeCompare(b.cap))
+
+  const collectionCaps = ALL_CAPABILITY_DEFINITIONS.filter((def) => def.mode === 'collection')
+    .map((def) => def.name)
+    .sort((a, b) => a.localeCompare(b))
+  const collectionEntries = collectionCaps.map((name) => `  ${quote(name)},`).join('\n')
 
   // A method a provider may legitimately NOT implement. Same reason the array
   // table exists: the absence is only observable on the CHILD (a UDS proxy
@@ -136,6 +146,21 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
 }
 
 /**
+ * Every COLLECTION-mode capability, whether or not it has an array method. This, not the
+ * keys of \`COLLECTION_ARRAY_METHODS\`, says whether \`{ addonId }\` names a provider.
+ *
+ * Coverage: ${collectionCaps.length} caps.
+ */
+export const COLLECTION_CAP_NAMES: readonly string[] = Object.freeze([
+${collectionEntries}
+])
+
+/** True when \`capName\` is a COLLECTION-mode capability. */
+export function isCollectionCapName(capName: string): boolean {
+  return COLLECTION_CAP_NAMES.includes(capName)
+}
+
+/**
  * Per capability, the methods declared \`optionalMethod\` — the ones whose
  * ABSENCE on a provider is a fact about that provider, not a bug.
  *
@@ -183,7 +208,7 @@ export function isCallerRequiredMethodName(capName: string, method: string): boo
   writeIfChanged(OUTPUT, banner + body)
   // eslint-disable-next-line no-console
   console.log(
-    `Wrote ${rows.length} collection caps / ${totalMethods} array methods, ` +
+    `Wrote ${collectionCaps.length} collection caps, ${rows.length} with ${totalMethods} array methods, ` +
       `${optionalRows.length} caps / ${totalOptional} provider-optional methods → ${path.relative(ROOT, OUTPUT)}`,
   )
 }

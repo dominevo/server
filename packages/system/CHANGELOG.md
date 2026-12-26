@@ -378,6 +378,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A media renderer that comes back on another port, or shares its host with another one, is noticed at once by passive discovery; a scan for several UPnP device versions takes no longer than one
 - A saved Terminal keeps only what you typed and the node fills in the rest at start; an old saved path to a missing colour-repair folder is ignored with a warning, so Glances on macOS is readable again.
 - A widget declaration that cannot be read is left out and logged, instead of making the list of every addon's widgets fail
+- A call that names one provider of a collection capability is answered by that provider, also when the capability returns no list
 
 ## [1.2.537] - 2026-11-01
 

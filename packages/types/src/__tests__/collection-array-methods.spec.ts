@@ -4,7 +4,9 @@ import { expandCapMethods } from '../capabilities/capability-definition.js'
 import { ALL_CAPABILITY_DEFINITIONS } from '../generated/capability-router-map.js'
 import {
   COLLECTION_ARRAY_METHODS,
+  COLLECTION_CAP_NAMES,
   isCollectionArrayMethodName,
+  isCollectionCapName,
 } from '../generated/collection-array-methods.js'
 
 /**
@@ -40,5 +42,20 @@ describe('collection-array-methods generated map (D28)', () => {
       if (arrayMethods.length > 0) expected.add(def.name)
     }
     expect(new Set(Object.keys(COLLECTION_ARRAY_METHODS))).toEqual(expected)
+  })
+})
+
+describe('collection cap names (planning#1630)', () => {
+  it('lists exactly the collection-mode caps, with or without an array method', () => {
+    const expected = ALL_CAPABILITY_DEFINITIONS.filter((def) => def.mode === 'collection').map(
+      (def) => def.name,
+    )
+    expect(COLLECTION_CAP_NAMES.toSorted()).toEqual(expected.toSorted())
+  })
+
+  it('answers for a collection cap the array table does not know, and never for a singleton', () => {
+    expect(Object.hasOwn(COLLECTION_ARRAY_METHODS, 'audit-source')).toBe(false)
+    expect(isCollectionCapName('audit-source')).toBe(true)
+    expect(isCollectionCapName('addons')).toBe(false)
   })
 })

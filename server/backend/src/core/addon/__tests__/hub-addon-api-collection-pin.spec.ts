@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CapabilityRegistry } from '@dominevo/server/system'
 import {
   addonsCapability,
+  auditSourceCapability,
   deviceRemovalHookCapability,
   type AddonApi,
   type IScopedLogger,
@@ -38,6 +39,7 @@ function setup(callerAddonId: string | undefined = 'device-manager'): {
   registry.ready()
   registry.declareCapability(deviceRemovalHookCapability)
   registry.declareCapability(addonsCapability)
+  registry.declareCapability(auditSourceCapability)
   const hook = (addonId: string, deviceId: number) => ({
     listDeviceData: async () => [{ store: 's', deviceId, count: 1 }],
     onDeviceRemoved: async () => {
@@ -50,6 +52,14 @@ function setup(callerAddonId: string | undefined = 'device-manager'): {
   registry.registerProvider('addons', 'addons-owner', {
     getLogs: async () => [{ from: 'by-name' }],
   })
+  const auditPage = (source: string) => ({
+    listAudit: async () => ({
+      rows: [{ id: source, at: 1, source, action: 'x', actorUserId: 'system', outcome: 'ok' }],
+      hasMore: false,
+    }),
+  })
+  registry.registerProvider('audit-source', 'addon-a', auditPage('addon-a'))
+  registry.registerProvider('audit-source', 'addon-b', auditPage('addon-b'))
   const nextCalls: string[] = []
   const api = createHubApi({
     registry,
@@ -98,6 +108,26 @@ describe('hub ctx.api — collection addonId pin', () => {
       api.deviceRemovalHook.listDeviceData.query({ addonId: 'addon-missing' }),
     ).rejects.toThrow()
     expect(nextCalls).toHaveLength(1)
+  })
+
+  // planning#1630: a collection cap with no array method (`audit-source` answers a page object).
+  it.each([
+    ['device-manager'],
+    [undefined],
+  ])('a collection cap without array methods honours the pin (caller %s)', async (caller) => {
+    const { api } = setup(caller)
+    const a = await api.auditSource.listAudit.query({ limit: 10, addonId: 'addon-a' })
+    const b = await api.auditSource.listAudit.query({ limit: 10, addonId: 'addon-b' })
+    expect(a.rows.map((r) => r.source)).toEqual(['addon-a'])
+    expect(b.rows.map((r) => r.source)).toEqual(['addon-b'])
+  })
+
+  it('a collection cap without array methods falls through to next for an absent addon', async () => {
+    const { api, nextCalls } = setup()
+    await expect(
+      api.auditSource.listAudit.query({ limit: 10, addonId: 'addon-missing' }),
+    ).rejects.toThrow()
+    expect(nextCalls).toEqual(['auditSource.listAudit'])
   })
 
   it('a non-collection cap that receives addonId as provider data still resolves by name', async () => {

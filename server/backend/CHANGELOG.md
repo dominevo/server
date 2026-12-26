@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An agent can no longer change the settings of a device through an addon that runs inside the hub.
 - A function provided both by the hub and by an agent is answered by the hub, unless you chose the agent's.
 - The settings store no longer accepts the names of the storage engine's own tables, from any addon, and it refuses an input that does not match its definition.
+- The audit log shows each source's own rows: a source was answered with the rows of another one
 
 ## [0.1.224] - 2026-12-26
 
