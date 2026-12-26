@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An occupancy notification says the count against the threshold with the count before, and how long the zone had been free or occupied; opened, it shows them as figures, with the AI check when a model looked at the picture.
 - The timelapse notification says how many people, vehicles and animals the window held and when the last person came; opened, it shows the counts beside those of the day before and the main moments. A quiet night says so.
+- Detection pictures follow the access to the camera that took them. Update the server first.
+- People, plates and the search over events follow the cameras the caller may view.
+- The training review set shows the frames, boxes and tracks of the cameras the caller may view. Update the server first.
+- The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
+- The review picture is sent at the width the Watch asks for instead of the full camera frame, so it opens on a slow link
+- The face detail draws the box on the picture the face was found on; when that picture was not kept, the track's picture is shown without a box
 
 ### Fixed
 
@@ -26,18 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A timelapse of a camera whose detection is off no longer says there was nothing to report
 - An opened occupancy notification with a title of your own names the zone or the camera above its figures
 - A timelapse whose detections could not be read no longer prints a count of 0 in a text of your own
-### Changed
-
-- Detection pictures follow the access to the camera that took them. Update the server first.
-- People, plates and the search over events follow the cameras the caller may view.
-- The training review set shows the frames, boxes and tracks of the cameras the caller may view. Update the server first.
-### Changed
-
-- The energy summary is now offered like the rules of the apps: the same rules, recipients and times, and saving one never sends a summary again. The tags and the settings per destination of an existing one are kept, but cannot be edited for now
-### Changed
-
-- The review picture is sent at the width the Watch asks for instead of the full camera frame, so it opens on a slow link
-- The face detail draws the box on the picture the face was found on; when that picture was not kept, the track's picture is shown without a box
 
 ## [0.1.104] - 2026-12-26
 

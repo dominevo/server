@@ -9,7 +9,7 @@
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (283)
+## Enforced by CI checks (282)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -294,7 +294,6 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-viewer-kit-parity.ts` | `@dominevo/viewer-kit` declares what the viewer host exports (planning#909). |
 | `scripts/check-viewer-link-builder-is-the-only-source.ts` | Viewer-link guard — **`buildViewerLink` (`@dominevo/types` `viewer-link-url.ts`) is the only place a link to a VIEWER page, or to the Dominevo app link domain, is assembled.** (D709) ## The failure this catches The address a notification… |
 | `scripts/check-viewer-pin-resolves.ts` | Viewer ship-chain guard — refuses a `viewer` submodule pointer that is not a viewer commit. |
-| `scripts/check-viewer-planes-device-gated.ts` | Device-gate guard: what ordinary people can reach and what belongs to a camera asks for the access to that camera (D1274). |
 | `scripts/check-viewer-web-build.ts` | Viewer ship-chain guard — refuses a commit whose EMBEDDED WEB VIEWER lags the viewer version the repository pins. |
 | `scripts/check-vitest-max-workers.ts` | Every `vitest.config.ts` takes the ONE shared worker default. |
 | `scripts/lint-double-cast.sh` | — |
@@ -314,7 +313,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (10)
+## Available but not wired into CI (11)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -331,3 +330,4 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
 | `scripts/check-types-state-chunk-shared.ts` | The process-wide state of `@dominevo/types` lives in ONE built file that both the root entry and `/addon` load (planning#1413). |
 | `scripts/check-viewer-bundle-shippable.ts` | A staged viewer web bundle must be SHIPPABLE (planning#1228): git ignores and `npm pack` drops any `node_modules` path, so a bundle holding one reaches the hub incomplete and the desktop OTA (all-or-nothing) never completes. |
+| `scripts/check-viewer-planes-device-gated.ts` | Device-gate guard: what ordinary people can reach and what belongs to a camera asks for the access to that camera (D1274). |

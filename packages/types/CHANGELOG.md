@@ -16,20 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification can carry two new blocks: figures (a few big numbers side by side) and steps (what happened one after the other, with its times).
-### Changed
-
 - New header name CLIENT_KEY_HEADER: what the hub counts a client's attempts against, handed to addon routes
+- A data plane can declare a device gate for recorded media: footage, clips, detection pictures, exports.
+- A capability method can declare callerReach, and a vector search can be limited to a list of devices.
+- The reads of the training review set declare callerReach.
 
 ## [0.1.157] - 2026-12-26
 
 ### Changed
 
 - Found devices say which integration they belong to, where they would go and whether another integration already added them.
-### Changed
-
-- A data plane can declare a device gate for recorded media: footage, clips, detection pictures, exports.
-- A capability method can declare callerReach, and a vector search can be limited to a list of devices.
-- The reads of the training review set declare callerReach.
 
 ## [0.1.156] - 2026-12-26
 

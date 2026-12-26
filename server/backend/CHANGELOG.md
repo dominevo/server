@@ -21,27 +21,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The calls an agent passes to the hub leave out installing, rolling back or deploying an addon, restarting a node or the server, or reading the hub's logs and the raw settings of addons. An addon on an agent can still ask for a restart of itself, and the update buttons of a notification still ask for the latest version
 - An update is refused when the version asked for is neither a version number nor the name of a release tag
 - An agent whose declaration the hub finds invalid says so in its log and waits for the next change, instead of sending the same one again for ever
+- A sign-in that arrives through a reverse proxy the hub was not told about is treated as coming from outside the home network: it always asks for the second factor. The log names the proxy once; add it under Trusted reverse proxies on the Authentication page
+- A hub bound to one address with DOMINEVO_HOST says once in the log at start that its tunnels cannot reach it there
+- Attempt limits count an IPv6 client by its /64 network, and pending command-line sign-ins count like every other sign-in
+- Recorded footage, stills, clips, detection pictures and exports follow each person's camera access on every request; the People, Plates and export lists show the rows of the cameras a person may view.
+- Open media sessions follow a change of a person's cameras within 30 seconds.
+- A media session played from a named node follows a change of a person's cameras, and ends at sign-out, like one on the hub.
+- Who watches live, and which connections failed, are listed for the cameras a person may view.
 
 ### Fixed
 
 - A request the hub cannot read gets its own answer over the socket; the other calls sent with it are no longer left waiting.
-### Changed
-
-- A sign-in that arrives through a reverse proxy the hub was not told about is treated as coming from outside the home network: it always asks for the second factor. The log names the proxy once; add it under Trusted reverse proxies on the Authentication page
-- A hub bound to one address with DOMINEVO_HOST says once in the log at start that its tunnels cannot reach it there
-- Attempt limits count an IPv6 client by its /64 network, and pending command-line sign-ins count like every other sign-in
 
 ## [0.1.227] - 2026-12-26
 
 ### Changed
 
 - A device found on the network that another integration already added is shown as already added and cannot be added twice; one whose integration is off cannot be added until it is turned on; dismissed devices can be restored.
-### Changed
-
-- Recorded footage, stills, clips, detection pictures and exports follow each person's camera access on every request; the People, Plates and export lists show the rows of the cameras a person may view.
-- Open media sessions follow a change of a person's cameras within 30 seconds.
-- A media session played from a named node follows a change of a person's cameras, and ends at sign-out, like one on the hub.
-- Who watches live, and which connections failed, are listed for the cameras a person may view.
 
 ## [0.1.226] - 2026-12-26
 
