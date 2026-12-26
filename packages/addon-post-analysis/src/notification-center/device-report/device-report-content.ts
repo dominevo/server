@@ -60,7 +60,8 @@ interface FigureSpec {
 function figureSpecs({ report, previous }: EnergyFacts, says: (name: string) => boolean) {
   const share = (own: EnergyFacts['report'] | null): ReportLine => {
     if (own === null || own.houseKwh.kind === 'absent') return { kind: 'absent' }
-    const { value } = own.shares.selfSufficiencyPct
+    const { value, reason } = own.shares.selfSufficiencyPct
+    if (reason === 'absent') return { kind: 'absent' }
     return value === null ? { kind: 'unknown' } : { kind: 'value', value }
   }
   const specs: readonly FigureSpec[] = [

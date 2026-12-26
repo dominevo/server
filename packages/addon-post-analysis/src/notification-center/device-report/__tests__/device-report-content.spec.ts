@@ -87,6 +87,26 @@ describe('the closed sentence', () => {
     )
   })
 
+  it('says no self-sufficiency for a system with no source of its own', () => {
+    const shares = computeEnergyShares({
+      producedKwh: null,
+      exportedKwh: null,
+      importedKwh: 9,
+      houseKwh: 9,
+      heatPumpKwh: null,
+      hasHeatPump: false,
+      hasOwnSource: false,
+      chargedKwh: 0,
+      dischargedKwh: 0,
+    })
+    const load = facts({ ...bare, houseKwh: v(9), importedKwh: v(9), shares })
+    expect(energySentence(en, load)).not.toContain('self-sufficiency')
+    expect(figuresOf(energyBlocks(en, load))?.map(({ label }) => label)).toEqual([
+      'Used, kWh',
+      'Imported, kWh',
+    ])
+  })
+
   it('leads with the house for a system that produces nothing', () => {
     expect(energySentence(en, facts({ ...bare, houseKwh: v(16) }))).toBe(
       'The house used 16 kWh, 1 kWh more than in the 24 h before',
@@ -156,11 +176,11 @@ describe('the drawing', () => {
       ['Batteria', '72 %', 'Caricata 5 kWh, scaricata 3 kWh, contiene 7,2 di 10 kWh'],
       ['Pompa di calore', '4 kWh', '25 % della casa'],
       ['Picco solare', '4,2 kW alle 13:05', undefined],
-      ['Picco casa', '2,9 kW alle 19:00', undefined],
+      ['Picco casa, senza pompa di calore', '2,9 kW alle 19:00', undefined],
     ])
   })
 
-  it('gives no share when they contradict each other, as when the grid charged the battery', () => {
+  it('lists no source when they contradict each other, as when the grid charged the battery', () => {
     const shares = computeEnergyShares({
       producedKwh: 2,
       exportedKwh: 0,
@@ -174,7 +194,13 @@ describe('the drawing', () => {
     const rows = rowsOf(
       energyBlocks(en, facts({ houseKwh: v(10), importedKwh: v(12), dischargedKwh: v(1), shares })),
     )
-    expect(rows.slice(0, 3).map(({ value }) => value)).toEqual(['n/a', '1 kWh', '12 kWh'])
+    expect(rows.map(({ title }) => title)).toEqual([
+      'Grid import',
+      'Battery',
+      'Heat pump',
+      'Solar peak',
+      'House peak, without the heat pump',
+    ])
   })
 
   it('leaves out what a system with production alone does not have', () => {
@@ -196,7 +222,7 @@ describe('the drawing', () => {
     const load = facts({
       ...bare,
       importedKwh: v(9),
-      peaks: { ...reportFixture().peaks, solar: noPeaks },
+      peaks: { ...reportFixture().peaks, solar: noPeaks, heatPump: noPeaks },
       curve: reportFixture().curve.map((part) => ({ ...part, solarW: ABSENT })),
     })
     const blocks = energyBlocks(en, load)
@@ -257,9 +283,20 @@ describe('the whole text, for whoever draws nothing', () => {
         'Batteria: caricata 5 kWh / scaricata 3 kWh',
         'Stato attuale: 72 % (7,2 di 10 kWh)',
         'Picco solare: 4,2 kW alle 13:05',
-        'Picco casa: 2,9 kW alle 19:00',
+        'Picco casa, senza pompa di calore: 2,9 kW alle 19:00',
       ].join('\n'),
     )
+  })
+
+  it('says the total in the words of the operator when he wrote them, and not in ours too', () => {
+    const texts = new NcTextCatalog({
+      language: 'it',
+      overrides: { it: { 'device-report.energy.line.produced': 'Dal tetto: {{value}}' } },
+    })
+    const text = energyText(texts, facts())
+    expect(text).toContain('Dal tetto: 20 kWh (18 kWh prima)')
+    expect(text).not.toContain('Prodotti')
+    expect(text).toMatch(/^Autosufficienza 75 %\n/)
   })
 
   it('fits the caption of a chat picture', () => {

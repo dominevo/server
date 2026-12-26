@@ -63,6 +63,8 @@ export interface PreparedAttachment {
   readonly artifactId?: string
   /** The media's size when the sender knew it; absent is unknown, never zero. */
   readonly sizeBytes?: number
+  /** For a destination that draws no `content`: see `AttachmentSchema.undrawn`. */
+  readonly undrawn?: true
   /** `true` when the adapter must fetch `url` into bytes (mode:'bytes', url-only). */
   readonly needsFetch: boolean
 }
@@ -276,6 +278,7 @@ export function prepareNotification(
       ...(att.sizeBytes !== undefined ? { sizeBytes: att.sizeBytes } : {}),
       ...(att.mime !== undefined ? { mime: att.mime } : {}),
       ...(att.name !== undefined ? { name: att.name } : {}),
+      ...(att.undrawn === true ? { undrawn: true } : {}),
       needsFetch,
     })
   }

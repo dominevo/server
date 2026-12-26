@@ -598,7 +598,7 @@ export interface NcOutboxPayload {
     readonly artifactId: string
     readonly mime: string
     readonly name: string
-    /** A picture of what `content` draws: see `AttachmentSchema.undrawn`. */
+    /** Stands in for `content` where nothing is drawn: see `AttachmentSchema.undrawn`. */
     readonly undrawn?: true
   }>
   /**

@@ -79,6 +79,22 @@ describe('computeEnergyShares', () => {
     expect(s.houseFromSolarPct).toEqual({ value: null, reason: 'inconsistent-inputs' })
   })
 
+  it('sources that do not add up to the house are inconsistent, all of them', () => {
+    // The grid filled the battery: 12 kWh came in, the house used 10.
+    const s = computeEnergyShares({
+      ...base,
+      producedKwh: 2,
+      exportedKwh: 0,
+      importedKwh: 12,
+      houseKwh: 10,
+      chargedKwh: 5,
+      dischargedKwh: 1,
+    })
+    for (const share of [s.houseFromSolarPct, s.houseFromBatteryPct, s.houseFromGridPct]) {
+      expect(share).toEqual({ value: null, reason: 'inconsistent-inputs' })
+    }
+  })
+
   it('self-sufficiency never goes below 0 when the grid filled the battery', () => {
     const s = computeEnergyShares({ ...base, importedKwh: 30 })
     expect(s.selfSufficiencyPct).toEqual({ value: 0, reason: null })

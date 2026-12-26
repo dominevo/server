@@ -22,7 +22,13 @@ import {
   selfConsumptionPct,
   settleKwh,
 } from '@dominevo/types'
-import { type CurvePart, type PowerTrace, powerCurve } from './device-report-curve.js'
+import {
+  type CounterRead,
+  type PartReads,
+  type PowerTrace,
+  uncoveredReason,
+} from './device-report-coverage.js'
+import { type CurvePart, powerCurve } from './device-report-curve.js'
 import { computeEnergyShares, type EnergyShares } from './device-report-shares.js'
 
 const FIVE_MINUTES_MS = 5 * 60_000
@@ -131,7 +137,8 @@ export interface EnergyReport {
   readonly importedKwh: ReportLine
   /**
    * The card's balance: produced + imported − exported + discharged − charged. A system that does
-   * not meter all of production, import and export has the house's own counter, or no line.
+   * not meter all of production, import and export has the house's own counter, or no line. That
+   * counter leaves the heat pump out (`energy-system`), so the pump is added: this is the whole.
    */
   readonly houseKwh: ReportLine
   readonly heatPumpKwh: ReportLine
@@ -145,11 +152,8 @@ export interface EnergyReport {
   readonly peaks: EnergyPeaks
   /** The power of the sun and the house over the window, part by part; empty without either. */
   readonly curve: readonly CurvePart[]
-  /**
-   * Every counter was already recorded when the window began. False = its totals may cover only a
-   * part of it: nothing is compared with them.
-   */
-  readonly startKnown: boolean
+  /** Why the totals do not cover the whole window, for the log; null when they do. */
+  readonly uncovered: string | null
   /** Percentages derived from the totals above; each null carries its reason. */
   readonly shares: EnergyShares
   /** Series that exist but whose read THREW — the cause is the history, not the device. */
@@ -224,8 +228,8 @@ export function peaksOf(result: DeviceHistoryQueryResult): PowerPeaks {
 interface ReadOutcome {
   readonly line: ReportLine
   readonly threw: boolean
-  /** The series had a value before the window began. */
-  readonly startKnown: boolean
+  /** How a counter was read; null for a series the device does not have. */
+  readonly counter: CounterRead | null
 }
 
 interface PowerOutcome {
@@ -234,7 +238,32 @@ interface PowerOutcome {
   readonly threw: boolean
 }
 
-const NOT_THERE: ReadOutcome = { line: ABSENT, threw: false, startKnown: true }
+const unreadCounter = (key: string, kind: 'failed' | 'cut'): CounterRead => ({
+  key,
+  kind,
+  beforeMs: null,
+  moves: [],
+})
+
+function counterOf(key: string, { series }: DeviceHistoryQueryResult): CounterRead {
+  const [own] = series
+  return {
+    key,
+    kind: 'read',
+    beforeMs: own?.before == null || own.before.value === null ? null : own.before.t,
+    moves: (own?.points ?? []).filter(({ delta }) => delta !== null).map(({ t }) => t),
+  }
+}
+
+/** The totals of a system whose house is not worked out: its own counter, and its heat pump. */
+function meteredHouse(house: ReportLine, hasHeatPump: boolean, heatPump: ReportLine): ReportLine {
+  if (house.kind !== 'value' || !hasHeatPump) return house
+  if (heatPump.kind !== 'value') return UNKNOWN
+  const total = settleKwh(house.value + heatPump.value)
+  return total === null ? UNKNOWN : valueOf(total)
+}
+
+const NOT_THERE: ReadOutcome = { line: ABSENT, threw: false, counter: null }
 
 /**
  * Reads the whole energy summary of a device. A failed `listSeries` THROWS: the
@@ -266,16 +295,16 @@ export async function readEnergyReport(
       })
       // A truncated answer sums part of the window; a different tier is not the one asked for.
       if (result.truncated || result.resolution !== window.resolution) {
-        return { line: UNKNOWN, threw: false, startKnown: false }
+        return { line: UNKNOWN, threw: false, counter: unreadCounter(field, 'cut') }
       }
       const value = interpret(result)
       return {
         line: value === null ? UNKNOWN : valueOf(value),
         threw: false,
-        startKnown: (result.series[0]?.before ?? null) !== null,
+        counter: counterOf(field, result),
       }
     } catch {
-      return { line: UNKNOWN, threw: true, startKnown: false }
+      return { line: UNKNOWN, threw: true, counter: unreadCounter(field, 'failed') }
     }
   }
   const counter = (field: string): Promise<ReadOutcome> =>
@@ -302,7 +331,14 @@ export async function readEnergyReport(
       const series = result.series[0]
       return {
         peaks: peaksOf(result),
-        trace: { kind: 'read', points: series?.points ?? [], held: series?.before?.value ?? null },
+        trace: {
+          kind: 'read',
+          points: series?.points ?? [],
+          held:
+            series?.before == null || series.before.value === null
+              ? null
+              : { value: series.before.value, t: series.before.t },
+        },
         threw: false,
       }
     } catch {
@@ -332,7 +368,7 @@ export async function readEnergyReport(
 
   // The card's rule: any recorded `storage.*` series means the system has a battery.
   const hasStorage = listed.some((info) => info.key.startsWith(keyOf('storage.')))
-  const hasHeatPump = has(COUNTERS.heatPump)
+  const hasHeatPump = listed.some((info) => info.key.startsWith(keyOf('heatPump.')))
   const balance = energyBalance(
     {
       producedKwh: numberOf(produced.line),
@@ -346,9 +382,9 @@ export async function readEnergyReport(
     hasHeatPump,
   )
   const isBalanced = [produced, imported, exported].every((o) => o.line.kind !== 'absent')
-  const houseCounter = isBalanced ? NOT_THERE : await counter(COUNTERS.house)
+  const houseCounter = await counter(COUNTERS.house)
   const houseKwh: ReportLine = !isBalanced
-    ? houseCounter.line
+    ? meteredHouse(houseCounter.line, hasHeatPump, heatPump.line)
     : balance.consumptionKwh === null
       ? UNKNOWN
       : valueOf(balance.consumptionKwh)
@@ -363,6 +399,7 @@ export async function readEnergyReport(
     houseKwh: numberOf(houseKwh),
     heatPumpKwh: hasHeatPump ? numberOf(heatPump.line) : null,
     hasHeatPump,
+    hasOwnSource: produced.line.kind !== 'absent' || hasStorage,
     chargedKwh: batteryTerm(charged.line),
     dischargedKwh: batteryTerm(discharged.line),
   })
@@ -379,7 +416,29 @@ export async function readEnergyReport(
     capacity,
     houseCounter,
   ]
-  const counters = [produced, imported, exported, heatPump, charged, discharged, houseCounter]
+  const partOf = (
+    name: string,
+    kind: PartReads['kind'],
+    { trace }: PowerOutcome,
+    ...counters: readonly ReadOutcome[]
+  ): PartReads => ({
+    name,
+    kind,
+    power: trace,
+    counters: counters.flatMap((own) => (own.counter === null ? [] : [own.counter])),
+  })
+  const parts = {
+    solar: partOf('solar', 'sun', solarPk, produced),
+    grid: partOf('grid', 'machine', gridPk, imported, exported),
+    storage: partOf('storage', 'machine', storagePk, charged, discharged),
+    house: partOf('house', 'load', housePk, houseCounter),
+    heatPump: partOf('heatPump', 'machine', heatPumpPk, heatPump),
+  }
+  const readWindow = {
+    fromMs: window.fromMs,
+    toMs: window.toMs,
+    bucketMs: TIER_WIDTH_MS[window.resolution],
+  }
   const peakThrows = [solarPk, housePk, gridPk, heatPumpPk, storagePk].filter((o) => o.threw).length
   return {
     window,
@@ -406,15 +465,17 @@ export async function readEnergyReport(
       heatPump: heatPumpPk.peaks,
       storage: storagePk.peaks,
     },
-    curve: powerCurve(
-      { fromMs: window.fromMs, toMs: window.toMs, bucketMs: TIER_WIDTH_MS[window.resolution] },
-      {
-        solar: solarPk.trace,
-        house: housePk.trace,
-        others: [gridPk.trace, heatPumpPk.trace, storagePk.trace],
-      },
+    curve: powerCurve(readWindow, { ...parts, heatPump: hasHeatPump ? parts.heatPump : null }),
+    // The totals the report compares: a house that is worked out needs neither of its own meters.
+    uncovered: uncoveredReason(
+      [
+        parts.solar,
+        parts.grid,
+        parts.storage,
+        ...(isBalanced ? [] : [parts.house, parts.heatPump]),
+      ],
+      readWindow,
     ),
-    startKnown: counters.every((o) => o.startKnown),
     shares,
     failedReads: outcomes.filter((o) => o.threw).length + peakThrows,
   }

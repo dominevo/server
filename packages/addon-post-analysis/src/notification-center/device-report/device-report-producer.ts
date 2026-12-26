@@ -256,9 +256,7 @@ export class NcDeviceReportProducer {
       })
       return null
     }
-    const isWhole = ({ curve }: EnergyReport): boolean =>
-      !curve.some(({ solarW, houseW }) => solarW.kind === 'unknown' || houseW.kind === 'unknown')
-    if (!isWhole(report)) return without('hours of the window were not recorded')
+    if (report.uncovered !== null) return without(`this window: ${report.uncovered}`)
     const { fromMs, toMs, resolution } = report.window
     try {
       const previous = await readEnergyReport(this.deps.history, rule.deviceId, {
@@ -266,8 +264,7 @@ export class NcDeviceReportProducer {
         toMs: fromMs,
         resolution,
       })
-      if (!previous.startKnown) return without('the history begins inside the window before')
-      if (!isWhole(previous)) return without('hours of the window before were not recorded')
+      if (previous.uncovered !== null) return without(`the window before: ${previous.uncovered}`)
       return previous
     } catch (err) {
       return without(`the window before could not be read: ${errMsg(err)}`)

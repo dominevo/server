@@ -702,6 +702,7 @@
   "device-report.heatPump.share": "{{value}} della casa",
   "device-report.peak.solar": "Picco solare",
   "device-report.peak.house": "Picco casa",
+  "device-report.peak.houseWithoutPump": "Picco casa, senza pompa di calore",
   "device-report.chart.window": "dal {{from}} al {{to}}",
   "device-report.chart.heading.energy": "Energia",
   "device-report.chart.heading.sources": "La casa è alimentata da",

@@ -78,6 +78,7 @@ function forwardedAttachment(a: PreparedAttachment): Attachment {
     ...(a.url === undefined ? {} : { url: a.url }),
     ...(a.artifactId === undefined ? {} : { artifactId: a.artifactId }),
     ...(a.sizeBytes === undefined ? {} : { sizeBytes: a.sizeBytes }),
+    ...(a.undrawn === true ? { undrawn: true } : {}),
   }
 }
 

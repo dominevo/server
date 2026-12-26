@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { energyText } from '../device-report-body.js'
 import { deviceReportWindow, type EnergyReport, type ReportLine } from '../device-report-read.js'
-import { reportFixture } from './history-fake.js'
+import { noPeaks, reportFixture } from './history-fake.js'
 
 const ABSENT: ReportLine = { kind: 'absent' }
 const v = (value: number): ReportLine => ({ kind: 'value', value })
@@ -22,10 +22,10 @@ function report(over: Partial<EnergyReport> = {}): EnergyReport {
     socPct: ABSENT,
     storedKwh: ABSENT,
     capacityKwh: ABSENT,
-    peaks: reportFixture().peaks,
+    peaks: { ...reportFixture().peaks, heatPump: noPeaks },
     shares: reportFixture().shares,
     failedReads: 0,
-    startKnown: true,
+    uncovered: null,
     curve: [],
     ...over,
   }

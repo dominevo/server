@@ -58,6 +58,36 @@ export function counterResult(
   }
 }
 
+/** A counter of the 5-minute tier that moves by `at(bucket)`, or not at all for null. */
+export function counterOver(
+  at: (t: number) => number | null,
+  before: { readonly t: number; readonly value: number } | null = null,
+): ScriptedRead {
+  return ({ from, to, resolution }) => {
+    const width = TIER_MS[resolution]
+    const points: Point[] = []
+    for (let t = Math.floor(from / width) * width; t <= to; t += width) {
+      const delta = at(t)
+      if (delta !== null) points.push(point(t, { delta }))
+    }
+    return {
+      resolution,
+      truncated: false,
+      series: [
+        {
+          scope: '',
+          before:
+            before === null
+              ? { t: from - width, value: 100, state: null }
+              : { ...before, state: null },
+          derivedFrom: null,
+          points,
+        },
+      ],
+    }
+  }
+}
+
 /** A gauge read whose final point holds `last` (null: no points, only the held value). */
 export function gaugeResult(
   last: number | null,
@@ -230,7 +260,7 @@ export function reportFixture(over: Partial<EnergyReport> = {}): EnergyReport {
       dischargedKwh: 3,
     }),
     failedReads: 0,
-    startKnown: true,
+    uncovered: null,
     curve: [100, 0, 900, 3200, 1100, 0].map((solar, at) => ({
       fromMs: Date.UTC(2026, 11, 9, 8) + at * 4 * 3_600_000,
       solarW: line(solar),

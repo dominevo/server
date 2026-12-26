@@ -18,9 +18,9 @@ export type ShareNullReason =
   | 'missing-input'
   /** The denominator is zero or negative: there is nothing to take a share of. */
   | 'no-denominator'
-  /** The inputs contradict each other (a source came out negative). */
+  /** The inputs contradict each other (a source came out negative, or they do not add up). */
   | 'inconsistent-inputs'
-  /** The device has no such part (no heat pump): nothing to compute, draw or log. */
+  /** The device has no such part (no heat pump, no source of its own): nothing to compute, draw or log. */
   | 'absent'
 
 export type Share =
@@ -35,6 +35,8 @@ export interface ShareInputs {
   readonly heatPumpKwh: number | null
   /** False when the device has no heat pump at all: its share is `absent`, not a failed read. */
   readonly hasHeatPump: boolean
+  /** False when it neither produces nor stores: self-sufficiency would only ever say 0. */
+  readonly hasOwnSource?: boolean
   readonly chargedKwh: number | null
   readonly dischargedKwh: number | null
 }
@@ -61,6 +63,25 @@ function ratioPct(part: number | null, whole: number | null): Share {
   return valueShare((part / whole) * 100)
 }
 
+/** The most the sources may miss 100 by: they are worked out from rounded counters. */
+const SOURCES_TOLERANCE_PCT = 1
+
+/**
+ * The sources of the house, or none of them: a battery filled from the grid makes them add up to
+ * more than the house, and nothing says which one is wrong.
+ */
+function agreeingSources(sources: readonly [Share, Share, Share]): readonly [Share, Share, Share] {
+  const values = sources.flatMap(({ value }) => (value === null ? [] : [value]))
+  const total = values.reduce((sum, own) => sum + own, 0)
+  const isAll = values.length === sources.length
+  const disagree =
+    sources.some(({ reason }) => reason === 'inconsistent-inputs') ||
+    total > 100 + SOURCES_TOLERANCE_PCT ||
+    (isAll && total < 100 - SOURCES_TOLERANCE_PCT)
+  const none = nullShare('inconsistent-inputs')
+  return disagree ? [none, none, none] : sources
+}
+
 export function computeEnergyShares(input: ShareInputs): EnergyShares {
   const { producedKwh, exportedKwh, importedKwh, houseKwh, heatPumpKwh } = input
   const solarDirect =
@@ -69,6 +90,7 @@ export function computeEnergyShares(input: ShareInputs): EnergyShares {
       : producedKwh - exportedKwh - input.chargedKwh
 
   const selfSufficiency: Share = (() => {
+    if (input.hasOwnSource === false) return nullShare('absent')
     if (importedKwh === null || houseKwh === null) return nullShare('missing-input')
     if (!(houseKwh > 0)) return nullShare('no-denominator')
     if (importedKwh < 0) return nullShare('inconsistent-inputs')
@@ -76,10 +98,15 @@ export function computeEnergyShares(input: ShareInputs): EnergyShares {
     return valueShare(Math.max(0, (1 - importedKwh / houseKwh) * 100))
   })()
 
+  const [houseFromSolarPct, houseFromBatteryPct, houseFromGridPct] = agreeingSources([
+    ratioPct(solarDirect, houseKwh),
+    ratioPct(input.dischargedKwh, houseKwh),
+    ratioPct(importedKwh, houseKwh),
+  ])
   return {
-    houseFromSolarPct: ratioPct(solarDirect, houseKwh),
-    houseFromBatteryPct: ratioPct(input.dischargedKwh, houseKwh),
-    houseFromGridPct: ratioPct(importedKwh, houseKwh),
+    houseFromSolarPct,
+    houseFromBatteryPct,
+    houseFromGridPct,
     heatPumpOfHousePct: input.hasHeatPump ? ratioPct(heatPumpKwh, houseKwh) : nullShare('absent'),
     exportOfProductionPct: ratioPct(exportedKwh, producedKwh),
     selfSufficiencyPct: selfSufficiency,

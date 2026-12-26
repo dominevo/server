@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CurvePart } from '../device-report-curve.js'
 import { deviceReportWindow, readEnergyReport } from '../device-report-read.js'
-import { fakeHistory, gaugeOver, powerResult, type SeriesScript } from './history-fake.js'
+import {
+  counterOver,
+  fakeHistory,
+  gaugeOver,
+  powerResult,
+  type SeriesScript,
+} from './history-fake.js'
 
 const HOUR = 3_600_000
 const END = Date.UTC(2026, 11, 10, 20)
@@ -25,34 +31,79 @@ describe('the power of the window, part by part', () => {
     expect(curve.map(({ houseW }) => houseW)).toEqual(Array(6).fill(v(400)))
   })
 
-  it('a quiet sun holds its value while the house is still being read', async () => {
-    const curve = await curveOf({
-      'solar.powerW': gaugeOver(() => null, 0),
-      'house.powerW': gaugeOver(() => 400),
-    })
-    expect(curve[0]?.solarW).toEqual(v(0))
+  const night = (t: number): boolean => hoursIn(t) < 6 || hoursIn(t) >= 14
+  /** A day of sun that rises and sets as a real one: it leaves rest, and returns to it, slowly. */
+  const sunny = (t: number): number | null => {
+    if (night(t)) return null
+    const edge = Math.min(hoursIn(t) - 6, 14 - hoursIn(t))
+    return edge < 0.1 ? 60 : edge > 7.8 ? 0 : 1500
+  }
+
+  it('the sun at rest is 0 until it rises, when it rises slowly', async () => {
+    const curve = await curveOf({ 'solar.powerW': gaugeOver(sunny, 0) })
+    expect(curve[0]).toMatchObject({ solarW: v(0), houseW: { kind: 'absent' } })
   })
 
-  it('hours nobody recorded are unknown, never 0, for the sun too', async () => {
-    const recorded = (t: number): boolean => hoursIn(t) < 8 || hoursIn(t) >= 16
+  it('a sun that comes back at full power was not at rest: nobody knows since when', async () => {
     const curve = await curveOf({
-      'solar.powerW': gaugeOver((t) => (hoursIn(t) < 1 ? 0 : null), 0),
-      'house.powerW': gaugeOver((t) => (recorded(t) ? 400 : null)),
-    })
-    const read = ['value', 'value', 'unknown', 'unknown', 'value', 'value']
-    expect(curve.map(({ houseW }) => houseW.kind)).toEqual(read)
-    expect(curve.map(({ solarW }) => solarW.kind)).toEqual(read)
-  })
-
-  it('a system that meters the sun alone reads its silent night as 0, a silent load as unknown', async () => {
-    const solar = await curveOf({
       'solar.powerW': gaugeOver((t) => (hoursIn(t) >= 12 && hoursIn(t) < 16 ? 900 : null), 0),
     })
-    expect(solar[0]).toMatchObject({ solarW: v(0), houseW: { kind: 'absent' } })
-    const house = await curveOf({
-      'house.powerW': gaugeOver((t) => (hoursIn(t) >= 12 ? 900 : null), 300),
+    expect(curve[0]?.solarW).toEqual(NA)
+    expect(curve[3]?.solarW).toEqual(v(900))
+  })
+
+  it('a sun at rest that says nothing more is unknown to the end', async () => {
+    const curve = await curveOf({
+      'solar.powerW': gaugeOver((t) => (hoursIn(t) < 8 ? 0 : null), 0),
+      'house.powerW': gaugeOver(() => 400),
     })
-    expect(house[0]).toMatchObject({ houseW: NA, solarW: { kind: 'absent' } })
+    expect(curve[5]?.solarW).toEqual(NA)
+  })
+
+  it('a dead sun is not drawn as live power because the house is being read', async () => {
+    const curve = await curveOf({
+      'solar.powerW': gaugeOver((t) => (hoursIn(t) < 4 ? 3000 : null)),
+      'house.powerW': gaugeOver(() => 400),
+    })
+    expect(curve.map(({ solarW }) => solarW)).toEqual([v(3000), NA, NA, NA, NA, NA])
+    expect(curve.map(({ houseW }) => houseW)).toEqual(Array(6).fill(v(400)))
+  })
+
+  it('a steady load is known while its own counter moves, and no longer', async () => {
+    const curve = await curveOf({
+      'house.powerW': gaugeOver(() => null, 300),
+      'house.energyKwh': counterOver((t) => (hoursIn(t) < 12 ? 0.025 : null)),
+    })
+    expect(curve.map(({ houseW }) => houseW)).toEqual([v(300), v(300), v(300), NA, NA, NA])
+  })
+
+  it('the house has its heat pump in it, and is unknown when the pump is', async () => {
+    const curve = await curveOf({
+      'house.powerW': gaugeOver(() => 400),
+      'heatPump.powerW': gaugeOver((t) => (hoursIn(t) < 12 ? 1000 : null)),
+    })
+    expect(curve.map(({ houseW }) => houseW)).toEqual([v(1400), v(1400), v(1400), NA, NA, NA])
+  })
+
+  it('a heat pump that is off is 0 for a day at most', async () => {
+    const off = (heldAt: number) =>
+      curveOf({
+        'house.powerW': gaugeOver(() => 400),
+        'heatPump.powerW': ({ resolution }) => ({
+          resolution,
+          truncated: false,
+          series: [
+            {
+              scope: '',
+              before: { t: heldAt, value: 0, state: null },
+              derivedFrom: null,
+              points: [],
+            },
+          ],
+        }),
+      })
+    expect((await off(window.fromMs - HOUR))[0]?.houseW).toEqual(v(400))
+    expect((await off(window.fromMs - 30 * HOUR))[0]?.houseW).toEqual(NA)
   })
 
   it('a failed or cut read is unknown in every part; no power series is no curve', async () => {
