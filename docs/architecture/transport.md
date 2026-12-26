@@ -186,6 +186,8 @@ one of its runners, `MoleculerService` checks it against what the hub knows itse
 - **The providers.** `withoutSignInProviders` takes the sign-in capabilities and `login-method` out
   of a registration, device-native ones included. The rest is registered and the node gets its ack,
   so it does not register again and again.
+- **The config reads.** `$hub.getAddonConfig` follows the rule of the stamp, `$hub.getSettings` is
+  refused (`hub-settings-are-hub-only`).
 - **The settings store.** `remoteForwardRefusal` refuses a call that names a table of the storage
   engine. The engine refuses the same names for every caller (`reserved-collections.ts`).
 
@@ -195,7 +197,7 @@ Each refusal is one warning per node and name every ten minutes, with the count 
 OVERWRITES whatever the args say, and a call with NO stamp has a claimed
 `callerAddonId` STRIPPED. A session can never supply it either: no input schema
 declares the field, so the tRPC router's parse drops it. A grouped runner is
-stamped with its group id, not the addon id; for the addon-keyed caps alone (`records`, `migrations`, `notification-send`, `notification-audience` and the others in `ADDON_KEYED_CAPS`) a
+stamped with its group id, not the addon id; for the addon-keyed caps alone (`keychain`, `records`, `migrations`, `notification-send`, `notification-audience` and the others in `ADDON_KEYED_CAPS`) a
 grouped call carries the addon id it acts for (`actingAddonId`), which the hub
 accepts only when that runner hosts the addon (`ActingAddonRefusedError`
 otherwise), so rows and secret refs are owned by the addon id. This is identity against bugs and

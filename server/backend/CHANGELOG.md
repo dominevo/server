@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An alarm notification too large for a phone keeps Disarm as its last button (#1550)
 - A widget can use the least and the most a value was today, on the hub's day, only for values the person can already read
 - Grids of devices can have a title of their own; an app that does not know titles does not remove it
+- A paired agent can no longer use the hub's functions for users, passkeys, sign-in tokens and device certificates; it can still read the user list.
+- A stored password or key belongs to one addon, also when addons share a process. Update the agents together with the hub: until an agent is updated, addons that share a process there cannot read their stored keys; nothing has to be entered again.
 
 ### Fixed
 

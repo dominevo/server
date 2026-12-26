@@ -161,8 +161,8 @@ No secret reaches any node through its environment (D783, D797).
 ## Who may read what
 
 `keychain` (internal) is owner-checked: a caller reads only the refs it owns —
-its own addon id, or the runner hosting it (a grouped runner is stamped with
-its group). The caller is the TRANSPORT's stamp (`callerAddonId`), see
+those of its own addon id. A grouped addon calls it as itself, not as its group
+(`ADDON_KEYED_CAPS`), so an addon does not read the secrets of the others in its runner. The caller is the TRANSPORT's stamp (`callerAddonId`), see
 [transport.md](transport.md#who-is-calling-the-caller-stamp): it overwrites
 whatever the args claim, an unstamped wire call is stripped, and only a hub
 in-process caller states its own identity. `ctx.secrets` is the handle; hub
@@ -173,9 +173,8 @@ a malicious addon.
 Another node is not taken at its word (D1267): the hub keeps an agent's stamp only when its own
 manifests let an agent run that addon and the agent registered it. So an agent cannot read the
 secrets of a hub-only addon or of `system`. It can still read those of the addons that may run on
-agents and that it registers. A group with a hub-only member (today `ml`, because of `benchmark`) is
-not believed as a group: its addons get `forbidden` for their secrets on an agent, and the setting
-stays "stored, unavailable" there.
+agents and that it registers. An agent older than this rule calls with the group id, which owns
+nothing: its grouped addons read their secrets as "stored, unavailable" until it is updated.
 
 `keychain-admin` (System → Secrets) is admin-only: status, the list (with
 usage: `in-use` / `orphan` / `unknown` — an unreadable owner blob is never
