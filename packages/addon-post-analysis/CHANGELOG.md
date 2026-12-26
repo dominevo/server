@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: only what stayed in view is marked read, not what a fast scroll passed; Cancel stops a group picture on its way; a group's outside code is read only when you ask to see or copy it
 - Notifications app: a group deleted or created after you left its page no longer closes the group you opened since, and a picture you are choosing while the group is created is kept
 - Notifications app: everybody can create, change and delete their own notification groups, not administrators alone
+- Notifications app: an image address you are typing, or a file you are choosing, is kept while the group is being created
 - Notifications app: a notification you delete no longer comes back when the list refreshes at the same moment
 
 ## [0.1.98] - 2026-12-25
