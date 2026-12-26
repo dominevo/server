@@ -33,10 +33,10 @@ const isGarageOrGate = (identity: TileIdentity): boolean =>
   identity.kind === 'cover' && TILE_GUARDED_COVER_ROLES.includes(identity.role)
 
 /** The words installed apps, widgets and the Watch already know for the two movements of a garage or a gate. */
-const GARAGE_WORDS: ReadonlyMap<string, TileConfirm> = new Map([
-  ['cover.open', 'garage-open'],
-  ['cover.close', 'garage-close'],
-])
+function garageWordOf(controlId: string): TileConfirm | null {
+  if (controlId === 'cover.open') return 'garage-open'
+  return controlId === 'cover.close' ? 'garage-close' : null
+}
 
 /** What the control `controlId` of this device asks, from the word the hero gave it (`null` = nothing). */
 export function controlAskOf(
@@ -47,7 +47,7 @@ export function controlAskOf(
   if (word === null) return RUNS
   if (word === 'press' && isDoor(identity) && DOOR_RUNS_AT_ONE_TAP) return RUNS
   const confirm =
-    (isGarageOrGate(identity) ? GARAGE_WORDS.get(controlId) : undefined) ??
+    (isGarageOrGate(identity) ? garageWordOf(controlId) : null) ??
     TileConfirmSchema.safeParse(word).data ??
     null
   return { confirm, opensDevice: confirm === null }
