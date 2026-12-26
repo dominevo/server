@@ -9,8 +9,9 @@ import {
 } from 'react'
 import { cn } from '../../../lib/cn'
 import { useCardGating } from '../shell/gating'
+import type { CardTone } from '../shell/model'
 
-export type DialTone = 'primary' | 'heat' | 'info' | 'warning' | 'muted' | 'off'
+export type DialTone = CardTone | 'off'
 
 export interface DialProps {
   readonly value: number
@@ -31,10 +32,17 @@ export interface DialProps {
    * drawn. Absent: the dial fills from the start up to `value`.
    */
   readonly gauge?: DialGauge
+  /**
+   * The whole arc in the tone, saying what the device is set to and not a value: `solid` while it
+   * works, `outline` (hollow, and nothing is filled) while it waits. Absent: a neutral track.
+   */
+  readonly ring?: DialRing
   /** Centre content and the role glyph. */
   readonly children?: ReactNode
   readonly testId?: string
 }
+
+export type DialRing = 'solid' | 'outline'
 
 export interface DialGauge {
   readonly marker: number
@@ -78,9 +86,15 @@ export const DIAL_TONE_CLASS: Readonly<Record<DialTone, string>> = {
   heat: 'text-heat',
   info: 'text-info',
   warning: 'text-warning',
+  success: 'text-success',
+  danger: 'text-danger',
   muted: 'text-foreground-muted',
   off: 'text-border',
 }
+
+/** What hollows an arc drawn 10 wide into an outline of 2. */
+export const DIAL_CORE_WIDTH = 6
+export const DIAL_CORE_CLASS = 'text-surface'
 
 const TONE = DIAL_TONE_CLASS
 
@@ -126,6 +140,7 @@ export function Dial({
   onInput,
   onCommit,
   gauge,
+  ring,
   children,
   testId,
 }: DialProps): ReactElement {
@@ -213,7 +228,32 @@ export function Dial({
           strokeDasharray={`${ARC} 400`}
           transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
         />
-        {gauge === undefined ? (
+        {ring === undefined ? null : (
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r={RADIUS}
+            strokeWidth={10}
+            stroke="currentColor"
+            strokeDasharray={`${ARC} 400`}
+            transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
+            data-ring={ring}
+            data-testid={testId === undefined ? undefined : `${testId}-ring`}
+          />
+        )}
+        {ring === 'outline' ? (
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r={RADIUS}
+            strokeWidth={DIAL_CORE_WIDTH}
+            className={DIAL_CORE_CLASS}
+            stroke="currentColor"
+            strokeDasharray={`${ARC} 400`}
+            transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
+          />
+        ) : null}
+        {gauge === undefined && ring === undefined ? (
           <circle
             cx={CENTER}
             cy={CENTER}
@@ -223,6 +263,7 @@ export function Dial({
             stroke="currentColor"
             strokeDasharray={`${fraction * ARC} 400`}
             transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
+            data-testid={testId === undefined ? undefined : `${testId}-fill`}
           />
         ) : null}
         {bandSpan === null ? null : (

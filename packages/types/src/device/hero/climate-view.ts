@@ -160,6 +160,27 @@ export function deriveClimateView(slice: ClimateControlStatus): ClimateView {
   }
 }
 
+/**
+ * What a climate device is doing, for its tile: its own report when it gives one, else the mode
+ * it runs (a heating mode is heating, a cooling mode is cooling, anything else is idle).
+ */
+export function climateTileStateOf(slice: ClimateControlStatus): string {
+  if (slice.mode === 'off') return 'off'
+  switch (slice.action) {
+    case 'heating':
+      return 'heat'
+    case 'cooling':
+      return 'cool'
+    case 'drying':
+    case 'fan':
+    case 'idle':
+    case 'off':
+      return 'idle'
+    default:
+      return slice.mode === 'heat' ? 'heat' : slice.mode === 'cool' ? 'cool' : 'idle'
+  }
+}
+
 /** "22° (22.3°)": the setpoint and, in brackets, what is measured. The mode is the headline, not repeated here. */
 export function thermalStatusText(
   target: number | string | null,

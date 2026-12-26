@@ -7,6 +7,7 @@
 import {
   CLIMATE_ROLES,
   climateRoleOf as deviceClimateRoleOf,
+  climateShadeOf,
   type ClimateControlStatus,
   DeviceRole,
   type HeatingValveStatus,
@@ -53,9 +54,6 @@ const MODE_GLYPH: Readonly<Partial<Record<HvacMode, CardGlyph>>> = {
   fan_only: 'fanOnly',
   dry: 'dry',
 }
-
-/** The modes where the device chooses by itself between heating and cooling. */
-const AUTOMATIC_MODES: ReadonlySet<HvacMode> = new Set<HvacMode>(['auto', 'heat_cool'])
 
 const DEFAULT_MIN = 16
 const DEFAULT_MAX = 30
@@ -113,11 +111,15 @@ export function climateRangeOf(status: ClimateControlStatus, canSet: boolean): C
 /** A valve that only reports: no setpoint, no mode, no power. */
 function valveOnlyModel(role: string | null, valve: HeatingValveStatus | null): ClimateSceneModel {
   const position = valve?.position ?? null
+  const open = position !== null && position > 0
   return {
     role: climateRoleOf(role, true),
     on: true,
     canPower: false,
-    activity: position === null ? 'unknown' : position > 0 ? 'heat' : 'idle',
+    activity: position === null ? 'unknown' : open ? 'heat' : 'idle',
+    // It has no mode: an open valve lets the heat through, a shut one does nothing.
+    tone: open ? 'heat' : 'muted',
+    lit: open,
     action: null,
     since: null,
     current: null,
@@ -142,6 +144,8 @@ function unknownModel(role: string | null, hasValve: boolean): ClimateSceneModel
     on: false,
     canPower: true,
     activity: 'unknown',
+    tone: 'muted',
+    lit: false,
     action: null,
     since: null,
     current: null,
@@ -180,6 +184,7 @@ export function climateModelOf(input: ClimateModelInput): ClimateSceneModel | nu
     on,
     canPower: true,
     activity: climateActivityOf({ on, action }),
+    ...climateShadeOf(climate, role),
     action,
     since: null,
     current,
@@ -208,7 +213,6 @@ export function climateModelOf(input: ClimateModelInput): ClimateSceneModel | nu
               return glyph === undefined ? { id: m, label } : { id: m, label, glyph }
             }),
           },
-    automatic: on && AUTOMATIC_MODES.has(climate.mode),
     fan:
       !commands.fanMode || climate.availableFanModes.length === 0
         ? null

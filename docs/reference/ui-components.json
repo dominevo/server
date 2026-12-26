@@ -1433,6 +1433,12 @@
           "type": "number",
           "optional": true,
           "doc": "How fast the air moves, 0..100 (a fan's speed); absent is the default pace."
+        },
+        {
+          "name": "toneClass",
+          "type": "string",
+          "optional": true,
+          "doc": "The colour of the scene, when the card has one of its own; absent is the activity's."
         }
       ]
     },
@@ -3840,13 +3846,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/climate-model.ts",
       "summary": "What draws the heat or the cold, from the device's ROLE. A bound valve makes a plain thermostat (or an unset role) a radiator; a role the operator named (floor, heat pump circuit, ac...) is kept."
-    },
-    {
-      "name": "climateToneOf",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/climate/model.ts",
-      "summary": "The card's tone: what the device is doing, except in an automatic mode, where it is amber whatever it is doing, like its tile. An open window keeps its warning."
     },
     {
       "name": "clipAtInstant",
@@ -8889,6 +8888,12 @@
           "doc": "Gauge mode: a hollow marker at `marker` and, when `band` is set, a filled arc between its two ends. The plain fill from the start of the arc"
         },
         {
+          "name": "ring",
+          "type": "DialRing",
+          "optional": true,
+          "doc": "The whole arc in the tone, saying what the device is set to and not a value: `solid` while it works, `outline` (hollow, and nothing is fille"
+        },
+        {
           "name": "children",
           "type": "ReactNode",
           "optional": true,
@@ -8908,6 +8913,20 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/Dial.tsx",
       "summary": "The box every round control is drawn in: it fills the scene's drawing (the drawing is at least 70% of the card), square, between 104 px and 208 px. It is a size container, so what sits inside can grow with it."
+    },
+    {
+      "name": "DIAL_CORE_CLASS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/Dial.tsx",
+      "summary": ""
+    },
+    {
+      "name": "DIAL_CORE_WIDTH",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/Dial.tsx",
+      "summary": "What hollows an arc drawn 10 wide into an outline of 2."
     },
     {
       "name": "DIAL_GEOMETRY",
@@ -18049,6 +18068,12 @@
           "type": "DialTone",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "outline",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The held band is hollow: the device waits."
         },
         {
           "name": "lowLabel",

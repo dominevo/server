@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The icon of a thermostat or air conditioner has the colour of its mode: solid while it heats or cools, coloured but not filled while it waits; drying and fan-only are blue.
 - The device page model and the device row say whether a device is drawn solid, so a thermostat that waits is not shown as one that heats
+- climateShadeOf gives the colour of a climate device from its own status, the same as its tile.
 
 ## [0.1.157] - 2026-12-26
 

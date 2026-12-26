@@ -40,6 +40,8 @@ export interface AmbientFxProps {
   readonly swing: boolean
   /** How fast the air moves, 0..100 (a fan's speed); absent is the default pace. */
   readonly speed?: number
+  /** The colour of the scene, when the card has one of its own; absent is the activity's. */
+  readonly toneClass?: string
 }
 
 type AmbientStack = readonly AmbientLayer[]
@@ -201,7 +203,13 @@ export function speedBand(speed: number): SpeedBand {
 }
 
 /** The ambient layer of a scene; renders nothing when the scene is still. */
-export function AmbientFx({ role, activity, swing, speed }: AmbientFxProps): ReactElement | null {
+export function AmbientFx({
+  role,
+  activity,
+  swing,
+  speed,
+  toneClass,
+}: AmbientFxProps): ReactElement | null {
   const layers = ambientLayers(role, activity)
   if (layers.length === 0) return null
   return (
@@ -210,7 +218,7 @@ export function AmbientFx({ role, activity, swing, speed }: AmbientFxProps): Rea
       data-fx={layers.join(' ')}
       data-pace={ambientPace(activity)}
       data-speed={speed === undefined ? undefined : speedBand(speed)}
-      className={cn('dc-fx', TONE[activity])}
+      className={cn('dc-fx', toneClass ?? TONE[activity])}
     >
       {layers.map((layer) => (
         <div key={layer} className="dc-fx-layer" data-fx-layer={layer}>

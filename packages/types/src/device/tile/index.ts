@@ -1,5 +1,6 @@
 export * from './tile-vocabulary.js'
 export * from './tile-look.js'
+export * from './climate-shade.js'
 export * from './tile-shade.js'
 export * from './tile-identity.js'
 export * from './detail-schema.js'

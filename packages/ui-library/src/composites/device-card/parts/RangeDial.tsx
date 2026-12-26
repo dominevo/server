@@ -10,6 +10,8 @@ import { cn } from '../../../lib/cn'
 import { useCardGating } from '../shell/gating'
 import {
   DIAL_BOX_CLASS,
+  DIAL_CORE_CLASS,
+  DIAL_CORE_WIDTH,
   DIAL_GEOMETRY,
   DIAL_TONE_CLASS,
   type DialTone,
@@ -31,6 +33,8 @@ export interface RangeDialProps {
   readonly max: number
   readonly step: number
   readonly tone: DialTone
+  /** The held band is hollow: the device waits. */
+  readonly outline?: boolean
   /** Names of the two handles, for assistive technology. */
   readonly lowLabel: string
   readonly highLabel: string
@@ -69,6 +73,7 @@ export function RangeDial({
   max,
   step,
   tone,
+  outline = false,
   lowLabel,
   highLabel,
   enabled = true,
@@ -190,6 +195,20 @@ export function RangeDial({
           strokeDashoffset={-lowFraction * arc}
           transform={`rotate(${startDeg} ${center} ${center})`}
         />
+        {outline ? (
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            strokeWidth={DIAL_CORE_WIDTH}
+            className={cn('dc-arc', DIAL_CORE_CLASS)}
+            stroke="currentColor"
+            strokeDasharray={`${(highFraction - lowFraction) * arc} 400`}
+            strokeDashoffset={-lowFraction * arc}
+            transform={`rotate(${startDeg} ${center} ${center})`}
+            data-testid={testId === undefined ? undefined : `${testId}-core`}
+          />
+        ) : null}
         {enabled ? (
           <>
             {thumb('low', low, lowFraction)}

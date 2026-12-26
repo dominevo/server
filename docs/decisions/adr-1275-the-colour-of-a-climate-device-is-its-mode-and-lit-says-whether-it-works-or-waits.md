@@ -7,9 +7,12 @@ supersedes:
 applies-to:
   - packages/types/src/device/tile/tile-look.ts
   - packages/types/src/device/tile/tile-shade.ts
+  - packages/types/src/device/tile/climate-shade.ts
   - packages/types/src/device/hero/build-hero-model.ts
   - packages/addon-admin-ui/src/dashboards/widgets/TileFrame.tsx
   - packages/ui-library/src/composites/hero-scene/scene-map.ts
+  - packages/ui-library/src/composites/device-card/connected/climate-model.ts
+  - packages/ui-library/src/composites/device-card/scenes/climate/ClimateCard.tsx
 ---
 
 ## Context
@@ -47,8 +50,15 @@ glyph on a neutral face, never as a fill, and never as grey. `lit` is read from 
 renderer that guesses it from the hero state (`on`) draws a waiting thermostat as a working one.
 
 On the dashboards of the admin UI any device with a tone that is not lit is a ring in that tone, a
-reading or a gateway too, not only a thermostat. A colour a person chose for the icon still takes its
-place at rest. The scenes `ac` and `thermostat` pick only the movement from the mode, take their colour
+reading or a gateway too, not only a thermostat. That is kept on purpose: the app's widgets draw the
+same. A colour a person chose for the icon also wins at rest, on purpose: it takes the ring's place.
+
+The climate card on the device page draws the `climate-control` slice and not the hero model, so it had
+a table of its own by activity. It now asks `climateShadeOf`, which asks `tileShadeOf`. Its dial is a
+hollow ring in the mode's colour while the device waits; while it works the dial fills from the room's
+temperature to the target, and where the mode has no such stretch (dry, fan-only, automatic) the whole ring is solid.
+
+The scenes `ac` and `thermostat` pick only the movement from the mode, take their colour
 from the hub and stand still while the device waits.
 
 The table `TILE_LOOK` and `tile-contract-vectors.json` keep one row per kind, role and state, and a row
@@ -63,5 +73,6 @@ the device waits.
 `tile-thermal.spec.ts` holds every mode against every activity, the contact case, the hero card, the
 row, and the agreement of `cameraControlToneOf` with the tile. `tile-shade.spec.ts` holds the `lit` of
 the model and the row equal to the tile's for every kind of device. `look.spec.tsx` and
-`auto-list.spec.tsx` hold the ring, `hero-scene.spec.tsx` and `hero-model-view.spec.ts` the scenes. What
-the other clients draw for a coloured tile that is not lit is review only.
+`auto-list.spec.tsx` hold the ring, `hero-scene.spec.tsx` and `hero-model-view.spec.ts` the scenes.
+`tile-shade.spec.ts` also holds `climateShadeOf` equal to the tile for every mode and activity, and
+`climate-action.spec.tsx` holds the card's ring. What the other clients draw for a coloured tile that is not lit is review only.

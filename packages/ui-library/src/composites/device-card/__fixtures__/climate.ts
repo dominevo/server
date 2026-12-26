@@ -192,6 +192,16 @@ const ACTION_OF: Readonly<Record<ClimateActivity, ClimateCardModel['action']>> =
   window: null,
 }
 
+/** The mockup names no mode for the hub to read: each drawn activity brings the look it had there. */
+const LOOK_OF: Readonly<Record<ClimateActivity, Pick<ClimateCardModel, 'tone' | 'lit'>>> = {
+  heat: { tone: 'heat', lit: true },
+  cool: { tone: 'info', lit: true },
+  idle: { tone: 'heat', lit: false },
+  off: { tone: 'muted', lit: false },
+  unknown: { tone: 'muted', lit: false },
+  window: { tone: 'warning', lit: true },
+}
+
 function build(spec: Spec, orientation: CardOrientation): ClimateFixture {
   return {
     id: orientation === 'vertical' ? spec.id : `${spec.id}-horizontal`,
@@ -226,6 +236,7 @@ function build(spec: Spec, orientation: CardOrientation): ClimateFixture {
       on: spec.activity !== 'off',
       canPower: true,
       activity: spec.activity,
+      ...LOOK_OF[spec.activity],
       action: ACTION_OF[spec.activity],
       since: spec.since,
       current: spec.current,
@@ -276,18 +287,21 @@ export const CLIMATE_EXTRA_FIXTURES: readonly ClimateFixture[] = [
   ...extra('climate-auto-idle', 'Automatico, a riposo', 'vertical', {
     activity: 'idle',
     action: 'idle',
-    automatic: true,
+    tone: 'primary',
+    lit: true,
     mode: choice('Auto', ['Spento', 'Caldo', 'Auto']),
   }),
   ...extra('climate-auto-cool', 'Automatico, raffredda', 'vertical', {
     activity: 'cool',
     action: 'cooling',
-    automatic: true,
+    tone: 'primary',
+    lit: true,
     mode: choice('Auto', ['Spento', 'Caldo', 'Auto']),
   }),
   ...extra('climate-band', 'Banda caldo / freddo', 'vertical', {
     activity: 'idle',
     action: 'idle',
+    ...LOOK_OF.idle,
     target: null,
     range: { low: 19, high: 24, min: 16, max: 30, step: 0.5, editable: true },
     preset: null,
@@ -297,6 +311,7 @@ export const CLIMATE_EXTRA_FIXTURES: readonly ClimateFixture[] = [
   ...extra('climate-band-horizontal', 'Banda, orizzontale', 'horizontal', {
     activity: 'idle',
     action: 'idle',
+    ...LOOK_OF.idle,
     target: null,
     range: { low: 19, high: 24, min: 16, max: 30, step: 0.5, editable: true },
   }),

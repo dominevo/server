@@ -7,6 +7,8 @@ import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js
 import { DeviceType } from '../../device-type.js'
 import { resolveHeroModel, resolveHeroRow } from '../../hero/hero-resolve.js'
 import { projectDeviceRow } from '../../hero/hero-row.js'
+import { ClimateControlStatusSchema } from '../../../capabilities/climate-control.cap.js'
+import { climateShadeOf } from '../climate-shade.js'
 import { projectDeviceTile } from '../project-device-tile.js'
 import { buildFixture, TILE_FIXTURES, type TileFixture } from './tile-fixtures.js'
 
@@ -67,5 +69,17 @@ describe('the hero model and its row carry the lit of the tile', () => {
     expect(wireLit(thermostat('heat', 'heating'))).toEqual({ model: true, row: true })
     expect(wireLit(thermostat('heat', null))).toEqual({ model: true, row: true })
     expect(wireLit(thermostat('heat', 'heating', false))).toEqual({ model: false, row: false })
+  })
+})
+
+describe('climateShadeOf: a card that holds the status draws the device as its tile does', () => {
+  it('in every mode, whatever it reports it is doing', () => {
+    for (const mode of ['off', 'heat', 'cool', 'auto', 'heat_cool', 'dry', 'fan_only'])
+      for (const action of ['heating', 'cooling', 'idle', 'drying', 'fan', 'off', null]) {
+        const f = thermostat(mode, action)
+        const { tone, lit } = projectDeviceTile(buildFixture(f), ctx)
+        const status = ClimateControlStatusSchema.parse(f.slices['climate-control'])
+        expect(climateShadeOf(status, null), f.label).toEqual({ tone, lit })
+      }
   })
 })

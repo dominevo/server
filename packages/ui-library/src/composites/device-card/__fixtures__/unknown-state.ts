@@ -76,6 +76,8 @@ export function unknownStateFixtures(): UnknownStateFixtures {
       ...climate,
       on: false,
       activity: 'unknown',
+      tone: 'muted',
+      lit: false,
       action: null,
       since: null,
       current: null,
