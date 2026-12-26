@@ -92,9 +92,9 @@ describe('ctx.records in a grouped runner', () => {
     )
     if (!isSecretMarker(body)) throw new Error('the token was not stored as a marker')
     expect(body.$secret).toBe(recordSecretRef('member-addon', 'accounts', 'row', 'token'))
-    // The keychain is checked against the runner, so its stamp is unchanged.
+    // The value is the addon's too, so the keychain is told the addon (D1267).
     const keychainPut = calls.find((c) => c.capName === 'keychain' && c.method === 'put')
-    expect(keychainPut?.callerAddonId).toBe(GROUP)
+    expect(keychainPut?.callerAddonId).toBe('member-addon')
   })
 
   it('stamps a migrations call with the ADDON id, so a sibling is told from its runner (planning#445)', async () => {

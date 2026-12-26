@@ -1,4 +1,4 @@
-import { ServiceBroker, type ServiceSchema } from 'moleculer'
+import { Errors, ServiceBroker, type ServiceSchema } from 'moleculer'
 
 import { randomUUID } from 'node:crypto'
 import type {
@@ -141,6 +141,9 @@ interface AppliedCapEntry {
  * only for the DESIRED manifest, so the previous-manifest pass stays quiet.
  */
 type UnknownCapReporter = (addonId: string, capName: string) => void
+
+/** `reason` when another node asks for the hub's own settings. */
+const HUB_SETTINGS_REFUSAL_REASON = 'hub-settings-are-hub-only'
 
 export class MoleculerService {
   readonly broker: ServiceBroker
@@ -313,6 +316,34 @@ export class MoleculerService {
     return agentStampRefusal(this.nodeRegistry, placements, nodeId, runnerId)
   }
 
+  /** Another node reads the config of an addon it may speak for, never the hub's own settings. */
+  private async admitConfigRead(sender: string, addonId: string | null): Promise<void> {
+    if (sender === '' || this.isOwnNode(sender)) return
+    await this.hubManifestsRead
+    const reason =
+      addonId === null ? HUB_SETTINGS_REFUSAL_REASON : this.stampRefusalOf(sender, addonId)
+    if (reason === null) return
+    const asked = addonId ?? 'hub settings'
+    const held = this.refusalLog.take(`config ${sender}`, asked)
+    if (held !== null) {
+      this.logger.warn('another node asked for a config it may not read: refused', {
+        tags: { nodeId: sender },
+        meta: {
+          nodeId: sender,
+          addonId: asked.slice(0, 80),
+          reason,
+          heldBack: held,
+        },
+      })
+    }
+    throw new Errors.MoleculerClientError(
+      `this config is not readable from another node (caller "${sender}")`,
+      403,
+      'HUB_CONFIG_FORBIDDEN',
+      { reason, nodeId: sender },
+    )
+  }
+
   /** A remote registration without the capabilities only the hub may provide; each one is said. */
   private screenRegistration(params: RegisterNodeParams): RegisterNodeParams {
     if (this.isOwnNode(params.nodeId)) return params
@@ -461,6 +492,7 @@ export class MoleculerService {
       getRecentEvents: (category, limit) => {
         return this.eventBus.getRecent(category ? { category } : undefined, limit)
       },
+      admitConfigRead: (sender, addonId) => this.admitConfigRead(sender, addonId),
       onLog: (entry) => {
         this.logging.writeFromWorker({
           addonId: entry.addonId,

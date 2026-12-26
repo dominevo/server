@@ -37,7 +37,6 @@ async function boot(): Promise<Harness> {
     dataDir,
     events: { emit: (payload) => events.push({ ...payload }) },
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
-    runnerIdOf: (id) => id,
     usage: createKeychainUsageCheck(door),
   })
   await service.init()

@@ -7,6 +7,11 @@ interface HubServiceDeps {
   readonly getAddonConfig: (addonId: string) => unknown
   readonly getSettings: (scope: string, key?: string) => unknown
   readonly getRecentEvents: (category?: string, limit?: number) => readonly unknown[]
+  /**
+   * Whether the SENDER may read this: `addonId` for one addon's config, `null` for the hub's own
+   * settings. Throws when it may not (D1267). Absent → no check (test brokers).
+   */
+  readonly admitConfigRead?: (sender: string, addonId: string | null) => Promise<void>
   readonly onLog: (entry: {
     level: string
     message: string
@@ -48,12 +53,14 @@ function createHubService(deps: HubServiceDeps): ServiceSchema {
     // (see `addon-context-factory.ts`).
     actions: {
       getAddonConfig: {
-        handler(ctx: Context<{ addonId: string }>) {
+        async handler(ctx: Context<{ addonId: string }>) {
+          await deps.admitConfigRead?.(senderOf(ctx), ctx.params.addonId)
           return deps.getAddonConfig(ctx.params.addonId)
         },
       },
       getSettings: {
-        handler(ctx: Context<{ scope: string; key?: string }>) {
+        async handler(ctx: Context<{ scope: string; key?: string }>) {
+          await deps.admitConfigRead?.(senderOf(ctx), null)
           return deps.getSettings(ctx.params.scope, ctx.params.key)
         },
       },

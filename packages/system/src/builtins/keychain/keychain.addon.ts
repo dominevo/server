@@ -71,7 +71,6 @@ export class KeychainAddon extends BaseAddon {
       deleteWhere: (input) => store.deleteWhere.mutate(input),
     }
     const dataDir = ctx.nodeDataDir
-    const runnerIdOf = ctx.kernel.runnerIdForAddon ?? ((addonId: string) => addonId)
     const serviceLogger: KeychainLogger = {
       info: (message, meta) => ctx.logger.info(message, meta ? { meta } : undefined),
       warn: (message, meta) => ctx.logger.warn(message, meta ? { meta } : undefined),
@@ -98,7 +97,6 @@ export class KeychainAddon extends BaseAddon {
         },
       },
       logger: serviceLogger,
-      runnerIdOf,
       usage: createKeychainUsageCheck(door),
     })
     await service.init()

@@ -29,7 +29,6 @@ async function boot(): Promise<KeychainService> {
     dataDir,
     events: { emit: () => undefined },
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
-    runnerIdOf: (id) => id,
     usage: createKeychainUsageCheck(door),
   })
   await service.init()

@@ -9,6 +9,7 @@
 
 /**
  * The caps whose rows and secret refs are keyed by the calling ADDON, not by its runner.
+ * `keychain`: a secret belongs to one addon. Asked as a group, every member could read the others'.
  * `integrations`: `adoptInstanceRows` lets an addon state rows of its OWN instances only, so a
  * grouped addon stamped with its group was refused its own rows and its migration blocked it.
  * `notification-send`: an occurrence key and a rate limit belong to one addon, never to the group.
@@ -17,6 +18,7 @@
  * `calendar-digest-adoption`: the same check, for the one hand-over of the digest rules.
  */
 export const ADDON_KEYED_CAPS: readonly string[] = [
+  'keychain',
   'records',
   'migrations',
   'integrations',

@@ -23,7 +23,6 @@ const LEGACY_CLUSTER_SECRET_REF = buildSecretRef({
 })
 
 const REF = 'secret://cloudflare-tunnel/global/customApiToken'
-const OTHER = 'secret://auth-oidc/global/providers[authentik].clientSecret'
 
 interface Harness {
   readonly service: KeychainService
@@ -34,7 +33,7 @@ let dataDir: string
 let secretsDir: string
 let door: MemoryDoor
 
-function boot(runnerIdOf: (id: string) => string = (id) => id): Harness {
+function boot(): Harness {
   const events: Array<Record<string, unknown>> = []
   const service = new KeychainService({
     repo: new KeychainRepository(door),
@@ -42,7 +41,6 @@ function boot(runnerIdOf: (id: string) => string = (id) => id): Harness {
     dataDir,
     events: { emit: (payload) => events.push({ ...payload }) },
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
-    runnerIdOf,
     usage: createKeychainUsageCheck(door),
   })
   return { service, events }
@@ -206,14 +204,6 @@ describe('the owner rule', () => {
     expect((await h.service.resolve(null, [REF]))[REF]).toEqual({ kind: 'forbidden' })
     await expect(h.service.put('auth-oidc', REF, 'stolen-value-1')).rejects.toThrow(/does not own/)
     await expect(h.service.put(null, REF, 'stolen-value-1')).rejects.toThrow(/unidentified/)
-  })
-
-  it('a grouped runner’s stamp (its group id) owns the refs of the addons it hosts', async () => {
-    const h = boot((id) => (id === 'auth-oidc' ? 'auth' : id))
-    await h.service.init()
-    await h.service.put('auth', OTHER, 'client-secret-value')
-    expect((await h.service.resolve('auth', [OTHER]))[OTHER]).toMatchObject({ kind: 'value' })
-    expect((await h.service.resolve('notifiers', [OTHER]))[OTHER]).toEqual({ kind: 'forbidden' })
   })
 
   it('the in-process context id form normalises', async () => {

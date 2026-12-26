@@ -1,10 +1,11 @@
 /**
  * The keychain itself: unlock, owner checks, values, audit, rotation.
  *
- * Owner rule. A caller may touch a ref only when it OWNS it: the caller is the
- * ref's owner, or the runner hosting it (a grouped runner's stamp is its group
- * id, and the group is the identity the transport can vouch for). A caller the
- * transport did not identify owns nothing. Best-effort identity against bugs
+ * Owner rule. A caller may touch a ref only when it is the ref's owner. A value
+ * belongs to an ADDON, never to the runner it shares with others: the transport
+ * stamps a grouped runner's call with the addon it acts for (`ADDON_KEYED_CAPS`),
+ * so a group id owns nothing (D1267). A caller the transport did not identify
+ * owns nothing either. Best-effort identity against bugs
  * and misrouting — the threat model says what it is not.
  *
  * Locked is never empty. A missing key, a wrong key or an unreadable key file
@@ -126,8 +127,6 @@ export interface KeychainServiceDeps {
   readonly dataDir: string
   readonly events: KeychainEventSink
   readonly logger: KeychainLogger
-  /** The runner id hosting an addon (its group, or itself). */
-  readonly runnerIdOf: (addonId: string) => string
   readonly usage: KeychainUsageCheck
   readonly now?: () => number
 }
@@ -380,10 +379,7 @@ export class KeychainService {
   owns(caller: string | null, owner: string): boolean {
     if (caller === null) return false
     const c = normalizeSecretOwner(caller)
-    const o = normalizeSecretOwner(owner)
-    if (c.length === 0) return false
-    if (c === o) return true
-    return this.deps.runnerIdOf(o) === c
+    return c.length > 0 && c === normalizeSecretOwner(owner)
   }
 
   private ownerOf(ref: string, caller: string | null): string {

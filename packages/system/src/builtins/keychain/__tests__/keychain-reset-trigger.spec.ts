@@ -59,7 +59,6 @@ function boot(): KeychainService {
     dataDir,
     events: { emit: (payload) => events.push({ ...payload }) },
     logger,
-    runnerIdOf: (id) => id,
     usage: createKeychainUsageCheck(door),
   })
 }

@@ -12,8 +12,11 @@
  */
 import {
   CapabilityRegistry,
+  createLocalTransport,
   HUB_CAP_FWD_ACTION,
   LocalChildClient,
+  LocalChildRegistry,
+  RunnerOfAddon,
   setProcessMeshPeerTransportLookup,
 } from '@dominevo/server/system'
 import type { RegisterNodeParams } from '@dominevo/server/system'
@@ -35,6 +38,7 @@ import {
   CORE_CAP_REMOTE_FORBIDDEN_TYPE,
   setRemotePrivilegeLogSink,
 } from '../api/trpc/core-cap-bridge.js'
+import { createForwardToHub } from '../agent/forward-to-hub.js'
 import { CapabilityService } from '../core/capability/capability.service.js'
 import type { ConfigService } from '../core/config/config.service.js'
 import type { EventBusService } from '../core/events/event-bus.service.js'
@@ -294,6 +298,42 @@ describe('what a certified agent can claim', () => {
     expect([...new Set(groups)]).toEqual(['ml'])
   })
 
+  it('an addon of a mixed group on an agent asks the keychain as itself, end to end', async () => {
+    await registerAddons(['ai', 'model-studio'])
+    const map = new RunnerOfAddon()
+    for (const id of ['ai', 'model-studio']) map.record(id, 'ml')
+    const agentSide = new LocalChildRegistry({
+      server: createLocalTransport().createServer(agentId),
+      resolveChildIdForAddon: map.resolve,
+      onUnownedCall: createForwardToHub({
+        settled: async () => undefined,
+        call: (envelope, timeout) => agent.call(HUB_CAP_FWD_ACTION, envelope, { timeout }),
+        log: { warn },
+      }),
+    })
+    await agentSide.start()
+    const ml = new LocalChildClient({
+      nodeId: agentId,
+      childId: 'ml',
+      caps: [],
+      dispatch: async () => null,
+    })
+    await ml.start()
+    try {
+      await ml.callOut({
+        capName: 'keychain',
+        method: 'resolve',
+        args: { refs: [] },
+        actingAddonId: 'model-studio',
+      })
+    } finally {
+      await ml.close()
+      await agentSide.close()
+    }
+    expect(callers).toEqual(['model-studio'])
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('SECURITY: an addon this node did not register is not its to speak for', async () => {
     await registerAddons(['terminal'])
     await stamped('records', 'get', 'recorder')
@@ -359,6 +399,29 @@ describe('what a certified agent can claim', () => {
     expect([...onAgents].toSorted()).toEqual(
       [...PLACED.map(({ id }) => id), ...AGENT_INFRA].toSorted(),
     )
+  })
+
+  it('SECURITY: an agent reads the stored config of the addons it may host, and no other', async () => {
+    await registerAddons(['recorder', 'local-auth'])
+    await expect(agent.call('$hub.getAddonConfig', { addonId: 'recorder' })).resolves.toEqual({})
+    for (const [addonId, reason] of [
+      ['local-auth', 'hub-only-addon'],
+      ['terminal', 'not-registered-by-node'],
+      ['made-up', 'unknown-to-hub'],
+    ]) {
+      await expect(agent.call('$hub.getAddonConfig', { addonId }), addonId).rejects.toMatchObject({
+        code: 403,
+        data: { reason, nodeId: agentId },
+      })
+      expect(warn.mock.lastCall?.[1]).toMatchObject({ meta: { nodeId: agentId, addonId, reason } })
+    }
+    await expect(agent.call('$hub.getSettings', { scope: 'auth' })).rejects.toMatchObject({
+      code: 403,
+      data: { reason: 'hub-settings-are-hub-only', nodeId: agentId },
+    })
+    await expect(
+      hub.broker.call('$hub.getAddonConfig', { addonId: 'local-auth' }),
+    ).resolves.toEqual({})
   })
 
   it.each([
