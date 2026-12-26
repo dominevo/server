@@ -47,8 +47,32 @@ const answer = (
   truncated,
   series: points.length === 0 ? [] : [{ scope: '', before: null, points, derivedFrom: null }],
 })
+/** A day entered with `value` in force: it was recorded yesterday, and only changes are stored. */
+const heldInto = (
+  value: number | null,
+  points: readonly DeviceHistoryQueryPoint[],
+): DeviceHistoryQueryResult => ({
+  resolution: 'raw',
+  truncated: false,
+  series: [
+    {
+      scope: '',
+      before: { t: Date.UTC(2026, 11, 25, 20, 0), value, state: null },
+      points,
+      derivedFrom: null,
+    },
+  ],
+})
 
-function setup(reply: (asked: Asked) => Promise<DeviceHistoryQueryResult>, timeZone = ROME) {
+interface Limits {
+  readonly readMs: number
+  readonly answerMs: number
+}
+
+function setup(
+  reply: (asked: Asked) => Promise<DeviceHistoryQueryResult>,
+  { readMs, answerMs }: Limits = { readMs: 20, answerMs: 5_000 },
+) {
   const state = { now: NOON }
   const asked: Asked[] = []
   const warned: unknown[] = []
@@ -67,10 +91,11 @@ function setup(reply: (asked: Asked) => Promise<DeviceHistoryQueryResult>, timeZ
         return reply(input)
       },
     }),
-    timeZone: () => timeZone,
+    timeZone: () => ROME,
     logger,
     now: () => state.now,
-    timeoutMs: 20,
+    readMs,
+    answerMs,
   })
   const read = (current = 20, deviceId = 7, cap = 'temperature-sensor', path = 'temperature') =>
     reader.read(BOB, deviceId, cap, path, current)
@@ -112,7 +137,27 @@ describe("today's minimum and maximum", () => {
   it('nothing recorded, one reading, or half a day is null, never 0', async () => {
     expect(await setup(async () => answer([])).read()).toBeNull()
     expect(await setup(async () => answer([point(20, 20)])).read()).toBeNull()
-    expect(await setup(async () => answer([point(18, 22, 9)], true)).read()).toBeNull()
+  })
+
+  it('a day cut to its newest points is null, and the log says so for the device', async () => {
+    const { read, warned } = setup(async () => answer([point(18, 22, 9)], true))
+    expect(await read()).toBeNull()
+    expect(warned).toEqual([{ deviceId: 7 }])
+  })
+
+  it('the value held across midnight is part of the day: only changes are stored', async () => {
+    const day = async (result: DeviceHistoryQueryResult, current: number) =>
+      setup(async () => result).read(current)
+    // 25 until 08:00, then 20 and 19.
+    expect(await day(heldInto(25, [point(20, 20), point(19, 19)]), 19)).toMatchObject({
+      min: 19,
+      max: 25,
+    })
+    // One change makes two values; no change at all is a day that stood still.
+    expect(await day(heldInto(25, [point(20, 20)]), 20)).toMatchObject({ min: 20, max: 25 })
+    expect(await day(heldInto(25, []), 25)).toMatchObject({ min: 25, max: 25 })
+    // A held value nobody knows covers nothing.
+    expect(await day(heldInto(null, [point(20, 20)]), 20)).toBeNull()
   })
 
   it('a place has no range, and the history is not asked where a device was', async () => {
@@ -146,6 +191,40 @@ describe("today's minimum and maximum", () => {
       await read()
       expect(asked).toHaveLength(2)
     }
+  })
+
+  it('reads that hang give their turn back: the values behind them are still answered', async () => {
+    const { read, asked } = setup((input) =>
+      input.deviceId <= TODAY_PARALLEL
+        ? new Promise<never>(() => undefined)
+        : Promise.resolve(answer([point(18, 22, 9)])),
+    )
+    const all = await Promise.all(
+      Array.from({ length: TODAY_PARALLEL + 3 }, (_, i) => read(20, i + 1)),
+    )
+    expect(all.map((day) => day?.max ?? null)).toEqual([null, null, null, null, 22, 22, 22])
+    expect(asked).toHaveLength(TODAY_PARALLEL + 3)
+  })
+
+  it('a value whose turn did not come in time is no failure: no warning, and the next ask reads it', async () => {
+    const release: (() => void)[] = []
+    const { read, asked, warned } = setup(
+      () => new Promise((resolve) => release.push(() => resolve(answer([point(18, 22, 9)])))),
+      { readMs: 60_000, answerMs: 20 },
+    )
+    const ask = () =>
+      Promise.all(Array.from({ length: TODAY_PARALLEL + 1 }, (_, i) => read(20, i + 1)))
+    expect((await ask()).every((day) => day === null)).toBe(true)
+    for (const answerNow of release.splice(0)) answerNow()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The four that ran were kept for the next ask; the fifth, wanted by nobody, was not read.
+    expect(asked.map((a) => a.deviceId)).toEqual([1, 2, 3, 4])
+    const again = ask()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    for (const answerNow of release.splice(0)) answerNow()
+    expect((await again).map((day) => day?.max)).toEqual([22, 22, 22, 22, 22])
+    expect(asked.map((a) => a.deviceId)).toEqual([1, 2, 3, 4, 5])
+    expect(warned).toEqual([])
   })
 
   it('few reads run at once, and all of them end', async () => {

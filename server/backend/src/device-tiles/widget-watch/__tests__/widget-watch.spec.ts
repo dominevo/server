@@ -162,6 +162,8 @@ interface World {
     choices: ReadonlyMap<number, TileChoice>
   }[]
   valueReads: number
+  /** What the last re-read of values asked. */
+  valueItems: readonly ReadValueItem[]
   failTiles: boolean
   reloads: number[]
   /** The state of the chatty switch at each reload. */
@@ -183,6 +185,7 @@ function setup(over: { limits?: ReloadBudgetLimits } = {}) {
     values: new Map([[THERMO, reading(21.5, { quantity: 'temperature' })]]),
     reads: [],
     valueReads: 0,
+    valueItems: [],
     failTiles: false,
     reloads: [],
     reloadStates: [],
@@ -197,6 +200,7 @@ function setup(over: { limits?: ReloadBudgetLimits } = {}) {
     },
     values: async (_c, items) => {
       world.valueReads += 1
+      world.valueItems = items
       return items.map(
         (item) => world.values.get(item.deviceId ?? -1) ?? reading(null, { reason: 'no-value' }),
       )
@@ -280,6 +284,17 @@ describe('what is recorded', () => {
     await s.clock.advance(5_000)
     expect(s.world.reads.map((r) => r.choices)).toEqual([new Map([[LIGHT, choice]])])
     expect(s.world.reloads).toEqual([])
+  })
+
+  it("a value read with today's extremes is re-read without them: the history is not asked (planning#1617)", async () => {
+    const s = setup()
+    const item: ReadValueItem = { deviceId: THERMO, cap: 'temperature-sensor', path: 'temperature' }
+    s.watch.recordValues(caller(PHONE), [{ ...item, today: true }], [reading(21.5)])
+    s.bus.changed(THERMO)
+    await s.clock.advance(5_000)
+    expect(s.world.valueReads).toBe(1)
+    expect(s.world.valueItems.map((i) => i.today)).toEqual([undefined])
+    expect(s.world.valueItems).toEqual([item])
   })
 
   it('a caller with no deviceBinding is never recorded', async () => {

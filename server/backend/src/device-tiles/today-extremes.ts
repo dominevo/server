@@ -5,9 +5,19 @@
  * kept here but the last answers. WHO may read is not decided here: `readValues` asks only for a
  * field it has just answered to this caller, so a grant on the history itself is never needed.
  *
- * "Today" is the day of the hub's time zone, from its midnight to now, and the answer names both.
- * Fewer than two readings since midnight, a day the history cannot cover whole, and a history that
- * does not answer are all `null`: never 0, and never the current value twice.
+ * No history role is asked either: the router of `device-history` is not on this path, its provider
+ * is. A person who may not open the history of a device still gets the two numbers of a value they
+ * can read.
+ *
+ * "Today" is the day of the hub's time zone, from its midnight, and the answer names both. The
+ * history stores changes, so the value in force at midnight counts: with it, one change is a range
+ * and no change is a day that stood still (`min` = `max`). Without it, one reading is not a day.
+ * That, a day the history cannot cover whole, and a history that does not answer are all `null`,
+ * never 0.
+ *
+ * The value read now is always inside the answer. A peak that came and went since the answer was
+ * kept is not yet, nor, for a value that changes so often that the five-minute rows answer, one of
+ * the last ten minutes or so.
  *
  * Widgets refresh often and ask for the same values, so an answer serves everybody for
  * {@link TODAY_KEPT_MS}, askers at the same moment share one read, and few reads run at once.
@@ -16,9 +26,8 @@ import {
   type CapCaller,
   type DeviceHistoryQueryResult,
   type IScopedLogger,
-  locationCapability,
+  isPositionCap,
   openStatistic,
-  presenceCapability,
   type ReadValueToday,
 } from '@dominevo/types'
 import { errorText } from '../camera-controls/linked-set.js'
@@ -28,19 +37,16 @@ import { TtlCache } from '../core/streaming/ttl-cache.js'
 export const TODAY_KEPT_MS = 5 * 60_000
 /** How long a history that failed is left alone for that value. */
 export const TODAY_RETRY_MS = 30_000
-/** Nobody waits longer than this for the day: the value itself is already known. */
-export const TODAY_TIMEOUT_MS = 3_000
-/** Reads of the history running at the same time. */
+/** One read of the history, from when it starts: after this it counts as failed. */
+export const TODAY_READ_MS = 2_000
+/** Nobody waits longer than this for the day, turns included: the value itself is already known. */
+export const TODAY_ANSWER_MS = 4_000
+/** Reads of the history waited for at the same time; one given up no longer holds a turn. */
 export const TODAY_PARALLEL = 4
 const KEPT_ANSWERS = 1_000
 /** A local day is at most 25 hours: that many five-minute buckets, and one for each open edge. */
 const DAY_POINTS = 302
 const ENOUGH_READINGS = 2
-/**
- * Where a device was: a coordinate has no range, and it is the one history whose answer depends on
- * who asks, so an answer shared by everybody must never be about it.
- */
-const NO_RANGE_CAPS: readonly string[] = [locationCapability.name, presenceCapability.name]
 
 /** What the reader needs of `device-history`: structural, so the provider satisfies it as it is. */
 export interface DayHistoryPort {
@@ -62,7 +68,8 @@ export interface TodayExtremesDeps {
   readonly timeZone: () => string
   readonly logger: IScopedLogger
   readonly now?: () => number
-  readonly timeoutMs?: number
+  readonly readMs?: number
+  readonly answerMs?: number
 }
 
 export interface TodayExtremesReader {
@@ -92,28 +99,45 @@ function dateIn(timeZone: string, at: number): string {
 }
 
 function extremesOf(result: DeviceHistoryQueryResult): Pick<ReadValueToday, 'min' | 'max'> | null {
-  // Cut to its newest points it is not the whole day.
-  if (result.truncated) return null
   const points = result.series.flatMap((s) => s.points)
-  if (points.reduce((sum, p) => sum + p.samples, 0) < ENOUGH_READINGS) return null
+  // The value in force at midnight: with it the day is known whole, without it two readings are.
+  const held = result.series.flatMap((s) => s.before?.value ?? [])
+  const samples = points.reduce((sum, p) => sum + p.samples, 0)
+  if (held.length === 0 && samples < ENOUGH_READINGS) return null
   return {
-    min: points.reduce((low, p) => Math.min(low, p.min), Number.POSITIVE_INFINITY),
-    max: points.reduce((high, p) => Math.max(high, p.max), Number.NEGATIVE_INFINITY),
+    min: Math.min(...held, ...points.map((p) => p.min)),
+    max: Math.max(...held, ...points.map((p) => p.max)),
   }
 }
 
-function within<T>(work: Promise<T>, ms: number): Promise<T> {
+/** What `work` answers, or what `late` does once `ms` have passed. */
+function within<T>(work: Promise<T>, ms: number, late: () => T): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the history did not answer in time')), ms)
+    const timer = setTimeout(() => {
+      try {
+        resolve(late())
+      } catch (err) {
+        reject(err)
+      }
+    }, ms)
     work.then(resolve, reject).finally(() => clearTimeout(timer))
   })
+}
+
+/** One read on its way, and how many still wait for it. */
+interface Pending {
+  readonly work: Promise<ReadValueToday | null>
+  readonly waiters: Waiters
+}
+interface Waiters {
+  count: number
 }
 
 export function createTodayExtremes(deps: TodayExtremesDeps): TodayExtremesReader {
   const now = deps.now ?? Date.now
   const kept = new TtlCache<Kept>({ ttlMs: TODAY_KEPT_MS, maxEntries: KEPT_ANSWERS, now })
   const failed = new TtlCache<true>({ ttlMs: TODAY_RETRY_MS, maxEntries: KEPT_ANSWERS, now })
-  const running = new Map<string, Promise<ReadValueToday | null>>()
+  const running = new Map<string, Pending>()
   const waiting: (() => void)[] = []
   let busy = 0
 
@@ -134,33 +158,44 @@ export function createTodayExtremes(deps: TodayExtremesDeps): TodayExtremesReade
     caller: CapCaller,
     deviceId: number,
     series: string,
+    waiters: Waiters,
   ): Promise<ReadValueToday | null> {
     const at = now()
     const timeZone = deps.timeZone()
     try {
       const range = openStatistic({ kind: 'calendar', period: 'today' }, at, timeZone)
       if (range === null) throw new Error(`the day could not be told in ${timeZone}`)
-      let over = false
-      // The turn counts in the wait: a history that hangs costs one timeout, not one per value.
-      const result = await within(
-        inTurn(async () => {
-          if (over) throw new Error('nobody waits for it any more')
-          const history = deps.history()
-          if (history === null) throw new Error('device-history is not there')
-          return history.query({
-            deviceId,
-            key: series,
-            scope: '',
-            ...range,
-            resolution: 'auto',
-            maxPoints: DAY_POINTS,
-            caller,
-          })
-        }),
-        deps.timeoutMs ?? TODAY_TIMEOUT_MS,
-      ).finally(() => {
-        over = true
+      const result = await inTurn(async () => {
+        // Its turn came after everybody had left: not read, and not a failure of the history.
+        if (waiters.count === 0) return null
+        const history = deps.history()
+        if (history === null) throw new Error('device-history is not there')
+        const read = history.query({
+          deviceId,
+          key: series,
+          scope: '',
+          ...range,
+          resolution: 'auto',
+          maxPoints: DAY_POINTS,
+          caller,
+        })
+        return within(read, deps.readMs ?? TODAY_READ_MS, () => {
+          throw new Error('the history did not answer in time')
+        })
       })
+      if (result === null) return null
+      if (result.truncated) {
+        // Cut to its newest points it is not the whole day.
+        deps.logger.warn(
+          'readValues: today has more points than one answer holds, so no minimum and maximum',
+          {
+            tags: { deviceId },
+            meta: { series, resolution: result.resolution },
+          },
+        )
+        kept.set(key, { day: null })
+        return null
+      }
       const extremes = extremesOf(result)
       const day = extremes === null ? null : { ...extremes, date: dateIn(timeZone, at), timeZone }
       kept.set(key, { day })
@@ -185,16 +220,43 @@ export function createTodayExtremes(deps: TodayExtremesDeps): TodayExtremesReade
     const known = kept.get(key)
     if (known !== undefined) return known.day
     if (failed.get(key) !== undefined) return null
+    const { work, waiters } = pendingOf(key, caller, deviceId, series)
+    waiters.count += 1
+    try {
+      return await within(work, deps.answerMs ?? TODAY_ANSWER_MS, () => {
+        deps.logger.debug(
+          "readValues: answered without today's minimum and maximum, not read yet",
+          {
+            tags: { deviceId },
+            meta: { series },
+          },
+        )
+        return null
+      })
+    } finally {
+      waiters.count -= 1
+    }
+  }
+
+  /** The read of `key` on its way, or a new one. */
+  function pendingOf(key: string, caller: CapCaller, deviceId: number, series: string): Pending {
     const started = running.get(key)
     if (started !== undefined) return started
-    const work = ask(key, caller, deviceId, series).finally(() => running.delete(key))
-    running.set(key, work)
-    return work
+    const waiters: Waiters = { count: 0 }
+    // Started in the next tick, once who asks for it is counted.
+    const work = Promise.resolve()
+      .then(() => ask(key, caller, deviceId, series, waiters))
+      .finally(() => running.delete(key))
+    const pending: Pending = { work, waiters }
+    running.set(key, pending)
+    return pending
   }
 
   return {
     async read(caller, deviceId, cap, path, current) {
-      if (NO_RANGE_CAPS.includes(cap)) return null
+      // A coordinate has no range, and where a device was is the one history whose answer depends on
+      // who asks: an answer shared by everybody must never be about it.
+      if (isPositionCap(cap)) return null
       const day = await dayOf(caller, deviceId, `cap:${cap}.${path}`)
       // The value shown beside them is newer than the answer kept: it is never outside its own day.
       return day === null
