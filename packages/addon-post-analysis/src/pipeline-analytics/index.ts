@@ -5143,6 +5143,7 @@ export default class PipelineAnalyticsAddon
   async addRetrainFramesToCollection(input: {
     collectionId: string
     frameIds: string[]
+    caller?: CapCaller
   }): Promise<{ added: number; alreadyMember: number; unknownFrameIds: readonly string[] }> {
     return this.requireRetrainCollections().addFrames(input)
   }
@@ -5150,6 +5151,7 @@ export default class PipelineAnalyticsAddon
   async removeRetrainFrameFromCollection(input: {
     collectionId: string
     frameId: string
+    caller?: CapCaller
   }): Promise<{ removed: boolean; deletedFrame: boolean }> {
     return this.requireRetrainCollections().removeFrame(input)
   }

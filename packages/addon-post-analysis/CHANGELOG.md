@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A timelapse of a camera whose detection is off no longer says there was nothing to report
 - An opened occupancy notification with a title of your own names the zone or the camera above its figures
 - A timelapse whose detections could not be read no longer prints a count of 0 in a text of your own
+- A frame enters the training review set under the camera of its track, and only from a picture of that track.
+- Frames are added to and removed from a training collection for the cameras the caller may view. Update the server first.
 
 ## [0.1.104] - 2026-12-26
 

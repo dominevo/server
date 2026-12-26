@@ -2,7 +2,25 @@
  * Shared fixtures for the retrain specs: a minimal JPEG and an in-memory
  * blob store with the `MediaBlobStorage` shape the frame store writes through.
  */
+import type { Track } from '@dominevo/types'
 import type { MediaBlobStorage } from '../../location-aware-media-storage.js'
+
+/** A finished track of a camera, with nothing on it but its identity. */
+export function trackOf(trackId: string, deviceId: number): Track {
+  return {
+    trackId,
+    deviceId,
+    className: 'person',
+    firstSeen: 1,
+    lastSeen: 2,
+    state: 'new',
+    active: false,
+    positions: [],
+    snapshots: [],
+    zonesVisited: [],
+    totalDistance: 0,
+  }
+}
 
 /** A baseline JPEG header — enough for `readJpegSize`, no encoder needed. */
 export function jpegOf(width: number, height: number): Buffer {

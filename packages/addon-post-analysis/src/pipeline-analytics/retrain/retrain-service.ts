@@ -20,7 +20,6 @@ import {
   callerMayView,
   type CapCaller,
   type IScopedLogger,
-  type MediaFileKind,
   type MediaFileRef,
   type PreparedTransactOp,
   type RetrainAssistResult,
@@ -576,24 +575,47 @@ export class RetrainService {
     })
   }
 
-  /** COPY-ON-SELECT. See `RetrainFrameStore.copyFrame` for the ordering rule. */
+  /**
+   * COPY-ON-SELECT. See `RetrainFrameStore.copyFrame` for the ordering rule.
+   *
+   * A new copy is taken only of a media row the track holds, and only under the camera the track
+   * names. A row, or a track, that retention removed answers with the copy taken before, when it is
+   * of the same camera. Anything else reads as a source that does not exist.
+   */
   async selectFrames(input: SelectRetrainFramesRequest): Promise<RetrainFrameSelection> {
-    const media = await this.deps.media.listTrackMedia(input.trackId)
-    const kindOf = new Map<number, MediaFileKind>(media.map((m) => [m.mediaId, m.kind]))
-    const capturedAtOf = new Map<number, number>(media.map((m) => [m.mediaId, m.timestamp]))
+    const track = await this.deps.tracks.getPersistedByTrackId(input.trackId)
+    const foreign = track !== null && track.deviceId !== input.deviceId
+    const media =
+      track === null || foreign ? [] : await this.deps.media.listTrackMedia(input.trackId)
+    const sourceOf = new Map<number, MediaFileRef>(media.map((m) => [m.mediaId, m]))
     const copied: WireFrame[] = []
     const refused: RetrainCopyRefusalRow[] = []
     for (const mediaId of input.mediaIds) {
-      const result = await this.deps.frames.copyFrame({
+      const selection = {
         deviceId: input.deviceId,
         trackId: input.trackId,
         sourceMediaId: mediaId,
-        // An id with no index row can still have a copy; `copyFrame` answers
-        // from the copy first, so the kind is only needed on a NEW copy.
-        sourceKind: kindOf.get(mediaId) ?? 'keyFrame',
+      }
+      const source = sourceOf.get(mediaId)
+      if (source === undefined) {
+        const earlier = foreign ? null : await this.deps.frames.findCopy(selection)
+        if (earlier !== null) {
+          copied.push({ ...toWireFrame(earlier), ...this.frameUrls(earlier.frameId) })
+          continue
+        }
+        this.deps.logger.warn('retrain copy refused — not a frame of this track and camera', {
+          tags: { deviceId: input.deviceId },
+          meta: { trackId: input.trackId, sourceMediaId: mediaId, trackFound: track !== null },
+        })
+        refused.push({ sourceMediaId: mediaId, reason: 'source-missing' })
+        continue
+      }
+      const result = await this.deps.frames.copyFrame({
+        ...selection,
+        sourceKind: source.kind,
         // When the camera saw it — the time a day/night flag and a
-        // time-blocked split are about. Absent only when the row is gone.
-        ...(capturedAtOf.has(mediaId) ? { capturedAt: capturedAtOf.get(mediaId) } : {}),
+        // time-blocked split are about.
+        capturedAt: source.timestamp,
       })
       if (result.kind === 'copied') {
         copied.push({ ...toWireFrame(result.frame), ...this.frameUrls(result.frame.frameId) })

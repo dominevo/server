@@ -13,7 +13,7 @@ import { RetrainCollectionService } from '../retrain-collection-service.js'
 import { RetrainCollectionStore } from '../retrain-collection-store.js'
 import { RetrainFrameStore, recordingFrameId } from '../retrain-frame-store.js'
 import { type RetrainPipelineEvidence, RetrainService } from '../retrain-service.js'
-import { jpegOf, type MemoryBlobs, memoryBlobs } from './retrain-fixtures.js'
+import { jpegOf, type MemoryBlobs, memoryBlobs, trackOf } from './retrain-fixtures.js'
 
 const AT = 1_700_000_123_456
 const MEDIA: readonly MediaFileRef[] = [
@@ -60,7 +60,7 @@ async function harness(evidence?: RetrainPipelineEvidence): Promise<Harness> {
     tracks: {
       listStaging: async () => [],
       listDeviceIds: async () => [],
-      getPersistedByTrackId: async () => null,
+      getPersistedByTrackId: async (id) => (id === 't' ? trackOf('t', 101) : null),
       readStatus: async () => null,
       setStatus: async () => undefined,
     },

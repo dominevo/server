@@ -514,11 +514,25 @@ export class RetrainFrameStore {
   }
 
   /**
+   * The copy already taken of a track's media row, for the camera the caller names; a copy of
+   * another camera is answered as none.
+   */
+  async findCopy(input: {
+    readonly deviceId: number
+    readonly trackId: string
+    readonly sourceMediaId: number
+  }): Promise<RetrainFrame | null> {
+    const existing = await this.get(retrainFrameId(input.trackId, input.sourceMediaId))
+    return existing !== null && existing.deviceId === input.deviceId ? existing : null
+  }
+
+  /**
    * COPY-ON-SELECT. The one write that makes `trained` safe.
    *
    * Order is the contract:
    *
-   * 1. **Is there already a copy?** If yes, return it and touch NOTHING else.
+   * 1. **Is there already a copy?** If yes, return it and touch NOTHING else; a copy that names
+   *    another camera refuses the selection.
    *    The original may have evaporated in the meantime and it does not matter
    *    — the dataset already owns these pixels.
    * 2. Only then read the source. A source that is gone REFUSES this selection,
@@ -539,7 +553,16 @@ export class RetrainFrameStore {
   }): Promise<RetrainCopyResult> {
     const frameId = retrainFrameId(input.trackId, input.sourceMediaId)
     const existing = await this.get(frameId)
-    if (existing !== null) return { kind: 'copied', frame: existing, reused: true }
+    if (existing !== null) {
+      if (existing.deviceId === input.deviceId) {
+        return { kind: 'copied', frame: existing, reused: true }
+      }
+      this.logger.warn('retrain copy refused — the copy is of another camera', {
+        tags: { deviceId: input.deviceId },
+        meta: { trackId: input.trackId, sourceMediaId: input.sourceMediaId },
+      })
+      return { kind: 'refused', sourceMediaId: input.sourceMediaId, reason: 'source-missing' }
+    }
 
     const bytes = await this.readSource(input.sourceMediaId)
     if (bytes === null || bytes.length === 0) {

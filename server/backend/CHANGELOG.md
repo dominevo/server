@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Open media sessions follow a change of a person's cameras within 30 seconds.
 - A media session played from a named node follows a change of a person's cameras, and ends at sign-out, like one on the hub.
 - Who watches live, and which connections failed, are listed for the cameras a person may view.
+- A media session that a node could not close after a change of a person's cameras is closed at the next review.
 
 ### Fixed
 

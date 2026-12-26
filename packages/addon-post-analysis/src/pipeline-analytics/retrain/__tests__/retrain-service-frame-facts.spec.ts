@@ -10,6 +10,7 @@ import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { RetrainAnnotationStore } from '../retrain-annotation-store.js'
 import { RetrainFrameStore } from '../retrain-frame-store.js'
 import { RetrainService } from '../retrain-service.js'
+import { trackOf } from './retrain-fixtures.js'
 
 function jpegOf(width: number, height: number): Buffer {
   const sof = Buffer.from([
@@ -51,7 +52,7 @@ describe('retrain service frame facts', () => {
       tracks: {
         listStaging: async () => [],
         listDeviceIds: async () => [],
-        getPersistedByTrackId: async () => null,
+        getPersistedByTrackId: async (id) => (id === 't' ? trackOf('t', 101) : null),
         readStatus: async () => null,
         setStatus: async () => undefined,
       },

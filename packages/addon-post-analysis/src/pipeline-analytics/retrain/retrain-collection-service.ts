@@ -257,15 +257,20 @@ export class RetrainCollectionService {
     return { kind: 'added', collectionId: input.collectionId, frame: wire, reused: stored.reused }
   }
 
-  /** Add frames already in the dataset (track copies or stills) to a collection. */
+  /**
+   * Add frames already in the dataset (track copies or stills) to a collection. A frame of a camera
+   * the caller may not view is answered as an unknown one.
+   */
   async addFrames(input: {
     collectionId: string
     frameIds: readonly string[]
+    caller?: CapCaller
   }): Promise<AddFramesResult> {
     if ((await this.deps.collections.getById(input.collectionId)) === null) {
       return { added: 0, alreadyMember: 0, unknownFrameIds: [...input.frameIds] }
     }
-    const frames = await this.deps.frames.getMany(input.frameIds)
+    const stored = await this.deps.frames.getMany(input.frameIds)
+    const frames = stored.filter((frame) => this.reached(frame, input.caller))
     const known = new Set(frames.map((f) => f.frameId))
     let added = 0
     let alreadyMember = 0
@@ -287,13 +292,20 @@ export class RetrainCollectionService {
 
   /**
    * Remove a frame from a collection. A recording still left in no collection
-   * is deleted with its annotations; a track copy is never deleted here.
+   * is deleted with its annotations; a track copy is never deleted here. A frame
+   * of a camera the caller may not view is answered as one that is not a member.
    */
   async removeFrame(input: {
     collectionId: string
     frameId: string
+    caller?: CapCaller
   }): Promise<{ removed: boolean; deletedFrame: boolean }> {
-    const removed = await this.deps.collections.removeFrame(input)
+    const { caller, ...membership } = input
+    const frame = await this.deps.frames.get(input.frameId)
+    if (frame !== null && !this.reached(frame, caller)) {
+      return { removed: false, deletedFrame: false }
+    }
+    const removed = await this.deps.collections.removeFrame(membership)
     if (!removed) return { removed: false, deletedFrame: false }
     const deleted = await this.dropOrphanStills([input.frameId])
     return { removed: true, deletedFrame: deleted > 0 }
@@ -309,6 +321,19 @@ export class RetrainCollectionService {
     return this.deps.retrain.toWireFrames(
       frames.filter((frame) => callerMayView(input.caller, frame.deviceId)),
     )
+  }
+
+  /** Whether a write may touch the frame; a refused one is logged. */
+  private reached(frame: RetrainFrame, caller: CapCaller | undefined): boolean {
+    if (callerMayView(caller, frame.deviceId)) return true
+    this.deps.logger.warn(
+      'retrain: collection write refused, the caller does not view its camera',
+      {
+        tags: { deviceId: frame.deviceId },
+        meta: { frameId: frame.frameId, userId: caller?.userId },
+      },
+    )
+    return false
   }
 
   private async storeStill(

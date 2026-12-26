@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A data plane can declare a device gate for recorded media: footage, clips, detection pictures, exports.
 - A capability method can declare callerReach, and a vector search can be limited to a list of devices.
 - The reads of the training review set declare callerReach.
+- The writes that move frames between training collections declare callerReach.
 
 ## [0.1.157] - 2026-12-26
 

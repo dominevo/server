@@ -4375,6 +4375,9 @@ export const pipelineAnalyticsCapability = {
         role: { feature: 'analytics.retrain' },
         kind: 'mutation',
         auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'pictures',
       },
     ),
 
@@ -4387,6 +4390,9 @@ export const pipelineAnalyticsCapability = {
         role: { feature: 'analytics.retrain' },
         kind: 'mutation',
         auth: 'admin',
+        caller: 'required',
+        systemCaller: true,
+        callerReach: 'pictures',
       },
     ),
 

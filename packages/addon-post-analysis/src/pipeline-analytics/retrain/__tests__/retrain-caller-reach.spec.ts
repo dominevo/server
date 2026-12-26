@@ -1,11 +1,16 @@
 /**
  * The training review set holds every camera; a caller reads the frames, boxes and tracks of the
- * cameras they may view (planning#1644).
+ * cameras they may view, and moves only their frames between collections (planning#1644).
  *
  * Disarm: any `callerMayView` of `retrain-service.ts` / `retrain-collection-service.ts`, or the
  * `caller` a provider method of `index.ts` hands on.
  */
-import type { CapCaller, MediaFileRef, Track } from '@dominevo/types'
+import {
+  type CapCaller,
+  type MediaFileRef,
+  pipelineAnalyticsCapability,
+  type Track,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bootPipelineAnalytics } from '../../__tests__/boot-pipeline-analytics.js'
 import { makeAnalyticsWorld } from '../../__tests__/fake-records.js'
@@ -16,7 +21,7 @@ import { RetrainCollectionService } from '../retrain-collection-service.js'
 import { RetrainCollectionStore } from '../retrain-collection-store.js'
 import { RetrainFrameStore } from '../retrain-frame-store.js'
 import { RetrainService } from '../retrain-service.js'
-import { jpegOf, memoryBlobs } from './retrain-fixtures.js'
+import { jpegOf, memoryBlobs, trackOf } from './retrain-fixtures.js'
 
 const A = 101
 const B = 102
@@ -27,22 +32,6 @@ const PAGE = { page: 1, pageSize: 10 }
 const MEDIA: readonly MediaFileRef[] = [
   { mediaId: 501, kind: 'keyFrame', sizeBytes: 10, timestamp: 1 },
 ]
-
-function trackOf(deviceId: number): Track {
-  return {
-    trackId: `t-${deviceId}`,
-    deviceId,
-    className: 'person',
-    firstSeen: 1,
-    lastSeen: 2,
-    state: 'new',
-    active: false,
-    positions: [],
-    snapshots: [],
-    zonesVisited: [],
-    totalDistance: 0,
-  }
-}
 
 async function world() {
   const { ledgers } = await makeAnalyticsWorld()
@@ -70,7 +59,7 @@ async function world() {
     now: () => 1,
     newId,
   })
-  const tracks: readonly Track[] = [A, B].map(trackOf)
+  const tracks: readonly Track[] = [A, B].map((id) => trackOf(`t-${id}`, id))
   const service = new RetrainService({
     tracks: {
       listStaging: async (deviceId) => tracks.filter((t) => t.deviceId === deviceId),
@@ -124,7 +113,7 @@ async function world() {
     })
   }
   const idOf = (deviceId: number): string => frameIds[deviceId] ?? 'none'
-  return { service, collections, collectionId: created.collection.id, idOf }
+  return { service, collections, store, collectionId: created.collection.id, idOf }
 }
 
 const cameras = (rows: readonly { readonly deviceId: number }[]): readonly number[] =>
@@ -185,6 +174,34 @@ describe('the retrain reads, per caller', () => {
   })
 })
 
+describe('the collection writes, per caller', () => {
+  it('add only the frames of cameras the caller may view; another one is unknown', async () => {
+    const w = await world()
+    const created = await w.store.create({ name: 'mine' })
+    if (created.kind !== 'created') throw new Error('collection refused')
+    const input = { collectionId: created.collection.id, frameIds: [w.idOf(A), w.idOf(B)] }
+    expect(await w.collections.addFrames({ ...input, caller: ANN })).toEqual({
+      added: 1,
+      alreadyMember: 0,
+      unknownFrameIds: [w.idOf(B)],
+    })
+    expect(await w.store.listFrameIds(input.collectionId)).toEqual([w.idOf(A)])
+    const root = await w.collections.addFrames({ ...input, caller: EVERYBODY[0] })
+    expect(root).toEqual({ added: 1, alreadyMember: 1, unknownFrameIds: [] })
+  })
+
+  it('remove only the frames of cameras the caller may view', async () => {
+    const w = await world()
+    const { collectionId } = w
+    const remove = (deviceId: number, caller: CapCaller | undefined) =>
+      w.collections.removeFrame({ collectionId, frameId: w.idOf(deviceId), caller })
+    expect(await remove(B, ANN)).toEqual({ removed: false, deletedFrame: false })
+    expect(await w.store.listFrameIds(collectionId)).toContain(w.idOf(B))
+    expect(await remove(A, ANN)).toEqual({ removed: true, deletedFrame: false })
+    expect(await remove(B, EVERYBODY[0])).toEqual({ removed: true, deletedFrame: false })
+  })
+})
+
 describe('the provider hands the caller on', () => {
   let addon: PipelineAnalyticsAddon | undefined
   afterEach(async () => {
@@ -219,5 +236,29 @@ describe('the provider hands the caller on', () => {
     expect(image).toHaveBeenCalledWith('f', ANN)
     expect(boxes).toHaveBeenCalledWith({ trackId: 't', caller: ANN })
     expect(members).toHaveBeenCalledWith({ collectionId: 'c', caller: ANN })
+  })
+
+  it('in the writes keyed by frame id', async () => {
+    const service = RetrainCollectionService.prototype
+    const add = vi
+      .spyOn(service, 'addFrames')
+      .mockResolvedValue({ added: 0, alreadyMember: 0, unknownFrameIds: [] })
+    const remove = vi
+      .spyOn(service, 'removeFrame')
+      .mockResolvedValue({ removed: false, deletedFrame: false })
+    const booted = await bootPipelineAnalytics()
+    addon = booted
+    await booted.addRetrainFramesToCollection({ collectionId: 'c', frameIds: ['f'], caller: ANN })
+    await booted.removeRetrainFrameFromCollection({ collectionId: 'c', frameId: 'f', caller: ANN })
+    expect(add).toHaveBeenCalledWith({ collectionId: 'c', frameIds: ['f'], caller: ANN })
+    expect(remove).toHaveBeenCalledWith({ collectionId: 'c', frameId: 'f', caller: ANN })
+  })
+
+  it('and the hub stamps the cameras on both writes', () => {
+    const { addRetrainFramesToCollection, removeRetrainFrameFromCollection } =
+      pipelineAnalyticsCapability.methods
+    for (const method of [addRetrainFramesToCollection, removeRetrainFrameFromCollection]) {
+      expect(method).toMatchObject({ caller: 'required', callerReach: 'pictures' })
+    }
   })
 })

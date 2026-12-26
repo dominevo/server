@@ -55,6 +55,8 @@ const keyOf = (media: OpenMedia): string => mediaKeyOf(media.mediaSessionId, med
 export class OpenMediaReview {
   private readonly open = new Map<string, OpenMedia>()
   private logger: OpenMediaLogger | null = null
+  /** Sessions being closed: the next review leaves them to the close in flight. */
+  private readonly closing = new Set<OpenMedia>()
   /** Sessions whose node was asked and has not answered yet. */
   private readonly asked = new Set<OpenMedia>()
 
@@ -100,9 +102,12 @@ export class OpenMediaReview {
     )
   }
 
-  /** Judge every open session once; answers how many were closed. */
+  /**
+   * Judge every open session once; answers how many were closed. A session is forgotten once its
+   * node closed it: one that could not be closed is judged, and closed, by the next review.
+   */
   async review(reachOf: PersonReachOf, logger: OpenMediaLogger): Promise<number> {
-    let closed = 0
+    const closes: Promise<boolean>[] = []
     for (const userId of new Set([...this.open.values()].map((m) => m.caller.userId))) {
       const now = await reachOf(userId).catch((error: unknown) => {
         logger.warn('Open media could not be judged again', {
@@ -113,27 +118,32 @@ export class OpenMediaReview {
       if (now === null) continue
       for (const media of [...this.open.values()]) {
         if (media.caller.userId !== userId || stillWithin(media.caller, now)) continue
-        this.open.delete(keyOf(media))
-        closed += 1
-        await this.end(media, logger)
+        if (!this.closing.has(media)) closes.push(this.end(media, logger))
       }
     }
-    return closed
+    return (await Promise.all(closes)).filter((closed) => closed).length
   }
 
-  private async end(media: OpenMedia, logger: OpenMediaLogger): Promise<void> {
+  private async end(media: OpenMedia, logger: OpenMediaLogger): Promise<boolean> {
     const line = {
       tags: { deviceId: media.deviceId },
       meta: { mediaSessionId: media.mediaSessionId, userId: media.caller.userId },
     }
+    this.closing.add(media)
     try {
       await media.close()
+      // Offered again meanwhile: the entry is another one now.
+      if (this.open.get(keyOf(media)) === media) this.open.delete(keyOf(media))
       logger.info('Media session closed: the person views fewer cameras now', line)
+      return true
     } catch (error) {
       logger.warn('Closing a media session after a change of grants failed', {
         ...line,
         meta: { ...line.meta, error: error instanceof Error ? error.message : String(error) },
       })
+      return false
+    } finally {
+      this.closing.delete(media)
     }
   }
 }

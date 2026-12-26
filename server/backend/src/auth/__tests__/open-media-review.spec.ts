@@ -110,6 +110,40 @@ describe('an open media session follows the grants of its person', () => {
     expect(close).not.toHaveBeenCalled()
   })
 
+  it('closes at the next review a session its node could not close, then forgets it', async () => {
+    const { user, world, reachOf } = directory()
+    const { review, close } = opened(ANN)
+    world.users = [{ ...user, scopes: grants(A) }]
+    close.mockRejectedValueOnce(new Error('node offline'))
+    expect(await review.review(reachOf, logger)).toBe(0)
+    expect(review.size).toBe(1)
+    expect(await review.review(reachOf, logger)).toBe(1)
+    expect(review.size).toBe(0)
+    expect(close).toHaveBeenCalledTimes(2)
+  })
+
+  it('closes on every node at once, and a close in flight is not asked twice', async () => {
+    const { user, world, reachOf } = directory()
+    const { review, close: slow } = opened(ANN)
+    let answer = (): void => {}
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    slow.mockImplementation(() => answered)
+    const other = vi.fn(async () => {})
+    const media = { deviceId: A, mediaSessionId: 'm-2', caller: ANN, ended: playing }
+    review.track({ ...media, close: other })
+    world.users = [{ ...user, scopes: grants(A) }]
+    const first = review.review(reachOf, logger)
+    await vi.waitFor(() => expect(other).toHaveBeenCalledTimes(1))
+    expect(await review.review(reachOf, logger)).toBe(0)
+    expect(slow).toHaveBeenCalledTimes(1)
+    expect(review.size).toBe(1)
+    answer()
+    expect(await first).toBe(2)
+    expect(review.size).toBe(0)
+  })
+
   it('forgets the sessions that ended by themselves, keeps one whose node does not answer', async () => {
     const review = new OpenMediaReview()
     const answers = {

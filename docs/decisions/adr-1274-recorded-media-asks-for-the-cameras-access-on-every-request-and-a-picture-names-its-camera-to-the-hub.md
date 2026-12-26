@@ -57,15 +57,18 @@ credential behind the call and stamps the devices on `caller.viewableDevices`. T
 limited to those devices before its ranking is cut. A caller without the stamp views nothing. No
 caller is the system. A token is judged on its own reach. Every read of the training review set that
 answers with frames, boxes or tracks is such a method, and its totals and pages count the caller's
-cameras; the per-camera counts of the set are for whoever holds its feature.
+cameras; the per-camera counts of the set are for whoever holds its feature. A frame enters the set
+under the camera its track names, from a media row that track holds, and a frame is added to or
+taken out of a collection by a caller who may view its camera.
 
 A WebRTC session carries the same stamp for recorded playback. Each message that shows recorded
 media is judged for the camera it shows, which for a clip is the camera the clip names. A session
 the system opened plays its own camera. The hub judges open sessions again every 30 seconds and
 closes one whose person views fewer cameras than when it opened. A call that names a node gets the
 same wrapper over that node's broker, and a session is remembered with its node, so it is reviewed,
-closed at sign-out and closed by its client where it was opened. After each review the hub asks the
-nodes which sessions are over and forgets those.
+closed at sign-out and closed by its client where it was opened. A session is
+forgotten once its node closed it; one that could not be closed is closed by the next review. After
+each review the hub asks the nodes which sessions are over and forgets those.
 
 ## Consequences
 
@@ -86,6 +89,7 @@ rows belong to cameras states how their access is applied. Options the guard can
 failure. Specs: `recorded-media-gate.spec.ts` (each plane through the function `main.ts` mounts),
 `viewable-devices.spec.ts`, `cap-router-caller-injection.spec.ts`, `timeline-session-clip.spec.ts`,
 `open-media-review.spec.ts`, `webrtc-session-node-pin.spec.ts`, `retrain-caller-reach.spec.ts`,
+`retrain-select-source.spec.ts`,
 `search-object-events-camera-scope.spec.ts`,
 `reverse-proxy-answer-judge.spec.ts`, `gallery-row-projection.spec.ts`, `export-ownership.spec.ts`,
 `media-row-camera.spec.ts`.
