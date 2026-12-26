@@ -5289,15 +5289,16 @@ which survives every process hop, not the sentence:
 - `alarm.changed-meanwhile`: somebody else's arm or disarm landed while this one read the
   openings, and theirs stands.
 
-An alarm already in the mode that was asked for is on, so that arm still succeeds.
+An alarm already in the mode that was asked for is on, so that arm still succeeds; not when
+its siren is due to end in disarm, because then the alarm will not stay on.
 
 | Caller | What it answers |
 | --- | --- |
-| an Action or automation step | the step fails with the sentence and the later ones do not run; what ran before stays done, and a step marked to continue on error lets the rest run |
+| an Action or automation step | the step fails with the sentence and the later ones do not run; what ran before stays done. A step marked `continueOnError` lets the rest run, with a WARN on the panel; only the steps of an Action and of an automation have that mark, not a scheduler point's nor a notification rule's |
 | the voice assistant export | `NOT_READY` with the sentence, and a WARN |
-| the home app export | the write fails with `NOT_ALLOWED_IN_CURRENT_STATE` (a refusal for open devices is still accepted: the tile resyncs), the target goes back to the value that holds, and a WARN |
+| the home app export | the write fails with `NOT_ALLOWED_IN_CURRENT_STATE` outside the schedule and is accepted for the other refusals; after every one the target goes back to the last one the panel pushed, and a WARN |
 | the smart-home export | 422 `refused` with the sentence |
-| a device tile, the watch included | `refused`, reason `unavailable`: `TileRunRefusal` has no word for the schedule |
+| a device tile, the watch included | `refused`, reason `outside-schedule`; also `changed-meanwhile`, and `open-devices` for an arm refused for open devices. A client that does not know the reason says what it says for `unavailable` |
 | `nc.armAlarm` / `nc.armAlarmAnyway` | the outcome `outside-schedule`, a result and not an error |
 
 **Exclusions lift in two phases, for every opening kind.** An excluded device is

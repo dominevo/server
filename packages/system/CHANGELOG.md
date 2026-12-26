@@ -316,6 +316,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device heard on the network without its address no longer replaces the known address with a name the hub cannot resolve: cast TVs are not reported offline while they are on
 - One shared list says which capabilities tell where a device was
 - The hub words an alarm arm that armed nothing in the reader's language
+- A failed step of an action that is marked to continue is logged with its device
 
 ### Removed
 

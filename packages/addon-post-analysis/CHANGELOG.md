@@ -37,7 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification button that asks for an alarm mode outside its schedule says that nothing was armed instead of answering done (#1622)
 - Of two arms asked close together the last one asked wins, and a disarm or a trigger that lands while the openings are being read is no longer undone by the arm (#1550)
 - An arm dropped because the alarm changed while the openings were read closes no cover and locks no door (#1550)
-- Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, and the Alarm page of the app says that nothing was armed
+- Arming the alarm outside a mode's schedule from an action, an automation or a device card now fails with the reason, the remaining steps of that action or automation do not run, and the Alarm page of the app says that nothing was armed
+- Arming outside a mode's schedule while its siren is due to end disarmed says that nothing was armed
 
 ## [0.1.98] - 2026-12-25
 

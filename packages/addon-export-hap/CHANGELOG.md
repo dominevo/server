@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An arm outside the mode's schedule is refused in the Home app instead of staying on arming
+- After an arm the alarm refused, also for an open device, the Home app goes back to the mode the alarm is really in
 
 ## [0.1.18] - 2026-12-24
 

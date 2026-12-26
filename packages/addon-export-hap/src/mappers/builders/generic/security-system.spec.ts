@@ -137,6 +137,7 @@ describe('an arm that armed nothing', () => {
       child: () => logger,
       withTags: () => logger,
     }
+    let push: (value: unknown) => void = noop
     const arm = vi.fn(async () => {
       if (error !== null) throw error
     })
@@ -147,14 +148,24 @@ describe('an arm that armed nothing', () => {
         numericDeviceId: 102,
         displayName: 'Alarm',
         ctx: { logger },
-        proxy: { alarmPanel: { getStatus: async () => status('disarmed'), arm }, state: {} },
+        proxy: {
+          alarmPanel: { getStatus: async () => status('disarmed'), arm },
+          state: {
+            alarmPanel: {
+              subscribe: (listener: (value: unknown) => void) => {
+                push = listener
+                return noop
+              },
+            },
+          },
+        },
       }),
     )
     const target = accessory
       .getServiceById(Service.SecuritySystem, 'alarm-panel')
       ?.getCharacteristic(Characteristic.SecuritySystemTargetState)
     if (target === undefined) throw new Error('no target characteristic')
-    return { target, warns, arm }
+    return { target, warns, arm, push: (value: unknown) => push(value) }
   }
 
   it('refuses the write for a mode outside its schedule, and says why in the log (planning#1622)', async () => {
@@ -176,6 +187,30 @@ describe('an arm that armed nothing', () => {
     await expect(h.target.handleSetRequest(T.AWAY_ARM)).rejects.toBeDefined()
     await new Promise((resolve) => setImmediate(resolve))
     await expect(h.target.handleGetRequest()).resolves.toBe(T.DISARM)
+  })
+
+  it.each([
+    ['outside its schedule', userError('alarm.outside-schedule', { mode: 'away' }, SENTENCE)],
+    ['changed meanwhile', userError('alarm.changed-meanwhile', { mode: 'away' }, 'Changed.')],
+    ['open devices', new Error('arm refused — open: Porch.')],
+  ])('after a refused arm (%s) the target is the last one the PANEL pushed', async (_why, error) => {
+    const h = await built(error)
+    h.push(status('armed_home'))
+    await h.target.handleSetRequest(T.AWAY_ARM).catch(() => undefined)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(h.target.value).toBe(T.STAY_ARM)
+    await expect(h.target.handleGetRequest()).resolves.toBe(T.STAY_ARM)
+  })
+
+  it('a push of the panel during the refused arm wins over the older target', async () => {
+    const h = await built(userError('alarm.changed-meanwhile', { mode: 'away' }, 'Changed.'))
+    h.arm.mockImplementationOnce(async () => {
+      h.push(status('armed_night'))
+      throw userError('alarm.changed-meanwhile', { mode: 'away' }, 'Changed.')
+    })
+    await h.target.handleSetRequest(T.AWAY_ARM).catch(() => undefined)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(h.target.value).toBe(T.NIGHT_ARM)
   })
 
   it('an arm that went through is accepted, and a refusal for an open device still is', async () => {

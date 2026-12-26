@@ -268,6 +268,32 @@ describe('actions — internal actions', () => {
     expect(logged?.extras?.tags).toEqual({ deviceId: 2 })
   })
 
+  it('a failed step marked to continue lets the rest run, and says so on a WARN of its device', async () => {
+    const w = await world({
+      invoke: async (call) => {
+        if (call.deviceId === 2) throw new Error('Nothing was armed')
+      },
+    })
+    const passedOver: ActionStep = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [2] },
+      actionId: 'button.press',
+      continueOnError: true,
+    }
+    const { action } = await w.service.create({
+      action: { name: 'Three', steps: [STEP(1), passedOver, STEP(3)] },
+    })
+    const result = await w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+    expect(result.outcome).toBe('ran')
+    expect(w.calls.map((c) => c.deviceId)).toEqual([1, 2, 3])
+    const warns = w.log.lines.filter((l) => l.level === 'warn')
+    expect(warns).toHaveLength(1)
+    expect(warns[0]?.extras).toEqual({
+      tags: { deviceId: 2 },
+      meta: { actionId: action.id, runId: result.runId, step: 1, error: 'Nothing was armed' },
+    })
+  })
+
   it('refuses a variable the action did not declare, before anything runs', async () => {
     const w = await world()
     const { action } = await w.service.create({

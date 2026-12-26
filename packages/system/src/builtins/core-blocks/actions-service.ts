@@ -800,6 +800,20 @@ export class ActionsService implements IActionsProvider {
             },
           })
         },
+        onContinuedFailure: (failure) => {
+          this.logger.warn(
+            'action step failed — continuing, the step is marked to be passed over',
+            {
+              ...(failure.deviceId === undefined ? {} : { tags: { deviceId: failure.deviceId } }),
+              meta: {
+                actionId: entry.id,
+                runId,
+                step: failure.index,
+                error: failure.message,
+              },
+            },
+          )
+        },
         onGuardUnknown: (skipped) => {
           this.logger.warn('action step skipped — its condition could not be read', {
             ...(skipped.deviceId === undefined ? {} : { tags: { deviceId: skipped.deviceId } }),
