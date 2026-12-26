@@ -36,10 +36,15 @@ Rejected:
 
 ## Consequences
 
+Every other viewer pays a little too: a packet asked for again sooner than 90 ms waits for the next
+request, and a fifth copy is never sent, so a viewer that loses the same packet five times recovers
+with a keyframe instead.
+
 The limit ships with the addon alone. It depends on werift calling `handleRtcpPacket` as a property of
 the sender; if a new version does not expose it, the session warns `NACK re-sends are NOT limited`.
-Every packet put on the video sender must be reported to the governor (`noteVideoSent`), or its NACKs
-read as `unavailable`.
+What can still be re-sent is read from the library's own history (`senderHistoryHolds`), which a rebase
+empties. Every packet put on the video sender must be reported to the governor (`noteVideoSent`): live
+packets are what refills the budget.
 
 ## Enforcement
 

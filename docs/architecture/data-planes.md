@@ -1118,16 +1118,26 @@ These are all field-learned; each cost a debugging session.
 - **An Alexa session's AnnexB / transcode keyframes are paced** over about
   100 ms (`startKeyframePace`), the live one as well as the cached one that
   answers a PLI. Later frames wait behind it, at most 300 ms, then follow in
-  order; audio does not wait. A cut never drops the rest of a live keyframe.
+  order; audio does not wait. When that bound cuts the pacing, the rest of a live
+  keyframe still goes out; close, a source change and recorded playback taking
+  the track drop it.
   Video forwarded as source RTP is not paced.
 - **An Alexa PLI gets a cached keyframe only when it helps**
-  (`webrtc/pli-resend-policy.ts`): the first one of a healthy session at once;
-  later ones not within 250 ms of a live keyframe, before or after, and with a
-  1 → 4 s back-off while the reports show 10 % loss or more. Other consumers
-  keep the plain 500 ms cooldown.
+  (`webrtc/pli-resend-policy.ts`). The first one of a healthy session is
+  answered at once, unless a keyframe is draining at that moment. Later ones wait
+  while a live keyframe left less than 250 ms ago or is due within 250 ms, with a
+  1 → 4 s back-off while the reports show 10 % loss or more. A request that met a
+  keyframe is held, not forgotten: if no fresh keyframe starts before the window
+  is over, it is answered then (one held request at most; close and recorded
+  playback cancel it). Other consumers keep the plain 500 ms cooldown.
+- **A transcoding session answers a PLI with the encoder's keyframe, never with
+  source packets** (planning#1633). Every RTP camera's session has the source
+  pre-buffer accessor, so `answerPli` checks `needsTranscode` as the live
+  forwarder does. Before the encoder's first frame there is nothing to send, and
+  that first frame is a keyframe.
 - **What was refused is in the log.** `egress summary` (Alexa) carries
   `nack.resent`, `nack.suppressed` (`interval` / `count` / `budget` / `stale` /
-  `unavailable`) and `pli.suppressed` by reason; every consumer logs
+  `unavailable`), `pli.suppressed` by reason and `pli.answeredLate`; every consumer logs
   `webrtc NACK re-sends limited` (at most every 10 s) and totals at close.
 
 - **A client-offer session answers audio `sendonly` — unless a trusted caller
