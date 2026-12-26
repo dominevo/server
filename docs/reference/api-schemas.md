@@ -9430,6 +9430,7 @@ Enum: `"SNOOZE" \| "POSTPONE" \| "DELETE" \| "MARK_AS_READ" \| "OPEN_NOTIFICATIO
 - `whereBetween?`: `Record<string, [unknown, unknown]>`
 - `whereNot?`: `Record<string, unknown>`
 - `whereNotIn?`: `Record<string, unknown[]>`
+- `whereJsonArrayAny?`: `Record<string, unknown[]>`
 - `orderBy?`: `{ field: string; direction: "asc" \| "desc" }`
 - `limit?`: `number`
 - `offset?`: `number`

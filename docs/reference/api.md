@@ -5929,7 +5929,7 @@
 
 ### `settings-store` → `settingsStore.*`
 
-- **Source:** `packages/types/src/capabilities/settings-store.cap.ts:240`
+- **Source:** `packages/types/src/capabilities/settings-store.cap.ts:243`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ISettingsStoreProvider`
