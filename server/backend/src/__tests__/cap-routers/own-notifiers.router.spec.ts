@@ -100,10 +100,17 @@ interface World {
   readonly door: IIntegrationInstancesProvider
   readonly sent: DraftTestInput[]
   readonly links: string[]
+  readonly failWrites: (message: string) => void
+  readonly logged: () => unknown
 }
 
 async function makeWorld(
-  options: { readonly limits?: OwnNotifierLimits; readonly sends?: SendResult } = {},
+  options: {
+    readonly limits?: OwnNotifierLimits
+    readonly sends?: SendResult
+    /** The kinds do not say what a person may do, as those of an older addon. */
+    readonly silent?: boolean
+  } = {},
 ): Promise<World> {
   const { records } = makeInMemoryRecords(NOTIFIERS_ADDON_ID)
   await records.declare(notifiersRecordKinds)
@@ -114,7 +121,9 @@ async function makeWorld(
     records,
     notifierInstancesSpec({
       adapters: NOTIFIER_ADAPTERS,
-      descriptors: notifierDescriptors(),
+      descriptors: notifierDescriptors().map(({ person, ...kind }) =>
+        options.silent === true ? kind : { ...kind, ...(person === undefined ? {} : { person }) },
+      ),
       kinds: notifiersRecordKinds,
       mintId: () => `n-${++next}`,
       probeCredentials: async (input) => {
@@ -147,31 +156,47 @@ async function makeWorld(
         formValues: { to },
       })),
   }
+  let failure: string | null = null
+  const failing =
+    <I, O>(write: (input: I) => Promise<O>) =>
+    async (input: I): Promise<O> => {
+      if (failure !== null) throw new Error(failure)
+      return write(input)
+    }
   const door = guardInstanceDeletes(
-    own,
+    {
+      ...own,
+      createInstance: failing(own.createInstance),
+      updateInstance: failing(own.updateInstance),
+    },
     new InstanceLinksIndex(() => [{ addonId: 'linker', provider: linker }]),
   )
   const capabilities = new CapabilityRegistry(logger())
   capabilities.declareCapability(integrationInstancesCapability)
   capabilities.registerProvider('integration-instances', NOTIFIERS_ADDON_ID, door)
+  const log = logger()
   const provider = createOwnNotifiers({
     door: () => registeredInstancesDoor(capabilities, NOTIFIERS_ADDON_ID),
     limits: options.limits ?? NO_LIMITS,
     now: () => 0,
-    logger: logger(),
+    logger: log,
   })
   return {
     router: buildMountedCapRouterForTest('notification-groups', () => provider),
     door,
     sent,
     links,
+    failWrites: (message) => {
+      failure = message
+    },
+    logged: () => vi.mocked(log.warn).mock.calls,
   }
 }
 
 const NTFY = {
   name: 'My phone',
   kind: 'ntfy',
-  settings: { serverUrl: 'https://a.example', topic: 't0p' },
+  settings: { topic: 't0p', tags: ['door'] },
 }
 
 const inputFor = (method: Method, notifierId: string): unknown => {
@@ -203,7 +228,7 @@ describe('own notifiers through the router', () => {
   it('a person creates, lists, changes, tests and deletes a notifier', async () => {
     const world = await makeWorld()
     const id = await create(world, ANN)
-    const update = { notifierId: id, name: 'Tablet', settings: { serverUrl: 'https://b.example' } }
+    const update = { notifierId: id, name: 'Tablet', settings: { tags: ['bell'] } }
     expect(
       await invokeProcedure(world.router, 'updateOwnNotifier', ANN, { ...update, enabled: false }),
     ).toEqual({ ok: true, value: { ok: true } })
@@ -217,13 +242,15 @@ describe('own notifiers through the router', () => {
             name: 'Tablet',
             kind: 'ntfy',
             enabled: false,
-            settings: { serverUrl: 'https://b.example', topic: { set: true } },
+            settings: { tags: ['bell'], topic: { set: true, $secret: null } },
+            hidden: [],
+            editable: expect.arrayContaining(['topic', 'tags']),
           },
         ],
       },
     })
     // Neither the secret nor the owner key leaves the hub.
-    expect(JSON.stringify(listed)).not.toMatch(/t0p|ownerUserId/)
+    expect(JSON.stringify(listed)).not.toMatch(/t0p|ownerUserId|secret:\/\//)
     expect((await stateOf(world))[0]?.formValues['ownerUserId']).toBe('ann')
     expect(await invokeProcedure(world.router, 'testOwnNotifier', ANN, { notifierId: id })).toEqual(
       { ok: true, value: { outcome: 'delivered' } },
@@ -238,6 +265,11 @@ describe('own notifiers through the router', () => {
   it.each([
     ['a token of a person', credential('ann')],
     ['a device credential', credential('ann', { deviceBinding: 7 })],
+    // What an account link carries: the person consented to it, but it is not a login session.
+    [
+      'an account link',
+      { ...credential('ann'), user: { ...credential('ann').user!, userDelegated: true } },
+    ],
     ['a token of an administrator', makeCtx('admin', { id: 'ann', interactive: false })],
     ['nobody', makeCtx('anonymous')],
   ])('%s is refused by every method and nothing changes', async (_who, ctx) => {
@@ -279,11 +311,9 @@ describe('own notifiers through the router', () => {
     ['the owner', { settings: { ownerUserId: 'bob' } }],
     ['a field its form does not have', { settings: { surprise: 1 } }],
     ['the owner beside the settings', { ownerUserId: 'bob' }],
-    ['too much text', { settings: { serverUrl: 'x'.repeat(20_000) } }],
-    [
-      'a reference to a stored secret',
-      { settings: { serverUrl: { $secret: 'secret://x', v: 1 } } },
-    ],
+    ['too much text', { settings: { tags: ['x'.repeat(20_000)] } }],
+    ['a server of its own', { settings: { serverUrl: 'https://c.example' } }],
+    ['a reference to a stored secret', { settings: { topic: { $secret: 'secret://x', v: 1 } } }],
     ['a nested one', { settings: { tags: [{ deep: { $secret: 'secret://x', v: 1 } }] } }],
     ['no name', { name: '  ' }],
   ])('refuses %s on a create and on a change', async (_what, over) => {
@@ -316,45 +346,153 @@ describe('own notifiers through the router', () => {
     expect(world.sent).toEqual([])
   })
 
-  it('a person cannot pick the mail sender, and keeps the one an administrator picked', async () => {
-    const world = await makeWorld()
-    const mail = {
-      name: 'Mail',
-      kind: 'email',
-      settings: { to: 'a@b.example', sendWith: 'smtp-1' },
-    }
-    expect(await invokeProcedure(world.router, 'createOwnNotifier', ANN, mail)).toMatchObject({
-      ok: false,
-      message: expect.stringContaining('sendWith'),
-    })
+  /** An administrator's notifier handed to a person: `values` are what the administrator typed. */
+  async function given(world: World, kind: string, values: Record<string, unknown>) {
     const { id } = await world.door.createInstance({
-      name: 'Mail',
-      kind: 'email',
-      values: { ...mail.settings, ownerUserId: 'ann' },
+      name: 'Given',
+      kind,
+      values: { ...values, ownerUserId: 'ann' },
       caller: ADMIN,
     })
-    const change = (sendWith: string) =>
-      invokeProcedure(world.router, 'updateOwnNotifier', ANN, {
-        notifierId: id,
-        settings: { to: 'c@b.example', sendWith },
-      })
-    expect(await change('smtp-2')).toMatchObject({ ok: false })
-    expect(await change('smtp-1')).toMatchObject({ ok: true })
-    // An administrator picks one for their own notifier, as everywhere else.
-    expect(await invokeProcedure(world.router, 'createOwnNotifier', ROOT, mail)).toMatchObject({
+    return id
+  }
+  const change = (world: World, notifierId: string, input: object) =>
+    invokeProcedure(world.router, 'updateOwnNotifier', ANN, { notifierId, ...input })
+
+  it.each([
+    ['webhook', { url: 'https://a.example/x' }],
+    ['gotify', { serverUrl: 'https://a.example', appToken: 'a' }],
+    ['discord', { webhookUrl: 'https://a.example/x' }],
+    ['email', { to: 'a@b.example', sendWith: 'smtp-1' }],
+  ])('only an administrator adds a %s notifier', async (kind, settings) => {
+    const world = await makeWorld()
+    const input = { name: 'N', kind, settings }
+    const refused = await invokeProcedure(world.router, 'createOwnNotifier', ANN, input)
+    expect(refused).toMatchObject({ ok: false, message: expect.stringContaining('administrator') })
+    // Not with the free address left out either: it would be filled in later.
+    expect(
+      await invokeProcedure(world.router, 'createOwnNotifier', ANN, { ...input, settings: {} }),
+    ).toMatchObject({ ok: false })
+    expect(await stateOf(world)).toEqual([])
+    expect(await invokeProcedure(world.router, 'createOwnNotifier', ROOT, input)).toMatchObject({
       ok: true,
     })
-    expect((await world.door.getInstance({ id }))?.formValues).toMatchObject({
-      to: 'c@b.example',
-      sendWith: 'smtp-1',
+  })
+
+  it('a kind that says nothing is for administrators, whatever its name', async () => {
+    const world = await makeWorld({ silent: true })
+    expect(await invokeProcedure(world.router, 'createOwnNotifier', ANN, NTFY)).toMatchObject({
+      ok: false,
     })
+    const id = await given(world, 'ntfy', { topic: 't0p', tags: ['door'] })
+    expect(await change(world, id, { settings: { tags: ['bell'] } })).toMatchObject({ ok: false })
+    expect(await change(world, id, { name: 'Mine', enabled: false })).toMatchObject({ ok: true })
+  })
+
+  it.each<readonly [string, Record<string, unknown>, Record<string, unknown>, string[]]>([
+    [
+      'gotify',
+      { serverUrl: 'http://10.0.0.9', appToken: 's3cret', defaultPriority: 3 },
+      { defaultPriority: 5 },
+      ['serverUrl', 'appToken'],
+    ],
+    [
+      'webhook',
+      { url: 'http://10.0.0.9/x', method: 'POST', headers: [{ name: 'X-A', value: 's3cret' }] },
+      {},
+      ['url', 'method', 'headers'],
+    ],
+    // A kind a person may add, but this one points at a server of the administrator's.
+    [
+      'ntfy',
+      { serverUrl: 'http://10.0.0.9', topic: 's3cret', token: 's3cret', tags: ['door'] },
+      { tags: ['bell'] },
+      ['serverUrl', 'topic', 'token'],
+    ],
+  ])('a %s notifier an administrator aimed: name, switch and preferences only, the rest hidden', async (kind, values, preferences, locked) => {
+    const world = await makeWorld()
+    const id = await given(world, kind, values)
+    const listed = await invokeProcedure(world.router, 'listOwnNotifiers', ANN, {})
+    expect(JSON.stringify(listed)).not.toMatch(/10\.0\.0\.9|s3cret|X-A|secret:/)
+    expect(listed).toMatchObject({
+      value: { notifiers: [{ id, hidden: expect.arrayContaining(locked) }] },
+    })
+    const before = await world.door.getInstance({ id })
+    for (const key of [...locked, 'user', 'surprise']) {
+      for (const value of ['https://c.example', '', null, before?.formValues[key], undefined]) {
+        if (value === undefined) continue
+        expect(await change(world, id, { settings: { [key]: value } })).toMatchObject({
+          ok: false,
+        })
+      }
+    }
+    expect(await change(world, id, { kind: 'telegram', settings: {} })).toMatchObject({
+      ok: false,
+    })
+    expect(await world.door.getInstance({ id })).toEqual(before)
+    expect(
+      await change(world, id, { name: 'Mine', enabled: false, settings: preferences }),
+    ).toMatchObject({ ok: true })
+    expect(await world.door.getInstance({ id })).toMatchObject({
+      name: 'Mine',
+      enabled: false,
+      formValues: { ...before?.formValues, ...preferences, name: 'Mine' },
+    })
+  })
+
+  it('an administrator is shown and changes everything of their own', async () => {
+    const world = await makeWorld()
+    const id = await create(world, ROOT, {
+      name: 'G',
+      kind: 'gotify',
+      settings: { serverUrl: 'https://a.example', appToken: 'x' },
+    })
+    expect(await invokeProcedure(world.router, 'listOwnNotifiers', ROOT, {})).toMatchObject({
+      value: { notifiers: [{ hidden: [], settings: { serverUrl: 'https://a.example' } }] },
+    })
+    expect(
+      await invokeProcedure(world.router, 'updateOwnNotifier', ROOT, {
+        notifierId: id,
+        settings: { serverUrl: 'https://b.example', appToken: 'y' },
+      }),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('the door that refuses a write tells a person nothing of what it says', async () => {
+    const world = await makeWorld()
+    const id = await create(world, ANN)
+    world.failWrites('cannot reach http://10.0.0.9 with s3cret')
+    for (const answer of [
+      await change(world, id, { name: 'X' }),
+      await invokeProcedure(world.router, 'createOwnNotifier', ANN, NTFY),
+    ]) {
+      expect(answer).toMatchObject({ ok: false })
+      expect(JSON.stringify(answer)).not.toMatch(/10\.0|s3cret/)
+    }
+  })
+
+  it('an ordinary person reaches neither the discovery nor the probe', async () => {
+    const reached = vi.fn(async () => [])
+    const outputs = buildMountedCapRouterForTest('notification-output', () => ({
+      discoverTargets: reached,
+      probeTargetConfig: reached,
+      testTarget: reached,
+    }))
+    const input = { kind: 'ntfy', config: { serverUrl: 'http://10.0.0.9' }, targetId: 'n' }
+    for (const method of ['discoverTargets', 'probeTargetConfig', 'testTarget']) {
+      expect(await invokeProcedure(outputs, method, ANN, input)).toMatchObject({
+        ok: false,
+        code: 'FORBIDDEN',
+      })
+    }
+    expect(reached).not.toHaveBeenCalled()
   })
 
   it('a secret sent back as it was shown stays, and one left out stays', async () => {
     const world = await makeWorld()
     const id = await create(world, ANN)
     const shown = (await stateOf(world))[0]?.formValues['topic']
-    for (const settings of [{ topic: shown }, { serverUrl: 'https://b.example' }]) {
+    for (const settings of [{ topic: shown }, { tags: ['bell'] }]) {
       expect(
         await invokeProcedure(world.router, 'updateOwnNotifier', ANN, { notifierId: id, settings }),
       ).toMatchObject({ ok: true })
@@ -402,11 +540,34 @@ describe('own notifiers through the router', () => {
     await create(world, BOB)
   })
 
-  it('a failed test says why, briefly', async () => {
-    const world = await makeWorld({ sends: { success: false, error: 'x'.repeat(5_000) } })
+  it.each([
+    ['HTTP 401 Unauthorized from http://10.0.0.9 s3cret', 'refused'],
+    ['request failed: timed out after 10000 ms', 'timed-out'],
+    ['request failed: ECONNREFUSED 10.0.0.9:22 s3cret', 'not-delivered'],
+  ])('a failed test (%s) gives a person a fixed reason only', async (error, reason) => {
+    const world = await makeWorld({ sends: { success: false, error } })
+    const id = await create(world, ANN)
+    expect(await invokeProcedure(world.router, 'testOwnNotifier', ANN, { notifierId: id })).toEqual(
+      {
+        ok: true,
+        value: { outcome: 'failed', reason },
+      },
+    )
+    expect(JSON.stringify(world.logged())).toContain(error.slice(0, 8))
+    const roots = await create(world, ROOT)
+    expect(
+      await invokeProcedure(world.router, 'testOwnNotifier', ROOT, { notifierId: roots }),
+    ).toMatchObject({ value: { outcome: 'failed', reason, error } })
+  })
+
+  it('what the remote side said is in the log without a credential, and never for the person', async () => {
+    const error = 'request failed: https://ann:hunter2@a.example/botS3CRET/send?key=S3CRET refused'
+    const world = await makeWorld({ sends: { success: false, error } })
     const id = await create(world, ANN)
     const answer = await invokeProcedure(world.router, 'testOwnNotifier', ANN, { notifierId: id })
-    expect(answer).toMatchObject({ ok: true, value: { outcome: 'failed' } })
-    expect(JSON.stringify(answer).length).toBeLessThan(400)
+    expect(answer).toEqual({ ok: true, value: { outcome: 'failed', reason: 'not-delivered' } })
+    const logged = JSON.stringify(world.logged())
+    expect(logged).toContain('a.example')
+    expect(logged).not.toMatch(/S3CRET|hunter2/)
   })
 })

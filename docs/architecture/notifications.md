@@ -5632,12 +5632,28 @@ addon through `notificationGroups.listOwnNotifiers`, `createOwnNotifier`, `updat
 
 - a value the form of the notifier's kind does not have is refused `own-notifier.setting-refused`, the
   owner included; so is a link to another instance (the mail sender of an email notifier is an
-  administrator's to pick; one that is stored stays) and a keychain reference the row does not hold;
+  administrator's to pick) and a keychain reference the row does not hold;
 - one refusal (`own-notifier.not-allowed`) for somebody else's notifier and for none; the kind never changes;
 - at most 50 per person, counted and created in one step; a test tries only what is stored, and is
   limited more tightly than a write.
 
-A person can point a notifier at any address the hub reaches (a webhook, a self-hosted server).
+**A person who is not an administrator never aims the hub at an address.** The one place for the rule is
+`packages/types/src/notification/person-notifier-policy.ts`; addresses are not filtered, they are an
+administrator's. A kind declares `person` on its descriptor, and what it does not declare is not a person's:
+
+- `create`: a person may add one. Only a kind whose messages go to a fixed vendor host carries it (ntfy,
+  Pushover, Telegram, WhatsApp, Zentik); without it the create is refused `own-notifier.admin-kind`;
+- `account` and `preferences`: the form keys a person may set. A custom server is in neither, so it is
+  refused also on a kind a person may add;
+- a stored notifier that holds a value a person could not have set was aimed by an administrator: name,
+  switch and `preferences` stay the person's, the account and its secrets do not;
+- a read shows only the keys the person may change (`editable`), a secret as set or not, and names the
+  rest in `hidden`;
+- a failed test answers `refused`, `timed-out` or `not-delivered`; the remote text goes to the log,
+  scrubbed, and to an administrator. A refusal of the door becomes `own-notifier.not-saved`.
+
+`discoverTargets` and `probeTargetConfig` take an address too and are an administrator's by their role. If
+one of them is ever opened, it asks the same policy.
 
 ### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))
 

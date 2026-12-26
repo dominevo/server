@@ -494,6 +494,7 @@ function unscopedTargetParts(
       ...(spec.widgets?.(descriptor.kind) !== undefined
         ? { widgets: spec.widgets(descriptor.kind) }
         : {}),
+      ...(descriptor.person !== undefined ? { person: descriptor.person } : {}),
       // The brand mark the provider stamped on its descriptor travels with the kind.
       ...(descriptor.iconUrl !== undefined ? { iconUrl: descriptor.iconUrl } : {}),
       ...(descriptor.iconMediaType !== undefined

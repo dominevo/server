@@ -150,6 +150,8 @@ const DISCORD_DESCRIPTOR: TargetKind = {
   // Re-stamped by the provider; declared here to satisfy the descriptor shape.
   addonId: 'notifiers',
   configSchema: discordConfigSchema(),
+  // The webhook is a URL: an administrator's to add.
+  person: { preferences: ['username'] },
   supportsDiscovery: false,
   caps: DISCORD_CAPS,
 }
