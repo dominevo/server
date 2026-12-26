@@ -15,6 +15,9 @@
  * `artifacts.setOwned` deletes every row of the owner record it does not list: two of them
  * interleaving would delete each other's fresh rows.
  *
+ * The config itself is written in the queue every writer of a group shares (`GroupImageDeps.writes`),
+ * from a fresh read, and only its `image` changes.
+ *
  * KNOWN LEAK: the artifact store lists by one exact owner record, never by owner kind, so the
  * reconcile walks the groups that still exist. A group deleted while `release` failed keeps its
  * artifacts, and nothing can find them (D1196).
@@ -39,6 +42,7 @@ import {
 } from '@dominevo/types'
 import type { z } from 'zod'
 import type { GroupSendLimiter } from './group-send-limiter.js'
+import { createGroupQueue, type GroupQueue } from './group-queue.js'
 import { requireGroupAccess } from './group-access.js'
 import { groupError } from './group-errors.js'
 
@@ -64,6 +68,8 @@ export interface GroupImageDeps {
     readonly upsert: (target: Target) => Promise<void>
   }
   readonly artifacts: GroupImageArtifactPorts
+  /** The one queue of everything that writes a group, keyed by group id. */
+  readonly writes: GroupQueue
   /** One bucket per person: the hub fetches the address a person typed, so how often is bounded. */
   readonly importLimiter?: GroupSendLimiter
   readonly now?: () => number
@@ -111,28 +117,44 @@ function refused(
 export function createGroupImageService(deps: GroupImageDeps): GroupImageService {
   const { artifacts, logger } = deps
 
-  const tails = new Map<string, Promise<unknown>>()
-  /** Run `work` after every earlier mutation of the same group has finished, whatever its outcome. */
-  function exclusive<T>(groupId: string, work: () => Promise<T>): Promise<T> {
-    const run = (tails.get(groupId) ?? Promise.resolve()).then(work, work)
-    const tail = run.catch(() => undefined)
-    tails.set(groupId, tail)
-    void tail.then(() => {
-      if (tails.get(groupId) === tail) tails.delete(groupId)
-    })
-    return run
-  }
+  /** Every mutation of one group's artifacts, in order. */
+  const exclusive = createGroupQueue()
 
   /** The gate every call passes: the one group gate (an administrator or the owner), an existing group. */
   const gate = (groupId: string, caller: CapCaller, action: string): Promise<Target> =>
     requireGroupAccess({ groups: deps.groups, logger }, groupId, caller, `image ${action}`)
 
-  async function writeImage(group: Target, image: GroupImage | null): Promise<void> {
-    const { image: _old, ...rest } = group.config
-    await deps.groups.upsert({
-      ...group,
-      config: image === null ? rest : { ...rest, image },
+  /**
+   * Put `image` on the group AS IT IS NOW. Cutting a picture takes a while, so the group is read
+   * and judged again in its own queue: a change that crossed it stays, and a group that was deleted
+   * or handed over since is refused like at the door.
+   */
+  const writeImage = (
+    groupId: string,
+    image: GroupImage | null,
+    caller: CapCaller,
+    action: string,
+  ): Promise<void> =>
+    deps.writes(groupId, async () => {
+      const group = await gate(groupId, caller, action)
+      const { image: _old, ...rest } = group.config
+      await deps.groups.upsert({
+        ...group,
+        config: image === null ? rest : { ...rest, image },
+      })
     })
+
+  /** After a refused write: the artifacts are what the group holds now, none when it is gone. */
+  async function takeBack(groupId: string): Promise<void> {
+    try {
+      const group = await deps.groups.getById(groupId)
+      const ids = group === null ? [] : [...idsOf(groupImageOf(group))]
+      await artifacts.setOwned({ owner: groupImageOwner(groupId), ids })
+    } catch (err: unknown) {
+      logger.warn('the artifacts of a refused group image were not removed', {
+        meta: { groupId, error: errMsg(err) },
+      })
+    }
   }
 
   /** Cut `crop` from the original, keep the original and the new square, write the config, drop the rest. */
@@ -140,6 +162,8 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
     group: Target,
     originalId: string,
     crop: GroupImageCrop,
+    caller: CapCaller,
+    action: string,
   ): Promise<GroupImageSetResult> {
     const owner = groupImageOwner(group.id)
     const row = await artifacts.describe({ id: originalId })
@@ -171,7 +195,12 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
       })
       return refused('unknown-source')
     }
-    await writeImage(group, image)
+    try {
+      await writeImage(group.id, image, caller, action)
+    } catch (err: unknown) {
+      await takeBack(group.id)
+      throw err
+    }
     await artifacts.setOwned({ owner, ids: [...idsOf(image)] })
     return { ok: true, image }
   }
@@ -209,7 +238,7 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
     setImage: (groupId, artifactId, crop, caller) =>
       exclusive(groupId, async () => {
         const group = await gate(groupId, caller, 'set')
-        return applyCrop(group, artifactId, crop)
+        return applyCrop(group, artifactId, crop, caller, 'set')
       }),
 
     setCrop: (groupId, crop, caller) =>
@@ -217,13 +246,12 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
         const group = await gate(groupId, caller, 'crop')
         const current = groupImageOf(group)
         if (current === null) return refused('no-image')
-        return applyCrop(group, current.original.artifactId, crop)
+        return applyCrop(group, current.original.artifactId, crop, caller, 'crop')
       }),
 
     clear: (groupId, caller) =>
       exclusive(groupId, async () => {
-        const group = await gate(groupId, caller, 'clear')
-        await writeImage(group, null)
+        await writeImage(groupId, null, caller, 'clear')
         await artifacts.setOwned({ owner: groupImageOwner(groupId), ids: [] })
         return { ok: true, image: null }
       }),

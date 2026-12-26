@@ -7,12 +7,16 @@
  */
 import {
   assertInstanceUnused,
+  type CapCaller,
   fieldUserFinder,
   type IIntegrationInstancesProvider,
+  InstanceInUseError,
   type InstanceUserFinder,
+  type IScopedLogger,
   type IntegrationInstanceLink,
 } from '@dominevo/types'
-import { requireOwnInstance } from './instance-ownership.js'
+import { trpcUserError } from '../../api/trpc/user-error.js'
+import { requireOwnInstance, restrictedCallerOf } from './instance-ownership.js'
 import { isIntegrationInstancesProvider } from './integration-instances-provider.js'
 
 export const INTEGRATION_INSTANCES_CAP = 'integration-instances'
@@ -81,6 +85,12 @@ export class InstanceLinksIndex {
   }
 }
 
+/** Who asks for a delete: a person is told that the row is in use, only an administrator by what. */
+export interface DeleteAsker {
+  readonly caller?: CapCaller
+  readonly logger?: IScopedLogger
+}
+
 /**
  * Refuse while a declared link names instance `id` of `provider`. The target's function caps and
  * kind come from its own `describe().kinds`; a provider with no kinds is no link target. A
@@ -90,6 +100,7 @@ export async function assertInstanceDeletable(
   provider: IIntegrationInstancesProvider,
   index: InstanceLinksIndex,
   id: string,
+  asked: DeleteAsker = {},
 ): Promise<void> {
   const instance = await provider.getInstance({ id })
   const description = await provider.describe()
@@ -100,7 +111,20 @@ export async function assertInstanceDeletable(
   // mail sender): every one of them is asked.
   const caps = [kind.functionCap, ...(kind.alsoServes ?? [])]
   const finders = await Promise.all(caps.map((cap) => index.findersFor(cap, names)))
-  await assertInstanceUnused(id, finders.flat())
+  try {
+    await assertInstanceUnused(id, finders.flat())
+  } catch (err: unknown) {
+    if (!(err instanceof InstanceInUseError) || restrictedCallerOf({ ...asked, id }) === undefined) throw err
+    asked.logger?.warn('delete refused: the instance is in use', {
+      meta: { phase: 'delete', id, by: asked.caller?.userId ?? null, users: err.users },
+    })
+    throw trpcUserError(
+      'PRECONDITION_FAILED',
+      'system.instance-in-use',
+      undefined,
+      'This is still in use, so it was not deleted. Ask an administrator what uses it.',
+    )
+  }
 }
 
 /** `provider` with a `deleteInstance` that refuses while a declared link names the instance. */
@@ -111,7 +135,7 @@ export function guardInstanceDeletes(
   const guarded: IIntegrationInstancesProvider['deleteInstance'] = async (input) => {
     // The refusal below names the rows that use this one: a person learns that of their own row only.
     await requireOwnInstance(provider, input, { action: 'delete' })
-    await assertInstanceDeletable(provider, index, input.id)
+    await assertInstanceDeletable(provider, index, input.id, input)
     return provider.deleteInstance(input)
   }
   return new Proxy(provider, {

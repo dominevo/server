@@ -28,6 +28,7 @@ import { createGroupDeviceHook } from './group-device-hook.js'
 import { ownerStandingFrom } from './group-owner-standing.js'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
+import { createGroupQueue } from './group-queue.js'
 import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from './group-magic-code.js'
 import { createGroupDoor, releaseImageOnDelete } from './group-instances.js'
 import { withGroupLook } from './group-look-instances.js'
@@ -46,7 +47,7 @@ import {
 import { readMemberKinds } from './member-kinds.js'
 import { memberKindsSource } from './member-kinds-source.js'
 import { MemberLedger } from './member-ledger.js'
-import { createOwnGroups, registeredGroupDoor } from './own-groups.js'
+import { createOwnGroups, ownGroupLimits, registeredGroupDoor } from './own-groups.js'
 
 export class CoreNotifierAddon extends BaseAddon {
   readonly id: string = NOTIFIER_GROUP_ADDON_ID
@@ -108,8 +109,10 @@ export class CoreNotifierAddon extends BaseAddon {
       now: () => Date.now(),
       logger,
     })
+    const writes = createGroupQueue()
     const images = createGroupImageService({
       groups: store,
+      writes,
       // One person's URL fetches: a burst of 5, then one every 10 s.
       importLimiter: new GroupSendLimiter({ burst: 5, refillMs: 10_000 }),
       artifacts: {
@@ -134,6 +137,7 @@ export class CoreNotifierAddon extends BaseAddon {
       own: createOwnGroups({
         groups: store,
         door: () => registeredGroupDoor(this.ctx.kernel.capabilityRegistry),
+        limits: ownGroupLimits(),
         logger,
       }),
       artifacts: {
@@ -179,6 +183,7 @@ export class CoreNotifierAddon extends BaseAddon {
     const ownInstances = createGroupDoor({
       records,
       store,
+      writes,
       logger,
       breakGlassAdmin: breakGlassAdminFrom(api),
       isAdministrator,
@@ -218,7 +223,7 @@ export class CoreNotifierAddon extends BaseAddon {
         { capability: notificationGroupsCapability, provider: groups },
         {
           capability: deviceRemovalHookCapability,
-          provider: createGroupDeviceHook({ groups: store, logger }),
+          provider: createGroupDeviceHook({ groups: store, writes, logger }),
         },
       ],
     }

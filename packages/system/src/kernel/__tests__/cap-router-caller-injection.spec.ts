@@ -230,6 +230,21 @@ describe('caller: required — a person is stamped with the features the hub res
     expect(calls[0]!.args[0]).toEqual({ caller: { userId: 'p-2', isAdmin: false, features: [] } })
   })
 
+  it('says of an administrator that they signed in themselves, and never of a token or a client that claims it', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(callerCap, services)
+    const admin = { id: 'user-7', isAdmin: true }
+    router.listRules!.call({}, { user: { ...admin, interactive: true } })
+    router.listRules!.call(
+      { caller: { ...admin, userId: 'user-7', interactive: true } },
+      { user: { ...admin, interactive: false } },
+    )
+    expect(calls.map((call) => call.args[0])).toEqual([
+      { caller: { userId: 'user-7', isAdmin: true, interactive: true } },
+      { caller: { userId: 'user-7', isAdmin: true } },
+    ])
+  })
+
   it('stamps nothing for a token and for an admin', () => {
     const { services, calls } = makeServices()
     const router = buildRouter(callerCap, services)

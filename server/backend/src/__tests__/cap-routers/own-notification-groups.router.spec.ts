@@ -15,6 +15,7 @@ import {
   type IIntegrationInstancesProvider,
   type IScopedLogger,
   integrationInstancesCapability,
+  type ListedFieldRow,
   type NotificationTargetRef,
   NotificationTargetStore,
   OWN_GROUP_MEMBERS_MAX,
@@ -25,6 +26,8 @@ import {
   groupRecordKinds,
   groupTargetKind,
 } from '../../../../../packages/system/src/builtins/core-notifier/group-descriptor.js'
+import { createGroupQueue } from '../../../../../packages/system/src/builtins/core-notifier/group-queue.js'
+import { GroupSendLimiter } from '../../../../../packages/system/src/builtins/core-notifier/group-send-limiter.js'
 import { createGroupDoor } from '../../../../../packages/system/src/builtins/core-notifier/group-instances.js'
 import { withGroupLook } from '../../../../../packages/system/src/builtins/core-notifier/group-look-instances.js'
 import {
@@ -104,12 +107,44 @@ function notifier(id: string, ownerUserId?: string): NotificationTargetRef {
   }
 }
 
+/** Another addon whose rows may name a group. */
+function linkerOf(rows: readonly ListedFieldRow[]): IIntegrationInstancesProvider {
+  return {
+    describe: async () => ({
+      role: 'services',
+      instanceMode: 'multiple',
+      kind: 'rule',
+      canTest: false,
+      kinds: [{ id: 'rule', label: 'Rule', functionCap: 'other' }],
+      links: [{ kind: 'rule', field: 'group', to: { cap: 'notification-output' } }],
+    }),
+    instanceFormSchema: async () => ({ sections: [] }),
+    listInstances: async () =>
+      rows.map((row) => ({
+        id: row.id,
+        name: row.name ?? row.id,
+        kind: 'rule',
+        configured: true,
+        formValues: { ...row.formValues },
+      })),
+    getInstance: async () => null,
+    createInstance: async () => ({ id: 'l' }),
+    updateInstance: async () => ({ ok: true }),
+    setInstanceEnabled: async () => ({ ok: true }),
+    deleteInstance: async () => ({ ok: true }),
+  }
+}
+
+const FREELY = new GroupSendLimiter({ burst: 1_000_000, refillMs: 1 })
+
 interface World {
   readonly router: CreateCallerCapableRouter
   readonly store: NotificationTargetStore
   readonly registry: IntegrationRegistry
   /** The registered administrators' door of the same groups. */
   readonly door: IIntegrationInstancesProvider
+  /** Rows of another addon that name a group. */
+  readonly links: ListedFieldRow[]
 }
 
 async function makeWorld(): Promise<World> {
@@ -136,6 +171,7 @@ async function makeWorld(): Promise<World> {
     createGroupDoor({
       records,
       store,
+      writes: createGroupQueue(),
       logger: logger(),
       breakGlassAdmin: async () => 'root',
       isAdministrator: async (userId) => userId === 'root',
@@ -151,9 +187,11 @@ async function makeWorld(): Promise<World> {
       logger: logger(),
     },
   )
+  const links: ListedFieldRow[] = []
+  const holders = () => [{ addonId: 'linker', provider: linkerOf(links) }]
   const door = withInstanceLifecycle(
     ADDON,
-    guardInstanceDeletes(own, new InstanceLinksIndex(() => [])),
+    guardInstanceDeletes(own, new InstanceLinksIndex(holders)),
     {
       logger: logger(),
       integrations: () => registry,
@@ -163,7 +201,7 @@ async function makeWorld(): Promise<World> {
       }),
       eventBus: { emit: vi.fn() },
       providerFor: () => null,
-      holders: () => [],
+      holders,
       manifestRole: () => undefined,
     },
   )
@@ -173,6 +211,9 @@ async function makeWorld(): Promise<World> {
   const provider = createOwnGroups({
     groups: store,
     door: () => registeredGroupDoor(capabilities),
+    // How often a person may ask is the subject of `own-groups.spec.ts`.
+    limits: { read: FREELY, write: FREELY },
+    now: () => 0,
     logger: logger(),
   })
   return {
@@ -180,6 +221,7 @@ async function makeWorld(): Promise<World> {
     store,
     registry,
     door,
+    links,
   }
 }
 
@@ -301,6 +343,10 @@ describe('own notification groups through the router', () => {
         deviceScopeLookup: lookup,
       },
     ],
+    [
+      'a token of an administrator, whatever it may do',
+      makeCtx('admin', { id: 'ann', interactive: false }),
+    ],
     ['a device credential', credential('ann', { deviceBinding: 7 })],
     [
       'a share link',
@@ -395,6 +441,55 @@ describe('own notification groups through the router', () => {
       await invokeProcedure(world.router, 'updateOwn', ROOT, { groupId: 'g-none', settings: {} }),
     )
     expect((await world.store.getById(house))?.config['personal']).not.toBe(true)
+  })
+
+  it('somebody who is no administrator any more keeps their personal groups, not the house ones', async () => {
+    const world = await makeWorld()
+    // Made while they were an administrator: unmarked, and holding other people's notifiers.
+    const { id: house } = await world.door.createInstance({
+      name: 'House',
+      kind: 'group',
+      values: { ownerUserId: 'root', members: membersOf('bob-phone', 'house-speaker') },
+      caller: { userId: 'root', isAdmin: true },
+    })
+    const demoted = person('root')
+    const own = await create(world, demoted, { name: 'Mine', settings: {} })
+    const before = await stateOf(world)
+    expect(await invokeProcedure(world.router, 'listOwn', demoted, {})).toMatchObject({
+      ok: true,
+      value: { groups: [{ id: own }] },
+    })
+    for (const method of ['updateOwn', 'deleteOwn'] as const) {
+      expect(await invokeProcedure(world.router, method, demoted, inputFor(method, house))).toEqual(
+        await invokeProcedure(world.router, method, demoted, inputFor(method, 'g-none')),
+      )
+    }
+    expect(await stateOf(world)).toEqual(before)
+  })
+
+  it("an administrator's personal group stays theirs after a save on the administrators' page", async () => {
+    const world = await makeWorld()
+    const id = await create(world, ROOT, { name: 'R', settings: {} })
+    await world.door.updateInstance({
+      id,
+      name: 'Renamed',
+      values: { glyph: 'car' },
+      caller: { userId: 'root', isAdmin: true },
+    })
+    expect(await invokeProcedure(world.router, 'listOwn', ROOT, {})).toMatchObject({
+      value: { groups: [{ id, name: 'Renamed' }] },
+    })
+  })
+
+  it('a group something still uses is not deleted, and the person is not told by what', async () => {
+    const world = await makeWorld()
+    const id = await create(world, ANN, GOOD)
+    world.links.push({ id: 'l-1', name: 'Secret rule', formValues: { group: id } })
+    const before = await stateOf(world)
+    const answer = await invokeProcedure(world.router, 'deleteOwn', ANN, { groupId: id })
+    expect(answer).toMatchObject({ ok: false, message: expect.stringContaining('in use') })
+    expect(JSON.stringify(answer)).not.toMatch(/Secret rule|l-1/)
+    expect(await stateOf(world)).toEqual(before)
   })
 
   it.each([
