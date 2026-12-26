@@ -181,6 +181,7 @@ jobs:
             scripts/check-storage-write-target-enabled.ts \
             scripts/check-storage-location-mode-single-owner.ts \
             scripts/check-node-stream-route-single-owner.ts \
+            scripts/check-viewer-planes-device-gated.ts \
             scripts/check-registered-caps-declared.ts \
             scripts/check-device-scoped-wrapper-mounts.ts \
             scripts/check-cap-mount-codegen-agrees.ts \
