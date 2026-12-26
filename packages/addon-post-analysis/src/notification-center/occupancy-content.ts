@@ -67,6 +67,14 @@ const nounOf = (
 const stateWord = (texts: NcTextCatalog, occupied: boolean): string =>
   texts.text({ key: occupied ? 'occupancy.state.occupied' : 'occupancy.state.free' })
 
+/** Whether a text names the place already, however it is capitalised. */
+export const saysPlace = (text: string, place: string, locale: string): boolean =>
+  text.toLocaleLowerCase(locale).includes(place.toLocaleLowerCase(locale))
+
+/** `place` in front of the words: for a notification that says nowhere else where it is. */
+const placed = (place: string, words: string): string =>
+  place === '' ? words : `${place}${SEPARATOR}${words}`
+
 /** How long the state that ended had lasted, or `undefined` when that is not known. */
 function heldMs({ atMs, previousSinceMs }: OccupancyFacts): number | undefined {
   if (previousSinceMs === undefined || previousSinceMs >= atMs) return undefined
@@ -101,7 +109,7 @@ export function occupancyText(texts: NcTextCatalog, facts: OccupancyFacts, place
           key: occupied ? 'occupancy.wasFree' : 'occupancy.wasOccupied',
           vars: { elapsed: elapsedText(held) },
         })
-  return `${place === '' ? '' : `${place}${SEPARATOR}`}${counted}\n${state}`
+  return `${placed(place, counted)}\n${state}`
 }
 
 function countFigure(texts: NcTextCatalog, facts: OccupancyFacts): NotificationFigure {
@@ -165,14 +173,18 @@ function verdictFigure(
 }
 
 /** The changes one under the other. None when only the present one is known: the figures tell it. */
-function changesBlock(texts: NcTextCatalog, facts: OccupancyFacts): NotificationStepsBlock[] {
+function changesBlock(
+  texts: NcTextCatalog,
+  facts: OccupancyFacts,
+  place: string,
+): NotificationStepsBlock[] {
   const { recentChanges = [], className, atMs, timezone } = facts
   if (recentChanges.length < 2) return []
   const today = dayText(texts.language, atMs, timezone)
   return [
     {
       kind: 'steps',
-      title: texts.text({ key: 'occupancy.changes' }),
+      title: placed(place, texts.text({ key: 'occupancy.changes' })),
       steps: recentChanges.map((change) => {
         const day = dayText(texts.language, change.atMs, timezone)
         return {
@@ -187,12 +199,16 @@ function changesBlock(texts: NcTextCatalog, facts: OccupancyFacts): Notification
   ]
 }
 
-/** What the opened notification draws, or `undefined` when the words beside it say it all. */
+/**
+ * What the opened notification draws, or `undefined` when the words beside it say it all. `place`
+ * leads the first title: for words that do not say where.
+ */
 export function occupancyBlocks(
   texts: NcTextCatalog,
   facts: OccupancyFacts,
   verdict?: OccupancyVerdict,
   said: OccupancySaid = {},
+  place = '',
 ): NotificationBlock[] | undefined {
   const shown = said.verdict === true ? undefined : verdict
   const reason = shown?.reason?.trim().replace(/\.$/, '') ?? ''
@@ -203,15 +219,18 @@ export function occupancyBlocks(
     ...heldFigures(texts, facts),
     ...(shown === undefined ? [] : [verdictFigure(texts, shown, quotes ? reason : undefined)]),
   ]
-  const changes = changesBlock(texts, facts)
+  const changes = changesBlock(texts, facts, figures.length === 0 ? place : '')
   if (figures.length === 0) return changes.length === 0 ? undefined : changes
   return [
     {
       kind: 'figures',
-      title: texts.text({
-        key: 'occupancy.figures.title',
-        vars: { time: hourText(facts.atMs, facts.timezone) },
-      }),
+      title: placed(
+        place,
+        texts.text({
+          key: 'occupancy.figures.title',
+          vars: { time: hourText(facts.atMs, facts.timezone) },
+        }),
+      ),
       figures,
     },
     ...(reason === '' || quotes

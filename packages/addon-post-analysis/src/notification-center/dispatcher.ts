@@ -134,7 +134,7 @@ import {
   type NcMediaAnchor,
   selfDatingKindOf,
 } from './media-anchor.js'
-import { occupancyHeadline, occupancyText } from './occupancy-content.js'
+import { occupancyHeadline, occupancyText, saysPlace } from './occupancy-content.js'
 import {
   type OccupancyBoxes,
   occupancyBoxesAt,
@@ -359,6 +359,8 @@ export interface NcBuiltNotification {
   /** Resolved once, here, and reused by the prompt so the model and the
    *  recipient are told the camera is called the same thing. */
   readonly deviceName: string
+  /** Where an occupancy change is: the zone or the camera. Absent on any other row. */
+  readonly occupancyPlace?: string
   /**
    * A grouped row's tiles (D692 §6.2 item 9), resolved ONCE here and shared: the mosaic was
    * composed from exactly these stills, and the confirm gate and the AI analyst judge exactly
@@ -382,6 +384,7 @@ interface NcRowTexts {
   readonly subject: NcOutboxEntry['payload']['subject']
   readonly systemEvent: NcOutboxEntry['payload']['subject']['systemEvent']
   readonly deviceName: string
+  readonly occupancyPlace: string
   readonly title: string
   readonly body: string
   readonly renderBody: (aiText: string) => string
@@ -1571,7 +1574,9 @@ export class NcDispatcher {
       logger: this.deps.logger,
       texts: this.texts,
       narration,
+      title: worded.title ?? '',
       body: worded.body,
+      ...(built.occupancyPlace === undefined ? {} : { place: built.occupancyPlace }),
       debug: debugRows,
       ...(timezone === undefined ? {} : { timezone }),
     })
@@ -3372,7 +3377,16 @@ export class NcDispatcher {
       return ncSentenceCaseBody(composeRuleAiBody({ aiText, body: marked, templateNamesAi }))
     }
     const body = renderBody('')
-    return { entry, subject, systemEvent, deviceName, title, body, renderBody }
+    return {
+      entry,
+      subject,
+      systemEvent,
+      deviceName,
+      occupancyPlace: occupancyPlaceOf(entry, deviceName, zoneLabels),
+      title,
+      body,
+      renderBody,
+    }
   }
 
   /** The title and body a folded member row would have been sent with. */
@@ -3400,7 +3414,8 @@ export class NcDispatcher {
     const raise = raiseOf(authored)
     if (raise !== undefined) return this.buildRaised(authored, raise, target)
     const texts = await this.rowTexts(authored, cycleFacts)
-    const { entry, subject, systemEvent, deviceName, title, body, renderBody } = texts
+    const { entry, subject, systemEvent, deviceName, occupancyPlace, title, body, renderBody } =
+      texts
     this.warnDeprecatedVars(entry)
     this.warnCycleSummaryDropped(entry)
     const resolved = await this.resolveAttachments(entry)
@@ -3550,6 +3565,7 @@ export class NcDispatcher {
       ],
       ...(debugStill !== null ? { debugStill: debugStill.attachment } : {}),
       deviceName,
+      ...(occupancyPlace === '' ? {} : { occupancyPlace }),
       grouped: resolved.grouped,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
       ...(reviewSource !== undefined ? { reviewSource } : {}),
@@ -5559,13 +5575,7 @@ export function buildTemplateVars(
   const locale = texts.language
   const cameraName = deviceName.toLocaleLowerCase(locale)
   const zonesLower = zoneLabels.map((z) => z.toLocaleLowerCase(locale))
-  const occupancyPlace =
-    occupancy === undefined
-      ? ''
-      : ncTitlePlace(
-          deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName,
-          occupancy.zone ?? zoneLabels[0],
-        )
+  const occupancyPlace = occupancyPlaceOf(entry, deviceName, zoneLabels)
   const vars: Readonly<Record<string, string>> = {
     device: cameraName,
     // `subject.className` is a REQUIRED field even on a plain system event,
@@ -5751,14 +5761,27 @@ export function buildTemplateVars(
     ...deviceLabelParam(systemEvent, texts.language, deviceName),
   }
   if (occupancy === undefined || occupancyPlace === '') return vars
-  // A title somebody worded may not say where it is: then the summary does.
-  const title = renderRowTitle(texts, entry, vars).toLocaleLowerCase(locale)
-  return title.includes(occupancyPlace.toLocaleLowerCase(locale))
+  // A title somebody worded may not say where it is: then the summary does. Among other words of the
+  // author it is only the summary: they say the place where they want it.
+  const alone = bodyOverContent(texts, entry, bodyKeyFor(texts, entry)) === 'list'
+  return !alone || saysPlace(renderRowTitle(texts, entry, vars), occupancyPlace, locale)
     ? vars
     : {
         ...vars,
         occupancySummary: occupancyText(texts, occupancyFacts(occupancy, subject), occupancyPlace),
       }
+}
+
+/** Where an occupancy change is, as its title names it: the zone, else the camera, else nothing. */
+function occupancyPlaceOf(
+  { payload }: NcOutboxEntry,
+  deviceName: string,
+  zoneLabels: readonly string[],
+): string {
+  const { occupancy } = payload.subject
+  if (occupancy === undefined) return ''
+  const camera = deviceName === NC_DEVICELESS_CAMERA_NAME ? '' : deviceName
+  return ncTitlePlace(camera, occupancy.zone ?? zoneLabels[0])
 }
 
 /**

@@ -229,6 +229,14 @@ describe('the row of a finished window', () => {
     expect(payloadOf({ ...unwatched, unwatched: false, template })?.template?.body).toBe('Seen: 0')
   })
 
+  it('claims no count, in the words of an author, when the detections could not be read', () => {
+    const payload = payloadOf({
+      detectionsRead: false,
+      template: { body: '[{{detections}}|{{detectionSummary}}|{{count_person}}]' },
+    })
+    expect(payload?.template?.body).toBe('[||]')
+  })
+
   it('has no drawing for a quiet window', () => {
     const payload = payloadOf({ detections: countDetections({ tracks: [] }), moments: [] })
     expect(payload).not.toHaveProperty('content')

@@ -185,7 +185,10 @@ export function timelapseTemplateVars(
     // title, body and preview text alike. `detectionSummary` is a COMPOSITE:
     // built from the class fragments and the language's own conjunction, then
     // injected here as a plain string.
-    ...detectionTemplateVars(input.texts, input.detections ?? NO_DETECTIONS),
+    // A failed read has no count, not a count of 0 (D393): what came back before it is a part.
+    ...(input.detectionsRead === false
+      ? { detections: '', detectionSummary: '' }
+      : detectionTemplateVars(input.texts, input.detections ?? NO_DETECTIONS)),
     ...(input.unwatched === true ? { detections: '' } : {}),
   }
 }

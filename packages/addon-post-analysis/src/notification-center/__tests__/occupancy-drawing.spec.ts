@@ -187,13 +187,37 @@ describe('where it is', () => {
     expect(sent.title).toBe('Attenzione')
     expect(sent.body).toBe('Posto auto \u00B7 2 veicoli su 3, prima 1\nEra libero da 3 h 20 min')
     expect(sent.closed?.body).toBe(sent.body)
+    expect(sent.drawn).toContain('Posto auto \u00B7 Alle')
     for (const title of ['Stato: {{scope}}', 'Il posto auto cambia', '{{headline}}!']) {
-      expect((await send(titled(title))).body).toMatch(/^2 veicoli su 3/)
+      const told = await send(titled(title))
+      expect(told.body).toMatch(/^2 veicoli su 3/)
+      expect(told.drawn).not.toContain('Posto auto')
     }
   })
 
+  it('is said once: words of the author that name it keep it out of the summary and the drawing', async () => {
+    const worded = (body: string): NcOutboxEntry => row({ template: { title: 'Attenzione', body } })
+    const summary = await send(worded('{{scope}}: {{occupancySummary}}'))
+    expect(summary.body).toMatch(/^Posto auto: 2 veicoli su 3/)
+    expect((await send(worded('{{scope}} cambia'))).drawn).not.toContain('Posto auto')
+    expect((await send(worded('Qualcosa cambia'))).drawn).toContain('Posto auto \u00B7 Alle')
+    // Nothing left for the figures: the list of the changes says it.
+    const { subject } = row().payload
+    const { previousSinceMs: _since, ...rest } = TAKEN
+    const recentChanges = [AT, AT - 60_000].map((atMs) => ({ atMs, occupied: true, count: 2 }))
+    const changes = await send(
+      row({
+        template: { title: 'Attenzione', body: 'Sono {{count}}' },
+        subject: { ...subject, occupancy: { ...rest, recentChanges } },
+      }),
+    )
+    expect(changes.drawn).toContain('Posto auto \u00B7 Ultimi cambi')
+  })
+
   it('is the camera for a rule that watches no zone', async () => {
-    expect((await send(titled('Attenzione', ''))).body).toMatch(/^Garden \u00B7 2 veicoli/)
+    const sent = await send(titled('Attenzione', ''))
+    expect(sent.body).toMatch(/^Garden \u00B7 2 veicoli/)
+    expect(sent.drawn).toContain('Garden \u00B7 Alle')
     expect((await send(titled('Da {{device}}', ''))).body).toMatch(/^2 veicoli/)
   })
 })
