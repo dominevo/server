@@ -167,6 +167,8 @@ export function homeassistantTargetKind(addonId: string): TargetKind {
       clickUrl: true,
       sound: true,
       ttl: true,
+      // No limit is documented (https://companion.home-assistant.io/docs/notifications/notifications-basic/):
+      // this one is ours, under the 4 KB of a push.
       bodyMaxLen: 3500,
     },
   }

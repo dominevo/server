@@ -21,6 +21,7 @@ import {
 } from '../capabilities/notification-output.cap.js'
 import { NcScheduleSchema } from '../capabilities/notification-rules.cap.js'
 import type { Notification } from '../interfaces/notification.js'
+import { writeNotificationBlocks } from '../schemas/notification-blocks-text.js'
 import type { TimeSite } from '../time/time-spec.js'
 import {
   FACE_DEFAULT_COLOR,
@@ -334,12 +335,16 @@ export function shapeForMember(member: GroupMember, notification: Notification):
     member.templates?.body !== undefined
       ? renderMemberTemplate(member.templates.body, notification)
       : notification.body
-  const { attachments, actions, sound, clickUrl, closed, ...rest } = notification
+  const { attachments, actions, sound, clickUrl, closed, blocks, ...rest } = notification
   const closedOwn = closedForMember(member, closed, keep('title'), keep('body'))
   return {
     ...rest,
     ...(closedOwn === undefined ? {} : { closed: closedOwn }),
     body: keep('body') ? body : '',
+    // A body the member's own template wrote is a written one.
+    ...(keep('body') && blocks !== undefined
+      ? { blocks: member.templates?.body === undefined ? blocks : { ...blocks, body: 'own' } }
+      : {}),
     ...(keep('title') && title !== undefined ? { title } : { title: undefined }),
     priority: keep('priority') ? notification.priority : 3,
     ...(keep('attachments') && attachments !== undefined ? { attachments } : {}),
@@ -355,14 +360,25 @@ export function shapeForMember(member: GroupMember, notification: Notification):
  * notification center from stripping a field before the group sees it; a member gets its own limits.
  */
 export function clampToCaps(notification: Notification, caps: TargetKindCaps): Notification {
-  const { attachments, actions, sound, clickUrl, level, ...rest } = notification
+  const { attachments, actions, sound, clickUrl, level, blocks, ...rest } = notification
+  const bodyDelivered = caps.text?.body !== false
+  // Blocks nobody wrote a body for are cut at a whole row; a member's notifier says them again its own way.
+  const body =
+    blocks?.body === 'said'
+      ? writeNotificationBlocks(blocks.blocks, {
+          max: caps.bodyMaxLen,
+          left: blocks.left,
+          more: blocks.more,
+        }).text
+      : notification.body.slice(0, caps.bodyMaxLen)
   const kept = (attachments ?? [])
     .filter((attachment) => caps.attachments.mediaTypes.includes(attachment.mediaType))
     .slice(0, caps.attachments.max)
   const buttons = (actions ?? []).slice(0, caps.actions)
   return {
     ...rest,
-    body: caps.text?.body === false ? '' : notification.body.slice(0, caps.bodyMaxLen),
+    body: bodyDelivered ? body : '',
+    ...(bodyDelivered && blocks !== undefined ? { blocks } : {}),
     ...(caps.text?.title === false || notification.title === undefined
       ? { title: undefined }
       : { title: notification.title }),

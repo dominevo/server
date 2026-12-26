@@ -214,6 +214,7 @@ export function gotifyDescriptor(): TargetKind {
       clickUrl: true,
       sound: false,
       ttl: false,
+      // Gotify documents no limit (https://gotify.net/docs/): this one is ours.
       bodyMaxLen: 4096,
     },
   }

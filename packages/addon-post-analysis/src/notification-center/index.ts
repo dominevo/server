@@ -460,7 +460,7 @@ import { NcContentAnswersStore } from './content-answers-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
 import { NcAudienceGate } from './audience/audience-gate.js'
 import { mayReadRow } from './audience/concerns.js'
-import { closedMoreWords, drawnContent, moreRowsWords } from './drawn-content.js'
+import { closedMoreWords, drawnContent, moreRowsText } from './drawn-content.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { NcRaisedFaces } from './raise/raised-face.js'
@@ -1744,7 +1744,7 @@ export class NotificationCenter implements NcEventConsumer {
               unreadable: deps.dispatcher.unreadableTargetHolders?.() ?? [],
             }),
             language: () => this.texts.language,
-            more: (left) => moreRowsWords(this.texts)(left),
+            more: () => moreRowsText(this.texts),
             closedMore: (left) => closedMoreWords(this.texts)(left),
             describeArtifact: deps.raise.describeArtifact,
             addonState: raiseAddonState,

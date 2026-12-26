@@ -272,6 +272,33 @@ describe('blocks on raise (planning#1607)', () => {
     expect(sent?.body.split('\n')).toHaveLength(5)
   })
 
+  it('travel to the notifier, which says them its own way when nobody wrote a body (planning#1614)', async () => {
+    const said = makeAskWorld()
+    await raise(said, { body: '', blocks: LONG })
+    const carried = { blocks: LONG, left: 0, more: 'and {{count}} more' }
+    expect((await sendOf(said))?.blocks).toEqual({ ...carried, body: 'said' })
+    const own = makeAskWorld()
+    await raise(own, { body: 'Buy five batteries', blocks: LONG })
+    expect(await sendOf(own)).toMatchObject({
+      body: 'Buy five batteries',
+      blocks: { ...carried, body: 'own' },
+    })
+  })
+
+  it('weigh on the allowance of the addon while they wait', async () => {
+    const world = makeAskWorld()
+    await raise(world, { body: '', blocks: LONG })
+    const entry = JSON.stringify({
+      blocks: LONG,
+      left: 0,
+      more: 'and {{count}} more',
+      body: 'said',
+    })
+    expect(world.outbox.raisedPendingContentBytes(raiseRuleId(ASK_ADDON))).toBeGreaterThan(
+      entry.length + 100,
+    )
+  })
+
   it('leave a body the addon wrote alone, unless it says it is the list again', async () => {
     const own = makeAskWorld()
     await raise(own, { body: 'Buy five batteries', blocks: LONG })

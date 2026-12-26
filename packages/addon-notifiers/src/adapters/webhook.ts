@@ -14,6 +14,7 @@
  */
 import type {
   ConfigUISchema,
+  CarriedBlocks,
   NotificationFormat,
   PreparedAction,
   PreparedAttachment,
@@ -167,6 +168,10 @@ interface WebhookAttachment {
 interface WebhookPayload {
   readonly title?: string
   readonly body: string
+  /** The list of the message as it was sent; `body` says it too, unless the sender wrote a body. */
+  readonly blocks?: CarriedBlocks['blocks']
+  /** The rows a very long list lost before it was sent; absent = none. */
+  readonly blocksRowsLeftOut?: number
   readonly format: NotificationFormat
   /** Canonical 1..5 ordinal (from the resolved level). `null` when unresolved. */
   readonly priority: number | null
@@ -198,10 +203,21 @@ function urlAttachments(attachments: readonly PreparedAttachment[]): WebhookAtta
   return out
 }
 
+function blocksField({
+  blocks,
+}: PreparedNotification): Pick<WebhookPayload, 'blocks' | 'blocksRowsLeftOut'> {
+  if (blocks === undefined) return {}
+  return {
+    blocks: blocks.blocks,
+    ...(blocks.left > 0 ? { blocksRowsLeftOut: blocks.left } : {}),
+  }
+}
+
 function toPayload(prepared: PreparedNotification): WebhookPayload {
   return {
     ...(prepared.title !== undefined ? { title: prepared.title } : {}),
     body: prepared.body,
+    ...blocksField(prepared),
     format: prepared.format,
     priority: prepared.level?.ordinal ?? null,
     level: prepared.level?.id ?? null,

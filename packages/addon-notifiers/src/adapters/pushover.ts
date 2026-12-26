@@ -120,6 +120,7 @@ function descriptor(): TargetKind {
       clickUrl: true,
       sound: true,
       ttl: true,
+      // "currently limited to 1024 UTF-8 characters", the title apart: https://pushover.net/api
       bodyMaxLen: 1024,
     },
     configSchema: {

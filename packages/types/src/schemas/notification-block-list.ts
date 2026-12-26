@@ -10,11 +10,13 @@
  */
 import { z } from 'zod'
 import type {
+  BlockWithin,
   ClosedBlock,
   ClosedRow,
   DrawnBlock,
   NotificationBlockKind,
-  SpokenLine,
+  SaidRow,
+  SaidSection,
 } from './notification-block.js'
 import {
   addKnown,
@@ -23,7 +25,9 @@ import {
   cutText,
   PAGE_POINTS,
   pagedNode,
+  rowsLeftOut,
   tallestPage,
+  urgencyRankOf,
 } from './notification-block-pages.js'
 import {
   DRAWN_WIDTH,
@@ -513,20 +517,66 @@ export function drawListPart(
   }
 }
 
-function sayList(block: NotificationListBlock): readonly SpokenLine[] {
-  return block.sections.flatMap((section, at) => {
-    const count = section.count === undefined ? '' : ` (${section.count})`
-    const heading: readonly SpokenLine[] =
-      section.title === undefined ? [] : [{ text: `${section.title}${count}`, apart: at > 0 }]
-    return [
-      ...heading,
-      ...section.rows.map((row) => ({
-        text: `• ${[row.title, row.detail, row.value].filter((part) => part !== undefined).join(' · ')}`,
-        row: row.remark !== true,
-      })),
-    ]
-  })
+/** The dots of the tones where no theme is at hand (a mail): each reads on white and on black. */
+const MARKS: Readonly<Record<NotificationListTone, string>> = {
+  success: '#2E9E5B',
+  warning: '#C77700',
+  danger: '#E04B4B',
+  info: '#3B82F6',
+  muted: '#808080',
 }
+
+const urgencyField = ({ tone }: NotificationListRow): Pick<SaidRow, 'urgency'> =>
+  tone === 'danger' || tone === 'warning' ? { urgency: tone } : {}
+
+function sayRow(row: NotificationListRow): SaidRow {
+  const mark = row.color ?? (row.tone === undefined ? undefined : MARKS[row.tone])
+  return {
+    title: row.title,
+    ...(row.detail !== undefined ? { detail: row.detail } : {}),
+    ...(row.value !== undefined ? { value: row.value } : {}),
+    ...(mark !== undefined ? { mark } : {}),
+    ...urgencyField(row),
+    ...(row.remark === true ? { remark: true } : {}),
+  }
+}
+
+/** A section with no row is said by nobody, as it is drawn by nobody. */
+function sayList(block: NotificationListBlock): readonly SaidSection[] {
+  return block.sections
+    .filter(({ rows }) => rows.length > 0)
+    .map(({ title, count, rows }) => ({
+      ...(title === undefined
+        ? {}
+        : { heading: count === undefined ? title : `${title} (${count})` }),
+      rows: rows.map(sayRow),
+    }))
+}
+
+const rowLength = ({ title, detail = '', value = '', brief = '' }: NotificationListRow): number =>
+  title.length + detail.length + value.length + brief.length
+
+/** Rows go from the end, those of danger and warning last. */
+function listWithin(block: NotificationListBlock, max: number): BlockWithin<NotificationListBlock> {
+  const rows = block.sections.flatMap((section) => section.rows)
+  const kept = new Set<NotificationListRow>()
+  let used = 0
+  for (const row of rows.toSorted((a, b) => urgencyRank(a) - urgencyRank(b))) {
+    if (used + rowLength(row) > max) break
+    kept.add(row)
+    used += rowLength(row)
+  }
+  if (kept.size === rows.length) return { block, left: 0, used }
+  const sections = block.sections
+    .map((section) => ({ ...section, rows: section.rows.filter((row) => kept.has(row)) }))
+    .filter((section) => section.rows.length > 0)
+  return {
+    ...(sections.length > 0 ? { block: { ...block, sections } } : {}),
+    left: rowsLeftOut(rows.filter((row) => !kept.has(row))),
+    used,
+  }
+}
+const urgencyRank = (row: NotificationListRow): number => urgencyRankOf(urgencyField(row).urgency)
 
 /** A value that is an hour, or a span of hours, of which the closed line says where it begins. */
 const HOUR = /^[\u2013-]?\d{1,2}:\d{2}(?:\s?[ap]\.?m\b\.?)?/i
@@ -543,7 +593,7 @@ function closedRow(row: NotificationListRow, section: string | undefined): Close
     ...(hour !== undefined ? { before: hour } : value !== undefined ? { after: value } : {}),
     // A line its sender wrote stands alone: nothing is put before it or after it.
     ...(section === undefined || row.brief !== undefined ? {} : { section: headOf(section) }),
-    ...(row.tone === 'danger' || row.tone === 'warning' ? { urgency: row.tone } : {}),
+    ...urgencyField(row),
     ...(row.remark === true ? { remark: true } : {}),
   }
 }
@@ -569,5 +619,6 @@ export const notificationListBlockKind: NotificationBlockKind<NotificationListBl
   rows: rowsOf,
   draw: drawList,
   say: sayList,
+  within: listWithin,
   close: closeList,
 }

@@ -110,6 +110,7 @@ export function deliverableNotification(
     sound,
     clickUrl,
     body,
+    blocks,
     ...rest
   } = notification
   const titleFromBody =
@@ -121,6 +122,7 @@ export function deliverableNotification(
       // `body` is the one required field of the canonical message; a kind
       // that delivers none is handed an empty one.
       body: keepBody ? body : '',
+      ...(keepBody && blocks !== undefined ? { blocks } : {}),
       ...(keepTitle && title !== undefined ? { title } : {}),
       ...(keepAttachments && attachments !== undefined ? { attachments } : {}),
       ...(keepActions && actions !== undefined ? { actions } : {}),

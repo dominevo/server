@@ -830,6 +830,7 @@ export * from './schemas/notification-block.js'
 export * from './schemas/notification-block-list.js'
 export * from './schemas/notification-block-pages.js'
 export * from './schemas/notification-blocks.js'
+export * from './schemas/notification-blocks-text.js'
 export * from './schemas/notification-text-lines.js'
 export * from './notification/raise-drawn.js'
 export * from './schemas/notification-ask.js'
@@ -2709,10 +2710,12 @@ export {
 
 // ── Notification degrade engine (pure, capability-gated) ────────────
 export {
+  type BesideBody,
   type PreparedAction,
   type PreparedAttachment,
   type PreparedNotification,
   prepareNotification,
+  type PrepareOptions,
   type ResolvedLevel,
 } from './notification/degrade-engine.js'
 export {

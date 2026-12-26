@@ -41,7 +41,7 @@ import type {
 
 // ── Wire constants ──────────────────────────────────────────────────
 
-/** Discord message `content` hard limit. */
+/** "up to 2000 characters": https://docs.discord.com/developers/resources/webhook */
 const CONTENT_MAX_LEN = 2000
 /** Discord embed `description` hard limit. */
 const EMBED_DESCRIPTION_MAX_LEN = 4096
@@ -96,6 +96,7 @@ const DISCORD_CAPS: TargetKindCaps = {
     },
   ],
   format: ['text', 'markdown'],
+  listStyle: 'markdown',
   clickUrl: true,
   sound: false,
   ttl: false,

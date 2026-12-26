@@ -126,7 +126,7 @@ async function setup(
   const provider = createNotificationGroupsProvider({
     keepContent: async () => ({ ok: true }),
     moreWords: async () => ({
-      text: (left: number) => `and ${left} more`,
+      text: 'and {{count}} more',
       closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     ownerActive: async () => true,

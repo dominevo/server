@@ -317,6 +317,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One shared list says which capabilities tell where a device was
 - The hub words an alarm arm that armed nothing in the reader's language
 - A failed step of an action that is marked to continue is logged with its device
+- A list posted to a notification group reaches each notifier of the group in that notifier's own format
 
 ### Removed
 

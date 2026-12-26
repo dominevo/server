@@ -1,5 +1,6 @@
 import {
   type Attachment,
+  type CarriedBlocks,
   closedNotificationText,
   decideOpenTarget,
   NOTIFICATION_META_DELIVERY_ID,
@@ -18,6 +19,8 @@ export function groupPostNotification(
   image?: Attachment,
   /** Set when the hub worded the body from the post's blocks. */
   closed?: NotificationClosedLines,
+  /** The post's blocks, for the members that say them in their own format. */
+  blocks?: CarriedBlocks,
 ): Notification {
   // A group message has no hub destination of its own (the notifications app is not an `apps.listApps`
   // id): only a supplied link opens, as a url (planning#1441).
@@ -30,6 +33,7 @@ export function groupPostNotification(
     ...(message.title === undefined ? {} : { title: message.title }),
     body: message.body,
     ...(closed === undefined ? {} : { closed: closedNotificationText(message.title, closed) }),
+    ...(blocks === undefined ? {} : { blocks }),
     format: 'text',
     priority: message.priority ?? 3,
     ...(message.clickUrl === undefined ? {} : { clickUrl: message.clickUrl }),

@@ -23,6 +23,13 @@ import type {
   TargetKindLevel,
 } from '../capabilities/notification-output.cap.js'
 import type { NotificationCategory } from './category.js'
+import type { CarriedBlocks } from '../schemas/notification-blocks.js'
+import {
+  type BlocksTextLimit,
+  blocksTextFormat,
+  blocksTextStyle,
+  writeNotificationBlocks,
+} from '../schemas/notification-blocks-text.js'
 import { resolveFormat, transcodeBody } from './format-transcode.js'
 
 type Notification = z.infer<typeof NotificationSchema>
@@ -63,6 +70,10 @@ export type PreparedAction = NotificationAction
 
 export interface PreparedNotification {
   readonly body: string
+  /** The body as plain text, when `body` is the blocks of the message written as html. */
+  readonly plainBody?: string
+  /** The blocks of the message, for a kind that forwards them as data. */
+  readonly blocks?: CarriedBlocks
   readonly title?: string
   readonly format: NotificationFormat
   readonly level: ResolvedLevel | null
@@ -142,18 +153,71 @@ function splitBody(body: string, maxLen: number): string[] {
   return parts
 }
 
+/** What a kind sends in the same field as the body, or that changes which field it is. */
+export type BesideBody = Pick<PreparedNotification, 'title' | 'clickUrl' | 'attachments'>
+
+export interface PrepareOptions {
+  /**
+   * The room the blocks have, for a kind whose limit covers more than the body (a title line, a
+   * caption) or counts bytes. Absent = `caps.bodyMaxLen` characters.
+   */
+  readonly blocksLimit?: (beside: BesideBody) => BlocksTextLimit
+}
+
+interface PreparedBody extends Pick<PreparedNotification, 'format' | 'bodyParts' | 'plainBody'> {
+  readonly truncated: boolean
+}
+
+/** The body nobody wrote: the blocks, in the style and within the limit of the kind. */
+function saidBody(
+  caps: TargetKindCaps,
+  { blocks, left, more }: CarriedBlocks,
+  limit: BlocksTextLimit,
+): PreparedBody {
+  const style = blocksTextStyle(caps)
+  const format = blocksTextFormat(style)
+  const written = writeNotificationBlocks(blocks, {
+    ...limit,
+    style,
+    left,
+    more,
+    urgentFirst: style === 'text',
+  })
+  return {
+    format,
+    bodyParts: [written.text],
+    ...(format === 'html'
+      ? { plainBody: writeNotificationBlocks(blocks, { ...limit, left, more }).text }
+      : {}),
+    truncated: written.left > 0,
+  }
+}
+
+/** The body somebody wrote, transcoded and split. */
+function writtenBody(caps: TargetKindCaps, n: Notification, delivered: boolean): PreparedBody {
+  const format = resolveFormat(n.format, caps.format)
+  const bodyParts = splitBody(
+    delivered ? transcodeBody(n.body, n.format, format) : '',
+    caps.bodyMaxLen,
+  )
+  return { format, bodyParts, truncated: bodyParts.length > 1 }
+}
+
 /**
  * Prepare a canonical notification for one kind. Never throws — degradation is
  * always reported in `renderedAs`, never surfaced as an error.
  */
-export function prepareNotification(caps: TargetKindCaps, n: Notification): PreparedNotification {
+export function prepareNotification(
+  caps: TargetKindCaps,
+  n: Notification,
+  options: PrepareOptions = {},
+): PreparedNotification {
   const dropped: string[] = []
-
-  // ── Format ──────────────────────────────────────────────────────
-  const sourceFormat = n.format
-  const format = resolveFormat(sourceFormat, caps.format)
-  if (format !== sourceFormat) dropped.push('format')
-  const transcoded = transcodeBody(n.body, sourceFormat, format)
+  const bodyDelivered = caps.text?.body ?? true
+  const said = bodyDelivered && n.blocks?.body === 'said' ? n.blocks : undefined
+  if (said === undefined && resolveFormat(n.format, caps.format) !== n.format) {
+    dropped.push('format')
+  }
 
   // ── Level ───────────────────────────────────────────────────────
   const level = resolveLevel(caps.levels, n)
@@ -259,15 +323,17 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
   // A kind that declares it delivers no body (Alexa speaks a title) gets an
   // empty one; a kind that delivers no title gets none. Absent `caps.text` =
   // both, which is every kind declared before the field.
-  const bodyDelivered = caps.text?.body ?? true
   const titleDelivered = caps.text?.title ?? true
-  if (!bodyDelivered && transcoded.length > 0) dropped.push('body')
+  if (!bodyDelivered && n.body.length > 0) dropped.push('body')
   const title = titleDelivered ? n.title : undefined
   if (!titleDelivered && n.title !== undefined) dropped.push('title')
 
-  // ── Body overflow ───────────────────────────────────────────────
-  const bodyParts = splitBody(bodyDelivered ? transcoded : '', caps.bodyMaxLen)
-  const truncated = bodyParts.length > 1
+  // ── Body ────────────────────────────────────────────────────────
+  const beside: BesideBody = { ...(title !== undefined ? { title } : {}), clickUrl, attachments }
+  const { format, bodyParts, plainBody, truncated } =
+    said === undefined
+      ? writtenBody(caps, n, bodyDelivered)
+      : saidBody(caps, said, options.blocksLimit?.(beside) ?? { max: caps.bodyMaxLen })
 
   const renderedAs: RenderedAs = {
     level: level?.id ?? '',
@@ -280,6 +346,8 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
 
   return {
     body: bodyParts[0] ?? '',
+    ...(plainBody !== undefined ? { plainBody } : {}),
+    ...(bodyDelivered && n.blocks !== undefined ? { blocks: n.blocks } : {}),
     ...(title !== undefined ? { title } : {}),
     format,
     level,

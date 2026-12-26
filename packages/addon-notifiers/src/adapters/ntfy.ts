@@ -30,6 +30,11 @@ import type { HttpRequestPlan, HttpNotifierAdapter, TargetConfig } from './adapt
 
 const DEFAULT_SERVER_URL = 'https://ntfy.sh'
 const MAX_ACTIONS = 3
+/**
+ * "If a message is greater than the maximum message size (4,096 bytes) […] the ntfy server will […]
+ * send the message as an attachment file": https://docs.ntfy.sh/publish/
+ */
+const MESSAGE_MAX = 4096
 
 /**
  * One ntfy action button.
@@ -318,7 +323,7 @@ const ntfyDescriptor: TargetKind = {
     sound: false,
     // ntfy has no per-message TTL — only `X-Cache: no` (skip server caching).
     ttl: false,
-    bodyMaxLen: 4096,
+    bodyMaxLen: MESSAGE_MAX,
   },
 }
 
@@ -327,6 +332,7 @@ const ntfyDescriptor: TargetKind = {
 export const ntfyAdapter: HttpNotifierAdapter = {
   descriptor: ntfyDescriptor,
   // The topic is itself a secret; the server is where token/user/pass go.
+  blocksLimit: () => ({ max: MESSAGE_MAX, unit: 'bytes' }),
   destinationKeys: ['serverUrl'],
   buildRequest(config, prepared) {
     // Prefer the JSON-to-root form (URL attachment); only a bytes-only

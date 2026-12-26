@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An alarm notification sent where no unlocked phone can be asked for offers a mode change only while the alarm is disarmed; Disarm stays (#1550)
+### Changed
+
+- A list sent without a text of its own arrives as a table by email, with bold section titles on Telegram, Discord and WhatsApp, and as plain text with failed and urgent rows first on Pushover, ntfy, Gotify and Zentik; a long one ends with the number of rows left out. A webhook also gets the list as data
 
 ## [0.1.13] - 2026-12-25
 

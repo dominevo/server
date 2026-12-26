@@ -40,6 +40,7 @@ import {
   type NcHistoryAttachment,
   type NcLiveOmittedReason,
   NOTIFIER_GROUP_KIND,
+  type CarriedBlocks,
   closedNotificationText,
   type ClosedNotificationText,
   type NotificationAction,
@@ -433,6 +434,8 @@ export interface NcNotificationInput {
   readonly content?: string
   /** What a phone that draws the content shows while the notification is closed (planning#1607). */
   readonly closed?: ClosedNotificationText
+  /** The blocks of a raised row, for a notifier that draws nothing (planning#1614). */
+  readonly blocks?: CarriedBlocks
   /**
    * Tap-through buttons, each already carrying a minted single-use callback.
    *
@@ -3503,6 +3506,7 @@ export class NcDispatcher {
       ...(open !== undefined ? { open } : {}),
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       metadata: contentMetadataOf(entry),
+      ...(raise.blocks !== undefined ? { blocks: raise.blocks } : {}),
       ...closedField(entry, raise.title),
       ...(face !== undefined ? { face } : {}),
       ...(attachments.length > 0 ? { attachments } : {}),

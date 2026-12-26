@@ -12,6 +12,8 @@
  * tests — see `docs/superpowers/plans/2026-07-03-notification-output.md` T6–T12).
  */
 import type {
+  BesideBody,
+  BlocksTextLimit,
   DiscoveredTarget,
   PreparedNotification,
   SendResult,
@@ -141,6 +143,12 @@ interface NotifierAdapterBase {
    * or a list). Absent → the value is compared as stored.
    */
   normalizeDestination?(key: string, value: unknown): unknown
+  /**
+   * The room the blocks of a message have (planning#1614), for a kind whose service counts more than
+   * the body in its limit, has a smaller one for a caption, or counts bytes. Absent →
+   * `caps.bodyMaxLen` characters.
+   */
+  blocksLimit?(beside: BesideBody): BlocksTextLimit
   parseResult?(res: HttpResponseLike, bodyText: string): SendResult
   discover?(config: TargetConfig): Promise<readonly DiscoveredTarget[]>
   /**

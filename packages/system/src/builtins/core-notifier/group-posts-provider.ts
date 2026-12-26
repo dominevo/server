@@ -3,7 +3,8 @@ import {
   type ArtifactOwner,
   type Attachment,
   type ArtifactReadPolicy,
-  type BlockMoreWords,
+  type CarriedBlocks,
+  carriedBlocks,
   type ClosedMoreWords,
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
@@ -82,13 +83,16 @@ export interface GroupPostsDeps {
 
 /** How the rows left out are counted: at the end of the whole text, and of the closed one. */
 export interface GroupPostMoreWords {
-  readonly text: BlockMoreWords
+  /** With `{{count}}` for the number. */
+  readonly text: string
   readonly closed: ClosedMoreWords
 }
 
 interface JudgedPost {
   readonly message: GroupMessage
   readonly blocks?: NotificationBlocks
+  /** The same for the members that draw nothing. */
+  readonly carried?: CarriedBlocks
   /** Only for a body the hub worded. */
   readonly closed?: NotificationClosedLines
 }
@@ -221,9 +225,16 @@ export function createNotificationGroupsProvider(
       throw groupError('blocks-refused', 0, detail)
     }
     const { blocks, whole } = judged
-    if (given.body.trim() !== '') return { message: given, blocks }
     const more = await deps.moreWords()
+    if (given.body.trim() !== '') {
+      return {
+        message: given,
+        blocks,
+        carried: carriedBlocks(blocks, { more: more.text, body: 'own' }),
+      }
+    }
     return {
+      carried: carriedBlocks(blocks, { more: more.text, body: 'said' }),
       message: { ...given, body: notificationBlocksText(blocks, POST_BODY_MAX, more.text) },
       blocks,
       // A drawing with something cut or left out never stands for the text.
@@ -364,7 +375,7 @@ export function createNotificationGroupsProvider(
       try {
         report = await deps.deliver(
           group,
-          groupPostNotification(message, id, image?.attachment, drawn.closed),
+          groupPostNotification(message, id, image?.attachment, drawn.closed, drawn.carried),
           false,
           undefined,
           {

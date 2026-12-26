@@ -61,6 +61,7 @@ export interface EmailSmtpClient {
   resolveSender?(instanceId: string): Promise<EmailSender | null>
 }
 
+/** Ours: a mail has no limit of its own, and a mail client folds a long one near here. */
 const BODY_MAX = 100_000
 
 /** The email kind descriptor: the recipients, the sender link and an optional From. */
@@ -128,6 +129,7 @@ export function buildEmailDescriptor(): TargetKind {
         { id: 'high', label: 'High', ordinal: 4 },
       ],
       format: ['text', 'html', 'markdown'],
+      listStyle: 'html-table',
       clickUrl: true,
       sound: false,
       ttl: false,
@@ -158,7 +160,8 @@ function renderBodies(prepared: PreparedNotification): {
   const title = prepared.title?.trim() ?? ''
   const click =
     prepared.clickUrl !== null && prepared.clickUrl !== undefined ? `\n\n${prepared.clickUrl}` : ''
-  const text = title !== '' ? `${title}\n\n${body}${click}` : `${body}${click}`
+  const plain = prepared.plainBody ?? body
+  const text = title !== '' ? `${title}\n\n${plain}${click}` : `${plain}${click}`
   if (prepared.format === 'html') {
     const titleHtml = title !== '' ? `<h2>${escapeHtml(title)}</h2>` : ''
     const clickHtml =

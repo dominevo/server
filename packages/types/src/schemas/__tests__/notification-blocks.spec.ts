@@ -6,6 +6,9 @@ import {
   NOTIFICATION_CONTENT_MAX_BYTES,
   WIDGET_MAX_NODES,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
+  blocksTextStyle,
+  carriedBlocks,
+  NOTIFICATION_BLOCKS_CARRIED_MAX,
   NOTIFICATION_LIST_MAX_SENT_TEXT,
   NOTIFICATION_MAX_BLOCKS,
   type NotificationContent,
@@ -13,6 +16,8 @@ import {
   type NotificationListBlock,
   type NotificationListRow,
   notificationBlocksText,
+  PLAIN_MORE,
+  writeNotificationBlocks,
 } from '../../index.js'
 
 const rows = (count: number, extra: Partial<NotificationListRow> = {}): NotificationListRow[] =>
@@ -238,7 +243,7 @@ describe('a list of any length', () => {
 
   it('is said as text with the same closing line, within the bound', () => {
     const { blocks } = judge(listOf(1000))
-    const text = notificationBlocksText(blocks, 300, more)
+    const text = notificationBlocksText(blocks, 300, 'and {{count}} more')
     const said = text.split('\n').filter((line) => line.startsWith('\u2022')).length
     expect(text.split('\n')[0]).toBe('All (1000)')
     expect(text.split('\n').at(-1)).toBe(`and ${1000 - said} more`)
@@ -473,5 +478,47 @@ describe('blocks as plain text', () => {
     const cut = notificationBlocksText([list], 32)
     expect(cut).toBe('Low (2)\n• A · Lock · 13%\n• B\n+1')
     expect(cut.length).toBeLessThanOrEqual(32)
+  })
+
+  it('counts a remark only when nothing else is left out', () => {
+    const block = (...own: NotificationListBlock['sections'][number]['rows']) => [
+      { kind: 'list' as const, sections: [{ rows: own }] },
+    ]
+    const remark = { title: 'The state could not be read', remark: true as const }
+    expect(notificationBlocksText(block({ title: 'A' }, { title: 'B' }, remark), 8)).toBe(
+      '\u2022 A\n+1',
+    )
+    expect(notificationBlocksText(block({ title: 'A' }, remark), 8)).toBe('\u2022 A\n+1')
+  })
+})
+
+describe('the blocks a message carries', () => {
+  const row = (at: number) => ({ title: `${at} ${'x'.repeat(990)}` })
+  const many = Array.from({ length: 300 }, (_, at) => row(at))
+
+  it('are bounded, count what they lost, and keep a failed row that came last', () => {
+    const failed = { title: 'Archive', tone: 'danger' as const }
+    const carried = carriedBlocks(
+      [
+        { kind: 'list', sections: [{ rows: many }] },
+        { kind: 'list', sections: [{ rows: [...many, failed] }] },
+      ],
+      { more: PLAIN_MORE, body: 'said' },
+    )
+    const kept = carried.blocks.map((block) => block.sections.flatMap((section) => section.rows))
+    expect(kept[1]?.at(-1)).toEqual(failed)
+    expect(kept.flat().length + carried.left).toBe(601)
+    expect(JSON.stringify(carried).length).toBeLessThan(NOTIFICATION_BLOCKS_CARRIED_MAX * 1.1)
+    expect(writeNotificationBlocks(carried.blocks, { max: 500, left: carried.left }).left).toBe(600)
+  })
+})
+
+describe('the style a kind gets', () => {
+  it('is no markup unless the kind also takes the format it is written in', () => {
+    expect(blocksTextStyle({ format: ['text'], listStyle: 'html-table' })).toBe('text')
+    expect(blocksTextStyle({ format: ['text', 'markdown'], listStyle: 'html' })).toBe('text')
+    expect(blocksTextStyle({ format: ['text', 'html'], listStyle: 'whatsapp' })).toBe('text')
+    expect(blocksTextStyle({ format: ['text', 'html', 'markdown'] })).toBe('text')
+    expect(blocksTextStyle({ format: ['text', 'html'], listStyle: 'html' })).toBe('html')
   })
 })

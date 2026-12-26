@@ -104,3 +104,15 @@ export function cutText(text: string, max: number): string {
 /** Two numbers of things together: not known when one of them is not. */
 export const addKnown = (sum: number | null, more: number | null): number | null =>
   sum === null || more === null ? null : sum + more
+
+const URGENCY = { danger: 0, warning: 1 } as const
+
+/** Where a row stands when the urgent ones come first; `toSorted` keeps the order of equals. */
+export const urgencyRankOf = (urgency: 'danger' | 'warning' | undefined): number =>
+  urgency === undefined ? 2 : URGENCY[urgency]
+
+/** How many rows a cut left out: the remarks are counted only when nothing else is missing. */
+export function rowsLeftOut(rows: readonly { readonly remark?: true }[]): number {
+  const things = rows.filter((row) => row.remark !== true).length
+  return things === 0 ? rows.length : things
+}

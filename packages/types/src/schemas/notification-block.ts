@@ -15,13 +15,33 @@ export interface DrawnBlock {
   readonly whole: boolean
 }
 
-/** One line of a block said as text. */
-export interface SpokenLine {
-  readonly text: string
-  /** One of the things the block lists: a cut text counts those it left out. */
-  readonly row?: boolean
-  /** An empty line stands before it. */
-  readonly apart?: boolean
+/** One row of a block, for a destination that draws nothing: its own words, marked up by nobody. */
+export interface SaidRow {
+  readonly title: string
+  readonly detail?: string
+  readonly value?: string
+  /** The dot in front of it, as `#RRGGBB`. */
+  readonly mark?: string
+  /** Where rows are said in order of urgency, it comes before those that have none. */
+  readonly urgency?: 'danger' | 'warning'
+  /** A word about the others: a cut text does not count it among those left out. */
+  readonly remark?: true
+}
+
+/** Rows said together, under a heading or under none. */
+export interface SaidSection {
+  readonly heading?: string
+  readonly rows: readonly SaidRow[]
+}
+
+/** A block cut to a size. */
+export interface BlockWithin<Block> {
+  /** Absent when no row of it is left. */
+  readonly block?: Block
+  /** The rows left out. */
+  readonly left: number
+  /** The characters of what is kept. */
+  readonly used: number
 }
 
 /** One thing a block lists, for the line it gets in a notification nobody opened. */
@@ -57,7 +77,9 @@ export interface NotificationBlockKind<Block> {
    */
   readonly draw: (block: Block, head: string, pages: BlockPages) => DrawnBlock
   /** The block as text, without a word of its own: it is in whatever language its data is. */
-  readonly say: (block: Block) => readonly SpokenLine[]
+  readonly say: (block: Block) => readonly SaidSection[]
+  /** The block with whole rows of about `max` characters, the urgent ones kept first. */
+  readonly within: (block: Block, max: number) => BlockWithin<Block>
   /** What the closed notification says of it. `leads` = it is the first block of the message. */
   readonly close: (block: Block, leads: boolean) => ClosedBlock
 }

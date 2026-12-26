@@ -4,6 +4,7 @@ import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
 import { NotificationCategorySchema } from '../notification/category.js'
 import { NotificationOpenSchema } from '../notification/open-target.js'
+import { CarriedBlocksSchema } from '../schemas/notification-blocks.js'
 import { AlarmArmModeSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
@@ -395,6 +396,11 @@ export const NotificationSchema = z.object({
    * only when the hub worded the body itself; a body somebody wrote stays the one shown.
    */
   closed: z.object({ title: z.string().optional(), body: z.string() }).optional(),
+  /**
+   * The blocks of the message (planning#1614). When nobody wrote a body (`body: 'said'`), a notifier
+   * says them in its own format and within its own limit instead of sending `body`.
+   */
+  blocks: CarriedBlocksSchema.optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   /**
    * Values for the parameters the target's kind DECLARES in
@@ -494,6 +500,13 @@ export const TargetKindCapsSchema = z.object({
   senderFace: z.boolean().optional(),
   levels: z.array(TargetKindLevelSchema),
   format: z.array(NotificationFormatSchema),
+  /**
+   * How the kind shows the blocks of a message as text (planning#1614), used only when `format` holds
+   * the format it is written in: `html-table` (a mail) and `html` (bold headings, one row a line)
+   * need `html`, `markdown` and `whatsapp` (its own bold, and no escape) need `markdown`. Absent =
+   * plain text, the rows of danger and warning first.
+   */
+  listStyle: z.enum(['html-table', 'html', 'markdown', 'whatsapp']).optional(),
   clickUrl: z.boolean(),
   sound: z.boolean(),
   ttl: z.boolean(),

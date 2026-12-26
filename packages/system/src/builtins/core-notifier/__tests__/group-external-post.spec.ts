@@ -139,7 +139,7 @@ async function setup(options: SetupOptions = {}) {
     ownerActive: async () => true,
     keepContent: options.keepContent ?? (async () => ({ ok: true })),
     moreWords: async () => ({
-      text: (left: number) => `and ${left} more`,
+      text: 'and {{count}} more',
       closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     groups: store,
@@ -281,7 +281,7 @@ describe('a post image', () => {
     const accepting = createNotificationGroupsProvider({
       keepContent: async () => ({ ok: true }),
       moreWords: async () => ({
-        text: (left: number) => `and ${left} more`,
+        text: 'and {{count}} more',
         closed: (left: number | null) => `plus ${left ?? 'some'}`,
       }),
       ownerActive: async () => true,
@@ -342,7 +342,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
   const provider = createNotificationGroupsProvider({
     keepContent: async () => ({ ok: true }),
     moreWords: async () => ({
-      text: (left: number) => `and ${left} more`,
+      text: 'and {{count}} more',
       closed: (left: number | null) => `plus ${left ?? 'some'}`,
     }),
     ownerActive: async () => true,
@@ -472,6 +472,15 @@ describe('blocks on a post (planning#1607)', () => {
     expect(history.posts[0]?.body).toBe(sent[0]?.body)
   })
 
+  it('go to every member as they were sent, and say who wrote the body (planning#1614)', async () => {
+    const { provider, sent } = await setup()
+    await provider.post(post({ body: '', blocks }))
+    await provider.post(post({ body: 'All done', blocks }))
+    const carried = { blocks, left: 0, more: 'and {{count}} more' }
+    expect(sent[0]?.blocks).toEqual({ ...carried, body: 'said' })
+    expect(sent[1]).toMatchObject({ body: 'All done', blocks: { ...carried, body: 'own' } })
+  })
+
   it('say their first rows on a closed phone when the post wrote no body, never beside its own', async () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ title: `Copy ${i + 1}`, value: 'done' }))
     const five = [{ kind: 'list' as const, sections: [{ rows }] }]
@@ -495,12 +504,21 @@ describe('blocks on a post (planning#1607)', () => {
     expect(sent[0]).not.toHaveProperty('closed')
   })
 
-  it('of any length are said within the body, closed with how many rows are left out', async () => {
+  it('of any length are said within the body for the history, and within its own limit for a member', async () => {
     const { provider, sent } = await setup()
     const rows = Array.from({ length: 1000 }, (_, i) => ({ title: `Copy ${i + 1}` }))
     await provider.post(post({ body: '', blocks: [{ kind: 'list', sections: [{ rows }] }] }))
-    expect(sent[0]?.body.length).toBeLessThanOrEqual(1000)
-    expect(sent[0]?.body).toMatch(/\nand \d+ more$/)
+    const kept = (await provider.history({ limit: 1, caller: ADMIN })).posts[0]?.body ?? ''
+    const member = sent[0]?.body ?? ''
+    for (const [text, max] of [
+      [kept, 1000],
+      [member, GROUP_CAPS.bodyMaxLen],
+    ] as const) {
+      expect(text.length).toBeLessThanOrEqual(max)
+      const said = text.split('\n').filter((line) => line.startsWith('• ')).length
+      expect(text.endsWith(`\nand ${1000 - said} more`)).toBe(true)
+    }
+    expect(member.length).toBeGreaterThan(kept.length)
   })
 
   it('never cost the message: not kept, thrown or absent, the push goes with its text', async () => {

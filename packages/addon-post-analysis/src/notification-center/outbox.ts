@@ -2214,14 +2214,16 @@ export class NcOutbox {
   raisedPendingContentBytes(ruleId: string): number {
     let bytes = 0
     for (const entry of this.pending.values()) {
-      const { content } = entry.payload
-      if (entry.ruleId !== ruleId || content === undefined || raiseOf(entry) === undefined) continue
-      let size = this.contentBytes.get(content)
-      if (size === undefined) {
-        size = Buffer.byteLength(JSON.stringify(content), 'utf8')
-        this.contentBytes.set(content, size)
+      if (entry.ruleId !== ruleId) continue
+      for (const part of [entry.payload.content, raiseOf(entry)?.blocks]) {
+        if (part === undefined || raiseOf(entry) === undefined) continue
+        let size = this.contentBytes.get(part)
+        if (size === undefined) {
+          size = Buffer.byteLength(JSON.stringify(part), 'utf8')
+          this.contentBytes.set(part, size)
+        }
+        bytes += size
       }
-      bytes += size
     }
     return bytes
   }

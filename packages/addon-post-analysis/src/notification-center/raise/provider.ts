@@ -11,7 +11,6 @@
  */
 import type {
   Alert,
-  BlockMoreWords,
   ClosedMoreWords,
   ArtifactRow,
   INotificationSendProvider,
@@ -29,10 +28,13 @@ import type {
 } from '@dominevo/types'
 import { keepPushContent, type NcKeepContentPorts } from './keep-content.js'
 import {
+  carriedBlocks,
   decideOpenTarget,
   errMsg,
   judgeNotificationBlocks,
   judgeNotificationContent,
+  moreWordsOf,
+  type NotificationBlocks,
   notificationBlocksClosed,
   notificationTextClosed,
   notificationBlocksText,
@@ -77,8 +79,8 @@ export interface NcRaiseProviderDeps {
   readonly catalogue: () => Promise<NcRaiseCatalogue>
   /** The hub's language: which entry of `translations` is frozen on the row. */
   readonly language: () => string
-  /** The closing line of blocks with more rows than fit, in the hub's language. */
-  readonly more: BlockMoreWords
+  /** The closing line of blocks with more rows than fit, in the hub's language: `{{count}}` for the number. */
+  readonly more: () => string
   /** The same, for a notification nobody opened. */
   readonly closedMore: ClosedMoreWords
   /** The row of one hub artifact, `null` for an id the store does not hold. */
@@ -163,6 +165,8 @@ type RaiseContentJudged =
       readonly content?: RaisedContent
       /** The blocks as text: the body of a raise that wrote none. */
       readonly said?: string
+      /** The blocks as they were sent. */
+      readonly blocks?: NotificationBlocks
     }
   | RaiseEndedWhole
 
@@ -185,7 +189,7 @@ function entryFor(
 function judgeRaisedContent(
   input: Pick<NotificationRaiseInput, 'content' | 'blocks' | 'translations'>,
   language: string,
-  more: BlockMoreWords,
+  more: string,
   closedMore: ClosedMoreWords,
 ): RaiseContentJudged {
   const given = entryFor(input, language)?.blocks ?? input.blocks
@@ -195,7 +199,7 @@ function judgeRaisedContent(
   if (input.content !== undefined && (given !== undefined || translated)) {
     return refusedWhole('content-and-blocks')
   }
-  const blocks = given === undefined ? undefined : judgeNotificationBlocks(given, more)
+  const blocks = given === undefined ? undefined : judgeNotificationBlocks(given, moreWordsOf(more))
   const judged = blocks ?? judgeNotificationContent(input.content)
   if (!judged.ok) {
     return {
@@ -222,7 +226,7 @@ function judgeRaisedContent(
           : { cut: true }),
     },
     ...(blocks?.ok === true
-      ? { said: notificationBlocksText(blocks.blocks, undefined, more) }
+      ? { said: notificationBlocksText(blocks.blocks, undefined, more), blocks: blocks.blocks }
       : {}),
   }
 }
@@ -347,7 +351,7 @@ export class NcRaiseProvider {
       {
         logger: this.deps.logger,
         now: this.now,
-        more: this.deps.more,
+        more: moreWordsOf(this.deps.more()),
         ...(this.deps.content !== undefined ? { ports: this.deps.content } : {}),
       },
       stampOf(input),
@@ -410,11 +414,11 @@ export class NcRaiseProvider {
     const judged = judgeRaisedContent(
       input,
       this.deps.language(),
-      this.deps.more,
+      this.deps.more(),
       this.deps.closedMore,
     )
     if (!judged.ok) return judged
-    const { content } = judged
+    const { blocks } = judged
     const described = await this.describeMedia(caller, input)
     if (!described.ok) return described
     const { media } = described
@@ -426,6 +430,21 @@ export class NcRaiseProvider {
       return failedWhole(errMsg(err))
     }
     const ownBody = (entryFor(input, this.deps.language()) ?? input).body.trim()
+    const carried =
+      blocks === undefined
+        ? undefined
+        : carriedBlocks(blocks, {
+            more: this.deps.more(),
+            body: ownBody === '' ? 'said' : 'own',
+          })
+    // The blocks are kept on every row beside the drawing, and count with it.
+    const content =
+      judged.content === undefined || carried === undefined
+        ? judged.content
+        : {
+            ...judged.content,
+            bytes: judged.content.bytes + Buffer.byteLength(JSON.stringify(carried), 'utf8'),
+          }
     const repeats = ownBody === '' || input.bodyRepeatsContent === true
     // A drawing of the addon's own has no rows to close: the first lines of its body are said.
     const closed =
@@ -438,6 +457,7 @@ export class NcRaiseProvider {
       addonId: caller,
       occurrenceKey: input.occurrenceKey,
       ...raisedWords(input, this.deps.language(), judged.said),
+      ...(carried !== undefined ? { blocks: carried } : {}),
       ...(input.category !== undefined ? { category: input.category } : {}),
       ...(input.open !== undefined ? { open: input.open } : {}),
       notAfter,

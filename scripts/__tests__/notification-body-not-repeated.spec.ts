@@ -410,7 +410,7 @@ async function post(body: string): Promise<Sent> {
   const provider = createNotificationGroupsProvider({
     keepContent: async () => ({ ok: true }),
     moreWords: async () => ({
-      text: (left) => `and ${String(left)} more`,
+      text: 'and {{count}} more',
       closed: (left) => (left === null ? 'and more' : `and ${String(left)} more`),
     }),
     ownerActive: async () => true,

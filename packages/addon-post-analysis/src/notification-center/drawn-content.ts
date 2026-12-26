@@ -4,20 +4,27 @@
  * words it has.
  */
 import {
+  type BlockMoreWords,
   type ClosedMoreWords,
   errMsg,
   type IScopedLogger,
   type JudgedNotificationContent,
   judgeNotificationBlocks,
+  moreWordsOf,
   type NotificationBlocks,
   notificationBlocksClosed,
   type NotificationClosedLines,
+  PLAIN_MORE,
 } from '@dominevo/types'
 import type { NcTextCatalog } from './text-catalog.js'
 
-/** The closing line of a list that was cut, in the language of the catalog. */
-export function moreRowsWords(texts: NcTextCatalog): (left: number) => string {
-  return (left) => texts.text({ key: 'blocks.more', vars: { count: String(left) } })
+/** The closing line of a list that was cut, in the language of the catalog: `{{count}}` for the number. */
+export function moreRowsText(texts: NcTextCatalog): string {
+  return texts.raw('blocks.more') ?? PLAIN_MORE
+}
+
+function moreRowsWords(texts: NcTextCatalog): BlockMoreWords {
+  return moreWordsOf(moreRowsText(texts))
 }
 
 /** How the closed notification counts the rows it does not say. */
