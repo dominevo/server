@@ -204,7 +204,6 @@ import {
   LIVE_MEDIA_RATE,
 } from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
-import { callerHeadersOf, NO_CALLER_HEADERS } from './api/data-plane/caller-headers.js'
 import { bindHubNetworkPolicy, createAuthNetworkPolicy } from './auth/auth-network-policy.js'
 import { createUnknownProxyNotice } from './auth/unknown-proxy-notice.js'
 import { tunnelBindNotice } from './core/network/tunnel-bind-notice.js'
