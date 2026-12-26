@@ -24,6 +24,7 @@ import {
 } from '@dominevo/types'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { groupError } from './group-errors.js'
+import { createGroupQueue, type GroupQueue } from './group-queue.js'
 
 /** The admin widget that draws the member editor of a group (a generic id the client maps to a component). */
 export const GROUP_MEMBERS_WIDGET = 'notifier/group-members'
@@ -156,6 +157,8 @@ export interface GroupWriteGuardDeps {
   readonly isAdministrator: (userId: string) => Promise<boolean | null>
   /** Every group, as stored. */
   readonly listGroups: () => Promise<readonly Target[]>
+  /** The one queue of everything that writes a group, keyed by group id. */
+  readonly writes: GroupQueue
   readonly logger: IScopedLogger
 }
 
@@ -212,13 +215,11 @@ export function guardGroupWrites(
     if (members === undefined || members.length === 0) return
     const read = await deps.readTargets()
     const owners = new Map(read.targets.map((target) => [target.id, target.ownerUserId ?? null]))
+    // While a holder cannot answer, nobody knows whether it holds the missing one. Somebody else's
+    // gets that same answer, or the difference would tell which ids exist.
+    const code = read.unreadable.length > 0 ? 'member-unverifiable' : 'member-not-owned'
     for (const targetId of members) {
-      if (!owners.has(targetId)) {
-        // A holder that could not answer may hold it: neither "yours" nor "unknown" can be said.
-        if (read.unreadable.length > 0) refuse('member-unverifiable', targetId, by)
-        refuse('member-not-owned', targetId, by)
-      }
-      if (owners.get(targetId) !== ownerId) refuse('member-not-owned', targetId, by)
+      if (owners.get(targetId) !== ownerId) refuse(code, targetId, by)
     }
   }
 
@@ -246,17 +247,8 @@ export function guardGroupWrites(
     return (await deps.isAdministrator(ownerId)) !== true
   }
 
-  /** One chain of work per owner. */
-  const chains = new Map<string, Promise<unknown>>()
-  const serially = <T>(owner: string, work: () => Promise<T>): Promise<T> => {
-    const run = (chains.get(owner) ?? Promise.resolve()).then(work, work)
-    const tail = run.catch(() => undefined)
-    chains.set(owner, tail)
-    void tail.then(() => {
-      if (chains.get(owner) === tail) chains.delete(owner)
-    })
-    return run
-  }
+  /** One chain of work per owner. Taken INSIDE a group's queue by a hand-over, never around one. */
+  const perOwner = createGroupQueue()
 
   const namedOwner = (
     values: Readonly<Record<string, unknown>> | undefined,
@@ -271,6 +263,50 @@ export function guardGroupWrites(
     stored: Readonly<Record<string, unknown>> | undefined,
   ): readonly string[] | undefined => memberIdsOf(values) ?? memberIdsOf(stored)
 
+  const updateGroup: IIntegrationInstancesProvider['updateInstance'] = async (input, ...rest) => {
+    const caller: CapCaller | undefined = input.caller
+    if (caller === undefined || caller.isAdmin) {
+      const stored = await provider.getInstance({ id: input.id })
+      const scope = stored === null ? null : groupScopeOf(stored.formValues)
+      const storedOwner = scope?.ownerUserId ?? null
+      const owner = namedOwner(input.values) ?? storedOwner
+      const by = caller?.userId ?? 'system'
+      const handedOver = owner !== null && owner !== storedOwner
+      // Only a hand-over makes a house group of a personal one: an administrator's own personal
+      // group is saved here too, and its owner did not change.
+      const staysPersonal = scope?.personal === true && !handedOver
+      const adminUpdate = async () => {
+        if (owner !== null && (staysPersonal || (await ownedByPerson(owner, caller)))) {
+          // A group a person owns is personal, and its members are checked against THAT owner, the new one on a hand-over.
+          await requireOwnMembers(membersAfter(input.values, stored?.formValues), owner, by)
+          return provider.updateInstance(
+            { ...input, values: personalValues(input.values) },
+            ...rest,
+          )
+        }
+        const clearMarker = handedOver && scope?.personal === true
+        return provider.updateInstance(
+          {
+            ...input,
+            values: {
+              ...withoutDoorKeys(input.values),
+              ...(clearMarker ? { [PERSONAL_GROUP_KEY]: false } : {}),
+            },
+          },
+          ...rest,
+        )
+      }
+      // A hand-over fills a slot of the NEW owner: counted and written in that owner's chain, with the creates.
+      const write = async (): Promise<Awaited<ReturnType<typeof provider.updateInstance>>> => {
+        if (handedOver) await requireRoom(owner, by)
+        return adminUpdate()
+      }
+      return handedOver ? perOwner(owner, write) : write()
+    }
+    await requireOwnMembers(memberIdsOf(input.values), caller.userId, caller.userId)
+    return provider.updateInstance({ ...input, values: personalValues(input.values) }, ...rest)
+  }
+
   return {
     ...provider,
     createInstance: async (input, ...rest) => {
@@ -280,7 +316,7 @@ export function guardGroupWrites(
       }
       const owner = caller.isAdmin ? (namedOwner(input.values) ?? caller.userId) : caller.userId
       // The count and the write are one step per owner: two creates at once cannot both see room for the last slot.
-      return serially(owner, async () => {
+      return perOwner(owner, async () => {
         await requireRoom(owner, caller.userId)
         if (await ownedByPerson(owner, caller)) {
           await requireOwnMembers(memberIdsOf(input.values), owner, caller.userId)
@@ -292,48 +328,11 @@ export function guardGroupWrites(
         return provider.createInstance({ ...input, values: withoutDoorKeys(input.values) }, ...rest)
       })
     },
-    updateInstance: async (input, ...rest) => {
-      const caller: CapCaller | undefined = input.caller
-      if (caller === undefined || caller.isAdmin) {
-        const stored = await provider.getInstance({ id: input.id })
-        const owner =
-          namedOwner(input.values) ??
-          (stored === null ? null : groupScopeOf(stored.formValues).ownerUserId)
-        const by = caller?.userId ?? 'system'
-        const storedOwner = stored === null ? null : groupScopeOf(stored.formValues).ownerUserId
-        const handedOver = owner !== null && owner !== storedOwner
-        const adminUpdate = async () => {
-          if (owner !== null && (await ownedByPerson(owner, caller))) {
-            // A group a person owns is personal, and its members are checked against THAT owner, the new one on a hand-over.
-            await requireOwnMembers(membersAfter(input.values, stored?.formValues), owner, by)
-            return provider.updateInstance(
-              { ...input, values: personalValues(input.values) },
-              ...rest,
-            )
-          }
-          const clearMarker =
-            owner !== null && stored !== null && groupScopeOf(stored.formValues).personal
-          return provider.updateInstance(
-            {
-              ...input,
-              values: {
-                ...withoutDoorKeys(input.values),
-                ...(clearMarker ? { [PERSONAL_GROUP_KEY]: false } : {}),
-              },
-            },
-            ...rest,
-          )
-        }
-        // A hand-over fills a slot of the NEW owner: counted and written in that owner's chain, with the creates.
-        const write = async (): Promise<Awaited<ReturnType<typeof provider.updateInstance>>> => {
-          if (handedOver) await requireRoom(owner, by)
-          return adminUpdate()
-        }
-        return handedOver ? serially(owner, write) : write()
-      }
-      await requireOwnMembers(memberIdsOf(input.values), caller.userId, caller.userId)
-      return provider.updateInstance({ ...input, values: personalValues(input.values) }, ...rest)
-    },
+    updateInstance: (input, ...rest) => deps.writes(input.id, () => updateGroup(input, ...rest)),
+    setInstanceEnabled: (input, ...rest) =>
+      deps.writes(input.id, () => provider.setInstanceEnabled(input, ...rest)),
+    deleteInstance: (input, ...rest) =>
+      deps.writes(input.id, () => provider.deleteInstance(input, ...rest)),
   }
 }
 
@@ -341,6 +340,8 @@ export function guardGroupWrites(
 export interface GroupDoorDeps {
   readonly records: Pick<RecordsAccess, 'kind' | 'owner'>
   readonly store: Pick<NotificationTargetStore, 'list'>
+  /** The one queue of everything that writes a group, keyed by group id. */
+  readonly writes: GroupQueue
   readonly logger: IScopedLogger
   readonly breakGlassAdmin: () => Promise<string | null>
   readonly isAdministrator: (userId: string) => Promise<boolean | null>
@@ -367,6 +368,7 @@ export function createGroupDoor(deps: GroupDoorDeps): IIntegrationInstancesProvi
     isAdministrator: deps.isAdministrator,
     readTargets: () => deps.readTargets(nestedRefused),
     listGroups: () => deps.store.list(),
+    writes: deps.writes,
     logger: deps.logger,
   })
 }

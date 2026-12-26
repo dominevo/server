@@ -10,7 +10,7 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { createOwnGroups, registeredGroupDoor } from '../own-groups.js'
+import { createOwnGroups, ownGroupLimits, registeredGroupDoor } from '../own-groups.js'
 
 const logger: IScopedLogger = {
   debug: vi.fn(),
@@ -32,6 +32,7 @@ const row = (id: string, formValues: Record<string, unknown>): IntegrationInstan
 /** A door that filters nothing: what is left out was left out by the methods. */
 function make(rows: IntegrationInstance[] = []) {
   const calls: string[] = []
+  const clock = { now: 0 }
   const callers: unknown[] = []
   const did =
     <T>(name: string, answer: T) =>
@@ -59,18 +60,21 @@ function make(rows: IntegrationInstance[] = []) {
   const provider = createOwnGroups({
     groups: { getById: async () => null },
     door: () => door,
+    limits: ownGroupLimits(),
+    now: () => clock.now,
     logger,
   })
-  return { provider, calls, callers }
+  return { provider, calls, callers, clock }
 }
 
 const ANN: CapCaller = { userId: 'ann', isAdmin: false, features: [] }
-const ROOT: CapCaller = { userId: 'root', isAdmin: true }
+const ROOT: CapCaller = { userId: 'root', isAdmin: true, interactive: true }
 
 describe('who has groups of their own', () => {
   it.each<readonly [string, CapCaller]>([
     ['a caller with no id', { ...ANN, userId: '' }],
     ['a token of a person', { userId: 'ann', isAdmin: false }],
+    ['a token of an administrator, whatever it may do', { userId: 'root', isAdmin: true }],
     ['a token on the message route', { ...ROOT, viaToken: true }],
     ['a device credential of a person', { userId: 'ann', isAdmin: false, deviceBinding: 7 }],
     ['a device credential of an administrator', { ...ROOT, deviceBinding: 7 }],
@@ -106,6 +110,8 @@ describe('the list', () => {
       row('mine', { ...mine, members: [{ targetId: 'a' }, { wrong: true }] }),
       row('bobs', { ownerUserId: 'bob', personal: true }),
       row('nobodys', {}),
+      // Made as an administrator, before the person stopped being one: other people's notifiers are in it.
+      row('house', { ownerUserId: 'ann', members: [{ targetId: 'bob-phone' }] }),
     ])
     const { groups } = await provider.listOwn({ caller: ANN })
     expect(groups).toEqual([
@@ -119,6 +125,38 @@ describe('the list', () => {
         members: [{ targetId: 'a' }],
       },
     ])
+  })
+})
+
+describe('how often a person may ask', () => {
+  it('stops one person after a burst of writes, and lets them on after a while', async () => {
+    const { provider, calls, clock } = make()
+    const create = (caller: CapCaller) => provider.createOwn({ name: 'x', settings: {}, caller })
+    const answers = await Promise.allSettled(Array.from({ length: 40 }, () => create(ANN)))
+    const accepted = answers.filter((answer) => answer.status === 'fulfilled').length
+    expect(accepted).toBeLessThan(40)
+    expect(calls).toHaveLength(accepted)
+    for (const refused of [
+      create(ANN),
+      provider.updateOwn({ groupId: 'g', settings: {}, caller: ANN }),
+      provider.deleteOwn({ groupId: 'g', caller: ANN }),
+    ]) {
+      await expect(refused).rejects.toMatchObject({ i18nCode: 'notification-group.rate-limited' })
+    }
+    // Neither somebody else nor the page that shows the groups waits for it.
+    await create({ ...ANN, userId: 'bob' })
+    await provider.listOwn({ caller: ANN })
+    clock.now += 60_000
+    await create(ANN)
+  })
+
+  it('stops a flood of reads', async () => {
+    const { provider } = make()
+    const answers = await Promise.allSettled(
+      Array.from({ length: 200 }, () => provider.listOwn({ caller: ANN })),
+    )
+    expect(answers.filter((answer) => answer.status === 'rejected').length).toBeGreaterThan(0)
+    expect(answers.filter((answer) => answer.status === 'fulfilled').length).toBeGreaterThan(30)
   })
 })
 

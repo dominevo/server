@@ -308,6 +308,21 @@ describe.each(READY)('the switch and the delete through %s', (kind) => {
     )
   })
 
+  it('a person is told that their own row is in use, never by what', async () => {
+    const world = await makeWorld(kind, { linked: true })
+    const before = await world.state()
+    const refused = await refusalOf(
+      world.door.deleteInstance({ id: 't-ben', caller: { userId: 'ben', isAdmin: false } }),
+    )
+    expect(refused).toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: expect.stringContaining('in use'),
+      cause: { i18nCode: 'system.instance-in-use' },
+    })
+    expect(String(Reflect.get(Object(refused), 'message'))).not.toMatch(/Secret group|g-1/)
+    expect(await world.state()).toEqual(before)
+  })
+
   it('a row whose owner cannot be read is not touched, not even by its owner', async () => {
     const world = await makeWorld(kind, { getFails: true })
     const before = await world.state()
@@ -330,5 +345,9 @@ describe('the link guard on its own', () => {
     expect(foreign).not.toBeInstanceOf(InstanceInUseError)
     expect(shapeOf(foreign, 't-ben')).toEqual(shapeOf(absent, 't-nobody'))
     expect(ids(holder.rows())).toContain('t-ben')
+    const own = await refusalOf(
+      guarded.deleteInstance({ id: 't-ben', caller: { userId: 'ben', isAdmin: false } }),
+    )
+    expect(own).toMatchObject({ cause: { i18nCode: 'system.instance-in-use' } })
   })
 })

@@ -454,7 +454,10 @@ export async function deleteRegisteredInstance(
     )
   }
   if (instances !== null)
-    await assertInstanceDeletable(instances, new InstanceLinksIndex(deps.holders), id)
+    await assertInstanceDeletable(instances, new InstanceLinksIndex(deps.holders), id, {
+      ...(caller === undefined ? {} : { caller }),
+      logger,
+    })
 
   logger.info('removing', {
     tags: { integrationId: id, addonId: integration.addonId },

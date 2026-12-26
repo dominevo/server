@@ -23,6 +23,7 @@ import {
   type Target,
 } from '@dominevo/types'
 import { validateGroupMembers } from './group-instances.js'
+import type { GroupQueue } from './group-queue.js'
 
 export interface GroupDeviceHookDeps {
   readonly groups: {
@@ -30,6 +31,8 @@ export interface GroupDeviceHookDeps {
     readonly getById: (id: string) => Promise<Target | null>
     readonly upsert: (target: Target) => Promise<void>
   }
+  /** The one queue of everything that writes a group, keyed by group id. */
+  readonly writes: GroupQueue
   readonly logger: IScopedLogger
 }
 
@@ -122,59 +125,66 @@ export function createGroupDeviceHook(deps: GroupDeviceHookDeps): GroupDeviceHoo
     }
   }
 
-  async function repointDeviceReferences(input: DeviceRepointInput): Promise<DeviceRepointResult> {
+  /** One group's half of a re-point, or null when it has none to make. */
+  async function repointGroup(
+    groupId: string,
+    input: DeviceRepointInput,
+  ): Promise<DeviceRepointedReference | null> {
     const { fromDeviceId, toDeviceId, dryRun } = input
     const from = appTargetId(fromDeviceId)
     const to = appTargetId(toDeviceId)
+    // Fresh read: the list may be older than another writer's edit, or delete, of the same group.
+    const group = await groups.getById(groupId)
+    if (group === null) return null
+    const read = groupMembersOf(group.config)
+    const base = {
+      kind: 'notification-rule' as const,
+      owner: NOTIFIER_GROUP_ADDON_ID,
+      refId: group.id,
+      label: group.name,
+    }
+    if (read.invalid > 0) {
+      // A row that cannot be read may be the phone: a rewrite of the rest would drop it.
+      return {
+        ...base,
+        outcome: 'cannot-repoint',
+        detail: `${read.invalid} member row(s) cannot be read`,
+      }
+    }
+    const move = moveMembers(read.members, from, to)
+    if (move.kind === 'untouched') return null
+    if (move.kind === 'refused') {
+      logger.warn('group not re-pointed', {
+        tags: { deviceId: fromDeviceId },
+        meta: { groupId: group.id, to: toDeviceId, reason: move.reason },
+      })
+      return { ...base, outcome: 'cannot-repoint', detail: move.reason }
+    }
+    if (dryRun) {
+      return {
+        ...base,
+        outcome: 'would-repoint',
+        detail: `${from} becomes ${to}`,
+      }
+    }
+    await groups.upsert({ ...group, config: { ...group.config, members: [...move.members] } })
+    logger.info('group re-pointed', {
+      tags: { deviceId: fromDeviceId },
+      meta: { groupId: group.id, to: toDeviceId, outcome: move.outcome },
+    })
+    return {
+      ...base,
+      outcome: move.outcome,
+      detail: `${from} became ${to}`,
+    }
+  }
+
+  async function repointDeviceReferences(input: DeviceRepointInput): Promise<DeviceRepointResult> {
     const references: DeviceRepointedReference[] = []
     try {
       for (const listed of (await groups.list()).filter(isGroup)) {
-        // Fresh read: the list may be older than another writer's edit of the same group.
-        const group = (await groups.getById(listed.id)) ?? listed
-        const read = groupMembersOf(group.config)
-        const base = {
-          kind: 'notification-rule' as const,
-          owner: NOTIFIER_GROUP_ADDON_ID,
-          refId: group.id,
-          label: group.name,
-        }
-        if (read.invalid > 0) {
-          // A row that cannot be read may be the phone: a rewrite of the rest would drop it.
-          references.push({
-            ...base,
-            outcome: 'cannot-repoint',
-            detail: `${read.invalid} member row(s) cannot be read`,
-          })
-          continue
-        }
-        const move = moveMembers(read.members, from, to)
-        if (move.kind === 'untouched') continue
-        if (move.kind === 'refused') {
-          logger.warn('group not re-pointed', {
-            tags: { deviceId: fromDeviceId },
-            meta: { groupId: group.id, to: toDeviceId, reason: move.reason },
-          })
-          references.push({ ...base, outcome: 'cannot-repoint', detail: move.reason })
-          continue
-        }
-        if (dryRun) {
-          references.push({
-            ...base,
-            outcome: 'would-repoint',
-            detail: `${from} becomes ${to}`,
-          })
-          continue
-        }
-        await groups.upsert({ ...group, config: { ...group.config, members: [...move.members] } })
-        logger.info('group re-pointed', {
-          tags: { deviceId: fromDeviceId },
-          meta: { groupId: group.id, to: toDeviceId, outcome: move.outcome },
-        })
-        references.push({
-          ...base,
-          outcome: move.outcome,
-          detail: `${from} became ${to}`,
-        })
+        const done = await deps.writes(listed.id, () => repointGroup(listed.id, input))
+        if (done !== null) references.push(done)
       }
       return { read: 'ok', error: null, references }
     } catch (error: unknown) {

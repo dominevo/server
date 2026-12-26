@@ -19,7 +19,7 @@ export function groupError(
       return userError(
         'notification-group.rate-limited',
         { retryAfter: retryAfterSec },
-        `Too many messages to this group: try again in ${retryAfterSec} s`,
+        `Too many requests: try again in ${retryAfterSec} s`,
       )
     case 'bad-code':
       return userError('notification-group.bad-code', undefined, 'This magic code is not valid')

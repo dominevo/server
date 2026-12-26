@@ -79,6 +79,12 @@ export interface CapCaller {
    * be stricter for the link than for that person reads it.
    */
   readonly shareView?: true
+  /**
+   * True only for an ADMINISTRATOR who signed in themselves, stamped by the hub from how the
+   * credential was made; absent for a token that carries an administrator's rights. A method that is
+   * about a person reads it, one that is about a right does not. (`features` says it of anybody else.)
+   */
+  readonly interactive?: true
 }
 
 /**
