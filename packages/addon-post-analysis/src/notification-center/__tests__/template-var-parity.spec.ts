@@ -19,6 +19,7 @@
  * named `KINDS_AWAITING_PRODUCER`, each owed by a later task. `{{device}}`
  * is fed the name the dispatcher itself derives (`notificationDeviceName`).
  */
+import { makeRecordingLogger } from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { describe, expect, it } from 'vitest'
 import {
   DeviceType,
@@ -1070,6 +1071,7 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
     build: () =>
       fromBus('recording.export.completed', {
         exportId: 'exp-1',
+        logger: makeRecordingLogger([]),
         deviceId: 102,
         title: 'Vialetto 08:00',
         fileBytes: 10_485_760,
@@ -1638,6 +1640,7 @@ function timelapseInputWithPersonAndCar(catalog: NcTextCatalog): TimelapseDelive
       window.endMs,
     ),
     exportId: 'exp-1',
+    logger: makeRecordingLogger([]),
     denseRanges: 2,
     generatedAt: window.endMs + 300_000,
     detections: countDetections({ tracks: [...NIGHT_TRACKS] }),

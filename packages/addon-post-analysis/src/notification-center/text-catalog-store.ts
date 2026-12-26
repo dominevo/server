@@ -38,7 +38,11 @@ export const NC_TEXTS_DOC_ID = 'texts'
  * Catalog keys that left the shipped files. {@link NcTextCatalogStore.load} DROPS such an
  * override from the snapshot it hands out; it never writes back.
  */
-export const NC_RETIRED_TEXT_KEYS: readonly string[] = ['detection.body.enhanced']
+export const NC_RETIRED_TEXT_KEYS: readonly string[] = [
+  'detection.body.enhanced',
+  'timelapse.body.denseRanges',
+  'timelapse.body.tooManyEvents',
+]
 
 export interface NcTextCatalogStoreRecordsDeps {
   readonly kind: RecordKindHandle<TextsBody>

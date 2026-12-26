@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { renderAuthoredDeviceTemplates } from '../../device-template-pass.js'
 import { renderTemplate } from '../../render-template.js'
 import { NcTextCatalog } from '../../text-catalog.js'
+import { makeRecordingLogger } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import type { TimelapseTrackInterval } from '../dense-ranges.js'
 import { countDetections } from '../detection-counts.js'
 import { footageCoverage } from '../footage-coverage.js'
@@ -88,6 +89,8 @@ function makeInput(over: Partial<TimelapseDeliveryInput> = {}): TimelapseDeliver
     },
     exportId: 'exp-9',
     denseRanges: 3,
+    detections: countDetections({ tracks: NIGHT }),
+    logger: makeRecordingLogger([]),
     generatedAt: WINDOW.endMs + 300_000,
     ...over,
   }
@@ -133,7 +136,7 @@ describe('buildTimelapseOutboxInputs', () => {
   it('freezes a complete body that names the camera and the window', () => {
     const [row] = buildTimelapseOutboxInputs(makeInput())
     expect(row?.payload.template?.title).toContain('Camera retro')
-    expect(row?.payload.template?.body).toContain('Sequenza')
+    expect(row?.payload.template?.body).toContain(`${WINDOW_FROM}\u2013${WINDOW_TO}`)
     expect(row?.payload.template?.body).not.toContain('Notte retro')
   })
 
@@ -200,11 +203,6 @@ describe('buildTimelapseOutboxInputs', () => {
     expect(row?.payload.artifacts).toBeUndefined()
   })
 
-  it('says so when the dense plan was dropped for the range ceiling', () => {
-    const [row] = buildTimelapseOutboxInputs(makeInput({ denseRanges: 0, denseCapped: true }))
-    expect(row?.payload.template?.body?.toLowerCase()).toContain('uniform')
-  })
-
   it('APPENDS the detection summary to the derived body, when there was something', () => {
     // The operator's ask: the card should say what the night held. Appended and
     // not prefixed, so the window line still leads.
@@ -212,16 +210,7 @@ describe('buildTimelapseOutboxInputs', () => {
       makeInput({ detections: countDetections({ tracks: NIGHT }) }),
     )
     expect(row?.payload.template?.body).toContain('3 persone, 2 veicoli e 1 animale')
-    expect(row?.payload.template?.body?.startsWith('Sequenza ')).toBe(true)
-  })
-
-  it('says NOTHING about detections on a night that held none', () => {
-    // A nightly "0 rilevamenti" is a line nobody reads, which makes every other
-    // line in the body slightly less likely to be read too.
-    const [row] = buildTimelapseOutboxInputs(
-      makeInput({ denseRanges: 0, detections: countDetections({ tracks: [] }) }),
-    )
-    expect(row?.payload.template?.body).toBe(`Sequenza ${WINDOW_FROM}→${WINDOW_TO}`)
+    expect(row?.payload.template?.body?.startsWith(WINDOW_FROM)).toBe(true)
   })
 
   it('appends NOTHING when the operator wrote his own body — he owns the text', () => {
@@ -251,7 +240,10 @@ describe('buildTimelapseOutboxInputs', () => {
   it('renders the detection placeholders EMPTY rather than literal when nothing was counted', () => {
     // A card reading "{{detections}}" is worse than one reading nothing.
     const [row] = buildTimelapseOutboxInputs(
-      makeInput({ template: { body: 'x{{detections}}y{{detectionSummary}}z' } }),
+      makeInput({
+        detections: undefined,
+        template: { body: 'x{{detections}}y{{detectionSummary}}z' },
+      }),
     )
     expect(row?.payload.template?.body).toBe('x0yz')
   })
@@ -321,51 +313,15 @@ describe('buildTimelapseOutboxInputs', () => {
   })
 })
 
-/**
- * The derived body, in BOTH languages and clause by clause.
- *
- * The Italian assertions are the equivalence proof: every one of these
- * sentences was hard-coded Italian in this file before the catalog, so an
- * identical string means the rewiring changed nothing an operator will notice.
- * The two exceptions are deliberate and asserted as such — the dense-range
- * clause is now plural-correct at 1, and the class list uses the language's own
- * conjunction instead of a comma.
- *
- * The English ones are the point of the exercise: the same body, in a language
- * this notification could not previously be delivered in at all.
- */
 describe('the derived body, per language', () => {
-  const PARTIAL = footageCoverage(
-    [{ startMs: WINDOW.startMs, endMs: WINDOW.startMs + 2 * 3600_000 }],
-    WINDOW.startMs,
-    WINDOW.endMs,
-  )
   const bodyOf = (over: Partial<TimelapseDeliveryInput>): string =>
     buildTimelapseOutboxInputs(makeInput(over))[0]?.payload.template?.body ?? ''
 
-  it('the whole body — window, dense ranges and counts, and NOTHING about coverage', () => {
-    const over = { coverage: PARTIAL, detections: countDetections({ tracks: NIGHT }) }
-    expect(bodyOf(over)).toBe(
-      `Sequenza ${WINDOW_FROM}→${WINDOW_TO} · 3 intervalli ripresi a cadenza fitta · 3 persone, 2 veicoli e 1 animale`,
-    )
-    expect(bodyOf({ ...over, texts: new NcTextCatalog() })).toBe(
-      `Sequence ${WINDOW_FROM}→${WINDOW_TO} · 3 stretches filmed at a dense cadence · 3 people, 2 vehicles, and 1 animal`,
-    )
-  })
-
-  it('the dense-range clause is SINGULAR at one — the hard-coded line said "1 intervalli"', () => {
-    expect(bodyOf({ denseRanges: 1 })).toContain('1 intervallo ripreso a cadenza fitta')
-    expect(bodyOf({ denseRanges: 1, texts: new NcTextCatalog() })).toContain(
-      '1 stretch filmed at a dense cadence',
-    )
-  })
-
-  it('the too-many-events clause replaces the dense one, in both languages', () => {
-    expect(bodyOf({ denseCapped: true })).toContain(
-      'troppi eventi per il campionamento denso: video a cadenza uniforme',
-    )
-    expect(bodyOf({ denseCapped: true, texts: new NcTextCatalog() })).toContain(
-      'too many events for dense sampling: video at a uniform cadence',
+  it('the window and the counts, in both languages', () => {
+    const hours = `${WINDOW_FROM}\u2013${WINDOW_TO}`
+    expect(bodyOf({})).toBe(`${hours} \u00B7 3 persone, 2 veicoli e 1 animale`)
+    expect(bodyOf({ texts: new NcTextCatalog() })).toBe(
+      `${hours} \u00B7 3 people, 2 vehicles, and 1 animal`,
     )
   })
 

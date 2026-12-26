@@ -66,6 +66,11 @@ import {
   type NcSystemEventSubject,
 } from '../../packages/addon-post-analysis/src/notification-center/rule-engine.js'
 import { NcTextCatalog } from '../../packages/addon-post-analysis/src/notification-center/text-catalog.js'
+import type { TimelapseTrackInterval } from '../../packages/addon-post-analysis/src/notification-center/timelapse/dense-ranges.js'
+import { countDetections } from '../../packages/addon-post-analysis/src/notification-center/timelapse/detection-counts.js'
+import { detectionMoments } from '../../packages/addon-post-analysis/src/notification-center/timelapse/detection-moments.js'
+import { footageCoverage } from '../../packages/addon-post-analysis/src/notification-center/timelapse/footage-coverage.js'
+import { buildTimelapseOutboxInputs } from '../../packages/addon-post-analysis/src/notification-center/timelapse/timelapse-delivery.js'
 import {
   type NcUpdateFact,
   updateBlocks,
@@ -374,6 +379,39 @@ const reminder = (title = 'Dentist'): Promise<Sent> =>
     ),
   )
 
+const NIGHT: readonly TimelapseTrackInterval[] = [
+  { className: 'person', firstSeen: AT + HOUR, lastSeen: AT + HOUR + 18_000 },
+  { className: 'animal', firstSeen: AT + 2 * HOUR, lastSeen: AT + 2 * HOUR + 6_000 },
+]
+
+/** The video of a night, as its render queues it. */
+async function timelapse(tracks = NIGHT, body?: string): Promise<Sent> {
+  const world = makeAskWorld()
+  const window = { startMs: AT, endMs: AT + 9 * HOUR }
+  await world.outbox.enqueue(
+    buildTimelapseOutboxInputs({
+      texts,
+      logger: makeRecordingLogger([]),
+      ruleId: 'rule-1',
+      ruleName: 'Night',
+      deviceId: 7,
+      deviceName: 'Garden',
+      window,
+      timezone: 'UTC',
+      targets: [{ targetId: 'phone-ann' }],
+      priority: 3,
+      coverage: footageCoverage([window], window.startMs, window.endMs),
+      exportId: 'e',
+      denseRanges: 0,
+      generatedAt: window.endMs,
+      detections: countDetections({ tracks }),
+      moments: detectionMoments({ tracks }),
+      ...(body === undefined ? {} : { template: { body } }),
+    }),
+  )
+  return sentBy(world)
+}
+
 const film = itemRow({ id: MOVIE_ID, kind: 'movie', title: 'The Keeper', overview: 'He returns.' })
 const series = itemRow({ id: SERIES_ID, kind: 'series', title: 'North Coast', filePath: null })
 function media(title: Parameters<typeof readyMessage>[0]): Promise<Sent> {
@@ -498,6 +536,9 @@ const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => P
   ['a burst', 'list', () => burst()],
   ['a scheduled summary, from the centre', 'list', () => fromCentre(scheduledSummary)],
   ['alarm: refused, from the centre', 'list', () => fromCentre(() => refusedArm())],
+  ['timelapse: a night', 'facts', () => timelapse()],
+  ['timelapse: a quiet night', 'undrawn', () => timelapse([])],
+  ['timelapse: words of the rule', 'own', () => timelapse(NIGHT, 'Good morning')],
   ['calendar: digest', 'list', () => digest()],
   ['calendar: reminder', 'facts', () => reminder()],
   ['media: a film', 'list', () => media({ kind: 'movie', row: film, minutes: 90 })],
@@ -552,6 +593,7 @@ const SOURCES: readonly string[] = [
   `${NC}/raise/keep-content.ts`,
   `${NC}/raise/provider.ts`,
   `${NC}/state-summary/state-summary-blocks.ts`,
+  `${NC}/timelapse/timelapse-content.ts`,
   `${NC}/update-list.ts`,
   `${SYSTEM}/calendars/calendar-blocks.ts`,
   `${SYSTEM}/calendars/calendar-reminder-engine.ts`,

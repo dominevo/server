@@ -70,14 +70,17 @@ export interface DrawnContentInput {
   readonly texts: NcTextCatalog
   /** The blocks, or `undefined` for a message with nothing to draw. */
   readonly blocks: () => NotificationBlocks | undefined
+  /** The device the message is about, for the log. */
+  readonly deviceId?: number
   /** What the message is, for the log. */
   readonly meta: Readonly<Record<string, unknown>>
 }
 
 export function drawnContent(input: DrawnContentInput): NcDrawnMessage | undefined {
-  const { logger, texts, meta } = input
+  const { logger, texts, meta, deviceId } = input
   const refused = (reason: string, detail: string | undefined): undefined => {
     logger.warn('notification drawing refused: the message goes with its words alone', {
+      ...(deviceId === undefined ? {} : { tags: { deviceId } }),
       meta: { ...meta, reason, ...(detail !== undefined ? { detail } : {}) },
     })
     return undefined
