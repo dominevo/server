@@ -29,9 +29,6 @@ describe('cloudflareTunnelsKind', () => {
   })
 
   it('keeps the origin keys out of the record (they are node settings)', () => {
-    expect(Object.keys(CLOUDFLARE_TUNNEL_DEFAULT_BODY)).not.toEqual(
-      expect.arrayContaining(['localHost']),
-    )
     expect(Object.keys(CLOUDFLARE_TUNNEL_DEFAULT_BODY)).not.toContain('localPort')
     expect(Object.keys(CLOUDFLARE_TUNNEL_DEFAULT_BODY)).not.toContain('localPortMode')
   })

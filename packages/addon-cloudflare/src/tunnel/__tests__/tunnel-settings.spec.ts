@@ -12,26 +12,24 @@ describe('nodeOriginOf', () => {
   it('reads the node row, which wins over the bare row of the old layout', () => {
     const origin = nodeOriginOf(
       {
-        'localHost@hub': '10.0.0.5',
-        localHost: '192.168.1.1',
         'localPortMode@hub': 'custom',
         'localPort@hub': 8443,
+        localPort: 9443,
       },
       'hub',
     )
     expect(origin).toMatchObject({
-      localHost: '10.0.0.5',
       localPortMode: 'custom',
       localPort: 8443,
     })
   })
 
   it('falls back to the bare row while no node row exists', () => {
-    expect(nodeOriginOf({ localHost: '192.168.1.1' }, 'hub').localHost).toBe('192.168.1.1')
+    expect(nodeOriginOf({ localPort: 9443 }, 'hub').localPort).toBe(9443)
   })
 
   it('takes the default for a mistyped value and for an empty store', () => {
-    expect(nodeOriginOf({ 'localPort@hub': '4443', 'localHost@hub': 7 }, 'hub')).toEqual(
+    expect(nodeOriginOf({ 'localPort@hub': '4443', 'localPortMode@hub': 7 }, 'hub')).toEqual(
       DEFAULT_NODE_ORIGIN,
     )
     expect(nodeOriginOf({}, 'hub')).toEqual(DEFAULT_NODE_ORIGIN)
@@ -44,7 +42,7 @@ describe('nodeOriginOf', () => {
   })
 
   it('does not read another node row', () => {
-    expect(nodeOriginOf({ 'localHost@agent-2': '10.9.9.9' }, 'hub').localHost).toBe('')
+    expect(nodeOriginOf({ 'localPort@agent-2': 9443 }, 'hub').localPort).toBe(0)
   })
 })
 
@@ -57,12 +55,12 @@ describe('settingsOf / defaultSettingsOf', () => {
         mode: 'custom',
         customTunnelToken: 'jwt',
       },
-      { ...DEFAULT_NODE_ORIGIN, localHost: '10.0.0.5' },
+      { ...DEFAULT_NODE_ORIGIN, localPort: 9443 },
     )
     expect(settings).toMatchObject({
       mode: 'custom',
       customTunnelToken: 'jwt',
-      localHost: '10.0.0.5',
+      localPort: 9443,
     })
   })
 

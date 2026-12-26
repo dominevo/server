@@ -68,7 +68,6 @@ describe('CloudflareTunnelService — tunnel token canary', () => {
         mode: 'custom',
         localPort: 4443,
         localPortMode: 'default',
-        localHost: '127.0.0.1',
         noTLSVerify: true,
         originServerName: '',
         httpHostHeader: '',
@@ -116,7 +115,6 @@ describe('CloudflareTunnelService — tunnel token canary', () => {
         {
           mode: 'custom',
           localPort: 4443,
-          localHost: '127.0.0.1',
           noTLSVerify: true,
           originServerName: '',
           customTunnelToken: CANARY,

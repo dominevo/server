@@ -114,6 +114,13 @@ networking (the hub only sees 172.17.x), NAT, a VPN, a reverse proxy. It is
 validated, serves only the roles flagged on it, and never wins a role
 automatically.
 
+A reverse proxy needs one more setting, on another page: its address in **Trusted
+reverse proxies** (Authentication, sign-in policy). Without it the hub treats
+everybody behind the proxy as coming from outside the home network, and says so
+once in the log (`client-address` scope). Do not list an address that devices
+connecting directly show too, such as a container network's gateway; see
+[authentication](authentication.md#the-client-address-and-the-limits).
+
 Flag by hand when the hub cannot detect the right address (NAT, reverse proxy, a
 VPN you want clients to prefer). Do not flag by hand to work around a missing
 automatic pick: find out why the row is missing (section 7).

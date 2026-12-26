@@ -56,6 +56,7 @@ import {
   integrationInstancesCapability,
   RecordIntegrationInstances,
   buildAddonRouteProvider,
+  CLIENT_KEY_HEADER,
   errMsg,
   type HubAddressBook,
   resolveIconKey,
@@ -180,14 +181,11 @@ class PendingStatesFullError extends Error {}
 class StepUpNotFreshError extends Error {}
 
 /**
- * Who a `/start` is counted against. The hub already limits each real client
- * address per minute before a route runs; the addon sees only headers, so this
- * is a best-effort key (a spoofed header only rotates the bucket, and the
- * hub's limit and the global cap still bound the total).
+ * Who a `/start` is counted against: the key the hub limits this client by,
+ * which only the hub can write. Without one, every client shares one count.
  */
 function clientKeyOf(headers: RequestHeaders | undefined): string {
-  const forwarded = headers?.['x-forwarded-for']?.split(',')[0]?.trim()
-  return headers?.['cf-connecting-ip'] ?? headers?.['x-real-ip'] ?? forwarded ?? 'unknown'
+  return headers?.[CLIENT_KEY_HEADER] ?? 'unknown'
 }
 
 interface InstanceRuntime {

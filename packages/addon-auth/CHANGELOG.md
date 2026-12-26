@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The limit on sign-ins in progress counts each client by the address the hub worked out
+
 ## [0.1.10] - 2026-12-25
 
 ### Changed

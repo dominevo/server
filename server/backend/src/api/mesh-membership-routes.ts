@@ -6,7 +6,7 @@
  *
  * Unauthenticated by design - the caller has no session, its mesh connection is refused - and
  * authorized by what it carries: a signature, made with a leaf's private key, over the nonce. Anyone
- * else gets a bare status code and learns nothing. Rate limited per source address.
+ * else gets a bare status code and learns nothing. Rate limited per client address.
  */
 import type { FastifyInstance } from 'fastify'
 import {
@@ -17,7 +17,8 @@ import {
   processMeshCrl,
 } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
-import { createRateLimiter } from '../auth/auth-rate-limit'
+import { hubNetworkPolicy } from '../auth/auth-network-policy'
+import { clientKeyFromRequest, createRateLimiter } from '../auth/auth-rate-limit'
 
 export interface MeshMembershipRoutesOptions {
   readonly logger: IScopedLogger
@@ -62,7 +63,7 @@ export function registerMeshMembershipRoutes(
   })
 
   fastify.post(MEMBERSHIP_PATHS.challenge, async (request, reply) => {
-    const verdict = limiter.check(request.socket.remoteAddress ?? 'unknown')
+    const verdict = limiter.check(clientKeyFromRequest(request, hubNetworkPolicy()) ?? 'unknown')
     if (!verdict.allowed) {
       return reply
         .status(429)
@@ -73,7 +74,7 @@ export function registerMeshMembershipRoutes(
   })
 
   fastify.post(MEMBERSHIP_PATHS.query, async (request, reply) => {
-    const verdict = limiter.check(request.socket.remoteAddress ?? 'unknown')
+    const verdict = limiter.check(clientKeyFromRequest(request, hubNetworkPolicy()) ?? 'unknown')
     if (!verdict.allowed) {
       return reply
         .status(429)

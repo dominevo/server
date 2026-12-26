@@ -100,28 +100,6 @@ export const cloudflareTunnelActions = defineCustomActions({
     }),
     { kind: 'mutation' },
   ),
-
-  /**
-   * Bridge to the hub-only `local-network` cap so the settings UI can
-   * populate an `addon-action-select` field with operator-pinnable
-   * candidate addresses for the tunnel ingress. Returned shape matches
-   * what the form-builder's `addon-action-select` expects:
-   * `{ addresses: [{ value, label, description }] }`.
-   */
-  listLocalAddresses: customAction(
-    z.object({}).optional(),
-    z.object({
-      addresses: z
-        .array(
-          z.object({
-            value: z.string(),
-            label: z.string(),
-            description: z.string(),
-          }),
-        )
-        .readonly(),
-    }),
-  ),
 })
 
 export type CloudflareTunnelActions = typeof cloudflareTunnelActions

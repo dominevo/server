@@ -56,6 +56,7 @@ import type { ClusterUpdateService } from '../../core/cluster-update/cluster-upd
 import type { StreamProbeService } from '../../core/streaming/stream-probe.service'
 import { createAddonSettingsRouter } from '../core/addon-settings.router.js'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
+import type { ClientClass } from '../../auth/ip-class.js'
 import type { SessionBacking } from '../../auth/session-mint.js'
 import { getSessionConnections } from '../../auth/session-connections.js'
 import { getLiveViewSessions } from '../../auth/live-view-sessions.js'
@@ -96,7 +97,6 @@ import { createStreamProbeRouter } from '../core/stream-probe.router.js'
 import { createSystemEventsRouter } from '../core/system-events.router.js'
 import { buildRuntimeCapRouters, type ServerProviderFactory } from './cap-router-runtime.js'
 import {
-  type ClientClass,
   classifyClientRequest,
   type ClientNetworkFacts,
   deriveRelayOnly,
@@ -289,8 +289,8 @@ export function enrichHintsWithClientClass<
  * broker is a forked addon that cannot see the HTTP request):
  *  1. `relayOnly` — the ICE policy. The client is classified three ways
  *     (`lan | vpn | remote`, 2026-07-15): Tailscale (`vpn`) is distinguished
- *     from genuine internet (`remote`) and Cloudflare Tunnel's
- *     `CF-Connecting-IP` on the loopback connector path is honoured, closing
+ *     from genuine internet (`remote`) and the client a tunnel names on the
+ *     loopback connector path is honoured (`auth/client-address.ts`), closing
  *     the two blind spots the boolean classifier had (a tailnet client on the
  *     hub's own 100.64/10 address is `vpn`; a Cloudflare-tunneled viewer with
  *     a loopback socket peer is `remote`, not misread as LAN). The class is

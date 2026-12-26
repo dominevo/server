@@ -1740,10 +1740,11 @@ export function createAuthRouter(
       selfLimiter: SELF_CODE_LIMITER,
       ...(options.logger !== undefined ? { logger: options.logger } : {}),
       requesterOf: (req, label) => {
-        const ip = network.clientAddress(req).ip
+        const { ip, limitKey } = network.clientAddress(req)
         const userAgent = clientLabel(req)
         return {
           ...(ip !== null ? { ip } : {}),
+          ...(limitKey !== null ? { limitKey } : {}),
           ...(label !== undefined ? { client: label } : {}),
           ...(userAgent !== undefined ? { userAgent } : {}),
         }

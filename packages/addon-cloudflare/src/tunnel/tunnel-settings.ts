@@ -12,7 +12,6 @@ import { CLOUDFLARE_TUNNEL_DEFAULT_BODY, type CloudflareTunnelBody } from './tun
 export const STALE_DEV_PORT = 3001
 
 export interface NodeOrigin {
-  readonly localHost: string
   readonly localPortMode: 'default' | 'custom'
   readonly localPort: number
   /** The stored port was the stale dev port and was read as automatic. */
@@ -20,7 +19,6 @@ export interface NodeOrigin {
 }
 
 export const DEFAULT_NODE_ORIGIN: NodeOrigin = {
-  localHost: '',
   localPortMode: 'default',
   localPort: 0,
   staleDevPort: false,
@@ -33,12 +31,10 @@ function nodeValue(store: Readonly<Record<string, unknown>>, key: string, node: 
 
 /** The origin of ONE node from the raw addon settings; a mistyped value takes the default. */
 export function nodeOriginOf(store: Readonly<Record<string, unknown>>, node: string): NodeOrigin {
-  const host = nodeValue(store, 'localHost', node)
   const mode = nodeValue(store, 'localPortMode', node)
   const port = nodeValue(store, 'localPort', node)
   const stale = port === STALE_DEV_PORT
   return {
-    localHost: typeof host === 'string' ? host : DEFAULT_NODE_ORIGIN.localHost,
     localPortMode: mode === 'custom' ? 'custom' : 'default',
     localPort: typeof port === 'number' && !stale ? port : DEFAULT_NODE_ORIGIN.localPort,
     staleDevPort: stale,
@@ -51,7 +47,6 @@ export function settingsOf(body: CloudflareTunnelBody, origin: NodeOrigin): Clou
     mode: body.mode,
     localPort: origin.localPort,
     localPortMode: origin.localPortMode,
-    localHost: origin.localHost,
     noTLSVerify: body.noTLSVerify,
     originServerName: body.originServerName,
     httpHostHeader: body.httpHostHeader,

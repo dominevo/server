@@ -219,6 +219,19 @@ describe('/_kernel/node-stream', () => {
     expect(await status(dial(w, s.opener, 'opener', proof))).toBe(429)
   })
 
+  it('counts the failures of each client behind a tunnel apart', async () => {
+    const w = await start()
+    const s = mint(w)
+    const proof = proofOf(w.a, s.sessionId, 'opener')
+    const guesser = { 'x-forwarded-for': '203.0.113.1' }
+    for (let i = 0; i < NODE_STREAM_MAX_FAILURES; i += 1) {
+      expect(await status(dial(w, `guess-${i}`, 'opener', proof, guesser))).toBe(404)
+    }
+    expect(await status(dial(w, s.opener, 'opener', proof, guesser))).toBe(429)
+    const agent = { 'x-forwarded-for': '198.51.100.1' }
+    expect(await status(dial(w, s.opener, 'opener', proof, agent))).toBe(101)
+  })
+
   describe('proof of possession', () => {
     // Disarm: skip the registry lookup -> a leaf the hub never recorded is accepted.
     it('refuses a leaf the hub never recorded for this node, and the ticket survives', async () => {

@@ -120,7 +120,9 @@ describe('syncCustomIngress ensures the DNS record of the hostname it puts in th
       eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => undefined) },
       kernel: { localNodeId: 'hub' },
       api: {
-        localNetwork: { getPreferred: { query: vi.fn(async () => null) } },
+        localNetwork: {
+          getPreferred: { query: vi.fn(async () => ({ address: '192.168.1.9' })) },
+        },
         migrations: {
           declareOwner: {
             mutate: vi.fn(async () => ({
@@ -139,6 +141,14 @@ describe('syncCustomIngress ensures the DNS record of the hostname it puts in th
   })
   afterEach(async () => {
     await addon.shutdown()
+  })
+
+  it('forwards to the hub on loopback, whatever address the LAN interface has', async () => {
+    await addon.syncWith('new.example.com', 'zone-1')
+    expect(world.ingress[0]).toMatchObject([
+      { service: expect.stringMatching(/^https:\/\/127\.0\.0\.1:\d+$/) },
+      { service: 'http_status:404' },
+    ])
   })
 
   it('creates a proxied CNAME to the current tunnel when the new hostname has no record', async () => {

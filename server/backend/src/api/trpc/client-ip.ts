@@ -1,5 +1,7 @@
 /**
- * Client-IP extraction + LAN/remote classification for the tRPC layer.
+ * LAN/remote classification of a request for the tRPC layer. WHO the client is
+ * is decided in one place, `auth/client-address.ts` through the hub's network
+ * policy; this file only reads that answer.
  *
  * Used by the `webrtcSession.createSession` override to decide whether a
  * live-view session should force TURN-relay-only ICE: a viewer behind
@@ -12,81 +14,23 @@
  */
 import type { FastifyRequest } from 'fastify'
 import type { IncomingMessage } from 'node:http'
+import { type AuthNetworkPolicy, hubNetworkPolicy } from '../../auth/auth-network-policy.js'
+import type { ClientAddress } from '../../auth/client-address.js'
+import { headerList, hopAddress, readForwardedClaim } from '../../auth/forwarding-headers.js'
+import { type ClientClass, ipClass } from '../../auth/ip-class.js'
 
 export type ClientRequest = FastifyRequest | IncomingMessage
 
 /**
- * Best-effort extraction of the originating client IP from a tRPC
- * request. Order of preference:
- *   1. `X-Forwarded-For` first hop (when behind a reverse proxy — the
- *      hub is typically fronted by Caddy/nginx/Cloudflare for remote
- *      access, so the socket peer is the proxy, not the viewer).
- *   2. Fastify's `req.ip` (already proxy-aware when `trustProxy` is on).
- *   3. The raw socket remote address.
- *
- * Returns `null` when no address can be determined (e.g. mesh-originated
- * calls that carry no HTTP request) — the caller treats `null` as "not
- * remote" so the LAN/direct path stays the safe default.
+ * The client address of a request for a log line or a census: the client behind
+ * a known proxy, else the socket peer. `null` when there is none (a
+ * mesh-originated call carries no HTTP request).
  */
-export function extractClientIp(req: ClientRequest | undefined): string | null {
-  if (!req) return null
-
-  // 1. X-Forwarded-For — comma-separated list, client is the FIRST entry.
-  const xff = req.headers['x-forwarded-for']
-  const xffValue = Array.isArray(xff) ? xff[0] : xff
-  if (typeof xffValue === 'string' && xffValue.length > 0) {
-    const first = xffValue.split(',')[0]?.trim()
-    if (first) return normalizeIp(first)
-  }
-
-  // 2. Fastify's parsed `req.ip` (honours `trustProxy` config).
-  if ('ip' in req && typeof req.ip === 'string' && req.ip.length > 0) {
-    return normalizeIp(req.ip)
-  }
-
-  // 3. Raw socket peer (WS / IncomingMessage path).
-  const remote = req.socket?.remoteAddress
-  if (typeof remote === 'string' && remote.length > 0) {
-    return normalizeIp(remote)
-  }
-
-  return null
-}
-
-/**
- * Best-effort read of Cloudflare's `CF-Connecting-IP` request header. When
- * the hub is reached through a Cloudflare Tunnel, the local `cloudflared`
- * connector originates the request from LOOPBACK, so the socket peer (and
- * usually `req.ip`) is `127.0.0.1` — a genuinely-remote viewer would
- * otherwise be misclassified LAN. Cloudflare stamps the real client address
- * in `CF-Connecting-IP` on every tunneled request.
- *
- * SECURITY: this header is trivially spoofable by any client that can reach
- * the hub directly (it's just an HTTP header). It is therefore trusted ONLY
- * when the immediate socket peer is loopback/LAN — see `classifyClient`. A
- * direct internet client that forges the header still classifies by its own
- * (remote) peer address. Returns `null` when absent.
- */
-export function extractCfConnectingIp(req: ClientRequest | undefined): string | null {
-  if (!req) return null
-  const raw = req.headers['cf-connecting-ip']
-  const value = Array.isArray(raw) ? raw[0] : raw
-  if (typeof value === 'string' && value.length > 0) return normalizeIp(value.trim())
-  return null
-}
-
-/**
- * Immediate socket peer address (never the `X-Forwarded-For` / `req.ip`
- * proxy-resolved value). Used only to gate `CF-Connecting-IP` trust: the
- * header is honoured solely when the request physically arrived from a
- * loopback/LAN peer (the local `cloudflared` connector). Returns `null` when
- * no socket is present (mesh-originated calls).
- */
-export function extractPeerIp(req: ClientRequest | undefined): string | null {
-  if (!req) return null
-  const remote = req.socket?.remoteAddress
-  if (typeof remote === 'string' && remote.length > 0) return normalizeIp(remote)
-  return null
+export function extractClientIp(
+  req: ClientRequest | undefined,
+  network: AuthNetworkPolicy = hubNetworkPolicy(),
+): string | null {
+  return network.clientAddress(req).ip
 }
 
 /**
@@ -107,92 +51,43 @@ export function extractUserAgent(req: ClientRequest | undefined): string | null 
 }
 
 /**
- * Strip an IPv4-mapped IPv6 prefix (`::ffff:192.168.10.5` → `192.168.10.5`)
- * and any zone id (`fe80::1%en0` → `fe80::1`) so the range checks below
- * see a clean address.
+ * The hub knows who the client is: it dialled directly, or a known proxy named
+ * it. A named home address counts only when every hop of the chain is one.
  */
-function normalizeIp(ip: string): string {
-  let out = ip.trim()
-  if (out.startsWith('::ffff:')) out = out.slice('::ffff:'.length)
-  const pct = out.indexOf('%')
-  if (pct !== -1) out = out.slice(0, pct)
-  return out
+function isClientKnown(address: ClientAddress): boolean {
+  if (address.ip === null) return false
+  if (!address.viaProxy) return true
+  if (address.ip === address.peer) return false
+  return address.lanHops || ipClass(address.ip) !== 'lan'
 }
 
 /**
- * Three-way classification of a viewer's source address, driving the
- * per-session ICE policy:
- *   - `'lan'`    — private / loopback / link-local (RFC1918, 127/8, fe80::,
- *                  fc00::/7 generic ULA). Low-latency direct host/srflx path.
- *   - `'vpn'`    — Tailscale overlay: 100.64.0.0/10 CGNAT (v4) or
- *                  fd7a:115c:a1e0::/48 ULA (v6). A client that reached the hub
- *                  on the hub's OWN tailscale address arrives on this overlay.
- *                  Both peers sit on the overlay and are mutually reachable, so
- *                  a direct host↔host pair wins ICE with native (non-re-encoded)
- *                  media — forcing a relay would be strictly worse.
- *   - `'remote'` — anything else (public / CGNAT-4G / internet). Can typically
- *                  only offer a relay candidate → wants a relay↔relay path.
- *
- * Tailscale ranges (source: Tailscale docs, "Tailscale IP addresses" —
- * https://tailscale.com/kb/1015/100.x-addresses): IPv4 is the CGNAT block
- * 100.64.0.0/10; IPv6 is the ULA prefix fd7a:115c:a1e0::/48. Generic ULA
- * (any other fc00::/7 address) stays `'lan'`.
+ * An internet address among those a proxy the hub cannot vouch for claims, or
+ * `null`. A HINT for the media path only: it can call a viewer remote, never LAN.
  */
-export type ClientClass = 'lan' | 'vpn' | 'remote'
-
-/**
- * Classify a single already-normalised IP literal. Null / unparseable →
- * `'lan'` (the safe default that keeps the low-latency direct path).
- */
-export function ipClass(ip: string | null): ClientClass {
-  if (!ip) return 'lan'
-  if (ip.includes(':')) {
-    if (isTailscaleIpv6(ip)) return 'vpn'
-    if (isPrivateIpv6(ip)) return 'lan'
-    return 'remote'
-  }
-  if (isIpv4(ip)) {
-    if (isTailscaleIpv4(ip)) return 'vpn'
-    if (isPrivateIpv4(ip)) return 'lan'
-    return 'remote'
-  }
-  // Not a recognisable IP literal — be conservative, treat as LAN.
-  return 'lan'
+function claimedRemoteAddress(req: ClientRequest): string | null {
+  const claims = [
+    ...headerList(req.headers, 'x-forwarded-for'),
+    readForwardedClaim(req.headers) ?? '',
+  ]
+  return claims.map(hopAddress).find((ip) => ip !== null && ipClass(ip) === 'remote') ?? null
 }
 
 /**
- * Classify a viewer from the resolved request signals.
- *
- * `cfConnectingIp` (Cloudflare Tunnel's real-client header) is honoured ONLY
- * when `peerIsLocal` — i.e. the request physically arrived from the local
- * `cloudflared` connector on loopback/LAN. On that path the socket peer is
- * loopback and cannot itself reveal the viewer, so the header is the only
- * trustworthy signal; classify by ITS value. When the peer is NOT local the
- * header is ignored (a direct internet client could forge it) and we classify
- * by the proxy-resolved `clientIp`.
+ * Classify a live tRPC request for the ICE policy. `null` leaves the session
+ * input untouched: a mesh-originated call, or a request through a proxy the hub
+ * does not know that says nothing of an internet client.
  */
-export function classifyClient(args: {
-  clientIp: string | null
-  cfConnectingIp: string | null
-  peerIsLocal: boolean
-}): ClientClass {
-  if (args.peerIsLocal && args.cfConnectingIp) return ipClass(args.cfConnectingIp)
-  return ipClass(args.clientIp)
-}
-
-/**
- * Classify a live tRPC request. Returns `null` for a mesh-originated call
- * (no HTTP request) so the caller leaves the session input untouched rather
- * than forcing a policy. Composes `extractClientIp` (proxy-aware), the
- * `CF-Connecting-IP` header, and the immediate socket peer (CF trust gate).
- */
-export function classifyClientRequest(req: ClientRequest | undefined): ClientClass | null {
+export function classifyClientRequest(
+  req: ClientRequest | undefined,
+  network: AuthNetworkPolicy = hubNetworkPolicy(),
+): ClientClass | null {
   if (!req) return null
-  const clientIp = extractClientIp(req)
-  const cfConnectingIp = extractCfConnectingIp(req)
-  const peerIp = extractPeerIp(req)
-  const peerIsLocal = peerIp !== null && ipClass(peerIp) !== 'remote'
-  return classifyClient({ clientIp, cfConnectingIp, peerIsLocal })
+  const address = network.clientAddress(req)
+  if (isClientKnown(address)) return ipClass(address.ip)
+  if (claimedRemoteAddress(req) !== null) return 'remote'
+  if (address.unknownProxy) return ipClass(address.peer) === 'remote' ? 'remote' : null
+  return ipClass(address.peer)
 }
 
 /**
@@ -219,55 +114,6 @@ export function isRemoteClientIp(ip: string | null): boolean {
   return ipClass(ip) === 'remote'
 }
 
-function isIpv4(ip: string): boolean {
-  const parts = ip.split('.')
-  if (parts.length !== 4) return false
-  return parts.every((p) => {
-    if (!/^\d{1,3}$/.test(p)) return false
-    const n = Number.parseInt(p, 10)
-    return n >= 0 && n <= 255
-  })
-}
-
-/** 100.64.0.0/10 — Tailscale CGNAT overlay (100.64.0.0 – 100.127.255.255). */
-function isTailscaleIpv4(ip: string): boolean {
-  const parts = ip.split('.').map((p) => Number.parseInt(p, 10))
-  const [a, b] = parts
-  if (a === undefined || b === undefined) return false
-  return a === 100 && b >= 64 && b <= 127
-}
-
-function isPrivateIpv4(ip: string): boolean {
-  const parts = ip.split('.').map((p) => Number.parseInt(p, 10))
-  const [a, b] = parts
-  if (a === undefined || b === undefined) return false
-  if (a === 10) return true // 10.0.0.0/8
-  if (a === 127) return true // 127.0.0.0/8 loopback
-  if (a === 172 && b >= 16 && b <= 31) return true // 172.16.0.0/12
-  if (a === 192 && b === 168) return true // 192.168.0.0/16
-  if (a === 169 && b === 254) return true // 169.254.0.0/16 link-local
-  return false
-}
-
-/**
- * fd7a:115c:a1e0::/48 — Tailscale IPv6 ULA overlay (source: Tailscale docs).
- * A strict subset of fc00::/7; checked BEFORE the generic-ULA test so a
- * tailnet client on the hub's own v6 address classifies `'vpn'`, not `'lan'`.
- */
-function isTailscaleIpv6(ip: string): boolean {
-  return ip.toLowerCase().startsWith('fd7a:115c:a1e0:')
-}
-
-function isPrivateIpv6(ip: string): boolean {
-  const lower = ip.toLowerCase()
-  if (lower === '::1') return true // loopback
-  if (lower === '::') return true // unspecified
-  if (lower.startsWith('fe80')) return true // fe80::/10 link-local
-  // fc00::/7 unique-local — covers fc.. and fd..
-  if (lower.startsWith('fc') || lower.startsWith('fd')) return true
-  return false
-}
-
 /** The request facts the WebRTC connect diagnosis reads (see `webrtc-session.cap.ts`). */
 export interface ClientNetworkFacts {
   readonly ip: string | null
@@ -278,35 +124,32 @@ export interface ClientNetworkFacts {
 
 /**
  * Describe where a request came from, WITHOUT the LAN default `ipClass` uses
- * for an address it cannot read. For the connect diagnosis only (the other
- * extractors keep their behaviour).
+ * for an address it cannot read. For the connect diagnosis only.
  *
- * `X-Forwarded-For` / `CF-Connecting-IP` are trusted ONLY when the socket peer
- * is itself loopback/private — a local proxy or tunnel connector. A peer on a
- * public address is the witness itself and `via` is `direct`: a header a direct
- * internet client sends proves nothing. No address, or a loopback peer no proxy
- * header explains, is `unknown` (a local connector hides the viewer, so calling
- * it LAN would be a guess). Null for a mesh-originated call.
+ * A peer on a public address is the witness itself and `via` is `direct`: a
+ * header a direct internet client sends proves nothing. Through a proxy that
+ * does not say who the client is (a local connector without headers, a proxy the
+ * hub does not know) the class is `unknown`, or `remote` when it names an
+ * internet client: calling it LAN would be a guess. Null for a mesh-originated call.
  */
-export function describeClientNetwork(req: ClientRequest | undefined): ClientNetworkFacts | null {
+export function describeClientNetwork(
+  req: ClientRequest | undefined,
+  network: AuthNetworkPolicy = hubNetworkPolicy(),
+): ClientNetworkFacts | null {
   if (!req) return null
   const rawHost = req.headers.host
   const host = typeof rawHost === 'string' && rawHost.length > 0 ? rawHost : null
-  const peer = extractPeerIp(req)
-  const peerIsLocal = peer !== null && ipClass(peer) !== 'remote'
-  const forwarded = extractCfConnectingIp(req) ?? firstForwardedFor(req)
-  const proxied = peerIsLocal && forwarded !== null
-  const ip = proxied ? forwarded : (peer ?? extractClientIp(req))
-  const loopbackUnexplained =
-    !proxied && peer !== null && (peer === '::1' || peer.startsWith('127.'))
-  const resolved: ClientClass | 'unknown' =
-    ip === null || loopbackUnexplained ? 'unknown' : ipClass(ip)
-  return { ip, ipClass: resolved, via: proxied ? 'proxy' : 'direct', host }
-}
-
-function firstForwardedFor(req: ClientRequest): string | null {
-  const xff = req.headers['x-forwarded-for']
-  const value = Array.isArray(xff) ? xff[0] : xff
-  const first = typeof value === 'string' ? value.split(',')[0]?.trim() : undefined
-  return first ? normalizeIp(first) : null
+  const address = network.clientAddress(req)
+  if (address.ip === null) return { ip: null, ipClass: 'unknown', via: 'direct', host }
+  if (isClientKnown(address)) {
+    const via = address.viaProxy ? 'proxy' : 'direct'
+    return { ip: address.ip, ipClass: ipClass(address.ip), via, host }
+  }
+  if (address.unknownProxy && ipClass(address.peer) === 'remote') {
+    return { ip: address.peer, ipClass: 'remote', via: 'direct', host }
+  }
+  const claimed = claimedRemoteAddress(req)
+  if (claimed !== null) return { ip: claimed, ipClass: 'remote', via: 'proxy', host }
+  const via = address.unknownProxy ? 'proxy' : 'direct'
+  return { ip: address.peer, ipClass: 'unknown', via, host }
 }

@@ -1,5 +1,5 @@
 /**
- * Unit tests for the client-IP extraction + LAN/remote classification
+ * Unit tests for the client address of a request + LAN/remote classification
  * used by the `webrtcSession.createSession` relay-only override.
  *
  * The classification is the load-bearing decision: a `true` from
@@ -11,13 +11,11 @@
  */
 import { describe, it, expect } from 'vitest'
 import type { IncomingMessage } from 'node:http'
+import { ipClass } from '../../../auth/ip-class.js'
 import {
   extractClientIp,
   extractUserAgent,
-  extractCfConnectingIp,
   isRemoteClientIp,
-  ipClass,
-  classifyClient,
   classifyClientRequest,
   deriveRelayOnly,
   describeClientNetwork,
@@ -49,22 +47,22 @@ describe('extractClientIp', () => {
     expect(extractClientIp(undefined)).toBeNull()
   })
 
-  it('prefers the first X-Forwarded-For hop over socket/ip', () => {
-    const req = reqWith({ xff: '203.0.113.7, 10.0.0.1', ip: '10.0.0.1', remoteAddress: '10.0.0.1' })
+  it('is the client a known proxy names, not what that client wrote before it', () => {
+    const req = reqWith({ xff: '192.168.1.5, 203.0.113.7', remoteAddress: '127.0.0.1' })
     expect(extractClientIp(req)).toBe('203.0.113.7')
   })
 
   it('handles X-Forwarded-For as an array', () => {
-    const req = reqWith({ xff: ['198.51.100.4, 10.0.0.1'] })
+    const req = reqWith({ xff: ['192.168.1.5', '198.51.100.4'], remoteAddress: '127.0.0.1' })
     expect(extractClientIp(req)).toBe('198.51.100.4')
   })
 
-  it('falls back to req.ip when no XFF', () => {
-    const req = reqWith({ ip: '192.168.10.50', remoteAddress: '192.168.10.50' })
-    expect(extractClientIp(req)).toBe('192.168.10.50')
+  it('SECURITY: a peer the hub does not know is logged as itself, whatever it claims', () => {
+    const req = reqWith({ xff: '203.0.113.7', remoteAddress: '10.77.0.2' })
+    expect(extractClientIp(req)).toBe('10.77.0.2')
   })
 
-  it('falls back to socket.remoteAddress when no XFF or ip', () => {
+  it('is the socket peer when nothing was forwarded', () => {
     const req = reqWith({ remoteAddress: '127.0.0.1' })
     expect(extractClientIp(req)).toBe('127.0.0.1')
   })
@@ -157,28 +155,6 @@ describe('isRemoteClientIp', () => {
   })
 })
 
-describe('extractCfConnectingIp', () => {
-  it('returns null for an absent request', () => {
-    expect(extractCfConnectingIp(undefined)).toBeNull()
-  })
-
-  it('returns null when the header is missing', () => {
-    expect(extractCfConnectingIp(reqWith({}))).toBeNull()
-  })
-
-  it('reads the CF-Connecting-IP header (normalised)', () => {
-    expect(extractCfConnectingIp(reqWith({ cfConnectingIp: '::ffff:203.0.113.9' }))).toBe(
-      '203.0.113.9',
-    )
-  })
-
-  it('reads the first entry when the header is an array', () => {
-    expect(extractCfConnectingIp(reqWith({ cfConnectingIp: ['198.51.100.7', 'ignored'] }))).toBe(
-      '198.51.100.7',
-    )
-  })
-})
-
 describe('ipClass', () => {
   it('null → lan (safe default)', () => {
     expect(ipClass(null)).toBe('lan')
@@ -235,48 +211,6 @@ describe('ipClass', () => {
   })
 })
 
-describe('classifyClient', () => {
-  it('plain LAN peer, no CF header → lan', () => {
-    expect(
-      classifyClient({ clientIp: '192.168.10.5', cfConnectingIp: null, peerIsLocal: true }),
-    ).toBe('lan')
-  })
-
-  it('plain public client, no CF header → remote', () => {
-    expect(classifyClient({ clientIp: '8.8.8.8', cfConnectingIp: null, peerIsLocal: false })).toBe(
-      'remote',
-    )
-  })
-
-  it('tailscale client → vpn', () => {
-    expect(
-      classifyClient({ clientIp: '100.104.179.3', cfConnectingIp: null, peerIsLocal: false }),
-    ).toBe('vpn')
-  })
-
-  it('CF tunnel: loopback peer + CF-Connecting-IP public → remote (header trusted)', () => {
-    expect(
-      classifyClient({ clientIp: '127.0.0.1', cfConnectingIp: '203.0.113.9', peerIsLocal: true }),
-    ).toBe('remote')
-  })
-
-  it('CF header IGNORED when the immediate peer is NOT local (anti-spoof)', () => {
-    // A direct internet client forging CF-Connecting-IP=LAN must NOT be
-    // downgraded to lan — the peer is remote, so classify by the peer.
-    expect(
-      classifyClient({ clientIp: '8.8.8.8', cfConnectingIp: '192.168.10.1', peerIsLocal: false }),
-    ).toBe('remote')
-  })
-
-  it('CF header trusted only on local path even when its value is LAN', () => {
-    // cloudflared on loopback forwarding a genuinely-LAN client (rare) →
-    // honour the header → lan.
-    expect(
-      classifyClient({ clientIp: '127.0.0.1', cfConnectingIp: '192.168.10.4', peerIsLocal: true }),
-    ).toBe('lan')
-  })
-})
-
 describe('classifyClientRequest', () => {
   it('undefined request → null (mesh-originated, leave input untouched)', () => {
     expect(classifyClientRequest(undefined)).toBeNull()
@@ -298,8 +232,32 @@ describe('classifyClientRequest', () => {
     ).toBe('vpn')
   })
 
-  it('cloudflare tunnel (loopback peer + CF-Connecting-IP) → remote', () => {
+  it('a tunnel on loopback that names an internet client → remote', () => {
     const req = reqWith({ remoteAddress: '127.0.0.1', cfConnectingIp: '203.0.113.9' })
+    expect(classifyClientRequest(req)).toBe('remote')
+  })
+})
+
+describe('SECURITY: classifyClientRequest behind a proxy', () => {
+  it('a proxy the hub does not know is never lan: a claimed home address leaves the input untouched', () => {
+    const req = reqWith({ xff: '10.77.0.40', remoteAddress: '10.77.0.2' })
+    expect(classifyClientRequest(req)).toBeNull()
+  })
+
+  it('a chain with an internet hop behind a home address is remote, not lan', () => {
+    const req = reqWith({ xff: '203.0.113.7, 192.168.1.5', remoteAddress: '127.0.0.1' })
+    expect(classifyClientRequest(req)).toBe('remote')
+    expect(describeClientNetwork(req)).toMatchObject({ ipClass: 'remote', via: 'proxy' })
+  })
+
+  it('a chain of home addresses through a known proxy is lan', () => {
+    const req = reqWith({ xff: '10.0.0.4, 192.168.1.5', remoteAddress: '127.0.0.1' })
+    expect(classifyClientRequest(req)).toBe('lan')
+    expect(describeClientNetwork(req)).toMatchObject({ ip: '192.168.1.5', ipClass: 'lan' })
+  })
+
+  it('a public peer is remote whatever it claims', () => {
+    const req = reqWith({ xff: '192.168.1.2', remoteAddress: '198.51.100.9' })
     expect(classifyClientRequest(req)).toBe('remote')
   })
 })
@@ -347,5 +305,10 @@ describe('describeClientNetwork', () => {
   it('does not call an unexplained loopback peer LAN: a local connector hides the viewer', () => {
     const req = reqWith({ remoteAddress: '127.0.0.1' })
     expect(describeClientNetwork(req)).toMatchObject({ ipClass: 'unknown', via: 'direct' })
+  })
+
+  it('does not call a home address LAN on the word of a proxy the hub does not know', () => {
+    const req = reqWith({ xff: '10.77.0.40', remoteAddress: '10.77.0.2' })
+    expect(describeClientNetwork(req)).toMatchObject({ ipClass: 'unknown', via: 'proxy' })
   })
 })

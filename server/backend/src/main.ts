@@ -209,7 +209,9 @@ import {
 } from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
 import { callerHeadersOf, NO_CALLER_HEADERS } from './api/data-plane/caller-headers.js'
-import { createAuthNetworkPolicy } from './auth/auth-network-policy.js'
+import { bindHubNetworkPolicy, createAuthNetworkPolicy } from './auth/auth-network-policy.js'
+import { createUnknownProxyNotice } from './auth/unknown-proxy-notice.js'
+import { tunnelBindNotice } from './core/network/tunnel-bind-notice.js'
 import { createSessionTokenCheck, sessionBackingFrom } from './auth/hub-sessions.js'
 import { readSessionLifetimes } from './auth/session-lifetimes.js'
 import { clientKeyFromRequest, createRateLimiter } from './auth/auth-rate-limit'
@@ -606,7 +608,12 @@ async function bootstrap() {
   const config = app.get(ConfigService)
   // The real client address behind a trusted proxy, and the opt-in trusted
   // networks — read from settings per request (auth-network-policy.ts).
-  const authNetwork = createAuthNetworkPolicy((key) => config.get<unknown>(key))
+  const authNetwork = createAuthNetworkPolicy((key) => config.get<unknown>(key), {
+    onUnknownProxy: createUnknownProxyNotice(
+      app.get(LoggingService).createLogger('client-address'),
+    ),
+  })
+  bindHubNetworkPolicy(authNetwork)
   // Public addon routes that declare `rateLimit: 'auth'` (an IdP start /
   // callback) and the SSO finish: 30 per minute per real client address.
   const authRouteLimiter = createRateLimiter({ windowMs: 60_000, max: 30 })
@@ -1882,6 +1889,7 @@ async function bootstrap() {
           query,
           body: request.body,
           headers,
+          clientKey: clientKeyFromRequest(request, authNetwork),
           instanceId: match.instanceId,
           caller: addonRouteCaller(auth.principal),
         })
@@ -1895,6 +1903,7 @@ async function bootstrap() {
         query,
         body: request.body,
         headers,
+        clientKey: clientKeyFromRequest(request, authNetwork),
         instanceId: match.instanceId,
       })
       const addonReply = buildAddonReply(reply)
@@ -2380,6 +2389,8 @@ async function bootstrap() {
   logger.info('Dominevo server listening', {
     meta: { protocol, host, port, trpcRegistered },
   })
+  const bindNotice = tunnelBindNotice(host)
+  if (bindNotice !== null) logger.warn(bindNotice, { meta: { host } })
 
   // Certificate actions (Network → Local access) swap the served certificate
   // in place through this registration — without it an upload sat on disk

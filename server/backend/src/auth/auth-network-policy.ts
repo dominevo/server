@@ -6,7 +6,8 @@
  *  - `auth.trustedNetworks` — CIDRs a login may skip its second factor from
  *    (opt-in, empty = off). Only for a request made DIRECTLY from such a
  *    network: anything that came through a proxy — the Cloudflare tunnel, the
- *    public origin — never qualifies, whatever address it claims.
+ *    public origin, a reverse proxy the hub was not told about — never
+ *    qualifies, whatever address it claims.
  *
  * Settings are read on every call (the hub's ConfigService answers from
  * memory), so a change applies to the next request. A read the store cannot
@@ -14,7 +15,13 @@
  * network skips a factor — both fail closed.
  */
 import { createCidrMatcher, type CidrMatcher, readCidrSetting } from '@dominevo/server/system'
-import { type ClientAddress, resolveClientAddress } from './client-address.js'
+import {
+  type ClientAddress,
+  NO_CLIENT_ADDRESS,
+  readOwnAddresses,
+  type RequestLike,
+  resolveClientAddress,
+} from './client-address.js'
 
 export const TRUSTED_PROXIES_KEY = 'auth.trustedProxies'
 export const TRUSTED_NETWORKS_KEY = 'auth.trustedNetworks'
@@ -32,12 +39,14 @@ export interface AuthNetworkPolicy {
 
 export type SettingReader = (key: string) => unknown
 
-interface RequestShape {
-  readonly headers: Readonly<Record<string, string | string[] | undefined>>
-  readonly socket?: { readonly remoteAddress?: string | undefined } | null
+export interface AuthNetworkPolicyOptions {
+  /** Told of every request relayed by a proxy the hub does not know (`unknown-proxy-notice.ts`). */
+  readonly onUnknownProxy?: (peer: string) => void
+  /** Test seam: this host's own addresses. */
+  readonly ownAddresses?: () => ReadonlySet<string>
 }
 
-function asRequest(req: unknown): RequestShape | null {
+function asRequest(req: unknown): RequestLike | null {
   if (req === null || typeof req !== 'object') return null
   const headers: unknown = Reflect.get(req, 'headers')
   if (headers === null || typeof headers !== 'object') return null
@@ -76,13 +85,21 @@ function memoMatcher(): (entries: readonly string[]) => CidrMatcher {
   }
 }
 
-export function createAuthNetworkPolicy(read: SettingReader): AuthNetworkPolicy {
+export function createAuthNetworkPolicy(
+  read: SettingReader,
+  options: AuthNetworkPolicyOptions = {},
+): AuthNetworkPolicy {
   const networks = memoMatcher()
   return {
     clientAddress(req) {
       const request = asRequest(req)
-      if (request === null) return { ip: null, peer: null, viaProxy: false }
-      return resolveClientAddress(request, { trustedProxies: safeList(read, TRUSTED_PROXIES_KEY) })
+      if (request === null) return NO_CLIENT_ADDRESS
+      const address = resolveClientAddress(request, {
+        trustedProxies: safeList(read, TRUSTED_PROXIES_KEY),
+        ownAddresses: options.ownAddresses ?? readOwnAddresses,
+      })
+      if (address.unknownProxy && address.peer !== null) options.onUnknownProxy?.(address.peer)
+      return address
     },
     isTrustedNetworkLogin(address) {
       if (address.viaProxy || address.ip === null) return false
@@ -95,3 +112,19 @@ export function createAuthNetworkPolicy(read: SettingReader): AuthNetworkPolicy 
 export const DEFAULT_AUTH_NETWORK_POLICY: AuthNetworkPolicy = createAuthNetworkPolicy(
   () => undefined,
 )
+
+/**
+ * The hub's own policy, bound once at boot (`main.ts`), for the readers that are
+ * not handed one: the request facts of the token audit, the request censuses,
+ * the WebRTC classification, the download logs. Before the bind it knows no
+ * settings, like {@link DEFAULT_AUTH_NETWORK_POLICY}.
+ */
+let boundPolicy: AuthNetworkPolicy = DEFAULT_AUTH_NETWORK_POLICY
+
+export function bindHubNetworkPolicy(policy: AuthNetworkPolicy): void {
+  boundPolicy = policy
+}
+
+export function hubNetworkPolicy(): AuthNetworkPolicy {
+  return boundPolicy
+}

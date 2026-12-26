@@ -15,6 +15,9 @@ import { cloudflareTunnelsKind } from '../tunnel-record-kinds.js'
 
 class WatchedTunnel extends CloudflareTunnelAddon {
   readonly changes: string[] = []
+  async moveTo(localPort: number): Promise<void> {
+    await this.applyConnection({}, { localPort })
+  }
   protected override async onScopedSettingsChanged(
     scope: ScopedSettingsScope,
     cap: string,
@@ -47,7 +50,6 @@ describe('CloudflareTunnelAddon: the local origin is written through the node ha
     await world.records.declare({ tunnels: cloudflareTunnelsKind })
     // The old build's rows: the origin of the hub node.
     const stored: Record<string, unknown> = {
-      'localHost@hub': '10.0.0.5',
       'localPortMode@hub': 'custom',
       'localPort@hub': 8443,
     }
@@ -66,7 +68,6 @@ describe('CloudflareTunnelAddon: the local origin is written through the node ha
       eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => undefined) },
       kernel: { localNodeId: 'hub' },
       api: {
-        localNetwork: { getPreferred: { query: vi.fn(async () => null) } },
         migrations: {
           declareOwner: {
             mutate: vi.fn(async () => ({ bootId: 'b', snapshot: 'none', steps: [] })),
@@ -78,16 +79,13 @@ describe('CloudflareTunnelAddon: the local origin is written through the node ha
     })
     const addon = new WatchedTunnel()
     addons.push(addon)
-    const result = await addon.initialize(ctx)
-    const handlers = result && 'actionHandlers' in result ? result.actionHandlers : undefined
-    if (handlers === undefined) throw new Error('no action handlers')
+    await addon.initialize(ctx)
 
-    await handlers['disableCustom']?.({})
+    await addon.moveTo(9443)
 
-    expect(stored['localHost@hub']).toBe('')
+    expect(stored['localPort@hub']).toBe(9443)
     expect(stored['localPortMode@hub']).toBe('custom')
-    expect(stored['localPort@hub']).toBe(8443)
-    expect(Object.keys(stored).filter((k) => k.startsWith('localHost'))).toEqual(['localHost@hub'])
-    expect(addon.changes).toContain('node:network-access:localHost')
+    expect(Object.keys(stored).sort()).toEqual(['localPort@hub', 'localPortMode@hub'])
+    expect(addon.changes).toContain('node:network-access:localPort')
   })
 })

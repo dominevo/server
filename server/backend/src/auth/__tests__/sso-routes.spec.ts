@@ -56,7 +56,7 @@ describe('/api/auth/sso/finish route', () => {
         method: 'GET',
         url: '/api/auth/sso/finish?bridge=x',
         remoteAddress: '127.0.0.1',
-        headers: { 'cf-connecting-ip': ip },
+        headers: { 'x-forwarded-for': ip },
       })
     await from('203.0.113.1')
     await from('203.0.113.1')

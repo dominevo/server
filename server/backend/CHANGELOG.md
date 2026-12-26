@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A request the hub cannot read gets its own answer over the socket; the other calls sent with it are no longer left waiting.
+### Changed
+
+- A sign-in that arrives through a reverse proxy the hub was not told about is treated as coming from outside the home network: it always asks for the second factor. The log names the proxy once; add it under Trusted reverse proxies on the Authentication page
+- A hub bound to one address with DOMINEVO_HOST says once in the log at start that its tunnels cannot reach it there
+- Attempt limits count an IPv6 client by its /64 network, and pending command-line sign-ins count like every other sign-in
 
 ## [0.1.227] - 2026-12-26
 

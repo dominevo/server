@@ -8,7 +8,7 @@ import type {
   DeviceMetaLike,
 } from '@dominevo/types'
 import { getUserManagementInternal, MAX_USAGE_CLIENT } from '@dominevo/server/system'
-import { DEFAULT_AUTH_NETWORK_POLICY } from '../../auth/auth-network-policy.js'
+import { hubNetworkPolicy } from '../../auth/auth-network-policy.js'
 import {
   createCredentialVerifier,
   type CredentialVerifier,
@@ -275,7 +275,7 @@ function extractTokenFromRequest(req: TrpcRequest): string | null {
 /** What the audit of an admin-capable token's use records about the request. */
 export function requestFacts(req: TrpcRequest | undefined): RequestFacts {
   if (req === undefined) return {}
-  const ip = DEFAULT_AUTH_NETWORK_POLICY.clientAddress(req).ip
+  const ip = hubNetworkPolicy().clientAddress(req).ip
   const url = req.url
   const path = typeof url === 'string' ? url.split('?')[0] : undefined
   const agent = req.headers['user-agent']

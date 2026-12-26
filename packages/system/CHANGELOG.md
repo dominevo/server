@@ -329,6 +329,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub knows which node a call passed on for an agent came from, not only that the hub passed it on
 - The recent events of the cluster are given only to the hub itself, and a call the hub keeps refusing is one line in the log with a count
 - A node builds its registration anew at every attempt, so the hub gets what the node offers now and not what it offered when the attempts began
+- Authentication page: the text of Trusted reverse proxies says when to add your own proxy and what happens until you do
 
 ### Removed
 

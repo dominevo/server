@@ -2104,19 +2104,40 @@ describe('AuthOidcAddon — step-up freshness and bounded pending states (D858)'
   it('one client cannot hold more than its share of pending sign-ins', async () => {
     stubIdp()
     const { start } = await boot()
-    const mine = { 'x-real-ip': '203.0.113.7' }
+    const mine = { 'x-dominevo-client-key': '203.0.113.7' }
     for (let i = 0; i < 20; i += 1) expect((await start({}, mine)).status).toBe(302)
     const refused = await start({}, mine)
     expect(refused.status).toBe(429)
     expect(refused.headers.get('retry-after')).toBe('30')
     // Another client is unaffected.
-    expect((await start({}, { 'x-real-ip': '203.0.113.8' })).status).toBe(302)
+    expect((await start({}, { 'x-dominevo-client-key': '203.0.113.8' })).status).toBe(302)
+  })
+
+  it('a client cannot get a new share by writing other forwarding headers', async () => {
+    stubIdp()
+    const { start } = await boot()
+    const from = (i: number) => ({
+      'x-dominevo-client-key': '203.0.113.7',
+      'cf-connecting-ip': `10.0.0.${i}`,
+      'x-real-ip': `10.0.1.${i}`,
+      'x-forwarded-for': `10.0.2.${i}`,
+    })
+    for (let i = 0; i < 20; i += 1) expect((await start({}, from(i))).status).toBe(302)
+    expect((await start({}, from(20))).status).toBe(429)
+  })
+
+  it('without a client key from the hub there is one share for all, whatever is forwarded', async () => {
+    stubIdp()
+    const { start } = await boot()
+    const from = (i: number) => ({ 'x-forwarded-for': `10.0.2.${i}` })
+    for (let i = 0; i < 20; i += 1) expect((await start({}, from(i))).status).toBe(302)
+    expect((await start({}, from(20))).status).toBe(429)
   })
 
   it('an app start that is refused for room is answered at the app', async () => {
     stubIdp()
     const { start } = await boot()
-    const mine = { 'x-real-ip': '203.0.113.9' }
+    const mine = { 'x-dominevo-client-key': '203.0.113.9' }
     for (let i = 0; i < 20; i += 1) await start({}, mine)
     const refused = await start({ ...APP, purpose: 'new-session' }, mine)
     expect(refused.status).toBe(302)
@@ -2128,11 +2149,12 @@ describe('AuthOidcAddon — step-up freshness and bounded pending states (D858)'
   it('a full map refuses new sign-ins; expired ones make room first', async () => {
     stubIdp()
     const { start } = await boot()
-    for (let i = 0; i < 1_000; i += 1) await start({}, { 'x-real-ip': `10.1.${i >> 8}.${i & 255}` })
-    const refused = await start({}, { 'x-real-ip': '10.9.9.9' })
+    for (let i = 0; i < 1_000; i += 1)
+      await start({}, { 'x-dominevo-client-key': `10.1.${i >> 8}.${i & 255}` })
+    const refused = await start({}, { 'x-dominevo-client-key': '10.9.9.9' })
     expect(refused.status).toBe(429)
     const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000)
-    expect((await start({}, { 'x-real-ip': '10.9.9.9' })).status).toBe(302)
+    expect((await start({}, { 'x-dominevo-client-key': '10.9.9.9' })).status).toBe(302)
     spy.mockRestore()
   })
 })

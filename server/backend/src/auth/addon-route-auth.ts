@@ -49,8 +49,7 @@ export const TALK_MEDIA_RATE = { windowMs: 60_000, max: 900 } as const
  * client address and plane; successes, 429s and 5xx are not. 60 a minute is one failed guess a
  * second, far beyond any honest player's retry of a dead playlist and far below the rate that
  * enumeration or a stale-token loop would burn. Counting every request instead throttled the
- * planes that legitimately burst (a webhook source, push actions, icons) and, behind an untrusted
- * relay (`auth.trustedProxies` unset), all remote users share one address.
+ * planes that legitimately burst (a webhook source, push actions, icons).
  */
 export const PUBLIC_PLANE_FAILURE_RATE = { windowMs: 60_000, max: 60 } as const
 

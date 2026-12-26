@@ -14,18 +14,19 @@ import { hubOriginsOfBook } from '@dominevo/server/system'
 import type { PublicHubAddresses, HubAddressBook, ILocalNetworkProvider } from '@dominevo/types'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import type { ClientAddress } from '../../auth/client-address.js'
-import { ipClass } from '../trpc/client-ip.js'
+import { ipClass } from '../../auth/ip-class.js'
 
 /**
  * Is the caller provably on the LAN? Only when the address is known, classifies
  * `lan`, and was either the socket peer itself (no proxy in between) or named by
- * a forwarding header of a TRUSTED proxy. A trusted proxy that forwarded nothing
- * resolves to its own (LAN/loopback) address: that says nothing about the real
- * caller, so it is refused. A `vpn` address (Tailscale) is not LAN.
+ * a forwarding header of a TRUSTED proxy. A trusted proxy that forwarded nothing,
+ * and any proxy the hub does not know, resolves to its own (LAN/loopback) address:
+ * that says nothing about the real caller, so it is refused. So is a chain with any hop that is
+ * not a LAN address. A `vpn` address (Tailscale) is not LAN.
  */
 export function isLanCaller(address: ClientAddress): boolean {
   if (address.ip === null || ipClass(address.ip) !== 'lan') return false
-  return !address.viaProxy || address.ip !== address.peer
+  return !address.viaProxy || (address.ip !== address.peer && address.lanHops)
 }
 
 export interface HubIdentity {

@@ -128,6 +128,11 @@ describe('auth.getHubAddresses', () => {
       await lanHidden('203.0.113.7', { 'cf-connecting-ip': '192.168.1.5' })
     })
 
+    it('a LAN proxy the hub does not know gets none, whatever client it names', async () => {
+      await lanHidden('10.77.0.2', { 'x-forwarded-for': '10.77.0.5' })
+      await lanHidden('10.77.0.2', { 'x-forwarded-proto': 'https' })
+    })
+
     it('an IPv4-mapped LAN direct peer is LAN', async () => {
       const out = await caller(FULL, '::ffff:192.168.1.5').getHubAddresses()
       expect(out.lanHttps).toBe(LAN_HTTPS)
@@ -148,7 +153,16 @@ describe('auth.getHubAddresses', () => {
     })
 
     it('a loopback proxy forwarding a public client gets no LAN fields', async () => {
-      await lanHidden('127.0.0.1', { 'cf-connecting-ip': '198.51.100.9' })
+      await lanHidden('127.0.0.1', { 'x-forwarded-for': '198.51.100.9' })
+    })
+
+    it('a tunnel provider header naming a LAN client gets no LAN fields', async () => {
+      await lanHidden('127.0.0.1', { 'cf-connecting-ip': '192.168.1.5' })
+    })
+
+    it('a chain with one hop outside the home gets no LAN fields', async () => {
+      await lanHidden('127.0.0.1', { 'x-forwarded-for': '198.51.100.9, 192.168.1.5' })
+      await lanHidden('127.0.0.1', { 'x-forwarded-for': 'unknown, 192.168.1.5' })
     })
 
     it('a loopback proxy forwarding a LAN client (trusted header) is LAN', async () => {

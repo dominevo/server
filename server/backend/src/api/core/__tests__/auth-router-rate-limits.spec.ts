@@ -55,7 +55,7 @@ function tunnelled(client: string): TrpcContext {
   return {
     user: null,
     req: {
-      headers: { 'cf-connecting-ip': client },
+      headers: { 'x-forwarded-for': client },
       socket: { remoteAddress: '127.0.0.1' },
     } as never,
   }

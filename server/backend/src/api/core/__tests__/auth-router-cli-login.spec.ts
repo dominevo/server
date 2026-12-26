@@ -3,7 +3,10 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { staticJwtSigningKey } from '@dominevo/server/system'
 import { createAuthRouter } from '../auth.router.js'
 import { AuthService } from '../../../core/auth/auth.service.js'
-import { CliApprovalService } from '../../../core/auth/cli-approval.service.js'
+import {
+  CLI_APPROVAL_MAX_PENDING_PER_CLIENT,
+  CliApprovalService,
+} from '../../../core/auth/cli-approval.service.js'
 import { createAuthLimiters } from '../auth-limits.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 
@@ -43,11 +46,11 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
     error: () => undefined,
     debug: () => undefined,
   }
-  const anon = (): TrpcContext => ({
+  const anon = (remoteAddress = '127.0.0.1'): TrpcContext => ({
     user: null,
     req: {
       headers: { 'user-agent': 'dominevo-cli' },
-      socket: { remoteAddress: '127.0.0.1' },
+      socket: { remoteAddress },
     } as never,
   })
   const as = (u: AuthenticatedAgent) => router.createCaller({ user: u, req: anon().req })
@@ -84,6 +87,17 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
     await expect(
       as(user({ id: `u-${uid}` })).cliLoginApprove({ userCode: begun.userCode }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('pending requests count by the client of the hub, and show the address', async () => {
+    const from = (remoteAddress: string) => router.createCaller(anon(remoteAddress))
+    const begun = await from('2001:db8:0:1::1').cliLoginBegin({})
+    for (let i = 2; i <= CLI_APPROVAL_MAX_PENDING_PER_CLIENT; i += 1)
+      await from(`2001:db8:0:1::${i}`).cliLoginBegin({})
+    await expect(from('2001:db8:0:1::99').cliLoginBegin({})).rejects.toThrow('Too many pending')
+    await expect(from('2001:db8:0:2::1').cliLoginBegin({})).resolves.toBeDefined()
+    const view = await as(user()).cliLoginDescribe({ userCode: begun.userCode })
+    expect(view.ip).toBe('2001:db8:0:1::1')
   })
 
   it('poll: pending, then approved mints once, then 401', async () => {

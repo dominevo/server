@@ -46,12 +46,6 @@ export interface CloudflareTunnelConfig {
   /** Whether to use an explicit custom port or auto-detect from env/cap. */
   readonly localPortMode: 'default' | 'custom'
 
-  /** Local hostname the tunnel should target. Empty = `127.0.0.1`.
-   *  Set automatically by the addon from the `local-network` cap so
-   *  Docker sidecar deployments hit the hub container's eth0 instead
-   *  of an unreachable loopback. */
-  readonly localHost: string
-
   // ── Origin TLS overrides (applied to the cloudflared → origin hop) ──
   /** Skip TLS verification on the cloudflared→origin hop.
    *  Default true for dominevo's self-signed cert. */

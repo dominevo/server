@@ -552,9 +552,12 @@ export class SystemConfigAddon extends BaseAddon {
               description:
                 'Addresses or CIDR ranges (e.g. 192.168.1.2 or 10.0.0.0/24) of reverse proxies in ' +
                 'front of the hub. Only a request whose direct sender is one of these — or this ' +
-                'host itself, as with the Cloudflare tunnel — has its X-Forwarded-For / ' +
-                'CF-Connecting-IP read as the real client address for rate limits. Leave empty ' +
-                'unless a proxy on another host forwards to the hub.',
+                "host itself, as with the hub's own tunnels — has its X-Forwarded-For read as the " +
+                'real client address, for rate limits and the audit log. Add your reverse proxy ' +
+                'here if it runs on another host. Until you do, everybody behind it is treated as ' +
+                'coming from outside the home network and always asked for the second factor. Do not ' +
+                'add an address that devices connecting directly show too, such as the gateway of a ' +
+                'container network.',
               descriptionKey: 'server:global.s_system-config-auth.trustedProxies.description',
               creatable: true,
             },

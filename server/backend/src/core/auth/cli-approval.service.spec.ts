@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   CliApprovalService,
   CLI_APPROVAL_MAX_PENDING,
-  CLI_APPROVAL_MAX_PENDING_PER_IP,
+  CLI_APPROVAL_MAX_PENDING_PER_CLIENT,
   CLI_APPROVAL_TTL_MS,
   normalizeUserCode,
 } from './cli-approval.service.js'
@@ -78,25 +78,30 @@ describe('CliApprovalService', () => {
     expect(svc.poll(r.deviceSecret).status).toBe('pending')
   })
 
-  it('bounds pending requests per ip', () => {
+  it('counts on the limit key the hub gives the client, and shows its address', () => {
     const svc = new CliApprovalService()
-    for (let i = 0; i < CLI_APPROVAL_MAX_PENDING_PER_IP; i += 1) svc.begin({ ip: '192.0.2.9' })
-    expect(() => svc.begin({ ip: '192.0.2.9' })).toThrow()
+    const from = (i: number, limitKey: string) => ({ ip: `2001:db8::${i}`, limitKey })
+    const first = svc.begin(from(0, 'k1'))
+    for (let i = 1; i < CLI_APPROVAL_MAX_PENDING_PER_CLIENT; i += 1) svc.begin(from(i, 'k1'))
+    expect(() => svc.begin(from(99, 'k1'))).toThrow()
+    expect(() => svc.begin(from(0, 'k2'))).not.toThrow()
+    expect(svc.describe(first.userCode)?.ip).toBe('2001:db8::0')
+    expect(JSON.stringify(svc.listPending())).not.toContain('k1')
   })
 
   it('requests with no address share one capped bucket', () => {
     const svc = new CliApprovalService()
-    for (let i = 0; i < CLI_APPROVAL_MAX_PENDING_PER_IP; i += 1) svc.begin()
+    for (let i = 0; i < CLI_APPROVAL_MAX_PENDING_PER_CLIENT; i += 1) svc.begin()
     expect(() => svc.begin()).toThrow()
   })
 
   it('a full table evicts instead of refusing, and stays bounded', () => {
     const svc = new CliApprovalService()
-    const victim = svc.begin({ ip: '198.51.100.1' })
+    const victim = svc.begin({ limitKey: '198.51.100.1' })
     for (let i = 0; i < CLI_APPROVAL_MAX_PENDING - 1; i += 1)
-      svc.begin({ ip: `198.51.${i % 250}.${i}` })
+      svc.begin({ limitKey: `198.51.${i % 250}.${i}` })
     expect(svc.pendingCount).toBe(CLI_APPROVAL_MAX_PENDING)
-    const fresh = svc.begin({ ip: '203.0.113.1' })
+    const fresh = svc.begin({ limitKey: '203.0.113.1' })
     expect(svc.pendingCount).toBe(CLI_APPROVAL_MAX_PENDING)
     expect(svc.poll(fresh.deviceSecret).status).toBe('pending')
     expect(svc.poll(victim.deviceSecret).status).toBe('unknown')

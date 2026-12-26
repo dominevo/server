@@ -57,6 +57,15 @@ describe('createFactorsOwed', () => {
     expect(await h.owed('u-alice', 'password', viaTunnel)).toEqual(['totp'])
   })
 
+  it('never skips through a proxy on the trusted network that the hub does not know', async () => {
+    const h = setup(['10.77.0.0/16'])
+    const viaOwnProxy = from('10.77.0.2', { 'x-forwarded-for': '10.77.0.40' })
+    expect(await h.owed('u-alice', 'password', viaOwnProxy)).toEqual(['totp'])
+    expect(await h.auditLog.list()).toHaveLength(0)
+    // The same address without a forwarding header is a direct client, as before.
+    expect(await h.owed('u-alice', 'password', from('10.77.0.2'))).toEqual([])
+  })
+
   it('keeps the factor when the client address cannot be determined', async () => {
     const h = setup(['192.168.1.0/24'])
     expect(await h.owed('u-alice', 'password', undefined)).toEqual(['totp'])

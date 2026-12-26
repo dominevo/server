@@ -47,7 +47,6 @@ function build(mode: 'quick' | 'custom', dir: string, events: Emitted[]) {
     {
       mode,
       localPort: 4443,
-      localHost: '127.0.0.1',
       noTLSVerify: true,
       originServerName: '',
       customTunnelToken: 'token',

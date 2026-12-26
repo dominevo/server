@@ -50,6 +50,14 @@ export const CALLER_FEATURE_HEADER = 'x-dominevo-user-feature'
 export const SHARE_KIND_HEADER = 'x-dominevo-share-kind'
 export const SHARE_DEVICES_HEADER = 'x-dominevo-share-devices'
 
+/**
+ * What the hub counts this client's attempts against, on a request it hands to an addon ROUTE
+ * handler (never on a data plane). An opaque text: the client address, or what the
+ * hub counts a client by when it does not know the address. An addon that limits per client uses it as is and never reads a
+ * forwarding header, which is the client's own to write.
+ */
+export const CLIENT_KEY_HEADER = 'x-dominevo-client-key'
+
 const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CALLER_USERNAME_HEADER,
   CALLER_USER_ID_HEADER,
@@ -58,6 +66,7 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CALLER_FEATURE_HEADER,
   SHARE_KIND_HEADER,
   SHARE_DEVICES_HEADER,
+  CLIENT_KEY_HEADER,
 ])
 
 /**

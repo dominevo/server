@@ -1,12 +1,10 @@
 /**
- * Public-auth rate limiting — fixed window per (bucket, client ip).
+ * Public-auth rate limiting — fixed window per (bucket, client key).
  *
- * The public auth surface (login, TOTP verify, passkey ceremonies,
- * handoff redeem, session exchange/upgrade) previously had NO
- * throttling: unlimited online credential guessing. This module is the
- * first line of defence — deliberately simple (in-memory fixed window),
- * because the deployment is a single hub process and the goal is to
- * blunt brute force, not to be a distributed quota system.
+ * Bounds how often one client may call the public auth surface (login,
+ * TOTP verify, passkey ceremonies, handoff redeem, session
+ * exchange/upgrade). Deliberately simple (in-memory fixed window): the
+ * deployment is a single hub process, not a distributed quota system.
  *
  * Pure + clock-injectable so specs drive it directly. The key map is
  * BOUNDED (`maxKeys`, oldest-window evicted first) so an attacker
@@ -108,15 +106,15 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
 
 /**
  * The rate-limit key of a request: its REAL client address — the forwarded
- * client behind a trusted proxy (the tunnel connector on loopback, or
- * `auth.trustedProxies`), else the socket peer (`auth-network-policy.ts`).
- * Keyed on the raw peer, every tunnelled request shared `127.0.0.1` and one
- * bucket locked the whole internet out. `null` = no originating request
- * (a mesh-internal `createCaller`) — never limited.
+ * client behind a known proxy (the hub's own tunnels, or
+ * `auth.trustedProxies`), else the socket peer. Which clients count together
+ * behind a proxy the hub does not know is decided in `client-address.ts`.
+ * Each client of a tunnel therefore has its own count. `null` = no originating
+ * request (a mesh-internal `createCaller`) — never limited.
  */
 export function clientKeyFromRequest(
   req: unknown,
   policy: AuthNetworkPolicy = DEFAULT_AUTH_NETWORK_POLICY,
 ): string | null {
-  return policy.clientAddress(req).ip
+  return policy.clientAddress(req).limitKey
 }

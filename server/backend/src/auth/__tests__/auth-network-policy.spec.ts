@@ -11,7 +11,7 @@ function req(peer: string, headers: Record<string, string> = {}) {
 }
 
 function policy(settings: Record<string, unknown>) {
-  return createAuthNetworkPolicy((key) => settings[key])
+  return createAuthNetworkPolicy((key) => settings[key], { ownAddresses: () => new Set() })
 }
 
 describe('trusted-network second-factor skip (opt-in)', () => {
@@ -54,6 +54,17 @@ describe('trusted-network second-factor skip (opt-in)', () => {
 
   it('SECURITY: a forged X-Forwarded-For from outside does not make a LAN address', () => {
     const address = lan.clientAddress(req('203.0.113.4', { 'x-forwarded-for': '192.168.1.40' }))
+    expect(lan.isTrustedNetworkLogin(address)).toBe(false)
+  })
+
+  it.each([
+    'x-forwarded-for',
+    'forwarded',
+    'x-real-ip',
+    'cf-connecting-ip',
+    'x-forwarded-proto',
+  ])('SECURITY: never through a LAN proxy that is not listed (%s)', (header) => {
+    const address = lan.clientAddress(req('192.168.1.2', { [header]: 'https' }))
     expect(lan.isTrustedNetworkLogin(address)).toBe(false)
   })
 

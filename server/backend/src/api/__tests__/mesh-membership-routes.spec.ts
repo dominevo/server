@@ -136,6 +136,22 @@ describe('POST /api/mesh/membership', () => {
     expect(res.json()).toEqual({ ok: false })
   })
 
+  it('rate limits each node behind a proxy apart', async () => {
+    const t = await setup(3)
+    const from = async (client: string): Promise<number> => {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/api/mesh/membership/challenge',
+        remoteAddress: '127.0.0.1',
+        headers: { 'x-forwarded-for': client },
+      })
+      return res.statusCode
+    }
+    for (let i = 0; i < 3; i += 1) expect(await from('203.0.113.1')).toBe(200)
+    expect(await from('203.0.113.1')).toBe(429)
+    expect(await from('198.51.100.1')).toBe(200)
+  })
+
   it('rate limits a source address', async () => {
     const t = await setup(3)
     for (let i = 0; i < 3; i += 1) {

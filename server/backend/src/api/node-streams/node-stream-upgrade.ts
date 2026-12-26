@@ -8,7 +8,7 @@
  * `X-Node-Stream-Hello: base64url(JSON {role, proof})`. No bearer is 401, an
  * unknown ticket 404, a used or expired one 410. A browser page cannot dial it:
  * any `Origin` header is refused, a bearer notwithstanding. Failed attempts are
- * counted per remote address and the tenth in a minute is answered 429 until the
+ * counted per client address and the tenth in a minute is answered 429 until the
  * window clears, which makes guessing a 32-byte token and replaying a stolen one
  * equally unattractive.
  */
@@ -27,10 +27,11 @@ import {
   type NodeStreamBroker,
 } from '@dominevo/server/system'
 import { z } from 'zod'
+import { hubNetworkPolicy } from '../../auth/auth-network-policy.js'
 
 export const NODE_STREAM_ROUTE = '/_kernel/node-stream'
 export { NODE_STREAM_HELLO_HEADER }
-/** Failed attempts one remote address may make per window before it is answered 429. */
+/** Failed attempts one client address may make per window before it is answered 429. */
 export const NODE_STREAM_MAX_FAILURES = 10
 export const NODE_STREAM_FAILURE_WINDOW_MS = 60_000
 const MAX_TRACKED_ADDRESSES = 1_024
@@ -49,7 +50,13 @@ export interface NodeStreamUpgradeDeps {
   readonly now?: () => number
 }
 
-/** Failed attempts per remote address inside a sliding window. */
+/** Who dials: the address the log names and the key its failures are counted against. */
+interface DialOrigin {
+  readonly remote: string
+  readonly limitKey: string
+}
+
+/** Failed attempts per client address inside a sliding window. */
 export function createFailureLimiter(
   now: () => number,
   maxTracked: number = MAX_TRACKED_ADDRESSES,
@@ -125,20 +132,24 @@ export function createNodeStreamUpgradeHandler(
   const refuse = (
     socket: Duplex,
     status: number,
-    address: string,
+    address: DialOrigin,
     why: string,
     countFailure = true,
   ): void => {
-    if (countFailure) limiter.record(address)
-    deps.logger.warn('node stream dial refused', { meta: { status, why, remote: address } })
+    if (countFailure) limiter.record(address.limitKey)
+    deps.logger.warn('node stream dial refused', { meta: { status, why, remote: address.remote } })
     respond(socket, STATUS_TEXT[status] ?? '400 Bad Request')
   }
 
   return (request, socket, head) => {
     const pathname = (request.url ?? '').split('?')[0]
     if (pathname !== NODE_STREAM_ROUTE) return false
-    const address = request.socket.remoteAddress ?? 'unknown'
-    if (limiter.blocked(address)) {
+    const client = hubNetworkPolicy().clientAddress(request)
+    const address: DialOrigin = {
+      remote: client.ip ?? 'unknown',
+      limitKey: client.limitKey ?? 'unknown',
+    }
+    if (limiter.blocked(address.limitKey)) {
       refuse(socket, 429, address, 'too many failed attempts', false)
       return true
     }
@@ -168,7 +179,10 @@ export function createNodeStreamUpgradeHandler(
       },
       (cause: unknown) => {
         deps.logger.error('node stream redeem failed', {
-          meta: { remote: address, reason: cause instanceof Error ? cause.message : String(cause) },
+          meta: {
+            remote: address.remote,
+            reason: cause instanceof Error ? cause.message : String(cause),
+          },
         })
         respond(socket, '500 Internal Server Error')
       },

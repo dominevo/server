@@ -1,8 +1,8 @@
 /**
  * The Cloudflare tunnel as a record (D985, D996): ONE `tunnels` row, owned by `cloudflare-tunnel`
  * and named after it, listed on the Remote Access page. The API token and the tunnel token the
- * addon mints are keychain markers bound to the row. Where the tunnel forwards to (`localHost`,
- * `localPortMode`, `localPort`) is NOT here: it is a fact of the node (D986).
+ * addon mints are keychain markers bound to the row. The port the tunnel forwards to
+ * (`localPortMode`, `localPort`) is NOT here: it is a fact of the node (D986).
  */
 import { type DefinedRecordKind, defineEntryKind } from '@dominevo/types'
 import { z } from 'zod'
@@ -101,5 +101,5 @@ export const MOVED_TUNNEL_KEYS = [
   'protocol',
 ] as const
 
-/** The node facts: where the tunnel forwards to is a property of the node that runs it (D986). */
-export const NODE_ORIGIN_KEYS = ['localHost', 'localPortMode', 'localPort'] as const
+/** The node facts: the port the tunnel forwards to belongs to the node that runs it (D986). */
+export const NODE_ORIGIN_KEYS = ['localPortMode', 'localPort'] as const

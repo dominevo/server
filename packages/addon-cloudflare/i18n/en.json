@@ -1,12 +1,9 @@
 {
-  "listLocalAddresses.o_.label": "Auto (use local-network preferred)",
   "globalSettings.s_mode.title": "Tunnel Mode",
   "globalSettings.s_mode.mode.label": "Mode",
   "globalSettings.s_mode.mode.description": "Quick: random *.trycloudflare.com URL, no account. Custom: server-managed named tunnel on your own domain (requires a Cloudflare account + API token). Hit Start on the Remote Access page to launch — Custom mode auto-provisions on first start. The local hub port is auto-detected from DOMINEVO_PORT / PORT env.",
   "globalSettings.s_mode.mode.o_quick.label": "Quick Tunnel",
   "globalSettings.s_mode.mode.o_custom.label": "Custom Domain",
-  "globalSettings.s_mode.localHost.label": "Local Address",
-  "globalSettings.s_mode.localHost.description": "Which local host address cloudflared should forward traffic to. \"Auto\" follows the local-network preferred interface — pin a specific address only when running multi-NIC or Docker sidecar setups.",
   "globalSettings.s_custom.title": "Custom Domain Setup",
   "globalSettings.s_origin.title": "Local origin",
   "globalSettings.s_custom.customHelp.label": "How to get an API token",

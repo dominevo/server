@@ -17,11 +17,19 @@ export const MIN_TOKEN_FILE_VERSION: readonly [number, number, number] = [2025, 
 
 const TOKEN_FILE_NAME = 'tunnel-token'
 
+/**
+ * Where cloudflared forwards to. The addon is hub-only and spawns cloudflared
+ * itself, so loopback is the hub, and loopback is the one address whose
+ * forwarding headers the hub believes without a setting (D1276).
+ */
+export function hubOriginUrl(port: number): string {
+  return `https://127.0.0.1:${port}`
+}
+
 export interface CloudflaredArgsConfig {
   readonly mode: 'quick' | 'custom'
   readonly debugLogging: boolean
   readonly protocol: 'auto' | 'http2' | 'quic'
-  readonly localHost: string
   readonly localPort: number
   readonly noTLSVerify: boolean
   readonly originServerName: string
@@ -58,7 +66,7 @@ export function buildCloudflaredArgs(
       ...(config.noTLSVerify ? ['--no-tls-verify'] : []),
       ...(config.originServerName ? ['--origin-server-name', config.originServerName] : []),
       '--url',
-      `https://${config.localHost || '127.0.0.1'}:${config.localPort}`,
+      hubOriginUrl(config.localPort),
     ]
   }
 

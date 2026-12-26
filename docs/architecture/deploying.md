@@ -178,7 +178,7 @@ All optional, all `advanced` in the Unraid template:
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `DOMINEVO_PORT` | `4443` | The hub's HTTPS port. With bridge networking change the published mapping instead. |
-| `DOMINEVO_HOST` | `0.0.0.0` | The address the hub binds. |
+| `DOMINEVO_HOST` | `0.0.0.0` | The address the hub binds. Leave it unset if you use a tunnel: tunnels reach the hub on `127.0.0.1`, and a hub bound to one address does not answer there (one warning in the log at start). |
 | `DOMINEVO_DATA` | `dominevo-data` (`/data` in the image) | The data directory. |
 
 These three are the whole bootstrap config: there is no `config.yaml` ([D1018](../decisions/adr-1018-the-bootstrap-config-is-the-environment-there-is-no-config-yaml.md)). For one release, a leftover file whose port, host or data path differs is still applied, with a WARN naming the variable to set; delete the file once you have set it.

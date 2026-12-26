@@ -14,7 +14,7 @@ import { z } from 'zod'
 import * as path from 'node:path'
 import { CloudflareTunnelService, type CloudflareTunnelConfig } from './cloudflare-tunnel'
 import { ensureCloudflared } from './ensure-cloudflared'
-import { removeTokenFile, tokenFileIn } from './cloudflared-invocation'
+import { hubOriginUrl, removeTokenFile, tokenFileIn } from './cloudflared-invocation'
 import { CloudflareApi, type CloudflareDnsRecord } from './cloudflare-api'
 import { cloudflareTunnelActions, type CloudflareTunnelActions } from './cloudflare-actions'
 import { shouldAutoStartTunnel } from './auto-start'
@@ -30,7 +30,6 @@ const NETWORK_ACCESS_CAP = 'network-access'
 
 /** The origin keys `network-access` declares per node (`nodeSettingsSchema`). */
 const ORIGIN_SETTINGS_SCHEMA = z.object({
-  localHost: z.string(),
   localPortMode: z.enum(['default', 'custom']),
   localPort: z.number(),
 })
@@ -128,29 +127,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
   }
 
   /**
-   * Ask the `local-network` cap for the preferred LAN address. Fallback
-   * is `127.0.0.1` when the cap is unreachable / not yet mounted.
-   * Cached for the duration of one provisioning call.
-   */
-  private async resolveLocalHost(): Promise<string> {
-    try {
-      const api = this.ctx.api as {
-        localNetwork?: {
-          getPreferred?: { query: () => Promise<{ address: string } | null> }
-        }
-      }
-      const preferred = await api.localNetwork?.getPreferred?.query()
-      if (preferred?.address) return preferred.address
-    } catch (err) {
-      this.ctx.logger.warn('local-network getPreferred failed — falling back to localhost', {
-        meta: { error: err instanceof Error ? err.message : String(err) },
-        tags: { topic: 'tunnel', phase: 'localhost-fallback' },
-      })
-    }
-    return '127.0.0.1'
-  }
-
-  /**
    * Resolve the `cloudflared` binary path once per addon lifetime (PATH install,
    * or a copy downloaded + cached under `<dataDir>/bin`). Memoized so the
    * (possible) download happens at most once, on the first tunnel start.
@@ -209,9 +185,8 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     // A token file can outlive a hard kill (OOM, SIGKILL) of the previous
     // process; nothing is running yet, so drop it before anything spawns.
     removeTokenFile(tokenFileIn(this.tokenFileDir()))
-    const localHost = await this.resolveLocalHost()
     this.service = new CloudflareTunnelService(
-      { ...this.settings, localPort: this.resolveLocalPort(), localHost },
+      { ...this.settings, localPort: this.resolveLocalPort() },
       this.ctx.logger,
       this.ctx.eventBus,
       () => this.resolveCloudflared(),
@@ -271,7 +246,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         enableCustom: async (input) => this.enableCustom(input),
         disableCustom: async () => this.disableCustom(),
         pruneStaleTunnels: async (input) => this.pruneStaleTunnels(input),
-        listLocalAddresses: async () => this.listLocalAddresses(),
       },
     }
   }
@@ -318,9 +292,8 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     if (this.service) {
       await this.service.stop().catch(() => undefined)
     }
-    const localHost = await this.resolveLocalHost()
     this.service = new CloudflareTunnelService(
-      { ...this.settings, localPort: this.resolveLocalPort(), localHost },
+      { ...this.settings, localPort: this.resolveLocalPort() },
       this.ctx.logger,
       this.ctx.eventBus,
       () => this.resolveCloudflared(),
@@ -524,8 +497,8 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
 
   /**
    * Re-PUT the tunnel ingress config from the current addon settings
-   * + resolved local host/port. Called on every start so changes to
-   * `localPort` / `localHost` / protocol policy (HTTPS + noTLSVerify
+   * + the resolved local port. Called on every start so changes to
+   * `localPort` / protocol policy (HTTPS + noTLSVerify
    * for self-signed) propagate without operator action.
    */
   protected async syncCustomIngress(): Promise<void> {
@@ -534,7 +507,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     const tunnelId = this.settings.customTunnelId
     if (!token || !accountId || !tunnelId) return
     const api = new CloudflareApi(token)
-    const localHost = await this.resolveLocalHost()
     const targetPort =
       this.settings.localPort && this.settings.localPort > 0
         ? this.settings.localPort
@@ -543,13 +515,13 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     await api.putTunnelConfiguration(accountId, tunnelId, [
       {
         hostname: fqdn,
-        service: `https://${localHost}:${targetPort}`,
+        service: hubOriginUrl(targetPort),
         originRequest: this.buildOriginRequest(),
       },
       { service: 'http_status:404' },
     ])
     this.ctx.logger.info('start: ingress synced', {
-      meta: { hostname: fqdn, localHost, localPort: targetPort, mode: 'sync' },
+      meta: { hostname: fqdn, localPort: targetPort, mode: 'sync' },
       tags: { topic: 'tunnel', phase: 'sync-ingress-ok' },
     })
     // The ingress now answers for `fqdn`; the name must also resolve to this tunnel, or a
@@ -603,79 +575,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         tags: { topic: 'tunnel', phase: 'validate-token-error' },
       })
       throw err
-    }
-  }
-
-  /**
-   * Surface the local-network cap's interface list to the form-builder
-   * `addon-action-select` field so the operator can pin which address
-   * the tunnel ingress should target (Docker sidecar, multi-NIC host,
-   * etc). Empty `value` represents "auto — fall back to
-   * local-network.getPreferred()".
-   */
-  private async listLocalAddresses(): Promise<{
-    addresses: readonly {
-      value: string
-      label: string
-      labelKey?: string
-      description: string
-    }[]
-  }> {
-    try {
-      const api = this.ctx.api as {
-        localNetwork?: {
-          list: {
-            query: () => Promise<{
-              interfaces: ReadonlyArray<{
-                name: string
-                address: string
-                kind: string
-                family: string
-                preferred: boolean
-                internal: boolean
-              }>
-            }>
-          }
-        }
-      }
-      const res = await api.localNetwork?.list?.query()
-      const interfaces = res?.interfaces ?? []
-      const options = interfaces
-        // Drop internal/link-local — they're useless for tunnel ingress.
-        .filter((i) => !i.internal && !i.address.startsWith('169.254.') && i.family === 'IPv4')
-        .map((i) => ({
-          value: i.address,
-          label: `${i.name} — ${i.address}`,
-          description: `${i.kind}${i.preferred ? ' · auto-preferred' : ''}`,
-        }))
-      // Prepend an explicit "auto" option so operators can opt back into
-      // the heuristic without manually clearing the field.
-      return {
-        addresses: [
-          {
-            value: '',
-            label: 'Auto (use local-network preferred)',
-            labelKey: 'cloudflare:listLocalAddresses.o_.label',
-            description: 're-evaluated on every start',
-          },
-          ...options,
-        ],
-      }
-    } catch (err) {
-      this.ctx.logger.warn('listLocalAddresses: local-network cap unreachable', {
-        meta: { error: err instanceof Error ? err.message : String(err) },
-        tags: { topic: 'tunnel', phase: 'list-local-addresses-error' },
-      })
-      return {
-        addresses: [
-          {
-            value: '',
-            label: 'Auto (use local-network preferred)',
-            labelKey: 'cloudflare:listLocalAddresses.o_.label',
-            description: 'fallback',
-          },
-        ],
-      }
     }
   }
 
@@ -809,7 +708,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         })
       }
 
-      const localHost = await this.resolveLocalHost()
       // Auto-resolve to the hub backend HTTPS port unless the operator
       // pinned a custom one — dominevo runs on HTTPS with a self-signed
       // cert, so emit `https://...` + `noTLSVerify: true`.
@@ -818,7 +716,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
       await api.putTunnelConfiguration(account.id, tunnel.id, [
         {
           hostname: fqdn,
-          service: `https://${localHost}:${targetPort}`,
+          service: hubOriginUrl(targetPort),
           originRequest: this.buildOriginRequest(),
         },
         { service: 'http_status:404' },
@@ -826,7 +724,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
       this.ctx.logger.info('enableCustom: tunnel ingress configured', {
         meta: {
           hostname: fqdn,
-          localHost,
           localPort: targetPort,
           mode: useDefault ? 'default' : 'custom',
         },
@@ -982,7 +879,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         customTunnelToken: null,
         customApiToken: null,
       },
-      { localHost: '' },
+      {},
     )
     return { ok: true }
   }
@@ -997,7 +894,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
    * The rows write reloads the tunnel itself when it changed anything; when it did not, the
    * reload is done here, so a respawn happens exactly once.
    */
-  private async applyConnection(
+  protected async applyConnection(
     fields: Readonly<Record<string, unknown>>,
     origin: OriginSettings,
   ): Promise<void> {
@@ -1083,30 +980,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
           title: 'Local origin',
           titleKey: 'cloudflare:globalSettings.s_origin.title',
           fields: [
-            {
-              type: 'addon-action-select' as const,
-              key: 'localHost',
-              label: 'Local Address',
-              labelKey: 'cloudflare:globalSettings.s_mode.localHost.label',
-              description:
-                'Which local host address cloudflared should forward traffic to. "Auto" follows the local-network preferred interface — pin a specific address only when running multi-NIC or Docker sidecar setups.',
-              descriptionKey: 'cloudflare:globalSettings.s_mode.localHost.description',
-              // `''` = "Auto (use local-network preferred)" — first option
-              // the `listLocalAddresses` handler prepends. Pinning a
-              // default here means a freshly-installed addon doesn't
-              // accidentally show the first probed IP as if the operator
-              // had selected it.
-              default: '',
-              addonId: 'cloudflare-tunnel',
-              action: 'listLocalAddresses',
-              mapOption: {
-                value: 'value',
-                label: 'label',
-                description: 'description',
-              },
-              emptyResultsMessage:
-                'No local addresses available — fix the local-network cap first.',
-            },
             this.field({
               type: 'select',
               key: 'localPortMode',

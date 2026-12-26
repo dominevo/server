@@ -73,7 +73,6 @@ async function boot(seed: Partial<CloudflareTunnelBody> | null, switchedOff = fa
           mutate: vi.fn(async () => ({ created: 0, updated: 0, conflicts: [] })),
         },
       },
-      localNetwork: { getPreferred: { query: vi.fn(async () => null) } },
       migrations: {
         declareOwner: { mutate: vi.fn(async () => ({ bootId: 'b', snapshot: 'none', steps: [] })) },
         startMigration: { mutate: vi.fn() },

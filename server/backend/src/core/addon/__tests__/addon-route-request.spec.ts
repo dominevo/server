@@ -26,6 +26,24 @@ describe('buildAddonRouteRequest', () => {
     expect('instanceId' in request).toBe(false)
   })
 
+  it('hands the client key of the hub, never the one the client wrote', () => {
+    const headers = { h: 'v', 'x-dominevo-client-key': 'mine' }
+    const request = buildAddonRouteRequest({
+      ...base,
+      headers,
+      clientKey: '203.0.113.9',
+      instanceId: undefined,
+    })
+    expect(request.headers).toEqual({ h: 'v', 'x-dominevo-client-key': '203.0.113.9' })
+    const none = buildAddonRouteRequest({
+      ...base,
+      headers,
+      clientKey: null,
+      instanceId: undefined,
+    })
+    expect(none.headers).toEqual({ h: 'v' })
+  })
+
   it('never hands the handler a caller header the client wrote', () => {
     const request = buildAddonRouteRequest({
       ...base,

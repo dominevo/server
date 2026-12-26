@@ -25,7 +25,6 @@ const TOKEN_FILE = '/data/addons-data/cloudflare-tunnel/run/tunnel-token'
 const base = {
   debugLogging: false,
   protocol: 'auto' as const,
-  localHost: '127.0.0.1',
   localPort: 4443,
   noTLSVerify: true,
   originServerName: '',

@@ -25,16 +25,19 @@ export const CLI_APPROVAL_INTERVAL_SEC = 3
 /** Added to the poll interval each time a client polls faster than allowed. */
 export const CLI_APPROVAL_SLOW_DOWN_SEC = 2
 export const CLI_APPROVAL_MAX_PENDING = 200
-export const CLI_APPROVAL_MAX_PENDING_PER_IP = 5
-/** Requests with no known address share one bucket, so "unknown" is never uncapped. */
-const UNKNOWN_IP_BUCKET = '(unknown)'
+export const CLI_APPROVAL_MAX_PENDING_PER_CLIENT = 5
+/** Requests with no known client share one count, so "unknown" is never uncapped. */
+const UNKNOWN_CLIENT = '(unknown)'
 
 /** Crockford base32: no I, L, O, U. */
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const USER_CODE_LENGTH = 8
 
 export interface CliApprovalRequester {
+  /** Shown to the approving operator. */
   readonly ip?: string
+  /** What the pending requests of one client count against (`ClientAddress.limitKey`). */
+  readonly limitKey?: string
   /** The label the CLIENT chose for itself — unverified, display only with that caveat. */
   readonly client?: string
   /** The User-Agent the hub observed on the request. */
@@ -87,6 +90,7 @@ type EntryState =
 interface Entry {
   readonly requestId: string
   readonly userCodeHash: string
+  readonly limitKey: string
   readonly ip: string | null
   readonly client: string | null
   readonly userAgent: string | null
@@ -133,9 +137,8 @@ export class CliApprovalService {
 
   begin(requester: CliApprovalRequester = {}): CliApprovalBeginResult {
     this.prune()
-    const ip = requester.ip ?? null
-    const bucket = ip ?? UNKNOWN_IP_BUCKET
-    if (this.countFor(bucket) >= CLI_APPROVAL_MAX_PENDING_PER_IP) {
+    const limitKey = requester.limitKey ?? UNKNOWN_CLIENT
+    if (this.countFor(limitKey) >= CLI_APPROVAL_MAX_PENDING_PER_CLIENT) {
       throw userError(
         'server.cli-approval-busy',
         undefined,
@@ -143,7 +146,7 @@ export class CliApprovalService {
       )
     }
     // The global bound is soft: a full table drops the oldest request of the
-    // busiest address, so a flood from many addresses cannot lock everyone out.
+    // busiest client, so a flood from many clients cannot lock everyone out.
     while (this.bySecret.size >= CLI_APPROVAL_MAX_PENDING) this.evictOne()
     let code = randomUserCode()
     while (this.byCode.has(sha256(code))) code = randomUserCode()
@@ -155,7 +158,8 @@ export class CliApprovalService {
     this.bySecret.set(secretHash, {
       requestId: crypto.randomBytes(8).toString('hex'),
       userCodeHash,
-      ip,
+      limitKey,
+      ip: requester.ip ?? null,
       client: requester.client ?? null,
       userAgent: requester.userAgent ?? null,
       createdAt,
@@ -277,30 +281,28 @@ export class CliApprovalService {
     }
   }
 
-  private countFor(bucket: string): number {
+  private countFor(limitKey: string): number {
     let n = 0
-    for (const entry of this.bySecret.values())
-      if ((entry.ip ?? UNKNOWN_IP_BUCKET) === bucket) n += 1
+    for (const entry of this.bySecret.values()) if (entry.limitKey === limitKey) n += 1
     return n
   }
 
-  /** Drop the oldest entry of the address holding the most entries. */
+  /** Drop the oldest entry of the client holding the most entries. */
   private evictOne(): void {
     const counts = new Map<string, number>()
     for (const entry of this.bySecret.values()) {
-      const bucket = entry.ip ?? UNKNOWN_IP_BUCKET
-      counts.set(bucket, (counts.get(bucket) ?? 0) + 1)
+      counts.set(entry.limitKey, (counts.get(entry.limitKey) ?? 0) + 1)
     }
-    let busiest = UNKNOWN_IP_BUCKET
+    let busiest = UNKNOWN_CLIENT
     let most = -1
-    for (const [bucket, n] of counts) {
+    for (const [limitKey, n] of counts) {
       if (n > most) {
-        busiest = bucket
+        busiest = limitKey
         most = n
       }
     }
     for (const [key, entry] of this.bySecret) {
-      if ((entry.ip ?? UNKNOWN_IP_BUCKET) === busiest) {
+      if (entry.limitKey === busiest) {
         this.remove(key, entry)
         return
       }

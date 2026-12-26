@@ -1,6 +1,6 @@
 ---
 title: Authentication
-last-verified: 2026-10-21
+last-verified: 2026-12-26
 applies-to:
   - server/backend/src/auth/*.ts
   - server/backend/src/api/core/auth.router.ts
@@ -110,8 +110,8 @@ challenge token; the SSO finish puts the same challenge in the login page's
 fragment (`#challenge=…&factors=…`) and the page resumes at the factor step.
 
 **Trusted networks (D814, opt-in).** When `auth.trustedNetworks` lists CIDRs, a
-login whose real client address is inside one AND whose socket peer is not a
-proxy skips the factors it would owe — password, passkey-first and the SSO
+login whose real client address is inside one AND that did not come through a
+proxy, known to the hub or not, skips the factors it would owe — password, passkey-first and the SSO
 finish alike. Through the tunnel, the public origin or any trusted proxy
 (loopback included) it never skips. Each skip is an `auth_audit` row
 (`second-factor-skipped`); a skip that cannot be audited does not happen.
@@ -130,12 +130,41 @@ first-sign-in change; with any administrator `needsAdmin` is false.
 
 ## The client address and the limits
 
-The tunnel connector dials the hub on loopback, so the socket peer of every
-internet request is `127.0.0.1`. `resolveClientAddress` reads
-`CF-Connecting-IP`, then the right-most `X-Forwarded-For` hop that is not
-itself trusted — ONLY when the peer is a trusted proxy (loopback, plus
-`auth.trustedProxies`). From anyone else, the LAN included, the peer is the
-client. Limits key on that address (D809):
+A tunnel connector dials the hub from the hub's own host, so the socket peer of
+every internet request is the hub itself. `resolveClientAddress`
+(`auth/client-address.ts`) is the one function that says who the client is, for
+HTTP and WebSocket requests, the audit log, the limits, the second factor, the
+LAN-only answers and the WebRTC classification
+(D809, [D1276](../decisions/adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md)):
+
+| The request | Client address | Home network? |
+|---|---|---|
+| no forwarding header, any peer but loopback and the listed proxies | the peer | yes, if the peer is |
+| from a known proxy: loopback (the hub's own tunnels dial it there) or `auth.trustedProxies` | the right-most `X-Forwarded-For` hop that is neither a known proxy nor the hub's own address | never skips the second factor; LAN-only answers only when every hop is a home address |
+| any forwarding header (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `Via`, a tunnel provider's own) from any other peer | unknown; the peer is what gets logged | never |
+
+`X-Forwarded-For` is the only header read as an address. A tunnel provider's own
+client header only counts as a sign that the request was relayed.
+
+**Your own reverse proxy.** Add its address (as the hub sees it) to **Trusted
+reverse proxies** in the sign-in policy of the Authentication page, and have it
+send `X-Forwarded-For`. Until then the people behind it are treated as coming
+from outside: they sign in with the second factor even at home, and the audit
+log shows the proxy's address. The hub writes one warning per address in the
+`client-address` scope, naming the address to add. Listing the proxy gives the
+hub the real client; it does not bring the trusted-network exemption back, which
+is only for requests that reach the hub directly. The forwarding header is how the
+hub recognises a relayed request, so never configure the proxy to remove it.
+
+Do not list an address that devices connecting directly show too, such as the
+gateway of a container network: the hub would believe the forwarding headers of
+every one of them. Give the proxy an address of its own first.
+
+Limits count by `ClientAddress.limitKey`: the client address, and for IPv6 its
+/64. Behind a proxy the hub does not know it is the proxy itself when that is on
+a public address, else one of a fixed number of groups of that proxy, so people
+behind it do not all share one count. An addon route gets the same key in
+`x-dominevo-client-key`, which only the hub can write.
 
 | Bucket | What | Limit |
 |---|---|---|

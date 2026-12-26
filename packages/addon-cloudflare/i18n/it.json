@@ -1,12 +1,9 @@
 {
-  "listLocalAddresses.o_.label": "Automatico (usa l'interfaccia di rete locale preferita)",
   "globalSettings.s_mode.title": "Modalità tunnel",
   "globalSettings.s_mode.mode.label": "Modalità",
   "globalSettings.s_mode.mode.description": "Rapida: URL casuale *.trycloudflare.com, senza account. Personalizzata: tunnel con nome gestito dal server sul tuo dominio (richiede un account Cloudflare e un token API). Premi Avvia nella pagina Accesso remoto per partire: la modalità personalizzata si configura da sola al primo avvio. La porta locale dell'hub viene rilevata automaticamente da DOMINEVO_PORT / PORT.",
   "globalSettings.s_mode.mode.o_quick.label": "Tunnel rapido",
   "globalSettings.s_mode.mode.o_custom.label": "Dominio personalizzato",
-  "globalSettings.s_mode.localHost.label": "Indirizzo locale",
-  "globalSettings.s_mode.localHost.description": "L'indirizzo locale a cui cloudflared inoltra il traffico. «Automatico» segue l'interfaccia di rete locale preferita: fissa un indirizzo specifico solo con più schede di rete o con sidecar Docker.",
   "globalSettings.s_custom.title": "Configurazione del dominio personalizzato",
   "globalSettings.s_origin.title": "Origine locale",
   "globalSettings.s_custom.customHelp.label": "Come ottenere un token API",

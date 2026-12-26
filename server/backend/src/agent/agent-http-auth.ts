@@ -15,6 +15,8 @@
  *     unpaired agent offers nothing else remotely.
  */
 
+import { hasForwardingHeader } from '../auth/forwarding-headers.js'
+
 /** The header/socket facts needed to authorize one request. */
 export interface AgentAuthInput {
   readonly remoteAddress?: string | undefined
@@ -84,22 +86,6 @@ export function authInputOf(req: {
     contentType: one('content-type'),
     authorization: one('authorization'),
   }
-}
-
-const FORWARDING_HEADERS: readonly string[] = [
-  'forwarded',
-  'x-forwarded-for',
-  'x-forwarded-host',
-  'x-forwarded-proto',
-  'x-forwarded-port',
-  'x-real-ip',
-  'via',
-  'cf-connecting-ip',
-]
-
-/** True when any header says the request was relayed (D857): then loopback proves nothing. */
-export function hasForwardingHeader(headers: Readonly<Record<string, unknown>>): boolean {
-  return FORWARDING_HEADERS.some((name) => headers[name] !== undefined)
 }
 
 /**

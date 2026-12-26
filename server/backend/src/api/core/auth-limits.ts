@@ -5,7 +5,8 @@
  *
  *  - **per client address** — the REAL client behind a trusted proxy
  *    (`auth-network-policy.ts`), so one remote attacker no longer shares a
- *    bucket with every other user of the tunnel:
+ *    bucket with every other user of the tunnel (who counts together
+ *    when the client is not known: `client-address.ts`):
  *      • credential tier — anything that VERIFIES a secret (password, TOTP,
  *        passkey assertion, handoff code, session exchange, refresh): 10/min;
  *      • ceremony tier — begin-legs that only mint a challenge: 30/min.
@@ -64,9 +65,9 @@ export function limitByClient(
   req: unknown,
   network: AuthNetworkPolicy = DEFAULT_AUTH_NETWORK_POLICY,
 ): void {
-  const ip = network.clientAddress(req).ip
-  if (ip === null) return
-  const verdict = limiter.check(`${bucket}:${ip}`)
+  const client = network.clientAddress(req).limitKey
+  if (client === null) return
+  const verdict = limiter.check(`${bucket}:${client}`)
   if (!verdict.allowed) throw tooMany(verdict.retryAfterSeconds)
 }
 
