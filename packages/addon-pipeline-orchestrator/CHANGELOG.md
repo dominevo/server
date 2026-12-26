@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.249] - 2026-12-26
+
 ### Added
 
 - Camera zones have an Alarm Rules section, and the motion rules say when excluded movement can make events and the alarm miss somebody.

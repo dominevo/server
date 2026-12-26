@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.89] - 2026-12-26
+
 ### Changed
 
 - The API catalogue describes the blocks a notification can carry

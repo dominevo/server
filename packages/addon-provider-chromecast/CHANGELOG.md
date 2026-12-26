@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-26
+
 ### Changed
 
 - A TV seen at another address is connected there first and only then leaves the old connection, so it is not shown offline, and it is no longer mixed up with a TV that took its old address

@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.151] - 2026-12-26
+
+### Added
+
+- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
+
 ### Changed
 
 - Notifications can carry blocks: a list with sections, rows and pages that the hub draws, for addons and for POST /api/notify
 - A list in a notification draws long titles, details and values on several lines, up to four
 - New media-transcode capability, and media-library methods to open, keep and close a film's stream
-
-### Added
-
-- Zone rules have a fourth stage, `alarm`: which detections may trigger the alarm.
 
 ## [0.1.150] - 2026-12-25
 
