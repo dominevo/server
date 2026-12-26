@@ -33,8 +33,7 @@ import { buildPeerConnectionConfig } from './peer-connection-config'
 import { applyStreamMute, attachStreamToVideo, handleIncomingTrack } from './camera-stream-attach'
 import {
   type InboundVideoCounters,
-  LAND_FIRST_DECODE_TIMEOUT_MS,
-  LandWatch,
+  LandPoll,
   isLandMessage,
   readInboundVideo,
   recoveryDeltas,
@@ -2470,7 +2469,6 @@ export function CameraStreamPlayer({
     ts: number
     inbound: InboundVideoCounters | null
   } | null>(null)
-  const landWatchRef = useRef(new LandWatch())
   const markLandRef = useRef<() => void>(() => {})
   useEffect(() => {
     if (!onPlaybackStats) {
@@ -2558,43 +2556,21 @@ export function CameraStreamPlayer({
       markLandRef.current = () => {}
       return
     }
-    const watch = landWatchRef.current
-    let poll: ReturnType<typeof setInterval> | null = null
-    const stop = (): void => {
-      if (poll !== null) clearInterval(poll)
-      poll = null
-    }
-    const sample = async (): Promise<InboundVideoCounters | null> => {
-      const pc = pcRef.current
-      if (!pc) return null
-      try {
-        return readInboundVideo(await pc.getStats())
-      } catch {
-        return null
-      }
-    }
-    markLandRef.current = () => {
-      stop()
-      void sample().then((base) => {
-        watch.mark(Date.now(), base?.framesDecoded ?? 0)
-        poll = setInterval(() => {
-          void sample().then((cur) => {
-            if (!cur) return
-            const done = watch.observe(
-              Date.now(),
-              cur.framesDecoded,
-              cur.keyFramesDecoded,
-              LAND_FIRST_DECODE_TIMEOUT_MS,
-            )
-            if (!done) return
-            stop()
-            onPlaybackStats({ event: 'land-first-decode', ...done })
-          })
-        }, 250)
-      })
-    }
+    const poll = new LandPoll(
+      async () => {
+        const pc = pcRef.current
+        if (!pc) return null
+        try {
+          return readInboundVideo(await pc.getStats())
+        } catch {
+          return null
+        }
+      },
+      (done) => onPlaybackStats({ event: 'land-first-decode', ...done }),
+    )
+    markLandRef.current = () => void poll.land()
     return () => {
-      stop()
+      poll.stop()
       markLandRef.current = () => {}
     }
   }, [onPlaybackStats])

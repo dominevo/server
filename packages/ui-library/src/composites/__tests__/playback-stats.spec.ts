@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type InboundVideoCounters,
+  LAND_FIRST_DECODE_TIMEOUT_MS,
+  LAND_POLL_MS,
+  type LandFirstDecode,
+  LandPoll,
   LandWatch,
   isLandMessage,
   recoveryDeltas,
@@ -86,5 +90,84 @@ describe('LandWatch', () => {
       keyFramesDecoded: 1,
       timedOut: true,
     })
+  })
+})
+
+describe('LandPoll', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  /** A poll whose reads answer when the test says so. */
+  function pending() {
+    const answers: ((value: InboundVideoCounters | null) => void)[] = []
+    const reports: LandFirstDecode[] = []
+    const poll = new LandPoll(
+      () => new Promise((resolve) => answers.push(resolve)),
+      (done) => reports.push(done),
+    )
+    const answer = async (index: number, value: InboundVideoCounters | null): Promise<void> => {
+      answers[index]?.(value)
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    return { poll, answers, reports, answer }
+  }
+
+  it('starts no timer when it was stopped while the first read was pending', async () => {
+    const { poll, answer } = pending()
+    void poll.land()
+    poll.stop()
+    await answer(0, counters({ framesDecoded: 5 }))
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps one timer after two quick lands, and stop clears it', async () => {
+    const { poll, answer } = pending()
+    void poll.land()
+    void poll.land()
+    await answer(0, counters({}))
+    await answer(1, counters({}))
+    expect(vi.getTimerCount()).toBe(1)
+    poll.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('reports the first decoded frame once and stops', async () => {
+    const reports: LandFirstDecode[] = []
+    let decoded = 10
+    const poll = new LandPoll(
+      async () => counters({ framesDecoded: decoded, keyFramesDecoded: 2 }),
+      (done) => reports.push(done),
+    )
+    await poll.land()
+    await vi.advanceTimersByTimeAsync(LAND_POLL_MS)
+    decoded = 11
+    await vi.advanceTimersByTimeAsync(LAND_POLL_MS * 4)
+    expect(reports).toEqual([
+      { msToFirstDecode: LAND_POLL_MS * 2, keyFramesDecoded: 2, timedOut: false },
+    ])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('reports nothing from a read that answers after stop', async () => {
+    const { poll, answers, reports, answer } = pending()
+    void poll.land()
+    await answer(0, counters({}))
+    await vi.advanceTimersByTimeAsync(LAND_POLL_MS)
+    expect(answers).toHaveLength(2)
+    poll.stop()
+    await answer(1, counters({ framesDecoded: 1 }))
+    expect(reports).toEqual([])
+  })
+
+  it('gives up without a report when there is no peer to read', async () => {
+    const reports: LandFirstDecode[] = []
+    const poll = new LandPoll(
+      async () => null,
+      (done) => reports.push(done),
+    )
+    await poll.land()
+    await vi.advanceTimersByTimeAsync(LAND_FIRST_DECODE_TIMEOUT_MS + LAND_POLL_MS)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(reports).toEqual([])
   })
 })

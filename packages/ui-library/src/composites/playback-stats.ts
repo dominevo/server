@@ -109,6 +109,62 @@ export class LandWatch {
   }
 }
 
+/** How often a land is polled for its first decoded frame. */
+export const LAND_POLL_MS = 250
+
+/**
+ * Polls the counters after a land until the first decoded frame or the timeout.
+ *
+ * `sample` is asynchronous, so a read can answer after `stop()` or after a newer
+ * land. Every read carries the generation it was asked in, and a stale one starts
+ * no timer and reports nothing.
+ */
+export class LandPoll {
+  private readonly watch = new LandWatch()
+  private generation = 0
+  private timer: ReturnType<typeof setInterval> | null = null
+
+  constructor(
+    private readonly sample: () => Promise<InboundVideoCounters | null>,
+    private readonly report: (done: LandFirstDecode) => void,
+  ) {}
+
+  stop(): void {
+    this.generation += 1
+    if (this.timer !== null) clearInterval(this.timer)
+    this.timer = null
+  }
+
+  async land(): Promise<void> {
+    this.stop()
+    const generation = this.generation
+    const base = await this.sample()
+    if (generation !== this.generation) return
+    const landedAt = Date.now()
+    this.watch.mark(landedAt, base?.framesDecoded ?? 0)
+    this.timer = setInterval(() => void this.poll(generation, landedAt), LAND_POLL_MS)
+  }
+
+  private async poll(generation: number, landedAt: number): Promise<void> {
+    const cur = await this.sample()
+    if (generation !== this.generation) return
+    if (cur === null) {
+      // No peer to read: nothing to report, and nothing to wait for past the timeout.
+      if (Date.now() - landedAt >= LAND_FIRST_DECODE_TIMEOUT_MS) this.stop()
+      return
+    }
+    const done = this.watch.observe(
+      Date.now(),
+      cur.framesDecoded,
+      cur.keyFramesDecoded,
+      LAND_FIRST_DECODE_TIMEOUT_MS,
+    )
+    if (done === null) return
+    this.stop()
+    this.report(done)
+  }
+}
+
 function num(rec: Record<string, unknown>, key: string): number {
   const v = rec[key]
   return typeof v === 'number' && Number.isFinite(v) ? v : 0
