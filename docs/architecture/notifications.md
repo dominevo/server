@@ -1481,7 +1481,8 @@ notification's OWN language via `ncClockText`
 `Intl.DateTimeFormat`, host time zone) — `it` "20:05", `en` "08:05 PM" — in all
 three families (rule, timelapse, digest); it used to be the SERVER locale's
 `HH:MM:SS` (`toLocaleTimeString()`) for rules and a host-24h `HH:MM` for
-timelapse and digest. `{{from}}`/`{{to}}` keep the host-24h form. Two producer fixes changed what an
+timelapse and digest. `{{from}}`/`{{to}}` keep the 24-hour form; a timelapse says them in the
+zone of its rule (`hour-text.ts`), the host's when it has none. Two producer fixes changed what an
 OPERATOR-WRITTEN template renders on rows that were already shipping:
 `{{scope}}` no longer equals the camera name on non-occupancy kinds, and
 `{{class}}` no longer renders the filler word `"event"` on a plain system
@@ -4488,6 +4489,28 @@ NC mirrors guard).
   waking the camera" contract, and a scheduler using it impersonates the
   operator.
 
+### What a timelapse says and draws (planning#1627)
+
+`timelapse/timelapse-content.ts` takes plain facts and gives back words and blocks: it knows no rule,
+no store and no target. The renderer collects the facts, `timelapse-delivery.ts` puts them on the row.
+
+| Window | The text (closed, and every notifier that draws nothing) | Drawn, once opened |
+| --- | --- | --- |
+| with detections | hours, count per class with people first, then the last person | `figures`: one per class, with the day before; `steps`: the main moments, and how many are left out |
+| recorded for less than 90% (`MOSTLY_RECORDED_PERCENT`), with detections | the same | the same, the share recorded beside the hours |
+| nothing detected | "Nothing to report" | nothing |
+| nothing detected and less than 90% recorded | "Nothing detected, the recordings cover N%" | nothing |
+| a read of the detections failed | "The detections could not be read" | nothing |
+
+- **The day before** is a second read of the same hours, on the same recording profile
+  (`countDayBefore`). A failed read, a day recorded for less than 90%, or a window longer than a day
+  leaves the comparison out, with a line in the log: a "0" there is always a counted zero.
+- **A moment** is one subject, or several that came together (`detection-moments.ts`). The rows are the last
+  moment with a person, the longest of each class, then people before others. A row has no picture:
+  a content has no node for one.
+- **A body the rule's author wrote** is shown as it is with the drawing under it; when it says the
+  counts itself (`detections`, `detectionSummary`, `count_*`) the figures are left out.
+
 ### Oversized timelapse exports shrink on read (2026-10-04)
 
 A dense overnight window routinely lands at 80–200 MB. Artifact publish and
@@ -6797,7 +6820,7 @@ Read from the constants by the spec. The two allowances of the addon door count 
 ### Who uses blocks
 
 Each producer builds blocks from its own facts; none draws. The calendar agenda
-(`calendars/digest`), the state summaries and grouped notifications of the centre, and the update
+(`calendars/digest`), the timelapse ("What a timelapse says and draws"), the state summaries and grouped notifications of the centre, and the update
 notifications of addons and servers, one section per node (`update-list.ts`). The
 alarm keeps its own `content` ("What an alarm message draws"), which has more than lists in it, and
 draws its sections with the same list code. Arming, armed and a refused arm say in their text what

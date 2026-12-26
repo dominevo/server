@@ -278,13 +278,17 @@
   "system.camera-enabled.body": "Device {{deviceLabel}} was switched back on",
   "test.prefix": "[TEST] {{body}}",
   "timelapse.title": "Timelapse — {{device}}",
-  "timelapse.body.window": "Sequence {{from}}→{{to}}",
-  "timelapse.body.tooManyEvents": "too many events for dense sampling: video at a uniform cadence",
-  "timelapse.body.denseRanges": {
-    "one": "{{events}} stretch filmed at a dense cadence",
-    "other": "{{events}} stretches filmed at a dense cadence"
-  },
+  "timelapse.body.window": "{{from}}–{{to}}",
   "timelapse.body.detections": "{{detectionSummary}}",
+  "timelapse.body.lastPerson": "Last person at {{time}}",
+  "timelapse.body.quiet": "Nothing to report",
+  "timelapse.body.quietPartial": "Nothing detected, the recordings cover {{coverage}}%",
+  "timelapse.body.unread": "The detections could not be read",
+  "timelapse.figures.title": "{{from}}–{{to}}",
+  "timelapse.figures.titlePartial": "{{from}}–{{to}} · {{coverage}}% recorded",
+  "timelapse.figures.previous": "yesterday {{count}}",
+  "timelapse.figures.other": "other",
+  "timelapse.moments": "Main moments",
   "snooze.digest.title": {
     "one": "Snooze ended — {{total}} notification hidden",
     "other": "Snooze ended — {{total}} notifications hidden"
