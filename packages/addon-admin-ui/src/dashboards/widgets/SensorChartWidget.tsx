@@ -3,7 +3,7 @@
  * (`large/ReadingTile.tsx`), with the same settings.
  */
 import type { DeviceTile } from '@dominevo/types'
-import { ChartLine } from 'lucide-react'
+import { ChartLine, CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DayLine } from './DayLine'
@@ -63,7 +63,7 @@ export function SensorChartWidget({ widget, size }: SizedWidgetProps): ReactNode
         tile.state === 'offline' ? (
           <MissingTile
             look="offline"
-            icon={ChartLine}
+            icon={isLargeReading(size) ? CloudOff : ChartLine}
             name={title ?? tile.name}
             line={t('dashboards.tile.offline')}
           />

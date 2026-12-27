@@ -16270,7 +16270,8 @@
     "chart": {
       "title": "{{name}}, 24 hours",
       "failed": "The history could not be read.",
-      "none": "No history is kept for this reading."
+      "none": "No history is kept for this reading.",
+      "denied": "The history is not available to you."
     },
     "fact": {
       "temperature": "Temperature",

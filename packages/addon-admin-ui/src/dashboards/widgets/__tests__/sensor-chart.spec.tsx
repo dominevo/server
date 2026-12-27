@@ -93,7 +93,7 @@ it('draws the day', async () => {
 it('tells what is refused, what failed and what is not kept apart', async () => {
   hub.listSeries.mockRejectedValue(forbidden())
   draw()
-  expect(await screen.findByText('Not available')).toBeTruthy()
+  expect(await screen.findByText('The history is not available to you.')).toBeTruthy()
   cleanup()
   hub.listSeries.mockRejectedValue(new Error('no answer'))
   draw()
