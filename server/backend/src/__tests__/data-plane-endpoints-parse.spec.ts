@@ -33,4 +33,13 @@ describe('parseDataPlaneEndpoints', () => {
     expect(none).not.toHaveProperty('websocket')
     expect(none).not.toHaveProperty('frameable')
   })
+
+  it('keeps the flag that asks for a ticket in the name of the caller (only boolean true)', () => {
+    const [on] = parseDataPlaneEndpoints([{ ...base, actsForPerson: true }])
+    expect(on?.actsForPerson).toBe(true)
+    const [off] = parseDataPlaneEndpoints([{ ...base, actsForPerson: 'yes' }])
+    expect(off).not.toHaveProperty('actsForPerson')
+    const [none] = parseDataPlaneEndpoints([base])
+    expect(none).not.toHaveProperty('actsForPerson')
+  })
 })

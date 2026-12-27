@@ -160,7 +160,7 @@ export class CalendarsAddon extends BaseAddon {
       { capability: calendarsCapability, provider },
       {
         capability: calendarsReadCapability,
-        provider: createCalendarsReadProvider(provider, this.ctx.logger),
+        provider: createCalendarsReadProvider(provider, this.ctx.logger, read),
       },
       {
         capability: calendarsEditCapability,

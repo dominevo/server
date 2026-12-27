@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Chat: the model can read the home to answer, with the permissions of the person who asks. A model online gets nothing of the home before the person agrees
+- Chat: while it answers you see what is being looked at in your home, and the result is shown as devices, figures or a table
+- Chat: the line above the conversation names the online service that answers. Your permission to send it home data covers earlier answers too, says what is sent and for how long, and can be taken back there
+- Chat: the answer names what could not be read in your home, such as a device that is offline, and never calls it fine
+- Chat: things in your home are found by the words people use, with the room or the kind ("the garage door", "kitchen light"); when nothing fits, the closest names are offered
+- Chat: an online service that refuses a question with functions gets it once more without them, and a question that is too long no longer counts as such a refusal
+
 ## [0.1.10] - 2026-12-27
 
 ### Changed

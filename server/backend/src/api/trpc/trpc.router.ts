@@ -27,7 +27,10 @@ import type {
   NotificationService,
   ToastService,
 } from '@dominevo/server/system'
+import type { PersonTickets } from '../../auth/person-tickets.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
+import { createHomeReadProvider } from '../../core/home-read/home-read.provider.js'
+import type { HomeReads } from '../../core/home-read/ports.js'
 import { loadOrCreateHubId } from '@dominevo/server/system'
 import { readHubServerVersion } from '../../core/moleculer/hub-server-version.js'
 import type {
@@ -110,9 +113,10 @@ import {
   extractUserAgent,
 } from './client-ip.js'
 import type { mountAllCaps } from './generated-cap-mounts.js'
+import { homeReadsThrough } from './home-reads.js'
 import type { ServerProvidedCapName } from './server-provided-caps.js'
 import type { TrpcContext } from './trpc.context.js'
-import { trpcRouter } from './trpc.middleware'
+import { createCallerFactory, trpcRouter } from './trpc.middleware'
 
 export interface RouterServices {
   authService: AuthService
@@ -130,6 +134,8 @@ export interface RouterServices {
   signInApprovals?: SignInApprovals
   /** One-shot addon-socket tickets (planning#1247), shared with the hub's upgrade branch. */
   socketTickets?: SocketTicketStore
+  /** Who an addon reads as while it answers a person (planning#1665), shared with the data plane. */
+  personTickets?: PersonTickets
   /** The data-plane routes `auth.mintSocketTicket` checks a ticket against. */
   dataPlaneRegistry?: Pick<DataPlaneRegistry, 'match'>
   /** The login-session table the auth router's mint opens sessions in. */
@@ -472,6 +478,7 @@ export const remoteWebrtcSessionProvider: RemoteProviderFactory = (remote, nodeI
  */
 function buildServerProviders(
   services: RouterServices,
+  homeReadsAs: (ctx: TrpcContext) => HomeReads,
 ): Readonly<Record<ServerProvidedCapName, ServerProviderFactory>> {
   type SP = ServerProviderFactory
   const wrap =
@@ -494,6 +501,7 @@ function buildServerProviders(
       ),
     ),
     toast: wrap((ctx) => buildToastProvider(services.toastService, ctx)),
+    'home-read': wrap((ctx) => createHomeReadProvider(homeReadsAs(ctx))),
     integrations: wrap((ctx) =>
       buildIntegrationsProvider(services.addonRegistry, services.loggingService, ctx.user),
     ),
@@ -562,7 +570,11 @@ function buildServerProviders(
  * runtime builder; the server only supplies `server-provided` provider factories
  * (`buildServerProviders`), never a hand-written cap-router override.
  */
-function buildCapabilityRouters(services: RouterServices, servedProcedures: ProcedureSource) {
+function buildCapabilityRouters(
+  services: RouterServices,
+  servedProcedures: ProcedureSource,
+  callerAs: (ctx: TrpcContext) => unknown,
+) {
   // ── Dynamic cap routers (value) → static cap-router map (type). ──────
   // The runtime builder returns `Record<string, unknown>`; assigning it to
   // `ReturnType<typeof mountAllCaps>` is the documented type boundary that
@@ -575,7 +587,8 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
   const dynamicCaps: ReturnType<typeof mountAllCaps> = buildRuntimeCapRouters({
     capabilityRegistry: services.capabilityRegistry,
     moleculer: services.moleculer,
-    serverProviders: buildServerProviders(services),
+    // Read lazily: `home-read` asks the other caps of this very object, as its caller.
+    serverProviders: buildServerProviders(services, (ctx) => homeReadsThrough(dynamicCaps, ctx)),
     remoteProviders: { 'webrtc-session': remoteWebrtcSessionProvider },
     logger: services.loggingService.createLogger('cap-router'),
     ...(services.authNetworkPolicy !== undefined ? { network: services.authNetworkPolicy } : {}),
@@ -631,7 +644,10 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
     // object is mounted in, so it lists exactly what the hub serves.
     apiCatalog: createApiCatalogRouter(servedProcedures),
     // The MCP tool catalog (planning#1392): the cap methods that declare `mcp:`, filtered to the caller.
-    mcp: createMcpToolsRouter(servedProcedures),
+    mcp: createMcpToolsRouter(servedProcedures, {
+      ...(services.personTickets !== undefined ? { tickets: services.personTickets } : {}),
+      callerAs,
+    }),
     preferences: createPreferencesRouter({
       preferences: preferencesFromRegistry(services.capabilityRegistry),
     }),
@@ -686,7 +702,11 @@ export function buildAppRouter(services: RouterServices) {
   // `apiCatalog` reads the finished router lazily (at request time), after
   // `appRouter` below is assigned.
   const appRouter = trpcRouter({
-    ...buildCapabilityRouters(services, (): ServedProcedures => appRouter._def.procedures),
+    ...buildCapabilityRouters(
+      services,
+      (): ServedProcedures => appRouter._def.procedures,
+      (ctx): unknown => createCallerFactory(appRouter)(ctx),
+    ),
   })
   return appRouter
 }

@@ -14,6 +14,7 @@ import type {
   OpsLinkBase,
   ReadFailureCode,
   Track,
+  TrackSource,
 } from '@dominevo/types'
 import {
   EVENT_SEARCH_DEFAULT_LIMIT,
@@ -50,6 +51,7 @@ export interface EventSearchPorts {
     limit: number
     projection: 'slim'
     classes?: string[]
+    excludeSources?: TrackSource[]
   }) => Promise<{ readonly tracks: readonly SearchedTrack[]; readonly nextCursor: string | null }>
   readonly getObjectEvents: (q: {
     deviceId: number
@@ -153,6 +155,7 @@ export async function searchEvents(
         limit: EVENT_SEARCH_SCAN,
         projection: 'slim',
         ...(input.className ? { classes: [input.className] } : {}),
+        ...(input.excludeSources ? { excludeSources: input.excludeSources } : {}),
       }),
     )
     if (read.ok) {

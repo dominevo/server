@@ -23,6 +23,7 @@ import { AppleNodeMirror } from './apple-node-mirror.js'
 import { createAiAssistProvider } from './assist/assist-provider.js'
 import { AssistBounds } from './assist/bounds.js'
 import { AssistPolicyStore } from './assist/policy-store.js'
+import { HomeFunctions, type HomeFunctionsPort } from './assist/home-functions.js'
 import { AssistRunner } from './assist/run.js'
 import { createLlmClient, type LlmClient } from './client/llm-client.js'
 import { type AlertsPort, DefaultWatch } from './default-watch.js'
@@ -56,6 +57,8 @@ export interface AiAssemblyDeps {
   readonly distributeModel?: (nodeId: string, model: ManagedModelRef) => Promise<void>
   /** The hub's alert centre, where administrators are told that a default does not work. */
   readonly alerts?: AlertsPort
+  /** The hub's doors to read the home as the person a chat answers. Absent = chats without the home. */
+  readonly homeFunctions?: HomeFunctionsPort
   /** Every node: Apple Foundation Models (answers unsupported-platform off darwin). */
   readonly apple?: AppleFmBackend
 }
@@ -162,6 +165,15 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     people,
     usage,
     bounds: new AssistBounds({ usage }),
+    ...(deps.homeFunctions !== undefined
+      ? {
+          home: new HomeFunctions({
+            port: deps.homeFunctions,
+            logger: assistLogger,
+            now: Date.now,
+          }),
+        }
+      : {}),
   })
   registrations.push({
     capability: aiAssistCapability,

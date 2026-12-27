@@ -24,7 +24,7 @@ import {
   LocalChildClient,
   staticJwtSigningKey,
 } from '@dominevo/server/system'
-import { type IScopedLogger, type UserScope, userManagementCapability } from '@dominevo/types'
+import { type UserScope, userManagementCapability } from '@dominevo/types'
 import { createTRPCClient } from '@trpc/client'
 import { ServiceBroker } from 'moleculer'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -35,12 +35,7 @@ import { HttpRequestCensus } from '../api/trpc/http-request-census.js'
 import { trpcRouter } from '../api/trpc/trpc.middleware.js'
 import type { AppRouter } from '../api/trpc/trpc.router.js'
 import { AuthService } from '../core/auth/auth.service.js'
-import { CapabilityService } from '../core/capability/capability.service.js'
-import type { ConfigService } from '../core/config/config.service.js'
-import type { EventBusService } from '../core/events/event-bus.service.js'
-import type { LoggingService } from '../core/logging/logging.service.js'
-import { MoleculerService } from '../core/moleculer/moleculer.service.js'
-import type { StreamProbeService } from '../core/streaming/stream-probe.service.js'
+import { hubService, quietLogger, refusalOf } from './support/runner-to-hub.js'
 
 const mesh = vi.hoisted(() => {
   const id = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
@@ -85,18 +80,6 @@ const USERS = [
 ]
 const ASKED = ['ann', 'none', 'root', 'ghost']
 
-function quietLogger(): IScopedLogger {
-  const logger: IScopedLogger = {
-    debug: () => undefined,
-    info: () => undefined,
-    warn: () => undefined,
-    error: () => undefined,
-    child: () => logger,
-    withTags: () => logger,
-  }
-  return logger
-}
-
 function capabilityRegistry(): CapabilityRegistry {
   const registry = new CapabilityRegistry(quietLogger())
   registry.ready()
@@ -119,49 +102,9 @@ function realAuthRouter(registry: CapabilityRegistry) {
   })
 }
 
-/** The hub service, with the collaborators the cap route does not touch stubbed out. */
-function hubService(registry: CapabilityRegistry): MoleculerService {
-  const eventBus = {
-    emit: () => undefined,
-    subscribe: () => () => undefined,
-    getRecent: () => [],
-    attachBroker: () => undefined,
-  } as unknown as EventBusService
-  const config = {
-    get: () => undefined,
-    readAddonGlobalStrict: () => ({}),
-  } as unknown as ConfigService
-  const logging = {
-    createLogger: () => quietLogger(),
-    writeFromWorker: () => undefined,
-  } as unknown as LoggingService
-  const capability = new CapabilityService()
-  capability.setRegistry(registry)
-  return new MoleculerService(
-    eventBus,
-    config,
-    logging,
-    capability,
-    {} as unknown as StreamProbeService,
-  )
-}
-
 /** Every auth procedure of the REAL router but the bridged one, so a new one is covered at once. */
 function otherAuthPaths(router: ReturnType<typeof realAuthRouter>): readonly string[] {
   return Object.keys(router._def.procedures).filter((path) => path !== READ)
-}
-
-async function refusalOf(call: Promise<unknown>): Promise<{ message: string; ms: number }> {
-  const startedAt = Date.now()
-  try {
-    const answer = await call
-    return { message: `ANSWERED ${JSON.stringify(answer)}`, ms: Date.now() - startedAt }
-  } catch (err) {
-    return {
-      message: err instanceof Error ? err.message : String(err),
-      ms: Date.now() - startedAt,
-    }
-  }
 }
 
 describe('auth.usersWhoSeeDevice over the runner -> hub route', () => {

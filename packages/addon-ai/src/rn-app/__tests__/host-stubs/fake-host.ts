@@ -22,6 +22,16 @@ interface Common {
 
 export interface FakeHost {
   engine: FakeEngine
+  /** What the hub says it looked at, as it says it; `null`: nothing, or a hub that cannot say it. */
+  looks: object | null
+  /** What the hub says of the service online that answers for it; `null` = none does. */
+  consent: { readonly destination: object; readonly allowed: boolean } | null
+  /** The hub hears nothing. */
+  hubFails: boolean
+  /** Each thing asked of the hub itself. */
+  hub: { readonly call: string; readonly input: object | undefined }[]
+  /** The words of each question put to the person. */
+  questions: object[]
   settingsOpened: number
   copied: string[]
   /** The clipboard refuses. */
@@ -68,6 +78,11 @@ interface ScrollCalls {
 
 const blank = (): FakeHost => ({
   engine: new FakeEngine(),
+  looks: null,
+  consent: null,
+  hubFails: false,
+  hub: [],
+  questions: [],
   settingsOpened: 0,
   copied: [],
   copyFails: false,
@@ -241,6 +256,7 @@ export const reactNative = {
   Text: box('span'),
   Pressable: box('div'),
   ScrollView: box('div'),
+  ActivityIndicator: (): ReactNode => createElement('i', { 'data-spinner': true }),
   TextInput,
   StyleSheet: { create: <T>(styles: T): T => styles },
   Platform: { OS: 'web' },
@@ -271,6 +287,29 @@ function lookUp(catalog: Catalog, key: string, vars: KitTextVars = {}): string {
 }
 
 const colors: Readonly<Record<string, string>> = new Proxy({}, { get: () => 'gray' })
+
+/** One client for the life of the app, as the kit's. */
+const client = {
+  query: (cap: string, method: string, input?: object) =>
+    hear(`${cap}.${method}`, input, method === 'getHomeConsent' ? host.consent : host.looks),
+  mutate: (cap: string, method: string, input?: { readonly answer?: string }) => {
+    if (host.consent !== null && !host.hubFails) {
+      host.consent = { ...host.consent, allowed: input?.answer === 'allow' }
+    }
+    return hear(`${cap}.${method}`, input, null)
+  },
+}
+function hear(call: string, input: object | undefined, said: object | null): Promise<unknown> {
+  host.hub.push({ call, input })
+  return host.hubFails ? Promise.reject(new Error('not connected')) : Promise.resolve(said)
+}
+
+interface TileProps {
+  readonly label: string
+  readonly value: string | null
+  readonly unit?: string
+  readonly testID?: string
+}
 
 interface Action {
   readonly id: string
@@ -316,8 +355,9 @@ export const kit = {
       return Promise.resolve(!host.copyFails)
     },
   }),
-  useConfirm: () => () => {
+  useConfirm: () => (options: object) => {
     host.confirms += 1
+    host.questions.push(options)
     return Promise.resolve(host.sure)
   },
   useNotice:
@@ -330,6 +370,9 @@ export const kit = {
       return () => void (host.back = null)
     })
   },
+  useCapClient: () => client,
+  StatTile: ({ label, value, unit, testID }: TileProps): ReactNode =>
+    createElement('p', { 'data-testid': testID }, [label, value ?? '—', unit].join('|')),
   useKitAi: () => {
     useSyncExternalStore(
       (listener) => {

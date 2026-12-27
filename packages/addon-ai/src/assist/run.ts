@@ -13,9 +13,12 @@
  */
 import { randomUUID } from 'node:crypto'
 import {
+  type AiAssistChatDestination,
   type AiAssistFailure,
   type AiAssistGenerateInput,
   type AiAssistGenerateResult,
+  type AiAssistHomeConsent,
+  type AiAssistHomeConsentAnswer,
   type AiAssistReach,
   type AiAssistTranslateInput,
   type AiAssistTranslateResult,
@@ -47,11 +50,16 @@ import {
   type ChatResult,
 } from './chat-contract.js'
 import { streamsFromHub } from './chat-offer.js'
-import { type ChatSink, runChatCall } from './chat-run.js'
+import { type HomeAnswerFor, runChat } from './chat-loop.js'
+import { ChatLooks } from './chat-looks.js'
+import type { ChatSink } from './chat-run.js'
 import { joinedTurns } from './chat-turns.js'
 import { EarlyCancels } from './early-cancels.js'
+import { HomeConsents } from './home-consents.js'
+import { HomeFreeAnswers } from './home-free-answers.js'
+import type { HomeFunctions } from './home-functions.js'
 import { firstUnsupportedLanguage } from './languages.js'
-import { mayUse } from './may-use.js'
+import { isPersonHere, mayUse } from './may-use.js'
 import {
   type AssistPrompt,
   buildGeneratePrompt,
@@ -68,6 +76,8 @@ export interface AssistRunDeps extends ServedDeps {
   readonly people: PeopleOps
   readonly bounds: AssistBounds
   readonly usage: Pick<UsageRecorder, 'record'>
+  /** What a chat may read the home with; absent = it answers without. */
+  readonly home?: HomeFunctions
   readonly now?: () => number
   /** Mints the engine's request id and the prompt markers. */
   readonly mintId?: () => string
@@ -105,6 +115,8 @@ interface RunFrame {
 /** One chat (planning#1563). The request was read from its own route and checked there. */
 export interface ChatRunInput {
   readonly caller: CapCaller
+  /** To read as this person while their request runs; never logged. */
+  readonly ticket: string | null
   readonly request: ChatRequest
   readonly sink: ChatSink
   /** Aborted when the person's connection is gone. */
@@ -118,6 +130,8 @@ type CallOutcome =
 /** The profile a run may still send to, as it reads now. */
 interface StillServed {
   readonly profile: LlmProfile
+  readonly reach: AiAssistReach
+  readonly chatDestination: AiAssistChatDestination | null
 }
 
 interface Parsed<T> {
@@ -182,6 +196,10 @@ export class AssistRunner {
   private readonly live = new Map<string, LiveRun>()
   /** A cancel that arrived before its run registered: the run stops when it would start. */
   private readonly early: EarlyCancels
+  private readonly homeConsents = new HomeConsents()
+  private readonly homeFree = new HomeFreeAnswers()
+  /** What the chats of a person looked at, for the app that shows it. */
+  readonly looks: ChatLooks
   private readonly now: () => number
   private readonly mintId: () => string
 
@@ -189,6 +207,7 @@ export class AssistRunner {
     this.now = deps.now ?? Date.now
     this.mintId = deps.mintId ?? randomUUID
     this.early = new EarlyCancels(this.now)
+    this.looks = new ChatLooks(this.now)
   }
 
   async generate(
@@ -319,14 +338,74 @@ export class AssistRunner {
         const signal = AbortSignal.any([input.signal, stopping.signal])
         if (signal.aborted) return { status: 'cancelled' }
         input.sink.started()
-        run.calls += 1
-        const outcome = await runChatCall({
+        const { userId } = input.caller
+        const seen = this.looks.begin(userId, request.turns.at(-1)?.text ?? '')
+        const question = request.turns.at(-1)?.text ?? ''
+        const answered = this.homeConsents.forRun(userId, served)
+        // An app that cannot ask the person is not told to: it gets an answer without the home.
+        const home: HomeAnswerFor =
+          answered.kind === 'ask' && !this.looks.knows(userId, question)
+            ? { kind: 'declined' }
+            : answered
+        const free = this.homeFree.freeTurns(userId, request.turns)
+        const saysHome = free.length < request.turns.length
+        if (home.kind === 'ask' && saysHome) {
+          seen.needsConsent(home.destination)
+          return { status: 'home-consent-needed', ...home.destination }
+        }
+        const turns = home.kind === 'declined' ? free : request.turns
+        const leavesOut = (): void => {
+          if (!saysHome) return
+          this.deps.logger.info('ai-assist earlier answers of the home left out', {
+            meta: { verb: frame.verb, userId, turns: request.turns.length - free.length },
+          })
+        }
+        if (home.kind === 'declined') leavesOut()
+        // An answer to turns that may hold something of the home may repeat it.
+        let ofHome = turns.length > free.length
+        const pieces: string[] = []
+        const outcome = await runChat({
+          calling: () => {
+            run.calls += 1
+          },
+          functions: this.deps.home ?? null,
+          ticket: input.ticket,
+          userId,
+          home,
+          look: seen.look,
+          readsHome: () => {
+            ofHome = true
+          },
+          resend: async () => {
+            const over = this.dayIsOver(userId, served, run)
+            if (over !== null) return over
+            const still = await this.stillTheSame(frame, served)
+            if ('status' in still) return still
+            const { profile, chatDestination } = still
+            if (home.kind !== 'allowed' || this.homeConsents.stands(userId, still)) {
+              return { profile, withoutHome: false }
+            }
+            if (chatDestination !== null && this.looks.knows(userId, question)) {
+              return { status: 'home-consent-needed', ...chatDestination }
+            }
+            leavesOut()
+            return { profile, withoutHome: true }
+          },
+          requestWithoutHome: { ...request, turns: joinedTurns(free) },
+          mintId: this.mintId,
           people: this.deps.people,
           profile: served.profile,
-          request: { ...request, turns: joinedTurns(request.turns) },
+          request: { ...request, turns: joinedTurns(turns) },
           maxOutputChars: request.maxOutputChars ?? served.policy.maxOutputChars,
           nonce: this.mintId(),
-          sink: input.sink,
+          sink: {
+            started: () => input.sink.started(),
+            writing: () => input.sink.writing(),
+            text: (delta) => {
+              pieces.push(delta)
+              return input.sink.text(delta)
+            },
+          },
           signal,
           now: this.now,
           spent: (tokens, errorCode) => {
@@ -334,6 +413,11 @@ export class AssistRunner {
             run.lastErrorCode = errorCode
           },
         })
+        if (!ofHome) this.homeFree.note(userId, pieces)
+        if (outcome.status === 'home-consent-needed') {
+          const { status: _status, ...destination } = outcome
+          seen.needsConsent(destination)
+        }
         return outcome.status === 'done' ? { ...outcome, reach: served.reach } : outcome
       },
       (served) => this.chatRefusal(request, served),
@@ -341,6 +425,50 @@ export class AssistRunner {
     if (result.status !== 'consent-needed' || 'destinationId' in result) return result
     // `chatRefusal` answers a missing consent first, by name. Without one there is nothing to agree to.
     return { status: 'error' }
+  }
+
+  /** A person's own word on sending what is read in the home to this destination online. */
+  answerHomeConsent(input: AiAssistHomeConsentAnswer & { readonly caller: CapCaller }): void {
+    if (!isPersonHere(input.caller)) return
+    this.homeConsents.answer(input.caller.userId, input)
+  }
+
+  /** Where this person's chats go now, and whether their yes for it stands. Throws when unread. */
+  async homeConsent(caller: CapCaller): Promise<AiAssistHomeConsent | null> {
+    if (!isPersonHere(caller)) return null
+    const served = await resolveServed(this.deps)
+    if (!served.ok || served.chatDestination === null) return null
+    return {
+      destination: served.chatDestination,
+      allowed: served.reach !== 'hub-local' && this.homeConsents.stands(caller.userId, served),
+    }
+  }
+
+  /** The person's tokens of today, with what this run used so far; `null` = there is room. */
+  private dayIsOver(userId: string, { policy }: ServedOk, run: LiveRun): ChatFailure | null {
+    const spent = run.inputTokens + run.outputTokens
+    const retryAfterMs = this.deps.bounds.dayIsOver(userId, policy, spent)
+    if (retryAfterMs === null) return null
+    return { status: 'limit-reached', retryAfterMs, limit: 'tokens-per-day' }
+  }
+
+  /**
+   * {@link stillServed} for a chat: its consents are for one destination, which must not move.
+   */
+  private async stillTheSame(
+    frame: RunFrame,
+    served: ServedOk,
+  ): Promise<StillServed | ChatFailure> {
+    const still = await this.stillServed(frame, served)
+    const notServed: ChatFailure = { status: 'unavailable', reason: 'hub-not-configured' }
+    // `stillServed` names no destination, and an app can only agree to a named one.
+    if ('status' in still) return still.status === 'consent-needed' ? notServed : still
+    const now = still.chatDestination
+    if (now === null) return notServed
+    if (now.destinationId !== served.chatDestination?.destinationId) {
+      return { status: 'consent-needed', ...now }
+    }
+    return still
   }
 
   /** What only a chat is refused for, before the gates it shares; `null` = nothing. */
@@ -654,7 +782,7 @@ export class AssistRunner {
       detail: Readonly<Record<string, string>>,
       failure: AiAssistFailure,
     ): AiAssistFailure => {
-      this.deps.logger.info('ai-assist repair call not sent', {
+      this.deps.logger.info('ai-assist run not sent again', {
         meta: {
           verb: frame.verb,
           userId: frame.caller.userId,
@@ -678,7 +806,7 @@ export class AssistRunner {
     if (!reachWithin(now.reach, frame.acceptedReach)) {
       return stopped({}, { status: 'consent-needed', reach: now.reach })
     }
-    return { profile: now.profile }
+    return { profile: now.profile, reach: now.reach, chatDestination: now.chatDestination }
   }
 }
 

@@ -3,6 +3,7 @@ import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
+  CALLER_TICKET_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
   SHARE_DEVICES_HEADER,
@@ -41,6 +42,11 @@ export type DataPlaneCaller =
        * `null` for an administrator, for a token and for any other credential.
        */
       readonly feature: string | null
+      /**
+       * A ticket to read as this person while the request runs; `null` when the hub made none.
+       * Never log it.
+       */
+      readonly ticket: string | null
     }
 
 const UNKNOWN: DataPlaneCaller = { kind: 'unknown' }
@@ -92,5 +98,6 @@ export function dataPlaneCallerOf(req: Pick<IncomingMessage, 'headers'>): DataPl
     isAdmin: admin === '1',
     deviceBinding: binding === undefined ? null : Number(binding),
     feature: decoded(headers[CALLER_FEATURE_HEADER]) ?? null,
+    ticket: decoded(headers[CALLER_TICKET_HEADER]) ?? null,
   }
 }

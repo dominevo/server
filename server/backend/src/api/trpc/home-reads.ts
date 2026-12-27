@@ -1,0 +1,117 @@
+/**
+ * The reads `home-read` is made of, each one the CALLER's own call of the capability method that
+ * owns the data (planning#1665): the same gate, the same cut and the same refusals as when their
+ * app calls it. Nothing here reads a provider directly.
+ */
+import type {
+  CalendarsReadCheckedResult,
+  EventSearchInput,
+  EventSearchResult,
+  WeatherForecastAnswer,
+  WeatherPlace,
+} from '@dominevo/types'
+import type { HomeArea, HomeDevice, HomeReads, HomeStatuses } from '../../core/home-read/ports.js'
+import type { mountAllCaps } from './generated-cap-mounts.js'
+import type { TrpcContext } from './trpc.context.js'
+import { createCallerFactory, trpcRouter } from './trpc.middleware.js'
+
+type HomeReadCaps = Pick<
+  ReturnType<typeof mountAllCaps>,
+  'deviceManager' | 'pipelineAnalytics' | 'calendarsRead' | 'weatherForecast'
+>
+
+/** The methods asked, on a caller that already IS the person: nothing here says who asks. */
+export interface HomeCaller {
+  readonly deviceManager: {
+    listAll(input: { slim: true }): Promise<readonly HomeDevice[]>
+    listAreas(): Promise<readonly HomeArea[]>
+    listDeviceIdsByCaps(input: { capNames: string[] }): Promise<readonly number[]>
+    getDeviceStatusAggregateBatch(input: {
+      deviceIds: readonly number[]
+      caps: readonly string[]
+    }): Promise<HomeStatuses>
+  }
+  readonly pipelineAnalytics: { searchEvents(input: EventSearchInput): Promise<EventSearchResult> }
+  readonly weatherForecast: {
+    listPlaces(input: Record<string, never>): Promise<readonly WeatherPlace[]>
+    getForecast(input: {
+      placeId?: string
+      days: number
+      hours: number
+    }): Promise<WeatherForecastAnswer>
+  }
+  readonly calendarsRead: {
+    listEventsChecked(input: {
+      startMs: number
+      endMs: number
+    }): Promise<CalendarsReadCheckedResult>
+  }
+}
+
+/** `pipelineAnalytics.searchEvents` answers for so many cameras and lists so many tracks at a time. */
+const SEARCH_CAMERAS = 50
+const SEARCH_LIMIT = 50
+/** The origins of a track no camera saw: a device that switched, a sound. */
+const NOT_SEEN = ['sensor', 'audio'] as const
+
+function chunksOf<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  )
+}
+
+export function homeReadsFrom(caller: HomeCaller): HomeReads {
+  return {
+    devices: () => caller.deviceManager.listAll({ slim: true }),
+    areas: () => caller.deviceManager.listAreas(),
+    devicesWith: (capNames) =>
+      caller.deviceManager.listDeviceIdsByCaps({ capNames: [...capNames] }),
+    async statuses(deviceIds, statusCaps) {
+      if (deviceIds.length === 0) return {}
+      return caller.deviceManager.getDeviceStatusAggregateBatch({
+        deviceIds: [...deviceIds],
+        caps: [...statusCaps],
+      })
+    },
+    async sightings({ cameraIds, what, minutes }) {
+      const parts = await Promise.all(
+        chunksOf(cameraIds, SEARCH_CAMERAS).map(async (deviceIds) => {
+          const found = await caller.pipelineAnalytics
+            .searchEvents({
+              deviceIds: [...deviceIds],
+              windowMinutes: minutes,
+              limit: SEARCH_LIMIT,
+              excludeSources: [...NOT_SEEN],
+              ...(what !== null ? { className: what } : {}),
+            })
+            .catch(() => null)
+          return { deviceIds, found: found?.tracks ? { ...found, tracks: found.tracks } : null }
+        }),
+      )
+      const read = parts.flatMap(({ found }) => (found === null ? [] : [found]))
+      const more = read.map((part) => part.moreTracksAvailable)
+      return {
+        items: read.flatMap((part) => part.tracks),
+        unreadCameraIds: parts.flatMap(({ deviceIds, found }) => (found === null ? deviceIds : [])),
+        leftOut: read.reduce((sum, part) => sum + part.tracksTruncated, 0),
+        mayBeMore: more.includes(true) ? true : more.includes(null) ? null : false,
+      }
+    },
+    weatherPlaces: () => caller.weatherForecast.listPlaces({}),
+    forecast: (placeId) =>
+      caller.weatherForecast.getForecast({
+        ...(placeId !== null ? { placeId } : {}),
+        days: 2,
+        hours: 0,
+      }),
+    calendar: (fromMs, toMs) =>
+      caller.calendarsRead.listEventsChecked({ startMs: fromMs, endMs: toMs }),
+  }
+}
+
+/** The same over the caps the hub mounts, as whoever `ctx` is. */
+export function homeReadsThrough(caps: HomeReadCaps, ctx: TrpcContext): HomeReads {
+  const { deviceManager, pipelineAnalytics, calendarsRead, weatherForecast } = caps
+  const asked = trpcRouter({ deviceManager, pipelineAnalytics, calendarsRead, weatherForecast })
+  return homeReadsFrom(createCallerFactory(asked)(ctx))
+}

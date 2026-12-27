@@ -169,6 +169,17 @@ export class AssistBounds {
     }
   }
 
+  /**
+   * How long a run in flight must wait for the day to turn, with what it `spent` and is not counted
+   * yet; `null` = the day has room for another call of it.
+   */
+  dayIsOver(userId: string, bounds: PersonBounds, spent: number): number | null {
+    const now = this.now()
+    const day = utcDayStart(now)
+    const used = this.seededDay === day ? (this.tokensToday.get(userId) ?? 0) : 0
+    return used + spent >= bounds.dailyTokensPerPerson ? Math.max(1, day + DAY_MS - now) : null
+  }
+
   /** Count the tokens a run used against the person's day. */
   charge(userId: string, tokens: number): void {
     if (this.seededDay !== utcDayStart(this.now())) return

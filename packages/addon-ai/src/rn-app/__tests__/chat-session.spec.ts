@@ -10,7 +10,14 @@ let now: number
 beforeEach(() => {
   engine = new FakeEngine()
   now = 0
-  session = createChatSession({ ai: () => engine, languages: () => ['it'], now: () => now })
+  session = createChatSession({
+    ai: () => engine,
+    languages: () => ['it'],
+    now: () => now,
+    home: () => ({ looks: () => Promise.resolve(null), answer: () => Promise.resolve(true) }),
+    askHome: () => Promise.reject(new Error('nobody asked for the home')),
+    wait: () => new Promise(() => undefined),
+  })
 })
 
 const type = (text: string): void => session.type(text)

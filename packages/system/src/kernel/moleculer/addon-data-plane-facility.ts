@@ -49,6 +49,7 @@ interface ServedPrefix {
   readonly upgrade?: DataPlaneUpgradeHandler
   readonly frameable?: boolean
   readonly deviceExtension?: boolean
+  readonly actsForPerson?: boolean
   readonly deviceGate?: DataPlaneDeviceGate
 }
 
@@ -177,6 +178,7 @@ export function createAddonDataPlaneFacility(args: {
       ...(entry.upgrade !== undefined ? { websocket: true } : {}),
       ...(entry.frameable === true ? { frameable: true } : {}),
       ...(entry.deviceExtension === true ? { deviceExtension: true } : {}),
+      ...(entry.actsForPerson === true ? { actsForPerson: true } : {}),
       ...(entry.deviceGate !== undefined ? { deviceGate: entry.deviceGate } : {}),
     }))
     args.sink?.set(args.addonId, endpoints)
@@ -230,6 +232,7 @@ export function createAddonDataPlaneFacility(args: {
         ...(options.websocket === true ? { upgrade: options.upgrade } : {}),
         ...(options.frameable === true ? { frameable: true } : {}),
         ...(options.deviceExtension === true ? { deviceExtension: true } : {}),
+        ...(options.actsForPerson === true ? { actsForPerson: true } : {}),
         ...(options.deviceGate !== undefined ? { deviceGate: options.deviceGate } : {}),
       })
       publish()

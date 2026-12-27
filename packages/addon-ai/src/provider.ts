@@ -38,7 +38,7 @@ import { modelInfoOfSpec, providerCatalog, withModelDefaults } from './catalog/p
 import { type ProviderTypeSpec, providerTypeOf } from './catalog/provider-types.js'
 import { listHttpModels } from './client/list-models.js'
 import { composeProfile } from './compose-profile.js'
-import type { LlmClient, LlmTurn } from './client/llm-client.js'
+import type { LlmClient, LlmFunction, LlmFunctionStep, LlmTurn } from './client/llm-client.js'
 import { resolveRetryPolicy } from './client/retry-policy.js'
 import type { DefaultGuard } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
@@ -250,13 +250,18 @@ export interface PeopleStreamRequest {
   readonly history: readonly LlmTurn[]
   readonly prompt: string
   readonly maxTokens: number
+  /** What the model may ask for; the caller runs it and asks again (`LlmCallRequest`). */
+  readonly functions?: readonly LlmFunction[]
+  readonly steps?: readonly LlmFunctionStep[]
+  readonly answerNow?: boolean
 }
 
 /**
  * The path a person's text takes to a model. Apart from `generate` on purpose: one profile and
  * one attempt (no default chain, no guardrail fallback to another profile, no retry), no HTTP
  * redirect followed, and no usage row or log line of its own: the caller accounts for the run,
- * and nothing here sees more than ids. The engine's generate path has no tool calling at all.
+ * and nothing here sees more than ids. The engine's generate path has no tool calling at all;
+ * a conversation may carry functions, which its runner chooses, runs and bounds (`home-functions.ts`).
  */
 export interface PeopleOps {
   readonly run: (request: PeopleRunRequest) => Promise<LlmGenerateResult>
@@ -962,6 +967,9 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
           profile,
           system: request.system,
           history: request.history,
+          ...(request.functions !== undefined ? { functions: request.functions } : {}),
+          ...(request.steps !== undefined ? { steps: request.steps } : {}),
+          ...(request.answerNow !== undefined ? { answerNow: request.answerNow } : {}),
           prompt: request.prompt,
           maxTokens: request.maxTokens,
           retry: { enabled: false, maxAttempts: 1 },

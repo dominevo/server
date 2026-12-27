@@ -113,6 +113,7 @@ import { registerRawBodyParsers } from './api/data-plane/raw-body-parsers.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
 import { personDeviceReachOf } from './auth/person-device-reach.js'
+import { createPersonTickets } from './auth/person-tickets.js'
 import { createSocketTicketStore } from './auth/socket-ticket-store.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
@@ -180,6 +181,7 @@ import { getHttpRequestCensus } from './api/trpc/http-request-census.singleton'
 import { recordTrpcHttpRequest } from './api/trpc/http-request-census-hook'
 import type { TrpcContext } from './api/trpc/trpc.context'
 import {
+  createPersonTrpcContext,
   createTrpcContext,
   bindHubCredentialStores,
   createWsTrpcContext,
@@ -742,6 +744,8 @@ async function bootstrap() {
   const dataPlaneRegistry = new DataPlaneRegistry()
   // One-shot tickets for a web client off the hub's origin to open an addon socket (planning#1247).
   const socketTickets = createSocketTicketStore()
+  // What lets an addon read as the person it is answering, while it answers (planning#1665).
+  const personTickets = createPersonTickets()
 
   // Use Fastify-managed notification/toast wrappers (globally provided by NotificationModule)
   const { NotificationServiceWrapper } = await import(
@@ -1063,6 +1067,7 @@ async function bootstrap() {
       handoffCodeService,
       signInApprovals,
       socketTickets,
+      personTickets,
       dataPlaneRegistry,
       externalLinkIntents,
       nativeLink: {
@@ -1701,6 +1706,11 @@ async function bootstrap() {
         deviceCredential: deviceCredentialLimiter,
         live: liveMediaLimiter,
         talk: talkMediaLimiter,
+      },
+      people: {
+        tickets: personTickets,
+        contextOf: (principal) =>
+          createPersonTrpcContext(principal, addonRegistry, addonGateLogger),
       },
       logger: addonGateLogger,
     })

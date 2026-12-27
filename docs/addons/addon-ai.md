@@ -225,6 +225,10 @@ no retry, under a request id the hub mints.
   one recorded run of every line and every refusal, written by the real route in
   `chat-fixture.spec.ts`. `chat-app-contract.spec.ts` holds the Chat app against the
   same route. A change to the fixture is a change of the contract: regenerate it with `-u` only when that is what you mean.
+- The functions of a conversation ([D1290](../../docs/decisions/adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md)):
+  `chat-loop.ts` runs the turns, `home-functions.ts` one call and its bounds, `home-consents.ts` the yes for a model
+  online, `home-free-answers.ts` which earlier answers hold nothing of the home, `chat-looks.ts` what the app shows. The addon holds no list of functions: it asks the hub which ones this
+  person has. `client/llm-client.ts` is the only file that knows how a service words a call.
 
 The gates, the reach rules, the bounds and the chat's wire are in
 `docs/architecture/ai-for-people.md`.
@@ -241,9 +245,12 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
 - **Limits.** `chat-limit.ts` tells the limit of a minute from the one of the day by how long it lasts, because the
   viewer does not hand on the hub's `limit`. The day starts again at midnight UTC, shown in the person's own time.
   Whether a limit has passed is judged by the wait alone, never by that midnight: the clock of a phone may be wrong.
-- **It talks to the shell's assistant and to nothing else** (`useKitAi`). Who answers, consent, limits and the choice
-  of engine are the shell's; the app draws what the kit answers. It has no cap call, store, file or log:
-  `__tests__/privacy.spec.ts` fails on the first one.
+- **The conversation goes through the shell's assistant** (`useKitAi`). Who answers, consent, limits and the choice
+  of engine are the shell's; the app draws what the kit answers. It has no store, file or log.
+- **Three things it asks the hub itself**, in `use-home-reader.ts` alone: `ai-assist.getChatLooks`, what was looked at in
+  the home for an answer, `getHomeConsent`, which service online answers and whether the person's yes stands, and
+  `answerHomeConsent`, that yes, a no, or taking the yes back.
+  `__tests__/privacy.spec.ts` fails on any other call, and on a store, a file or a log.
 - **The model is apart from the screens.** `chat-model.ts` is a pure reducer (one run at a time, every event carries
   its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
   React, so a second tap on Send finds the first one's run already there. The screens only draw. A redo that ends
@@ -251,6 +258,21 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
 - **An answer is a list of parts** (`AnswerPart`), so that something other than words can stand in one later. There is
   one kind today, `markup`: the Markdown the model wrote, which is also what is copied and sent back with the next
   message.
+- **What was looked at in the home** ([D1290](../../docs/decisions/adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md)):
+  - **Read beside the answer.** Before a question goes to a service online, `chat-session.ts` asks once: that tells the
+    hub this app can ask for the yes. It asks again while the hub's model writes, and once more after it. A run that
+    began before this one (`ageMs`) has the same words and is not shown. A hub that says nothing changes nothing.
+  - **Drawn from the hub's figures**, never from the model's words: `home-looks.ts` reads the answer field by field,
+    `home-words.ts` says it in the person's language, `HomeResults.tsx` draws the three kinds of result (devices,
+    values, table). A kind of a newer hub becomes "update the app". A name of the home is escaped before it enters a
+    table, so it is never read as a link. What the hub could not read stands under the result, with the reason, also
+    when there is nothing else to draw.
+  - **The question about the home.** The kit has no word for it and answers `error`; the app then asks the hub why, asks
+    the person, tells the hub, and sends the same message again, once. An answer given after Stop sends nothing.
+  - **Who answers.** While a service online answers through the hub, the line above the conversation names it. While a
+    yes stands, that line opens a sheet of the app (`use-who-sheet.tsx`): what is sent, how long the yes holds, "Stop
+    sending", and the way to the assistant's settings. The settings themselves are a sheet of the shell, which an app
+    can open and not add to.
 - **Markdown is read and drawn by the app itself** (`markup/`), with no dependency and nothing of the kit above its
   `hostApi`. `blocks.ts`, `inline.ts`, `href.ts` and `table.ts` are pure; the `.tsx` files only draw. The instructions of
   the chat (`chat-instructions.ts`) allow Markdown and forbid HTML and pictures, but nothing relies on the model obeying.

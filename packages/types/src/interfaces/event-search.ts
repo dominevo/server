@@ -14,6 +14,7 @@
  * empty list (D393).
  */
 import { z } from 'zod'
+import { TrackSourceSchema } from '../capabilities/track-source.js'
 import { ReadFailureCodeSchema } from './read-failure.js'
 import { OpsLinksSchema } from './track-report.js'
 
@@ -32,6 +33,8 @@ export const EventSearchInputSchema = z.object({
   /** Cameras to search (1-50). A caller who is not an administrator must name the cameras: list them with `deviceManager.listAll`, already cut to what the caller may see. */
   deviceIds: z.array(z.number().int()).min(1).max(EVENT_SEARCH_MAX_DEVICES).optional(),
   className: z.string().max(64).optional(),
+  /** Leave out tracks of this origin: `sensor` and `audio` were not seen by a camera. */
+  excludeSources: z.array(TrackSourceSchema).optional(),
   /** Substring of a zone name the track visited. */
   zone: z.string().max(200).optional(),
   /** Free text over track id, class, zones and the camera's name. */

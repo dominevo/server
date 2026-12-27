@@ -1,0 +1,321 @@
+[
+  {
+    "id": "it-lights-kitchen",
+    "lang": "it",
+    "question": "Quali luci sono accese in cucina?",
+    "expect": [
+      {
+        "tool": "home_active",
+        "arguments": {
+          "room": ["cucina"],
+          "kind": ["light"]
+        },
+        "finds": ["Luce tavolo"]
+      },
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "room": ["cucina"],
+          "kind": ["light"]
+        },
+        "finds": ["Luce tavolo"]
+      }
+    ]
+  },
+  {
+    "id": "en-open-now",
+    "lang": "en",
+    "question": "Is anything open right now?",
+    "expect": [
+      {
+        "tool": "home_active",
+        "arguments": {},
+        "may": {
+          "kind": ["door_or_window", "cover"]
+        },
+        "finds": ["Portone garage"]
+      }
+    ]
+  },
+  {
+    "id": "it-garage-door",
+    "lang": "it",
+    "question": "Il portone del garage è chiuso?",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "name": [
+            "portone garage",
+            "portone",
+            "garage",
+            "portone del garage",
+            "il portone del garage",
+            "portone di garage"
+          ]
+        },
+        "may": {
+          "room": ["garage"],
+          "kind": ["cover"]
+        },
+        "finds": ["Portone garage"]
+      },
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "room": ["garage"]
+        },
+        "may": {
+          "kind": ["cover"]
+        },
+        "finds": ["Portone garage"]
+      },
+      {
+        "tool": "home_active",
+        "arguments": {
+          "room": ["garage"]
+        },
+        "may": {
+          "kind": ["cover"]
+        },
+        "finds": ["Portone garage"]
+      }
+    ]
+  },
+  {
+    "id": "en-living-temperature",
+    "lang": "en",
+    "question": "How warm is it in the Soggiorno?",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "room": ["soggiorno"]
+        },
+        "may": {
+          "kind": ["climate", "sensor"]
+        },
+        "finds": ["Termostato"]
+      }
+    ]
+  },
+  {
+    "id": "it-front-door",
+    "lang": "it",
+    "question": "La porta d'ingresso è chiusa a chiave?",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "name": [
+            "porta ingresso",
+            "porta d'ingresso",
+            "ingresso",
+            "porta",
+            "la porta d'ingresso",
+            "porta di ingresso",
+            "porta dell'ingresso"
+          ]
+        },
+        "may": {
+          "kind": ["lock"]
+        },
+        "finds": ["Porta ingresso"]
+      },
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "kind": ["lock"]
+        },
+        "finds": ["Porta ingresso"]
+      }
+    ]
+  },
+  {
+    "id": "en-robot",
+    "lang": "en",
+    "question": "What is the Robot doing?",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "name": ["robot"]
+        },
+        "may": {
+          "kind": ["appliance"]
+        },
+        "finds": ["Robot"]
+      }
+    ]
+  },
+  {
+    "id": "it-batteries",
+    "lang": "it",
+    "question": "Ci sono batterie da cambiare?",
+    "expect": [
+      {
+        "tool": "home_batteries",
+        "arguments": {},
+        "finds": ["Finestra cucina"]
+      }
+    ]
+  },
+  {
+    "id": "en-supplies",
+    "lang": "en",
+    "question": "Is there any filter, brush or bag I need to replace soon?",
+    "expect": [
+      {
+        "tool": "home_batteries",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "id": "it-events-today",
+    "lang": "it",
+    "question": "Cosa hanno visto le telecamere oggi?",
+    "expect": [
+      {
+        "tool": "home_events",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "id": "en-people-garage",
+    "lang": "en",
+    "question": "Did the garage camera see a person today?",
+    "expect": [
+      {
+        "tool": "home_events",
+        "arguments": {
+          "camera": ["garage", "camera garage", "garage camera"],
+          "what": ["person"]
+        },
+        "finds": ["Camera garage"]
+      }
+    ]
+  },
+  {
+    "id": "it-animals",
+    "lang": "it",
+    "question": "Oggi è passato qualche animale in giardino?",
+    "expect": [
+      {
+        "tool": "home_events",
+        "arguments": {
+          "camera": [
+            "giardino",
+            "camera giardino",
+            "telecamera giardino",
+            "telecamera del giardino"
+          ],
+          "what": ["animal"]
+        },
+        "finds": ["Camera giardino"]
+      }
+    ]
+  },
+  {
+    "id": "en-cars",
+    "lang": "en",
+    "question": "How many cars came by today?",
+    "expect": [
+      {
+        "tool": "home_events",
+        "arguments": {
+          "what": ["vehicle"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "it-weather",
+    "lang": "it",
+    "question": "Che tempo fa?",
+    "expect": [
+      {
+        "tool": "home_weather",
+        "arguments": {},
+        "may": {
+          "day": ["today"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-rain-tomorrow",
+    "lang": "en",
+    "question": "Will it rain tomorrow?",
+    "expect": [
+      {
+        "tool": "home_weather",
+        "arguments": {
+          "day": ["tomorrow"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "it-calendar-today",
+    "lang": "it",
+    "question": "Che impegni ho oggi?",
+    "expect": [
+      {
+        "tool": "home_calendar",
+        "arguments": {},
+        "may": {
+          "days": [1]
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-calendar-three",
+    "lang": "en",
+    "question": "What is on my calendar for the next three days?",
+    "expect": [
+      {
+        "tool": "home_calendar",
+        "arguments": {
+          "days": [3, 4]
+        }
+      }
+    ]
+  },
+  {
+    "id": "it-energy",
+    "lang": "it",
+    "question": "Quanta energia ho consumato oggi?",
+    "expect": [
+      {
+        "tool": "home_energy",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "id": "en-solar",
+    "lang": "en",
+    "question": "How much did the solar panels produce today?",
+    "expect": [
+      {
+        "tool": "home_energy",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "id": "it-nothing-to-read",
+    "lang": "it",
+    "question": "Scrivi una frase gentile per ringraziare un vicino.",
+    "expect": []
+  },
+  {
+    "id": "en-nothing-to-read",
+    "lang": "en",
+    "question": "What does the word \"serendipity\" mean?",
+    "expect": []
+  }
+]

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The library's hooks cover the questions about the home and the Chat app's permission to send home data online
+
 ## [0.1.121] - 2026-12-27
 
 ### Added

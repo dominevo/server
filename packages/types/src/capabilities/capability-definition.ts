@@ -287,6 +287,12 @@ export type McpToolEffect = 'read' | 'write'
 export type McpToolset = 'ops' | 'configure' | 'support'
 
 /**
+ * What the ANSWER of a light tool holds. Anything but `public` goes to a model online only with the
+ * person's consent for that.
+ */
+export type McpToolData = 'public' | 'home' | 'personal'
+
+/**
  * A method offered as an MCP tool, declared beside the method (D4). The hub
  * serves the catalog of these (`mcp.listTools`); MCP clients hold no
  * hand-written tool for a method that carries one.
@@ -305,6 +311,13 @@ export interface McpToolDecl {
   readonly preview?: McpToolPreview
   /** Input fields the tool does not expose: the catalog's schema drops them and a call carrying one is refused. */
   readonly omit?: readonly string[]
+  /**
+   * Present = the tool is of the LIGHT set the Chat app offers to a model (planning#1665): a read
+   * with a plain name, few flat arguments and a short answer. Codegen holds it to that. It is a
+   * field and not a toolset because a published client refuses a catalog with a toolset it does
+   * not know, and ignores a field it does not know.
+   */
+  readonly data?: McpToolData
 }
 
 /** The read a write tool previews with, by method name on the same cap. */

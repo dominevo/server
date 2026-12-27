@@ -213,6 +213,14 @@ export class AiAddon extends BaseAddon<AiConfig> {
             },
           }
         : {}),
+      ...(isHub && api !== undefined
+        ? {
+            homeFunctions: {
+              functionsFor: (input) => api.mcp.functionsFor.mutate(input),
+              callFor: (input) => api.mcp.callFor.mutate(input),
+            },
+          }
+        : {}),
       ...(isHub && api !== undefined ? { distributeModel: this.makeDistributeModel(api) } : {}),
       apple: createAppleFmBackend({
         nodeId: ownNodeId,

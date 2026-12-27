@@ -91,8 +91,42 @@ export const McpToolEntrySchema = z.object({
   preview: z.string().nullable(),
   /** Input fields the tool does not expose; already dropped from `inputSchema`. */
   omit: z.array(z.string()),
+  /** What the answer of a light tool holds; absent on every other tool. */
+  data: z.enum(['public', 'home', 'personal']).optional(),
 })
 export type McpToolEntry = z.infer<typeof McpToolEntrySchema>
 
 export const McpToolListOutputSchema = z.object({ tools: z.array(McpToolEntrySchema) })
 export type McpToolListOutput = z.infer<typeof McpToolListOutputSchema>
+
+/**
+ * What `mcp.functionsFor` answers: the light read tools the PERSON behind a
+ * running request may use. `gone`: the request is over, or its credential no longer stands.
+ */
+export const McpFunctionsForOutputSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), tools: z.array(McpToolEntrySchema) }),
+  z.object({ status: z.literal('gone') }),
+])
+export type McpFunctionsForOutput = z.infer<typeof McpFunctionsForOutputSchema>
+
+// Open: the way from an addon adds the name of the addon that calls (`callerAddonId`), left out here.
+export const McpCallForInputSchema = z.object({
+  ticket: z.string().min(1).max(200),
+  tool: z.string().min(1).max(100),
+  input: z.unknown(),
+})
+export type McpCallForInput = z.infer<typeof McpCallForInputSchema>
+
+/** What `mcp.callFor` answers. Every way a call ends is a value; none carries the error's text. */
+export const McpCallForOutputSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), result: z.unknown() }),
+  /** The person may not do this. */
+  z.object({ status: z.literal('refused') }),
+  /** No light read tool has this name for this person. */
+  z.object({ status: z.literal('unknown-tool') }),
+  /** `fields`: the names of the arguments that do not fit, never their values. */
+  z.object({ status: z.literal('bad-arguments'), fields: z.array(z.string()) }),
+  z.object({ status: z.literal('failed') }),
+  z.object({ status: z.literal('gone') }),
+])
+export type McpCallForOutput = z.infer<typeof McpCallForOutputSchema>

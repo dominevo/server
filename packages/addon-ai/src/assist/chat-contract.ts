@@ -86,9 +86,18 @@ export interface ChatConsentNeeded extends AiAssistChatDestination {
   readonly status: 'consent-needed'
 }
 
+/**
+ * The model asked to read the home and it is online: that is another yes, for the same destination,
+ * given with `ai-assist.answerHomeConsent`. Nothing was read.
+ */
+export interface ChatHomeConsentNeeded extends AiAssistChatDestination {
+  readonly status: 'home-consent-needed'
+}
+
 export type ChatFailure =
   | Exclude<AiAssistFailure, { readonly status: 'consent-needed' }>
   | ChatConsentNeeded
+  | ChatHomeConsentNeeded
   | { readonly status: 'images-not-supported' }
 
 export type ChatResult = ChatDone | ChatFailure
@@ -126,6 +135,7 @@ export function errorLineOf(failure: ChatFailure): ChatErrorLine {
     case 'unavailable':
       return { type: 'error', failure: failure.status, reason: failure.reason }
     case 'consent-needed':
+    case 'home-consent-needed':
       return {
         type: 'error',
         failure: failure.status,

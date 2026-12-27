@@ -758,7 +758,7 @@ describe('ai-assist generate: a value of a shape', () => {
     expect(w.calls).toHaveLength(1)
     // The first call left the hub: it is accounted for, as a run that gave no result.
     expect((await usageRows(w))[0]).toMatchObject({ ok: false, userId: 'alice' })
-    expect(JSON.stringify(w.logs)).toContain('ai-assist repair call not sent')
+    expect(JSON.stringify(w.logs)).toContain('ai-assist run not sent again')
   })
 
   it('a local profile pointed online mid-run with nobody allowing it: the repair is not sent', async () => {

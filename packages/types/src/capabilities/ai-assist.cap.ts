@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import { AiJsonValueSchema, AiSchema } from './ai-assist-schema.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { HomeAnswerSchema } from './home-read.cap.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /** The `ai.assist` feature id: who holds it may send text to the model the hub serves to people. */
@@ -335,6 +336,53 @@ const RUN = {
  * text would go (`reach`); a run names the reach the person accepted and is refused, unrun, when
  * the hub's is wider. Prompts, instructions and answers are never logged and never stored.
  */
+/** One look at the home for an answer. The figures an app shows come from `block`, never from the text. */
+export const AiAssistChatLookSchema = z.object({
+  id: z.string(),
+  function: z.string(),
+  state: z.enum(['looking', 'done', 'refused', 'failed']),
+  about: HomeAnswerSchema.shape.about.optional(),
+  block: HomeAnswerSchema.shape.block.optional(),
+  more: HomeAnswerSchema.shape.more.optional(),
+  credit: HomeAnswerSchema.shape.credit.optional(),
+  unread: HomeAnswerSchema.shape.unread.optional(),
+})
+export type AiAssistChatLook = z.infer<typeof AiAssistChatLookSchema>
+
+/** What one chat run of the caller looked at (planning#1665), while it runs and shortly after. */
+export const AiAssistChatLooksSchema = z.object({
+  /** Another run of the same question has another id. */
+  runId: z.string(),
+  /** How long ago it began: a run older than the caller's own is one of before, with the same words. */
+  ageMs: z.number().int().nonnegative(),
+  looks: z.array(AiAssistChatLookSchema),
+  /** The run stopped before it read the home, because this model online needs the person's yes. */
+  homeConsent: AiAssistChatDestinationSchema.nullable(),
+})
+export type AiAssistChatLooks = z.infer<typeof AiAssistChatLooksSchema>
+
+export const AiAssistHomeConsentAnswerSchema = z
+  .object({
+    /** The destination they were shown. A yes for one is no yes for another. */
+    destinationId: z.string().min(1).max(200),
+    /**
+     * `allow` stands until it is taken back, the hub restarts or the destination moves.
+     * `not-this-time`: the next run is without the home, and the one after asks again.
+     * `ask-again` takes back what was said: the next run that needs it asks.
+     */
+    answer: z.enum(['allow', 'not-this-time', 'ask-again']),
+  })
+  .strict()
+export type AiAssistHomeConsentAnswer = z.infer<typeof AiAssistHomeConsentAnswerSchema>
+
+/** Where the caller's chats go now, and whether what is read in the home may go there. */
+export const AiAssistHomeConsentSchema = z.object({
+  destination: AiAssistChatDestinationSchema,
+  /** The yes that stands. Always `false` for a model of the house: nothing leaves, nothing is asked. */
+  allowed: z.boolean(),
+})
+export type AiAssistHomeConsent = z.infer<typeof AiAssistHomeConsentSchema>
+
 export const aiAssistCapability = {
   name: 'ai-assist',
   scope: 'system',
@@ -379,6 +427,38 @@ export const aiAssistCapability = {
     }),
     /** Stop the caller's own run. Never throws; an id that is not theirs changes nothing. */
     cancel: method(z.object({ requestId: z.string().uuid() }).strict(), z.void(), {
+      kind: 'mutation',
+      auth: 'protected',
+      role: { feature: AI_ASSIST_FEATURE },
+      caller: 'required',
+    }),
+    /**
+     * What the caller's newest run of a question looked at in the home; `null` = none is known.
+     * `question` is `chatQuestionKey` of the person's last turn. Only for a person who signed in.
+     */
+    getChatLooks: method(
+      z.object({ question: z.string().min(1).max(40) }).strict(),
+      AiAssistChatLooksSchema.nullable(),
+      {
+        kind: 'query',
+        auth: 'protected',
+        role: { feature: AI_ASSIST_FEATURE },
+        caller: 'required',
+      },
+    ),
+    /** `null`: no chat is offered, or the caller did not sign in themselves. */
+    getHomeConsent: method(z.object({}).strict(), AiAssistHomeConsentSchema.nullable(), {
+      kind: 'query',
+      auth: 'protected',
+      role: { feature: AI_ASSIST_FEATURE },
+      caller: 'required',
+    }),
+    /**
+     * The caller's own yes or no to sending what is read in the home to a model online. Apart from
+     * the consent to chat with it. Kept in memory only: after a restart the hub asks again. Only a
+     * person who signed in is heard, no token of theirs.
+     */
+    answerHomeConsent: method(AiAssistHomeConsentAnswerSchema, z.void(), {
       kind: 'mutation',
       auth: 'protected',
       role: { feature: AI_ASSIST_FEATURE },

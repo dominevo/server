@@ -58,6 +58,8 @@ import {
   Output,
   RetryError,
   streamText,
+  tool,
+  type ToolSet,
   TypeValidationError,
 } from 'ai'
 import { descriptorOf } from '../kinds/descriptors.js'
@@ -69,7 +71,7 @@ import {
   scrub,
   secretValuesOf,
 } from '../kinds/http-connection.js'
-import type { OpenStreamOutcome, StreamChunk } from '../stream/model-stream.js'
+import type { LlmFunctionCall, OpenStreamOutcome, StreamChunk } from '../stream/model-stream.js'
 import {
   type ConnectImpl,
   defaultConnectImpl,
@@ -99,6 +101,29 @@ export interface LlmTurn {
   readonly text: string
 }
 
+/** A function a model may ask for, as it is told it. */
+export interface LlmFunction {
+  readonly name: string
+  readonly description: string
+  /** JSON Schema of an object. */
+  readonly inputSchema: Readonly<Record<string, unknown>>
+}
+
+/**
+ * What a model said when it asked for functions, to be sent back to it unread: the library's own
+ * messages, which carry what a service wants to see again beside the call (its reasoning's
+ * signature, its call ids).
+ */
+export interface LlmReplay {
+  readonly messages: readonly ModelMessage[]
+}
+
+/** One round of functions already run: what the model asked, and what each call answered. */
+export interface LlmFunctionStep {
+  readonly replay: LlmReplay
+  readonly results: readonly { readonly call: LlmFunctionCall; readonly text: string }[]
+}
+
 export interface LlmCallRequest {
   readonly profile: LlmProfile
   readonly system?: string
@@ -109,6 +134,12 @@ export interface LlmCallRequest {
    */
   readonly history?: readonly LlmTurn[]
   readonly images?: readonly LlmImage[]
+  /** Offered to the model. Nothing here runs one: a call comes back as a `calls` chunk. */
+  readonly functions?: readonly LlmFunction[]
+  /** The rounds already run for this same question, oldest first; they stand after `prompt`. */
+  readonly steps?: readonly LlmFunctionStep[]
+  /** The model has had its functions: it must answer with what it knows. */
+  readonly answerNow?: boolean
   readonly jsonSchema?: Readonly<Record<string, unknown>>
   readonly maxTokens?: number
   readonly temperature?: number
@@ -360,8 +391,9 @@ export function messagesFor(request: LlmCallRequest): ModelMessage[] {
   const history = (request.history ?? []).map(
     (turn): ModelMessage => ({ role: turn.role, content: turn.text }),
   )
+  const steps = (request.steps ?? []).flatMap(stepMessages)
   if (images.length === 0) {
-    return [...history, { role: 'user', content: request.prompt }]
+    return [...history, { role: 'user', content: request.prompt }, ...steps]
   }
   return [
     ...history,
@@ -376,7 +408,44 @@ export function messagesFor(request: LlmCallRequest): ModelMessage[] {
         })),
       ],
     },
+    ...steps,
   ]
+}
+
+/** What the model asked, as it said it, then what the hub answered to each call. */
+function stepMessages(step: LlmFunctionStep): ModelMessage[] {
+  return [
+    ...step.replay.messages,
+    {
+      role: 'tool',
+      content: step.results.map(({ call, text }) => ({
+        type: 'tool-result' as const,
+        toolCallId: call.id,
+        toolName: call.name,
+        output: { type: 'text' as const, value: text },
+      })),
+    },
+  ]
+}
+
+/**
+ * The functions on offer. Without an `execute` the library runs nothing: it hands the calls back.
+ * One at a time is not asked for: a service that offers no such switch would refuse the request.
+ */
+function functionsFor(
+  request: LlmCallRequest,
+): { tools: ToolSet; toolChoice: 'auto' | 'none' } | Record<string, never> {
+  const functions = request.functions ?? []
+  if (functions.length === 0) return {}
+  return {
+    tools: Object.fromEntries(
+      functions.map(({ name, description, inputSchema }) => [
+        name,
+        tool({ description, inputSchema: jsonSchema(inputSchema) }),
+      ]),
+    ),
+    toolChoice: request.answerNow === true ? 'none' : 'auto',
+  }
 }
 
 // ── error mapping ─────────────────────────────────────────────────────
@@ -632,6 +701,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           ...instructionsFor(request),
           ...callSettingsFor(request),
           ...structuredOutputFor(request),
+          ...functionsFor(request),
           abortSignal: AbortSignal.any([request.signal, firstChunkBound.signal]),
           onError: ({ error }) => {
             streamFailure = error
@@ -701,6 +771,10 @@ interface LibraryTextStream {
     outputTokens?: number | undefined
   }>
   readonly finishReason: PromiseLike<string>
+  readonly toolCalls: PromiseLike<
+    readonly { readonly toolCallId: string; readonly toolName: string; readonly input: unknown }[]
+  >
+  readonly responseMessages: PromiseLike<readonly ModelMessage[]>
 }
 
 /**
@@ -738,6 +812,8 @@ async function* chunksFrom(stream: LibraryTextStream): AsyncGenerator<StreamChun
   for await (const text of stream.textStream) {
     if (text.length > 0) yield { kind: 'token', text }
   }
+  const calls = await callsOf(stream)
+  if (calls !== null) yield calls
   // A provider that reports no usage must still terminate the stream cleanly —
   // the `end` chunk is what writes the usage row, so losing it loses the row.
   const [usage, finishReason] = await Promise.all([
@@ -749,5 +825,34 @@ async function* chunksFrom(stream: LibraryTextStream): AsyncGenerator<StreamChun
     inputTokens: tokenCount(usage.inputTokens),
     outputTokens: tokenCount(usage.outputTokens),
     truncated: finishReason === 'length',
+  }
+}
+
+/**
+ * The functions the model asked for, or `null`. A call it wrote badly (a name nobody offered,
+ * arguments that are not JSON) is among them: whoever runs the calls answers it. The library adds
+ * an answer of its own for those, which is dropped so that each call is answered once.
+ */
+async function callsOf(
+  stream: LibraryTextStream,
+): Promise<Extract<StreamChunk, { kind: 'calls' }> | null> {
+  try {
+    const asked = await stream.toolCalls
+    if (asked.length === 0) return null
+    const messages = (await stream.responseMessages).filter((said) => said.role === 'assistant')
+    return {
+      kind: 'calls',
+      calls: asked.map(
+        ({ toolCallId, toolName, input }): LlmFunctionCall => ({
+          id: toolCallId,
+          name: toolName,
+          input,
+        }),
+      ),
+      replay: { messages },
+    }
+  } catch {
+    // The stream failed: `streamText` says why through `onError`, which the reader of this checks.
+    return null
   }
 }

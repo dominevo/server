@@ -14,6 +14,21 @@ export interface McpToolRow {
   readonly previewKind: string | null
 }
 
+/** Few enough for a light model to choose from, and to fill in. */
+export const LIGHT_TOOLS_MAX = 12
+export const LIGHT_ARGUMENTS_MAX = 3
+
+/** What a light tool owes: it only reads, and a small model can fill its arguments. */
+function lightToolProblems(row: McpToolRow): readonly string[] {
+  const problems: string[] = []
+  if (row.decl.effect !== 'read') problems.push(`${row.path}: a light tool (data) only reads`)
+  if (row.inputKeys === null || row.inputKeys.length > LIGHT_ARGUMENTS_MAX)
+    problems.push(
+      `${row.path}: a light tool (data) takes an object of at most ${LIGHT_ARGUMENTS_MAX} fields`,
+    )
+  return problems
+}
+
 /** The findings that make the declaration set invalid; empty when it is sound. */
 export function mcpToolProblems(rows: readonly McpToolRow[]): readonly string[] {
   const problems: string[] = []
@@ -39,6 +54,7 @@ export function mcpToolProblems(rows: readonly McpToolRow[]): readonly string[] 
           `${row.path}: preview "${decl.preview.method}" must be a query, this is a ${row.previewKind}`,
         )
     }
+    if (decl.data !== undefined) problems.push(...lightToolProblems(row))
     for (const field of decl.omit ?? []) {
       if (row.inputKeys !== null && !row.inputKeys.includes(field))
         problems.push(`${row.path}: omit "${field}" is not an input field`)
@@ -48,5 +64,8 @@ export function mcpToolProblems(rows: readonly McpToolRow[]): readonly string[] 
     if (effect === 'write' && row.kind !== 'mutation')
       problems.push(`${row.path}: a write tool must be a mutation, this is a ${row.kind}`)
   }
+  const light = rows.filter((row) => row.decl.data !== undefined).length
+  if (light > LIGHT_TOOLS_MAX)
+    problems.push(`${light} light tools: at most ${LIGHT_TOOLS_MAX}, a light model reads them all`)
   return problems
 }

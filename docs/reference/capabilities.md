@@ -4,7 +4,7 @@
 
 # Capabilities
 
-270 capability definitions in `packages/types/src/capabilities/`.
+271 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (154)
+## System-scoped (155)
 
 Singleton or collection providers, addressed without a device.
 
@@ -158,7 +158,7 @@ Singleton or collection providers, addressed without a device.
 | `address-role-source` | 1 | — | — | — | ✓ | `media-library` |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
-| `ai-assist` | 7 | — | — | — | — | `ai` |
+| `ai-assist` | 10 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `ai` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
@@ -176,7 +176,7 @@ Singleton or collection providers, addressed without a device.
 | `calendar-source` | 8 | — | — | — | ✓ | `google-services` `provider-homeassistant` `waste-collections` `calendars` |
 | `calendars` | 5 | — | — | — | — | `calendars` |
 | `calendars-edit` | 4 | — | — | — | — | — |
-| `calendars-read` | 2 | — | — | — | — | `calendars` |
+| `calendars-read` | 3 | — | — | — | — | `calendars` |
 | `camera-controls` | 4 | — | — | — | — | — |
 | `climate-window` | 4 | — | — | — | — | — |
 | `cluster-update` | 5 | — | — | — | — | — |
@@ -206,6 +206,7 @@ Singleton or collection providers, addressed without a device.
 | `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
 | `geocoder` | 3 | — | — | — | — | `geocoder` |
 | `hero-layout` | 8 | — | — | — | — | `core-blocks` |
+| `home-read` | 7 | — | — | — | — | — |
 | `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pirate-weather` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `provider-personal-devices` `terminal` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 12 | — | — | — | — | — |
 | `ir-library` | 5 | — | — | — | — | `core-blocks` |

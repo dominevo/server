@@ -4,7 +4,7 @@
 
 # Decisions
 
-1247 architecture decision records. One file per decision, never
+1248 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1261,6 +1261,7 @@ that rots.
 | D1287 | [A condition is true, false or not known, and only true lets anything act](adr-1287-a-condition-is-true-false-or-not-known-and-only-true-lets-anything-act.md) | ✅ accepted | 2026-12-26 |
 | D1288 | [A delivered parcel is reviewed on its own box, and a pick-up has no correction bar](adr-1288-a-delivered-parcel-is-reviewed-on-its-own-box-and-a-pick-up-has-no-correction-bar.md) | ✅ accepted | 2026-12-27 |
 | D1289 | [The widget reads about the system are protected methods whose provider asks for an administrator](adr-1289-the-widget-reads-decide-on-the-person-in-the-provider.md) | ✅ accepted | 2026-12-27 |
+| D1290 | [A model's functions are light MCP reads, run on the hub as the person who asked](adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md) | ✅ accepted | 2026-12-27 |
 | D1291 | [One engine sends every timed summary, once per window and target](adr-1291-one-engine-sends-every-timed-summary-once-per-window-and-target.md) | ✅ accepted | 2026-12-27 |
 
 Conventions, and why the numbering looks the way it does:

@@ -15,10 +15,26 @@
  * stream instead of filling memory.
  */
 import type { LlmErrorCode } from '@dominevo/types'
+import type { LlmReplay } from '../client/llm-client.js'
+
+/** A function a model asked for. `input` is what it wrote: nothing has checked it. */
+export interface LlmFunctionCall {
+  readonly id: string
+  readonly name: string
+  readonly input: unknown
+}
+
+export interface AskedFunctions {
+  readonly calls: readonly LlmFunctionCall[]
+  /** What the model said while asking, to be sent back as it is. */
+  readonly replay: LlmReplay
+}
 
 /** One frame off the provider's own stream, already normalised. */
 export type StreamChunk =
   | { readonly kind: 'token'; readonly text: string }
+  /** The model wants functions run before it goes on; it says so once, after its text. */
+  | ({ readonly kind: 'calls' } & AskedFunctions)
   | {
       readonly kind: 'end'
       readonly inputTokens: number
@@ -90,6 +106,8 @@ export type ModelStreamEnd =
       readonly inputTokens: number
       readonly outputTokens: number
       readonly truncated: boolean
+      /** Present when the model did not finish but asked for functions. */
+      readonly asked?: AskedFunctions
     }
   /** The caller's `onText` said it has enough. */
   | { readonly kind: 'stopped' }
@@ -195,6 +213,7 @@ async function streamOnce(
   hooks.onOpen?.()
   const iterator = opened.chunks[Symbol.asyncIterator]()
   let sawFirstToken = false
+  let asked: AskedFunctions | null = null
   let counts = { inputTokens: 0, outputTokens: 0, truncated: false }
   for (;;) {
     // THE BOUND SWITCHES AT THE FIRST TOKEN. Before it, we may be waiting on a model loading into
@@ -220,6 +239,12 @@ async function streamOnce(
       }
       continue
     }
+    if (chunk.kind === 'calls') {
+      asked = { calls: chunk.calls, replay: chunk.replay }
+      // The model spoke: what is left to wait for is the end of its stream.
+      sawFirstToken = true
+      continue
+    }
     if (!sawFirstToken) {
       sawFirstToken = true
       hooks.onFirstToken?.()
@@ -228,5 +253,6 @@ async function streamOnce(
     if (said === ABORTED) return { kind: 'aborted', sawFirstToken }
     if (said === 'stop') return { kind: 'stopped' }
   }
-  return sawFirstToken ? { kind: 'done', ...counts } : { kind: 'empty' }
+  if (!sawFirstToken) return { kind: 'empty' }
+  return { kind: 'done', ...counts, ...(asked !== null ? { asked } : {}) }
 }

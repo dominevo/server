@@ -8,7 +8,7 @@ import { type AiAssistAvailability, type CapCaller, type IAiAssistProvider } fro
 import type { PeopleUsageReader } from '../usage/usage-port.js'
 import { chatOfferOf, streamsFromHub } from './chat-offer.js'
 import { bindCloudConsent, fingerprintSaltOf } from './cloud-consent.js'
-import { mayUse } from './may-use.js'
+import { isPersonHere, mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
 import { resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
 
@@ -57,6 +57,11 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     generate: (input) => deps.runner.generate(input),
     translate: (input) => deps.runner.translate(input),
     cancel: ({ requestId, caller }) => deps.runner.cancel({ requestId, caller }),
+    getChatLooks: async ({ question, caller }) =>
+      isPersonHere(caller) ? deps.runner.looks.read(caller.userId, question) : null,
+    getHomeConsent: ({ caller }) => deps.runner.homeConsent(caller),
+    answerHomeConsent: async ({ destinationId, answer, caller }) =>
+      deps.runner.answerHomeConsent({ destinationId, answer, caller }),
     getPolicy: () => resolvePolicyView(deps),
     setPolicy: async (policy) => {
       // The switch is stored as a permission for the destination the administrator was shown,

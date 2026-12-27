@@ -56,6 +56,7 @@ import type { HttpRequestCensus } from './http-request-census.js'
 import { getHttpRequestCensus } from './http-request-census.singleton.js'
 import { HUB_SERVICE_CAP_NAMES, capNameToNamespace } from './server-provided-caps.js'
 import { createMeshTrpcContext } from './trpc.context.js'
+import { resolveInvoker } from './procedure-invoker.js'
 import { createCallerFactory } from './trpc.middleware.js'
 import type { AppRouter } from './trpc.router.js'
 
@@ -71,6 +72,8 @@ import type { AppRouter } from './trpc.router.js'
  *    would let any forked addon mint admin credentials. Addons must
  *    not perform authentication operations; the namespace stays hub-local.
  *    Its one read an addon needs is bridged by path: {@link BRIDGED_CORE_PATHS}.
+ *  - `mcp` — the list of tools is the calling session's own. The two procedures an addon needs are
+ *    bridged by path too.
  *  - `repl` — `repl.execute` runs code in the hub process (`vm` is no
  *    boundary). The admin UI's REPL reaches it over HTTP tRPC as an admin
  *    session; nothing calls it over the mesh, and a mesh caller must never
@@ -99,12 +102,20 @@ const CORE_NAMESPACES: ReadonlySet<string> = new Set<string>([
  * mints nothing, writes nothing and returns only ids the caller already sent. The notification
  * centre, the review pages and the personal devices decide who may be told about a camera with it.
  *
+ * `mcp.functionsFor` and `mcp.callFor` are how the AI addon reads the home for the person it answers
+ * (planning#1665, D1290). They act as whoever the TICKET stands for, never as the caller, offer the
+ * light read functions only, and answer nothing without a ticket whose request is still open.
+ *
  * Every other procedure of such a namespace stays unreachable, a new one included. Another node
  * may not call these paths either, directly or through `$hub-cap-fwd`
  * ({@link remoteForwardRefusal}). Add a path only for a read that is safe in the hands of ANY
  * addon: the caller is an admin principal, so the procedure's own tier protects nothing here.
  */
-export const BRIDGED_CORE_PATHS: ReadonlySet<string> = new Set<string>(['auth.usersWhoSeeDevice'])
+export const BRIDGED_CORE_PATHS: ReadonlySet<string> = new Set<string>([
+  'auth.usersWhoSeeDevice',
+  'mcp.functionsFor',
+  'mcp.callFor',
+])
 
 /** Namespaces that expose only the procedures named in {@link BRIDGED_CORE_PATHS}. */
 const PATH_ONLY_NAMESPACES: ReadonlySet<string> = new Set(
@@ -582,8 +593,6 @@ function collectProcedures(
   }
 }
 
-type ProcedureInvoker = (input: unknown) => Promise<unknown>
-
 /**
  * The MESH plane of the transport census.
  *
@@ -629,22 +638,6 @@ export function describeMeshOrigin(origin: CoreCapCallOrigin): string {
 function describeForward({ nodeId, addonId }: ForwardOrigin): string {
   const addon = addonId === null ? '' : ` ${addonId.slice(0, 80)}`
   return `node:${nodeId} via ${HUB_CAP_FWD_SERVICE}${addon}`
-}
-
-/**
- * Navigate the decorated caller record (a recursive proxy) to the
- * procedure function at `path`. Every node on the proxy is callable,
- * so navigation uses `Reflect.get` across both objects and functions.
- */
-function resolveInvoker(caller: unknown, path: string): ProcedureInvoker | null {
-  let node: unknown = caller
-  for (const segment of path.split('.')) {
-    if (node === null || (typeof node !== 'object' && typeof node !== 'function')) return null
-    // Documented boundary: `node` is an object or function past the
-    // guard above; `Reflect.get` is typed for `object` targets.
-    node = Reflect.get(node as object, segment)
-  }
-  return typeof node === 'function' ? (node as ProcedureInvoker) : null
 }
 
 /** Options of {@link buildCoreCapService}. */

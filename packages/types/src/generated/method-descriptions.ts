@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2014 of 2030 methods.
+ * Coverage: 2025 of 2041 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -77,9 +77,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "adminUi.getVersion": "The version of the admin UI build served by the hub.",
   "aiActions.listActions": "List the AI draft actions the providers offer, each with its availability.",
   "aiActions.runAction": "Run one action on a description and return a draft of the entity. Saves nothing.",
+  "aiAssist.answerHomeConsent": "The caller's own yes or no to sending what is read in the home to a model online. Apart from the consent to chat with it. Kept in memory only: after a restart the hub asks again. Only a person who signed in is heard, no token of theirs.",
   "aiAssist.cancel": "Stop the caller's own run. Never throws; an id that is not theirs changes nothing.",
   "aiAssist.generate": "Text in, text or a validated value out, on the profile chosen for people.",
   "aiAssist.getAvailability": "What the hub offers this person, read before any text is sent: no input, so none can travel. A person without the feature reads hub-not-permitted here, as a value.",
+  "aiAssist.getChatLooks": "What the caller's newest run of a question looked at in the home; null = none is known. question is chatQuestionKey of the person's last turn. Only for a person who signed in.",
+  "aiAssist.getHomeConsent": "null: no chat is offered, or the caller did not sign in themselves.",
   "aiAssist.getPeopleUsage": "Calls and tokens per person, day and app.",
   "aiAssist.getPolicy": "The policy and what it amounts to right now.",
   "aiAssist.setPolicy": "Replace the policy: the profile people are served with, the online-service switch, the bounds. The switch is accepted only for the destination the administrator was shown.",
@@ -203,6 +206,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendarSource.updateEvent": "Replace the fields of one event. unsupported where the source has no such operation.",
   "calendarsRead.listCalendars": "Every calendar on the hub.",
   "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider, reversed, negative or non-finite window is refused: an RPC caller sees an error whose message starts with calendar-range-too-large: .",
+  "calendarsRead.listEventsChecked": "The events of every calendar in the window (the same limit), and which could not be read.",
   "cameraControls.hasLinked": "Whether the camera has any linked action or linked device for list to offer, before who may see it: what decides if a notification carries a controls reference at all. Read from the same linked set as list, so the two never disagree; a device that does not exist or links nothing answers false.",
   "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",
   "cameraControls.listFor": "The same list for a named RECIPIENT, plus its state-free version. Hub-internal: the notification centre asks it for the user a push is addressed to (the version the push carries) and for the phone's controls/<dlv> exchange. Admin-only: the caller names the subject, so only an in-hub addon may.",
@@ -710,6 +714,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "heroLayout.getTiles": "The tiles of many devices in ONE call, built from the same data as the top section of the device page. One entry per request, in order; null = the device is unknown or reading it failed.",
   "heroLayout.resolveControlCall": "What a DETAIL control runs (getDetail row control id): the model's own call, as for resolveTileCall. A toggle takes on / off; stale = the control is not offered now.",
   "heroLayout.resolveTileCall": "What a tile action RUNS: the model's own call, never one a client names. stale = the tile does not offer the action now; invalid-value = the value is outside what the control takes.",
+  "homeRead.active": "List only what is on, open, unlocked, playing or running right now.",
+  "homeRead.batteries": "List low batteries and the parts or supplies to replace, refill or empty.",
+  "homeRead.calendar": "List the calendar events of today or of the next days.",
+  "homeRead.devices": "Find devices by name, room or kind and read the state of each one.",
+  "homeRead.energy": "Read the energy used, produced and exchanged with the grid today.",
+  "homeRead.events": "List what the cameras saw today: people, vehicles, animals, packages.",
+  "homeRead.weather": "Read the weather now and the forecast of today or tomorrow: lowest, highest, rain, wind.",
   "humidifier.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "humidifier.setMode": "Set the humidifier mode.",
   "humidifier.setOn": "Turn the humidifier on or off.",

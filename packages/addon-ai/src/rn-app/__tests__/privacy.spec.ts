@@ -1,4 +1,4 @@
-/** Nothing of a chat is written down: the app's sources name no store, no file, no log and no hub call. */
+/** Nothing of a chat is written down: the app's sources name no store, no file and no log, and one alone reaches the hub. */
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -6,7 +6,7 @@ import { CHAT_INSTRUCTIONS } from '../chat-instructions.js'
 
 const DIR = fileURLToPath(new URL('..', import.meta.url))
 const FORBIDDEN =
-  /\b(logger|console|getItem|setItem|useKitHubStorage|useKitFiles|localStorage|sessionStorage|AsyncStorage|useCapQuery|useCapMutation|useCapClient|useKitKeepFrame\(|fetch)\b/
+  /\b(logger|console|getItem|setItem|useKitHubStorage|useKitFiles|localStorage|sessionStorage|AsyncStorage|useCapQuery|useCapMutation|useKitKeepFrame\(|fetch)\b/
 
 /** The app's own files, those of the markup included. */
 const SOURCES = readdirSync(DIR, { recursive: true, encoding: 'utf8' }).filter(
@@ -28,11 +28,23 @@ describe('what an answer can make the app do', () => {
 })
 
 describe('what the app keeps', () => {
-  it('nothing: no source reaches a store, a log or the hub', () => {
+  it('nothing: no source reaches a store or a log', () => {
     const sources = SOURCES
     expect(sources.length).toBeGreaterThan(10)
     for (const name of sources)
       expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(FORBIDDEN)
+  })
+
+  it('one source asks the hub something itself, and only what was looked at and the word on sending it', () => {
+    const asking = SOURCES.filter((name) =>
+      readFileSync(`${DIR}/${name}`, 'utf8').includes('useCapClient'),
+    )
+    expect(asking).toEqual(['use-home-reader.ts'])
+    const source = readFileSync(`${DIR}/use-home-reader.ts`, 'utf8')
+    const calls = [...source.matchAll(/hub\.\w+\(\s*CAP,\s*'(\w+)'/g)].map(([, method]) => method)
+    expect(calls).toEqual(['answerHomeConsent', 'getChatLooks', 'getHomeConsent'])
+    expect(source.match(/hub\./g)).toHaveLength(3)
+    expect(source).toContain("const CAP = 'aiAssist'")
   })
 
   it('the per-person store is only a sign of who is there: one source names it', () => {

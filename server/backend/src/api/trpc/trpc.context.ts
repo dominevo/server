@@ -391,6 +391,31 @@ export function createMeshTrpcContext(
   return { user, ...(deviceScopeLookup !== undefined ? { deviceScopeLookup } : {}) }
 }
 
+/**
+ * A person already verified, as the caller of the hub's own methods (planning#1665): the same gates
+ * as their own request, with the same device facts. `lang` is theirs too, so a coded message reads
+ * as it would on their screen.
+ */
+export async function createPersonTrpcContext(
+  principal: Principal,
+  addonRegistry: ContextAddonRegistry,
+  logger: TrpcContextLogger | null = null,
+): Promise<TrpcContext> {
+  const user = agentFromPrincipal(principal)
+  const profileLanguage = await profileLanguageOf(
+    () => addonRegistry.getCapabilityRegistry(),
+    user.id,
+    logger,
+  )
+  return {
+    user,
+    lang: resolveRequestLang({ profileLanguage }),
+    deviceScopeLookup: makeDeviceScopeLookup(addonRegistry, logger),
+    deviceFleet: () => addonRegistry.getPersistedDeviceList(),
+    logger,
+  }
+}
+
 /** Context factory for HTTP tRPC requests (Fastify adapter). */
 export async function createTrpcContext(
   req: TrpcRequest,

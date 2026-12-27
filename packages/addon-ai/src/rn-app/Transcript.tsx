@@ -34,6 +34,7 @@ interface Actions {
   readonly onSettings: () => void
   readonly onMenu: (exchangeId: number) => void
   readonly onCopy: (exchangeId: number) => void
+  readonly onLooks: (exchangeId: number) => void
 }
 
 /** Where each drawn exchange begins, by its id. */
@@ -54,6 +55,7 @@ const ExchangeRow = memo(function ExchangeRow({
   onSettings,
   onMenu,
   onCopy,
+  onLooks,
 }: ExchangeRowProps): React.JSX.Element {
   const { id } = exchange
   const place = useCallback(
@@ -65,10 +67,12 @@ const ExchangeRow = memo(function ExchangeRow({
       <Question ref={place} question={exchange.question} />
       <Answer
         answer={exchange.answer}
+        looks={exchange.looks}
         onRedo={redoable ? onRedo : undefined}
         onSettings={onSettings}
         onMenu={() => onMenu(exchange.id)}
         onCopy={() => onCopy(exchange.id)}
+        onLooks={() => onLooks(exchange.id)}
       />
     </>
   )

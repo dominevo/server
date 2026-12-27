@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The MCP and the Chat app can ask short questions about the home, each answered with what the person who asks may see
+- Questions about the home are answered in time also when a part of it does not answer, and leave out what sensors and sound reported when asked what the cameras saw
+- Questions about the home name the devices whose node is away as not known, and leave out devices that have no state to read
+
 ## [0.1.232] - 2026-12-27
 
 ### Added

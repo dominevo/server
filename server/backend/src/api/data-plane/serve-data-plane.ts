@@ -10,7 +10,7 @@ import {
   type DeviceScopeLookup,
   proxyToUpstream,
 } from '@dominevo/server/system'
-import type { IScopedLogger } from '@dominevo/types'
+import { CALLER_TICKET_HEADER, type IScopedLogger } from '@dominevo/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import {
   authorizeAddonBearer,
@@ -21,10 +21,11 @@ import {
   mediaLimiterFor,
 } from '../../auth/addon-route-auth.js'
 import type { RateLimiter } from '../../auth/auth-rate-limit.js'
-import type { CredentialVerifier } from '../../auth/credential-verifier.js'
+import type { CredentialVerifier, Principal } from '../../auth/credential-verifier.js'
+import type { PersonTickets } from '../../auth/person-tickets.js'
 import { answerGateFor, isRecordedMediaGate } from '../../auth/recorded-media-gate.js'
 import { SESSION_COOKIE } from '../../auth/session-cookie.js'
-import { requestFacts } from '../trpc/trpc.context.js'
+import { requestFacts, type TrpcContext } from '../trpc/trpc.context.js'
 import { callerHeadersOf, NO_CALLER_HEADERS } from './caller-headers.js'
 import { dataPlaneReplayBody } from './form-body.js'
 
@@ -38,6 +39,14 @@ export interface DataPlaneServerDeps {
     readonly deviceCredential: RateLimiter
     readonly live: RateLimiter
     readonly talk: RateLimiter
+  }
+  /**
+   * What a plane that declares `actsForPerson` reads as the person with (planning#1665). Absent = no
+   * ticket is made, and the plane answers without the home.
+   */
+  readonly people?: {
+    readonly tickets: PersonTickets
+    readonly contextOf: (principal: Principal) => Promise<TrpcContext>
   }
   readonly logger: IScopedLogger
 }
@@ -54,6 +63,34 @@ export type DataPlaneServer = (
   reply: FastifyReply,
   target: DataPlaneTarget,
 ) => Promise<FastifyReply | undefined>
+
+/**
+ * A ticket for the person behind this request, ended with it. Only a person's OWN session gets one:
+ * a token, a share link and a credential bound to one device read nothing through an addon.
+ */
+function ticketHeaders(
+  deps: DataPlaneServerDeps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  token: string,
+  caller: Principal,
+): Readonly<Record<string, string>> {
+  const { people } = deps
+  if (people === undefined || !caller.interactive || caller.deviceBinding !== undefined) return {}
+  if (caller.subjectId === '') return {}
+  const facts = requestFacts(request)
+  const { ticket, end } = people.tickets.mint(caller.subjectId, async () => {
+    const now = await deps.verifier.verify(token, facts)
+    // The same person through the same credential, still standing: nothing else answers to this ticket.
+    if (now === null || !now.interactive || now.deviceBinding !== undefined) return null
+    if (now.subjectId !== caller.subjectId || now.credentialId !== caller.credentialId) return null
+    return people.contextOf(now)
+  })
+  // An answer that ended and a person who left or stopped it: either way the request is over.
+  if (reply.raw.destroyed) end()
+  else reply.raw.once('close', end)
+  return { [CALLER_TICKET_HEADER]: ticket }
+}
 
 export function createDataPlaneServer(deps: DataPlaneServerDeps): DataPlaneServer {
   const { limiters, logger } = deps
@@ -149,7 +186,12 @@ export function createDataPlaneServer(deps: DataPlaneServerDeps): DataPlaneServe
         logger,
         addonId,
       })
-      principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal, match.endpoint.feature)
+      principalHeaders = {
+        ...callerHeadersOf(auth.shareHeaders, auth.principal, match.endpoint.feature),
+        ...(match.endpoint.actsForPerson === true && auth.shareHeaders === null
+          ? ticketHeaders(deps, request, reply, token, auth.principal)
+          : {}),
+      }
     }
     const qIdx = request.url.indexOf('?')
     const queryString = qIdx >= 0 ? request.url.slice(qIdx) : ''

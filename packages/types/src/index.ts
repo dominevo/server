@@ -191,6 +191,7 @@ export type * from './interfaces/addon-data-plane.js'
 export {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
+  CALLER_TICKET_HEADER,
   CLIENT_KEY_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
@@ -1022,7 +1023,13 @@ export {
   type McpToolEntry,
   McpToolEntrySchema,
   type McpToolListOutput,
+  McpCallForInputSchema,
+  McpCallForOutputSchema,
+  McpFunctionsForOutputSchema,
   McpToolListOutputSchema,
+  type McpCallForInput,
+  type McpCallForOutput,
+  type McpFunctionsForOutput,
 } from './schemas/api-catalog.js'
 export {
   APP_AUTH_CALLBACK_MAX_LENGTH,

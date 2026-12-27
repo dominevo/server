@@ -102,6 +102,8 @@ export function chatPlaneOptions(deps: ChatPlaneDeps): AddonDataPlaneServeOption
     prefix: CHAT_PREFIX,
     access: 'authenticated',
     feature: AI_ASSIST_FEATURE,
+    // The model may ask to read the home: the hub answers as the person, for this request only.
+    actsForPerson: true,
     handler: createChatPlaneHandler(deps),
   }
 }
@@ -127,6 +129,7 @@ export function createChatPlaneHandler(deps: ChatPlaneDeps): DataPlaneHandler {
     req: IncomingMessage,
     res: ServerResponse,
     caller: CapCaller,
+    ticket: string | null,
     left: AbortController,
   ): Promise<void> => {
     const { userId } = caller
@@ -156,6 +159,7 @@ export function createChatPlaneHandler(deps: ChatPlaneDeps): DataPlaneHandler {
     let started = false
     const result = await runner.chat({
       caller,
+      ticket,
       request: body.request,
       signal: left.signal,
       sink: {
@@ -205,7 +209,7 @@ export function createChatPlaneHandler(deps: ChatPlaneDeps): DataPlaneHandler {
     const left = new AbortController()
     res.once('close', () => left.abort())
     try {
-      await answer(req, res, caller, left)
+      await answer(req, res, caller, asking.ticket, left)
     } catch (err) {
       // The class only: a message can quote what was sent. A client that left mid-upload lands here.
       logger.warn('ai chat request ended without an answer', {

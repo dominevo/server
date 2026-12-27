@@ -6,6 +6,8 @@
  * - The text typed is never lost: a message no engine took (`too-long`, `consent-needed`) goes back to the field,
  *   unless the field already holds another text or the run was a redo; then the reason stays under the message.
  * - An answer is never lost to a redo that brings none: it comes back, and the reason is said at the field.
+ * - What was looked at in the home belongs to the run that looked: it goes when the answer is asked again, and comes
+ *   back with the answer that comes back.
  * - Nothing here is stored, logged or sent.
  */
 import type {
@@ -17,6 +19,7 @@ import type {
   AiReach,
 } from '@dominevo/viewer-kit'
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
+import type { HomeLook } from './home-looks.js'
 
 /** An end that may come without a word. */
 export type KeptEnd =
@@ -64,6 +67,10 @@ export interface Exchange {
   readonly id: number
   readonly question: string
   readonly answer: Answer
+  /** The run its answer came from, or comes from. */
+  readonly runId: number
+  /** What was looked at in the home for it. */
+  readonly looks: readonly HomeLook[]
 }
 
 /** Why a message is back in the field, or was not sent. */
@@ -83,8 +90,8 @@ export interface ChatRun {
   readonly id: number
   readonly startedAt: number
   readonly redo: boolean
-  /** The answer a redo is to replace, when it had words: back in its place if the run ends without any. */
-  readonly replaced: Answer | null
+  /** What a redo is to replace, when its answer had words: back in its place if the run ends without any. */
+  readonly replaced: Exchange | null
   /** Where the engine it was given is, whatever the choice becomes meanwhile. */
   readonly reach: AiReach
 }
@@ -115,6 +122,10 @@ export type ChatEvent =
       readonly outcome: AiDone<AiChatResult> | AiFailure
       readonly now: number
     }
+  /** What was looked at so far, or, after the answer, all of it. */
+  | { readonly type: 'looked'; readonly runId: number; readonly looks: readonly HomeLook[] }
+  /** The person answered about the data of the home, and the engine starts again: the same run, from its beginning. */
+  | { readonly type: 'resumed'; readonly runId: number; readonly now: number }
   | { readonly type: 'stopped' }
   | { readonly type: 'renewed' }
   | { readonly type: 'asking'; readonly asking: boolean }
@@ -176,7 +187,12 @@ function ended(state: ChatState, end: KeptEnd): ChatState {
   const text = last === undefined ? '' : answerText(last.answer)
   const replaced = state.run?.replaced ?? null
   if (text === '' && replaced !== null)
-    return { ...withLastAnswer(state, replaced), run: null, notice: { kind: 'kept', end } }
+    return {
+      ...state,
+      exchanges: [...state.exchanges.slice(0, -1), replaced],
+      run: null,
+      notice: { kind: 'kept', end },
+    }
   return { ...withLastAnswer(state, { phase: 'ended', parts: partsOf(text), end }), run: null }
 }
 
@@ -243,6 +259,8 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         id: state.nextId,
         question,
         answer: { phase: 'waiting', since: event.now },
+        runId: state.nextId + 1,
+        looks: [],
       }
       return {
         ...state,
@@ -262,9 +280,16 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
     case 'redone': {
       const last = state.exchanges.at(-1)
       if (state.run !== null || last === undefined) return state
-      const replaced = answerText(last.answer) === '' ? null : last.answer
+      const replaced = answerText(last.answer) === '' ? null : last
+      const asked: Exchange = {
+        ...last,
+        answer: { phase: 'waiting', since: event.now },
+        runId: state.nextId,
+        looks: [],
+      }
       return {
-        ...withLastAnswer(state, { phase: 'waiting', since: event.now }),
+        ...state,
+        exchanges: [...state.exchanges.slice(0, -1), asked],
         nextId: state.nextId + 1,
         notice: null,
         run: { id: state.nextId, startedAt: event.now, redo: true, replaced, reach: event.reach },
@@ -276,6 +301,19 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
     case 'settled':
       if (state.run?.id !== event.runId) return state
       return settled(state, state.run, event.outcome, event.now)
+    case 'looked':
+      return {
+        ...state,
+        exchanges: state.exchanges.map((exchange) =>
+          exchange.runId === event.runId ? { ...exchange, looks: event.looks } : exchange,
+        ),
+      }
+    case 'resumed': {
+      const { run } = state
+      if (run?.id !== event.runId) return state
+      const again = withLastAnswer(state, { phase: 'waiting', since: event.now })
+      return { ...again, run: { ...run, startedAt: event.now } }
+    }
     case 'stopped':
       return state.run === null ? state : ended(state, { kind: 'stopped' })
     case 'renewed':

@@ -197,10 +197,10 @@ describe('who answers', () => {
   it('not known yet is not "nobody"', () => {
     expect(answererOf({ state: 'unknown' })).toEqual({ kind: 'checking' })
   })
-  it('an online service is the hub, before the consent too', () => {
+  it('an online service is not the hub, before the consent too', () => {
     expect(answererOf({ state: 'consent-needed', reach: 'hub-cloud' })).toEqual({
       kind: 'ready',
-      who: 'hub',
+      who: 'online',
     })
     expect(answererOf({ state: 'preparing', reach: 'device' })).toEqual({
       kind: 'preparing',

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1788 shared schemas.**
+**1807 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -308,6 +308,24 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `maxTotalBytes`: `number`
 - `mimeTypes`: `string[]`
 
+### `AiAssistChatLookSchema`
+
+- `id`: `string`
+- `function`: `string`
+- `state`: `"looking" \| "done" \| "refused" \| "failed"`
+- `about?`: `{ place: string \| null; count: number \| null; atLeast: boolean }`
+- `block?`: `HomeBlockSchema \| null`
+- `more?`: `number`
+- `credit?`: `{ shortText: string; url: string } \| null`
+- `unread?`: `HomeUnreadSchema \| null`
+
+### `AiAssistChatLooksSchema`
+
+- `runId`: `string`
+- `ageMs`: `number`
+- `looks`: `AiAssistChatLookSchema[]`
+- `homeConsent`: `AiAssistChatDestinationSchema \| null`
+
 ### `AiAssistChatSchema`
 
 - `maxTurns`: `number`
@@ -353,6 +371,16 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day" }`
 - `{ status: "consent-needed"; reach: AiAssistReachSchema }`
 - `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
+
+### `AiAssistHomeConsentAnswerSchema`
+
+- `destinationId`: `string`
+- `answer`: `"allow" \| "not-this-time" \| "ask-again"`
+
+### `AiAssistHomeConsentSchema`
+
+- `destination`: `AiAssistChatDestinationSchema`
+- `allowed`: `boolean`
 
 ### `AiAssistLimitsSchema`
 
@@ -1444,6 +1472,11 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 
 - `{ ok: true; event?: CalendarEventSchema }`
 - `{ ok: false; reason: CalendarSourceMoveRefusalReasonSchema; detail?: string }`
+
+### `CalendarsReadCheckedResultSchema`
+
+- `events`: `CalendarEventSchema[]`
+- `unread`: `({ name: string \| null; reason: catch })[]`
 
 ### `CalendarUnreadSchema`
 
@@ -4558,6 +4591,82 @@ Enum: `"minute" \| "5min" \| "hour"`
 ### `HlsRelayRefusalReasonSchema`
 
 Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unavailable" \| "producer-failed" \| "capacity"`
+
+### `HomeActiveInputSchema`
+
+- `room?`: `string`
+- `kind?`: `HomeKindSchema`
+
+### `HomeAnswerSchema`
+
+- `about`: `{ place: string \| null; count: number \| null; atLeast: boolean }`
+- `block`: `HomeBlockSchema \| null`
+- `more`: `number`
+- `hint`: `string \| null`
+- `unread`: `HomeUnreadSchema \| null`
+- `credit`: `{ shortText: string; url: string } \| null`
+
+### `HomeBlockSchema`
+
+- `{ type: "devices"; rows: HomeDeviceRowSchema[] }`
+- `{ type: "values"; values: ({ label: HomeLabelSchema; value: string \| number \| null; unit: string \| null })[] }`
+- `{ type: "table"; columns: ({ label: HomeLabelSchema; unit: string \| null })[]; rows: ((string \| number \| null)[])[] }`
+
+### `HomeCalendarInputSchema`
+
+- `days?`: `number`
+
+### `HomeDeviceRowSchema`
+
+- `deviceId`: `number`
+- `name`: `string`
+- `room`: `string \| null`
+- `kind`: `HomeKindSchema`
+- `state`: `HomeStateSchema \| null`
+- `reading`: `{ value: number; unit: string } \| null`
+
+### `HomeDevicesInputSchema`
+
+- `name?`: `string`
+- `room?`: `string`
+- `kind?`: `HomeKindSchema`
+
+### `HomeEventsInputSchema`
+
+- `camera?`: `string`
+- `what?`: `"person" \| "vehicle" \| "animal" \| "package"`
+
+### `HomeKindSchema`
+
+Enum: `"light" \| "switch" \| "door_or_window" \| "cover" \| "lock" \| "climate" \| "fan" \| "media" \| "appliance" \| "alarm" \| "sensor" \| "camera" \| "other"`
+
+### `HomeLabelSchema`
+
+Enum: `"condition" \| "temperature" \| "humidity" \| "wind" \| "pressure" \| "temperature_min" \| "temperature_max" \| "rain_chance" \| "rain" \| "house_today" \| "house_now" \| "solar_today" \| "solar_now" \| "grid_import_today" \| "grid_export_today" \| "battery_charge" \| "device" \| "room" \| "item" \| "level" \| "time" \| "camera" \| "what" \| "day" \| "title"`
+
+### `HomeStateSchema`
+
+Enum: `"on" \| "off" \| "open" \| "opening" \| "closing" \| "closed" \| "part_open" \| "locked" \| "unlocked" \| "locking" \| "unlocking" \| "jammed" \| "playing" \| "paused" \| "idle" \| "running" \| "docked" \| "error" \| "detected" \| "clear" \| "armed" \| "disarmed" \| "triggered" \| "offline" \| "unknown"`
+
+### `HomeUnreadItemSchema`
+
+- `name`: `string \| null`
+- `reason`: `HomeUnreadReasonSchema`
+- `since`: `string \| null`
+
+### `HomeUnreadReasonSchema`
+
+Enum: `"offline" \| "no_answer" \| "not_reported" \| "old"`
+
+### `HomeUnreadSchema`
+
+- `count`: `number`
+- `items`: `HomeUnreadItemSchema[]`
+
+### `HomeWeatherInputSchema`
+
+- `day?`: `"today" \| "tomorrow"`
+- `place?`: `string`
 
 ### `HttpsLeafInfoSchema`
 

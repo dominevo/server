@@ -3,7 +3,8 @@
  *
  * The state changes at once, not at the next render: a second tap finds the first one's run or question already there.
  * Text goes out only from `send` and `redo`, each one a tap, and only to the engine the kit fixed; whatever it
- * answers is the answer, and nothing is asked again by itself.
+ * answers is the answer, and nothing is asked again by itself. One exception, also a tap: the hub stopped because it
+ * needs the person's yes or no about the data of the home, and with their answer the same question is asked again, once.
  */
 import type {
   AiAvailability,
@@ -23,6 +24,8 @@ import {
   reduceChat,
   turnsToAsk,
 } from './chat-model.js'
+import type { HomeDestination, HomeLooks } from './home-looks.js'
+import type { HomeReader } from './use-home-reader.js'
 
 /** What the chat uses of the kit's `useKitAi`. */
 export interface ChatAi {
@@ -37,6 +40,11 @@ export interface ChatSessionDeps {
   /** BCP 47 tags of the conversation. */
   readonly languages: () => readonly string[]
   readonly now: () => number
+  /** What the hub says it looked at in the home. */
+  readonly home: () => Pick<HomeReader, 'looks' | 'answer'>
+  /** Asks the person whether what is read in the home may go to this service. */
+  readonly askHome: (destination: HomeDestination) => Promise<boolean>
+  readonly wait: (ms: number) => Promise<void>
 }
 
 export interface ChatSession {
@@ -55,6 +63,10 @@ export interface ChatSession {
 }
 
 type Ask = 'sent' | 'redone'
+
+/** Between two reads of what is being looked at; longer each time while the hub has nothing to say. */
+const LOOKS_MS = 600
+const LOOKS_MOST_MS = 5_000
 
 export function chatRequirement(languages: readonly string[]): AiRequirement {
   return { task: 'chat', languages }
@@ -77,16 +89,81 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     apply({ type: ask, now: deps.now(), reach })
     const run = state.run
     if (run === null || run === before) return
+    void converse(run.id, reach, false)
+  }
+
+  const isGoing = (runId: number): boolean => state.run?.id === runId
+
+  /** Reads what this run looks at until told to end. A hub that says nothing costs nothing but the questions. */
+  const watchHome = (runId: number): (() => Promise<HomeLooks | null>) => {
+    const question = turnsToAsk(state).at(-1)?.text ?? ''
+    const beganAt = deps.now()
+    let shown = '[]'
+    let watching = true
+    const read = async (last: boolean): Promise<HomeLooks | null> => {
+      const view = await deps.home().looks(question)
+      // An older run of the same words is not this one; an answer that comes late says less than the last read.
+      if (view === null || view.ageMs > deps.now() - beganAt || (!last && !watching)) return null
+      const looks = JSON.stringify(view.looks)
+      if (looks !== shown) apply({ type: 'looked', runId, looks: view.looks })
+      shown = looks
+      return view
+    }
+    const watch = async (): Promise<void> => {
+      let pause = LOOKS_MS
+      while (watching) {
+        await deps.wait(pause)
+        if (!watching) return
+        const heard = await read(false)
+        pause = heard === null ? Math.min(pause * 2, LOOKS_MOST_MS) : LOOKS_MS
+      }
+    }
+    void watch()
+    return () => {
+      watching = false
+      return read(true)
+    }
+  }
+
+  /** One run of the engine. `asked`: the person has already been asked about the home for this message. */
+  const converse = async (runId: number, reach: AiReach, asked: boolean): Promise<void> => {
+    if (reach === 'hub-cloud') {
+      // The hub reads the home for a service online only for an app that can ask the person: asking first says so.
+      await deps.home().looks(turnsToAsk(state).at(-1)?.text ?? '')
+      if (!isGoing(runId)) return
+    }
+    const lastLook = reach === 'device' ? null : watchHome(runId)
     const started = deps.ai().chat({
       instructions: CHAT_INSTRUCTIONS,
       turns: turnsToAsk(state),
       languages: deps.languages(),
-      onProgress: (progress) => apply({ type: 'progress', runId: run.id, progress }),
+      onProgress: (progress) => apply({ type: 'progress', runId, progress }),
     })
     current = started
-    void started.result.then((outcome) =>
-      apply({ type: 'settled', runId: run.id, outcome, now: deps.now() }),
-    )
+    const outcome = await started.result
+    const now = deps.now()
+    // The kit has no word for "the hub needs a yes about the home": it says `error`, and the hub is asked why.
+    if (outcome.status !== 'error' || lastLook === null) {
+      apply({ type: 'settled', runId, outcome, now })
+      await lastLook?.()
+      return
+    }
+    const consent = (await lastLook())?.consent ?? null
+    const answered = consent !== null && !asked && isGoing(runId) && (await askHome(runId, consent))
+    if (!isGoing(runId)) return
+    if (!answered) {
+      apply({ type: 'settled', runId, outcome, now })
+      return
+    }
+    apply({ type: 'resumed', runId, now: deps.now() })
+    await converse(runId, reach, true)
+  }
+
+  /** Whether the hub has the person's answer: a yes and a no alike, each for this service only. */
+  const askHome = async (runId: number, destination: HomeDestination): Promise<boolean> => {
+    const allow = await deps.askHome(destination)
+    // Stopped, or another chat meanwhile: an answer given to it lets nothing out.
+    return isGoing(runId) && deps.home().answer(destination.destinationId, allow)
   }
 
   const askConsent = async (

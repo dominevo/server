@@ -1,6 +1,6 @@
 ---
 title: Assisted setup and troubleshooting with the public MCP (user guide)
-last-verified: 2026-12-07
+last-verified: 2026-12-27
 applies-to:
   - packages/cli/src/mcp/setup-register.ts
   - packages/cli/src/mcp/debug-report.ts
@@ -59,6 +59,12 @@ loaded. A write tool's first call also reads the thing it would change (`current
 and is refused if that is not there. Against a hub that does not serve the catalog
 (or refuses this login, or cannot be reached) the CLI starts with only its local
 tools and prints one line saying which and why; update the hub or sign in again.
+
+A tool that also declares `data` is of the light set: a read with a plain name,
+at most three flat arguments and a short answer (`home_devices`, `home_active`,
+`home_batteries`, `home_events`, `home_weather`, `home_calendar`, `home_energy`).
+MCP clients see them among the `ops` tools; the Chat app offers the same ones to
+the model a person talks to (`docs/architecture/ai-for-people.md`).
 
 ## The tools
 

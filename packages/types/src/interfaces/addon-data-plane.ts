@@ -43,6 +43,15 @@ export const CALLER_DEVICE_BINDING_HEADER = 'x-dominevo-device-binding'
 export const CALLER_FEATURE_HEADER = 'x-dominevo-user-feature'
 
 /**
+ * A ticket to act for the person behind THIS request while it runs (planning#1665), written by the
+ * hub gate under the same rules, only to a plane that declares `actsForPerson` and only for a
+ * person's own session. The addon hands it back to `mcp.functionsFor` / `mcp.callFor`, which read
+ * as that person; it ends with the request. It is a secret of the request: never logged, never sent
+ * to a client.
+ */
+export const CALLER_TICKET_HEADER = 'x-dominevo-user-ticket'
+
+/**
  * The scope of a share link (its kind, its device ids comma-separated), written by the hub gate
  * under the same rules, and only for a link: their presence is what makes a request a link's and
  * not a person's.
@@ -78,6 +87,7 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CALLER_IS_ADMIN_HEADER,
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
+  CALLER_TICKET_HEADER,
   SHARE_KIND_HEADER,
   SHARE_DEVICES_HEADER,
   CLIENT_KEY_HEADER,
@@ -267,6 +277,11 @@ export interface AddonDataPlaneServeBase {
    * set by the hub, and MUST decide what the token may read from them.
    */
   readonly deviceExtension?: boolean
+  /**
+   * The handler reads the home as the person asking, while their request runs: the hub sends a
+   * ticket with the request ({@link CALLER_TICKET_HEADER}). Without this no ticket is made.
+   */
+  readonly actsForPerson?: boolean
   /** See {@link DataPlaneDeviceGate}. Refused together with `access: 'public'`. */
   readonly deviceGate?: DataPlaneDeviceGate
   /**
@@ -313,6 +328,8 @@ export interface AddonDataPlaneEndpoint {
   readonly frameable?: boolean
   /** See {@link AddonDataPlaneServeOptions.deviceExtension}. */
   readonly deviceExtension?: boolean
+  /** See {@link AddonDataPlaneServeOptions.actsForPerson}. */
+  readonly actsForPerson?: boolean
   /** See {@link AddonDataPlaneServeOptions.deviceGate}. */
   readonly deviceGate?: DataPlaneDeviceGate
 }

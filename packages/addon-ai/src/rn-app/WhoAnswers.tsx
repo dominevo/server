@@ -21,30 +21,35 @@ import { useDeviceNoun } from './use-device-noun.js'
 
 interface WhoPillProps {
   readonly who: Who
+  /** The name of the service online; `null` = there is none to show. */
+  readonly service: string | null
+  /** There is something behind it. */
+  readonly opens: boolean
+  readonly hint: string
   readonly onPress: () => void
 }
 
-function WhoPill({ who, onPress }: WhoPillProps): React.JSX.Element {
+function WhoPill({ who, service, opens, hint, onPress }: WhoPillProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
   const device = useDeviceNoun()
-  // A browser has no model of its own: there is no choice to open.
-  const choice = Platform.OS !== 'web'
-  const label = sentence(text(who === 'device' ? 'chat.who.device' : 'chat.who.hub', { device }))
+  const label = sentence(
+    text(`chat.who.${who}`, { device, service: service ?? text('chat.home.online') }),
+  )
   const pill = (
     <View style={[styles.pill, { backgroundColor: colors.backgroundElevated }]}>
       <Text style={[styles.pillText, { color: colors.foregroundMuted }]}>
-        {choice ? `${label} ›` : label}
+        {opens ? `${label} ›` : label}
       </Text>
     </View>
   )
-  if (!choice) return <View testID="chat-who">{pill}</View>
+  if (!opens) return <View testID="chat-who">{pill}</View>
   return (
     <Pressable
       testID="chat-who"
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={text('chat.who.hint')}
+      accessibilityHint={hint}
       hitSlop={SPACING.md}
       onPress={onPress}
     >
@@ -55,10 +60,15 @@ function WhoPill({ who, onPress }: WhoPillProps): React.JSX.Element {
 
 export interface WhoAnswersProps {
   readonly view: ChatView
+  /** What is sent of the home, and the way to take the yes back. */
+  readonly onHome: () => void
 }
 
-export function WhoAnswers({ view }: WhoAnswersProps): React.JSX.Element {
+export function WhoAnswers({ view, onHome }: WhoAnswersProps): React.JSX.Element {
+  const text = useChatText()
   const { late, askAgain, openSettings } = view
+  const { consent } = view.homeConsent
+  const given = consent?.allowed === true
   const { run } = view.state
   // While an answer is written, who writes it; a choice changed meanwhile is for the next one.
   const answerer: Answerer = run === null ? view.answerer : { kind: 'ready', who: whoOf(run.reach) }
@@ -80,7 +90,14 @@ export function WhoAnswers({ view }: WhoAnswersProps): React.JSX.Element {
         ? card(unavailableNote(answerer.reason, Platform.OS === 'web'), 'chat-unavailable')
         : null}
       {answerer.kind === 'ready' || answerer.kind === 'preparing' ? (
-        <WhoPill who={answerer.who} onPress={openSettings} />
+        <WhoPill
+          who={answerer.who}
+          service={consent?.destination.provider ?? null}
+          // A browser has no model of its own: there is no choice to open, but a yes can be taken back.
+          opens={given || Platform.OS !== 'web'}
+          hint={text(given ? 'chat.home.given.hint' : 'chat.who.hint')}
+          onPress={given ? onHome : openSettings}
+        />
       ) : null}
       {answerer.kind === 'preparing' ? card(PREPARING_NOTE, 'chat-preparing') : null}
     </View>

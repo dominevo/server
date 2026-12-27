@@ -6,17 +6,40 @@
  *               ONLY the ones the CALLER may call. A client never shows a tool
  *               the hub would refuse, and a new tool is a new backend method:
  *               zero client code.
+ *   functionsFor, callFor   the same list and its calls for an ADDON of the hub that is answering
+ *               a person (planning#1665): the `assistant` read tools, as that person.
  *
- * Open to any authenticated session on purpose: the filter is `callableBy`, the
+ * `listTools` is open to any authenticated session on purpose: the filter is `callableBy`, the
  * same gate `apiCatalog.list` marks each method with, and the real call is
  * authorized again by the method's own procedure. A `per-device` method is
  * listed (its device is named by the input, and decided there).
  */
-import { METHOD_MCP_TOOLS, type McpToolDecl, type McpToolEntry } from '@dominevo/types'
-import type { JsonSchemaDocument, McpToolListOutput } from '@dominevo/types'
-import { protectedProcedure, procedureTierOf, trpcRouter } from '../trpc/trpc.middleware.js'
+import {
+  type JsonSchemaDocument,
+  McpCallForInputSchema,
+  type McpCallForOutput,
+  McpCallForOutputSchema,
+  McpFunctionsForOutputSchema,
+  METHOD_MCP_TOOLS,
+  type McpFunctionsForOutput,
+  type McpToolDecl,
+  type McpToolEntry,
+  type McpToolListOutput,
+} from '@dominevo/types'
+import { TRPCError } from '@trpc/server'
+import { z } from 'zod'
+import type { PersonTickets } from '../../auth/person-tickets.js'
+import { resolveInvoker } from '../trpc/procedure-invoker.js'
+import type { AuthenticatedAgent, TrpcContext } from '../trpc/trpc.context.js'
+import {
+  adminProcedure,
+  procedureTierOf,
+  protectedProcedure,
+  trpcRouter,
+} from '../trpc/trpc.middleware.js'
 import { buildApiCatalog, inputSchemaOf, procedureShapeOf } from './api-catalog.js'
 import { callableBy, type ProcedureSource } from './api-catalog.router.js'
+import { withoutBlanks } from './blank-arguments.js'
 
 /** A `read` tool is a query, a `write` tool a mutation; anything else is never offered. */
 function effectMatchesKind(decl: McpToolDecl, kind: string): boolean {
@@ -45,43 +68,134 @@ function withoutFields(schema: JsonSchemaDocument, omit: readonly string[]): Jso
   }
 }
 
+/** What `functionsFor` and `callFor` need; without tickets both answer `gone`. */
+export interface McpPersonDeps {
+  readonly tickets?: PersonTickets
+  /** A caller of the served router with this context; its shape is only known at run time. */
+  readonly callerAs?: (ctx: TrpcContext) => unknown
+}
+
+/** The hub's own process or one of its runners: no request behind it, no other node's name. */
+function assertHubItself(ctx: TrpcContext): void {
+  if (ctx.req === undefined && ctx.user?.id === 'mesh') return
+  throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an addon of the hub asks this' })
+}
+
+const REFUSED_CODES: ReadonlySet<string> = new Set(['FORBIDDEN', 'UNAUTHORIZED'])
+
+/** How a call ended, without the error's own words: they may quote what was asked. */
+function endedWith(error: unknown): McpCallForOutput {
+  if (!(error instanceof TRPCError)) return { status: 'failed' }
+  if (REFUSED_CODES.has(error.code)) return { status: 'refused' }
+  if (error.code !== 'BAD_REQUEST' || !(error.cause instanceof z.ZodError)) {
+    return { status: 'failed' }
+  }
+  const fields = error.cause.issues.map((issue) => String(issue.path[0] ?? 'arguments'))
+  return { status: 'bad-arguments', fields: [...new Set(fields)] }
+}
+
+interface Declared {
+  readonly tool: McpToolEntry
+  /** What the caller must be able to call: the method, and its preview when it has one. */
+  readonly needs: readonly Parameters<typeof callableBy>[1][]
+}
+
+function declaredTools(
+  procedures: ReturnType<ProcedureSource>,
+  tools: Readonly<Record<string, McpToolDecl>>,
+): readonly Declared[] {
+  const catalog = buildApiCatalog(procedures, procedureTierOf)
+  const byPath = new Map(catalog.map((entry) => [entry.path, entry]))
+  const out: Declared[] = []
+  for (const entry of catalog) {
+    const decl = tools[entry.path]
+    if (decl === undefined || !effectMatchesKind(decl, entry.kind)) continue
+    const omit = decl.omit ?? []
+    const preview = decl.preview === undefined ? null : siblingPath(entry.path, decl.preview.method)
+    const previewEntry = preview === null ? undefined : byPath.get(preview)
+    if (preview !== null && previewEntry?.kind !== 'query') continue
+    const shape = procedureShapeOf(procedures[entry.path])
+    const schema = shape === null ? null : inputSchemaOf(shape).schema
+    out.push({
+      needs: previewEntry === undefined ? [entry] : [entry, previewEntry],
+      tool: {
+        tool: decl.tool,
+        path: entry.path,
+        description: entry.description,
+        effect: decl.effect,
+        toolset: decl.toolset,
+        ...(decl.data !== undefined ? { data: decl.data } : {}),
+        inputSchema: schema === null ? null : withoutFields(schema, omit),
+        preview,
+        omit: [...omit],
+      },
+    })
+  }
+  return out.toSorted((a, b) => a.tool.tool.localeCompare(b.tool.tool))
+}
+
 export function createMcpToolsRouter(
   getProcedures: ProcedureSource,
+  person: McpPersonDeps = {},
   tools: Readonly<Record<string, McpToolDecl>> = METHOD_MCP_TOOLS,
 ) {
+  /** Every declared tool, whoever asks. Built once for the procedures served: they do not change. */
+  let built: {
+    readonly of: ReturnType<ProcedureSource>
+    readonly tools: readonly Declared[]
+  } | null = null
+  const declared = (): readonly Declared[] => {
+    const procedures = getProcedures()
+    if (built?.of !== procedures)
+      built = { of: procedures, tools: declaredTools(procedures, tools) }
+    return built.tools
+  }
+
+  /** The ones `user` may call now, sorted by name. Decided at every call, never kept. */
+  const toolsOf = (user: AuthenticatedAgent): McpToolEntry[] =>
+    declared()
+      // A write tool's dry run reads its preview as the same caller: one it cannot read is no tool.
+      .filter(({ needs }) => needs.every((entry) => callableBy(user, entry) !== 'no'))
+      .map(({ tool }) => tool)
+
+  /** What an assistant may use for a person: reads only, of the light set only. */
+  const functionsOf = (user: AuthenticatedAgent): McpToolEntry[] =>
+    toolsOf(user).filter((entry) => entry.data !== undefined && entry.effect === 'read')
+
   return trpcRouter({
-    listTools: protectedProcedure.query(({ ctx }): McpToolListOutput => {
-      const procedures = getProcedures()
-      const out: McpToolEntry[] = []
-      const catalog = buildApiCatalog(procedures, procedureTierOf)
-      const byPath = new Map(catalog.map((entry) => [entry.path, entry]))
-      for (const entry of catalog) {
-        const decl = tools[entry.path]
-        if (decl === undefined || !effectMatchesKind(decl, entry.kind)) continue
-        if (callableBy(ctx.user, entry) === 'no') continue
-        const omit = decl.omit ?? []
-        // A write tool's dry run reads its preview as the same caller: one it cannot read is no tool.
-        const preview =
-          decl.preview === undefined ? null : siblingPath(entry.path, decl.preview.method)
-        if (preview !== null) {
-          const previewEntry = byPath.get(preview)
-          if (previewEntry === undefined || previewEntry.kind !== 'query') continue
-          if (callableBy(ctx.user, previewEntry) === 'no') continue
+    listTools: protectedProcedure.query(
+      ({ ctx }): McpToolListOutput => ({ tools: toolsOf(ctx.user) }),
+    ),
+
+    functionsFor: adminProcedure
+      .input(z.object({ ticket: z.string().min(1).max(200) }))
+      .output(McpFunctionsForOutputSchema)
+      .mutation(async ({ ctx, input }): Promise<McpFunctionsForOutput> => {
+        assertHubItself(ctx)
+        const asPerson = (await person.tickets?.personOf(input.ticket)) ?? null
+        if (asPerson === null || asPerson.user === null) return { status: 'gone' }
+        return { status: 'ok', tools: functionsOf(asPerson.user) }
+      }),
+
+    callFor: adminProcedure
+      .input(McpCallForInputSchema)
+      .output(McpCallForOutputSchema)
+      .mutation(async ({ ctx, input }): Promise<McpCallForOutput> => {
+        assertHubItself(ctx)
+        const asPerson = (await person.tickets?.personOf(input.ticket)) ?? null
+        if (asPerson === null || asPerson.user === null) return { status: 'gone' }
+        const entry = functionsOf(asPerson.user).find((offered) => offered.tool === input.tool)
+        if (entry === undefined) return { status: 'unknown-tool' }
+        const invoke = resolveInvoker(person.callerAs?.(asPerson), entry.path)
+        if (invoke === null) return { status: 'failed' }
+        try {
+          return {
+            status: 'ok',
+            result: await invoke(withoutBlanks(input.input, entry.inputSchema)),
+          }
+        } catch (error) {
+          return endedWith(error)
         }
-        const shape = procedureShapeOf(procedures[entry.path])
-        const schema = shape === null ? null : inputSchemaOf(shape).schema
-        out.push({
-          tool: decl.tool,
-          path: entry.path,
-          description: entry.description,
-          effect: decl.effect,
-          toolset: decl.toolset,
-          inputSchema: schema === null ? null : withoutFields(schema, omit),
-          preview,
-          omit: [...omit],
-        })
-      }
-      return { tools: out.toSorted((a, b) => a.tool.localeCompare(b.tool)) }
-    }),
+      }),
   })
 }

@@ -556,7 +556,9 @@ Two things follow, and both matter:
 The `auth` namespace is deliberately NOT bridged: minting service or scoped
 tokens over the trusted mesh would let any forked addon issue itself admin
 credentials. One read of it is, by path: `auth.usersWhoSeeDevice`
-(`BRIDGED_CORE_PATHS`, D1247), for the hub's own runners only. Every other
+(`BRIDGED_CORE_PATHS`, D1247), for the hub's own runners only. The same list has
+`mcp.functionsFor` and `mcp.callFor` (D1290), which act as the person whose ticket
+the call carries and never as the caller. Every other
 `auth` procedure is refused at once by name, and another node is refused the
 read both on `$core-caps` and at the entry of `$hub-cap-fwd` (`refuseCall`):
 the forward re-issues a call from the hub's broker, so past that point its

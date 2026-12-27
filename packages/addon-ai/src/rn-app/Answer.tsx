@@ -10,7 +10,10 @@ import { whoOf } from './chat-answerer.js'
 import type { AnswerEnd, Answer as ChatAnswer } from './chat-model.js'
 import { answerText } from './chat-model.js'
 import { failureNote, type NoteAction } from './chat-notes.js'
+import { HomeResultView, isAbove } from './HomeResults.js'
+import { type HomeLook, resultsOf } from './home-looks.js'
 import { useDateLocale } from './kit-parts.js'
+import { LookLines } from './LookLines.js'
 import { Markup } from './markup/Markup.js'
 import { type SpokenActions, SpokenActionsContext } from './markup/markup-actions.js'
 import { NoteCard } from './NoteCard.js'
@@ -25,11 +28,14 @@ const SLOW_MS = 3_000
 
 export interface AnswerProps {
   readonly answer: ChatAnswer
+  /** What was looked at in the home for it. */
+  readonly looks: readonly HomeLook[]
   /** Only on the last answer, and only while nothing is being written. */
   readonly onRedo?: () => void
   readonly onSettings: () => void
   readonly onMenu: () => void
   readonly onCopy: () => void
+  readonly onLooks: () => void
 }
 
 function useSlow(since: number | null): boolean {
@@ -100,7 +106,7 @@ function EndLine({ end, onRedo }: EndLineProps): React.JSX.Element | null {
 }
 
 export function Answer(props: AnswerProps): React.JSX.Element {
-  const { answer, onRedo, onSettings, onMenu, onCopy } = props
+  const { answer, looks, onRedo, onSettings, onMenu, onCopy, onLooks } = props
   const { colors } = useKitTheme()
   const text = useChatText()
   const locale = useDateLocale()
@@ -112,6 +118,9 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   const act = (action: NoteAction): void => (action === 'retry' ? onRedo?.() : onSettings())
   const parts = answer.phase === 'waiting' ? [] : answer.parts
   const redoable = onRedo !== undefined
+  // Only under a finished answer: they would move at every word of a growing one.
+  const results = useMemo(() => (ended ? resultsOf(looks) : []), [ended, looks])
+  const looking = !ended && looks.some(({ state }) => state === 'looking')
   const copyLabel = text('chat.copy')
   const redoLabel = text('chat.redo')
   const onSpoken = useStable((name: string) => (name === 'redo' ? onRedo?.() : onCopy()))
@@ -131,7 +140,11 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   )
   return (
     <View style={styles.root} aria-busy={!ended} testID="chat-answer">
-      {ended && words === '' ? null : (
+      <LookLines looks={looks} ended={ended} onOpen={onLooks} />
+      {results.filter(isAbove).map((look) => (
+        <HomeResultView key={look.id} look={look} />
+      ))}
+      {words === '' && (ended || looking) ? null : (
         <Pressable
           testID="chat-answer-text"
           // A screen reader goes from block to block, each with the actions of the answer.
@@ -154,7 +167,12 @@ export function Answer(props: AnswerProps): React.JSX.Element {
           )}
         </Pressable>
       )}
-      {slow ? (
+      {results
+        .filter((look) => !isAbove(look))
+        .map((look) => (
+          <HomeResultView key={look.id} look={look} />
+        ))}
+      {slow && looks.length === 0 ? (
         <Text testID="chat-slow" style={[styles.line, { color: colors.foregroundMuted }]}>
           {text('chat.waiting')}
         </Text>

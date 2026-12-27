@@ -444,6 +444,7 @@ export function parseDataPlaneEndpoints(
       ...(Reflect.get(entry, 'websocket') === true ? { websocket: true } : {}),
       ...(Reflect.get(entry, 'frameable') === true ? { frameable: true } : {}),
       ...(Reflect.get(entry, 'deviceExtension') === true ? { deviceExtension: true } : {}),
+      ...(Reflect.get(entry, 'actsForPerson') === true ? { actsForPerson: true } : {}),
       ...(deviceGate !== undefined ? { deviceGate } : {}),
     }
   })

@@ -8,15 +8,18 @@ import { capNameToNamespace } from '../../api/trpc/server-provided-caps.js'
 import { buildAppRouter, type AppRouter, type RouterServices } from '../../api/trpc/trpc.router.js'
 import { protectedProcedure, trpcRouter } from '../../api/trpc/trpc.middleware.js'
 
-/** Documented test boundary: the builders only store the services, never call them at build time. */
-export function inertRouterServices(): RouterServices {
+/**
+ * Documented test boundary: the builders only store the services, never call them at build time.
+ * `real` are the ones a spec does call.
+ */
+export function inertRouterServices(real: Partial<RouterServices> = {}): RouterServices {
   const inert: unknown = new Proxy(function inertTarget() {}, {
     get: (_t, prop) => (prop === 'then' || typeof prop === 'symbol' ? undefined : inert),
     apply: () => inert,
   })
   const services: unknown = new Proxy(
-    {},
-    { get: (_t, prop) => (prop === 'configService' ? { get: () => 'x' } : inert) },
+    { configService: { get: () => 'x' }, ...real },
+    { get: (known, prop) => (prop in known ? Reflect.get(known, prop) : inert) },
   )
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- see above
   return services as RouterServices

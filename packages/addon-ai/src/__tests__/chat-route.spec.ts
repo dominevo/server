@@ -266,6 +266,7 @@ describe('chat: an answer', () => {
     const leaving = new AbortController()
     const run = c.w.runner.chat({
       caller: ALICE,
+      ticket: null,
       request: ChatRequestSchema.parse(ask()),
       signal: leaving.signal,
       sink: {
@@ -314,7 +315,13 @@ describe('chat: refused before anything is sent', () => {
       runner: w.runner,
       logger: w.logger,
     })
-    expect(options).toEqual({ prefix: 'chat', access: 'authenticated', feature: 'ai.assist' })
+    expect(options).toEqual({
+      prefix: 'chat',
+      access: 'authenticated',
+      feature: 'ai.assist',
+      // What the conversation reads of the home, it reads as them.
+      actsForPerson: true,
+    })
   })
 
   it('a caller the hub names nobody for, a device credential, and a token', async () => {
@@ -406,7 +413,11 @@ describe('chat: refused before anything is sent', () => {
       expect(await linesOf(await c.post({ request }))).toEqual([needed])
     }
     expect(c.w.streams).toHaveLength(0)
-    const agreed = ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: text.destinationId })
+    const agreed = ask({
+      turns: [{ role: 'person', text: 'What is a heat pump?' }],
+      acceptedReach: 'hub-cloud',
+      acceptedDestinationId: text.destinationId,
+    })
     expect((await linesOf(await c.post({ request: agreed }))).at(-1)).toMatchObject({
       type: 'done',
       reach: 'hub-cloud',

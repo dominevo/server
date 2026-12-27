@@ -1,0 +1,11 @@
+{
+  // No package holds these scripts: `typecheck` of packages/addon-ai runs this one too.
+  "extends": "../../../server/backend/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "typeRoots": ["../../../node_modules/@types"]
+  },
+  "include": ["*.mts", "../../__tests__/assistant-tools-eval.spec.ts"],
+  "exclude": []
+}

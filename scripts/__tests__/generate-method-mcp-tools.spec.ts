@@ -96,4 +96,35 @@ describe('mcpToolProblems', () => {
       mcpToolProblems([row('a.set', 'a_set', 'write', 'mutation', { decl: { omit: ['id'] } })]),
     ).toEqual([])
   })
+
+  it('holds a light tool to a read with at most three flat arguments', () => {
+    const light = (extra: Partial<McpToolRow> = {}, effect: 'read' | 'write' = 'read') =>
+      mcpToolProblems([
+        row('a.get', 'a_get', effect, effect === 'read' ? 'query' : 'mutation', {
+          ...extra,
+          decl: { data: 'home' },
+        }),
+      ])
+    expect(light({ inputKeys: ['a', 'b', 'c'] })).toEqual([])
+    expect(light({ inputKeys: ['a', 'b', 'c', 'd'] })[0]).toContain('at most 3 fields')
+    expect(light({ inputKeys: null })[0]).toContain('at most 3 fields')
+    expect(light({}, 'write')[0]).toContain('only reads')
+    // The same shape is fine for a tool that is not offered to a light model.
+    expect(
+      mcpToolProblems([
+        row('a.get', 'a_get', 'read', 'query', { inputKeys: ['a', 'b', 'c', 'd'] }),
+      ]),
+    ).toEqual([])
+  })
+
+  it('refuses a light set too long to choose from', () => {
+    const set = (count: number) =>
+      mcpToolProblems(
+        Array.from({ length: count }, (_, i) =>
+          row(`a.m${i}`, `a_${i}`, 'read', 'query', { decl: { data: 'home' } }),
+        ),
+      )
+    expect(set(12)).toEqual([])
+    expect(set(13)[0]).toContain('at most 12')
+  })
 })

@@ -1,6 +1,6 @@
 ---
 title: AI for people — a person asks the hub's model
-last-verified: 2026-12-26
+last-verified: 2026-12-27
 applies-to:
   - packages/types/src/capabilities/ai-assist.cap.ts
   - packages/types/src/capabilities/ai-assist-schema.ts
@@ -12,6 +12,12 @@ applies-to:
   - packages/addon-ai/src/assist/chat-plane.ts
   - packages/addon-ai/src/assist/chat-offer.ts
   - packages/addon-ai/src/assist/chat-run.ts
+  - packages/addon-ai/src/assist/chat-loop.ts
+  - packages/addon-ai/src/assist/home-functions.ts
+  - packages/addon-ai/src/assist/home-consents.ts
+  - packages/addon-ai/src/assist/home-free-answers.ts
+  - packages/addon-ai/src/assist/chat-looks.ts
+  - packages/types/src/capabilities/home-read.cap.ts
   - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
   - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
 covers:
@@ -293,7 +299,7 @@ JavaScript string length, and nothing else.
 | `text` | the next piece, never cut inside a character |
 | `ping` | nothing else was written for 10 seconds |
 | `done` | the end: `truncated`, `reach`, `usage` when the service reported it |
-| `error` | the end: `failure` and its fields, the statuses of the table above plus `images-not-supported` |
+| `error` | the end: `failure` and its fields, the statuses of the table above plus `images-not-supported` and `home-consent-needed`. The last one carries `reach`, `destinationId` and `provider`, and goes only to an app that can ask the person: see "What a model may ask of the home" |
 
 A refusal before the first line is the same `error` object: with 401 or 403
 (who asks), 413 (a body over 10 MiB, unread) and 429 (`limit-reached`) as the body, otherwise as
@@ -336,6 +342,140 @@ stalled stream, ten minutes in all, and a reader whose connection takes nothing
 for 30 seconds. The next piece is pulled from the model only when the reader has
 taken the last one.
 
+## What a model may ask of the home
+
+In a conversation the model may use functions that read the home. The decision
+record is [D1290](../decisions/adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md).
+
+| Function | Answers |
+| --- | --- |
+| `home_devices` | the devices of a room, a kind or a name, with their state |
+| `home_active` | what is on, open or unlocked now |
+| `home_batteries` | batteries and consumables that are low |
+| `home_events` | what the cameras saw today, by camera or class |
+| `home_weather` | the weather now, and the forecast of today or tomorrow, for the home or a saved place |
+| `home_calendar` | the calendars of the home, for a person who may see the calendar |
+| `home_energy` | the energy of today |
+
+They are the methods of the `home-read` capability and also tools of the MCP
+catalog, from one declaration. Each asks the hub's own methods as the person who
+wrote, so an answer holds what that person may see.
+
+**Names** (`home-names.ts`). A thing is found by the words of its name, its room
+and its kind: "the garage door", or "kitchen light" for a lamp in the kitchen.
+Articles and prepositions do not count, in English, Italian and German. The best
+fit comes first. When nothing fits, the answer says so and lists up to five of
+the closest names this person may see; for a room, the rooms.
+
+**What is not known is said.** An answer has `unread`: how many things could not
+be read, and up to twelve of them by name with the reason: `offline` (since
+when), `no_answer`, `not_reported` or `old` (a figure of more than an hour ago,
+with its time). With something unread, no answer says that all is closed, charged
+or quiet. An offline device gives no figure as if it were of now. The app draws
+the same list under the result.
+
+**A device whose node is away** has no capability on the hub, not even the
+`device-status` of every device. What the hub keeps of it decides: its type, its
+role and its features. The rows of a person who sees only some devices have no
+role and no features: for them the type decides. A sensor with the role of a contact is a door or a window, a weather
+station and an energy system are still set up, and any device may have a battery:
+all of them are in `unread`. A sensor whose role does not say what it senses is
+named there as well when the question is about what is open, and is not counted
+as a window. A lock, a cover or a contact without its capability is always
+unread.
+
+**A device that has no state to read**, such as a pet feeder or a water heater
+that reports none, is left out of `home_active` and has no state in
+`home_devices`.
+
+**The states** are read side by side, eight calls at once and two for one addon,
+4 seconds a call and 7 in all. A device is asked only for what its kind has, and
+only while it is online. What arrived in time is the answer; the rest is in
+`unread`. The calendars have 9 seconds in all: 3 to list them, then those that
+can be started within 2 seconds, each with 4 seconds.
+
+**`home_events`** counts what a camera saw. Events that came from a sensor or
+from sound are left out.
+
+**The loop.** The model asks for a function, the hub runs it, the answer goes
+back, until the model answers in words. The bounds for one question: 5 calls,
+6 turns of the model, 10 seconds a call, 4000 characters an answer. At a bound
+the model is asked to answer with what it has. Stopping the answer stops the
+call too. An optional argument that comes as `null` or empty counts as not
+given. The hub builds the list of functions once and checks the person at every
+use; an answer waits at most 2 seconds for it, then goes on without functions.
+Usage counts every turn. The ten minutes are for the whole answer, and
+between two turns the hub counts what the answer has used against the person's
+tokens of the day.
+
+**Who it reads as.** The plane declares `actsForPerson`, and the hub adds a
+ticket to the request of a person's own session. The ticket stands for that
+person, credential and request; it ends with the request, and the hub verifies
+the credential again each time it is used. A request without one has no
+functions. A person has at most eight at a time: their oldest gives way. The AI
+addon redeems a ticket through `mcp.functionsFor` and `mcp.callFor`, the only two
+procedures of `mcp` an addon of the hub can reach (`BRIDGED_CORE_PATHS`); another
+node can reach none.
+
+**A model online** gets the person's home data only after a yes of its own,
+apart from the one for the text. Until then the run reads nothing and ends with
+the failure `home-consent-needed`. `ai-assist.answerHomeConsent` records the
+answer: a yes holds for that destination until the person takes it back, the hub
+restarts or the destination changes; a no is for the next question, which is then
+answered without the home. An answer for another destination than the one offered
+now counts for nothing. Before every request that would carry something of the home, the first and a
+repeated one included, the hub looks again at the destination, at its reach and
+at the yes. `ai-assist.getHomeConsent` says where the chats go
+and whether the yes stands. These methods and `getChatLooks` answer a signed-in
+person, never a token.
+
+**Only an app that can ask is told to ask.** An app shows that it can by calling
+`ai-assist.getChatLooks` for the question it is about to send; the hub remembers
+that for 60 seconds. Any other app, such as one loaded before an update of the
+hub, gets its answer without the home, and the earlier answers that may hold
+something of it are left out. The log says how many, never what they said.
+
+**Earlier answers** travel with a question, and may say what was read in the
+home. The hub keeps no conversation: for each person it remembers a digest of
+every answer it wrote without the home (`home-free-answers.ts`), in memory only.
+Every other earlier answer counts as one that may hold home data: one made with
+the home, one that followed it, one from before a restart, one of the model on
+the device. A model online gets such turns only with the yes for that
+destination. After a no they are left out and the question is still answered.
+
+**What the app shows.** `ai-assist.getChatLooks` answers, for the person's own
+question, what was looked at and the result to draw: a list of devices, values or
+a table, with how long ago the run began (`ageMs`), so that an earlier run of the same words is told
+apart. It is a method and not a line of the stream, because a published viewer
+hands an app only the text of a stream.
+
+**A model that cannot use functions** answers as before. When a service turns
+away a request with functions (a 400 or a 5xx) before the first word and within
+5 seconds, the hub sends the question once more without them. After a longer wait
+it is the service that fails, and the question is not sent again. It remembers that for an hour only
+when the service named functions as the reason: a question that was too long says
+nothing about the next one. Either way the log has the model and the reason.
+
+**Which models can.** `scripts/eval/assistant-tools/` asks a model twenty
+questions, half Italian and half English, about a made-up home, through the
+hub's own loop, prompt and functions, and scores the first call of each: the
+right function, arguments that fit AND bring back the thing that was meant, no
+function that does not exist. The report marks a model from 85 % right function
+and arguments, with nothing invented. No data of anybody's home is used.
+
+The result is a file and nothing else. The hub does not read it: every model that
+takes functions is offered them, whatever its score. Use it to choose a model.
+
+```bash
+npx tsx scripts/eval/assistant-tools/run.mts --url http://<host>:<port>/v1 --model <model id>
+```
+
+The address and the model id are those of a profile of the hub. `--api-key-file`
+reads a key from a file, `--kind` names a service that is not
+`openai-compatible`. The spec (`scripts/__tests__/assistant-tools-eval.spec.ts`)
+drives the same code with a scripted model, and the `typecheck` of
+`packages/addon-ai` covers the scripts.
+
 ## Languages
 
 Only a model that reports its languages has a list; for the others the list is
@@ -348,6 +488,11 @@ across scripts (`zh-Hans` / `zh-Hant`).
 No prompt, instruction, answer or vendor message is logged or stored on this
 path. A usage row carries the person, the app id the app claimed, the verb, the
 profile and the counts. The app id is a claim: nothing gates on it.
+
+A call of a function is logged with the person, the function, how it ended, the
+time and the length, never its arguments or its answer. What was looked at stays
+in the memory of the hub for ten minutes, the last four questions of a person,
+readable by that person alone.
 
 The log lines that forward a model process's own output follow the same rule:
 the Apple helper's stray lines and failure messages are logged by length and

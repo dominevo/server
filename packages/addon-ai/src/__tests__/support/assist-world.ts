@@ -25,6 +25,7 @@ import {
 } from '../../assist/cloud-consent.js'
 import { AssistBounds } from '../../assist/bounds.js'
 import { type AssistPolicyChange, AssistPolicyStore } from '../../assist/policy-store.js'
+import { HomeFunctions, type HomeFunctionsPort } from '../../assist/home-functions.js'
 import { AssistRunner } from '../../assist/run.js'
 import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
@@ -95,6 +96,9 @@ export interface AssistWorldOptions {
   /** The key of the hub's fingerprints, for a spec that needs the same ids every time. */
   readonly salt?: string
   readonly appleNodes?: Pick<AppleNodeView, 'get'>
+  /** The hub's doors to read the home; absent = a hub without them. */
+  readonly home?: HomeFunctionsPort
+  readonly homeTimeoutMs?: number
   /** What the nodes answer, for a model that runs on one. */
   readonly runtime?: RuntimeClient
   /** Wraps the usage reader, to make a read fail. */
@@ -227,6 +231,16 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       bounds: new AssistBounds({ usage: reader, now }),
       usage,
       now,
+      ...(options.home !== undefined
+        ? {
+            home: new HomeFunctions({
+              port: options.home,
+              logger,
+              now,
+              ...(options.homeTimeoutMs !== undefined ? { timeoutMs: options.homeTimeoutMs } : {}),
+            }),
+          }
+        : {}),
       mintId: () => {
         minted += 1
         return `hub-minted-${minted}`

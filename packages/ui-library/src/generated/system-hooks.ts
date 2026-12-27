@@ -218,6 +218,15 @@ export const useAiAssistTranslate: typeof trpc.aiAssist.translate.useMutation = 
 /** Generated alias around `trpc.aiAssist.cancel.useMutation`. */
 export const useAiAssistCancel: typeof trpc.aiAssist.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.cancel.useMutation)
 
+/** Generated alias around `trpc.aiAssist.getChatLooks.useQuery`. */
+export const useAiAssistGetChatLooks: typeof trpc.aiAssist.getChatLooks.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getChatLooks.useQuery)
+
+/** Generated alias around `trpc.aiAssist.getHomeConsent.useQuery`. */
+export const useAiAssistGetHomeConsent: typeof trpc.aiAssist.getHomeConsent.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getHomeConsent.useQuery)
+
+/** Generated alias around `trpc.aiAssist.answerHomeConsent.useMutation`. */
+export const useAiAssistAnswerHomeConsent: typeof trpc.aiAssist.answerHomeConsent.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.answerHomeConsent.useMutation)
+
 /** Generated alias around `trpc.aiAssist.getPolicy.useQuery`. */
 export const useAiAssistGetPolicy: typeof trpc.aiAssist.getPolicy.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getPolicy.useQuery)
 
@@ -550,6 +559,9 @@ export const useCalendarsReadListCalendars: typeof trpc.calendarsRead.listCalend
 
 /** Generated alias around `trpc.calendarsRead.listEvents.useQuery`. */
 export const useCalendarsReadListEvents: typeof trpc.calendarsRead.listEvents.useQuery = /*#__PURE__*/ alias(() => trpc.calendarsRead.listEvents.useQuery)
+
+/** Generated alias around `trpc.calendarsRead.listEventsChecked.useQuery`. */
+export const useCalendarsReadListEventsChecked: typeof trpc.calendarsRead.listEventsChecked.useQuery = /*#__PURE__*/ alias(() => trpc.calendarsRead.listEventsChecked.useQuery)
 
 /** Generated alias around `trpc.cameraControls.list.useQuery`. */
 export const useCameraControlsList: typeof trpc.cameraControls.list.useQuery = /*#__PURE__*/ alias(() => trpc.cameraControls.list.useQuery)
@@ -1966,6 +1978,27 @@ export const useHeroLayoutResolveControlCall: typeof trpc.heroLayout.resolveCont
 
 /** Generated alias around `trpc.heroLayout.getLayout.useQuery`. */
 export const useHeroLayoutGetLayout: typeof trpc.heroLayout.getLayout.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getLayout.useQuery)
+
+/** Generated alias around `trpc.homeRead.devices.useQuery`. */
+export const useHomeReadDevices: typeof trpc.homeRead.devices.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.devices.useQuery)
+
+/** Generated alias around `trpc.homeRead.active.useQuery`. */
+export const useHomeReadActive: typeof trpc.homeRead.active.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.active.useQuery)
+
+/** Generated alias around `trpc.homeRead.batteries.useQuery`. */
+export const useHomeReadBatteries: typeof trpc.homeRead.batteries.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.batteries.useQuery)
+
+/** Generated alias around `trpc.homeRead.events.useQuery`. */
+export const useHomeReadEvents: typeof trpc.homeRead.events.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.events.useQuery)
+
+/** Generated alias around `trpc.homeRead.weather.useQuery`. */
+export const useHomeReadWeather: typeof trpc.homeRead.weather.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.weather.useQuery)
+
+/** Generated alias around `trpc.homeRead.calendar.useQuery`. */
+export const useHomeReadCalendar: typeof trpc.homeRead.calendar.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.calendar.useQuery)
+
+/** Generated alias around `trpc.homeRead.energy.useQuery`. */
+export const useHomeReadEnergy: typeof trpc.homeRead.energy.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.energy.useQuery)
 
 /** Generated alias around `trpc.humidifier.setOn.useMutation`. */
 export const useHumidifierSetOn: typeof trpc.humidifier.setOn.useMutation = /*#__PURE__*/ alias(() => trpc.humidifier.setOn.useMutation)

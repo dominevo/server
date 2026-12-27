@@ -122,6 +122,10 @@ declare module 'react-native' {
     readonly onPress?: () => void
     readonly onLongPress?: () => void
   }
+  export interface ActivityIndicatorProps {
+    readonly size?: 'small' | 'large'
+    readonly color?: string
+  }
   export interface ScrollViewHandle {
     readonly scrollToEnd: (options?: { readonly animated?: boolean }) => void
     readonly scrollTo: (to: { readonly y: number; readonly animated?: boolean }) => void
@@ -175,6 +179,7 @@ declare module 'react-native' {
   }
 
   export const View: ComponentType<ViewProps>
+  export const ActivityIndicator: ComponentType<ActivityIndicatorProps>
   export const Text: ComponentType<TextProps>
   export const ScrollView: ComponentType<ScrollViewProps>
   export const Pressable: ComponentType<PressableProps>

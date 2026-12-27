@@ -300,6 +300,7 @@ describe('proxyToUpstream', () => {
       isAdmin: false,
       deviceBinding: null,
       feature: null,
+      ticket: null,
     })
     expect(dataPlaneCallerOf({ headers: seen[1] ?? {} })).toEqual({ kind: 'unknown' })
     // What is the client's to say still travels.

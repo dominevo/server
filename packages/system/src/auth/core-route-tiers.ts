@@ -113,6 +113,9 @@ const ADMIN_CORE_ROUTES: readonly string[] = [
   'auth.listAuthAudit',
   'auth.revokeCredentials',
   'auth.usersWhoSeeDevice',
+  // The hub's own addons only: each answers for the person behind a ticket the hub made.
+  'mcp.functionsFor',
+  'mcp.callFor',
 ]
 
 export const CORE_ROUTE_TIERS: ReadonlyMap<string, CoreRouteTier> = new Map<string, CoreRouteTier>([

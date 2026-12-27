@@ -1,0 +1,276 @@
+/** The devices one question is about: named by a person, placed in rooms, read for their state. */
+import {
+  DeviceRole,
+  DeviceType,
+  type HomeDeviceRow,
+  type HomeKind,
+  isGroupingDeviceType,
+  normalizeSearchText,
+} from '@dominevo/types'
+import { type NotRead, sentences } from './home-answer.js'
+import { closestNames, findNamed, kindWordsOf, type Named } from './home-names.js'
+import { kindOf, stateCapsOf, stateOf } from './home-state.js'
+import { type DeviceRead, readStatuses } from './home-statuses.js'
+import type { HomeDevice, HomeReads } from './ports.js'
+
+/** A device with the name of its room, as a person would say it. */
+export interface PlacedDevice extends HomeDevice {
+  readonly room: string | null
+  /**
+   * Whether the hub knows what this device can do. Its capabilities are gone from the hub while the
+   * node it runs on is away: then "it has none" is not known, and what it was declared as decides.
+   */
+  readonly capsKnown: boolean
+}
+
+/** A device with what a person would call it. */
+export interface KnownDevice extends PlacedDevice {
+  readonly kind: HomeKind
+  /** A sensor of which nothing says what it senses now: it may be the contact of a window. */
+  readonly mayBeOpening: boolean
+}
+
+export interface DeviceQuestion {
+  readonly name?: string | undefined
+  readonly room?: string | undefined
+  readonly kind?: HomeKind | undefined
+}
+
+/** How many known names a hint gives. */
+const HINT_NAMES = 12
+/** How many near names an unknown one is answered with. */
+const CLOSEST_NAMES = 5
+
+/** One of these is on every device the hub knows the capabilities of. */
+const ANY_DEVICE_CAPS = ['device-status', 'feature-probe', 'snapshot']
+/** `listDeviceIdsByCaps` takes so many at a time. */
+const CAPS_PER_CALL = 16
+
+/** The roles of a sensor that do not say what it senses. */
+const VAGUE_ROLES: ReadonlySet<string> = new Set([
+  DeviceRole.BinarySensor,
+  DeviceRole.EnumSensor,
+  DeviceRole.GenericSensor,
+])
+
+/**
+ * What a home always has a state for: one of these whose capability is gone is not known, never
+ * passed over. A feeder or a boiler may well have none.
+ */
+const ALWAYS_SAYS: ReadonlySet<HomeKind> = new Set(['lock', 'door_or_window', 'cover'])
+
+/** Every enabled device this person sees. A child without a room is where its parent is. */
+export async function placedDevices(reads: HomeReads): Promise<readonly PlacedDevice[]> {
+  const [devices, areas, live] = await Promise.all([
+    reads.devices(),
+    reads.areas(),
+    reads.devicesWith(ANY_DEVICE_CAPS),
+  ])
+  const known = new Set(live)
+  const areaNames = new Map(areas.map((area) => [area.id, area.name]))
+  const byId = new Map(devices.map((device) => [device.id, device]))
+  const ownRoom = (device: HomeDevice): string | null =>
+    (device.areaId ? areaNames.get(device.areaId) : undefined) ?? (device.location || null)
+  const roomOf = (device: HomeDevice): string | null => {
+    const parent = device.parentDeviceId === null ? undefined : byId.get(device.parentDeviceId)
+    return ownRoom(device) ?? (parent ? ownRoom(parent) : null)
+  }
+  return devices
+    .filter((device) => !device.disabled)
+    .map((device) => ({
+      ...device,
+      room: roomOf(device),
+      capsKnown: device.hasFunctionCap !== undefined || known.has(device.id),
+    }))
+}
+
+export async function knownDevices(reads: HomeReads): Promise<readonly KnownDevice[]> {
+  const [devices, contacts] = await Promise.all([
+    placedDevices(reads),
+    reads.devicesWith(['contact']),
+  ])
+  const hasContact = new Set(contacts)
+  return devices.map((device) => {
+    const { type, role, capsKnown } = device
+    return {
+      ...device,
+      kind: kindOf(type, hasContact.has(device.id) || role === DeviceRole.ContactSensor),
+      mayBeOpening: !capsKnown && type === DeviceType.Sensor && (!role || VAGUE_ROLES.has(role)),
+    }
+  })
+}
+
+/** The devices that have one of these capabilities, and those that were declared as such a thing. */
+export async function devicesHaving(
+  reads: HomeReads,
+  caps: readonly string[],
+  declaredAs: readonly DeviceType[],
+): Promise<readonly PlacedDevice[]> {
+  const [devices, ids] = await Promise.all([placedDevices(reads), reads.devicesWith(caps)])
+  const having = new Set(ids)
+  return devices.filter((device) => having.has(device.id) || declaredAs.includes(device.type))
+}
+
+/** The devices with one of the capabilities a thing of their kind says its state with. */
+async function devicesSaying(
+  reads: HomeReads,
+  devices: readonly KnownDevice[],
+): Promise<ReadonlySet<number>> {
+  const caps = [...new Set(devices.flatMap((device) => stateCapsOf(device.kind)))]
+  const chunks = Array.from({ length: Math.ceil(caps.length / CAPS_PER_CALL) }, (_, at) =>
+    caps.slice(at * CAPS_PER_CALL, (at + 1) * CAPS_PER_CALL),
+  )
+  return new Set((await Promise.all(chunks.map((some) => reads.devicesWith(some)))).flat())
+}
+
+export function namedOf(device: PlacedDevice & { readonly kind?: HomeKind }): Named {
+  const { name, room, type, kind } = device
+  return { name, room, kindWords: kindWordsOf(type, kind === 'door_or_window') }
+}
+
+export function knownNames(names: readonly (string | null)[]): string {
+  const distinct = [...new Set(names.filter((name) => name !== null && name !== ''))]
+  const left = distinct.length - HINT_NAMES
+  return distinct.slice(0, HINT_NAMES).join(', ') + (left > 0 ? `, and ${left} more` : '')
+}
+
+/** "No device with that name. Closest: …": what to ask instead. */
+export function noSuch(what: string, things: readonly Named[], asked: string): string {
+  const near = closestNames(things, asked, CLOSEST_NAMES)
+  return near.length === 0
+    ? `There is no ${what} to find.`
+    : `No ${what} with that name. Closest: ${near.join(', ')}.`
+}
+
+export type Picked<T> =
+  | { readonly ok: true; readonly devices: readonly T[]; readonly place: string | null }
+  | { readonly ok: false; readonly hint: string }
+
+/** The devices in the room that was named. An unknown room is said with the nearest that exist. */
+export function inRoom<T extends PlacedDevice>(
+  devices: readonly T[],
+  room: string | undefined,
+): Picked<T> {
+  if (room === undefined) return { ok: true, devices, place: null }
+  const rooms = [...new Set(devices.map((device) => device.room))]
+    .filter((known) => known !== null)
+    .map((name): Named => ({ name, room: null, kindWords: [] }))
+  const exact = rooms.filter(({ name }) => normalizeSearchText(name) === normalizeSearchText(room))
+  const best = exact.length > 0 ? exact : findNamed(rooms, room, (one) => one).best
+  const wanted = new Set(best.map(({ name }) => name))
+  if (wanted.size === 0) {
+    const near = closestNames(rooms, room, HINT_NAMES)
+    return {
+      ok: false,
+      hint:
+        near.length === 0
+          ? 'No device has a room.'
+          : `No room with that name. Rooms: ${near.join(', ')}.`,
+    }
+  }
+  const [only] = best
+  return {
+    ok: true,
+    devices: devices.filter((device) => device.room !== null && wanted.has(device.room)),
+    place: wanted.size === 1 ? (only?.name ?? null) : [...wanted].join(', '),
+  }
+}
+
+export interface Asked {
+  readonly devices: readonly KnownDevice[]
+  readonly place: string | null
+  /** What to say of the choice: a name nobody has, one found somewhere else. */
+  readonly hint: string | null
+}
+
+/** The devices a question means. Groups are not things to list. */
+export function devicesFor(all: readonly KnownDevice[], question: DeviceQuestion): Asked {
+  const { name, kind } = question
+  const listed = all.filter((device) => !isGroupingDeviceType(device.type))
+  const picked = inRoom(listed, question.room)
+  if (!picked.ok) return { devices: [], place: null, hint: picked.hint }
+  const ofKind = (devices: readonly KnownDevice[]): readonly KnownDevice[] =>
+    kind === undefined
+      ? devices
+      : devices.filter(
+          (device) => device.kind === kind || (kind === 'door_or_window' && device.mayBeOpening),
+        )
+  const { place } = picked
+  if (name === undefined) {
+    const devices = ofKind(picked.devices)
+    return { devices, place, hint: devices.length === 0 ? 'No device of that kind.' : null }
+  }
+  const here = findNamed(picked.devices, name, namedOf)
+  // The name decides: a room or a kind that was guessed wrong does not hide the thing.
+  const elsewhere = here.best.length === 0 && question.room !== undefined
+  const found = elsewhere ? findNamed(listed, name, namedOf) : here
+  if (found.best.length === 0) {
+    return { devices: [], place, hint: noSuch('device', listed.map(namedOf), name) }
+  }
+  const kept = ofKind(found.best)
+  const others = found.others.map((device) => device.name)
+  return {
+    devices: kept.length > 0 ? kept : found.best,
+    place: elsewhere ? null : place,
+    hint: sentences(
+      elsewhere && `Not in ${place}: this is what has that name in the home.`,
+      kept.length === 0 && 'It is not of the kind that was asked.',
+      others.length > 0 && `These may be meant as well: ${knownNames(others)}.`,
+    ),
+  }
+}
+
+export interface ReadRow {
+  readonly row: HomeDeviceRow
+  /** Why its state is not known; `null` = it is. */
+  readonly unread: NotRead | null
+  /** It has nothing that says a state, so there is nothing to be on, open or unknown. */
+  readonly stateless: boolean
+}
+
+function unreadState(read: DeviceRead, state: HomeDeviceRow['state']): NotRead | null {
+  const { device, caps, statuses } = read
+  if (state === 'offline') {
+    return { name: device.name, reason: 'offline', sinceMs: device.lastSeenAt ?? null }
+  }
+  if (state !== 'unknown') return null
+  // A lock whose contact answered has still not said whether it is locked.
+  const said = caps.some((cap) => cap !== 'contact' && statuses[cap] !== undefined)
+  return { name: device.name, reason: said ? 'not_reported' : 'no_answer', sinceMs: null }
+}
+
+/** The devices with their state, in the order given. */
+export async function rowsOf(
+  reads: HomeReads,
+  devices: readonly KnownDevice[],
+): Promise<readonly ReadRow[]> {
+  const saying = await devicesSaying(reads, devices)
+  const isStateless = (device: KnownDevice): boolean =>
+    device.capsKnown &&
+    device.kind !== 'camera' &&
+    !ALWAYS_SAYS.has(device.kind) &&
+    !saying.has(device.id)
+  const read = await readStatuses(
+    reads,
+    devices.map((device) => ({
+      device,
+      caps: isStateless(device) ? [] : stateCapsOf(device.kind),
+    })),
+  )
+  return devices.map((device, at) => {
+    const one = read[at] ?? { device, caps: [], statuses: {} }
+    const stateless = isStateless(device)
+    const state = stateless && device.online ? { state: null, reading: null } : stateOf(one)
+    return {
+      row: {
+        deviceId: device.id,
+        name: device.name,
+        room: device.room,
+        kind: device.kind,
+        ...state,
+      },
+      unread: unreadState(one, state.state),
+      stateless,
+    }
+  })
+}

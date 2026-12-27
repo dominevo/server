@@ -47,6 +47,7 @@ describe('callerHeadersOf', () => {
       isAdmin: false,
       deviceBinding: null,
       feature: null,
+      ticket: null,
     })
   })
 

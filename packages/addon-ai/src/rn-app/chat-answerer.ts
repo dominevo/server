@@ -1,7 +1,8 @@
 /** chat-answerer — who will answer, from what the kit says: drawn before anything is sent. */
 import type { AiAvailability, AiReach, AiUnavailableReason } from '@dominevo/viewer-kit'
 
-export type Who = 'device' | 'hub'
+/** `online`: a service online, asked through the hub. */
+export type Who = 'device' | 'hub' | 'online'
 
 export type Answerer =
   /** Nobody has said yet. */
@@ -12,7 +13,8 @@ export type Answerer =
   | { readonly kind: 'none'; readonly reason: AiUnavailableReason }
 
 export function whoOf(reach: AiReach): Who {
-  return reach === 'device' ? 'device' : 'hub'
+  if (reach === 'device') return 'device'
+  return reach === 'hub-local' ? 'hub' : 'online'
 }
 
 export function answererOf(availability: AiAvailability): Answerer {

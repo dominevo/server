@@ -38,6 +38,7 @@ import {
 import { ServiceBroker } from 'moleculer'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BRIDGED_CORE_PATHS,
   __resetRemotePrivilegeObservationForTests,
   buildCoreCapService,
   CORE_CAP_REMOTE_FORBIDDEN_TYPE,
@@ -809,7 +810,7 @@ describe('what a certified agent can claim', () => {
     const corePaths = realProcedures()
       .filter(({ type }) => type !== 'subscription')
       .map(({ path }) => path)
-      .filter((path) => !path.startsWith('auth.'))
+      .filter((path) => !BRIDGED_CORE_PATHS.has(path))
       .filter((path) => isCoreServiceCall(path.split('.')[0] ?? '', path.split('.')[1] ?? ''))
     const forward = (path: string, more: object = {}, options: object = {}): Promise<unknown> => {
       const [namespace = '', method = ''] = path.split('.')
@@ -959,6 +960,16 @@ describe('what a certified agent can claim', () => {
       for (const path of open) {
         const answer = forward(path, { callerAddonId: 'recorder' })
         await expect(answer, path).resolves.toBe(`node:${agentId}`)
+      }
+    })
+
+    it('what is bridged by path is for the runners of the hub: refused to an agent by name', async () => {
+      await registerAddons(['recorder'])
+      expect(BRIDGED_CORE_PATHS.size).toBeGreaterThan(0)
+      for (const path of BRIDGED_CORE_PATHS) {
+        await expect(forward(path, { callerAddonId: 'recorder' }), path).rejects.toThrow(
+          `"${path}" is not callable from another node`,
+        )
       }
     })
 

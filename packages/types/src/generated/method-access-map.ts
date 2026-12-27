@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2030 method paths across 270 capabilities.
+ * Coverage: 2041 method paths across 271 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -98,9 +98,12 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'adminUi.getVersion': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiActions.listActions': { capName: "ai-actions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiActions.runAction': { capName: "ai-actions", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'aiAssist.answerHomeConsent': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.cancel': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.generate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getAvailability': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'aiAssist.getChatLooks': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.getHomeConsent': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getPeopleUsage': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.getPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.setPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -227,6 +230,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendarSource.updateEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'calendarsRead.listCalendars': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
   'calendarsRead.listEvents': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
+  'calendarsRead.listEventsChecked': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
   'cameraControls.hasLinked': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'cameraControls.list': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'cameraControls.listFor': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: true } as const,
@@ -735,6 +739,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'heroLayout.getTiles': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'heroLayout.resolveControlCall': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'heroLayout.resolveTileCall': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeRead.active': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeRead.batteries': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeRead.calendar': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
+  'homeRead.devices': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeRead.energy': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeRead.events': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeRead.weather': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'humidifier.getStatus': { capName: "humidifier", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'humidifier.setMode': { capName: "humidifier", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'humidifier.setOn': { capName: "humidifier", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
@@ -2174,6 +2185,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "heat-pump-status",
   "heating-valve",
   "hero-layout",
+  "home-read",
   "humidifier",
   "humidity-sensor",
   "image",
@@ -2518,6 +2530,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "filesystem-browse",
   "geocoder",
   "hero-layout",
+  "home-read",
   "integration-instances",
   "integrations",
   "ir-library",

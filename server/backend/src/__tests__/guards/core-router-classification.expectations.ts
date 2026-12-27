@@ -117,7 +117,7 @@ export const CORE_ROUTER_EXPECTATIONS: readonly CoreRouterExpectation[] = [
     file: 'server/backend/src/api/core/mcp-tools.router.ts',
     classification: 'session-self',
     rationale:
-      'The MCP tool catalog (planning#1392): one query, open to any authenticated session, that lists only the tools `callableBy` lets THAT caller call. It takes no user id, calls nothing, and carries no device payload.',
+      "The MCP tool catalog (planning#1392). `listTools`: open to any authenticated session, lists only the tools `callableBy` lets THAT caller call. `functionsFor` and `callFor` (planning#1665): `adminProcedure` and only for the hub itself or one of its own runners (`assertHubItself`), bridged by path (`BRIDGED_CORE_PATHS`) and refused to every other node. They run the light read tools as the PERSON a one-request ticket stands for, through that method's own procedure, never as the caller; no input names a user.",
   },
   {
     key: 'preferences',

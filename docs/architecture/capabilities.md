@@ -534,7 +534,9 @@ condition that resolves on its own.
 ## Calendar events are written through the aggregator, to the owning source
 
 Reads of the hub's calendars are `calendars-read` (feature `calendars.view`, on by
-default for every role). Writes are a cap of their own, **`calendars-edit`**
+default for every role). `listEvents` answers what could be read; `listEventsChecked`
+also names the sources that did not answer, for a caller that would otherwise say
+"nothing on that day". Writes are a cap of their own, **`calendars-edit`**
 (`createEvent`, `updateEvent`, `deleteEvent`, router key `calendarsEdit`), gated by the
 feature `calendars.edit`, which no role holds by default: an administrator grants it per
 person. It is a separate cap, not three more methods on `calendars-read`, because a

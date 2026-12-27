@@ -11,3 +11,13 @@ export function mayUse(caller: CapCaller): boolean {
   if (caller.deviceBinding !== undefined) return false
   return caller.isAdmin || caller.features?.includes(AI_ASSIST_FEATURE) === true
 }
+
+/**
+ * {@link mayUse}, and signed in themselves: what the chats of a person looked at in their home, and
+ * their yes or no to sending it away, are theirs and no token's. The hub stamps an administrator who
+ * signed in; anybody else who did has a feature list, and a token has neither.
+ */
+export function isPersonHere(caller: CapCaller): boolean {
+  if (!mayUse(caller) || caller.shareView === true || caller.viaToken === true) return false
+  return !caller.isAdmin || caller.interactive === true
+}

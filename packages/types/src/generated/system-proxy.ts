@@ -48,6 +48,7 @@ import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
 import type { fanPresetsCapability } from '../capabilities/fan-presets.cap.js'
 import type { geocoderCapability } from '../capabilities/geocoder.cap.js'
 import type { heroLayoutCapability } from '../capabilities/hero-layout.cap.js'
+import type { homeReadCapability } from '../capabilities/home-read.cap.js'
 import type { integrationInstancesCapability } from '../capabilities/integration-instances.cap.js'
 import type { integrationsCapability } from '../capabilities/integrations.cap.js'
 import type { irLibraryCapability } from '../capabilities/ir-library.cap.js'
@@ -127,7 +128,7 @@ export interface SystemProxy {
   readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
-  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
+  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'faceOf' | 'getNavBadges'>
@@ -141,7 +142,7 @@ export interface SystemProxy {
   readonly calendarDigestAdoption: Pick<InferProvider<typeof calendarDigestAdoptionCapability>, 'adopt'>
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
   readonly calendarsEdit: Pick<InferProvider<typeof calendarsEditCapability>, 'createEvent' | 'updateEvent' | 'deleteEvent' | 'moveEvent'>
-  readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
+  readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents' | 'listEventsChecked'>
   readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'listFor' | 'hasLinked' | 'run'>
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob' | 'getClusterStatus' | 'checkClusterUpdates'>
@@ -163,6 +164,7 @@ export interface SystemProxy {
   readonly fanPresets: Pick<InferProvider<typeof fanPresetsCapability>, 'getPresets' | 'setPresets' | 'applyPreset' | 'capturePreset'>
   readonly geocoder: Pick<InferProvider<typeof geocoderCapability>, 'getStatus' | 'search'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getTiles' | 'resolveTileCall' | 'getLayout'>
+  readonly homeRead: Pick<InferProvider<typeof homeReadCapability>, 'devices' | 'active' | 'batteries' | 'events' | 'weather' | 'calendar' | 'energy'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'listRegistered' | 'adoptInstanceRows' | 'update' | 'delete' | 'listExportInstanceKinds' | 'previewExportInstance' | 'createExportInstance' | 'getAvailableTypes'>
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
@@ -322,6 +324,9 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     generate: (input?: unknown) => dispatch('aiAssist', 'generate', 'mutation', input),
     translate: (input?: unknown) => dispatch('aiAssist', 'translate', 'mutation', input),
     cancel: (input?: unknown) => dispatch('aiAssist', 'cancel', 'mutation', input),
+    getChatLooks: (input?: unknown) => dispatch('aiAssist', 'getChatLooks', 'query', input),
+    getHomeConsent: (input?: unknown) => dispatch('aiAssist', 'getHomeConsent', 'query', input),
+    answerHomeConsent: (input?: unknown) => dispatch('aiAssist', 'answerHomeConsent', 'mutation', input),
     getPolicy: (input?: unknown) => dispatch('aiAssist', 'getPolicy', 'query', input),
     setPolicy: (input?: unknown) => dispatch('aiAssist', 'setPolicy', 'mutation', input),
     getPeopleUsage: (input?: unknown) => dispatch('aiAssist', 'getPeopleUsage', 'query', input),
@@ -451,6 +456,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const calendarsReadInterface = {
     listCalendars: (input?: unknown) => dispatch('calendarsRead', 'listCalendars', 'query', input),
     listEvents: (input?: unknown) => dispatch('calendarsRead', 'listEvents', 'query', input),
+    listEventsChecked: (input?: unknown) => dispatch('calendarsRead', 'listEventsChecked', 'query', input),
   }
 
   const cameraControlsInterface = {
@@ -781,6 +787,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getTiles: (input?: unknown) => dispatch('heroLayout', 'getTiles', 'query', input),
     resolveTileCall: (input?: unknown) => dispatch('heroLayout', 'resolveTileCall', 'query', input),
     getLayout: (input?: unknown) => dispatch('heroLayout', 'getLayout', 'query', input),
+  }
+
+  const homeReadInterface = {
+    devices: (input?: unknown) => dispatch('homeRead', 'devices', 'query', input),
+    active: (input?: unknown) => dispatch('homeRead', 'active', 'query', input),
+    batteries: (input?: unknown) => dispatch('homeRead', 'batteries', 'query', input),
+    events: (input?: unknown) => dispatch('homeRead', 'events', 'query', input),
+    weather: (input?: unknown) => dispatch('homeRead', 'weather', 'query', input),
+    calendar: (input?: unknown) => dispatch('homeRead', 'calendar', 'query', input),
+    energy: (input?: unknown) => dispatch('homeRead', 'energy', 'query', input),
   }
 
   const integrationInstancesInterface = {
@@ -1704,6 +1720,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     fanPresets: fanPresetsInterface,
     geocoder: geocoderInterface,
     heroLayout: heroLayoutInterface,
+    homeRead: homeReadInterface,
     integrationInstances: integrationInstancesInterface,
     integrations: integrationsInterface,
     irLibrary: irLibraryInterface,

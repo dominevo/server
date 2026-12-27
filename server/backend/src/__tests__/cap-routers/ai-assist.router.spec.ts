@@ -45,10 +45,15 @@ const TRANSLATE = {
   from: 'en',
   to: 'it',
 }
+const LOOKS = { question: 'k1' }
+const HOME_ANSWER = { destinationId: 'd1', answer: 'allow' }
 const RUNS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.generate', GENERATE],
   ['aiAssist.translate', TRANSLATE],
   ['aiAssist.cancel', { requestId: REQUEST_ID }],
+  ['aiAssist.getChatLooks', LOOKS],
+  ['aiAssist.getHomeConsent', {}],
+  ['aiAssist.answerHomeConsent', HOME_ANSWER],
 ]
 const ADMIN_PATHS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.getPolicy', {}],
@@ -90,6 +95,17 @@ function recordingProvider(seen: Seen[]): IAiAssistProvider {
     },
     cancel: async (input) => {
       seen.push({ method: 'cancel', input })
+    },
+    getChatLooks: async (input) => {
+      seen.push({ method: 'getChatLooks', input })
+      return null
+    },
+    getHomeConsent: async (input) => {
+      seen.push({ method: 'getHomeConsent', input })
+      return null
+    },
+    answerHomeConsent: async (input) => {
+      seen.push({ method: 'answerHomeConsent', input })
     },
     getPolicy: async () => {
       throw new Error('not reached')
@@ -196,6 +212,8 @@ describe('ai-assist: what the router hands the provider', () => {
       ['getAvailability', { caller: forged }],
       ['generate', { ...GENERATE, caller: forged }],
       ['cancel', { requestId: REQUEST_ID, caller: forged }],
+      ['getChatLooks', { ...LOOKS, caller: forged }],
+      ['answerHomeConsent', { ...HOME_ANSWER, caller: forged }],
     ] as const) {
       const seen: Seen[] = []
       const router = buildCapRouterForTest('ai-assist', () => recordingProvider(seen))
@@ -214,6 +232,8 @@ describe('ai-assist: what the router hands the provider', () => {
       ['generate', GENERATE],
       ['translate', TRANSLATE],
       ['cancel', { requestId: REQUEST_ID }],
+      ['getChatLooks', LOOKS],
+      ['answerHomeConsent', HOME_ANSWER],
     ] as const) {
       const outcome = await invokeProcedure(router, method, makeCtx('anonymous'), input)
       expect(outcome.ok).toBe(false)

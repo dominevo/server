@@ -35,6 +35,7 @@ interface Fake {
   readonly trackCalls: {
     deviceIds: number[]
     classes?: string[]
+    excludeSources?: string[]
     limit: number
     since: number
     until: number
@@ -93,6 +94,16 @@ describe('searchEvents', () => {
     expect(out.moreTracksAvailable).toBe(true)
     const none = await searchEvents(fake().ports, {}, NOW)
     expect(none.moreTracksAvailable).toBe(false)
+  })
+
+  it('leaves out the origins named, in the read itself so that its counts are right', async () => {
+    const f = fake()
+    await searchEvents(f.ports, { excludeSources: ['sensor', 'audio'] }, NOW)
+    await searchEvents(f.ports, {}, NOW)
+    expect(f.trackCalls.map((call) => call.excludeSources)).toEqual([
+      ['sensor', 'audio'],
+      undefined,
+    ])
   })
 
   it('clamps an over-long window to the maximum', async () => {

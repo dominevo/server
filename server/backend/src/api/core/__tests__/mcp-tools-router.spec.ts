@@ -118,7 +118,7 @@ function buildApp() {
     switch: trpcRouter({
       getStatus: protectedProcedure.input(z.object({ deviceId: z.number() })).query(() => 1),
     }),
-    mcp: createMcpToolsRouter(() => holder.procedures, TOOLS),
+    mcp: createMcpToolsRouter(() => holder.procedures, {}, TOOLS),
   })
   holder.procedures = app._def.procedures
   return app

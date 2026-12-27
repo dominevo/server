@@ -388,6 +388,7 @@ export type {
   McpToolDecl,
   McpToolEffect,
   McpToolPreview,
+  McpToolData,
   McpToolset,
   CapabilityMethodSchema,
   CapabilityMountHint,
@@ -5109,6 +5110,14 @@ export {
   type AiAssistAvailability,
   AiAssistAvailabilitySchema,
   type AiAssistChat,
+  type AiAssistChatLook,
+  type AiAssistChatLooks,
+  AiAssistChatLookSchema,
+  AiAssistChatLooksSchema,
+  type AiAssistHomeConsent,
+  type AiAssistHomeConsentAnswer,
+  AiAssistHomeConsentAnswerSchema,
+  AiAssistHomeConsentSchema,
   type AiAssistChatDestination,
   AiAssistChatDestinationSchema,
   type AiAssistChatImages,
@@ -5190,6 +5199,8 @@ export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
   CALENDARS_VIEW_FEATURE,
+  type CalendarsReadCheckedResult,
+  CalendarsReadCheckedResultSchema,
   type ICalendarsReadProvider,
   calendarsReadCapability,
 } from './calendars-read.cap.js'
@@ -5280,6 +5291,43 @@ export {
   type WeatherSetSourceResult,
   type IWeatherForecastAdminProvider,
 } from './weather-forecast-admin.cap.js'
+export {
+  HOME_READ_MAX_DAYS,
+  HOME_READ_MAX_ROWS,
+  HOME_READ_MAX_UNREAD,
+  type HomeActiveInput,
+  HomeActiveInputSchema,
+  type HomeAnswer,
+  HomeAnswerSchema,
+  type HomeBlock,
+  HomeBlockSchema,
+  type HomeCalendarInput,
+  HomeCalendarInputSchema,
+  type HomeCell,
+  type HomeDeviceRow,
+  HomeDeviceRowSchema,
+  type HomeDevicesInput,
+  HomeDevicesInputSchema,
+  type HomeEventsInput,
+  HomeEventsInputSchema,
+  type HomeKind,
+  HomeKindSchema,
+  type HomeLabel,
+  HomeLabelSchema,
+  type HomeReading,
+  type HomeUnread,
+  type HomeUnreadItem,
+  HomeUnreadItemSchema,
+  type HomeUnreadReason,
+  HomeUnreadReasonSchema,
+  HomeUnreadSchema,
+  type HomeWeatherInput,
+  HomeWeatherInputSchema,
+  type HomeState,
+  HomeStateSchema,
+  homeReadCapability,
+  type IHomeReadProvider,
+} from './home-read.cap.js'
 export {
   type INotificationOwnHistoryProvider,
   NC_OWN_INBOX_IDS_MAX,
@@ -5626,6 +5674,7 @@ import type { weatherForecastSourceCapability } from './weather-forecast-source.
 import type { weatherForecastCapability } from './weather-forecast.cap.js'
 import type { weatherForecastAdminCapability } from './weather-forecast-admin.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
+import type { homeReadCapability } from './home-read.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
 import type { mediaTranscodeCapability } from './media-transcode.cap.js'
@@ -5913,6 +5962,7 @@ type AnyCapability =
   | typeof weatherForecastCapability
   | typeof weatherForecastAdminCapability
   | typeof aiAssistCapability
+  | typeof homeReadCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
   | typeof mediaTranscodeCapability

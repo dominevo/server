@@ -22,8 +22,10 @@ import { useChatSession } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
 import { useFollow } from './use-follow.js'
 import { useKeyboardOverlap } from './use-keyboard-overlap.js'
+import { useLooksSheet } from './use-looks-sheet.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
+import { useWhoSheet } from './use-who-sheet.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
 /**
@@ -38,7 +40,18 @@ export function ChatScreen(): React.JSX.Element {
   const confirm = useConfirm()
   const insets = useSafeAreaInsets()
   const locale = useDateLocale()
-  const view = useChatSession()
+  const view = useChatSession(({ provider }) =>
+    confirm({
+      title: text('chat.home.title'),
+      message: [
+        text('chat.home.message', { service: provider ?? text('chat.home.online') }),
+        text('chat.home.until'),
+        text('chat.home.no'),
+      ].join('\n\n'),
+      confirmLabel: text('chat.home.send'),
+      cancelLabel: text('chat.home.keep'),
+    }),
+  )
   const { state, session, answerer } = view
   const root = useRef<ViewHandle | null>(null)
   const keyboard = useKeyboardOverlap(root)
@@ -50,9 +63,11 @@ export function ChatScreen(): React.JSX.Element {
   })
   const menu = useAnswerMenu(state, session, redo)
   const pages = useAnswerPages(state.chatId)
+  const looked = useLooksSheet(state)
   const openMenu = useStable(menu.open)
   const copy = useStable(menu.copy)
   const openSettings = useStable(view.openSettings)
+  const who = useWhoSheet(view.homeConsent, openSettings)
   const renew = async (): Promise<void> => {
     if (session.state().run !== null) {
       const sure = await confirm({
@@ -110,7 +125,7 @@ export function ChatScreen(): React.JSX.Element {
       <View style={styles.body}>
         {/* Under an opened table the chat keeps its place, and is not read. */}
         <View aria-hidden={pages.table !== null} style={styles.body}>
-          <WhoAnswers view={view} />
+          <WhoAnswers view={view} onHome={who.open} />
           <KitScreenScroll
             ref={follow.ref}
             testID="chat-scroll"
@@ -134,6 +149,7 @@ export function ChatScreen(): React.JSX.Element {
                   onSettings={openSettings}
                   onMenu={openMenu}
                   onCopy={copy}
+                  onLooks={looked.open}
                 />
               </MarkupActionsContext>
             )}
@@ -160,6 +176,8 @@ export function ChatScreen(): React.JSX.Element {
       <SpokenStatus state={state} notice={notice} />
       {menu.sheet}
       {pages.linkSheet}
+      {looked.sheet}
+      {who.sheet}
     </View>
   )
 }

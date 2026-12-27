@@ -40,6 +40,9 @@ export function failureForApp(line: ChatErrorLine, own: AiLimits): AiFailure {
     case 'error':
     case 'invalid-output':
       return { status: line.failure }
+    // A word the viewer does not know: the app reads what it is about with `getChatLooks`.
+    case 'home-consent-needed':
+      return { status: 'error' }
     case 'refused':
       return { status: 'refused', by: line.by }
     case 'too-long':
