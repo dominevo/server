@@ -22,7 +22,7 @@ function Fact({ note, ...tile }: FactProps): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
     <StatTile {...tile}>
-      <Text style={[styles.note, { color: colors.foregroundMuted }]} numberOfLines={1}>
+      <Text style={[styles.note, { color: colors.foregroundMuted }]} numberOfLines={2}>
         {note}
       </Text>
     </StatTile>

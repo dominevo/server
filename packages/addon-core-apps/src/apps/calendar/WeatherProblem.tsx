@@ -4,10 +4,9 @@
  * everybody else a plain sentence.
  */
 import React from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking } from 'react-native'
 import { EmptyState, logger, useHubUrl, useKitIsAdmin } from '@dominevo/viewer-kit'
-import { Button, ErrorState } from './kit-parts.js'
-import { SPACING } from './tokens.js'
+import { ErrorState } from './kit-parts.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { unavailableText } from './weather-messages.js'
 import type { WeatherForecastAnswer } from './weather-types.js'
@@ -47,46 +46,35 @@ export function WeatherProblem({
       />
     )
   switch (answer.state) {
-    case 'home-not-set': {
-      const addCity =
-        onAdd === undefined
-          ? undefined
-          : {
-              label: t('v2.calendarApp.weather.state.addCity'),
-              onPress: onAdd,
-              testID: 'weather-add-city',
-            }
-      const setHome = {
-        label: t('v2.calendarApp.weather.state.noHome.set'),
-        onPress: setPosition,
-        testID: 'weather-set-home',
-      }
+    case 'home-not-set':
       return (
-        <View testID="weather-no-home">
-          <EmptyState
-            fill={false}
-            icon="map-pin-off"
-            title={t('v2.calendarApp.weather.state.noHome.title')}
-            body={t(
-              admin
-                ? 'v2.calendarApp.weather.state.noHome.adminBody'
-                : 'v2.calendarApp.weather.state.noHome.body',
-            )}
-            action={admin ? setHome : addCity}
-          />
-          {admin && addCity !== undefined ? (
-            <View style={styles.second}>
-              <Button
-                kind="secondary"
-                label={addCity.label}
-                onPress={addCity.onPress}
-                testID={addCity.testID}
-              />
-            </View>
-          ) : null}
-        </View>
+        <EmptyState
+          fill={false}
+          icon="map-pin-off"
+          title={t('v2.calendarApp.weather.state.noHome.title')}
+          body={t(
+            admin
+              ? 'v2.calendarApp.weather.state.noHome.adminBody'
+              : 'v2.calendarApp.weather.state.noHome.body',
+          )}
+          action={
+            admin
+              ? {
+                  label: t('v2.calendarApp.weather.state.noHome.set'),
+                  onPress: setPosition,
+                  testID: 'weather-set-home',
+                }
+              : onAdd === undefined
+                ? undefined
+                : {
+                    label: t('v2.calendarApp.weather.state.addCity'),
+                    onPress: onAdd,
+                    testID: 'weather-add-city',
+                  }
+          }
+          testID="weather-no-home"
+        />
       )
-    }
     case 'place-removed':
       return (
         <EmptyState
@@ -128,7 +116,3 @@ export function WeatherProblem({
       )
   }
 }
-
-const styles = StyleSheet.create({
-  second: { alignItems: 'center', marginTop: SPACING.md },
-})

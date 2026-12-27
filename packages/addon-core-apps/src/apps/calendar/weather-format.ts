@@ -24,8 +24,9 @@ function number(value: number, locale: string, digits = 0): string {
   return fmt.format(Math.round(value * scale) / scale + 0)
 }
 
+/** With the real minus sign, as wide as a digit, so a column of temperatures stays in line. */
 export function degrees(celsius: number | null, locale: string): string {
-  return celsius === null ? MISSING : `${number(celsius, locale)}°`
+  return celsius === null ? MISSING : `${number(celsius, locale).replace('-', '\u2212')}°`
 }
 
 export function percent(value: number | null, locale: string): string {

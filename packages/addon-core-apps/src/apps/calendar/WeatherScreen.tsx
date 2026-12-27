@@ -16,6 +16,7 @@ import { useWeatherForecast } from './use-weather-forecast.js'
 import { WeatherOverview } from './WeatherOverview.js'
 import { WeatherPlaceSheet } from './WeatherPlaceSheet.js'
 import { WeatherProblem } from './WeatherProblem.js'
+import { WeatherStaleLine } from './WeatherStaleLine.js'
 import { HOME_PLACE_ID } from './weather-access.js'
 import { useWeather } from './weather-context.js'
 import { placeName } from './weather-messages.js'
@@ -46,6 +47,7 @@ export function WeatherScreen(): React.JSX.Element {
       <ScreenToolbar title={t('v2.calendarApp.weather.title')} />
       <KitScreenScroll contentContainerStyle={styles.content} testID="weather-page">
         <View style={styles.column}>
+          {answer?.state === 'ready' ? <WeatherStaleLine answer={answer} locale={locale} /> : null}
           <View style={styles.place}>
             <FilterChip
               label={chosenLabel(places.data, placeId, t)}

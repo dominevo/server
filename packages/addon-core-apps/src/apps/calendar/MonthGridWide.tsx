@@ -17,7 +17,7 @@ import type { CalendarWeather } from './use-weather-forecast.js'
 import { WeatherCreditLine } from './WeatherCreditLine.js'
 import { WeatherIcon } from './WeatherIcon.js'
 import { dateTitle } from './weather-format.js'
-import { CONDITION_KEYS } from './weather-look.js'
+import { conditionKey } from './weather-look.js'
 import { dateOfDay } from './weather-model.js'
 
 export interface MonthGridWideProps {
@@ -127,7 +127,7 @@ export function MonthGridWide({
                         accessibilityRole="button"
                         accessibilityLabel={t('v2.calendarApp.weather.dayLabel', {
                           day: dateTitle(sky.date, locale),
-                          condition: t(CONDITION_KEYS[sky.condition]),
+                          condition: t(conditionKey(sky.condition)),
                         })}
                         onPress={() => onOpenWeather(sky.date)}
                         hitSlop={SPACING.md}

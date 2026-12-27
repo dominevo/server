@@ -7,7 +7,6 @@ import { useCalendarText } from './use-calendar-text.js'
 import { WeatherCreditLine } from './WeatherCreditLine.js'
 import { WeatherFacts } from './WeatherFacts.js'
 import { WeatherIcon } from './WeatherIcon.js'
-import { WeatherStaleLine } from './WeatherStaleLine.js'
 import {
   MISSING,
   dateTitle,
@@ -16,7 +15,7 @@ import {
   percent,
   shortDateTitle,
 } from './weather-format.js'
-import { CONDITION_KEYS, chanceTone } from './weather-look.js'
+import { chanceTone, conditionKey } from './weather-look.js'
 import { precipitationText, updatedText } from './weather-messages.js'
 import { dateInZone, daysAfter, nowOf, precipitationLine, staleOf } from './weather-model.js'
 import type { WeatherDay, WeatherHour, WeatherReady } from './weather-types.js'
@@ -35,6 +34,7 @@ export function WeatherOverview({
   onOpenDay,
 }: WeatherOverviewProps): React.JSX.Element {
   const t = useCalendarText()
+  const { colors } = useKitTheme()
   const { forecast, place, source, fetchedAtMs } = answer
   const timeZone = place.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const today = dateInZone(nowMs, timeZone)
@@ -43,16 +43,19 @@ export function WeatherOverview({
   const hours = forecast.hourly ?? []
   return (
     <>
-      <WeatherStaleLine answer={answer} locale={locale} />
       <NowRow answer={answer} day={day} nowMs={nowMs} locale={locale} timeZone={timeZone} />
       <WeatherCreditLine
         credit={source.credit}
         updated={staleOf(answer) === null ? updatedText(fetchedAtMs, nowMs, locale, t) : undefined}
       />
       {day === undefined ? null : (
-        <Section title={t('v2.calendarApp.weather.today')} bare>
+        // Not a bare `Section`: its body has no height of its own inside a scroller on a phone.
+        <View style={styles.today}>
+          <Text style={[styles.todayTitle, { color: colors.foregroundSubtle }]}>
+            {t('v2.calendarApp.weather.today')}
+          </Text>
           <WeatherFacts day={day} locale={locale} timeZone={timeZone} />
-        </Section>
+        </View>
       )}
       {hours.length === 0 ? null : (
         <Section title={t('v2.calendarApp.weather.nextHours')}>
@@ -106,7 +109,7 @@ function NowRow({ answer, day, nowMs, locale, timeZone }: NowRowProps): React.JS
       </Text>
       <View style={styles.words}>
         <Text style={[styles.condition, { color: colors.foreground }]}>
-          {now === null ? t('v2.calendarApp.weather.noReading') : t(CONDITION_KEYS[now.condition])}
+          {now === null ? t('v2.calendarApp.weather.noReading') : t(conditionKey(now.condition))}
         </Text>
         {detail === null ? null : (
           <Text style={[styles.detail, { color: colors.foregroundMuted }]}>{detail}</Text>
@@ -178,7 +181,7 @@ function DayRow({ day, locale, last, onOpen }: DayRowProps): React.JSX.Element {
       accessibilityRole="button"
       accessibilityLabel={t('v2.calendarApp.weather.open', {
         day: dateTitle(day.date, locale),
-        condition: t(CONDITION_KEYS[day.condition]),
+        condition: t(conditionKey(day.condition)),
         low,
         high,
       })}
@@ -215,6 +218,15 @@ function DayRow({ day, locale, last, onOpen }: DayRowProps): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
+  today: { gap: SPACING.md },
+  /** As the kit's `Section` writes its title. */
+  todayTitle: {
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.medium,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    paddingHorizontal: SPACING.xs,
+  },
   now: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   big: { fontSize: TYPOGRAPHY.size.xxxl, fontWeight: TYPOGRAPHY.weight.bold },
   words: { flex: 1, minWidth: 0, gap: SPACING.xs },

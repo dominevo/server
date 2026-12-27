@@ -41,13 +41,19 @@ const LOOKS: Readonly<Record<Exclude<WeatherCondition, 'unknown'>, ConditionLook
   windy: { day: 'wind' },
 }
 
+/** The hub and this app are updated apart: a condition a newer hub adds is one this app does not know. */
+function known(condition: WeatherCondition): WeatherCondition {
+  return condition in CONDITION_KEYS ? condition : 'unknown'
+}
+
 /** `null` for a condition the source did not say: it is drawn as a dash. A source that does not say day or night means day. */
 export function weatherLook(
   condition: WeatherCondition,
   isDay: boolean | null,
 ): WeatherLook | null {
-  if (condition === 'unknown') return null
-  const { day, night = day, tone = 'foregroundMuted' } = LOOKS[condition]
+  const sky = known(condition)
+  if (sky === 'unknown') return null
+  const { day, night = day, tone = 'foregroundMuted' } = LOOKS[sky]
   return { icon: isDay === false ? night : day, tone }
 }
 
@@ -57,7 +63,12 @@ export function chanceTone(condition: WeatherCondition, chance: number | null): 
   return chance !== null && tone !== 'foregroundMuted' ? 'info' : 'foregroundMuted'
 }
 
-/** The word of a condition. Literal keys, so the i18n guard sees each one. */
+/** The key of the word of a condition. */
+export function conditionKey(condition: WeatherCondition): string {
+  return CONDITION_KEYS[known(condition)]
+}
+
+/** Literal keys, so the i18n guard sees each one. */
 export const CONDITION_KEYS: Readonly<Record<WeatherCondition, string>> = {
   clear: 'v2.calendarApp.weather.condition.clear',
   'mostly-clear': 'v2.calendarApp.weather.condition.mostly-clear',

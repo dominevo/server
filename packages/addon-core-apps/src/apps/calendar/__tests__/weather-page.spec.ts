@@ -100,7 +100,6 @@ describe('no forecast', () => {
     const view = await openPage({ state: 'home-not-set' })
     fireEvent.click(await view.findByTestId('weather-set-home'))
     expect(host.opened).toEqual(['https://hub.example/system/settings'])
-    expect(view.getByTestId('weather-add-city')).toBeTruthy()
   })
 
   it('anyone else gets a plain sentence and may add a city', async () => {
