@@ -7,6 +7,7 @@ import { useCalendars } from '../data/use-calendars'
 import { useSeriesList } from '../data/use-series'
 import type { GridSize } from '../model/layout'
 import { listSetting, textSetting } from '../widgets/widget-props'
+import { PlaceField } from './PlaceField'
 import type { withSetting } from './widget-options'
 
 export interface WidgetFieldsProps {
@@ -162,6 +163,8 @@ export function WidgetFields(props: WidgetFieldsProps): ReactNode {
       return widget.devices.length > 0 ? <SeriesField {...props} /> : null
     case 'agenda':
       return <CalendarsField {...props} />
+    case 'weather':
+      return <PlaceField {...props} />
     case 'clock':
       return <ZoneField {...props} />
     case 'note':

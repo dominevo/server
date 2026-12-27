@@ -16320,7 +16320,8 @@
       "device-card": "Scheda del dispositivo",
       "auto-list": "Elenco automatico",
       "computed-value": "Valore calcolato",
-      "battery": "Batteria"
+      "battery": "Batteria",
+      "weather": "Meteo"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16502,6 +16503,10 @@
           "title": "Batteria",
           "description": "Quanto è carica, e se si sta caricando",
           "pick": "La batteria di quale dispositivo?"
+        },
+        "weather": {
+          "title": "Meteo",
+          "description": "Il tempo adesso, la prossima pioggia e le prossime ore"
         }
       },
       "settings": {
@@ -16908,6 +16913,29 @@
       "dayOf": "{{word}} in 24 ore, {{span}}",
       "span": "da {{low}} a {{high}}",
       "nothing": "Niente di registrato nelle ultime 24 ore"
+    },
+    "weather": {
+      "rainFrom": "pioggia dalle {{time}}",
+      "snowFrom": "neve dalle {{time}}",
+      "rainNow": "pioggia adesso",
+      "snowNow": "neve adesso",
+      "rainUntil": "pioggia fino alle {{time}}",
+      "snowUntil": "neve fino alle {{time}}",
+      "old": "Previsione di {{hours}} ore fa",
+      "noHours": "Questa fonte non dà le ore.",
+      "denied": "Il tuo ruolo non ha il meteo.",
+      "homeNotSet": "La posizione della casa non è impostata.",
+      "placeRemoved": "Questo luogo è stato rimosso. Scegline un altro nelle impostazioni del widget.",
+      "placeNotYours": "Questo luogo non è visibile per te.",
+      "homeUnread": "Non è stato possibile leggere la posizione della casa.",
+      "notYet": "Non c'è ancora una previsione per questo luogo.",
+      "place": "Luogo",
+      "home": "Casa",
+      "mine": "{{name}} (lo vedi solo tu)",
+      "placeHelp": "Un luogo tuo resta tuo: chi altro apre questa dashboard non ne vede né il nome né il meteo.",
+      "placesUnread": "Non è stato possibile leggere i luoghi.",
+      "notSeen": "Un luogo che non puoi vedere",
+      "kept": "Il luogo già scelto"
     }
   },
   "apps": {

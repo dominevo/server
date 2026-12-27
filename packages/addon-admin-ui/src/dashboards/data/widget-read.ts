@@ -14,8 +14,8 @@ export type WidgetRead<T> =
 export interface WidgetReadOptions<T> {
   readonly key: readonly unknown[]
   readonly read: () => Promise<T>
-  /** Read again this often, while the page is looked at. */
-  readonly everyMs: number
+  /** Read again this often, while the page is looked at; it may depend on the last answer. */
+  readonly everyMs: number | ((last: T | undefined) => number)
   readonly enabled?: boolean
 }
 
@@ -27,7 +27,7 @@ export function useWidgetRead<T>(options: WidgetReadOptions<T>): WidgetRead<T> {
     queryFn: read,
     enabled,
     networkMode: 'always',
-    refetchInterval: everyMs,
+    refetchInterval: typeof everyMs === 'number' ? everyMs : ({ state }) => everyMs(state.data),
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
   })
