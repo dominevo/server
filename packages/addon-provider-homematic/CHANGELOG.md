@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Homematic app reopens on the room you had open, and remembers which CCU you picked
+- The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
 
 ## [0.1.28] - 2026-12-25
 

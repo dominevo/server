@@ -5,9 +5,9 @@ import {
   type IAppSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
+import { readAppEntry } from '@dominevo/types/node'
 import { buildCoreApps } from './app-source.js'
 import { CORE_APPS } from './core-apps.js'
-import { readBundleVersion } from './plugin-version.js'
 
 /** The package root (`dist/..`). The build is ESM (`"type": "module"`), where `__dirname` does not exist. */
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
@@ -26,7 +26,9 @@ export class CoreAppsAddon extends BaseAddon<CoreAppsConfig> {
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IAppSourceProvider = {
       listApps: async () =>
-        buildCoreApps(CORE_APPS, (spec) => readBundleVersion(PACKAGE_DIR, spec.id)),
+        buildCoreApps(CORE_APPS, ({ id, hostApi }) =>
+          readAppEntry(PACKAGE_DIR, `dist/rn-app/${id}`, hostApi),
+        ),
     }
     return [{ capability: appSourceCapability, provider }]
   }

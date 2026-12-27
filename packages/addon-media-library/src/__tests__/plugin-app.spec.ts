@@ -1,52 +1,33 @@
-import { mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AppEntrySchema } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
-import { buildApp } from '../app-source.js'
-import {
-  PLUGIN_NATIVE_ASSET,
-  PLUGIN_WEB_ASSET,
-  readPluginVersion,
-} from '../rn-app/plugin-version.js'
+import { AppEntrySchema, type AppPluginEntry } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { buildApp, PLUGIN_HOST_API } from '../app-source.js'
 
-const dirs: string[] = []
-function packageWith(bundle: string | null): string {
-  const dir = mkdtempSync(join(tmpdir(), 'ml-plugin-'))
-  dirs.push(dir)
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: '1.2.3' }))
-  if (bundle !== null) {
-    mkdirSync(join(dir, 'dist', 'rn-app'), { recursive: true })
-    writeFileSync(join(dir, PLUGIN_NATIVE_ASSET), bundle)
-    writeFileSync(join(dir, PLUGIN_WEB_ASSET), bundle)
-  }
-  return dir
+const ENTRY: AppPluginEntry = {
+  kind: 'rn-plugin',
+  native: 'dist/rn-app/index.native.js',
+  web: 'dist/rn-app/index.web.js',
+  hostApi: PLUGIN_HOST_API,
+  version: '1.0.0+abc',
 }
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
-})
 
 describe('media plugin app', () => {
   it('the Media app is the rn-plugin entry (hostApi 13), offered to viewers, and no second media entry exists', () => {
-    const app = buildApp('1.2.3+abc')
+    const app = buildApp(ENTRY)
     expect(AppEntrySchema.safeParse(app.entry).success).toBe(true)
     expect(app.id).toBe('media')
     expect(app.adminOnly).toBe(false)
-    expect(app.entry).toMatchObject({
-      kind: 'rn-plugin',
-      native: PLUGIN_NATIVE_ASSET,
-      web: PLUGIN_WEB_ASSET,
-      hostApi: 13,
-      version: '1.2.3+abc',
-    })
+    expect(app.entry).toEqual(ENTRY)
+    expect(PLUGIN_HOST_API).toBe(13)
     expect(
       readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app-source.ts'), 'utf8'),
     ).not.toMatch(/media-plugin|buildPluginApp/)
   })
 
   it('sits between Viewer (order 10) and Admin (order 20) in the drawer, built or not', () => {
-    for (const app of [buildApp('1.2.3+abc'), buildApp(null)]) {
+    for (const app of [buildApp(ENTRY), buildApp(null)]) {
       expect(app.order).toBeGreaterThan(10)
       expect(app.order).toBeLessThan(20)
     }
@@ -57,17 +38,6 @@ describe('media plugin app', () => {
       id: 'media',
       entry: { kind: 'native', route: '/media' },
     })
-  })
-
-  it('versions the bundle by package version and content hash', () => {
-    const a = readPluginVersion(packageWith('A'))
-    const b = readPluginVersion(packageWith('B'))
-    expect(a).toMatch(/^1\.2\.3\+[0-9a-f]{12}$/)
-    expect(a).not.toBe(b)
-  })
-
-  it('declares no plugin while the bundle is not built', () => {
-    expect(readPluginVersion(packageWith(null))).toBeNull()
   })
 
   describe('plugin source', () => {

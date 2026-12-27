@@ -870,15 +870,15 @@ const DEFAULT_ASSIST_MIN_SCORE = 0.3
 const RETRAIN_EXPORT_MAX = 20_000
 
 import { AnalyticsLtsSeriesSchema } from '@dominevo/types'
-import { frameworkCatalogUnavailable } from '@dominevo/types/node'
+import { frameworkCatalogUnavailable, readAppEntry } from '@dominevo/types/node'
 import {
   type INotificationSourceProvider,
   notificationSourceCapability,
 } from '@dominevo/types/notification-source'
 import { createNcRuleSource } from '../notification-center/rule-source/rule-source.js'
-import { buildNotificationsApps } from '../app-source.js'
+import { buildNotificationsApps, PLUGIN_HOST_API } from '../app-source.js'
 import { applianceCycleFactsFromRuns } from '../notification-center/appliance-cycle-runs.js'
-import { packageRootOf, readPluginVersion } from '../rn-app/plugin-version.js'
+import { packageRootOf } from '../package-root.js'
 import { BUILTIN_CLIP_MODELS } from '../shared/clip/clip-model-registry.js'
 import { encodeClipQuery, pinClipRebuild, resolveClipSearchPlan } from './clip-space-plan.js'
 import {
@@ -6595,7 +6595,10 @@ export default class PipelineAnalyticsAddon
       {
         capability: appSourceCapability,
         provider: {
-          listApps: async () => buildNotificationsApps(readPluginVersion(packageRootOf(__dirname))),
+          listApps: async () =>
+            buildNotificationsApps(
+              readAppEntry(packageRootOf(__dirname), 'dist/rn-app', PLUGIN_HOST_API),
+            ),
         },
       },
       // Notification Center rule surface — the center is always built in

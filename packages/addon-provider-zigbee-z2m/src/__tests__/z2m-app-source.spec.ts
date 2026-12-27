@@ -1,40 +1,27 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { AppDeclarationSchema } from '@dominevo/types'
+import { AppDeclarationSchema, type AppPluginEntry } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { APP_ID, buildApp } from '../app-source.js'
-import {
-  PLUGIN_NATIVE_ASSET,
-  PLUGIN_WEB_ASSET,
-  readPluginVersion,
-} from '../rn-app/plugin-version.js'
+import { APP_ID, buildApp, PLUGIN_HOST_API } from '../app-source.js'
+
+const ENTRY: AppPluginEntry = {
+  kind: 'rn-plugin',
+  native: 'dist/rn-app/index.native.js',
+  web: 'dist/rn-app/index.web.js',
+  hostApi: PLUGIN_HOST_API,
+  version: '1.0.0+abc',
+}
 
 describe('the Zigbee network app', () => {
   it('is an admin-only rn-plugin app of the hub, as a valid declaration', () => {
-    const [app] = buildApp('0.1.11+abc')
+    const [app] = buildApp(ENTRY)
     expect(AppDeclarationSchema.parse(app)).toMatchObject({
       id: APP_ID,
       adminOnly: true,
       reach: { kind: 'hub' },
-      entry: { kind: 'rn-plugin', hostApi: 13, version: '0.1.11+abc' },
+      entry: { kind: 'rn-plugin', hostApi: 13 },
     })
   })
 
   it('declares nothing while the plugin is not built, so a dev checkout keeps only the admin page', () => {
     expect(buildApp(null)).toEqual([])
-  })
-
-  it('keys the cache on the built bundles: a rebuild of the same version changes it', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'z2m-app-'))
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: '1.2.3' }))
-    expect(readPluginVersion(dir)).toBeNull()
-    mkdirSync(join(dir, 'dist/rn-app'), { recursive: true })
-    writeFileSync(join(dir, PLUGIN_NATIVE_ASSET), 'a')
-    writeFileSync(join(dir, PLUGIN_WEB_ASSET), 'b')
-    const first = readPluginVersion(dir)
-    writeFileSync(join(dir, PLUGIN_WEB_ASSET), 'c')
-    expect(first).toMatch(/^1\.2\.3\+[0-9a-f]{12}$/)
-    expect(readPluginVersion(dir)).not.toBe(first)
   })
 })

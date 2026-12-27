@@ -8,16 +8,19 @@
  * (the root component) and `module.exports.hostApi`.
  *
  * Two files with the same source: `index.native.js` and `index.web.js`. `react-native` stays
- * external in both; the web host maps it to react-native-web.
+ * external in both; the web host maps it to react-native-web. `build.json` beside them says what the
+ * bundles ask of their host: `readAppEntry` of `@dominevo/types/node` puts it in the app's entry.
  *
  *   dominevo-develop build-rn-plugin <entry> <outDir>
  */
-import { transformSync } from '@babel/core'
-import { build } from 'esbuild'
+
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { transformSync } from '@babel/core'
+import type { AppBuildManifest } from '@dominevo/types/node'
+import { build, type Metafile } from 'esbuild'
 
 /**
  * Babel resolves a plugin NAME from the directory being built, not from this package: an addon repo that
@@ -103,13 +106,41 @@ function lowerBlockScoping(file: string): void {
   writeFileSync(file, result.code)
 }
 
+const hostModuleOf = (path: string): string | undefined =>
+  RN_PLUGIN_HOST_MODULES.find((id) => path === id || path.startsWith(`${id}/`))
+
+/**
+ * The host modules a bundle cannot start without. One it only loads on demand (`import()`) is left out:
+ * the app has an answer for a host that lacks it, and naming it would keep the whole app from opening.
+ */
+function neededHostModules({ inputs, outputs }: Metafile): readonly string[] {
+  const externals = (files: Metafile['inputs'] | Metafile['outputs'], onDemand: boolean) =>
+    Object.values(files)
+      .flatMap(({ imports }) => imports)
+      .filter(({ external, kind }) => external === true && (onDemand || kind !== 'dynamic-import'))
+      .flatMap(({ path }) => hostModuleOf(path) ?? [])
+  // The output knows what is really in the bundle; only the sources still tell `import()` apart.
+  const bundled = new Set(externals(outputs, true))
+  return externals(inputs, false).filter((id) => bundled.has(id))
+}
+
+/** `export const hostApi = N` of the entry module, when it is written as a number. */
+function hostApiOf(entry: string): number | undefined {
+  const written = /^export\s+const\s+hostApi\b[^=\n]*=\s*(\d+)\s*;?\s*$/m.exec(
+    readFileSync(entry, 'utf8'),
+  )
+  return written?.[1] === undefined ? undefined : Number(written[1])
+}
+
 export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly RnPluginOutput[]> {
   const outDir = resolve(input.outDir)
   mkdirSync(outDir, { recursive: true })
   const outputs: RnPluginOutput[] = []
+  const modules = new Set<string>()
   for (const target of ['native', 'web'] as const) {
     const file = join(outDir, `index.${target}.js`)
-    await build({
+    const { metafile } = await build({
+      metafile: true,
       entryPoints: [resolve(input.entry)],
       outfile: file,
       bundle: true,
@@ -177,6 +208,13 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
     })
     lowerBlockScoping(file)
     outputs.push({ file, bytes: statSync(file).size })
+    for (const id of neededHostModules(metafile)) modules.add(id)
   }
+  const hostApi = hostApiOf(resolve(input.entry))
+  const manifest: AppBuildManifest = {
+    ...(hostApi === undefined ? {} : { hostApi }),
+    nativeModules: [...modules].sort(),
+  }
+  writeFileSync(join(outDir, 'build.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   return outputs
 }

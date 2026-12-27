@@ -9,10 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiAddon } from '../addon.js'
 import { makeFakeRecords } from './support/fake-records.js'
 
-const { readPluginVersion } = vi.hoisted(() => ({ readPluginVersion: vi.fn(() => '1.0.0+built') }))
-vi.mock('../plugin-version.js', async (original) => ({
-  ...(await original<typeof import('../plugin-version.js')>()),
-  readPluginVersion,
+vi.mock('@dominevo/types/node', async (original) => ({
+  ...(await original<typeof import('@dominevo/types/node')>()),
+  readAppEntry: () => ({
+    kind: 'rn-plugin',
+    native: 'n.js',
+    web: 'w.js',
+    hostApi: 29,
+    version: '1.0.0+built',
+  }),
 }))
 vi.mock('../assembly.js', () => ({ assembleAi: () => Promise.resolve({ registrations: [] }) }))
 

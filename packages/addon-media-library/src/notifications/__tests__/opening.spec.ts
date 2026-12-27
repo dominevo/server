@@ -6,7 +6,7 @@ const link = (id: string): string => `/?target=${encodeURIComponent(`item:${id}`
 
 describe('the open button of a notification', () => {
   it('the app takes the target the raise carries', () => {
-    expect(buildApp('1').acceptsTargets).toEqual(['item', 'home'])
+    expect(buildApp(null).acceptsTargets).toEqual(['item', 'home'])
   })
 
   it.each([

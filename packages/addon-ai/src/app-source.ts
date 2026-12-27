@@ -5,30 +5,31 @@
  * {@link CHAT_APP_READY} is THE switch: `false` declares nothing. The app needs a viewer whose shell lets apps use the
  * assistant (`ASSISTANT_PAGE_LISTED` there): on an older one it says to everybody that no assistant can answer.
  */
-import { AI_ASSIST_FEATURE, type AppDeclaration, type IAppSourceProvider } from '@dominevo/types'
-import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './plugin-version.js'
+import {
+  AI_ASSIST_FEATURE,
+  type AppDeclaration,
+  type AppPluginEntry,
+  type IAppSourceProvider,
+} from '@dominevo/types'
 
 export const CHAT_APP_READY: boolean = true
 
 /** Equal to the `hostApi` the bundle's entry file exports: the first host whose assistant always has `chat`. */
 export const CHAT_HOST_API = 29
 
-/** `version`: the cache key of the built bundle, `null` when it is not built. */
-export function buildChatApps(ready: boolean, version: string | null): readonly AppDeclaration[] {
-  if (!ready || version === null) return []
+/** `entry`: the builds of the package, `null` when there is none. */
+export function buildChatApps(
+  ready: boolean,
+  entry: AppPluginEntry | null,
+): readonly AppDeclaration[] {
+  if (!ready || entry === null) return []
   return [
     {
       id: 'chat',
       label: { key: 'ai:apps.chat', fallback: 'Chat' },
       icon: { kind: 'image', asset: 'assets/chat-icon.svg' },
       order: 35,
-      entry: {
-        kind: 'rn-plugin',
-        native: PLUGIN_NATIVE_ASSET,
-        web: PLUGIN_WEB_ASSET,
-        hostApi: CHAT_HOST_API,
-        version,
-      },
+      entry,
       reach: { kind: 'hub' },
       adminOnly: false,
       requiresFeature: AI_ASSIST_FEATURE,
@@ -41,20 +42,20 @@ export function buildChatApps(ready: boolean, version: string | null): readonly 
 
 export interface ChatAppSourceDeps {
   readonly ready: boolean
-  /** Reads and hashes both bundles; `null` when they are not built. */
-  readonly readVersion: () => string | null
+  /** Reads the builds of the package; `null` when there is none. */
+  readonly readEntry: () => AppPluginEntry | null
 }
 
 /**
  * The `app-source` provider. While the app is off its bundles are not read; once on, they are read once: they change
  * only with a deploy, which starts the addon again. Bundles not built yet are looked for again.
  */
-export function createChatAppSource({ ready, readVersion }: ChatAppSourceDeps): IAppSourceProvider {
-  let version: string | null = null
+export function createChatAppSource({ ready, readEntry }: ChatAppSourceDeps): IAppSourceProvider {
+  let entry: AppPluginEntry | null = null
   return {
     listApps: async () => {
-      if (ready) version ??= readVersion()
-      return buildChatApps(ready, version)
+      if (ready) entry ??= readEntry()
+      return buildChatApps(ready, entry)
     },
   }
 }

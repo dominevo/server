@@ -24,6 +24,34 @@ describe('buildRnPlugin', () => {
     )
   })
 
+  it('writes what the bundle asks of its host beside it, a module loaded on demand left out', async () => {
+    const manifestOf = async (name: string, code: string): Promise<unknown> => {
+      const entry = join(outDir, `${name}.ts`)
+      writeFileSync(entry, code)
+      await buildRnPlugin({ entry, outDir: join(outDir, name) })
+      return JSON.parse(readFileSync(join(outDir, name, 'build.json'), 'utf8'))
+    }
+    expect(
+      await manifestOf(
+        'asks',
+        [
+          "import volume from 'react-native-volume-manager'",
+          "import { useT } from '@dominevo/viewer-kit'",
+          'export const hostApi = 7',
+          "export const load = () => import('@react-native-async-storage/async-storage')",
+          'export default () => [volume, useT]',
+        ].join('\n'),
+      ),
+    ).toEqual({
+      hostApi: 7,
+      nativeModules: ['@dominevo/viewer-kit', 'react', 'react-native-volume-manager'],
+    })
+    // A host API that is not a plain number in the entry file is left for the addon to say.
+    expect(
+      await manifestOf('computed', 'const n = 7\nexport const hostApi = n\nexport default 1\n'),
+    ).toEqual({ nativeModules: ['react'] })
+  })
+
   it('turns shared modules into require calls and has no top-level import', async () => {
     await buildRnPlugin({ entry: ENTRY, outDir })
     const src = readFileSync(join(outDir, 'index.native.js'), 'utf8')

@@ -33,7 +33,8 @@ import {
   type SavedDevice,
   type SystemEvent,
 } from '@dominevo/types'
-import { buildHomematicApps } from './app-source.js'
+import { readAppEntry } from '@dominevo/types/node'
+import { buildHomematicApps, PLUGIN_HOST_API } from './app-source.js'
 import { buildButtonEventHandlers } from './ccu/ccu-button-events.js'
 import { buildCcuConfigHandlers } from './ccu/ccu-config-actions.js'
 import { buildCcuDeviceStateHandlers } from './ccu/ccu-device-state-actions.js'
@@ -85,7 +86,6 @@ import {
 import { cascadeRemoveDevicesForIntegration } from './homematic-integration-device-cascade.js'
 import { type OfflineTarget, setIntegrationDevicesOnline } from './homematic-integration-offline.js'
 import { HomematicReconciler, type IntegrationLifecycleKind } from './homematic-reconciler.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
 import { homematicWidgets } from './widget-catalog.js'
 
 /**
@@ -245,7 +245,10 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   /** The device page panel widget (`widget-catalog.ts`), mounted by `HmContainerDevice`. */
   private buildAppsProvider(): IAppSourceProvider {
     // `dist/` of the built addon sits one level under its package directory, like the plugin bundles.
-    return { listApps: async () => buildHomematicApps(readPluginVersion(join(__dirname, '..'))) }
+    return {
+      listApps: async () =>
+        buildHomematicApps(readAppEntry(join(__dirname, '..'), 'dist/rn-app', PLUGIN_HOST_API)),
+    }
   }
 
   private buildWidgetsProvider(): IAddonWidgetsSourceProvider {

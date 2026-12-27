@@ -4,32 +4,25 @@
  * mirrors: the aggregator drops it for any other caller, and the mesh actions it calls are
  * admin-gated on the server as well.
  */
-import type { AppDeclaration } from '@dominevo/types'
-import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.js'
+import type { AppDeclaration, AppPluginEntry } from '@dominevo/types'
 
 export const APP_ID = 'zigbee-network'
 /** The host API the plugin bundle is built against (`hostApi` of its `index.tsx`). */
-const PLUGIN_HOST_API = 13
+export const PLUGIN_HOST_API = 13
 
 /**
- * The Zigbee app. `version` is the build's cache key (`readPluginVersion`); a checkout whose bundle is
+ * The Zigbee app. `entry` names the builds of the package (`readAppEntry`); a checkout whose bundle is
  * not built (`null`) declares no app: the admin page stays the only surface.
  */
-export function buildApp(version: string | null): readonly AppDeclaration[] {
-  if (version === null) return []
+export function buildApp(entry: AppPluginEntry | null): readonly AppDeclaration[] {
+  if (entry === null) return []
   return [
     {
       id: APP_ID,
       label: { key: 'provider-zigbee-z2m:apps.zigbeeNetwork', fallback: 'Zigbee network' },
       icon: { kind: 'image', asset: 'assets/icon.svg' },
       order: 33,
-      entry: {
-        kind: 'rn-plugin',
-        native: PLUGIN_NATIVE_ASSET,
-        web: PLUGIN_WEB_ASSET,
-        hostApi: PLUGIN_HOST_API,
-        version,
-      },
+      entry,
       reach: { kind: 'hub' },
       adminOnly: true,
       nav: [],

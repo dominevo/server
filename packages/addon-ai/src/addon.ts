@@ -19,15 +19,14 @@ import {
   type ModelCatalogEntry,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { resolveModelsDir } from '@dominevo/types/node'
-import { CHAT_APP_READY, createChatAppSource } from './app-source.js'
+import { readAppEntry, resolveModelsDir } from '@dominevo/types/node'
+import { CHAT_APP_READY, CHAT_HOST_API, createChatAppSource } from './app-source.js'
 import { assembleAi } from './assembly.js'
 import { CHAT_PREFIX } from './assist/chat-contract.js'
 import { chatPlaneOptions } from './assist/chat-plane.js'
 import type { AssistRunner } from './assist/run.js'
 import { createLlmClient } from './client/llm-client.js'
 import { managedRuntimeOf } from './kinds/provider-config.js'
-import { readPluginVersion } from './plugin-version.js'
 import { aiRecordKinds } from './record-kinds.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
 import { createAppleFmBackend } from './runtime/apple/afm-backend.js'
@@ -66,7 +65,7 @@ function appleHelperBinaryPath(): string {
 /** The Chat app of the viewer; declares nothing while `CHAT_APP_READY` is off. */
 const chatAppSource = createChatAppSource({
   ready: CHAT_APP_READY,
-  readVersion: () => readPluginVersion(packageRoot()),
+  readEntry: () => readAppEntry(packageRoot(), 'dist/rn-app', CHAT_HOST_API),
 })
 
 interface DistributorApi {

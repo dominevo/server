@@ -16,7 +16,7 @@ import {
   type ProviderRegistration,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { buildApp } from './app-source.js'
+import { buildApp, PLUGIN_HOST_API } from './app-source.js'
 import { createHostRegistry } from './hosts/host-registry.js'
 import {
   createIdentityVault,
@@ -55,7 +55,7 @@ import { createReachPort } from './reach-port.js'
 import { netToolsRecordKinds } from './transfers/record-kinds.js'
 import { createTransferEngine, type TransferEngine } from './transfers/transfer-engine.js'
 import { createTransferStore } from './transfers/transfer-store.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
+import { readAppEntry } from '@dominevo/types/node'
 
 /** The package root (`dist/..`). The build is ESM (`"type": "module"`), where `__dirname` does not exist. */
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
@@ -301,7 +301,7 @@ export class NetToolsAddon extends BaseAddon<NetToolsConfig> {
   /** The Net tools app in the shell drawer: declared only when the plugin bundle is built. */
   private buildAppsProvider(): IAppSourceProvider {
     return {
-      listApps: async () => buildApp(readPluginVersion(PACKAGE_DIR)),
+      listApps: async () => buildApp(readAppEntry(PACKAGE_DIR, 'dist/rn-app', PLUGIN_HOST_API)),
     }
   }
 

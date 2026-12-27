@@ -31,7 +31,7 @@ import {
   createMediaCastProvider,
 } from './cast/cast-provider.js'
 import { type CastSessions, createCastSessions } from './cast/cast-sessions.js'
-import { buildApp } from './app-source.js'
+import { buildApp, PLUGIN_HOST_API } from './app-source.js'
 import { createAudienceProvider } from './audience-provider.js'
 import {
   createMediaNotifications,
@@ -44,7 +44,7 @@ import type { ReleaseProducer } from './notifications/releases/release-producer.
 import type { ReleaseSeeder } from './notifications/releases/release-seed.js'
 import { localeOf } from './notifications/texts.js'
 import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
+import { readAppEntry } from '@dominevo/types/node'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
 import {
@@ -684,7 +684,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const apps: IAppSourceProvider = {
       listApps: async () => {
         // dist/media-library.addon.js → the package root is one level up.
-        return [buildApp(readPluginVersion(join(__dirname, '..')))]
+        return [buildApp(readAppEntry(join(__dirname, '..'), 'dist/rn-app', PLUGIN_HOST_API))]
       },
     }
     const addressRoles: IAddressRoleSourceProvider = {

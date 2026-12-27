@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Movie collections in the app: the page of a movie shows the others of its collection, and a collection has its own page, its row in the Catalogue and its place in the search.
 - A new movie announced in a collection you follow is told by "New season or new date", one line per collection.
 - A movie of a followed collection that you stop following stays stopped in every collection that has it, until you follow it again.
+- The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
 
 ## [0.1.61] - 2026-12-27
 

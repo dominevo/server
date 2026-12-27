@@ -57,8 +57,8 @@ import { z2mHub } from './z2m-hub.js'
 import { dominevoDevicesOf, stableIdOf, Z2mNodeRemoval } from './z2m-remove.js'
 import { buildZ2mMeshPageHandlers } from './z2m-mesh-page-actions.js'
 import { Z2M_PAGES } from './mesh-page.js'
-import { buildApp } from './app-source.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
+import { buildApp, PLUGIN_HOST_API } from './app-source.js'
+import { readAppEntry } from '@dominevo/types/node'
 import { Z2mMapStore, z2mMapRecordKinds } from './z2m-map-store.js'
 import { probeZ2m } from './z2m-probe.js'
 import { Z2mSessionFault, z2mSessionHealth } from './z2m-session-health.js'
@@ -275,7 +275,8 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
   private buildAppsProvider(): IAppSourceProvider {
     // dist/provider-zigbee-z2m.addon.js → the package root is one level up.
     return {
-      listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))),
+      listApps: async () =>
+        buildApp(readAppEntry(join(__dirname, '..'), 'dist/rn-app', PLUGIN_HOST_API)),
     }
   }
 

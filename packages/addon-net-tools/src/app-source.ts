@@ -4,32 +4,25 @@
  * they hold the `net-tools.use` feature (`requiresFeature`); the same feature gates every hub method
  * and data plane behind it, and what the app shows is only the caller's own hosts and keys (D1170).
  */
-import { type AppDeclaration, NET_TOOLS_USE_FEATURE } from '@dominevo/types'
-import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.js'
+import { type AppDeclaration, type AppPluginEntry, NET_TOOLS_USE_FEATURE } from '@dominevo/types'
 
 export const APP_ID = 'net-tools'
 /** The host API the plugin bundle is built against (`hostApi` of its `index.tsx`). */
 export const PLUGIN_HOST_API = 13
 
 /**
- * The Net tools app. `version` is the build's cache key (`readPluginVersion`); a checkout whose bundle is
+ * The Net tools app. `entry` names the builds of the package (`readAppEntry`); a checkout whose bundle is
  * not built (`null`) declares no app: the admin page stays the only surface.
  */
-export function buildApp(version: string | null): readonly AppDeclaration[] {
-  if (version === null) return []
+export function buildApp(entry: AppPluginEntry | null): readonly AppDeclaration[] {
+  if (entry === null) return []
   return [
     {
       id: APP_ID,
       label: { key: 'net-tools:apps.netTools', fallback: 'Net tools' },
       icon: { kind: 'image', asset: 'assets/icon.svg' },
       order: 34,
-      entry: {
-        kind: 'rn-plugin',
-        native: PLUGIN_NATIVE_ASSET,
-        web: PLUGIN_WEB_ASSET,
-        hostApi: PLUGIN_HOST_API,
-        version,
-      },
+      entry,
       reach: { kind: 'hub' },
       adminOnly: false,
       requiresFeature: NET_TOOLS_USE_FEATURE,
