@@ -664,12 +664,28 @@ export class FollowService {
     return this.locked(async () => {
       const movie = (await this.movieRows()).find((row) => row.id === id)
       if (movie === undefined) return { removed: await this.removeNow(id) }
+      const isInCollection = await this.isInFollowedCollection(movie)
       await this.deps.db.transact([
         ...unfollowWrites([id]),
-        stoppedWrite(movie.tmdbId, this.deps.now()),
+        ...(isInCollection ? [stoppedWrite(movie.tmdbId, this.deps.now())] : []),
       ])
       return { removed: true }
     })
+  }
+
+  /**
+   * Whether a followed collection has this movie now: only then its stop is remembered. A throw when that
+   * cannot be read: the movie stays followed, because either answer would decide what is followed later.
+   */
+  private async isInFollowedCollection({ id, tmdbId }: FollowedRow): Promise<boolean> {
+    try {
+      return (await this.collections.parts({ tmdbId })).some(({ leftAt }) => leftAt === null)
+    } catch (error) {
+      this.deps.logger.warn('movie not stopped: the followed collections could not be read', {
+        meta: { followId: id, error: String(error) },
+      })
+      throw error
+    }
   }
 
   /** Several writes of followed movies with no follow, unfollow or refresh between them. */

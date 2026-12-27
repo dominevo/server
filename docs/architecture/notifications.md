@@ -7334,9 +7334,11 @@ them as on any other.
 
 - **Following it follows every movie of it that has no file and is not followed yet**, and later each one
   that joins. The follows, their marks and the collection are one transaction.
-- **A movie the household stops stays stopped** in every collection that has it, also in one that is
-  followed later (`media-library:stopped-movies`): it reads "Not followed" and is not counted as missing.
-  Following the movie itself brings it back.
+- **A movie stopped while a followed collection has it stays stopped** in every collection that has it, also
+  in one that is followed later (`media-library:stopped-movies`): it reads "Not followed" and is not counted
+  as missing. Following the movie itself brings it back. One stopped while no followed collection had it, or
+  that went with a whole collection, is followed again with the next collection. When the collections cannot
+  be read the stop is refused, with a log line, and the movie stays followed.
 - **The list is read once a day**, on the backlog lane. An error, no token or an empty list changes nothing:
   it is logged once, asked again every hour, and the page says of which day the list is. A movie that left,
   or a collection TMDB does not know any more, is believed after a second answer at least 50 minutes later;

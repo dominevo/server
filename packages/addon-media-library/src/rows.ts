@@ -335,7 +335,10 @@ export const CollectionPartRowSchema = z.object({
 })
 export type CollectionPartRow = z.infer<typeof CollectionPartRowSchema>
 
-/** A movie the household stopped following: no collection follows it again, somebody who does removes this. */
+/**
+ * A movie the household stopped while a followed collection had it: no collection follows it again,
+ * somebody who does removes this.
+ */
 export const StoppedMovieRowSchema = z.object({
   tmdbId: z.number().int(),
   stoppedAt: z.number().int(),
@@ -617,7 +620,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     ],
   },
   {
-    // Read whole: a row per movie somebody stopped. `id` is `tmdbId` as text, as the store keeps a key.
+    // Read whole: a row per movie stopped while a followed collection had it. `id` is `tmdbId` as text, as the store keeps a key.
     collection: STOPPED_MOVIES,
     primaryKey: ['id'],
     columns: [text('id', true), int('tmdbId', true), int('stoppedAt', true)],

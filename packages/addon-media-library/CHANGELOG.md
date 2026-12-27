@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Movie collections: following one follows every movie of it that is not in the library, and movies announced later are followed by themselves.
 - Movie collections in the app: the page of a movie shows the others of its collection, and a collection has its own page, its row in the Catalogue and its place in the search.
 - A new movie announced in a collection you follow is told by "New season or new date", one line per collection.
-- A movie you stopped following stays stopped in every collection that has it, until you follow it again.
+- A movie of a followed collection that you stop following stays stopped in every collection that has it, until you follow it again.
 
 ## [0.1.60] - 2026-12-27
 

@@ -49,6 +49,8 @@ export async function collectionWorld() {
     isBusy: false,
     /** The library collection whose writes the store refuses; what the same transaction wrote before is undone. */
     refuses: null as string | null,
+    /** The library collection the store cannot read. */
+    unreadable: null as string | null,
     collections: new Map<number, readonly FakePart[]>(),
     movies: new Map<number, FakeMovie>(),
     found: [] as readonly number[],
@@ -122,6 +124,10 @@ export async function collectionWorld() {
   const now = (): number => state.now
   const db: LibraryDb = {
     ...real.db,
+    query: async (collection, ...rest) => {
+      if (collection === state.unreadable) throw new Error('the store does not answer')
+      return real.db.query(collection, ...rest)
+    },
     upsertMany: async (collection, ...rest) => {
       if (collection === state.refuses) throw new Error('the store is full')
       await real.db.upsertMany(collection, ...rest)

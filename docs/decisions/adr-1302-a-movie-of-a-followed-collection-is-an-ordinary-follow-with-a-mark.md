@@ -31,9 +31,12 @@ row yet is followed by itself. A movie that is followed because of one collectio
 of them. Unfollowing a collection removes the `auto` ones that are `auto` in no other, and
 nothing else, so the order in which collections are stopped does not matter.
 
-A movie the household stops is remembered as stopped, apart from the collections: none of
-them follows it, also one that is followed later. Only a person who follows the movie
-itself brings it back.
+A movie the household stops while a followed collection has it is remembered as stopped,
+apart from the collections: none of them follows it, also one that is followed later. Only
+a person who follows the movie itself brings it back. A movie that was stopped while no
+followed collection had it is not remembered, and neither are the movies that go with a
+collection: following a collection follows all its missing movies. When the collections
+cannot be read the stop is refused and the movie stays followed.
 
 A list that could not be read, or that came back empty, changes nothing. A movie that
 left the list, or a collection that is gone, is acted on only after two answers that

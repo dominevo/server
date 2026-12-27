@@ -323,14 +323,48 @@ describe('film collections', () => {
 
     it('stays stopped when it joins another collection', async () => {
       world.state.collections.set(OTHER, [{ id: 5 }])
+      await world.service.follow(SET, ADMIN)
       await world.service.follow(OTHER, ADMIN)
-      await world.follows.followMovie({ tmdbId: 4 })
       await world.follows.unfollow('tmdb-movie:4')
       world.state.collections.set(OTHER, [{ id: 4 }, { id: 5 }])
       world.state.now += DAY_MS
       await world.sweep()
-      expect(await world.followed()).toEqual([5])
+      expect(await world.followed()).toEqual([3, 5, 6, 7])
       expect((await otherOf()).state).toBe('not-followed')
+    })
+
+    it('while no followed collection had it is followed with the next collection', async () => {
+      await world.follows.followMovie({ tmdbId: 4 })
+      await world.follows.unfollow('tmdb-movie:4')
+      expect((await world.service.follow(SET, ADMIN)).added.total).toBe(5)
+      expect(await world.followed()).toContain(4)
+    })
+
+    it('after it left the only followed collection is followed with the next one', async () => {
+      await world.service.follow(SET, ADMIN)
+      const listed = world.state.collections.get(SET) ?? []
+      world.state.collections.set(
+        SET,
+        listed.filter(({ id }) => id !== 4),
+      )
+      for (const wait of [DAY_MS, HOUR_MS]) {
+        world.state.now += wait
+        await world.sweep()
+      }
+      await world.follows.unfollow('tmdb-movie:4')
+      await world.service.follow(OTHER, ADMIN)
+      expect(await world.followed()).toContain(4)
+    })
+
+    it('is not stopped while the collections cannot be read, and that is said', async () => {
+      await world.service.follow(SET, ADMIN)
+      world.state.unreadable = COLLECTION_PARTS
+      await expect(world.follows.unfollow('tmdb-movie:4')).rejects.toThrow('does not answer')
+      world.state.unreadable = null
+      expect(await world.followed()).toContain(4)
+      expect(world.logger.lines).toContainEqual(
+        expect.objectContaining({ level: 'warn', message: expect.stringMatching(/not stopped/) }),
+      )
     })
 
     it('is back when somebody follows it, as their own, and is stopped no more', async () => {

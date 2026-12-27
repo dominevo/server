@@ -49,7 +49,7 @@ export class CollectionStore {
     )
   }
 
-  /** The movies the household stopped following, by TMDB id. */
+  /** The movies the household stopped while a followed collection had them, by TMDB id. */
   async stopped(): Promise<ReadonlySet<number>> {
     const rows = parseRows(
       StoppedMovieRowSchema,
