@@ -21,8 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hero model tells the app's own page of a media player: what plays and where it is, the keys, the volume with mute and the sources, only what the player takes.
 - The hero model tells the app's own page of an alarm panel: its modes with the current one, and whether it wants a code. No code is ever part of it.
 - A climate device shows its swing switches whenever it reports them, and a media player that only says it is on has a Play button on its page.
-### Changed
-
 - A kind of notification rule can say who it is for (audience) and explain itself in full (help)
 
 ## [0.1.164] - 2026-12-27

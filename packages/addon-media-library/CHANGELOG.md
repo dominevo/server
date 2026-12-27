@@ -10,15 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notifications about new films and episodes, releases, release news and what was left to watch can be kept in front for 1, 2 or 5 minutes.
-### Added
-
-- Two notifications for administrators, each switched on by the person: "Out but still missing", what came out 1, 3 or 7 days ago among the followed titles and has no file yet, or which folder or source keeps that from being checked, and "Library problems", a source that does not answer, a folder that cannot be read or a disk nearly full
-
-### Changed
-
 - The notifications of Media have shorter names and a few words each in the lists; the full explanation is in the form
 - Media settings have a Notifications tab for everybody: each person switches on what Media tells them and picks the hour and the phones in one place (needs a recent version of the app)
 - Media settings have a Notifications tab for everybody: each person switches on what Media tells them and picks the hour and the phones in one place. In Italian the first tab is now called "Tu" (needs a recent version of the app)
+
+### Added
+
+- Two notifications for administrators, each switched on by the person: "Out but still missing", what came out 1, 3 or 7 days ago among the followed titles and has no file yet, or which folder or source keeps that from being checked, and "Library problems", a source that does not answer, a folder that cannot be read or a disk nearly full
 
 ## [0.1.59] - 2026-12-27
 
