@@ -139,7 +139,7 @@
   "mediaLibrary.notify.form.one-day": "Scegli un solo giorno della settimana.",
   "mediaLibrary.notify.release.tomorrow.label": "Uscite di domani",
   "mediaLibrary.notify.release.tomorrow.description": "Il giorno prima, all'ora scelta",
-  "mediaLibrary.notify.release.tomorrow.help": "La sera prima, cosa esce il giorno dopo tra i titoli seguiti che puoi vedere. Se non esce nulla, nessun messaggio.",
+  "mediaLibrary.notify.release.tomorrow.help": "Il giorno prima, all'ora che scegli: cosa esce il giorno dopo tra i titoli seguiti che puoi vedere. Se non esce nulla, nessun messaggio.",
   "mediaLibrary.notify.release.tomorrow.sendAtHelp": "Una sola ora. Dice cosa esce il giorno dopo.",
   "mediaLibrary.notify.release.tomorrow.title": "Domani: {what}",
   "mediaLibrary.notify.release.week.label": "Uscite della settimana",
