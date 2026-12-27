@@ -4,7 +4,7 @@
 
 # Packages
 
-71 workspace packages. Roles are derived: `dominevo.system: true` →
+72 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.160 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.119 | `@dominevo/server` closure | — |
 
-## Addons (59)
+## Addons (60)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -57,6 +57,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-osd-manager` | `packages/addon-osd-manager` | 0.1.8 | addons dir | Binds camera on-screen-display slots to live state and recognitions |
 | `@dominevo/addon-pipeline` | `packages/addon-pipeline` | 0.1.39 | addons dir (image-seeded) | Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle. |
 | `@dominevo/addon-pipeline-orchestrator` | `packages/addon-pipeline-orchestrator` | 0.1.258 | addons dir (image-seeded) | Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance |
+| `@dominevo/addon-pirate-weather` | `packages/addon-pirate-weather` | 0.1.0 | addons dir | Weather forecasts from a Pirate Weather account, offered as a source of the hub's weather forecast. |
 | `@dominevo/addon-post-analysis` | `packages/addon-post-analysis` | 0.1.107 | addons dir (image-seeded) | Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output. |
 | `@dominevo/addon-provider-amcrest` | `packages/addon-provider-amcrest` | 0.1.7 | addons dir | Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config) |
 | `@dominevo/addon-provider-bosch` | `packages/addon-provider-bosch` | 0.1.10 | addons dir | Bosch smart-home device-provider addons for Dominevo — SHC, Home Connect, and HomeCom cloud integrations (scaffold) |
