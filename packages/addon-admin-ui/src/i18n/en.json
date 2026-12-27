@@ -16296,7 +16296,8 @@
       "auto-list": "Automatic list",
       "computed-value": "Computed value",
       "battery": "Battery",
-      "weather": "Weather"
+      "weather": "Weather",
+      "energy": "Energy"
     },
     "tile": {
       "device": "Device",
@@ -16482,6 +16483,11 @@
         "weather": {
           "title": "Weather",
           "description": "The weather now, the next rain and the next hours"
+        },
+        "energy": {
+          "title": "Energy",
+          "description": "What the sun gives, and what the grid, the house and the battery do now",
+          "pick": "Which energy system?"
         }
       },
       "settings": {
@@ -16911,6 +16917,11 @@
       "placesUnread": "The places could not be read.",
       "notSeen": "A place you cannot see",
       "kept": "The place already chosen"
+    },
+    "energy": {
+      "produced": "{{kwh}} kWh produced today",
+      "imported": "{{kwh}} kWh from the grid today",
+      "nothing": "This system reports no part yet"
     }
   },
   "apps": {
