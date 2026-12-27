@@ -7,6 +7,10 @@ import {
   LARGE_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-large'
 import {
+  READING_STATUS,
+  READING_TILES,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-readings'
+import {
   detailOf,
   garageDetail,
   lampDetail,
@@ -14,6 +18,11 @@ import {
   lockDetail,
   offlineDetail,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/details'
+import {
+  forecastAt,
+  PLACE_HOUSE,
+  PLACES,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/readings'
 import { camera } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/tiles'
 import brokerEn from '../../../../packages/addon-pipeline/i18n/en.json'
 import brokerIt from '../../../../packages/addon-pipeline/i18n/it.json'
@@ -47,24 +56,81 @@ const series = {
   source: 'cap',
 }
 
-function dayOf({ from, to }: ReadManyInput) {
-  const count = Math.floor((to - from) / STEP_MS)
-  const points = Array.from({ length: count }, (_, i) => {
-    const t = from + i * STEP_MS
-    const v = degrees(t)
-    return { t, count: 1, min: v, max: v, mean: v, twMean: v, last: v }
-  })
-  return { resolution: 'raw', series: [{ scope: '', points, before: null }] }
+const HOUR_MS = 3_600_000
+
+/** A bathroom: a shower in the middle of the day. */
+const damp = (t: number, from: number): number =>
+  50 + 28 * Math.exp(-(((t - from) / HOUR_MS - 12) ** 2) / 9)
+
+/** What the sensors of the large readings measure (`?dashboards=readings`). */
+const DAMP = new Set([171, 179])
+const percent = {
+  ...series,
+  key: 'cap:humidity-sensor.humidity',
+  unit: '%',
+  displayName: 'Humidity',
+}
+/** Measured now and then, and not at all for some hours: no value is held in between. */
+const measured = { ...percent, key: 'addon:demo/humidity', source: 'addon' }
+
+function listSeries({ deviceId }: { readonly deviceId: number }): unknown {
+  return failedAs() ?? [deviceId === 179 ? measured : DAMP.has(deviceId) ? percent : series]
 }
 
-/** `?status=denied|failed|pending`: the hub does not say what an alarm or a player reports. */
-function statusOf({ deviceId }: { readonly deviceId: number }) {
+/** `?status=denied|failed|pending`: what the hub answers in place of a state, a day or a forecast. */
+function failedAs(): object | null {
   const wanted = new URLSearchParams(window.location.search).get('status')
   if (wanted === 'pending') return { __hang: true }
   if (wanted === 'failed') return { __error: 'no answer' }
   if (wanted === 'denied') return { __error: 'not for this person', __code: 'FORBIDDEN' }
-  return LARGE_STATUS.get(deviceId) ?? null
+  return null
 }
+
+interface ReadDayInput extends ReadManyInput {
+  readonly deviceId: number
+}
+
+function readDay(input: ReadDayInput): unknown {
+  const { deviceId, from } = input
+  if (!DAMP.has(deviceId)) return dayOf(input)
+  const isMissing = (t: number): boolean =>
+    deviceId === 179 && t > from + 14 * HOUR_MS && t < from + 18 * HOUR_MS
+  const valueAt = (t: number): number | null => (isMissing(t) ? null : damp(t, from))
+  // A measured series comes in buckets of five minutes: a missing one is a hole.
+  return deviceId === 179
+    ? { ...dayOf(input, valueAt, 5 * 60_000), resolution: '5m' }
+    : dayOf(input, valueAt)
+}
+
+/** The home, a house whose forecast is old, a place of somebody else and one that was removed. */
+function forecast({ placeId }: { readonly placeId: string }): unknown {
+  const failed = failedAs()
+  if (failed) return failed
+  if (placeId === 'p-lake') return { ...forecastAt(Date.now(), PLACE_HOUSE), ageMs: 8 * HOUR_MS }
+  if (placeId === 'p-gone') return { state: 'place-removed' }
+  if (placeId === 'p-other') {
+    return { state: 'unavailable', reason: 'place-not-found', refreshFailure: null }
+  }
+  return forecastAt(Date.now())
+}
+
+function dayOf(
+  { from, to }: ReadManyInput,
+  valueAt: (t: number) => number | null = degrees,
+  stepMs = STEP_MS,
+) {
+  const count = Math.floor((to - from) / stepMs)
+  const points = Array.from({ length: count }, (_, i) => {
+    const t = from + i * stepMs
+    const v = valueAt(t)
+    return v === null ? null : { t, count: 1, min: v, max: v, mean: v, twMean: v, last: v }
+  }).filter((point) => point !== null)
+  return { resolution: 'raw', series: [{ scope: '', points, before: null }] }
+}
+
+/** What only the state of a capability says. */
+const statusOf = ({ deviceId }: { readonly deviceId: number }): unknown =>
+  failedAs() ?? LARGE_STATUS.get(deviceId) ?? READING_STATUS.get(deviceId) ?? null
 
 interface SearchInput {
   readonly ids?: readonly number[]
@@ -271,7 +337,7 @@ const DETAILS = new Map([
 
 const TILES = new Map([
   ...DEMO_TILES,
-  ...LARGE_TILES.map((tile) => [tile.authority, tile] as const),
+  ...[...LARGE_TILES, ...READING_TILES].map((tile) => [tile.authority, tile] as const),
 ])
 
 /** The automatic widgets were answered once (`?auto=stale`). */
@@ -308,7 +374,7 @@ export default defineFixtures({
     'turnProvider.getTurnServers': [],
     'mut:deviceTiles.run': ran,
     'mut:deviceTiles.runControl': ran,
-    'deviceHistory.listSeries': [series],
+    'deviceHistory.listSeries': listSeries,
     'deviceTiles.getDetail': ({ deviceId }: { readonly deviceId: number }) => {
       if (deviceId === 120) return { __hang: true }
       if (deviceId === 121) return { __error: 'no answer' }
@@ -319,7 +385,11 @@ export default defineFixtures({
     },
     'alarmPanel.getStatus': statusOf,
     'mediaPlayer.getStatus': statusOf,
-    'deviceHistory.query': dayOf,
+    'battery.getStatus': statusOf,
+    'energySystem.getStatus': statusOf,
+    'weatherForecast.getForecast': forecast,
+    'weatherForecast.listPlaces': [...PLACES],
+    'deviceHistory.query': readDay,
     'deviceHistory.queryMany': (input: ReadManyInput) => ({
       results: [{ ok: true, result: dayOf(input) }],
     }),
