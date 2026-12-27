@@ -115,7 +115,9 @@ export async function cmdPreviewIcons(args: readonly string[]): Promise<void> {
     if (result.pngFile !== null) console.log(`PNG   ${result.pngFile}`)
     if (result.htmlFile !== null) console.log(`HTML  ${result.htmlFile}`)
     if (result.renderer.status === 'not-available') {
-      console.log(`No PNG: ${result.renderer.package} is not available. ${result.renderer.install}`)
+      console.log(
+        `No PNG: ${result.renderer.package} is not available. To add it: ${result.renderer.install}`,
+      )
     }
   }
   if (!result.ok) process.exitCode = 1
@@ -163,6 +165,7 @@ export function cmdInstallIcon(args: readonly string[]): void {
     if (result.ok) {
       console.log(values['dry-run'] === true ? '[dry-run] would write' : 'Wrote')
       for (const written of result.filesWritten) console.log(`  + ${written}`)
+      if (!result.connected) console.log('! the app does not use the icon yet: do the first step')
       console.log('\nNext:')
       for (const step of result.nextSteps) console.log(`  - ${step}`)
     } else {

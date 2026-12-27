@@ -8,7 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { CallToolResultSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { readSkill } from '@dominevo/develop'
-import { registerDevelopTools } from '../register.js'
+import { registerDevelopTools, type RegisterDevelopOptions } from '../register.js'
 
 const TOOLS = ['icon_kit', 'check_icon', 'preview_icons', 'install_icon']
 
@@ -17,9 +17,12 @@ afterEach(() => {
   for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
 })
 
-async function connect(): Promise<Client> {
+async function connect(annotationsFor?: RegisterDevelopOptions['annotationsFor']): Promise<Client> {
   const server = new McpServer({ name: 'test', version: '0.0.0' })
-  registerDevelopTools(server, { only: TOOLS })
+  registerDevelopTools(server, {
+    only: TOOLS,
+    ...(annotationsFor !== undefined ? { annotationsFor } : {}),
+  })
   const client = new Client({ name: 'test-client', version: '0.0.0' })
   const [a, b] = InMemoryTransport.createLinkedPair()
   await Promise.all([server.connect(a), client.connect(b)])
@@ -52,6 +55,14 @@ describe('the icon tools over MCP', () => {
     expect(tools.map((tool) => tool.name).toSorted()).toEqual(TOOLS.toSorted())
     const skill = readSkill('dominevo-icon')?.content ?? ''
     for (const name of TOOLS) expect(skill).toContain(`\`${name}\``)
+  })
+
+  it('marks the two that only read, and lets the host decide otherwise', async () => {
+    const { tools } = await (await connect()).listTools()
+    const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint === true)
+    expect(readOnly.map((tool) => tool.name).toSorted()).toEqual(['check_icon', 'icon_kit'])
+    const own = await (await connect(() => ({ title: 'Host' }))).listTools()
+    expect(own.tools.map((tool) => tool.annotations)).toEqual(TOOLS.map(() => ({ title: 'Host' })))
   })
 
   it('takes a drawing from the kit to the addon', async () => {

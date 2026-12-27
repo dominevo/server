@@ -10,7 +10,7 @@ The canonical PUBLIC text of this skill is `packages/develop/skills/dominevo-ico
 ## Repo notes
 
 - The pieces, palette and rules live in `packages/develop/src/icons/kit.ts` and nowhere else. Existing icon files keep their own copy; do not rewrite them for that.
-- `packages/develop/icons/` holds copies of the app icons for authors without a checkout. When you change or add an app icon, copy the file there and, for a new one, add it to `FAMILY_ICONS` (`packages/develop/src/icons/family.ts`) and to `packages/develop/src/icons/__tests__/icon-family.spec.ts`, which compares the bytes.
+- `packages/develop/icons/` holds copies of the app icons for authors without a checkout. When you change or add an app icon, copy the file there and, for a new one, add it to `FAMILY_ICONS` (`packages/develop/src/icons/family.ts`) and to `SOURCES` in `scripts/check-family-icon-copies.ts`, the guard that compares the bytes.
 - A system builtin serves assets only from `packages/system/assets/<addonId>/` (D1203): pass `asset: assets/<addonId>/app-icon.svg`.
 - The Cameras icon is built with the viewer; change it there.
 - `npx tsx scripts/check-addon-icons-shipped.ts` checks that a declared addon icon exists and ships.

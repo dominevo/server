@@ -1,7 +1,7 @@
 /**
  * The app icons that exist today, shipped with this package (`icons/`) because
- * an addon author has no checkout of the server. They are copies: the spec
- * `icon-family.spec.ts` fails when one stops matching the app's own file.
+ * an addon author has no checkout of the server. They are copies: the guard
+ * `scripts/check-family-icon-copies.ts` fails when one stops matching the app's own file.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'

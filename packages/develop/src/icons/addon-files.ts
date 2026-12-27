@@ -40,8 +40,14 @@ export function resolveInside(root: string, relative: string): string {
   return current
 }
 
+export interface FileEdit {
+  /** Relative to the addon, forward slashes. */
+  readonly path: string
+  readonly content: string
+}
+
 /** Writes through a new file and a rename, so a link put there meanwhile is replaced, not followed. */
-export function writeInside(root: string, relative: string, content: string): void {
+function writeInside(root: string, relative: string, content: string | Buffer): void {
   const target = resolveInside(root, relative)
   const directory = path.dirname(target)
   fs.mkdirSync(directory, { recursive: true })
@@ -49,11 +55,62 @@ export function writeInside(root: string, relative: string, content: string): vo
     throw new Error(`${path.dirname(relative)} leads outside the addon: refused`)
   }
   const temporary = path.join(directory, `.${path.basename(target)}.${randomUUID()}.tmp`)
+  const mode = fs.lstatSync(target, { throwIfNoEntry: false })?.mode
   try {
-    fs.writeFileSync(temporary, content, { encoding: 'utf8', flag: 'wx' })
+    fs.writeFileSync(temporary, content, { flag: 'wx' })
+    if (mode !== undefined) fs.chmodSync(temporary, mode & 0o777)
     fs.renameSync(temporary, target)
   } finally {
     fs.rmSync(temporary, { force: true })
+  }
+}
+
+/** The directories on the way to `relative` that do not exist yet, outermost first. */
+function missingDirectories(root: string, relative: string): readonly string[] {
+  const parts = relative.split('/').slice(0, -1)
+  return parts
+    .map((_part, index) => path.join(root, ...parts.slice(0, index + 1)))
+    .filter((directory) => !fs.existsSync(directory))
+}
+
+/**
+ * Writes every edit or none: when one fails, the files already written get their
+ * bytes back, new files and directories go away, and the failure is thrown.
+ */
+export function writeAllInside(root: string, edits: readonly FileEdit[]): void {
+  for (const edit of edits) resolveInside(root, edit.path)
+  const undo: (() => void)[] = []
+  try {
+    for (const edit of edits) {
+      const target = resolveInside(root, edit.path)
+      const before = fs.existsSync(target) ? fs.readFileSync(target) : null
+      for (const directory of missingDirectories(root, edit.path)) {
+        undo.push(() => {
+          if (fs.existsSync(directory)) fs.rmdirSync(directory)
+        })
+      }
+      writeInside(root, edit.path, edit.content)
+      undo.push(() => {
+        if (before === null) fs.rmSync(target, { force: true })
+        else writeInside(root, edit.path, before)
+      })
+    }
+  } catch (cause) {
+    const failures: unknown[] = []
+    for (const step of undo.toReversed()) {
+      try {
+        step()
+      } catch (failure) {
+        failures.push(failure)
+      }
+    }
+    if (failures.length === 0) throw cause
+    const paths = edits.map((edit) => edit.path).join(', ')
+    throw new AggregateError(
+      [cause, ...failures],
+      `the install failed and could not be undone completely: look at ${paths} in ${root}`,
+      { cause },
+    )
   }
 }
 

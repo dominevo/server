@@ -66,7 +66,7 @@ describe('preview_icons', () => {
     expect(result.renderer).toEqual({
       status: 'not-available',
       package: 'sharp',
-      install: 'npm install sharp@^0.35.2',
+      install: expect.stringContaining('npm install'),
       reason: "Cannot find package 'sharp'",
     })
     expect(result.pngFile).toBeNull()

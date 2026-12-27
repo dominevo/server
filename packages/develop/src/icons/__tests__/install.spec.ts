@@ -2,9 +2,9 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { installIcon, type InstallIconOptions } from '../install.js'
+import { writeAllInside } from '../addon-files.js'
+import { type InstallIconOptions, installIcon } from '../install.js'
 import { assembleIcon } from '../kit.js'
-import { parseIcon } from '../parse.js'
 
 const body = (x: number): string =>
   `<rect x="${x}" y="10" width="36" height="38" rx="6" fill="url(#dg)"/>`
@@ -13,8 +13,16 @@ const otherSvg = assembleIcon({ label: 'Sample', body: body(12) })
 
 const GLYPH = "icon: { kind: 'glyph', name: 'layout-dashboard' }"
 const IMAGE = "icon: { kind: 'image', asset: 'assets/app-icon.svg' }"
-const appSource = (icon: string): string =>
-  `import type { AppDeclaration } from '@dominevo/types'\nexport const app: AppDeclaration = {\n  id: 'a',\n  ${icon},\n}\n`
+/** An app declaration the way the scaffold writes it, with one icon line. */
+const appSource = (icon: string): string => `import type { AppDeclaration } from '@dominevo/types'
+export const app: AppDeclaration = {
+  id: 'a',
+  label: { key: 'apps.a', fallback: 'A' },
+  ${icon},
+  entry: { kind: 'native', route: '/a' },
+  reach: { kind: 'hub' },
+}
+`
 
 const made: string[] = []
 afterEach(() => {
@@ -71,13 +79,51 @@ describe('install_icon into the manifest', () => {
     const dir = makeAddon()
     const result = install(dir)
     expect(result).toMatchObject({ ok: true, filesWritten: ['assets/icon.svg', 'package.json'] })
-    expect(parseIcon(read(dir, 'assets/icon.svg'))).toEqual(parseIcon(svg))
     expect(manifestOf(dir)).toEqual({
       name: 'addon-a',
       files: ['dist', 'assets'],
       dominevo: { addons: [{ id: 'a', custom: 'kept', icon: 'assets/icon.svg' }] },
       after: 'kept',
     })
+  })
+
+  it('writes the icon as it was read, not the bytes it was given', () => {
+    const dir = makeAddon()
+    const spaced = svg.replace('<rect x="14"', "<rect   x = '14'\n ").replaceAll('/>', '  />\n')
+    install(dir, { svg: `\n  ${spaced}\n\n` })
+    const label = 'role="img" aria-label="Sample"'
+    const ring = 'cx="32" cy="44" rx="27" ry="7.8" class="o" stroke="#57534e" stroke-width="3.4"'
+    expect(read(dir, 'assets/icon.svg')).toBe(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" ${label}>` +
+        '<style>.o{stroke:#57534e}.of{fill:#57534e}@media (prefers-color-scheme:dark){.o{stroke:#a8a29e}.of{fill:#a8a29e}}</style>' +
+        '<defs><linearGradient id="dg" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#f59e42"/><stop offset="1" stop-color="#e67e22"/></linearGradient></defs>' +
+        `<g transform="translate(32 32) scale(.94) translate(-32 -31)"><ellipse ${ring} transform="rotate(-14 32 44)"/>` +
+        '<rect x="14" y="10" width="36" height="38" rx="6" fill="url(#dg)"/>' +
+        '<clipPath id="front"><rect x="0" y="44" width="64" height="40"/></clipPath>' +
+        `<g transform="rotate(-14 32 44)"><ellipse ${ring} clip-path="url(#front)"/></g>` +
+        '<circle cx="58.2" cy="37.47" r="4.6" fill="#f59e42" stroke="#292524" stroke-width="2"/></g></svg>\n',
+    )
+  })
+
+  const MANIFEST = { name: 'addon-a', dominevo: { addons: [{ id: 'a' }] } }
+  const EDITED = { name: 'addon-a', dominevo: { addons: [{ id: 'a', icon: 'assets/icon.svg' }] } }
+  it.each([
+    ['two spaces, LF, a final newline', '  ', '\n', '\n', ''],
+    ['tabs, CRLF, a BOM', '\t', '\r\n', '\r\n', '\uFEFF'],
+    ['four spaces, no final newline', '    ', '\n', '', ''],
+  ])('keeps the format of package.json: %s', (_name, indent, eol, end, bom) => {
+    const print = (value: unknown): string =>
+      bom + JSON.stringify(value, null, indent).replaceAll('\n', eol) + end
+    const dir = makeAddon()
+    fs.writeFileSync(path.join(dir, 'package.json'), print(MANIFEST))
+    install(dir)
+    expect(read(dir, 'package.json')).toBe(print(EDITED))
+  })
+
+  it('says that package.json cannot be read, not that this is no addon', () => {
+    const dir = makeAddon()
+    fs.writeFileSync(path.join(dir, 'package.json'), '{ "name": ')
+    expect(() => install(dir)).toThrow(/package\.json is not valid JSON/)
   })
 
   it('leaves `files` alone when it already covers the asset', () => {
@@ -124,11 +170,46 @@ describe('install_icon into the app declaration', () => {
     expect(install(makeAddon(), { target: 'app' }).nextSteps[0]).toContain(IMAGE)
   })
 
-  it('does not take another kind of icon for the app icon', () => {
-    const text = `const row = { ${GLYPH} }\n`
+  it.each([
+    ['a menu row in a file that knows AppDeclaration', `const row = { id: 'r', ${GLYPH} }`],
+    ['a commented-out declaration', `/*\n${appSource(GLYPH)}*/`],
+    [
+      'a declaration another object spreads and overrides',
+      `${appSource(GLYPH)}const b = { ...app, ${GLYPH} }`,
+    ],
+    ['a declaration in a string', `const sample = \`\n${appSource(GLYPH)}\``],
+  ])('leaves %s alone and gives the step', (_name, code) => {
+    const text = `// AppDeclaration\n${code}\n`
     const dir = makeAddon({ sources: { 'src/row.ts': text } })
-    install(dir, { target: 'app' })
+    const result = install(dir, { target: 'app' })
     expect(read(dir, 'src/row.ts')).toBe(text)
+    expect(result).toMatchObject({ ok: true, connected: false })
+    expect(result.nextSteps[0]).toContain(IMAGE)
+  })
+
+  it('edits the declaration, not the same icon in a comment above it', () => {
+    const comment = `// was: ${GLYPH}\n`
+    const dir = makeAddon({ sources: { 'src/app.ts': comment + appSource(GLYPH) } })
+    expect(install(dir, { target: 'app' }).connected).toBe(true)
+    expect(read(dir, 'src/app.ts')).toBe(comment + appSource(IMAGE))
+  })
+
+  it.each([
+    ['an icon that is not a plain literal', 'icon: pickIcon()'],
+    ['an icon with a computed part', "icon: { kind: 'image', asset: ICON }"],
+  ])('leaves %s to the author', (_name, icon) => {
+    const dir = makeAddon({ sources: { 'src/app.ts': appSource(icon) } })
+    const result = install(dir, { target: 'app', overwrite: true })
+    expect(read(dir, 'src/app.ts')).toBe(appSource(icon))
+    expect(result.connected).toBe(false)
+    expect(result.nextSteps[0]).toMatch(/src\/app\.ts.*asset/)
+  })
+
+  it('does not guess when a source that mentions apps cannot be read', () => {
+    const broken = `${appSource(GLYPH)}const = 1\n`
+    const dir = makeAddon({ sources: { 'src/app.ts': appSource(GLYPH), 'src/b.ts': broken } })
+    expect(install(dir, { target: 'app' })).toMatchObject({ ok: true, connected: false })
+    expect(read(dir, 'src/app.ts')).toBe(appSource(GLYPH))
   })
 })
 
@@ -161,7 +242,43 @@ describe('install_icon never replaces an icon unasked', () => {
   })
 })
 
+describe('install_icon undoes a half-done install', () => {
+  // root ignores directory permissions, so there is no failure to undo.
+  it.skipIf(process.getuid?.() === 0)('puts back what it wrote when a later file fails', () => {
+    const dir = makeAddon({ sources: { 'src/app.ts': appSource(GLYPH) } })
+    const before = snapshot(dir)
+    fs.chmodSync(path.join(dir, 'src'), 0o500)
+    try {
+      expect(() => install(dir, { target: 'app' })).toThrow(/EACCES/)
+    } finally {
+      fs.chmodSync(path.join(dir, 'src'), 0o700)
+    }
+    expect(snapshot(dir)).toEqual(before)
+    expect(fs.existsSync(path.join(dir, 'assets'))).toBe(false)
+  })
+
+  it('refuses a root that is itself a link, after the folder exists too', () => {
+    const outside = tmp()
+    const link = path.join(tmp(), 'link')
+    fs.symlinkSync(outside, link)
+    expect(() => writeAllInside(link, [{ path: 'assets/icon.svg', content: 'x' }])).toThrow(
+      /leads outside/,
+    )
+    expect(fs.readdirSync(outside)).toEqual([])
+  })
+})
+
 describe('install_icon stays inside the addon', () => {
+  it('refuses a package.json that is a link', () => {
+    const outside = path.join(tmp(), 'package.json')
+    const dir = makeAddon()
+    fs.renameSync(path.join(dir, 'package.json'), outside)
+    fs.symlinkSync(outside, path.join(dir, 'package.json'))
+    const before = fs.readFileSync(outside, 'utf8')
+    expect(() => install(dir)).toThrow(/package\.json is a symbolic link/)
+    expect(fs.readFileSync(outside, 'utf8')).toBe(before)
+  })
+
   it.each([
     '../icon.svg',
     'assets/../../icon.svg',

@@ -269,10 +269,9 @@ run_stage testLoadGuards LOAD_GUARDS_RESULT "test-load guards" \
     && npx tsx scripts/check-decision-ids-unique.ts'
 
 # D28 barrel guards, source half (CI: "Runner and addon barrel guards"; the list
-# is scripts/ci/run-barrel-guards.sh, shared with ci.yml). ~1 s.
-if [[ -n "$TC_DIRS" ]]; then
-  run_stage barrelGuards GUARDS_RESULT "barrel guards (source)" scripts/ci/run-barrel-guards.sh source
-fi
+# is scripts/ci/run-barrel-guards.sh, shared with ci.yml). ~1 s. Not tied to
+# TC_DIRS: the app icon guard (D1299) judges files that affect no project.
+run_stage barrelGuards GUARDS_RESULT "barrel guards (source)" scripts/ci/run-barrel-guards.sh source
 
 # Generated files drifted from the caps: opt-in, it rebuilds the framework dist.
 if [[ -n "$TC_DIRS" && "${VERIFY_CODEGEN_CHECK:-}" == "1" ]]; then

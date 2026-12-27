@@ -3,11 +3,12 @@
  * has it already, through `@dominevo/server`; a bare install of this package does
  * not, and then a preview is the HTML sheet alone.
  */
+import { fileURLToPath } from 'node:url'
 import { contrastRatio, hexToRgb } from './contrast.js'
 import { MIN_COLOUR_CONTRAST } from './check.js'
+import { rendererInstallHint } from './render-install.js'
 
 export const RENDERER_PACKAGE = 'sharp'
-export const RENDERER_INSTALL = 'npm install sharp@^0.35.2'
 
 type SharpFactory = typeof import('sharp')['default']
 export type RendererImport = () => Promise<{ readonly default: SharpFactory }>
@@ -73,7 +74,7 @@ export async function loadIconRenderer(
     return {
       status: 'not-available',
       package: RENDERER_PACKAGE,
-      install: RENDERER_INSTALL,
+      install: rendererInstallHint(fileURLToPath(import.meta.url)),
       reason: cause instanceof Error ? (cause.message.split('\n')[0] ?? '') : 'it did not load',
     }
   }

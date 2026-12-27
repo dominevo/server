@@ -1,34 +1,9 @@
-import * as fs from 'node:fs'
-import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkIcon } from '../check.js'
 import { FAMILY_ICONS, readFamilyIcon } from '../family.js'
 import { assembleIcon, BODY_PLACEHOLDER, iconKit } from '../kit.js'
 
-const PACKAGES = path.resolve(import.meta.dirname, '../../../..')
-
-/** The file each app really serves; `packages/develop/icons` holds copies for authors without a checkout. */
-const SOURCES: Readonly<Record<string, string>> = {
-  cameras: 'addon-pipeline-orchestrator/assets/viewer/app-icon.svg',
-  admin: 'addon-admin-ui/assets/app-icon.svg',
-  dashboards: 'addon-admin-ui/assets/dashboards-app-icon.svg',
-  media: 'addon-media-library/assets/app-icon.svg',
-  notifications: 'addon-post-analysis/assets/notifications-app-icon.svg',
-  'net-tools': 'addon-net-tools/assets/icon.svg',
-  chat: 'addon-ai/assets/chat-icon.svg',
-  calendar: 'system/assets/calendars/app-icon.svg',
-  intercom: 'system/assets/provider-personal-devices/app-icon.svg',
-}
-
 describe('the family icons shipped with the package', () => {
-  it('names a source for every icon, and no other', () => {
-    expect(FAMILY_ICONS.map((icon) => icon.id).toSorted()).toEqual(Object.keys(SOURCES).toSorted())
-  })
-
-  it.each(Object.entries(SOURCES))('%s is the icon the app serves (copy it again)', (id, file) => {
-    expect(readFamilyIcon(id)).toBe(fs.readFileSync(path.join(PACKAGES, file), 'utf8'))
-  })
-
   it.each(FAMILY_ICONS.map((icon) => icon.id))('%s passes the rules we ask of a new icon', (id) => {
     expect(checkIcon(readFamilyIcon(id)).findings.filter((f) => f.level === 'error')).toEqual([])
   })

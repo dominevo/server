@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# The D28 barrel guards of CI's `guards` lane: the ONE list, called by
+# The source and dist guards of CI's `guards` lane, mostly D28 barrels: the ONE list, called by
 # .github/workflows/ci.yml and by scripts/ci/verify-push.sh so the two cannot
 # diverge (planning#379: a value import from the @dominevo/types barrel in
 # packages/system passed verify:push and went red in CI).
 #
 #   source  no bare '@dominevo/types' VALUE import reachable from the
 #           addon-runner / addon-utils, and the generated device-local-state
-#           cap-name table imports no schema (D1074) (pure source scans, ~1 s)
+#           cap-name table imports no schema (D1074); the app icons shipped with
+#           @dominevo/develop equal the apps' own (D1299) (pure source scans, ~1 s)
 #   dist    the BUILT addon-runner and addon-utils carry no schema barrel
 #           (reads packages/system/dist: build it first, ~2 s), and the built
 #           types root and /addon share one copy of each process-wide state module
@@ -22,6 +23,8 @@ if [[ "$MODE" == "source" || "$MODE" == "all" ]]; then
   npx tsx scripts/check-runner-barrel-free.ts || RC=1
   echo "guards: the generated device-local-state table is schema-free (D1074)"
   npx tsx scripts/check-device-local-state-schema-free.ts || RC=1
+  echo "guards: the shipped app icons are the ones the apps serve (D1299)"
+  npx tsx scripts/check-family-icon-copies.ts || RC=1
 fi
 if [[ "$MODE" == "dist" || "$MODE" == "all" ]]; then
   echo "guards: runner dist is barrel-free (D28)"

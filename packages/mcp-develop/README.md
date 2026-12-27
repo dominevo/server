@@ -29,10 +29,17 @@ procedure is in the `dominevo-icon` skill (`get_skill dominevo-icon`).
 | `icon_kit` | nothing | Rules, palette, reusable pieces, a skeleton, and the existing app icons as examples |
 | `check_icon` | nothing | Content allow-list, bounds, contrast, line width, and the family rules (`look: brand` leaves those out) |
 | `preview_icons` | a temporary directory | The proposals next to the existing icons, light and dark, 112 and 40 px; returned as an image |
-| `install_icon` | **the addon directory you name** | Saves the icon under `assets/` and points the app or the manifest entry at it; never replaces one without `overwrite: true` |
+| `install_icon` | **the addon directory you name** | Saves the icon under `assets/` and points the app or the manifest entry at it, or says which line to write (`connected: false`); never replaces one without `overwrite: true` |
 
 The image needs `sharp`, an optional peer of `@dominevo/develop`. Without it
-`preview_icons` says what to install and still writes an HTML sheet.
+`preview_icons` still writes an HTML sheet and says how to add it. Installing
+`sharp` in your own project does not help: it must be where the server runs from.
+
+| The server runs from | Add the renderer with |
+| --- | --- |
+| `npx` | a second `-p`: `claude mcp add dominevo -- npx -y -p dominevo -p sharp@^0.35.2 dominevo mcp --toolsets develop` |
+| a global CLI | `npm install -g sharp@^0.35.2`, with the same `--prefix` as the CLI |
+| a checkout of the server | `npm install` in the checkout |
 
 ## Analysis tools
 

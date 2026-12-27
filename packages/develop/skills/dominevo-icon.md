@@ -83,8 +83,11 @@ The checks do not see whether an icon is good. On the sheet, ask:
 40 px: make the body larger, or give it more filled area.
 
 **The PNG needs `sharp`**, an optional dependency. When `renderer.status` is
-`not-available`, the answer names what to install and the HTML sheet (`htmlFile`)
-holds the same drawing: open it in a browser.
+`not-available`, the HTML sheet (`htmlFile`) holds the same drawing: open it in a
+browser. `renderer.install` says how to add it, and it depends on how the tool runs:
+`npx` needs a second package (`npx -y -p dominevo -p sharp@^0.35.2 dominevo …`), a
+global CLI needs `sharp` installed globally too, a checkout needs `npm install`.
+Installing `sharp` in the addon's own folder changes nothing.
 
 ## 5. What an SVG may contain
 
@@ -99,13 +102,18 @@ again from what was read, so its spacing can differ from yours.
 
 | `target` | Writes | And sets |
 | --- | --- | --- |
-| `app` | `assets/app-icon.svg` | `icon: { kind: 'image', asset }` in the one `app-source` declaration under `src/`; with none or several it says which line to write by hand |
+| `app` | `assets/app-icon.svg` | `icon: { kind: 'image', asset }` in the one app declaration under `src/`, when that icon is a plain literal |
 | `addon` | `assets/icon.svg` | `icon` of the entry in `dominevo.addons[]` (`addonId` when there are several) |
+
+**Read `connected` in the answer.** `false` means the file was saved but the app does
+not use it yet: no declaration was found, or several, or an icon that is computed.
+The first of `nextSteps` is the line to write; write it yourself.
 
 Both add `assets` to the package's `files` when it is missing: npm would leave the
 icon out otherwise. An existing icon, file or setting, stays unless `overwrite` is
 given; ask the person first. Nothing is written outside the addon's directory, and
-a symbolic link on the way is refused.
+a symbolic link on the way is refused. If a write fails, what was already written is
+put back.
 
 Then build and deploy the addon (`dominevo-addon`) and look at the icon in the app
 list, light and dark.
@@ -117,6 +125,6 @@ ICON DONE — <app or addon>, look <family | brand>
 ideas:      <the three ideas; the one the person chose>
 check:      <check_icon: 0 errors; each warning and why it stays>
 sheet:      <path; what you saw at 40 px, light and dark>
-installed:  <files written>
+installed:  <files written; connected: true, or the line you wrote by hand>
 seen:       <the app list in both themes | not deployed>
 ```

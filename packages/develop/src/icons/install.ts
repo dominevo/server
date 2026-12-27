@@ -1,9 +1,11 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { ValidationFinding } from '../types.js'
-import { asRecord, readJsonFile } from '../workspace.js'
-import { isIconAssetPath, listSources, resolveInside, writeInside } from './addon-files.js'
+import { asRecord } from '../workspace.js'
+import { type FileEdit, isIconAssetPath, resolveInside, writeAllInside } from './addon-files.js'
+import { findAppIcon } from './app-declaration.js'
 import { checkParsedIcon } from './check.js'
+import { type PackageJson, readPackageJson } from './package-json.js'
 import { parseIcon } from './parse.js'
 import { printIcon } from './print.js'
 import type { IconLook } from './types.js'
@@ -38,6 +40,8 @@ export interface InstallIconOptions {
 
 export interface InstallIconResult {
   readonly ok: boolean
+  /** The addon now uses the icon. False: the first of `nextSteps` is the line to write by hand. */
+  readonly connected: boolean
   readonly asset: string
   /** The check of the SVG, and the reason when nothing was written. */
   readonly findings: readonly ValidationFinding[]
@@ -46,26 +50,15 @@ export interface InstallIconResult {
   readonly nextSteps: readonly string[]
 }
 
-interface FileEdit {
-  readonly path: string
-  readonly content: string
-}
-
 /** A change to the addon, or why it cannot be made without `overwrite`. */
 type Plan =
   | {
       readonly kind: 'edits'
       readonly edits: readonly FileEdit[]
-      readonly steps: readonly string[]
+      /** What is left for the author before the addon uses the icon. */
+      readonly byHand?: string
     }
   | { readonly kind: 'refused'; readonly code: string; readonly message: string }
-
-const APP_ICON_LITERAL = /\bicon:\s*\{\s*kind:\s*'(glyph|image)'[^{}]*\}/g
-const APP_SOURCE_MARK = /\bAppDeclaration\b|app-source/
-
-function printJson(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`
-}
 
 /** npm drops the asset unless `files` covers it; no `files` list ships everything. */
 function withAssetShipped(
@@ -84,7 +77,7 @@ function withAssetShipped(
 }
 
 function planAddonIcon(
-  manifest: Readonly<Record<string, unknown>>,
+  { manifest, print }: PackageJson,
   asset: string,
   options: InstallIconOptions,
 ): Plan {
@@ -108,76 +101,69 @@ function planAddonIcon(
     return record?.['id'] === id ? { ...record, icon: asset } : entry
   })
   const edited = withAssetShipped({ ...manifest, dominevo: { ...dominevo, addons: next } }, asset)
-  return { kind: 'edits', edits: [{ path: 'package.json', content: printJson(edited) }], steps: [] }
+  return { kind: 'edits', edits: [{ path: 'package.json', content: print(edited) }] }
 }
 
 function planAppIcon(
   root: string,
-  manifest: Readonly<Record<string, unknown>>,
+  { manifest, print }: PackageJson,
   asset: string,
   options: InstallIconOptions,
 ): Plan {
   const shipped = withAssetShipped(manifest, asset)
   const manifestEdits =
-    shipped === manifest ? [] : [{ path: 'package.json', content: printJson(shipped) }]
-  const literal = `icon: { kind: 'image', asset: '${asset}' }`
+    shipped === manifest ? [] : [{ path: 'package.json', content: print(shipped) }]
+  const value = `{ kind: 'image', asset: '${asset}' }`
 
-  const found = listSources(root).flatMap((file) => {
-    const text = fs.readFileSync(path.join(root, file), 'utf8')
-    if (!APP_SOURCE_MARK.test(text)) return []
-    return [...text.matchAll(APP_ICON_LITERAL)].map((match) => ({ file, text, match }))
-  })
-  const only = found.length === 1 ? found[0] : undefined
-  if (!only) {
-    const where =
-      found.length === 0
-        ? 'no app icon literal was found under src'
-        : `several app icons were found (${[...new Set(found.map((f) => f.file))].join(', ')})`
-    return { kind: 'edits', edits: manifestEdits, steps: [`${where}: set ${literal} by hand`] }
+  const search = findAppIcon(root)
+  if (search.kind === 'by-hand') {
+    const byHand = `${search.reason}: set icon: ${value} by hand`
+    return { kind: 'edits', edits: manifestEdits, byHand }
   }
-
-  const [written, kind] = only.match
-  if (written.includes(`'${asset}'`)) return { kind: 'edits', edits: manifestEdits, steps: [] }
-  if (kind === 'image' && options.overwrite !== true) {
+  const { icon } = search
+  if (icon.kind === 'image' && icon.asset === asset) return { kind: 'edits', edits: manifestEdits }
+  if (icon.kind === 'image' && options.overwrite !== true) {
     return {
       kind: 'refused',
       code: 'icon-exists',
-      message: `${only.file} already has an image icon: pass overwrite to replace it`,
+      message: `${icon.file} already has an image icon: pass overwrite to replace it`,
     }
   }
-  const start = only.match.index
-  const content = only.text.slice(0, start) + literal + only.text.slice(start + written.length)
-  return { kind: 'edits', edits: [...manifestEdits, { path: only.file, content }], steps: [] }
+  const content = icon.text.slice(0, icon.start) + value + icon.text.slice(icon.end)
+  return { kind: 'edits', edits: [...manifestEdits, { path: icon.file, content }] }
 }
 
 function openAddon(addonDir: string): {
   readonly root: string
-  readonly manifest: Readonly<Record<string, unknown>>
+  readonly packageJson: PackageJson
 } {
   if (!path.isAbsolute(addonDir)) throw new Error('addonDir must be an absolute path')
   if (!fs.statSync(addonDir, { throwIfNoEntry: false })?.isDirectory()) {
     throw new Error(`not a directory: ${addonDir}`)
   }
   const root = fs.realpathSync(addonDir)
-  const manifest = readJsonFile(resolveInside(root, 'package.json'))
-  const addons = asRecord(manifest?.['dominevo'])?.['addons']
-  if (!manifest || !Array.isArray(addons) || addons.length === 0) {
+  const packageJson = readPackageJson(root)
+  const addons = asRecord(packageJson?.manifest['dominevo'])?.['addons']
+  if (!packageJson || !Array.isArray(addons) || addons.length === 0) {
     throw new Error(`${addonDir} is not an addon: its package.json has no dominevo.addons[]`)
   }
-  return { root, manifest }
+  return { root, packageJson }
 }
 
 /**
  * Checks the SVG, writes it into the addon and points the addon at it. Nothing
  * is written unless every part can be, and an existing icon stays without `overwrite`.
+ * When it is not certain which source line is the app's icon, the line to write
+ * comes back as a step and `connected` is false.
  */
 export function installIcon(options: InstallIconOptions): InstallIconResult {
   const asset = options.asset ?? DEFAULT_ASSET[options.target]
   if (!isIconAssetPath(asset)) throw new Error('asset must look like assets/<name>.svg')
-  const { root, manifest } = openAddon(options.addonDir)
+  const { root, packageJson } = openAddon(options.addonDir)
 
   const refused = (findings: readonly ValidationFinding[]): InstallIconResult => ({
     ok: false,
+    connected: false,
     asset,
     findings,
     filesWritten: [],
@@ -201,23 +187,23 @@ export function installIcon(options: InstallIconOptions): InstallIconResult {
 
   const plan =
     options.target === 'addon'
-      ? planAddonIcon(manifest, asset, options)
-      : planAppIcon(root, manifest, asset, options)
+      ? planAddonIcon(packageJson, asset, options)
+      : planAppIcon(root, packageJson, asset, options)
   if (plan.kind === 'refused') {
     return refused([{ level: 'error', code: plan.code, message: plan.message }])
   }
 
   const edits = [{ path: asset, content }, ...plan.edits]
-  // Every path is vetted before the first write, so a refusal leaves the addon as it was.
-  for (const edit of edits) resolveInside(root, edit.path)
-  if (options.dryRun !== true) for (const edit of edits) writeInside(root, edit.path, edit.content)
+  if (options.dryRun === true) for (const edit of edits) resolveInside(root, edit.path)
+  else writeAllInside(root, edits)
   return {
     ok: true,
+    connected: plan.byHand === undefined,
     asset,
     findings: check.findings,
     filesWritten: edits.map((edit) => edit.path),
     nextSteps: [
-      ...plan.steps,
+      ...(plan.byHand === undefined ? [] : [plan.byHand]),
       'Run the formatter of the repository, then build and deploy the addon',
       'Look at the icon in the app list, in the light and the dark theme',
     ],

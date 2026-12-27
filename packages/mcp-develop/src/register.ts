@@ -64,7 +64,7 @@ export interface RegisterDevelopOptions {
   readonly trackReview?: boolean
   /** The workspace the tools read; defaults to `DOMINEVO_WORKSPACE`, else the working directory's. */
   readonly workspaceRoot?: () => string
-  /** Annotation class for a tool name, when the host classifies its tools. */
+  /** Annotation class for a tool name, when the host classifies its tools; it wins over the tool's own. */
   readonly annotationsFor?: (name: string) => ToolAnnotations | undefined
 }
 
@@ -78,9 +78,10 @@ export function registerDevelopTools(
     description: string,
     schema: Args,
     cb: ToolCallback<Args>,
+    ownAnnotations?: ToolAnnotations,
   ): void => {
     if (options.only !== undefined && !options.only.includes(name)) return
-    const annotations = options.annotationsFor?.(name)
+    const annotations = options.annotationsFor?.(name) ?? ownAnnotations
     if (annotations === undefined) server.tool(name, description, schema, cb)
     else server.tool(name, description, schema, annotations, cb)
   }

@@ -2,6 +2,7 @@
 import * as fs from 'node:fs'
 import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js'
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   checkIcon,
@@ -19,7 +20,11 @@ export type RegisterTool = <Args extends ZodRawShapeCompat>(
   description: string,
   schema: Args,
   cb: ToolCallback<Args>,
+  /** Used when the host has no annotation of its own for the name. */
+  annotations?: ToolAnnotations,
 ) => void
+
+const READ_ONLY: ToolAnnotations = { readOnlyHint: true }
 
 const lookSchema = z
   .enum(ICON_LOOKS)
@@ -64,6 +69,7 @@ export function registerIconTools(reg: RegisterTool): void {
         ),
       ],
     }),
+    READ_ONLY,
   )
 
   reg(
@@ -71,11 +77,12 @@ export function registerIconTools(reg: RegisterTool): void {
     'Check an icon SVG: only allow-listed elements and attributes (no script, link, picture, text or entity), size, contrast on light and dark, line width, and the family rules (frame, palette, gradient, dark theme, ring). Writes nothing.',
     { svg: z.string(), look: lookSchema },
     async ({ svg, look }) => ({ content: [json(checkIcon(svg, look))] }),
+    READ_ONLY,
   )
 
   reg(
     'preview_icons',
-    'Draw your proposals next to the existing app icons, light and dark, at 112 and 40 px. Returns the sheet as an image and writes it as PNG and HTML in a temporary directory. Without the optional renderer it answers renderer.status `not-available` with what to install, and the HTML sheet is still written.',
+    'Draw your proposals next to the existing app icons, light and dark, at 112 and 40 px. Returns the sheet as an image and writes it as PNG and HTML in a temporary directory. Without the optional renderer it answers renderer.status `not-available` with how to add it for the way this server runs, and the HTML sheet is still written.',
     {
       proposals: z
         .array(z.object({ label: z.string(), svg: z.string() }))
@@ -98,7 +105,7 @@ export function registerIconTools(reg: RegisterTool): void {
 
   reg(
     'install_icon',
-    'WRITES into one addon directory: checks the SVG, saves it under assets/, and points the addon at it (target app: the icon of its app-source declaration; target addon: the manifest entry icon). Never replaces an existing icon without overwrite: true. Use dryRun: true first.',
+    'WRITES into one addon directory: checks the SVG, saves it under assets/, and points the addon at it (target app: the icon of its app-source declaration; target addon: the manifest entry icon). `connected: false` in the answer means the addon does not use the icon yet: the first next step is the line to write by hand. Never replaces an existing icon without overwrite: true. Use dryRun: true first.',
     {
       addonDir: z
         .string()

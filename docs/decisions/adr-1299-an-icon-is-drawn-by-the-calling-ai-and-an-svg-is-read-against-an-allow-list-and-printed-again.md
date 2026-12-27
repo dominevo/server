@@ -42,8 +42,9 @@ the tools print the tree again and never pass on the bytes they were given.
 
 The renderer is `sharp` as an OPTIONAL peer of `@dominevo/develop`. It is already
 in the lockfile, and a normal install of the `dominevo` CLI has it through
-`@dominevo/server`. Without it `preview_icons` answers `not-available`, names what
-to install, and still writes a self-contained HTML sheet.
+`@dominevo/server`. Without it `preview_icons` answers `not-available`, says how to
+add it for the way the tool is running (npx, a global install, a project, a
+checkout), and still writes a self-contained HTML sheet.
 
 The family's look is for Dominevo's own apps. An addon of an outside brand uses
 `look: brand`: the safety rules hold, the family's rules do not.
@@ -62,5 +63,9 @@ The family's look is for Dominevo's own apps. An addon of an outside brand uses
 
 `packages/develop/src/icons/__tests__/`: `parse.spec.ts` (every refusal and
 bound), `install.spec.ts` (paths, symbolic links, no silent replacement),
-`icon-family.spec.ts` (the copies match the apps' files, and every existing icon
-passes the rules).
+`icon-family.spec.ts` (every existing icon passes the rules).
+
+`scripts/check-family-icon-copies.ts` keeps the shipped copies equal to the apps'
+own files. It is in `scripts/ci/run-barrel-guards.sh`, which CI and `verify:push`
+run on every code change: a spec would not do, because an app icon does not make
+`develop` an affected project.
