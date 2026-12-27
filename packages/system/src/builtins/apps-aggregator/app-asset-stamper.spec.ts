@@ -61,6 +61,22 @@ describe('AppAssetStamper', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
+  it('an app with only a beta is stamped and is not called malformed', async () => {
+    const { made, warn } = stamper()
+    const beta = { native: 'dist/rn-app/beta/n.js', web: 'dist/rn-app/beta/web.js' }
+    const entry: AppEntry = {
+      kind: 'rn-plugin',
+      beta: { ...beta, hostApi: 1, version: '1.0.0+abc' },
+    }
+    const [out] = await made.stamp([info('demo', entry)])
+    expect(out).toEqual({
+      ...info('demo', entry),
+      assets: { [beta.native]: digest('a'), [beta.web]: digest('b') },
+    })
+    expect(AppInfoSchema.parse(out)).toEqual(out)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('a file that cannot be read is a missing key and touches no other app', async () => {
     const { made } = stamper({
       fileOf: (addonId, asset) => (addonId === 'bad' ? null : asset),
@@ -97,7 +113,11 @@ describe('AppAssetStamper', () => {
   it('a malformed entry costs only its own digests, logged once with the addon and the app', async () => {
     const { made, warn } = stamper()
     const good = info('good', PLUGIN)
-    for (const [index, broken] of ['{}', '{"entry":null}'].entries()) {
+    for (const [index, broken] of [
+      '{}',
+      '{"entry":null}',
+      '{"entry":{"kind":"rn-plugin"}}',
+    ].entries()) {
       const bad = info(`bad${index}`, PLUGIN)
       const { entry: _entry, ...rest } = bad.app
       const app: AppDeclaration = Object.assign(JSON.parse(broken), rest)

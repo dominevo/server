@@ -362,6 +362,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Who is asking is stated by the signed-in session
 - The interactions of a device show a command sent by an add-on as failed when it failed
 - After a start of the hub, the links between two devices are launched before every other automation, up to eight at a time; the hub first applies template changes that came with an update, waiting at most 20 seconds
+- The app list includes apps that only have a beta, and one incomplete app no longer makes the whole list fail.
 
 ### Removed
 

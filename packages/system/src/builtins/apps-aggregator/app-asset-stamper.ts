@@ -22,7 +22,10 @@ export interface AppAssetStamperDeps {
 export function assetPathsOf(entry: AppEntry): readonly string[] {
   if (entry.kind !== 'rn-plugin') return []
   const beta = entry.beta === undefined ? [] : [entry.beta.native, entry.beta.web]
-  return [...new Set([entry.native, entry.web, ...beta])]
+  const stable = 'native' in entry ? [entry.native, entry.web] : []
+  const paths = [...new Set([...stable, ...beta])]
+  if (paths.length === 0) throw new Error('the entry names no build')
+  return paths
 }
 
 /** Stable per cause, so the same failure reads the same on every list. */

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   AppDeclarationSchema,
   AppEntrySchema,
@@ -27,6 +27,14 @@ describe('AppEntrySchema', () => {
     expect(AppEntrySchema.safeParse(entry).success).toBe(true)
     expect(AppEntrySchema.safeParse({ ...entry, hostApi: 0 }).success).toBe(false)
     expect(AppEntrySchema.safeParse({ ...entry, web: '' }).success).toBe(false)
+  })
+  it('accepts an rn-plugin that has only a beta, and never half a stable build beside it', () => {
+    const beta = { native: 'dist/b/a.js', web: 'dist/b/b.js', hostApi: 1, version: '1+abc' }
+    expect(AppEntrySchema.parse({ kind: 'rn-plugin', beta })).toEqual({ kind: 'rn-plugin', beta })
+    expect(AppEntrySchema.safeParse({ kind: 'rn-plugin' }).success).toBe(false)
+    expect(AppEntrySchema.safeParse({ kind: 'rn-plugin', native: 'a.js', beta }).success).toBe(
+      false,
+    )
   })
   it('rejects an unknown kind and a web entry with an unknown auth', () => {
     expect(AppEntrySchema.safeParse({ kind: 'iframe', path: '/' }).success).toBe(false)

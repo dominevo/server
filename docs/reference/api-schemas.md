@@ -605,10 +605,8 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 
 ### `AppEntrySchema`
 
-- `{ kind: "native"; route: string }`
-- `{ kind: "web"; path: string; auth: "session-cookie" \| "handoff" }`
-- `{ kind: "addon-page"; pageId: string }`
-- `{ kind: "rn-plugin"; native: string; web: string; hostApi: number; version: string; nativeModules?: string[]; signature?: AppBuildSignatureSchema; beta?: AppBetaBuildSchema }`
+- `{ kind: "native"; route: string } \| { kind: "web"; path: string; auth: "session-cookie" \| "handoff" } \| { kind: "addon-page"; pageId: string } \| { native: string; web: string; hostApi: number; version: string; nativeModules?: string[]; signature?: AppBuildSignatureSchema; kind: "rn-plugin"; beta?: AppBetaBuildSchema }`
+- `{ kind: "rn-plugin"; beta: AppBetaBuildSchema }`
 
 ### `AppIconSchema`
 

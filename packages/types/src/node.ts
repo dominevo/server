@@ -260,3 +260,13 @@ export {
   DETECTION_ROW_GAP_MS,
   DetectionLoadWatch,
 } from './pipeline/detection-load.js'
+
+// The builds of a native app inside an addon's package, as its `app-source` entry.
+export type { AppBuildManifest } from './app-builds/app-builds.js'
+export {
+  APP_BETA_DIR,
+  APP_BUILD_MANIFEST,
+  APP_BUNDLE_FILES,
+  AppBuildManifestSchema,
+  readAppEntry,
+} from './app-builds/app-builds.js'

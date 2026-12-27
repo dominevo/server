@@ -1,4 +1,10 @@
-import type { AppDeclaration, AppInfo, AppNavSection, IAppSourceProvider } from '@dominevo/types'
+import type {
+  AppDeclaration,
+  AppEntry,
+  AppInfo,
+  AppNavSection,
+  IAppSourceProvider,
+} from '@dominevo/types'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 
 /** Per-source ceiling: one dead provider must not stall the shell's app list. */
@@ -65,13 +71,21 @@ function visibleNav(nav: readonly AppNavSection[], caller: AppsCaller): AppNavSe
   }))
 }
 
+/** Nothing upstream checks a declaration: `entry` may be missing whatever its type says. */
+function entryRank(entry: AppEntry | undefined): number {
+  if (entry === undefined || entry === null) return 3
+  if (entry.kind !== 'rn-plugin') return 1
+  return 'native' in entry ? 0 : 2
+}
+
 /**
  * Which declaration of one app id the list keeps when two addons declare it: a hub-served bundle
- * (`rn-plugin`) over any other entry, then the lower addon id. Never the load order.
+ * (`rn-plugin`) over any other entry, then the lower addon id. Never the load order. A bundle with
+ * only a beta comes after the entries everybody can open, and a declaration without an entry last.
  */
 function prefers(candidate: AppInfo, kept: AppInfo): boolean {
-  const rank = (info: AppInfo): number => (info.app.entry.kind === 'rn-plugin' ? 0 : 1)
-  if (rank(candidate) !== rank(kept)) return rank(candidate) < rank(kept)
+  const [rank, keptRank] = [entryRank(candidate.app.entry), entryRank(kept.app.entry)]
+  if (rank !== keptRank) return rank < keptRank
   return candidate.addonId < kept.addonId
 }
 
@@ -134,7 +148,7 @@ export async function aggregateApps(
       const info: AppInfo = {
         addonId: sourceId,
         ...(addonVersion !== undefined ? { addonVersion } : {}),
-        app: { ...app, nav: visibleNav(app.nav, caller) },
+        app: { ...app, nav: visibleNav(app.nav ?? [], caller) },
       }
       const kept = byAppId.get(app.id)
       if (kept === undefined || prefers(info, kept)) byAppId.set(app.id, info)

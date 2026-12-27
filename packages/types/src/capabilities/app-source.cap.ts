@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { NonEmptyString } from '../schema-parts.js'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { NonEmptyString } from '../schema-parts.js'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
  * `app-source` — collection cap: every addon that offers an app in the viewer
@@ -27,44 +27,55 @@ const AppNativeModulesSchema = z.array(NonEmptyString)
 export const AppBuildSignatureSchema = z.object({ keyId: NonEmptyString, value: NonEmptyString })
 export type AppBuildSignature = z.infer<typeof AppBuildSignatureSchema>
 
-/** A second build of the same app, for whoever turned beta on. Absent when it equals the stable one. */
-export const AppBetaBuildSchema = z.object({
+/** One build of an app a shell runs from a bundle the hub serves. */
+const AppBuildSchema = z.object({
+  /** Asset path of the bundle for iOS and Android, served at `/api/addon-assets/<addonId>/<path>`. */
   native: NonEmptyString,
+  /** Asset path of the bundle for the web viewer (same source; `react-native` maps to react-native-web). */
   web: NonEmptyString,
+  /** The host API the bundle was built against; the shell refuses a plugin newer than its own. */
   hostApi: z.number().int().min(1),
+  /** What a person reads, and the cache key where the hub gives no digest: a new value fetches it again. */
   version: NonEmptyString,
   nativeModules: AppNativeModulesSchema.optional(),
   signature: AppBuildSignatureSchema.optional(),
 })
+
+/** A second build of the same app, for whoever turned beta on. Absent when it equals the stable one. */
+export const AppBetaBuildSchema = AppBuildSchema
 export type AppBetaBuild = z.infer<typeof AppBetaBuildSchema>
 
+/**
+ * An app that has no stable build yet. Exact on purpose: half a stable build beside the beta is a
+ * mistake, not an app with only a beta. A shell that knows no beta drops this one app of the list.
+ */
+const BetaOnlyPluginEntrySchema = z.strictObject({
+  kind: z.literal('rn-plugin'),
+  beta: AppBetaBuildSchema,
+})
+
 /** How the shell opens the app. */
-export const AppEntrySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('native'), route: z.string() }),
-  z.object({
-    kind: z.literal('web'),
-    /** Hub-relative path; the shell prefixes the mount (D373). */
-    path: z.string(),
-    auth: z.enum(['session-cookie', 'handoff']),
-  }),
-  z.object({ kind: z.literal('addon-page'), pageId: z.string() }),
-  z.object({
-    kind: z.literal('rn-plugin'),
-    /** Asset path of the bundle for iOS and Android, served at `/api/addon-assets/<addonId>/<path>`. */
-    native: NonEmptyString,
-    /** Asset path of the bundle for the web viewer (same source; `react-native` maps to react-native-web). */
-    web: NonEmptyString,
-    /** The host API the bundle was built against; the shell refuses a plugin newer than its own. */
-    hostApi: z.number().int().min(1),
-    /** Cache key of the bundle on the device: a new value fetches it again. */
-    version: NonEmptyString,
-    nativeModules: AppNativeModulesSchema.optional(),
-    signature: AppBuildSignatureSchema.optional(),
-    /** The fields above are the stable build; the hub reads none of these three. */
-    beta: AppBetaBuildSchema.optional(),
-  }),
+export const AppEntrySchema = z.union([
+  z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('native'), route: z.string() }),
+    z.object({
+      kind: z.literal('web'),
+      /** Hub-relative path; the shell prefixes the mount (D373). */
+      path: z.string(),
+      auth: z.enum(['session-cookie', 'handoff']),
+    }),
+    z.object({ kind: z.literal('addon-page'), pageId: z.string() }),
+    AppBuildSchema.extend({
+      /** The fields beside `beta` are the stable build. */
+      kind: z.literal('rn-plugin'),
+      beta: AppBetaBuildSchema.optional(),
+    }),
+  ]),
+  BetaOnlyPluginEntrySchema,
 ])
 export type AppEntry = z.infer<typeof AppEntrySchema>
+/** An app a shell runs from a bundle, with a stable build, a beta, or both. */
+export type AppPluginEntry = Extract<AppEntry, { readonly kind: 'rn-plugin' }>
 
 /**
  * Where the app can be reached from. `lan-only` and `node` are interpreted by the

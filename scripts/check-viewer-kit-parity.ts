@@ -21,6 +21,10 @@
  *    value (the host exports no such value; a plugin importing it would get
  *    `undefined`).
  *
+ *  - the fields of one build of an app (`PluginBuildFiles` in the viewer's `app-catalog.ts`) are the
+ *    ones `AppBetaBuildSchema` declares, optional on both sides or on neither, and the shell reads
+ *    `beta`: the shell takes the app list as untyped input, so a renamed field is silently nothing.
+ *
  * It is a static parse of both files, never a type import of the viewer (that
  * would drag the React Native dependency tree into the guard).
  *
@@ -41,6 +45,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { AppBetaBuildSchema } from '@dominevo/types'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** `--viewer <dir>` or `DOMINEVO_VIEWER_DIR` points at another viewer checkout (a worktree has no submodule content). */
@@ -53,6 +58,7 @@ const VIEWER =
     : path.join(ROOT, 'viewer')
 const HOST_KIT = path.join(VIEWER, 'src/plugins/viewer-kit.ts')
 const HOST_REGISTRY = path.join(VIEWER, 'src/plugins/host-registry.ts')
+const HOST_CATALOG = path.join(VIEWER, 'src/apps/app-catalog.ts')
 const PACKAGE_DTS = path.join(ROOT, 'packages/viewer-kit/index.d.ts')
 
 export interface ParityFinding {
@@ -63,6 +69,7 @@ export interface ParityFinding {
     | 'duplicate'
     | 'host-api-value'
     | 'unparsed'
+    | 'app-build'
   readonly detail: string
 }
 
@@ -203,6 +210,46 @@ export function parityFindings(input: {
   return findings
 }
 
+/** Declared by the hub and not read by the shell yet. */
+const HUB_ONLY_BUILD_FIELDS: ReadonlySet<string> = new Set(['signature'])
+
+/** Field name → optional, of one build of an app as the hub declares it. */
+export function hubBuildFields(): ReadonlyMap<string, boolean> {
+  return new Map(
+    Object.entries(AppBetaBuildSchema.shape).map(([name, field]) => [
+      name,
+      field.safeParse(undefined).success,
+    ]),
+  )
+}
+
+/** The builds the shell reads (`app-catalog.ts`) against the ones the hub declares. */
+export function appBuildFindings(
+  catalogSource: string,
+  hub: ReadonlyMap<string, boolean> = hubBuildFields(),
+): ParityFinding[] {
+  const code = stripComments(catalogSource)
+  const body = /^export\s+interface\s+PluginBuildFiles\s*\{([^}]*)\}/m.exec(code)?.[1]
+  if (body === undefined)
+    return [{ kind: 'unparsed', detail: 'app-catalog.ts has no `interface PluginBuildFiles`' }]
+  const shell = new Map(
+    [...body.matchAll(/^\s*(?:readonly\s+)?(\w+)(\?)?:/gm)].map((m) => [m[1] ?? '', m[2] === '?']),
+  )
+  const findings: ParityFinding[] = []
+  const say = (detail: string): void => void findings.push({ kind: 'app-build', detail })
+  for (const [name, optional] of shell) {
+    const declared = hub.get(name)
+    if (declared === undefined) say(`${name}: read by the shell, not declared by the hub`)
+    else if (declared && !optional) say(`${name}: optional on the hub, required by the shell`)
+    else if (!declared && optional) say(`${name}: required on the hub, optional in the shell`)
+  }
+  for (const name of hub.keys())
+    if (!shell.has(name) && !HUB_ONLY_BUILD_FIELDS.has(name))
+      say(`${name}: declared by the hub, not read by the shell`)
+  if (!/\braw\.beta\b/.test(code)) say('beta: declared by the hub, not read by the shell')
+  return findings
+}
+
 /** A missing host fails when the run must have one (CI, or `--require-host`). */
 export function hostRequired(
   env: Readonly<Record<string, string | undefined>>,
@@ -215,16 +262,19 @@ export function hostRequired(
 
 function main(): void {
   const dts = readFileSync(PACKAGE_DTS, 'utf8')
-  const hostPresent = existsSync(HOST_KIT) && existsSync(HOST_REGISTRY)
+  const hostPresent = [HOST_KIT, HOST_REGISTRY, HOST_CATALOG].every((file) => existsSync(file))
   const findings = hostPresent
-    ? parityFindings({
-        kitSource: readFileSync(HOST_KIT, 'utf8'),
-        registrySource: readFileSync(HOST_REGISTRY, 'utf8'),
-        dts,
-      })
+    ? [
+        ...parityFindings({
+          kitSource: readFileSync(HOST_KIT, 'utf8'),
+          registrySource: readFileSync(HOST_REGISTRY, 'utf8'),
+          dts,
+        }),
+        ...appBuildFindings(readFileSync(HOST_CATALOG, 'utf8')),
+      ]
     : packageFindings(dts)
   if (findings.length > 0) {
-    console.error('check-viewer-kit-parity: packages/viewer-kit and the viewer host disagree:')
+    console.error('check-viewer-kit-parity: this repository and the viewer host disagree:')
     for (const f of findings) console.error(`  [${f.kind}] ${f.detail}`)
     process.exit(1)
   }

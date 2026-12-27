@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
 import type { AppDeclaration, IAppSourceProvider } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
 import { aggregateApps } from './aggregate-apps.js'
 
 function makeApp(id: string, over: Partial<AppDeclaration> = {}): AppDeclaration {
@@ -146,6 +146,19 @@ describe('aggregateApps', () => {
       }
     })
 
+    it('a bundle with only a beta does not take the place of an app everybody can open', async () => {
+      const beta = { native: 'n.js', web: 'w.js', hostApi: 1, version: '1.0.0+abc' }
+      const native = source('b', [makeApp('calendar')])
+      const betaOnly = source('a', [makeApp('calendar', { entry: { kind: 'rn-plugin', beta } })])
+      for (const sources of [
+        [native, betaOnly],
+        [betaOnly, native],
+      ]) {
+        const out = await aggregateApps(sources, { isAdmin: true }, makeLogger())
+        expect(out.map((i) => i.addonId)).toEqual(['b'])
+      }
+    })
+
     it('breaks a tie between two declarations of one kind by addon id, not by load order', async () => {
       const a = source('a-addon', [builtin])
       const b = source('b-addon', [builtin])
@@ -154,6 +167,24 @@ describe('aggregateApps', () => {
       expect(one.map((i) => i.addonId)).toEqual(['a-addon'])
       expect(two.map((i) => i.addonId)).toEqual(['a-addon'])
     })
+  })
+
+  it('a declaration without entry or nav costs no other app its place', async () => {
+    const { entry: _entry, nav: _nav, ...rest } = makeApp('calendar')
+    const broken: AppDeclaration = Object.assign(JSON.parse('{}'), rest)
+    const good = source('b', [makeApp('calendar'), makeApp('other')])
+    for (const sources of [
+      [source('a', [broken]), good],
+      [good, source('a', [broken])],
+    ]) {
+      const out = await aggregateApps(sources, { isAdmin: false }, makeLogger())
+      expect(out.map((i) => [i.addonId, i.app.id])).toEqual([
+        ['b', 'calendar'],
+        ['b', 'other'],
+      ])
+    }
+    const alone = await aggregateApps([source('a', [broken])], { isAdmin: false }, makeLogger())
+    expect(alone).toMatchObject([{ addonId: 'a', app: { id: 'calendar', nav: [] } }])
   })
 
   it('shows a person with no effective features no app at all', async () => {

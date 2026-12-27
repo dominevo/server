@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  appBuildFindings,
   hostApiOfPackage,
-  hostRequired,
   hostApiOfRegistry,
+  hostRequired,
   hostValueExports,
   packageFindings,
   packageValueExports,
@@ -118,6 +119,37 @@ describe('check-viewer-kit-parity', () => {
   })
 })
 
+describe('one build of an app, hub and shell', () => {
+  const shell = `
+export interface PluginBuildFiles {
+  readonly native: string
+  readonly web: string
+  readonly hostApi: number
+  readonly version: string
+  /** The host modules. */
+  readonly nativeModules?: readonly string[]
+}
+const beta = parseBuildFiles(raw.beta)
+`
+  const details = (source: string) => appBuildFindings(source).map((f) => f.detail)
+
+  it('agrees field by field', () => {
+    expect(details(shell)).toEqual([])
+  })
+  it('names a field one side renamed, a shell that requires what is optional, and one that reads no beta', () => {
+    expect(details(shell.replace('nativeModules', 'modules'))).toEqual([
+      expect.stringContaining('modules: read by the shell'),
+      expect.stringContaining('nativeModules: declared by the hub'),
+    ])
+    expect(details(shell.replace('nativeModules?', 'nativeModules'))).toEqual([
+      expect.stringContaining('required by the shell'),
+    ])
+    expect(details(shell.replace('raw.beta', 'raw.next'))).toEqual([
+      expect.stringContaining('beta:'),
+    ])
+  })
+})
+
 describe('check-viewer-kit-parity on the real files', () => {
   const root = path.resolve(import.meta.dirname, '..', '..')
   const dts = readFileSync(path.join(root, 'packages/viewer-kit/index.d.ts'), 'utf8')
@@ -128,6 +160,13 @@ describe('check-viewer-kit-parity on the real files', () => {
 
   const kit = path.join(root, 'viewer/src/plugins/viewer-kit.ts')
   const registry = path.join(root, 'viewer/src/plugins/host-registry.ts')
+  const catalog = path.join(root, 'viewer/src/apps/app-catalog.ts')
+  it.skipIf(!existsSync(catalog))(
+    'reads the builds the hub declares (submodule checked out)',
+    () => {
+      expect(appBuildFindings(readFileSync(catalog, 'utf8'))).toEqual([])
+    },
+  )
   it.skipIf(!existsSync(kit) || !existsSync(registry))(
     'agrees with the viewer host (submodule checked out)',
     () => {

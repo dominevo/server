@@ -47,6 +47,7 @@ export type {
   AppLabel,
   AppNavItem,
   AppNavSection,
+  AppPluginEntry,
   AppReach,
   AppRole,
   IAppSourceProvider,

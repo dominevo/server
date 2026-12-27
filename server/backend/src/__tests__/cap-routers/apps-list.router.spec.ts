@@ -4,15 +4,16 @@
  * declaration reaches the stamper and the client as the addon wrote it.
  */
 import {
-  AppDeclarationSchema,
   type AppAssetDigest,
   type AppDeclaration,
+  AppDeclarationSchema,
   type AppEntry,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { AppAssetStamper } from '../../../../../packages/system/src/builtins/apps-aggregator/app-asset-stamper.js'
 import { aggregateApps } from '../../../../../packages/system/src/builtins/apps-aggregator/aggregate-apps.js'
+import { AppAssetStamper } from '../../../../../packages/system/src/builtins/apps-aggregator/app-asset-stamper.js'
 import { buildMountedCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
+import { readBeforeTracks, readWithTracks } from './phone-app-readers.js'
 
 const STABLE = {
   kind: 'rn-plugin',
@@ -107,6 +108,53 @@ describe('apps.listApps: a native app entry arrives as declared', () => {
       'dist/rn-app/index.web.js': digest('a'),
       'dist/rn-app/beta/index.web.js': digest('b'),
     })
+  })
+})
+
+describe('apps.listApps as the phone reads it', () => {
+  const build = {
+    native: 'dist/rn-app/index.native.js',
+    web: 'dist/rn-app/index.web.js',
+    hostApi: 30,
+    version: '1.0.0+abc',
+  }
+  const beta = {
+    native: 'dist/rn-app/beta/index.native.js',
+    web: 'dist/rn-app/beta/index.web.js',
+    hostApi: 31,
+    version: '1.1.0+def',
+    nativeModules: ['react', 'react-native-volume-manager'],
+  }
+
+  it('both builds of an app arrive field by field', async () => {
+    const answer = await listed(FULL)
+    if (!answer.ok) throw new Error('refused')
+    expect(readWithTracks(answer.value)).toEqual([
+      {
+        id: 'demo',
+        stable: { ...build, nativeModules: ['expo-screen-orientation'] },
+        beta: {
+          ...beta,
+          version: '1.1.0-beta+def',
+          nativeModules: ['react-native-volume-manager'],
+        },
+      },
+    ])
+  })
+
+  it('an app with only a beta is listed with its digests; an older shell leaves out that app alone', async () => {
+    const answer = await listedApps([
+      declared('fresh', { kind: 'rn-plugin', beta }),
+      declared('good', STABLE),
+    ])
+    if (!answer.ok) throw new Error('refused')
+    expect(answer.value).toHaveProperty('0.assets', {
+      [beta.native]: digest('b'),
+      [beta.web]: digest('b'),
+    })
+    const good = { id: 'good', stable: build, beta: null }
+    expect(readWithTracks(answer.value)).toEqual([{ id: 'fresh', stable: null, beta }, good])
+    expect(readBeforeTracks(answer.value)).toEqual([good])
   })
 })
 
