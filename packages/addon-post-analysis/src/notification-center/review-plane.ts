@@ -52,16 +52,16 @@ export function reviewPathOf(deliveryRef: string): string {
 
 /**
  * The field a push names the review of `row` by, never both. An app from before `reviewCount` reads
- * `review` alone and cannot draw a set with no frame or no box, so it is not told of one.
+ * `review` alone and cannot draw a set with no frame or no box, so it is not told of one. With no box
+ * and no count there is nothing to ask, and the push names no review at all.
  */
 export function reviewFieldOf(
-  row: Pick<ReviewSetRow, 'noFrame' | 'boxes'>,
+  row: Pick<ReviewSetRow, 'noFrame' | 'boxes' | 'count'>,
   deliveryRef: string,
-): { readonly review: string } | { readonly reviewCount: string } {
+): { readonly review?: string; readonly reviewCount?: string } {
   const path = reviewPathOf(deliveryRef)
-  return row.noFrame === undefined && row.boxes.length > 0
-    ? { review: path }
-    : { reviewCount: path }
+  if (row.noFrame === undefined && row.boxes.length > 0) return { review: path }
+  return row.count === undefined ? {} : { reviewCount: path }
 }
 
 /** What the bar reads and writes. Absent on a node without review sets: the plane answers 503. */

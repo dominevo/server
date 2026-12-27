@@ -3,8 +3,11 @@
  *
  * Nothing in the retrain store expires, so what one camera may hold is bounded in number: a box
  * answer takes a place by marking its track, up to `MAX_STAGING_TRACKS_PER_DEVICE`. A count marks
- * no track, so its frame takes a place in the SAME budget by itself, until the operator has marked
- * it complete (as a trained track gives its place back) or has deleted it.
+ * no track, so its frame is let in only while the marked tracks and the open frames of counts together
+ * are under that limit. A frame is open until the operator has marked it complete or deleted it.
+ *
+ * It works one way: marking a track looks at the marked tracks alone, so the frames of counts never
+ * refuse an answer about a box, and the two together can pass the limit.
  */
 import { MAX_STAGING_TRACKS_PER_DEVICE, type StagingCountQuery } from '../pipeline/track-flags.js'
 import { recordingFrameId, type RetrainFrameStore } from './retrain-frame-store.js'

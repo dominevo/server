@@ -357,6 +357,8 @@ describe('the question about the count (planning#1650)', () => {
       false,
     ])
     expect(await fields({ held: { boxes: [] } })).toEqual([false, true])
+    // No box and no count: nothing to ask, so no bar is named.
+    expect(await fields({ held: { boxes: [], count: undefined } })).toEqual([false, false])
   })
 
   it('goes without a frame when there is none, with the reason on the set and in the log', async () => {

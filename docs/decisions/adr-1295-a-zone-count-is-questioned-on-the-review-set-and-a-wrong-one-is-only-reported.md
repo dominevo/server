@@ -35,10 +35,13 @@ counted. When 6 or more were counted, "6 or more" is that number, and cannot be 
 - **A frame of another moment is no evidence.** A departure is pictured on who left (D691), a moment before the
   number that is asked about: "counted 0" over a photo with the car in it, kept as a confirmed 0, would teach the
   opposite. Such a set has no frame and no boxes. The same holds for an arrival pictured before it was seen.
-- **The frame is bounded like a box answer's.** Nothing in the training store expires, so the frame of a count takes
-  a place in the per-camera budget of marked tracks. With no room the report is kept and its picture is not.
-- **The push names it apart.** A set with no frame or no box travels as `reviewCount`, never beside `review`: an app
-  that knows only `review` could not draw it.
+- **The frame is bounded.** Nothing in the training store expires, so the frame of a count is kept only while the
+  camera's marked tracks and its open frames of counts together are under the per-camera limit of marked tracks.
+  With no room the report is kept and its picture is not. It works one way: marking a track does not count these
+  frames, so they never refuse an answer about a box.
+- **The push names it apart.** A set that asks about a count and has no frame or no box travels as `reviewCount`,
+  never beside `review`: an app that knows only `review` could not draw it. A set with no box and no count has
+  nothing to ask, and the push names neither.
 
 ## Consequences
 
@@ -48,6 +51,9 @@ a frame can still hold the box of an object that left; `count.boxIds` says which
 
 A right answer keeps its frame too, as a right box does, and says so. The report is on the training frame as `countVerdicts`,
 and is never a box proposal.
+
+No screen shows the reports yet: neither the admin pages nor the training page reads `countVerdicts`, and a report
+without a picture, as every departure's is, is only in the ledger.
 
 ## Enforcement
 

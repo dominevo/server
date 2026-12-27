@@ -4538,7 +4538,8 @@ bar" below). `occupancy-debug.ts` words it; the row freezes it as `occupancy.deb
 
 - **The boxes** are those counted at the change plus the one that changed, which is the subject; the only zone
   is the watched one. Parked objects are boxes too (`stationary:<id>`). The set needs no subject track, so a
-  zone that emptied, or one filled by a parked car, has its bar. Other notifiers get the same in the debug still.
+  zone filled by a parked car has its bar. A departure (a zone that emptied, or holds fewer) has no boxes to
+  correct: the app asks only whether the number is right (D1295). Other notifiers get the boxes in the debug still.
 - **The text** (a `list` in the app, lines after the body elsewhere; a group carries both bodies, `undrawnBody`
   for its members that draw no content): zone, count before and
   after, threshold, confirmation wait, each counted box with its score, which one changed, the detector model,
@@ -6329,9 +6330,9 @@ the rule and the detector do not change. The question goes without a frame too: 
   notification keeps its own picture. The row and the log say `before-the-count`, the wire `no-source-frame`.
 - `boxIds` is absent when which boxes were counted is not known: no frame, or the objects could not be read. It is
   `[]` when nothing was counted.
-- The frame takes a place in the camera's budget of training frames, the one a marked track takes
-  (`retrain/count-frame-budget.ts`, 500 per camera), until it is complete or deleted. With no room the answer is
-  saved without its picture, the row says `budget-full` and the words promise no picture.
+- The frame is kept only while the camera's marked tracks and its open frames of counts together are under 500
+  (`retrain/count-frame-budget.ts`); a frame is open until it is complete or deleted. Marking a track does not
+  count these frames. With no room the answer is saved without its picture, the row says `budget-full` and the words promise no picture.
 
 A flagged target that is NOT an app gets the debug still (`debug-still.ts`): that frame with every box,
 every zone of the camera and the path burnt in. Its place comes from the target kind's descriptor
@@ -6387,7 +6388,8 @@ Each box also offers `labels` (`review-labels.ts`), the words an app draws in pl
 On the training page each subject opens in the state its answer set. A flagged draft, never pre-confirmed:
 `box-off`; a named class with `boxOff` (the new class is applied); `correct` on a box with `macroUnknown`.
 `correct` with `untouched` is a weaker yes and opens as a plain draft whose note says so. A push keeps `review` through every shrink step but the last.
-A set with no frame or no box is named by `reviewCount` instead, the same path and never both
+A set that asks about a count and has no frame or no box is named by `reviewCount` instead, the same path and
+never both; one with no box and no count by neither
 (`reviewFieldOf`, judged on the row the store keeps): an app that knows only `review` could not draw it.
 In a group send the app members get the rule's own media, the group's; `review` reaches only an app
 member the hub registered a delivery for, and so does `reviewCount`.

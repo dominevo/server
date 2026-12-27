@@ -393,8 +393,8 @@ export const NotificationSchema = z.object({
   review: z.string().optional(),
   /**
    * The same path INSTEAD of `review`, never beside it (planning#1650), when the review has no frame
-   * or no box: only the question about a zone's count is left to ask. An app that does not know it
-   * draws no bar.
+   * or no box and asks about a zone's count. A review with no box and no count has nothing to ask:
+   * neither field is set. An app that does not know this one draws no bar.
    */
   reviewCount: z.string().optional(),
   /**

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Debug tools: a notification about how many are in a zone asks whether the count was right; a wrong one is reported with the real number and its picture goes to the Library, and the zone does not change
+- Debug tools: a notification about how many are in a zone asks whether the count was right; a wrong one is reported with the real number and the zone does not change. When something arrived, the picture goes to the Library with the answer; when something left, only the number is asked and no picture is kept
 
 ### Fixed
 
