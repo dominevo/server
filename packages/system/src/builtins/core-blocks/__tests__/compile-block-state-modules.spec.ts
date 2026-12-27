@@ -119,6 +119,7 @@ describe('block shared state modules', () => {
     'time/clock-range.ts': 'host zone cache',
     'time/time-spec.ts': 'Intl formatter cache',
     'time/time-window-flip.ts': 'jump cache, pure',
+    'time/zoned-clock.ts': 'Intl formatter cache',
     'notification/open-target.ts': 'lookup table filled at load from constants',
   }
   const SINGLETON =
