@@ -2,12 +2,7 @@
  * A thermostat: grey, with only the stretch between the temperature there is and the one wanted in
  * the colour of the mode. The dial is a drawing: two buttons change it, a finger on it scrolls.
  */
-import {
-  CAP_VOCABULARY_BY_NAME,
-  type DeviceTile,
-  TILE_SECONDARY_VALUE_ACTION,
-  type TileThermal,
-} from '@dominevo/types'
+import type { DeviceTile, TileThermal } from '@dominevo/types'
 import {
   cn,
   Dial,
@@ -23,39 +18,29 @@ import type { GridSize } from '../../model/layout'
 import { toneClass, useIcon } from '../TileFrame'
 import { withUnit } from '../tenths'
 import { type TileCommands, useSteppedValue } from '../use-tile-commands'
-import { actionsOf, type StepperPart, secondaryOf, stepperOf } from './large-form'
 import type { LargeProps } from './BarControls'
-import { ActionPad, PAD, Pad } from './Pad'
+import { commandIcons } from './command-icons'
+import { type ChoicePart, choiceOf, pressesOf, type StepperPart, stepperOf } from './large-form'
+import { PAD, Pad } from './Pad'
+import { TilePads } from './TilePads'
 
 /** More modes than this are a list: an icon each would be too small to press. */
 const MOST_MODES = 4
 
-/** The icon the vocabulary gives the command that sets this mode. */
-const MODE_ICONS: ReadonlyMap<string, string> = new Map(
-  Object.values(CAP_VOCABULARY_BY_NAME).flatMap((cap) =>
-    (cap?.actions ?? []).flatMap(({ effect, icon }): readonly (readonly [string, string])[] =>
-      effect?.field === 'mode' && 'value' in effect && icon !== undefined
-        ? [[String(effect.value), icon]]
-        : [],
-    ),
-  ),
-)
+const MODE_ICONS = commandIcons('mode')
 
-type Modes = NonNullable<ReturnType<typeof secondaryOf<'modes'>>>
+type Mode = ChoicePart['options'][number]
 
 interface ModePadProps {
-  readonly option: Modes['options'][number]
+  readonly modes: ChoicePart
+  readonly option: Mode
   readonly tile: DeviceTile
   readonly current: boolean
   readonly commands: TileCommands
 }
 
-const askMode = (commands: TileCommands, { value, label }: Modes['options'][number]): void =>
-  void commands.ask({
-    command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.modes },
-    label: label.text,
-    value,
-  })
+const askMode = (commands: TileCommands, modes: ChoicePart, { value, label }: Mode): void =>
+  void commands.ask({ command: modes.command, label: label.text, value })
 
 /** The colour of the mode the device is in: full while it works, its outline while it waits. */
 const modeFill = (tile: DeviceTile): string =>
@@ -63,7 +48,7 @@ const modeFill = (tile: DeviceTile): string =>
     ? 'bg-neutral-fill text-neutral-on'
     : toneClass(tile.tone, tile.lit === true)
 
-function ModePad({ option, tile, current, commands }: ModePadProps): ReactNode {
+function ModePad({ modes, option, tile, current, commands }: ModePadProps): ReactNode {
   const icon = useIcon(MODE_ICONS.get(option.value))
   return (
     <Pad
@@ -73,7 +58,7 @@ function ModePad({ option, tile, current, commands }: ModePadProps): ReactNode {
       fill={current ? modeFill(tile) : undefined}
       className="min-w-0 flex-1"
       disabled={current || commands.blocked}
-      onPress={() => askMode(commands, option)}
+      onPress={() => askMode(commands, modes, option)}
     />
   )
 }
@@ -83,47 +68,57 @@ function ModeList({ modes, commands }: ModeListProps): ReactNode {
   const current = modes.options.find(({ value }) => value === modes.current)
   const label = t('dashboards.large.mode')
   return (
-    <Dropdown>
-      <DropdownTrigger
-        aria-label={current ? `${label}: ${current.label.text}` : label}
-        disabled={commands.blocked}
-        className={cn(
-          PAD,
-          'w-full gap-2 bg-surface-hover px-3 text-sm font-semibold text-foreground',
-        )}
-      >
-        <span className="truncate">{current?.label.text ?? label}</span>
-        <ChevronDown className="size-4 shrink-0" aria-hidden />
-      </DropdownTrigger>
-      <DropdownContent align="start">
-        {modes.options.map((option) => (
-          <DropdownItem
-            key={option.value}
-            {...(option.value === modes.current && { icon: Check })}
-            onClick={() => askMode(commands, option)}
-          >
-            {option.label.text}
-          </DropdownItem>
-        ))}
-      </DropdownContent>
-    </Dropdown>
+    // The wrapper of the menu is no wider than its words: here it fills its place.
+    <div className="grid min-w-0 flex-1 *:grid">
+      <Dropdown>
+        <DropdownTrigger
+          aria-label={current ? `${label}: ${current.label.text}` : label}
+          disabled={commands.blocked}
+          className={cn(
+            PAD,
+            'w-full gap-2 bg-surface-hover px-3 text-sm font-semibold text-foreground',
+          )}
+        >
+          <span className="truncate">{current?.label.text ?? label}</span>
+          <ChevronDown className="size-4 shrink-0" aria-hidden />
+        </DropdownTrigger>
+        <DropdownContent align="start">
+          {modes.options.map((option) => (
+            <DropdownItem
+              key={option.value}
+              {...(option.value === modes.current && { icon: Check })}
+              onClick={() => askMode(commands, modes, option)}
+            >
+              {option.label.text}
+            </DropdownItem>
+          ))}
+        </DropdownContent>
+      </Dropdown>
+    </div>
   )
 }
 
 interface ModeListProps {
-  readonly modes: Modes
+  readonly modes: ChoicePart
   readonly commands: TileCommands
 }
 
 function ModeRow({ tile, commands }: Pick<LargeProps, 'tile' | 'commands'>): ReactNode {
-  const modes = secondaryOf(tile, 'modes')
+  const modes = choiceOf(tile)
   if (!modes) return null
-  if (modes.options.length > MOST_MODES) return <ModeList modes={modes} commands={commands} />
+  if (modes.options.length > MOST_MODES) {
+    return (
+      <div className="flex">
+        <ModeList modes={modes} commands={commands} />
+      </div>
+    )
+  }
   return (
     <div className="flex gap-1.5">
       {modes.options.map((option) => (
         <ModePad
           key={option.value}
+          modes={modes}
           option={option}
           tile={tile}
           current={option.value === modes.current}
@@ -193,19 +188,30 @@ function DialFace({ tile, thermal, target }: DialFaceProps): ReactNode {
 interface ThermalLayoutProps extends Omit<ThermalControlProps, 'deviceId'> {
   readonly thermal: TileThermal
   readonly target: DialFaceProps['target']
-  /** The two buttons, or what the device offers instead. */
-  readonly buttons: ReactNode
+  /** The two buttons of its target; none where it has no target to set. */
+  readonly steps?: ReactNode
 }
 
 function ThermalLayout(props: ThermalLayoutProps): ReactNode {
-  const { tile, commands, thermal, target, buttons, wide } = props
+  const { tile, commands, thermal, target, steps, wide } = props
+  const modes = choiceOf(tile)
+  const presses = pressesOf(tile).length > 0
+  // Alone they have room for their words; beside the modes they leave the room to those.
+  const pads = (words?: 'beside', className?: string) => (
+    <TilePads tile={tile} commands={commands} words={words} className={cn('min-h-11', className)} />
+  )
   const face = <DialFace tile={tile} thermal={thermal} target={target} />
   if (wide) {
     return (
       <div className="flex h-full items-stretch gap-3">
         <div className="flex min-w-0 flex-1 flex-col justify-end gap-2">
           <ModeRow tile={tile} commands={commands} />
-          <div className="flex gap-2">{buttons}</div>
+          {(presses || steps !== undefined) && (
+            <div className="flex flex-wrap gap-2">
+              {pads(steps === undefined ? 'beside' : undefined)}
+              {steps}
+            </div>
+          )}
         </div>
         {/* It starts beside the name, so it has the whole height of the tile. */}
         <div className="-mt-12 grid w-37.5 shrink-0 place-items-center">{face}</div>
@@ -214,8 +220,22 @@ function ThermalLayout(props: ThermalLayoutProps): ReactNode {
   }
   return (
     <div className="flex h-full flex-col gap-2">
-      <div className="mx-auto grid min-h-0 w-full max-w-41 flex-1 place-items-center">{face}</div>
-      <div className="flex gap-2">{buttons}</div>
+      <div
+        className={cn(
+          'mx-auto grid min-h-0 w-full flex-1 place-items-center',
+          // Two rows of buttons leave less height, which the dial takes from its width.
+          (presses || modes) && steps !== undefined ? 'max-w-35' : 'max-w-41',
+        )}
+      >
+        {face}
+      </div>
+      {(presses || modes) && (
+        <div className="flex flex-wrap gap-2">
+          {modes ? pads(undefined, 'flex-none') : pads(steps === undefined ? 'beside' : undefined)}
+          {modes && <ModeList modes={modes} commands={commands} />}
+        </div>
+      )}
+      {steps !== undefined && <div className="flex gap-2">{steps}</div>}
     </div>
   )
 }
@@ -239,7 +259,7 @@ function WithSetpoint({ stepper, ...rest }: SetpointProps): ReactNode {
       {...rest}
       thermal={thermal}
       target={value === null ? null : { value, min, max }}
-      buttons={
+      steps={
         <>
           <Pad
             icon={Minus}
@@ -273,24 +293,5 @@ export function ThermalControl({ deviceId: _, ...props }: ThermalControlProps): 
   const { thermal } = tile
   if (!thermal) return null
   if (stepper) return <WithSetpoint {...props} thermal={thermal} stepper={stepper} />
-  return (
-    <ThermalLayout
-      {...props}
-      thermal={thermal}
-      target={null}
-      buttons={actionsOf(tile)
-        .slice(0, 2)
-        .map((action, at) => (
-          <ActionPad
-            key={at}
-            action={action}
-            tile={tile}
-            commands={commands}
-            words="beside"
-            // Nothing gives this row a height.
-            className="min-h-11"
-          />
-        ))}
-    />
-  )
+  return <ThermalLayout {...props} thermal={thermal} target={null} />
 }

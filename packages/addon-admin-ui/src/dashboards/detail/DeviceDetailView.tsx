@@ -185,7 +185,8 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
             name={title ?? tile.name}
             // The head says it, above the picture: there the button that closes stays readable.
             nameHidden
-            state={effects.connected ? tile.state : undefined}
+            state={tile.state}
+            connected={effects.connected}
           />
         </div>
       )}

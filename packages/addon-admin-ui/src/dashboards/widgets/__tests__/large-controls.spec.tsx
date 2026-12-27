@@ -11,6 +11,8 @@ import {
   ALARM_STATUS,
   alarmHome,
   alarmOff,
+  alarmVacation,
+  alarmWithCode,
   blind,
   colourDetail,
   dimmerOff,
@@ -21,15 +23,19 @@ import {
   PLAYER_STATUS,
   siren,
   thermostat,
+  VACATION_STATUS,
   vacuum,
 } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
+import { forbidden, personClient } from '../../__fixtures__/person-client'
 import {
+  camera,
   lockLocked,
   lockUnknown,
   offline,
   playerOff,
   playerPlaying,
+  playerWithMute,
 } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
@@ -41,20 +47,25 @@ const hub = vi.hoisted(() => ({
   runControl: vi.fn(),
   detail: vi.fn(),
   tiles: vi.fn(),
-  slice: vi.fn(),
+  alarm: vi.fn(),
+  player: vi.fn(),
 }))
+/** Whoever looks at these is no administrator. */
+const person = personClient({
+  'deviceTiles.run': hub.run,
+  'deviceTiles.runControl': hub.runControl,
+  'deviceTiles.getTiles': hub.tiles,
+  'deviceTiles.getDetail': hub.detail,
+  'alarmPanel.getStatus': hub.alarm,
+  'mediaPlayer.getStatus': hub.player,
+})
+const changed = new Set<(event: unknown) => void>()
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  useTrpcClient: () => ({
-    deviceTiles: {
-      run: { mutate: hub.run },
-      runControl: { mutate: hub.runControl },
-      getTiles: { query: hub.tiles },
-      getDetail: { query: hub.detail },
-    },
-  }),
-  useLiveEvent: () => undefined,
-  useDeviceCapSlice: (_client: unknown, deviceId: number, cap: string) => hub.slice(deviceId, cap),
+  useTrpcClient: () => person.client,
+  useLiveEvent: (_category: unknown, tell: (event: unknown) => void) => {
+    changed.add(tell)
+  },
 }))
 vi.mock('../../../hooks/useConnectionHealth', () => ({
   useConnectionHealth: () => ({ kind: 'connected' }),
@@ -119,17 +130,18 @@ beforeEach(() => {
   )
   hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
   hub.runControl.mockReset().mockResolvedValue({ status: 'ok', pending: false })
-  hub.detail
-    .mockReset()
-    .mockRejectedValue(Object.assign(new Error('not shared'), { data: { code: 'FORBIDDEN' } }))
+  hub.detail.mockReset().mockRejectedValue(forbidden())
   hub.tiles.mockReset()
-  hub.slice.mockReset().mockReturnValue(undefined)
+  hub.alarm.mockReset().mockResolvedValue(null)
+  hub.player.mockReset().mockResolvedValue(null)
+  changed.clear()
   openDevice.mockReset()
   for (const mock of Object.values(page)) mock.mockReset()
 })
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  expect(person.refused).toEqual([])
 })
 
 describe('one cell', () => {
@@ -266,10 +278,18 @@ describe('a thermostat', () => {
     expect(button('Turn on')).toBeTruthy()
   })
 
-  it('has its modes only where it is wide: the current one cannot be pressed', async () => {
+  it('is turned off and has its modes also where it is narrow, in one row', async () => {
     draw(thermostat(101, 'heating'), TALL)
     expect(screen.queryByRole('button', { name: 'Cool' })).toBeNull()
-    cleanup()
+    fireEvent.click(button('Mode: Heat'))
+    fireEvent.click(await screen.findByText('Cool'))
+    await waitFor(() => expect(runs()).toEqual([['setMode', 'cool']]))
+    await waitFor(() => expect(button('Turn off').disabled).toBe(false))
+    fireEvent.click(button('Turn off'))
+    await waitFor(() => expect(runs()[1]).toEqual(['turnOff', undefined]))
+  })
+
+  it('has a button for each mode where it is wide: the current one cannot be pressed', async () => {
     draw(thermostat(101, 'heating'), WIDE)
     expect(button('Heat').disabled).toBe(true)
     expect(button('Heat').getAttribute('aria-pressed')).toBe('true')
@@ -298,6 +318,27 @@ describe('a fan', () => {
     )
   })
 
+  it('oscillates, or stops: where nobody knows, both can be asked', async () => {
+    const { now } = draw(fanOn(101), TALL)
+    expect(button('Oscillate').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button('Oscillate'))
+    await waitFor(() =>
+      expect(hub.runControl.mock.calls[0]?.[0]).toMatchObject({
+        controlId: 'fan.oscillating',
+        value: 'off',
+      }),
+    )
+    now({
+      ...fanOn(101),
+      rowActions: fanOn(101).rowActions?.map((unit) => ({
+        ...unit,
+        parts: unit.parts.map((part) => (part.type === 'toggle' ? { ...part, on: null } : part)),
+      })),
+    })
+    expect(button('Oscillate').getAttribute('aria-pressed')).toBeNull()
+    expect(button('Stop oscillating')).toBeTruthy()
+  })
+
   it('has no direction when the device has none', async () => {
     draw(fanOn(101), TALL)
     await waitFor(() => expect(hub.detail).toHaveBeenCalled())
@@ -306,10 +347,10 @@ describe('a fan', () => {
 })
 
 describe('a player', () => {
-  it('shows what it plays, and the state again when the picture cannot be read', () => {
-    hub.slice.mockReturnValue(PLAYER_STATUS)
+  it('shows what it plays, and the state again when the picture cannot be read', async () => {
+    hub.player.mockResolvedValue(PLAYER_STATUS)
     const { container } = draw(playerPlaying(101, 'Kitchen'), PLAYER)
-    expect(screen.getByText('Evening song')).toBeTruthy()
+    expect(await screen.findByText('Evening song')).toBeTruthy()
     expect(screen.getByText('The Artist · Kitchen')).toBeTruthy()
     const cover = container.querySelector('img')
     if (!cover) throw new Error('no cover')
@@ -328,6 +369,85 @@ describe('a player', () => {
     )
     tapBar('Volume')
     await waitFor(() => expect(runs()[1]).toEqual(['setLevel', 50]))
+  })
+
+  it('shows the next title when the device changes', async () => {
+    hub.player.mockResolvedValue(PLAYER_STATUS)
+    draw(playerPlaying(101, 'Kitchen'), PLAYER)
+    await screen.findByText('Evening song')
+    const currentMedia = { ...PLAYER_STATUS.currentMedia, title: 'Morning song' }
+    hub.player.mockResolvedValue({ ...PLAYER_STATUS, currentMedia })
+    const event = { data: { deviceId: 101 }, source: { type: 'device', id: 101 } }
+    act(() => [...changed].at(-1)?.(event))
+    expect(await screen.findByText('Morning song', {}, { timeout: 2_000 })).toBeTruthy()
+  })
+
+  it('tells "nothing plays" from what is not known yet, refused, or not read', async () => {
+    const { container } = draw(playerPlaying(101, 'Kitchen'), PLAYER)
+    const busy = () => container.querySelector('[aria-busy="true"]')
+    const line = () => container.textContent
+    // Nothing reported: the player as it is.
+    await waitFor(() => expect(busy()).toBeNull())
+    expect(line()).toContain('Running')
+    expect(line()).not.toContain('Not available')
+    cleanup()
+    hub.player.mockReturnValue(new Promise(() => undefined))
+    const pending = draw(playerPlaying(101, 'Kitchen'), PLAYER).container
+    expect(pending.querySelector('[aria-busy="true"]')).toBeTruthy()
+    cleanup()
+    hub.player.mockRejectedValue(forbidden())
+    draw(playerPlaying(101, 'Kitchen'), PLAYER)
+    expect(await screen.findByText('Not available')).toBeTruthy()
+    cleanup()
+    hub.player.mockRejectedValue(new Error('no answer'))
+    draw(playerPlaying(101, 'Kitchen'), PLAYER)
+    const again = await screen.findByRole('button', { name: /try again/i })
+    hub.player.mockResolvedValue(PLAYER_STATUS)
+    fireEvent.click(again)
+    expect(await screen.findByText('Evening song')).toBeTruthy()
+  })
+
+  it('is muted the other way, and both ways where nobody knows how it is', async () => {
+    const muted = () =>
+      hub.runControl.mock.calls.map(([{ controlId, value }]) => [controlId, value])
+    draw(playerWithMute(101, true), PLAYER)
+    expect(button('Mute').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button('Mute'))
+    await waitFor(() => expect(muted()).toEqual([['volume.mute', 'off']]))
+    cleanup()
+    draw(playerWithMute(101, false), PLAYER)
+    fireEvent.click(button('Mute'))
+    await waitFor(() => expect(muted()[1]).toEqual(['volume.mute', 'on']))
+    cleanup()
+    draw(playerWithMute(101, null), PLAYER)
+    expect(button('Mute').getAttribute('aria-pressed')).toBeNull()
+    fireEvent.click(button('Unmute'))
+    await waitFor(() => expect(muted()[2]).toEqual(['volume.mute', 'off']))
+    await waitFor(() => expect(button('Mute').disabled).toBe(false))
+    fireEvent.click(button('Mute'))
+    await waitFor(() => expect(muted()[3]).toEqual(['volume.mute', 'on']))
+  })
+
+  it('has its remote, also when it is off', () => {
+    draw(playerPlaying(101), PLAYER)
+    expect(button('Remote control')).toBeTruthy()
+    cleanup()
+    draw(playerOff(101), PLAYER)
+    expect(button('Remote control')).toBeTruthy()
+  })
+
+  it('has no volume bar when the hub does not offer the volume', () => {
+    const { rowActions, ...rest } = playerPlaying(101)
+    const secondary = [{ type: 'level' as const, value: 30, step: 1, unit: '%' as const }]
+    draw({ ...rest, secondary, rowActions: rowActions?.slice(1) }, PLAYER)
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(button('Pause')).toBeTruthy()
+  })
+
+  it('a camera of this size is not a player', () => {
+    draw(camera(101), PLAYER)
+    expect(hub.player).not.toHaveBeenCalled()
+    expect(screen.getByText('Online')).toBeTruthy()
   })
 
   it('can be turned on when it is off, without a volume', () => {
@@ -357,8 +477,9 @@ describe('a lock and a vacuum', () => {
 
 describe('an alarm', () => {
   it('shows every mode it has: the current one lit, the ones it refuses now not to press', async () => {
-    hub.slice.mockReturnValue(ALARM_STATUS)
+    hub.alarm.mockResolvedValue(ALARM_STATUS)
     draw(alarmHome(101), WIDE)
+    await screen.findByRole('button', { name: 'Home' })
     expect(button('Home').getAttribute('aria-pressed')).toBe('true')
     expect(button('Home').disabled).toBe(true)
     expect(button('Home').className).toContain('bg-success-fill')
@@ -369,8 +490,57 @@ describe('an alarm', () => {
     expect(hub.run).not.toHaveBeenCalled()
   })
 
+  it('is in the mode the panel says, not the one the tile has a word for', async () => {
+    hub.alarm.mockResolvedValue(VACATION_STATUS)
+    draw(alarmVacation(101), WIDE)
+    const vacation = await screen.findByRole('button', { name: 'Vacation' })
+    expect(vacation.getAttribute('aria-pressed')).toBe('true')
+    expect(button('Away').getAttribute('aria-pressed')).not.toBe('true')
+    expect(document.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1)
+  })
+
+  it('goes to the mode it is on its way to', async () => {
+    hub.alarm.mockResolvedValue({ ...ALARM_STATUS, state: 'pending', targetMode: 'night' })
+    draw(alarmHome(101), WIDE)
+    expect(
+      (await screen.findByRole('button', { name: 'Night' })).getAttribute('aria-pressed'),
+    ).toBe('true')
+  })
+
+  it('lights no mode it was not told, and says why; it can still be disarmed', async () => {
+    hub.alarm.mockReturnValue(new Promise(() => undefined))
+    const { container } = draw(alarmHome(101), WIDE)
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy()
+    expect(container.querySelector('[aria-pressed="true"]')).toBeNull()
+    expect(button('Disarmed').disabled).toBe(false)
+    cleanup()
+    hub.alarm.mockRejectedValue(forbidden())
+    draw(alarmHome(101), WIDE)
+    expect(await screen.findByText('Not available')).toBeTruthy()
+    expect(button('Disarmed').disabled).toBe(false)
+    cleanup()
+    hub.alarm.mockRejectedValue(new Error('no answer'))
+    draw(alarmHome(101), WIDE)
+    expect(await screen.findByRole('button', { name: /try again/i })).toBeTruthy()
+    cleanup()
+    // Nothing reported: only what the tile itself offers.
+    hub.alarm.mockResolvedValue(null)
+    const none = draw(alarmHome(101), WIDE).container
+    await waitFor(() => expect(none.querySelector('[aria-busy="true"]')).toBeNull())
+    expect(none.textContent).not.toContain('Not available')
+  })
+
+  it('one that wants a code is the tile it was: its card asks for the code', () => {
+    draw(alarmWithCode(101), WIDE)
+    expect(screen.queryByRole('button', { name: 'Home' })).toBeNull()
+    expect(button('Arm away').disabled).toBe(false)
+    expect(hub.alarm).not.toHaveBeenCalled()
+  })
+
   it('arms from disarmed', async () => {
+    hub.alarm.mockResolvedValue({ ...ALARM_STATUS, state: 'disarmed' })
     draw(alarmOff(101), WIDE)
+    await waitFor(() => expect(button('Disarmed').getAttribute('aria-pressed')).toBe('true'))
     expect(button('Disarmed').disabled).toBe(true)
     fireEvent.click(button('Night'))
     await waitFor(() => expect(runs()).toEqual([['armNight', undefined]]))
@@ -441,16 +611,18 @@ describe('a container, drawn as its main child', () => {
     )
   })
 
-  it('has the modes the panel inside reported, and what the player inside plays', () => {
-    hub.slice.mockImplementation((deviceId: number, cap: string) => {
-      if (deviceId !== 205) return undefined
-      return cap === 'alarm-panel' ? ALARM_STATUS : PLAYER_STATUS
-    })
+  it('has the modes the panel inside reported, and what the player inside plays', async () => {
+    const ofChild =
+      (status: object) =>
+      async ({ deviceId }: { readonly deviceId: number }) =>
+        deviceId === 205 ? status : null
+    hub.alarm.mockImplementation(ofChild(ALARM_STATUS))
+    hub.player.mockImplementation(ofChild(PLAYER_STATUS))
     draw(inside(alarmHome(205)), WIDE)
-    expect(button('Away')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Away' })).toBeTruthy()
     cleanup()
     draw(inside(playerPlaying(205, 'Kitchen')), PLAYER)
-    expect(screen.getByText('Evening song')).toBeTruthy()
+    expect(await screen.findByText('Evening song')).toBeTruthy()
   })
 })
 

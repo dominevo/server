@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: the detail of a camera shows its picture, for everyone the camera is shared with, and a press on it opens the live view
 - Dashboards: a device can be one small cell, with its value or its name under the icon
 - Dashboards: large controls for lights, covers, thermostats, fans, players, locks, vacuums and alarms; pick Large control in the catalogue, or make the widget of the device larger
+- Dashboards: the chart of a reading works for people who are not administrators, who can also choose which reading it shows
+- Dashboards: a large control keeps every button of the small one: the remote of a TV, the oscillation of a fan, and the power and modes of a thermostat
+- Dashboards: a large alarm lights the mode the alarm is really in, also for vacation and custom bypass
 
 ### Fixed
 

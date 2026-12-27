@@ -24,6 +24,9 @@ function DayLine({ series, label, height }: DayLineProps): ReactNode {
   if (series.status === 'failed') {
     return <p className="text-xs text-danger">{t('dashboards.chart.failed')}</p>
   }
+  if (series.status === 'denied') {
+    return <p className="text-xs text-foreground-muted">{t('dashboards.tile.unavailable')}</p>
+  }
   if (series.status !== 'ok' || series.points.length === 0) {
     return <p className="text-xs text-foreground-muted">{t('dashboards.chart.none')}</p>
   }

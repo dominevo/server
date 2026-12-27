@@ -7,7 +7,18 @@ import type {
   TileSecondary,
 } from '@dominevo/types'
 import { detailOf, slider } from './details'
-import { action, button, lampOn, lampOff, level, rowAction, stepper, text, tile } from './tiles'
+import {
+  action,
+  button,
+  lampOff,
+  lampOn,
+  level,
+  rowAction,
+  stepper,
+  text,
+  tile,
+  toggle,
+} from './tiles'
 
 const levelOf = (value: number | null): TileSecondary => ({
   type: 'level',
@@ -95,6 +106,7 @@ export type Thermostat = 'heating' | 'waiting' | 'off'
 export function thermostat(deviceId: number, doing: Thermostat, name = 'Climate'): DeviceTile {
   const off = doing === 'off'
   const current = doing === 'heating' ? 19.5 : 21.4
+  const modes = off ? { ...MODES, current: 'off' } : MODES
   return tile(deviceId, {
     kind: 'climate',
     role: 'climate',
@@ -108,18 +120,25 @@ export function thermostat(deviceId: number, doing: Thermostat, name = 'Climate'
     value: text(`${current}°`),
     primary: off ? action('turnOn', 'Turn on') : action('turnOff', 'Turn off'),
     thermal: { current, target: 21, targetRange: null, unit: '°C' },
-    rowActions: off
-      ? [{ id: 'turnOn', parts: [button('turnOn', 'Turn on')] }]
-      : [
-          { id: 'turnOn', parts: [button('turnOff', 'Turn off')] },
+    // The hub offers the same three when it is off: its target and its modes can be set before.
+    rowActions: [
+      { id: 'turnOn', parts: [off ? button('turnOn', 'Turn on') : button('turnOff', 'Turn off')] },
+      { id: 'setSetpoint', parts: [stepper('setSetpoint', 21, '°C', 0.5, { min: 5, max: 30 })] },
+      {
+        id: 'setMode',
+        parts: [
           {
-            id: 'setSetpoint',
-            parts: [stepper('setSetpoint', 21, '°C', 0.5, { min: 5, max: 30 })],
+            type: 'choice',
+            command: { via: 'run', action: 'setMode' },
+            label: text('Mode'),
+            icon: 'thermometer',
+            current: modes.current,
+            options: modes.options,
           },
         ],
-    secondary: off
-      ? [{ ...MODES, current: 'off' }]
-      : [{ type: 'setpoint', value: 21, unit: '°C', min: 5, max: 30, step: 0.5 }, MODES],
+      },
+    ],
+    secondary: [{ type: 'setpoint', value: 21, unit: '°C', min: 5, max: 30, step: 0.5 }, modes],
   })
 }
 
@@ -139,6 +158,17 @@ export const fanOn = (deviceId: number, name = 'Fan'): DeviceTile =>
     rowActions: [
       { id: 'turnOn', parts: [button('turnOff', 'Turn off')] },
       { id: 'setSpeed', parts: [stepper('setSpeed', 67, '%', 10, { min: 0, max: 100 })] },
+      {
+        id: 'oscillation',
+        parts: [
+          toggle(
+            'fan.oscillating',
+            true,
+            ['Oscillate', 'Stop oscillating'],
+            ['move-horizontal', 'move-horizontal'],
+          ),
+        ],
+      },
     ],
     secondary: [{ type: 'speed', value: 67, steps: null, unit: '%' }],
   })
@@ -209,12 +239,33 @@ export const alarmOff = (deviceId: number): DeviceTile =>
     ],
   })
 
+/** The tile knows no such mode: it says "away", and the words of its state say what is true. */
+export const alarmVacation = (deviceId: number): DeviceTile => ({
+  ...alarmHome(deviceId),
+  state: 'armed_away',
+  stateText: text('Armed vacation'),
+  secondary: [{ type: 'modes', current: 'away', options: [arm('disarmed', 'Disarm')] }],
+})
+
+/** Its code is typed in its own card: the hub offers nothing beside the main action. */
+export const alarmWithCode = (deviceId: number): DeviceTile =>
+  alarm(deviceId, {
+    state: 'disarmed',
+    stateText: text('Disarmed'),
+    primary: action('armAway', 'Arm away', { needsInput: true }),
+  })
+
 /** What the panel itself reports, with the modes it is not offering now. */
 export const ALARM_STATUS = {
   state: 'armed_home',
   availableModes: ['home', 'away', 'night'],
   codeRequired: false,
   lastChangedAt: 0,
+}
+export const VACATION_STATUS = {
+  ...ALARM_STATUS,
+  state: 'armed_vacation',
+  availableModes: ['home', 'away', 'night', 'vacation', 'custom_bypass'],
 }
 
 /** A cover as a player reports it, without a request for one. */

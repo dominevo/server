@@ -1,16 +1,10 @@
 /** What each core widget asks for beside its device and its size. */
 import type { DashboardWidget } from '@dominevo/types/client'
-import {
-  FormField,
-  ScopeList,
-  Select,
-  Textarea,
-  TIMEZONES,
-  useDeviceSeriesList,
-} from '@dominevo/ui-library'
+import { FormField, ScopeList, Select, Textarea, TIMEZONES } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCalendars } from '../data/use-calendars'
+import { useSeriesList } from '../data/use-series'
 import type { GridSize } from '../model/layout'
 import { listSetting, textSetting } from '../widgets/widget-props'
 import type { withSetting } from './widget-options'
@@ -20,16 +14,17 @@ export interface WidgetFieldsProps {
   readonly widget: DashboardWidget
   /** As chosen so far, in cells. */
   readonly size: GridSize
-  readonly isAdmin: boolean
+  /** Who is asking: what is read belongs to them. */
+  readonly callerId: string
   readonly onChange: (key: string, value: Parameters<typeof withSetting>[2]) => void
 }
 
 /** The readings of the device the hub keeps a history of. */
-function SeriesField({ widget, onChange }: WidgetFieldsProps): ReactNode {
+function SeriesField({ widget, callerId, onChange }: WidgetFieldsProps): ReactNode {
   const { t } = useTranslation()
-  const { list } = useDeviceSeriesList(widget.devices[0])
+  const list = useSeriesList(callerId, widget.devices[0])
   const value = textSetting(widget, 'series') ?? ''
-  const kept = list.status === 'ok' ? list.data.filter(({ scope }) => scope === '') : []
+  const kept = (list.data ?? []).filter(({ scope }) => scope === '')
   // A stored reading stays in the list while it is read, and if the hub keeps it no more.
   const unknown = value !== '' && !kept.some(({ key }) => key === value)
   const label = t('dashboards.edit.settings.series')
@@ -157,15 +152,14 @@ function CalendarsField({ widget, onChange }: WidgetFieldsProps): ReactNode {
 const NOTE_LENGTH = 4000
 
 export function WidgetFields(props: WidgetFieldsProps): ReactNode {
-  const { widget, size, isAdmin } = props
+  const { widget, size } = props
   switch (widget.widgetId) {
     case 'device-tile':
       return size.w === 1 ? <LineField {...props} /> : null
     case 'camera':
       return <FitField {...props} />
     case 'sensor-chart':
-      // The hub tells what it keeps to admins only.
-      return isAdmin && widget.devices.length > 0 ? <SeriesField {...props} /> : null
+      return widget.devices.length > 0 ? <SeriesField {...props} /> : null
     case 'agenda':
       return <CalendarsField {...props} />
     case 'clock':

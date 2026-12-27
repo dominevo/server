@@ -5,7 +5,6 @@
 import {
   type DeviceTile,
   TILE_SECONDARY_VALUE_ACTION,
-  type TileRowAction,
   type TileRowPart,
   type TileSecondary,
 } from '@dominevo/types'
@@ -52,23 +51,48 @@ export const stepperOf = (
         part.command.action === TILE_SECONDARY_VALUE_ACTION[type],
     )
 
-/** The buttons of a tile, without its switches: those need the state they carry. */
-export const actionsOf = (tile: DeviceTile): readonly TileRowAction[] =>
-  unitsOf(tile).flatMap(({ parts }) => parts.filter((part) => part.type === 'action'))
+/** What is pressed for one thing: a button, or a switch with the state it carries. */
+export type PressPart = Extract<TileRowPart, { readonly type: 'action' | 'toggle' }>
+
+export const isPress = (part: TileRowPart): part is PressPart =>
+  part.type === 'action' || part.type === 'toggle'
+
+export const pressesOf = (tile: DeviceTile): readonly PressPart[] =>
+  unitsOf(tile).flatMap(({ parts }) => parts.filter(isPress))
+
+export type ChoicePart = Extract<TileRowPart, { readonly type: 'choice' }>
+
+export const choiceOf = (tile: DeviceTile): ChoicePart | undefined =>
+  unitsOf(tile)
+    .flatMap(({ parts }) => parts)
+    .find((part): part is ChoicePart => part.type === 'choice')
+
+/**
+ * A camera has the accent of a player too, and offers nothing the hub can run: its picture is taken
+ * by a phone. A player has a command of its own, or at least its remote.
+ */
+const isPlayer = (tile: DeviceTile): boolean =>
+  tile.accent === 'media' &&
+  tile.primary?.local !== true &&
+  (tile.remote === true || unitsOf(tile).length > 0)
 
 export function formOf(tile: DeviceTile): LargeForm | null {
   if (tile.state === 'offline' || tile.state === 'unknown') return null
-  if (tile.accent === 'media') return 'player'
+  if (isPlayer(tile)) return 'player'
   if (tile.accent === 'safety' && tile.guarded) {
-    // An alarm that wants a code offers no mode here: its code is typed in its own card.
-    const offers = secondaryOf(tile, 'modes') !== undefined || actionsOf(tile).length > 0
+    // The code of an alarm is typed in its own card, which the main action of the plain tile opens.
+    if (tile.primary?.needsInput === true) return null
+    const offers = secondaryOf(tile, 'modes') !== undefined || pressesOf(tile).length > 0
     return offers ? 'alarm' : null
   }
   if (tile.thermal !== undefined) return 'thermal'
   if (secondaryOf(tile, 'position')) return 'position'
-  if (secondaryOf(tile, 'speed') ?? stepperOf(tile, 'speed')) return 'speed'
-  if (secondaryOf(tile, 'level') ?? stepperOf(tile, 'level')) return 'level'
-  return actionsOf(tile).length > 0 ? 'buttons' : null
+  // The value alone is also sent to who may not change it: a bar needs its command.
+  if (stepperOf(tile, 'speed')) return 'speed'
+  if (stepperOf(tile, 'level')) return 'level'
+  const parts = unitsOf(tile).flatMap((unit) => unit.parts)
+  // Buttons alone would leave out a stepper or a list: that tile stays the plain one.
+  return parts.length > 0 && parts.every(isPress) ? 'buttons' : null
 }
 
 /** The sizes a device can be made large at; none for one without a large control. */
