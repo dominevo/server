@@ -2141,10 +2141,14 @@ detail the hub draws for them: `DeviceDetailSheet` (`?detail=<id>`, back closes 
 and the same `DeviceDetailView` inside the cell of a `device-card`. It is drawn from
 `deviceTiles.getDetail`, acts through `run` / `runControl` and reads the last day with
 `deviceHistory.listSeries` and `query`, one series at a time (`queryMany` is for
-administrators). Its spec runs over a client that knows only those five methods. The
+administrators). `getTiles` is read first: it draws a container as its main child, and the
+detail and the history are then those of the child, while the detail of the container itself is
+empty. Its spec runs over a client that knows only those six methods. The
 hub sends no controls to who may only look, and nothing for a device a person may not
-see: no press, and no name. A detail carries the question of an action but none for a
-toggle or a slider, so `dashboards/detail/detail-asks.ts` holds the two rules left: a
-siren that starts asks, and the position of a gate, a garage or a door is only shown.
+see: no press, and no name. The question of an action comes from `controlAskOf`
+(`@dominevo/types`), which also asks for the disarming of a panel, whose control names
+none. A toggle and a slider carry no question, so `dashboards/detail/detail-asks.ts` holds
+two more rules: a siren that starts asks, and the position of a gate, a garage or a door is
+only shown.
 Its sliders are the library's `ValueBar`: on a page that scrolls the first movement of
 the finger decides, and a scroll that starts on a bar never changes the device.

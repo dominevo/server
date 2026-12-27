@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The question a device control asks before it runs is exported to clients
 
+### Fixed
+
+- Disarming an alarm panel from its own control asks first, as it does from the tile
+
 ## [0.1.164] - 2026-12-27
 
 ### Added

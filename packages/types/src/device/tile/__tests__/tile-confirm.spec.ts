@@ -12,6 +12,7 @@ import type { DetailRow, DeviceDetail } from '../detail-schema.js'
 import { projectDeviceDesign } from '../project-device-design.js'
 import { projectDeviceDetail } from '../project-device-detail.js'
 import { projectDeviceTile, resolveDeviceTile } from '../project-device-tile.js'
+import { controlAskOf } from '../tile-confirm.js'
 import { tileIdentityOf } from '../tile-identity.js'
 import { projectRowActions } from '../tile-row-actions.js'
 import { tileGuarded, tileNotificationDefault } from '../tile-sources.js'
@@ -200,5 +201,22 @@ describe('the row of a tile', () => {
   it('a question with no tile word opens the device from a row too', () => {
     expect(latchOf('unlock')).toMatchObject({ confirm: 'unlock', needsInput: false })
     expect(latchOf('press')).toMatchObject({ confirm: null, needsInput: true })
+  })
+})
+
+describe('the way out of an armed panel', () => {
+  const panel = { kind: 'alarm', role: 'alarm' } as const
+
+  it('asks as the main action of its tile does, although the control names no question', () => {
+    expect(controlAskOf(panel, 'alarm.disarm', null)).toEqual({
+      confirm: 'disarm',
+      opensDevice: false,
+    })
+  })
+
+  it('leaves arming, and a control of another kind of device, as they are', () => {
+    const runs = { confirm: null, opensDevice: false }
+    expect(controlAskOf(panel, 'alarm.arm.away', null)).toEqual(runs)
+    expect(controlAskOf({ kind: 'cover', role: 'garage' }, 'cover.stop', null)).toEqual(runs)
   })
 })

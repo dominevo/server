@@ -1,9 +1,12 @@
 /**
  * What the hub shows of one device to the person who asks: `getDetail` answers with what they may
  * see, and with controls only when they may act. Read again when the device changes.
+ *
+ * The tile is read first: it says whether this person may see the device, and which device it draws.
+ * A container is drawn as its main child, while its own detail is empty.
  */
-import type { DeviceDetail } from '@dominevo/types'
-import { heroLang, useTrpcClient } from '@dominevo/ui-library'
+import type { DeviceDetail, DeviceTile } from '@dominevo/types'
+import { type HeroLang, heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +20,7 @@ const SETTLE_MS = 1_500
 
 interface DetailAnswer {
   readonly detail: DeviceDetail | null
-  /** Absent once the tile was replaced here: the next read must bring everything. */
+  /** Absent when there is no detail to compare with: the next read must bring everything. */
   readonly revision?: string
 }
 
@@ -27,6 +30,29 @@ export type DetailRead =
   /** The hub answered: not there, or not for this person. */
   | { readonly status: 'gone' }
   | { readonly status: 'ok'; readonly detail: DeviceDetail; readonly effects: CommandEffects }
+
+function readTile(client: ReturnType<typeof useTrpcClient>, deviceId: number, locale: HeroLang) {
+  // No `ifChangedSince`: this is one tile, and the answer always holds it.
+  return client.deviceTiles.getTiles.query({ deviceIds: [deviceId], locale }).then((answer) => {
+    if (answer.unchanged) throw new Error('the hub answered "unchanged" to a full read')
+    return answer
+  })
+}
+
+/** The device a tile draws: itself, or the main child of a container. */
+export const drawnDevice = ({ ref }: DeviceTile, asked: number): number =>
+  ref.kind === 'device' ? ref.deviceId : asked
+
+/** A container keeps its own name over what its child shows. */
+const withName = (detail: DeviceDetail, name: string): DeviceDetail => ({
+  ...detail,
+  tile: { ...detail.tile, name },
+})
+
+function heldOf(held: DetailAnswer | undefined): DetailAnswer {
+  if (!held) throw new Error('the hub answered "unchanged" to a first read')
+  return held
+}
 
 /** Every device whose change shows in the detail: a tile can stand for another device. */
 function shownDevices(deviceId: number, detail: DeviceDetail | null | undefined) {
@@ -51,21 +77,26 @@ export function useDeviceDetail(callerId: string, deviceId: number): DetailRead 
     refetchOnWindowFocus: 'always',
     queryFn: async (): Promise<DetailAnswer> => {
       const held = queries.getQueryData<DetailAnswer>(queryKey)
-      const answer = await client.deviceTiles.getDetail
-        .query({
-          deviceId,
+      try {
+        const [tile] = (await readTile(client, deviceId, locale)).tiles
+        if (!tile) return { detail: null }
+        const drawn = drawnDevice(tile, deviceId)
+        const answer = await client.deviceTiles.getDetail.query({
+          deviceId: drawn,
           locale,
+          ...(tile.choiceFrom !== undefined && { choiceFrom: tile.choiceFrom }),
           ...(held?.revision !== undefined && { ifChangedSince: held.revision }),
         })
-        .catch((error: unknown) => {
-          // Not shared with this person, or no longer: an answer, not a read that failed.
-          if (callFailureOf(error).code === 'no-access') return null
-          throw error
-        })
-      if (answer === null) return { detail: null }
-      if (!answer.unchanged) return { detail: answer.detail, revision: answer.revision }
-      if (!held) throw new Error('the hub answered "unchanged" to a first read')
-      return held
+        const { detail, revision } = answer.unchanged ? heldOf(held) : answer
+        // The tile was there: this device could not be read now.
+        if (detail === null) throw new Error('the hub could not read the device')
+        const named = drawn === deviceId ? detail : withName(detail, tile.name)
+        return { detail: named, ...(revision !== undefined && { revision }) }
+      } catch (error) {
+        // Not shared with this person, or no longer: an answer, not a read that failed.
+        if (callFailureOf(error).code === 'no-access') return { detail: null }
+        throw error
+      }
     },
   })
   const detail = read.data?.detail

@@ -2,7 +2,7 @@
  * What a person who is not an administrator sees of a device. The hub's client of these specs knows
  * only the methods such a person may call: any other one fails the spec that reached it.
  */
-import type { DeviceDetail } from '@dominevo/types'
+import type { DeviceDetail, DeviceTile } from '@dominevo/types'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import {
+  alarmDetail,
   garageDetail,
   lampDetail,
   lampViewOnly,
@@ -18,10 +19,12 @@ import {
   sirenDetail,
   updateDetail,
 } from '../../__fixtures__/details'
+import { tile } from '../../__fixtures__/tiles'
 import { DeviceDetailView, type DeviceDetailViewProps } from '../DeviceDetailView'
 
 const hub = vi.hoisted(() => {
   const allowed = {
+    'deviceTiles.getTiles.query': vi.fn(),
     'deviceTiles.getDetail.query': vi.fn(),
     'deviceTiles.run.mutate': vi.fn(),
     'deviceTiles.runControl.mutate': vi.fn(),
@@ -54,12 +57,14 @@ vi.mock('../../data/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
 }))
 
+const getTiles = hub['deviceTiles.getTiles.query']
 const getDetail = hub['deviceTiles.getDetail.query']
 const run = hub['deviceTiles.run.mutate']
 const runControl = hub['deviceTiles.runControl.mutate']
 const listSeries = hub['deviceHistory.listSeries.query']
 const readSeries = hub['deviceHistory.query.query']
 
+const tiles = (one: DeviceTile | null) => ({ unchanged: false, tiles: [one], revision: 't1' })
 const answer = (detail: DeviceDetail | null) => ({ unchanged: false, detail, revision: 'r1' })
 
 function draw(over: Partial<DeviceDetailViewProps> = {}) {
@@ -80,9 +85,11 @@ const button = (name: string | RegExp): Promise<HTMLElement> =>
 
 beforeEach(() => {
   hub.refused.length = 0
-  for (const method of [getDetail, run, runControl, listSeries, readSeries]) method.mockReset()
+  for (const method of [getTiles, getDetail, run, runControl, listSeries, readSeries])
+    method.mockReset()
   run.mockResolvedValue({ status: 'ok', tile: null, pending: false })
   runControl.mockResolvedValue({ status: 'ok', tile: null, pending: false })
+  getTiles.mockResolvedValue(tiles(tile(101, {})))
   getDetail.mockResolvedValue(answer(lampDetail(101)))
 })
 afterEach(() => {
@@ -125,7 +132,7 @@ it('offers nothing to press to who may only look', async () => {
 })
 
 it('says that a device is not available without the name it was given', async () => {
-  getDetail.mockResolvedValue(answer(null))
+  getTiles.mockResolvedValue(tiles(null))
   const { container } = draw({ title: 'Safe' })
   expect(await screen.findByText('Not available')).toBeTruthy()
   expect(container.textContent).not.toContain('Safe')
@@ -164,6 +171,7 @@ it.each([
   ['a lock that opens', lockDetail(101), 'Unlock', 'Unlock Front door?'],
   ['a garage that opens', garageDetail(101), 'Open', 'Open Garage door?'],
   ['what only the device card has words for', updateDetail(101), 'Install', 'Router: Install?'],
+  ['an alarm that is disarmed', alarmDetail(101), 'Disarm', 'Disarm House alarm?'],
 ] as const)('asks first for %s', async (_what, detail, name, question) => {
   getDetail.mockResolvedValue(answer(detail))
   draw()
@@ -244,4 +252,40 @@ it('says not available when the hub refuses the device to this person', async ()
   draw({ title: 'Safe room' })
   expect(await screen.findByText('Not available')).toBeTruthy()
   expect(screen.queryByText('Safe room')).toBeNull()
+})
+
+it('tells a device that could not be read from one this person may not see', async () => {
+  getDetail.mockResolvedValue(answer(null))
+  draw()
+  expect(await button('Not read, try again')).toBeTruthy()
+  expect(screen.queryByText('Not available')).toBeNull()
+})
+
+it('opens a container as its tile draws it: the child, under the name of the container', async () => {
+  const child = { ...tile(205, {}), choiceFrom: 101 }
+  getTiles.mockResolvedValue(tiles({ ...child, name: 'Air conditioner' }))
+  const detail = lampDetail(205, 'Climate')
+  getDetail.mockResolvedValue(answer({ ...detail, tile: { ...detail.tile, choiceFrom: 101 } }))
+  listSeries.mockResolvedValue([])
+  draw()
+  expect(await screen.findByText('Air conditioner')).toBeTruthy()
+  expect(screen.queryByText('Climate')).toBeNull()
+  expect(getTiles.mock.calls[0]?.[0]).toMatchObject({ deviceIds: [101] })
+  expect(getDetail.mock.calls[0]?.[0]).toMatchObject({ deviceId: 205, choiceFrom: 101 })
+  const toggle = screen.getByRole('switch', { name: 'Follows the day' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  await waitFor(() => expect(sent()).toMatchObject([{ deviceId: 205, choiceFrom: 101 }]))
+  fireEvent.click(await button('Last 24 hours'))
+  await waitFor(() => expect(listSeries).toHaveBeenCalledWith({ deviceId: 205 }))
+})
+
+it('says that the history is not available when the hub refuses it to this person', async () => {
+  listSeries.mockRejectedValue(
+    Object.assign(new Error('not shared'), { data: { code: 'FORBIDDEN' } }),
+  )
+  draw()
+  fireEvent.click(await button('Last 24 hours'))
+  expect(await screen.findByText('Not available')).toBeTruthy()
+  expect(screen.queryByText('Not read, try again')).toBeNull()
 })

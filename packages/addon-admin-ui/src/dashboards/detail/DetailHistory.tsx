@@ -18,6 +18,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { callFailureOf } from '../data/call-failure'
 import { NotReadLink } from '../widgets/TileCard'
 
 const DAY_MS = HISTORY_WINDOW_MS['24h']
@@ -70,9 +71,14 @@ export function DetailHistory({ callerId, deviceId }: DetailHistoryProps): React
   })
   if (list.isPending) return <Skeleton className="h-32 w-full rounded-xl" />
   if (list.isError) {
+    const refused = callFailureOf(list.error).code === 'no-access'
     return (
       <p className="text-sm text-foreground-muted">
-        <NotReadLink onPress={() => void list.refetch()} />
+        {refused ? (
+          t('dashboards.tile.unavailable')
+        ) : (
+          <NotReadLink onPress={() => void list.refetch()} />
+        )}
       </p>
     )
   }
