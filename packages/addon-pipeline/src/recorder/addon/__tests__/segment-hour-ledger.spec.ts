@@ -731,6 +731,24 @@ describe('SegmentHourLedger.usageByDevice — the ARCHIVE, per camera', () => {
   })
 })
 
+describe('SegmentHourLedger.bytesSince — what the last hours wrote (planning#1667)', () => {
+  it('adds the hours from the given one, of every camera and profile, on these locations', async () => {
+    const { ledger } = await openLedger()
+    await ledger.recordSegment(row(HOUR0 + 1_000, 1, 'high', 'recordings', 101))
+    await ledger.recordSegment(row(HOUR0 + HOUR_MS, 10, 'high', 'recordings', 101))
+    await ledger.recordSegment(row(HOUR0 + HOUR_MS + 5_000, 20, 'low', 'recordings', 101))
+    await ledger.recordSegment(row(HOUR0 + 3 * HOUR_MS, 40, 'high', 'recordings', 102))
+    await ledger.recordSegment(row(HOUR0 + 3 * HOUR_MS, 800, 'high', 'recordings:ghost', 102))
+
+    const here = new Set(['recordings'])
+    expect(ledger.bytesSince(here, HOUR0 + HOUR_MS)).toBe(70)
+    // An hour that began before is not whole: it is left out, not estimated.
+    expect(ledger.bytesSince(here, HOUR0 + HOUR_MS + 1)).toBe(40)
+    expect(ledger.bytesSince(here, 0)).toBe(71)
+    expect(ledger.bytesSince(new Set(), 0)).toBe(0)
+  })
+})
+
 describe('SegmentHourLedger — the archive floor the calendar clamps to (D674)', () => {
   it('is not an answer until a load has answered', async () => {
     const { ledger, store } = await openLedger()

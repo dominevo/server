@@ -1,8 +1,13 @@
 /**
- * When a device that is not reachable counts as OFFLINE: the rule of the system notifications, asked
- * by every surface that lists what is offline.
+ * When a device that is not reachable counts as OFFLINE for a surface that lists what is offline NOW.
  *
- * - An `unknown` slice (D1099) is a placeholder, not a fact: it is neither online nor offline.
+ * The device notification follows the events instead, with a ledger of its own (`event-intake.ts`,
+ * `liveness-holdoff.ts` in post-analysis). What the two SHARE is the hold-off and
+ * {@link isAccessoryParent}; that they skip the same slices is written in both, so a change of one
+ * is a change of the other.
+ *
+ * - An `unknown` slice (D1099) is a placeholder and a `presumed` one (planning#1580) an assumption
+ *   over a stored offline, not facts: neither online nor offline.
  * - An outage counts once it has held for {@link DEVICE_LIVENESS_HOLDOFF_MS}: a restart flips every
  *   device for some seconds.
  * - An ACCESSORY (a device that hangs off another one) is not an outage of its own.
@@ -30,6 +35,7 @@ export interface DeviceLivenessReading {
   readonly online: boolean
   readonly lastChangedAt: number
   readonly unknown?: boolean | undefined
+  readonly presumed?: boolean | undefined
 }
 
 /** `null` = not known. An outage still inside the hold-off is `online`: nobody was told of it yet. */
@@ -37,7 +43,7 @@ export function deviceLivenessVerdict(
   reading: DeviceLivenessReading | null,
   nowMs: number,
 ): 'online' | 'offline' | null {
-  if (reading === null || reading.unknown === true) return null
+  if (reading === null || reading.unknown === true || reading.presumed === true) return null
   if (reading.online) return 'online'
   return nowMs - reading.lastChangedAt < DEVICE_LIVENESS_HOLDOFF_MS ? 'online' : 'offline'
 }

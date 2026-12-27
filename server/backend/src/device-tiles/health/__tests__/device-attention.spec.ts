@@ -156,6 +156,11 @@ describe('devices offline', () => {
         name: 'Not told',
         slices: { 'device-status': { online: false, lastChangedAt: 1, unknown: true } },
       },
+      {
+        id: 9,
+        name: 'Assumed',
+        slices: { 'device-status': { online: true, lastChangedAt: 1, presumed: true } },
+      },
       { id: 6, name: 'No state' },
       { id: 7, name: 'Group', type: 'container' },
       { id: 8, name: 'Off', disabled: true, slices: offlineFor(DAY) },
@@ -165,7 +170,7 @@ describe('devices offline', () => {
       ['Days', NOW - 3 * DAY],
       ['Hour', NOW - 60 * MINUTE],
     ])
-    expect([family.total, family.unread]).toEqual([2, 2])
+    expect([family.total, family.unread]).toEqual([2, 3])
   })
 })
 

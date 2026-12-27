@@ -226,9 +226,6 @@ export const RecordingLocationUsageSchema = z.object({
 })
 export type RecordingLocationUsage = z.infer<typeof RecordingLocationUsageSchema>
 
-/** Aggregate recordings storage usage for a node: global total + per-camera +
- *  per-location used/available. Stat-based (accurate even for detached cameras),
- *  computed on demand — not from the name-only playback index. */
 /** Where one camera whose recording is switched on stands. `unread` = not known yet. */
 export const RecordingFleetCameraSchema = z.object({
   deviceId: z.number(),
@@ -249,6 +246,9 @@ export const RecordingFleetStateSchema = z.object({
 })
 export type RecordingFleetState = z.infer<typeof RecordingFleetStateSchema>
 
+/** Aggregate recordings storage usage for a node: global total + per-camera +
+ *  per-location used/available. Stat-based (accurate even for detached cameras),
+ *  computed on demand — not from the name-only playback index. */
 export const RecordingStorageUsageSchema = z.object({
   nodeId: z.string(),
   totalUsedBytes: z.number(),

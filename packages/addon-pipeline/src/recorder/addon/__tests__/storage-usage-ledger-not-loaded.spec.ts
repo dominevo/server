@@ -12,8 +12,13 @@
  * `archiveUsageComplete`) into the real provider.
  */
 import { recordingsLocationOfMode } from '../roots.js'
-import type { IScopedLogger, SettingsStoreClient } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import {
+  type IScopedLogger,
+  type RecordingConfig,
+  RecordingConfigSchema,
+  type SettingsStoreClient,
+} from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecordingIndex } from '../../recording-index.js'
 import { segmentRelPath } from '../../segment-path.js'
 import type { SegmentStore } from '../../segment-store.js'
@@ -97,13 +102,17 @@ async function archivedStore(hours: number): Promise<SettingsStoreClient> {
   return store
 }
 
-function usageOf(ledger: SegmentHourLedger | null, locations = [LOCATION]) {
+function providerOf(
+  ledger: SegmentHourLedger | null,
+  locations: readonly string[] = [LOCATION],
+  configs: ReadonlyMap<string, RecordingConfig> = new Map(),
+) {
   return buildRecordingProvider({
     index: new RecordingIndex(),
     segmentStore: {} as unknown as SegmentStore,
     nodeId: 'hub',
     logger: silentLogger,
-    configStore: {} as unknown as RecordingConfigsState,
+    configStore: { readAll: async () => configs } as unknown as RecordingConfigsState,
     locations: () =>
       locations.map((id) =>
         recordingsLocationOfMode({ id, type: 'recordings', root: '/mnt/rec' }, 'active'),
@@ -115,8 +124,16 @@ function usageOf(ledger: SegmentHourLedger | null, locations = [LOCATION]) {
     playbackBaseUrl: () => null,
     archiveDeviceUsage: (ids) => archiveDeviceUsageOf(ledger, ids),
     archiveUsageComplete: (ids) => archiveUsageComplete(ledger, ids),
-  }).getStorageUsage({})
+    archiveBytesSince: (ids, sinceMs) => ledger?.bytesSince(ids, sinceMs) ?? null,
+    recordingStanding: (deviceId) =>
+      deviceId === 105
+        ? { state: 'stopped', lastSegmentAt: null }
+        : { state: 'recording', lastSegmentAt: HOUR0 },
+  })
 }
+
+const usageOf = (ledger: SegmentHourLedger | null, locations?: readonly string[]) =>
+  providerOf(ledger, locations).getStorageUsage({})
 
 describe('getStorageUsage — a ledger that has not loaded is not the archive (D674 C1)', () => {
   it('BEFORE the load: unavailable, even though this boot already wrote a row', async () => {
@@ -211,5 +228,57 @@ describe('getStorageUsage — a ledger that has not loaded is not the archive (D
     const usage = await usageOf(ledger)
     expect(usage.devicesRead).toBe('archive')
     expect(usage.complete).toBe(true)
+  })
+})
+
+describe('getFleetState — the configs, the monitor and the ledger in one answer (planning#1667)', () => {
+  const on = RecordingConfigSchema.parse({ enabled: true })
+  const configs = new Map([
+    ['104', on],
+    ['105', on],
+    ['106', RecordingConfigSchema.parse({ enabled: false })],
+  ])
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function thirtyHours(): Promise<SegmentHourLedger> {
+    // The clock stands at the end of the 30 hours the store holds.
+    vi.useFakeTimers({ toFake: ['Date'], now: HOUR0 + 30 * HOUR_MS })
+    const store = await archivedStore(30)
+    const earlier = new SegmentHourLedger({ store, logger: silentLogger })
+    await earlier.declare()
+    await earlier.recordSegment(segment(HOUR0 + 7 * HOUR_MS, 105))
+    const ledger = new SegmentHourLedger({ store, logger: silentLogger })
+    await ledger.declare()
+    return ledger
+  }
+
+  it('joins them per camera switched on, with the bytes of the last day', async () => {
+    const ledger = await thirtyHours()
+    await ledger.load()
+    expect(await providerOf(ledger, [LOCATION], configs).getFleetState({})).toEqual({
+      archiveComplete: true,
+      // 24 hours of 104 and the one of 105, 100 bytes each.
+      lastDayBytes: 2_500,
+      cameras: [
+        { deviceId: 104, state: 'recording', stoppedSince: null, oldestMs: HOUR0 + 1_000 },
+        {
+          deviceId: 105,
+          state: 'stopped',
+          stoppedSince: HOUR0 + 7 * HOUR_MS,
+          oldestMs: HOUR0 + 7 * HOUR_MS,
+        },
+      ],
+    })
+  })
+
+  it('says nothing of an archive that has not loaded, and still says who records', async () => {
+    const answer = await providerOf(await thirtyHours(), [LOCATION], configs).getFleetState({})
+    expect(answer).toMatchObject({ archiveComplete: false, lastDayBytes: null })
+    expect(answer.cameras.map(({ state, oldestMs }) => [state, oldestMs])).toEqual([
+      ['recording', null],
+      ['stopped', null],
+    ])
   })
 })

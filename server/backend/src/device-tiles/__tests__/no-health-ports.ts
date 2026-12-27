@@ -7,6 +7,7 @@ export const NO_HEALTH_PORTS: HealthPorts = {
   nodes: () => null,
   storage: () => null,
   recordings: () => null,
-  orchestrator: () => null,
+  runners: () => [],
+  loadOf: async () => null,
   figuresOf: () => NO_FIGURES,
 }

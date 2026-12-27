@@ -56,6 +56,12 @@ describe('deviceLivenessVerdict', () => {
     ).toBeNull()
   })
 
+  it('takes no assumed online for a fact', () => {
+    const assumed = { online: true, lastChangedAt: 0, presumed: true }
+    expect(deviceLivenessVerdict(assumed, NOW)).toBeNull()
+    expect(deviceLivenessVerdict({ online: true, lastChangedAt: 0 }, NOW)).toBe('online')
+  })
+
   it('calls an outage offline only once it has held', () => {
     const at = (age: number) => ({ online: false, lastChangedAt: NOW - age })
     expect(deviceLivenessVerdict(at(DEVICE_LIVENESS_HOLDOFF_MS - 1), NOW)).toBe('online')

@@ -1,7 +1,6 @@
 /**
  * What needs a hand among the devices one person sees (planning#1667): low batteries, consumables
- * and devices offline. Judged by the rules of the system notifications (`device-health` in
- * `@dominevo/types`) on state the hub holds. Everything here, the totals and the unread counts
+ * and devices offline. Judged by `device-health` in `@dominevo/types`, on state the hub holds. Everything here, the totals and the unread counts
  * included, is counted over `sees` alone. Pure.
  */
 import {
@@ -43,16 +42,32 @@ export interface AttentionInput {
   readonly now: number
 }
 
-const UNREAD: DeviceAttentionFamily = { state: 'unread' }
+const UNREAD: JudgedFamily = { family: { state: 'unread' }, judged: 0 }
+
+/** A family, with how many of its things were judged at all: none wrong of none read is no all-clear. */
+export interface JudgedFamily {
+  readonly family: DeviceAttentionFamily
+  readonly judged: number
+}
+export type JudgedFamilies = Readonly<Record<DeviceAttentionFamilyId, JudgedFamily | null>>
 
 interface Found {
+  /** How many were read and judged; a device without the matter counts nowhere. */
+  readonly judged: number
   readonly unread: number
   readonly rows: readonly DeviceAttentionRow[]
 }
 /** One device's part of a family. */
 type Judge = (device: SectionDevice) => Found
-const NOTHING: Found = { unread: 0, rows: [] }
-const NOT_TOLD: Found = { unread: 1, rows: [] }
+const NOTHING: Found = { judged: 0, unread: 0, rows: [] }
+const NOT_TOLD: Found = { judged: 0, unread: 1, rows: [] }
+const GOOD: Found = { judged: 1, unread: 0, rows: [] }
+const wrong = (row: DeviceAttentionRow): Found => ({ judged: 1, unread: 0, rows: [row] })
+const togetherOf = (found: readonly Found[]): Found => ({
+  judged: found.reduce((sum, { judged }) => sum + judged, 0),
+  unread: found.reduce((sum, { unread }) => sum + unread, 0),
+  rows: found.flatMap(({ rows }) => rows),
+})
 
 const ItemSchema = z.object({
   key: z.string(),
@@ -69,14 +84,24 @@ const LivenessSchema = z.object({
   online: z.boolean(),
   lastChangedAt: z.number(),
   unknown: z.boolean().optional(),
+  presumed: z.boolean().optional(),
 })
 
 export function deviceAttention(input: AttentionInput): DeviceAttention['families'] {
+  const { batteries, consumables, offline } = judgedFamilies(input)
+  return {
+    batteries: batteries?.family ?? null,
+    consumables: consumables?.family ?? null,
+    offline: offline?.family ?? null,
+  }
+}
+
+export function judgedFamilies(input: AttentionInput): JudgedFamilies {
   const { fleet, families } = input
   const family = (
     id: DeviceAttentionFamilyId,
-    read: (fleet: AttentionFleet) => DeviceAttentionFamily,
-  ): DeviceAttentionFamily | null => {
+    read: (fleet: AttentionFleet) => JudgedFamily,
+  ): JudgedFamily | null => {
     if (!families.includes(id)) return null
     return fleet === null ? UNREAD : read(fleet)
   }
@@ -94,15 +119,19 @@ function familyOf(
   threshold: number | null,
   judge: Judge,
   order: (a: DeviceAttentionRow, b: DeviceAttentionRow) => number,
-): DeviceAttentionFamily {
-  const found = [...fleet.devices.values()].filter(({ id }) => sees(id)).map(judge)
-  const rows = found.flatMap((one) => one.rows)
+): JudgedFamily {
+  const { judged, unread, rows } = togetherOf(
+    [...fleet.devices.values()].filter(({ id }) => sees(id)).map(judge),
+  )
   return {
-    state: 'read',
-    threshold,
-    total: rows.length,
-    unread: found.reduce((sum, { unread }) => sum + unread, 0),
-    rows: rows.toSorted((a, b) => order(a, b) || byName(a, b)).slice(0, limit),
+    judged,
+    family: {
+      state: 'read',
+      threshold,
+      total: rows.length,
+      unread,
+      rows: rows.toSorted((a, b) => order(a, b) || byName(a, b)).slice(0, limit),
+    },
   }
 }
 
@@ -142,7 +171,7 @@ const percent = (value: number): DeviceAttentionRow['level'] => ({
   unit: '%',
 })
 
-function batteriesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttentionFamily {
+function batteriesOf(fleet: AttentionFleet, input: AttentionInput): JudgedFamily {
   const { standing } = input
   const threshold = input.batteryPercent ?? standing?.batteryLowPercent
   // The threshold is the operator's: a guessed one would make up a count.
@@ -165,7 +194,7 @@ function batteriesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttent
       ...(since !== undefined ? { previous: 'low' as const } : {}),
     })
     if (band === null) return NOT_TOLD
-    if (band === 'normal') return NOTHING
+    if (band === 'normal') return GOOD
     const level = reading.binary === true ? null : percent(reading.percentage)
     const row = rowOf(fleet, input, device, {
       item: null,
@@ -173,12 +202,12 @@ function batteriesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttent
       word: 'low',
       since: since ?? null,
     })
-    return { unread: 0, rows: [row] }
+    return wrong(row)
   }
   return familyOf(fleet, input, threshold, judge, lowestFirst)
 }
 
-function consumablesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttentionFamily {
+function consumablesOf(fleet: AttentionFleet, input: AttentionInput): JudgedFamily {
   const threshold = NC_CONSUMABLE_LOW_PERCENT_DEFAULT
   const key = (deviceId: number, item: string): string => JSON.stringify([deviceId, item])
   const episodes = new Map(
@@ -190,7 +219,7 @@ function consumablesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAtte
     if (!fleet.bound(device.id).has('consumables')) return NOTHING
     const slice = ItemsSchema.safeParse(fleet.lastState(device.id, 'consumables'))
     if (!slice.success) return NOT_TOLD
-    const judged = slice.data.items.map((raw): Found => {
+    const items = slice.data.items.map((raw): Found => {
       const parsed = ItemSchema.safeParse(raw)
       if (!parsed.success) return NOT_TOLD
       const item = parsed.data
@@ -201,7 +230,7 @@ function consumablesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAtte
         ...(since !== undefined ? { previous: 'low' as const } : {}),
       })
       if (verdict === null) return NOT_TOLD
-      if (verdict === 'normal') return NOTHING
+      if (verdict === 'normal') return GOOD
       const row = rowOf(fleet, input, device, {
         item: {
           key: item.key,
@@ -211,12 +240,9 @@ function consumablesOf(fleet: AttentionFleet, input: AttentionInput): DeviceAtte
         word: verdict === 'full' ? 'full' : lowWord(item),
         since: since ?? null,
       })
-      return { unread: 0, rows: [row] }
+      return wrong(row)
     })
-    return {
-      unread: judged.reduce((sum, { unread }) => sum + unread, 0),
-      rows: judged.flatMap(({ rows }) => rows),
-    }
+    return togetherOf(items)
   }
   return familyOf(fleet, input, threshold, judge, lowestFirst)
 }
@@ -226,7 +252,7 @@ function lowWord(item: Item): SystemWidgetWord {
   return isWearItem(item) && item.status === 'replace' ? 'replace' : 'low'
 }
 
-function offlineOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttentionFamily {
+function offlineOf(fleet: AttentionFleet, input: AttentionInput): JudgedFamily {
   const judge: Judge = (device) => {
     if (isAccessoryParent(device.parentDeviceId)) return NOTHING
     // Reachability alone decides, as for the notification: a battery device that sleeps stays
@@ -237,7 +263,7 @@ function offlineOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttentio
     const reading = LivenessSchema.safeParse(slice)
     const verdict = deviceLivenessVerdict(reading.success ? reading.data : null, input.now)
     if (verdict === null || !reading.success) return NOT_TOLD
-    if (verdict === 'online') return NOTHING
+    if (verdict === 'online') return GOOD
     const since = reading.data.lastChangedAt
     const what = {
       item: null,
@@ -245,7 +271,7 @@ function offlineOf(fleet: AttentionFleet, input: AttentionInput): DeviceAttentio
       word: 'offline',
       since: since > 0 ? since : null,
     } as const
-    return { unread: 0, rows: [rowOf(fleet, input, device, what)] }
+    return wrong(rowOf(fleet, input, device, what))
   }
   return familyOf(fleet, input, null, judge, longestFirst)
 }

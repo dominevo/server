@@ -31,15 +31,18 @@ The reads are `protected` methods of `device-tiles`, and the provider itself
 refuses whoever is not an administrator. It reads the role live, never from the
 credential or a cache, before the first source is read and again before the
 answer leaves. The refusal is a typed answer without any figure. The rules are
-pure functions in `@dominevo/types` (`device-health/`), used by the notification
-centre and by these reads.
+pure functions in `@dominevo/types` (`device-health/`). The notification centre
+and these reads use the same ones for a battery and a consumable. For a device
+offline they share the 90 s and what an accessory is: the notification judges
+events against its own ledger, the reads judge the state as it stands.
 
 ## Consequences
 
 The credential of a phone or a watch gains no access. The method tier says
 "protected", so the tier list alone does not show that three of the four want an
 administrator: the method descriptions do. A new system read for a widget goes
-through `systemReads` in `health-reads.ts`, not directly on the provider. A
+through `forAdministrator` in `healthReads` (`health-reads.ts`), not directly on
+the provider. A
 threshold is changed in `device-health/` and moves the notification with it.
 
 ## Enforcement

@@ -9,25 +9,31 @@ import {
   nodeLoadState,
   SYSTEM_WIDGET_ROWS_MAX,
 } from '@dominevo/types'
+import { z } from 'zod'
 import { NO_FIGURES, type NodeFigures } from './node-resources.js'
 import { downSinceOf } from './system-summary.js'
 import { widgetText } from './widget-text.js'
 
-/** What is read of the orchestrator's load report. */
-export interface AgentLoadFacts {
-  readonly online: boolean
-  readonly load: {
-    readonly attachedCameras: number
-    /** Of the node's cameras TOGETHER, despite its name: the runner adds them up. */
-    readonly avgInferenceFps: number
-  }
+/** What is read of the load a node's runner tells. */
+export const RunnerLoadSchema = z.object({
+  attachedCameras: z.number(),
+  /** Of the node's cameras TOGETHER, despite its name: the runner adds them up. */
+  avgInferenceFps: z.number(),
+})
+export type RunnerLoad = z.infer<typeof RunnerLoadSchema>
+
+export interface NodeLoad {
+  readonly nodeId: string
+  /** `null` = it did not tell. */
+  readonly load: RunnerLoad | null
 }
 
 export interface ClusterSummaryInput {
   readonly directory: NodeDirectory | null
   readonly standing: NcStandingState | null
   readonly figuresOf: (nodeId: string) => NodeFigures
-  readonly loads: readonly AgentLoadFacts[] | null
+  /** Of each node that runs the analysis. */
+  readonly loads: readonly NodeLoad[]
   /** Cameras that are not switched off; `null` = the devices could not be read. */
   readonly camerasTotal: number | null
 }
@@ -41,7 +47,7 @@ export function clusterSummary(
 ): Pick<Ok, 'nodes' | 'analysis' | 'hottest'> {
   return {
     nodes: nodesOf(input),
-    analysis: { ...analysisOf(input.loads), camerasTotal: input.camerasTotal },
+    analysis: { ...analysisOf(input), camerasTotal: input.camerasTotal },
     hottest: hottestOf(input),
   }
 }
@@ -83,15 +89,20 @@ function nodesOf({ directory, standing, figuresOf }: ClusterSummaryInput): Ok['n
 }
 
 /** No node that answered is "not known": a cluster at rest answers 0 by itself. */
-function analysisOf(
-  loads: readonly AgentLoadFacts[] | null,
-): Pick<Ok['analysis'], 'framesPerSecond' | 'camerasAnalysed'> {
-  const answered = (loads ?? []).filter(({ online }) => online)
-  if (answered.length === 0) return { framesPerSecond: null, camerasAnalysed: null }
-  const frames = answered.reduce((sum, { load }) => sum + load.avgInferenceFps, 0)
+function analysisOf({
+  directory,
+  loads,
+}: ClusterSummaryInput): Omit<Ok['analysis'], 'camerasTotal'> {
+  const off = new Set(directory?.nodes.flatMap(({ id, isOnline }) => (isOnline ? [] : [id])))
+  const running = loads.filter(({ nodeId }) => !off.has(nodeId))
+  const answered = running.flatMap(({ load }) => (load === null ? [] : [load]))
+  const unread = running.length - answered.length
+  if (answered.length === 0) return { framesPerSecond: null, camerasAnalysed: null, unread }
+  const frames = answered.reduce((sum, load) => sum + load.avgInferenceFps, 0)
   return {
+    unread,
     framesPerSecond: Math.round(frames * 10) / 10,
-    camerasAnalysed: answered.reduce((sum, { load }) => sum + load.attachedCameras, 0),
+    camerasAnalysed: answered.reduce((sum, load) => sum + load.attachedCameras, 0),
   }
 }
 

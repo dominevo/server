@@ -42,9 +42,13 @@ only, and the name of a parent they may not see is left out. See
 ## One rule with the notifications
 
 `packages/types/src/device-health/` holds the rules, and the notification centre
-imports the same functions: when a battery is low (`battery-band.ts`), when a
-consumable is due (`consumable-band.ts`, `supply-band.ts`,
-`consumable-reading.ts`), when a device is offline (`device-liveness.ts`, 90 s).
+imports the same functions for when a battery is low (`battery-band.ts`) and when
+a consumable is due (`consumable-band.ts`, `supply-band.ts`,
+`consumable-reading.ts`). For a device offline (`device-liveness.ts`) the two
+share only the 90 s and what an accessory is: the notification follows the events
+with a ledger of its own, the read judges the state as it stands. Both leave out
+a state nobody confirmed (`unknown`, `presumed`), each in its own code: change
+one with the other.
 The storage band is the one the storage notifications hold
 (`StorageLocation.pressure`). What the centre already knows, the threshold in
 force and since when an episode is open, comes from
@@ -67,13 +71,26 @@ No call wakes a device or walks the recordings.
 | Devices | the state the hub mirrors (`fleet-snapshot.ts`) |
 | Since when, updates, nodes down | `notification-rules.getStandingState`, the ledgers of the notifications |
 | CPU, memory, temperature | the mirror of the `metrics.node-resources-snapshot` event; older than 150 s is not known |
-| Analysis | the load each runner reports. `camerasAnalysed` counts the cameras attached now: one that waits for motion is not among them |
+| Analysis | `pipeline-runner.getLocalLoad`, asked of each node by itself: one that hangs or fails is counted in `unread` and the two numbers are without it. `camerasAnalysed` counts the cameras attached now: one that waits for motion is not among them |
 | Cameras, footage | `recording-archive.getFleetState`, from the recorder's memory and ledger |
 | Space | the capacity on `StorageLocation`; `volumeId` tells two locations on one disk apart from two disks |
 
 Each source is read through `held-read.ts`: at most 2.5 s, shared by the calls
 that arrive together, held for 15 s. One that fails or is late makes **its own
 part** `unread` or `unknown`, with `null` numbers, and never the whole answer.
+The devices and their states are held the same way, so they are at most that old;
+who asks is judged on every answer, after the hold.
+
+## The state of a part of the summary
+
+One rule for all six (`partOf` in `system-summary.ts`):
+
+| Found wrong | Read | State |
+| --- | --- | --- |
+| something | however much | `attention`, with the count |
+| nothing | something, and how much was not read is known | `fine`; `unread` says how much is missing |
+| nothing | there is nothing to read | `fine` |
+| nothing | nothing of what there is, or how much is missing is not known (a node list without its history) | `unknown`, `count: null` |
 
 Used space is one calculation, `storage-space.ts`, for the summary and for the
 recordings: per class, each disk once, `(total - free) / total`. `heldBytes` is

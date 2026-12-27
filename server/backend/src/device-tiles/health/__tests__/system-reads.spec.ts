@@ -167,6 +167,49 @@ describe('the system at a glance', () => {
     expect(part).toEqual({ state: 'fine', count: 0, unread: 0, worst: [] })
   })
 
+  it('is no all-clear when nothing of a part was told, after a restart for one', async () => {
+    const placeholder = { online: true, lastChangedAt: 1, unknown: true }
+    const assumed = { online: true, lastChangedAt: 1, presumed: true }
+    const answer = await summary({
+      devices: [
+        { id: 1, slices: { battery: null, consumables: null, 'device-status': placeholder } },
+        { id: 2, slices: { 'device-status': assumed } },
+      ],
+      locations: [location('nas', 'recordings')],
+    })
+    const open = (unread: number) => ({ state: 'unknown', count: null, unread, worst: [] })
+    expect(answer.batteries).toEqual(open(1))
+    expect(answer.consumables).toEqual(open(1))
+    expect(answer.offline).toEqual(open(2))
+    expect(answer.storage).toMatchObject(open(1))
+  })
+
+  it('is fine with a part of it read and nothing wrong there, the rest in unread', async () => {
+    const answer = await summary({
+      devices: [
+        { id: 1, slices: { ...battery(80), ...consumables({ key: 'filter', level: 80 }) } },
+        { id: 2, slices: { battery: null, consumables: null } },
+      ],
+      locations: [
+        { ...low, pressure: { band: 'ok', floorPercent: 5 } },
+        location('nas', 'recordings'),
+      ],
+    })
+    const partly = { state: 'fine', count: 0, unread: 1 }
+    const { batteries, consumables: items, offline, storage } = answer
+    for (const part of [batteries, items, offline, storage]) expect(part).toMatchObject(partly)
+  })
+
+  it('is attention with one thing wrong, however much was not read', async () => {
+    const { batteries } = await summary({
+      devices: [
+        { id: 1, slices: battery(3) },
+        { id: 2, slices: { battery: null } },
+      ],
+    })
+    expect(batteries).toMatchObject({ state: 'attention', count: 1, unread: 1 })
+  })
+
   it('leaves a full disk to the band the notifications hold, and still says how full', async () => {
     const calm = { ...low, pressure: { band: 'ok' as const, floorPercent: 5 } }
     const { storage } = await summary({ locations: [calm] })
@@ -196,7 +239,13 @@ describe('the system at a glance', () => {
 
   it('says how many nodes are missing is not known when the history was not read', async () => {
     const { nodesDown } = await summary({ directory: { ...directory, complete: false } })
-    expect(nodesDown.unread).toBeNull()
+    expect(nodesDown).toMatchObject({ state: 'attention', count: 1, unread: null })
+    // The nodes missing from the list are the ones that are down: those that are up clear nobody.
+    const up = directory.nodes.filter(({ isOnline }) => isOnline)
+    const open = await summary({ directory: { nodes: up, complete: false } })
+    expect(open.nodesDown).toEqual({ state: 'unknown', count: null, unread: null, worst: [] })
+    const whole = await summary({ directory: { nodes: up, complete: true } })
+    expect(whole.nodesDown).toMatchObject({ state: 'fine', count: 0, unread: 0 })
   })
 
   it('calls a disk that was not measured unread, never empty or full', async () => {
@@ -225,9 +274,9 @@ describe('the system at a glance', () => {
 })
 
 describe('the cluster', () => {
-  const load = (attachedCameras: number, avgInferenceFps: number, isOn = true) => ({
-    online: isOn,
-    load: { attachedCameras, avgInferenceFps },
+  const load = (attachedCameras: number, avgInferenceFps: number) => ({
+    attachedCameras,
+    avgInferenceFps,
   })
   const figuresOf = (nodeId: string) => ({
     cpuPercent: nodeId === 'n2' ? null : 33.6,
@@ -240,7 +289,8 @@ describe('the cluster', () => {
       directory,
       figuresOf,
       standing: { ...STANDING, nodesDown: [{ nodeId: 'n3', since: 12 }] },
-      loads: [load(3, 9.26), load(2, 4.5), load(8, 100, false)],
+      // A node that is off is not counted, whatever is still registered of it.
+      loads: { hub: load(3, 9.26), n2: load(2, 4.5), n3: load(8, 100) },
       devices: [{ id: 1, isCamera: true }, { id: 2, isCamera: true, disabled: true }, { id: 3 }],
     })
     if (answer.nodes.state !== 'read') throw new Error('unread')
@@ -257,17 +307,29 @@ describe('the cluster', () => {
       expect.objectContaining({ nodeId: 'n2', cpuPercent: null, memoryPercent: 61 }),
     ])
     // The rate of a node is already of all its cameras: it is added, never multiplied.
-    expect(answer.analysis).toEqual({ framesPerSecond: 13.8, camerasAnalysed: 5, camerasTotal: 1 })
+    expect(answer.analysis).toEqual({
+      framesPerSecond: 13.8,
+      camerasAnalysed: 5,
+      camerasTotal: 1,
+      unread: 0,
+    })
     expect(answer.hottest).toEqual({ celsius: 61, nodeName: 'Hub' })
   })
 
   it('says null, not 0, for an analysis nobody told of', async () => {
-    for (const loads of ['throws', 'hangs', []] as const) {
+    for (const loads of [{ hub: 'throws' }, { hub: 'hangs' }, { hub: { odd: 1 } }, {}] as const) {
       const answer = await cluster({ directory, loads })
       expect(answer.analysis.framesPerSecond).toBeNull()
       expect(answer.analysis.camerasAnalysed).toBeNull()
       expect(answer.nodes.state).toBe('read')
       expect(answer.hottest).toBeNull()
+    }
+  })
+
+  it('a node whose analysis hangs or fails is a gap of its own, and is counted', async () => {
+    for (const broken of ['hangs', 'throws'] as const) {
+      const { analysis } = await cluster({ directory, loads: { hub: load(3, 9), n2: broken } })
+      expect(analysis).toMatchObject({ framesPerSecond: 9, camerasAnalysed: 3, unread: 1 })
     }
   })
 
@@ -475,9 +537,9 @@ describe('the recordings', () => {
 
 describe('the load a widget puts on the hub', () => {
   it('asks each source once for many who ask at the same time', async () => {
-    const { provider, caller, asked } = world({ directory })
+    const { provider, caller, asked } = world({ directory, loads: { hub: 'throws', n2: 'throws' } })
     await Promise.all(Array.from({ length: 10 }, () => provider.getSystemSummary({ caller })))
     await provider.getClusterSummary({ caller })
-    expect(asked.toSorted()).toEqual(['loads', 'nodes', 'standing', 'storage'])
+    expect(asked.toSorted()).toEqual(['load hub', 'load n2', 'nodes', 'standing', 'storage'])
   })
 })

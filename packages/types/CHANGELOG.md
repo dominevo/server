@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The rules for a low battery, a consumable to replace and a device offline are shared by the notifications and the widgets (planning#1667)
+- The rules for a low battery and a consumable to replace, and the wait before a device counts as offline, are shared by the notifications and the widgets (planning#1667)
 
 ## [0.1.160] - 2026-12-26
 

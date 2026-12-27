@@ -16,7 +16,6 @@ import { createDeviceTilesProvider } from '../../device-tiles-provider.js'
 import { createGridPresets } from '../../grid-presets.js'
 import type { SharedReadClock } from '../../shared-read.js'
 import { createWidgetLibrary } from '../../widget-library.js'
-import type { AgentLoadFacts } from '../cluster-summary.js'
 import type { HealthPorts } from '../health-reads.js'
 
 export const NOW = 1_800_000_000_000
@@ -73,7 +72,8 @@ export interface WorldOptions {
   readonly directory?: NodeDirectory | 'throws' | 'hangs'
   readonly locations?: readonly StorageLocation[] | 'throws' | 'hangs'
   readonly recordings?: RecordingFleetState | 'throws' | 'hangs'
-  readonly loads?: readonly AgentLoadFacts[] | 'throws' | 'hangs'
+  /** What the analysis of each node answers. */
+  readonly loads?: Readonly<Record<string, unknown>>
   readonly houseFails?: boolean
   readonly figuresOf?: HealthPorts['figuresOf']
   /** Absent = an administrator; else the devices a restricted person sees. */
@@ -166,7 +166,8 @@ export function world(options: WorldOptions = {}): World {
           options.recordings ?? { cameras: [], archiveComplete: true, lastDayBytes: null },
         ),
     }),
-    orchestrator: () => ({ getAgentLoad: () => answer('loads', options.loads ?? []) }),
+    runners: () => Object.keys(options.loads ?? {}),
+    loadOf: (nodeId) => answer(`load ${nodeId}`, options.loads?.[nodeId]),
     ...(options.figuresOf === undefined ? {} : { figuresOf: options.figuresOf }),
   }
   let { sees } = options

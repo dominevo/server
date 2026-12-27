@@ -1528,6 +1528,12 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     throw new Error(refusal)
   }
 
+  /** The band the sweep left the location in; absent = not judged. */
+  private pressureField(locationId: string): Pick<StorageLocation, 'pressure'> {
+    const pressure = this.locationBandMonitor.pressureOf(locationId)
+    return pressure === undefined ? {} : { pressure }
+  }
+
   /**
    * The volume figures for one location, or `null` when this node cannot take
    * a measurement that is genuinely about it.
@@ -1539,12 +1545,6 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
    * reason once per distinct fault: `listLocations` is on the admin UI's poll,
    * so a line per call would be a line per second.
    */
-  /** The band the sweep left the location in; absent = not judged. */
-  private pressureField(locationId: string): Pick<StorageLocation, 'pressure'> {
-    const pressure = this.locationBandMonitor.pressureOf(locationId)
-    return pressure === undefined ? {} : { pressure }
-  }
-
   private async localCapacityOf(
     loc: StorageLocation,
   ): Promise<{ totalBytes: number; availableBytes: number; volumeId?: string } | null> {

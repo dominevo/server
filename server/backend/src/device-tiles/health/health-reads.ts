@@ -21,9 +21,14 @@ import {
 } from '@dominevo/types'
 import type { FleetSnapshot } from '../fleet-snapshot.js'
 import type { SharedReadClock } from '../shared-read.js'
-import { type AgentLoadFacts, clusterSummary } from './cluster-summary.js'
-import { deviceAttention } from './device-attention.js'
-import { heldRead } from './held-read.js'
+import {
+  clusterSummary,
+  type NodeLoad,
+  type RunnerLoad,
+  RunnerLoadSchema,
+} from './cluster-summary.js'
+import { deviceAttention, judgedFamilies } from './device-attention.js'
+import { type HeldRead, heldRead } from './held-read.js'
 import type { NodeFigures } from './node-resources.js'
 import { recordingSummary } from './recording-summary.js'
 import { storageClasses } from './storage-space.js'
@@ -49,9 +54,10 @@ export interface HealthPorts {
     InferProvider<typeof recordingArchiveCapability>,
     'getFleetState'
   > | null
-  readonly orchestrator: () => {
-    getAgentLoad(): MaybePromise<readonly AgentLoadFacts[]>
-  } | null
+  /** The nodes that run the analysis. */
+  readonly runners: () => readonly string[]
+  /** The load one of them tells of itself, as it came over the wire. */
+  readonly loadOf: (nodeId: string) => Promise<unknown>
   readonly figuresOf: (nodeId: string) => NodeFigures
 }
 
@@ -87,7 +93,7 @@ function present<T>(port: T | null, name: string): T {
 export function healthReads(deps: HealthReadsDeps): HealthReads {
   const { ports, clock } = deps
   const held = <T>(source: string, read: () => Promise<T>) => heldRead(source, read, deps)
-  // The house has its own hold and is fresher than ours: only the wait is bounded here.
+  // The devices and their states for everybody: who asks is judged on each answer, after the hold.
   const fleet = held('devices', deps.fleet)
   const standing = held('notification-rules', async () =>
     present(ports.standing(), 'notification-rules').getStandingState({}),
@@ -105,9 +111,23 @@ export function healthReads(deps: HealthReadsDeps): HealthReads {
   const recordings = held('recording-archive', async () =>
     present(ports.recordings(), 'recording-archive').getFleetState({}),
   )
-  const loads = held('pipeline-orchestrator', async () =>
-    present(ports.orchestrator(), 'pipeline-orchestrator').getAgentLoad(),
-  )
+  // Each node on its own wait and hold, so one that hangs is only its own gap: the orchestrator's
+  // report waits for the slowest one, longer than a widget does.
+  const loadReads = new Map<string, HeldRead<RunnerLoad>>()
+  const loadOf = (nodeId: string): Promise<RunnerLoad | null> => {
+    const known = loadReads.get(nodeId)
+    if (known !== undefined) return known()
+    const read = held(`pipeline-runner of ${nodeId}`, async () =>
+      RunnerLoadSchema.parse(await ports.loadOf(nodeId)),
+    )
+    loadReads.set(nodeId, read)
+    return read()
+  }
+  const loads = async (): Promise<readonly NodeLoad[]> => {
+    const runners = ports.runners()
+    for (const gone of loadReads.keys()) if (!runners.includes(gone)) loadReads.delete(gone)
+    return Promise.all(runners.map(async (nodeId) => ({ nodeId, load: await loadOf(nodeId) })))
+  }
 
   /**
    * `read` for an administrator. The role is read before, so nothing is gathered for anybody else,
@@ -155,7 +175,7 @@ export function healthReads(deps: HealthReadsDeps): HealthReads {
         ])
         return ({ sees }) => {
           const now = clock.now()
-          const families = deviceAttention({
+          const families = judgedFamilies({
             fleet: house,
             sees,
             standing: open,

@@ -1,7 +1,5 @@
 /** The system at a glance, for an administrator (planning#1667). Pure: each part stands alone. */
 import {
-  type DeviceAttention,
-  type DeviceAttentionFamily,
   type NcStandingState,
   type NodeDirectory,
   SYSTEM_SUMMARY_WORST_MAX,
@@ -10,11 +8,12 @@ import {
   type SystemSummaryStorage,
   type SystemSummaryWorst,
 } from '@dominevo/types'
+import type { JudgedFamilies, JudgedFamily } from './device-attention.js'
 import { fullestFirst, fullestSpace, type StorageClassSpace } from './storage-space.js'
 import { widgetText } from './widget-text.js'
 
 export interface SystemSummaryInput {
-  readonly families: DeviceAttention['families']
+  readonly families: JudgedFamilies
   readonly standing: NcStandingState | null
   readonly directory: NodeDirectory | null
   readonly storage: readonly StorageClassSpace[] | null
@@ -27,16 +26,29 @@ const NOT_KNOWN: SystemSummaryPart = { state: 'unknown', count: null, unread: nu
 /** What most rows do not have. */
 const PLAIN = { item: null, version: null, level: null, since: null } as const
 
-const partOf = (
-  count: number,
-  unread: number | null,
-  worst: readonly SystemSummaryWorst[],
-): SystemSummaryPart => ({
-  state: count === 0 ? 'fine' : 'attention',
-  count,
-  unread,
-  worst: worst.slice(0, SYSTEM_SUMMARY_WORST_MAX),
-})
+interface PartFacts {
+  readonly count: number
+  /** How many could not be read; `null` = how many are missing is not known. */
+  readonly unread: number | null
+  /** Was anything of it read and judged? */
+  readonly anyJudged: boolean
+  readonly worst: readonly SystemSummaryWorst[]
+}
+
+/**
+ * The one rule of every part. Something wrong is `attention`, however much was not read. Nothing
+ * wrong is `fine` when something was read and it is known how much was not (`unread` says it), or
+ * when there is nothing to read. Else nobody may say it is well: `unknown`, without a count.
+ */
+function partOf({ count, unread, anyJudged, worst }: PartFacts): SystemSummaryPart {
+  if (count > 0) {
+    return { state: 'attention', count, unread, worst: worst.slice(0, SYSTEM_SUMMARY_WORST_MAX) }
+  }
+  const open = unread === null || (unread > 0 && !anyJudged)
+  return open
+    ? { state: 'unknown', count: null, unread, worst: [] }
+    : { state: 'fine', count: 0, unread, worst: [] }
+}
 
 export function systemSummary(input: SystemSummaryInput): Parts {
   const { families } = input
@@ -50,12 +62,14 @@ export function systemSummary(input: SystemSummaryInput): Parts {
   }
 }
 
-function familyPart(family: DeviceAttentionFamily | null): SystemSummaryPart {
-  if (family === null || family.state === 'unread') return NOT_KNOWN
-  return partOf(
-    family.total,
-    family.unread,
-    family.rows.map(({ name, item, level, word, since }) => ({
+function familyPart(judged: JudgedFamily | null): SystemSummaryPart {
+  if (judged === null || judged.family.state === 'unread') return NOT_KNOWN
+  const { total, unread, rows } = judged.family
+  return partOf({
+    count: total,
+    unread,
+    anyJudged: judged.judged > 0,
+    worst: rows.map(({ name, item, level, word, since }) => ({
       ...PLAIN,
       name,
       item,
@@ -63,7 +77,7 @@ function familyPart(family: DeviceAttentionFamily | null): SystemSummaryPart {
       word,
       since,
     })),
-  )
+  })
 }
 
 function nodesPart({ directory, standing }: SystemSummaryInput): SystemSummaryPart {
@@ -81,7 +95,12 @@ function nodesPart({ directory, standing }: SystemSummaryInput): SystemSummaryPa
       (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity) || a.name.localeCompare(b.name),
     )
   // No history was read: a node that is down may be missing, and how many is not known.
-  return partOf(down.length, directory.complete ? 0 : null, down)
+  return partOf({
+    count: down.length,
+    unread: directory.complete ? 0 : null,
+    anyJudged: directory.nodes.length > 0,
+    worst: down,
+  })
 }
 
 /** Since when a node is down, as the notifications hold it. */
@@ -109,14 +128,11 @@ function updatesPart(standing: NcStandingState | null): SystemSummaryPart {
         },
       ]),
   )
-  return partOf(names.size, 0, [...names.values()])
+  return partOf({ count: names.size, unread: 0, anyJudged: true, worst: [...names.values()] })
 }
 
 function storagePart(classes: readonly StorageClassSpace[] | null): SystemSummaryStorage {
-  const space = fullestSpace(classes ?? [])
-  if (classes === null || classes.every(({ state }) => state === 'unknown')) {
-    return { ...NOT_KNOWN, ...space }
-  }
+  if (classes === null) return { ...NOT_KNOWN, ...fullestSpace([]) }
   const nearlyFull = new Map<string, SystemSummaryWorst>()
   for (const { disks, name, word, usedPercent } of fullestFirst(classes)) {
     // Two classes on the same disks are one thing to look at.
@@ -124,6 +140,11 @@ function storagePart(classes: readonly StorageClassSpace[] | null): SystemSummar
     const level = usedPercent === null ? null : { value: usedPercent, unit: '%' }
     nearlyFull.set(disks, { ...PLAIN, name, level, word })
   }
-  const unread = classes.reduce((sum, one) => sum + one.unread, 0)
-  return { ...partOf(nearlyFull.size, unread, [...nearlyFull.values()]), ...space }
+  const part = partOf({
+    count: nearlyFull.size,
+    unread: classes.reduce((sum, one) => sum + one.unread, 0),
+    anyJudged: classes.some(({ state }) => state !== 'unknown'),
+    worst: [...nearlyFull.values()],
+  })
+  return { ...part, ...fullestSpace(classes) }
 }

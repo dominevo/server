@@ -4,12 +4,17 @@
  * Told per storage CLASS and counted per DISK: two locations of one volume share its space. Whether
  * a class needs attention is the band the storage notifications hold, never a number compared here.
  */
-import type { RecordingSummaryClass, StorageLocation, SystemWidgetState } from '@dominevo/types'
+import {
+  mayReadLocation,
+  type RecordingSummaryClass,
+  type StorageLocation,
+  type SystemWidgetState,
+} from '@dominevo/types'
 import { widgetText } from './widget-text.js'
 
 export type LocationFacts = Pick<
   StorageLocation,
-  'id' | 'type' | 'mode' | 'capacity' | 'owned' | 'pressure'
+  'id' | 'type' | 'mode' | 'enabled' | 'config' | 'capacity' | 'owned' | 'pressure'
 >
 
 interface Disk {
@@ -33,9 +38,9 @@ const allOf = (values: readonly (number | null)[]): number | null => {
   return known.length < values.length ? null : sum(known)
 }
 
-/** The locations in use: a disabled one is not touched by the system at all. */
+/** The locations the system touches at all (D385). */
 const inUse = (locations: readonly LocationFacts[]): readonly LocationFacts[] =>
-  locations.filter(({ mode }) => mode !== 'disabled')
+  locations.filter(mayReadLocation)
 
 /** `null` when the disk of one of them could not be read: a part of the space is not the space. */
 function disksOf(locations: readonly LocationFacts[]): readonly Disk[] | null {

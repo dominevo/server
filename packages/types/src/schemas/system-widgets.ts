@@ -183,6 +183,8 @@ export const ClusterSummarySchema = z.discriminatedUnion('status', [
       /** Cameras the analysis works on NOW: one that waits for motion is not among them. */
       camerasAnalysed: NonNegativeInt.nullable(),
       camerasTotal: NonNegativeInt.nullable(),
+      /** Nodes that run the analysis and did not tell: the two numbers are without them. */
+      unread: NonNegativeInt,
     }),
     /** The hottest processor of the cluster, in °C. */
     hottest: z.object({ celsius: z.number(), nodeName: TextSchema }).nullable(),

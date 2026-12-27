@@ -985,9 +985,11 @@ async function bootstrap() {
           capabilityRegistry.getSingleton<InferProvider<typeof recordingArchiveCapability>>(
             'recording-archive',
           ) ?? null,
-        orchestrator: () =>
-          capabilityRegistry.getSingleton<IPipelineOrchestratorProvider>('pipeline-orchestrator') ??
-          null,
+        runners: () => [...capabilityRegistry.getProvidersByNode('pipeline-runner').keys()],
+        loadOf: (nodeId) =>
+          app
+            .get(MoleculerService)
+            .callCapabilityOnNode(nodeId, 'pipeline-runner', 'getLocalLoad', undefined),
         figuresOf: nodeResources.of,
       },
       todayExtremes: createTodayExtremes({
