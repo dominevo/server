@@ -47,7 +47,7 @@ the order of the rows changed the answer.
    known only because of such an answer. It goes through the blocks by the rules of point 1,
    with the empty comparison as false. "Different from" is the exception: an empty value is not
    that number, so nothing shows that the comparison ended, and it goes through the blocks as
-   true. It starts nothing while the value is empty, and does not arm the edge again. A value is unread while the device's state does not
+   true (with a `for`, as not known). It starts nothing while the value is empty, and does not arm the edge again. A value is unread while the device's state does not
    hold the field or was never read; a read that fails keeps the last value (D49), so it does
    not make a value unread.
 7. **The clock of a `for`.**

@@ -335,12 +335,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The full view of one device also carries the door linked to a lock, the presets saved for a fan and what a siren can be asked for.
 - On the page of a lock, the linked door is named only to a person who may see that device; a part of the page that does not answer within three seconds is left out.
 - A condition that cannot be read is now "not known" instead of false, in every automation and scheduler, the ones you already have included: "NOT (the door is closed)" no longer counts as true while the door cannot be read, so the automation does not run, and its run list says what was not known. Active after the update, nothing to save again.
-- "Is different from" a number or an on/off value no longer counts as true while the device says it has no value, so an automation that ran for that no longer does. It does not count as false either: the same value coming back does not start the automation again.
+- In a condition, "is different from" a number or an on/off value no longer counts as true while the device says it has no value, so an automation that ran for that no longer does. The trigger "becomes different from" is unchanged. It does not count as false either: the same value coming back does not start the automation again.
 - "Else" no longer runs when a number or an on/off value of the condition is empty: neither side runs, and the run says why.
 - A loop ends, and its run says why, when a number or an on/off value of its condition is empty; it used to go on.
 - "Any of" is true as soon as one part that can be read is true, and "all of" is false as soon as one is false, whatever the order of the parts; one that could not be read could stop the whole rule.
 - The condition of a dashboard widget follows the same rules: the widget is hidden when what can be read already says no, and still shown when nobody can say. A condition that needs a number the device has no value for hides it, unless it says NOT or "is different from".
-- A "for 10 minutes" in a condition no longer counts the time in which the value could not be read: it goes on from where it was when the value is back.
+- A "for 10 minutes" in a condition no longer counts the time in which the value could not be read: it goes on from where it was when the value is back. A value the device says it does not have starts the time again, except for "is different from", which waits.
 - The hub has one place to read what add-ons know beyond the devices, with the access checks in it. No add-on offers anything there yet, so nothing changes on screen
 
 ### Fixed

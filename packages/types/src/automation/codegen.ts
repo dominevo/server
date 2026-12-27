@@ -1724,7 +1724,7 @@ ${hasTime ? '    await refreshSite()\n' : ''}    await refreshMirror()
    * The FIRST evaluation only seeds \`treeWasTrue\` (a tree that is already true
    * when the hub or runner starts must not fire), and a tree about which
    * nothing is known neither seeds nor moves it. A device that answers "no value"
-   * is not that case: it says that the tree does not hold now, and the next true is a new one.
+   * is not that case when it shows that the tree does not hold now: the next true is a new one.
    */
   let treeWasTrue: boolean | undefined
   let stateWatching = false

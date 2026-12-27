@@ -433,7 +433,8 @@ export interface ConditionEvaluation {
   readonly pass: boolean
   /** Nothing says whether the tree holds, so the edge of a states-only automation stays where it is.
    *  Every stored automation asks exactly this, and its source is not written again: a device that
-   *  ANSWERS "no value" must not set it, although `result` is `unknown` then too. To know whether a
+   *  ANSWERS "no value" must not set it when that shows that the tree does not hold, although
+   *  `result` is `unknown` then too. To know whether a
    *  tree is not known, read `result`. */
   readonly unknown: boolean
   /** The tree does not hold now: it is false, or it is not known only because a device ANSWERED

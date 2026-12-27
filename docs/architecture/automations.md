@@ -43,7 +43,8 @@ act:
 - `observedFalse`: the tree is seen not to hold. It hides a widget.
 - `unknown`: nothing says whether the tree holds, so the edge of a states-only automation
   stays where it is. It is **not** `result === 'unknown'`: a device that answers "no value"
-  sets the second and not the first. Stored automations read this field, so its meaning
+  sets the second, and the first only when the answer does not show that the tree ended
+  ("is different from", or a NOT over "greater than"). Stored automations read this field, so its meaning
   is a contract with sources that are not written again.
 
 ## When stored automations take a change of the library
