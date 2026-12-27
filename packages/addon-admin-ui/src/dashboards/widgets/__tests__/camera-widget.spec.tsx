@@ -31,7 +31,7 @@ function see(visibility: DocumentVisibilityState): void {
   act(() => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
 }
 
-async function open(tile = camera(101), connected = true) {
+function page(tile = camera(101), connected = true) {
   const tiles: PageTiles = {
     tileOf: () => ({ status: 'ok', tile }),
     stale: false,
@@ -40,11 +40,15 @@ async function open(tile = camera(101), connected = true) {
     replace: nothing,
     settle: nothing,
   }
-  const view = render(
+  return (
     <PageTilesContext.Provider value={tiles}>
       <CameraWidget widget={widget('camera01', 'camera', [101])} />
-    </PageTilesContext.Provider>,
+    </PageTilesContext.Provider>
   )
+}
+
+async function open(tile = camera(101), connected = true) {
+  const view = render(page(tile, connected))
   seen(true)
   await passes(0)
   return view
@@ -139,6 +143,21 @@ describe('CameraWidget', () => {
     await passes(STILL_EVERY_MS * 3)
     expect(fetched).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[data-camera-state="unknown"]')).toBeTruthy()
+  })
+
+  it('asks again when the hub is back, but only for the still it did not get', async () => {
+    fetched.mockImplementationOnce(async () => Promise.reject(new TypeError('no hub')))
+    const away = offline(101, 'Entrance')
+    const { rerender } = await open(away, false)
+    expect(screen.getByText('No picture')).toBeTruthy()
+    rerender(page(away, true))
+    await passes(0)
+    expect(fetched).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('img')).toBeTruthy()
+    rerender(page(away, false))
+    rerender(page(away, true))
+    await passes(STILL_EVERY_MS)
+    expect(fetched).toHaveBeenCalledTimes(2)
   })
 
   it('opens the live view, and asks no still under it', async () => {

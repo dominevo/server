@@ -201,8 +201,9 @@ export function useBarGesture(options: BarGestureOptions): BarGesture {
       holding.current = setTimeout(() => {
         if (hand.current?.id !== id) return
         hand.current = { id, x, y, held: true }
-        element.current?.setPointerCapture?.(id)
+        // The value first: some browsers refuse the capture of a finger they already gave this bar.
         moveTo(x, y)
+        element.current?.setPointerCapture?.(id)
       }, HOLD_MS)
     },
     onPointerMove: (event) => {

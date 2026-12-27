@@ -49,12 +49,20 @@ async function readPicture(
 
 const PENDING: Still = { status: 'pending', src: null }
 
-export function useStill(deviceId: number, size: ElementSize | null, wanted: StillWanted): Still {
+/** `connected`: the hub is there. A still that failed is asked again when it comes back. */
+export function useStill(
+  deviceId: number,
+  size: ElementSize | null,
+  wanted: StillWanted,
+  connected: boolean,
+): Still {
   const width = size ? stillWidth(size, window.devicePixelRatio) : undefined
   const { src } = useDeviceSnapshotImage(deviceId, width === undefined ? {} : { width })
   const address = width === undefined ? null : src
   const [still, setStill] = useState<Still>(PENDING)
   const shown = useRef<Picture | null>(null)
+  /** Asks once more; only after a still that failed. */
+  const retry = useRef<(() => void) | null>(null)
 
   useEffect(
     () => () => {
@@ -71,14 +79,17 @@ export function useStill(deviceId: number, size: ElementSize | null, wanted: Sti
       if (document.visibilityState === 'hidden') return
       try {
         const next = await readPicture(address, shown.current, leaving.signal)
+        retry.current = null
         const before = shown.current
         if (next === before) return setStill({ status: 'ok', src: next.src })
         shown.current = next
         setStill({ status: 'ok', src: next.src })
         if (before) URL.revokeObjectURL(before.src)
       } catch {
-        // The cell says that there is no picture; the next turn asks again.
-        if (!leaving.signal.aborted) setStill((old) => ({ ...old, status: 'failed' }))
+        if (leaving.signal.aborted) return
+        // The cell says that there is no picture, until the next turn or the return of the hub.
+        retry.current = again
+        setStill((old) => ({ ...old, status: 'failed' }))
       }
     }
     const again = (): void => void take()
@@ -87,9 +98,14 @@ export function useStill(deviceId: number, size: ElementSize | null, wanted: Sti
     document.addEventListener('visibilitychange', again)
     return () => {
       leaving.abort()
+      retry.current = null
       clearInterval(timer)
       document.removeEventListener('visibilitychange', again)
     }
   }, [address, wanted])
+
+  useEffect(() => {
+    if (connected) retry.current?.()
+  }, [connected])
   return still
 }
