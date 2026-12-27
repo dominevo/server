@@ -7297,16 +7297,23 @@ personal rule, off, every day at 19:00, to the phones the person chose.
   a later try may answer for a message that arrived. What is missing is told the evening after the folder is back.
 - **A folder that is back is not known until a scan has read it**: a scan while it was away took its titles
   out of the library. A scan is asked for at once, and only one that began later and read every folder
-  counts (`ScanReport.foldersRead`). When that takes 6 hours, the line says so.
+  counts (`ScanReport.folders`). When that takes 6 hours, the line says so.
+- **After a scan that could not read every folder, no title is called missing either**, until one does
+  (`lastScan` in the kept state). One folder, or subfolder, that cannot be read makes the scan drop all it
+  found, also in the others, so a new file is on the disk and not in the library. The line names the folder
+  the scan could not read, a videos folder too.
 - **The library is looked at when the message is due**, not watched (`library-health.ts`): the two sources
   that are on, each folder they and the folder list name, and the room on each disk. Room that could not
   be measured is logged and is never "full".
 - **An empty folder is a problem only when it may be on another disk than when something was last seen in
-  it**, kept per folder in the addon state, taken after every scan and at every look. The same disk is the
-  same device number and a size within 5%. A folder emptied on its own disk is no problem. A number may
-  change at a restart, so an emptied folder may be asked about for nothing: it is told once per phone, not
-  every week, and after 6 days it no longer keeps "missing" from being told. What this does not see: a disk
+  it**, kept per folder in the addon state, taken after every scan and at every look. A folder emptied on
+  its own disk (the same device number, a size within 5%) is no problem. What this does not see: a disk
   that was already away the first time the folder was looked at.
+  - The size is clearly another one (`gone`): the disk is away. Told every week, and no title is called
+    missing for as long as it lasts.
+  - Only the number changed, or a size is not known (`empty`): it may have been emptied on purpose, because
+    a number may change at a restart. Told once per phone, and after 6 days it no longer keeps "missing"
+    from being told.
 - **Folders are looked at one by one, those of the titles first.** One that does not answer in 15 seconds
   counts as unreadable, and while it hangs no other of its group (titles, or the rest) is looked at, because
   each holds a thread of the process: those are "not known", which is not a problem and not a solution.

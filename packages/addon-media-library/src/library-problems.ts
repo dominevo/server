@@ -3,17 +3,39 @@ import { z } from 'zod'
 
 export const LibraryProblemSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('source'), source: z.enum(['series', 'movies']) }),
-  /** `empty`: it had something in it on another disk, as when a disk is not mounted any more. */
-  z.object({ kind: z.literal('folder'), root: z.string(), why: z.enum(['unreadable', 'empty']) }),
+  /**
+   * It had something in it and is empty. `gone`: the disk has clearly another size, as when one is not
+   * mounted any more. `empty`: only the number of the disk changed, or a size is not known.
+   */
+  z.object({
+    kind: z.literal('folder'),
+    root: z.string(),
+    why: z.enum(['unreadable', 'gone', 'empty']),
+  }),
 ])
 export type LibraryProblem = z.infer<typeof LibraryProblemSchema>
 
-/** Why what the library lacks is not known: `unscanned`: the folder is back, and no scan has read it since. */
+/**
+ * Why what the library lacks is not known. `unscanned`: the folder is back, and no scan has read it since.
+ * `unwalked`: the last scan could not read all of it, and so kept nothing it found in any folder.
+ */
 export const TitlesBlockSchema = z.object({
-  root: z.string(),
-  why: z.enum(['unreadable', 'empty', 'unscanned']),
+  /** `null` only for `failed`: the last scan failed as a whole. */
+  root: z.string().nullable(),
+  why: z.enum(['unreadable', 'gone', 'empty', 'unscanned', 'unwalked', 'failed']),
 })
 export type TitlesBlock = z.infer<typeof TitlesBlockSchema>
+
+/**
+ * Whether a scan read every folder it walks. `unread`: not all of `root`, and then nothing found in any
+ * folder was kept. `failed`: the scan failed as a whole.
+ */
+export const ScanFoldersSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('read') }),
+  z.object({ kind: z.literal('unread'), root: z.string() }),
+  z.object({ kind: z.literal('failed') }),
+])
+export type ScanFolders = z.infer<typeof ScanFoldersSchema>
 
 /** One disk, named by the first folder of the library that is on it. */
 export const LibraryDiskSchema = z.object({
@@ -36,10 +58,11 @@ const EMPTY_KEY = 'empty:'
 export function problemKey(problem: ToldProblem): string {
   if (problem.kind === 'source') return `source:${problem.source}`
   if (problem.kind === 'disk') return `disk:${problem.root}`
-  return problem.why === 'empty' ? `${EMPTY_KEY}${problem.root}` : `folder:${problem.root}`
+  if (problem.why === 'empty') return `${EMPTY_KEY}${problem.root}`
+  return `${problem.why === 'gone' ? 'gone' : 'folder'}:${problem.root}`
 }
 
-/** An empty folder may have been emptied on purpose: it is told once, not every week. */
+/** A folder that may have been emptied on purpose is told once, not every week. */
 export function isToldOnce(key: string): boolean {
   return key.startsWith(EMPTY_KEY)
 }

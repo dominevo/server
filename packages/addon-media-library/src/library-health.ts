@@ -9,7 +9,13 @@ import { opendir, stat, statfs } from 'node:fs/promises'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import type { ArrFetch } from './arr-client.js'
-import type { LibraryDisk, LibraryProblem, TitlesBlock } from './library-problems.js'
+import {
+  type LibraryDisk,
+  type LibraryProblem,
+  type ScanFolders,
+  ScanFoldersSchema,
+  type TitlesBlock,
+} from './library-problems.js'
 import type { ScanReport } from './scan-controller.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
 
@@ -43,16 +49,21 @@ export interface FolderLook {
 const FilledFolderSchema = z.object({
   /** The disk it was on when something was last seen in it. */
   disk: z.object({ device: z.number(), totalBytes: z.number().nullable() }).optional(),
-  /** Since when it is empty on another disk. */
+  /** Since when it is empty on what may be another disk. */
   emptySince: z.number().optional(),
   /** Its titles may be out of the library until a scan: `null` while it is away, then since when it is back. */
   back: z.number().nullable().optional(),
 })
 type FilledFolder = z.infer<typeof FilledFolderSchema>
 
-/** By folder. */
-export const FilledFoldersSchema = z.record(z.string(), FilledFolderSchema)
+export const FilledFoldersSchema = z.object({
+  folders: z.record(z.string(), FilledFolderSchema),
+  /** What the last scan could read; `null`: none ended yet. */
+  lastScan: ScanFoldersSchema.nullable(),
+})
 export type FilledFolders = z.infer<typeof FilledFoldersSchema>
+
+export const NO_FILLED_FOLDERS: FilledFolders = { folders: {}, lastScan: null }
 
 export interface FilledFoldersState {
   readonly get: () => Promise<FilledFolders>
@@ -78,13 +89,13 @@ export interface LibraryHealthDeps {
 
 type FolderState =
   | { readonly kind: 'read'; readonly look: FolderLook }
-  | { readonly kind: 'problem'; readonly why: 'unreadable' | 'empty' }
+  | { readonly kind: 'problem'; readonly why: 'unreadable' | 'gone' | 'empty' }
   | { readonly kind: 'unknown' }
 
 /** `titles`: walked by the scan for series and movies. That of an app is not: the app names its files. */
 type FolderUse = 'titles' | 'other'
 
-type ScanDone = Pick<ScanReport, 'startedAt' | 'foldersRead'>
+type ScanDone = Pick<ScanReport, 'startedAt' | 'folders'>
 
 interface FolderRef {
   readonly root: string
@@ -141,24 +152,36 @@ function withinLimit<T>(work: Promise<T>): Promise<T> {
   })
 }
 
-/** The same number and about the same size. A number may change at a restart: then it is not certain. */
-function isSameDisk(
+/** An empty folder against the disk it was filled on. A number may change at a restart: then it is not certain. */
+function emptyOn(
   { device, totalBytes }: NonNullable<FilledFolder['disk']>,
   look: FolderLook,
-): boolean {
-  if (device !== look.device) return false
-  if (totalBytes === null || look.room === null) return true
-  const moved = Math.abs(totalBytes - look.room.totalBytes)
-  return moved <= SAME_SIZE * Math.max(totalBytes, look.room.totalBytes)
+): 'same' | 'gone' | 'empty' {
+  if (totalBytes !== null && look.room !== null) {
+    const moved = Math.abs(totalBytes - look.room.totalBytes)
+    if (moved > SAME_SIZE * Math.max(totalBytes, look.room.totalBytes)) return 'gone'
+  }
+  return device === look.device ? 'same' : 'empty'
 }
 
-/** What keeps the titles from being known: a folder that cannot be read before one not scanned yet. */
-function titlesBlockOf(folders: readonly Folder[], nowMs: number): TitlesBlock | null {
+/**
+ * What keeps the titles from being known: a folder that is away now, before a scan that could not read
+ * every folder (one of them stops the reading of them all), before a folder that is back.
+ */
+function titlesBlockOf(
+  folders: readonly Folder[],
+  lastScan: ScanFolders | null,
+  nowMs: number,
+): TitlesBlock | null {
   const titles = folders.filter(({ use }) => use === 'titles')
   for (const { root, state, kept } of titles) {
     if (state.kind !== 'problem') continue
-    if (state.why === 'unreadable') return { root, why: 'unreadable' }
+    if (state.why !== 'empty') return { root, why: state.why }
     if (nowMs - (kept.emptySince ?? nowMs) < EMPTY_BLOCKS_MS) return { root, why: 'empty' }
+  }
+  if (lastScan?.kind === 'failed') return { root: null, why: 'failed' }
+  if (lastScan?.kind === 'unread' && titles.length > 0) {
+    return { root: lastScan.root, why: 'unwalked' }
   }
   for (const { root, state, kept } of titles) {
     if (state.kind === 'unknown') return { root, why: 'unreadable' }
@@ -181,7 +204,7 @@ export class LibraryHealthReader {
   read(): Promise<LibraryHealth> {
     return this.oneAtATime(async () => {
       const sources = await this.deps.sources()
-      const [seriesFails, moviesFails, folders] = await Promise.all([
+      const [seriesFails, moviesFails, { folders, lastScan }] = await Promise.all([
         this.fails('series', sources.series),
         this.fails('movies', sources.movies),
         this.folders(sources),
@@ -199,7 +222,7 @@ export class LibraryHealthReader {
         problems: [...seriesFails, ...moviesFails, ...problems],
         disks: [...disks.values()],
         unknown: folders.filter(({ state }) => state.kind === 'unknown').map(({ root }) => root),
-        titlesBlock: titlesBlockOf(folders, this.deps.now()),
+        titlesBlock: titlesBlockOf(folders, lastScan, this.deps.now()),
       }
     })
   }
@@ -237,9 +260,10 @@ export class LibraryHealthReader {
   private async folders(
     sources: HealthSources,
     scan: ScanDone | null = null,
-  ): Promise<readonly Folder[]> {
+  ): Promise<{ readonly folders: readonly Folder[]; readonly lastScan: ScanFolders | null }> {
     const { filled: store, rescan } = this.deps
-    const filled = await store.get()
+    const before = await store.get()
+    const filled = before.folders
     const folders: Folder[] = []
     for (const ref of foldersOf(sources)) {
       const last = filled[ref.root] ?? {}
@@ -251,12 +275,14 @@ export class LibraryHealthReader {
         Object.keys(folder.kept).length === 0 ? [] : [[folder.root, folder.kept]],
       ),
     )
-    if (JSON.stringify(kept) !== JSON.stringify(filled)) await store.set(kept)
+    const lastScan = scan?.folders ?? before.lastScan
+    const next: FilledFolders = { folders: kept, lastScan }
+    if (JSON.stringify(next) !== JSON.stringify(before)) await store.set(next)
     // Not after a scan that could not read the folders: the next one would be asked for at once, for ever.
     const isOwed = ({ root, kept: { back } }: Folder): boolean =>
-      typeof back === 'number' && (scan?.foldersRead === true || filled[root]?.back === null)
+      typeof back === 'number' && (scan?.folders.kind === 'read' || filled[root]?.back === null)
     if (folders.some(isOwed)) rescan()
-    return folders
+    return { folders, lastScan }
   }
 
   private keptOf(
@@ -278,7 +304,7 @@ export class LibraryHealthReader {
     const { isEmpty, device, room } = state.look
     const back = last.back === null ? nowMs : last.back
     // Only a scan that began after it was seen back, and read the folders, has read what is in it.
-    const isOwed = back !== undefined && !(scan?.foldersRead === true && scan.startedAt >= back)
+    const isOwed = back !== undefined && !(scan?.folders.kind === 'read' && scan.startedAt >= back)
     return {
       ...(isEmpty ? {} : { disk: { device, totalBytes: room?.totalBytes ?? null } }),
       ...(isOwed ? { back } : {}),
@@ -304,9 +330,10 @@ export class LibraryHealthReader {
       if (!answered) this.waitFor({ root, use }, running)
       return { kind: 'problem', why: 'unreadable' }
     }
-    if (look.isEmpty && last !== undefined && !isSameDisk(last, look)) {
-      this.said('a folder is empty and may be on another disk than before', { root })
-      return { kind: 'problem', why: 'empty' }
+    const why = look.isEmpty && last !== undefined ? emptyOn(last, look) : 'same'
+    if (why !== 'same') {
+      this.said('a folder is empty and may be on another disk than before', { root, why })
+      return { kind: 'problem', why }
     }
     if (look.room === null) this.said('the room of a disk cannot be measured', { root })
     return { kind: 'read', look }

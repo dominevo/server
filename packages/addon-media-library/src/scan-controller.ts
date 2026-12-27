@@ -1,4 +1,5 @@
 import type { IScopedLogger, MediaScanStatus } from '@dominevo/types'
+import type { ScanFolders } from './library-problems.js'
 import { type ScanCounts, type ScanDeps, scanLibrary } from './scanner.js'
 import type { ResolvedSources } from './settings.js'
 
@@ -7,8 +8,7 @@ export interface ScanReport {
   readonly startedAt: number
   /** Items with no row before this scan: new to the library, whatever date their source gives them. */
   readonly inserted: ReadonlySet<string>
-  /** Whether it read every folder it walks; one that cannot be read stops the reading of them all. */
-  readonly foldersRead: boolean
+  readonly folders: ScanFolders
 }
 
 /** Runs scans one at a time: a second request while one runs is answered "already running", never queued. */
@@ -55,7 +55,7 @@ export class ScanController {
   private async run(): Promise<void> {
     let counts: ScanCounts | null = null
     let failure: string | null = null
-    let foldersRead = false
+    let folders: ScanFolders = { kind: 'failed' }
     try {
       const inserted = this.inserted
       this.last = await scanLibrary(
@@ -65,8 +65,8 @@ export class ScanController {
           onCounts: (c) => {
             counts = c
           },
-          onFoldersRead: () => {
-            foldersRead = true
+          onFolders: (unread) => {
+            folders = unread === null ? { kind: 'read' } : { kind: 'unread', root: unread }
           },
         },
         await this.sources(),
@@ -96,7 +96,7 @@ export class ScanController {
       },
     })
     try {
-      await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted, foldersRead })
+      await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted, folders })
     } catch (error) {
       this.logger.warn('after-scan work failed', {
         meta: { error: String(error) },

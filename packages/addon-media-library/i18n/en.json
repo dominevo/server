@@ -194,7 +194,7 @@
   "mediaLibrary.notify.release.missing.title": "Still missing: {what}",
   "mediaLibrary.notify.release.missing.since": "out since {day}",
   "mediaLibrary.notify.release.problems.label": "Library problems",
-  "mediaLibrary.notify.release.problems.description": "A source that does not answer, a folder that cannot be read, a disk nearly full. A problem that stays is told again after a week; no problem: no message.",
+  "mediaLibrary.notify.release.problems.description": "A source that does not answer, a folder that cannot be read, a disk nearly full. A problem that stays is told again after a week, a folder that may only have been emptied is told once; no problem: no message.",
   "mediaLibrary.notify.release.problems.sendAtHelp": "One time, on the days you choose. The library is looked at then.",
   "mediaLibrary.notify.release.problems.title.one": "Media library: {count} problem",
   "mediaLibrary.notify.release.problems.title.other": "Media library: {count} problems",
@@ -202,9 +202,12 @@
   "mediaLibrary.notify.release.problems.source.movies": "The source of the movies does not answer",
   "mediaLibrary.notify.release.problems.folder.unreadable": "The folder {root} cannot be read",
   "mediaLibrary.notify.release.problems.folder.empty": "The folder {root} is empty and may not be on the disk it was on: is the disk mounted?",
+  "mediaLibrary.notify.release.problems.folder.gone": "The folder {root} is empty and not on the disk it was on: is the disk mounted?",
   "mediaLibrary.notify.release.problems.disk": "The disk of {root} is nearly full: {percent}% free, {size}",
   "mediaLibrary.notify.release.adminsUnread": "Who is an administrator cannot be read now. Try again in a moment.",
   "mediaLibrary.notify.release.missing.blockTitle": "What is missing cannot be checked",
-  "mediaLibrary.notify.release.missing.blocked": "{when}. Cannot be checked now: {cause}",
-  "mediaLibrary.notify.release.problems.folder.unscanned": "The folder {root} is back, but the library has not been scanned since"
+  "mediaLibrary.notify.release.missing.blocked": "{when}. Could not be checked the last time: {cause}",
+  "mediaLibrary.notify.release.problems.folder.unscanned": "The folder {root} is back, but the library has not been scanned since",
+  "mediaLibrary.notify.release.problems.folder.unwalked": "The last scan could not read all of the folder {root}",
+  "mediaLibrary.notify.release.problems.folder.failed": "The last scan of the library failed"
 }

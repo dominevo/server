@@ -9,7 +9,9 @@ import {
   type LibraryHealthDeps,
   LibraryHealthReader,
   lookAtFolder,
+  NO_FILLED_FOLDERS,
 } from '../library-health.js'
+import type { ScanFolders } from '../library-problems.js'
 import { recordingLogger } from './helpers.js'
 
 const room = { freeBytes: 1, totalBytes: 100 }
@@ -24,9 +26,9 @@ const DAY = 86_400_000
 const block = (why: string, root = '/a') => ({ root, why })
 const folders = (...folderRoots: readonly string[]) => ({ series: null, movies: null, folderRoots })
 
-function reader(over: Partial<LibraryHealthDeps> = {}, before: FilledFolders = {}) {
+function reader(over: Partial<LibraryHealthDeps> = {}, before: FilledFolders['folders'] = {}) {
   const log = recordingLogger()
-  let filled = before
+  let filled: FilledFolders = { ...NO_FILLED_FOLDERS, folders: before }
   const clock = { now: 1000 }
   const rescans: number[] = []
   const deps: LibraryHealthDeps = {
@@ -48,9 +50,9 @@ function reader(over: Partial<LibraryHealthDeps> = {}, before: FilledFolders = {
   }
   const health = new LibraryHealthReader(deps)
   /** A scan that began `ago` before now is over. */
-  const scanned = (ago = 0, foldersRead = true) =>
-    health.observe({ startedAt: clock.now - ago, foldersRead })
-  return { health, scanned, clock, rescans, log, filled: () => filled }
+  const scanned = (ago = 0, folders: ScanFolders = { kind: 'read' }) =>
+    health.observe({ startedAt: clock.now - ago, folders })
+  return { health, scanned, clock, rescans, log, filled: () => filled.folders }
 }
 
 it('asks only the sources that are on, and names the one that fails', async () => {
@@ -76,11 +78,11 @@ it('a disk that is gone is a problem for as long as it is, also after scans', as
   const { health, scanned, filled } = reader({ look: async () => look })
   await scanned()
   look = { isEmpty: true, device: 9, room: { freeBytes: 5, totalBytes: 50 } }
-  const gone = [{ kind: 'folder', root: '/a', why: 'empty' }]
+  const gone = [{ kind: 'folder', root: '/a', why: 'gone' }]
   expect(await health.read()).toMatchObject({
     problems: gone,
     disks: [],
-    titlesBlock: block('empty'),
+    titlesBlock: block('gone'),
   })
   await scanned()
   expect((await health.read()).problems).toEqual(gone)
@@ -104,14 +106,21 @@ it.each([
 it.each([
   [
     'the same number, another size',
+    'gone',
     { isEmpty: true, device: 1, room: { ...room, totalBytes: 50 } },
   ],
-  ['another number, the same size', { isEmpty: true, device: 7, room }],
-])('an empty folder that may be on another disk is a problem: %s', async (_what, look) => {
+  ['another number, the same size', 'empty', { isEmpty: true, device: 7, room }],
+  [
+    'another number and size',
+    'gone',
+    { isEmpty: true, device: 7, room: { ...room, totalBytes: 50 } },
+  ],
+  ['another number, a size not known', 'empty', { isEmpty: true, device: 7, room: null }],
+])('an empty folder that may be on another disk is a problem: %s', async (_what, why, look) => {
   const { health } = reader({ look: async () => look }, ON_ONE)
   expect(await health.read()).toMatchObject({
-    problems: [{ kind: 'folder', root: '/a', why: 'empty' }],
-    titlesBlock: block('empty'),
+    problems: [{ kind: 'folder', root: '/a', why }],
+    titlesBlock: block(why),
   })
 })
 
@@ -129,6 +138,30 @@ it('an empty folder keeps the titles from being known for six days, not for ever
   expect(titlesBlock).toBeNull()
 })
 
+it('a folder whose disk is really away keeps the titles from being known for as long as it is', async () => {
+  const away = { isEmpty: true, device: 7, room: { ...room, totalBytes: 50 } }
+  const { health, clock } = reader({ look: async () => away }, ON_ONE)
+  await health.read()
+  clock.now += 30 * DAY
+  expect((await health.read()).titlesBlock).toEqual(block('gone'))
+})
+
+it('after a scan that did not read every folder no title is known, until one does', async () => {
+  const { health, scanned } = reader()
+  await scanned(0, { kind: 'unread', root: '/clips' })
+  expect((await health.read()).titlesBlock).toEqual(block('unwalked', '/clips'))
+  await scanned(0, { kind: 'failed' })
+  expect((await health.read()).titlesBlock).toEqual({ root: null, why: 'failed' })
+  await scanned()
+  expect((await health.read()).titlesBlock).toBeNull()
+})
+
+it('a scan that did not read a videos folder says nothing where no folder of titles is walked', async () => {
+  const { health, scanned } = reader({ sources: async () => folders() })
+  await scanned(0, { kind: 'unread', root: '/clips' })
+  expect((await health.read()).titlesBlock).toBeNull()
+})
+
 it('a folder that is back is not known until a scan that began later has read it', async () => {
   let look = fine
   const { health, scanned, clock, rescans } = reader({ look: async () => look }, ON_ONE)
@@ -143,9 +176,9 @@ it('a folder that is back is not known until a scan that began later has read it
   clock.now += 10
   await scanned(50)
   expect(rescans).toHaveLength(2)
-  await scanned(0, false)
+  await scanned(0, { kind: 'unread', root: '/clips' })
   expect(rescans).toHaveLength(2)
-  expect((await health.read()).titlesBlock).toEqual(block('unscanned'))
+  expect((await health.read()).titlesBlock).toEqual(block('unwalked', '/clips'))
   await scanned()
   expect((await health.read()).titlesBlock).toBeNull()
   expect(rescans).toHaveLength(2)

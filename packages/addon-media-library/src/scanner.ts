@@ -71,8 +71,8 @@ export interface ScanDeps {
   readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
   /** Told, once the scan finished normally, what it changed: the finish row of the audit record carries it. */
   readonly onCounts?: (counts: ScanCounts) => void
-  /** Told, once the scan finished normally, that it read every folder it walks. */
-  readonly onFoldersRead?: () => void
+  /** Told, once the scan finished normally, the first folder it could not read all of; `null`: none. */
+  readonly onFolders?: (unread: string | null) => void
   /** The audit record: probe failures, prunes and identify outcomes land here. None by default. */
   readonly audit?: AuditWriter
   /** Reads sidecar files; the real disk by default. */
@@ -364,19 +364,23 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   ]
   const folderItemPins = new Map<string, PinnedIds>()
   const manualFolderPins = new Set<string>()
-  let foldersRead = true
+  let unreadFolder: string | null = null
   if (walkRoots.length > 0) {
     const folderPins = await loadFolderPins(db, (message) =>
       logger.warn(`dropped a folder pin: ${message}`),
     )
-    foldersRead = await harvest(FOLDER, async () => {
+    let failed: string | null = null
+    let walking = ''
+    const isRead = await harvest(FOLDER, async () => {
       const found: NewItem[] = []
       let allComplete = true
       const videoFiles: VideoRootFiles[] = []
       for (const { root, videos } of walkRoots) {
+        walking = root
         const walked = await deps.walk(root)
         if (!walked.complete) {
           allComplete = false
+          failed ??= root
           for (const dir of walked.unreadable) {
             logger.warn('folder not readable: nothing of this source is pruned', {
               meta: { root, dir: dir.dir, reason: dir.reason },
@@ -434,6 +438,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       if (!allComplete) throw new Error('a folder root could not be read')
       return dedupe(found)
     })
+    if (!isRead) unreadFolder = failed ?? walking
   }
 
   // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
@@ -708,7 +713,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
 
   outcome.items = seenIds.size
-  if (foldersRead) deps.onFoldersRead?.()
+  deps.onFolders?.(unreadFolder)
   deps.onCounts?.({
     added: inserted.length,
     updated: writes.length - inserted.length,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AuditEvent } from '../audit-ledger.js'
 import { LibraryStore } from '../library-store.js'
-import { ScanController } from '../scan-controller.js'
+import { ScanController, type ScanReport } from '../scan-controller.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, arrAnswers, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
@@ -73,19 +73,24 @@ describe('scanLibrary over the real SQLite store', () => {
   it.each([
     true,
     false,
-  ])('tells the controller whether every folder was read: %s', async (complete) => {
+  ])('tells the controller which folder was not read: complete %s', async (complete) => {
     const rig = scanRig(real.db, logger)
-    const walk = async () => ({ files: [], complete, unreadable: [] })
-    const report = await new Promise<{ readonly foldersRead: boolean }>((resolve) => {
+    const walk = async (root: string) => ({
+      files: [],
+      complete: complete || root === '/mnt/lib',
+      unreadable: [],
+    })
+    const report = await new Promise<ScanReport>((resolve) => {
       const controller = new ScanController(
         { ...rig.deps, walk },
-        async () => ({ ...ARR_SOURCES, folderRoots: ['/mnt/lib'] }),
+        async () => ({ ...ARR_SOURCES, folderRoots: ['/mnt/lib', '/mnt/other', '/mnt/last'] }),
         logger,
         async (done) => resolve(done),
       )
       controller.start('manual')
     })
-    expect(report.foldersRead).toBe(complete)
+    const unread = { kind: 'unread', root: '/mnt/other' }
+    expect(report.folders).toEqual(complete ? { kind: 'read' } : unread)
   })
 
   it('writes one start row and exactly one finish row with the scan counts', async () => {

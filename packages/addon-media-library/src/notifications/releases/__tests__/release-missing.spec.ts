@@ -1,6 +1,7 @@
 /** What is out since some days and has no file: each release once, when the days are over. */
 import { NotificationRaiseInputSchema } from '@dominevo/types'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import type { TitlesBlock } from '../../../library-problems.js'
 import {
   MIN,
   QUEUED,
@@ -135,7 +136,7 @@ it('after quiet evenings, what is followed today and came out long ago is not an
   expect(bodies()).toEqual(['The Paper Lantern · Movie · out since June 14'])
 })
 
-const blocked = (why: 'unreadable' | 'empty' | 'unscanned' = 'unreadable') => {
+const blocked = (why: TitlesBlock['why'] = 'unreadable') => {
   w.health = () => ({ titlesBlock: { root: '/films', why } })
 }
 const GONE = 'The folder /films cannot be read'
@@ -162,7 +163,9 @@ it('while a folder cannot be read that is told once a week, and nothing is lost'
     translations: { it: { body: 'La cartella /films non si legge' } },
   })
   expect(NotificationRaiseInputSchema.safeParse(w.raised[0]).error).toBeUndefined()
-  expect(await summaryOf(id)).toBe(`Every day at 19:00. Cannot be checked now: ${GONE}`)
+  expect(await summaryOf(id)).toBe(
+    `Every day at 19:00. Could not be checked the last time: ${GONE}`,
+  )
   for (const day of [2, 3, 4, 5, 6, 7]) await lookedTwice(day)
   expect(bodies()).toEqual([GONE])
   await lookedTwice(8)
@@ -171,6 +174,28 @@ it('while a folder cannot be read that is told once a week, and nothing is lost'
   await evening(9)
   expect(bodies().slice(2)).toEqual([HARBOUR])
   expect(await summaryOf(id)).toBe('Every day at 19:00')
+})
+
+it('a rule that is switched on again says nothing of what was before, and tells it anew', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05', '2x2': '2026-06-07' })
+  const id = await w.save('missing', 'ann')
+  blocked('unwalked')
+  await lookedTwice(1)
+  const { source } = w.made()
+  await source.setRuleEnabled({ id, enabled: false })
+  await source.setRuleEnabled({ id, enabled: true })
+  expect(await summaryOf(id)).toBe('Every day at 19:00')
+  await lookedTwice(3)
+  const line = 'The last scan could not read all of the folder /films'
+  expect(bodies()).toEqual([line, line])
+})
+
+it('a scan that failed as a whole is said without a folder', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  w.health = () => ({ titlesBlock: { root: null, why: 'failed' } })
+  await lookedTwice(1)
+  expect(bodies()).toEqual(['The last scan of the library failed'])
 })
 
 it('a folder that is read at the second look is no news, and what is missing is told', async () => {

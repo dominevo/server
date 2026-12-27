@@ -194,7 +194,7 @@
   "mediaLibrary.notify.release.missing.title": "Mancano ancora: {what}",
   "mediaLibrary.notify.release.missing.since": "data di uscita {day}",
   "mediaLibrary.notify.release.problems.label": "Problemi della libreria",
-  "mediaLibrary.notify.release.problems.description": "Una sorgente che non risponde, una cartella che non si legge, un disco quasi pieno. Un problema che resta viene ripetuto dopo una settimana; se non ci sono problemi, nessun messaggio.",
+  "mediaLibrary.notify.release.problems.description": "Una sorgente che non risponde, una cartella che non si legge, un disco quasi pieno. Un problema che resta viene ripetuto dopo una settimana, una cartella che forse è stata solo svuotata si segnala una volta sola; se non ci sono problemi, nessun messaggio.",
   "mediaLibrary.notify.release.problems.sendAtHelp": "Una sola ora, nei giorni che scegli. La libreria viene controllata in quel momento.",
   "mediaLibrary.notify.release.problems.title.one": "Libreria multimediale: {count} problema",
   "mediaLibrary.notify.release.problems.title.other": "Libreria multimediale: {count} problemi",
@@ -202,9 +202,12 @@
   "mediaLibrary.notify.release.problems.source.movies": "La sorgente dei film non risponde",
   "mediaLibrary.notify.release.problems.folder.unreadable": "La cartella {root} non si legge",
   "mediaLibrary.notify.release.problems.folder.empty": "La cartella {root} è vuota e forse non è più sul disco di prima: il disco è montato?",
+  "mediaLibrary.notify.release.problems.folder.gone": "La cartella {root} è vuota e non è più sul disco di prima: il disco è montato?",
   "mediaLibrary.notify.release.problems.disk": "Il disco di {root} è quasi pieno: {percent}% libero, {size}",
   "mediaLibrary.notify.release.adminsUnread": "Ora non si riesce a leggere chi è amministratore. Riprova tra poco.",
   "mediaLibrary.notify.release.missing.blockTitle": "Non si può controllare cosa manca",
-  "mediaLibrary.notify.release.missing.blocked": "{when}. Ora non si può controllare: {cause}",
-  "mediaLibrary.notify.release.problems.folder.unscanned": "La cartella {root} è tornata, ma la libreria non è stata ancora riletta"
+  "mediaLibrary.notify.release.missing.blocked": "{when}. L'ultima volta non si è potuto controllare: {cause}",
+  "mediaLibrary.notify.release.problems.folder.unscanned": "La cartella {root} è tornata, ma la libreria non è stata ancora riletta",
+  "mediaLibrary.notify.release.problems.folder.unwalked": "L'ultima scansione non ha potuto leggere tutta la cartella {root}",
+  "mediaLibrary.notify.release.problems.folder.failed": "L'ultima scansione della libreria non è riuscita"
 }

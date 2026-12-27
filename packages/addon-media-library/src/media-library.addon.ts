@@ -50,8 +50,8 @@ import {
   FILLED_FOLDERS_KEY,
   type FilledFolders,
   FilledFoldersSchema,
-  LibraryHealthReader,
   lookAtFolder,
+  NO_FILLED_FOLDERS,
 } from './library-health.js'
 import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
@@ -111,7 +111,8 @@ import { audited, createMediaLibraryProvider, withPlaybackSignal } from './provi
 import { createPinActions } from './pin-actions.js'
 import { createAuditWriter, listMediaAudit, mediaLibraryRecordKinds } from './audit-ledger.js'
 import { StreamingSearch } from './streaming.js'
-import { ScanController } from './scan-controller.js'
+import type { ScanController } from './scan-controller.js'
+import { createWatchedScans } from './watched-scans.js'
 import { FollowService } from './follow-service.js'
 import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
 import {
@@ -287,19 +288,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
     })
     this.readyNotifier = ready
-    const health = new LibraryHealthReader({
-      sources: async () => resolveSources(await this.readSettings()),
-      arrFetch: httpArrFetch,
-      look: lookAtFolder,
-      filled: this.state<FilledFolders>(FILLED_FOLDERS_KEY, FilledFoldersSchema, {}),
-      rescan: () => {
-        this.scans?.start('folder-back')
-      },
-      now: () => Date.now(),
-      logger,
-    })
-    const scans = new ScanController(
-      {
+    const { scans, health } = createWatchedScans({
+      scan: {
         db,
         logger,
         audit,
@@ -339,10 +329,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         createAnilist: () => createAnilistProvider({ fetch: httpRemoteFetch }),
         now: () => Date.now(),
       },
-      async () => resolveSources(await this.readSettings()),
-      logger,
-      async ({ inserted, startedAt, foldersRead }) => {
-        await health.observe({ startedAt, foldersRead })
+      sources: async () => resolveSources(await this.readSettings()),
+      folders: {
+        look: lookAtFolder,
+        filled: this.state<FilledFolders>(
+          FILLED_FOLDERS_KEY,
+          FilledFoldersSchema,
+          NO_FILLED_FOLDERS,
+        ),
+      },
+      afterScan: async ({ inserted }) => {
         // New in this scan = urgent; everything else the sweep finds waits for the night window.
         const fresh = inserted
         await markers.sweepFrom(
@@ -358,7 +354,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
             fresh.has(source.itemId) ? 'urgent' : 'backlog',
           )
       },
-    )
+    })
     this.scans = scans
 
     const streaming = new StreamingSearch({

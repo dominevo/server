@@ -18,7 +18,7 @@ const MOVIES: LibraryProblem = { kind: 'source', source: 'movies' }
 const SERIES_LINE = 'The source of the series does not answer'
 const MOVIES_LINE = 'The source of the movies does not answer'
 const UNREADABLE: LibraryProblem = { kind: 'folder', root: '/films', why: 'unreadable' }
-const EMPTY: LibraryProblem = { kind: 'folder', root: '/films', why: 'empty' }
+const EMPTY = { kind: 'folder', root: '/films', why: 'empty' } as const
 let w: ReleaseWorld
 
 beforeEach(async () => {
@@ -213,6 +213,16 @@ it('what was told long ago is not kept, and a rule that goes on starts again', a
   const before = w.raised.length
   await evening(9)
   expect(bodies().slice(before)).toEqual([SERIES_LINE])
+})
+
+it('a folder whose disk is away is told every week', async () => {
+  await w.save('problems', 'ann')
+  failing({ ...EMPTY, why: 'gone' })
+  for (const day of [0, 1, 6, 7, 8]) await evening(day)
+  expect(w.raised).toHaveLength(2)
+  expect(w.raised[0]?.body).toBe(
+    'The folder /films is empty and not on the disk it was on: is the disk mounted?',
+  )
 })
 
 it('an empty folder is told once for as long as it is empty', async () => {

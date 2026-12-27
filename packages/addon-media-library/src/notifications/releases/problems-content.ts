@@ -43,7 +43,7 @@ function problemsIn({ problems, disks }: LibraryHealth, limit: number): readonly
 
 /** What is wrong with a folder, by the path its administrator typed. */
 export function folderLine(locale: Locale, { root, why }: TitlesBlock): string {
-  return notifyText(locale, `release.problems.folder.${why}`, { root: cutTitle(root) })
+  return notifyText(locale, `release.problems.folder.${why}`, { root: cutTitle(root ?? '') })
 }
 
 function lineOf(locale: Locale, problem: ToldProblem): string {
