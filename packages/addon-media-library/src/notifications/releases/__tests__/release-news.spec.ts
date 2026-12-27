@@ -215,7 +215,7 @@ describe('what each phone was told', () => {
     const rows = w.records.kind(releaseRecordKinds['release-rules'])
     const row = await rows.get('release-news:ann')
     if (row === null) throw new Error('no rule')
-    const { newsUntil: _none, ...data } = row.data
+    const { toldUntil: _none, ...data } = row.data
     await rows.put({ id: row.id, data })
     await noon(0, () => w.answers(2, 'The Paper Lantern', '2027-05-09'))
     await evening(0)

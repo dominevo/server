@@ -3,6 +3,8 @@
  * holds, who sees what, the send door and the clock are the spec's.
  */
 import {
+  appRootId,
+  type FeatureCatalog,
   instanceApiOverTargets,
   makeInMemoryRecords,
   type NotificationRaiseInput,
@@ -11,11 +13,12 @@ import {
   scheduleForSendTimes,
 } from '@dominevo/types'
 import { openRealDb, recordingLogger, type RealDb } from '../../../__tests__/helpers.js'
+import type { LibraryHealth } from '../../../library-health.js'
 import { LibraryStore } from '../../../library-store.js'
 import { FollowService, type SeesTitle } from '../../../follow-service.js'
 import { COLLECTIONS, FILES, FOLLOWED, FOLLOWED_EPISODES, ITEMS, PROGRESS } from '../../../rows.js'
 import { createMediaNotifications, type MediaNotifications } from '../../index.js'
-import type { MediaAccount } from '../../people.js'
+import { MEDIA_FEATURE, type MediaAccount } from '../../people.js'
 import type { PosterDeps } from '../../posters.js'
 import { readyRecordKinds } from '../../record-kinds.js'
 import { type ReleaseKind, releaseRecordKinds } from '../record-kinds.js'
@@ -43,6 +46,17 @@ const NO_DETAILS = {
   seenAt: 1,
 } as const
 
+const ENTRY = {
+  app: 'media',
+  addonId: 'media-library',
+  label: { key: 'media', fallback: 'Media' },
+  defaultRoles: ['viewer' as const],
+}
+const CATALOG: FeatureCatalog = [
+  { ...ENTRY, kind: 'app-root', id: appRootId('media') },
+  { ...ENTRY, kind: 'feature', id: MEDIA_FEATURE },
+]
+
 export interface PhoneSpec {
   readonly id: string
   readonly owner?: string
@@ -64,6 +78,10 @@ export interface ReleaseWorld {
   beforeProgress: () => void
   /** Called at every read of the phones, before they are read. */
   beforePhones: () => void
+  /** A throw: who may use Media cannot be read. */
+  beforeFeatures: () => void
+  /** The library as it answers now. */
+  health: () => LibraryHealth
   answer: (input: NotificationRaiseInput) => NotificationRaiseResult
   loadPoster: PosterDeps['load']
   readonly raised: NotificationRaiseInput[]
@@ -117,6 +135,8 @@ export interface ReleaseWorld {
       readonly days?: readonly number[]
       readonly idleDays?: string
       readonly delivery?: RuleDelivery
+      readonly missingDays?: string
+      readonly freePercent?: string
     },
   ) => Promise<string>
   readonly close: () => void
@@ -124,6 +144,11 @@ export interface ReleaseWorld {
 
 export function account(id: string, patch: Partial<MediaAccount> = {}): MediaAccount {
   return { id, isAdmin: true, disabled: false, scopes: [], ...patch }
+}
+
+/** Who may use Media and is not an administrator. */
+export function member(id: string): MediaAccount {
+  return account(id, { isAdmin: false, scopes: [{ type: 'grants', items: [] }] })
 }
 
 export async function releaseWorld(): Promise<ReleaseWorld> {
@@ -201,6 +226,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         },
         copiesOf: (refs) => follows.copiesOf(refs),
       },
+      health: { read: async () => world.health() },
       loadPoster: (id) => world.loadPoster(id),
       peerBytes: {
         offerBuffer: async () => ({
@@ -236,7 +262,8 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       people: {
         accounts: async () => world.accounts,
         features: async () => {
-          throw new Error('the catalog is not read here')
+          world.beforeFeatures()
+          return { catalog: CATALOG, roleOverrides: {} }
         },
       },
       notificationSend: {
@@ -268,6 +295,8 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
     beforeDates: () => undefined,
     beforeProgress: () => undefined,
     beforePhones: () => undefined,
+    beforeFeatures: () => undefined,
+    health: () => ({ problems: [], disks: [] }),
     answer: () => QUEUED,
     loadPoster: async () => null,
     raised,
@@ -424,6 +453,8 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
           schedule: scheduleForSendTimes([{ days: [...days], minute: (patch.hour ?? 19) * 60 }]),
           targetIds: [...(patch.targetIds ?? [`${userId}-phone`])],
           ...(patch.idleDays === undefined ? {} : { idleDays: patch.idleDays }),
+          ...(patch.missingDays === undefined ? {} : { missingDays: patch.missingDays }),
+          ...(patch.freePercent === undefined ? {} : { freePercent: patch.freePercent }),
         },
       })
       if (saved.status !== 'saved') throw new Error(JSON.stringify(saved))

@@ -84,10 +84,15 @@ describe('the titles a form offers and a save takes', () => {
       follows: {
         followedSubject: async () => ({ followed: false, reason: 'movie-not-followed' }),
         listFollowed: async (sees) => [MOVIE, ...(sees === undefined || sees([]) ? [SERIES] : [])],
-        heldCalendar: async () => ({ titles: () => [], releases: async () => [] }),
+        heldCalendar: async () => ({
+          titles: () => [],
+          releases: async () => [],
+          missing: async () => [],
+        }),
         datedFollows: async () => [],
         copiesOf: async () => [],
       },
+      health: { read: async () => ({ problems: [], disks: [] }) },
       loadPoster: async () => null,
       peerBytes: undefined,
       artifacts: {

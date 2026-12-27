@@ -41,10 +41,23 @@ const FRIDAY = 5
 
 /**
  * `tomorrow`: what comes out the day after. `week`: what comes out in the seven days after. `news`: the
- * dates that changed since the last message. `unwatched`: what its owner left waiting.
+ * dates that changed since the last message. `unwatched`: what its owner left waiting. `missing`: what is
+ * out for some days and has no file. `problems`: a source, a folder or a disk that needs a person.
  */
-export const RELEASE_KINDS = ['tomorrow', 'week', 'news', 'unwatched'] as const
+export const RELEASE_KINDS = [
+  'tomorrow',
+  'week',
+  'news',
+  'unwatched',
+  'missing',
+  'problems',
+] as const
 export type ReleaseKind = (typeof RELEASE_KINDS)[number]
+
+/** Only for administrators, asked again at every save and every send. */
+export function isAdminKind(kind: ReleaseKind): boolean {
+  return kind === 'missing' || kind === 'problems'
+}
 
 /** After how many days a title counts as left waiting; a form offers words, not numbers. */
 export const IDLE_DAYS = ['7', '14', '30'] as const
@@ -54,6 +67,22 @@ export function idleDaysOf({ idleDays }: ReleaseConfig): number {
   return Number(idleDays ?? IDLE_DAYS_DEFAULT)
 }
 
+/** After how many days without a file a release counts as missing. */
+export const MISSING_DAYS = ['1', '3', '7'] as const
+const MISSING_DAYS_DEFAULT = '3'
+
+export function missingDaysOf({ missingDays }: ReleaseConfig): number {
+  return Number(missingDays ?? MISSING_DAYS_DEFAULT)
+}
+
+/** A disk with less than this free, in percent, is nearly full. */
+export const FREE_PERCENTS = ['5', '10', '20'] as const
+const FREE_PERCENT_DEFAULT = '10'
+
+export function freePercentOf({ freePercent }: ReleaseConfig): number {
+  return Number(freePercent ?? FREE_PERCENT_DEFAULT)
+}
+
 /** A key this version does not know is kept: a newer one stored it. */
 export const ReleaseConfigSchema = z.looseObject({
   schedule: NcScheduleSchema,
@@ -61,12 +90,18 @@ export const ReleaseConfigSchema = z.looseObject({
   targetIds: z.array(z.string().min(1)).max(TARGETS_MAX),
   /** `unwatched` only: how many days a title waits before it is named. */
   idleDays: z.enum(IDLE_DAYS).optional(),
+  /** `missing` only. */
+  missingDays: z.enum(MISSING_DAYS).optional(),
+  /** `problems` only. */
+  freePercent: z.enum(FREE_PERCENTS).optional(),
 })
 export type ReleaseConfig = z.infer<typeof ReleaseConfigSchema>
 
 const DEFAULT_DAYS: Readonly<Record<ReleaseKind, readonly number[]>> = {
   tomorrow: EVERY_DAY,
   news: EVERY_DAY,
+  missing: EVERY_DAY,
+  problems: EVERY_DAY,
   week: [SUNDAY],
   unwatched: [FRIDAY],
 }
@@ -78,6 +113,8 @@ export function defaultConfigOf(kind: ReleaseKind): ReleaseConfig {
     schedule: scheduleForSendTimes([{ days, minute: EVENING_MINUTE }]),
     targetIds: [],
     ...(kind === 'unwatched' ? { idleDays: IDLE_DAYS_DEFAULT } : {}),
+    ...(kind === 'missing' ? { missingDays: MISSING_DAYS_DEFAULT } : {}),
+    ...(kind === 'problems' ? { freePercent: FREE_PERCENT_DEFAULT } : {}),
   }
 }
 
@@ -115,10 +152,13 @@ export const ReleaseRuleBodySchema = z.object({
   /** Since when it can send as it is: a time of day that passed before that is not made up for. */
   readySince: z.number().int(),
   /**
-   * `news` only, by target: up to when it was told what changed. It starts when the target is chosen or
-   * the rule is switched on, and moves only when the target took a message.
+   * `news` and `missing`, by target: up to when it was told what changed, or up to which day of release
+   * what is missing. It starts when the target is chosen or the rule is switched on, and moves only when
+   * the target took a message.
    */
-  newsUntil: z.record(z.string(), z.number().int()).optional(),
+  toldUntil: z.record(z.string(), z.number().int()).optional(),
+  /** `problems` only, by target: when each problem was last told to it. */
+  problemsTold: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   generatedAt: z.number().optional(),

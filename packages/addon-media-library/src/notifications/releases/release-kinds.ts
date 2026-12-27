@@ -5,7 +5,9 @@ import { TARGETS_MAX } from '../record-kinds.js'
 import { notifyCountText, notifyText } from '../texts.js'
 import {
   defaultConfigOf,
+  FREE_PERCENTS,
   IDLE_DAYS,
+  MISSING_DAYS,
   RELEASE_KINDS,
   type ReleaseConfig,
   type ReleaseKind,
@@ -17,12 +19,16 @@ const KIND_IDS: Readonly<Record<ReleaseKind, string>> = {
   week: 'releases-week',
   news: 'release-news',
   unwatched: 'unwatched-reminder',
+  missing: 'releases-missing',
+  problems: 'library-problems',
 }
 const ICONS: Readonly<Record<ReleaseKind, string>> = {
   tomorrow: 'calendar-days',
   week: 'calendar-days',
   news: 'bell',
   unwatched: 'film',
+  missing: 'search',
+  problems: 'triangle-alert',
 }
 const DAYS_IN_WEEK = 7
 /** A Sunday: day 0 of a schedule. */
@@ -36,18 +42,39 @@ export function releaseKindOf(kindId: string): ReleaseKind | null {
   return RELEASE_KINDS.find((kind) => KIND_IDS[kind] === kindId) ?? null
 }
 
-function idleDaysField(locale: Locale): ConfigField {
-  return {
-    type: 'select',
-    key: 'idleDays',
-    label: notifyText(locale, 'form.idleDays'),
-    description: notifyText(locale, 'form.idleDaysHelp'),
-    options: IDLE_DAYS.map((value) => ({
-      value,
-      label: notifyCountText(locale, 'form.days', Number(value)),
-    })),
-    required: true,
-  }
+interface Choice {
+  readonly key: 'idleDays' | 'missingDays' | 'freePercent'
+  readonly values: readonly string[]
+  readonly unit: 'form.days' | 'form.percent'
+}
+
+const CHOICES: Readonly<Partial<Record<ReleaseKind, Choice>>> = {
+  unwatched: { key: 'idleDays', values: IDLE_DAYS, unit: 'form.days' },
+  missing: { key: 'missingDays', values: MISSING_DAYS, unit: 'form.days' },
+  problems: { key: 'freePercent', values: FREE_PERCENTS, unit: 'form.percent' },
+}
+
+/** What a kind asks besides the hour and the phones. */
+function choiceFields(locale: Locale, kind: ReleaseKind): readonly ConfigField[] {
+  const choice = CHOICES[kind]
+  if (choice === undefined) return []
+  const { key, values, unit } = choice
+  return [
+    {
+      type: 'select',
+      key,
+      label: notifyText(locale, `form.${key}`),
+      description: notifyText(locale, `form.${key}Help`),
+      options: values.map((value) => ({
+        value,
+        label:
+          unit === 'form.days'
+            ? notifyCountText(locale, unit, Number(value))
+            : notifyText(locale, unit, { count: value }),
+      })),
+      required: true,
+    },
+  ]
 }
 
 export function releaseKind(locale: Locale, kind: ReleaseKind): RuleKind {
@@ -79,7 +106,7 @@ export function releaseKind(locale: Locale, kind: ReleaseKind): RuleKind {
               mode: 'times',
               required: true,
             },
-            ...(kind === 'unwatched' ? [idleDaysField(locale)] : []),
+            ...choiceFields(locale, kind),
           ],
         },
         {

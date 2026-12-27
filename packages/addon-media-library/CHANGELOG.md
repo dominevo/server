@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Two new notifications each person can switch on for themselves: "Tomorrow's releases", the evening before, and "Releases of the week". Each is one message, at the time and on the phones the person chooses
 - Two more notifications each person can switch on: "Release news", at most once a day, when a new season is announced or a release date appears or changes, and "Left to watch", once a week, up to five titles left unwatched for 7, 14 or 30 days
+- Two notifications for administrators, each switched on by the person: "Out but missing", what came out 1, 3 or 7 days ago among the followed titles and has no file yet, and "Library problems", a source that does not answer, a folder that cannot be read or a disk nearly full
 
 ### Fixed
 

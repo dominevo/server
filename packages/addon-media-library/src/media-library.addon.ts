@@ -46,6 +46,7 @@ import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
+import { LibraryHealthReader, lookAtFolder } from './library-health.js'
 import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
@@ -422,6 +423,13 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       records,
       store,
       follows,
+      health: new LibraryHealthReader({
+        sources: async () => resolveSources(await this.readSettings()),
+        arrFetch: httpArrFetch,
+        look: lookAtFolder,
+        holdsFilesIn: (root) => store.holdsFilesIn(root),
+        logger,
+      }),
       loadPoster: async (itemId) => {
         const image = await loadImage(itemId, 'poster', await store.posterSources(itemId))
         return image === null ? null : { bytes: image.bytes, mime: image.contentType }

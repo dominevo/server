@@ -4,8 +4,10 @@
  * throws: it is never "there is no rule".
  */
 import type { RecordKindHandle, RuleDelivery, TimedSummaryLedger } from '@dominevo/types'
+import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
 import {
   defaultConfigOf,
+  missingDaysOf,
   RELEASE_KINDS,
   type ReleaseConfig,
   type ReleaseKind,
@@ -47,6 +49,12 @@ export interface ReleaseRuleEdit {
 export interface ReleaseRuleEditResult {
   readonly status: 'saved' | 'conflict'
   readonly rule: ReleaseRule
+}
+
+export interface ProblemsNote {
+  readonly keys: readonly string[]
+  readonly at: number
+  readonly forgetBefore: number
 }
 
 export class ReleaseRuleUnreadableError extends Error {
@@ -95,9 +103,18 @@ function startsAnew(from: ReleaseRule, to: ReleaseRuleEdit): boolean {
   )
 }
 
-/** From when each target is told news: one that is added, or a rule that goes on, starts now. */
-function newsUntilOf(from: ReleaseRule, to: ReleaseRuleEdit, at: number): Record<string, number> {
-  const known = goesOn(from, to) ? {} : (from.newsUntil ?? {})
+/** Kinds that remember what each target was told; the store says when they last sent something. */
+const PER_TARGET: readonly ReleaseKind[] = ['news', 'missing', 'problems']
+
+/** Up to where a target that starts now counts as told; `null`: this kind does not go by time. */
+function baselineOf(kind: ReleaseKind, config: ReleaseConfig, at: number): number | null {
+  if (kind === 'news') return at
+  return kind === 'missing' ? dayStartMs(addDays(dayOf(at), -missingDaysOf(config))) : null
+}
+
+/** From when each target is told: one that is added, or a rule that goes on, starts now. */
+function toldUntilOf(from: ReleaseRule, to: ReleaseRuleEdit, at: number): Record<string, number> {
+  const known = goesOn(from, to) ? {} : (from.toldUntil ?? {})
   return Object.fromEntries(to.config.targetIds.map((id) => [id, known[id] ?? at]))
 }
 
@@ -163,6 +180,7 @@ export class ReleaseRuleStore {
         return { status: 'saved', rule: current }
       }
       const at = this.now()
+      const baseline = baselineOf(ref.kind, config, at)
       const rule: ReleaseRule = {
         ...current,
         enabled,
@@ -170,9 +188,10 @@ export class ReleaseRuleStore {
         config,
         rev: current.rev + 1,
         readySince: startsAnew(current, { enabled, config }) ? at : current.readySince,
-        ...(ref.kind === 'news'
-          ? { newsUntil: newsUntilOf(current, { enabled, config }, at) }
-          : {}),
+        ...(baseline === null
+          ? {}
+          : { toldUntil: toldUntilOf(current, { enabled, config }, baseline) }),
+        ...(goesOn(current, { enabled, config }) ? { problemsTold: undefined } : {}),
         createdAt: current.rev === 0 ? at : current.createdAt,
         updatedAt: at,
       }
@@ -196,8 +215,8 @@ export class ReleaseRuleStore {
       await this.write({
         ...rule,
         ...noted,
-        // A target with no news is done with the window too, and was sent nothing: `noteNews` says when.
-        ...(rule.kind === 'news' ? { lastSentAt } : {}),
+        // A target with no news is done with the window too, and was sent nothing: `noteUntil` says when.
+        ...(PER_TARGET.includes(rule.kind) ? { lastSentAt } : {}),
         ...(tried === undefined
           ? {}
           : { progress: { ...tried, settledTargetIds: [...tried.settledTargetIds] } }),
@@ -206,15 +225,41 @@ export class ReleaseRuleStore {
     })
   }
 
-  /** That target took what changed up to `until`. */
-  noteNews(id: string, targetId: string, until: number): Promise<void> {
+  /** That target took what there was up to `until`. */
+  noteUntil(id: string, targetId: string, until: number): Promise<void> {
+    return this.noteTarget(id, targetId, ({ toldUntil = {} }) => ({
+      // Never back: the target may have been chosen again since.
+      toldUntil: { ...toldUntil, [targetId]: Math.max(toldUntil[targetId] ?? 0, until) },
+    }))
+  }
+
+  /** That target was told of these problems; what it was told before `forgetBefore` is dropped. */
+  noteProblems(
+    id: string,
+    targetId: string,
+    { keys, at, forgetBefore }: ProblemsNote,
+  ): Promise<void> {
+    return this.noteTarget(id, targetId, ({ problemsTold = {} }) => {
+      const recent = Object.entries(problemsTold[targetId] ?? {}).filter(
+        ([, told]) => told >= forgetBefore,
+      )
+      const told = Object.fromEntries([
+        ...recent,
+        ...keys.map((key): [string, number] => [key, at]),
+      ])
+      return { problemsTold: { ...problemsTold, [targetId]: told } }
+    })
+  }
+
+  private noteTarget(
+    id: string,
+    targetId: string,
+    next: (rule: ReleaseRule) => Partial<ReleaseRuleBody>,
+  ): Promise<void> {
     return this.locked(async () => {
       const current = await this.get(id)
       if (current === null || !current.config.targetIds.includes(targetId)) return
-      const known = current.newsUntil ?? {}
-      // Never back: the target may have been chosen again since.
-      const newsUntil = { ...known, [targetId]: Math.max(known[targetId] ?? 0, until) }
-      await this.write({ ...current, newsUntil, lastSentAt: this.now() })
+      await this.write({ ...current, ...next(current), lastSentAt: this.now() })
     })
   }
 

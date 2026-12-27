@@ -1,6 +1,7 @@
 /**
- * "Tomorrow's releases", "Releases of the week", "Release news" and the reminder of what was left
- * waiting (planning#1661): one message per rule and window, made for the owner of the rule. When one
+ * "Tomorrow's releases", "Releases of the week", "Release news", the reminder of what was left
+ * waiting, and for administrators what is out but missing and the problems of the library
+ * (planning#1661): one message per rule and window, made for the owner of the rule. When one
  * is due, that it leaves once per target and what happens when it cannot is the shared engine's
  * (D1291, `TimedSummaryEngine`); what it says is `release-content.ts`.
  */
@@ -28,8 +29,9 @@ import {
 } from '@dominevo/types'
 import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
 import type { FollowService, HeldCalendar } from '../../follow-service.js'
-import type { MediaPerson } from '../people.js'
-import { type ReleaseConfig, sendTimeOf } from './record-kinds.js'
+import type { LibraryHealth, LibraryHealthReader } from '../../library-health.js'
+import { isAdministrator, type MediaPerson } from '../people.js'
+import { isAdminKind, type ReleaseConfig, sendTimeOf } from './record-kinds.js'
 import {
   releaseContent,
   type ReleaseContentDeps,
@@ -67,7 +69,8 @@ export interface ReleaseMessage {
   /** The phones it is for; `null`: all of the rule. */
   readonly targetIds: readonly string[] | null
   readonly words: TimedSummaryRaiseMessage
-  readonly subject: NotificationRaiseSubject
+  /** `null`: it names no title. */
+  readonly subject: NotificationRaiseSubject | null
   readonly told: ReleaseTold | null
 }
 
@@ -75,9 +78,10 @@ type BuildInput = TimedSummaryBuildInput<ReleaseRule, ReleaseConfig, MediaPerson
 type Delivery = TimedSummaryDelivery<ReleaseRule, ReleaseConfig, readonly ReleaseMessage[]>
 
 export interface ReleaseProducerDeps extends ReleaseContentDeps {
-  readonly store: Pick<ReleaseRuleStore, 'list' | 'get' | 'note' | 'noteNews'>
+  readonly store: Pick<ReleaseRuleStore, 'list' | 'get' | 'note' | 'noteUntil' | 'noteProblems'>
   readonly follows: Pick<FollowService, 'heldCalendar'>
   readonly watch: Pick<ReleaseWatch, 'observe' | 'changesOf'>
+  readonly health: Pick<LibraryHealthReader, 'read'>
   readonly reminded: Pick<RemindedTitles, 'before' | 'note'>
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
@@ -110,6 +114,7 @@ function accessOf(person: MediaPerson | undefined): TimedSummaryAccess {
 export class ReleaseProducer {
   private timer: ReturnType<typeof setInterval> | null = null
   private calendar: Promise<HeldCalendar> | null = null
+  private health: Promise<LibraryHealth> | null = null
   private readonly engine: TimedSummaryEngine<
     ReleaseRule,
     ReleaseConfig,
@@ -154,6 +159,7 @@ export class ReleaseProducer {
   /** One pass over every rule. Never overlaps itself, never throws. */
   async tick(): Promise<void> {
     this.calendar = null
+    this.health = null
     try {
       await this.deps.watch.observe()
       await this.engine.tick()
@@ -169,16 +175,25 @@ export class ReleaseProducer {
     return this.calendar
   }
 
+  private healthOfPass(): Promise<LibraryHealth> {
+    this.health ??= this.deps.health.read()
+    return this.health
+  }
+
   private async build(input: BuildInput): Promise<TimedSummaryContent<readonly ReleaseMessage[]>> {
     const { rule, window, nowMs, firstTriedMs } = input
+    if (isAdminKind(rule.kind) && !isAdministrator(input.recipient)) {
+      return { kind: 'nothing', why: 'its owner is not an administrator any more' }
+    }
     const content = await releaseContent(this.deps, {
       rule,
       windowEndMs: window.endMs,
       nowMs,
       firstTriedMs,
       calendar: () => this.calendarOfPass(),
+      health: () => this.healthOfPass(),
     })
-    if (content.kind === 'nothing') return content
+    if (content.kind !== 'messages') return content
     const message: ReleaseMessage[] = []
     for (const one of content.messages) message.push(await this.messageOf(input, one))
     return { kind: 'message', message, facts: content.facts }
@@ -207,7 +222,10 @@ export class ReleaseProducer {
         ...(posterId === null ? {} : { media: [{ artifactId: posterId, mediaType: 'image' }] }),
       },
       // The titles that are named are the first ones; past the limit they are only a number.
-      subject: { ids: [...new Set(subjectIds)].slice(0, NOTIFICATION_RAISE_MAX_SUBJECT_IDS) },
+      subject:
+        subjectIds.length === 0
+          ? null
+          : { ids: [...new Set(subjectIds)].slice(0, NOTIFICATION_RAISE_MAX_SUBJECT_IDS) },
       told,
     }
   }
@@ -240,9 +258,10 @@ export class ReleaseProducer {
   }
 
   private remember({ rule, window, targetId }: Delivery, told: ReleaseTold): Promise<void> {
-    return told.kind === 'news'
-      ? this.deps.store.noteNews(rule.id, targetId, told.until)
-      : this.deps.reminded.note(rule.ownerUserId, window.endMs, told.keys)
+    const { store, reminded } = this.deps
+    if (told.kind === 'until') return store.noteUntil(rule.id, targetId, told.until)
+    if (told.kind === 'problems') return store.noteProblems(rule.id, targetId, told.note)
+    return reminded.note(rule.ownerUserId, window.endMs, told.keys)
   }
 
   /**
@@ -258,6 +277,13 @@ export class ReleaseProducer {
     // Not there any more, or not read: whose it is is not known.
     if (target === undefined) return { kind: 'owed', why: 'not-seen', retryMs: RETRY_UNCHECKED_MS }
     const { ownerUserId } = target
+    if (isAdminKind(rule.kind)) {
+      const people = await this.deps.people()
+      const allowed = [rule.ownerUserId, ownerUserId ?? rule.ownerUserId].every((userId) =>
+        isAdministrator(people.find(({ id }) => id === userId)),
+      )
+      return allowed ? null : { kind: 'settled', why: 'not-allowed' }
+    }
     // One that belongs to nobody is shared, and was chosen on purpose.
     if (ownerUserId === undefined || ownerUserId === rule.ownerUserId) return null
     // What a person watches never goes to the phone of another, whoever chose it.
@@ -273,9 +299,10 @@ export class ReleaseProducer {
   /** A poster the centre refuses is left out, never the message. */
   private async raise(
     input: NotificationRaiseInput,
-    subject: NotificationRaiseSubject,
+    subject: NotificationRaiseSubject | null,
     { rule, window, targetId }: Delivery,
   ): Promise<NotificationRaiseOutput> {
+    if (subject === null) return this.deps.door.raise.mutate(input)
     const answer = await raiseAboutSubject(this.deps.door, { ...input, subject })
     const [result] = answer.results
     if (

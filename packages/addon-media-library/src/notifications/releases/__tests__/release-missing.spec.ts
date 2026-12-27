@@ -1,0 +1,127 @@
+/** What is out since some days and has no file: each release once, when the days are over. */
+import { NotificationRaiseInputSchema } from '@dominevo/types'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import {
+  MIN,
+  QUEUED,
+  type ReleaseWorld,
+  releaseWorld,
+  SUNDAY_EVENING as W0,
+} from './release-world.js'
+
+const DAY = 24 * 60 * MIN
+/** Sunday 7 June: with three days, what came out on 4 June is due this evening. */
+let w: ReleaseWorld
+
+beforeEach(async () => {
+  w = await releaseWorld()
+})
+afterEach(() => w.close())
+
+const evening = (day: number) => w.tickAt(W0 + day * DAY + MIN)
+const bodies = () => w.raised.map((r) => r.body)
+const HARBOUR = 'North Harbour · Season 2 · episode 1 · out since June 5'
+
+it('tells each release once, on the evening its days are over', async () => {
+  await w.answers(1, 'North Harbour', {
+    '1x9': '2026-06-02',
+    '2x1': '2026-06-05',
+    '2x2': '2026-06-06',
+  })
+  await w.answers(2, 'The Paper Lantern', '2026-06-05')
+  await w.save('missing', 'ann')
+  await evening(0)
+  expect(w.raised).toEqual([])
+  await evening(1)
+  await w.tickAt(W0 + DAY + 5 * MIN)
+  await evening(2)
+  await evening(3)
+  const [sent] = w.raised
+  expect(NotificationRaiseInputSchema.safeParse(sent).error).toBeUndefined()
+  expect(sent).toMatchObject({
+    title: 'Still missing: North Harbour and The Paper Lantern',
+    body: `${HARBOUR}\nThe Paper Lantern · Movie · out since June 5`,
+    translations: {
+      it: { title: 'Mancano ancora: North Harbour e The Paper Lantern' },
+    },
+    subject: { ids: ['follow:series:1:tmdb:1', 'follow:movie:2:tmdb-movie:2'] },
+  })
+  expect(bodies().slice(1)).toEqual(['North Harbour · Season 2 · episode 2 · out since June 6'])
+})
+
+it('leaves out what any copy has, what a person stopped, and what the library numbers another way', async () => {
+  await w.answers(1, 'North Harbour', { '1x1': '2024-01-01', '2x1': '2026-06-05' })
+  await w.answers(2, 'The Paper Lantern', '2026-06-05')
+  await w.answers(3, 'Salt Roads', { '1x1': '2026-06-05', '1x2': '2026-06-05' })
+  await w.answers(4, 'Glass Orchard', { '1x1': '2026-06-05', '1x2': '2026-06-05' })
+  await w.files('harbour', 1, ['1x1'], 1)
+  await w.files('harbour-4k', 1, ['2x1'], 1)
+  await w.files('lantern', 2, null, 1)
+  await w.files('roads', 3, ['7x77'], 1)
+  await w.files('orchard', 4, ['1x1'], 1)
+  await w.answers(5, 'Stopped Film', '2026-06-05')
+  const { source } = w.made()
+  const kinds = JSON.stringify(await source.listKinds({ ownerUserId: 'ann' }))
+  const token = /"value":"([^"]+)","label":"Stopped Film/.exec(kinds)?.[1] ?? ''
+  const never = { enabled: false, config: { exceptTitles: [token] } }
+  const mine = { kindId: 'ready', id: 'me:ann', ownerUserId: 'ann', name: '' }
+  expect(await source.saveRule({ ...mine, ...never })).toMatchObject({ status: 'saved' })
+  await w.save('missing', 'ann')
+  await evening(1)
+  expect(bodies()).toEqual(['Glass Orchard · Season 1 · episode 2 · out since June 5'])
+})
+
+it('several episodes of a title are one line, over its days', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05', '2x2': '2026-06-06' })
+  await w.save('missing', 'ann')
+  await evening(2)
+  expect(bodies()).toEqual([
+    'North Harbour, 2 episodes · Season 2 · episodes 1–2 · out since June 5',
+  ])
+})
+
+it('what the owner may not see is not named', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.holds('harbour', 'series', 1)
+  w.hidden = { ann: ['harbour'] }
+  await w.save('missing', 'ann')
+  await w.save('missing', 'ben')
+  await evening(1)
+  expect(bodies()).toEqual([HARBOUR])
+  expect(JSON.stringify(w.raised[0]?.recipients)).toContain('ben-phone')
+})
+
+it('waits as many days as chosen, and a change of them tells nothing twice', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-07', '2x2': '2026-06-09' })
+  await w.save('missing', 'ann', { missingDays: '1' })
+  await evening(0)
+  expect(w.raised).toEqual([])
+  await evening(3)
+  expect(bodies()).toEqual([
+    'North Harbour, 2 episodes · Season 2 · episodes 1–2 · out since June 7',
+  ])
+  await w.save('missing', 'ann', { missingDays: '7' })
+  for (const day of [4, 5, 6, 7, 8, 9, 10]) await evening(day)
+  expect(w.raised).toHaveLength(1)
+})
+
+it('a phone that failed, and a hub that was off, are told later', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  w.phones = [
+    { id: 'ann-phone', owner: 'ann' },
+    { id: 'ann-tablet', owner: 'ann' },
+  ]
+  await w.save('missing', 'ann', { targetIds: ['ann-phone', 'ann-tablet'] })
+  w.answer = ({ recipients }) =>
+    JSON.stringify(recipients).includes('tablet')
+      ? { recipient: 0, status: 'refused', reason: 'unknown-target' }
+      : QUEUED
+  await evening(1)
+  w.answer = () => QUEUED
+  w.made()
+  const before = w.raised.length
+  await evening(6)
+  expect(w.raised.slice(before).map((r) => [r.body, JSON.stringify(r.recipients)])).toEqual([
+    [HARBOUR, expect.stringContaining('ann-tablet')],
+  ])
+})

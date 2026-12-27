@@ -83,10 +83,15 @@ async function setUp(): Promise<void> {
     follows: {
       followedSubject: async () => MOVIE_SUBJECT,
       listFollowed: async () => [],
-      heldCalendar: async () => ({ titles: () => [], releases: async () => [] }),
+      heldCalendar: async () => ({
+        titles: () => [],
+        releases: async () => [],
+        missing: async () => [],
+      }),
       datedFollows: async () => [],
       copiesOf: async () => [],
     },
+    health: { read: async () => ({ problems: [], disks: [] }) },
     loadPoster: async () => null,
     peerBytes: undefined,
     artifacts: {

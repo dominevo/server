@@ -303,6 +303,16 @@ export class LibraryStore {
     return parseRows(FileRowSchema, await this.db.query(FILES, filter), this.invalid(FILES))
   }
 
+  /** Whether a file of the library is in that folder, at any depth. */
+  async holdsFilesIn(root: string): Promise<boolean> {
+    const prefix = root.endsWith('/') ? root : `${root}/`
+    const [found] = await this.db.query(FILES, {
+      whereBetween: { path: [prefix, `${prefix}\uffff`] },
+      limit: 1,
+    })
+    return found !== undefined
+  }
+
   async queryWatchlist(filter: Parameters<LibraryDb['query']>[1]): Promise<WatchlistRow[]> {
     return parseRows(
       WatchlistRowSchema,

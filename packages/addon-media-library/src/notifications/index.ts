@@ -12,6 +12,7 @@ import {
   type RecordsAccess,
 } from '@dominevo/types'
 import type { FollowService } from '../follow-service.js'
+import type { LibraryHealthReader } from '../library-health.js'
 import type { LibraryStore } from '../library-store.js'
 import type { AppearedFile } from '../scanner.js'
 import { type RosterApi, readAllTargets } from './all-targets.js'
@@ -47,6 +48,7 @@ export interface NotificationsDeps {
     FollowService,
     'followedSubject' | 'listFollowed' | 'heldCalendar' | 'copiesOf' | 'datedFollows'
   >
+  readonly health: Pick<LibraryHealthReader, 'read'>
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
   readonly artifacts: PosterArtifactsApi
@@ -102,6 +104,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     records: deps.records,
     store: deps.store,
     follows: deps.follows,
+    health: deps.health,
     // "Never tell me about" is said once, on the ready rule, and counts here too.
     stoppedBy: async (userId) =>
       (await rules.get(personalRuleId(userId)))?.config.exceptTitles ?? [],

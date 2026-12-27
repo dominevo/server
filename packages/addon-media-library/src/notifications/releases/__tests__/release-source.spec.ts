@@ -55,6 +55,20 @@ describe('the kinds', () => {
         'one-per-person',
         { schedule: at([5], 19), targetIds: [], idleDays: '14' },
       ],
+      [
+        'releases-missing',
+        'Uscito ma mancante',
+        'personal',
+        'one-per-person',
+        { schedule: at(ALL_DAYS, 19), targetIds: [], missingDays: '3' },
+      ],
+      [
+        'library-problems',
+        'Problemi della libreria',
+        'personal',
+        'one-per-person',
+        { schedule: at(ALL_DAYS, 19), targetIds: [], freePercent: '10' },
+      ],
     ])
     const { rules } = SourceRuleListSchema.parse(
       await source.listRules({ ownerUserId: 'ann', locale: 'it' }),
@@ -65,6 +79,8 @@ describe('the kinds', () => {
       ['release-week:ann', 0, false, { kind: 'ids', ids: [] }, 'domenica alle 19:00'],
       ['release-news:ann', 0, false, { kind: 'ids', ids: [] }, 'Ogni giorno alle 19:00'],
       ['release-unwatched:ann', 0, false, { kind: 'ids', ids: [] }, 'venerdì alle 19:00'],
+      ['release-missing:ann', 0, false, { kind: 'ids', ids: [] }, 'Ogni giorno alle 19:00'],
+      ['release-problems:ann', 0, false, { kind: 'ids', ids: [] }, 'Ogni giorno alle 19:00'],
     ])
   })
 })

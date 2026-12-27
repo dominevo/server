@@ -5,6 +5,7 @@ import { createAudienceProvider } from '../../../audience-provider.js'
 import { RELEASE_POSTER_KEEP_MS, RELEASE_POSTER_WAIT_MS } from '../release-posters.js'
 import {
   account,
+  member,
   MIN,
   QUEUED,
   type ReleaseWorld,
@@ -295,10 +296,13 @@ describe('who gets one', () => {
 
   it('a person whose access cannot be read stays owed, and gets it when it can', async () => {
     await w.save('tomorrow', 'ann')
-    w.accounts = [account('ann', { isAdmin: false })]
+    w.accounts = [member('ann')]
+    w.beforeFeatures = () => {
+      throw new Error('the catalog cannot be read')
+    }
     await w.tickAt(W0 + MIN)
     expect(w.raised).toEqual([])
-    w.accounts = [account('ann')]
+    w.beforeFeatures = () => undefined
     await w.tickAt(W0 + 10 * MIN)
     expect(w.raised).toHaveLength(1)
   })

@@ -71,7 +71,7 @@ function episodesText(locale: Locale, episodes: readonly Episode[]): string {
 }
 
 /** "Title · Season 2 · episode 4", "Title, 2 episodes · Season 2 · episodes 4–5", "Title · Movie". */
-function lineOf(locale: Locale, { name, episodes }: ReleaseGroup): string {
+export function releaseLine(locale: Locale, { name, episodes }: ReleaseGroup): string {
   const count = episodes.length
   const what =
     count > 1
@@ -100,7 +100,7 @@ export function releaseWords(
   const shown = groups.slice(0, RELEASE_LINES_MAX)
   const lines = shown.flatMap((group, at) => {
     const newDay = kind === 'week' && group.day !== shown[at - 1]?.day
-    return [...(newDay ? [dayHeading(locale, group.day)] : []), lineOf(locale, group)]
+    return [...(newDay ? [dayHeading(locale, group.day)] : []), releaseLine(locale, group)]
   })
   const more = moreLine(locale, groups.length - shown.length)
   return { title: titleOf(locale, kind, groups), body: [...lines, ...more].join('\n') }

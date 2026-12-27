@@ -8,8 +8,9 @@ import type {
   RecordsAccess,
 } from '@dominevo/types'
 import type { FollowService } from '../../follow-service.js'
+import type { LibraryHealthReader } from '../../library-health.js'
 import type { LibraryStore } from '../../library-store.js'
-import type { MediaPerson } from '../people.js'
+import { isAdministrator, type MediaPerson } from '../people.js'
 import { type PosterDeps, ReadyPosters } from '../posters.js'
 import { releaseRecordKinds } from './record-kinds.js'
 import { releaseSubjectRef, whoMaySeeReleases } from './release-audience.js'
@@ -27,6 +28,7 @@ export interface ReleaseNotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
   readonly store: Pick<LibraryStore, 'titleRuleFor' | 'accessVersion' | 'audienceOf'> & WaitingReads
   readonly follows: Pick<FollowService, 'heldCalendar' | 'copiesOf' | 'datedFollows'>
+  readonly health: Pick<LibraryHealthReader, 'read'>
   /** The titles that person is never told about. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
   readonly posters: Omit<PosterDeps, 'ownerKind'>
@@ -83,6 +85,7 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
       now,
     }),
     library: store,
+    health: deps.health,
     reminded,
     people,
     targets: deps.targets,
@@ -94,6 +97,8 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
   })
   const source = createReleaseRuleSource({
     store: rules,
+    administrators: async () =>
+      new Set((await people()).filter(isAdministrator).map(({ id }) => id)),
     forget: (userId) => reminded.forget(userId),
     logger,
   })

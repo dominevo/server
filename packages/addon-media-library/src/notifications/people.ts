@@ -24,6 +24,11 @@ export interface MediaPerson {
   readonly access: MediaAccess
 }
 
+/** An administrator NOW, whose account is on. */
+export function isAdministrator(person: MediaPerson | undefined): boolean {
+  return person?.isAdmin === true && person.access === 'allowed'
+}
+
 export interface MediaAccount {
   readonly id: string
   readonly isAdmin: boolean

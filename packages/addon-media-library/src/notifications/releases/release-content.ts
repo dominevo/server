@@ -2,14 +2,17 @@
 import type { IScopedLogger, Locale } from '@dominevo/types'
 import { addDays, dayOf } from '../../calendar-day.js'
 import type { FollowedTitle, HeldCalendar, SeesTitle } from '../../follow-service.js'
+import type { LibraryHealth } from '../../library-health.js'
 import { titleKeyOf } from '../title-key.js'
+import { missingContent } from './missing-content.js'
 import { newsWords, type TitleNews, writableNews } from './news-text.js'
+import { problemsContent } from './problems-content.js'
 import type { ReleasePosterWish } from './release-posters.js'
 import { type DateChange, idleDaysOf } from './record-kinds.js'
 import { releaseSubjectId } from './release-audience.js'
 import { newsBetween } from './release-dates.js'
 import type { ReleaseWords } from './release-lines.js'
-import type { ReleaseRule } from './release-store.js'
+import type { ProblemsNote, ReleaseRule } from './release-store.js'
 import { groupReleases, releaseWords } from './release-text.js'
 import type { ReleaseWatch } from './release-watch.js'
 import type { RemindedTitles } from './reminded-titles.js'
@@ -21,10 +24,11 @@ const DAY_MS = 86_400_000
 /** The most titles one reminder names. */
 export const REMINDER_TITLES_MAX = 5
 
-/** The titles a person was reminded of, or up to when a phone knows the news. */
+/** The titles a person was reminded of, or what one phone knows from now on. */
 export type ReleaseTold =
   | { readonly kind: 'titles'; readonly keys: readonly string[] }
-  | { readonly kind: 'news'; readonly until: number }
+  | { readonly kind: 'until'; readonly until: number }
+  | { readonly kind: 'problems'; readonly note: ProblemsNote }
 
 export interface ReleaseMessageContent {
   /** The phones it is for; `null`: all of the rule. */
@@ -46,6 +50,8 @@ export type ReleaseContent =
       readonly facts: Readonly<Record<string, number>>
     }
   | { readonly kind: 'nothing'; readonly why: string }
+  /** Asked again after `retryMs`. */
+  | { readonly kind: 'unread'; readonly why: string; readonly retryMs: number }
 
 export interface ReleaseContentDeps {
   /** What that person may see. A throw: could not be read. */
@@ -67,11 +73,12 @@ export interface ReleaseContentAsk {
   readonly firstTriedMs: number
   /** One read for everybody who is due in the same pass. */
   readonly calendar: () => Promise<HeldCalendar>
+  readonly health: () => Promise<LibraryHealth>
 }
 
-const nothing = (why: string): ReleaseContent => ({ kind: 'nothing', why })
+export const nothing = (why: string): ReleaseContent => ({ kind: 'nothing', why })
 
-function picturedOf(
+export function picturedOf(
   subjectId: string,
   libraryItemId: string | null,
 ): ReleaseMessageContent['pictured'] {
@@ -122,6 +129,16 @@ async function comingContent(
   }
 }
 
+/** The phones of a rule by up to when each was told. */
+export function targetsByStart(rule: ReleaseRule): ReadonlyMap<number, readonly string[]> {
+  const byStart = new Map<number, readonly string[]>()
+  for (const id of rule.config.targetIds) {
+    const after = rule.toldUntil?.[id] ?? rule.readySince
+    byStart.set(after, [...(byStart.get(after) ?? []), id])
+  }
+  return byStart
+}
+
 interface NewsRange {
   readonly after: number
   readonly until: number
@@ -162,7 +179,7 @@ function newsMessage(
       others.length > 0
         ? null
         : picturedOf(releaseSubjectId(only.followed.title), only.followed.libraryItemId),
-    told: { kind: 'news', until },
+    told: { kind: 'until', until },
   }
 }
 
@@ -184,11 +201,7 @@ async function newsContent(
     if (stopped.has(titleKeyOf(title.kind, title.tmdbId))) continue
     titles.push({ followed, changes: await deps.watch.changesOf(title) })
   }
-  const byStart = new Map<number, readonly string[]>()
-  for (const id of rule.config.targetIds) {
-    const after = rule.newsUntil?.[id] ?? rule.readySince
-    byStart.set(after, [...(byStart.get(after) ?? []), id])
-  }
+  const byStart = targetsByStart(rule)
   const range = { until: firstTriedMs, today: dayOf(nowMs) }
   const messages = [...byStart].flatMap(
     ([after, ids]) => newsMessage(deps.logger, titles, { after, ...range }, ids) ?? [],
@@ -241,5 +254,7 @@ export function releaseContent(
   const { kind } = ask.rule
   if (kind === 'news') return newsContent(deps, ask)
   if (kind === 'unwatched') return reminderContent(deps, ask)
+  if (kind === 'missing') return missingContent(deps, ask)
+  if (kind === 'problems') return problemsContent(ask)
   return comingContent(deps, ask, kind)
 }

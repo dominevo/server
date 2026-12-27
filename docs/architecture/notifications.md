@@ -7243,7 +7243,7 @@ kind says is `release-content.ts`.
 - **Not news**: a day that is already past, a season before the first one wanted, a special, and the
   first date of an episode in a season that already opened, which every running series gets weekly. A
   season that moved says it for its episodes; episodes that moved on their own are one line.
-- **Each phone gets what changed since it was last told** (`newsUntil`, one time per phone in the rule). It
+- **Each phone gets what changed since it was last told** (`toldUntil`, one time per phone in the rule). It
   starts when the phone is chosen or the rule is switched on, and moves only when that phone took a
   message, not when a window closes: a phone that failed for days, or an evening the hub was off, is made
   up at the next send, for as long as the changes are kept. A phone with nothing new gets nothing.
@@ -7266,3 +7266,29 @@ kind says is `release-content.ts`.
 - **What the library does not know.** TMDB is read by episode, so a season announced without any is not
   seen. When a file arrived is not stored: a title that a source listed long before its file counts from
   the file's own date, which may be older than its arrival.
+
+### Media: "Out but missing" and "Library problems" (planning#1661)
+
+Two kinds of the same folder that only an administrator may have: `releases-missing`, with `missingDays`
+(1, 3 or 7, default 3), and `library-problems`, with `freePercent` (5, 10 or 20, default 10). Both are a
+personal rule, off, every day at 19:00, to the phones the person chose.
+
+- **"Administrator" is asked every time, never stored** (`isAdminKind`, `isAdministrator`). When the kinds
+  are listed: nobody else is offered them. At a save and when a rule is switched on: refused,
+  `admins-only`. When the message is made, and again right before each phone. Another person's phone is
+  sent to only if that person is an administrator too; a shared phone is allowed.
+- **A person who is no longer an administrator keeps the rule**, still listed for them: its summary says
+  that it sends nothing and why, and it can be switched off or deleted.
+- **Missing is a followed title that is out since N days and has no file in any copy**
+  (`HeldCalendar.missing`), cut by the owner's hidden titles and "never tell me about". Each release is
+  told once per phone, by its day: what was already out for N days when the rule was switched on is not
+  told, and a send that failed is made up, up to 30 days back. A series the library numbers another way
+  is left out, because what it lacks is not known.
+- **The library is looked at when the message is due**, not watched (`library-health.ts`): the two sources
+  that are on, each folder they and the folder list name, and the room on each disk. An empty folder is a
+  problem only when the library has files in it. A folder that does not answer in 15 seconds counts as
+  unreadable. Room that could not be measured is logged and is never "full".
+- **A source or a folder is told only when it still fails 5 minutes later**, so a restart is not a problem.
+  A disk is told at once.
+- **The same problem is told to a phone again after 7 days** (`problemsTold`), a new one the same evening.
+  The message names no title, so it carries no `subject`.

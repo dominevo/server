@@ -229,6 +229,22 @@ export interface HeldCalendar {
   readonly titles: (sees?: SeesTitle) => readonly FollowedTitle[]
   /** What airs or comes out on the days of `range` among what `sees` lets through, soonest first. */
   readonly releases: (range: DayRange, sees?: SeesTitle) => Promise<readonly FollowRelease[]>
+  /**
+   * Those of {@link releases} that no copy in the library has a file for. A series the library numbers
+   * another way is left out: what it lacks is not known.
+   */
+  readonly missing: (range: DayRange, sees?: SeesTitle) => Promise<readonly FollowRelease[]>
+}
+
+/** A file whose number the catalog does not have: the library numbers this series another way. */
+function strayIn(
+  held: readonly LibraryEpisode[],
+  known: ReadonlySet<string>,
+): LibraryEpisode | undefined {
+  return held.find(
+    ({ filePath, season, episode }) =>
+      filePath !== null && season >= 1 && !known.has(episodeKey(season, episode)),
+  )
 }
 
 /** What finds the library items of a title. */
@@ -786,12 +802,7 @@ export class FollowService {
     const onDisk = new Set<string>()
     for (const copy of [series, ...twins]) {
       const held = await this.libraryEpisodes(copy)
-      const stray = held.find(
-        (entry) =>
-          entry.filePath !== null &&
-          entry.season >= 1 &&
-          !known.has(episodeKey(entry.season, entry.episode)),
-      )
+      const stray = strayIn(held, known)
       if (stray !== undefined) {
         this.deps.logger.debug(
           'missing episodes not listed: the library numbers this series another way',
@@ -877,6 +888,63 @@ export class FollowService {
       onDisk.set(follow.id, read)
       return read
     }
+    const releases: HeldCalendar['releases'] = async (range, sees) => {
+      const within = (date: string | null): date is string =>
+        date !== null && date >= range.from && date <= range.to
+      const out: FollowRelease[] = []
+      const shown = shownRows(follows, titles, sees)
+      for (const movie of movieEntries(shown.filter(isMovie), titles))
+        if (within(movie.releaseDate))
+          out.push({
+            entry: {
+              kind: 'movie',
+              followId: movie.id,
+              title: movie.title,
+              year: movie.year,
+              releaseDate: movie.releaseDate,
+              hasFile: movie.hasFile,
+            },
+            title: { kind: 'movie', tmdbId: movie.tmdbId, followId: movie.id },
+            libraryItemId: movie.libraryItemId,
+          })
+      for (const follow of shown.filter((row) => !isMovie(row))) {
+        const due = (catalogs.get(follow.id) ?? []).filter(
+          (row) => isWantedSeason(row, follow) && within(row.airDate),
+        )
+        if (due.length === 0) continue
+        const filed = await onDiskOf(follow)
+        for (const row of due) {
+          if (row.airDate === null) continue
+          out.push({
+            entry: {
+              kind: 'series',
+              followId: follow.id,
+              seriesTitle: follow.title,
+              season: row.season,
+              episode: row.episode,
+              title: row.title,
+              airDate: row.airDate,
+              hasFile: filed.has(episodeKey(row.season, row.episode)),
+            },
+            title: { kind: 'series', tmdbId: follow.tmdbId, followId: follow.id },
+            libraryItemId: libraryIn(titles, follow)?.id ?? null,
+          })
+        }
+      }
+      return out.toSorted((a, b) => byDate(a.entry, b.entry))
+    }
+    /** The episodes any copy has a file for; `null`: not known. */
+    const filedAnywhere = async (follow: FollowedRow): Promise<ReadonlySet<string> | null> => {
+      const catalog = catalogs.get(follow.id) ?? []
+      const known = new Set(catalog.map((row) => episodeKey(row.season, row.episode)))
+      const filed = new Set<string>()
+      for (const copy of new Map(copiesOfTitle(titles, follow).map((c) => [c.id, c])).values()) {
+        const held = await this.libraryEpisodes(copy)
+        if (strayIn(held, known) !== undefined) return null
+        for (const key of this.filedEpisodes(held, catalog)) filed.add(key)
+      }
+      return filed
+    }
     return {
       titles: (sees) => {
         const shown = shownRows(follows, titles, sees)
@@ -890,50 +958,25 @@ export class FollowService {
             : (libraryIn(titles, row)?.id ?? null),
         }))
       },
-      releases: async (range, sees) => {
-        const within = (date: string | null): date is string =>
-          date !== null && date >= range.from && date <= range.to
+      releases,
+      missing: async (range, sees) => {
+        const byId = new Map(follows.map((row) => [row.id, row]))
+        const filed = new Map<string, Promise<ReadonlySet<string> | null>>()
         const out: FollowRelease[] = []
-        const shown = shownRows(follows, titles, sees)
-        for (const movie of movieEntries(shown.filter(isMovie), titles))
-          if (within(movie.releaseDate))
-            out.push({
-              entry: {
-                kind: 'movie',
-                followId: movie.id,
-                title: movie.title,
-                year: movie.year,
-                releaseDate: movie.releaseDate,
-                hasFile: movie.hasFile,
-              },
-              title: { kind: 'movie', tmdbId: movie.tmdbId, followId: movie.id },
-              libraryItemId: movie.libraryItemId,
-            })
-        for (const follow of shown.filter((row) => !isMovie(row))) {
-          const due = (catalogs.get(follow.id) ?? []).filter(
-            (row) => isWantedSeason(row, follow) && within(row.airDate),
-          )
-          if (due.length === 0) continue
-          const filed = await onDiskOf(follow)
-          for (const row of due) {
-            if (row.airDate === null) continue
-            out.push({
-              entry: {
-                kind: 'series',
-                followId: follow.id,
-                seriesTitle: follow.title,
-                season: row.season,
-                episode: row.episode,
-                title: row.title,
-                airDate: row.airDate,
-                hasFile: filed.has(episodeKey(row.season, row.episode)),
-              },
-              title: { kind: 'series', tmdbId: follow.tmdbId, followId: follow.id },
-              libraryItemId: libraryIn(titles, follow)?.id ?? null,
-            })
+        for (const release of await releases(range, sees)) {
+          const { entry } = release
+          if (entry.hasFile) continue
+          if (entry.kind === 'series') {
+            const follow = byId.get(entry.followId)
+            if (follow === undefined) continue
+            const read = filed.get(follow.id) ?? filedAnywhere(follow)
+            filed.set(follow.id, read)
+            const held = await read
+            if (held === null || held.has(episodeKey(entry.season, entry.episode))) continue
           }
+          out.push(release)
         }
-        return out.toSorted((a, b) => byDate(a.entry, b.entry))
+        return out
       },
     }
   }
