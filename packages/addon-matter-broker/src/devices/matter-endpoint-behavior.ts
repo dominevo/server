@@ -29,6 +29,8 @@ import {
   type LockPrincipalDraft,
 } from '../matter-event-decode.js'
 import { LockUserNameCache, userNameOfResponse } from '../matter-lock-user-names.js'
+import { LockPersonNames } from '../matter-lock-person-names.js'
+import { matterLockPorts } from '../matter-lock-ports.js'
 import { decodeMatterAttribute, MatterAttributeId } from '../matter-attr-decode.js'
 import {
   isLeakEndpoint,
@@ -61,6 +63,13 @@ const LOCK_OPERATION_OF_EVENT: ReadonlyMap<string, LockOperation['operation']> =
   ['unlocked', 'unlock'],
   ['unlatched', 'unlatch'],
 ])
+
+/** The user slot a draft names; `null` = none (or not a slot number). */
+function slotOf(draft: LockPrincipalDraft | undefined): number | null {
+  if (draft === undefined || draft.userRef === null) return null
+  const slot = Number(draft.userRef)
+  return Number.isInteger(slot) && slot > 0 ? slot : null
+}
 
 /**
  * One Matter endpoint's behaviour, mounted by `MatterEndpointDevice` for an
@@ -99,6 +108,11 @@ export class MatterEndpointBehavior {
   private eventCount = 0
   /** The lock's own user names (D224); `null` on an endpoint that is not a lock. */
   private readonly lockUsers: LockUserNameCache | null
+  /** The names Dominevo gives the lock's users, which win over the lock's own. */
+  private readonly people: LockPersonNames | null
+  /** Fires waiting for a name; while there is one, every later fire waits behind it. */
+  private pendingFires = 0
+  private fireTail: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly host: MatterBehaviorHost,
@@ -125,6 +139,13 @@ export class MatterEndpointBehavior {
     this.lockUnbolting = (derived ? derived.lockUnbolting : persisted.lockUnbolting) === true
     this.caps = (derived ? derived.capabilities : persisted.capabilities).filter(isKnownCap)
     this.lockUsers = this.caps.includes('lock-control') ? this.newLockUserNames() : null
+    this.people = this.caps.includes('lock-control')
+      ? new LockPersonNames({
+          deviceId: host.id,
+          ports: () => matterLockPorts.current(),
+          logger: ctx.logger,
+        })
+      : null
     this.lockRegistrar = new MatterLockRegistrar({
       ctx,
       runtimeState: host.runtimeState,
@@ -134,6 +155,7 @@ export class MatterEndpointBehavior {
       endpointId: this.endpointId,
       lockUnbolting: this.lockUnbolting,
       lockUsers: this.lockUsers,
+      people: this.people,
       codeRequired: () => this.lockCodeRequired(),
       registerStateRefresh: () => this.registerLockStateRefresh(),
       invoke: (clusterId, commandName, args) => this.invoke(clusterId, commandName, args),
@@ -304,6 +326,7 @@ export class MatterEndpointBehavior {
     // The first real answer always lands, even when it equals the presumed value.
     if (this.host.online !== online || !this.presenceResolved) this.host.markOnline(online)
     this.presenceResolved = true
+    if (online) this.lockRegistrar.considerUserTable(null)
   }
 
   deactivate(): void {
@@ -455,7 +478,10 @@ export class MatterEndpointBehavior {
     if (cap !== 'lock-control' || patch['state'] === undefined) return
     if (this.lockReadSeen) return
     this.lockReadSeen = true
-    this.host.markOnline(matterNodes.getNode(this.brokerId, this.nodeId)?.online ?? true)
+    const online = matterNodes.getNode(this.brokerId, this.nodeId)?.online
+    this.host.markOnline(online ?? true)
+    // Only a node KNOWN to be reachable: a read that cannot land would cost the lock its day.
+    if (online === true) this.lockRegistrar.considerUserTable(null)
   }
 
   /**
@@ -499,18 +525,48 @@ export class MatterEndpointBehavior {
     if (decoded.kind === 'user-change') {
       // Not an access event: the cached name of that slot may be stale, ask again on the next use.
       this.lockUsers?.invalidate(decoded.userIndex)
+      if (decoded.removed === true) this.people?.forget(decoded.userIndex)
       this.ctx.logger.debug('Matter lock user table changed: cached name dropped', {
         tags,
         meta: { ...meta, userIndex: decoded.userIndex },
       })
       return
     }
-    this.emitFire(
+    this.fireNamed(
       decoded.eventType,
       decoded.data,
       event.timestampMs ?? Date.now(),
-      this.principalOf(decoded.principal),
+      decoded.principal,
     )
+  }
+
+  /**
+   * Fire with the user's name. A name already known goes out at once; one that needs a read (an
+   * account's display name, or the first use of the store) waits for it, bounded, and later
+   * fires stay behind it so the order is the lock's.
+   */
+  private fireNamed(
+    eventType: string,
+    data: Readonly<Record<string, unknown>>,
+    at: number,
+    draft: LockPrincipalDraft | undefined,
+  ): void {
+    const slot = slotOf(draft)
+    const people = this.people
+    const now =
+      slot === null || people === null
+        ? { ready: true as const, name: null }
+        : people.nameNow(slot)
+    if (now.ready && this.pendingFires === 0) {
+      this.emitFire(eventType, data, at, this.principalOf(draft, slot, now.name))
+      return
+    }
+    this.pendingFires += 1
+    this.fireTail = this.fireTail.then(async () => {
+      const name = slot === null || people === null ? null : await people.nameOf(slot)
+      this.pendingFires -= 1
+      this.emitFire(eventType, data, at, this.principalOf(draft, slot, name))
+    })
   }
 
   /** DoorLockAlarm LockJammed: the authoritative jam signal. Stays until a LockState clears it. */
@@ -556,15 +612,22 @@ export class MatterEndpointBehavior {
   }
 
   /**
-   * The draft's user slot with the NAME the lock gave it, frozen now. A miss names nobody
-   * yet (`null`) and never delays the fire: the lookup runs in the background and fills the
-   * cache for the next operation.
+   * THE resolution of who a lock names (D1303), frozen now: the name Dominevo gives the user,
+   * else the lock's own, else `null` (a slot with no name). The lock's own never delays the
+   * fire: a miss is looked up in the background, for the next operation.
    */
-  private principalOf(draft: LockPrincipalDraft | undefined): DevicePrincipal | undefined {
+  private principalOf(
+    draft: LockPrincipalDraft | undefined,
+    slot: number | null,
+    given: string | null,
+  ): DevicePrincipal | undefined {
     if (draft === undefined) return undefined
-    const index = draft.userRef === null ? null : Number(draft.userRef)
-    const name = index === null || this.lockUsers === null ? null : this.lockUsers.nameFor(index)
-    return { ...draft, name }
+    if (slot === null) return { ...draft, name: null }
+    const reading = this.lockRegistrar.considerUserTable(slot)
+    if (given !== null) return { ...draft, name: given }
+    // A table read is on its way and brings the name: do not wake the lock a second time.
+    const own = reading ? this.lockUsers?.peek(slot) : this.lockUsers?.nameFor(slot)
+    return { ...draft, name: own ?? null }
   }
 
   /**

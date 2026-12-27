@@ -855,6 +855,8 @@ export function createDeviceProxy(
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'getStatus', 'query', input, undefined, options),
     refreshUsers: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'refreshUsers', 'mutation', input, undefined, options),
     createUser: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'createUser', 'mutation', input, undefined, options),
+    listUserNames: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'listUserNames', 'query', input, undefined, options),
+    setUserName: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'setUserName', 'mutation', input, undefined, options),
     renameUser: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'renameUser', 'mutation', input, undefined, options),
     setUserEnabled: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'setUserEnabled', 'mutation', input, undefined, options),
     deleteUser: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('lock-credentials', 'lockCredentials', 'deleteUser', 'mutation', input, undefined, options),

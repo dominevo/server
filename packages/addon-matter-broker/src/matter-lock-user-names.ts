@@ -20,6 +20,12 @@ export const FAILED_RETRY_MS = 30 * 60_000
 /** Ask the lock for one user's name; `null` when the user has none. Throws when it cannot answer. */
 export type LockUserLookup = (userIndex: number) => Promise<string | null>
 
+/** One slot of the lock's table, as a complete walk read it. */
+export interface LockUserNameEntry {
+  readonly userIndex: number
+  readonly name: string | null
+}
+
 export interface LockUserNameCacheDeps {
   readonly lookup: LockUserLookup
   readonly now?: () => number
@@ -45,6 +51,17 @@ export class LockUserNameCache {
     if (this.names.has(userIndex)) return this.names.get(userIndex) ?? null
     this.fetchInBackground(userIndex)
     return null
+  }
+
+  /** What is known now, without asking the lock. */
+  peek(userIndex: number): string | null {
+    return this.names.get(userIndex) ?? null
+  }
+
+  /** The whole table was read: its names replace what was known, and nothing is asked again. */
+  seed(users: readonly LockUserNameEntry[]): void {
+    this.invalidate(null)
+    for (const { userIndex, name } of users) this.names.set(userIndex, name)
   }
 
   /** The lock's user table changed: forget one slot (`null` = all of them). */

@@ -982,7 +982,13 @@ lock that reports no operation at all is not waited on. An automation leaf does 
 read when it fires, so it does not combine with a hold.
 
 **Text.** `{{lockUserName}}` and `{{lockMethod}}` (worded through `lock.method.<method>`) are frozen
-on the outbox row; both are empty when nobody was named.
+on the outbox row; both are empty when nobody was named. A user the lock knows only by its slot reads
+"User N".
+
+**Names.** The addon that owns the lock keeps Dominevo's name per user slot and puts it on the
+principal when it records the operation ([D1303](../decisions/adr-1303-a-lock-users-name-is-kept-by-the-addon-that-owns-the-lock.md)):
+free text or a household account, given on the lock's Access tab (`lockCredentials.setUserName`),
+never written to the lock. Everything that shows a principal follows with no lookup of its own.
 
 **The ledger.** Every provider's operations are kept in the `device-lock-operations` record kind
 (`events` database, idempotent on `deviceId:at`, swept under the transition retention, removed with

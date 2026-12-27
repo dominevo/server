@@ -39,6 +39,8 @@ export interface FixtureOptions {
   readonly endpointId?: number
   /** Extra persisted endpoint config (lockUnbolting, powerSourceEndpointId …). */
   readonly extraConfig?: Record<string, unknown>
+  /** The slices a restart restored. */
+  readonly restored?: Readonly<Record<string, unknown>>
   /** Build the device from the context (a parent spec factory); default: the class itself. */
   readonly build?: (ctx: DeviceContext) => MatterEndpointDevice
 }
@@ -90,7 +92,7 @@ export async function activeEndpoint(options: FixtureOptions): Promise<DeviceFix
       capabilities: options.capabilities,
       ...options.extraConfig,
     },
-    initialRuntimeState: {},
+    initialRuntimeState: { ...options.restored },
     eventBus: {
       emit: (event: EmittedEvent) => {
         emitted.push(event)

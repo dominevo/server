@@ -2399,6 +2399,12 @@ export const useLockCredentialsRefreshUsers: typeof trpc.lockCredentials.refresh
 /** Generated alias around `trpc.lockCredentials.createUser.useMutation`. */
 export const useLockCredentialsCreateUser: typeof trpc.lockCredentials.createUser.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.createUser.useMutation)
 
+/** Generated alias around `trpc.lockCredentials.listUserNames.useQuery`. */
+export const useLockCredentialsListUserNames: typeof trpc.lockCredentials.listUserNames.useQuery = /*#__PURE__*/ alias(() => trpc.lockCredentials.listUserNames.useQuery)
+
+/** Generated alias around `trpc.lockCredentials.setUserName.useMutation`. */
+export const useLockCredentialsSetUserName: typeof trpc.lockCredentials.setUserName.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.setUserName.useMutation)
+
 /** Generated alias around `trpc.lockCredentials.renameUser.useMutation`. */
 export const useLockCredentialsRenameUser: typeof trpc.lockCredentials.renameUser.useMutation = /*#__PURE__*/ alias(() => trpc.lockCredentials.renameUser.useMutation)
 

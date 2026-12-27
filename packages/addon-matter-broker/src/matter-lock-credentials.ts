@@ -13,9 +13,9 @@ import {
  * The users of a Matter lock and the credentials each holds (planning#1234, D1182).
  *
  * The lock is the authority (D62): every change is a DoorLock command, and the slice only
- * mirrors what the lock accepted. The table is walked ONLY by `refreshUsers`, which the
- * operator triggers - a battery lock is woken by every read (planning#793), so nothing here
- * polls. A PIN passes through `setCredential` to the command and is not kept: it is not
+ * mirrors what the lock accepted. The table is walked ONLY by `refreshUsers` - a battery lock
+ * is woken by every read (planning#793), so nothing here polls. The operator asks for it, and
+ * `matter-lock-auto-read.ts` does on the two occasions it names (planning#1683). A PIN passes through `setCredential` to the command and is not kept: it is not
  * returned, logged, stored or put in the slice.
  */
 
@@ -78,8 +78,12 @@ export interface LockCredentialsDeps {
   readonly attribute: (attributeId: number) => unknown
   readonly read: () => LockCredentialsStatus
   readonly write: (status: LockCredentialsStatus) => void
-  /** The lock's user table changed: drop the cached name of the slot (`null` = all). */
-  readonly invalidateName: (userIndex: number | null) => void
+  /** A user changed: drop the cached name of the slot. */
+  readonly invalidateName: (userIndex: number) => void
+  /** A complete walk: the users the lock holds now. */
+  readonly onWalked: (users: readonly LockUser[]) => void
+  /** The slot was emptied or filled anew: whatever was known of its holder is void. */
+  readonly onHolderChanged: (userIndex: number) => void
   readonly now?: () => number
   /** A lock refusal, for the log. Never carries a credential. */
   readonly onRefused: (what: string, reason: LockCredentialsRefusal, code: number | null) => void
@@ -207,7 +211,7 @@ export class LockCredentialsService {
       refreshedAt: (this.deps.now ?? Date.now)(),
     }
     this.deps.write(status)
-    this.deps.invalidateName(null)
+    this.deps.onWalked(users)
     return { ok: true, status }
   }
 
@@ -244,6 +248,7 @@ export class LockCredentialsService {
         readOnly: null,
       }
       this.store(status, [...status.users, user])
+      this.deps.onHolderChanged(userIndex)
       return { ok: true, userIndex }
     })
   }
@@ -273,6 +278,7 @@ export class LockCredentialsService {
         status.users.filter((u) => u.userIndex !== userIndex),
       )
       this.deps.invalidateName(userIndex)
+      this.deps.onHolderChanged(userIndex)
       return { ok: true, userIndex }
     })
   }

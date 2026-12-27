@@ -56,6 +56,8 @@ export interface DecodedMatterEvent {
 export interface DecodedLockUserChange {
   readonly kind: 'user-change'
   readonly userIndex: number | null
+  /** The USER was cleared (not a credential, not an edit): its slot is free for somebody else. */
+  readonly removed?: true
 }
 
 export interface DroppedMatterEvent {
@@ -65,6 +67,10 @@ export interface DroppedMatterEvent {
 }
 
 export type MatterEventDecoding = DecodedMatterEvent | DecodedLockUserChange | DroppedMatterEvent
+
+/** DoorLock.LockDataTypeEnum `UserIndex`, DoorLock.DataOperationTypeEnum `Clear`. */
+const LOCK_DATA_USER = 2
+const DATA_OPERATION_CLEAR = 1
 
 /** Every token a DoorLock endpoint can fire — the `event-emitter` vocabulary. */
 export const LOCK_EVENT_TYPES: readonly string[] = [
@@ -259,6 +265,11 @@ function decodeLockEvent(eventId: number, p: Record<string, unknown>): MatterEve
       return {
         kind: 'user-change',
         userIndex: userIndex === null || userIndex === ALL_USERS_INDEX ? null : userIndex,
+        ...(userIndex !== null &&
+        num(p, 'lockDataType') === LOCK_DATA_USER &&
+        num(p, 'dataOperationType') === DATA_OPERATION_CLEAR
+          ? { removed: true }
+          : {}),
       }
     }
     default:

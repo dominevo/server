@@ -7,9 +7,13 @@ import { DeviceType } from '../device/device-type.js'
  *
  * Vendor-neutral: a provider maps its lock's own user table onto this shape.
  *
- * - The table is read ONLY when the operator asks (`refreshUsers`): a lock is a battery
- *   device and a walk wakes it (planning#793). `getStatus` answers from the slice (D224)
- *   and never touches the lock.
+ * - A walk wakes a battery lock (planning#793), so the table is read when the operator asks
+ *   (`refreshUsers`) and by the provider itself on two occasions only (planning#1683): it was
+ *   never read, or the lock named a user slot the cached table does not hold. Never on a
+ *   timer, and after an automatic read that did not help not again for a day. `getStatus`
+ *   answers from the slice (D224) and never touches the lock.
+ * - The name a person sees is the one DOMINEVO gives the user (`setUserName`), else the lock's
+ *   own. The provider resolves it once, when it records an operation (D1303).
  * - A PIN is a secret. It is written to the lock and goes nowhere else: it is never
  *   returned, logged, stored, placed in a slice or an event. `setCredential` takes it,
  *   `getStatus` only ever names the KIND and the slot of a credential.
@@ -32,7 +36,10 @@ export type LockCredential = z.infer<typeof LockCredentialSchema>
 export const LockUserSchema = z.object({
   /** The user's slot on the lock (1-based on a Matter lock). */
   userIndex: z.number().int().positive(),
-  /** The name stored on the lock; `null` = the slot has none (D393). */
+  /**
+   * The name stored on the LOCK; `null` = the slot has none (D393). The name Dominevo gives
+   * the user is separate and wins over it: `listUserNames`.
+   */
   name: z.string().nullable(),
   /** `false` = occupied but disabled: its credentials do not open the lock. */
   enabled: z.boolean(),
@@ -99,6 +106,28 @@ export const LockCredentialsRefreshResultSchema = z.discriminatedUnion('ok', [
 ])
 export type LockCredentialsRefreshResult = z.infer<typeof LockCredentialsRefreshResultSchema>
 
+/**
+ * The name Dominevo gives a lock user (planning#1683, D1303): free text, or a household account
+ * whose display name is read live. It lives in Dominevo and is never written to the lock.
+ */
+export const LockUserAssignmentSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('name'), name: z.string().trim().min(1).max(60) }),
+  z.object({ kind: z.literal('account'), accountId: z.string().min(1) }),
+])
+export type LockUserAssignment = z.infer<typeof LockUserAssignmentSchema>
+
+export const LockUserNamingSchema = z.object({
+  /** The user's slot on the lock. */
+  userIndex: z.number().int().positive(),
+  assignment: LockUserAssignmentSchema,
+  /** What it reads as now; `null` = an account that no longer exists, or could not be read. */
+  name: z.string().nullable(),
+})
+export type LockUserNaming = z.infer<typeof LockUserNamingSchema>
+
+export const LockUserNamesSchema = z.object({ names: z.array(LockUserNamingSchema).readonly() })
+export type LockUserNames = z.infer<typeof LockUserNamesSchema>
+
 const DeviceIdSchema = z.number().int().nonnegative()
 const UserIndexSchema = z.number().int().positive()
 const UserNameSchema = z.string().trim().min(1).max(10)
@@ -116,8 +145,9 @@ export const lockCredentialsCapability = {
       auth: 'admin',
     }),
     /**
-     * Walk the lock's user table and replace the slice with what it holds. Only when the
-     * operator asks: a battery lock is woken by every read, so nothing calls this on a timer.
+     * Walk the lock's user table and replace the slice with what it holds. The operator's
+     * "read now": it wakes a battery lock, so no client calls it on a timer. The provider's own
+     * bounded read (see the header) takes the same path.
      */
     refreshUsers: method(
       z.object({ deviceId: DeviceIdSchema }),
@@ -134,6 +164,25 @@ export const lockCredentialsCapability = {
       LockCredentialsChangeResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
+    /** The names Dominevo gives this lock's users. Never touches the lock. */
+    listUserNames: method(z.object({ deviceId: DeviceIdSchema }), LockUserNamesSchema, {
+      kind: 'query',
+      auth: 'admin',
+    }),
+    /**
+     * Name a user in Dominevo, or take the name away (`null`). Nothing is written to the lock,
+     * so it also works on a user the lock will not let us change. `not-found` = no such account.
+     */
+    setUserName: method(
+      z.object({
+        deviceId: DeviceIdSchema,
+        userIndex: UserIndexSchema,
+        assignment: LockUserAssignmentSchema.nullable(),
+      }),
+      LockCredentialsChangeResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Change the name stored on the LOCK (short; some locks refuse it). See `setUserName`. */
     renameUser: method(
       z.object({
         deviceId: DeviceIdSchema,

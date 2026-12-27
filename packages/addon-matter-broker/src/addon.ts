@@ -48,6 +48,7 @@ import {
 } from './matter-persisted-devices.js'
 import { isMatterNodeStableId, matterNodeStableId } from './matter-node-stable-id.js'
 import { matterCommands, matterNodes } from './matter-gateway.js'
+import { matterLockPorts } from './matter-lock-ports.js'
 import { MESH_REFRESH_INTERVAL_MS, matterMesh } from './matter-mesh.js'
 import { buildMatterMeshPageHandlers } from './matter-mesh-page-actions.js'
 import {
@@ -189,6 +190,16 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     matterCommands.setWriter((brokerId, write) =>
       this.requireRegistry().writeAttribute(brokerId, write),
     )
+
+    // The names given to a lock's users live in this addon's per-device store (D1303).
+    matterLockPorts.bind({
+      readStore: (deviceId) => this.requireSettings().readDeviceStore(deviceId),
+      writeStore: (deviceId, patch) => this.requireSettings().writeDeviceStore(deviceId, patch),
+      accountNames: async () => {
+        const users = await this.ctx.api.userManagement.listUsers.query()
+        return new Map(users.map((u) => [u.id, u.displayName?.trim() || u.username]))
+      },
+    })
 
     // The network page reads go through the same live controllers; a 15-minute pass
     // re-reads MAINS-powered nodes only (battery nodes are read on request, never here).
@@ -453,6 +464,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   protected override async onShutdown(): Promise<void> {
     matterMesh.detach()
     matterCommands.clear()
+    matterLockPorts.clear()
     try {
       await this.registry?.shutdown()
     } catch (err) {

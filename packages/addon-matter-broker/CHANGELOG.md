@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Lock users can be given a name in Dominevo, typed or taken from a household account; it is used everywhere the lock names who operated it, and nothing is written to the lock.
+- The lock's user table is read by itself when it was never read or when the lock names a user Dominevo does not know, at most once a day after a read that did not help.
+
 ## [0.1.22] - 2026-12-27
 
 ### Fixed

@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 765 methods carry a device reference, of which
+ * Coverage: 767 methods carry a device reference, of which
  * 279 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -351,10 +351,12 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'lockCredentials.createUser': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.deleteUser': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.listUserNames': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.refreshUsers': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.renameUser': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.setCredential': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockCredentials.setUserEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'lockCredentials.setUserName': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockGuestAccess.createGuestAccess': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lockGuestAccess.listGuestAccess': [{ name: "deviceId", form: "single", optional: true }] as const,
   'logDestination.read': [{ name: "deviceId", form: "single", optional: true }] as const,

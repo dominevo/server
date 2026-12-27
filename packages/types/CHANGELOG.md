@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock notification rule can fire only when the lock opens, or only when it locks
+- lock-credentials: listUserNames and setUserName, the names Dominevo keeps for a lock's users.
 
 ## [0.1.167] - 2026-12-27
 

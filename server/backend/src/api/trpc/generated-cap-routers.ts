@@ -10192,6 +10192,24 @@ export function createCapRouter_lockCredentials(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createUser(methodInput as any)
       }),
+    listUserNames: adminProcedure
+      .input(lockCredentialsCapability.methods.listUserNames.input.loose())
+      .output(lockCredentialsCapability.methods.listUserNames.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('lock-credentials', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listUserNames(methodInput as any)
+      }),
+    setUserName: adminProcedure
+      .input(lockCredentialsCapability.methods.setUserName.input.loose())
+      .output(lockCredentialsCapability.methods.setUserName.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('lock-credentials', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setUserName(methodInput as any)
+      }),
     renameUser: adminProcedure
       .input(lockCredentialsCapability.methods.renameUser.input.loose())
       .output(lockCredentialsCapability.methods.renameUser.output)

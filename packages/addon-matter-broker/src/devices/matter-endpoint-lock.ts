@@ -12,6 +12,9 @@ import { MatterAttributeId } from '../matter-attr-decode.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
 import { COLD_LOCK_CREDENTIALS, LockCredentialsService } from '../matter-lock-credentials.js'
 import { planDoorLockCommand } from '../matter-lock-command.js'
+import { LockTableAutoRead } from '../matter-lock-auto-read.js'
+import type { LockPersonNames } from '../matter-lock-person-names.js'
+import { matterLockPorts } from '../matter-lock-ports.js'
 import type { LockUserNameCache } from '../matter-lock-user-names.js'
 
 /** What the lock registrations need from the behaviour that mounts them. */
@@ -24,6 +27,8 @@ export interface MatterLockEnv {
   readonly endpointId: number
   readonly lockUnbolting: boolean
   readonly lockUsers: LockUserNameCache | null
+  /** The names Dominevo gives the lock's users. */
+  readonly people: LockPersonNames | null
   /** The PIN requirement as the lock slice holds it; null while unknown. */
   readonly codeRequired: () => boolean | null
   /** Registers the core's state refresh, at the point the lock registration needs it. */
@@ -45,6 +50,9 @@ export class MatterLockRegistrar {
   private readonly nodeId: string
   private readonly endpointId: number
 
+  /** `null` until the lock registers its user table. */
+  private autoRead: LockTableAutoRead | null = null
+
   constructor(private readonly env: MatterLockEnv) {
     this.ctx = env.ctx
     this.runtimeState = env.runtimeState
@@ -56,6 +64,14 @@ export class MatterLockRegistrar {
 
   private invoke(clusterId: number, commandName: string, args?: Record<string, unknown>) {
     return this.env.invoke(clusterId, commandName, args)
+  }
+
+  /**
+   * The lock named `slot`, or just came online (`null`): read its user table if that is due.
+   * `true` = a read is running, whose answer names the slot.
+   */
+  considerUserTable(slot: number | null): boolean {
+    return this.autoRead?.consider(slot) ?? false
   }
 
   registerLock(): void {
@@ -98,7 +114,8 @@ export class MatterLockRegistrar {
 
   /**
    * The lock's users and credentials (planning#1234). The slice is the cached table; the
-   * lock is read only when the operator asks. A PIN is forwarded on the command and
+   * lock is read when the operator asks, and by itself on the two occasions
+   * `matter-lock-auto-read.ts` names. A PIN is forwarded on the command and
    * nowhere else; the log line below names the user slot and the reason, never a value.
    */
   private registerLockCredentials(): void {
@@ -117,6 +134,12 @@ export class MatterLockRegistrar {
         COLD_LOCK_CREDENTIALS,
       write: (status) => this.runtimeState.setCapState('lock-credentials', status),
       invalidateName: (userIndex) => this.env.lockUsers?.invalidate(userIndex),
+      onWalked: (users) => {
+        this.env.lockUsers?.seed(users)
+        // An empty answer is not proof that everybody left: names are kept.
+        if (users.length > 0) this.env.people?.keepOnly(users.map((u) => u.userIndex))
+      },
+      onHolderChanged: (userIndex) => this.env.people?.forget(userIndex),
       onFault: (what, errorClass) => {
         this.ctx.logger.warn('Matter lock user change failed', {
           tags: { deviceId: this.deviceId },
@@ -141,15 +164,40 @@ export class MatterLockRegistrar {
         })
       },
     })
+    // The table a restart restored is what the operator last saw, and it cost a walk: only the
+    // feature is read again.
+    const restored = this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials')
+    const seed = restored ?? COLD_LOCK_CREDENTIALS
     const cold = (): LockCredentialsStatus => ({
-      ...COLD_LOCK_CREDENTIALS,
-      supported: service.supported(),
+      ...seed,
+      supported: service.supported() ?? seed.supported,
+    })
+    if (seed.refreshedAt !== null) this.env.lockUsers?.seed(seed.users)
+    this.autoRead = new LockTableAutoRead({
+      deviceId: this.deviceId,
+      ports: () => matterLockPorts.current(),
+      supported: () => service.supported(),
+      table: () =>
+        this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials') ?? cold(),
+      walk: () => service.refreshUsers(),
+      logger: this.ctx.logger,
     })
     const provider: InferNativeProvider<typeof lockCredentialsCapability> = {
       getStatus: async () =>
         this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials') ?? cold(),
       refreshUsers: async () => service.refreshUsers(),
       createUser: async ({ name, enabled }) => service.createUser({ name, enabled }),
+      listUserNames: async () => ({ names: (await this.env.people?.list()) ?? [] }),
+      setUserName: async ({ userIndex, assignment }) => {
+        const people = this.env.people
+        const named = people !== null && (await people.assign(userIndex, assignment))
+        if (!named) return { ok: false, reason: 'not-found', code: null }
+        this.ctx.logger.info('Lock user named in Dominevo', {
+          tags: { deviceId: this.deviceId },
+          meta: { userIndex, named: assignment !== null, by: assignment?.kind ?? null },
+        })
+        return { ok: true, userIndex }
+      },
       renameUser: async ({ userIndex, name }) => service.renameUser(userIndex, name),
       setUserEnabled: async ({ userIndex, enabled }) => service.setUserEnabled(userIndex, enabled),
       deleteUser: async ({ userIndex }) => service.deleteUser(userIndex),

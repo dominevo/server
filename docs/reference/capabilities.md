@@ -82,7 +82,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `lawn-mower-control` | 4 | ✓ | ✓ | 2 series | — | `provider-homeassistant` |
 | `location` | 1 | ✓ | ✓ | 3 series | — | — |
 | `lock-control` | 4 | ✓ | ✓ | 1 series | — | — |
-| `lock-credentials` | 8 | ✓ | ✓ | none | — | — |
+| `lock-credentials` | 10 | ✓ | ✓ | none | — | — |
 | `low-power-sleep` | 2 | ✓ | ✓ | 1 series | — | — |
 | `media-player` | 22 | ✓ | ✓ | 3 series | — | — |
 | `meter` | 1 | ✓ | ✓ | 1 series | — | — |
