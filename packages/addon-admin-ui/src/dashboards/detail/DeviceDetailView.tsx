@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CameraPicture } from '../widgets/CameraWidget'
 import { NotReadLink, UNKNOWN_ICON } from '../widgets/TileCard'
 import { IconTile, toneClass, useIcon } from '../widgets/TileFrame'
 import { mainAction } from '../widgets/tile-controls'
@@ -177,6 +178,17 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
               : stateLine(tile)
         }
       />
+      {tile.kind === 'camera' && (
+        <div className="mb-3 aspect-video overflow-hidden rounded-xl">
+          <CameraPicture
+            deviceId={drawnDevice(tile, deviceId)}
+            name={title ?? tile.name}
+            // The head says it, above the picture: there the button that closes stays readable.
+            nameHidden
+            state={effects.connected ? tile.state : undefined}
+          />
+        </div>
+      )}
       {(commands.problem !== null || !commands.connected) && (
         <p role="status" className="pb-3 text-sm text-danger">
           {commands.problem ?? t('dashboards.detail.away')}
