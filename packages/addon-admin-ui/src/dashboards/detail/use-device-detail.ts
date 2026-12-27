@@ -7,6 +7,7 @@ import { heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { callFailureOf } from '../data/call-failure'
 import { useLiveRead, useOnceLater } from '../data/live-read'
 import { SAFETY_READ_MS } from '../data/page-tiles'
 import type { CommandEffects } from '../widgets/use-tile-commands'
@@ -50,11 +51,18 @@ export function useDeviceDetail(callerId: string, deviceId: number): DetailRead 
     refetchOnWindowFocus: 'always',
     queryFn: async (): Promise<DetailAnswer> => {
       const held = queries.getQueryData<DetailAnswer>(queryKey)
-      const answer = await client.deviceTiles.getDetail.query({
-        deviceId,
-        locale,
-        ...(held?.revision !== undefined && { ifChangedSince: held.revision }),
-      })
+      const answer = await client.deviceTiles.getDetail
+        .query({
+          deviceId,
+          locale,
+          ...(held?.revision !== undefined && { ifChangedSince: held.revision }),
+        })
+        .catch((error: unknown) => {
+          // Not shared with this person, or no longer: an answer, not a read that failed.
+          if (callFailureOf(error).code === 'no-access') return null
+          throw error
+        })
+      if (answer === null) return { detail: null }
       if (!answer.unchanged) return { detail: answer.detail, revision: answer.revision }
       if (!held) throw new Error('the hub answered "unchanged" to a first read')
       return held
