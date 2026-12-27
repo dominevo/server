@@ -49,11 +49,15 @@ function CrashedWidget({ widget, retry }: CrashedWidgetProps): ReactNode {
 /** What the hub last said of its devices: a new answer may draw what the last one could not. */
 function useAnswers(widget: DashboardWidget): readonly unknown[] {
   const { tileOf } = usePageTilesContext()
-  const { rooms } = useFollowed()
+  const { rooms, people } = useFollowed()
   const worked = useAutoWidgets().readOf(widget.id)
   const roomId = roomIdOf(widget)
   const room = roomId === undefined ? undefined : rooms.readOf(roomId)
-  const followed = room?.status === 'ok' ? room.room.deviceIds : []
+  const household = widget.widgetId === 'people' ? people.readOf(widget) : undefined
+  const followed = [
+    ...(room?.status === 'ok' ? room.room.deviceIds : []),
+    ...(household?.status === 'ok' ? household.people.flatMap(({ deviceIds }) => deviceIds) : []),
+  ]
   const tiles = [...widget.devices, ...followed].map((id) => {
     const read = tileOf(id)
     return read.status === 'ok' ? read.tile : read.status
@@ -61,6 +65,7 @@ function useAnswers(widget: DashboardWidget): readonly unknown[] {
   return [
     ...tiles,
     room?.status === 'ok' ? room.room : room?.status,
+    household?.status,
     worked.status === 'ok' ? worked.answer : worked.status,
   ]
 }

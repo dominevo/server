@@ -16303,7 +16303,8 @@
       "weather": "Weather",
       "energy": "Energy",
       "room-lights": "Lights of a room",
-      "room": "Room"
+      "room": "Room",
+      "people": "People at home"
     },
     "tile": {
       "device": "Device",
@@ -16504,6 +16505,10 @@
           "title": "Room",
           "description": "Its temperature and what is open, its lights, climate and covers",
           "pick": "Which room?"
+        },
+        "people": {
+          "title": "People at home",
+          "description": "Who is at home, and since when somebody is out"
         }
       },
       "settings": {
@@ -16654,7 +16659,26 @@
     },
     "people": {
       "owner": "The owner",
-      "nameless": "A person without a name"
+      "nameless": "A person without a name",
+      "count_one": "{{count}} at home",
+      "count_other": "{{count}} at home",
+      "none": "Nobody at home",
+      "notKnown": "Not known who is at home",
+      "nobody": "Nobody to show",
+      "home": "{{name}} at home",
+      "out": "{{name}} out",
+      "outFor": "{{name}} out for {{time}}",
+      "at": "{{name}} at {{place}}",
+      "unknown": "{{name}} not known",
+      "homeWord": "Home",
+      "people": "People",
+      "allHelp": "With none chosen the widget is of every phone you can see, or of the presence devices where there is no phone, also those added later.",
+      "homePlace": "Which place is the home",
+      "homePlaceHelp": "A phone says the name of the place it is at.",
+      "homeByName": "The one called Home",
+      "placeGone": "A place that is no longer there",
+      "placeKept": "The place chosen before",
+      "placesUnread": "The places could not be read"
     },
     "allHidden": {
       "title": "Nothing to show now",
