@@ -363,7 +363,7 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
             {names.status === 'ready' && personLabel(u, names).kind === 'slot' && (
               <Button
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 className="whitespace-nowrap"
                 type="button"
                 disabled={busy}
