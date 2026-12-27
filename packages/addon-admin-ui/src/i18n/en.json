@@ -16294,7 +16294,8 @@
       "camera-events": "Latest events",
       "device-card": "Device card",
       "auto-list": "Automatic list",
-      "computed-value": "Computed value"
+      "computed-value": "Computed value",
+      "battery": "Battery"
     },
     "tile": {
       "device": "Device",
@@ -16466,6 +16467,16 @@
           "title": "Large control",
           "description": "Brightness, position, temperature, volume or modes",
           "pick": "Which device?"
+        },
+        "large-reading": {
+          "title": "Large reading",
+          "description": "The value of a sensor over its last 24 hours",
+          "pick": "Which sensor?"
+        },
+        "battery": {
+          "title": "Battery",
+          "description": "How full it is, and whether it is charging",
+          "pick": "The battery of which device?"
         }
       },
       "settings": {
@@ -16866,6 +16877,12 @@
       "target": "Target temperature",
       "temperature": "Temperature",
       "now": "now {{value}}"
+    },
+    "reading": {
+      "day": "Last 24 hours, {{span}}",
+      "dayOf": "{{word}} in 24 hours, {{span}}",
+      "span": "{{low}} to {{high}}",
+      "nothing": "Nothing recorded in the last 24 hours"
     }
   },
   "apps": {

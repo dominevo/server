@@ -1,21 +1,69 @@
 /** The last 24 hours of one reading of a device, from the history the hub keeps. */
-import type { DeviceHistorySeriesInfo } from '@dominevo/types'
-import { anchorNow, linePoints, useTrpcClient } from '@dominevo/ui-library'
+import type { DeviceHistoryQueryResult, DeviceHistorySeriesInfo } from '@dominevo/types'
+import { alignSeries, anchorNow, linePoints, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useAuth } from '../../contexts/auth-context'
 import { callFailureOf } from '../data/call-failure'
 import { DAY_MS, readSeries, SERIES_FRESH_MS, useSeriesList } from '../data/use-series'
+import { useSeenNow } from './use-seen-now'
+
+/** A day moves slowly: its line is read again this often. */
+const DAY_AGAIN_MS = 5 * 60_000
 
 export interface DayPoint {
   readonly x: number
   readonly v: number | null
 }
 
+export interface DayRange {
+  readonly low: number
+  readonly high: number
+}
+
+export interface Day {
+  /** A null between two of them is a time nobody measured: the line stops there. */
+  readonly points: readonly DayPoint[]
+  readonly unit: string | null
+  readonly info: Pick<DeviceHistorySeriesInfo, 'key' | 'displayName'>
+  /** Of what was recorded in the day; null when nothing was. */
+  readonly range: DayRange | null
+  /** What it reads now; null when the last value is too old to say so. */
+  readonly last: number | null
+}
+
 /** An unanswered read is `pending`, never `none`. */
 export type DaySeries =
-  | { readonly status: 'pending' | 'none' | 'failed' | 'denied' }
-  | { readonly status: 'ok'; readonly points: readonly DayPoint[]; readonly unit: string | null }
+  | { readonly status: 'pending' | 'none' | 'denied' }
+  | { readonly status: 'failed'; readonly retry: () => void }
+  | ({ readonly status: 'ok' } & Day)
+
+const isNumber = (value: number | null | undefined): value is number => typeof value === 'number'
+
+export function dayOf(
+  info: DeviceHistorySeriesInfo,
+  result: DeviceHistoryQueryResult,
+  from: number,
+  until: number,
+): Day {
+  const { points, gapMs, held } = linePoints(info, result, from, until)
+  const { xs, ys } = alignSeries([{ points, ...(gapMs !== undefined && { gapMs }) }])
+  const recorded = result.series.some(
+    ({ scope, points: own }) => scope === info.scope && own.length > 0,
+  )
+  // The value the day opened with was in force, so it counts beside what was recorded in it.
+  const values = recorded ? points.flatMap(({ v, min, max }) => [min ?? v, max ?? v]) : []
+  const known = values.filter(isNumber)
+  const end = points.at(-1)
+  const isFresh = held || (end !== undefined && until - end.t <= (gapMs ?? 0))
+  return {
+    points: xs.map((x, at) => ({ x, v: ys[0]?.[at] ?? null })),
+    unit: info.unit,
+    info,
+    range: known.length > 0 ? { low: Math.min(...known), high: Math.max(...known) } : null,
+    last: isFresh ? (end?.v ?? null) : null,
+  }
+}
 
 /** The reading asked for, else the first number the device keeps. */
 function chosen(
@@ -33,7 +81,8 @@ export function useDaySeries(deviceId: number, key: string | undefined): DaySeri
   const callerId = useAuth().user?.id ?? ''
   const list = useSeriesList(callerId, deviceId)
   const info = list.data ? chosen(list.data, key) : undefined
-  const to = anchorNow(Date.now(), DAY_MS)
+  const now = useSeenNow(DAY_AGAIN_MS)
+  const to = anchorNow(now, DAY_MS)
   const window = useMemo(() => ({ from: to - DAY_MS, to }), [to])
   const read = useQuery({
     queryKey: ['dashboards', callerId, 'day', deviceId, info?.key, to],
@@ -48,14 +97,28 @@ export function useDaySeries(deviceId: number, key: string | undefined): DaySeri
     },
   })
   const { data } = read
+  const { refetch: listAgain } = list
+  const { refetch: readAgain } = read
   return useMemo<DaySeries>(() => {
     const failed = list.isError ? list.error : read.isError ? read.error : null
     if (failed !== null) {
-      return { status: callFailureOf(failed).code === 'no-access' ? 'denied' : 'failed' }
+      if (callFailureOf(failed).code === 'no-access') return { status: 'denied' }
+      return { status: 'failed', retry: () => void (list.isError ? listAgain() : readAgain()) }
     }
     if (list.data && !info) return { status: 'none' }
     if (!info || !data) return { status: 'pending' }
-    const { points } = linePoints(info, data, window.from, Math.min(window.to, Date.now()))
-    return { status: 'ok', unit: info.unit, points: points.map(({ t, v }) => ({ x: t, v })) }
-  }, [list.isError, list.error, list.data, read.isError, read.error, info, data, window])
+    return { status: 'ok', ...dayOf(info, data, window.from, Math.min(window.to, now)) }
+  }, [
+    list.isError,
+    list.error,
+    list.data,
+    read.isError,
+    read.error,
+    info,
+    data,
+    window,
+    now,
+    listAgain,
+    readAgain,
+  ])
 }

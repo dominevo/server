@@ -33,11 +33,12 @@ const SERIES = {
   displayName: 'Temperature',
   source: 'cap',
 }
+const BATHROOM = reading(101, 'temperature', 'Bathroom', '21°')
 const nothing = (): void => undefined
 
-function draw(config = {}) {
+function draw(config = {}, size = { w: 4, h: 2 }, tile = BATHROOM) {
   const page: PageTiles = {
-    tileOf: () => ({ status: 'ok', tile: reading(101, 'temperature', 'Bathroom', '21°') }),
+    tileOf: () => ({ status: 'ok', tile }),
     stale: false,
     connected: true,
     reload: nothing,
@@ -50,10 +51,7 @@ function draw(config = {}) {
     >
       <MemoryRouter>
         <PageTilesContext.Provider value={page}>
-          <WidgetCell
-            widget={widget('chart001', 'sensor-chart', [101], config)}
-            size={{ w: 4, h: 2 }}
-          />
+          <WidgetCell widget={widget('chart001', 'sensor-chart', [101], config)} size={size} />
         </PageTilesContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -109,6 +107,88 @@ it('tells what is refused, what failed and what is not kept apart', async () => 
   hub.listSeries.mockResolvedValue([])
   draw()
   expect(await screen.findByText('No history is kept for this reading.')).toBeTruthy()
+})
+
+const HOUR_MS = 3_600_000
+const TWO_WIDE = { w: 2, h: 2 }
+
+/** What the hub kept: each point by its hour in the day. */
+const kept = (points: readonly (readonly [hour: number, value: number])[], before?: number) =>
+  hub.query.mockImplementation(async ({ from }: { readonly from: number }) => ({
+    resolution: 'raw',
+    series: [
+      {
+        scope: '',
+        before: before === undefined ? null : { t: from - HOUR_MS, value: before, state: null },
+        points: points.map(([hour, v]) => ({
+          t: from + hour * HOUR_MS,
+          count: 1,
+          min: v,
+          max: v,
+          mean: v,
+          twMean: v,
+          last: v,
+        })),
+      },
+    ],
+  }))
+
+it('says the lowest and the highest of the day beside the value of the tile', async () => {
+  kept([
+    [2, 18.5],
+    [9, 22],
+    [20, 21],
+  ])
+  draw()
+  expect(await screen.findByText('Last 24 hours, 18.5° to 22°')).toBeTruthy()
+  expect(screen.getByText('21°')).toBeTruthy()
+})
+
+it('counts the value the day opened with, and says no range of a day with nothing in it', async () => {
+  kept([[9, 22]], 17)
+  draw()
+  expect(await screen.findByText('Last 24 hours, 17° to 22°')).toBeTruthy()
+  cleanup()
+  kept([], 17)
+  draw()
+  expect(await screen.findByText('Nothing recorded in the last 24 hours')).toBeTruthy()
+  expect(screen.queryByText(/17/)).toBeNull()
+})
+
+it('in two columns says what it measures, over its value', async () => {
+  hub.listSeries.mockResolvedValue([
+    { ...SERIES, key: 'cap:humidity-sensor.humidity', displayName: 'From the hub', unit: '%' },
+  ])
+  draw({}, TWO_WIDE, reading(101, 'humidity', 'Bathroom', '58%'))
+  expect(await screen.findByText('Humidity')).toBeTruthy()
+  expect(screen.getByText('58%')).toBeTruthy()
+})
+
+it('reads a chosen reading from its own history, not from the tile', async () => {
+  const pressure = { ...SERIES, key: 'pressure', displayName: 'Pressure', unit: 'bar' }
+  hub.listSeries.mockResolvedValue([SERIES, pressure])
+  kept([[9, 1.5]])
+  draw({ series: 'pressure' })
+  expect(await screen.findByText('Pressure in 24 hours, 1.5 bar')).toBeTruthy()
+  expect(screen.getByText('1.5 bar')).toBeTruthy()
+  expect(screen.queryByText('21°')).toBeNull()
+})
+
+it('does not write a number for a value nobody knows', async () => {
+  draw({}, TWO_WIDE, { ...BATHROOM, state: 'unknown' })
+  expect(screen.getByText('State unknown')).toBeTruthy()
+  expect(screen.getByText('—')).toBeTruthy()
+  // What was recorded is still true.
+  expect(await screen.findByRole('img', { name: /Bathroom/ })).toBeTruthy()
+})
+
+it('asks again when it is pressed after a failure', async () => {
+  hub.query.mockRejectedValue(new Error('no answer'))
+  draw()
+  const again = await screen.findByRole('button', { name: 'Retry' })
+  kept([[9, 22]])
+  fireEvent.click(again)
+  expect(await screen.findByText('Last 24 hours, 22°')).toBeTruthy()
 })
 
 it('its reading is chosen by whoever sees the device', async () => {

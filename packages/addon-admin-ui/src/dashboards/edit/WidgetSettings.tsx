@@ -98,7 +98,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const submit = (): void =>
     onDone({ config: withSetting(stored, 'title', title.trim()), devices, options, size: cells })
 
-  const icon = core?.icon ?? null
+  const icon = core && core.iconAt?.(cells) !== false ? core.icon : null
   const count = core?.devices ?? 'one'
   const autoFields = {
     callerId: editing.callerId,
@@ -120,6 +120,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
             onChange={(next) => next !== null && pickDevice(next.deviceId)}
             {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
             {...(offer?.excludeTypes && { excludeTypes: offer.excludeTypes })}
+            {...(offer?.requires && { requires: offer.requires })}
           />
         </FormField>
       )}

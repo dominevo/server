@@ -1,0 +1,104 @@
+/** A reading with room for its day: the value in large, between what it was, over its line. */
+import type { DeviceTile } from '@dominevo/types'
+import type { DashboardWidgetLook } from '@dominevo/types/client'
+import { cn, parseCapKey } from '@dominevo/ui-library'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { GridSize } from '../../model/layout'
+import { DayLine } from '../DayLine'
+import { TileFrame } from '../TileFrame'
+import { isLit, TileIcon } from '../TileIcon'
+import { withUnit } from '../tenths'
+import { type DaySeries, useDaySeries } from '../use-day-series'
+import { useElementSize } from '../use-element-size'
+import { fieldWord } from '../vocab-words'
+import { BigValue } from './BigValue'
+
+const MIN_LINE_PX = 24
+/** The value stands beside the name from this width, and under it in a narrower one. */
+const BESIDE_NAME = 4
+
+/** In one row there is room for the line and its name only. */
+export const isLargeReading = ({ w, h }: GridSize): boolean => w >= 2 && h >= 2
+
+export interface ReadingTileProps {
+  readonly tile: DeviceTile
+  readonly deviceId: number
+  /** The reading chosen for it; without one, the main one of the device. */
+  readonly seriesKey: string | undefined
+  readonly name: string
+  readonly look: DashboardWidgetLook | undefined
+  /** What the tile reads; null when nobody knows. */
+  readonly now: string | null
+  readonly size: GridSize
+}
+
+type SeriesInfo = Extract<DaySeries, { readonly status: 'ok' }>['info']
+
+/** "Humidity", in the language of the person where the vocabulary has the word. */
+function wordOf({ key, displayName }: SeriesInfo, language: string): string {
+  const field = parseCapKey(key)
+  return (field && fieldWord(field.cap, field.field, language)) ?? displayName
+}
+
+/** "Last 24 hours, 18.5° to 22°": a chosen reading says which one it is. */
+function useDayText(): (series: DaySeries, isChosen: boolean) => string {
+  const { t, i18n } = useTranslation()
+  return (series, isChosen) => {
+    if (series.status !== 'ok') return ''
+    const { range, unit, info } = series
+    const word = isChosen ? wordOf(info, i18n.language) : null
+    if (range === null) return word ?? t('dashboards.reading.nothing')
+    const [low, high] = [range.low, range.high].map((one) => withUnit(one, unit, i18n.language))
+    const span = low === high ? low : t('dashboards.reading.span', { low, high })
+    return word === null
+      ? t('dashboards.reading.day', { span })
+      : t('dashboards.reading.dayOf', { word, span })
+  }
+}
+
+export function ReadingTile(props: ReadingTileProps): ReactNode {
+  const { tile, deviceId, seriesKey, name, look, now, size } = props
+  const { t, i18n } = useTranslation()
+  const series = useDaySeries(deviceId, seriesKey)
+  const { ref, size: room } = useElementSize<HTMLDivElement>()
+  const dayText = useDayText()
+  const isChosen = seriesKey !== undefined
+  const wide = size.w >= BESIDE_NAME
+  // The tile knows nothing of a chosen reading, nor the reading of the state of the tile.
+  const unknown = !isChosen && now === null
+  const own = series.status === 'ok' ? withUnit(series.last, series.unit, i18n.language) : null
+  const value = isChosen ? own : (now ?? '—')
+  const line = unknown
+    ? t('dashboards.tile.unknown')
+    : wide
+      ? dayText(series, isChosen)
+      : series.status === 'ok'
+        ? wordOf(series.info, i18n.language)
+        : ''
+  return (
+    <TileFrame
+      look={unknown ? 'unknown' : isLit(tile) ? 'lit' : 'plain'}
+      icon={<TileIcon tile={tile} look={look} unknown={unknown} />}
+      name={name}
+      nameHidden={look?.title === 'hidden'}
+      line={line}
+      trailing={wide && value !== null && <BigValue>{value}</BigValue>}
+    >
+      {!wide && value !== null && (
+        <BigValue className="absolute inset-x-3 top-14">{value}</BigValue>
+      )}
+      <div
+        ref={ref}
+        className={cn('absolute inset-x-3 bottom-3 overflow-hidden', wide ? 'top-15' : 'top-25')}
+      >
+        <DayLine
+          series={series}
+          label={t('dashboards.chart.title', { name })}
+          height={Math.max(MIN_LINE_PX, room?.height ?? 0)}
+          area
+        />
+      </div>
+    </TileFrame>
+  )
+}

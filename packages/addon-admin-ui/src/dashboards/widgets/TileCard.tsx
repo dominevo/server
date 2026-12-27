@@ -2,7 +2,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidgetLook } from '@dominevo/types/client'
 import { Skeleton } from '@dominevo/ui-library'
-import { CircleHelp, CircleSlash, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react'
+import { CircleSlash, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
@@ -12,24 +12,17 @@ import { LargeControls } from './large/LargeControls'
 import { largeFormFor } from './large/large-form'
 import { PlayerTile } from './large/PlayerTile'
 import { TileControls } from './TileControls'
-import {
-  IconTile,
-  TileFrame,
-  type TileFrameProps,
-  TONE_FILL,
-  toneClass,
-  useIcon,
-} from './TileFrame'
+import { IconTile, TileFrame, type TileFrameProps, UNKNOWN_ICON } from './TileFrame'
+import { isLit, TileIcon } from './TileIcon'
 import { shownControls } from './tile-controls'
 import { NotReadLink } from './TileLink'
 import { useElementSize } from './use-element-size'
 import { useTileCommands } from './use-tile-commands'
 
+export { UNKNOWN_ICON } from './TileFrame'
 export { NotReadLink, PictureOnly, TileLink } from './TileLink'
 
 const PADDING_PX = 24
-
-export const UNKNOWN_ICON = 'border border-dashed border-foreground-subtle text-foreground-subtle'
 
 export interface MissingTileProps {
   readonly icon?: LucideIcon
@@ -74,16 +67,11 @@ function knownLine({ stateText, value }: DeviceTile): string {
   return [...new Set(texts.filter((text) => text !== '' && text !== '—'))].join(' · ')
 }
 
-/** Not on, and nothing wrong: the only time the icon has the colour chosen for it. */
-const isResting = ({ tone }: DeviceTile, lit: boolean): boolean =>
-  !lit && tone !== 'danger' && tone !== 'warning'
-
 export function TileCard(props: TileCardProps): ReactNode {
   const { deviceId, tile, title, look, restingLine, size: cells, compact } = props
   const { t } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const { ref, size } = useElementSize<HTMLDivElement>()
-  const icon = useIcon(look?.icon, tile.icon)
   const hidden = useContext(ControlsHidden)
   const name = title ?? tile.name
   if (tile.state === 'offline') {
@@ -103,25 +91,18 @@ export function TileCard(props: TileCardProps): ReactNode {
     )
   }
   const unknown = tile.state === 'unknown' && restingLine === undefined
-  const lit = !unknown && tile.lit === true && tile.tone !== 'muted'
+  const lit = !unknown && isLit(tile)
   const line =
     tile.state === 'unknown'
       ? (restingLine ?? t('dashboards.tile.unknown'))
       : knownLine(tile) || (restingLine ?? '')
-  const accent = isResting(tile, lit) ? look?.accent : undefined
   const shown = shownControls(
     tile,
     size ? size.width - PADDING_PX : Number.POSITIVE_INFINITY,
     size?.height ?? 0,
   )
   const frame = unknown ? 'unknown' : lit ? 'lit' : 'plain'
-  const iconTile = (
-    // The icon of a lock or a door shows a state: an unknown one is a question mark.
-    <IconTile
-      icon={unknown ? CircleHelp : icon}
-      className={unknown ? UNKNOWN_ICON : accent ? TONE_FILL[accent] : toneClass(tile.tone, lit)}
-    />
-  )
+  const iconTile = <TileIcon tile={tile} look={look} unknown={unknown} />
   if (compact) {
     // One thing in one line: the value says more than the word for the state beside it.
     const value = tile.value?.text ?? ''

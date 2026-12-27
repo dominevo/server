@@ -100,6 +100,9 @@ describe('the widgets', () => {
         { x: 0, v: 20 },
         { x: 1, v: 21.4 },
       ],
+      info: { key: 'cap:temperature-sensor.temperature', displayName: 'Temperature' },
+      range: { low: 20, high: 21.4 },
+      last: 21.4,
     })
     draw(chart, sensor)
     expect(screen.getByRole('img', { name: /Kitchen/ })).toBeTruthy()
