@@ -3,17 +3,36 @@
  * is gone, the host's Back, and the key the bar is mounted under.
  */
 import { describe, expect, it } from 'vitest'
-import { FIRST_SECTION, backStep, sectionIds, sectionsStateKey, shownSection } from '../calendar-sections.js'
+import {
+  FIRST_SECTION,
+  backStep,
+  sectionIds,
+  sectionsStateKey,
+  shownSection,
+} from '../calendar-sections.js'
 
 describe('sectionIds', () => {
   it('a phone has four sections, in the bar order', () => {
-    expect(sectionIds({ wide: false, notifyAbsent: false })).toEqual(['calendar', 'agenda', 'calendars', 'notify'])
+    expect(sectionIds({ wide: false, notifyAbsent: false })).toEqual([
+      'calendar',
+      'agenda',
+      'calendars',
+      'notify',
+    ])
   })
   it('a wide window has three: the calendars stay in the panel beside the grid', () => {
-    expect(sectionIds({ wide: true, notifyAbsent: false })).toEqual(['calendar', 'agenda', 'notify'])
+    expect(sectionIds({ wide: true, notifyAbsent: false })).toEqual([
+      'calendar',
+      'agenda',
+      'notify',
+    ])
   })
   it('a hub without notification rules has no Notifications section', () => {
-    expect(sectionIds({ wide: false, notifyAbsent: true })).toEqual(['calendar', 'agenda', 'calendars'])
+    expect(sectionIds({ wide: false, notifyAbsent: true })).toEqual([
+      'calendar',
+      'agenda',
+      'calendars',
+    ])
     expect(sectionIds({ wide: true, notifyAbsent: true })).toEqual(['calendar', 'agenda'])
   })
 })
@@ -23,10 +42,14 @@ describe('shownSection', () => {
     expect(shownSection('notify', sectionIds({ wide: true, notifyAbsent: false }))).toBe('notify')
   })
   it('lands on the first section when the window became wide on Calendars', () => {
-    expect(shownSection('calendars', sectionIds({ wide: true, notifyAbsent: false }))).toBe(FIRST_SECTION)
+    expect(shownSection('calendars', sectionIds({ wide: true, notifyAbsent: false }))).toBe(
+      FIRST_SECTION,
+    )
   })
   it('lands on the first section when Notifications stopped existing', () => {
-    expect(shownSection('notify', sectionIds({ wide: false, notifyAbsent: true }))).toBe(FIRST_SECTION)
+    expect(shownSection('notify', sectionIds({ wide: false, notifyAbsent: true }))).toBe(
+      FIRST_SECTION,
+    )
   })
 })
 
@@ -46,7 +69,8 @@ describe('backStep', () => {
 })
 
 describe('sectionsStateKey', () => {
-  const key = (scope: string, evaluation: string, request: number): string => sectionsStateKey({ scope, evaluation, request })
+  const key = (scope: string, evaluation: string, request: number): string =>
+    sectionsStateKey({ scope, evaluation, request })
   it('before any request is the same at every evaluation, so the kit restores the section last chosen there', () => {
     expect(key('p1', 'e1', 0)).toBe(key('p1', 'e2', 0))
   })
