@@ -168,16 +168,24 @@ describe('while a notification is kept in front', () => {
       [
         QUIET_LINE,
         {
-          tags: { deviceId: PHONE },
+          tags: { deviceId: GARDEN },
           meta: {
+            phoneDeviceId: PHONE,
             ruleId: 'garden',
-            aboutDeviceId: GARDEN,
             heldRuleId: 'doorbell',
             leftMs: 2 * MINUTE_MS,
           },
         },
       ],
     ])
+  })
+
+  it.each([undefined, 0])('logs one about no device (%s) under the phone', async (deviceId) => {
+    const { level, logger } = await phones()
+    await level(ring())
+    await level(person({ deviceId }))
+    const line = logger.info.mock.calls.find(([message]) => message === QUIET_LINE)
+    expect(line?.[1]).toMatchObject({ tags: { deviceId: PHONE }, meta: { phoneDeviceId: PHONE } })
   })
 
   it('is forgotten by a restart', async () => {

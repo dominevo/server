@@ -648,14 +648,22 @@ export class PersonalPushService {
 
   private readonly keptInFront = new KeepInFrontHolds()
 
-  private logQuieted(deviceId: number, notification: CanonicalNotification, hold: PushHold): void {
+  /** Filed under the camera it is about, as {@link asleepOf} does; under the phone when there is none. */
+  private logQuieted(
+    phoneDeviceId: number,
+    notification: CanonicalNotification,
+    hold: PushHold,
+  ): void {
+    const about = notification.deviceId
+    // 0 is how the centre says "no device".
+    const deviceId = about !== undefined && about > 0 ? about : phoneDeviceId
     this.ports.logger.info(
       'personal device push made quiet: another notification is kept in front',
       {
         tags: { deviceId },
         meta: {
+          phoneDeviceId,
           ruleId: pushRuleIdOf(notification),
-          aboutDeviceId: notification.deviceId,
           heldRuleId: hold.ruleId,
           leftMs: hold.untilMs - this.ports.now(),
         },
