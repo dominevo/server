@@ -83,6 +83,7 @@ describe('devicesOfDashboard', () => {
       note: 'view',
       'auto-list': 'view',
       'computed-value': 'view',
+      battery: 'view',
     })
   })
 })

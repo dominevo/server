@@ -1,4 +1,5 @@
 /** The device hero model (D1023): pure data, shared by the admin and the viewer. */
+export { batteryTone } from './battery-tone.js'
 export { buildHeroModel, type HeroModelInput } from './build-hero-model.js'
 export {
   HERO_CAP_COVERAGE,

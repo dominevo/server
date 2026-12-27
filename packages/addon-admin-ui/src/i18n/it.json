@@ -16319,7 +16319,8 @@
       "camera-events": "Ultimi eventi",
       "device-card": "Scheda del dispositivo",
       "auto-list": "Elenco automatico",
-      "computed-value": "Valore calcolato"
+      "computed-value": "Valore calcolato",
+      "battery": "Batteria"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16491,6 +16492,16 @@
           "title": "Controllo grande",
           "description": "Luminosità, posizione, temperatura, volume o modalità",
           "pick": "Quale dispositivo?"
+        },
+        "large-reading": {
+          "title": "Lettura grande",
+          "description": "Il valore di un sensore sopra le sue ultime 24 ore",
+          "pick": "Quale sensore?"
+        },
+        "battery": {
+          "title": "Batteria",
+          "description": "Quanto è carica, e se si sta caricando",
+          "pick": "La batteria di quale dispositivo?"
         }
       },
       "settings": {
@@ -16891,6 +16902,12 @@
       "target": "Temperatura obiettivo",
       "temperature": "Temperatura",
       "now": "ora {{value}}"
+    },
+    "reading": {
+      "day": "Ultime 24 ore, {{span}}",
+      "dayOf": "{{word}} in 24 ore, {{span}}",
+      "span": "da {{low}} a {{high}}",
+      "nothing": "Niente di registrato nelle ultime 24 ore"
     }
   },
   "apps": {

@@ -9,6 +9,7 @@
  * device cap, whether it contributes and why it does not; the guard
  * `scripts/check-cap-hero-contributions.ts` keeps it complete.
  */
+import { batteryTone } from './battery-tone.js'
 import { BatteryStatusSchema } from '../../capabilities/battery.cap.js'
 import { ConsumablesStatusSchema } from '../../capabilities/consumables.cap.js'
 import { ContactStatusSchema } from '../../capabilities/contact.cap.js'
@@ -310,12 +311,6 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
 })
 
 // ── battery / network-link ─────────────────────────────────────────────────
-
-function batteryTone(level: number | null): Draft<HeroBadge>['tone'] {
-  if (level === null) return 'muted'
-  if (level <= 20) return 'danger'
-  return level <= 40 ? 'warning' : 'success'
-}
 
 const batteryContribution = contribution('battery', BatteryStatusSchema, (slice, ctx) => {
   const level = slice?.level ?? null

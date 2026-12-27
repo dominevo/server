@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { NOT_READY_RETRY } from '../data/read-errors'
 import { ReadFailed } from '../view/states'
 import { IconTile, useIcon } from '../widgets/TileFrame'
-import type { WidgetOffer } from './offers'
+import type { CoreOffer, WidgetOffer } from './offers'
 
 interface PickDialogProps {
   readonly title: string
@@ -46,11 +46,13 @@ export interface DevicePickDialogProps {
   readonly onClose: () => void
 }
 
+const NO_LIMITS: Pick<CoreOffer, 'excludeTypes' | 'requires'> = {}
+
 /** The hub offers the devices the person may see, and no other. */
 export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogProps): ReactNode {
   const { t } = useTranslation()
   const { deviceTypes } = offer
-  const excludeTypes = offer.source === 'core' ? offer.excludeTypes : undefined
+  const { excludeTypes, requires } = offer.source === 'core' ? offer : NO_LIMITS
   const devices = useDeviceManagerListAll({ projection: 'slim' }).data
   const typeOf = (id: number) => devices?.find((one) => one.id === id)?.type
   const camerasOnly = deviceTypes?.every((type) => type === DeviceType.Camera) === true
@@ -66,6 +68,7 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
         {...(camerasOnly && { noun: 'camera' as const })}
         {...(deviceTypes && { fixedTypes: deviceTypes })}
         {...(excludeTypes && { excludeTypes })}
+        {...(requires && { requires })}
       />
     </PickDialog>
   )

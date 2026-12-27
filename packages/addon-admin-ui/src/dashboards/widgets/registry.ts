@@ -5,12 +5,14 @@ import { z } from 'zod'
 import type { GridSize } from '../model/layout'
 import { AgendaWidget } from './AgendaWidget'
 import { AutoListWidget } from './AutoListWidget'
+import { BatteryWidget } from './BatteryWidget'
 import { CameraEventsWidget } from './CameraEventsWidget'
 import { CameraWidget } from './CameraWidget'
 import { ClockWidget } from './ClockWidget'
 import { ComputedValueWidget } from './ComputedValueWidget'
 import { DeviceCardWidget } from './DeviceCardWidget'
 import { DeviceTileWidget } from './DeviceTileWidget'
+import { isLargeReading } from './large/ReadingTile'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
@@ -30,6 +32,8 @@ export interface CoreWidgetDefinition {
   readonly named: boolean
   /** The icon it draws, which can be another one: of its device, or its own. */
   readonly icon: 'device' | 'widget' | null
+  /** The sizes it draws its icon at, when not at every one. */
+  readonly iconAt?: (size: GridSize) => boolean
   /** The settings it reads; a stored config may hold more, which is kept. */
   readonly configSchema: z.ZodObject
 }
@@ -66,10 +70,21 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     devices: 'one',
     usualTap: 'card',
     named: true,
-    icon: null,
-    sizes: [size(4, 1), size(4, 2), size(6, 1), size(6, 2)],
+    icon: 'device',
+    iconAt: isLargeReading,
+    sizes: [size(4, 1), size(6, 1), size(2, 2), size(4, 2), size(6, 2)],
     defaultSize: size(4, 1),
     configSchema: z.object({ ...TITLE, series: z.string().optional() }),
+  },
+  battery: {
+    component: BatteryWidget,
+    devices: 'one',
+    usualTap: 'card',
+    named: true,
+    icon: 'widget',
+    sizes: [size(2, 1), size(2, 2), size(4, 2)],
+    defaultSize: size(2, 2),
+    configSchema: z.object(TITLE),
   },
   'scene-button': {
     component: SceneButtonWidget,

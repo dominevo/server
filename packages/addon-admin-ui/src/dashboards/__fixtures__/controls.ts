@@ -354,3 +354,10 @@ export const siren = (deviceId: number): DeviceTile =>
       },
     ],
   })
+
+export const BATTERY_STATUS = {
+  level: 12,
+  charging: 'none',
+  sleeping: false,
+  lastUpdated: 1,
+}

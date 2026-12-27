@@ -29,6 +29,8 @@ const TONE_RING: Readonly<Record<HeroTone, string>> = {
 export const toneClass = (tone: HeroTone, lit: boolean): string =>
   (lit ? TONE_FILL : TONE_RING)[tone]
 
+export const UNKNOWN_ICON = 'border border-dashed border-foreground-subtle text-foreground-subtle'
+
 export interface TileFrameProps {
   readonly ref?: Ref<HTMLDivElement>
   /** How the state is drawn: a specimen of what is known, for the specs and for styling. */
@@ -38,11 +40,13 @@ export interface TileFrameProps {
   /** Read out only: the line takes its place. */
   readonly nameHidden?: boolean | undefined
   readonly line: ReactNode
+  /** At the end of the first line, whole: the name gives way to it. */
+  readonly trailing?: ReactNode
   readonly children?: ReactNode
 }
 
 export function TileFrame(props: TileFrameProps): ReactNode {
-  const { ref, look, icon, name, nameHidden = false, line, children } = props
+  const { ref, look, icon, name, nameHidden = false, line, trailing, children } = props
   return (
     <div ref={ref} data-look={look} className="relative h-full bg-surface p-3">
       <div className="flex min-w-0 items-start gap-2.5">
@@ -67,6 +71,7 @@ export function TileFrame(props: TileFrameProps): ReactNode {
             {line}
           </div>
         </div>
+        {trailing}
       </div>
       {children}
     </div>

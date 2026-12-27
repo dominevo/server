@@ -1,8 +1,9 @@
 /** The widgets a person can add, and which devices each is for. */
-import { DeviceType } from '@dominevo/types'
+import { type DeviceSearchRequires, DeviceType } from '@dominevo/types'
 import type { CoreWidgetId } from '@dominevo/types/client'
 import type { WidgetMetadataEntry, WidgetRegistry } from '@dominevo/ui-library'
 import {
+  BatteryMedium,
   Calculator,
   CalendarDays,
   Cctv,
@@ -17,6 +18,7 @@ import {
   ScanEye,
   SlidersVertical,
   StickyNote,
+  Thermometer,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
@@ -31,13 +33,15 @@ import { START_VALUE } from './value-draft'
 export interface CoreOffer {
   readonly source: 'core'
   /** The widget it adds, or a second way to add one, which names it in `widgetId`. */
-  readonly id: CoreWidgetId | 'large-control'
+  readonly id: CoreWidgetId | 'large-control' | 'large-reading'
   readonly widgetId?: CoreWidgetId
   readonly icon: LucideIcon
   /** The picker shows these only; without it, every device. */
   readonly deviceTypes?: readonly string[]
   /** The picker leaves these out. */
   readonly excludeTypes?: readonly string[]
+  /** The picker shows the devices that have this only. */
+  readonly requires?: DeviceSearchRequires
   /** The hub gives what it draws to admins only. */
   readonly adminOnly?: boolean
 }
@@ -72,6 +76,16 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     deviceTypes: [DeviceType.Sensor],
     adminOnly: true,
   },
+  // The chart at the size where it is a large reading.
+  {
+    source: 'core',
+    id: 'large-reading',
+    widgetId: 'sensor-chart',
+    icon: Thermometer,
+    deviceTypes: [DeviceType.Sensor],
+    adminOnly: true,
+  },
+  { source: 'core', id: 'battery', icon: BatteryMedium, requires: { caps: ['battery'] } },
   {
     source: 'core',
     id: 'scene-button',
@@ -120,10 +134,13 @@ export function offerOf(id: string, registry: WidgetRegistry | null): WidgetOffe
   return read.status === 'ok' ? addonOffer(read.entry) : undefined
 }
 
+const LARGE_READING: GridSize = { w: 4, h: 2 }
+
 /** `deviceType` once it is known: some cards are larger than others. */
 export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
   if (offer.source === 'addon') return offer.size
   if (offer.id === 'large-control') return largeSizeOf(deviceType)
+  if (offer.id === 'large-reading') return LARGE_READING
   const card = offer.id === 'device-card' ? cardSizeOf(deviceType) : undefined
   return card ?? CORE_WIDGETS[offer.id].defaultSize
 }
@@ -138,7 +155,9 @@ export function startConfigOf({ id }: WidgetOffer): Config | undefined {
 export const needsDevice = (offer: WidgetOffer): boolean =>
   offer.source === 'addon'
     ? offer.needsDevice
-    : offer.id === 'large-control' || CORE_WIDGETS[offer.id].devices !== 'none'
+    : offer.id === 'large-control' ||
+      offer.id === 'large-reading' ||
+      CORE_WIDGETS[offer.id].devices !== 'none'
 
 /** The id the page stores for what was added. */
 export const widgetIdOf = (offer: WidgetOffer): string =>
