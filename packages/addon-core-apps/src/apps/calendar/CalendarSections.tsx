@@ -43,7 +43,10 @@ export function CalendarSections(): React.JSX.Element | null {
   const wide = useKitWideDetailLayout()
   const notify = useCalendarNotify()
   const { active, initial, stateKey, open } = useCalendarSections()
-  const ids = useMemo(() => sectionIds({ wide, notifyAbsent: notify.read === 'absent' }), [wide, notify.read])
+  const ids = useMemo(
+    () => sectionIds({ wide, notifyAbsent: notify.read === 'absent' }),
+    [wide, notify.read],
+  )
   const shown = shownSection(active, ids)
   // The section the person was on is gone (the window became wide on "Calendars"): show the first one.
   useEffect(() => {
@@ -58,10 +61,22 @@ export function CalendarSections(): React.JSX.Element | null {
   }, [params, active, open, landingApplied])
 
   const parts: Readonly<Record<CalendarSectionId, SectionParts>> = {
-    calendar: { label: t('v2.calendarApp.title'), icon: 'calendar', page: <CalendarScreen mode="calendar" /> },
-    agenda: { label: t('v2.calendarApp.view.agenda'), icon: 'list', page: <CalendarScreen mode="agenda" /> },
+    calendar: {
+      label: t('v2.calendarApp.title'),
+      icon: 'calendar',
+      page: <CalendarScreen mode="calendar" />,
+    },
+    agenda: {
+      label: t('v2.calendarApp.view.agenda'),
+      icon: 'list',
+      page: <CalendarScreen mode="agenda" />,
+    },
     calendars: { label: t('v2.calendarApp.calendars'), icon: 'layers', page: <CalendarsScreen /> },
-    notify: { label: t('v2.calendarApp.notify.title'), icon: 'bell', page: <NotificationsScreen /> },
+    notify: {
+      label: t('v2.calendarApp.notify.title'),
+      icon: 'bell',
+      page: <NotificationsScreen />,
+    },
   }
   // Whose bar this is has not been read yet (one turn of the device store).
   if (stateKey === null) return null

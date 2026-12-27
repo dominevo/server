@@ -33,7 +33,17 @@ const CELL_HEIGHT = 48
 const DOT = 6
 const WEEK_COLUMN = 28
 
-export function MonthView({ anchorMs, selectedMs, todayMs, events, blocked, locale, colorOf, onSelectDay, onOpenEvent }: MonthViewProps): React.JSX.Element {
+export function MonthView({
+  anchorMs,
+  selectedMs,
+  todayMs,
+  events,
+  blocked,
+  locale,
+  colorOf,
+  onSelectDay,
+  onOpenEvent,
+}: MonthViewProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const weeks = useMemo(() => monthGrid(anchorMs), [anchorMs])
@@ -51,7 +61,9 @@ export function MonthView({ anchorMs, selectedMs, todayMs, events, blocked, loca
       </View>
       {weeks.map((week) => (
         <View key={week.days[0]?.dayMs} style={styles.week}>
-          <Text style={[styles.weekNumber, TABULAR, { color: colors.foregroundSubtle }]}>{week.isoWeek.week}</Text>
+          <Text style={[styles.weekNumber, TABULAR, { color: colors.foregroundSubtle }]}>
+            {week.isoWeek.week}
+          </Text>
           {week.days.map((cell) => {
             const selected = isSameDay(cell.dayMs, selectedMs)
             const today = isSameDay(cell.dayMs, todayMs)
@@ -66,12 +78,29 @@ export function MonthView({ anchorMs, selectedMs, todayMs, events, blocked, loca
                 testID={`calendar-day-${cell.dayMs}`}
                 style={styles.cell}
               >
-                <View style={[styles.number, selected ? { backgroundColor: colors.primary } : today ? { backgroundColor: withAlpha(colors.primary, 0.16) } : null]}>
+                <View
+                  style={[
+                    styles.number,
+                    selected
+                      ? { backgroundColor: colors.primary }
+                      : today
+                        ? { backgroundColor: withAlpha(colors.primary, 0.16) }
+                        : null,
+                  ]}
+                >
                   <Text
                     style={[
                       styles.numberText,
                       TABULAR,
-                      { color: selected ? colors.primaryForeground : today ? colors.primary : cell.inMonth ? colors.foreground : colors.foregroundDisabled },
+                      {
+                        color: selected
+                          ? colors.primaryForeground
+                          : today
+                            ? colors.primary
+                            : cell.inMonth
+                              ? colors.foreground
+                              : colors.foregroundDisabled,
+                      },
                     ]}
                   >
                     {new Date(cell.dayMs).getDate()}
@@ -87,13 +116,27 @@ export function MonthView({ anchorMs, selectedMs, todayMs, events, blocked, loca
           })}
         </View>
       ))}
-      <Text style={[styles.dayHeading, { color: colors.foregroundMuted }]}>{dayTitle(selectedMs, locale)}</Text>
+      <Text style={[styles.dayHeading, { color: colors.foregroundMuted }]}>
+        {dayTitle(selectedMs, locale)}
+      </Text>
       {dayEvents.length === 0 ? (
-        <EmptyState fill={false} icon="calendar" title={t(blocked ? 'v2.calendarApp.emptyBlocked.title' : 'v2.calendarApp.emptyDay.title')} body={t(blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyDay.body')} testID="calendar-empty-day" />
+        <EmptyState
+          fill={false}
+          icon="calendar"
+          title={t(blocked ? 'v2.calendarApp.emptyBlocked.title' : 'v2.calendarApp.emptyDay.title')}
+          body={t(blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyDay.body')}
+          testID="calendar-empty-day"
+        />
       ) : (
         <View style={styles.list}>
           {dayEvents.map((event) => (
-            <CalendarEventRow key={`${event.calendarId}:${event.id}`} event={event} color={colorOf(event.calendarId)} locale={locale} onPress={onOpenEvent} />
+            <CalendarEventRow
+              key={`${event.calendarId}:${event.id}`}
+              event={event}
+              color={colorOf(event.calendarId)}
+              locale={locale}
+              onPress={onOpenEvent}
+            />
           ))}
         </View>
       )}
@@ -105,14 +148,40 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING['3xl'], gap: SPACING.md },
   weekdays: { flexDirection: 'row', alignItems: 'center' },
   weekColumn: { width: WEEK_COLUMN },
-  weekday: { flex: 1, textAlign: 'center', fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
+  weekday: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.medium,
+  },
   week: { flexDirection: 'row', alignItems: 'center' },
-  weekNumber: { width: WEEK_COLUMN, fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.regular },
-  cell: { flex: 1, height: CELL_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: SPACING.xs },
-  number: { width: 30, height: 30, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  weekNumber: {
+    width: WEEK_COLUMN,
+    fontSize: TYPOGRAPHY.size.xs,
+    fontWeight: TYPOGRAPHY.weight.regular,
+  },
+  cell: {
+    flex: 1,
+    height: CELL_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+  },
+  number: {
+    width: 30,
+    height: 30,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   numberText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   dots: { flexDirection: 'row', gap: SPACING.xs, height: DOT },
   dot: { width: DOT, height: DOT, borderRadius: RADIUS.pill },
-  dayHeading: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold, marginTop: SPACING.lg, textTransform: 'uppercase' },
+  dayHeading: {
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.bold,
+    marginTop: SPACING.lg,
+    textTransform: 'uppercase',
+  },
   list: { gap: SPACING.md },
 })

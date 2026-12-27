@@ -6,7 +6,13 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { ScreenToolbar, useConfirm, useKitTheme, useNotice, type KitHeaderAction } from '@dominevo/viewer-kit'
+import {
+  ScreenToolbar,
+  useConfirm,
+  useKitTheme,
+  useNotice,
+  type KitHeaderAction,
+} from '@dominevo/viewer-kit'
 import { useDateLocale, useKitBottomInset, useKitWideDetailLayout } from './kit-parts.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
 import { CalendarBlockedLine } from './CalendarBlockedLine.js'
@@ -32,7 +38,13 @@ import { eventLocalSpan } from './calendar-layout.js'
 import type { CalendarEntry, CalendarEvent, CalendarView } from './calendar-types.js'
 import { useCalendarColors } from './use-calendar-colors.js'
 import { useAgendaMore } from './use-agenda-more.js'
-import { useCalendarEvents, useCalendars, useEditFeature, useEventWriters, useShownEvents } from './use-calendar-data.js'
+import {
+  useCalendarEvents,
+  useCalendars,
+  useEditFeature,
+  useEventWriters,
+  useShownEvents,
+} from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { useCalendarWrites } from './use-calendar-writes.js'
 import { useLandingTarget } from './use-landing-target.js'
@@ -75,7 +87,10 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
     return () => clearInterval(timer)
   }, [])
   const todayMs = startOfDay(nowMs)
-  const firstRange = useMemo(() => (agenda ? agendaRange(todayMs) : visibleRange(view, anchorMs)), [agenda, todayMs, view, anchorMs])
+  const firstRange = useMemo(
+    () => (agenda ? agendaRange(todayMs) : visibleRange(view, anchorMs)),
+    [agenda, todayMs, view, anchorMs],
+  )
   const calendarsRead = useCalendars()
   const firstRead = useCalendarEvents(useMemo(() => fetchWindow(firstRange), [firstRange]))
   // The Agenda grows past its first window as the person reaches the end of its list.
@@ -87,17 +102,32 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
   const events = useShownEvents(eventsRead.data, prefs)
   const colorOf = useCalendarColors(calendars, prefs)
   const notice = useMemo(() => blockedNotice(calendars, prefs), [calendars, prefs])
-  const writable = useMemo(() => (edit.granted ? writableCalendars(calendars) : []), [edit.granted, calendars])
+  const writable = useMemo(
+    () => (edit.granted ? writableCalendars(calendars) : []),
+    [edit.granted, calendars],
+  )
 
   // Whether "this calendar is not listed / you may not edit" would be a fact: both reads have answered. A read that failed or
   // is waiting for the network is told as "cannot check right now", never guessed.
-  const answers = combineAnswers([answerOf({ hasData: calendarsRead.data !== undefined, isError: calendarsRead.isError, paused: calendarsRead.paused }), edit.answer])
+  const answers = combineAnswers([
+    answerOf({
+      hasData: calendarsRead.data !== undefined,
+      isError: calendarsRead.isError,
+      paused: calendarsRead.paused,
+    }),
+    edit.answer,
+  ])
   const settled = answers === 'answered'
   // ONE top-level sheet by construction: nothing, a day's list, an event's read-only detail, or the form. Every opening is a
   // request (see use-sheet-requests); a write answered later checks it still belongs to the sheet it started from.
   const sheets = useSheetRequests({
     answers,
-    sheetForEvent: (event) => sheetForEvent(event, settled ? calendars.find((calendar) => calendar.id === event.calendarId) : undefined, settled && edit.granted),
+    sheetForEvent: (event) =>
+      sheetForEvent(
+        event,
+        settled ? calendars.find((calendar) => calendar.id === event.calendarId) : undefined,
+        settled && edit.granted,
+      ),
     confirmDiscard: () =>
       confirm({
         title: t('v2.calendarApp.discardTitle'),
@@ -137,18 +167,36 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
     },
     [agenda, goTo, requestEvent],
   )
-  const onTargetMissing = useCallback((): void => tell({ title: t('v2.calendarApp.target.missing.title'), message: t('v2.calendarApp.target.missing.body') }), [tell, t])
-  useLandingTarget({ events: eventsRead.data, answers, todayMs, onDay: onTargetDay, onEvent: onTargetEvent, onMissing: onTargetMissing, applied: landingApplied })
+  const onTargetMissing = useCallback(
+    (): void =>
+      tell({
+        title: t('v2.calendarApp.target.missing.title'),
+        message: t('v2.calendarApp.target.missing.body'),
+      }),
+    [tell, t],
+  )
+  useLandingTarget({
+    events: eventsRead.data,
+    answers,
+    todayMs,
+    onDay: onTargetDay,
+    onEvent: onTargetEvent,
+    onMissing: onTargetMissing,
+    applied: landingApplied,
+  })
   const changeView = (next: CalendarView): void => {
     supersede()
     setView(next)
   }
   // The Agenda has no selected day: a new event there starts from today.
   const newDayMs = agenda ? todayMs : selectedMs
-  const openNew = (): void => requestSheet(sheetForNew(newEventState(newDayMs, nowMs, writable[0]?.id ?? null)))
+  const openNew = (): void =>
+    requestSheet(sheetForNew(newEventState(newDayMs, nowMs, writable[0]?.id ?? null)))
 
-  const subject = sheet.kind === 'detail' ? sheet.event : sheet.kind === 'form' ? sheet.editing : null
-  const subjectCalendar = subject === null ? undefined : calendars.find((calendar) => calendar.id === subject.calendarId)
+  const subject =
+    sheet.kind === 'detail' ? sheet.event : sheet.kind === 'form' ? sheet.editing : null
+  const subjectCalendar =
+    subject === null ? undefined : calendars.find((calendar) => calendar.id === subject.calendarId)
   const mayUpdate = settled && edit.granted && canWrite(subjectCalendar, 'update')
   const mayDelete = settled && edit.granted && canWrite(subjectCalendar, 'delete')
   // The move removes the event from its calendar, so it needs the same right Delete does.
@@ -163,48 +211,74 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
 
   // The wide Calendar keeps "New event" in its navigation bar; the Agenda has no such bar, so it keeps it here on every width.
   const actions: readonly KitHeaderAction[] =
-    writable.length > 0 && (agenda || !wide) ? [{ id: 'new', icon: 'plus', label: t('v2.calendarApp.newEvent'), onPress: openNew }] : []
+    writable.length > 0 && (agenda || !wide)
+      ? [{ id: 'new', icon: 'plus', label: t('v2.calendarApp.newEvent'), onPress: openNew }]
+      : []
   const showPanel = wide && !agenda
   // The line leads to where the calendars are listed: the Calendars section on a phone, the panel of the Calendar on a
   // wide window. On the wide Calendar the panel is beside the line, so it is plain text.
-  const blockedLinePress = !wide ? () => sections.open('calendars') : agenda ? () => sections.open('calendar') : undefined
+  const blockedLinePress = !wide
+    ? () => sections.open('calendars')
+    : agenda
+      ? () => sections.open('calendar')
+      : undefined
   // The grids (week, day, the wide month, the expanded phone month) do not clear the bottom bar themselves; the two
   // lists (the agenda and the compact phone month, both a `KitScreenScroll`) do.
   const padsBody = !agenda && (view !== 'month' || wide || prefs.monthMode === 'expanded')
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenToolbar title={t(agenda ? 'v2.calendarApp.view.agenda' : 'v2.calendarApp.title')} actions={actions} />
+      <ScreenToolbar
+        title={t(agenda ? 'v2.calendarApp.view.agenda' : 'v2.calendarApp.title')}
+        actions={actions}
+      />
       <View style={styles.split}>
         {showPanel && calendarsRead.data !== undefined && calendarsRead.data.length > 0 ? (
           <View style={[styles.panel, { borderRightColor: colors.border }]} testID="calendar-panel">
-            <ScrollView contentContainerStyle={[styles.panelContent, { paddingBottom: SPACING.xl + bottomInset }]} testID="calendar-panel-scroll">
-              <Text style={[styles.panelLabel, { color: colors.foregroundSubtle }]}>{t('v2.calendarApp.hubCalendars')}</Text>
+            <ScrollView
+              contentContainerStyle={[
+                styles.panelContent,
+                { paddingBottom: SPACING.xl + bottomInset },
+              ]}
+              testID="calendar-panel-scroll"
+            >
+              <Text style={[styles.panelLabel, { color: colors.foregroundSubtle }]}>
+                {t('v2.calendarApp.hubCalendars')}
+              </Text>
               <CalendarsList calendars={calendarsRead.data} />
             </ScrollView>
           </View>
         ) : null}
         <View style={styles.main}>
           {agenda ? null : (
-          <CalendarNavBar
-            wide={wide}
-            view={view}
-            anchorMs={anchorMs}
-            locale={locale}
-            monthMode={prefs.monthMode}
-            canCreate={writable.length > 0}
-            onStep={(direction) => goTo(stepAnchor(view, anchorMs, direction))}
-            onToday={() => goTo(todayMs)}
-            onChangeView={changeView}
-            onToggleMonthMode={() => {
-              supersede()
-              setMonthMode(prefs.monthMode === 'expanded' ? 'compact' : 'expanded')
-            }}
-            onNew={openNew}
-          />
+            <CalendarNavBar
+              wide={wide}
+              view={view}
+              anchorMs={anchorMs}
+              locale={locale}
+              monthMode={prefs.monthMode}
+              canCreate={writable.length > 0}
+              onStep={(direction) => goTo(stepAnchor(view, anchorMs, direction))}
+              onToday={() => goTo(todayMs)}
+              onChangeView={changeView}
+              onToggleMonthMode={() => {
+                supersede()
+                setMonthMode(prefs.monthMode === 'expanded' ? 'compact' : 'expanded')
+              }}
+              onNew={openNew}
+            />
           )}
-          {notice === null ? null : <CalendarBlockedLine notice={notice} onPress={blockedLinePress} />}
-          <View style={[styles.body, agenda ? styles.agendaBody : null, padsBody ? { paddingBottom: bottomInset } : null]} testID="calendar-body">
+          {notice === null ? null : (
+            <CalendarBlockedLine notice={notice} onPress={blockedLinePress} />
+          )}
+          <View
+            style={[
+              styles.body,
+              agenda ? styles.agendaBody : null,
+              padsBody ? { paddingBottom: bottomInset } : null,
+            ]}
+            testID="calendar-body"
+          >
             <CalendarBody
               wide={wide}
               view={agenda ? 'agenda' : view}
@@ -231,7 +305,15 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
           </View>
         </View>
       </View>
-      <DayEventsSheet dayMs={sheet.kind === 'day' ? sheet.dayMs : null} events={events} blocked={notice !== null} locale={locale} colorOf={colorOf} onOpenEvent={requestEvent} onClose={sheets.dismiss} />
+      <DayEventsSheet
+        dayMs={sheet.kind === 'day' ? sheet.dayMs : null}
+        events={events}
+        blocked={notice !== null}
+        locale={locale}
+        colorOf={colorOf}
+        onOpenEvent={requestEvent}
+        onClose={sheets.dismiss}
+      />
       <EventDetailSheet
         event={sheet.kind === 'detail' ? sheet.event : null}
         calendar={subjectCalendar}
@@ -254,7 +336,9 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
         colorOf={colorOf}
         series={sheet.kind === 'form' && sheet.editing !== null && isSeries(sheet.editing)}
         followed={notify.answer?.settings.followed}
-        reminderPause={notify.answer === null ? null : reminderPauseOf(notify.answer.settings, nowMs)}
+        reminderPause={
+          notify.answer === null ? null : reminderPauseOf(notify.answer.settings, nowMs)
+        }
         locale={locale}
         saving={writers.saving}
         deleting={writers.deleting}
@@ -274,12 +358,19 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
   )
 }
 
-function readOnlyReasonOf(answers: AnswerState, canEditFeature: boolean, calendar: CalendarEntry | undefined, mayUpdate: boolean): ReadOnlyReason | null {
+function readOnlyReasonOf(
+  answers: AnswerState,
+  canEditFeature: boolean,
+  calendar: CalendarEntry | undefined,
+  mayUpdate: boolean,
+): ReadOnlyReason | null {
   if (mayUpdate) return null
   if (answers !== 'answered') return 'cannot-check'
   if (!canEditFeature) return 'permission'
   if (calendar === undefined) return 'not-listed'
-  return calendar.writesBlocked?.reason === 'reconnect-required' ? 'reconnect-required' : 'source-read-only'
+  return calendar.writesBlocked?.reason === 'reconnect-required'
+    ? 'reconnect-required'
+    : 'source-read-only'
 }
 
 const styles = StyleSheet.create({
@@ -288,7 +379,11 @@ const styles = StyleSheet.create({
   main: { flex: 1 },
   panel: { width: PANEL_WIDTH, borderRightWidth: StyleSheet.hairlineWidth },
   panelContent: { padding: SPACING.xl, gap: SPACING.lg },
-  panelLabel: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.bold, textTransform: 'uppercase' },
+  panelLabel: {
+    fontSize: TYPOGRAPHY.size.xs,
+    fontWeight: TYPOGRAPHY.weight.bold,
+    textTransform: 'uppercase',
+  },
   body: { flex: 1 },
   agendaBody: { paddingTop: SPACING.lg },
 })

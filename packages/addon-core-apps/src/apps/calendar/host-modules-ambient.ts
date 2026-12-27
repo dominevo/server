@@ -88,7 +88,9 @@ declare module 'react-native' {
     readonly children?: ReactNode
   }
   export interface PressableProps extends AccessibilityProps {
-    readonly style?: StyleProp<ViewStyle> | ((state: { readonly pressed: boolean }) => StyleProp<ViewStyle>)
+    readonly style?:
+      | StyleProp<ViewStyle>
+      | ((state: { readonly pressed: boolean }) => StyleProp<ViewStyle>)
     readonly children?: ReactNode
     readonly onPress?: () => void
     readonly onPressIn?: () => void
@@ -118,13 +120,19 @@ declare module 'react-native' {
   }
   /** What a ref to a scroller can do. */
   export interface ScrollViewHandle {
-    readonly scrollTo: (to: { readonly x?: number; readonly y?: number; readonly animated?: boolean }) => void
+    readonly scrollTo: (to: {
+      readonly x?: number
+      readonly y?: number
+      readonly animated?: boolean
+    }) => void
   }
 
   export const View: ComponentType<ViewProps>
   export const Text: ComponentType<TextProps>
   export const Pressable: ComponentType<PressableProps>
-  export const ScrollView: ForwardRefExoticComponent<ScrollViewProps & RefAttributes<ScrollViewHandle>>
+  export const ScrollView: ForwardRefExoticComponent<
+    ScrollViewProps & RefAttributes<ScrollViewHandle>
+  >
   export const StyleSheet: {
     readonly hairlineWidth: number
     readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T

@@ -57,7 +57,13 @@ function CalendarStack(): React.JSX.Element {
   useCalendarBack(() => navRef.current)
   return (
     <NavigationContainer ref={navRef}>
-      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen name="Calendar" component={CalendarSections} />
         <Stack.Screen name="NotifyCalendar" component={NotifyCalendarScreen} />
       </Stack.Navigator>

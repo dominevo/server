@@ -64,7 +64,8 @@ export function weekTitle(ms: number, locale: string): string {
     return `${withYear.format(first)}${dash}${withYear.format(last)}`
   }
   const monthDay = format(locale, { month: 'short', day: 'numeric' })
-  if (first.getMonth() !== last.getMonth()) return `${monthDay.format(first)}${dash}${monthDay.format(last)}`
+  if (first.getMonth() !== last.getMonth())
+    return `${monthDay.format(first)}${dash}${monthDay.format(last)}`
   return `${monthDay.format(first)}${dash}${format(locale, { day: 'numeric' }).format(last)}`
 }
 
@@ -85,7 +86,9 @@ export function timeRange(ev: CalendarEvent, locale: string): string | null {
   if (ev.allDay === true) return null
   const start = clockLabel(ev.startMs, locale)
   const end = clockLabel(ev.endMs, locale)
-  return startOfDay(ev.startMs) === startOfDay(Math.max(ev.startMs, ev.endMs - 1)) ? `${start} – ${end}` : `${start} – ${shortDayTitle(ev.endMs, locale)} ${end}`
+  return startOfDay(ev.startMs) === startOfDay(Math.max(ev.startMs, ev.endMs - 1))
+    ? `${start} – ${end}`
+    : `${start} – ${shortDayTitle(ev.endMs, locale)} ${end}`
 }
 
 /** The date line of the detail sheet: one day, or "Tuesday, Dec 22 – Thu, Dec 24" for a run of days. */

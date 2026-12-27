@@ -25,7 +25,15 @@ export interface DayEventsSheetProps {
   readonly onClose: () => void
 }
 
-export function DayEventsSheet({ dayMs, events, blocked, locale, colorOf, onOpenEvent, onClose }: DayEventsSheetProps): React.JSX.Element {
+export function DayEventsSheet({
+  dayMs,
+  events,
+  blocked,
+  locale,
+  colorOf,
+  onOpenEvent,
+  onClose,
+}: DayEventsSheetProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
@@ -36,17 +44,36 @@ export function DayEventsSheet({ dayMs, events, blocked, locale, colorOf, onOpen
       visible={dayMs !== null}
       onClose={onClose}
       dialogLabel={title}
-      sheetStyle={[styles.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + SPACING.xl }]}
+      sheetStyle={[
+        styles.sheet,
+        { backgroundColor: colors.background, paddingBottom: insets.bottom + SPACING.xl },
+      ]}
     >
       {dayMs === null ? null : (
         <>
           <SheetHeader title={title} onClose={onClose} testID="calendar-day-sheet-header" />
           {dayEvents.length === 0 ? (
-            <EmptyState fill={false} icon="calendar" title={t(blocked ? 'v2.calendarApp.emptyBlocked.title' : 'v2.calendarApp.emptyDay.title')} body={t(blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyDay.body')} testID="calendar-day-sheet-empty" />
+            <EmptyState
+              fill={false}
+              icon="calendar"
+              title={t(
+                blocked ? 'v2.calendarApp.emptyBlocked.title' : 'v2.calendarApp.emptyDay.title',
+              )}
+              body={t(
+                blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyDay.body',
+              )}
+              testID="calendar-day-sheet-empty"
+            />
           ) : (
             <ScrollView contentContainerStyle={styles.list}>
               {dayEvents.map((event) => (
-                <CalendarEventRow key={`${event.calendarId}:${event.id}`} event={event} color={colorOf(event.calendarId)} locale={locale} onPress={onOpenEvent} />
+                <CalendarEventRow
+                  key={`${event.calendarId}:${event.id}`}
+                  event={event}
+                  color={colorOf(event.calendarId)}
+                  locale={locale}
+                  onPress={onOpenEvent}
+                />
               ))}
             </ScrollView>
           )}

@@ -12,7 +12,13 @@ import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from '
 import { isSameDay, monthGrid } from './calendar-dates.js'
 import { dayTitle } from './calendar-format.js'
 import { eventsOnDay } from './calendar-layout.js'
-import { CELL_GAP, CELL_PAD, DAY_NUMBER_SIZE, cellMetrics, chipLayout } from './calendar-month-chips.js'
+import {
+  CELL_GAP,
+  CELL_PAD,
+  DAY_NUMBER_SIZE,
+  cellMetrics,
+  chipLayout,
+} from './calendar-month-chips.js'
 import type { CalendarEvent } from './calendar-types.js'
 import { EventChip } from './EventChip.js'
 
@@ -26,7 +32,15 @@ export interface MonthExpandedProps {
   readonly onOpenDay: (dayMs: number) => void
 }
 
-export function MonthExpanded({ anchorMs, selectedMs, todayMs, events, locale, colorOf, onOpenDay }: MonthExpandedProps): React.JSX.Element {
+export function MonthExpanded({
+  anchorMs,
+  selectedMs,
+  todayMs,
+  events,
+  locale,
+  colorOf,
+  onOpenDay,
+}: MonthExpandedProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const weeks = useMemo(() => monthGrid(anchorMs), [anchorMs])
@@ -43,7 +57,10 @@ export function MonthExpanded({ anchorMs, selectedMs, todayMs, events, locale, c
           </Text>
         ))}
       </View>
-      <View style={styles.grid} onLayout={(event: LayoutChangeEvent) => setGridHeight(event.nativeEvent.layout.height)}>
+      <View
+        style={styles.grid}
+        onLayout={(event: LayoutChangeEvent) => setGridHeight(event.nativeEvent.layout.height)}
+      >
         {weeks.map((week) => (
           <View key={week.days[0]?.dayMs} style={[styles.week, { borderTopColor: colors.border }]}>
             {week.days.map((cell) => {
@@ -51,7 +68,10 @@ export function MonthExpanded({ anchorMs, selectedMs, todayMs, events, locale, c
               const today = isSameDay(cell.dayMs, todayMs)
               const dayEvents = eventsOnDay(events, cell.dayMs)
               // Until the grid has been measured nothing is drawn but the numbers: a first frame never shows a cut chip.
-              const layout = rowHeight === 0 ? { shown: 0, more: 0 } : chipLayout(dayEvents.length, rowHeight, metrics)
+              const layout =
+                rowHeight === 0
+                  ? { shown: 0, more: 0 }
+                  : chipLayout(dayEvents.length, rowHeight, metrics)
               return (
                 <Pressable
                   key={cell.dayMs}
@@ -62,22 +82,52 @@ export function MonthExpanded({ anchorMs, selectedMs, todayMs, events, locale, c
                   testID={`calendar-day-${cell.dayMs}`}
                   style={styles.cell}
                 >
-                  <View style={[styles.number, selected ? { backgroundColor: colors.primary } : today ? { backgroundColor: withAlpha(colors.primary, 0.16) } : null]}>
+                  <View
+                    style={[
+                      styles.number,
+                      selected
+                        ? { backgroundColor: colors.primary }
+                        : today
+                          ? { backgroundColor: withAlpha(colors.primary, 0.16) }
+                          : null,
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.numberText,
                         TABULAR,
-                        { color: selected ? colors.primaryForeground : today ? colors.primary : cell.inMonth ? colors.foreground : colors.foregroundDisabled },
+                        {
+                          color: selected
+                            ? colors.primaryForeground
+                            : today
+                              ? colors.primary
+                              : cell.inMonth
+                                ? colors.foreground
+                                : colors.foregroundDisabled,
+                        },
                       ]}
                     >
                       {new Date(cell.dayMs).getDate()}
                     </Text>
                   </View>
                   {dayEvents.slice(0, layout.shown).map((event) => (
-                    <EventChip key={`${event.calendarId}:${event.id}`} event={event} color={colorOf(event.calendarId)} locale={locale} lineHeight={metrics.chip} compact />
+                    <EventChip
+                      key={`${event.calendarId}:${event.id}`}
+                      event={event}
+                      color={colorOf(event.calendarId)}
+                      locale={locale}
+                      lineHeight={metrics.chip}
+                      compact
+                    />
                   ))}
                   {layout.more > 0 ? (
-                    <Text style={[styles.more, { color: colors.foregroundMuted, lineHeight: metrics.more }]} numberOfLines={1}>
+                    <Text
+                      style={[
+                        styles.more,
+                        { color: colors.foregroundMuted, lineHeight: metrics.more },
+                      ]}
+                      numberOfLines={1}
+                    >
                       {t('v2.calendarApp.moreShort', { count: layout.more })}
                     </Text>
                   ) : null}
@@ -93,20 +143,51 @@ export function MonthExpanded({ anchorMs, selectedMs, todayMs, events, locale, c
 
 /** A day's spoken label: its date, then what is on it: the titles up to LABEL_TITLES, otherwise how many (the ones behind "+N" count). */
 const LABEL_TITLES = 3
-function dayLabel(day: string, dayEvents: readonly { readonly title: string }[], t: CalendarText): string {
+function dayLabel(
+  day: string,
+  dayEvents: readonly { readonly title: string }[],
+  t: CalendarText,
+): string {
   if (dayEvents.length === 0) return day
-  if (dayEvents.length <= LABEL_TITLES) return t('v2.calendarApp.dayLabelTitles', { day, titles: dayEvents.map((event) => event.title).join(', ') })
+  if (dayEvents.length <= LABEL_TITLES)
+    return t('v2.calendarApp.dayLabelTitles', {
+      day,
+      titles: dayEvents.map((event) => event.title).join(', '),
+    })
   return t('v2.calendarApp.dayLabelCount', { day, count: dayEvents.length })
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: SPACING.sm, paddingBottom: SCREEN_GUTTER },
   weekdays: { flexDirection: 'row', paddingVertical: SPACING.sm },
-  weekday: { flex: 1, textAlign: 'center', fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
+  weekday: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.medium,
+  },
   grid: { flex: 1 },
   week: { flex: 1, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  cell: { flex: 1, minWidth: 0, paddingVertical: CELL_PAD, paddingHorizontal: SPACING.xs, gap: CELL_GAP, overflow: 'hidden' },
-  number: { alignSelf: 'center', minWidth: DAY_NUMBER_SIZE, height: DAY_NUMBER_SIZE, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  cell: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: CELL_PAD,
+    paddingHorizontal: SPACING.xs,
+    gap: CELL_GAP,
+    overflow: 'hidden',
+  },
+  number: {
+    alignSelf: 'center',
+    minWidth: DAY_NUMBER_SIZE,
+    height: DAY_NUMBER_SIZE,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   numberText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
-  more: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.medium, paddingLeft: SPACING.sm },
+  more: {
+    fontSize: TYPOGRAPHY.size.xs,
+    fontWeight: TYPOGRAPHY.weight.medium,
+    paddingLeft: SPACING.sm,
+  },
 })
