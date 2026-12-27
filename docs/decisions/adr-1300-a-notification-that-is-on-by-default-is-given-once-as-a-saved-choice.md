@@ -31,7 +31,8 @@ there is no default: a rule without a phone sends nothing.
 
 ## Consequences
 
-One small row per administrator and kind stays until the person is removed. Who changes
+A rule deleted before the marks existed left no trace, so it is given once more. One
+small row per administrator and kind stays until the person is removed. Who changes
 phone chooses the new one by hand. A kind that is added later is given to everybody who
 is owed it only if it is added to the list of the seeder, and touches no other kind. The
 first message must not tell what is old: a kind that remembers what was told starts from

@@ -167,6 +167,8 @@ export const ReleaseRuleBodySchema = z.object({
   remindFrom: z.number().int().optional(),
   /** `problems`, by target: when each problem was last told to it. `missing`: when, that it cannot be checked. */
   problemsTold: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
+  /** `problems` that was given: what was wrong already then. It is not told, until it was over once. */
+  problemsKnown: z.array(z.string()).optional(),
   /** `missing` only: the last look at the folders of the titles. */
   missingLook: z
     .object({

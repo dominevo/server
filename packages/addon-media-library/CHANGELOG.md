@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The six Media notifications about releases, what was left to watch, what is missing and library problems are switched on once for every administrator, on their own phones with the app. What somebody already chose, switched off or deleted stays as it is
+- The six Media notifications about releases, what was left to watch, what is missing and library problems are switched on once for every administrator, on their own phones with the app. What somebody already chose or switched off stays as it is, and one deleted from this version on does not come back; one deleted before cannot be told from one never set, and is switched on once
 - A followed movie is out from its digital or disc release, first in the country of the "Where to watch" region (without one, that of the server language), else in any. While it is only in cinemas it is neither wanted nor missing
 - The calendar and the release notifications also show the day a movie is in cinemas, named as such
+- A movie whose home release is learned only after it has passed is told too: it counts as out from the day it was learned, in the news and in what is still missing
 
 ## [0.1.60] - 2026-12-27
 

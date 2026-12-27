@@ -175,6 +175,7 @@
   "mediaLibrary.notify.release.news.cinema.dated": "in cinemas on {day}",
   "mediaLibrary.notify.release.news.movie.dated": "comes out on {day}",
   "mediaLibrary.notify.release.news.cinema.moved": "in cinemas: moved from {from} to {to}",
+  "mediaLibrary.notify.release.news.movie.out": "out since {to}",
   "mediaLibrary.notify.release.news.movie.moved": "moved from {from} to {to}",
   "mediaLibrary.notify.release.news.cinema.undated": "has no date in cinemas any more (it was {from})",
   "mediaLibrary.notify.release.news.movie.undated": "has no date any more (it was {from})",

@@ -16,7 +16,9 @@ import {
   type RecordKindHandle,
 } from '@dominevo/types'
 import { isAdministrator, type MediaPerson } from '../people.js'
+import type { LibraryHealth } from '../../library-health.js'
 import { TARGETS_MAX } from '../record-kinds.js'
+import { problemsAtSeed } from './problems-content.js'
 import type { ReleaseKind, SeedMarkBody } from './record-kinds.js'
 import {
   releaseRuleId,
@@ -44,6 +46,8 @@ export interface ReleaseSeederDeps {
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
+  /** The library as it is now. A throw: it cannot be looked at. */
+  readonly health: () => Promise<LibraryHealth>
   readonly logger: IScopedLogger
   readonly now: () => number
 }
@@ -130,7 +134,12 @@ export class ReleaseSeeder {
       if (refs.length > 0) owed.set(ownerUserId, refs)
     }
     if (owed.size === 0) return
-    const { targets } = await this.deps.targets()
+    const { targets, unreadable } = await this.deps.targets()
+    // Whose phones a holder that is down has is not known: nobody is given a part of theirs.
+    if (unreadable.length > 0) {
+      const holders = unreadable.map(({ addonId, error }) => `${addonId}: ${error}`)
+      throw new Error(`the phones were not all read (${holders.join('; ')})`)
+    }
     const before = this.seen
     const now = new Map([...owed.keys()].map((id) => [id, phonesOf(targets, id)]))
     this.seen = new Map([...now].map(([id, phones]) => [id, JSON.stringify(phones)]))
@@ -139,8 +148,11 @@ export class ReleaseSeeder {
       // The hub leaves out, without a word, a phone it could not read: two looks have to agree.
       if (phones.length === 0 || before.get(userId) !== JSON.stringify(phones)) continue
       for (const ref of refs) {
+        // One look at the library is enough: what is over is taken out by the next good one.
+        const given =
+          ref.kind === 'problems' ? { problems: problemsAtSeed(await this.deps.health()) } : {}
         // The rule first: a stop in between leaves a rule, which the next look takes for a choice.
-        const isGiven = await this.deps.store.seed(ref, phones)
+        const isGiven = await this.deps.store.seed(ref, phones, given)
         await this.settle(ref, isGiven ? 'given' : 'chosen')
       }
       this.deps.logger.info('release notifications: switched on for an administrator, once', {

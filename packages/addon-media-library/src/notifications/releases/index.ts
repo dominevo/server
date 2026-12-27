@@ -102,6 +102,7 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
     store: rules,
     people,
     targets: deps.targets,
+    health: () => deps.health.read(),
     logger,
     now,
   })

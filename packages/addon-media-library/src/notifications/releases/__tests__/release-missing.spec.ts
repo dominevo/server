@@ -80,6 +80,23 @@ it('a movie that is only in cinemas is not missing', async () => {
   expect(bodies()).toEqual(['Glass Orchard · Movie · out since June 5'])
 })
 
+it('a movie whose home date is learned after its day is told once, so many days after that', async () => {
+  const day = (count: number) => (w.now = W0 + count * DAY - 7 * 60 * MIN)
+  day(0)
+  await w.answers(1, 'The Paper Lantern', null, { cinema: '2026-03-01' })
+  await w.answers(2, 'Old Film', '2020-01-01')
+  await w.save('missing', 'ann')
+  await w.save('news', 'ben')
+  for (const at of [0, 1, 2, 3, 4]) await evening(at)
+  expect(w.raised).toEqual([])
+  day(5)
+  await w.answers(1, 'The Paper Lantern', '2026-06-08', { cinema: '2026-03-01' })
+  for (const at of [5, 6, 7]) await evening(at)
+  expect(bodies()).toEqual(['The Paper Lantern · out since June 8'])
+  for (const at of [8, 9, 10, 11, 12]) await evening(at)
+  expect(bodies().slice(1)).toEqual(['The Paper Lantern · Movie · out since June 8'])
+})
+
 it('several episodes of a title are one line, over its days', async () => {
   await w.answers(1, 'North Harbour', { '2x1': '2026-06-05', '2x2': '2026-06-06' })
   await w.save('missing', 'ann')

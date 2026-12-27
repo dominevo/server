@@ -19,7 +19,16 @@ import { openRealDb, recordingLogger, type RealDb } from '../../../__tests__/hel
 import type { LibraryHealth } from '../../../library-health.js'
 import { LibraryStore } from '../../../library-store.js'
 import { FollowService, type SeesTitle } from '../../../follow-service.js'
-import { COLLECTIONS, FILES, FOLLOWED, FOLLOWED_EPISODES, ITEMS, PROGRESS } from '../../../rows.js'
+import { homeLearned } from '../../../home-learned.js'
+import {
+  COLLECTIONS,
+  FILES,
+  FOLLOWED,
+  FOLLOWED_EPISODES,
+  FollowedRowSchema,
+  ITEMS,
+  PROGRESS,
+} from '../../../rows.js'
 import { createMediaNotifications, type MediaNotifications } from '../../index.js'
 import { MEDIA_FEATURE, type MediaAccount } from '../../people.js'
 import type { PosterDeps } from '../../posters.js'
@@ -48,6 +57,8 @@ const NO_DETAILS = {
   topLevel: true,
   seenAt: 1,
 } as const
+
+const NEVER_READ = { homeDate: null, datesCheckedAt: null }
 
 const ENTRY = {
   app: 'media',
@@ -84,6 +95,8 @@ export interface ReleaseWorld {
   beforeProgress: () => void
   /** Called at every read of the phones, before they are read. */
   beforePhones: () => void
+  /** The addons whose phones cannot be read; the others answer. */
+  downHolders: readonly string[]
   /** A throw: who may use Media cannot be read. */
   beforeFeatures: () => void
   /** A throw: the accounts cannot be read. */
@@ -313,7 +326,14 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
             }))
           }),
         ),
-        addons: { list: { query: async () => [] } },
+        addons: {
+          list: {
+            query: async () =>
+              world.downHolders.map((id) => ({
+                manifest: { id, capabilities: ['notification-output'] },
+              })),
+          },
+        },
       },
       people: {
         accounts: async () => {
@@ -354,6 +374,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
     beforeDates: () => undefined,
     beforeProgress: () => undefined,
     beforePhones: () => undefined,
+    downHolders: [],
     beforeFeatures: () => undefined,
     beforeAccounts: () => undefined,
     health: () => ({}),
@@ -424,8 +445,16 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         await real.db.deleteWhere(FOLLOWED_EPISODES, { where: { followId: id } })
         await world.episodes(tmdbId, title, dates)
       }
+      const [held] = (await real.db.query(FOLLOWED)).filter((row) => row['id'] === id)
+      const before = held === undefined ? NEVER_READ : FollowedRowSchema.parse(held)
       const checked = isMovie
-        ? { kind: 'movie', homeDate: dates, cinemaDate: cinema, datesCheckedAt: world.now }
+        ? {
+            kind: 'movie',
+            homeDate: dates,
+            cinemaDate: cinema,
+            datesCheckedAt: world.now,
+            ...homeLearned(before, dates, world.now),
+          }
         : { kind: 'series', catalogCheckedAt: world.now }
       const row = { id, tmdbId, title, year: 2026, fromSeason, createdAt, ...checked }
       await real.db.upsertMany(FOLLOWED, ['id'], [row])

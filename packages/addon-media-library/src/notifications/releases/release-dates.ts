@@ -4,7 +4,7 @@
  * to come. An episode that gets its first date inside a season that already opened is not news: every
  * running series does that weekly.
  */
-import { addDays } from '../../calendar-day.js'
+import { addDays, dayOf } from '../../calendar-day.js'
 import type { DatedPart } from '../../follow-service.js'
 import type { DateChange, ReleaseDatesBody, WatchedDate } from './record-kinds.js'
 
@@ -64,6 +64,8 @@ function judgeKnown(
 ): Judged {
   const { missing, ...held } = before
   if (date === null) {
+    // A movie that is out stays out: the same date, back after some answers without it, is no news.
+    if (held.season === null && held.date !== null && held.date < today) return { keep: held }
     if (held.date === null || held.date < today) return { keep: { ...held, date: null } }
     // One answer without the date may be a slip of the catalogue; the next one confirms it.
     if (missing !== true) return { keep: { ...held, missing: true } }
@@ -145,7 +147,8 @@ export function afterRead(
   return { followedAt, checkedAt, parts: kept, changes: recentOf(all, at) }
 }
 
-export type NewsKind = 'announced' | 'dated' | 'moved' | 'undated'
+/** `out`: a movie that is out already, by a date that was learned after its day. */
+export type NewsKind = 'announced' | 'dated' | 'moved' | 'undated' | 'out'
 
 /** What is new of one part over a time, however often it changed in it. */
 export interface DateNews {
@@ -158,6 +161,12 @@ export interface DateNews {
   readonly to: string | null
 }
 
+/** Whether the change says that a movie is out which nobody could know before its day. */
+function isLearnedLate(first: DateChange, { season, isCinema, to, at }: DateChange): boolean {
+  if (season !== null || isCinema === true || to === null || to >= dayOf(at)) return false
+  return first.from === null || first.from >= dayOf(first.at)
+}
+
 function newsOfPart(changes: readonly DateChange[], today: string): DateNews | null {
   const [first] = changes
   const last = changes.at(-1)
@@ -165,7 +174,9 @@ function newsOfPart(changes: readonly DateChange[], today: string): DateNews | n
   const { opens } = last
   const part = { ...refOf(last), opens, from: first.from, to: last.to }
   const { from, to } = part
-  if (to !== null && to < today) return null
+  if (to !== null && to < today) {
+    return isLearnedLate(first, last) ? { ...part, what: 'out' } : null
+  }
   if (changes.some(({ announced }) => announced)) return { ...part, what: 'announced', from: null }
   if (from === to) return null
   if (to === null) return from === null || from < today ? null : { ...part, what: 'undated' }

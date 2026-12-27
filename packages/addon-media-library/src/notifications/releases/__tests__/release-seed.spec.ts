@@ -39,7 +39,7 @@ const ruleOf = async (kind: ReleaseKind, userId = 'ann') =>
   (await savedOf(userId)).find((r) => r.id === `release-${kind}:${userId}`)
 const onOf = async (userId: string): Promise<readonly string[]> =>
   (await savedOf(userId)).filter((r) => r.enabled).map((r) => r.kindId)
-const failing = (what: string) => (): void => {
+const failing = (what: string) => (): never => {
   throw new Error(`${what} cannot be read`)
 }
 
@@ -99,7 +99,7 @@ describe('a choice that was made stays', () => {
     expect(await ruleOf('news')).toEqual(chosen)
   })
 
-  it('deleted, before or after it was given: not given again', async () => {
+  it('deleted from this version on, before or after it was given: not given again', async () => {
     const { source } = w.made()
     await source.setRuleEnabled({ id: 'release-week:ann', enabled: false })
     await source.deleteRule({ id: 'release-week:ann' })
@@ -183,6 +183,26 @@ describe('what cannot be read is neither "no phone" nor "no choice"', () => {
     expect(await onOf('ann')).toHaveLength(RELEASE_KINDS.length)
   })
 
+  it('a holder of phones that is down: nothing is written, it is said once, and tried again', async () => {
+    w.downHolders = ['other-phones']
+    await looks()
+    expect(await savedOf('ann')).toEqual([])
+    expect(w.said('other-phones')).toBe(1)
+    w.downHolders = []
+    await looks()
+    expect(await onOf('ann')).toHaveLength(RELEASE_KINDS.length)
+  })
+
+  it('a library that cannot be looked at: the problems are given once it can', async () => {
+    const works = w.health
+    w.health = failing('the library')
+    await looks()
+    expect(await onOf('ann')).toEqual(EVERY.filter((k) => k !== 'problems').map(kindIdOf))
+    w.health = works
+    await looks()
+    expect(await onOf('ann')).toHaveLength(RELEASE_KINDS.length)
+  })
+
   it('a phone that is missing from one look is not left out', async () => {
     const both = [
       { id: 'ann-phone', owner: 'ann' },
@@ -243,6 +263,27 @@ describe('the first messages', () => {
     expect(await onOf('ann')).toHaveLength(RELEASE_KINDS.length)
     for (let day = -2; day <= 7; day += 1) await w.tickAt(W0 + day * DAY + MIN)
     expect(w.raised.map((r) => r.title)).toEqual([])
+  })
+
+  it('tell no problem of before, not after a week either, and one that comes or comes back', async () => {
+    const series = { kind: 'source', source: 'series' } as const
+    const disk = { root: '/films', freeBytes: 1e9, totalBytes: 1e12 }
+    const away = { kind: 'folder', root: '/shows', why: 'gone' } as const
+    w.health = () => ({ problems: [series], disks: [disk], unknown: ['/shows'] })
+    await looks()
+    w.health = () => ({ problems: [series, away], disks: [disk] })
+    for (const day of [0, 1, 7, 8]) await w.tickAt(W0 + day * DAY + MIN)
+    expect(w.raised).toEqual([])
+    w.health = () => ({ problems: [{ kind: 'source', source: 'movies' }], disks: [disk] })
+    await w.tickAt(W0 + 9 * DAY + MIN)
+    await w.tickAt(W0 + 9 * DAY + 7 * MIN)
+    w.health = () => ({ problems: [series], disks: [disk] })
+    await w.tickAt(W0 + 10 * DAY + MIN)
+    await w.tickAt(W0 + 10 * DAY + 7 * MIN)
+    expect(w.raised.map((r) => r.body)).toEqual([
+      'The source of the movies does not answer',
+      'The source of the series does not answer',
+    ])
   })
 
   it('tell what comes after: a title that reaches its days, a new date', async () => {

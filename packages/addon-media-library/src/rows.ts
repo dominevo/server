@@ -265,6 +265,12 @@ export const FollowedRowSchema = z.object({
    * none: which of the two its one date was is not known, so it is read again.
    */
   datesCheckedAt: z.number().int().nullish(),
+  /** Movies: when the home release was learned, when that may be after its day; see `home-learned.ts`. */
+  homeLearnedAt: z.number().int().nullish(),
+  /** Movies: when both dates were first asked for; `null` once a home release was learned after another answer. */
+  homeAskedAt: z.number().int().nullish(),
+  /** Movies: the home release the last answers do not have any more. */
+  homeGoneDate: z.string().nullish(),
   /** Series: when TMDB last answered with the catalog, an empty one too (a series with no episode yet). */
   catalogCheckedAt: z.number().int().nullish(),
   /** Series: TMDB says no episode will follow. */
@@ -486,6 +492,9 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('homeDate'),
       text('cinemaDate'),
       int('datesCheckedAt'),
+      int('homeLearnedAt'),
+      int('homeAskedAt'),
+      text('homeGoneDate'),
       int('catalogCheckedAt'),
       { name: 'ended', type: 'BOOLEAN' },
       text('posterUrl'),

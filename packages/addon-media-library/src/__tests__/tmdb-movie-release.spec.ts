@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProviderMatch } from '../metadata.js'
 import type { RemoteFetch } from '../remote-fetch.js'
+import { createHouseholdTmdb } from '../household-tmdb.js'
 import { createTmdbProvider } from '../tmdb.js'
 
 const MATCH: ProviderMatch = {
@@ -19,7 +20,11 @@ const MATCH: ProviderMatch = {
 type Release = readonly [type: number, date: string]
 
 /** The dates of a movie that TMDB describes so, for a household in Italy. */
-async function datesOf(countries: Readonly<Record<string, readonly Release[]>>, first = '') {
+async function datesOf(
+  countries: Readonly<Record<string, readonly Release[]>>,
+  first = '',
+  household = { region: 'it', language: 'en' },
+) {
   const urls: string[] = []
   const fetch: RemoteFetch = async (url) => {
     urls.push(url)
@@ -35,7 +40,7 @@ async function datesOf(countries: Readonly<Record<string, readonly Release[]>>, 
       JSON.stringify({ id: 700, title: 'Sample', release_date: first, release_dates: { results } }),
     )
   }
-  const tmdb = createTmdbProvider({ fetch, token: 'tok', country: 'IT' })
+  const tmdb = createHouseholdTmdb({ fetch, token: 'tok', ...household })
   const dates = await tmdb.movieDates?.(MATCH)
   expect(urls[0]).toContain('append_to_response=release_dates')
   return dates
@@ -60,6 +65,18 @@ describe('tmdb movieDates: when a movie is out at home, and when in cinemas', ()
       '2025-01-10',
     )
     expect(dates).toEqual({ homeDate: '2025-05-01', cinemaDate: '2025-02-01' })
+  })
+
+  it('the country is the region that is set, else that of the language', async () => {
+    const both = {
+      IT: [[DIGITAL, '2025-05-01']],
+      DE: [[DIGITAL, '2025-06-01']],
+    } as const
+    const homeOf = async (region: string, language: string) =>
+      (await datesOf(both, '', { region, language }))?.homeDate
+    expect(await homeOf('de', 'it')).toBe('2025-06-01')
+    expect(await homeOf('', 'it')).toBe('2025-05-01')
+    expect(await homeOf('', 'de')).toBe('2025-06-01')
   })
 
   it('each is the earliest of any country when the own one has none', async () => {

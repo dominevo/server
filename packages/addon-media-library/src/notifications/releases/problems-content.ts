@@ -10,7 +10,7 @@ import {
   type ToldProblem,
 } from '../../library-problems.js'
 import { notifyCountText, notifyText } from '../texts.js'
-import { freePercentOf } from './record-kinds.js'
+import { defaultConfigOf, freePercentOf } from './record-kinds.js'
 import {
   nothing,
   type ReleaseContent,
@@ -83,6 +83,20 @@ function isOver(key: string, { problems, disks, unknown }: LibraryHealth, limit:
 }
 
 /**
+ * What is wrong now, for a rule that is given to somebody. A folder that was not looked at counts as
+ * wrong: whether it was is not known, and the first good look takes it out.
+ */
+export function problemsAtSeed(health: LibraryHealth): readonly string[] {
+  const unknown = health.unknown.flatMap((root) =>
+    (['unreadable', 'gone', 'empty'] as const).map((why) =>
+      problemKey({ kind: 'folder', root, why }),
+    ),
+  )
+  const limit = freePercentOf(defaultConfigOf('problems'))
+  return [...new Set([...problemsIn(health, limit).map(problemKey), ...unknown])]
+}
+
+/**
  * What cannot be read is told only when it failed in two looks some minutes apart; a full disk at once.
  * What the first message says is kept with its window: a later try may answer for one that arrived, so
  * it adds nothing, and leaves out only what is over.
@@ -102,10 +116,15 @@ export async function problemsContent(
   const limit = freePercentOf(rule.config)
   const now = problemsIn(seen, limit)
   const forgetBefore = tellAgainBefore(firstTriedMs)
-  const known = Object.values(rule.problemsTold ?? {}).flatMap((told) => Object.keys(told))
+  const before = new Set(rule.problemsKnown ?? [])
+  const known = [
+    ...before,
+    ...Object.values(rule.problemsTold ?? {}).flatMap((told) => Object.keys(told)),
+  ]
   const solved = [...new Set(known)].filter((key) => isOver(key, seen, limit))
   const isNew = (targetId: string, problem: ToldProblem): boolean => {
     const key = problemKey(problem)
+    if (before.has(key) && !solved.includes(key)) return false
     const told = rule.problemsTold?.[targetId]?.[key]
     return told === undefined || (!isToldOnce(key) && told < forgetBefore)
   }

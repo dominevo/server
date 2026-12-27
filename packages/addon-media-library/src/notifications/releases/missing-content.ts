@@ -126,7 +126,7 @@ async function blockedContent(
 
 /**
  * The releases that reached the chosen number of days since each phone was last told, or since there was
- * last nothing to tell it. What was already out for longer when the rule was switched on is not told.
+ * last nothing to tell it. A movie whose date was learned after its day counts from when it was learned. What was already out for longer when the rule was switched on is not told.
  * While a folder or a source cannot be read, which file is missing is not known: that is what the phones are told, at
  * most once a week, and no phone moves.
  */
@@ -135,7 +135,8 @@ export async function missingContent(
   ask: ReleaseContentAsk,
 ): Promise<ReleaseContent> {
   const { rule, windowEndMs, nowMs, firstTriedMs, calendar, health } = ask
-  const to = addDays(dayOf(firstTriedMs), -missingDaysOf(rule.config))
+  const afterDays = missingDaysOf(rule.config)
+  const to = addDays(dayOf(firstTriedMs), -afterDays)
   const oldest = addDays(to, -MADE_UP_DAYS)
   const starts = [...targetsByStart(rule)].map(([after, targetIds]) => {
     const from = addDays(dayOf(after), 1)
@@ -149,18 +150,13 @@ export async function missingContent(
   if (titlesBlock !== null) return blockedContent(deps, ask, look, titlesBlock, isScanHiccup)
   const sees = await deps.seesOf(rule.ownerUserId)
   const stopped = new Set(await deps.stoppedBy(rule.ownerUserId))
-  const missing = (await (await calendar()).missing({ from, to }, sees)).filter(
+  const missing = (await (await calendar()).missing({ from, to, afterDays }, sees)).filter(
     ({ title }) => !stopped.has(titleKeyOf(title.kind, title.tmdbId)),
   )
   const today = dayOf(nowMs)
   const until = dayStartMs(to)
   const messages = starts.flatMap((start): readonly ReleaseMessageContent[] => {
-    const groups = byTitle(
-      missing.filter(({ entry }) => {
-        const day = entry.kind === 'movie' ? entry.releaseDate : entry.airDate
-        return day >= start.from
-      }),
-    )
+    const groups = byTitle(missing.filter(({ waitedFrom }) => waitedFrom >= start.from))
     const [only, ...others] = groups
     if (only === undefined) return []
     return [

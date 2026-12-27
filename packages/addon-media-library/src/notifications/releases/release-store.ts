@@ -40,13 +40,19 @@ export interface ReleaseRules {
   readonly unreadable: readonly UnreadableReleaseRule[]
 }
 
+/** What is known when a rule is given to somebody. */
+export interface ReleaseRuleGiven {
+  /** `problems` only: the keys of what is wrong now. */
+  readonly problems?: readonly string[]
+}
+
 export interface ReleaseRuleEdit {
   readonly enabled: boolean
   /** Absent: the stored one stays. */
   readonly delivery?: RuleDelivery
   readonly config: ReleaseConfig
-  /** Nobody asked for it: its first reminder does not name what waits for months. */
-  readonly isGiven?: boolean
+  /** Nobody asked for it: what waits for months, or was wrong already, is not told. */
+  readonly given?: ReleaseRuleGiven
 }
 
 export interface ReleaseRuleEditResult {
@@ -186,7 +192,7 @@ export class ReleaseRuleStore {
     return this.locked(async () => {
       const current = await this.of(ref)
       if (ifRev !== undefined && ifRev !== current.rev) return { status: 'conflict', rule: current }
-      const { enabled, config, delivery = current.delivery, isGiven = false } = next(current)
+      const { enabled, config, delivery = current.delivery, given } = next(current)
       const same = JSON.stringify([current.enabled, current.config, current.delivery])
       if (current.rev > 0 && same === JSON.stringify([enabled, config, delivery])) {
         return { status: 'saved', rule: current }
@@ -208,7 +214,8 @@ export class ReleaseRuleStore {
               problemsTold: undefined,
               problemsLook: undefined,
               missingLook: undefined,
-              remindFrom: isGiven && ref.kind === 'unwatched' ? at : undefined,
+              problemsKnown: given?.problems === undefined ? undefined : [...given.problems],
+              remindFrom: given !== undefined && ref.kind === 'unwatched' ? at : undefined,
             }
           : {}),
         createdAt: current.rev === 0 ? at : current.createdAt,
@@ -220,9 +227,13 @@ export class ReleaseRuleStore {
   }
 
   /** Switches the kind on for a person who never saved it; `false` when they did, and nothing changed. */
-  async seed(ref: ReleaseRuleRef, targetIds: readonly string[]): Promise<boolean> {
+  async seed(
+    ref: ReleaseRuleRef,
+    targetIds: readonly string[],
+    given: ReleaseRuleGiven = {},
+  ): Promise<boolean> {
     const config = { ...defaultConfigOf(ref.kind), targetIds: [...targetIds] }
-    const { status } = await this.change(ref, 0, () => ({ enabled: true, config, isGiven: true }))
+    const { status } = await this.change(ref, 0, () => ({ enabled: true, config, given }))
     return status === 'saved'
   }
 
@@ -283,9 +294,13 @@ export class ReleaseRuleStore {
           Object.fromEntries(Object.entries(told).filter(([key]) => !solved.includes(key))),
         ]),
       )
+      const { problemsKnown } = current
       await this.write({
         ...current,
         problemsTold,
+        ...(problemsKnown === undefined
+          ? {}
+          : { problemsKnown: problemsKnown.filter((key) => !solved.includes(key)) }),
         ...(look === undefined ? {} : { problemsLook: look }),
       })
     })

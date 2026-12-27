@@ -204,6 +204,7 @@ describe('the words', () => {
     },
     title: { kind: 'movie', tmdbId: id, followId: `f${String(id)}` },
     libraryItemId: null,
+    waitedFrom: day,
   })
 
   it('list a bounded number, and count the others', () => {

@@ -7302,7 +7302,14 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
   TMDB lists the movie only for television or at home.
 - **A movie followed before the two dates were told apart has neither** until TMDB is read again, at the
   first sweep after the start: which of the two its one date was is not known. Until then it is in no
-  list, and nothing is said of it.
+  list, and nothing is said of it. The old date is not kept as "not confirmed": it was the earliest home
+  date of any country or, without one, TMDB's own, and nothing stored says which. A movie TMDB does not
+  answer is asked every hour for a day, then once a day, with one warning until it is read again.
+- **A home date may be learned after it has passed** (`home-learned.ts`). Such a movie counts from the day it
+  was LEARNED (`homeLearnedAt`), so "Followed and still missing" names it once its days have gone by from
+  there, and "New release dates" says "out since". The first answer after the follow, or after the update, is
+  a baseline and not news: only a movie that came out between the first question (`homeAskedAt`) and a late
+  first answer counts as learned late.
 - **One message per window.** The day after the send, or the seven days after it. Episodes of one title
   on one day are one line. Nothing comes out: no message, and the log says so. A calendar that cannot
   be read is not an empty one: the window stays owed and is tried again.
@@ -7436,16 +7443,21 @@ phones with the app ([D1300](../decisions/adr-1300-a-notification-that-is-on-by-
 - **It is a saved rule, written once per person and kind**, never a default at the send: a rule without a
   phone still sends nothing. `release-seeded` keeps one mark per person and kind, which stays when the
   rule is deleted and goes only with the person.
-- **A choice that was made stays**: a kind with a stored rule, off included, or whose rule was deleted, is
-  marked `chosen` and left as it is. It is judged per kind: the kinds the same person never saved are given.
+- **A choice that was made stays**: a kind with a stored rule, off included, is marked `chosen` and left as
+  it is, and so is one whose rule is deleted from this version on. A rule deleted EARLIER left no mark:
+  nothing tells it from one never saved, so that kind is given, once. It is judged per kind: the kinds the
+  same person never saved are given.
 - **"Own phone"** is a `dominevo-app` target that belongs to the person and is on, the rule the centre
   resolves a person by. Without one nothing is written and no mark is left: the kinds are given when the
   first phone appears. A second phone, or a new one, is added by hand.
 - **Who becomes an administrator later** is given them then, once, whatever happens to the role after. Who
   loses the role keeps the four kinds anybody may have; the other two send nothing and say why.
 - **What cannot be read is neither "no phone" nor "no choice"**: people, targets or marks that do not
-  answer end the look, and a stored rule that cannot be read is not written over. The app's targets leave
+  answer end the look, and a stored rule that cannot be read is not written over. An addon that holds
+  phones and is down ends the look too, and the log names it, once. The app's targets leave
   out, without a word, a phone they could not read, so the phones must be the same in two looks.
 - **The first message tells nothing old.** `newsUntil` and `readySince` start at the moment it is given, as
   for a rule switched on by hand. A given reminder also has `remindFrom`: a title that had already waited
-  long enough by then is not named. Switched off and on by hand, it names them.
+  long enough by then is not named. Switched off and on by hand, it names them. Library problems start from
+  `problemsKnown`, the problems there at that moment: they stay visible in the app and are told only if they
+  are solved and come back. A library that cannot be looked at gives that kind later.

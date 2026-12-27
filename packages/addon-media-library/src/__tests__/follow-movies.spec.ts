@@ -43,6 +43,7 @@ describe('followed movies', () => {
   let cinemas: Map<number, string>
   /** Whether refreshes that can wait do. */
   let isBusy: boolean
+  let log: ReturnType<typeof recordingLogger>
   let releaseCalls: number
   /** The TMDB ids a title search finds. */
   let found: readonly number[]
@@ -56,6 +57,7 @@ describe('followed movies', () => {
     releases = new Map()
     cinemas = new Map()
     isBusy = false
+    log = recordingLogger()
     releaseCalls = 0
     found = []
     const provider: MetadataProvider = {
@@ -90,7 +92,7 @@ describe('followed movies', () => {
     }
     service = new FollowService({
       db: real.db,
-      logger: recordingLogger(),
+      logger: log,
       now: () => clock,
       tmdb: async () => provider,
       seriesRoots: async () => ['/library/tv'],
@@ -240,7 +242,7 @@ describe('followed movies', () => {
     for (const tmdbId of [1, 2, 3]) await service.followMovie({ tmdbId })
     expect((await service.wanted({})).map((entry) => entry.tmdbId)).toEqual([3])
     const held = await service.heldCalendar()
-    const missing = await held.missing({ from: day(-90), to: day(0) })
+    const missing = await held.missing({ from: day(-90), to: day(0), afterDays: 3 })
     expect(missing.map(({ entry }) => entry.followId)).toEqual(['tmdb-movie:3'])
     expect((await service.listFollowed())[0]).toMatchObject({
       releaseDate: null,
@@ -351,6 +353,53 @@ describe('followed movies', () => {
     }
     expect(await reads(() => true)).toEqual(all)
     expect(await reads()).toEqual(all)
+  })
+
+  it('a home date that is learned after its day is waited for from then', async () => {
+    cinemas.set(1, day(-60))
+    releases.set(1, null)
+    releases.set(2, day(-400)) // out long before it was followed
+    for (const tmdbId of [1, 2]) await service.followMovie({ tmdbId })
+    const learnedAt = clock + 4 * DAY_MS
+    clock = learnedAt
+    releases.set(1, day(0))
+    await service.sweep()
+    await service.settled()
+    const { missing } = await service.heldCalendar()
+    const asked = async (from: number, to: number) =>
+      (await missing({ from: day(from), to: day(to), afterDays: 3 })).map(
+        ({ entry, waitedFrom }) => [entry.followId, waitedFrom],
+      )
+    expect(await asked(-10, 3)).toEqual([])
+    expect(await asked(4, 4)).toEqual([['tmdb-movie:1', day(4)]])
+    expect(await asked(-400, -400)).toEqual([['tmdb-movie:2', day(-400)]])
+  })
+
+  it('a movie the provider does not answer for is asked every hour for a day, then daily, and said once', async () => {
+    releases.set(1, new Error('HTTP 404'))
+    await service.followMovie({ tmdbId: 1 })
+    const HOUR = 3_600_000
+    const triesOver = async (hours: number) => {
+      const before = releaseCalls
+      for (let i = 0; i < hours; i += 1) {
+        clock += HOUR
+        await service.sweep()
+        await service.settled()
+      }
+      return releaseCalls - before
+    }
+    expect(await triesOver(23)).toBe(23)
+    expect(await triesOver(72)).toBe(3)
+    const failures = () => log.lines.filter(({ message }) => message.includes('refresh failed'))
+    expect(failures()).toHaveLength(1)
+    // It passed while nobody answered: who waits is told, from now.
+    releases.set(1, day(2))
+    expect(await triesOver(24)).toBe(1)
+    const [follow] = await service.listFollowed()
+    expect(follow).toMatchObject({ releaseDate: day(2) })
+    releases.set(1, new Error('HTTP 404'))
+    await triesOver(48)
+    expect(failures()).toHaveLength(2)
   })
 
   it('unfollow removes a movie follow, and a movie id is not a series for followEpisodes', async () => {

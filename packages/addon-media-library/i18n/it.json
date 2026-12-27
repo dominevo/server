@@ -175,6 +175,7 @@
   "mediaLibrary.notify.release.news.cinema.dated": "al cinema {day}",
   "mediaLibrary.notify.release.news.movie.dated": "esce {day}",
   "mediaLibrary.notify.release.news.cinema.moved": "al cinema: nuova data {to} (prima {from})",
+  "mediaLibrary.notify.release.news.movie.out": "data di uscita {to}",
   "mediaLibrary.notify.release.news.movie.moved": "nuova data {to} (prima {from})",
   "mediaLibrary.notify.release.news.cinema.undated": "non ha più una data al cinema (prima {from})",
   "mediaLibrary.notify.release.news.movie.undated": "non ha più una data (prima {from})",
