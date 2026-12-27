@@ -134,6 +134,13 @@ describe('CameraWidget', () => {
     expect(fetched).toHaveBeenCalledTimes(1)
   })
 
+  it('asks it for one still only also while the hub is away', async () => {
+    const { container } = await open(offline(101, 'Entrance'), false)
+    await passes(STILL_EVERY_MS * 3)
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-camera-state="unknown"]')).toBeTruthy()
+  })
+
   it('opens the live view, and asks no still under it', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: /Entrance/ }))

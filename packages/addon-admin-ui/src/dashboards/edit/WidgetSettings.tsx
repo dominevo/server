@@ -142,7 +142,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
         <WidgetFields
           widget={{ ...widget, config, devices }}
           size={cells}
-          isAdmin={isAdmin}
+          callerId={editing.callerId}
           onChange={setSetting}
         />
       )}

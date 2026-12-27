@@ -59,14 +59,38 @@ export const stepper = (
   plus: { label: text('More'), icon: 'plus' },
 })
 
-/** A control of the detail the hub runs by its name: it has no action id. */
-const control = (id: string, label: string, icon: TileRowAction['icon']): TileRowPart => ({
-  type: 'action',
-  command: { via: 'control', control: id },
+const controlAction = (
+  id: string,
+  label: string,
+  icon: TileRowAction['icon'],
+  operand?: 'on' | 'off',
+): TileRowAction => ({
+  command: { via: 'control', control: id, ...(operand && { operand }) },
   label: text(label),
   icon,
   confirm: null,
   needsInput: false,
+})
+
+/** A control of the detail the hub runs by its name: it has no action id. */
+const control = (id: string, label: string, icon: TileRowAction['icon']): TileRowPart => ({
+  type: 'action',
+  ...controlAction(id, label, icon),
+})
+
+type SwitchIcons = readonly [on: TileRowAction['icon'], off: TileRowAction['icon']]
+
+/** A switch of the detail beside the actions; `on` is null while nobody reported it. */
+export const toggle = (
+  id: string,
+  on: boolean | null,
+  [turnOn, turnOff]: readonly [string, string],
+  [iconOn, iconOff]: SwitchIcons,
+): TileRowPart => ({
+  type: 'toggle',
+  on,
+  turnOn: controlAction(id, turnOn, iconOn, 'on'),
+  turnOff: controlAction(id, turnOff, iconOff, 'off'),
 })
 
 export const tile = (deviceId: number, over: Partial<DeviceTile>): DeviceTile => ({
@@ -138,6 +162,18 @@ export const playerPlaying = (deviceId: number, name = 'TV'): DeviceTile =>
       },
     ],
   })
+
+/** The same player where the hub knows its mute as a switch, or has it as one and does not know. */
+export function playerWithMute(deviceId: number, on: boolean | null, name = 'TV'): DeviceTile {
+  const playing = playerPlaying(deviceId, name)
+  const mute = toggle('volume.mute', on, ['Mute', 'Unmute'], ['volume-x', 'volume-2'])
+  return {
+    ...playing,
+    rowActions: playing.rowActions?.map((unit) =>
+      unit.id === 'setLevel' ? { ...unit, parts: [level(30), mute] } : unit,
+    ),
+  }
+}
 
 export const lampOn = (deviceId: number, name = 'Lamp'): DeviceTile =>
   tile(deviceId, {
@@ -219,12 +255,13 @@ export const camera = (deviceId: number, name = 'Entrance'): DeviceTile =>
   tile(deviceId, {
     kind: 'camera',
     role: 'camera',
-    state: 'online',
-    tone: 'info',
+    accent: 'media',
+    state: 'idle',
     glyph: 'camera.camera',
-    icon: 'camera',
+    icon: 'video',
     name,
     stateText: text('Online'),
+    primary: action('snapshot', 'Take a picture', { local: true }),
   })
 
 export const scene = (

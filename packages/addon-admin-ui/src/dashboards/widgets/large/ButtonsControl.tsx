@@ -1,21 +1,21 @@
 /** What a device without a value to set can do, on buttons that fill the tile. */
+import { cn } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import type { LargeProps } from './BarControls'
-import { actionsOf } from './large-form'
-import { ActionPad } from './Pad'
+import { padCount, TilePads } from './TilePads'
 
-/** Side by side in two cells. */
-const MOST = 3
+/** Side by side in two cells; more of them take two rows. */
+const MOST_IN_ROW = 3
 
 export function ButtonsControl({ tile, commands }: LargeProps): ReactNode {
-  const actions = actionsOf(tile).slice(0, MOST)
+  const count = padCount(tile)
   // A lock spells out what it does: two of its icons are easily taken for each other.
-  const words = actions.length === 1 ? 'beside' : tile.guarded ? 'under' : undefined
+  const words = count === 1 ? 'beside' : tile.guarded ? 'under' : undefined
   return (
-    <div className="flex h-full gap-2">
-      {actions.map((action, at) => (
-        <ActionPad key={at} action={action} tile={tile} commands={commands} words={words} />
-      ))}
+    <div
+      className={cn('h-full gap-2', count > MOST_IN_ROW ? 'grid auto-rows-fr grid-cols-2' : 'flex')}
+    >
+      <TilePads tile={tile} commands={commands} words={words} />
     </div>
   )
 }

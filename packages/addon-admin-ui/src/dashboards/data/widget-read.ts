@@ -1,5 +1,5 @@
 /** What a widget reads on its own, beside the tiles of the page. */
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useAuth } from '../../contexts/auth-context'
 import { callFailureOf } from './call-failure'
 import { NOT_READY_RETRY } from './read-errors'
@@ -22,7 +22,7 @@ export interface WidgetReadOptions<T> {
 export function useWidgetRead<T>(options: WidgetReadOptions<T>): WidgetRead<T> {
   const { key, read, everyMs, enabled = true } = options
   const callerId = useAuth().user?.id
-  const { data, isError, error, refetch } = useQuery({
+  const query = useQuery({
     queryKey: ['dashboards', callerId, ...key],
     queryFn: read,
     enabled,
@@ -31,6 +31,12 @@ export function useWidgetRead<T>(options: WidgetReadOptions<T>): WidgetRead<T> {
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
   })
+  return widgetReadOf(query)
+}
+
+type Answer<T> = Pick<UseQueryResult<T>, 'data' | 'isError' | 'error' | 'refetch'>
+
+export function widgetReadOf<T>({ data, isError, error, refetch }: Answer<T>): WidgetRead<T> {
   // Asked first: a right that was taken away also takes what was read with it.
   if (isError && callFailureOf(error).code === 'no-access') return { status: 'denied' }
   if (data !== undefined) return { status: 'ok', data }

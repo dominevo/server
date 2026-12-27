@@ -3,6 +3,8 @@ import type { DeviceTile } from '@dominevo/types'
 import { expect, it } from 'vitest'
 import {
   alarmHome,
+  alarmVacation,
+  alarmWithCode,
   blind,
   dimmerOff,
   dimmerOn,
@@ -12,15 +14,24 @@ import {
   vacuum,
 } from '../../../__fixtures__/controls'
 import {
+  camera,
   lampOff,
   lockLocked,
   lockUnknown,
   offline,
   playerOff,
+  playerPlaying,
   reading,
   tile,
 } from '../../../__fixtures__/tiles'
 import { formOf, largeFormFor, largeSizesOf } from '../large-form'
+
+/** What the hub sends who may not act: the values stay, the commands do not. */
+const lookOnly = (shown: DeviceTile): DeviceTile => {
+  const { rowActions: _, remote: __, ...rest } = shown
+  return { ...rest, primary: null, primaryGated: true }
+}
+const OSCILLATES = fanOn(1).rowActions?.filter(({ id }) => id === 'oscillation') ?? []
 
 it.each<[string, DeviceTile, ReturnType<typeof formOf>]>([
   ['a dimmable light', dimmerOn(1), 'level'],
@@ -32,11 +43,14 @@ it.each<[string, DeviceTile, ReturnType<typeof formOf>]>([
   ['a thermostat that is off', thermostat(1, 'off'), 'thermal'],
   ['a player that is off', playerOff(1), 'player'],
   ['an alarm', alarmHome(1), 'alarm'],
-  [
-    'an alarm that wants a code',
-    { ...alarmHome(1), secondary: [], primary: null, rowActions: [] },
-    null,
-  ],
+  ['an alarm that wants a code', alarmWithCode(1), null],
+  ['an alarm in a mode the tile has no word for', alarmVacation(1), 'alarm'],
+  ['a player with only its remote', { ...playerOff(1), primary: null, rowActions: [] }, 'player'],
+  ['a player this person may only look at', lookOnly(playerPlaying(1)), null],
+  ['a camera, though it has the colours of a player', camera(1), null],
+  ['a light this person may only look at', lookOnly(dimmerOn(1)), null],
+  ['a fan this person may only look at', lookOnly(fanOn(1)), null],
+  ['a fan that only oscillates', { ...lookOnly(fanOn(1)), rowActions: OSCILLATES }, 'buttons'],
   ['a lock', lockLocked(1), 'buttons'],
   ['a vacuum', vacuum(1), 'buttons'],
   ['a lock nobody knows the state of', lockUnknown(1), null],

@@ -97,8 +97,10 @@ export interface CameraPictureProps {
   readonly deviceId: number
   readonly name: string
   readonly nameHidden?: boolean
-  /** As the hub knows it now; undefined = nobody can tell. */
+  /** As the hub last said it. */
   readonly state: string | undefined
+  /** The hub is there: what it said is how the camera is now. */
+  readonly connected: boolean
   readonly contain?: boolean
   /** Something else answers a press on it: it does not open the live view. */
   readonly still?: boolean
@@ -106,7 +108,10 @@ export interface CameraPictureProps {
 
 /** Fills what holds it: the still with its state, and the live view behind a press. */
 export function CameraPicture(props: CameraPictureProps): ReactNode {
-  const { deviceId, name, nameHidden = false, state, contain = false, still = false } = props
+  const { deviceId, name, nameHidden = false, contain = false, still = false } = props
+  const { state: last, connected } = props
+  // Without the hub nobody knows how the camera is now.
+  const state = connected ? last : undefined
   const { t } = useTranslation()
   const [live, setLive] = useState(false)
   const picture = (
@@ -116,7 +121,8 @@ export function CameraPicture(props: CameraPictureProps): ReactNode {
         contain={contain}
         name={name}
         covered={live}
-        offline={state === 'offline'}
+        // One that was away when the hub left is not asked again and again either.
+        offline={last === 'offline'}
       />
       <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
         <span
@@ -168,8 +174,8 @@ export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
       deviceId={deviceId}
       name={title ?? tile?.name ?? t('dashboards.widget.camera')}
       nameHidden={widget.look?.title === 'hidden'}
-      // Without the hub nobody knows how the camera is now.
-      state={connected ? tile?.state : undefined}
+      state={tile?.state}
+      connected={connected}
       contain={widget.config['fit'] === 'contain'}
       // Another tap was chosen for it: the cell answers that one.
       still={widget.tap !== undefined}

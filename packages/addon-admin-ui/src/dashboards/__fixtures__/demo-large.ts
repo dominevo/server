@@ -5,6 +5,8 @@ import {
   ALARM_STATUS,
   alarmHome,
   alarmOff,
+  alarmVacation,
+  alarmWithCode,
   blind,
   colourDetail,
   dimmerOff,
@@ -15,9 +17,20 @@ import {
   PLAYER_STATUS,
   thermostat,
   vacuum,
+  VACATION_STATUS,
 } from './controls'
 import { at, pos, widget } from './documents'
-import { lockLocked, offline, playerOff, playerPlaying, reading, text, tile } from './tiles'
+import {
+  camera,
+  lockLocked,
+  offline,
+  playerOff,
+  playerPlaying,
+  playerWithMute,
+  reading,
+  text,
+  tile,
+} from './tiles'
 
 const door = (deviceId: number): DeviceTile =>
   tile(deviceId, {
@@ -50,15 +63,20 @@ export const LARGE_TILES: readonly DeviceTile[] = [
   alarmOff(155),
   playerOff(156, 'TV'),
   offline(157),
+  alarmVacation(158),
+  playerWithMute(159, true, 'Speaker'),
+  camera(160, 'Entrance'),
+  alarmWithCode(161),
 ]
 
 export const LARGE_DETAILS: readonly DeviceDetail[] = [colourDetail(140), fanDetail(143)]
 
 /** What only the state of the capability says, by device. */
-export const LARGE_SLICES: ReadonlyMap<number, object> = new Map<number, object>([
+export const LARGE_STATUS: ReadonlyMap<number, object> = new Map<number, object>([
   [144, PLAYER_STATUS],
   [147, ALARM_STATUS],
   [155, { ...ALARM_STATUS, state: 'disarmed' }],
+  [158, VACATION_STATUS],
 ])
 
 const tileOf = (deviceId: number, config = {}) =>
@@ -99,7 +117,12 @@ export const DEMO_LARGE: DashboardContent = {
         {
           id: 'othertil',
           title: 'Other states',
-          widgets: [150, 151, 152, 153, 154, 155, 156, 157].map((id) => tileOf(id)),
+          widgets: [150, 151, 152, 153, 154, 155, 156, 157, 161].map((id) => tileOf(id)),
+        },
+        {
+          id: 'moretile',
+          title: 'More states',
+          widgets: [158, 159, 160].map((id) => tileOf(id)),
         },
       ],
       layouts: {
@@ -144,6 +167,16 @@ export const DEMO_LARGE: DashboardContent = {
               at('large155', 0, 8, 4, 2),
               at('large156', 0, 10, 4, 3),
               at('large157', 0, 13, 2, 3),
+              at('large161', 2, 13, 2, 2),
+            ),
+            pos(
+              'moretile',
+              0,
+              32,
+              4,
+              at('large158', 0, 0, 4, 2),
+              at('large159', 0, 2, 4, 3),
+              at('large160', 0, 5, 4, 3),
             ),
           ],
         },
@@ -176,6 +209,7 @@ export const DEMO_LARGE: DashboardContent = {
               at('large154', 0, 9, 4, 2),
               at('large155', 0, 11, 4, 2),
               at('large157', 0, 13, 2, 3),
+              at('large161', 2, 13, 2, 2),
             ),
             pos(
               'smalltil',
@@ -188,6 +222,15 @@ export const DEMO_LARGE: DashboardContent = {
               at('small199', 1, 2, 1, 1),
               at('named157', 2, 2, 1, 1),
               at('small150', 3, 2, 1, 1),
+            ),
+            pos(
+              'moretile',
+              8,
+              3,
+              4,
+              at('large158', 0, 0, 4, 2),
+              at('large159', 0, 2, 4, 3),
+              at('large160', 0, 5, 4, 3),
             ),
           ],
         },

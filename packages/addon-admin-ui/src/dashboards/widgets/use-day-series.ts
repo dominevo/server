@@ -1,16 +1,11 @@
 /** The last 24 hours of one reading of a device, from the history the hub keeps. */
 import type { DeviceHistorySeriesInfo } from '@dominevo/types'
-import {
-  anchorNow,
-  HISTORY_WINDOW_MS,
-  linePoints,
-  readItemId,
-  useDeviceSeriesList,
-  useHistoryReads,
-} from '@dominevo/ui-library'
+import { anchorNow, linePoints, useTrpcClient } from '@dominevo/ui-library'
+import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-
-const DAY_MS = HISTORY_WINDOW_MS['24h']
+import { useAuth } from '../../contexts/auth-context'
+import { callFailureOf } from '../data/call-failure'
+import { DAY_MS, readSeries, SERIES_FRESH_MS, useSeriesList } from '../data/use-series'
 
 export interface DayPoint {
   readonly x: number
@@ -19,7 +14,7 @@ export interface DayPoint {
 
 /** An unanswered read is `pending`, never `none`. */
 export type DaySeries =
-  | { readonly status: 'pending' | 'none' | 'failed' }
+  | { readonly status: 'pending' | 'none' | 'failed' | 'denied' }
   | { readonly status: 'ok'; readonly points: readonly DayPoint[]; readonly unit: string | null }
 
 /** The reading asked for, else the first number the device keeps. */
@@ -34,19 +29,33 @@ function chosen(
 }
 
 export function useDaySeries(deviceId: number, key: string | undefined): DaySeries {
-  const { presence, list } = useDeviceSeriesList(deviceId)
-  const info = list.status === 'ok' ? chosen(list.data, key) : undefined
+  const client = useTrpcClient()
+  const callerId = useAuth().user?.id ?? ''
+  const list = useSeriesList(callerId, deviceId)
+  const info = list.data ? chosen(list.data, key) : undefined
   const to = anchorNow(Date.now(), DAY_MS)
   const window = useMemo(() => ({ from: to - DAY_MS, to }), [to])
-  const items = useMemo(() => (info ? [{ deviceId, key: info.key }] : []), [deviceId, info])
-  const reads = useHistoryReads(items, window, false, info !== undefined)
+  const read = useQuery({
+    queryKey: ['dashboards', callerId, 'day', deviceId, info?.key, to],
+    enabled: info !== undefined,
+    staleTime: SERIES_FRESH_MS,
+    // The line stays while the next minute is read, never under the name of another reading.
+    placeholderData: (before, query) =>
+      query?.queryKey[3] === deviceId && query.queryKey[4] === info?.key ? before : undefined,
+    queryFn: () => {
+      if (!info) throw new Error('no reading was chosen')
+      return readSeries(client, { deviceId, key: info.key, window })
+    },
+  })
+  const { data } = read
   return useMemo<DaySeries>(() => {
-    if (presence === 'absent' || (list.status === 'ok' && !info)) return { status: 'none' }
-    if (list.status === 'error' || reads.status === 'error') return { status: 'failed' }
-    if (!info || reads.status === 'pending') return { status: 'pending' }
-    const entry = reads.data.current.get(readItemId({ deviceId, key: info.key }))
-    if (entry?.ok !== true) return { status: entry ? 'failed' : 'pending' }
-    const { points } = linePoints(info, entry.result, window.from, Math.min(window.to, Date.now()))
+    const failed = list.isError ? list.error : read.isError ? read.error : null
+    if (failed !== null) {
+      return { status: callFailureOf(failed).code === 'no-access' ? 'denied' : 'failed' }
+    }
+    if (list.data && !info) return { status: 'none' }
+    if (!info || !data) return { status: 'pending' }
+    const { points } = linePoints(info, data, window.from, Math.min(window.to, Date.now()))
     return { status: 'ok', unit: info.unit, points: points.map(({ t, v }) => ({ x: t, v })) }
-  }, [presence, list, info, reads, deviceId, window])
+  }, [list.isError, list.error, list.data, read.isError, read.error, info, data, window])
 }

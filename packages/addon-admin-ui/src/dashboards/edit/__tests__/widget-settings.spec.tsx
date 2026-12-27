@@ -19,6 +19,7 @@ vi.mock('../../data/use-calendars', () => ({
     ],
   }),
 }))
+vi.mock('../../data/use-series', () => ({ useSeriesList: () => ({ data: [] }) }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const library = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
@@ -35,7 +36,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       status: 'success',
       data: [101, 102].map((id) => ({ id, name: `Cam ${id}`, type: 'camera' })),
     }),
-    useDeviceSeriesList: () => ({ list: { status: 'ok', data: [] } }),
     DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
       <>
         {[101, 102].map((deviceId) => (

@@ -19,8 +19,9 @@ import { useTranslation } from 'react-i18next'
 import { movesByNumber } from '../../detail/detail-asks'
 import { withUnit } from '../tenths'
 import type { TileCommands } from '../use-tile-commands'
-import { actionsOf, secondaryOf, stepperOf } from './large-form'
-import { ActionPad, litFill, PAD, Pad } from './Pad'
+import { pressesOf, secondaryOf, stepperOf } from './large-form'
+import { litFill, PAD, Pad } from './Pad'
+import { padCount, TilePads } from './TilePads'
 import { useLargeDetail } from './use-large-detail'
 
 /** The fill of what has no colour of its own to show. */
@@ -35,16 +36,28 @@ export interface LargeProps {
   readonly commands: TileCommands
 }
 
+/** As many as fit under each other, 44 px each. */
+const MOST_IN_COLUMN = 4
+
 interface BarRowProps {
+  /** How many buttons stand beside the bar. */
+  readonly buttons: number
   readonly bar: ReactNode
   readonly children: ReactNode
 }
 
-function BarRow({ bar, children }: BarRowProps): ReactNode {
+function BarRow({ buttons, bar, children }: BarRowProps): ReactNode {
   return (
     <div className="flex h-full gap-2">
       <div className="min-w-0 flex-1">{bar}</div>
-      <div className="flex w-11.5 flex-col gap-2">{children}</div>
+      <div
+        className={cn(
+          'gap-2',
+          buttons > MOST_IN_COLUMN ? 'grid w-25 auto-rows-fr grid-cols-2' : 'flex w-11.5 flex-col',
+        )}
+      >
+        {children}
+      </div>
     </div>
   )
 }
@@ -94,18 +107,21 @@ interface ColourMenuProps {
 export function LevelControl({ tile, deviceId, commands }: LargeProps): ReactNode {
   const percent = usePercent()
   const detail = useLargeDetail(tile, deviceId)
-  const level = secondaryOf(tile, 'level') ?? stepperOf(tile, 'level')
+  const level = stepperOf(tile, 'level')
+  // A stepper moves by tens: the value beside it is exact.
+  const value = (secondaryOf(tile, 'level') ?? level)?.value ?? null
   const colours = detail.ofRow('color').filter((one) => one.kind === 'action')
   const { t } = useTranslation()
   const label = t('dashboards.large.level')
   if (!level) return null
   return (
     <BarRow
+      buttons={padCount(tile) + (colours.length > 0 ? 1 : 0)}
       bar={
         <ValueBar
           ariaLabel={label}
           orientation="vertical"
-          value={level.value}
+          value={value}
           min={0}
           max={100}
           step={1}
@@ -123,9 +139,7 @@ export function LevelControl({ tile, deviceId, commands }: LargeProps): ReactNod
         />
       }
     >
-      {actionsOf(tile).map((action, at) => (
-        <ActionPad key={at} action={action} tile={tile} commands={commands} />
-      ))}
+      <TilePads tile={tile} commands={commands} />
       {colours.length > 0 && <ColourMenu colours={colours} commands={commands} />}
     </BarRow>
   )
@@ -140,6 +154,7 @@ export function PositionControl({ tile, commands }: LargeProps): ReactNode {
   if (!position) return null
   return (
     <BarRow
+      buttons={padCount(tile)}
       bar={
         <ValueBar
           ariaLabel={label}
@@ -154,7 +169,8 @@ export function PositionControl({ tile, commands }: LargeProps): ReactNode {
           fillClassName={NEUTRAL}
           disabled={!commands.connected}
           // A garage, a gate and a motorised door move by their buttons only, which ask first.
-          readOnly={!movesByNumber(tile)}
+          // So does what this person may only look at.
+          readOnly={!movesByNumber(tile) || pressesOf(tile).length === 0}
           onCommit={(value) =>
             commands.ask({
               command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.position },
@@ -165,15 +181,8 @@ export function PositionControl({ tile, commands }: LargeProps): ReactNode {
         />
       }
     >
-      {actionsOf(tile).map((action, at) => (
-        <ActionPad
-          key={at}
-          action={action}
-          // Up and down are directions: neither is the state.
-          tile={{ ...tile, lit: false }}
-          commands={commands}
-        />
-      ))}
+      {/* Up and down are directions: neither is the state. */}
+      <TilePads tile={{ ...tile, lit: false }} commands={commands} />
     </BarRow>
   )
 }
@@ -189,7 +198,8 @@ export function SpeedControl({ tile, deviceId, commands }: LargeProps): ReactNod
   const percent = usePercent()
   const { t } = useTranslation()
   const detail = useLargeDetail(tile, deviceId)
-  const speed = secondaryOf(tile, 'speed') ?? stepperOf(tile, 'speed')
+  const speed = stepperOf(tile, 'speed')
+  const value = (secondaryOf(tile, 'speed') ?? speed)?.value ?? null
   const slider = detail.find('slider', 'fan.speed')
   const direction = detail.find('picker', 'fan.direction')
   const label = slider?.label.text ?? t('dashboards.large.speed')
@@ -199,11 +209,12 @@ export function SpeedControl({ tile, deviceId, commands }: LargeProps): ReactNod
   const other = direction?.options.find(({ value }) => value !== direction.current)
   return (
     <BarRow
+      buttons={padCount(tile) + (direction && other ? 1 : 0)}
       bar={
         <ValueBar
           ariaLabel={label}
           orientation="vertical"
-          value={speed.value}
+          value={value}
           min={0}
           max={100}
           step={segments === undefined ? (slider?.step ?? 1) : 100 / segments}
@@ -222,9 +233,7 @@ export function SpeedControl({ tile, deviceId, commands }: LargeProps): ReactNod
         />
       }
     >
-      {actionsOf(tile).map((action, at) => (
-        <ActionPad key={at} action={action} tile={tile} commands={commands} />
-      ))}
+      <TilePads tile={tile} commands={commands} />
       {direction && other && (
         <Pad
           icon={direction.current === ahead?.value ? RotateCw : RotateCcw}

@@ -8,7 +8,6 @@ import {
   anchorNow,
   chartKeys,
   groupDeviceSeries,
-  HISTORY_WINDOW_MS,
   HistoryChart,
   type HistoryReads,
   humanizeName,
@@ -19,11 +18,8 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { callFailureOf } from '../data/call-failure'
+import { DAY_MS, readSeries, SERIES_FRESH_MS, useSeriesList } from '../data/use-series'
 import { NotReadLink } from '../widgets/TileCard'
-
-const DAY_MS = HISTORY_WINDOW_MS['24h']
-const MAX_POINTS = 400
-const FRESH_MS = 60_000
 
 const chartsOf = (list: readonly DeviceHistorySeriesInfo[]) =>
   groupDeviceSeries(list, humanizeName).flatMap((section) => section.charts)
@@ -38,27 +34,17 @@ export function DetailHistory({ callerId, deviceId }: DetailHistoryProps): React
   const client = useTrpcClient()
   const to = anchorNow(Date.now(), DAY_MS)
   const window = useMemo(() => ({ from: to - DAY_MS, to }), [to])
-  const list = useQuery({
-    queryKey: ['dashboards', callerId, 'series', deviceId],
-    staleTime: FRESH_MS,
-    queryFn: () => client.deviceHistory.listSeries.query({ deviceId }),
-  })
+  const list = useSeriesList(callerId, deviceId)
   const charts = useMemo(() => chartsOf(list.data ?? []), [list.data])
   const reads = useQuery({
     queryKey: ['dashboards', callerId, 'history', deviceId, chartKeys(charts), to],
     enabled: charts.length > 0,
-    staleTime: FRESH_MS,
+    staleTime: SERIES_FRESH_MS,
     placeholderData: (before) => before,
     queryFn: async (): Promise<HistoryReads> => {
       const read = async (key: string): Promise<readonly [string, DeviceHistoryQueryManyEntry]> => {
         try {
-          const result = await client.deviceHistory.query.query({
-            deviceId,
-            key,
-            ...window,
-            resolution: 'auto',
-            maxPoints: MAX_POINTS,
-          })
+          const result = await readSeries(client, { deviceId, key, window })
           return [key, { ok: true, result }]
         } catch {
           // One series that fails does not hide the others.
