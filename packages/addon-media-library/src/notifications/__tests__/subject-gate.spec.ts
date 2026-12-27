@@ -79,7 +79,7 @@ async function setUp(): Promise<void> {
     follows: {
       followedSubject: async () => MOVIE_SUBJECT,
       listFollowed: async () => [],
-      releases: async () => [],
+      heldCalendar: async () => ({ releases: async () => [] }),
       copiesOf: async () => [],
     },
     loadPoster: async () => null,

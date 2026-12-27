@@ -28,7 +28,7 @@ import {
   type TimedSummarySendOutcome,
 } from '@dominevo/types'
 import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
-import type { FollowService, SeesTitle } from '../../follow-service.js'
+import type { FollowService, HeldCalendar, SeesTitle } from '../../follow-service.js'
 import type { MediaPerson } from '../people.js'
 import { titleKeyOf } from '../title-key.js'
 import { type ReleaseConfig, sendTimeOf } from './record-kinds.js'
@@ -68,7 +68,7 @@ type Delivery = TimedSummaryDelivery<ReleaseRule, ReleaseConfig, ReleaseMessage>
 
 export interface ReleaseProducerDeps {
   readonly store: Pick<ReleaseRuleStore, 'list' | 'get' | 'note'>
-  readonly follows: Pick<FollowService, 'releases'>
+  readonly follows: Pick<FollowService, 'heldCalendar'>
   /** What that person may see. A throw: could not be read. */
   readonly seesOf: (userId: string) => Promise<SeesTitle>
   /** The titles that person is never told about, by `titleKeyOf`. A throw: could not be read. */
@@ -104,6 +104,7 @@ function accessOf(person: MediaPerson | undefined): TimedSummaryAccess {
 
 export class ReleaseProducer {
   private timer: ReturnType<typeof setInterval> | null = null
+  private calendar: Promise<HeldCalendar> | null = null
   private readonly engine: TimedSummaryEngine<
     ReleaseRule,
     ReleaseConfig,
@@ -147,8 +148,19 @@ export class ReleaseProducer {
 
   /** One pass over every rule. Never overlaps itself, never throws. */
   async tick(): Promise<void> {
-    await this.engine.tick()
+    this.calendar = null
+    try {
+      await this.engine.tick()
+    } finally {
+      this.calendar = null
+    }
     await this.deps.posters.tidy()
+  }
+
+  /** One read for everybody who is due in the same pass; a failed one is asked again on the next. */
+  private calendarOfPass(): Promise<HeldCalendar> {
+    this.calendar ??= this.deps.follows.heldCalendar()
+    return this.calendar
   }
 
   private async build(input: BuildInput): Promise<TimedSummaryContent<ReleaseMessage>> {
@@ -165,7 +177,7 @@ export class ReleaseProducer {
     }
     const sees = await this.deps.seesOf(rule.ownerUserId)
     const stopped = new Set(await this.deps.stoppedBy(rule.ownerUserId))
-    const releases = await this.deps.follows.releases(range, sees)
+    const releases = await (await this.calendarOfPass()).releases(range, sees)
     const wanted = releases.filter(
       ({ title }) => !stopped.has(titleKeyOf(title.kind, title.tmdbId)),
     )

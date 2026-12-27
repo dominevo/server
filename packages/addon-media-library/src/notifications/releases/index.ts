@@ -23,7 +23,7 @@ const POSTER_OWNER_KIND = 'release-poster'
 export interface ReleaseNotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
   readonly store: Pick<LibraryStore, 'titleRuleFor' | 'accessVersion'>
-  readonly follows: Pick<FollowService, 'releases' | 'copiesOf'>
+  readonly follows: Pick<FollowService, 'heldCalendar' | 'copiesOf'>
   /** The titles that person is never told about. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
   readonly posters: Omit<PosterDeps, 'ownerKind'>

@@ -47,6 +47,8 @@ export interface ReleaseWorld {
   readonly log: ReturnType<typeof recordingLogger>
   readonly said: (what: string) => number
   readonly follows: FollowService
+  /** How often each collection of the library was read. */
+  readonly reads: Map<string, number>
   readonly made: () => MediaNotifications
   readonly tickAt: (ms: number) => Promise<void>
   readonly movie: (tmdbId: number, title: string, day: string) => Promise<void>
@@ -79,8 +81,15 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
   const unused = (): never => {
     throw new Error('not used here')
   }
+  const reads = new Map<string, number>()
   const follows = new FollowService({
-    db: real.db,
+    db: {
+      ...real.db,
+      query: (collection, ...rest) => {
+        reads.set(collection, (reads.get(collection) ?? 0) + 1)
+        return real.db.query(collection, ...rest)
+      },
+    },
     logger: log,
     now: () => world.now,
     tmdb: async () => null,
@@ -109,9 +118,9 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       follows: {
         followedSubject: unused,
         listFollowed: (sees) => follows.listFollowed(sees),
-        releases: async (range, sees) => {
+        heldCalendar: async () => {
           world.beforeCalendar()
-          return follows.releases(range, sees)
+          return follows.heldCalendar()
         },
         copiesOf: (refs) => follows.copiesOf(refs),
       },
@@ -187,6 +196,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       log.lines.filter(({ message, meta }) => `${message} ${JSON.stringify(meta)}`.includes(what))
         .length,
     follows,
+    reads,
     /** The hub after a restart: the same rows, a new engine. */
     made: () => {
       made = wire()

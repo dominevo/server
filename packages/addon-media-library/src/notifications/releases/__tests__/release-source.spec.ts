@@ -128,6 +128,31 @@ describe('the words', () => {
     expect(body).toMatch(/e altre 3$/)
   })
 
+  it.each([
+    ['en', 'and one more'],
+    ['it', "e un'altra"],
+  ] as const)('one release left out is said in the singular (%s)', (locale, end) => {
+    const many = Array.from({ length: RELEASE_LINES_MAX + 1 }, (_, i) => film(i))
+    const { body } = releaseWords(locale, 'tomorrow', groupReleases(many))
+    expect(body.split('\n').at(-1)).toBe(end)
+  })
+
+  it('a long title is never cut inside a character', () => {
+    const title = `${'x'.repeat(78)}\u{1F468}\u200D\u{1F469}\u200D\u{1F467} and more`
+    const release: FollowRelease = {
+      ...film(1),
+      entry: {
+        kind: 'movie',
+        followId: 'f1',
+        title,
+        year: null,
+        releaseDate: '2026-06-08',
+      },
+    }
+    const words = releaseWords('en', 'tomorrow', groupReleases([release]))
+    expect(words.title).toBe(`Tomorrow: ${'x'.repeat(78)}…`)
+  })
+
   it('a very long title keeps the message inside the limits of the send door', () => {
     const long = [film(1), film(2)].map(
       (release): FollowRelease => ({

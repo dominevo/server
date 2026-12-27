@@ -129,6 +129,14 @@ describe('the releases of the week', () => {
     expect(w.raised).toHaveLength(1)
   })
 
+  it('a late one leaves out the days that are over', async () => {
+    await w.movie(1, 'Out Already', '2026-06-08')
+    await w.movie(2, 'Still To Come', '2026-06-09')
+    await w.save('week', 'ann')
+    await w.tickAt(W0 + 30 * HOUR)
+    expect(w.raised.map((r) => r.title)).toEqual(['Next 7 days: Still To Come'])
+  })
+
   it('beside the other kind it is a second message, never one per title', async () => {
     for (const id of [1, 2, 3, 4]) await w.movie(id, `Film ${String(id)}`, '2026-06-08')
     await w.save('week', 'ann')
@@ -138,6 +146,41 @@ describe('the releases of the week', () => {
       'Next 7 days: 4 releases',
       'Tomorrow: 4 releases',
     ])
+  })
+})
+
+describe('a pass with several people', () => {
+  const readsOf = async (people: readonly string[]) => {
+    w.accounts = people.map((id) => account(id))
+    w.phones = people.map((id) => ({ id: `${id}-phone`, owner: id }))
+    for (const id of people) await w.save('tomorrow', id)
+    w.reads.clear()
+    await w.tickAt(W0 + MIN)
+    expect(w.raised).toHaveLength(people.length)
+    return Object.fromEntries(w.reads)
+  }
+
+  it('reads the follow list and the episodes once, however many people are due', async () => {
+    const fill = async () => {
+      await w.episodes(1, 'North Harbour', { '2x4': '2026-06-08' })
+      await w.episodes(2, 'Late Ferry', { '1x1': '2026-06-08' })
+    }
+    await fill()
+    const forOne = await readsOf(['ann'])
+    w.close()
+    w = await releaseWorld()
+    await fill()
+    expect(await readsOf(['ann', 'ben', 'cleo', 'dan'])).toEqual(forOne)
+  })
+
+  it('reads them again on the next pass', async () => {
+    await w.movie(1, 'A Film', '2026-06-08')
+    await w.movie(2, 'A Later Film', '2026-06-09')
+    await w.save('tomorrow', 'ann')
+    await w.tickAt(W0 + MIN)
+    await w.movie(3, 'A New Film', '2026-06-09')
+    await w.tickAt(W0 + DAY + MIN)
+    expect(w.raised.at(-1)?.title).toBe('Tomorrow: A Later Film and A New Film')
   })
 })
 
@@ -310,6 +353,22 @@ describe('the poster', () => {
     await w.movie(2, 'B Film', '2026-06-08')
     await w.tickAt(W0 + MIN)
     expect(w.raised.map((r) => r.media)).toEqual([undefined])
+  })
+
+  it('is of the title the words are about, also when a later try is about another one', async () => {
+    w.loadPoster = async () => poster
+    w.answer = () => ({ recipient: 0, status: 'failed', error: 'busy' })
+    await w.tickAt(W0 + MIN)
+    await w.movie(1, 'A Film', '2026-07-01')
+    await w.movie(2, 'Another Film', '2026-06-08')
+    await w.holds('m2', 'movie', 2)
+    w.answer = () => QUEUED
+    await w.tickAt(W0 + 10 * MIN)
+    expect(w.raised.map((r) => [r.title, r.media?.[0]?.artifactId])).toEqual([
+      ['Tomorrow: A Film', 'art-1'],
+      ['Tomorrow: Another Film', 'art-2'],
+    ])
+    expect([...w.kept.values()]).toEqual([['art-2']])
   })
 
   it('that fails, or that the centre refuses, costs the picture and not the message', async () => {

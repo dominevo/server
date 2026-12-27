@@ -18,7 +18,7 @@ const READ_PAGE = 200
 export const RELEASE_POSTER_WAIT_MS = 15_000
 
 export interface ReleasePosterWish {
-  /** The rule and its window: the same wish has the same poster at every try. */
+  /** The rule and its window: with the same subject too, every try has the same poster. */
   readonly id: string
   readonly ownerUserId: string
   readonly subjectId: string
@@ -68,7 +68,10 @@ export class ReleasePosters {
   private async file(wish: ReleasePosterWish): ReturnType<ReadyPosters['file']> {
     const { rows, files, now } = this.deps
     const { id, ownerUserId, subjectId, libraryItemId } = wish
-    const kept = ((await rows.get(id))?.data.posters ?? []).filter(({ committed }) => committed)
+    const row = (await rows.get(id))?.data
+    // A later try may be about another title: the poster of the first one is not its picture.
+    const stored = row?.subjectId === subjectId ? row.posters : []
+    const kept = stored.filter(({ committed }) => committed)
     const [held] = kept
     if (held !== undefined) return { id: held.artifactId }
     return files.file(id, libraryItemId, [ownerUserId], kept, async (poster) => {

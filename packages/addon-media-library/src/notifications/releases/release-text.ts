@@ -2,7 +2,7 @@
  * What a release notification says, with no I/O. Several episodes of one series on one day are one
  * release. Only a season and episode numbers are said of an episode: its own name may tell the plot.
  */
-import type { Locale } from '@dominevo/types'
+import { cutWithEllipsis, type Locale } from '@dominevo/types'
 import type { FollowRelease, TitleRef } from '../../follow-service.js'
 import { runsOf } from '../ready-message.js'
 import { notifyCountText, notifyText } from '../texts.js'
@@ -62,7 +62,7 @@ export function groupReleases(releases: readonly FollowRelease[]): readonly Rele
 }
 
 function cut(text: string): string {
-  return text.length <= TITLE_MAX ? text : `${text.slice(0, TITLE_MAX - 1).trimEnd()}…`
+  return cutWithEllipsis(text, TITLE_MAX)
 }
 
 function episodesText(locale: Locale, episodes: readonly Episode[]): string {
@@ -116,6 +116,6 @@ export function releaseWords(
     return [...(newDay ? [dayHeading(locale, group.day)] : []), lineOf(locale, group)]
   })
   const left = groups.length - shown.length
-  const more = left > 0 ? [notifyText(locale, 'release.more', { count: left })] : []
+  const more = left > 0 ? [notifyCountText(locale, 'release.more', left)] : []
   return { title: titleOf(locale, kind, groups), body: [...lines, ...more].join('\n') }
 }

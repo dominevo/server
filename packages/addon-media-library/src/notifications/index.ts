@@ -43,7 +43,7 @@ export interface NotificationsDeps {
   >
   readonly follows: Pick<
     FollowService,
-    'followedSubject' | 'listFollowed' | 'releases' | 'copiesOf'
+    'followedSubject' | 'listFollowed' | 'heldCalendar' | 'copiesOf'
   >
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined

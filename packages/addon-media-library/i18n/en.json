@@ -148,7 +148,8 @@
   "mediaLibrary.notify.release.count.other": "{count} releases",
   "mediaLibrary.notify.release.severalEpisodes": "{title}, {count} episodes",
   "mediaLibrary.notify.release.movie": "Movie",
-  "mediaLibrary.notify.release.more": "and {count} more",
+  "mediaLibrary.notify.release.more.one": "and one more",
+  "mediaLibrary.notify.release.more.other": "and {count} more",
   "mediaLibrary.notify.release.everyDay": "Every day at {time}",
   "mediaLibrary.notify.release.someDays": "{days} at {time}",
   "mediaLibrary.notify.release.cannotTest": "This notification cannot be tested: it is sent at the time you chose."

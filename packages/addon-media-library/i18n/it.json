@@ -148,7 +148,8 @@
   "mediaLibrary.notify.release.count.other": "{count} uscite",
   "mediaLibrary.notify.release.severalEpisodes": "{title}, {count} episodi",
   "mediaLibrary.notify.release.movie": "Film",
-  "mediaLibrary.notify.release.more": "e altre {count}",
+  "mediaLibrary.notify.release.more.one": "e un'altra",
+  "mediaLibrary.notify.release.more.other": "e altre {count}",
   "mediaLibrary.notify.release.everyDay": "Ogni giorno alle {time}",
   "mediaLibrary.notify.release.someDays": "{days} alle {time}",
   "mediaLibrary.notify.release.cannotTest": "Questo avviso non si può provare: parte all'ora che hai scelto."

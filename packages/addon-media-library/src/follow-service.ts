@@ -197,6 +197,12 @@ export interface FollowRelease {
   readonly libraryItemId: string | null
 }
 
+/** The follow list and its dates as they were at one moment. */
+export interface HeldCalendar {
+  /** What airs or comes out on the days of `range` among what `sees` lets through, soonest first. */
+  readonly releases: (range: DayRange, sees?: SeesTitle) => Promise<readonly FollowRelease[]>
+}
+
 /** What finds the library items of a title. */
 type TitleRow = Pick<FollowedRow, 'id' | 'tmdbId' | 'kind'>
 
@@ -816,52 +822,80 @@ export class FollowService {
   }
 
   /** What airs or comes out on the days of `range`, soonest first: the one read of the calendar. */
-  async releases(range: DayRange, sees?: SeesTitle): Promise<FollowRelease[]> {
-    const within = (date: string | null): date is string =>
-      date !== null && date >= range.from && date <= range.to
-    const out: FollowRelease[] = []
+  async releases(range: DayRange, sees?: SeesTitle): Promise<readonly FollowRelease[]> {
+    return (await this.heldCalendar()).releases(range, sees)
+  }
+
+  /**
+   * The follow list and every date of it, read once and cut for as many people and days as are asked.
+   * It is what was held at this moment: ask again for newer dates.
+   */
+  async heldCalendar(): Promise<HeldCalendar> {
     const follows = await this.followRows()
     const titles = await this.titlesOf(follows)
-    const shown = shownRows(follows, titles, sees)
-    for (const movie of movieEntries(shown.filter(isMovie), titles))
-      if (within(movie.releaseDate))
-        out.push({
-          entry: {
-            kind: 'movie',
-            followId: movie.id,
-            title: movie.title,
-            year: movie.year,
-            releaseDate: movie.releaseDate,
-            hasFile: movie.hasFile,
-          },
-          title: { kind: 'movie', tmdbId: movie.tmdbId, followId: movie.id },
-          libraryItemId: movie.libraryItemId,
-        })
-    for (const follow of shown.filter((row) => !isMovie(row))) {
-      const catalog = await this.catalogRows(follow.id)
-      const due = catalog.filter((row) => isWantedSeason(row, follow) && within(row.airDate))
-      if (due.length === 0) continue
-      const library = libraryIn(titles, follow)
-      const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
-      for (const row of due) {
-        if (row.airDate === null) continue
-        out.push({
-          entry: {
-            kind: 'series',
-            followId: follow.id,
-            seriesTitle: follow.title,
-            season: row.season,
-            episode: row.episode,
-            title: row.title,
-            airDate: row.airDate,
-            hasFile: onDisk.has(episodeKey(row.season, row.episode)),
-          },
-          title: { kind: 'series', tmdbId: follow.tmdbId, followId: follow.id },
-          libraryItemId: library?.id ?? null,
-        })
-      }
+    const catalogs = new Map<string, FollowedEpisodeRow[]>()
+    for (const row of await this.catalogRows()) {
+      const held = catalogs.get(row.followId)
+      if (held === undefined) catalogs.set(row.followId, [row])
+      else held.push(row)
     }
-    return out.toSorted((a, b) => byDate(a.entry, b.entry))
+    const onDisk = new Map<string, Promise<ReadonlySet<string>>>()
+    const onDiskOf = (follow: FollowedRow): Promise<ReadonlySet<string>> => {
+      const read =
+        onDisk.get(follow.id) ??
+        this.libraryEpisodes(libraryIn(titles, follow)).then((held) =>
+          this.filedEpisodes(held, catalogs.get(follow.id) ?? []),
+        )
+      onDisk.set(follow.id, read)
+      return read
+    }
+    return {
+      releases: async (range, sees) => {
+        const within = (date: string | null): date is string =>
+          date !== null && date >= range.from && date <= range.to
+        const out: FollowRelease[] = []
+        const shown = shownRows(follows, titles, sees)
+        for (const movie of movieEntries(shown.filter(isMovie), titles))
+          if (within(movie.releaseDate))
+            out.push({
+              entry: {
+                kind: 'movie',
+                followId: movie.id,
+                title: movie.title,
+                year: movie.year,
+                releaseDate: movie.releaseDate,
+                hasFile: movie.hasFile,
+              },
+              title: { kind: 'movie', tmdbId: movie.tmdbId, followId: movie.id },
+              libraryItemId: movie.libraryItemId,
+            })
+        for (const follow of shown.filter((row) => !isMovie(row))) {
+          const due = (catalogs.get(follow.id) ?? []).filter(
+            (row) => isWantedSeason(row, follow) && within(row.airDate),
+          )
+          if (due.length === 0) continue
+          const filed = await onDiskOf(follow)
+          for (const row of due) {
+            if (row.airDate === null) continue
+            out.push({
+              entry: {
+                kind: 'series',
+                followId: follow.id,
+                seriesTitle: follow.title,
+                season: row.season,
+                episode: row.episode,
+                title: row.title,
+                airDate: row.airDate,
+                hasFile: filed.has(episodeKey(row.season, row.episode)),
+              },
+              title: { kind: 'series', tmdbId: follow.tmdbId, followId: follow.id },
+              libraryItemId: libraryIn(titles, follow)?.id ?? null,
+            })
+          }
+        }
+        return out.toSorted((a, b) => byDate(a.entry, b.entry))
+      },
+    }
   }
 
   /**
