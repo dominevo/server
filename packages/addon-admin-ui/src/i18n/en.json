@@ -16897,7 +16897,8 @@
       "day": "Last 24 hours, {{span}}",
       "dayOf": "{{word}} in 24 hours, {{span}}",
       "span": "{{low}} to {{high}}",
-      "nothing": "Nothing recorded in the last 24 hours"
+      "nothing": "Nothing recorded in the last 24 hours",
+      "lineOf": "Chart: {{word}}"
     },
     "weather": {
       "rainFrom": "rain from {{time}}",
@@ -16906,7 +16907,6 @@
       "snowNow": "snow now",
       "rainUntil": "rain until {{time}}",
       "snowUntil": "snow until {{time}}",
-      "old": "Forecast from {{hours}} hours ago",
       "noHours": "This source gives no hours.",
       "denied": "Your role does not have the weather.",
       "homeNotSet": "The position of the home is not set.",
@@ -16920,7 +16920,10 @@
       "placeHelp": "A place of your own stays yours: anyone else who opens this dashboard sees neither its name nor its weather.",
       "placesUnread": "The places could not be read.",
       "notSeen": "A place you cannot see",
-      "kept": "The place already chosen"
+      "kept": "The place already chosen",
+      "hoursOver": "The hours of this forecast are over.",
+      "old_one": "Forecast from {{count}} hour ago",
+      "old_other": "Forecast from {{count}} hours ago"
     },
     "energy": {
       "produced": "{{kwh}} kWh produced today",

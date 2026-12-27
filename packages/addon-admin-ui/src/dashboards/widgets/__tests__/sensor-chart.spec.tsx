@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { widget } from '../../__fixtures__/documents'
 import { forbidden, personClient } from '../../__fixtures__/person-client'
-import { reading } from '../../__fixtures__/tiles'
+import { reading, text, tile as tileOf } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { WidgetFields } from '../../edit/WidgetFields'
 import { WidgetCell } from '../WidgetCell'
@@ -25,7 +25,7 @@ vi.mock('../../../contexts/auth-context', () => ({
 }))
 
 const SERIES = {
-  key: 'temperature',
+  key: 'cap:temperature-sensor.temperature',
   scope: '',
   kind: 'gauge',
   unit: '°C',
@@ -33,13 +33,15 @@ const SERIES = {
   displayName: 'Temperature',
   source: 'cap',
 }
+/** By its key it comes before every reading of a sensor. */
+const BATTERY = { ...SERIES, key: 'cap:battery.level', unit: '%', displayName: 'Battery level' }
 const BATHROOM = reading(101, 'temperature', 'Bathroom', '21°')
 const nothing = (): void => undefined
 
-function draw(config = {}, size = { w: 4, h: 2 }, tile = BATHROOM) {
+function draw(config = {}, size = { w: 4, h: 2 }, tile = BATHROOM, stale = false) {
   const page: PageTiles = {
     tileOf: () => ({ status: 'ok', tile }),
-    stale: false,
+    stale,
     connected: true,
     reload: nothing,
     replace: nothing,
@@ -87,7 +89,7 @@ afterEach(() => {
 it('draws the day', async () => {
   draw()
   expect(await screen.findByRole('img', { name: /Bathroom/ })).toBeTruthy()
-  expect(hub.query.mock.calls[0]?.[0]).toMatchObject({ deviceId: 101, key: 'temperature' })
+  expect(hub.query.mock.calls[0]?.[0]).toMatchObject({ deviceId: 101, key: SERIES.key })
 })
 
 it('tells what is refused, what failed and what is not kept apart', async () => {
@@ -182,13 +184,81 @@ it('does not write a number for a value nobody knows', async () => {
   expect(await screen.findByRole('img', { name: /Bathroom/ })).toBeTruthy()
 })
 
+it('of a sensor with a battery draws the reading its value is of', async () => {
+  hub.listSeries.mockResolvedValue([BATTERY, SERIES])
+  kept([[9, 18.5]])
+  draw({}, { w: 4, h: 2 }, { ...BATHROOM, value: text('21.4 °C') })
+  expect(await screen.findByText('Last 24 hours, 18.5° to 21.4°')).toBeTruthy()
+  expect(hub.query.mock.calls.map(([asked]) => asked.key)).toEqual([SERIES.key])
+})
+
+it('names another reading, and gives no range of it beside the value', async () => {
+  hub.listSeries.mockResolvedValue([BATTERY])
+  kept([
+    [2, 80],
+    [9, 90],
+  ])
+  draw()
+  expect(await screen.findByText('Chart: Battery')).toBeTruthy()
+  expect(screen.getByText('21°')).toBeTruthy()
+  expect(screen.queryByText(/80|90/)).toBeNull()
+  cleanup()
+  draw({}, TWO_WIDE)
+  expect(await screen.findByText('Chart: Battery')).toBeTruthy()
+  cleanup()
+  // In one row the value would stand on the line of the battery.
+  draw({}, { w: 4, h: 1 })
+  expect(await screen.findByText('Chart: Battery')).toBeTruthy()
+  expect(screen.queryByText('21°')).toBeNull()
+})
+
+it('does not take a value somebody chose for the reading of the sensor', async () => {
+  draw({}, { w: 4, h: 2 }, { ...BATHROOM, value: text('58 %') })
+  expect(await screen.findByText('Chart: Temperature')).toBeTruthy()
+  expect(screen.getByText('58 %')).toBeTruthy()
+})
+
+it('counts the value of now in the range, unless it is an old one', async () => {
+  kept([
+    [2, 18.5],
+    [9, 20],
+  ])
+  draw()
+  expect(await screen.findByText('Last 24 hours, 18.5° to 21°')).toBeTruthy()
+  cleanup()
+  draw({}, { w: 4, h: 2 }, BATHROOM, true)
+  expect(await screen.findByText('Last 24 hours, 18.5° to 20°')).toBeTruthy()
+})
+
+it.each([
+  { w: 4, h: 2 },
+  { w: 6, h: 2 },
+  TWO_WIDE,
+])('says the state of a door in %o, as its tile does', async (size) => {
+  hub.listSeries.mockResolvedValue([])
+  const door = tileOf(101, {
+    kind: 'sensor-binary',
+    role: 'contact',
+    state: 'closed',
+    name: 'Door',
+    stateText: text('Closed'),
+  })
+  draw({}, size, door)
+  expect(screen.getByText('Closed')).toBeTruthy()
+  expect(screen.queryByText('State unknown')).toBeNull()
+  expect(await screen.findByText('No history is kept for this reading.')).toBeTruthy()
+  cleanup()
+  draw({}, size, { ...door, state: 'unknown' })
+  expect(screen.getByText('State unknown')).toBeTruthy()
+})
+
 it('asks again when it is pressed after a failure', async () => {
   hub.query.mockRejectedValue(new Error('no answer'))
   draw()
   const again = await screen.findByRole('button', { name: 'Retry' })
-  kept([[9, 22]])
+  kept([[9, 21]])
   fireEvent.click(again)
-  expect(await screen.findByText('Last 24 hours, 22°')).toBeTruthy()
+  expect(await screen.findByText('Last 24 hours, 21°')).toBeTruthy()
 })
 
 it('its reading is chosen by whoever sees the device', async () => {

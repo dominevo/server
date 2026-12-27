@@ -1,6 +1,8 @@
 /** What the hub answers to the large readings, for the specs and the screenshots. Invented. */
 import type {
+  CapLinksRead,
   EnergySystemStatus,
+  HeatPumpStatus,
   WeatherCondition,
   WeatherForecastAnswer,
   WeatherHour,
@@ -127,5 +129,33 @@ export const ENERGY_STATUS: EnergySystemStatus = {
     dischargedTodayKwh: 2,
     healthPct: null,
   },
+  lastFetchedAt: 1,
+}
+
+type CapLink = Extract<CapLinksRead, { readonly status: 'ok' }>['links'][number]
+
+/** The heat pump of the house is another device. */
+export const HEAT_PUMP_LINK: CapLink = {
+  linkId: 'heat-pump',
+  cap: 'energy-system',
+  slot: 'heatPump',
+  mode: 'reference',
+  source: { deviceId: 205, cap: 'heat-pump-status' },
+  state: 'linked',
+}
+
+export const HEAT_PUMP_STATUS: HeatPumpStatus = {
+  circuits: [],
+  system: { silent: null, away: null, additionalHeater: null, holiday: null },
+  power: { thermalW: 2400, electricalW: 640, compressorPct: null },
+  temperatures: { supply: null, return: null, outdoor: null },
+  energy: { thermalKwh: null, electricalKwh: null },
+  waterPressureBar: null,
+  starts: null,
+  workingTime: null,
+  heatDemand: null,
+  heatSourceType: null,
+  compressorRunning: null,
+  hourAverage: null,
   lastFetchedAt: 1,
 }

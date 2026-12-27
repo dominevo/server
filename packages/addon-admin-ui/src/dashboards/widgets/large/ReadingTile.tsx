@@ -4,12 +4,14 @@ import type { DashboardWidgetLook } from '@dominevo/types/client'
 import { cn, parseCapKey } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageTilesContext } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
 import { DayLine } from '../DayLine'
 import { TileFrame } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
 import { withUnit } from '../tenths'
-import { type DaySeries, useDaySeries } from '../use-day-series'
+import { readingOfTile } from '../tile-reading'
+import { type DayRange, type DaySeries, useDaySeries } from '../use-day-series'
 import { useElementSize } from '../use-element-size'
 import { fieldWord } from '../vocab-words'
 import { BigValue } from './BigValue'
@@ -24,7 +26,7 @@ export const isLargeReading = ({ w, h }: GridSize): boolean => w >= 2 && h >= 2
 export interface ReadingTileProps {
   readonly tile: DeviceTile
   readonly deviceId: number
-  /** The reading chosen for it; without one, the main one of the device. */
+  /** The reading chosen for it; without one, the one the tile shows. */
   readonly seriesKey: string | undefined
   readonly name: string
   readonly look: DashboardWidgetLook | undefined
@@ -36,17 +38,21 @@ export interface ReadingTileProps {
 type SeriesInfo = Extract<DaySeries, { readonly status: 'ok' }>['info']
 
 /** "Humidity", in the language of the person where the vocabulary has the word. */
-function wordOf({ key, displayName }: SeriesInfo, language: string): string {
+export function wordOf({ key, displayName }: SeriesInfo, language: string): string {
   const field = parseCapKey(key)
   return (field && fieldWord(field.cap, field.field, language)) ?? displayName
 }
 
+const withValue = ({ low, high }: DayRange, value: number | null): DayRange =>
+  value === null ? { low, high } : { low: Math.min(low, value), high: Math.max(high, value) }
+
 /** "Last 24 hours, 18.5° to 22°": a chosen reading says which one it is. */
-function useDayText(): (series: DaySeries, isChosen: boolean) => string {
+function useDayText(): (series: DaySeries, isChosen: boolean, present: number | null) => string {
   const { t, i18n } = useTranslation()
-  return (series, isChosen) => {
+  return (series, isChosen, present) => {
     if (series.status !== 'ok') return ''
-    const { range, unit, info } = series
+    const { unit, info } = series
+    const range = series.range && withValue(series.range, present)
     const word = isChosen ? wordOf(info, i18n.language) : null
     if (range === null) return word ?? t('dashboards.reading.nothing')
     const [low, high] = [range.low, range.high].map((one) => withUnit(one, unit, i18n.language))
@@ -60,7 +66,9 @@ function useDayText(): (series: DaySeries, isChosen: boolean) => string {
 export function ReadingTile(props: ReadingTileProps): ReactNode {
   const { tile, deviceId, seriesKey, name, look, now, size } = props
   const { t, i18n } = useTranslation()
-  const series = useDaySeries(deviceId, seriesKey)
+  const { stale } = usePageTilesContext()
+  const shown = readingOfTile(tile)
+  const series = useDaySeries(deviceId, seriesKey, shown?.key ?? null)
   const { ref, size: room } = useElementSize<HTMLDivElement>()
   const dayText = useDayText()
   const isChosen = seriesKey !== undefined
@@ -69,13 +77,17 @@ export function ReadingTile(props: ReadingTileProps): ReactNode {
   const unknown = !isChosen && now === null
   const own = series.status === 'ok' ? withUnit(series.last, series.unit, i18n.language) : null
   const value = isChosen ? own : (now ?? '—')
+  const word = series.status === 'ok' ? wordOf(series.info, i18n.language) : ''
+  // The line is of another reading than the value: it says which, and no range that is not of it.
+  const isOther = !isChosen && series.status === 'ok' && series.info.key !== shown?.key
+  const present = !isChosen && !stale ? (shown?.value ?? null) : null
   const line = unknown
     ? t('dashboards.tile.unknown')
-    : wide
-      ? dayText(series, isChosen)
-      : series.status === 'ok'
-        ? wordOf(series.info, i18n.language)
-        : ''
+    : isOther
+      ? t('dashboards.reading.lineOf', { word })
+      : wide
+        ? dayText(series, isChosen, present)
+        : word
   return (
     <TileFrame
       look={unknown ? 'unknown' : isLit(tile) ? 'lit' : 'plain'}

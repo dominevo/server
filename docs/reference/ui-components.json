@@ -9549,6 +9549,13 @@
       ]
     },
     {
+      "name": "ENERGY_HEAT_PUMP_LINK",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
+      "summary": "The energy-system link the heat pump fills (`energy-system.cap.ts`, `customize.links`)."
+    },
+    {
       "name": "ENERGY_NODE_SLOT",
       "kind": "constant",
       "area": "composites",
@@ -11899,6 +11906,13 @@
           "doc": ""
         }
       ]
+    },
+    {
+      "name": "heatPumpLinkOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
+      "summary": "The heat pump link in what `core-blocks.getCapLinks` answered; `undefined` = it did not."
     },
     {
       "name": "heatPumpStateLabel",

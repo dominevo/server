@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The rule that finds the heat pump an energy system is linked to is shared with the dashboards.
+
 ## [0.1.124] - 2026-12-27
 
 ### Changed

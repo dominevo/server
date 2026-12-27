@@ -1,6 +1,16 @@
 /** The last 24 hours of one reading of a device, from the history the hub keeps. */
-import type { DeviceHistoryQueryResult, DeviceHistorySeriesInfo } from '@dominevo/types'
-import { alignSeries, anchorNow, linePoints, useTrpcClient } from '@dominevo/ui-library'
+import {
+  type DeviceHistoryQueryResult,
+  type DeviceHistorySeriesInfo,
+  pickPrimarySeriesKey,
+} from '@dominevo/types'
+import {
+  alignSeries,
+  anchorNow,
+  linePoints,
+  parseCapKey,
+  useTrpcClient,
+} from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useAuth } from '../../contexts/auth-context'
@@ -65,22 +75,36 @@ export function dayOf(
   }
 }
 
-/** The reading asked for, else the first number the device keeps. */
-function chosen(
+/**
+ * The reading asked for; else the one the device shows, else the one its card would trend, else the
+ * first number it keeps.
+ */
+export function chosenSeries(
   list: readonly DeviceHistorySeriesInfo[],
   key: string | undefined,
+  shownKey: string | null,
 ): DeviceHistorySeriesInfo | undefined {
   const own = list.filter((series) => series.scope === '')
-  return key === undefined
-    ? own.find((series) => series.kind === 'gauge')
-    : own.find((series) => series.key === key)
+  if (key !== undefined) return own.find((series) => series.key === key)
+  const gauges = own.filter((series) => series.kind === 'gauge')
+  const byKey = (wanted: string | null) => gauges.find((series) => series.key === wanted)
+  const primary = pickPrimarySeriesKey({
+    enabledCaps: [...new Set(gauges.flatMap((one) => parseCapKey(one.key)?.cap ?? []))],
+    hasData: (one) => byKey(one) !== undefined,
+  })
+  return byKey(shownKey) ?? byKey(primary) ?? gauges[0]
 }
 
-export function useDaySeries(deviceId: number, key: string | undefined): DaySeries {
+/** `shownKey`: the reading whose value stands beside the line, when it is known. */
+export function useDaySeries(
+  deviceId: number,
+  key: string | undefined,
+  shownKey: string | null,
+): DaySeries {
   const client = useTrpcClient()
   const callerId = useAuth().user?.id ?? ''
   const list = useSeriesList(callerId, deviceId)
-  const info = list.data ? chosen(list.data, key) : undefined
+  const info = list.data ? chosenSeries(list.data, key, shownKey) : undefined
   const now = useSeenNow(DAY_AGAIN_MS)
   const to = anchorNow(now, DAY_MS)
   const window = useMemo(() => ({ from: to - DAY_MS, to }), [to])

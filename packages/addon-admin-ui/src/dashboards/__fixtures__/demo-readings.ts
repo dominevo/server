@@ -3,7 +3,7 @@ import type { BatteryStatus, DeviceTile, EnergySystemStatus } from '@dominevo/ty
 import type { DashboardContent } from '@dominevo/types/client'
 import { BATTERY_STATUS } from './controls'
 import { at, pos, widget } from './documents'
-import { ENERGY_STATUS } from './readings'
+import { ENERGY_STATUS, HEAT_PUMP_LINK, HEAT_PUMP_STATUS } from './readings'
 import { offline, reading, text, tile } from './tiles'
 
 const device = (deviceId: number, name: string): DeviceTile =>
@@ -35,13 +35,17 @@ export const READING_TILES: readonly DeviceTile[] = [
   },
   reading(179, 'humidity', 'Greenhouse', '61%'),
   offline(180, 'Shed'),
+  { ...device(181, 'Front door'), state: 'closed', stateText: text('Closed') },
+  { ...device(182, 'Cellar door'), state: 'closed', stateText: text('Closed') },
+  device(183, 'Path light'),
 ]
 
 const battery = (over: Partial<BatteryStatus>): object => ({ ...BATTERY_STATUS, ...over })
+/** Its own heat pump is not the one shown: the system is linked to another device. */
 const FULL_SYSTEM: EnergySystemStatus = {
   ...ENERGY_STATUS,
   grid: ENERGY_STATUS.grid && { ...ENERGY_STATUS.grid, powerW: null },
-  heatPump: { powerW: 640, energyKwh: null, todayKwh: 3 },
+  heatPump: { powerW: 900, energyKwh: null, todayKwh: 3 },
 }
 
 /** What only the state of the capability says, by device. */
@@ -52,6 +56,8 @@ export const READING_STATUS: ReadonlyMap<number, object> = new Map<number, objec
   [175, battery({ level: 15, binary: true })],
   [176, battery({ level: null, charging: 'unknown' })],
   [177, FULL_SYSTEM],
+  [183, battery({ level: 64, charging: 'solar' })],
+  [HEAT_PUMP_LINK.source.deviceId ?? 0, HEAT_PUMP_STATUS],
 ])
 
 const chart = (deviceId: number, config = {}) =>
@@ -81,6 +87,10 @@ const MORE = [
   at('sky0gone', 0, 2, 4, 2),
   at('charg180', 0, 4, 2, 2),
   at('chart180', 2, 4, 2, 2),
+  at('chart181', 0, 6, 4, 2),
+  at('chart182', 0, 8, 2, 2),
+  at('charg183', 2, 8, 2, 2),
+  at('sky0past', 0, 10, 4, 2),
 ]
 
 export const DEMO_READINGS: DashboardContent = {
@@ -118,6 +128,10 @@ export const DEMO_READINGS: DashboardContent = {
             weather('gone', { placeId: 'p-gone' }),
             charge(180),
             chart(180),
+            chart(181),
+            chart(182),
+            charge(183),
+            weather('past', { placeId: 'p-own' }),
           ],
         },
       ],

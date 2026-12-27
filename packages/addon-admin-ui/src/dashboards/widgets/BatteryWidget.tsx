@@ -27,13 +27,12 @@ const CAP = 'battery'
 /** The value stands beside the name from this width, or in one row. */
 const BESIDE_NAME = 4
 
-/** What the cell is doing, in a word of the vocabulary; null when there is nothing to say of it. */
-function chargeOf({ charging, chargeState }: BatteryStatus): 'charging' | 'full' | null {
-  if (chargeState === 'full' || chargeState === 'charging') return chargeState
-  // On the mains and stopped: the cell said so itself.
-  if (chargeState === 'idle') return null
-  return charging === 'dc' || charging === 'solar' ? 'charging' : null
-}
+/**
+ * What the cell is doing, in a word of the vocabulary; null when there is nothing to say of it. Only
+ * `chargeState` tells: a device on the mains or on a panel may be full, or not charging.
+ */
+const chargeOf = ({ chargeState }: BatteryStatus): 'charging' | 'full' | null =>
+  chargeState === 'full' || chargeState === 'charging' ? chargeState : null
 
 const BAR_TONES: Readonly<Record<ReturnType<typeof batteryTone>, ProgressTone>> = {
   success: 'success',

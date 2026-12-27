@@ -1,12 +1,27 @@
 /** The energy of the house now: what the sun gives, what the grid, the house and the battery do. */
-import { type DeviceTile, type EnergySystemStatus, EnergySystemStatusSchema } from '@dominevo/types'
+import {
+  type DeviceTile,
+  type EnergySystemStatus,
+  EnergySystemStatusSchema,
+  HeatPumpStatusSchema,
+} from '@dominevo/types'
 import type { DashboardWidgetLook } from '@dominevo/types/client'
-import { CardIcon, cn, energyTodayOf, Skeleton, useTrpcClient } from '@dominevo/ui-library'
+import {
+  CardIcon,
+  cn,
+  energyTodayOf,
+  heatPumpLinkOf,
+  type LinkedHeatPump,
+  linkedHeatPumpOf,
+  Skeleton,
+  useTrpcClient,
+  withLinkedHeatPump,
+} from '@dominevo/ui-library'
 import { CloudOff, Zap } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDeviceStatus } from '../data/use-device-status'
-import type { WidgetRead } from '../data/widget-read'
+import { useWidgetRead, type WidgetRead } from '../data/widget-read'
 import { type EnergyNode, energyNodes } from './energy-nodes'
 import { numberText } from './number-text'
 import { MissingTile, NotReadLink, TileOfDevice, UNKNOWN_ICON } from './TileCard'
@@ -134,6 +149,36 @@ function EnergyTile({ read, tile, name, look }: EnergyTileProps): ReactNode {
   )
 }
 
+const LINK_READ_MS = 5 * 60_000
+/** The hub has just started and does not know its links yet. */
+const LINK_SOON_MS = 10_000
+/** The widget says nothing of the day of the heat pump. */
+const NO_DAY = { thermalKwh: null, electricalKwh: null }
+
+/**
+ * The heat pump of a system that is linked to another device (D1076), read as the energy card reads
+ * it: from that device only, and unknown when it does not answer. Null while no link is known.
+ */
+function useLinkedPump(deviceId: number): LinkedHeatPump | null {
+  const client = useTrpcClient()
+  const links = useWidgetRead({
+    key: ['cap-links', deviceId],
+    everyMs: (last) => (last?.status === 'not-loaded' ? LINK_SOON_MS : LINK_READ_MS),
+    read: () => client.coreBlocks.getCapLinks.query({ deviceId }),
+  })
+  const link = heatPumpLinkOf(links.status === 'ok' ? links.data : undefined)
+  const isLinked = link.status === 'linked'
+  const pump = useDeviceStatus({
+    cap: 'heat-pump-status',
+    deviceId: isLinked ? link.sourceDeviceId : deviceId,
+    read: (input) => client.heatPumpStatus.getStatus.query(input),
+    schema: HeatPumpStatusSchema,
+    enabled: isLinked,
+  })
+  if (!isLinked) return null
+  return linkedHeatPumpOf(pump.status === 'ok' ? (pump.data ?? undefined) : undefined, NO_DAY)
+}
+
 interface EnergyOfProps extends Omit<EnergyTileProps, 'read'> {
   readonly deviceId: number
 }
@@ -146,7 +191,12 @@ function EnergyOf({ deviceId, ...props }: EnergyOfProps): ReactNode {
     read: (input) => client.energySystem.getStatus.query(input),
     schema: EnergySystemStatusSchema,
   })
-  return <EnergyTile read={read} {...props} />
+  const linked = useLinkedPump(deviceId)
+  const shown =
+    linked !== null && read.status === 'ok' && read.data !== null
+      ? { ...read, data: withLinkedHeatPump(read.data, linked) }
+      : read
+  return <EnergyTile read={shown} {...props} />
 }
 
 export function EnergyWidget({ widget }: SizedWidgetProps): ReactNode {

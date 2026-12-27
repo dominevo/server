@@ -7,14 +7,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { widget } from '../../__fixtures__/documents'
 import { forbidden, personClient } from '../../__fixtures__/person-client'
-import { ENERGY_STATUS } from '../../__fixtures__/readings'
+import { ENERGY_STATUS, HEAT_PUMP_LINK, HEAT_PUMP_STATUS } from '../../__fixtures__/readings'
 import { tile } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { WidgetTapsContext } from '../Tap'
 import { WidgetCell } from '../WidgetCell'
 
-const hub = vi.hoisted(() => ({ energy: vi.fn() }))
-const person = personClient({ 'energySystem.getStatus': hub.energy })
+const hub = vi.hoisted(() => ({ energy: vi.fn(), links: vi.fn(), pump: vi.fn() }))
+const person = personClient({
+  'energySystem.getStatus': hub.energy,
+  'coreBlocks.getCapLinks': hub.links,
+  'heatPumpStatus.getStatus': hub.pump,
+})
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => person.client,
@@ -62,6 +66,8 @@ const answer = (over: Partial<EnergySystemStatus>): void => {
 
 beforeEach(() => {
   hub.energy.mockReset().mockResolvedValue(ENERGY_STATUS)
+  hub.links.mockReset().mockResolvedValue({ status: 'ok', links: [] })
+  hub.pump.mockReset().mockResolvedValue(HEAT_PUMP_STATUS)
   openDevice.mockReset()
 })
 afterEach(() => {
@@ -101,6 +107,34 @@ describe('the energy', () => {
     draw()
     expect(await screen.findByText('Home')).toBeTruthy()
     expect(screen.queryByText(/kWh/)).toBeNull()
+  })
+
+  it('reads a linked heat pump from its own device, never from the system', async () => {
+    answer({ heatPump: { powerW: 900, energyKwh: null, todayKwh: null } })
+    hub.links.mockResolvedValue({ status: 'ok', links: [HEAT_PUMP_LINK] })
+    draw()
+    expect(await screen.findByText('0.64 kW')).toBeTruthy()
+    expect(parts()).toContain('0.64 kWHeat pump')
+    expect(hub.links).toHaveBeenCalledWith({ deviceId: 101 }, undefined)
+    expect(hub.pump).toHaveBeenCalledWith({ deviceId: 205 }, undefined)
+    cleanup()
+    // Not shared with this person: the number of the system is not put in its place.
+    hub.pump.mockRejectedValue(forbidden())
+    draw()
+    await vi.waitFor(() => expect(parts()).toContain('—Heat pump'))
+  })
+
+  it('keeps the heat pump of the system while no link holds', async () => {
+    answer({ heatPump: { powerW: 900, energyKwh: null, todayKwh: null } })
+    hub.links.mockResolvedValue({
+      status: 'ok',
+      links: [{ ...HEAT_PUMP_LINK, state: 'source-gone' }],
+    })
+    draw()
+    expect(await screen.findByText('Heat pump')).toBeTruthy()
+    await vi.waitFor(() => expect(hub.links).toHaveBeenCalled())
+    expect(parts()).toContain('0.9 kWHeat pump')
+    expect(hub.pump).not.toHaveBeenCalled()
   })
 
   it('tells nothing reported, refused and failed apart', async () => {
