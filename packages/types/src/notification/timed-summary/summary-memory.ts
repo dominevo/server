@@ -23,6 +23,8 @@ export interface TimedSummaryWait extends TimedSummaryWithout {
 export class TimedSummaryMemory {
   private readonly waits = new Map<string, TimedSummaryWait>()
   private said: ReadonlySet<string> = new Set()
+  /** What keeps a rule from being looked at now. */
+  private readonly troubles = new Map<string, string>()
 
   /** Whatever this rule waits for, of any window. */
   waitOf(ruleId: string): TimedSummaryWait | null {
@@ -46,7 +48,19 @@ export class TimedSummaryMemory {
   /** Forgets the rules that do not exist any more. */
   retain(ruleIds: readonly string[]): void {
     const live = new Set(ruleIds)
-    for (const ruleId of [...this.waits.keys()]) if (!live.has(ruleId)) this.waits.delete(ruleId)
+    for (const ruleId of this.waits.keys()) if (!live.has(ruleId)) this.waits.delete(ruleId)
+    for (const id of this.troubles.keys()) if (!live.has(id)) this.troubles.delete(id)
+  }
+
+  /** Whether this trouble of the rule is new: it is said once for as long as it lasts. */
+  newTrouble(ruleId: string, what: string): boolean {
+    if (this.troubles.get(ruleId) === what) return false
+    this.troubles.set(ruleId, what)
+    return true
+  }
+
+  noTrouble(ruleId: string): void {
+    this.troubles.delete(ruleId)
   }
 
   /** Whether this is the first time `key` is said. */

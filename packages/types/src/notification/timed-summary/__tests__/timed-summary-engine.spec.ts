@@ -14,6 +14,10 @@ import {
 
 const targetsOf = (w: SummaryWorld): string[] => w.sent.map((delivery) => delivery.targetId)
 const stored = (w: SummaryWorld, id = 'r1'): TestRule | undefined => w.rows.get(id)
+const MONDAY = {
+  windows: [{ days: [1], startMinute: 1139, endMinute: 1140 }],
+  timezone: 'UTC',
+}
 const failed = { kind: 'owed', why: 'not-stored', detail: 'disk', retryMs: MIN } as const
 
 describe('a window that closed', () => {
@@ -91,19 +95,32 @@ describe('a hub that stops', () => {
   })
 
   it('for longer than the lookback: the window is not sent, and that is said once', async () => {
-    const monday = {
-      windows: [{ days: [1], startMinute: 1139, endMinute: 1140 }],
-      timezone: 'UTC',
-    }
-    const w = summaryWorld(rule({ schedule: monday, generatedAt: W0 - 7 * DAY }))
+    const w = summaryWorld(rule({ schedule: MONDAY, generatedAt: W0 - 7 * DAY }))
     w.now = W0 + 3 * DAY
     await w.engine().tick()
     await w.engine().tick()
     expect(w.sent).toEqual([])
-    expect(w.said('missed').map((line) => [line.level, line.extras.meta])).toEqual([
-      ['warn', { ruleId: 'r1', windowEndMs: W0, lateMs: 3 * DAY }],
+    expect(w.said('closed too long ago').map((line) => [line.level, line.extras.meta])).toEqual([
+      ['info', { ruleId: 'r1', windowEndMs: W0, lateMs: 3 * DAY }],
     ])
     expect(stored(w)).toMatchObject({ generatedAt: W0 })
+  })
+
+  it('a rule that was switched off over its window is not said to have missed it', async () => {
+    const w = summaryWorld(rule({ schedule: MONDAY, enabled: false, generatedAt: W0 - 7 * DAY }))
+    const engine = w.engine()
+    for (w.now = W0 - HOUR; w.now < W0 + 2 * DAY; w.now += HOUR) await engine.tick()
+    w.rows.set('r1', { ...rule({ schedule: MONDAY, generatedAt: W0 - 7 * DAY }), rev: 2 })
+    await engine.tick()
+    await w.engine().tick()
+    expect(w.sent).toEqual([])
+    expect(w.said('missed')).toEqual([])
+    expect(w.lines.map((line) => [line.level, line.message])).toEqual([
+      [
+        'info',
+        'release summary not sent: its window closed too long ago, while the hub or the rule was off',
+      ],
+    ])
   })
 
   it('a window from before the rule existed was not missed', async () => {
@@ -195,7 +212,7 @@ describe('what does not work the first time', () => {
     expect(w.said('given up').map((line) => line.extras.meta?.['missed'])).toEqual([
       [{ targetId: 'chat', reason: 'not-stored', detail: 'disk' }],
     ])
-    expect(w.said('missed: ')).toEqual([])
+    expect(w.said('closed too long ago')).toEqual([])
     expect(stored(w)?.generatedAt).toBe(W0)
   })
 
@@ -359,5 +376,228 @@ describe('destinations and devices', () => {
     await engine.tick()
     expect(w.lines.length).toBeGreaterThan(4)
     expect(w.lines.map((line) => line.extras.tags)).toEqual(w.lines.map(() => ({ deviceId: 7 })))
+  })
+})
+
+describe('a long window', () => {
+  const allDays = [0, 1, 2, 3, 4, 5, 6]
+  const day = { windows: [{ days: allDays, startMinute: 420, endMinute: 1140 }], timezone: 'UTC' }
+  /** Saturday 00:00 to Monday 06:00: 54 hours. */
+  const weekend = {
+    windows: [
+      { days: [6], startMinute: 0, endMinute: 1440 },
+      { days: [0], startMinute: 0, endMinute: 1440 },
+      { days: [1], startMinute: 0, endMinute: 360 },
+    ],
+    timezone: 'UTC',
+  }
+  const weekendEnd = W0 - 13 * HOUR
+
+  it('longer than the lookback is sent when it closes, whole and once', async () => {
+    const w = summaryWorld(rule({ schedule: weekend, generatedAt: weekendEnd - 7 * DAY }))
+    const engine = w.engine()
+    for (w.now = weekendEnd - HOUR; w.now < weekendEnd + 40 * HOUR; w.now += 10 * MIN) {
+      await engine.tick()
+    }
+    expect(w.sent.map((d) => d.window)).toEqual([
+      { startMs: weekendEnd - 54 * HOUR, endMs: weekendEnd },
+    ])
+    expect(w.said('too long ago')).toEqual([])
+  })
+
+  it('of twelve hours leaves with a lookback of three', async () => {
+    const w = summaryWorld(rule({ schedule: day }))
+    await w.engine({ lookbackMs: 3 * HOUR }).tick()
+    expect(w.sent.map((d) => d.window)).toEqual([{ startMs: W0 - 12 * HOUR, endMs: W0 }])
+  })
+
+  it('that closed before the lookback is not sent by an engine that starts now', async () => {
+    const w = summaryWorld(rule({ schedule: weekend }))
+    w.now = weekendEnd + 36 * HOUR + MIN
+    const engine = w.engine()
+    await engine.tick()
+    w.now += HOUR
+    await engine.tick()
+    expect(w.sent).toEqual([])
+    expect(w.said('closed too long ago')).toHaveLength(1)
+  })
+})
+
+describe('a call that never answers', () => {
+  const never = (): Promise<never> => new Promise(() => {})
+  const LIMIT = { callLimitMs: 20 }
+  const whys = (w: SummaryWorld) =>
+    w.said('stays owed').map((line) => [line.extras.meta?.['ruleId'], line.extras.meta?.['why']])
+
+  it('of the content: its window is owed, said once, not started twice; the others go on', async () => {
+    const w = summaryWorld(rule(), rule({ id: 'r2' }))
+    const started: string[] = []
+    const engine = w.engine({
+      ...LIMIT,
+      build: async ({ rule: { id } }) => {
+        started.push(id)
+        return id === 'r1' ? never() : { kind: 'message', message: 'hello' }
+      },
+    })
+    for (let i = 0; i < 10; i += 1, w.now += MIN) await engine.tick()
+    expect(w.sent.map((d) => d.rule.id)).toEqual(['r2'])
+    expect(started).toEqual(['r1', 'r2'])
+    expect(whys(w)).toEqual([['r1', 'failed: build did not answer within 0.02 s']])
+    // The next window is another call.
+    w.now = W0 + DAY + MIN
+    await engine.tick()
+    expect(started).toEqual(['r1', 'r2', 'r1', 'r2'])
+  })
+
+  it('once it ends, late, it is asked again', async () => {
+    const w = summaryWorld(rule())
+    const { build } = w
+    let end = (): void => {}
+    w.build = () =>
+      new Promise((resolve) => (end = () => resolve({ kind: 'nothing', why: 'late' })))
+    const engine = w.engine(LIMIT)
+    await engine.tick()
+    end()
+    w.build = build
+    w.now += 2 * MIN
+    await engine.tick()
+    expect(targetsOf(w)).toEqual(['phone'])
+    expect(w.said('late')).toEqual([])
+  })
+
+  it('of a send: that target is owed under the same key, the next one is served', async () => {
+    const w = summaryWorld(rule({ targetIds: ['phone', 'chat'] }))
+    const keys: string[] = []
+    const held: (() => void)[] = []
+    const engine = w.engine({
+      ...LIMIT,
+      send: ({ targetId, occurrenceKey }) => {
+        keys.push(`${targetId} ${occurrenceKey}`)
+        if (targetId === 'chat' || held.length > 0) return Promise.resolve({ kind: 'settled' })
+        return new Promise((resolve) => held.push(() => resolve({ kind: 'settled' })))
+      },
+    })
+    for (let i = 0; i < 5; i += 1, w.now += 2 * MIN) await engine.tick()
+    const key = `rel:v1:r1:${String(W0)}`
+    expect(keys).toEqual([`phone ${key}`, `chat ${key}`])
+    expect(w.said('stays owed').map((line) => line.extras.meta?.['owed'])).toEqual([
+      [
+        {
+          targetId: 'phone',
+          reason: 'not-stored',
+          detail: 'send did not answer within 0.02 s; it may have gone out',
+        },
+      ],
+    ])
+    held.forEach((answer) => answer())
+    await engine.tick()
+    expect(keys).toEqual([`phone ${key}`, `chat ${key}`, `phone ${key}`])
+    expect(stored(w)?.generatedAt).toBe(W0)
+  })
+
+  it('of the people, the targets or the store: said once, and the passes go on', async () => {
+    const people = summaryWorld(rule(), rule({ id: 'r2' }))
+    people.people = never
+    const targets = summaryWorld(rule())
+    targets.targets = never
+    const list = summaryWorld(rule())
+    const store = { get: never, note: never, list: never }
+    const engines = [
+      [people, people.engine(LIMIT)],
+      [targets, targets.engine(LIMIT)],
+      [list, list.engine({ ...LIMIT, store })],
+    ] as const
+    for (const [w, engine] of engines) {
+      for (let i = 0; i < 20; i += 1, w.now += MIN) await engine.tick()
+      expect(w.sent).toEqual([])
+    }
+    const why = 'the people cannot be read: people did not answer within 0.02 s'
+    expect(whys(people)).toEqual([
+      ['r1', why],
+      ['r2', why],
+    ])
+    expect(targets.said('stays owed')).toHaveLength(1)
+    expect(list.lines.map((line) => line.extras.meta?.['error'])).toEqual([
+      'store.list did not answer within 0.02 s',
+    ])
+  })
+})
+
+describe('what keeps a rule from being looked at', () => {
+  it('is said once, for what it is, and again when it comes back', async () => {
+    const w = summaryWorld(rule())
+    let broken = true
+    const engine = w.engine({
+      floorMs: () => {
+        if (broken) throw new Error('boom')
+        return W0
+      },
+    })
+    const pass = async (times: number): Promise<void> => {
+      for (let i = 0; i < times; i += 1, w.now += MIN) await engine.tick()
+    }
+    await pass(30)
+    expect(w.lines.map((line) => [line.message, line.extras.meta])).toEqual([
+      [
+        'release summary cannot be looked at: whether a window is due is not known',
+        { ruleId: 'r1', error: 'boom' },
+      ],
+    ])
+    broken = false
+    await pass(1)
+    broken = true
+    await pass(3)
+    expect(w.lines).toHaveLength(2)
+  })
+
+  it('an old window that cannot be closed is said once, and closed when it can', async () => {
+    const progress = { windowEndMs: W0, firstTriedMs: W0, settledTargetIds: [] }
+    const w = summaryWorld(rule({ schedule: MONDAY, progress }))
+    w.now = W0 + 37 * HOUR
+    w.beforeNote = () => {
+      throw new Error('disk')
+    }
+    const engine = w.engine()
+    for (let i = 0; i < 30; i += 1, w.now += MIN) await engine.tick()
+    expect(w.lines.map((line) => line.message)).toEqual([
+      'release summary given up: too late to send it',
+      'release summary too late to send could not be closed yet',
+    ])
+    w.beforeNote = () => {}
+    await engine.tick()
+    expect(stored(w)?.generatedAt).toBe(W0)
+    expect(w.lines).toHaveLength(2)
+  })
+
+  it('a chosen destination that is left out is said once while the store cannot write', async () => {
+    const w = summaryWorld(rule({ targetIds: ['phone', 'bobs'] }))
+    const engine = w.engine()
+    w.beforeNote = () => {
+      if (w.sent.length > 0) throw new Error('disk')
+    }
+    for (let i = 0; i < 10; i += 1, w.now += MIN) await engine.tick()
+    expect(w.said('is not used')).toHaveLength(1)
+    expect(w.said('stays owed')).toHaveLength(1)
+  })
+
+  it('a season nobody can read is said once, and the window leaves when it is read', async () => {
+    const schedule: TestRule['schedule'] = { ...sendAt(19), modes: { season: 'summer' } }
+    const w = summaryWorld(rule({ schedule }))
+    const modes = { season: 'summer', holiday: false, nextChangeAtMs: null } as const
+    let read = false
+    const engine = w.engine({
+      site: () => (read ? { lat: 0, lon: 0, timeZone: 'UTC', modes } : undefined),
+    })
+    for (let i = 0; i < 5; i += 1, w.now += MIN) await engine.tick()
+    expect(w.sent).toEqual([])
+    expect(w.lines.map((line) => [line.level, line.message])).toEqual([
+      [
+        'warn',
+        'release summary is never due: its schedule depends on the season or a holiday, which cannot be read',
+      ],
+    ])
+    read = true
+    await engine.tick()
+    expect(targetsOf(w)).toEqual(['phone'])
   })
 })

@@ -159,11 +159,20 @@ export interface TimedSummarySource<
     input: TimedSummaryBuildInput<TRule, TConfig, TPerson>,
   ) => Promise<TimedSummaryContent<TMessage>>
   readonly targets: () => Promise<NotificationTargetsRead>
+  /**
+   * Its door must drop a second message with the same `occurrenceKey` for the same target: a send
+   * that did not answer in time may have gone out, and is asked again under that key.
+   */
   readonly send: (
     delivery: TimedSummaryDelivery<TRule, TConfig, TMessage>,
   ) => Promise<TimedSummarySendOutcome>
   readonly logger: IScopedLogger
   readonly now: () => number
+  /**
+   * How long one call of the store, `people`, `build`, `targets` or `send` may take; 60 s when
+   * absent. A call over it leaves its window owed, and the other rules go on.
+   */
+  readonly callLimitMs?: number
   /** A window that closed at or before this is not owed. Absent = every window in the lookback is. */
   readonly floorMs?: (rule: TRule) => number
   /** The device a rule is about: every log line of the rule carries it. */

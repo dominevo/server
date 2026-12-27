@@ -141,7 +141,7 @@ describe('the computed search and the walk through every minute agree', () => {
   it.each(SPANS)('in %s, %s', (timezone, _what, middleMs) => {
     // Not a whole number of minutes, so the seconds of the clock are looked at too.
     for (const schedule of Object.values(SCHEDULES)) {
-      expectSame({ ...schedule, timezone }, middleMs, 17 * MIN + 13_000)
+      expectSame({ ...schedule, timezone }, middleMs, 47 * MIN + 13_000)
     }
   })
 

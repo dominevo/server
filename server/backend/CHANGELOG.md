@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Calendar digests: a digest set for an hour that a clock change repeats is sent once, one set for the hour it skips is sent that day too, and one missed because the hub was off for more than a day and a half is now named in the log.
+- Calendar digests: a digest set for an hour that a clock change repeats is sent once, one set for the hour it skips is sent that day too, and one with a time window longer than a day and a half, which was never sent, is now sent when the window ends. One that is more than a day and a half late is not sent; the log names it when no newer one is due. A calendar or an account that does not answer no longer stops the other digests.
 
 ## [0.1.231] - 2026-12-27
 

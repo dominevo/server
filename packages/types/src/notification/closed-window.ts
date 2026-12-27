@@ -19,6 +19,7 @@ import { isScheduleActive } from './schedule.js'
 import { scheduleTransitions, type ScheduleTransitionsInput } from './schedule-transitions.js'
 
 const MINUTE_MS = 60_000
+const DAY_MS = 24 * 60 * MINUTE_MS
 
 /** The grid of the forward scan: the schedule's own resolution. */
 const WINDOW_SCAN_STEP_MS = MINUTE_MS
@@ -34,6 +35,11 @@ export interface FindClosedWindowInput {
   readonly nowMs: number
   /** How far back the search may look. A close older than this is not reported. */
   readonly lookbackMs: number
+  /**
+   * How long before its close a window may have opened. Absent: it must have opened within
+   * `lookbackMs` too, and a longer one is not reported.
+   */
+  readonly openLookbackMs?: number | undefined
   /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
   readonly site?: TimeSite | undefined
 }
@@ -47,16 +53,20 @@ export interface FindClosedWindowInput {
  *
  * @returns `null` when no close falls inside `lookbackMs`, when the schedule
  *   never closes (always active), OR when the close was found but its OPEN
- *   predates the lookback floor. The last case is null and not a clamped
+ *   predates the floor of the search for it. The last case is null and not a clamped
  *   window on purpose: reporting the floor as the start ships a video
  *   that silently begins hours late.
  */
 export function findLastClosedWindow(input: FindClosedWindowInput): ClosedWindow | null {
-  const { schedule, nowMs, lookbackMs } = input
+  const { schedule, nowMs, lookbackMs, openLookbackMs } = input
   const site = modesOnlySite(input.site)
   // The minute before a change must be in the lookback too, or the change was not seen.
-  const fromMs = nowMs - lookbackMs + MINUTE_MS - 1
-  const last = (kind: ScheduleTransitionsInput['kind'], toMs: number): number | undefined =>
+  const floorMs = nowMs - lookbackMs + MINUTE_MS - 1
+  const last = (
+    kind: ScheduleTransitionsInput['kind'],
+    fromMs: number,
+    toMs: number,
+  ): number | undefined =>
     scheduleTransitions({
       schedule,
       fromMs,
@@ -65,9 +75,13 @@ export function findLastClosedWindow(input: FindClosedWindowInput): ClosedWindow
       passes: 'every',
       probe: (asked, atMs) => isScheduleActive(asked, atMs, site),
     }).at(-1)
-  const endMs = last('close', nowMs)
+  const endMs = last('close', floorMs, nowMs)
   if (endMs === undefined) return null
-  const startMs = last('open', endMs - MINUTE_MS)
+  const openFloorMs = openLookbackMs === undefined ? floorMs : endMs - openLookbackMs
+  // Most windows opened within a day: the further search is only for one that did not.
+  const nearMs = Math.max(openFloorMs, endMs - DAY_MS)
+  const startMs =
+    last('open', nearMs, endMs - MINUTE_MS) ?? last('open', openFloorMs, endMs - MINUTE_MS)
   return startMs === undefined ? null : { startMs, endMs }
 }
 

@@ -5,6 +5,8 @@
  * twice, and one inside the hour that is skipped never does. A summary is one message per window:
  * the second pass is the window that was already there, and a skipped window closes at the moment
  * the clock jumped. A window that is only partly inside the repeated hour closes when it first ends.
+ *
+ * The lookback is about when a window CLOSED: how long it was open does not matter.
  */
 import { zoneOffsetMs } from '../../time/time-spec.js'
 import {
@@ -18,6 +20,10 @@ import { scheduleZone } from '../schedule.js'
 const MINUTE_MS = 60_000
 /** Wider than any clock change. */
 const CHANGE_MARGIN_MS = 4 * 3_600_000
+/** A schedule repeats every week, so no window is longer than that and a clock change. */
+const OPEN_SEARCH_MS = 8 * 24 * 3_600_000
+
+export type SummaryWindowInput = Omit<FindClosedWindowInput, 'openLookbackMs'>
 
 interface ClockChange {
   /** The first instant of the new offset. */
@@ -81,7 +87,8 @@ function firstPassOf(
 }
 
 /** The last window that closed within the lookback, each of them once over a clock change. */
-export function lastSummaryWindow(input: FindClosedWindowInput): ClosedWindow | null {
+export function lastSummaryWindow(asked: SummaryWindowInput): ClosedWindow | null {
+  const input: FindClosedWindowInput = { ...asked, openLookbackMs: OPEN_SEARCH_MS }
   const { nowMs, lookbackMs } = input
   const found = findLastClosedWindow(input)
   const zone = scheduleZone(input.schedule.timezone)

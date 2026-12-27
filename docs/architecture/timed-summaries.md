@@ -42,10 +42,13 @@ The addon says what is in it. The calendar digest is the example to copy:
    - `nothing`: everything was read, and there is nothing to say. The window is closed.
    - `unread`: something could not be read. The window stays owed. `firstTriedMs` says how long it
      already waits, for a source that sends without the missing part after a while.
-6. **Send** with `raiseTimedSummary` and `ctx.api.notificationSend.raise`. Another door must drop a
-   second message with the same `occurrenceKey` for the same target.
+6. **Send** with `raiseTimedSummary` and `ctx.api.notificationSend.raise`. The door must know the
+   key: a send that did not answer in time may have gone out, and it is asked again with the same
+   `occurrenceKey`. A door that does not drop the second one for the same target sends it twice.
 7. **Drive it** from the addon: a timer that calls `tick()` once a minute, cleared at shutdown.
    `tick` never throws and never overlaps itself.
+8. **Give `site`** when the schedule may name a season or a holiday. Without a reading such a rule is
+   never due, and the log says so.
 
 ```ts
 const engine = new TimedSummaryEngine({
@@ -67,9 +70,17 @@ const engine = new TimedSummaryEngine({
 - **Once.** A target that took a window does not get it again: not after a restart, an edit of the
   rule, or the hour the clock repeats. A send time in the hour the clock skips leaves at the jump.
 - **Bounded.** A window is owed until every target answered for good, a newer window closes, or
-  `lookbackMs` has passed. Then the log names who missed it and why.
-- **Said.** Owed, changed, given up, missed while the hub was off, nothing to say: each has its line,
-  once. A rule about a device gives `deviceIdOf`, and every line carries it.
+  `lookbackMs` has passed. Then the log names who missed it and why. The lookback counts from when
+  the window closed: a window may be longer than it.
+- **Never held up.** Each call of the store, `people`, `build`, `targets` and `send` has
+  `callLimitMs` (60 s). One over it leaves its window owed, with the name of the call in the log, and
+  the other rules go on. It is not started again while it still runs. Content that needs longer than
+  the limit never leaves: raise the limit. `people`, `targets` and `store.list` serve every rule, so
+  while one of them hangs nothing is sent.
+- **Said.** Owed, changed, given up, nothing to say, a rule that cannot be looked at: each has its
+  line, once. A window nobody tried is named too, when the engine starts and no newer one is due; the
+  line does not say whether the hub or the rule was off, because that is not stored. A rule about a
+  device gives `deviceIdOf`, and every line carries it.
 - **To nobody else.** No target chosen, or none usable, is no message.
 
 ## Specs

@@ -49,12 +49,16 @@ once to each target, tries again under one bound, and says why nothing was sent.
 - The ledger is stored with the rule: done through which window, which targets are done with the one
   in progress, when something was last taken. The occurrence key names rule and window, so the door
   drops a second one when a hand-over could not be noted.
-- The bound of the retries is the lookback, or a newer window. Then who missed it is named.
+- The bound of the retries is the lookback, or a newer window. Then who missed it is named. The
+  lookback is about when a window closed, not about how long it was open.
+- Every call to the source has a limit. One over it leaves its window owed and does not hold up the
+  other rules; it is not started again while it still runs. A send over it may have gone out, so it is
+  asked again under the same key, and the door must know that key.
 - Content answers `message`, `nothing` or `unread`. There is no way to say "empty" by failing.
 - A window in the hour the clock repeats is one window; one in the hour it skips closes at the jump.
 - Only a target that was looked at, and that the owner may use, is sent to. None chosen, or none
   usable, is nobody: there is no fallback.
-- The engine has no timer, clock or storage of its own.
+- The engine has no schedule, clock or storage of its own: its addon calls it.
 
 It lives in the root entry of `@dominevo/types`, which an addon bundles, so a forked addon has it
 without importing another one. `packages/system` was rejected: its builtins are not importable from
@@ -65,9 +69,13 @@ try, and an addon that is not running would look like an empty window. It is not
 ## Consequences
 
 - The digest runs on it. Its rows and its key (`dig:v1:<rule>:<window end>`) are unchanged.
-- The digest gains three things: a send time inside the repeated hour leaves once, one inside the
-  skipped hour leaves that day, and a window missed because the hub was off for longer than 36 hours
-  is said in the log.
+- The digest gains four things. A send time inside the repeated hour leaves once, and one inside the
+  skipped hour leaves that day. A window that was open for longer than 36 hours, which was never
+  sent, is sent when it closes. A window that closed more than 36 hours ago unsent is named in the log
+  when the hub starts and no newer one is due; whether the hub or the rule was off is not stored, so
+  the line says both.
+- A digest with such a long window sends none of its old ones after the update: only one that closed
+  in the last 36 hours, as for every other digest.
 - A new digest still sends the window that closed in the 36 hours before it was made, as before. A
   source that must not do that gives `floorMs`.
 - A window that is only partly inside the repeated hour closes when it first ends.
@@ -96,7 +104,7 @@ The other three fit, and move later:
 ## Enforcement
 
 `packages/types/src/notification/timed-summary/__tests__/` drives the engine over restarts, both
-clock changes, failures, the bound and edits. `closed-window-computed.spec.ts` compares the computed
+clock changes, long windows, failures, calls that never answer, the bound and edits. `closed-window-computed.spec.ts` compares the computed
 search with a walk through every minute, over fixed and drawn schedules in zones with clock changes
 both ways and at month and year ends. `calendar-digest-stored-rows.spec.ts` in the calendars
 builtin spells out the rows stored before the engine. That a new addon does not write its own is
