@@ -16,6 +16,8 @@ export const MEDIA_CLOSE_CODES = {
   /** The peer took nothing for too long. */
   'peer-stalled': 4005,
   'protocol-error': 4006,
+  /** This connection has no stream ids left: connect again, and go on. Not a fault. */
+  'ids-used-up': 4007,
 } as const
 
 export const MediaByeReasonSchema = openWordSchema([
@@ -26,6 +28,7 @@ export const MediaByeReasonSchema = openWordSchema([
   'hub-stopping',
   'peer-stalled',
   'protocol-error',
+  'ids-used-up',
 ])
 export type MediaByeReason = z.infer<typeof MediaByeReasonSchema>
 

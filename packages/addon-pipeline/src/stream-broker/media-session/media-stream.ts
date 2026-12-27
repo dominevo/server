@@ -1,0 +1,30 @@
+import type { HubMessage, PageMessage } from '@dominevo/types'
+
+export type AckMessage = Extract<PageMessage, { t: 'ack' }>
+
+/** What a page may ask of a stream it opened. `open`, `close` and `ack` have their own way in. */
+export type StreamCommand = Exclude<
+  PageMessage,
+  { t: 'hello' | 'ping' | 'bye' | 'open' | 'close' | 'ack' }
+>
+
+/** Why a stream ended by itself. */
+export interface StreamEnd {
+  readonly reason: Extract<HubMessage, { t: 'ended' }>['reason']
+  /** Take the view to the other transport. */
+  readonly fallback: boolean
+  /** For the log only. */
+  readonly detail: string
+}
+
+/**
+ * One stream of a connection. Live pictures are {@link LiveStream}; a stream that starts in a
+ * recording or a clip is another implementation of this, on the same scheduler and ledger.
+ */
+export interface MediaStream {
+  ack(message: AckMessage): void
+  /** `false`: this stream does not serve that command, and the page is told so. */
+  command(message: StreamCommand): boolean
+  /** Frees everything. @returns what it did, for its line in the log. */
+  close(): Readonly<Record<string, unknown>>
+}

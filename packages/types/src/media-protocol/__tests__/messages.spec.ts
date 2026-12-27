@@ -334,6 +334,8 @@ describe('close codes', () => {
       expect(mediaByeReasonOf(code)).toBe(reason)
     }
     expect(mediaByeReasonOf(4001)).toBe('access-changed')
+    // Not `normal`: that is the answer to the page's own `bye`, and nobody connects again after it.
+    expect(mediaByeReasonOf(4007)).toBe('ids-used-up')
     expect(mediaByeReasonOf(1006)).toBeNull()
   })
 })

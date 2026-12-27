@@ -492,6 +492,42 @@ stays unarmed. What a consumer can rely on:
   on a stopped broker comes back closed in the same way.
 - The burst is NOT paced and has no span bound: the consumer re-times it.
 
+**The session of the live and playback protocol builds on it**
+(`stream-broker/media-session/`, [D1283](../decisions/adr-1283-what-waits-on-a-media-connection-is-measured-by-what-arrived-not-by-the-carriers-counter.md)).
+One `MediaSession` per connection of a page, with no network in it: the connection is
+a `MediaCarrier`, and the right to a camera and the choice of its picture are a
+`LiveOpener`. No plane uses it yet. What it enforces:
+
+- **Order.** Text; sound; the first picture of a stream that shows nothing yet;
+  stills; then the other pictures, one piece per stream in turn. At most 128 KB, and
+  at most 25 ms of the link's speed, wait with the carrier. The rest waits per stream.
+- **Confirmations are part of the carrier.** `MediaSession.confirmed(total)` says how
+  many bytes arrived, the last one included. Without it a connection stops. A total
+  over what was handed out is ignored. A carrier bounds its own buffer.
+- **The page says `hello` first.** An `open` before it is refused. The opener of a camera
+  has 10 s to answer, 30 s from the moment it says that the camera is waking; then the
+  page is told `source-unavailable`. A stream id is used once, and after 4096 of them the
+  connection ends with `ids-used-up` (close code 4007): the page connects again.
+  `normal` is only the answer to its own `bye`.
+- **Drops.** A live stream has at most 1.5 s of pictures accepted and not confirmed by
+  the page. Over that it gives up what waits, a half-sent picture included, and goes on
+  at a keyframe. That keyframe is never given up, and none is queued behind it: a link
+  slower than the stream shows one keyframe after the other, not nothing. The
+  page is told `state: loading` when the picture stops, `state: live` and `drop` when it
+  goes on. The hole counts for nothing, and so does the burst of an attach. A burst that did not leave in 2 s is dropped after its
+  first picture; one over 16 MB is only its first picture. Sound waits 1 s or 64 KB at
+  most, then the oldest is given up.
+- **Parameter sets travel in the config**, stating "no reordering", and are taken out
+  of the pictures. A set that cannot be rewritten is sent as it is and logged once per
+  camera. A stream that reorders ends with `fallback`.
+- **Exits.** A page that takes nothing for 10 s is cut. Every stream leaves one line
+  with its reason and `tags.deviceId` (`media stream refused`, `media stream ended`),
+  the connection one more (`media session ended`). `media stream attach` is the report
+  of D382; the page gets it once, for the first run that was not cut short.
+  `media stream stood still` says why and how long, the first time and for one that
+  lasted twice as long. A connection writes 60 lines at once, then one every 2 s; its
+  last line counts the ones left out.
+
 **A relay to another node is dialled `/muted-relay`.** The broker that relays a
 camera from the node that owns it re-encodes nothing and re-times nothing, so the
 live-edge rule and the span bound do not apply to that dial; the packet ceiling

@@ -16,8 +16,20 @@ export interface H264SpsFacts {
   /** `0` unless `pocType` is 0. */
   readonly pocLsbBits: number
   readonly frameMbsOnly: boolean
+  /** The picture as shown: the coded size without the cropped edge. */
+  readonly width: number
+  readonly height: number
   /** `max_num_reorder_frames`, or `null` when the camera left it out. */
   readonly reorderFrames: number | null
+}
+
+/** What an H.265 sequence parameter set always states. */
+export interface H265SpsFacts {
+  /** The picture as shown: the coded size without the cropped edge. */
+  readonly width: number
+  readonly height: number
+  /** `sps_max_num_reorder_pics` of the highest sub-layer. */
+  readonly reorderPictures: number
 }
 
 export interface PictureHead {
@@ -191,6 +203,21 @@ function readVuiReorder(bits: NalBits): number | null {
   return bits.ue()
 }
 
+/** The cropped edge, in pixels: stated in chroma samples (4:2:0 = 1, 4:2:2 = 2), and per field. */
+function readCrop(
+  bits: NalBits,
+  chroma: number,
+  fieldFactor: number,
+): { readonly width: number; readonly height: number } {
+  if (!bits.flag()) return { width: 0, height: 0 }
+  const across = bits.ue() + bits.ue()
+  const down = bits.ue() + bits.ue()
+  return {
+    width: across * (chroma === 1 || chroma === 2 ? 2 : 1),
+    height: down * (chroma === 1 ? 2 : 1) * fieldFactor,
+  }
+}
+
 export function readH264Sps(sps: Buffer): H264SpsFacts | null {
   return readOrNull(() => {
     const bits = new NalBits(sps)
@@ -199,8 +226,9 @@ export function readH264Sps(sps: Buffer): H264SpsFacts | null {
     bits.u(16)
     bits.ue()
     let separateColourPlane = false
+    let chroma = 1
     if (HIGH_PROFILES.has(profileIdc)) {
-      const chroma = bits.ue()
+      chroma = bits.ue()
       if (chroma === 3) separateColourPlane = bits.flag()
       bits.ue()
       bits.ue()
@@ -224,12 +252,13 @@ export function readH264Sps(sps: Buffer): H264SpsFacts | null {
     }
     bits.ue()
     bits.u(1)
-    bits.ue()
-    bits.ue()
+    const widthInBlocks = bits.ue() + 1
+    const heightInMapUnits = bits.ue() + 1
     const frameMbsOnly = bits.flag()
     if (!frameMbsOnly) bits.u(1)
     bits.u(1)
-    if (bits.flag()) for (let i = 0; i < 4; i++) bits.ue()
+    const fieldFactor = frameMbsOnly ? 1 : 2
+    const cropped = readCrop(bits, separateColourPlane ? 0 : chroma, fieldFactor)
     // The fields above are already known: a VUI cut short must not take them with it.
     const reorderFrames = readOrNull(() => (bits.flag() ? readVuiReorder(bits) : null))
     return {
@@ -239,13 +268,14 @@ export function readH264Sps(sps: Buffer): H264SpsFacts | null {
       pocType,
       pocLsbBits,
       frameMbsOnly,
+      width: widthInBlocks * 16 - cropped.width,
+      height: heightInMapUnits * 16 * fieldFactor - cropped.height,
       reorderFrames,
     }
   })
 }
 
-/** `sps_max_num_reorder_pics` of the highest sub-layer. H.265 always states it. */
-export function readH265ReorderPictures(sps: Buffer): number | null {
+export function readH265Sps(sps: Buffer): H265SpsFacts | null {
   return readOrNull(() => {
     const bits = new NalBits(sps)
     bits.u(16)
@@ -261,10 +291,11 @@ export function readH265ReorderPictures(sps: Buffer): number | null {
       if (layer.level) bits.u(8)
     }
     bits.ue()
-    if (bits.ue() === 3) bits.u(1)
-    bits.ue()
-    bits.ue()
-    if (bits.flag()) for (let i = 0; i < 4; i++) bits.ue()
+    const chroma = bits.ue()
+    const separateColourPlane = chroma === 3 && bits.flag()
+    const codedWidth = bits.ue()
+    const codedHeight = bits.ue()
+    const cropped = readCrop(bits, separateColourPlane ? 0 : chroma, 1)
     bits.ue()
     bits.ue()
     bits.ue()
@@ -274,8 +305,17 @@ export function readH265ReorderPictures(sps: Buffer): number | null {
       reorder = bits.ue()
       bits.ue()
     }
-    return reorder
+    return {
+      width: codedWidth - cropped.width,
+      height: codedHeight - cropped.height,
+      reorderPictures: reorder,
+    }
   })
+}
+
+/** `sps_max_num_reorder_pics` of the highest sub-layer. H.265 always states it. */
+export function readH265ReorderPictures(sps: Buffer): number | null {
+  return readH265Sps(sps)?.reorderPictures ?? null
 }
 
 /** `pic_order_cnt_lsb` of a slice, or `null` when this SPS does not put one there. */

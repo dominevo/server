@@ -1,0 +1,380 @@
+import {
+  decodePageMessage,
+  encodeMediaText,
+  errMsg,
+  type HubMessage,
+  type IScopedLogger,
+  type MediaByeReason,
+  type MediaLimits,
+  MediaReassembler,
+  type MediaTextRefused,
+  PAGE_TO_HUB_KINDS,
+  type PageMessage,
+} from '@dominevo/types'
+import type { MediaCarrier } from './carrier.js'
+import {
+  CONTROL_WAITING_MAX,
+  OPENING_MAX_MS,
+  OPENING_WAKING_MAX_MS,
+  OPENS_PER_CONNECTION_MAX,
+  PEER_STALLED_MS,
+} from './limits.js'
+import { LineBudget } from './line-budget.js'
+import { LinkMeter } from './link-meter.js'
+import type {
+  LiveOpener,
+  LiveOpening,
+  LiveOpenRequest,
+  OpenRefusal,
+  OpenRequest,
+} from './live-source.js'
+import { type LivePicture, LiveStream } from './live-stream.js'
+import type { MediaStream, StreamCommand, StreamEnd } from './media-stream.js'
+import type { NotRewrittenLog } from './not-rewritten-log.js'
+import { MediaScheduler } from './scheduler.js'
+import { type SessionClock, systemClock } from './session-clock.js'
+
+export interface MediaSessionDeps {
+  readonly carrier: MediaCarrier
+  /** In force for this connection: a setting of the hub. */
+  readonly limits: MediaLimits
+  readonly live: LiveOpener
+  readonly logger: IScopedLogger
+  /** One for all sessions: a camera is named once, however many watch it. */
+  readonly notRewritten: NotRewrittenLog
+  readonly clock?: SessionClock
+}
+
+/** Who ended the connection: `null` when the link was lost and there is nobody to tell. */
+type SessionEnd = MediaByeReason | 'carrier-lost'
+
+/** A stream the page asked for. `media` is `null` while the opener answers. */
+interface OpenStream {
+  readonly deviceId: number
+  readonly media: MediaStream | null
+  /** Ends the wait for the opener. */
+  readonly cancelDeadline: () => void
+}
+
+const isLive = (request: OpenRequest): request is LiveOpenRequest => request.start.kind === 'live'
+
+/**
+ * One connection of one page: its streams, the order in which they send, and how it ends
+ * (planning#1368). It knows no network and no right to a camera: the carrier is a {@link MediaCarrier},
+ * the judge is the {@link LiveOpener}.
+ *
+ * Whatever ends a stream or the connection goes through one place and leaves one line in the log.
+ */
+export class MediaSession {
+  private readonly meter = new LinkMeter()
+  private readonly clock: SessionClock
+  private readonly scheduler: MediaScheduler
+  private readonly reassembler = new MediaReassembler({ accept: PAGE_TO_HUB_KINDS })
+  private readonly streams = new Map<number, OpenStream>()
+  /** A stream id is used once on a connection: what is still on the way belongs to nobody else. */
+  private readonly usedIds = new Set<number>()
+  private readonly startedAt: number
+  private readonly log: LineBudget
+  /** The page introduced itself. */
+  private greeted = false
+  /** When the peer last took something, or when something began to wait for it. */
+  private takenAt = 0
+  private cancelStallCheck: (() => void) | null = null
+  private ended = false
+
+  constructor(private readonly deps: MediaSessionDeps) {
+    this.clock = deps.clock ?? systemClock
+    this.startedAt = this.clock.now()
+    this.log = new LineBudget(deps.logger, this.clock)
+    this.scheduler = new MediaScheduler(this.meter, {
+      send: (message) => this.toCarrier(message),
+      now: () => this.clock.now(),
+    })
+    this.say({ t: 'welcome', limits: deps.limits })
+  }
+
+  /** @param total bytes of everything sent on this carrier that reached the other side. */
+  confirmed(total: number): void {
+    if (this.ended || !this.meter.confirmed(total, this.clock.now())) return
+    this.takenAt = this.clock.now()
+    this.scheduler.pump()
+    if (this.peerOwes) return
+    this.cancelStallCheck?.()
+    this.cancelStallCheck = null
+  }
+
+  receiveText(text: string): void {
+    if (this.ended) return
+    const decoded = decodePageMessage(text)
+    if (decoded.ok) this.take(decoded.value)
+    else this.notUnderstood(decoded)
+  }
+
+  receiveBinary(bytes: Uint8Array): void {
+    if (this.ended) return
+    const outcome = this.reassembler.take(bytes)
+    if (outcome.status !== 'refused') return
+    if (outcome.reason === 'overrun' || outcome.reason === 'unreadable') {
+      this.close('protocol-error', outcome.reason)
+    }
+  }
+
+  /** The connection is gone, and nothing can be said to the page any more. */
+  carrierLost(detail: string): void {
+    this.finish('carrier-lost', detail)
+  }
+
+  /** Ends the connection and tells the page why. */
+  close(reason: MediaByeReason, detail?: string): void {
+    this.finish(reason, detail)
+  }
+
+  private take(message: PageMessage): void {
+    switch (message.t) {
+      case 'hello':
+        this.greeted = true
+        return
+      case 'ping':
+        return this.say({ t: 'pong', id: message.id })
+      case 'bye':
+        return this.close('normal', 'the page left')
+      case 'open':
+        return this.open(message)
+      case 'close':
+        return this.endStream(message.stream, 'closed by the page', null)
+      case 'ack':
+        return this.streams.get(message.stream)?.media?.ack(message)
+      default:
+        return this.command(message)
+    }
+  }
+
+  private command(message: StreamCommand): void {
+    const open = this.streams.get(message.stream)
+    // Still on its way when the stream ended: the page knows by now, or will in a moment.
+    if (open === undefined && this.usedIds.has(message.stream)) return
+    if (open?.media?.command(message) === true) return
+    const reason = open === undefined ? 'bad-request' : 'command-unsupported'
+    const { stream, t: command } = message
+    this.say({ t: 'refused', stream, command, reason, fallback: false })
+  }
+
+  /** A command of a later version is refused by name; what is no message at all ends the connection. */
+  private notUnderstood({ reason, field, stream, command }: MediaTextRefused): void {
+    const known = reason === 'invalid'
+    if (stream !== undefined && command !== undefined) {
+      const word = known ? 'bad-request' : 'command-unsupported'
+      this.say({ t: 'refused', stream, command, reason: word, fallback: false })
+    } else if (reason !== 'unknown-message') {
+      this.close('protocol-error', known ? `invalid ${field ?? ''}` : reason)
+    }
+  }
+
+  private open(request: OpenRequest): void {
+    const { stream } = request
+    if (!this.greeted) {
+      return this.refuse(request, { reason: 'bad-request', fallback: false }, 'no hello before it')
+    }
+    // Refused without touching the stream that has the id now.
+    if (this.usedIds.has(stream)) {
+      return this.refuse(
+        request,
+        { reason: 'bad-request', fallback: false },
+        'stream id used before',
+      )
+    }
+    if (this.usedIds.size >= OPENS_PER_CONNECTION_MAX) {
+      return this.close('ids-used-up', 'too many streams on one connection')
+    }
+    this.usedIds.add(stream)
+    if (this.streams.size >= this.deps.limits.streams) {
+      return this.refuse(request, { reason: 'busy', fallback: false }, 'too many streams')
+    }
+    if (!isLive(request)) {
+      const refusal = { reason: 'command-unsupported', fallback: true } as const
+      return this.refuse(request, refusal, `start in a ${request.start.kind}`)
+    }
+    this.waitForOpener(request, OPENING_MAX_MS)
+    void this.openLive(request)
+  }
+
+  private waitForOpener(request: LiveOpenRequest, ms: number): void {
+    const { stream, camera } = request
+    this.streams.get(stream)?.cancelDeadline()
+    const cancelDeadline = this.clock.after(ms, () => {
+      this.streams.delete(stream)
+      const refusal = { reason: 'source-unavailable', fallback: true } as const
+      this.refuse(request, refusal, 'the opener did not answer')
+    })
+    this.streams.set(stream, { deviceId: camera, media: null, cancelDeadline })
+  }
+
+  private async openLive(request: LiveOpenRequest): Promise<void> {
+    const { stream } = request
+    let woken = false
+    const waking = (): void => {
+      // Said once, and only while the opener works: it does not hold its place by saying it again.
+      if (woken || this.streams.get(stream)?.media !== null) return
+      woken = true
+      this.waitForOpener(request, OPENING_WAKING_MAX_MS)
+      this.say({ t: 'state', stream, state: 'waking' })
+    }
+    let opening: LiveOpening
+    try {
+      opening = await this.deps.live.open(request, waking)
+    } catch (err) {
+      const refusal = { reason: 'source-unavailable', fallback: true } as const
+      opening = { ok: false, refusal }
+      this.log.warn('media stream: the camera could not be opened', {
+        tags: { deviceId: request.camera },
+        meta: { stream, error: errMsg(err) },
+      })
+    }
+    // Closed or given up while the opener was working: it holds nothing yet, its line is written.
+    if (!this.streams.has(stream)) return
+    this.streams.get(stream)?.cancelDeadline()
+    if (!opening.ok) {
+      this.streams.delete(stream)
+      return this.refuse(request, opening.refusal, 'refused by the opener')
+    }
+    this.say({ t: 'opened', stream, ...opening.opened })
+    // The carrier may break at any message, and then everything is closed by now.
+    if (!this.streams.has(stream)) return
+    const live = this.liveStream(stream, request.camera)
+    this.streams.set(stream, { deviceId: request.camera, media: live, cancelDeadline: () => {} })
+    try {
+      live.attach((handlers) => opening.attach(handlers))
+    } catch (err) {
+      this.streamFailed(stream, { reason: 'failed', fallback: true, detail: errMsg(err) })
+    }
+  }
+
+  private liveStream(stream: number, deviceId: number): LiveStream {
+    return new LiveStream({
+      stream,
+      deviceId,
+      lane: this.scheduler.openLane<LivePicture>(),
+      meter: this.meter,
+      clock: this.clock,
+      logger: this.log,
+      say: (message) => this.say(message),
+      end: (end) => this.streamFailed(stream, end),
+      onNotRewritten: (reason) => this.deps.notRewritten.note(deviceId, reason),
+    })
+  }
+
+  private streamFailed(stream: number, end: StreamEnd): void {
+    if (!this.streams.has(stream)) return
+    const { reason, fallback, detail } = end
+    this.endStream(stream, reason, detail)
+    this.say({ t: 'ended', stream, reason, fallback })
+  }
+
+  private refuse(request: OpenRequest, refusal: OpenRefusal, detail: string): void {
+    const { stream, camera } = request
+    this.say({ t: 'refused', stream, command: 'open', ...refusal })
+    this.log.info('media stream refused', {
+      tags: { deviceId: camera },
+      meta: { stream, reason: refusal.reason, fallback: refusal.fallback, detail },
+    })
+  }
+
+  /** The one exit of a stream. */
+  private endStream(stream: number, reason: string, detail: string | null): void {
+    const open = this.streams.get(stream)
+    if (open === undefined) return
+    this.streams.delete(stream)
+    open.cancelDeadline()
+    this.reassembler.forget(stream)
+    const did = open.media?.close() ?? { openMs: null }
+    // The last lines of a connection are as few as its streams, and are always written.
+    const log = this.ended ? this.deps.logger : this.log
+    log.info('media stream ended', {
+      tags: { deviceId: open.deviceId },
+      meta: { stream, reason, detail, carrier: this.deps.carrier.kind, ...did },
+    })
+  }
+
+  private say(message: HubMessage): void {
+    if (this.ended) return
+    this.scheduler.text(encodeMediaText(message))
+    if (this.scheduler.waitingControl > CONTROL_WAITING_MAX) {
+      this.close('peer-stalled', 'too many answers wait')
+    }
+    this.watchPeer()
+  }
+
+  private toCarrier(message: string | Uint8Array): boolean {
+    if (this.ended) return false
+    try {
+      this.deps.carrier.send(message)
+    } catch (err) {
+      this.finish('carrier-lost', errMsg(err))
+      this.freeCarrier(null)
+      return false
+    }
+    this.watchPeer()
+    return !this.ended
+  }
+
+  private get peerOwes(): boolean {
+    return this.meter.unconfirmedBytes > 0 || !this.scheduler.idle
+  }
+
+  /** While something waits for the peer, look again when it could have been silent for too long. */
+  private watchPeer(): void {
+    if (this.ended || this.cancelStallCheck !== null || !this.peerOwes) return
+    this.takenAt = this.clock.now()
+    this.checkPeerIn(PEER_STALLED_MS)
+  }
+
+  private checkPeerIn(ms: number): void {
+    this.cancelStallCheck = this.clock.after(ms, () => {
+      this.cancelStallCheck = null
+      if (!this.peerOwes) return
+      const left = this.takenAt + PEER_STALLED_MS - this.clock.now()
+      if (left > 0) this.checkPeerIn(left)
+      else this.close('peer-stalled', 'nothing was taken')
+    })
+  }
+
+  /** The one exit of the connection. */
+  private finish(end: SessionEnd, detail?: string): void {
+    if (this.ended) return
+    this.ended = true
+    const { carrier, logger } = this.deps
+    const streams = this.streams.size
+    const { unconfirmedBytes, waitingBytes } = this.meter
+    for (const stream of this.streams.keys()) this.endStream(stream, end, detail ?? null)
+    this.cancelStallCheck?.()
+    logger.info('media session ended', {
+      meta: {
+        reason: end,
+        detail: detail ?? null,
+        carrier: carrier.kind,
+        streams,
+        unconfirmedBytes,
+        waitingBytes: Math.round(waitingBytes),
+        linesLeftOut: this.log.leftOut,
+        openMs: Math.round(this.clock.now() - this.startedAt),
+      },
+    })
+    if (end === 'carrier-lost') return
+    try {
+      // Past the queue: whatever waits there is for streams that are over.
+      carrier.send(encodeMediaText({ t: 'bye', reason: end }))
+    } catch (err) {
+      logger.debug('media session: the goodbye was not sent', { meta: { error: errMsg(err) } })
+    }
+    this.freeCarrier(end)
+  }
+
+  private freeCarrier(reason: MediaByeReason | null): void {
+    try {
+      this.deps.carrier.close(reason)
+    } catch (err) {
+      const meta = { error: errMsg(err) }
+      this.deps.logger.debug('media session: the carrier was closed already', { meta })
+    }
+  }
+}
