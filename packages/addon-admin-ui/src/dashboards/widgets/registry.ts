@@ -24,6 +24,8 @@ export interface CoreWidgetDefinition {
   readonly defaultSize: GridSize
   /** How many devices it is of. The first is asked for when it is added. */
   readonly devices: 'one' | 'many' | 'none'
+  /** What a press on it does unless something else was chosen: `own` is what its component does. */
+  readonly usualTap: 'card' | 'own'
   /** It always draws its name, which can be taken off. */
   readonly named: boolean
   /** The icon it draws, which can be another one: of its device, or its own. */
@@ -40,6 +42,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'device-tile': {
     component: DeviceTileWidget,
     devices: 'one',
+    usualTap: 'card',
     named: true,
     icon: 'device',
     sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
@@ -50,6 +53,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   camera: {
     component: CameraWidget,
     devices: 'one',
+    usualTap: 'own',
     named: true,
     icon: null,
     sizes: [size(2, 1), size(4, 2), size(6, 3)],
@@ -59,6 +63,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'sensor-chart': {
     component: SensorChartWidget,
     devices: 'one',
+    usualTap: 'card',
     named: true,
     icon: null,
     sizes: [size(4, 1), size(4, 2), size(6, 1), size(6, 2)],
@@ -68,6 +73,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'scene-button': {
     component: SceneButtonWidget,
     devices: 'one',
+    usualTap: 'card',
     named: true,
     icon: 'device',
     sizes: [size(2, 1), size(3, 1)],
@@ -77,6 +83,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'media-player': {
     component: MediaPlayerWidget,
     devices: 'one',
+    usualTap: 'card',
     named: true,
     icon: 'device',
     sizes: [size(3, 1), size(4, 1), size(4, 2)],
@@ -86,6 +93,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'device-card': {
     component: DeviceCardWidget,
     devices: 'one',
+    usualTap: 'card',
     named: true,
     icon: null,
     sizes: [size(4, 3), size(4, 4), size(4, 5), size(4, 6), size(6, 4), size(6, 11)],
@@ -95,6 +103,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'camera-events': {
     component: CameraEventsWidget,
     devices: 'many',
+    usualTap: 'own',
     named: true,
     icon: 'widget',
     sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
@@ -104,6 +113,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'auto-list': {
     component: AutoListWidget,
     devices: 'none',
+    usualTap: 'own',
     named: true,
     icon: 'widget',
     sizes: [size(4, 2), size(4, 3), size(4, 4), size(4, 5), size(6, 3), size(6, 4)],
@@ -120,6 +130,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'computed-value': {
     component: ComputedValueWidget,
     devices: 'none',
+    usualTap: 'own',
     named: true,
     icon: 'widget',
     sizes: [size(2, 1), size(3, 1), size(4, 1)],
@@ -130,6 +141,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   agenda: {
     component: AgendaWidget,
     devices: 'none',
+    usualTap: 'own',
     named: true,
     icon: 'widget',
     sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
@@ -139,6 +151,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   clock: {
     component: ClockWidget,
     devices: 'none',
+    usualTap: 'own',
     named: false,
     icon: null,
     sizes: [size(2, 1), size(4, 1), size(6, 1)],
@@ -148,6 +161,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   note: {
     component: NoteWidget,
     devices: 'none',
+    usualTap: 'own',
     named: false,
     icon: null,
     sizes: [size(2, 1), size(4, 1), size(4, 2), size(6, 1)],

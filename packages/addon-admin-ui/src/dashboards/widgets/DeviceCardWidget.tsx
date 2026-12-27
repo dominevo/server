@@ -61,7 +61,7 @@ function NamedCard({ deviceId, name, nameHidden }: NamedCardProps): ReactNode {
         <h3 className="truncate pb-1 text-base font-semibold text-foreground">{name}</h3>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* Its history opens from the whole widget, when that is what a press was chosen to do. */}
+        {/* Its history is in what a press on the whole widget opens. */}
         <DeviceCardFrameProvider frame="bare" fill historyView={false}>
           <Card deviceId={deviceId} />
         </DeviceCardFrameProvider>
