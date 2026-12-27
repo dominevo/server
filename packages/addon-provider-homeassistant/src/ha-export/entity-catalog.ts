@@ -846,7 +846,12 @@ export function buildCameraPlan(device: CatalogDevice): HaDevicePlan {
  */
 export type CapValueDerivation =
   | { readonly kind: 'equals'; readonly value: string }
-  | { readonly kind: 'not-equals'; readonly value: string }
+  | {
+      readonly kind: 'not-equals'
+      readonly value: string
+      /** Spellings of "nobody knows": the derived entity gets no value, never `true`. */
+      readonly notKnown?: readonly string[]
+    }
 
 /**
  * One entity derived from one capability slice.
@@ -1084,7 +1089,7 @@ export const CAP_ENTITY_MAP: Readonly<Record<string, CapEntityMapping>> = {
     platform: 'binary_sensor',
     field: 'state',
     deviceClass: 'presence',
-    derive: { kind: 'not-equals', value: 'not_home' },
+    derive: { kind: 'not-equals', value: 'not_home', notKnown: ['unknown', 'unavailable'] },
     extras: {
       zone: {
         platform: 'sensor',
@@ -2378,6 +2383,12 @@ export function readCapField(
   }
   return { present: true, value: current }
 }
+
+/** Whether this value says that the state is not known, for an entity derived from it. */
+export const isNotKnown = (derivation: CapValueDerivation | undefined, raw: unknown): boolean =>
+  derivation?.kind === 'not-equals' &&
+  typeof raw === 'string' &&
+  (derivation.notKnown ?? []).includes(raw)
 
 export function deriveCapValue(derivation: CapValueDerivation | undefined, raw: unknown): unknown {
   if (derivation === undefined) return raw
