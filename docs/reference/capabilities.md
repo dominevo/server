@@ -226,7 +226,7 @@ Singleton or collection providers, addressed without a device.
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
 | `map-provider` | 2 | — | — | — | — | `map-provider` |
 | `media-cast` | 6 | — | — | — | — | `media-library` |
-| `media-library` | 50 | — | — | — | — | `media-library` |
+| `media-library` | 57 | — | — | — | — | `media-library` |
 | `media-player-commands` | 3 | — | — | — | — | `core-blocks` |
 | `media-transcode` | 3 | — | — | — | ✓ | `media-transcode` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |

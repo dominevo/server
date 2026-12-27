@@ -10958,6 +10958,69 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.searchSeries(methodInput as any)
       }),
+    getMovieCollection: protectedProcedure
+      .input(mediaLibraryCapability.methods.getMovieCollection.input.loose())
+      .output(mediaLibraryCapability.methods.getMovieCollection.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getMovieCollection(methodInput as any)
+      }),
+    getCollection: protectedProcedure
+      .input(mediaLibraryCapability.methods.getCollection.input.loose())
+      .output(mediaLibraryCapability.methods.getCollection.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getCollection(methodInput as any)
+      }),
+    listCollections: adminProcedure
+      .input(mediaLibraryCapability.methods.listCollections.input.loose())
+      .output(mediaLibraryCapability.methods.listCollections.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listCollections(methodInput as any)
+      }),
+    searchCollections: adminProcedure
+      .input(mediaLibraryCapability.methods.searchCollections.input.loose())
+      .output(mediaLibraryCapability.methods.searchCollections.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.searchCollections(methodInput as any)
+      }),
+    followCollection: adminProcedure
+      .input(mediaLibraryCapability.methods.followCollection.input.loose())
+      .output(mediaLibraryCapability.methods.followCollection.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.followCollection(methodInput as any)
+      }),
+    unfollowCollection: adminProcedure
+      .input(mediaLibraryCapability.methods.unfollowCollection.input.loose())
+      .output(mediaLibraryCapability.methods.unfollowCollection.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.unfollowCollection(methodInput as any)
+      }),
+    refreshCollection: adminProcedure
+      .input(mediaLibraryCapability.methods.refreshCollection.input.loose())
+      .output(mediaLibraryCapability.methods.refreshCollection.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.refreshCollection(methodInput as any)
+      }),
     rescanPath: adminProcedure
       .input(mediaLibraryCapability.methods.rescanPath.input.loose())
       .output(mediaLibraryCapability.methods.rescanPath.output)

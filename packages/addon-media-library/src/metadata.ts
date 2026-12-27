@@ -99,6 +99,10 @@ export interface MetadataProvider {
    * knows no release dates.
    */
   movieDates?(match: ProviderMatch): Promise<MovieDates>
+  /** Movies: one collection by its id, `null` when there is none. Absent for a provider without them. */
+  collection?(id: number): Promise<ProviderCollection | null>
+  /** Movies: the collections matching a name. */
+  searchCollections?(term: string): Promise<readonly CollectionRef[]>
   /** Series: whether more episodes may come, and the poster. Absent for a provider that does not know. */
   seriesOutlook?(match: ProviderMatch): Promise<SeriesOutlook>
 }
@@ -109,6 +113,34 @@ export interface MovieDates {
   readonly homeDate: string | null
   /** In cinemas. It never makes a movie out. */
   readonly cinemaDate: string | null
+  /** What the same answer says of the movie besides; absent for a provider that does not know. */
+  readonly facts?: MovieFacts
+}
+
+export interface MovieFacts {
+  readonly certification: string | null
+  readonly certificationCountry: string | null
+  /** The collection it belongs to; `null`: to none. */
+  readonly collection: Pick<CollectionRef, 'id' | 'name'> | null
+}
+
+export interface CollectionRef {
+  readonly id: number
+  readonly name: string
+  readonly poster: string | null
+}
+
+/** One movie of a collection. */
+export interface ProviderCollectionPart {
+  readonly tmdbId: number
+  readonly title: string
+  /** `YYYY-MM-DD` of its first release of any kind; `null` while it is only announced. */
+  readonly releaseDate: string | null
+  readonly poster: string | null
+}
+
+export interface ProviderCollection extends CollectionRef {
+  readonly parts: readonly ProviderCollectionPart[]
 }
 
 export interface SeriesOutlook {

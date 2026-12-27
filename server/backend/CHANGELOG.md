@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The assistant's weather function says it is for outdoors and points a question on a room to the devices.
+### Changed
+
+- The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
 
 ## [0.1.235] - 2026-12-27
 

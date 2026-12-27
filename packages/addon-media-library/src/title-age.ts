@@ -1,6 +1,5 @@
 import { type IScopedLogger, MEDIA_AGE_STEPS, type MediaAgeStep } from '@dominevo/types'
 import { readCertification } from './certifications.js'
-import type { ItemDetails } from './item-details.js'
 
 const OLDEST_STEP: MediaAgeStep = 18
 
@@ -9,10 +8,14 @@ export function ageStepOf(age: number): MediaAgeStep {
   return MEDIA_AGE_STEPS.find((step) => step >= age) ?? OLDEST_STEP
 }
 
+/** A rating as its country's board writes it. */
+interface RatedTitle {
+  readonly certification: string | null
+  readonly certificationCountry?: string | null
+}
+
 /** The step of an item's own rating; `null` when it has none that says an age. */
-export type AgeOf = (
-  details: Pick<ItemDetails, 'certification' | 'certificationCountry'> | null | undefined,
-) => MediaAgeStep | null
+export type AgeOf = (details: RatedTitle | null | undefined) => MediaAgeStep | null
 
 /** An {@link AgeOf} that names each rating it cannot read once, however many titles carry it. */
 export function createAgeOf(logger: IScopedLogger): AgeOf {

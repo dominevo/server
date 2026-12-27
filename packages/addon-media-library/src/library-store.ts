@@ -69,6 +69,7 @@ import { type DirListing, localCoverPath } from './sidecars.js'
 import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 import { readdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import type { SeesTitle } from './follow-service.js'
 import { foldTitle } from './naming.js'
 import { NO_SERIES_LANGUAGE, PlaybackPrefs, type SeriesLanguagePatch } from './playback-prefs.js'
 import { PROGRESS_PLAYING_WINDOW_MS } from './progress-cadence.js'
@@ -338,13 +339,14 @@ export class LibraryStore {
 
   /**
    * Whether `userId` may see a title, given every copy of it the library holds: with one copy out of
-   * their reach the title is. A title with none (a follow, a search hit) has no age anybody knows.
+   * their reach the title is. A title with none (a follow, a search hit) is judged by the rating the
+   * metadata source gives it, and counts as not rated while that is not known.
    */
-  async titleRuleFor(userId: string): Promise<(copies: readonly ItemRow[]) => boolean> {
+  async titleRuleFor(userId: string): Promise<SeesTitle> {
     const rule = await this.ruleFor(userId)
-    return (copies) =>
+    return (copies, rating) =>
       copies.length === 0
-        ? maySee(rule, NOT_HELD)
+        ? maySee(rule, { ...NOT_HELD, age: this.ageOf(rating) })
         : copies.every((row) =>
             maySee(rule, { id: row.id, parentId: row.parentId, age: this.ageOf(row.details) }),
           )
@@ -848,6 +850,12 @@ export class LibraryStore {
         overview: row === undefined ? null : resolveItemText(row, language, fallback).overview,
       }
     })
+  }
+
+  /** The row of a movie the caller may see; `undefined` for anything else. */
+  async movieRow(userId: string, itemId: string): Promise<ItemRow | undefined> {
+    const row = await this.visibleItem(userId, itemId)
+    return row?.kind === 'movie' ? row : undefined
   }
 
   async getItem(

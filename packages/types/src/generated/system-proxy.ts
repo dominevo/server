@@ -177,7 +177,7 @@ export interface SystemProxy {
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
   readonly mediaCast: Pick<InferProvider<typeof mediaCastCapability>, 'listTargets' | 'get' | 'list' | 'control' | 'stop'>
-  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'openStream' | 'renewStream' | 'closeStream' | 'conversionSource' | 'listAbsentEpisodes' | 'search' | 'browse' | 'searchLibrary' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'dismissContinue' | 'getPlaybackPrefs' | 'setPlaybackPrefs' | 'getSeriesLanguage' | 'setSeriesLanguage' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'getAgeLimit' | 'listAgeLimits' | 'setAgeLimit' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
+  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'openStream' | 'renewStream' | 'closeStream' | 'conversionSource' | 'listAbsentEpisodes' | 'search' | 'browse' | 'searchLibrary' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'dismissContinue' | 'getPlaybackPrefs' | 'setPlaybackPrefs' | 'getSeriesLanguage' | 'setSeriesLanguage' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'getAgeLimit' | 'listAgeLimits' | 'setAgeLimit' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'getMovieCollection' | 'getCollection' | 'listCollections' | 'searchCollections' | 'followCollection' | 'unfollowCollection' | 'refreshCollection' | 'rescanPath' | 'getScanStatus'>
   readonly mediaPlayerCommands: Pick<InferProvider<typeof mediaPlayerCommandsCapability>, 'getCommands' | 'setCommands' | 'describe'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
@@ -992,6 +992,13 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     movieDestination: (input?: unknown) => dispatch('mediaLibrary', 'movieDestination', 'query', input),
     lookupMovies: (input?: unknown) => dispatch('mediaLibrary', 'lookupMovies', 'query', input),
     searchSeries: (input?: unknown) => dispatch('mediaLibrary', 'searchSeries', 'query', input),
+    getMovieCollection: (input?: unknown) => dispatch('mediaLibrary', 'getMovieCollection', 'query', input),
+    getCollection: (input?: unknown) => dispatch('mediaLibrary', 'getCollection', 'query', input),
+    listCollections: (input?: unknown) => dispatch('mediaLibrary', 'listCollections', 'query', input),
+    searchCollections: (input?: unknown) => dispatch('mediaLibrary', 'searchCollections', 'query', input),
+    followCollection: (input?: unknown) => dispatch('mediaLibrary', 'followCollection', 'mutation', input),
+    unfollowCollection: (input?: unknown) => dispatch('mediaLibrary', 'unfollowCollection', 'mutation', input),
+    refreshCollection: (input?: unknown) => dispatch('mediaLibrary', 'refreshCollection', 'mutation', input),
     rescanPath: (input?: unknown) => dispatch('mediaLibrary', 'rescanPath', 'mutation', input),
     getScanStatus: (input?: unknown) => dispatch('mediaLibrary', 'getScanStatus', 'query', input),
   }

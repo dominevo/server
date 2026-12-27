@@ -7,6 +7,7 @@ import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import type { SubtitleService } from './online-subtitles.js'
 import type { MediaStreams } from './stream-session.js'
+import type { CollectionService } from './collection-service.js'
 import type { FollowService, SeesTitle } from './follow-service.js'
 import type { DominevoUserRef } from './plex-users.js'
 import { mintPlaybackLinksFor, type PlaybackLinkSigner } from './playback-link.js'
@@ -80,6 +81,7 @@ export function createMediaLibraryProvider(
   streaming: StreamingSearch,
   subtitles: SubtitleService,
   follows: FollowService,
+  collections: CollectionService,
   signer: PlaybackLinkSigner,
   listUsers: () => Promise<readonly DominevoUserRef[]>,
   audit: AuditWriter = NO_AUDIT,
@@ -259,6 +261,31 @@ export function createMediaLibraryProvider(
     movieDestination: ({ tmdbId }) => follows.movieDestination(tmdbId),
     lookupMovies: async ({ caller, ...input }) => follows.lookupMovies(input, await seenBy(caller)),
     searchSeries: async ({ caller, ...input }) => follows.searchSeries(input, await seenBy(caller)),
+    // One hidden from the person who asks belongs to nothing, like an item that is not there.
+    getMovieCollection: async ({ itemId, caller }) => {
+      const movie = await store.movieRow(caller.userId, itemId)
+      return movie === undefined ? { kind: 'none' } : collections.ofMovie(movie.tmdbId, caller)
+    },
+    getCollection: ({ collectionId, caller }) => collections.get(collectionId, caller),
+    listCollections: ({ caller }) => collections.list(caller),
+    searchCollections: ({ term, caller }) => collections.search(term, caller),
+    followCollection: ({ collectionId, caller }) =>
+      audited(
+        audit,
+        {
+          action: 'follow',
+          actor: caller.userId,
+          subject: { kind: 'collection', id: String(collectionId) },
+        },
+        () => collections.follow(collectionId, caller),
+      ),
+    unfollowCollection: ({ collectionId }) =>
+      audited(
+        audit,
+        { action: 'unfollow', subject: { kind: 'collection', id: String(collectionId) } },
+        () => collections.unfollow(collectionId),
+      ),
+    refreshCollection: ({ collectionId, caller }) => collections.refresh(collectionId, caller),
     rescanPath: ({ path }) =>
       audited(audit, { action: 'rescan-path', detail: { path } }, () => follows.rescanPath(path)),
     getScanStatus: async () => scans.status(),

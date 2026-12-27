@@ -7,6 +7,7 @@ import type {
   LookupIds,
   MetadataProvider,
   MovieDates,
+  MovieFacts,
   ProviderEpisode,
   ProviderMatch,
   TranslationMap,
@@ -146,6 +147,29 @@ const DetailsSchema = z.object({
   release_dates: ReleaseDatesSchema.nullish(),
   content_ratings: ContentRatingsSchema.nullish(),
   videos: z.object({ results: lenientArray(VideoSchema) }).nullish(),
+  belongs_to_collection: z
+    .object({ id: z.number().int().positive(), name: z.string().nullish() })
+    .nullish(),
+})
+const CollectionPartSchema = z.object({
+  id: z.number().int().positive(),
+  title: z.string().nullish(),
+  original_title: z.string().nullish(),
+  release_date: z.string().nullish(),
+  poster_path: z.string().nullish(),
+  adult: z.boolean().nullish(),
+  /** Bonus material, not a movie of its own. */
+  video: z.boolean().nullish(),
+})
+const CollectionSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string().nullish(),
+  poster_path: z.string().nullish(),
+  // Not lenient: a part that does not parse must not read as one that left the collection.
+  parts: z.array(CollectionPartSchema),
+})
+const CollectionSearchSchema = z.object({
+  results: lenientArray(CollectionSchema.omit({ parts: true })),
 })
 const FindSchema = z.object({
   movie_results: z.array(z.object({ id: z.number().int() })).default([]),
@@ -355,6 +379,11 @@ function ratingFor(details: Details, region: string): string | null {
   )
 }
 
+/** The country whose rating is read: `region`, else the one that stands in; `undefined` without either. */
+function ratedIn(details: Details, region: string): string | undefined {
+  return [region, FALLBACK_RATING_REGION].find((at) => ratingFor(details, at) !== null)
+}
+
 /** The trailer to offer: in the asked language, else in English, else any; an official one first. */
 function trailerOf(details: Details, language: string): string | null {
   const asked = language.slice(0, 2).toLowerCase()
@@ -381,7 +410,7 @@ function itemDetailsOf(
     return name === null ? [] : [name]
   })
   const key = languageKey(language)
-  const country = [region, FALLBACK_RATING_REGION].find((at) => ratingFor(details, at) !== null)
+  const country = ratedIn(details, region)
   return {
     genres: key === undefined || names.length === 0 ? {} : { [key]: names },
     runtimeMinutes: positive(details.runtime ?? details.episode_run_time?.[0]),
@@ -533,6 +562,23 @@ function movieDatesOf(details: Details, country: string): MovieDates {
   }
 }
 
+/** The rating, by the rule of {@link itemDetailsOf}, and the collection of a movie answer. */
+function movieFactsOf(details: Details, region: string): MovieFacts {
+  const country = ratedIn(details, region)
+  const collection = details.belongs_to_collection ?? null
+  return {
+    certification: country === undefined ? null : ratingFor(details, country),
+    certificationCountry: country ?? null,
+    collection:
+      collection === null
+        ? null
+        : { id: collection.id, name: text(collection.name) ?? `#${String(collection.id)}` },
+  }
+}
+
+const isNotFound = (error: unknown): boolean =>
+  error instanceof Error && /\b404\b/.test(error.message)
+
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
 export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   const { language, call } = (deps.client ?? createTmdbClient(deps)).withLanguage(
@@ -647,7 +693,10 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
         append_to_response: 'release_dates',
       }),
     )
-    return movieDatesOf(details, deps.country ?? region)
+    return {
+      ...movieDatesOf(details, deps.country ?? region),
+      facts: movieFactsOf(details, region),
+    }
   }
 
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
@@ -729,6 +778,43 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       return id === undefined ? null : detailsOf(kind, id)
     },
     movieDates,
+    async collection(id) {
+      let answer: unknown
+      try {
+        answer = await call(`/collection/${String(id)}`)
+      } catch (error) {
+        if (isNotFound(error)) return null
+        throw error
+      }
+      const found = CollectionSchema.parse(answer)
+      return {
+        id: found.id,
+        name: text(found.name) ?? `#${String(found.id)}`,
+        poster: image('w500', found.poster_path),
+        parts: found.parts.flatMap((part) =>
+          part.adult === true || part.video === true
+            ? []
+            : [
+                {
+                  tmdbId: part.id,
+                  title: text(part.title) ?? text(part.original_title) ?? `#${String(part.id)}`,
+                  releaseDate: dayIn(part.release_date),
+                  poster: image('w500', part.poster_path),
+                },
+              ],
+        ),
+      }
+    },
+    async searchCollections(term) {
+      const found = CollectionSearchSchema.parse(
+        await call('/search/collection', { query: term, include_adult: 'false' }),
+      )
+      return found.results.map(({ id, name, poster_path: poster }) => ({
+        id,
+        name: text(name) ?? `#${String(id)}`,
+        poster: image('w185', poster),
+      }))
+    },
     async seriesOutlook(match) {
       const show = DetailsSchema.parse(await call(`/tv/${encodeURIComponent(match.remoteId)}`))
       const status = text(show.status)

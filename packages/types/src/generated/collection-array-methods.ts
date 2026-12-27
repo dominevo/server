@@ -178,7 +178,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 26 caps, 208 methods.
+ * Coverage: 26 caps, 214 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -195,7 +195,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "jobs": ["cancel", "collect", "dismiss", "get", "getSummary", "list"],
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
   "media-cast": ["control", "get", "list", "listTargets", "start", "stop"],
-  "media-library": ["browse", "closeStream", "dismissContinue", "getAgeLimit", "getItem", "getItemDetails", "getPlaybackLinks", "getPlaybackPrefs", "getProgress", "getSeriesLanguage", "listAbsentEpisodes", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "openStream", "renewStream", "search", "searchLibrary", "setAgeLimit", "setPlaybackPrefs", "setProgress", "setSeriesLanguage", "setWatchlisted"],
+  "media-library": ["browse", "closeStream", "dismissContinue", "followCollection", "getAgeLimit", "getCollection", "getItem", "getItemDetails", "getMovieCollection", "getPlaybackLinks", "getPlaybackPrefs", "getProgress", "getSeriesLanguage", "listAbsentEpisodes", "listAlbumVideos", "listCollections", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "openStream", "refreshCollection", "renewStream", "search", "searchCollections", "searchLibrary", "setAgeLimit", "setPlaybackPrefs", "setProgress", "setSeriesLanguage", "setWatchlisted"],
   "net-files": ["cancelTransfer", "dismissTransfer", "info", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-groups": ["clearImage", "createOwn", "createOwnNotifier", "deleteOwn", "deleteOwnNotifier", "importImageUrl", "listOwn", "listOwnNotifiers", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop", "testOwnNotifier", "updateOwn", "updateOwnNotifier"],

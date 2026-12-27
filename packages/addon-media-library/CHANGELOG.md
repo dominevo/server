@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A followed movie is out from its digital or disc release, first in the country of the "Where to watch" region (without one, that of the server language), else in any. While it is only in cinemas it is neither wanted nor missing
 - The calendar and the release notifications also show the day a movie is in cinemas, named as such
 - A movie whose home release is learned only after it has passed is told too: it counts as out from the day it was learned, in the news and in what is still missing
+- Movie collections: following one follows every movie of it that is not in the library, and movies announced later are followed by themselves.
 
 ## [0.1.60] - 2026-12-27
 

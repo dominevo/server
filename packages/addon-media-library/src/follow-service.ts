@@ -17,6 +17,7 @@ import type {
   MediaAbsentEpisodes,
 } from '@dominevo/types'
 import { ABSENT_EPISODES_MAX } from '@dominevo/types'
+import { CollectionStore } from './collection-store.js'
 import { posterPathOf } from './library-store.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
@@ -24,6 +25,7 @@ import { addDays, dayOf } from './calendar-day.js'
 import { parseRows, queryAll, queryAllIn, type DbData, type LibraryDb } from './db.js'
 import { countsFrom, homeLearned } from './home-learned.js'
 import type { MetadataProvider, MovieDates, ProviderMatch } from './metadata.js'
+import { MovieFactsStore, type MovieFactsById } from './movie-facts.js'
 import type { AppearedFile } from './scanner.js'
 import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
 import { z } from 'zod'
@@ -38,6 +40,7 @@ import {
   type FollowedEpisodeRow,
   type FollowedRow,
   type ItemRow,
+  type MovieFactsRow,
 } from './rows.js'
 import { seasonOfFolder, seriesDirOf } from './sidecars.js'
 
@@ -57,6 +60,7 @@ export type FollowErrorCode =
   | 'no-movie-root'
   | 'not-followed'
   | 'tmdb-unavailable'
+  | 'collection-not-found'
   | 'path-outside-library'
 
 /** A refusal with a code-prefixed message, like the other cap errors of this addon. */
@@ -99,11 +103,17 @@ export interface FollowInput {
   readonly fromSeason?: number
 }
 
+/** The rating of a movie by the metadata source. */
+export type TitleRating = Pick<MovieFactsRow, 'certification' | 'certificationCountry'>
+
+/** Every copy of a title the library holds, and what it is rated, `undefined` while that is not known. */
+export type HeldTitle = readonly [copies: readonly ItemRow[], rating: TitleRating | undefined]
+
 /**
- * Whether the person who asks may see a title, from every copy of it the library holds, none
- * included; absent for a call that is nobody's.
+ * Whether the person who asks may see a title, from every copy of it the library holds; from its rating
+ * when it holds none. Absent for a call that is nobody's.
  */
-export type SeesTitle = (copies: readonly ItemRow[]) => boolean
+export type SeesTitle = (...held: HeldTitle) => boolean
 
 /** The most movies a title search answers. */
 export const MOVIE_LOOKUP_LIMIT = 20
@@ -169,6 +179,25 @@ interface LibraryTitles {
   readonly seriesById: ReadonlyMap<string, ItemRow>
   /** The top-level items of each TMDB id, of any kind, by item id. */
   readonly byTmdb: ReadonlyMap<number, readonly ItemRow[]>
+  /** What the metadata source says of each movie. */
+  readonly facts: MovieFactsById
+}
+
+/** A movie to follow without asking for its name. */
+export interface NewMovieFollow {
+  readonly tmdbId: number
+  readonly title: string
+  readonly year: number | null
+  readonly posterUrl: string | null
+}
+
+/** The followed movies, for writes that have to go together. */
+export interface MovieFollows {
+  /** The TMDB ids that are followed. */
+  readonly followed: () => Promise<ReadonlySet<number>>
+  /** Follows movies that are not. The dates of one that was read are taken from there; the others are asked for. */
+  readonly add: (movies: readonly NewMovieFollow[]) => Promise<void>
+  readonly remove: (tmdbIds: readonly number[]) => Promise<void>
 }
 
 interface LibraryEpisode {
@@ -299,8 +328,12 @@ export class FollowService {
   /** The movies whose dates could not be read, and when that was tried last. */
   private readonly moviesNotRead = new Map<string, number>()
   private readonly lanes: LaneQueue<string>
+  readonly facts: MovieFactsStore
+  readonly collections: CollectionStore
 
   constructor(private readonly deps: FollowDeps) {
+    this.facts = new MovieFactsStore(deps.db, deps.logger)
+    this.collections = new CollectionStore(deps.db, deps.logger)
     this.lanes = new LaneQueue<string>({
       keyOf: (followId) => followId,
       run: async (followId) => {
@@ -492,10 +525,13 @@ export class FollowService {
     }
     this.moviesNotRead.delete(follow.id)
     const at = this.deps.now()
+    await this.facts.keep(follow.tmdbId, dates, at)
+    const { homeDate, cinemaDate } = dates
+    const learned = homeLearned(follow, homeDate, at)
     await this.deps.db.upsertMany(
       FOLLOWED,
       ['id'],
-      [{ ...follow, ...dates, ...homeLearned(follow, dates.homeDate, at), datesCheckedAt: at }],
+      [{ ...follow, homeDate, cinemaDate, ...learned, datesCheckedAt: at }],
     )
     return true
   }
@@ -537,7 +573,7 @@ export class FollowService {
    */
   followMovie(input: { readonly tmdbId: number }): Promise<FollowedMovie> {
     return this.locked(async () => {
-      const id = `${TMDB_MOVIE_KEY_PREFIX}${input.tmdbId}`
+      const id = movieFollowId(input.tmdbId)
       const held = (await this.movieRows()).find((row) => row.id === id)
       if (held === undefined) {
         const tmdb = await this.deps.tmdb()
@@ -549,20 +585,10 @@ export class FollowService {
         })
         if (match === null || match === undefined)
           throw new FollowError('tmdb-not-found', `TMDB knows no movie ${input.tmdbId}`)
-        const row: FollowedRow = {
-          id,
-          tmdbId: input.tmdbId,
-          title: match.title,
-          year: match.year,
-          fromSeason: 1,
-          createdAt: this.deps.now(),
-          kind: 'movie',
-          homeDate: null,
-          cinemaDate: null,
-          datesCheckedAt: null,
-          posterUrl: match.poster,
-        }
+        const { title, year, poster: posterUrl } = match
+        const row = movieRowOf({ tmdbId: input.tmdbId, title, year, posterUrl }, this.deps.now())
         await this.deps.db.upsertMany(FOLLOWED, ['id'], [row])
+        await this.collections.markFollowed(input.tmdbId)
         await this.refreshNow(id)
       }
       const kept = (await this.movieRows()).filter((row) => row.id === id)
@@ -625,6 +651,42 @@ export class FollowService {
 
   unfollow(id: string): Promise<{ readonly removed: boolean }> {
     return this.locked(async () => ({ removed: await this.removeNow(id) }))
+  }
+
+  /** Several writes of followed movies with no follow, unfollow or refresh between them. */
+  exclusive<T>(work: (movies: MovieFollows) => Promise<T>): Promise<T> {
+    return this.locked(() =>
+      work({
+        followed: async () => new Set((await this.movieRows()).map((row) => row.tmdbId)),
+        add: (movies) => this.addMovies(movies),
+        remove: async (tmdbIds) => {
+          for (const tmdbId of tmdbIds) await this.removeNow(movieFollowId(tmdbId))
+        },
+      }),
+    )
+  }
+
+  private async addMovies(movies: readonly NewMovieFollow[]): Promise<void> {
+    if (movies.length === 0) return
+    const at = this.deps.now()
+    const facts = await this.facts.of(movies.map(({ tmdbId }) => tmdbId))
+    const rows = movies.map((movie): FollowedRow => {
+      const row = movieRowOf(movie, at)
+      const known = facts.get(movie.tmdbId)
+      if (known === undefined) return row
+      const { homeDate, cinemaDate, checkedAt } = known
+      const learned = homeLearned(row, homeDate, at)
+      return { ...row, homeDate, cinemaDate, ...learned, datesCheckedAt: checkedAt }
+    })
+    await this.deps.db.upsertMany(FOLLOWED, ['id'], rows)
+    for (const row of rows) if (row.datesCheckedAt === null) this.lanes.add(row.id, 'urgent')
+  }
+
+  /** The follows of these movies, by TMDB id. */
+  async moviesOf(tmdbIds: readonly number[]): Promise<ReadonlyMap<number, FollowedRow>> {
+    const wanted = new Set(tmdbIds)
+    const rows = (await this.movieRows()).filter((row) => wanted.has(row.tmdbId))
+    return new Map(rows.map((row) => [row.tmdbId, row]))
   }
 
   private async removeNow(id: string): Promise<boolean> {
@@ -1057,15 +1119,15 @@ export class FollowService {
   }
 
   /**
-   * Every copy the library holds of each of these titles: what a {@link SeesTitle} judges. Asked of
+   * What the library holds of each of these titles: what a {@link SeesTitle} judges. Asked of
    * the titles and not of the follows, so one that was unfollowed meanwhile is judged like before.
    */
-  async copiesOf(refs: readonly TitleRef[]): Promise<readonly (readonly ItemRow[])[]> {
+  async copiesOf(refs: readonly TitleRef[]): Promise<readonly HeldTitle[]> {
     const rows = refs.map(
       ({ kind, tmdbId, followId }): TitleRow => ({ id: followId, tmdbId, kind }),
     )
     const titles = await this.titlesOf(rows)
-    return rows.map((row) => copiesOfTitle(titles, row))
+    return rows.map((row) => heldOf(titles, row))
   }
 
   /**
@@ -1209,8 +1271,10 @@ export class FollowService {
     sees: SeesTitle | undefined,
   ): Promise<T[]> {
     if (sees === undefined) return [...hits]
-    const byTmdb = await this.itemsByTmdb(hits.map((hit) => hit.id))
-    return hits.filter((hit) => sees(copiesIn(byTmdb, kind, hit.id)))
+    const ids = hits.map((hit) => hit.id)
+    const byTmdb = await this.itemsByTmdb(ids)
+    const facts = kind === 'movie' ? await this.facts.of(ids) : new Map<number, MovieFactsRow>()
+    return hits.filter((hit) => sees(copiesIn(byTmdb, kind, hit.id), facts.get(hit.id)))
   }
 
   /** The library items of `follows`, in bulk: by TMDB id and by item id. */
@@ -1227,6 +1291,7 @@ export class FollowService {
     )
     return {
       byTmdb,
+      facts: await this.facts.of(follows.filter(isMovie).map((row) => row.tmdbId)),
       seriesById: new Map(own.filter((row) => row.kind === 'series').map((row) => [row.id, row])),
     }
   }
@@ -1477,6 +1542,34 @@ function realOrResolved(path: string): string {
   }
 }
 
+/** The follow id of a movie. */
+export function movieFollowId(tmdbId: number): string {
+  return `${TMDB_MOVIE_KEY_PREFIX}${String(tmdbId)}`
+}
+
+/** A movie as it is first followed: nothing is known of its dates. */
+function movieRowOf(
+  { tmdbId, title, year, posterUrl }: NewMovieFollow,
+  createdAt: number,
+): FollowedRow {
+  return {
+    id: movieFollowId(tmdbId),
+    tmdbId,
+    title,
+    year,
+    fromSeason: 1,
+    createdAt,
+    kind: 'movie',
+    homeDate: null,
+    cinemaDate: null,
+    datesCheckedAt: null,
+    homeLearnedAt: null,
+    homeAskedAt: null,
+    homeGoneDate: null,
+    posterUrl,
+  }
+}
+
 function titleRefOf(row: TitleRow): TitleRef {
   return { kind: isMovie(row) ? 'movie' : 'series', tmdbId: row.tmdbId, followId: row.id }
 }
@@ -1507,13 +1600,17 @@ function copiesOfTitle(titles: LibraryTitles, row: TitleRow): readonly ItemRow[]
   return own === undefined ? copies : [own, ...copies]
 }
 
+function heldOf(titles: LibraryTitles, row: TitleRow): HeldTitle {
+  return [copiesOfTitle(titles, row), isMovie(row) ? titles.facts.get(row.tmdbId) : undefined]
+}
+
 /** The follows the person who asks may see. */
 function shownRows(
   rows: readonly FollowedRow[],
   titles: LibraryTitles,
   sees: SeesTitle | undefined,
 ): readonly FollowedRow[] {
-  return sees === undefined ? rows : rows.filter((row) => sees(copiesOfTitle(titles, row)))
+  return sees === undefined ? rows : rows.filter((row) => sees(...heldOf(titles, row)))
 }
 
 /** The days a movie is in the calendar: when it is out, and when it is in cinemas, once if they are one day. */
@@ -1593,7 +1690,7 @@ function isWantedSeason(row: FollowedEpisodeRow, follow: FollowedRow): boolean {
 }
 
 /** The one thing `episodes()` reads of a match is its provider id; the rest is what the follow already knows. */
-function matchOf(follow: FollowedRow): ProviderMatch {
+export function matchOf(follow: Pick<FollowedRow, 'tmdbId' | 'title' | 'year'>): ProviderMatch {
   return {
     providerId: 'tmdb',
     remoteId: String(follow.tmdbId),

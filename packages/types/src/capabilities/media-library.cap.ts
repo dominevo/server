@@ -660,6 +660,120 @@ export const SeriesSearchHitSchema = z.object({
 })
 export type SeriesSearchHit = z.infer<typeof SeriesSearchHitSchema>
 
+/**
+ * Where a movie of a collection stands. `upcoming`: it has a day to come, or is in cinemas only.
+ * `undated`: announced, with no day. `not-followed`: the collection is followed and this movie is not.
+ * `unread`: its dates could not be read yet.
+ */
+export const MediaCollectionPartStateSchema = z.enum([
+  'watched',
+  'in-library',
+  'missing',
+  'upcoming',
+  'undated',
+  'not-followed',
+  'unread',
+])
+export type MediaCollectionPartState = z.infer<typeof MediaCollectionPartStateSchema>
+
+/** One movie of a collection, as the person who asks may see it. */
+export const MediaCollectionPartSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  state: MediaCollectionPartStateSchema,
+  /** `YYYY-MM-DD` of the home release, from which the movie is out; `null` when none is known. */
+  releaseDate: z.string().nullable(),
+  /** `YYYY-MM-DD` in cinemas; it never makes the movie out. */
+  cinemaDate: z.string().nullable(),
+  libraryItemId: z.string().nullable(),
+  /** Hub-relative poster path of the library item, `null` without one. */
+  posterPath: z.string().nullable(),
+  /** A full TMDB poster URL, `null` when TMDB has none. */
+  onlinePosterUrl: z.string().nullable(),
+  /** Its follow, `null` when nobody follows it; always `null` for who is not an administrator. */
+  followId: z.string().nullable(),
+})
+export type MediaCollectionPart = z.infer<typeof MediaCollectionPartSchema>
+
+/** How many movies of a collection the person who asks may see, by where each stands. */
+export const MediaCollectionCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  /** With a file, watched or not. */
+  inLibrary: z.number().int().nonnegative(),
+  missing: z.number().int().nonnegative(),
+  upcoming: z.number().int().nonnegative(),
+  undated: z.number().int().nonnegative(),
+  notFollowed: z.number().int().nonnegative(),
+  unread: z.number().int().nonnegative(),
+})
+export type MediaCollectionCounts = z.infer<typeof MediaCollectionCountsSchema>
+
+/**
+ * A TMDB collection: the movies of one series of sequels, by date, the undated last. A movie the person
+ * who asks may not see is left out of the list and of every count.
+ */
+export const MediaCollectionSchema = z.object({
+  collectionId: z.number().int().positive(),
+  name: z.string(),
+  onlinePosterUrl: z.string().nullable(),
+  /** The household follows it; always `false` for who is not an administrator. */
+  followed: z.boolean(),
+  /** How many of its movies stop being followed with it: those it followed itself. */
+  followedByIt: z.number().int().nonnegative(),
+  parts: z.array(MediaCollectionPartSchema).readonly(),
+  counts: MediaCollectionCountsSchema,
+  /** When TMDB last answered with this list, ms since epoch. */
+  checkedAt: z.number().int(),
+  /** TMDB did not answer the last time it was asked: the list is the one of `checkedAt`. */
+  unanswered: z.boolean(),
+  /** TMDB has no such collection any more: its movies are followed one by one. */
+  gone: z.boolean(),
+  /** Movies that left the collection, still followed on their own. */
+  departed: z
+    .array(z.object({ tmdbId: z.number().int().positive(), title: z.string() }))
+    .readonly(),
+})
+export type MediaCollection = z.infer<typeof MediaCollectionSchema>
+
+/** The collection of a movie of the library. `unknown`: whether it has one could not be read. */
+export const MediaMovieCollectionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({ kind: z.literal('unknown') }),
+  /** It has one, and the list of its movies could not be read. */
+  z.object({
+    kind: z.literal('unread'),
+    collectionId: z.number().int().positive(),
+    name: z.string(),
+  }),
+  z.object({ kind: z.literal('read'), collection: MediaCollectionSchema }),
+])
+export type MediaMovieCollection = z.infer<typeof MediaMovieCollectionSchema>
+
+/** One TMDB collection found by name. */
+export const MediaCollectionHitSchema = z.object({
+  collectionId: z.number().int().positive(),
+  name: z.string(),
+  onlinePosterUrl: z.string().nullable(),
+  /** `null` when its list could not be read. */
+  counts: z.object({ total: z.number().int(), inLibrary: z.number().int() }).nullable(),
+  followed: z.boolean(),
+})
+export type MediaCollectionHit = z.infer<typeof MediaCollectionHitSchema>
+
+/** What following a collection added, among the movies the person who asks may see. */
+export const MediaCollectionFollowedSchema = z.object({
+  collection: MediaCollectionSchema,
+  added: MediaCollectionCountsSchema.pick({
+    total: true,
+    missing: true,
+    upcoming: true,
+    undated: true,
+    unread: true,
+  }),
+})
+export type MediaCollectionFollowed = z.infer<typeof MediaCollectionFollowedSchema>
+
 /** What a path rescan did: the scanner only walks whole sources, so `scope` says what ran. */
 export const RescanPathResultSchema = z.object({
   started: z.boolean(),
@@ -1455,6 +1569,66 @@ export const mediaLibraryCapability = {
       z.object({ term: z.string().trim().min(1) }),
       z.array(SeriesSearchHitSchema).readonly(),
       { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
+    ),
+    /**
+     * The collection a movie of the library belongs to, by TMDB. Reads TMDB when it is not known yet, or
+     * was read long ago; what cannot be read is said so, never as "none".
+     */
+    getMovieCollection: method(
+      z.object({ itemId: z.string().min(1) }),
+      MediaMovieCollectionSchema,
+      { caller: 'required' },
+    ),
+    /**
+     * One collection. A followed one is answered as it was last read, another is read from TMDB. Refused
+     * with `tmdb-not-configured`, `tmdb-unavailable` or `collection-not-found`, the last also when the
+     * person who asks may see none of its movies.
+     */
+    getCollection: method(
+      z.object({ collectionId: z.number().int().positive() }),
+      MediaCollectionSchema,
+      { caller: 'required' },
+    ),
+    /** The collections the household follows, by name. */
+    listCollections: method(z.object({}), z.array(MediaCollectionSchema).readonly(), {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /**
+     * Read-only: TMDB collections matching a name, each with whether it is followed already. A person
+     * with an age limit is answered none.
+     */
+    searchCollections: method(
+      z.object({ term: z.string().trim().min(1) }),
+      z.array(MediaCollectionHitSchema).readonly(),
+      { auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * Follow a collection, household-wide: every movie of it without a file is followed now, and so is
+     * each one TMDB adds later. A movie that is in the library is not followed. Following it again changes
+     * nothing. Refused like `getCollection`.
+     */
+    followCollection: method(
+      z.object({ collectionId: z.number().int().positive() }),
+      MediaCollectionFollowedSchema,
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * Stop following a collection and the movies it had followed; one somebody followed by itself stays.
+     * Idempotent: `removed` is false when it was not followed. To stop one movie of it use `unfollow`: it
+     * is not followed again by the collection.
+     */
+    unfollowCollection: method(
+      z.object({ collectionId: z.number().int().positive() }),
+      z.object({ removed: z.boolean() }),
+      { kind: 'mutation', auth: 'admin', role: 'admin' },
+    ),
+    /** Read a followed collection from TMDB now. When TMDB does not answer, `unanswered` says so. */
+    refreshCollection: method(
+      z.object({ collectionId: z.number().int().positive() }),
+      MediaCollectionSchema,
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
     ),
     /**
      * Pick up new files under a path: it must lie inside a configured library folder (`path-outside-library`

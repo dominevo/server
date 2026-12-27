@@ -5,6 +5,7 @@ import { createAudienceProvider } from '../audience-provider.js'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
 import type { LibraryDb } from '../db.js'
 import { FollowService } from '../follow-service.js'
+import { idleCollections } from './collection-world.js'
 import type { ItemDetails } from '../item-details.js'
 import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
@@ -226,6 +227,7 @@ describe('an age limit holds wherever the library is read', () => {
         hash: async () => null,
       }),
       follows,
+      idleCollections(follows),
       { secret: async () => 's', now: () => 1 },
       async () => [
         { id: 'root', username: 'Root' },

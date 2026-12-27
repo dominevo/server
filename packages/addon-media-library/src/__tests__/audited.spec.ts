@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type AuditEvent, type AuditWriter } from '../audit-ledger.js'
 import { FollowService } from '../follow-service.js'
+import { idleCollections } from './collection-world.js'
 import { LibraryStore } from '../library-store.js'
 import { createPinActions } from '../pin-actions.js'
 import { audited, createMediaLibraryProvider } from '../provider.js'
@@ -66,6 +67,17 @@ describe('the audit rows of the wrapped actions, over the real store', () => {
     const refused = async (): Promise<never> => {
       throw new Error('upstream refused')
     }
+    const follows = new FollowService({
+      db: real.db,
+      logger,
+      now: () => 1,
+      tmdb: refused,
+      seriesRoots: refused,
+      movieRoots: refused,
+      tmdbClient: refused,
+      libraryRoots: refused,
+      rescan: () => false,
+    })
     return createMediaLibraryProvider(
       store,
       scans,
@@ -80,17 +92,8 @@ describe('the audit rows of the wrapped actions, over the real store', () => {
         now: () => 1,
       }),
       { search: refused, fetch: refused, quota: refused },
-      new FollowService({
-        db: real.db,
-        logger,
-        now: () => 1,
-        tmdb: refused,
-        seriesRoots: refused,
-        movieRoots: refused,
-        tmdbClient: refused,
-        libraryRoots: refused,
-        rescan: () => false,
-      }),
+      follows,
+      idleCollections(follows),
       { secret: async () => 's', now: () => 1 },
       async () => [{ id: 'kid', username: 'Kid' }],
       audit,

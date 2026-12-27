@@ -43,7 +43,7 @@ async function datesOf(
   const tmdb = createHouseholdTmdb({ fetch, token: 'tok', ...household })
   const dates = await tmdb.movieDates?.(MATCH)
   expect(urls[0]).toContain('append_to_response=release_dates')
-  return dates
+  return dates && { homeDate: dates.homeDate, cinemaDate: dates.cinemaDate }
 }
 
 const [PREMIERE, LIMITED, CINEMA, DIGITAL, DISC, TV] = [1, 2, 3, 4, 5, 6] as const

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FollowService } from '../follow-service.js'
+import { idleCollections } from './collection-world.js'
 import { LibraryStore } from '../library-store.js'
 import { createMediaLibraryProvider } from '../provider.js'
 import { parseVerifiedPlaybackLink } from '../playback-link.js'
@@ -24,6 +25,17 @@ describe('mediaLibrary.getPlaybackLinks, the mint path over the real store', () 
       throw new Error('not used by getPlaybackLinks')
     }
     const rig = scanRig(real.db, logger)
+    const follows = new FollowService({
+      db: real.db,
+      logger,
+      now: () => NOW,
+      tmdb: refused,
+      seriesRoots: refused,
+      movieRoots: refused,
+      tmdbClient: refused,
+      libraryRoots: refused,
+      rescan: () => false,
+    })
     const provider = createMediaLibraryProvider(
       store,
       new ScanController(rig.deps, async () => ARR_SOURCES, logger),
@@ -38,17 +50,8 @@ describe('mediaLibrary.getPlaybackLinks, the mint path over the real store', () 
         now: () => NOW,
       }),
       { search: refused, fetch: refused, quota: refused },
-      new FollowService({
-        db: real.db,
-        logger,
-        now: () => NOW,
-        tmdb: refused,
-        seriesRoots: refused,
-        movieRoots: refused,
-        tmdbClient: refused,
-        libraryRoots: refused,
-        rescan: () => false,
-      }),
+      follows,
+      idleCollections(follows),
       { secret: async () => SECRET, now: () => NOW },
       async () => [],
     )

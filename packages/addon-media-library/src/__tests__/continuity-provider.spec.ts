@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CapCaller } from '@dominevo/types'
 import { queryAll } from '../db.js'
 import { FollowService } from '../follow-service.js'
+import { idleCollections } from './collection-world.js'
 import type { ItemDetails } from '../item-details.js'
 import { LibraryStore } from '../library-store.js'
 import { type CatalogueProvider, createMediaLibraryProvider } from '../provider.js'
@@ -44,6 +45,23 @@ describe('mediaLibrary continuity through the provider: a person, admins include
     const refused = async (): Promise<never> => {
       throw new Error('not used here')
     }
+    const follows = new FollowService({
+      db: real.db,
+      logger,
+      now: () => 1,
+      tmdb: refused,
+      seriesRoots: refused,
+      movieRoots: refused,
+      tmdbClient: async () => ({
+        language: 'en-US',
+        call: async () => ({ results: hits }),
+        withLanguage: () => {
+          throw new Error('not used here')
+        },
+      }),
+      libraryRoots: refused,
+      rescan: () => false,
+    })
     provider = createMediaLibraryProvider(
       store,
       new ScanController(rig.deps, async () => ARR_SOURCES, logger),
@@ -58,23 +76,8 @@ describe('mediaLibrary continuity through the provider: a person, admins include
         now: () => 1,
       }),
       { search: refused, fetch: refused, quota: refused },
-      new FollowService({
-        db: real.db,
-        logger,
-        now: () => 1,
-        tmdb: refused,
-        seriesRoots: refused,
-        movieRoots: refused,
-        tmdbClient: async () => ({
-          language: 'en-US',
-          call: async () => ({ results: hits }),
-          withLanguage: () => {
-            throw new Error('not used here')
-          },
-        }),
-        libraryRoots: refused,
-        rescan: () => false,
-      }),
+      follows,
+      idleCollections(follows),
       { secret: async () => 's', now: () => 1 },
       refused,
     )

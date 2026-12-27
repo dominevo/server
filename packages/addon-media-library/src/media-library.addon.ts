@@ -115,7 +115,9 @@ import { createHouseholdTmdb } from './household-tmdb.js'
 import { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import { createWatchedScans } from './watched-scans.js'
+import { CollectionService } from './collection-service.js'
 import { FollowService } from './follow-service.js'
+import type { MetadataProvider } from './metadata.js'
 import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
@@ -150,6 +152,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private trickplayService: TrickplayService | null = null
   private markerService: MarkerService | null = null
   private followService: FollowService | null = null
+  private collectionService: CollectionService | null = null
   private castSessions: CastSessions | null = null
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
@@ -375,25 +378,27 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       now: () => Date.now(),
     })
 
+    const householdTmdb = async (): Promise<MetadataProvider | null> => {
+      const settings = await this.readSettings()
+      const token = resolveSources(settings).tmdbToken ?? ''
+      if (token === '') return null
+      await serverLanguage.refresh()
+      return createHouseholdTmdb({
+        token,
+        region: settings.streamingRegion,
+        language: serverLanguage.current(),
+        fetch: httpRemoteFetch,
+        client: tmdbFor(token),
+      })
+    }
+
     // The household's followed series: a TMDB catalog of aired episodes, refreshed daily on the backlog lane.
     const follows = new FollowService({
       db,
       logger,
       audit,
       now: () => Date.now(),
-      tmdb: async () => {
-        const settings = await this.readSettings()
-        const token = resolveSources(settings).tmdbToken ?? ''
-        if (token === '') return null
-        await serverLanguage.refresh()
-        return createHouseholdTmdb({
-          token,
-          region: settings.streamingRegion,
-          language: serverLanguage.current(),
-          fetch: httpRemoteFetch,
-          client: tmdbFor(token),
-        })
-      },
+      tmdb: householdTmdb,
       seriesRoots: async () => {
         const settings = await this.readSettings()
         const sources = resolveSources(settings)
@@ -416,6 +421,22 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     })
     this.followService = follows
     follows.start()
+
+    const collections = new CollectionService({
+      follows,
+      tmdb: householdTmdb,
+      seesOf: (userId) => store.titleRuleFor(userId),
+      watchedBy: async (userId) =>
+        new Set(
+          (await store.progressOf(userId)).flatMap((row) => (row.watched ? [row.itemId] : [])),
+        ),
+      logger,
+      now: () => Date.now(),
+      gate,
+      audit,
+    })
+    this.collectionService = collections
+    collections.start()
 
     const imageDeps: ImagePlaneDeps = {
       source: (itemId, which, userId) => store.imageSource(userId, itemId, which),
@@ -707,6 +728,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
                 streaming,
                 subtitles,
                 follows,
+                collections,
                 {
                   secret: linkSecret,
                   now: () => Date.now(),
@@ -765,6 +787,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.scans = null
     this.trickplayService?.dispose()
     this.markerService?.dispose()
+    this.collectionService?.dispose()
+    this.collectionService = null
     this.followService?.dispose()
     this.followService = null
     this.readyNotifier?.dispose()

@@ -36,7 +36,7 @@ export async function whoMaySeeReleases(
   refs: readonly TitleRef[],
   userIds: readonly string[],
 ): Promise<readonly string[]> {
-  const copies = await deps.follows.copiesOf(refs)
+  const titles = await deps.follows.copiesOf(refs)
   const seen: string[] = []
   let unread = 0
   let failure: unknown
@@ -49,7 +49,7 @@ export async function whoMaySeeReleases(
       failure ??= error
       continue
     }
-    if (copies.every((held) => sees(held))) seen.push(userId)
+    if (titles.every((held) => sees(...held))) seen.push(userId)
   }
   if (unread > 0 && unread === userIds.length) throw failure
   if (unread > 0) {
