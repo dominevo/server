@@ -9,7 +9,6 @@ import {
   useAppRules,
   useCapClient,
   useNotice,
-  type AppRule,
   type AppRules,
   type AppRuleTargetOption,
   type RuleDraft,
@@ -18,9 +17,11 @@ import {
   type SourceRule,
 } from '@dominevo/viewer-kit'
 import {
+  firstPhones,
   hourChanges,
   NOTIFY_ADDON_ID,
   notifyViewOf,
+  openedChange,
   openedRule,
   ownPhonesOf,
   phoneChanges,
@@ -30,6 +31,7 @@ import {
   type NotifyRow,
   type NotifyView,
   type OwnPhones,
+  type PhoneChoice,
   type RuleChange,
   type SharedHour,
   type SharedPhones,
@@ -38,8 +40,10 @@ import { parseMyPhones } from './media-notify-phones.js'
 import {
   failedOf,
   failureNotice,
-  withNewerRules,
+  rulesOf,
+  withAnsweredRules,
   withWishes,
+  type AnsweredRule,
   type FailedChange,
   type NotifyNotice,
   type PendingWish,
@@ -69,7 +73,7 @@ export interface MediaNotify {
   readonly retry: () => void
   readonly toggle: (row: NotifyRow, on: boolean) => void
   readonly setHour: (minute: number) => void
-  readonly setPhones: (ids: readonly string[]) => void
+  readonly setPhones: (choice: PhoneChoice) => void
   readonly opened: (row: NotifyRow) => SourceRule | null
   /** From the sheet of one notification, which says itself what came of it. */
   readonly saveOpened: (row: NotifyRow, draft: RuleDraft) => Promise<RuleOutcome>
@@ -93,11 +97,11 @@ const readRules = (): AppRules => {
 
 function knownOf(
   rules: AppRules,
-  newer: ReadonlyMap<string, AppRule>,
+  answered: ReadonlyMap<string, AnsweredRule>,
   userId: string | null,
   mine: ReadonlySet<string> | null,
 ): Known {
-  const view = notifyViewOf(withNewerRules(rules.state, newer), userId)
+  const view = notifyViewOf(withAnsweredRules(rules.state, answered), userId)
   const rows = view.status === 'ready' ? view.rows : NO_ROWS
   const options = rules.state.status === 'ready' ? rules.state.targetOptions : null
   const own = ownPhonesOf(options, mine)
@@ -120,16 +124,19 @@ export function useMediaNotify(): MediaNotify {
     },
   })
   const [wishes, setWishes] = useState<readonly PendingWish[]>([])
-  const [newer, setNewer] = useState<ReadonlyMap<string, AppRule>>(new Map())
+  const [answered, setAnswered] = useState<ReadonlyMap<string, AnsweredRule>>(new Map())
 
   const mine = phonesRead.data ?? null
-  const known = useMemo(() => knownOf(rules, newer, userId, mine), [rules, newer, userId, mine])
+  const known = useMemo(
+    () => knownOf(rules, answered, userId, mine),
+    [rules, answered, userId, mine],
+  )
   const shown = useMemo(() => withWishes(known, wishes), [known, wishes])
 
   // What a queued change reads when its turn comes, not when it was asked for.
   const latest = useRef({ rules, userId, mine })
   latest.current = { rules, userId, mine }
-  const newest = useRef(newer)
+  const newest = useRef(answered)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const lastToken = useRef(0)
   const now = useCallback((): Known => {
@@ -146,9 +153,10 @@ export function useMediaNotify(): MediaNotify {
   /** Keeps the rule an answer carries: the next change in line starts from it. */
   const kept = useCallback((outcome: RuleOutcome): RuleOutcome => {
     if (outcome.kind === 'saved' || outcome.kind === 'conflict') {
-      const rule: AppRule = { ...outcome.rule, addonId: NOTIFY_ADDON_ID }
-      newest.current = new Map([...newest.current, [rule.id, rule]])
-      setNewer(newest.current)
+      const rule = { ...outcome.rule, addonId: NOTIFY_ADDON_ID }
+      const over = rulesOf(latest.current.rules.state)
+      newest.current = new Map([...newest.current, [rule.id, { rule, over }]])
+      setAnswered(newest.current)
     }
     return outcome
   }, [])
@@ -172,7 +180,7 @@ export function useMediaNotify(): MediaNotify {
   /** The phones may still be on their way, or their read failed: asked once more before giving up. */
   const nowWithPhones = useCallback(async (): Promise<Known> => {
     const known = now()
-    if (known.phones.kind !== 'unread' || latest.current.mine !== null) return known
+    if (firstPhones(known.phones) !== null || latest.current.mine !== null) return known
     const { data } = await refetch()
     const held = latest.current
     return knownOf(held.rules, newest.current, held.userId, data ?? null)
@@ -206,10 +214,12 @@ export function useMediaNotify(): MediaNotify {
     [save],
   )
 
-  const phonesUnread = useCallback(
-    (title: string): NotifyNotice => ({ title, message: t('media.notify.why.phonesUnread') }),
-    [t],
-  )
+  /** Why nothing was saved. The destinations are read again, for the next try. */
+  const phonesUnread = useCallback((): string => {
+    const { rules: held, mine: phones } = latest.current
+    held.retry()
+    return phones === null ? t('media.notify.why.phonesUnread') : t('media.notify.phonesMissing')
+  }, [t])
 
   const toggle = useCallback(
     ({ kind }: NotifyRow, on: boolean): void =>
@@ -218,7 +228,8 @@ export function useMediaNotify(): MediaNotify {
         const row = known.rows.find((held) => held.kind.kindId === kind.kindId)
         if (row === undefined) return failureNotice(t, [{ label: kind.label, outcome: NO_ANSWER }])
         const change = on ? switchedOn(row, known.hour, known.phones) : { row, config: {} }
-        if (change === null) return phonesUnread(t('media.notify.notOn', { name: kind.label }))
+        if (change === null)
+          return { title: t('media.notify.notOn', { name: kind.label }), message: phonesUnread() }
         const isPlain = row.rule !== null && Object.keys(change.config).length === 0
         const outcome =
           isPlain && row.rule !== null
@@ -234,7 +245,7 @@ export function useMediaNotify(): MediaNotify {
       wish({ kind: 'hour', minute }, async () => {
         const { rows, phones } = await nowWithPhones()
         const plan = hourChanges(rows, minute, phones)
-        if (plan === null) return phonesUnread(t('media.notify.hourNotSaved'))
+        if (plan === null) return { title: t('media.notify.hourNotSaved'), message: phonesUnread() }
         const failed = await saveAll(plan.changes)
         if (failed.length > 0 || plan.leftOut.length === 0) return failureNotice(t, failed)
         return {
@@ -246,9 +257,9 @@ export function useMediaNotify(): MediaNotify {
   )
 
   const setPhones = useCallback(
-    (ids: readonly string[]): void =>
-      wish({ kind: 'phones', ids }, async () =>
-        failureNotice(t, await saveAll(phoneChanges(now().rows, ids))),
+    (choice: PhoneChoice): void =>
+      wish({ kind: 'phones', ...choice }, async () =>
+        failureNotice(t, await saveAll(phoneChanges(now().rows, choice))),
       ),
     [now, saveAll, t, wish],
   )
@@ -262,10 +273,18 @@ export function useMediaNotify(): MediaNotify {
       inTurn(async () => {
         const known = await nowWithPhones()
         const held = known.rows.find(({ kind }) => kind.kindId === row.kind.kindId) ?? row
-        const { first } = openedRule(held, known.hour, known.phones)
-        return save(held, draft.enabled, { ...first, ...draft.config })
+        const change = openedChange(held, known.hour, known.phones, draft.config)
+        if (change === null)
+          return {
+            kind: 'refused',
+            reason: 'other',
+            code: 'phones-unread',
+            message: phonesUnread(),
+          }
+        // The sheet has no switch, and the one of its row may have changed while it was open.
+        return save(held, held.rule?.enabled ?? false, change.config)
       }),
-    [inTurn, nowWithPhones, save],
+    [inTurn, nowWithPhones, phonesUnread, save],
   )
 
   const { retry: retryRules } = rules

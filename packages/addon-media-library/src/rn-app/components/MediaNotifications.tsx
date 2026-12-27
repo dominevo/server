@@ -16,8 +16,10 @@ import {
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import { adminOnlyTail, type NotifyRow } from '../media-notify-model.js'
 import { useMediaNotify } from '../use-media-notify.js'
 import { useMediaT } from '../use-media-t.js'
+import type { Translate } from '../i18n/index.js'
 import { MediaNotifyRow } from './MediaNotifyRow.js'
 import { MediaNotifyShared } from './MediaNotifyShared.js'
 import { MediaOutlineButton } from './MediaOutlineButton.js'
@@ -69,7 +71,7 @@ export function MediaNotifications(): React.JSX.Element | null {
       </Section>
       <View style={styles.shared}>
         <MediaNotifyShared notify={notify} />
-        <Text style={[styles.note, muted]}>{t('media.notify.onlyYou')}</Text>
+        <Text style={[styles.note, muted]}>{audienceText(t, rows)}</Text>
       </View>
       {isIncomplete ? (
         <View style={styles.incomplete} testID="media-notify-incomplete">
@@ -97,6 +99,15 @@ export function MediaNotifications(): React.JSX.Element | null {
       )}
     </View>
   )
+}
+
+/** Whom they are for: the person, and which of the last ones only an administrator is offered. */
+function audienceText(t: Translate, rows: readonly NotifyRow[]): string {
+  const count = adminOnlyTail(rows)
+  const onlyYou = t('media.notify.onlyYou')
+  if (count === 0) return onlyYou
+  const last = count === 2 ? t('media.notify.adminLastTwo') : t('media.notify.adminLast', { count })
+  return `${onlyYou} ${last}`
 }
 
 /** About five rows, so the page does not jump when they come. */

@@ -98,7 +98,7 @@ function PhonesRow({ notify }: MediaNotifySharedProps): React.JSX.Element | null
   const [open, setOpen] = useState(false)
   /** The ticks while the list is open; `null` until one was touched. Saved once, when it closes. */
   const [ticks, setTicks] = useState<readonly string[] | null>(null)
-  const { phones, phonesStatus, targetOptions, mine, setPhones } = notify
+  const { phones, phonesStatus, targetOptions, mine, own, setPhones } = notify
   if (Row === undefined || Selector === undefined) return null
   const chosen = 'ids' in phones ? phones.ids : []
   const groups =
@@ -114,15 +114,19 @@ function PhonesRow({ notify }: MediaNotifySharedProps): React.JSX.Element | null
   const close = (): void => {
     if (ticks !== null && !sameIds(ticks, chosen)) {
       const offered = new Set(groups.flatMap(({ options }) => options.map(({ value }) => value)))
-      setPhones(ticks.filter((id) => offered.has(id)))
+      setPhones({ ids: ticks.filter((id) => offered.has(id)), offered })
     }
     setTicks(null)
   }
-  const description = hasNone
-    ? t('media.notify.noPhoneHere')
-    : phones.kind === 'mixed'
-      ? t('media.notify.phonesDiffer')
-      : undefined
+  const isMissingSome = phonesStatus === 'ready' && own === null
+  const description =
+    isMissingSome && (hasNone || phones.kind === 'unread')
+      ? t('media.notify.phonesMissing')
+      : hasNone
+        ? t('media.notify.noPhoneHere')
+        : phones.kind === 'mixed'
+          ? t('media.notify.phonesDiffer')
+          : undefined
   return (
     <>
       <Row

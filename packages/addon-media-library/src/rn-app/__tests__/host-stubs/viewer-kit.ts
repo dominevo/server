@@ -544,12 +544,12 @@ export function AppSections(p: {
  * The notification rules of the apps (host API 29) and what their pages are made of. Absent by default,
  * like an older viewer; a spec sets them BEFORE it imports the screen, which reads the kit once.
  */
-export let useAppRules: (() => unknown) | undefined
+export let useAppRules: ((options: unknown) => unknown) | undefined
 export let useRuleTargetsText: (() => typeof targetsText) | undefined
 export let RuleForm: typeof KitRuleForm | undefined
 export let Selector: typeof KitSelector | undefined
 export let ErrorState: typeof KitErrorState | undefined
-export function setKitAppRules(hook: (() => unknown) | undefined): void {
+export function setKitAppRules(hook: ((options: unknown) => unknown) | undefined): void {
   const present = hook !== undefined
   useAppRules = hook
   useRuleTargetsText = present ? () => targetsText : undefined

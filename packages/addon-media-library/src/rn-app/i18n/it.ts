@@ -216,6 +216,9 @@ export const IT: MediaCatalog = {
     'media.settings.tabNotify': 'Notifiche',
     'media.notify.title': 'Le tue notifiche',
     'media.notify.onlyYou': 'Valgono solo per te.',
+    'media.notify.adminLast_one': 'L’ultima la vede solo chi amministra.',
+    'media.notify.adminLast_other': 'Le ultime {{count}} le vede solo chi amministra.',
+    'media.notify.adminLastTwo': 'Le ultime due le vede solo chi amministra.',
     'media.notify.hour': 'Ora dei riepiloghi',
     'media.notify.where': 'Dove',
     'media.notify.allPhones': 'Tutti i miei telefoni',
@@ -225,6 +228,8 @@ export const IT: MediaCatalog = {
     'media.notify.noPhone': 'Nessun telefono',
     'media.notify.noPhoneHere':
       'Nessun tuo telefono è collegato a questo server. Apri l’app sul telefono e consenti le notifiche.',
+    'media.notify.phonesMissing':
+      'Non è stato possibile leggere tutti i tuoi telefoni. Controlla che ognuno permetta all’app di mandare notifiche, poi riprova.',
     'media.notify.phonesUnknown': 'Non disponibile',
     'media.notify.myPhones': 'I miei telefoni',
     'media.notify.otherPlaces': 'Altre destinazioni',

@@ -212,6 +212,9 @@ export const EN: MediaCatalog = {
     'media.settings.tabNotify': 'Notifications',
     'media.notify.title': 'Your notifications',
     'media.notify.onlyYou': 'They are only for you.',
+    'media.notify.adminLast_one': 'Only administrators see the last one.',
+    'media.notify.adminLast_other': 'Only administrators see the last {{count}}.',
+    'media.notify.adminLastTwo': 'Only administrators see the last two.',
     'media.notify.hour': 'Time of the summaries',
     'media.notify.where': 'Where',
     'media.notify.allPhones': 'All my phones',
@@ -221,6 +224,8 @@ export const EN: MediaCatalog = {
     'media.notify.noPhone': 'No phone',
     'media.notify.noPhoneHere':
       'None of your phones is connected to this server. Open the app on your phone and allow notifications.',
+    'media.notify.phonesMissing':
+      'Not all your phones could be read. Check that each one lets the app send notifications, then try again.',
     'media.notify.phonesUnknown': 'Not available',
     'media.notify.myPhones': 'My phones',
     'media.notify.otherPlaces': 'Other places',

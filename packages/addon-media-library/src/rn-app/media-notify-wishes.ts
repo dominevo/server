@@ -3,13 +3,13 @@
  * did not take it, the wish is dropped and what the hub holds is back.
  */
 import type { AppRule, AppRulesState, RuleOutcome } from '@dominevo/viewer-kit'
-import type { NotifyRow, SharedHour, SharedPhones } from './media-notify-model.js'
+import type { NotifyRow, PhoneChoice, SharedHour, SharedPhones } from './media-notify-model.js'
 import type { Translate } from './i18n/index.js'
 
 export type Wish =
   | { readonly kind: 'switch'; readonly kindId: string; readonly on: boolean }
   | { readonly kind: 'hour'; readonly minute: number }
-  | { readonly kind: 'phones'; readonly ids: readonly string[] }
+  | ({ readonly kind: 'phones' } & PhoneChoice)
 export type PendingWish = Wish & { readonly token: number }
 
 export interface NotifyShown {
@@ -22,7 +22,11 @@ export interface NotifyShown {
 export function withWishes(known: NotifyShown, wishes: readonly Wish[]): NotifyShown {
   return wishes.reduce<NotifyShown>((shown, wish) => {
     if (wish.kind === 'hour') return { ...shown, hour: { kind: 'same', minute: wish.minute } }
-    if (wish.kind === 'phones') return { ...shown, phones: { kind: 'chosen', ids: wish.ids } }
+    if (wish.kind === 'phones') {
+      const held = 'ids' in shown.phones ? shown.phones.ids : []
+      const ids = [...wish.ids, ...held.filter((id) => !wish.offered.has(id))]
+      return { ...shown, phones: { kind: 'chosen', ids } }
+    }
     const rows = shown.rows.map((row) =>
       row.kind.kindId === wish.kindId ? ({ ...row, status: wish.on ? 'on' : 'off' } as const) : row,
     )
@@ -30,18 +34,35 @@ export function withWishes(known: NotifyShown, wishes: readonly Wish[]): NotifyS
   }, known)
 }
 
-/** The rules of the last read, with the newer ones a change answered since. */
-export function withNewerRules(
+/** A rule as a change answered it, and the list that was shown then. */
+export interface AnsweredRule {
+  readonly rule: AppRule
+  /** `null`: no list was known. */
+  readonly over: readonly AppRule[] | null
+}
+
+export const rulesOf = (state: AppRulesState): readonly AppRule[] | null =>
+  state.status === 'ready' ? state.rules : null
+
+/**
+ * The rules of the list, with the ones a change answered over it. They hold only while that same list is
+ * shown: the kit drops the reads that were under way at a change, so any other list is as new as the
+ * change or newer, and one that lacks the rule, or has it at a lower revision, says it was deleted.
+ */
+export function withAnsweredRules(
   state: AppRulesState,
-  newer: ReadonlyMap<string, AppRule>,
+  answered: ReadonlyMap<string, AnsweredRule>,
 ): AppRulesState {
-  if (state.status !== 'ready' || newer.size === 0) return state
+  if (state.status !== 'ready') return state
+  const held = new Map(
+    [...answered.values()]
+      .filter(({ over }) => over === state.rules)
+      .map(({ rule }) => [rule.id, rule]),
+  )
+  if (held.size === 0) return state
   const listed = new Set(state.rules.map(({ id }) => id))
-  const rules = state.rules.map((rule) => {
-    const held = newer.get(rule.id)
-    return held !== undefined && held.rev > rule.rev ? held : rule
-  })
-  return { ...state, rules: [...rules, ...[...newer.values()].filter(({ id }) => !listed.has(id))] }
+  const added = [...held.values()].filter(({ id }) => !listed.has(id))
+  return { ...state, rules: [...state.rules.map((rule) => held.get(rule.id) ?? rule), ...added] }
 }
 
 export interface FailedChange {

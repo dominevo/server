@@ -49,6 +49,8 @@ export function kindOf(kindId: string, more: Partial<AppRuleKind> = {}): AppRule
     ...more,
   }
 }
+/** A kind only an administrator is offered, as a hub that says so sends it. */
+export const adminKindOf = (kindId: string) => ({ ...kindOf(kindId), audience: 'admin' as const })
 /** A kind with an hour, and one more setting of its own. */
 export const summaryOf = (kindId: string, days?: readonly number[]): AppRuleKind =>
   kindOf(kindId, {
@@ -115,7 +117,11 @@ type Call =
   | { readonly method: 'setEnabled'; readonly kindId: string; readonly enabled: boolean }
 
 export interface FakeRules {
-  readonly useRules: () => unknown
+  readonly useRules: (options: unknown) => unknown
+  /** What the page asked the hub for. */
+  readonly asked: () => unknown
+  /** A change made somewhere else, which the next read brings. */
+  readonly elsewhere: (change: (rules: readonly AppRule[]) => readonly AppRule[]) => void
   readonly calls: Call[]
   readonly retries: () => number
   /** What the next changes of a kind are answered with, in place of being made. */
@@ -130,14 +136,15 @@ export function fakeRules(initial: AppRulesState): FakeRules {
   let state = initial
   let shown = initial
   let retries = 0
+  let asked: unknown = null
   const listeners = new Set<() => void>()
   const refusals = new Map<string, RuleOutcome>()
   const calls: Call[] = []
   const set = (next: AppRulesState): void => {
     state = next
-    // As in the viewer: the page hears of it after the change was answered, not before.
+    // As in the viewer: the page hears of it after the change was answered, and then sees the newest.
     setTimeout(() => {
-      shown = next
+      shown = state
       for (const listener of listeners) listener()
     }, LISTENERS_LATE_MS)
   }
@@ -178,9 +185,14 @@ export function fakeRules(initial: AppRulesState): FakeRules {
     return () => listeners.delete(listener)
   }
   return {
-    useRules: () => {
+    useRules: (options) => {
+      asked = options
       const now = useSyncExternalStore(subscribe, () => shown)
       return { state: now, save, setEnabled, retry: () => (retries += 1) }
+    },
+    asked: () => asked,
+    elsewhere: (change) => {
+      if (state.status === 'ready') set({ ...state, rules: change(state.rules) })
     },
     calls,
     retries: () => retries,

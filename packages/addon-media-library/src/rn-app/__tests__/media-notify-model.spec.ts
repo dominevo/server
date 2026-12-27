@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { appTargetId } from '@dominevo/types'
 import {
+  adminOnlyTail,
   hourChanges,
   hoursOf,
   notifyViewOf,
+  openedChange,
   openedRule,
   ownPhonesOf,
   phoneChanges,
@@ -15,6 +17,7 @@ import {
 import { parseMyPhones, phoneGroups, phoneTargetId } from '../media-notify-phones.js'
 import { clockOf, hourChoices, minuteOf, withMinute } from '../media-notify-times.js'
 import {
+  adminKindOf,
   at,
   EVENING,
   kindOf,
@@ -185,7 +188,7 @@ describe('the shared phones', () => {
   it('are mixed when the saved ones differ, and one that is off without phones has no say', () => {
     const [one, two] = MY_PHONES
     const mixed = rowsOf(KINDS, [sending(ready, [one]), sending(tomorrow, [two]), ruleOf(week)])
-    expect(sharedPhones(mixed, MY_PHONES)).toEqual({ kind: 'mixed' })
+    expect(sharedPhones(mixed, MY_PHONES)).toEqual({ kind: 'mixed', own: MY_PHONES })
     const same = rowsOf(KINDS, [sending(ready, [one]), sending(tomorrow, [], false), ruleOf(week)])
     expect(sharedPhones(same, MY_PHONES)).toEqual({ kind: 'chosen', ids: [one] })
   })
@@ -193,11 +196,78 @@ describe('the shared phones', () => {
   it('a new choice goes to the saved ones that differ; none is a choice too', () => {
     const [one, two] = MY_PHONES
     const rows = rowsOf(KINDS, [sending(ready, [one]), sending(tomorrow, [two]), ruleOf(week)])
-    expect(phoneChanges(rows, [one]).map(({ row }) => row.kind.kindId)).toEqual(['tomorrow'])
-    expect(phoneChanges(rows, []).map(({ config }) => config)).toEqual([
+    const offered = new Set<string>(MY_PHONES)
+    expect(phoneChanges(rows, { ids: [one], offered }).map(({ row }) => row.kind.kindId)).toEqual([
+      'tomorrow',
+    ])
+    expect(phoneChanges(rows, { ids: [], offered }).map(({ config }) => config)).toEqual([
       { targetIds: [] },
       { targetIds: [] },
     ])
+  })
+
+  it('are not chosen yet when the only saved rule is off and was never given one', () => {
+    const rows = rowsOf(KINDS, [sending(ready, [], false), ruleOf(tomorrow), ruleOf(week)])
+    expect(sharedPhones(rows, MY_PHONES)).toEqual({ kind: 'default', ids: MY_PHONES })
+    expect(sharedPhones(rows, null)).toEqual({ kind: 'unread' })
+  })
+
+  it('are none, on purpose, when one that is on has none', () => {
+    const rows = rowsOf(KINDS, [sending(ready, []), ruleOf(tomorrow), ruleOf(week)])
+    expect(sharedPhones(rows, MY_PHONES)).toEqual({ kind: 'chosen', ids: [] })
+  })
+
+  it('are not known while a phone of mine is missing from the destinations', () => {
+    const [one, two] = MY_PHONES
+    const without = (...ids: readonly string[]) => TARGETS.filter(({ id }) => !ids.includes(id))
+    expect(ownPhonesOf(without(one, two), new Set(MY_PHONES))).toBeNull()
+    expect(ownPhonesOf(without(two), new Set(MY_PHONES))).toBeNull()
+    expect(ownPhonesOf(TARGETS, new Set())).toEqual([])
+  })
+
+  it('a new choice keeps, rule by rule, what the list does not offer', () => {
+    const [one, two] = MY_PHONES
+    const rows = rowsOf(KINDS, [
+      sending(ready, [one, 'given-1']),
+      sending(tomorrow, [two, 'given-2']),
+      ruleOf(week),
+    ])
+    const choice = { ids: [two], offered: new Set<string>(MY_PHONES) }
+    expect(phoneChanges(rows, choice).map(({ config }) => config)).toEqual([
+      { targetIds: [two, 'given-1'] },
+    ])
+  })
+
+  it('a new choice drops what the hub knows to be gone', () => {
+    const [one, two] = MY_PHONES
+    const own = ruleOf(ready, {
+      rev: 1,
+      enabled: true,
+      config: { targetIds: [one, 'given-1', 'gone-1'] },
+      knownTargets: [
+        { id: one, label: 'Phone one', enabled: true },
+        { id: 'given-1', label: 'Given', enabled: true },
+      ],
+    })
+    const choice = { ids: [two], offered: new Set<string>(MY_PHONES) }
+    expect(phoneChanges(rowsOf([ready], [own]), choice)[0]?.config).toEqual({
+      targetIds: [two, 'given-1'],
+    })
+  })
+
+  it('and the hour leave alone a rule that cannot be changed', () => {
+    const [one, two] = MY_PHONES
+    const locked = ruleOf(week, {
+      rev: 1,
+      readOnly: true,
+      config: { targetIds: [one], when: at(EVENING, [0]) },
+    })
+    const rows = rowsOf([week], [locked])
+    expect(phoneChanges(rows, { ids: [two], offered: new Set<string>(MY_PHONES) })).toEqual([])
+    expect(hourChanges(rows, MORNING, { kind: 'chosen', ids: [one] })).toEqual({
+      changes: [],
+      leftOut: [],
+    })
   })
 })
 
@@ -224,11 +294,66 @@ describe('switching one on', () => {
     expect(switchedOn(rowOf(untouched(), 'ready'), HOUR, { kind: 'unread' })).toBeNull()
   })
 
+  it('goes to all my phones when the saved ones go to different ones', () => {
+    const mixed = { kind: 'mixed', own: MY_PHONES } as const
+    expect(switchedOn(rowOf(untouched(), 'ready'), HOUR, mixed)?.config).toEqual({
+      targetIds: MY_PHONES,
+    })
+    expect(switchedOn(rowOf(untouched(), 'ready'), HOUR, { kind: 'mixed', own: null })).toBeNull()
+  })
+
+  it('a new hour gives one that was never saved its first phones, or waits for them', () => {
+    const rows = untouched()
+    expect(hourChanges(rows, MORNING, PHONES)?.changes.map(({ config }) => config)).toEqual([
+      { targetIds: MY_PHONES, when: at(MORNING) },
+      { targetIds: MY_PHONES, when: at(MORNING, [0]) },
+    ])
+    expect(hourChanges(rows, MORNING, { kind: 'unread' })).toBeNull()
+  })
+
+  it('its sheet is refused too while the phones are not known, unless it names them', () => {
+    const unread = { kind: 'unread' } as const
+    const change = (row: NotifyRow, config: Readonly<Record<string, unknown>>) =>
+      openedChange(row, HOUR, unread, config)
+    const never = rowOf(untouched(), 'week')
+    const [stopped] = rowsOf([week], [ruleOf(week, { rev: 1 })])
+    const [sent] = rowsOf([week], [ruleOf(week, { rev: 1, config: { targetIds: ['mail-1'] } })])
+    if (stopped === undefined || sent === undefined) throw new Error('no row')
+    expect(change(never, { extra: 14 })).toBeNull()
+    expect(change(stopped, { extra: 14 })).toBeNull()
+    expect(change(never, { targetIds: ['mail-1'] })?.config['targetIds']).toEqual(['mail-1'])
+    expect(change(sent, { extra: 14 })?.config).toEqual({ extra: 14 })
+  })
+
   it('the sheet of one never saved opens on what it would take', () => {
     const { rule, first } = openedRule(rowOf(untouched(), 'week'), HOUR, PHONES)
     expect(first).toEqual({ targetIds: MY_PHONES, when: at(MORNING, [0]) })
     expect(rule?.targets).toEqual({ kind: 'ids', ids: MY_PHONES })
     expect(rule?.enabled).toBe(false)
+  })
+})
+
+describe('the ones only an administrator sees', () => {
+  const tailOf = (...kinds: readonly (typeof ready)[]): number =>
+    adminOnlyTail(
+      rowsOf(
+        kinds,
+        kinds.map((kind) => ruleOf(kind)),
+      ),
+    )
+
+  it('are counted when they are the last rows', () => {
+    const forEveryone = { ...week, audience: 'everyone' as const }
+    expect(tailOf(ready, week)).toBe(0)
+    expect(tailOf(ready, forEveryone)).toBe(0)
+    expect(tailOf(ready, adminKindOf('a'))).toBe(1)
+    expect(tailOf(ready, adminKindOf('a'), adminKindOf('b'))).toBe(2)
+  })
+
+  it('are not called the last when they are not, or when there is nothing before them', () => {
+    expect(tailOf(adminKindOf('a'), ready)).toBe(0)
+    expect(tailOf(ready, adminKindOf('a'), week, adminKindOf('b'))).toBe(0)
+    expect(tailOf(adminKindOf('a'))).toBe(0)
   })
 })
 

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The notifications of Media have shorter names and a few words each in the lists; the full explanation is in the form
 - Media settings have a Notifications tab for everybody: each person switches on what Media tells them and picks the hour and the phones in one place (needs a recent version of the app)
+- Media settings have a Notifications tab for everybody: each person switches on what Media tells them and picks the hour and the phones in one place. In Italian the first tab is now called "Tu" (needs a recent version of the app)
 
 ## [0.1.59] - 2026-12-27
 
