@@ -6740,6 +6740,7 @@ The addon that raises is the transport's stamp, never a field.
 | `open` | no | where a tap goes: `{ app, target }` or `{ url }` |
 | `media` | no | up to 4 `{ artifactId, mediaType }` of the addon's own artifacts, `mediaType` one of `image`, `gif`, `video`, `audio` |
 | `priority` | no | 1 to 5, absent = 3 |
+| `keepInFront` | no | `{ minutes }`, 1, 2 or 5: until then the other pushes to the same phone arrive quietly, see "A notification kept in front" |
 | `notBefore` | no | epoch ms, at most 24 h ahead: held until then |
 | `notAfter` | no | epoch ms: not sent later than this, absent = 24 h after it is due |
 | `choices` | no | buttons, `{ id, label, icon? }`, on a person's own app alone |
