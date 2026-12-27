@@ -36,6 +36,8 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
   let films: string
   let film: Film
   let heavy: Film
+  /** Undefined = the production deadline; only the stalled player's spec shortens it. */
+  let writeDeadlineMs: number | undefined
   let dir: string
   let logger: RecordingLogger
   let clock: number
@@ -68,6 +70,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     clock = 1_700_000_000_000
     asked = 0
     children = 0
+    writeDeadlineMs = undefined
     enabled = true
     detectionBusy = false
     space = { freeBytes: 500 * GB, totalBytes: 1000 * GB }
@@ -109,7 +112,12 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     await facility.dataPlane.serve({
       prefix: 'stream',
       access: 'public',
-      handler: createStreamPlaneHandler({ sessions, logger, writeDeadlineMs: 300 }),
+      handler: (req, res) =>
+        createStreamPlaneHandler({
+          sessions,
+          logger,
+          ...(writeDeadlineMs === undefined ? {} : { writeDeadlineMs }),
+        })(req, res),
     })
     hub = createServer((clientReq, clientRes) =>
       proxyToUpstream({
@@ -388,6 +396,8 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     const stream = await opened({ film: heavy })
     const whole = await (await fetchIt(`${stream.base}s1.m4s`)).arrayBuffer()
     expect(whole.byteLength).toBeGreaterThan(8 * 1024 * 1024)
+    // From here on: the reading above must finish however busy the machine is.
+    writeDeadlineMs = 300
     const stalled = httpGet({ host: '127.0.0.1', port, path: `${stream.base}s1.m4s` }, (res) =>
       res.pause(),
     )
