@@ -290,6 +290,7 @@
   "eventCategory.system.runner-check": "5174d763",
   "eventCategory.system.tls-cert-changed": "78aad481",
   "eventCategory.update.available": "676409df",
+  "eventCategory.update.snapshot": "1b3dff5e",
   "eventCategory.worker.offline": "a445a6f8",
   "eventCategory.worker.online": "49748aba",
   "eventCategory.workload.crashed": "d59557de",

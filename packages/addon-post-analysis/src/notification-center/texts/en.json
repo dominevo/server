@@ -857,8 +857,14 @@
     "other": "{{count}} updates failed"
   },
   "update.more.updating": "{{count}} under way",
-  "update.more.installed": "{{count}} installed",
-  "update.more.failed": "{{count}} failed",
+  "update.more.installed": {
+    "one": "{{count}} installed",
+    "other": "{{count}} installed"
+  },
+  "update.more.failed": {
+    "one": "{{count}} failed",
+    "other": "{{count}} failed"
+  },
   "update.brief.failed": "{{name}} not updated",
   "update.outcome.failed": "failed",
   "update.outcome.failed.since": "failed since {{since}}",
