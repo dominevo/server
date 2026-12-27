@@ -160,6 +160,13 @@ export {
   type WaterHeaterActivity,
 } from './heating-activity.js'
 export {
+  type AlarmActivity,
+  type AlarmReading,
+  alarmReadingOf,
+  UNKNOWN_ALARM,
+  UNKNOWN_ARM_MODES,
+} from './hero-page-alarm.js'
+export {
   type AppliancePhase,
   dishwasherPhase,
   plugAppliancePhase,
@@ -173,6 +180,7 @@ export {
 export { type HeroPageAnswers, type LinkedDoor } from './hero-page-parts.js'
 export type {
   HeroPageAppliance,
+  HeroPageAlarm,
   HeroPageMedia,
   HeroPageControl,
   HeroPageFan,

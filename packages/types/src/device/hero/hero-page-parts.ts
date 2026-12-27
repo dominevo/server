@@ -22,6 +22,7 @@ import {
 } from '../light-color.js'
 import { action } from './hero-contribution-kit.js'
 import { type Draft, heroPhrase, NOT_REPORTED_PHRASE } from './hero-draft.js'
+import { alarmPart } from './hero-page-alarm.js'
 import { appliancePart } from './hero-page-appliance.js'
 import { climatePart } from './hero-page-climate.js'
 import { mediaPart } from './hero-page-media.js'
@@ -316,6 +317,7 @@ export type HeroPageKind =
   | 'climate'
   | 'appliance'
   | 'media'
+  | 'alarm'
   | null
 
 export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<HeroPageParts> {
@@ -330,6 +332,7 @@ export function heroPageParts(kind: HeroPageKind, input: HeroPageInput): Draft<H
     ...(kind === 'climate' ? climatePart(input) : {}),
     ...(kind === 'appliance' ? appliancePart(input) : {}),
     ...(kind === 'media' ? mediaPart(input) : {}),
+    ...(kind === 'alarm' ? alarmPart(input) : {}),
   }
 }
 
@@ -338,7 +341,17 @@ export function commandedPageParts(page: Draft<HeroPageParts>): readonly string[
   return [
     ...(page.powerCycle == null ? [] : ['page.powerCycle']),
     ...(
-      ['light', 'control', 'lock', 'fan', 'siren', 'climate', 'appliance', 'media'] as const
+      [
+        'light',
+        'control',
+        'lock',
+        'fan',
+        'siren',
+        'climate',
+        'appliance',
+        'media',
+        'alarm',
+      ] as const
     ).flatMap((part) => (page[part] === undefined ? [] : [`page.${part}`])),
   ]
 }

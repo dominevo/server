@@ -1369,13 +1369,6 @@
       "summary": "The row/card-sized alarm control — ONE LINE, always."
     },
     {
-      "name": "alarmReadingOf",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/alarm-model.ts",
-      "summary": "The card's activity and armed mode; arming shows the mode it is heading for."
-    },
-    {
       "name": "alarmStateLabel",
       "kind": "function",
       "area": "composites",
@@ -24765,20 +24758,6 @@
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/unit-preferences.tsx",
       "summary": "The signed-in user's unit preferences, published by context so every reading renders in the same units without a query of its own. Without a provider (a spec, a standalone addon page) the default applies: metric, °C."
-    },
-    {
-      "name": "UNKNOWN_ALARM",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/alarm-model.ts",
-      "summary": "A panel whose state is not known: nothing is armed or disarmed."
-    },
-    {
-      "name": "UNKNOWN_ARM_MODES",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/alarm-model.ts",
-      "summary": "Without a slice the declared modes are unknown too: the three every panel family has are offered (a wider row does not fit the card); the real list replaces them with the first state."
     },
     {
       "name": "UNKNOWN_LOCK",

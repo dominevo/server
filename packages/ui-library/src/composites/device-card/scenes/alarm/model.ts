@@ -1,4 +1,4 @@
-import type { AlarmArmMode } from '@dominevo/types'
+import type { AlarmActivity, AlarmArmMode } from '@dominevo/types'
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 export type { AlarmArmMode }
@@ -7,14 +7,7 @@ export type { AlarmArmMode }
  * What the panel is doing. `pending`: the entry delay before it goes off.
  * `unknown`: bound, but no state is known; every mode and Disarmed are offered.
  */
-export type AlarmActivity =
-  | 'disarmed'
-  | 'armed'
-  | 'arming'
-  | 'disarming'
-  | 'pending'
-  | 'triggered'
-  | 'unknown'
+export type { AlarmActivity }
 
 export interface AlarmCardModel {
   readonly common: CardCommon

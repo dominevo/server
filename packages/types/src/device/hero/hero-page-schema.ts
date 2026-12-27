@@ -237,6 +237,28 @@ export interface HeroPageMedia {
   } | null
 }
 
+/** An alarm panel: its modes, Disarmed first, and whether it wants a code. No code is ever in here. */
+export interface HeroPageAlarm {
+  readonly activity:
+    | 'unknown'
+    | 'disarmed'
+    | 'armed'
+    | 'arming'
+    | 'disarming'
+    | 'pending'
+    | 'triggered'
+  /** Epoch ms of its last change. */
+  readonly since: number | null
+  /** Asked for by the client and sent as `code` beside the action's own arguments; `null` = the panel does not say. */
+  readonly codeRequired: boolean | null
+  /** What its provider implements; `current` = the one it is in, or on its way to. */
+  readonly modes: readonly {
+    readonly current: boolean
+    readonly label: HeroText
+    readonly action: HeroAction
+  }[]
+}
+
 export interface HeroPageParts {
   /** Epoch ms of the last change of the device's own power, or of a control's value. */
   readonly since?: number
@@ -250,6 +272,7 @@ export interface HeroPageParts {
   readonly climate?: HeroPageClimate
   readonly appliance?: HeroPageAppliance
   readonly media?: HeroPageMedia
+  readonly alarm?: HeroPageAlarm
 }
 
 const SCALE = { min: z.number(), max: z.number(), step: z.number() }
@@ -341,6 +364,15 @@ const HeroPageMediaSchema: z.ZodType<HeroPageMedia> = z.object({
     .nullable(),
 })
 
+const HeroPageAlarmSchema: z.ZodType<HeroPageAlarm> = z.object({
+  activity: z.enum(['unknown', 'disarmed', 'armed', 'arming', 'disarming', 'pending', 'triggered']),
+  since: z.number().nullable(),
+  codeRequired: z.boolean().nullable(),
+  modes: z.array(
+    z.object({ current: z.boolean(), label: HeroTextSchema, action: HeroActionSchema }),
+  ),
+})
+
 export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
   since: z.number().optional(),
   powerCycle: HeroActionSchema.nullable().optional(),
@@ -414,4 +446,5 @@ export const HeroPagePartsSchema: z.ZodType<HeroPageParts> = z.object({
   climate: HeroPageClimateSchema.optional(),
   appliance: HeroPageApplianceSchema.optional(),
   media: HeroPageMediaSchema.optional(),
+  alarm: HeroPageAlarmSchema.optional(),
 })

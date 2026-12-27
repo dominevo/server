@@ -386,6 +386,7 @@ function pageKindOf(type: string, role: string | null): HeroPageKind {
   if (type === DeviceType.Climate) return 'climate'
   if (APPLIANCE_TYPES.has(type)) return 'appliance'
   if (type === DeviceType.MediaPlayer) return 'media'
+  if (type === DeviceType.AlarmPanel) return 'alarm'
   return type === DeviceType.Control ? 'control' : null
 }
 
