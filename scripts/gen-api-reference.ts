@@ -176,7 +176,10 @@ function renderObjectFields(shape: Record<string, ZSchema>, depth: number): stri
     // Loop because `.optional().default()` nests.
     for (let i = 0; i < 4; i++) {
       const t = s.def?.type
-      if (t === 'optional' && s.def?.innerType) {
+      if (t === 'catch' && s.def?.innerType) {
+        // What an unreadable value becomes; the field is what is inside.
+        s = s.def.innerType
+      } else if (t === 'optional' && s.def?.innerType) {
         optional = true
         s = s.def.innerType
       } else if (t === 'default' && s.def?.innerType) {
@@ -255,6 +258,7 @@ function typeExpr(schema: ZSchema, depth: number): string {
       const shape = d.out?.def?.type === 'transform' ? d.in : d.out
       return shape ? refOrInline(shape, depth) : 'unknown'
     }
+    case 'catch':
     case 'readonly': {
       return d.innerType ? refOrInline(d.innerType, depth) : 'unknown'
     }
@@ -536,7 +540,10 @@ function definitionOf(schema: ZSchema): string[] {
       let dflt: string | null = null
       for (let i = 0; i < 4; i++) {
         const t = s.def?.type
-        if (t === 'optional' && s.def?.innerType) {
+        if (t === 'catch' && s.def?.innerType) {
+          // What an unreadable value becomes; the field is what is inside.
+          s = s.def.innerType
+        } else if (t === 'optional' && s.def?.innerType) {
           optional = true
           s = s.def.innerType
         } else if (t === 'default' && s.def?.innerType) {

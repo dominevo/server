@@ -31,10 +31,16 @@ it is nor which rule sent it.
 ## Consequences
 
 The hold is in memory: a restart loses it and the next notification sounds as usual. That is
-accepted, a stored hold would cost a write per notification to protect two minutes. A producer that
-tells of a danger must say so with `safety`, because its rule may have an everyday priority; the
-notification centre judges its own rows (`isSafetyRow`), and an addon that raises one uses priority 4
-or the `alarm` category. Only the phones of the app do this: other notifiers ignore the field.
+accepted, a stored hold would cost a write per notification to protect two minutes. The notification
+centre judges its own rows (`isSafetyRow`) and marks a danger with `safety`, because its rule may
+have an everyday priority. Which kinds are a danger is said once, on each kind of the event taxonomy
+(`EventTaxonomyEntry.danger`). **An addon that raises a danger must send it at priority 4 (or 5)**:
+`notification-send` offers neither `safety` nor the `alarm` category (that one bypasses snooze), and
+under 4 the notification can arrive without a sound during a hold. A stored value this version does
+not know reads as never chosen, so the rule keeps firing; what a person sends is judged strictly.
+The default of 2 minutes is only for a rule whose kinds are ALL doorbell: a rule that also listens to
+something else starts at off. An event, summary or timelapse rule has no way back to "never chosen"
+once a value was saved: its person picks one of the four. Only the phones of the app do this: other notifiers ignore the field.
 A hub of an earlier version drops the choice, so a form shows the row only where
 `RuleKind.defaultDelivery` is answered.
 
@@ -42,5 +48,7 @@ A hub of an earlier version drops the choice, so a form shows the row only where
 
 `push-keep-in-front.spec.ts` (each exception), `app-rules-delivery.spec.ts`,
 `keep-in-front-centre.spec.ts` and `keep-in-front.spec.ts`; from the row to the next push, direct
-and in a group, `scripts/__tests__/notification-undrawn-picture.spec.ts`. Nothing finds a producer that forgets
-`safety`: review only.
+and in a group, and what an addon raises at priority 3 and 4,
+`scripts/__tests__/notification-undrawn-picture.spec.ts`. A new event kind does not compile until it
+says whether it is a danger, and `event-taxonomy.spec.ts` holds the whole list. Nothing finds an
+addon that raises a danger under priority 4: review only.

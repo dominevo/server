@@ -1321,7 +1321,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `enabled`: `boolean`
 - `writes`: `CalendarWriteOpSchema[]`
 - `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
-- `readBlocked?`: `{ reason: catch; detail?: string }`
+- `readBlocked?`: `{ reason: "sign-in-required" \| "unreachable"; detail?: string }`
 - `instanceId?`: `string`
 - `storesReminders?`: `boolean`
 - `providerAddonId?`: `string`
@@ -1393,7 +1393,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `enabled`: `boolean`
 - `writes`: `CalendarWriteOpSchema[]`
 - `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
-- `readBlocked?`: `{ reason: catch; detail?: string }`
+- `readBlocked?`: `{ reason: "sign-in-required" \| "unreachable"; detail?: string }`
 - `instanceId?`: `string`
 - `storesReminders?`: `boolean`
 
@@ -1482,7 +1482,7 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 ### `CalendarUnreadSchema`
 
 - `calendarId`: `string`
-- `reason`: `catch`
+- `reason`: `"sign-in-required" \| "unreachable"`
 
 ### `CalendarUpdateEventInputSchema`
 

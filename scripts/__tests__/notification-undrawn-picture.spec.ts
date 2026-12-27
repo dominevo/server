@@ -84,6 +84,7 @@ async function handed(toGroup: boolean): Promise<Notification> {
 interface Phone {
   readonly push: PersonalPushService
   readonly relay: { readonly send: Mock<RelayClient['send']> }
+  readonly app: ReturnType<typeof buildAppNotificationOutput>
 }
 
 /** The push as the phone opens it. */
@@ -178,7 +179,7 @@ async function phoneThatGot(platform: 'ios' | 'android', toGroup: boolean): Prom
       notification: { ...rest, memberAttachments: { [targetId]: own } },
     })
   }
-  return { push, relay }
+  return { push, relay, app }
 }
 
 describe('the picture of what the content draws, from the row to the push', () => {
@@ -210,5 +211,23 @@ describe('what a rule keeps in front, from the row to the next push (planning#16
     await push.send(DEVICE, { title: 'Later', body: 'Later', priority: 3, category: 'home' })
     const levels = relay.send.mock.calls.map(([sent]) => sent.payload.aps['interruption-level'])
     expect(levels).toEqual(['active', 'passive'])
+  })
+
+  it.each([
+    [3, 'passive'],
+    [4, 'time-sensitive'],
+  ])('one an addon raises at priority %i meanwhile arrives as %s', async (priority, level) => {
+    const { app, relay } = await phoneThatGot('ios', false)
+    const world = makeAskWorld()
+    await world.raiseAndSend({ content: undefined, priority })
+    const raised = world.sends[0]?.notification
+    if (raised === undefined) throw new Error('nothing was raised')
+    await app.send({
+      targetId: appTargetId(DEVICE),
+      notification: NotificationSchema.parse(toWireNotification(raised)),
+    })
+    const [sent] = relay.send.mock.lastCall ?? []
+    expect(relay.send).toHaveBeenCalledTimes(2)
+    expect(sent?.payload.aps['interruption-level']).toBe(level)
   })
 })

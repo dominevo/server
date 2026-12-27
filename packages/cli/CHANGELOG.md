@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue lists the weather forecast methods.
 - The API catalogue knows the services: what add-ons know beyond the devices
+### Changed
+
+- The API catalogue knows how long a notification or a rule is kept in front on a phone
 
 ## [0.1.97] - 2026-12-26
 

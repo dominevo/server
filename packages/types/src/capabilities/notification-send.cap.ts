@@ -115,7 +115,10 @@ export const NotificationRaiseInputSchema = z.object({
   category: NotificationSendCategorySchema.optional(),
   open: NotificationSendOpenSchema.optional(),
   media: z.array(NotificationSendMediaSchema).max(4).optional(),
-  /** 1..5, absent = 3. */
+  /**
+   * 1..5, absent = 3. A notification that tells of a DANGER must say 4 or 5: under that it arrives
+   * without a sound on a phone where another one is kept in front (D1278).
+   */
   priority: z.number().int().min(1).max(5).optional(),
   /** Keep it in front on a phone: the others arrive there without a sound meanwhile. Absent = no. */
   keepInFront: NotificationKeepInFrontSchema.optional(),

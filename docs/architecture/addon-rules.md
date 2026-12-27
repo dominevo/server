@@ -64,6 +64,11 @@ capability, `notification-source`. It changes no core code, no web admin page an
    and the moment, so a restart does not send twice. If not everybody may see what it is about, name
    `notification-audience` in the manifest, answer it, and send `subject: { ids }` with every raise, through `raiseAboutSubject`
    ([notifications.md](notifications.md)).
+   **A notification that tells of a danger (smoke, water, gas, an intrusion) must be raised at
+   `priority: 4` or 5.** Under that, the default 3 included, it can arrive without a sound, banner
+   or wrist tap on a phone where another notification is kept in front
+   ([D1278](../decisions/adr-1278-a-notification-kept-in-front-makes-the-others-quiet-on-that-phone-and-is-judged-at-the-push.md)).
+   There is no other way to say it: the `alarm` category is refused.
 8. **Judge the owner again when you send.** A rule outlives its owner's access. The owner must
    exist, be enabled and be an administrator or hold the kind's feature, and must still see the
    devices the rule names. If not: do not send, say it once in the log, keep the rule. If that
