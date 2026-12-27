@@ -125,7 +125,7 @@ export function listSources(root: string, directory = 'src'): readonly string[] 
     if (entry.isDirectory()) {
       return SKIPPED_DIRECTORIES.has(entry.name) ? [] : listSources(root, relative)
     }
-    const source = /\.ts$/.test(entry.name) && !/\.(?:d|spec|test)\.ts$/.test(entry.name)
+    const source = entry.name.endsWith('.ts') && !/\.(?:d|spec|test)\.ts$/.test(entry.name)
     return entry.isFile() && source ? [relative] : []
   })
 }

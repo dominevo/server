@@ -181,7 +181,9 @@ function checkLineGradients({ root }: ParsedIcon): readonly ValidationFinding[] 
   const elements = [...walkIcon(root)].map(({ element }) => element)
   const fitted = new Set(
     elements
-      .filter((e) => /Gradient$/.test(e.name) && e.attributes['gradientUnits'] !== 'userSpaceOnUse')
+      .filter(
+        (e) => e.name.endsWith('Gradient') && e.attributes['gradientUnits'] !== 'userSpaceOnUse',
+      )
       .map((e) => e.attributes['id']),
   )
   const onLine = elements.some((e) => {

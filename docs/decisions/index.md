@@ -4,7 +4,7 @@
 
 # Decisions
 
-1256 architecture decision records. One file per decision, never
+1257 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1270,6 +1270,7 @@ that rots.
 | D1295 | [A zone count is questioned on the review set, and a wrong one is only reported](adr-1295-a-zone-count-is-questioned-on-the-review-set-and-a-wrong-one-is-only-reported.md) | ✅ accepted | 2026-12-27 |
 | D1296 | [The alarm locks every lock it secures, whatever it reports, and says when one did not lock](adr-1296-the-alarm-locks-every-lock-it-secures-and-says-when-one-did-not-lock.md) | ✅ accepted | 2026-12-27 |
 | D1297 | [The hub hashes the app files it serves, and an asset can be asked for by its digest](adr-1297-the-hub-hashes-the-app-files-it-serves.md) | ✅ accepted | 2026-12-27 |
+| D1298 | [An image is compared with the newest released image, by product version, and is announced once](adr-1298-an-image-is-compared-with-the-newest-released-image.md) | ✅ accepted | 2026-12-27 |
 | D1299 | [An icon is drawn by the calling AI, and an SVG is read against an allow-list and printed again](adr-1299-an-icon-is-drawn-by-the-calling-ai-and-an-svg-is-read-against-an-allow-list-and-printed-again.md) | ✅ accepted | 2026-12-27 |
 
 Conventions, and why the numbering looks the way it does:
