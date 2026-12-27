@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - dominevo develop icon-kit, check-icon, preview-icons and install-icon: design an app or addon icon from the terminal
 
+### Changed
+
+- The API catalogue describes the dates of a followed movie as they are now: the home release and, apart, the day in cinemas
+
 ## [0.1.103] - 2026-12-27
 
 ### Added
@@ -20,9 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue knows the alarm's lock intervals and the locks that did not lock
-### Changed
-
-- The API catalogue describes the dates of a followed movie as they are now: the home release and, apart, the day in cinemas
 
 ## [0.1.102] - 2026-12-27
 
