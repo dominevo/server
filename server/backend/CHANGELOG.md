@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Calendar digests: a digest set for an hour that a clock change repeats is sent once, one set for the hour it skips is sent that day too, and one with a time window longer than a day and a half, which was never sent, is now sent when the window ends. One that is more than a day and a half late is not sent; the log names it when no newer one is due. A calendar that does not answer no longer stops the other digests.
+### Added
+
+- Phone widgets can ask for low batteries, consumables, offline devices and, for administrators only, the state of the system, the cluster and the recordings (planning#1667)
 
 ## [0.1.231] - 2026-12-27
 
@@ -25,9 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The condition of a dashboard widget follows the same rules: the widget is hidden when what can be read already says no, and still shown when nobody can say. A condition that needs a number the device has no value for hides it, unless it says NOT or "is different from".
 - A "for 10 minutes" in a condition no longer counts the time in which the value could not be read: it goes on from where it was when the value is back. A value the device says it does not have starts the time again, except for "is different from", which waits.
 - The hub has one place to read what add-ons know beyond the devices, with the access checks in it. No add-on offers anything there yet, so nothing changes on screen
-### Added
-
-- Phone widgets can ask for low batteries, consumables, offline devices and, for administrators only, the state of the system, the cluster and the recordings (planning#1667)
 
 ## [0.1.230] - 2026-12-26
 

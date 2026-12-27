@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The API catalogue lists the new widget reads (planning#1667)
+
 ## [0.1.98] - 2026-12-27
 
 ### Changed
 
 - The API catalogue lists the weather forecast methods.
 - The API catalogue knows the services: what add-ons know beyond the devices
-### Added
-
-- The API catalogue lists the new widget reads (planning#1667)
 
 ## [0.1.97] - 2026-12-26
 

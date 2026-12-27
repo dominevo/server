@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notifications: checking when scheduled reports, timelapses and summaries are due no longer keeps the hub busy; the times they are sent at do not change.
+### Added
+
+- The notification center tells which batteries, consumables, nodes and updates have an open alert, for the phone widgets (planning#1667)
 
 ## [0.1.108] - 2026-12-27
 
@@ -17,9 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Debug tools: a delivered parcel now has the correction bar in the app, on its own box and on the frame nearest the delivery
 - A delivered parcel checked by a model keeps the picture it was checked on, instead of a smaller one taken later
-### Added
-
-- The notification center tells which batteries, consumables, nodes and updates have an open alert, for the phone widgets (planning#1667)
 
 ## [0.1.107] - 2026-12-26
 

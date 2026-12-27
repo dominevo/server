@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - An addon can send a message at a set time (a digest, a weekly list) with the shared timed-summary engine: once for each destination, tried again when it fails or does not answer, with the reason in the log when nothing was sent.
+- New phone widget reads on device-tiles: devices that need attention, and for administrators the state of the system, the cluster and the recordings (planning#1667)
+
+### Changed
+
+- The rules for a low battery and a consumable to replace, and the wait before a device counts as offline, are shared by the notifications and the widgets (planning#1667)
 
 ## [0.1.161] - 2026-12-27
 
@@ -29,11 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The condition of a dashboard widget follows the same rules: the widget is hidden when what can be read already says no, and still shown when nobody can say. A condition that needs a number the device has no value for hides it, unless it says NOT or "is different from".
 - A "for 10 minutes" in a condition no longer counts the time in which the value could not be read: it goes on from where it was when the value is back. A value the device says it does not have starts the time again, except for "is different from", which waits.
 - An add-on can declare a service, something the hub knows that is not a device (a forecast, an agenda), as plain data. Nothing uses it yet
-- New phone widget reads on device-tiles: devices that need attention, and for administrators the state of the system, the cluster and the recordings (planning#1667)
-
-### Changed
-
-- The rules for a low battery and a consumable to replace, and the wait before a device counts as offline, are shared by the notifications and the widgets (planning#1667)
 
 ## [0.1.160] - 2026-12-26
 
