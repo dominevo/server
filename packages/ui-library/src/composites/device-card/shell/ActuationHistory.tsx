@@ -61,6 +61,10 @@ function phrasesOf(t: UiTextFn): ActuationPhrases {
     automation: t('uiLibrary.deviceCard.history.actorAutomation', 'Automation'),
     addon: t('uiLibrary.deviceCard.history.actorAddon', 'Add-on'),
     onBehalf: t('uiLibrary.deviceCard.history.actorOnBehalf', '{{addon}} · {{principal}}'),
+    viaAssistant: t(
+      'uiLibrary.deviceCard.history.actorViaAssistant',
+      '{{name}}, through the assistant',
+    ),
     scheduler: t('uiLibrary.deviceCard.history.actorScheduler', 'Schedule'),
     composition: t('uiLibrary.deviceCard.history.actorComposition', 'Composition'),
     node: t('uiLibrary.deviceCard.history.actorNode', 'This node'),

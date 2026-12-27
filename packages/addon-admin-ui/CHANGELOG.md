@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person who is not an administrator stays signed in when the page is loaded again; before, they were sent back to the sign-in page
 - Notification rules can listen to a lock the alarm could not lock
 - The alarm page shows the state of each lock, door, window and cover in your language
+- Device history says when a person made a command through the assistant.
 
 ## [0.1.192] - 2026-12-27
 

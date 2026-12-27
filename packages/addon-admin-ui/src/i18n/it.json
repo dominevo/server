@@ -11386,6 +11386,7 @@
         },
         "sectionSwitch": "Sezioni dello storico",
         "actorUser": "Utente",
+        "actorViaAssistant": "{{name}}, tramite l'assistente",
         "detail": {
           "when": "Quando",
           "capability": "Capability",

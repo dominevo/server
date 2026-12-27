@@ -37,6 +37,8 @@ export interface ActuationPhrases {
   readonly addon: string
   /** Template with `{{addon}}` and `{{principal}}`: the addon, then who it acted for. */
   readonly onBehalf: string
+  /** `{{name}}` said yes to a change an assistant proposed. */
+  readonly viaAssistant: string
   readonly scheduler: string
   readonly composition: string
   readonly node: string
@@ -211,7 +213,9 @@ export function actuationActorLabel(
 ): string {
   switch (actor.kind) {
     case 'user':
-      return actor.username
+      return actor.via === 'assistant'
+        ? phrases.viaAssistant.replace('{{name}}', () => actor.username)
+        : actor.username
     case 'action': {
       const byAction = names.actionName(actor.actionId)
       if (byAction !== undefined && byAction.length > 0) return byAction

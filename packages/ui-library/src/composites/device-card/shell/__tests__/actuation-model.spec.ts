@@ -50,6 +50,7 @@ const PHRASES: ActuationPhrases = {
   automation: 'Automation',
   addon: 'Add-on',
   onBehalf: '{{addon}} · {{principal}}',
+  viaAssistant: '{{name}}, through the assistant',
   scheduler: 'Schedule',
   composition: 'Composition',
   node: 'This node',
@@ -220,6 +221,9 @@ describe('actuation actors and outcomes', () => {
 
   it('names a user, an automation when the name is known, and the device itself', () => {
     expect(actuationActorLabel(user, NO_NAMES, PHRASES)).toBe('Ada')
+    expect(actuationActorLabel({ ...user, via: 'assistant' }, NO_NAMES, PHRASES)).toBe(
+      'Ada, through the assistant',
+    )
     const named: ActuationNameBook = {
       actionName: (id) => (id === 'act-night' ? 'Good night' : undefined),
       automationName: () => undefined,

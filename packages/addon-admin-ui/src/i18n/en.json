@@ -11364,6 +11364,7 @@
         },
         "sectionSwitch": "History sections",
         "actorUser": "User",
+        "actorViaAssistant": "{{name}}, through the assistant",
         "detail": {
           "when": "When",
           "capability": "Capability",
