@@ -13,6 +13,7 @@ import { NotificationCenter } from '../index.js'
 import type { NcLockCommandBy } from '../lock-opener.js'
 import { LOCK_OPENER_HOLD_MS, NcLockOpenerWait } from '../lock-opener-wait.js'
 import type { NcOutboxEntry } from '../outbox.js'
+import type { NcSensorEdgeFacts } from '../sensor-edge-facts.js'
 import { resolvePruneWindows } from '../prune-windows.js'
 import { capAction, makeFakeActions } from './fake-actions.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
@@ -50,7 +51,12 @@ async function flush(): Promise<void> {
 
 interface World {
   readonly panel: NcAlarmPanelDevice
-  readonly edge: (deviceId: number, state: string, lookup?: Promise<NcLockCommandBy | null>) => void
+  readonly edge: (
+    deviceId: number,
+    state: string,
+    lookup?: Promise<NcLockCommandBy | null>,
+    facts?: NcSensorEdgeFacts,
+  ) => void
   /** What was sent once every queued row had its chance. */
   readonly told: () => Promise<readonly string[]>
 }
@@ -111,6 +117,7 @@ async function world(): Promise<World> {
   await rule({ name: 'Locks', conditions: { devices: [FRONT, BACK], sensorKinds: ['lock'] } })
   await rule({
     name: 'Night watch',
+    template: { title: 'Night watch', body: '' },
     conditions: {
       devices: [FRONT],
       sensorKinds: ['lock'],
@@ -122,7 +129,7 @@ async function world(): Promise<World> {
   let nextId = 0
   return {
     panel,
-    edge: (deviceId, state, lookup) => {
+    edge: (deviceId, state, lookup, facts) => {
       nextId += 1
       const event: SensorEvent = {
         id: `ev-${nextId}`,
@@ -135,7 +142,7 @@ async function world(): Promise<World> {
       center.onSensorEventPersisted(
         event,
         undefined,
-        lookup === undefined ? undefined : { lockCommandBy: lookup },
+        lookup === undefined ? facts : { ...facts, lockCommandBy: lookup },
       )
     },
     told: async () => {
@@ -158,6 +165,34 @@ describe('the alarm does not wait for who opened the lock', () => {
     await flush()
     expect(w.panel.currentState()).toBe('triggered')
     expect(Date.now()).toBe(T0)
+  })
+
+  it('and the push of that rule leaves at once, while a plain rule waits for its text', async () => {
+    const w = await world()
+    await w.panel.armWith('night')
+    await flush()
+    w.edge(FRONT, 'unlocked', never)
+    expect(await w.told()).toEqual(['Night watch'])
+    expect(Date.now()).toBe(T0)
+    await vi.advanceTimersByTimeAsync(LOCK_OPENER_HOLD_MS)
+    expect(await w.told()).toEqual(['Night watch', 'Front lock opened, not known by whom'])
+  })
+
+  it('a locking handed over after the opening that followed it changes nothing', async () => {
+    const w = await world()
+    const heard = vi.spyOn(w.panel, 'observeLock')
+    const openings = vi.spyOn(w.panel, 'observeOpening')
+    await w.panel.armWith('night')
+    await flush()
+    w.edge(FRONT, 'unlocked')
+    await flush()
+    w.edge(FRONT, 'locked', undefined, { overtaken: true })
+    await flush()
+    expect(heard.mock.calls.map(([, change]) => change.state)).toEqual(['unlocked'])
+    // An excluded lock was shut once all the same: its next opening counts again.
+    expect(openings.mock.calls.map(([, reading]) => reading)).toEqual(['open', 'secure'])
+    expect(w.panel.currentState()).toBe('triggered')
+    expect((await w.told()).some((title) => title.includes('locked'))).toBe(false)
   })
 })
 
@@ -235,9 +270,9 @@ describe('NcLockOpenerWait', () => {
     return wait
   }
 
-  it('never holds the push of an intrusion, nor a detection that shares the row number', () => {
+  it('never holds the push of an alarm rule’s match, nor a detection that shares the row number', () => {
     expect(waiting().holds(row())).toBe(true)
-    expect(waiting().holds(row({ alarmIntrusion: { locations: [] } }))).toBe(false)
+    expect(waiting().holds(row({ alarmMatch: true }))).toBe(false)
     expect(waiting().holds({ ...row(), recordKind: 'object-event' })).toBe(false)
   })
 })

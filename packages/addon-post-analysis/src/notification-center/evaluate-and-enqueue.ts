@@ -78,6 +78,8 @@ export interface NcBuildEntriesExtras {
   readonly cooldowns?: readonly NcCooldownStamp[]
   /** D706: an alarm rule's push during an intrusion — titled with these locations. */
   readonly alarmIntrusion?: NcOutboxAlarmIntrusion
+  /** The match reached the panel while it was armed: its push waits for nothing (planning#1683). */
+  readonly alarmMatch?: true
   /** The judged content the event came with (planning#1550). */
   readonly content?: JudgedNotificationContent
   /** What is said of that content while the message is closed. */
@@ -647,6 +649,7 @@ export async function evaluateAndEnqueue(
       { key, at: now },
       {
         ...(alarmIntrusion !== undefined ? { alarmIntrusion } : {}),
+        ...(alarmPhase.kind !== 'none' ? { alarmMatch: true as const } : {}),
         ...(event.content !== undefined ? { content: event.content } : {}),
         ...(event.closed !== undefined ? { closed: event.closed } : {}),
         ...(event.besideBody !== undefined ? { besideBody: event.besideBody } : {}),

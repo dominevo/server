@@ -6,7 +6,7 @@
  * the notification a rule already queued, and only its text: the row is in the outbox, held back
  * from the drain until the answer is here, the lookup failed, or {@link LOCK_OPENER_HOLD_MS} went
  * by. A later row of the same lock stays behind it, so "opened" is never told after "locked". The
- * push of an alarm intrusion never waits.
+ * push of a match that reached the armed panel never waits, whatever the alarm did with it.
  *
  * In memory only: after a restart a queued row goes out saying that it is not known by whom.
  */
@@ -55,9 +55,7 @@ export class NcLockOpenerWait {
 
   /** The row must not go out yet: its own opening, or an earlier one of that lock, has no answer. */
   holds(entry: NcOutboxEntry): boolean {
-    if (entry.recordKind !== 'device-event' || entry.payload.alarmIntrusion !== undefined) {
-      return false
-    }
+    if (entry.recordKind !== 'device-event' || entry.payload.alarmMatch === true) return false
     const own = this.edges.get(entry.recordId)
     if (own === undefined) return false
     for (const [recordId, edge] of this.edges) {

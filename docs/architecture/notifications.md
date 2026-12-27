@@ -958,10 +958,15 @@ and both editors say "opens" / "locks" when the rule is about locks only.
 - **The alarm.** It hears a lock through the same hand-off as the rules, by its own readings
   (`observeOpeningEvent`, `observeLockEvent`: neither the edge above nor `repeated` changes them), and
   an alarm rule is one of the rules. So the hand-off waits for no name: the search for who opened the
-  lock travels beside the edge and only the text of a notification waits for it (below). What the
-  hand-off does wait for, as before, is the operation of the lock itself (2 s at most, "The race") and
-  the camera's picture. The edges of ONE lock are handed over in the order they were seen
-  (`lock-edge-order.ts`): an edge waits for the one before it, 10 s at most.
+  lock travels beside the edge and only the text of a notification waits for it (below). What each
+  edge does wait for, and did before, is its OWN operation (2 s at most, "The race") and its own
+  cameras' pictures.
+- **Two edges of one lock** (`lock-edge-order.ts`). An OPENING never waits for an earlier edge, so a
+  locking still looking for its operation, or hung, cannot hold back the alarm. A locking waits for the
+  openings before it, 10 s at most. A locking that a later opening went past is handed over as
+  `overtaken`: the lock is open, so its row stays on the timeline, no rule is judged on it (one line
+  says so) and the alarm's lock keeper is not told. For a lock excluded when the alarm was armed it
+  still counts as having been shut once. Words that are neither (`jammed`, `locking`) wait for nobody.
 
 ## Who operated a lock — `lockUsers`, `lockMethods` (planning#1234)
 
@@ -1004,8 +1009,9 @@ reads as not known; a lock that locked has used up what came before. The outcome
 for every caller, an addon in its own process included; that the lock obeyed is what the edge says.
 The search takes 1 s from the edge, and 1 s more for the name. Meanwhile the row is already in the
 outbox, held back from the drain (`lock-opener-wait.ts`, 3 s at most) with the later rows of the same
-lock behind it, so "locked" is never told before "opened"; the push of an alarm intrusion is never
-held. A search that fails or is late costs the name only. An actor is shown by display name, never
+lock behind it, so "locked" is never told before "opened". The push of an alarm rule whose match
+reached the armed panel is never held, whether it leaves as an intrusion or as the rule's own text
+(`alarmMatch` on the row): it may leave without the name. A search that fails or is late costs the name only. An actor is shown by display name, never
 by id. There is no condition on the service: `lockUsers` and `lockMethods` judge
 what the lock said.
 

@@ -7,6 +7,7 @@
 import { EventCategory, type SensorEvent } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeDeviceStateChangedEvent } from '../../__tests__/support/events.js'
+import { LinkedCamerasCache } from '../services/event-kinds.js'
 import { LockOpenerIntake } from '../services/lock-opener-intake.js'
 import { NotificationCenter } from '../../notification-center/index.js'
 import type { NcSensorEdgeFacts } from '../../notification-center/sensor-edge-facts.js'
@@ -165,19 +166,26 @@ describe('the hand-off of a lock edge, which is the alarm’s', () => {
   /** Every edge of the lock as it is handed over: its state word, and how long after `t0`. */
   async function listen(): Promise<{
     readonly handed: (readonly [string, number])[]
+    /** The state words handed over after a later opening of the lock. */
+    readonly overtaken: string[]
     readonly word: (state: string, extra?: Record<string, unknown>) => void
     readonly booted: SensorWiringBooted
   }> {
     const handed: (readonly [string, number])[] = []
+    const overtaken: string[] = []
     const t0 = Date.now()
-    vi.spyOn(NotificationCenter.prototype, 'onSensorEventPersisted').mockImplementation((ev) => {
-      const state = Object.entries(ev.value ?? {}).find(([key]) => key === 'state')?.[1]
-      handed.push([String(state), Date.now() - t0])
-    })
+    vi.spyOn(NotificationCenter.prototype, 'onSensorEventPersisted').mockImplementation(
+      (ev, _marker, edge) => {
+        const state = Object.entries(ev.value ?? {}).find(([key]) => key === 'state')?.[1]
+        handed.push([String(state), Date.now() - t0])
+        if (edge?.overtaken === true) overtaken.push(String(state))
+      },
+    )
     const wired = await bootSensorWiring({})
     booted = wired
     return {
       handed,
+      overtaken,
       booted: wired,
       word: (state, extra = {}) =>
         wired.bus.bus.emit(
@@ -201,7 +209,7 @@ describe('the hand-off of a lock edge, which is the alarm’s', () => {
   })
 
   it('an opening and a locking 400 ms later arrive in that order', async () => {
-    const { handed, word, booted: wired } = await listen()
+    const { handed, overtaken, word, booted: wired } = await listen()
     word('locked') // The first reading is what the lock was found in, not an edge.
     // The opening's operation never lands (the settle runs its whole bound); the locking's is there.
     const now = Date.now()
@@ -212,6 +220,45 @@ describe('the hand-off of a lock edge, which is the alarm’s', () => {
     word('locked', { lastOperation: { operation: 'lock', at: Date.now(), principal: bob } })
     await vi.waitFor(() => expect(handed).toHaveLength(2), { timeout: 6000 })
     expect(states(handed)).toEqual(['unlocked', 'locked'])
+    expect(overtaken).toEqual([])
+  }, 10_000)
+
+  it('an opening never waits for the locking before it, whose operation is late', async () => {
+    const { handed, overtaken, word, booted: wired } = await listen()
+    word('unlocked')
+    await vi.waitFor(() => expect(handed).toHaveLength(1), { timeout: 4000 })
+    handed.splice(0)
+    // The locking's operation never lands: the settle runs its whole bound.
+    const old = op(alice, Date.now() - 60_000)
+    wired.deviceManager.setRuntimeState(LOCK_ID, { 'lock-control': { lastOperation: old } })
+    word('locked', { lastOperation: old })
+    await new Promise<void>((resolve) => setTimeout(resolve, 300))
+    const openedAt = Date.now()
+    word('unlocked', { lastOperation: op(bob, openedAt) })
+    await vi.waitFor(() => expect(handed).toHaveLength(1), { timeout: 4000, interval: 5 })
+    expect(Date.now() - openedAt).toBeLessThan(500)
+    expect(states(handed)).toEqual(['unlocked'])
+    // The locking still arrives, and says that the lock opened after it.
+    await vi.waitFor(() => expect(handed).toHaveLength(2), { timeout: 4000 })
+    expect(states(handed)).toEqual(['unlocked', 'locked'])
+    expect(overtaken).toEqual(['locked'])
+  }, 10_000)
+
+  it('nor for one that hangs', async () => {
+    const { handed, word } = await listen()
+    word('unlocked')
+    await vi.waitFor(() => expect(handed).toHaveLength(1), { timeout: 4000 })
+    handed.splice(0)
+    const hung = vi
+      .spyOn(LinkedCamerasCache.prototype, 'camerasFor')
+      .mockImplementationOnce(() => new Promise(() => {}))
+    word('locked')
+    await vi.waitFor(() => expect(hung).toHaveBeenCalled(), { timeout: 2000 })
+    const openedAt = Date.now()
+    word('unlocked')
+    await vi.waitFor(() => expect(handed).toHaveLength(1), { timeout: 4000, interval: 5 })
+    expect(Date.now() - openedAt).toBeLessThan(500)
+    expect(states(handed)).toEqual(['unlocked'])
   }, 10_000)
 
   it.each([

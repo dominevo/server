@@ -181,6 +181,24 @@ export function onTrackClosed(
   host.consumeEvent(incomingFromTrack(track, info))
 }
 /**
+ * A lock's locking that a later opening went past (planning#1683): the lock is OPEN. For the alarm
+ * it is only the proof that an excluded lock was shut once (the exclusion lifts on the opening
+ * after that); it is not the state of the lock, and no rule is judged on it. True when handled.
+ */
+function hearOvertakenLocking(
+  host: LiveIntakeHost,
+  event: SensorEvent,
+  edge: NcSensorEdgeFacts | undefined,
+): boolean {
+  if (edge?.overtaken !== true) return false
+  if (host.alarmPanel !== null) observeExcludedOpening(host.alarmPanel, event)
+  host.logger.info('lock locked and was opened again before this was handed over - not evaluated', {
+    tags: { deviceId: event.sourceDeviceId },
+    meta: { eventId: event.id },
+  })
+  return true
+}
+/**
  * Called for each SensorEvent row (`ingestSensorStateChange` — one per linked
  * camera), once the same state change has had its chance to project a marker
  * track. Feeds the `device-event` trigger (doorbell press / sensor state
@@ -209,6 +227,7 @@ export function onSensorEventPersisted(
   // sensor is re-armed by the OPEN that follows a close, and the rule that
   // fires on that same open reaches the panel through the evaluation below.
   // Lifting after it would leave the first real intrusion refused.
+  if (hearOvertakenLocking(host, event, edge)) return
   const lifted = host.observeOpeningEvent(event)
   host.lockOpenerWait.note(event, edge?.lockCommandBy)
   host.consumeEvent(incomingFromSensorEvent(event, markerTrackId, undefined, [], edge))
@@ -233,6 +252,7 @@ export function onSensorEventPersisted(
  * {@link onSensorEventPersisted}.
  */
 export function onSensorEvent(host: LiveIntakeHost, input: NcSensorEventInput): void {
+  if (hearOvertakenLocking(host, input.event, input.edge)) return
   // BEFORE the evaluation, for the reason `onSensorEventPersisted` gives.
   const lifted = host.observeOpeningEvent(input.event)
   host.lockOpenerWait.note(input.event, input.edge?.lockCommandBy)
@@ -306,6 +326,13 @@ export function observeOpeningEvent(
   const panel = host.alarmPanel
   if (panel === null) return 'unchanged'
   observeLockEvent(panel, event)
+  return observeExcludedOpening(panel, event)
+}
+/** The half of it that decides when an excluded device is watched again. */
+function observeExcludedOpening(
+  panel: Pick<NcAlarmPanelPort, 'observeOpening'>,
+  event: SensorEvent,
+): NcObserveOpeningResult {
   const opening = alarmOpeningFromSensorEvent(event.kind, event.value)
   if (opening.kind !== 'reading') return 'unchanged'
   // D706: the lift is ANNOUNCED after this event's evaluation, not here — see
@@ -493,6 +520,7 @@ export function onUnownedSensorEvent(
   linkedCameraIds: readonly number[],
   edge?: NcSensorEdgeFacts,
 ): void {
+  if (hearOvertakenLocking(host, event, edge)) return
   const lifted = host.observeOpeningEvent(event)
   host.lockOpenerWait.note(event, edge?.lockCommandBy)
   host.consumeEvent(incomingFromUnownedSensorEvent(event, linkedCameraIds, edge))

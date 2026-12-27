@@ -593,6 +593,11 @@ export interface NcOutboxPayload {
    */
   readonly alarmIntrusion?: NcOutboxAlarmIntrusion
   /**
+   * The match behind this row reached the armed panel, whatever its push then became (plain,
+   * intrusion): the row is never held back for the name of who opened a lock (planning#1683).
+   */
+  readonly alarmMatch?: true
+  /**
    * Media this row was created with, named by id in the hub `artifacts` store, attached verbatim
    * by the dispatcher, IN ORDER — the image first, so a notifier that shows only one attachment
    * shows the picture.

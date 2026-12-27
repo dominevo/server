@@ -1300,7 +1300,7 @@ interface SensorEdgeIngest {
   readonly store: SensorEventStore
   readonly cache: LinkedCamerasCache
   readonly seen: NcSensorEdgeFacts
-  /** A lock's edge: resolves when the lock's earlier edges were handed over. */
+  /** A lock's edge: its turn to be handed over, and whether a later opening went past it. */
   readonly turn: LockEdgePlace['turn'] | undefined
 }
 
@@ -12103,9 +12103,14 @@ export default class PipelineAnalyticsAddon
     if (!transition.changed) return
     this.lockOpeners.onEdge(received, timestamp)
     const seen: NcSensorEdgeFacts = transition.repeated === true ? { repeated: true } : {}
-    // The edges of one lock are handed over in the order they were seen (planning#1683).
+    // An opening is handed over at once; a locking waits for the openings before it (planning#1683).
     const place =
-      received.capName === 'lock-control' ? this.lockEdges.enter(received.deviceId) : undefined
+      received.capName === 'lock-control'
+        ? this.lockEdges.enter(
+            received.deviceId,
+            sensorRaisedOf('lock', sensorSliceRecord(received.slice)),
+          )
+        : undefined
     try {
       await this.ingestSensorEdge({ received, timestamp, store, cache, seen, turn: place?.turn })
     } finally {
@@ -12282,7 +12287,7 @@ export default class PipelineAnalyticsAddon
         )
       }
     }
-    await input.turn?.()
+    const turn = await input.turn?.()
     // A lock that names nobody may have been opened through the hub (planning#1683). The search is
     // started here and NOT awaited: this hand-off is the alarm's only way to hear the lock, and
     // only the text of a notification waits for the name (`lock-opener-wait.ts`).
@@ -12290,7 +12295,11 @@ export default class PipelineAnalyticsAddon
       seen.repeated === true
         ? undefined
         : this.lockOpeners.whoOpened({ data, eventTs: timestamp, startedAt })
-    const edge: NcSensorEdgeFacts = lockCommandBy === undefined ? seen : { ...seen, lockCommandBy }
+    const edge: NcSensorEdgeFacts = {
+      ...seen,
+      ...(lockCommandBy !== undefined ? { lockCommandBy } : {}),
+      ...(turn === 'overtaken' ? { overtaken: true } : {}),
+    }
     // NC device-event trigger (D-2), now carrying the marker the press just
     // produced as its media owner. The id is passed whether or not the marker
     // got its picture: it is the provenance of this notification either way,
