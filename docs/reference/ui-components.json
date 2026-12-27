@@ -16641,13 +16641,6 @@
       ]
     },
     {
-      "name": "petFaultOf",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/pet-model.ts",
-      "summary": "The fault a device reports, or null when it is healthy."
-    },
-    {
       "name": "petFeederActivityOf",
       "kind": "function",
       "area": "composites",
