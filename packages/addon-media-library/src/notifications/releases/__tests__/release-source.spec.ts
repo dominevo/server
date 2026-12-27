@@ -20,6 +20,17 @@ beforeEach(async () => {
 afterEach(() => w.close())
 
 describe('the kinds', () => {
+  it('say who they are for, in a few words and in full', async () => {
+    const kinds = await w.made().source.listKinds({ locale: 'it', ownerUserId: 'ann' })
+    const forAdmins = kinds.filter((k) => k.audience === 'admin').map((k) => k.kindId)
+    expect(forAdmins).toEqual(['releases-missing', 'library-problems'])
+    for (const { kindId, description = '', help = '' } of kinds) {
+      if (kindId === 'ready-everyone') continue
+      expect(description.length).toBeLessThan(45)
+      expect(help.length).toBeGreaterThan(description.length)
+    }
+  })
+
   it('are personal, off, sent in the evening, to nobody yet', async () => {
     const { source } = w.made()
     const kinds = (await source.listKinds({ locale: 'it', ownerUserId: 'ann' })).filter(
@@ -43,21 +54,21 @@ describe('the kinds', () => {
       ],
       [
         'release-news',
-        'Novità sulle uscite',
+        'Nuova stagione o nuova data',
         'personal',
         'one-per-person',
         { schedule: at(ALL_DAYS, 19), targetIds: [] },
       ],
       [
         'unwatched-reminder',
-        'Da finire di vedere',
+        'Non ancora guardati',
         'personal',
         'one-per-person',
         { schedule: at([5], 19), targetIds: [], idleDays: '14' },
       ],
       [
         'releases-missing',
-        'Uscito ma mancante',
+        'Uscito ma ancora mancante',
         'personal',
         'one-per-person',
         { schedule: at(ALL_DAYS, 19), targetIds: [], missingDays: '3' },

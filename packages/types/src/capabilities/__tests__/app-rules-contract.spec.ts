@@ -68,6 +68,13 @@ describe('the fixture is the contract', () => {
     expect(kind.error?.issues.map((issue) => issue.path)).toEqual([['cardinality']])
   })
 
+  it('a kind may say who it is for, and explain itself in full', () => {
+    const [kind] = AppRuleSourcesSchema.parse(fixture.listSources).sources[0]?.kinds ?? []
+    const more = { ...kind, help: 'In full', audience: 'admin' }
+    expect(RuleKindSchema.parse(more)).toEqual(more)
+    expect(RuleKindSchema.safeParse({ ...kind, audience: 'nobody' }).success).toBe(false)
+  })
+
   it('has the shapes an app must know apart', () => {
     const { changes, inputs, list, listSources } = fixture
     expect('id' in inputs.saveNew).toBe(false)

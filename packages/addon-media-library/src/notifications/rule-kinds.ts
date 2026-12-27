@@ -47,6 +47,7 @@ function readyKind(locale: Locale, titles: readonly ConfigOption[], personal: bo
     kindId: personal ? PERSONAL_KIND_ID : HOUSE_KIND_ID,
     label: notifyText(locale, personal ? 'kind.label' : 'kind.labelEveryone'),
     description: notifyText(locale, personal ? 'kind.description' : 'kind.descriptionEveryone'),
+    ...(personal ? { help: notifyText(locale, 'kind.help') } : {}),
     icon: 'film',
     level: personal ? 'personal' : 'admin',
     cardinality: personal ? 'one-per-person' : 'many',

@@ -83,6 +83,7 @@ export function NotificationSourceRuleEditor({
   const config = draft.config ?? stored
   const name = draft.name ?? base?.name ?? ''
   const enabled = draft.enabled ?? base?.enabled ?? true
+  const explained = kind?.help ?? kind?.description
   const named = kind?.cardinality === 'many'
 
   const form = useMemo(
@@ -272,8 +273,8 @@ export function NotificationSourceRuleEditor({
       )}
       {kind !== undefined && form !== null && (
         <>
-          {kind.description !== undefined && (
-            <p className="text-caption text-foreground-subtle">{kind.description}</p>
+          {explained !== undefined && (
+            <p className="text-caption text-foreground-subtle">{explained}</p>
           )}
           {named && (
             <label className="block text-sm">

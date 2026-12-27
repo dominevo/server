@@ -39,11 +39,19 @@ const RuleKindFields = z.object({
   kindId: z.string().min(1).max(100),
   /** In the asked language. */
   label: z.string().min(1),
+  /** A few words: a list shows them under the label. */
   description: z.string().optional(),
+  /** What the kind does in full, for the form, which then leaves `description` out. */
+  help: z.string().optional(),
   /** A lucide icon name. */
   icon: z.string().min(1),
   /** `personal`: a rule belongs to one person. `admin`: a house rule, which belongs to nobody. */
   level: z.enum(['personal', 'admin']),
+  /**
+   * Who may have rules of this kind; absent: everyone. Only for a screen to show. It refuses nothing:
+   * the addon does, at a save and at a send. Not `level`: a rule of an `admin` audience may be personal.
+   */
+  audience: z.enum(['everyone', 'admin']).optional(),
   /**
    * Who sees a house rule (`ownerUserId: null`) of this kind. `admin`, also when absent:
    * administrators only. `readable`: also, read-only, a person who holds the kind's feature AND

@@ -115,6 +115,23 @@ describe('NotificationSourceRuleEditor', () => {
     expect(st.listSources).toHaveBeenCalledWith(expect.objectContaining({ ownerUserId: 'u2' }))
   })
 
+  it.each([
+    ['the short text where there is no other', { description: 'Short' }, 'Short'],
+    ['the full text alone', { description: 'Short', help: 'In full' }, 'In full'],
+  ])('explains the kind by %s', async (_what, texts, shown) => {
+    const answer = sourcesAnswer()
+    st.listSources.mockResolvedValue({
+      ...answer,
+      sources: answer.sources.map((source) => ({
+        ...source,
+        kinds: source.kinds.map((kind) => ({ ...kind, ...texts })),
+      })),
+    })
+    renderEditor(RULE)
+    await greeting()
+    expect(screen.queryAllByText(/^(Short|In full)$/).map((e) => e.textContent)).toEqual([shown])
+  })
+
   it('saves only what changed, over the version it read', async () => {
     answerSave({ status: 'saved', rule: RULE })
     renderEditor(RULE)

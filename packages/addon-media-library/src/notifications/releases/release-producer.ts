@@ -1,5 +1,5 @@
 /**
- * "Tomorrow's releases", "Releases of the week", "Release news", the reminder of what was left
+ * "Tomorrow's releases", "Releases of the week", the news of the releases, the reminder of what was left
  * waiting, and for administrators what is out but missing and the problems of the library
  * (planning#1661): one message per rule and window, made for the owner of the rule. When one
  * is due, that it leaves once per target and what happens when it cannot is the shared engine's

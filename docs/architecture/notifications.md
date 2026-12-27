@@ -7228,7 +7228,7 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
   7 days, or when they may not see the title any more.
 - **A tap opens Media at its home.** The app has no route to a day of its calendar.
 
-### Media: "Release news" and "Left to watch" (planning#1661)
+### Media: "New season or new date" and "Not watched yet" (planning#1661)
 
 Two more kinds of the same folder, stored, sent and judged like the two above: `release-news`, every day
 at 19:00, and `unwatched-reminder`, Friday at 19:00 with `idleDays` (7, 14 or 30, default 14). What each
@@ -7253,7 +7253,7 @@ kind says is `release-content.ts`.
 - **Several changes of one date are one**: the first `from` against the last `to`. A date that came back as
   it was is no news, also after two answers without it; the changes of one date leave the store together,
   14 days after the last. When the comparison fails, the message stays owed.
-- **"Left to watch" reads one person's own progress** (`waiting-titles.ts`): a title they started, or one
+- **"Not watched yet" reads one person's own progress** (`waiting-titles.ts`): a title they started, or one
   that is followed, with something ready after the place they stopped. It waits since the later of the
   last time they watched it, on the hub's clock, and the date of the file; a file dated later than now
   has no date. The copies of a title count as one.
@@ -7267,7 +7267,7 @@ kind says is `release-content.ts`.
   seen. When a file arrived is not stored: a title that a source listed long before its file counts from
   the file's own date, which may be older than its arrival.
 
-### Media: "Out but missing" and "Library problems" (planning#1661)
+### Media: "Out but still missing" and "Library problems" (planning#1661)
 
 Two kinds of the same folder that only an administrator may have: `releases-missing`, with `missingDays`
 (1, 3 or 7, default 3), and `library-problems`, with `freePercent` (5, 10 or 20, default 10). Both are a

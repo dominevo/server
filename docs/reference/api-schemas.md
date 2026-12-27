@@ -10640,8 +10640,10 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `kindId`: `string`
 - `label`: `string`
 - `description?`: `string`
+- `help?`: `string`
 - `icon`: `string`
 - `level`: `"personal" \| "admin"`
+- `audience?`: `"everyone" \| "admin"`
 - `houseRules?`: `"admin" \| "readable"`
 - `cardinality`: `"many" \| "one-per-person"`
 - `feature?`: `string`

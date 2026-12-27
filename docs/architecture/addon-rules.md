@@ -33,6 +33,10 @@ capability, `notification-source`. It changes no core code, no web admin page an
    form; use `notification-target-multiselect` for the targets. `defaults` is the config a new
    rule starts with. Texts are in the asked `locale`. With `ownerUserId`, every choice in the
    form is one THAT person may see.
+   - `description`: a few words, shown under the label in a list. `help`: the full explanation, for the
+     form, which then leaves `description` out.
+   - `audience: 'admin'`: only administrators may have rules of this kind; absent = everyone. It is only
+     for a screen to show, and it is not `level`. The addon itself refuses, at a save and at a send.
    - `deviceFields`: the top-level `config` keys that hold a device id or a list of them. The hub
      then saves a rule only when its owner sees every one of these devices.
    - `targetFields`: the top-level `config` keys that hold notification targets. The hub checks them
