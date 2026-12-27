@@ -21,7 +21,8 @@
     "connectionsSection": "Connessioni",
     "systemSection": "Sistema",
     "home": "Home",
-    "places": "Luoghi"
+    "places": "Luoghi",
+    "dashboards": "Dashboard"
   },
   "system": {
     "title": "Amministrazione",
@@ -16264,7 +16265,8 @@
     "camera": {
       "noStill": "Nessuna immagine",
       "openLive": "{{name}}, apri la diretta",
-      "still": "Ultima immagine di {{name}}"
+      "still": "Ultima immagine di {{name}}",
+      "play": "Avvia la diretta"
     },
     "chart": {
       "title": "{{name}}, 24 ore",
@@ -16565,7 +16567,8 @@
         "onlyIf": "Solo se…",
         "unread": "Se uno stato non si può leggere, il widget si vede.",
         "adminCondition": "Ha anche una condizione, che solo un amministratore può cambiare.",
-        "newerCondition": "Ha anche una condizione fatta con una versione più nuova. Resta com'è."
+        "newerCondition": "Ha anche una condizione fatta con una versione più nuova. Resta com'è.",
+        "notKnown": "Ora non si può verificare, quindi il widget si vede. {{why}}"
       },
       "hidden": {
         "on": {
@@ -16579,6 +16582,10 @@
         "condition": "Condizione non vera",
         "hasRule": "Si vede con una regola",
         "empty": "L'elenco è vuoto"
+      },
+      "unknown": {
+        "gone": "Un dispositivo della condizione non c’è più, o non lo puoi vedere.",
+        "unread": "L’hub non ha potuto leggere tutti gli stati della condizione."
       }
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",
@@ -16827,5 +16834,8 @@
       "removed": "Un dispositivo è stato rimosso",
       "partialRemoved": "{{op}}, {{used}} su {{total}}: un dispositivo è stato rimosso"
     }
+  },
+  "apps": {
+    "dashboards": "Dashboard"
   }
 }

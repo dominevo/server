@@ -48,7 +48,7 @@ describe('Admin manifest sections (planning#959)', () => {
       {
         id: 'top',
         label: null,
-        paths: ['/home', '/devices', '/automations', '/history'],
+        paths: ['/home', '/dashboards', '/devices', '/automations', '/history'],
       },
       { id: 'cameras', label: 'Cameras', paths: ['/library', '/recordings', '/detection'] },
       {
@@ -73,16 +73,15 @@ describe('Admin manifest sections (planning#959)', () => {
     ])
   })
 
-  // planning#765: nothing leads to the dashboards until sharing, addon widgets and the live proof
-  // are done. The entry goes in as the last step of that work, and this spec goes with it.
-  it.each([true, false])('does not offer the dashboards yet (admin: %s)', (isAdmin) => {
-    const places = [
-      ...buildAdminNavManifest().flatMap((section) => section.items),
-      ...buildNavSections({ t, isAdmin }).flatMap((section) => section.items),
-    ].map((item) => item.path)
-    expect(places).toContain('/home')
-    expect(places.filter((path) => path.startsWith('/dashboard'))).toEqual([])
-    expect(JSON.stringify(buildAdminApp())).not.toContain('/dashboard')
+  // planning#765: the page inside the admin layout; `/dashboard`, with the whole window, is the
+  // Dashboard app of the shell.
+  it.each([true, false])('offers the dashboards once, after Home (admin: %s)', (isAdmin) => {
+    const [top] = buildNavSections({ t, isAdmin })
+    expect(top?.items.slice(0, 2).map((item) => item.path)).toEqual(['/home', '/dashboards'])
+    const listed = buildAdminNavManifest().flatMap((section) => section.items)
+    const dashboards = listed.filter((item) => item.path.startsWith('/dashboard'))
+    expect(dashboards.map((item) => item.path)).toEqual(['/dashboards'])
+    expect(dashboards[0]?.adminOnly).toBeUndefined()
   })
 
   it('labels the renamed pages and keeps their old labels as keywords', () => {

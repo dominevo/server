@@ -29,6 +29,7 @@ import {
   House,
   SlidersHorizontal,
   Workflow,
+  LayoutDashboard,
   Library,
   LineChart,
   Lock,
@@ -88,6 +89,7 @@ export { PAGE_REQUIRED_CAPABILITY }
 const NAV_ICONS: Readonly<Record<string, LucideIcon>> = {
   camera: Camera,
   house: House,
+  'layout-dashboard': LayoutDashboard,
   plug: Plug,
   hammer: Hammer,
   workflow: Workflow,

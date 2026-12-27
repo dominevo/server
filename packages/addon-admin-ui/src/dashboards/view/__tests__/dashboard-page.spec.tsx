@@ -11,6 +11,7 @@ import { lampOff, lampOn, lockLocked, lockUnknown, offline, tile } from '../../_
 import { createFakePort } from '../../data/fake-port'
 import type { DashboardsPort, DashboardVerdict } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
+import { VIEWER_EMBED_FLAG } from '../../../lib/viewer-embed'
 import { openAt } from './view-host'
 
 const hub = vi.hoisted(() => ({
@@ -69,6 +70,13 @@ const pageOf = (widgets: readonly DashboardWidget[]): DashboardContent => ({
   ],
 })
 
+const EMPTY_PAGE: DashboardContent['pages'][number] = {
+  id: 'pagehome',
+  title: 'Home',
+  sections: [],
+  layouts: { desktop: { sections: [] } },
+}
+
 const tileWidget = (deviceId: number): DashboardWidget =>
   widget(`tile0${deviceId}`, 'device-tile', [deviceId])
 
@@ -123,6 +131,19 @@ describe('without a dashboard to show', () => {
     expect(await screen.findByRole('heading', { name: 'Cottage' })).toBeTruthy()
     expect(screen.getByTestId('address').textContent).toBe('/dashboard/dash1')
     expect(screen.getByText('This page is empty')).toBeTruthy()
+    // A step back leaves the app: the page it was made from would only open it again.
+    fireEvent.click(screen.getByRole('button', { name: 'Browser back' }))
+    expect(screen.getByTestId('address').textContent).toBe('/dashboard/dash1')
+  })
+
+  it('leads from an empty page to the editor', async () => {
+    const port = newPort()
+    await port.create({ ...pageOf([]), pages: [{ ...EMPTY_PAGE }] })
+    openAt('/dashboard/dash1', port)
+    const empty = (await screen.findByText('This page is empty')).parentElement?.parentElement
+    if (!empty) throw new Error('no empty state')
+    fireEvent.click(within(empty).getByRole('button', { name: 'Edit the dashboard' }))
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy()
   })
 
   it('does not say there is none when the list could not be read', async () => {
@@ -370,5 +391,27 @@ describe('what a rule hides', () => {
     await openJudged(() => 'hidden', [ruled(101, { when })])
     expect(await screen.findByText('Nothing to show now')).toBeTruthy()
     expect(screen.queryByText('Kitchen')).toBeNull()
+  })
+})
+
+describe('the way back on a phone', () => {
+  const PHONE = 390
+  const back = (): HTMLElement | null => screen.queryByRole('button', { name: 'Back' })
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, PHONE, 94),
+    )
+  })
+  afterEach(() => void Reflect.deleteProperty(window, VIEWER_EMBED_FLAG))
+
+  it('is on the page when it has the whole window', async () => {
+    await openWith([tileWidget(101)], [])
+    expect(back()).toBeTruthy()
+  })
+
+  it('is the one of the viewer inside the app', async () => {
+    Reflect.set(window, VIEWER_EMBED_FLAG, true)
+    await openWith([tileWidget(101)], [])
+    expect(back()).toBeNull()
   })
 })

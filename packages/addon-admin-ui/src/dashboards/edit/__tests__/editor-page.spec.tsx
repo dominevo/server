@@ -141,6 +141,20 @@ describe('who may edit', () => {
     expect(address()).toBe('/dashboard/dash1/pagehome?edit')
   })
 
+  it.each(['Cancel', 'Save'])('leaves one step for the way back after "%s"', async (ending) => {
+    const port = newPort()
+    await port.create(HOME)
+    openAt('/dashboards', port)
+    fireEvent.click(await screen.findByRole('link', { name: 'Devices' }))
+    press('Browser back')
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit the dashboard' }))
+    await screen.findByRole('button', { name: 'Save' })
+    if (ending === 'Save') await copyLamp()
+    press(ending)
+    // The view the editor was opened from, not a second one over it.
+    await waitFor(() => expect(address()).toBe('/dashboards/dash1'))
+  })
+
   it('who may only look has no pencil, and the address of the editor goes back to the view', async () => {
     const port = newPort()
     await port.create(HOME)

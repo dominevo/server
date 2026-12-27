@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import { listenForShellGreeting } from '../../lib/app-shell-greeting'
 import { useAppShell } from '../useAppShell'
 
 const setMode = vi.hoisted(() => vi.fn())
@@ -72,6 +73,17 @@ describe('useAppShell', () => {
     mount()
     deliver(HELLO, { source: shell, origin: window.location.origin })
     expect(screen.getByTestId('framed').textContent).toBe('yes')
+  })
+
+  it('is framed, with the theme of the shell, when both came before it was mounted', () => {
+    const stop = listenForShellGreeting()
+    const from = { source: shell, origin: window.location.origin }
+    deliver(HELLO, from)
+    deliver({ ...HELLO, type: 'theme', mode: 'light' }, from)
+    mount()
+    expect(screen.getByTestId('framed').textContent).toBe('yes')
+    expect(setMode).toHaveBeenCalledWith('light')
+    stop()
   })
 
   it('routes a navigate message', () => {

@@ -2118,3 +2118,21 @@ An `addon-page` app is framed at `/app/<pageId>`, not `/addon/<pageId>`
 sidebar, top bar or global search, and it keeps the admin guard, the display
 palette and the bridge. Inside the Admin app, `/addon/<pageId>` keeps its chrome.
 (planning#904)
+
+**The Dashboard app** (planning#765) is the second app of admin-ui
+(`src/server/dashboards-app.ts`, listed next to Admin by `src/server/apps.ts`).
+Its entry is `web`, path `/dashboard`. It is not `adminOnly`: it carries
+`requiresFeature: 'dashboards'`, so the aggregator offers it to whoever holds that
+feature and the app root (admins and viewers by default). Declaring the app is also
+what makes the feature grantable to a person who is not an administrator.
+Its `auth` is `session-cookie`, not `handoff`: on a phone only that mode carries the
+entry's path through the sign-in landing (`next`); `handoff` would leave the person on
+the admin root. In that mode the shell sends `hello` and the theme once, when the
+document has loaded, which can be before React mounts. `lib/app-shell-greeting.ts`
+listens from `main.tsx`, before the first render, and `useAppShell` starts from what it
+heard. Inside the viewer the page drops its own back arrow and its top safe-area
+padding (the strip has both); the editor opens over the page and steps back to it, so
+the system back reaches the dashboard before it leaves the app. A browser that refuses
+to start a camera's video by itself gets a play button over the tile
+(`dashboards/widgets/PlayWhenBlocked.tsx`). In the admin UI the sidebar has the entry
+`/dashboards` below Home, for everyone the routes let in.

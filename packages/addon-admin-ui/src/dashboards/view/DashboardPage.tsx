@@ -3,6 +3,7 @@ import type { DashboardBreakpoint } from '@dominevo/types/client'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
+import { isEmbeddedByViewer } from '../../lib/viewer-embed'
 import type { Dashboard } from '../data/port'
 import { useDashboardChanges } from '../data/use-dashboard-changes'
 import { useDashboard, useDashboardList } from '../data/use-dashboards'
@@ -12,7 +13,7 @@ import { type WidgetTaps, WidgetTapsContext } from '../widgets/Tap'
 import { useElementSize } from '../widgets/use-element-size'
 import { DashboardHeader, PageTabs } from './DashboardHeader'
 import { DashboardListSheet } from './DashboardListSheet'
-import { type DashboardBase, dashboardPath } from './dashboard-path'
+import { type DashboardBase, dashboardPath, EDITOR_OVER_VIEW } from './dashboard-path'
 import { PageCanvas } from './PageCanvas'
 import { DashboardNotFound, LoadingPage, NoDashboards, ReadFailed } from './states'
 import { useNewDashboard } from './use-new-dashboard'
@@ -26,7 +27,7 @@ interface ViewProps {
 /** No dashboard in the address: the first one is opened. */
 function FirstDashboard({ callerId, base, breakpoint }: ViewProps): ReactNode {
   const list = useDashboardList(callerId)
-  const create = useNewDashboard(callerId, base, breakpoint)
+  const create = useNewDashboard(callerId, base, breakpoint, true)
   if (list.data) {
     const [first] = list.data
     if (!first) return <NoDashboards onNew={() => void create()} />
@@ -60,6 +61,8 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
     [content, navigate, base, id, isAdmin],
   )
   const page = content.pages.find((one) => one.id === pageId) ?? content.pages[0]
+  const openEditor = (): void =>
+    void navigate(`${dashboardPath(base, id, page?.id)}?edit`, { state: EDITOR_OVER_VIEW })
   const tabs = page && content.pages.length > 1 && (
     <PageTabs
       base={base}
@@ -75,20 +78,22 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
         titleRef={title}
         content={content}
         narrow={narrow}
-        standalone={base === '/dashboard'}
+        wayBack={base === '/dashboard' && !isEmbeddedByViewer()}
         onShowList={() => setListed(true)}
         tabs={tabs}
-        onEdit={
-          dashboard.access === 'view'
-            ? undefined
-            : () => void navigate(`${dashboardPath(base, id, page?.id)}?edit`)
-        }
+        onEdit={dashboard.access === 'view' ? undefined : openEditor}
       />
       {narrow && tabs && <div className="flex px-3.5 pt-3">{tabs}</div>}
       <div className={narrow ? 'px-3.5 pb-6 pt-3' : 'px-5 pb-6 pt-5.5'}>
         {page && (
           <WidgetTapsContext.Provider value={taps}>
-            <PageCanvas key={page.id} callerId={callerId} page={page} breakpoint={breakpoint} />
+            <PageCanvas
+              key={page.id}
+              callerId={callerId}
+              page={page}
+              breakpoint={breakpoint}
+              onEdit={dashboard.access === 'view' ? undefined : openEditor}
+            />
           </WidgetTapsContext.Provider>
         )}
       </div>

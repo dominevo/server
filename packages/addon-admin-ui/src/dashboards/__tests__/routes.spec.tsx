@@ -4,6 +4,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../../layouts/ProtectedRoute'
 import { reportSdkConnectionState } from '../../lib/connection-health'
+import { VIEWER_EMBED_FLAG } from '../../lib/viewer-embed'
 import { createFakePort } from '../data/fake-port'
 import { DashboardsPortContext } from '../data/use-dashboards'
 import { adminDashboardRoutes, standaloneDashboardRoutes } from '../routes'
@@ -71,6 +72,17 @@ describe('the dashboards routes, over the one port above the router', () => {
     openAt(path)
     expect(await screen.findByText('dashboards at /dashboard, the one port')).toBeTruthy()
     expect(screen.queryByText('admin menu')).toBeNull()
+  })
+
+  it('leaves the top of the screen to the viewer when it is inside the app', async () => {
+    const top = (text: HTMLElement): string => text.closest('main')?.parentElement?.className ?? ''
+    openAt('/dashboard')
+    expect(top(await screen.findByText(/dashboards at/))).toContain('safe-area-inset-top')
+    cleanup()
+    Reflect.set(window, VIEWER_EMBED_FLAG, true)
+    openAt('/dashboard')
+    expect(top(await screen.findByText(/dashboards at/))).not.toContain('safe-area-inset-top')
+    Reflect.deleteProperty(window, VIEWER_EMBED_FLAG)
   })
 
   it('opens /dashboards inside the admin layout', async () => {

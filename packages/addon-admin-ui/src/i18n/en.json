@@ -21,7 +21,8 @@
     "connectionsSection": "Connections",
     "systemSection": "System",
     "home": "Home",
-    "places": "Places"
+    "places": "Places",
+    "dashboards": "Dashboards"
   },
   "system": {
     "title": "Administration",
@@ -16242,7 +16243,8 @@
     "camera": {
       "noStill": "No picture",
       "openLive": "{{name}}, open the live view",
-      "still": "Latest picture of {{name}}"
+      "still": "Latest picture of {{name}}",
+      "play": "Play the live view"
     },
     "chart": {
       "title": "{{name}}, 24 hours",
@@ -16543,7 +16545,8 @@
         "onlyIf": "Only if…",
         "unread": "If a state cannot be read, the widget shows.",
         "adminCondition": "It also has a condition, which only an administrator can change.",
-        "newerCondition": "It also has a condition made with a newer version. It stays as it is."
+        "newerCondition": "It also has a condition made with a newer version. It stays as it is.",
+        "notKnown": "It cannot be checked now, so the widget shows. {{why}}"
       },
       "hidden": {
         "on": {
@@ -16557,6 +16560,10 @@
         "condition": "Condition not true",
         "hasRule": "Shows by a rule",
         "empty": "The list is empty"
+      },
+      "unknown": {
+        "gone": "A device in the condition is no longer there, or you cannot see it.",
+        "unread": "The hub could not read every state in the condition."
       }
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",
@@ -16805,5 +16812,8 @@
       "removed": "A device was removed",
       "partialRemoved": "{{op}}, {{used}} of {{total}}: a device was removed"
     }
+  },
+  "apps": {
+    "dashboards": "Dashboard"
   }
 }
