@@ -23,6 +23,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  ValueBar,
   type BadgeSize,
   type BadgeStyle,
   type BadgeVariant,
@@ -204,6 +205,37 @@ export const CONTROL_ENTRIES: readonly GalleryEntry[] = [
     [
       'State=muted',
       () => <Slider min={0} max={100} defaultValue={40} muted aria-label={FX.label} />,
+    ],
+  ]),
+  listEntry('ValueBar', [
+    [
+      'State=default',
+      () => (
+        <ValueBar
+          ariaLabel={FX.label}
+          value={40}
+          min={0}
+          max={100}
+          step={1}
+          valueText={(value) => `${value}%`}
+          onCommit={async () => true}
+        />
+      ),
+    ],
+    [
+      'State=vertical',
+      () => (
+        <ValueBar
+          ariaLabel={FX.label}
+          value={40}
+          min={0}
+          max={100}
+          step={1}
+          valueText={(value) => `${value}%`}
+          onCommit={async () => true}
+          orientation="vertical"
+        />
+      ),
     ],
   ]),
   listEntry('Label', [['State=default', () => <Label>{FX.label}</Label>]]),
