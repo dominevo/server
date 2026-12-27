@@ -171,8 +171,18 @@ export interface TileOfDeviceProps {
   readonly children: (tile: DeviceTile, deviceId: number) => ReactNode
 }
 
-export function Waiting(): ReactNode {
-  return <Skeleton className="h-full w-full rounded-2xl" />
+export interface WaitingProps {
+  /** What is waited for, for a screen reader. */
+  readonly label?: string
+}
+
+export function Waiting({ label }: WaitingProps): ReactNode {
+  return (
+    <Skeleton
+      className="h-full w-full rounded-2xl"
+      {...(label !== undefined && { role: 'status', 'aria-label': label })}
+    />
+  )
 }
 
 type WithoutTile = Exclude<TileRead['status'], 'ok'>

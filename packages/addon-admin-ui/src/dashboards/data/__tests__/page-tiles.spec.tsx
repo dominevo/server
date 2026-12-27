@@ -113,6 +113,35 @@ describe('usePageTiles', () => {
     expect(result.current.tileOf(101)).toEqual({ status: 'pending' })
   })
 
+  it('keeps them too when the read with the new device fails, and says they are from before', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const { result, rerender } = renderHook(
+      ({ caller, devices }) => usePageTiles(caller, devices),
+      { wrapper, initialProps: { caller: 'alice', devices: [101] } },
+    )
+    await passes(0)
+    hub.getTiles.mockRejectedValue(new Error('no answer'))
+    rerender({ caller: 'alice', devices: [101, 102] })
+    await passes(0)
+    expect(result.current.tileOf(101)).toMatchObject({ status: 'ok' })
+    expect(result.current.tileOf(102)).toEqual({ status: 'failed' })
+    expect(result.current.stale).toBe(true)
+    // Asked again, it is still not read.
+    hub.getTiles.mockClear().mockReturnValue(new Promise(() => undefined))
+    act(() => result.current.reload())
+    await passes(0)
+    expect(hub.getTiles).toHaveBeenCalledTimes(1)
+    expect(result.current.tileOf(101)).toMatchObject({ status: 'ok' })
+    expect(result.current.tileOf(102)).toEqual({ status: 'failed' })
+    expect(result.current.stale).toBe(true)
+    rerender({ caller: 'bob', devices: [101, 102] })
+    await passes(0)
+    expect(result.current.tileOf(101)).toEqual({ status: 'pending' })
+  })
+
   it('stops while the page is hidden and reads once when it is seen again', async () => {
     await open([101])
     see('hidden')

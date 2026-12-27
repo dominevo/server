@@ -14,6 +14,8 @@ export interface GroupCommands {
   readonly problem: string | null
   /** `false` when not one of them ran. */
   readonly askAll: (asks: readonly DeviceAsk[]) => Promise<boolean>
+  /** The same, and how many did not run. */
+  readonly askEach: (asks: readonly DeviceAsk[]) => Promise<number>
 }
 
 export function useGroupCommands(): GroupCommands {
@@ -43,9 +45,9 @@ export function useGroupCommands(): GroupCommands {
     [send, t, reload, replace, settle],
   )
 
-  const askAll = useCallback(
-    async (asks: readonly DeviceAsk[]): Promise<boolean> => {
-      if (asks.length === 0) return false
+  const askEach = useCallback(
+    async (asks: readonly DeviceAsk[]): Promise<number> => {
+      if (asks.length === 0) return 0
       tell(null)
       setRunning((n) => n + 1)
       const failed = (await Promise.all(asks.map(run))).filter((one) => one !== null)
@@ -57,12 +59,16 @@ export function useGroupCommands(): GroupCommands {
       else if (failed.length > 0) {
         tell(t('dashboards.room.someFailed', { count: failed.length, total: asks.length }))
       }
-      return failed.length < asks.length
+      return failed.length
     },
     [run, t, tell],
   )
+  const askAll = useCallback(
+    async (asks: readonly DeviceAsk[]): Promise<boolean> => (await askEach(asks)) < asks.length,
+    [askEach],
+  )
   return useMemo(
-    () => ({ blocked: running > 0 || !connected, connected, problem, askAll }),
-    [running, connected, problem, askAll],
+    () => ({ blocked: running > 0 || !connected, connected, problem, askAll, askEach }),
+    [running, connected, problem, askAll, askEach],
   )
 }

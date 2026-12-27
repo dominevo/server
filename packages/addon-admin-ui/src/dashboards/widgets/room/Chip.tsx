@@ -13,7 +13,11 @@ interface Said {
   readonly words: string
 }
 
-function Words({ icon: Icon, words, small = false }: Said & { small?: boolean }): ReactNode {
+interface WordsProps extends Said {
+  readonly small?: boolean
+}
+
+function Words({ icon: Icon, words, small = false }: WordsProps): ReactNode {
   return (
     <span
       className={cn(
@@ -56,10 +60,13 @@ export function Chip(props: ChipProps): ReactNode {
   )
 }
 
+export interface ButtonsChipProps extends Said {
+  readonly fill?: string | undefined
+  readonly children: ReactNode
+}
+
 /** Filled whole, with buttons at its foot. */
-export function ButtonsChip(
-  props: Said & { readonly fill?: string | undefined; readonly children: ReactNode },
-): ReactNode {
+export function ButtonsChip(props: ButtonsChipProps): ReactNode {
   const { icon, words, fill, children } = props
   return (
     <div className={cn(BOX, 'justify-between pt-3', fill ?? PLAIN)}>
@@ -69,8 +76,12 @@ export function ButtonsChip(
   )
 }
 
+export interface BarChipProps extends Said {
+  readonly children: ReactNode
+}
+
 /** The words over a bar: on it they would lie half on its fill and half beside it. */
-export function BarChip({ icon, words, children }: Said & { children: ReactNode }): ReactNode {
+export function BarChip({ icon, words, children }: BarChipProps): ReactNode {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
       <Words icon={icon} words={words} small />

@@ -34,6 +34,7 @@ export const phoneOf = (id: number, ownerUserId?: string): PresenceDevice => ({
   type: DeviceType.PersonalDevice,
   role: DeviceRole.PersonalPhone,
   disabled: false,
+  hidden: false,
   ...(ownerUserId !== undefined && { ownerUserId }),
 })
 export const trackerOf = (id: number): PresenceDevice => ({
@@ -41,6 +42,7 @@ export const trackerOf = (id: number): PresenceDevice => ({
   type: DeviceType.Presence,
   role: null,
   disabled: false,
+  hidden: false,
 })
 
 export const HOUSE_PLACE: Place = {
@@ -58,7 +60,12 @@ export const PEOPLE_TILES: readonly DeviceTile[] = [
   personTile(234, 'Rex', 'silent'),
   personTile(235, 'Nora', { place: 'Office' }),
   personTile(236, 'Otto', { place: 'Villa' }),
+  personTile(237, 'Ivo', 'away'),
+  personTile(238, 'Tess', { place: 'Office' }),
 ]
+
+/** Those above that are phones: in none of the places is not away while the home is not one of them. */
+export const DEMO_PHONES: ReadonlySet<number> = new Set([237, 238])
 
 /** Only what gives the time of its last change. */
 export const personStatus = (deviceId: number, now: number): object | null =>

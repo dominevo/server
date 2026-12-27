@@ -9,6 +9,7 @@ export interface RoomDevice {
 }
 
 export type RoomDevices =
+  /** At least one of them is still being read. */
   | { readonly status: 'pending' }
   | { readonly status: 'failed' }
   | {
@@ -27,14 +28,13 @@ export function roomDevicesOf(
   tileOf: (deviceId: number) => TileRead,
 ): RoomDevices {
   const reads = deviceIds.map((deviceId) => ({ deviceId, read: tileOf(deviceId) }))
+  // A part of a room is not the room: counted or commanded, it would pass for the whole of it.
+  if (reads.some(({ read }) => read.status === 'pending')) return { status: 'pending' }
   const known = reads.flatMap(({ deviceId, read }) =>
     read.status === 'ok' ? [{ deviceId, tile: read.tile }] : [],
   )
   const unread = reads.filter(({ read }) => read.status === 'failed').length
   if (known.length === 0 && unread > 0) return { status: 'failed' }
-  if (known.length === 0 && reads.some(({ read }) => read.status === 'pending')) {
-    return { status: 'pending' }
-  }
   const once = new Map(known.toReversed().map((one) => [shownDevice(one.tile), one] as const))
   return { status: 'ok', devices: [...once.values()].toReversed(), unread }
 }

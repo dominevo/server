@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a large reading shows the value of a sensor with its last 24 hours, the lowest and the highest; a battery widget shows how full a device is and whether it charges
 - A dashboard can show the weather of a place: the sky now, when it will rain, and the next hours.
 - A dashboard can show the energy of the house: solar, grid, heat pump, home and battery, with today's total.
-- Dashboards: a widget for the lights of a room, with how many are on, one button and one brightness for all of them
+- Dashboards: a widget for the lights of a room, with how many are on, one button and one brightness for all of them; the room shows as loading until every light of it is read
 - Dashboards: a widget for a room, with its temperature, what is open, and its lights, climate and covers
-- Dashboards: a widget for the people at home, with who is out and since when
+- Dashboards: a widget for the people at home, with who is out and since when; phones count as out only when your home is one of the places
 
 ## [0.1.194] - 2026-12-27
 

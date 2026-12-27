@@ -1,4 +1,4 @@
-/** What the specs of the widgets of a room share: a page with one widget, opened by a person. */
+/** What the specs of the widgets of a room share: a page with a few widgets, opened by a person. */
 import type { DeviceTile, TileSections } from '@dominevo/types'
 import type { DashboardContent, DashboardWidget } from '@dominevo/types/client'
 import { act, fireEvent, screen } from '@testing-library/react'
@@ -15,15 +15,16 @@ export const roomsWith = (deviceIds: number[], over: Partial<TileSections> = {})
 })
 
 /** Opens the page as somebody who is not an administrator and may only look at the dashboard. */
-export async function openWidget(widget: DashboardWidget): Promise<void> {
+export async function openWidget(...widgets: DashboardWidget[]): Promise<void> {
+  const places = widgets.map(({ id }, i) => at(id, 0, i * 2, 4, 2))
   const content: DashboardContent = {
     title: 'Our home',
     pages: [
       {
         id: 'pagehome',
         title: 'Home',
-        sections: [{ id: 'section1', title: 'One', widgets: [widget] }],
-        layouts: { desktop: { sections: [pos('section1', 0, 0, 12, at(widget.id, 0, 0, 4, 2))] } },
+        sections: [{ id: 'section1', title: 'One', widgets }],
+        layouts: { desktop: { sections: [pos('section1', 0, 0, 12, ...places)] } },
       },
     ],
   }
