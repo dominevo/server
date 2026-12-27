@@ -2163,10 +2163,25 @@ control: `device-tile` in one cell is an icon with one line under it (`CompactTi
 `line` picks the value or the name, the other is read out), and from the size its device allows it
 is a large control (`dashboards/widgets/large/`). `formOf` in `large-form.ts` picks the form from
 what the hub offers on the tile (`thermal`, `secondary`, `rowActions`), never from the type of the
-device; a tile that offers none stays a plain one at any size. A person who may only look gets no
-controls from the hub, so they get the plain tile. What no tile carries is read from `getDetail`
-(colours, the steps and the direction of a fan) or from the slice the device card reads (the cover
-and title of a player, all the modes of a panel). A large button asks what the main action of the
-tile asks (`askAction` in `Pad.tsx`), and a garage, a gate or a door shows its position without a
-bar to move. The dial is a drawing: only its two buttons change the target.
+device; a tile that offers none stays a plain one at any size. The hub leaves the values on the tile
+of a person who may only look and takes the commands away, so a bar is drawn only where its command is
+in `rowActions`: that person gets the plain tile, or a position or a temperature that is only shown. An alarm that
+wants a code stays the plain tile too, whose button opens the device.
+**A large control never loses a command of the plain tile**: `TilePads` draws all its buttons, its
+switches and its remote, and `large-commands.spec.tsx` presses everything on both forms of every demo
+tile and compares what was sent. A tile with a stepper or a list that no form draws stays plain.
+What no tile carries is read from `getDetail` (colours, the steps and the direction of a fan) or, live,
+from `getStatus` of the capability (`data/use-device-status.ts`: the cover and title of a player, the
+modes of a panel and the one it is in, which the tile cannot always name). Not read yet, refused and
+failed each look different from "nothing reported".
+A dashboard is read by people who are not administrators, so nothing drawn from a tile, no chart and no
+detail calls a method only an administrator may: `deviceState.getCapSlice`, `capabilities.getCapability` and
+`deviceHistory.queryMany` are such, and the hooks of the library around them (`useDeviceCapSlice`,
+`useDeviceSeriesList`, `useHistoryReads`) with them. A spec takes its client from
+`__fixtures__/person-client.ts`, which refuses those by `METHOD_ACCESS_MAP` and writes them down;
+`ui:shots` with `?as=person` answers them with 403. The exception today is the widgets of addons,
+whose list (`addonWidgets.listWidgets`, `addons.list`) the hub gives to administrators only.
+A large button asks what the main action of the tile asks (`askAction` in `Pad.tsx`), and a garage, a
+gate or a door shows its position without a bar to move. The dial is a drawing: only its two buttons
+change the target.
 `npm run ui:shots:bars` puts a finger on every bar in Chromium (real touches) and WebKit.
