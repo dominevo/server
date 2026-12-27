@@ -7048,6 +7048,14 @@ delivers what such a rule raises.
 - **An app may draw its own page** over the same methods.
 - **MCP.** The rule list tool answers them as kind `app`.
 
+### A message at a set time: the timed-summary engine ([D1291](../decisions/adr-1291-one-engine-sends-every-timed-summary-once-per-window-and-target.md), planning#1661)
+
+"One message per window, tried again, never twice" is one engine, `TimedSummaryEngine` in
+`@dominevo/types`. An addon gives it the rules and the content; when a window is due, the ledger per
+target, the retries and the reason nothing was sent are the engine's. The calendar digest runs on
+it. The device reports, the state summary and the old calendar events of the centre still have
+their own producer. How to add one: [timed-summaries.md](timed-summaries.md).
+
 ### The calendar digests moved to the calendars (planning#1452)
 
 For ONE release the centre still holds the old rows, only to hand them over

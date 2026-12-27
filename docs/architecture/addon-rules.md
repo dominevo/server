@@ -126,3 +126,6 @@ shape: `appRulesContractFixture` from `@dominevo/types/testing`
 
 The web admin lists and edits these rules; the calendar digests and the device reports are among them:
 [notifications.md](notifications.md), "The rules of the apps".
+
+A rule that sends at a set time (a digest, a weekly list) does not need its own scheduler:
+[timed-summaries.md](timed-summaries.md).

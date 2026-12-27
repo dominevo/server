@@ -39,6 +39,7 @@ repo path mentioned must resolve.
 | [architecture/device-model.md](architecture/device-model.md) | you are writing a device provider |
 | [architecture/records.md](architecture/records.md) | you are persisting an addon's own facts, a list of entries, or a credential in a row (`ctx.records`) |
 | [architecture/addon-rules.md](architecture/addon-rules.md) | an addon offers its own notification rules, or you touch the door people reach them through |
+| [architecture/timed-summaries.md](architecture/timed-summaries.md) | an addon sends one message at a set time (a digest, a weekly list) |
 | [architecture/services.md](architecture/services.md) | an addon offers something the hub knows that is not a device (a forecast, an agenda), or you touch the `services` door |
 | [architecture/automations.md](architecture/automations.md) | you touch how a condition is judged, or anything that waits for one |
 | [architecture/notifications.md](architecture/notifications.md) | you are touching rules, the outbox, attachments or notifiers |
